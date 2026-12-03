@@ -7,6 +7,7 @@ mod entity_map;
 
 use std::fmt::{self, Debug, Formatter};
 use std::mem;
+use std::rc::Rc;
 
 use anyhow::bail;
 use attachment::Attachment;
@@ -17,7 +18,7 @@ pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
 
 use crate::native::{Host, HostEvent};
 use crate::window::Presentation;
-use crate::{Render, Window, WindowHandle, WindowOptions};
+use crate::{ClickEvent, ClickListener, Render, Window, WindowHandle, WindowOptions};
 
 /// The context trait, allows the different contexts in GPUI to be used
 /// interchangeably for certain operations.
@@ -62,16 +63,22 @@ pub trait AppContext {
 pub struct App {
 	entities: EntityMap,
 	window: WindowSlot,
+	/// Whether the window has to be rendered again. It is here and not in the window so that a
+	/// `notify` reaches it while the window is with an event listener.
+	pub(crate) window_invalidated: bool,
 	host: Box<dyn Host>,
 	/// The host that is shown the window, if one is attached.
 	attachment: Option<Attachment>,
+	/// Whether the event being dispatched goes on to the listeners of the next element out.
+	propagate_event: bool,
 }
 
 enum WindowSlot {
 	/// `open_window` has not been called.
 	Closed,
 	Open(Box<Presentation>),
-	/// The window is with the code that is building its root view or rendering it.
+	/// The window is with the code that is building its root view, rendering it or handling one
+	/// of its events.
 	Leased,
 }
 
@@ -80,8 +87,10 @@ impl App {
 		Self {
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
+			window_invalidated: false,
 			host,
 			attachment: None,
+			propagate_event: true,
 		}
 	}
 
@@ -115,7 +124,23 @@ impl App {
 		self.entities.assert_valid_context(&root_view);
 		window.set_root(root_view.into());
 		self.window = WindowSlot::Open(Box::new(Presentation::new(window)));
+		self.window_invalidated = true;
 		Ok(WindowHandle::new())
+	}
+
+	/// Event handlers propagate events by default. Call this method to stop dispatching to
+	/// event handlers higher in the tree. This is the opposite of [`Self::propagate`].
+	///
+	/// The other listeners of the element whose listener calls this still run.
+	pub fn stop_propagation(&mut self) {
+		self.propagate_event = false;
+	}
+
+	/// Lets the event being dispatched go on to event handlers higher in the tree, which is the
+	/// default. This is the opposite of [`Self::stop_propagation`], and cancels a call to it made
+	/// for the same event.
+	pub fn propagate(&mut self) {
+		self.propagate_event = true;
 	}
 
 	/// Starts a turn with what the host reported. An event from a host that is no longer the one
@@ -136,7 +161,48 @@ impl App {
 					current.applied(seq);
 				}
 			}
+			HostEvent::Click {
+				attachment,
+				seq,
+				node,
+			} => {
+				let Some(current) = &self.attachment else {
+					return;
+				};
+				if current.id() != attachment {
+					return;
+				}
+				// The click is on a view of the last batch the host applied. While a batch is
+				// outstanding that is not the window as it was last rendered, and it is the
+				// earlier listeners that the user saw and that run.
+				let targets = match (current.shown(seq), &self.window) {
+					(Some(shown), _) => shown,
+					(None, WindowSlot::Open(presentation)) => presentation.click_targets(),
+					(None, WindowSlot::Closed | WindowSlot::Leased) => {
+						panic!("the host reported a click on an app that has no views")
+					}
+				};
+				let path = targets.path(node);
+				self.dispatch_click(&path);
+			}
 		}
+	}
+
+	/// Runs the listeners of each element on `path`, from the clicked one out, until one of them
+	/// stops the click's propagation.
+	fn dispatch_click(&mut self, path: &[Rc<[ClickListener]>]) {
+		let event = ClickEvent::default();
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			for listeners in path {
+				for listener in listeners.iter() {
+					listener.call(&event, &mut presentation.window, cx);
+				}
+				if !cx.propagate_event {
+					break;
+				}
+			}
+		});
 	}
 
 	/// Ends a turn: sends the host what the turn changed, and releases the entities whose last
@@ -156,22 +222,34 @@ impl App {
 		let Some((header, base)) = self.attachment.as_ref().and_then(Attachment::next_batch) else {
 			return;
 		};
-		// `render` needs `&mut Window` and `&mut App` at once, so the window leaves the app while
-		// it draws. Meanwhile the slot is `Leased`: `open_window` returns its error, and `notify`
-		// finds no window to invalidate.
+		let rendered =
+			self.with_presentation(|presentation, cx| presentation.batch(cx, header, base));
+		if let Some(rendered) = rendered.flatten() {
+			self.host.submit(rendered.batch);
+			self.attachment
+				.as_mut()
+				.expect("only a host event changes the attachment, and none ran since")
+				.sent(rendered.shown);
+		}
+	}
+
+	/// Runs `f` with the window and what the host shows for it, or returns `None` if the app has
+	/// not opened its window.
+	fn with_presentation<R>(
+		&mut self, f: impl FnOnce(&mut Presentation, &mut App) -> R,
+	) -> Option<R> {
+		// `f` needs `&mut Window` and `&mut App` at once, so the window leaves the app while `f`
+		// runs. Meanwhile the slot is `Leased`, and `open_window` returns its error.
 		match mem::replace(&mut self.window, WindowSlot::Leased) {
 			WindowSlot::Open(mut presentation) => {
-				let batch = presentation.batch(self, header, base);
+				let result = f(&mut presentation, self);
 				self.window = WindowSlot::Open(presentation);
-				if let Some(batch) = batch {
-					self.host.submit(batch);
-					self.attachment
-						.as_mut()
-						.expect("only a host event changes the attachment, and none ran since")
-						.sent();
-				}
+				Some(result)
 			}
-			slot @ (WindowSlot::Closed | WindowSlot::Leased) => self.window = slot,
+			slot @ (WindowSlot::Closed | WindowSlot::Leased) => {
+				self.window = slot;
+				None
+			}
 		}
 	}
 
@@ -194,9 +272,7 @@ impl App {
 	}
 
 	fn invalidate_window(&mut self) {
-		if let WindowSlot::Open(presentation) = &mut self.window {
-			presentation.window.invalidate();
-		}
+		self.window_invalidated = true;
 	}
 }
 

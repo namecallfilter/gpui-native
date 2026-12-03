@@ -13,7 +13,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	1, 0, 0, 0,
+	2, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -71,7 +71,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 1, "these bytes are version 1");
+	assert_eq!(WIRE_VERSION, 2, "these bytes are version 2");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -110,6 +110,22 @@ fn a_reset_is_the_prop_id_with_the_high_bit_and_no_value() {
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Reset(Background), Set(FlexGrow(1.0))] }"
+	]);
+}
+
+#[test]
+fn a_bool_is_one_byte() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Clickable(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		14, 0, 1,
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(Clickable(true))] }"
 	]);
 }
 
@@ -204,17 +220,17 @@ fn parse_error(header: [u8; 12], ops: &[u8]) -> DecodeError {
 #[test]
 fn another_wire_version_is_rejected() {
 	let mut header = HEADER_BYTES;
-	header[0] = 2;
+	header[0] = 1;
 	assert_eq!(parse_error(header, &[]), DecodeError {
 		offset: 0,
-		kind: DecodeErrorKind::UnsupportedVersion { found: 2 },
+		kind: DecodeErrorKind::UnsupportedVersion { found: 1 },
 	});
 }
 
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 6] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 7] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
@@ -222,6 +238,7 @@ fn unknown_codes_are_rejected_where_they_occur() {
 		(&[3, 0, 0, 0, 0, 4, 0, 3], 19, unknown("LengthTag", 3)),
 		// A padding is never automatic.
 		(&[3, 0, 0, 0, 0, 6, 0, 0], 19, unknown("DefiniteLength", 0)),
+		(&[3, 0, 0, 0, 0, 14, 0, 2], 19, unknown("bool", 2)),
 	];
 	for (ops, offset, kind) in cases {
 		assert_eq!(parse_error(HEADER_BYTES, ops), DecodeError { offset, kind });

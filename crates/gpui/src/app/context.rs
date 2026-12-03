@@ -4,7 +4,7 @@ use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 
-use crate::{App, AppContext, Entity, EntityId, WeakEntity};
+use crate::{App, AppContext, Entity, EntityId, WeakEntity, Window};
 
 /// The app context, with specialized behavior for the given entity.
 pub struct Context<'app, T> {
@@ -66,6 +66,24 @@ impl<'app, T: 'static> Context<'app, T> {
 	/// window is rendering does not schedule another render.
 	pub fn notify(&mut self) {
 		self.app.invalidate_window();
+	}
+
+	/// Convenience method for accessing view state in an event callback.
+	///
+	/// Many GPUI callbacks take the form of `Fn(&E, &mut Window, &mut App)`,
+	/// but it's often useful to be able to access view state in these
+	/// callbacks. This method provides a convenient way to do so.
+	///
+	/// The callback does nothing once the entity is released.
+	pub fn listener<E: ?Sized>(
+		&self, f: impl Fn(&mut T, &E, &mut Window, &mut Context<T>) + 'static,
+	) -> impl Fn(&E, &mut Window, &mut App) + 'static {
+		let view = self.weak_entity();
+		move |e: &E, window: &mut Window, cx: &mut App| {
+			if let Some(view) = view.upgrade() {
+				view.update(cx, |view, cx| f(view, e, window, cx));
+			}
+		}
 	}
 }
 

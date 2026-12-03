@@ -15,12 +15,14 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   and the font value types.
 - **Styling:** `Styled` and every helper method on it, apart from the grid and debug ones.
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
-  `SharedString`, `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), and `InteractiveElement::id` with
-  `Stateful`.
+  `SharedString`, `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
+  `Stateful`, and `StatefulInteractiveElement::on_click`.
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
   macros.
 - **Entities:** `Entity`, `WeakEntity`, `AnyEntity`, `AnyWeakEntity`, `EntityId`, `AppContext::new`,
-  `update_entity` and `read_entity`, and `Context::entity_id`, `entity`, `weak_entity` and `notify`.
+  `update_entity` and `read_entity`, and `Context::entity_id`, `entity`, `weak_entity`, `notify` and
+  `listener`.
+- **Events:** `App::stop_propagation` and `propagate`.
 - **Windows:** `App::open_window` and `WindowHandle`.
 
 ## Accepted, with no effect yet
@@ -53,6 +55,11 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   it, and the children without one are matched in order with each other. Siblings that share an id keep
   their views only while they stay in place. `ElementId` has only the `Integer`, `Name` and `NamedInteger`
   variants and the conversions that build them.
+- **Clicks:** Android decides what a click is and which view it is on: a tap, or an activation from a
+  keyboard or an accessibility service, on the innermost element that has a click listener. The engine then
+  runs the listeners from that element out, until one stops the propagation. `ClickEvent` is an empty struct,
+  with no position, modifiers or click count. A click runs the listeners of the views that were on screen
+  when it was made, which are those of the render before while the host has not applied the latest batch.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
@@ -72,8 +79,8 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
-- Input: every method of `InteractiveElement` but `id`, `StatefulInteractiveElement`, the `on_*` listeners,
-  actions, key bindings and focus.
+- Input: every method of `InteractiveElement` but `id` and of `StatefulInteractiveElement` but `on_click`,
+  the methods of `Interactivity`, the other `on_*` listeners, actions, key bindings and focus.
 - Views as elements: `Entity<V>` is not `IntoElement`, and `AnyView` is not public. Only the root view
   renders.
 - Observation: `observe`, `subscribe`, `EventEmitter`, `Global` and the release and drop callbacks.

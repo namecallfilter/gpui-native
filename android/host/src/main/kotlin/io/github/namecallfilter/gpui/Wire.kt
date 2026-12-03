@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 1
+	const val VERSION = 2
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -36,6 +36,7 @@ internal object Wire {
 		const val TEXT = 11
 		const val TEXT_COLOR = 12
 		const val TEXT_SIZE = 13
+		const val CLICKABLE = 14
 	}
 
 	object LengthTag {
@@ -75,6 +76,7 @@ internal object Wire {
 		abstract fun text(value: String)
 		abstract fun textColor(rgba: Int)
 		abstract fun textSize(value: Float)
+		abstract fun clickable(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -92,6 +94,7 @@ internal object Wire {
 				PropId.TEXT -> text(readString(buffer))
 				PropId.TEXT_COLOR -> textColor(buffer.getInt())
 				PropId.TEXT_SIZE -> textSize(buffer.getFloat())
+				PropId.CLICKABLE -> clickable(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -112,6 +115,7 @@ internal object Wire {
 				PropId.TEXT -> text("")
 				PropId.TEXT_COLOR -> textColor(255)
 				PropId.TEXT_SIZE -> textSize(16.0f)
+				PropId.CLICKABLE -> clickable(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -131,6 +135,7 @@ internal object Wire {
 			text("")
 			textColor(255)
 			textSize(16.0f)
+			clickable(false)
 		}
 	}
 

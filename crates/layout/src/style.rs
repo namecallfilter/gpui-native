@@ -40,7 +40,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::PaddingBottom(padding) => style.padding.bottom = length_percentage(padding, density),
 		Prop::PaddingLeft(padding) => style.padding.left = length_percentage(padding, density),
 		Prop::Text(_) | Prop::TextSize(_) => return Effect::Content,
-		Prop::Background(_) | Prop::TextColor(_) => return Effect::None,
+		Prop::Background(_) | Prop::TextColor(_) | Prop::Clickable(_) => return Effect::None,
 	}
 	Effect::Style
 }

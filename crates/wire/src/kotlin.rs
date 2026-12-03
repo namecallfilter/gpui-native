@@ -29,6 +29,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 /// How a value of one wire type crosses into Kotlin.
 #[derive(Clone, Copy)]
 enum Shape {
+	Bool,
 	/// A one-byte code, passed as an `Int`.
 	Code,
 	Float,
@@ -42,6 +43,7 @@ enum Shape {
 impl Shape {
 	fn of(value_type: &str) -> Self {
 		match value_type {
+			"bool" => Self::Bool,
 			"Display" | "FlexDirection" => Self::Code,
 			"f32" => Self::Float,
 			"Length" | "DefiniteLength" => Self::Length,
@@ -53,6 +55,7 @@ impl Shape {
 
 	fn parameters(self) -> &'static str {
 		match self {
+			Self::Bool => "value: Boolean",
 			Self::Code => "value: Int",
 			Self::Float => "value: Float",
 			Self::Length => "tag: Int, value: Float",
@@ -64,6 +67,7 @@ impl Shape {
 	/// The Kotlin statement that reads a value from `buffer` and passes it to `method`.
 	fn read(self, method: &str) -> String {
 		match self {
+			Self::Bool => format!("{method}(buffer.get().toInt() != 0)"),
 			Self::Code => format!("{method}(buffer.get().toInt())"),
 			Self::Float => format!("{method}(buffer.getFloat())"),
 			Self::Length => format!("readLength(buffer) {{ tag, value -> {method}(tag, value) }}"),
@@ -79,6 +83,7 @@ impl Shape {
 			format!("{:?}f", f32::from_le_bytes(bytes))
 		};
 		match self {
+			Self::Bool => (bytes[0] != 0).to_string(),
 			Self::Code => bytes[0].to_string(),
 			Self::Float => float(bytes),
 			Self::Length => match bytes {

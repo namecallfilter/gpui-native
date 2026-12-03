@@ -12,7 +12,7 @@ mod test_app;
 
 pub use connection::connect;
 pub(crate) use engine::Engine;
-pub use gpui_native_wire::{AttachmentId, BatchSeq};
+pub use gpui_native_wire::{AttachmentId, BatchSeq, NodeId};
 pub use host::Host;
 pub use host_event::HostEvent;
 #[cfg(feature = "test-support")]

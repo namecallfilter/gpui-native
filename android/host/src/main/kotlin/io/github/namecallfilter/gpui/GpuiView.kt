@@ -18,6 +18,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The id of this view's attachment to the app, while it is the app's host. */
 	private var attachment: Int? = null
 
+	/** The number of the last batch applied, or 0 before the attachment's first. */
+	private var applied = 0
+
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
 	private var root: Int? = null
@@ -31,6 +34,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		super.onAttachedToWindow()
 		Bridge.host?.detach()
 		Bridge.host = this
+		applied = 0
 		attachment = Bridge.nativeAttach(resources.displayMetrics.density)
 	}
 
@@ -72,7 +76,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					(nodes[node] as? ViewGroup)?.removeAllViews()
 					nodes[node] = null
 				}
-				Wire.OpCode.SET_PROPS -> setProps(nodes[node]!!, buffer)
+				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
 				Wire.OpCode.SET_CHILDREN -> {
 					val container = nodes[node] as ViewGroup
 					container.removeAllViews()
@@ -89,6 +93,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		if (frames.size < 4 * nodes.size) frames = FloatArray(8 * nodes.size)
 		requestLayout()
+		applied = seq
 		Bridge.nativeApplied(seq)
 	}
 
@@ -98,13 +103,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.TEXT -> TextNodeView(context)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
-		props.view = view
-		props.resetAll()
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
+		props.node = node
+		props.resetAll()
 	}
 
-	private fun setProps(view: View, buffer: ByteBuffer) {
-		props.view = view
+	private fun setProps(node: Int, buffer: ByteBuffer) {
+		props.node = node
 		while (true) {
 			val entry = buffer.getShort().toInt() and 0xFFFF
 			when {
@@ -150,9 +155,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			MeasureSpec.getSize(measureSpec).toFloat()
 		}
 
-	/** Gives each prop to [view], apart from those only the layout uses. */
-	private class Props : Wire.PropReader() {
-		lateinit var view: View
+	/** Gives each prop to the view of [node], apart from those only the layout uses. */
+	private inner class Props : Wire.PropReader() {
+		var node = 0
+		private val view: View get() = nodes[node]!!
 
 		override fun display(value: Int) {
 			view.visibility = if (value == Wire.Display.NONE) GONE else VISIBLE
@@ -188,6 +194,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun textSize(value: Float) {
 			(view as? TextNodeView)?.size(value)
+		}
+
+		override fun clickable(value: Boolean) {
+			if (value) {
+				val node = node
+				view.setOnClickListener { Bridge.nativeClick(applied, node) }
+			} else {
+				view.setOnClickListener(null)
+				view.isClickable = false
+			}
 		}
 
 		private fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)

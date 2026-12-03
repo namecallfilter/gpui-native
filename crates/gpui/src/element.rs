@@ -10,7 +10,7 @@ use std::iter;
 use gpui_native_wire::NodeKind;
 
 use crate::util::FluentBuilder;
-use crate::{App, Context, ElementId, SharedString, StyleRefinement, Window};
+use crate::{App, Context, ElementId, Interactivity, SharedString, StyleRefinement, Window};
 
 pub(crate) mod seal {
 	/// Restricts implementations of [`Element`](super::Element) to this crate.
@@ -105,7 +105,7 @@ pub(crate) enum ElementKind {
 #[derive(Debug)]
 pub(crate) enum NodeElement {
 	Div {
-		id: Option<ElementId>,
+		interactivity: Interactivity,
 		style: Box<StyleRefinement>,
 		children: Vec<AnyElement>,
 	},
@@ -122,7 +122,7 @@ impl NodeElement {
 
 	pub(crate) fn id(&self) -> Option<&ElementId> {
 		match self {
-			Self::Div { id, .. } => id.as_ref(),
+			Self::Div { interactivity, .. } => interactivity.element_id.as_ref(),
 			Self::Text(_) => None,
 		}
 	}
@@ -209,7 +209,7 @@ impl seal::Sealed for Empty {}
 impl Element for Empty {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::Div {
-			id: None,
+			interactivity: Interactivity::default(),
 			style: Box::default(),
 			children: Vec::new(),
 		}))

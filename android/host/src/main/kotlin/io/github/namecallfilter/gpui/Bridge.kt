@@ -28,6 +28,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeApplied(seq: Int)
 
+	/** Tells the app that the view of [node] was clicked when batch [seq] was the last applied. */
+	@JvmStatic
+	external fun nativeClick(seq: Int, node: Int)
+
 	/**
 	 * Lays the nodes out in [width] by [height] pixels, either of which is NaN for an unbounded axis.
 	 * Each node's x, y, width and height are written to [frames] at four times the node's id. Text is
