@@ -13,16 +13,20 @@ import io.github.namecallfilter.gpui.GpuiActivity
 /** A text node's content and where it is on the screen. */
 internal data class Text(val text: String, val bounds: Rect)
 
-/** The texts on screen, top to bottom, once [ready] accepts them and each has been laid out. */
+/**
+ * The texts on screen, top to bottom, once [ready] accepts them, each has been laid out and the
+ * window has focus. A window is laid out before it is shown, and until it is shown a touch at one
+ * of its texts goes to the window behind it.
+ */
 internal fun texts(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> {
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (true) {
-		val texts = onActivity(scenario) { activity ->
+		val (texts, focused) = onActivity(scenario) { activity ->
 			val texts = ArrayList<Text>()
 			collect(activity.findViewById(android.R.id.content), texts)
-			texts
+			texts to activity.hasWindowFocus()
 		}
-		if (ready(texts) && texts.none { it.bounds.isEmpty }) return texts
+		if (focused && ready(texts) && texts.none { it.bounds.isEmpty }) return texts
 		check(SystemClock.uptimeMillis() < deadline) { "the app showed $texts" }
 		SystemClock.sleep(16)
 	}
