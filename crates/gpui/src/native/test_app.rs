@@ -60,8 +60,11 @@ impl TestApp {
 		app
 	}
 
-	/// Runs `f` as one turn: when it returns, the window is rendered if anything invalidated it
-	/// and the host is sent what changed.
+	/// Runs `f` as one turn: when it returns, the effects it left are flushed, the window is
+	/// rendered if anything invalidated it and the host is sent what changed.
+	///
+	/// Effects that the turn leaves are flushed in further turns, as they are when no host event
+	/// is waiting, so this does not return while effects keep causing effects.
 	pub fn update<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
 		let result = self.engine.turn(f);
 		self.receive();
@@ -78,32 +81,7 @@ impl TestApp {
 	/// Panics if a batch the engine submits is one a host would refuse, is not the next batch of
 	/// the attached host, or is sent while that host still has one to report.
 	pub fn send(&mut self, event: HostEvent) {
-		match event {
-			HostEvent::Attached { attachment } => {
-				self.attached = Some(Attached {
-					id: attachment,
-					tree: LayoutTree::new(1.),
-					last_seq: None,
-					outstanding: None,
-					applied: BatchSeq(0),
-				});
-			}
-			HostEvent::Detached { attachment } => {
-				self.attached.take_if(|attached| attached.id == attachment);
-			}
-			HostEvent::Applied { attachment, seq } => {
-				if let Some(attached) = &mut self.attached
-					&& attached.id == attachment
-				{
-					let reported = attached
-						.outstanding
-						.take_if(|outstanding| *outstanding == seq);
-					attached.applied = reported.unwrap_or(attached.applied);
-				}
-			}
-			HostEvent::Click { .. } => {}
-		}
-		self.engine.handle(event);
+		self.deliver(event);
 		self.receive();
 	}
 
@@ -136,17 +114,53 @@ impl TestApp {
 		mem::take(&mut self.batches)
 	}
 
-	/// Checks and keeps what the last turn submitted, and reports it applied if the host does
-	/// that itself.
-	fn receive(&mut self) {
-		while let Ok(batch) = self.submitted.try_recv() {
-			let header = self.check(&batch);
-			self.batches.push(batch);
-			if self.acknowledges {
-				self.send(HostEvent::Applied {
-					attachment: header.attachment,
-					seq: header.seq,
+	/// Runs the turn that `event` starts, and keeps up with what it tells of the attached host.
+	fn deliver(&mut self, event: HostEvent) {
+		match event {
+			HostEvent::Attached { attachment } => {
+				self.attached = Some(Attached {
+					id: attachment,
+					tree: LayoutTree::new(1.),
+					last_seq: None,
+					outstanding: None,
+					applied: BatchSeq(0),
 				});
+			}
+			HostEvent::Detached { attachment } => {
+				self.attached.take_if(|attached| attached.id == attachment);
+			}
+			HostEvent::Applied { attachment, seq } => {
+				if let Some(attached) = &mut self.attached
+					&& attached.id == attachment
+				{
+					let reported = attached
+						.outstanding
+						.take_if(|outstanding| *outstanding == seq);
+					attached.applied = reported.unwrap_or(attached.applied);
+				}
+			}
+			HostEvent::Click { .. } => {}
+		}
+		self.engine.handle(event);
+	}
+
+	/// Checks and keeps what the last turn submitted and reports it applied if the host does that
+	/// itself, then runs a turn for the effects still pending, until neither is left.
+	fn receive(&mut self) {
+		loop {
+			if let Ok(batch) = self.submitted.try_recv() {
+				let header = self.check(&batch);
+				self.batches.push(batch);
+				if self.acknowledges {
+					self.deliver(HostEvent::Applied {
+						attachment: header.attachment,
+						seq: header.seq,
+					});
+				}
+			} else if self.engine.has_pending_effects() {
+				self.engine.turn(|_| {});
+			} else {
+				break;
 			}
 		}
 	}

@@ -1,6 +1,6 @@
 // The name and the signatures of `new` and `run` are GPUI 0.2.2's, from `src/app.rs`.
 
-use std::sync::mpsc::Receiver;
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 use crate::App;
 use crate::native::{Engine, HostEvent, connection};
@@ -46,7 +46,19 @@ impl Application {
 	{
 		let Self { mut engine, events } = self;
 		engine.turn(on_finish_launching);
-		for event in events {
+		loop {
+			let event = if engine.has_pending_effects() {
+				match events.try_recv() {
+					Err(TryRecvError::Empty) => {
+						engine.turn(|_| {});
+						continue;
+					}
+					event => event.ok(),
+				}
+			} else {
+				events.recv().ok()
+			};
+			let Some(event) = event else { break };
 			engine.handle(event);
 		}
 	}

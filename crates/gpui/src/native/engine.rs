@@ -24,13 +24,18 @@ impl Engine {
 		}
 	}
 
-	/// Runs `f` as one turn. When it returns, the window is rendered if anything invalidated it,
-	/// and the host is sent one batch if that render changed the tree and the host is ready for
-	/// it.
+	/// Runs `f` as one turn. When it returns, the effects it left are flushed, the window is
+	/// rendered if anything invalidated it, and the host is sent one batch if that render changed
+	/// the tree and the host is ready for it.
 	pub(crate) fn turn<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
 		let result = f(&mut self.app);
 		self.finish_turn();
 		result
+	}
+
+	/// Whether the last turn left effects, which are flushed by the next turn whatever starts it.
+	pub(crate) fn has_pending_effects(&self) -> bool {
+		self.app.has_pending_effects()
 	}
 
 	/// Runs the turn that `event` starts. An event from a host that is no longer the one attached
@@ -66,13 +71,14 @@ impl Engine {
 		self.finish_turn();
 	}
 
-	/// Renders the window if anything invalidated it, sends the host the batch of what changed,
-	/// and releases the entities whose last handle the turn dropped.
+	/// Flushes the effects, renders the window if anything invalidated it, sends the host the
+	/// batch of what changed, and releases the entities whose last handle the render dropped.
 	///
 	/// With no host attached, or while the host has a batch it has not applied, nothing is
 	/// rendered and the window stays invalidated, so the changes of every turn until then go out
 	/// as one batch.
 	fn finish_turn(&mut self) {
+		self.app.flush_effects();
 		if let Some(attachment) = &mut self.attachment
 			&& let Some((header, base)) = attachment.next_batch()
 			&& let Some(rendered) = self.app.render(header, base)

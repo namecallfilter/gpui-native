@@ -1,13 +1,19 @@
-// `AppContext`, `App::stop_propagation`, `App::propagate` and the signature of `App::open_window`
-// are adapted from gpui 0.2.2, `src/gpui.rs` and `src/app.rs`. The rest is written for this engine.
+// Adapted from gpui 0.2.2, `src/gpui.rs` and `src/app.rs`: `AppContext`, `EventEmitter`, `Effect`
+// and how each one is applied, the callback aliases, `App::observe`, `subscribe`,
+// `observe_release`, `defer`, `notify`, `release_dropped_entities`, `stop_propagation` and
+// `propagate`, and the signature of `App::open_window`. The window, the dispatch of a click and
+// the number of effects a turn runs are written for this engine.
 
 mod context;
 mod entity_map;
 
+use std::any::{Any, TypeId};
+use std::collections::VecDeque;
 use std::fmt::{self, Debug, Formatter};
 use std::mem;
 
 use anyhow::bail;
+use collections::FxHashSet;
 pub use context::Context;
 use entity_map::EntityMap;
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
@@ -15,8 +21,17 @@ use gpui_native_wire::{Header, NodeId};
 
 use crate::click_targets::ClickTargets;
 use crate::native::Base;
+use crate::subscription::SubscriberSet;
 use crate::window::{Presentation, Rendered};
-use crate::{ClickEvent, Render, Window, WindowHandle, WindowOptions};
+use crate::{ClickEvent, Render, Subscription, Window, WindowHandle, WindowOptions};
+
+/// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
+/// keep causing effects cannot keep the app from the host's events.
+const EFFECTS_PER_TURN: usize = 100_000;
+
+type Handler = Box<dyn FnMut(&mut App) -> bool + 'static>;
+type Listener = Box<dyn FnMut(&dyn Any, &mut App) -> bool + 'static>;
+type ReleaseListener = Box<dyn FnOnce(&mut dyn Any, &mut App) + 'static>;
 
 /// The context trait, allows the different contexts in GPUI to be used
 /// interchangeably for certain operations.
@@ -49,6 +64,10 @@ pub trait AppContext {
 		T: 'static;
 }
 
+/// A trait for tying together the types of a GPUI entity and the events it can
+/// emit.
+pub trait EventEmitter<E: Any>: 'static {}
+
 /// Contains the state of the full application, and passed as a reference to a variety of
 /// callbacks.
 ///
@@ -61,11 +80,41 @@ pub trait AppContext {
 pub struct App {
 	entities: EntityMap,
 	window: WindowSlot,
-	/// Whether the window has to be rendered again. It is here and not in the window so that a
-	/// `notify` reaches it while the window is with an event listener.
-	pub(crate) window_invalidated: bool,
+	/// It is here and not in the window so that a `notify` reaches it while the window is with an
+	/// event listener.
+	pub(crate) render_state: RenderState,
 	/// Whether the event being dispatched goes on to the listeners of the next element out.
 	propagate_event: bool,
+	pending_effects: VecDeque<Effect>,
+	/// The entities that have a `Notify` effect pending.
+	pending_notifications: FxHashSet<EntityId>,
+	observers: SubscriberSet<EntityId, Handler>,
+	event_listeners: SubscriberSet<EntityId, (TypeId, Listener)>,
+	release_listeners: SubscriberSet<EntityId, ReleaseListener>,
+}
+
+/// What a turn does once its handlers have returned and no entity is being updated.
+enum Effect {
+	Notify {
+		emitter: EntityId,
+	},
+	Emit {
+		emitter: EntityId,
+		event_type: TypeId,
+		event: Box<dyn Any>,
+	},
+	Defer {
+		callback: Box<dyn FnOnce(&mut App) + 'static>,
+	},
+}
+
+/// How the window as it was last rendered stands to the state of the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RenderState {
+	UpToDate,
+	/// The window is rendered again at the end of a turn, once the host is ready for a batch.
+	Invalidated,
+	Rendering,
 }
 
 enum WindowSlot {
@@ -82,8 +131,13 @@ impl App {
 		Self {
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
-			window_invalidated: false,
+			render_state: RenderState::UpToDate,
 			propagate_event: true,
+			pending_effects: VecDeque::new(),
+			pending_notifications: FxHashSet::default(),
+			observers: SubscriberSet::new(),
+			event_listeners: SubscriberSet::new(),
+			release_listeners: SubscriberSet::new(),
 		}
 	}
 
@@ -117,8 +171,132 @@ impl App {
 		self.entities.assert_valid_context(&root_view);
 		window.set_root(root_view.into());
 		self.window = WindowSlot::Open(Box::new(Presentation::new(window)));
-		self.window_invalidated = true;
+		self.render_state = RenderState::Invalidated;
 		Ok(WindowHandle::new())
+	}
+
+	/// Arrange a callback to be invoked when the given entity calls `notify` on its respective
+	/// context.
+	pub fn observe<W>(
+		&mut self, entity: &Entity<W>, mut on_notify: impl FnMut(Entity<W>, &mut App) + 'static,
+	) -> Subscription
+	where
+		W: 'static,
+	{
+		self.observe_internal(entity, move |e, cx| {
+			on_notify(e, cx);
+			true
+		})
+	}
+
+	fn observe_internal<W>(
+		&mut self, entity: &Entity<W>,
+		mut on_notify: impl FnMut(Entity<W>, &mut App) -> bool + 'static,
+	) -> Subscription
+	where
+		W: 'static,
+	{
+		let handle = entity.downgrade();
+		let (subscription, activate) = self.observers.insert(
+			entity.entity_id(),
+			Box::new(move |cx| handle.upgrade().is_some_and(|entity| on_notify(entity, cx))),
+		);
+		self.defer(move |_| activate());
+		subscription
+	}
+
+	/// Arrange for the given callback to be invoked whenever the given entity emits an event of a
+	/// given type. The callback is provided a handle to the emitting entity and a reference to the
+	/// emitted event.
+	pub fn subscribe<T, Event>(
+		&mut self, entity: &Entity<T>,
+		mut on_event: impl FnMut(Entity<T>, &Event, &mut App) + 'static,
+	) -> Subscription
+	where
+		T: 'static + EventEmitter<Event>,
+		Event: 'static,
+	{
+		self.subscribe_internal(entity, move |entity, event, cx| {
+			on_event(entity, event, cx);
+			true
+		})
+	}
+
+	fn subscribe_internal<T, Evt>(
+		&mut self, entity: &Entity<T>,
+		mut on_event: impl FnMut(Entity<T>, &Evt, &mut App) -> bool + 'static,
+	) -> Subscription
+	where
+		T: 'static + EventEmitter<Evt>,
+		Evt: 'static,
+	{
+		let handle = entity.downgrade();
+		let (subscription, activate) = self.event_listeners.insert(
+			entity.entity_id(),
+			(
+				TypeId::of::<Evt>(),
+				Box::new(move |event, cx| {
+					let event: &Evt = event.downcast_ref().expect(
+						"a listener is called only with events of the type it is stored under",
+					);
+					handle
+						.upgrade()
+						.is_some_and(|entity| on_event(entity, event, cx))
+				}),
+			),
+		);
+		self.defer(move |_| activate());
+		subscription
+	}
+
+	/// Observe the release of a entity. The callback is invoked after the entity
+	/// has no more strong references but before it has been dropped.
+	pub fn observe_release<T>(
+		&self, handle: &Entity<T>, on_release: impl FnOnce(&mut T, &mut App) + 'static,
+	) -> Subscription
+	where
+		T: 'static,
+	{
+		self.new_release_listener(handle.entity_id(), on_release)
+	}
+
+	fn new_release_listener<T: 'static>(
+		&self, entity_id: EntityId, on_release: impl FnOnce(&mut T, &mut App) + 'static,
+	) -> Subscription {
+		let (subscription, activate) = self.release_listeners.insert(
+			entity_id,
+			Box::new(move |entity, cx| {
+				let entity = entity
+					.downcast_mut()
+					.expect("a release listener is called only with the entity it is stored under");
+				on_release(entity, cx);
+			}),
+		);
+		activate();
+		subscription
+	}
+
+	/// Schedules the given function to be run at the end of the current effect cycle, allowing
+	/// entities that are currently on the stack to be returned to the app.
+	pub fn defer(&mut self, f: impl FnOnce(&mut App) + 'static) {
+		self.pending_effects.push_back(Effect::Defer {
+			callback: Box::new(f),
+		});
+	}
+
+	/// Tell GPUI that an entity has changed and observers of it should be notified.
+	///
+	/// The window is rendered again at the end of the turn. A call made while the window is
+	/// rendering is dropped: no observer is told and no other render follows.
+	pub fn notify(&mut self, entity_id: EntityId) {
+		if self.render_state == RenderState::Rendering {
+			return;
+		}
+		self.render_state = RenderState::Invalidated;
+		if self.pending_notifications.insert(entity_id) {
+			self.pending_effects
+				.push_back(Effect::Notify { emitter: entity_id });
+		}
 	}
 
 	/// Event handlers propagate events by default. Call this method to stop dispatching to
@@ -172,9 +350,64 @@ impl App {
 			.flatten()
 	}
 
-	/// Releases the entities whose last handle was dropped.
+	/// Runs the effects that are pending and the ones they cause, oldest first, up to
+	/// [`EFFECTS_PER_TURN`] of them.
+	pub(crate) fn flush_effects(&mut self) {
+		for _ in 0..EFFECTS_PER_TURN {
+			self.release_dropped_entities();
+			let Some(effect) = self.pending_effects.pop_front() else {
+				return;
+			};
+			match effect {
+				Effect::Notify { emitter } => {
+					self.pending_notifications.remove(&emitter);
+					self.observers
+						.clone()
+						.retain(emitter, |handler| handler(self));
+				}
+				Effect::Emit {
+					emitter,
+					event_type,
+					event,
+				} => {
+					self.event_listeners
+						.clone()
+						.retain(emitter, |(stored_type, handler)| {
+							if *stored_type == event_type {
+								handler(event.as_ref(), self)
+							} else {
+								true
+							}
+						});
+				}
+				Effect::Defer { callback } => callback(self),
+			}
+		}
+		if self.has_pending_effects() {
+			log::warn!("a turn ran {EFFECTS_PER_TURN} effects and left the rest to the next turn");
+		}
+	}
+
+	pub(crate) fn has_pending_effects(&self) -> bool {
+		!self.pending_effects.is_empty()
+	}
+
+	/// Releases the entities whose last handle was dropped, and the entities those release in
+	/// turn. Each is passed to its release listeners before it is dropped.
 	pub(crate) fn release_dropped_entities(&mut self) {
-		self.entities.release_dropped();
+		loop {
+			let dropped = self.entities.take_dropped();
+			if dropped.is_empty() {
+				break;
+			}
+			for (entity_id, mut entity) in dropped {
+				drop(self.observers.remove(entity_id));
+				drop(self.event_listeners.remove(entity_id));
+				for release_callback in self.release_listeners.remove(entity_id) {
+					release_callback(entity.as_mut(), self);
+				}
+			}
+		}
 	}
 
 	/// Runs `f` with the window and what the host shows for it, or returns `None` if the app has
@@ -213,10 +446,6 @@ impl App {
 		let result = update(&mut entity, &mut Context::new_context(self, entity_id));
 		self.entities.end_lease(entity_id, entity);
 		result
-	}
-
-	fn invalidate_window(&mut self) {
-		self.window_invalidated = true;
 	}
 }
 

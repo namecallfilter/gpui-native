@@ -29,6 +29,10 @@ required-features = ["test-support"]
 name = "clicks"
 required-features = ["test-support"]
 
+[[test]]
+name = "effects"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 collections.workspace = true

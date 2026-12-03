@@ -4,6 +4,7 @@ use std::marker::PhantomData;
 use gpui_native_wire::{BatchWriter, Header};
 
 use crate::App;
+use crate::app::RenderState;
 use crate::click_targets::ClickTargets;
 use crate::native::Base;
 use crate::tree::Tree;
@@ -68,12 +69,13 @@ impl Presentation {
 	/// host from `base` to what was rendered. Returns `None` if the host already shows it.
 	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
 		let Self { window, tree } = self;
-		if base == Base::LastBatch && !cx.window_invalidated {
+		if base == Base::LastBatch && cx.render_state == RenderState::UpToDate {
 			return None;
 		}
 		let mut writer = BatchWriter::new(Vec::new(), header);
 		let mut shown = ClickTargets::default();
-		if cx.window_invalidated {
+		if cx.render_state == RenderState::Invalidated {
+			cx.render_state = RenderState::Rendering;
 			let render = window
 				.root
 				.as_ref()
@@ -81,8 +83,7 @@ impl Presentation {
 				.renderer();
 			let element = render(window, cx);
 			shown = tree.update(element, window, cx, &mut writer);
-			// As in GPUI, a `notify` made while the window was rendering is dropped.
-			cx.window_invalidated = false;
+			cx.render_state = RenderState::UpToDate;
 		}
 		if base == Base::Nothing {
 			// The ops so far change a tree this host does not have. The ops that build the tree
