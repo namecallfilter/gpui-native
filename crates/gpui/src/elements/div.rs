@@ -1,9 +1,14 @@
-// `Interactivity`, `InteractiveElement` and `Stateful` are adapted from gpui 0.2.2,
-// `src/elements/div.rs`. The rest is written for this engine.
+// `Interactivity`, `InteractiveElement`, `StatefulInteractiveElement` and `Stateful` are adapted from
+// gpui 0.2.2, `src/elements/div.rs`. The rest is written for this engine.
+
+use std::fmt::{self, Debug, Formatter};
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
-use crate::{AnyElement, Element, ElementId, IntoElement, ParentElement, StyleRefinement, Styled};
+use crate::{
+	AnyElement, App, ClickEvent, Element, ElementId, IntoElement, ParentElement, StyleRefinement,
+	Styled, Window,
+};
 
 /// Construct a new [`Div`] element.
 #[must_use]
@@ -25,10 +30,28 @@ pub struct Div {
 	children: Vec<AnyElement>,
 }
 
-/// The interactivity state of an element: what identifies it between renders.
+/// The interactivity state of an element: what identifies it between renders, and its event
+/// listeners.
 #[derive(Debug, Default)]
 pub struct Interactivity {
-	element_id: Option<ElementId>,
+	pub(crate) element_id: Option<ElementId>,
+	pub(crate) click_listeners: Vec<ClickListener>,
+}
+
+pub(crate) struct ClickListener(Box<ClickFn>);
+
+type ClickFn = dyn Fn(&ClickEvent, &mut Window, &mut App);
+
+impl ClickListener {
+	pub(crate) fn call(&self, event: &ClickEvent, window: &mut Window, cx: &mut App) {
+		(self.0)(event, window, cx);
+	}
+}
+
+impl Debug for ClickListener {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("ClickListener").finish_non_exhaustive()
+	}
 }
 
 /// A trait for elements that can be given an id.
@@ -40,6 +63,24 @@ pub trait InteractiveElement: Sized {
 	fn id(mut self, id: impl Into<ElementId>) -> Stateful<Self> {
 		self.interactivity().element_id = Some(id.into());
 		Stateful { element: self }
+	}
+}
+
+/// A trait for elements that want to use the standard GPUI interactivity features
+/// that require state.
+pub trait StatefulInteractiveElement: InteractiveElement {
+	/// Bind the given callback to click events of this element.
+	///
+	/// A click on an element inside this one runs that element's listeners first and then
+	/// these, unless one of them calls [`App::stop_propagation`].
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_click(mut self, listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+		let listener = ClickListener(Box::new(listener));
+		self.interactivity().click_listeners.push(listener);
+		self
 	}
 }
 
@@ -66,7 +107,7 @@ impl Sealed for Div {}
 impl Element for Div {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::Div {
-			id: self.interactivity.element_id,
+			interactivity: self.interactivity,
 			style: self.style,
 			children: self.children,
 		}))
@@ -97,6 +138,13 @@ impl<E: InteractiveElement> InteractiveElement for Stateful<E> {
 	fn interactivity(&mut self) -> &mut Interactivity {
 		self.element.interactivity()
 	}
+}
+
+impl<E> StatefulInteractiveElement for Stateful<E>
+where
+	E: Element,
+	Self: InteractiveElement,
+{
 }
 
 impl<E: ParentElement> ParentElement for Stateful<E> {

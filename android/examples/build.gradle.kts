@@ -6,16 +6,28 @@ plugins {
 }
 
 android {
-	namespace = "io.github.namecallfilter.gpui.hello"
+	namespace = "io.github.namecallfilter.gpui.examples"
 	compileSdk = 37
 
 	defaultConfig {
-		applicationId = "io.github.namecallfilter.gpui.hello"
 		minSdk = 26
 		targetSdk = 37
 		versionCode = 1
 		versionName = "0.0.0"
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+	}
+
+	// Each example is an app of its own, whose library is the Cargo package of the same name in
+	// `examples/`.
+	flavorDimensions += "example"
+	productFlavors {
+		for (example in listOf("hello", "counter", "queue")) {
+			create(example) {
+				applicationId = "io.github.namecallfilter.gpui.$example"
+				manifestPlaceholders["library"] = example
+				manifestPlaceholders["label"] = example.replaceFirstChar(Char::uppercase)
+			}
+		}
 	}
 
 	buildTypes {
@@ -32,8 +44,11 @@ dependencies {
 	androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
 
-/** Builds the app's Rust library for each ABI with `cargo ndk`, which finds the NDK itself. */
+/** Builds a package's Rust library for each ABI with `cargo ndk`, which finds the NDK itself. */
 abstract class CargoNdk : DefaultTask() {
+	@get:Input
+	abstract val cargoPackage: Property<String>
+
 	@get:Input
 	abstract val release: Property<Boolean>
 
@@ -53,7 +68,7 @@ abstract class CargoNdk : DefaultTask() {
 			workingDir = workspace.get().asFile
 			commandLine(
 				listOf("cargo", "ndk", "-t", "arm64-v8a", "-t", "x86_64", "-o", jniLibs.get().asFile.path) +
-					listOf("build", "-p", "hello") + profile,
+					listOf("build", "-p", cargoPackage.get()) + profile,
 			)
 		}
 	}
@@ -62,6 +77,7 @@ abstract class CargoNdk : DefaultTask() {
 androidComponents {
 	onVariants { variant ->
 		val cargo = tasks.register<CargoNdk>("cargo${variant.name.replaceFirstChar(Char::uppercase)}") {
+			cargoPackage = variant.flavorName
 			release = variant.buildType == "release"
 			workspace = rootDir.resolve("..")
 			// Cargo decides what is out of date.

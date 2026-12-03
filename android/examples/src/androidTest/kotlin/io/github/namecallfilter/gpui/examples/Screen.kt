@@ -1,0 +1,85 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+
+/** A text node's content and where it is on the screen. */
+internal data class Text(val text: String, val bounds: Rect)
+
+/** The texts on screen, top to bottom, once [ready] accepts them and each has been laid out. */
+internal fun texts(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> {
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (true) {
+		val texts = onActivity(scenario) { activity ->
+			val texts = ArrayList<Text>()
+			collect(activity.findViewById(android.R.id.content), texts)
+			texts
+		}
+		if (ready(texts) && texts.none { it.bounds.isEmpty }) return texts
+		check(SystemClock.uptimeMillis() < deadline) { "the app showed $texts" }
+		SystemClock.sleep(16)
+	}
+}
+
+private fun collect(view: View, texts: MutableList<Text>) {
+	if (view is ViewGroup) {
+		for (index in 0 until view.childCount) collect(view.getChildAt(index), texts)
+		return
+	}
+	val text = view.createAccessibilityNodeInfo().text ?: return
+	val bounds = Rect()
+	view.getGlobalVisibleRect(bounds)
+	texts.add(Text(text.toString(), bounds))
+}
+
+internal fun <T> onActivity(scenario: ActivityScenario<GpuiActivity>, read: (GpuiActivity) -> T): T {
+	var result: T? = null
+	scenario.onActivity { result = read(it) }
+	@Suppress("UNCHECKED_CAST")
+	return result as T
+}
+
+/** Touches the screen at the middle of [text] and lifts, as a finger does. */
+internal fun tap(text: Text) {
+	val down = SystemClock.uptimeMillis()
+	touch(text, MotionEvent.ACTION_DOWN, down)
+	touch(text, MotionEvent.ACTION_UP, down)
+}
+
+/** Sends one event of a touch that went down at [downTime] in the middle of [text]. */
+internal fun touch(text: Text, action: Int, downTime: Long) {
+	val event = motion(text, action, downTime)
+	InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+	event.recycle()
+}
+
+internal fun motion(text: Text, action: Int, downTime: Long): MotionEvent {
+	val x = text.bounds.exactCenterX()
+	val y = text.bounds.exactCenterY()
+	val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+	event.source = InputDevice.SOURCE_TOUCHSCREEN
+	return event
+}
+
+/**
+ * Clicks the element labelled [label] with no touch, as a keyboard or an accessibility service
+ * does. The click is made before this returns.
+ */
+internal fun click(activity: GpuiActivity, label: String) {
+	val text = checkNotNull(find(activity.findViewById(android.R.id.content), label)) { "nothing shows $label" }
+	(text.parent as View).performClick()
+}
+
+private fun find(view: View, text: String): View? {
+	if (view is ViewGroup) {
+		return (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), text) }
+	}
+	return view.takeIf { it.createAccessibilityNodeInfo().text?.toString() == text }
+}

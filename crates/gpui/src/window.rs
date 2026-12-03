@@ -4,7 +4,8 @@ use std::marker::PhantomData;
 use gpui_native_wire::{BatchWriter, Header};
 
 use crate::App;
-use crate::app::Base;
+use crate::click_targets::ClickTargets;
+use crate::native::Base;
 use crate::tree::Tree;
 use crate::view::AnyView;
 
@@ -20,23 +21,15 @@ pub struct WindowOptions {}
 #[derive(Debug)]
 pub struct Window {
 	root: Option<AnyView>,
-	dirty: bool,
 }
 
 impl Window {
 	pub(crate) fn new() -> Self {
-		Self {
-			root: None,
-			dirty: true,
-		}
+		Self { root: None }
 	}
 
 	pub(crate) fn set_root(&mut self, root: AnyView) {
 		self.root = Some(root);
-	}
-
-	pub(crate) fn invalidate(&mut self) {
-		self.dirty = true;
 	}
 }
 
@@ -46,8 +39,16 @@ impl Window {
 /// which are given the window.
 #[derive(Debug)]
 pub(crate) struct Presentation {
-	pub(crate) window: Window,
+	window: Window,
 	tree: Tree,
+}
+
+/// What takes a host to the window as it was last rendered.
+#[derive(Debug)]
+pub(crate) struct Rendered {
+	pub(crate) batch: Vec<u8>,
+	/// The click targets of what the host shows until it applies `batch`.
+	pub(crate) shown: ClickTargets,
 }
 
 impl Presentation {
@@ -58,31 +59,43 @@ impl Presentation {
 		}
 	}
 
+	/// The window, and the click targets of it as it was last rendered.
+	pub(crate) fn window_and_click_targets(&mut self) -> (&mut Window, &ClickTargets) {
+		(&mut self.window, self.tree.click_targets())
+	}
+
 	/// Renders the root view if the window was invalidated, and returns the batch that takes a
 	/// host from `base` to what was rendered. Returns `None` if the host already shows it.
-	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Vec<u8>> {
+	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
 		let Self { window, tree } = self;
-		if base == Base::LastBatch && !window.dirty {
+		if base == Base::LastBatch && !cx.window_invalidated {
 			return None;
 		}
 		let mut writer = BatchWriter::new(Vec::new(), header);
-		if window.dirty {
-			window.dirty = false;
+		let mut shown = ClickTargets::default();
+		if cx.window_invalidated {
 			let render = window
 				.root
 				.as_ref()
 				.expect("`open_window` sets the root view before the window can be drawn")
 				.renderer();
 			let element = render(window, cx);
-			tree.update(element, window, cx, &mut writer);
+			shown = tree.update(element, window, cx, &mut writer);
+			// As in GPUI, a `notify` made while the window was rendering is dropped.
+			cx.window_invalidated = false;
 		}
 		if base == Base::Nothing {
 			// The ops so far change a tree this host does not have. The ops that build the tree
-			// as it now is take their place.
+			// as it now is take their place, and this host has no view to click until it applies
+			// them.
 			writer = BatchWriter::new(writer.finish(), header);
 			tree.snapshot(&mut writer);
+			shown = ClickTargets::default();
 		}
-		(!writer.is_empty()).then(|| writer.finish())
+		(!writer.is_empty()).then(|| Rendered {
+			batch: writer.finish(),
+			shown,
+		})
 	}
 }
 

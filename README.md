@@ -7,19 +7,21 @@ Android creates, lays out and draws the views.
 This is early work and nothing here is usable yet. [COMPAT.md](COMPAT.md) lists what GPUI code can expect
 from it today.
 
-## Running the example
+## Running the examples
 
-`examples/hello` is one screen of text. Building it needs the Rust targets `aarch64-linux-android` and
-`x86_64-linux-android`, [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an
-NDK of r28 or later, which is the first to link libraries for devices with 16 KB pages.
+`examples/hello` is one screen of text, `examples/counter` is a count with the buttons that change it, and
+`examples/queue` is a list with the buttons that add to it and take from it.
+Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
+[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
+which is the first to link libraries for devices with 16 KB pages.
 
 ```sh
 cd android
-./gradlew :hello:installDebug                 # builds the Rust library, then the app, and installs it
-./gradlew :hello:connectedDebugAndroidTest    # runs the app's tests on the connected device
+./gradlew :examples:installCounterDebug     # builds the Rust library, then the app, and installs it
+./gradlew :examples:connectedAndroidTest    # runs every example's tests on the connected device
 ```
 
-`android/host` is the Kotlin half of the engine. An app is a Rust `cdylib` that names its entry point with
+`android/examples` builds each example as an app of its own. `android/host` is the Kotlin half of the engine. An app is a Rust `cdylib` that names its entry point with
 `gpui::native::android_entry!`, and an activity that extends or is `GpuiActivity`.
 
 ## License

@@ -1,0 +1,53 @@
+package io.github.namecallfilter.gpui.examples
+
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class CounterTest {
+	@Test
+	fun tappingAButtonChangesTheCount() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, addOne, reset) = startingFromZero(scenario)
+			tap(addOne)
+			showing(scenario, 1)
+			tap(addOne)
+			showing(scenario, 2)
+			tap(reset)
+			showing(scenario, 0)
+		}
+	}
+
+	@Test
+	fun tapsMadeFasterThanTheScreenIsUpdatedAreAllCounted() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, addOne) = startingFromZero(scenario)
+			repeat(25) { tap(addOne) }
+			showing(scenario, 25)
+		}
+	}
+
+	@Test
+	fun aNewActivityShowsTheCountAndItsButtonsWork() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			tap(startingFromZero(scenario)[1])
+			showing(scenario, 1)
+			scenario.recreate()
+			tap(showing(scenario, 1)[1])
+			showing(scenario, 2)
+		}
+	}
+
+	/** Resets the count, which the app keeps from one test's activity to the next. */
+	private fun startingFromZero(scenario: ActivityScenario<GpuiActivity>): List<Text> {
+		tap(texts(scenario) { it.size == 3 }[2])
+		return showing(scenario, 0)
+	}
+
+	/** The count, "Add one" and "Reset", once the count on screen is [count]. */
+	private fun showing(scenario: ActivityScenario<GpuiActivity>, count: Int): List<Text> =
+		texts(scenario) { it.map(Text::text) == listOf("Count: $count", "Add one", "Reset") }
+}

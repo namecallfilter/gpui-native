@@ -49,6 +49,27 @@ macro_rules! wire_enum {
 }
 pub(crate) use wire_enum;
 
+impl Value<'_> for bool {
+	fn write(&self, out: &mut Vec<u8>) {
+		out.push(u8::from(*self));
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		let offset = reader.position();
+		match reader.u8()? {
+			0 => Ok(false),
+			1 => Ok(true),
+			code => Err(DecodeError {
+				offset,
+				kind: DecodeErrorKind::UnknownCode {
+					type_name: "bool",
+					code: u16::from(code),
+				},
+			}),
+		}
+	}
+}
+
 impl Value<'_> for f32 {
 	fn write(&self, out: &mut Vec<u8>) {
 		out.extend_from_slice(&self.to_le_bytes());

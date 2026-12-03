@@ -2,7 +2,7 @@ use std::mem;
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use gpui_native_layout::LayoutTree;
-use gpui_native_wire::{AttachmentId, Batch, BatchSeq, Header};
+use gpui_native_wire::{AttachmentId, Batch, BatchSeq, Header, NodeId};
 
 use crate::App;
 use crate::native::{Engine, Host, HostEvent};
@@ -27,6 +27,8 @@ struct Attached {
 	tree: LayoutTree,
 	last_seq: Option<BatchSeq>,
 	outstanding: Option<BatchSeq>,
+	/// The last batch reported applied, or 0 if there is none.
+	applied: BatchSeq,
 }
 
 struct ChannelHost(Sender<Vec<u8>>);
@@ -83,6 +85,7 @@ impl TestApp {
 					tree: LayoutTree::new(1.),
 					last_seq: None,
 					outstanding: None,
+					applied: BatchSeq(0),
 				});
 			}
 			HostEvent::Detached { attachment } => {
@@ -92,14 +95,34 @@ impl TestApp {
 				if let Some(attached) = &mut self.attached
 					&& attached.id == attachment
 				{
-					attached
+					let reported = attached
 						.outstanding
 						.take_if(|outstanding| *outstanding == seq);
+					attached.applied = reported.unwrap_or(attached.applied);
 				}
 			}
+			HostEvent::Click { .. } => {}
 		}
 		self.engine.handle(event);
 		self.receive();
+	}
+
+	/// Clicks the view of `node` as the host has it, which is as the last batch reported applied
+	/// left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no click listener in that batch.
+	pub fn click(&mut self, node: NodeId) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a click is on a view of the host that is attached");
+		self.send(HostEvent::Click {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+		});
 	}
 
 	/// Stops the host reporting batches applied. From here on the test reports them itself, with

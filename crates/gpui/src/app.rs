@@ -1,7 +1,6 @@
-// `AppContext` and the signature of `App::open_window` are adapted from gpui 0.2.2, `src/gpui.rs`
-// and `src/app.rs`. The rest is written for this engine.
+// `AppContext`, `App::stop_propagation`, `App::propagate` and the signature of `App::open_window`
+// are adapted from gpui 0.2.2, `src/gpui.rs` and `src/app.rs`. The rest is written for this engine.
 
-mod attachment;
 mod context;
 mod entity_map;
 
@@ -9,15 +8,15 @@ use std::fmt::{self, Debug, Formatter};
 use std::mem;
 
 use anyhow::bail;
-use attachment::Attachment;
-pub(crate) use attachment::Base;
 pub use context::Context;
 use entity_map::EntityMap;
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
+use gpui_native_wire::{Header, NodeId};
 
-use crate::native::{Host, HostEvent};
-use crate::window::Presentation;
-use crate::{Render, Window, WindowHandle, WindowOptions};
+use crate::click_targets::ClickTargets;
+use crate::native::Base;
+use crate::window::{Presentation, Rendered};
+use crate::{ClickEvent, Render, Window, WindowHandle, WindowOptions};
 
 /// The context trait, allows the different contexts in GPUI to be used
 /// interchangeably for certain operations.
@@ -62,26 +61,29 @@ pub trait AppContext {
 pub struct App {
 	entities: EntityMap,
 	window: WindowSlot,
-	host: Box<dyn Host>,
-	/// The host that is shown the window, if one is attached.
-	attachment: Option<Attachment>,
+	/// Whether the window has to be rendered again. It is here and not in the window so that a
+	/// `notify` reaches it while the window is with an event listener.
+	pub(crate) window_invalidated: bool,
+	/// Whether the event being dispatched goes on to the listeners of the next element out.
+	propagate_event: bool,
 }
 
 enum WindowSlot {
 	/// `open_window` has not been called.
 	Closed,
 	Open(Box<Presentation>),
-	/// The window is with the code that is building its root view or rendering it.
+	/// The window is with the code that is building its root view, rendering it or handling one
+	/// of its events.
 	Leased,
 }
 
 impl App {
-	pub(crate) fn new_app(host: Box<dyn Host>) -> Self {
+	pub(crate) fn new_app() -> Self {
 		Self {
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
-			host,
-			attachment: None,
+			window_invalidated: false,
+			propagate_event: true,
 		}
 	}
 
@@ -115,63 +117,83 @@ impl App {
 		self.entities.assert_valid_context(&root_view);
 		window.set_root(root_view.into());
 		self.window = WindowSlot::Open(Box::new(Presentation::new(window)));
+		self.window_invalidated = true;
 		Ok(WindowHandle::new())
 	}
 
-	/// Starts a turn with what the host reported. An event from a host that is no longer the one
-	/// attached is dropped.
-	pub(crate) fn handle_host_event(&mut self, event: HostEvent) {
-		match event {
-			HostEvent::Attached { attachment } => {
-				self.attachment = Some(Attachment::new(attachment));
-			}
-			HostEvent::Detached { attachment } => {
-				self.attachment
-					.take_if(|current| current.id() == attachment);
-			}
-			HostEvent::Applied { attachment, seq } => {
-				if let Some(current) = &mut self.attachment
-					&& current.id() == attachment
-				{
-					current.applied(seq);
-				}
-			}
-		}
+	/// Event handlers propagate events by default. Call this method to stop dispatching to
+	/// event handlers higher in the tree. This is the opposite of [`Self::propagate`].
+	///
+	/// The other listeners of the element whose listener calls this still run.
+	pub fn stop_propagation(&mut self) {
+		self.propagate_event = false;
 	}
 
-	/// Ends a turn: sends the host what the turn changed, and releases the entities whose last
-	/// handle was dropped.
-	pub(crate) fn finish_turn(&mut self) {
-		self.commit();
+	/// Lets the event being dispatched go on to event handlers higher in the tree, which is the
+	/// default. This is the opposite of [`Self::stop_propagation`], and cancels a call to it made
+	/// for the same event.
+	pub fn propagate(&mut self) {
+		self.propagate_event = true;
+	}
+
+	/// Runs the listeners a click on `node` reaches: the node's own, then those of each element
+	/// around it that has any, from the nearest out, until one of them stops the click's
+	/// propagation.
+	///
+	/// `shown` is the click targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no click listener there, which is a bug in the host: it reports
+	/// clicks only on the nodes it was told are clickable.
+	pub(crate) fn click(&mut self, node: NodeId, shown: Option<&ClickTargets>) {
+		let event = ClickEvent::default();
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_click_targets();
+			for listeners in shown.unwrap_or(rendered).path(node) {
+				for listener in listeners {
+					listener.call(&event, window, cx);
+				}
+				if !cx.propagate_event {
+					break;
+				}
+			}
+		})
+		.expect("a host has views to click only once the app has opened its window");
+	}
+
+	/// Renders the window if anything invalidated it, and returns the batch that takes a host
+	/// from `base` to what was rendered. Returns `None` if the host already shows it, or the app
+	/// has not opened its window.
+	pub(crate) fn render(&mut self, header: Header, base: Base) -> Option<Rendered> {
+		self.with_presentation(|presentation, cx| presentation.batch(cx, header, base))
+			.flatten()
+	}
+
+	/// Releases the entities whose last handle was dropped.
+	pub(crate) fn release_dropped_entities(&mut self) {
 		self.entities.release_dropped();
 	}
 
-	/// Renders the window if anything invalidated it and sends the host the batch of what
-	/// changed.
-	///
-	/// With no host attached, or while the host has a batch it has not applied, this does nothing
-	/// and the window stays invalidated, so the changes of every turn until then go out as one
-	/// batch.
-	fn commit(&mut self) {
-		let Some((header, base)) = self.attachment.as_ref().and_then(Attachment::next_batch) else {
-			return;
-		};
-		// `render` needs `&mut Window` and `&mut App` at once, so the window leaves the app while
-		// it draws. Meanwhile the slot is `Leased`: `open_window` returns its error, and `notify`
-		// finds no window to invalidate.
+	/// Runs `f` with the window and what the host shows for it, or returns `None` if the app has
+	/// not opened its window.
+	fn with_presentation<R>(
+		&mut self, f: impl FnOnce(&mut Presentation, &mut App) -> R,
+	) -> Option<R> {
+		// `f` needs `&mut Window` and `&mut App` at once, so the window leaves the app while `f`
+		// runs. Meanwhile the slot is `Leased`, and `open_window` returns its error.
 		match mem::replace(&mut self.window, WindowSlot::Leased) {
 			WindowSlot::Open(mut presentation) => {
-				let batch = presentation.batch(self, header, base);
+				let result = f(&mut presentation, self);
 				self.window = WindowSlot::Open(presentation);
-				if let Some(batch) = batch {
-					self.host.submit(batch);
-					self.attachment
-						.as_mut()
-						.expect("only a host event changes the attachment, and none ran since")
-						.sent();
-				}
+				Some(result)
 			}
-			slot @ (WindowSlot::Closed | WindowSlot::Leased) => self.window = slot,
+			slot @ (WindowSlot::Closed | WindowSlot::Leased) => {
+				self.window = slot;
+				None
+			}
 		}
 	}
 
@@ -194,9 +216,7 @@ impl App {
 	}
 
 	fn invalidate_window(&mut self) {
-		if let WindowSlot::Open(presentation) = &mut self.window {
-			presentation.window.invalidate();
-		}
+		self.window_invalidated = true;
 	}
 }
 

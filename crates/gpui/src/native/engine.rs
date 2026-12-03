@@ -1,19 +1,26 @@
+use std::fmt::{self, Debug, Formatter};
+
 use crate::App;
+use crate::native::attachment::Attachment;
 use crate::native::{Host, HostEvent};
 
 /// An [`App`] and its [`Host`], driven one turn at a time.
 ///
 /// App code only ever sees the [`App`] inside a turn, so the end of a turn is the one place where
 /// what it changed is rendered and sent.
-#[derive(Debug)]
 pub(crate) struct Engine {
 	app: App,
+	host: Box<dyn Host>,
+	/// The host that is shown the window, if one is attached.
+	attachment: Option<Attachment>,
 }
 
 impl Engine {
 	pub(crate) fn new(host: Box<dyn Host>) -> Self {
 		Self {
-			app: App::new_app(host),
+			app: App::new_app(),
+			host,
+			attachment: None,
 		}
 	}
 
@@ -22,12 +29,66 @@ impl Engine {
 	/// it.
 	pub(crate) fn turn<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
 		let result = f(&mut self.app);
-		self.app.finish_turn();
+		self.finish_turn();
 		result
 	}
 
-	/// Runs the turn that `event` starts.
+	/// Runs the turn that `event` starts. An event from a host that is no longer the one attached
+	/// is dropped.
 	pub(crate) fn handle(&mut self, event: HostEvent) {
-		self.turn(|cx| cx.handle_host_event(event));
+		match event {
+			HostEvent::Attached { attachment } => {
+				self.attachment = Some(Attachment::new(attachment));
+			}
+			HostEvent::Detached { attachment } => {
+				self.attachment
+					.take_if(|current| current.id() == attachment);
+			}
+			HostEvent::Applied { attachment, seq } => {
+				if let Some(current) = &mut self.attachment
+					&& current.id() == attachment
+				{
+					current.applied(seq);
+				}
+			}
+			HostEvent::Click {
+				attachment,
+				seq,
+				node,
+			} => {
+				if let Some(current) = &self.attachment
+					&& current.id() == attachment
+				{
+					self.app.click(node, current.shown(seq));
+				}
+			}
+		}
+		self.finish_turn();
+	}
+
+	/// Renders the window if anything invalidated it, sends the host the batch of what changed,
+	/// and releases the entities whose last handle the turn dropped.
+	///
+	/// With no host attached, or while the host has a batch it has not applied, nothing is
+	/// rendered and the window stays invalidated, so the changes of every turn until then go out
+	/// as one batch.
+	fn finish_turn(&mut self) {
+		if let Some(attachment) = &mut self.attachment
+			&& let Some((header, base)) = attachment.next_batch()
+			&& let Some(rendered) = self.app.render(header, base)
+		{
+			self.host.submit(rendered.batch);
+			attachment.sent(rendered.shown);
+		}
+		self.app.release_dropped_entities();
+	}
+}
+
+impl Debug for Engine {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("Engine")
+			.field("app", &self.app)
+			.field("attachment", &self.attachment)
+			.finish_non_exhaustive()
 	}
 }

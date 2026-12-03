@@ -94,6 +94,8 @@ props! {
 	TextColor = 12 => Rgba = Rgba(0x0000_00ff),
 	/// In sp, so the host applies the system font scale.
 	TextSize = 13 => f32 = 16.,
+	/// Whether the host reports clicks on the node.
+	Clickable = 14 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

@@ -1,12 +1,10 @@
-package io.github.namecallfilter.gpui.hello
+package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
-import android.os.SystemClock
 import android.view.View
-import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -85,38 +83,6 @@ class HelloTest {
 		}
 	}
 
-	private data class Text(val text: String, val bounds: Rect)
-
-	/** The texts on screen, top to bottom, once the app has shown its two. */
-	private fun shown(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (true) {
-			val texts = onActivity(scenario) { activity ->
-				val texts = ArrayList<Text>()
-				collect(activity.findViewById(android.R.id.content), texts)
-				texts
-			}
-			if (texts.size == 2 && texts.none { it.bounds.isEmpty }) return texts
-			check(SystemClock.uptimeMillis() < deadline) { "the app showed $texts" }
-			SystemClock.sleep(16)
-		}
-	}
-
-	private fun collect(view: View, texts: MutableList<Text>) {
-		if (view is ViewGroup) {
-			for (index in 0 until view.childCount) collect(view.getChildAt(index), texts)
-			return
-		}
-		val text = view.createAccessibilityNodeInfo().text ?: return
-		val bounds = Rect()
-		view.getGlobalVisibleRect(bounds)
-		texts.add(Text(text.toString(), bounds))
-	}
-
-	private fun <T> onActivity(scenario: ActivityScenario<GpuiActivity>, read: (GpuiActivity) -> T): T {
-		var result: T? = null
-		scenario.onActivity { result = read(it) }
-		@Suppress("UNCHECKED_CAST")
-		return result as T
-	}
+	/** The app's two texts, top to bottom. */
+	private fun shown(scenario: ActivityScenario<GpuiActivity>): List<Text> = texts(scenario) { it.size == 2 }
 }

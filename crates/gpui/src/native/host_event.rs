@@ -1,4 +1,4 @@
-use gpui_native_wire::{AttachmentId, BatchSeq};
+use gpui_native_wire::{AttachmentId, BatchSeq, NodeId};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
@@ -16,5 +16,12 @@ pub enum HostEvent {
 	Applied {
 		attachment: AttachmentId,
 		seq: BatchSeq,
+	},
+	/// The view of `node` was clicked when `seq` was the last batch the host had applied, or 0 if
+	/// it had applied none. Only a node whose `Clickable` prop is set is clicked.
+	Click {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
 	},
 }

@@ -20,6 +20,7 @@ const REM_SIZE: Pixels = px(16.);
 pub(crate) struct NodeProps {
 	style: StyleProps,
 	text: TextProps,
+	clickable: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,11 +45,13 @@ struct TextProps {
 }
 
 impl NodeProps {
-	/// These props with the ones a container's `style` decides replaced.
-	pub(crate) fn with_style(&self, style: &Style) -> Self {
+	/// These props with the ones a container decides replaced: those of its `style`, and
+	/// whether it has click listeners.
+	pub(crate) fn with_container(&self, style: &Style, clickable: bool) -> Self {
 		Self {
 			style: StyleProps::lower(style),
 			text: self.text.clone(),
+			clickable,
 		}
 	}
 
@@ -57,6 +60,7 @@ impl NodeProps {
 		Self {
 			style: self.style,
 			text: TextProps::lower(text, style),
+			clickable: self.clickable,
 		}
 	}
 
@@ -77,8 +81,12 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 13] {
-		let Self { style, text } = self;
+	fn props(&self) -> [Prop<'_>; 14] {
+		let Self {
+			style,
+			text,
+			clickable,
+		} = self;
 		[
 			Prop::Display(style.display),
 			Prop::FlexDirection(style.flex_direction),
@@ -93,6 +101,7 @@ impl NodeProps {
 			Prop::Text(&text.text),
 			Prop::TextColor(text.color),
 			Prop::TextSize(text.size),
+			Prop::Clickable(*clickable),
 		]
 	}
 }
@@ -103,6 +112,7 @@ impl Default for NodeProps {
 		Self {
 			style: StyleProps::lower(&Style::default()),
 			text: TextProps::lower(SharedString::default(), &TextStyle::default()),
+			clickable: false,
 		}
 	}
 }

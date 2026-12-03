@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.view.Choreographer
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import java.nio.ByteBuffer
@@ -18,6 +19,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The id of this view's attachment to the app, while it is the app's host. */
 	private var attachment: Int? = null
 
+	/** The number of the last batch applied, or 0 before the attachment's first. */
+	private var applied = 0
+
+	/** How many touches have ended whose clicks the views may still have to report. */
+	private var settlingTouches = 0
+
+	/** The batch that came due while a touch was settling. */
+	private var held: ByteArray? = null
+
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
 	private var root: Int? = null
@@ -31,6 +41,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		super.onAttachedToWindow()
 		Bridge.host?.detach()
 		Bridge.host = this
+		applied = 0
 		attachment = Bridge.nativeAttach(resources.displayMetrics.density)
 	}
 
@@ -52,7 +63,29 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
 	internal fun submit(batch: ByteArray) {
-		Choreographer.getInstance().postFrameCallback { apply(batch) }
+		Choreographer.getInstance().postFrameCallback {
+			if (settlingTouches == 0) apply(batch) else held = batch
+		}
+	}
+
+	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+		val handled = super.dispatchTouchEvent(event)
+		val action = event.actionMasked
+		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+			// A view posts the click that a touch ends in, and a frame can run before what is
+			// posted. The click is on the views as they are now, so a batch that comes due before
+			// the click is reported waits for it.
+			settlingTouches++
+			post {
+				settlingTouches--
+				val batch = held
+				if (settlingTouches == 0 && batch != null) {
+					held = null
+					apply(batch)
+				}
+			}
+		}
+		return handled
 	}
 
 	private fun apply(batch: ByteArray) {
@@ -72,12 +105,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					(nodes[node] as? ViewGroup)?.removeAllViews()
 					nodes[node] = null
 				}
-				Wire.OpCode.SET_PROPS -> setProps(nodes[node]!!, buffer)
-				Wire.OpCode.SET_CHILDREN -> {
-					val container = nodes[node] as ViewGroup
-					container.removeAllViews()
-					repeat(buffer.getInt()) { container.addView(nodes[buffer.getInt()]) }
-				}
+				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
+				Wire.OpCode.SET_CHILDREN -> setChildren(nodes[node] as ViewGroup, buffer)
 				Wire.OpCode.SET_ROOT -> {
 					removeAllViews()
 					addView(nodes[node])
@@ -89,7 +118,26 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		if (frames.size < 4 * nodes.size) frames = FloatArray(8 * nodes.size)
 		requestLayout()
+		applied = seq
 		Bridge.nativeApplied(seq)
+	}
+
+	/**
+	 * Makes the children of [container] the nodes listed next in [buffer]. A child that stays
+	 * where it is among those kept is not detached, which would cancel a touch on it.
+	 */
+	private fun setChildren(container: ViewGroup, buffer: ByteBuffer) {
+		val count = buffer.getInt()
+		for (index in 0 until count) {
+			val child = nodes[buffer.getInt()]!!
+			if (child.parent == null) {
+				container.addView(child, index)
+			} else {
+				// The child is further on. Those before it have left or come back later.
+				while (container.getChildAt(index) !== child) container.removeViewAt(index)
+			}
+		}
+		container.removeViews(count, container.childCount - count)
 	}
 
 	private fun create(node: Int, kind: Int) {
@@ -98,13 +146,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.TEXT -> TextNodeView(context)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
-		props.view = view
-		props.resetAll()
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
+		props.node = node
+		props.resetAll()
 	}
 
-	private fun setProps(view: View, buffer: ByteBuffer) {
-		props.view = view
+	private fun setProps(node: Int, buffer: ByteBuffer) {
+		props.node = node
 		while (true) {
 			val entry = buffer.getShort().toInt() and 0xFFFF
 			when {
@@ -150,9 +198,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			MeasureSpec.getSize(measureSpec).toFloat()
 		}
 
-	/** Gives each prop to [view], apart from those only the layout uses. */
-	private class Props : Wire.PropReader() {
-		lateinit var view: View
+	/** Gives each prop to the view of [node], apart from those only the layout uses. */
+	private inner class Props : Wire.PropReader() {
+		var node = 0
+		private val view: View get() = nodes[node]!!
 
 		override fun display(value: Int) {
 			view.visibility = if (value == Wire.Display.NONE) GONE else VISIBLE
@@ -188,6 +237,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun textSize(value: Float) {
 			(view as? TextNodeView)?.size(value)
+		}
+
+		override fun clickable(value: Boolean) {
+			if (value) {
+				val node = node
+				view.setOnClickListener { Bridge.nativeClick(applied, node) }
+			} else if (view.isClickable) {
+				view.setOnClickListener(null)
+				view.isClickable = false
+			}
 		}
 
 		private fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)

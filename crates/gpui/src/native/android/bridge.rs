@@ -131,6 +131,21 @@ pub fn native_applied<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, 
 	});
 }
 
+/// Tells the app that the view of `node` was clicked when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_click<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::Click {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+		});
+	});
+}
+
 /// Lays the tree out in `width` by `height` pixels, either of which is NaN for an unbounded axis,
 /// and writes each node's x, y, width and height to `frames` at four times the node's id.
 ///

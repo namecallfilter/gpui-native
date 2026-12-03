@@ -16,6 +16,7 @@
 //!             | (id | 0x8000):u16         resets the prop to its default
 //! SetChildren = count:u32 child:u32*
 //! string      = len:u32 utf8:u8*
+//! bool        = 0:u8 | 1:u8
 //! ```
 //!
 //! `Delete`, `SetRoot` and `Focus` have no body. Each prop has one value type, so a value carries
