@@ -23,6 +23,10 @@ macro_rules! props {
 			#[cfg(test)]
 			pub(crate) const VARIANTS: &[(&str, u16)] = &[$((stringify!($name), $code),)+];
 
+			/// The name of each prop's value type, in the order of [`ALL`](Self::ALL).
+			#[cfg(test)]
+			pub(crate) const VALUE_TYPES: &[&str] = &[$(stringify!($value),)+];
+
 			/// The value the prop has on a new node, and again after it is reset.
 			#[must_use]
 			pub fn default_value(self) -> Prop<'static> {

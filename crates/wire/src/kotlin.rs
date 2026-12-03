@@ -9,7 +9,7 @@ use std::fmt::Write;
 use std::{env, fs};
 
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
-use crate::prop::{self, PropId};
+use crate::prop::{self, PropChange, PropId};
 use crate::value::{Display, FlexDirection, LengthTag};
 
 const PATH: &str = concat!(
@@ -26,10 +26,87 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("FlexDirection", FlexDirection::VARIANTS),
 ];
 
+/// How a value of one wire type crosses into Kotlin.
+#[derive(Clone, Copy)]
+enum Shape {
+	/// A one-byte code, passed as an `Int`.
+	Code,
+	Float,
+	/// A `LengthTag` and a number, which is 0 for an automatic length.
+	Length,
+	/// The color's `0xRRGGBBAA` bits, passed as an `Int`.
+	Rgba,
+	Text,
+}
+
+impl Shape {
+	fn of(value_type: &str) -> Self {
+		match value_type {
+			"Display" | "FlexDirection" => Self::Code,
+			"f32" => Self::Float,
+			"Length" | "DefiniteLength" => Self::Length,
+			"Rgba" => Self::Rgba,
+			"&'text str" => Self::Text,
+			other => panic!("teach `Shape` how Kotlin takes a `{other}`"),
+		}
+	}
+
+	fn parameters(self) -> &'static str {
+		match self {
+			Self::Code => "value: Int",
+			Self::Float => "value: Float",
+			Self::Length => "tag: Int, value: Float",
+			Self::Rgba => "rgba: Int",
+			Self::Text => "value: String",
+		}
+	}
+
+	/// The Kotlin statement that reads a value from `buffer` and passes it to `method`.
+	fn read(self, method: &str) -> String {
+		match self {
+			Self::Code => format!("{method}(buffer.get().toInt())"),
+			Self::Float => format!("{method}(buffer.getFloat())"),
+			Self::Length => format!("readLength(buffer) {{ tag, value -> {method}(tag, value) }}"),
+			Self::Rgba => format!("{method}(buffer.getInt())"),
+			Self::Text => format!("{method}(readString(buffer))"),
+		}
+	}
+
+	/// The Kotlin arguments for the value encoded in `bytes`.
+	fn arguments(self, bytes: &[u8]) -> String {
+		let float = |bytes: &[u8]| {
+			let bytes = bytes.try_into().expect("a float is four bytes");
+			format!("{:?}f", f32::from_le_bytes(bytes))
+		};
+		match self {
+			Self::Code => bytes[0].to_string(),
+			Self::Float => float(bytes),
+			Self::Length => match bytes {
+				[tag] => format!("{tag}, 0f"),
+				[tag, number @ ..] => format!("{tag}, {}", float(number)),
+				[] => panic!("a length starts with its tag"),
+			},
+			Self::Rgba => {
+				let bits = u32::from_le_bytes(bytes.try_into().expect("a color is four bytes"));
+				bits.cast_signed().to_string()
+			}
+			Self::Text => {
+				let text = str::from_utf8(&bytes[4..]).expect("the encoder writes UTF-8");
+				assert!(
+					!text.contains(['$', '\\', '"']),
+					"escape the default text for Kotlin"
+				);
+				format!("\"{text}\"")
+			}
+		}
+	}
+}
+
 fn generate() -> String {
 	let mut kotlin = format!(
 		"// Generated from the tables in crates/wire. Do not edit: see crates/wire/src/kotlin.rs.\n\
 		 package io.github.namecallfilter.gpui\n\n\
+		 import java.nio.ByteBuffer\n\n\
 		 internal object Wire {{\n\
 		 \tconst val VERSION = {WIRE_VERSION}\n\
 		 \tconst val PROP_END = {}\n\
@@ -46,8 +123,86 @@ fn generate() -> String {
 		}
 		kotlin.push_str("\t}\n");
 	}
+	kotlin.push_str(&prop_reader());
 	kotlin.push_str("}\n");
 	kotlin
+}
+
+/// The Kotlin class a host extends to be given each prop's value with its own type. A prop the
+/// host does not handle is then a compile error there.
+fn prop_reader() -> String {
+	let mut methods = String::new();
+	let mut reads = String::new();
+	let mut resets = String::new();
+	let mut reset_all = String::new();
+	for ((id, (variant, _)), value_type) in PropId::ALL
+		.iter()
+		.zip(PropId::VARIANTS)
+		.zip(PropId::VALUE_TYPES)
+	{
+		let shape = Shape::of(value_type);
+		let method = lower_camel_case(variant);
+		let constant = screaming_snake_case(variant);
+		let mut default = Vec::new();
+		PropChange::Set(id.default_value()).write(&mut default);
+		let default = shape.arguments(&default[2..]);
+
+		writeln!(methods, "\t\tabstract fun {method}({})", shape.parameters())
+			.expect("writing to a String cannot fail");
+		writeln!(
+			reads,
+			"\t\t\t\tPropId.{constant} -> {}",
+			shape.read(&method)
+		)
+		.expect("writing to a String cannot fail");
+		writeln!(resets, "\t\t\t\tPropId.{constant} -> {method}({default})")
+			.expect("writing to a String cannot fail");
+		writeln!(reset_all, "\t\t\t{method}({default})").expect("writing to a String cannot fail");
+	}
+	format!(
+		"\n\t/**\n\
+		 \t * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 \
+		 for an\n\
+		 \t * automatic one. A color is its `0xRRGGBBAA` bits.\n\
+		 \t */\n\
+		 \tabstract class PropReader {{\n\
+		 {methods}\n\
+		 \t\t/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it \
+		 on. */\n\
+		 \t\tfun read(id: Int, buffer: ByteBuffer) {{\n\
+		 \t\t\twhen (id) {{\n\
+		 {reads}\
+		 \t\t\t\telse -> throw IllegalArgumentException(\"unknown prop $id\")\n\
+		 \t\t\t}}\n\
+		 \t\t}}\n\n\
+		 \t\t/** Passes on the default of prop [id]. */\n\
+		 \t\tfun reset(id: Int) {{\n\
+		 \t\t\twhen (id) {{\n\
+		 {resets}\
+		 \t\t\t\telse -> throw IllegalArgumentException(\"unknown prop $id\")\n\
+		 \t\t\t}}\n\
+		 \t\t}}\n\n\
+		 \t\t/** Passes on the default of every prop, which is what a new node has. */\n\
+		 \t\tfun resetAll() {{\n\
+		 {reset_all}\
+		 \t\t}}\n\
+		 \t}}\n\n\
+		 \tfun readString(buffer: ByteBuffer): String {{\n\
+		 \t\tval bytes = ByteArray(buffer.getInt())\n\
+		 \t\tbuffer.get(bytes)\n\
+		 \t\treturn String(bytes, Charsets.UTF_8)\n\
+		 \t}}\n\n\
+		 \tprivate inline fun readLength(buffer: ByteBuffer, take: (Int, Float) -> Unit) {{\n\
+		 \t\tval tag = buffer.get().toInt()\n\
+		 \t\ttake(tag, if (tag == LengthTag.AUTO) 0f else buffer.getFloat())\n\
+		 \t}}\n"
+	)
+}
+
+fn lower_camel_case(camel_case: &str) -> String {
+	let mut name = camel_case.to_owned();
+	name[..1].make_ascii_lowercase();
+	name
 }
 
 fn screaming_snake_case(camel_case: &str) -> String {

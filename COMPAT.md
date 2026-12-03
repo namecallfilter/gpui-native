@@ -53,7 +53,9 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** `Application::new` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the
-  host is gone. `Application`'s other methods are absent.
+  host is gone. `Application`'s other methods are absent. On Android the app has no `main`: the function it
+  gives to `gpui::native::android_entry!` is run on the app thread, and makes the `Application` there. The
+  engine sends the `log` crate's records to logcat, and a panic on any thread is logged and aborts the process.
 - **When rendering happens:** only while a host is attached and has applied the last batch it was sent.
   Changes made in between are rendered once, as the window is when the host is ready. A host that attaches
   later is sent the whole window.

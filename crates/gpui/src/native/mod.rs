@@ -1,5 +1,8 @@
 //! What this engine has that GPUI does not: the boundary to the host that owns the native views.
 
+#[cfg(target_os = "android")]
+mod android;
+mod android_entry;
 pub(crate) mod connection;
 mod engine;
 mod host;
@@ -14,3 +17,6 @@ pub use host::Host;
 pub use host_event::HostEvent;
 #[cfg(feature = "test-support")]
 pub use test_app::TestApp;
+
+#[doc(inline)]
+pub use crate::__android_entry as android_entry;

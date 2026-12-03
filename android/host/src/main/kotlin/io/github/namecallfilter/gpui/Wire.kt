@@ -1,6 +1,8 @@
 // Generated from the tables in crates/wire. Do not edit: see crates/wire/src/kotlin.rs.
 package io.github.namecallfilter.gpui
 
+import java.nio.ByteBuffer
+
 internal object Wire {
 	const val VERSION = 1
 	const val PROP_END = 0
@@ -53,5 +55,93 @@ internal object Wire {
 		const val COLUMN = 1
 		const val ROW_REVERSE = 2
 		const val COLUMN_REVERSE = 3
+	}
+
+	/**
+	 * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 for an
+	 * automatic one. A color is its `0xRRGGBBAA` bits.
+	 */
+	abstract class PropReader {
+		abstract fun display(value: Int)
+		abstract fun flexDirection(value: Int)
+		abstract fun flexGrow(value: Float)
+		abstract fun width(tag: Int, value: Float)
+		abstract fun height(tag: Int, value: Float)
+		abstract fun paddingTop(tag: Int, value: Float)
+		abstract fun paddingRight(tag: Int, value: Float)
+		abstract fun paddingBottom(tag: Int, value: Float)
+		abstract fun paddingLeft(tag: Int, value: Float)
+		abstract fun background(rgba: Int)
+		abstract fun text(value: String)
+		abstract fun textColor(rgba: Int)
+		abstract fun textSize(value: Float)
+
+		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
+		fun read(id: Int, buffer: ByteBuffer) {
+			when (id) {
+				PropId.DISPLAY -> display(buffer.get().toInt())
+				PropId.FLEX_DIRECTION -> flexDirection(buffer.get().toInt())
+				PropId.FLEX_GROW -> flexGrow(buffer.getFloat())
+				PropId.WIDTH -> readLength(buffer) { tag, value -> width(tag, value) }
+				PropId.HEIGHT -> readLength(buffer) { tag, value -> height(tag, value) }
+				PropId.PADDING_TOP -> readLength(buffer) { tag, value -> paddingTop(tag, value) }
+				PropId.PADDING_RIGHT -> readLength(buffer) { tag, value -> paddingRight(tag, value) }
+				PropId.PADDING_BOTTOM -> readLength(buffer) { tag, value -> paddingBottom(tag, value) }
+				PropId.PADDING_LEFT -> readLength(buffer) { tag, value -> paddingLeft(tag, value) }
+				PropId.BACKGROUND -> background(buffer.getInt())
+				PropId.TEXT -> text(readString(buffer))
+				PropId.TEXT_COLOR -> textColor(buffer.getInt())
+				PropId.TEXT_SIZE -> textSize(buffer.getFloat())
+				else -> throw IllegalArgumentException("unknown prop $id")
+			}
+		}
+
+		/** Passes on the default of prop [id]. */
+		fun reset(id: Int) {
+			when (id) {
+				PropId.DISPLAY -> display(0)
+				PropId.FLEX_DIRECTION -> flexDirection(0)
+				PropId.FLEX_GROW -> flexGrow(0.0f)
+				PropId.WIDTH -> width(0, 0f)
+				PropId.HEIGHT -> height(0, 0f)
+				PropId.PADDING_TOP -> paddingTop(1, 0.0f)
+				PropId.PADDING_RIGHT -> paddingRight(1, 0.0f)
+				PropId.PADDING_BOTTOM -> paddingBottom(1, 0.0f)
+				PropId.PADDING_LEFT -> paddingLeft(1, 0.0f)
+				PropId.BACKGROUND -> background(0)
+				PropId.TEXT -> text("")
+				PropId.TEXT_COLOR -> textColor(255)
+				PropId.TEXT_SIZE -> textSize(16.0f)
+				else -> throw IllegalArgumentException("unknown prop $id")
+			}
+		}
+
+		/** Passes on the default of every prop, which is what a new node has. */
+		fun resetAll() {
+			display(0)
+			flexDirection(0)
+			flexGrow(0.0f)
+			width(0, 0f)
+			height(0, 0f)
+			paddingTop(1, 0.0f)
+			paddingRight(1, 0.0f)
+			paddingBottom(1, 0.0f)
+			paddingLeft(1, 0.0f)
+			background(0)
+			text("")
+			textColor(255)
+			textSize(16.0f)
+		}
+	}
+
+	fun readString(buffer: ByteBuffer): String {
+		val bytes = ByteArray(buffer.getInt())
+		buffer.get(bytes)
+		return String(bytes, Charsets.UTF_8)
+	}
+
+	private inline fun readLength(buffer: ByteBuffer, take: (Int, Float) -> Unit) {
+		val tag = buffer.get().toInt()
+		take(tag, if (tag == LengthTag.AUTO) 0f else buffer.getFloat())
 	}
 }

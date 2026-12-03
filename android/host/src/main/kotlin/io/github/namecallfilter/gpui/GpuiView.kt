@@ -1,0 +1,212 @@
+package io.github.namecallfilter.gpui
+
+import android.content.Context
+import android.view.Choreographer
+import android.view.View
+import android.view.ViewGroup
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * Shows the app of the library given to [load], with an Android view for every node the app
+ * renders.
+ *
+ * The app has one host at a time. A view takes it when it is attached to a window, from the view
+ * that had it, and gives it up when it is detached.
+ */
+class GpuiView(context: Context) : ViewGroup(context) {
+	/** The id of this view's attachment to the app, while it is the app's host. */
+	private var attachment: Int? = null
+
+	/** Each node's view, indexed by node id. */
+	private val nodes = ArrayList<View?>()
+	private var root: Int? = null
+
+	/** Each node's x, y, width and height in pixels, at four times the node's id. */
+	private var frames = FloatArray(0)
+
+	private val props = Props()
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		Bridge.host?.detach()
+		Bridge.host = this
+		attachment = Bridge.nativeAttach(resources.displayMetrics.density)
+	}
+
+	override fun onDetachedFromWindow() {
+		detach()
+		super.onDetachedFromWindow()
+	}
+
+	/** Drops every node's view. The app builds them again for its next host. */
+	internal fun detach() {
+		if (attachment == null) return
+		attachment = null
+		Bridge.host = null
+		Bridge.nativeDetach()
+		removeAllViews()
+		nodes.clear()
+		root = null
+	}
+
+	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
+	internal fun submit(batch: ByteArray) {
+		Choreographer.getInstance().postFrameCallback { apply(batch) }
+	}
+
+	private fun apply(batch: ByteArray) {
+		val buffer = ByteBuffer.wrap(batch).order(ByteOrder.LITTLE_ENDIAN)
+		buffer.position(Int.SIZE_BYTES) // The wire version, which `load` checked.
+		if (buffer.getInt() != attachment) return
+		val seq = buffer.getInt()
+
+		// After this the ops need no checking.
+		Bridge.nativeApply(batch)
+		while (buffer.hasRemaining()) {
+			val op = buffer.get().toInt()
+			val node = buffer.getInt()
+			when (op) {
+				Wire.OpCode.CREATE -> create(node, buffer.get().toInt())
+				Wire.OpCode.DELETE -> {
+					(nodes[node] as? ViewGroup)?.removeAllViews()
+					nodes[node] = null
+				}
+				Wire.OpCode.SET_PROPS -> setProps(nodes[node]!!, buffer)
+				Wire.OpCode.SET_CHILDREN -> {
+					val container = nodes[node] as ViewGroup
+					container.removeAllViews()
+					repeat(buffer.getInt()) { container.addView(nodes[buffer.getInt()]) }
+				}
+				Wire.OpCode.SET_ROOT -> {
+					removeAllViews()
+					addView(nodes[node])
+					root = node
+				}
+				Wire.OpCode.FOCUS -> nodes[node]!!.requestFocus()
+				else -> throw IllegalArgumentException("unknown op $op")
+			}
+		}
+		if (frames.size < 4 * nodes.size) frames = FloatArray(8 * nodes.size)
+		requestLayout()
+		Bridge.nativeApplied(seq)
+	}
+
+	private fun create(node: Int, kind: Int) {
+		val view = when (kind) {
+			Wire.NodeKind.CONTAINER -> ContainerView(context)
+			Wire.NodeKind.TEXT -> TextNodeView(context)
+			else -> throw IllegalArgumentException("unknown node kind $kind")
+		}
+		props.view = view
+		props.resetAll()
+		if (node == nodes.size) nodes.add(view) else nodes[node] = view
+	}
+
+	private fun setProps(view: View, buffer: ByteBuffer) {
+		props.view = view
+		while (true) {
+			val entry = buffer.getShort().toInt() and 0xFFFF
+			when {
+				entry == Wire.PROP_END -> return
+				entry and Wire.PROP_RESET != 0 -> props.reset(entry xor Wire.PROP_RESET)
+				else -> props.read(entry, buffer)
+			}
+		}
+	}
+
+	/** Called by [Bridge.nativeLayout] for each text node it has to measure. */
+	@Suppress("unused")
+	private fun measureText(node: Int, maxWidth: Float): Long = (nodes[node] as TextNodeView).measure(maxWidth)
+
+	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+		var width = 0f
+		var height = 0f
+		val root = root
+		if (root != null) {
+			Bridge.nativeLayout(available(widthMeasureSpec), available(heightMeasureSpec), this, frames)
+			width = frames[4 * root + 2]
+			height = frames[4 * root + 3]
+		}
+		setMeasuredDimension(
+			resolveSize(width.toInt(), widthMeasureSpec),
+			resolveSize(height.toInt(), heightMeasureSpec),
+		)
+	}
+
+	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+		for (node in nodes.indices) {
+			val view = nodes[node] ?: continue
+			val x = frames[4 * node].toInt()
+			val y = frames[4 * node + 1].toInt()
+			view.layout(x, y, x + frames[4 * node + 2].toInt(), y + frames[4 * node + 3].toInt())
+		}
+	}
+
+	private fun available(measureSpec: Int): Float =
+		if (MeasureSpec.getMode(measureSpec) == MeasureSpec.UNSPECIFIED) {
+			Float.NaN
+		} else {
+			MeasureSpec.getSize(measureSpec).toFloat()
+		}
+
+	/** Gives each prop to [view], apart from those only the layout uses. */
+	private class Props : Wire.PropReader() {
+		lateinit var view: View
+
+		override fun display(value: Int) {
+			view.visibility = if (value == Wire.Display.NONE) GONE else VISIBLE
+		}
+
+		override fun flexDirection(value: Int) = Unit
+
+		override fun flexGrow(value: Float) = Unit
+
+		override fun width(tag: Int, value: Float) = Unit
+
+		override fun height(tag: Int, value: Float) = Unit
+
+		override fun paddingTop(tag: Int, value: Float) = Unit
+
+		override fun paddingRight(tag: Int, value: Float) = Unit
+
+		override fun paddingBottom(tag: Int, value: Float) = Unit
+
+		override fun paddingLeft(tag: Int, value: Float) = Unit
+
+		override fun background(rgba: Int) {
+			if (rgba and 0xFF == 0) view.background = null else view.setBackgroundColor(argb(rgba))
+		}
+
+		override fun text(value: String) {
+			(view as? TextNodeView)?.text(value)
+		}
+
+		override fun textColor(rgba: Int) {
+			(view as? TextNodeView)?.color(argb(rgba))
+		}
+
+		override fun textSize(value: Float) {
+			(view as? TextNodeView)?.size(value)
+		}
+
+		private fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)
+	}
+
+	companion object {
+		/**
+		 * Loads the app's library, `lib<name>.so`. The app starts when the first view is attached to
+		 * a window. [GpuiActivity] calls this; an app that puts a [GpuiView] in its own activity
+		 * calls it before the view is shown.
+		 */
+		@JvmStatic
+		fun load(name: String) {
+			System.loadLibrary(name)
+			val version = Bridge.nativeWireVersion()
+			check(version == Wire.VERSION) {
+				"lib$name.so speaks version $version of the wire format and this host speaks version " +
+					"${Wire.VERSION}: build both from the same release of gpui-native"
+			}
+		}
+	}
+}

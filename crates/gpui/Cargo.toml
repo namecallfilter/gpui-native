@@ -35,5 +35,10 @@ serde.workspace = true
 serde_json.workspace = true
 slotmap.workspace = true
 
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger.workspace = true
+gpui-native-layout.workspace = true
+jni.workspace = true
+
 [lints]
 workspace = true
