@@ -50,6 +50,7 @@
 
 mod batch;
 mod batch_writer;
+mod decode_error;
 mod prop;
 mod reader;
 mod value;
@@ -58,6 +59,6 @@ pub use batch::{
 	AttachmentId, Batch, BatchSeq, Children, Header, NodeId, NodeKind, Op, Ops, WIRE_VERSION,
 };
 pub use batch_writer::BatchWriter;
+pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use prop::{Prop, PropChange, PropId, Props};
-pub use reader::{DecodeError, DecodeErrorKind};
 pub use value::{Display, FlexDirection, Length, Rgba};

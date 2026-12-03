@@ -1,9 +1,12 @@
-use crate::reader::{DecodeError, DecodeErrorKind, Reader};
+use std::fmt::{self, Debug, Formatter};
+
+use crate::decode_error::{DecodeError, DecodeErrorKind};
+use crate::reader::Reader;
 
 /// A type with one fixed encoding, so a value on the wire needs no type tag.
-pub(crate) trait Value<'a>: Sized {
+pub(crate) trait Value<'text>: Sized {
 	fn write(&self, out: &mut Vec<u8>);
-	fn read(reader: &mut Reader<'a>) -> Result<Self, DecodeError>;
+	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError>;
 }
 
 /// Defines an enum sent as its one-byte code.
@@ -23,13 +26,13 @@ macro_rules! wire_enum {
 
 			fn read(
 				reader: &mut $crate::reader::Reader<'_>,
-			) -> Result<Self, $crate::reader::DecodeError> {
+			) -> Result<Self, $crate::decode_error::DecodeError> {
 				let offset = reader.position();
 				match reader.u8()? {
 					$($code => Ok(Self::$variant),)+
-					code => Err($crate::reader::DecodeError {
+					code => Err($crate::decode_error::DecodeError {
 						offset,
-						kind: $crate::reader::DecodeErrorKind::UnknownCode {
+						kind: $crate::decode_error::DecodeErrorKind::UnknownCode {
 							type_name: stringify!($name),
 							code: u16::from(code),
 						},
@@ -51,24 +54,27 @@ impl Value<'_> for f32 {
 	}
 }
 
-impl<'a> Value<'a> for &'a str {
-	/// # Panics
-	///
-	/// Panics if the string is 4 GiB or longer.
+impl<'text> Value<'text> for &'text str {
 	fn write(&self, out: &mut Vec<u8>) {
 		let len = u32::try_from(self.len()).expect("a string on the wire is shorter than 4 GiB");
 		out.extend_from_slice(&len.to_le_bytes());
 		out.extend_from_slice(self.as_bytes());
 	}
 
-	fn read(reader: &mut Reader<'a>) -> Result<Self, DecodeError> {
+	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
 		reader.str()
 	}
 }
 
 /// A color as `0xRRGGBBAA`, with straight (not premultiplied) alpha.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Rgba(pub u32);
+
+impl Debug for Rgba {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		write!(f, "Rgba({:#010x})", self.0)
+	}
+}
 
 impl Value<'_> for Rgba {
 	fn write(&self, out: &mut Vec<u8>) {
@@ -123,9 +129,12 @@ impl Value<'_> for Length {
 }
 
 wire_enum! {
+	/// How a node lays out its children.
 	pub enum Display {
+		/// Children stack down the block axis, each as wide as the node, as in CSS.
 		Block = 0,
 		Flex = 1,
+		/// The node and its subtree take no space and are not shown.
 		None = 2,
 	}
 }

@@ -73,8 +73,9 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 fn first_render_has_the_pinned_bytes() {
 	assert_eq!(WIRE_VERSION, 1, "these bytes are version 1");
 	let bytes = hello();
-	assert_eq!(bytes[..12], HEADER_BYTES);
-	assert_eq!(&bytes[12..], HELLO_OPS);
+	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
+	assert_eq!(header, HEADER_BYTES);
+	assert_eq!(ops, HELLO_OPS);
 }
 
 #[test]
@@ -85,7 +86,7 @@ fn first_render_decodes_to_the_ops_that_were_written() {
 		"Create { node: NodeId(0), kind: Container }",
 		"Create { node: NodeId(1), kind: Text }",
 		"SetProps { node: NodeId(0), props: [Set(Display(Flex)), Set(Width(Fraction(1.0))), Set(Height(Auto)), \
-		 Set(PaddingTop(Dp(8.0))), Set(Background(Rgba(287454207)))] }",
+		 Set(PaddingTop(Dp(8.0))), Set(Background(Rgba(0x112233ff)))] }",
 		"SetProps { node: NodeId(1), props: [Set(Text(\"hi\")), Set(TextSize(16.0))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"SetRoot { node: NodeId(0) }",
@@ -101,7 +102,7 @@ fn a_reset_is_the_prop_id_with_the_high_bit_and_no_value() {
 	]);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
-	assert_eq!(bytes[12..], [
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
 		10, 0x80,
 		3, 0, 0x00, 0x00, 0x80, 0x3f,
@@ -113,11 +114,20 @@ fn a_reset_is_the_prop_id_with_the_high_bit_and_no_value() {
 }
 
 #[test]
+fn delete_is_its_code_and_the_node() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.delete(NodeId(0x0a0b_0c0d));
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [2, 0x0d, 0x0c, 0x0b, 0x0a]);
+	assert_eq!(debug_ops(&bytes), ["Delete { node: NodeId(168496141) }"]);
+}
+
+#[test]
 fn a_batch_can_hold_only_a_command() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.focus(NodeId(9));
 	let bytes = writer.finish();
-	assert_eq!(bytes[12..], [6, 9, 0, 0, 0]);
+	assert_eq!(bytes[HEADER_BYTES.len()..], [6, 9, 0, 0, 0]);
 	assert_eq!(debug_ops(&bytes), ["Focus { node: NodeId(9) }"]);
 }
 
@@ -143,7 +153,7 @@ fn a_batch_cut_short_is_rejected_unless_the_cut_is_between_ops() {
 		96,
 		"`op_ends` lists the end of every op in the hello batch"
 	);
-	for len in 0..bytes.len() {
+	for len in 0..=bytes.len() {
 		let result = Batch::parse(&bytes[..len]).map(|batch| batch.ops().count());
 		if let Some(ops) = op_ends.iter().position(|&end| end == len) {
 			assert_eq!(
@@ -158,6 +168,21 @@ fn a_batch_cut_short_is_rejected_unless_the_cut_is_between_ops() {
 			assert_eq!(kind, DecodeErrorKind::Truncated, "cut at byte {len}");
 		}
 	}
+}
+
+#[test]
+fn a_cut_is_reported_at_the_read_that_ran_out() {
+	let bytes = hello();
+	let truncated_at = |offset| DecodeError {
+		offset,
+		kind: DecodeErrorKind::Truncated,
+	};
+	// The first op's node id starts at byte 13.
+	assert_eq!(Batch::parse(&bytes[..14]), Err(truncated_at(13)));
+	// The first prop id of the first `SetProps` starts at byte 29.
+	assert_eq!(Batch::parse(&bytes[..30]), Err(truncated_at(29)));
+	// The text's two bytes start at byte 68.
+	assert_eq!(Batch::parse(&bytes[..69]), Err(truncated_at(68)));
 }
 
 fn parse_error(header: [u8; 12], ops: &[u8]) -> DecodeError {
@@ -210,8 +235,10 @@ fn text_that_is_not_utf8_is_rejected() {
 
 #[test]
 fn a_child_count_larger_than_the_batch_is_rejected() {
-	let error = parse_error(HEADER_BYTES, &[
-		4, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 1, 0, 0, 0,
-	]);
-	assert_eq!(error.kind, DecodeErrorKind::Truncated);
+	// 0x4000_0001 children: the byte length wraps to 4 in 32 bits, which is what follows.
+	let error = parse_error(HEADER_BYTES, &[4, 0, 0, 0, 0, 1, 0, 0, 0x40, 1, 0, 0, 0]);
+	assert_eq!(error, DecodeError {
+		offset: 21,
+		kind: DecodeErrorKind::Truncated,
+	});
 }

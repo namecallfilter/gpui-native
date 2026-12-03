@@ -1,6 +1,7 @@
 use std::fmt::{self, Debug, Formatter};
 
-use crate::reader::{DecodeError, DecodeErrorKind, Reader};
+use crate::decode_error::{DecodeError, DecodeErrorKind};
+use crate::reader::Reader;
 use crate::value::{Display, FlexDirection, Length, Rgba, Value};
 
 /// Declares every prop once: its name, its id on the wire and the type of its value.
@@ -16,6 +17,10 @@ macro_rules! props {
 		$(const _: () = assert!($code != END && $code & RESET == 0, "id is reserved");)+
 
 		impl PropId {
+			fn code(self) -> u16 {
+				self as u16
+			}
+
 			fn from_code(code: u16) -> Option<Self> {
 				match code {
 					$($code => Some(Self::$name),)+
@@ -26,11 +31,11 @@ macro_rules! props {
 
 		/// A prop together with its value.
 		#[derive(Debug, Clone, Copy, PartialEq)]
-		pub enum Prop<'a> {
+		pub enum Prop<'text> {
 			$($(#[$meta])* $name($value),)+
 		}
 
-		impl<'a> Prop<'a> {
+		impl<'text> Prop<'text> {
 			#[must_use]
 			pub fn id(&self) -> PropId {
 				match self {
@@ -44,7 +49,7 @@ macro_rules! props {
 				}
 			}
 
-			fn read_value(id: PropId, reader: &mut Reader<'a>) -> Result<Self, DecodeError> {
+			fn read_value(id: PropId, reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
 				match id {
 					$(PropId::$name => Value::read(reader).map(Self::$name),)+
 				}
@@ -67,7 +72,7 @@ props! {
 	PaddingLeft = 9 => Length,
 	Background = 10 => Rgba,
 	/// The content of a text node.
-	Text = 11 => &'a str,
+	Text = 11 => &'text str,
 	TextColor = 12 => Rgba,
 	/// In sp, so the host applies the system font scale.
 	TextSize = 13 => f32,
@@ -78,25 +83,25 @@ const RESET: u16 = 0x8000;
 
 /// One entry of a [`SetProps`](crate::Op::SetProps) op.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum PropChange<'a> {
-	Set(Prop<'a>),
+pub enum PropChange<'text> {
+	Set(Prop<'text>),
 	/// Returns the prop to its default.
 	Reset(PropId),
 }
 
-impl<'a> PropChange<'a> {
+impl<'text> PropChange<'text> {
 	pub(crate) fn write(&self, out: &mut Vec<u8>) {
 		match self {
 			Self::Set(prop) => {
-				out.extend_from_slice(&(prop.id() as u16).to_le_bytes());
+				out.extend_from_slice(&prop.id().code().to_le_bytes());
 				prop.write_value(out);
 			}
-			Self::Reset(id) => out.extend_from_slice(&(*id as u16 | RESET).to_le_bytes()),
+			Self::Reset(id) => out.extend_from_slice(&(id.code() | RESET).to_le_bytes()),
 		}
 	}
 
 	/// Reads the next entry of a prop list, or `None` at its end.
-	fn read(reader: &mut Reader<'a>) -> Result<Option<Self>, DecodeError> {
+	fn read(reader: &mut Reader<'text>) -> Result<Option<Self>, DecodeError> {
 		let offset = reader.position();
 		let code = reader.u16()?;
 		if code == END {
@@ -122,14 +127,15 @@ pub(crate) fn write_end(out: &mut Vec<u8>) {
 }
 
 /// The entries of a [`SetProps`](crate::Op::SetProps) op, in the order they were written.
+#[must_use]
 #[derive(Clone)]
-pub struct Props<'a> {
-	entries: Reader<'a>,
+pub struct Props<'batch> {
+	entries: Reader<'batch>,
 }
 
-impl<'a> Props<'a> {
+impl<'batch> Props<'batch> {
 	/// Takes a whole prop list off `reader`, checking every entry.
-	pub(crate) fn read(reader: &mut Reader<'a>) -> Result<Self, DecodeError> {
+	pub(crate) fn read(reader: &mut Reader<'batch>) -> Result<Self, DecodeError> {
 		let start = reader.position();
 		while PropChange::read(reader)?.is_some() {}
 		let (entries, _end) = reader
@@ -142,8 +148,8 @@ impl<'a> Props<'a> {
 	}
 }
 
-impl<'a> Iterator for Props<'a> {
-	type Item = PropChange<'a>;
+impl<'batch> Iterator for Props<'batch> {
+	type Item = PropChange<'batch>;
 
 	fn next(&mut self) -> Option<Self::Item> {
 		if self.entries.is_at_end() {

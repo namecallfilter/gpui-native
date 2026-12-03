@@ -1,8 +1,9 @@
 use std::fmt::{self, Debug, Formatter};
 
+use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::prop::Props;
-use crate::reader::{DecodeError, DecodeErrorKind, Reader};
-use crate::value::{Value, wire_enum};
+use crate::reader::Reader;
+use crate::value::wire_enum;
 
 /// Version of the batch format. A host and a library built with different versions cannot talk.
 pub const WIRE_VERSION: u32 = 1;
@@ -20,6 +21,7 @@ pub struct AttachmentId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct BatchSeq(pub u32);
 
+/// What every batch starts with, after the wire version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Header {
 	pub attachment: AttachmentId,
@@ -27,6 +29,7 @@ pub struct Header {
 }
 
 wire_enum! {
+	/// What a node is on the host. It is fixed when the node is created.
 	pub enum NodeKind {
 		Container = 0,
 		Text = 1,
@@ -46,7 +49,7 @@ wire_enum! {
 
 /// One instruction to the host.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Op<'a> {
+pub enum Op<'batch> {
 	Create {
 		node: NodeId,
 		kind: NodeKind,
@@ -56,12 +59,12 @@ pub enum Op<'a> {
 	},
 	SetProps {
 		node: NodeId,
-		props: Props<'a>,
+		props: Props<'batch>,
 	},
 	/// Replaces the node's whole child list.
 	SetChildren {
 		node: NodeId,
-		children: Children<'a>,
+		children: Children<'batch>,
 	},
 	/// Makes the node the root of the window.
 	SetRoot {
@@ -73,8 +76,10 @@ pub enum Op<'a> {
 	},
 }
 
-impl<'a> Op<'a> {
-	fn read(reader: &mut Reader<'a>) -> Result<Self, DecodeError> {
+impl<'batch> Op<'batch> {
+	fn read(reader: &mut Reader<'batch>) -> Result<Self, DecodeError> {
+		use crate::value::Value;
+
 		let code = OpCode::read(reader)?;
 		let node = NodeId(reader.u32()?);
 		Ok(match code {
@@ -98,20 +103,18 @@ impl<'a> Op<'a> {
 }
 
 /// The children given by a [`SetChildren`](Op::SetChildren) op, first child first.
+#[must_use]
 #[derive(Clone, PartialEq)]
-pub struct Children<'a> {
-	ids: &'a [u8],
+pub struct Children<'batch> {
+	ids: &'batch [u8],
 }
 
-impl<'a> Children<'a> {
-	fn read(reader: &mut Reader<'a>) -> Result<Self, DecodeError> {
+impl<'batch> Children<'batch> {
+	fn read(reader: &mut Reader<'batch>) -> Result<Self, DecodeError> {
 		let count = reader.u32()?;
-		// A list too long to index is longer than any batch.
-		let len = usize::try_from(count)
-			.ok()
-			.and_then(|count| count.checked_mul(size_of::<u32>()))
-			.unwrap_or(usize::MAX);
-		reader.take(len).map(|ids| Self { ids })
+		reader
+			.take_items(count, u32::BITS / 8)
+			.map(|ids| Self { ids })
 	}
 }
 
@@ -133,19 +136,19 @@ impl Debug for Children<'_> {
 
 /// A batch that has been checked from end to end, so reading its ops cannot fail part way.
 #[derive(Clone, PartialEq)]
-pub struct Batch<'a> {
+pub struct Batch<'batch> {
 	header: Header,
-	ops: &'a [u8],
+	ops: &'batch [u8],
 }
 
-impl<'a> Batch<'a> {
+impl<'batch> Batch<'batch> {
 	/// Checks that `bytes` is a well-formed batch.
 	///
 	/// # Errors
 	///
 	/// Fails if the batch has another [`WIRE_VERSION`], ends early, or holds a code or string this
 	/// version does not define.
-	pub fn parse(bytes: &'a [u8]) -> Result<Self, DecodeError> {
+	pub fn parse(bytes: &'batch [u8]) -> Result<Self, DecodeError> {
 		let mut reader = Reader::new(bytes);
 		let version = reader.u32()?;
 		if version != WIRE_VERSION {
@@ -170,8 +173,7 @@ impl<'a> Batch<'a> {
 		self.header
 	}
 
-	#[must_use]
-	pub fn ops(&self) -> Ops<'a> {
+	pub fn ops(&self) -> Ops<'batch> {
 		Ops {
 			reader: Reader::new(self.ops),
 		}
@@ -188,13 +190,14 @@ impl Debug for Batch<'_> {
 }
 
 /// The ops of a [`Batch`], in the order they must be applied.
+#[must_use]
 #[derive(Clone)]
-pub struct Ops<'a> {
-	reader: Reader<'a>,
+pub struct Ops<'batch> {
+	reader: Reader<'batch>,
 }
 
-impl<'a> Iterator for Ops<'a> {
-	type Item = Op<'a>;
+impl<'batch> Iterator for Ops<'batch> {
+	type Item = Op<'batch>;
 
 	fn next(&mut self) -> Option<Self::Item> {
 		if self.reader.is_at_end() {

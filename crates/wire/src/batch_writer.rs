@@ -28,8 +28,11 @@ impl BatchWriter {
 		self.op(OpCode::Delete, node);
 	}
 
-	pub fn set_props<'a>(
-		&mut self, node: NodeId, changes: impl IntoIterator<Item = PropChange<'a>>,
+	/// # Panics
+	///
+	/// Panics if a string value is 4 GiB or longer.
+	pub fn set_props<'text>(
+		&mut self, node: NodeId, changes: impl IntoIterator<Item = PropChange<'text>>,
 	) {
 		self.op(OpCode::SetProps, node);
 		for change in changes {
