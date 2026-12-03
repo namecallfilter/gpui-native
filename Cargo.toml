@@ -8,12 +8,14 @@ license = "Apache-2.0"
 repository = "https://github.com/namecallfilter/gpui-native"
 
 [workspace.dependencies]
+android_logger = { version = "0.15.1", default-features = false }
 anyhow = "1.0.105"
 collections = { package = "gpui_collections", version = "0.2.2" }
 derive_more = "2.1.1"
 gpui-native-layout = { path = "crates/layout", version = "0.0.0" }
 gpui-native-wire = { path = "crates/wire", version = "0.0.0" }
 gpui_macros = { package = "gpui-macros", version = "0.2.2" }
+jni = "0.22.4"
 log = "0.4.35"
 parking_lot = "0.13.0"
 refineable = { package = "gpui_refineable", version = "0.2.2" }

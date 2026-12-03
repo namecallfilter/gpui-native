@@ -1,7 +1,17 @@
 //! The smallest gpui-native app: one screen of text.
 
 use gpui::prelude::*;
-use gpui::{App, Result, SharedString, Window, WindowHandle, WindowOptions, div, rgb, white};
+use gpui::{
+	App, Application, Result, SharedString, Window, WindowHandle, WindowOptions, div, rgb, white,
+};
+
+fn main() {
+	Application::new().run(|cx| {
+		open("Android".into(), cx).expect("the app has no window yet");
+	});
+}
+
+gpui::native::android_entry!(main);
 
 /// The app's one screen.
 #[derive(Debug)]
@@ -21,7 +31,7 @@ impl Render for Hello {
 			.child(Greeting {
 				name: self.name.clone(),
 			})
-			.child("Every node on this screen is an Android view.")
+			.child("Every node on this screen is an Android view, placed by a layout that runs on the main thread.")
 	}
 }
 

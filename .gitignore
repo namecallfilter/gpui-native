@@ -1,2 +1,5 @@
 SPEC.md
 target/
+.gradle/
+build/
+local.properties

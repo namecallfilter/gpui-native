@@ -1,0 +1,196 @@
+use std::cell::RefCell;
+use std::sync::mpsc::Sender;
+
+use gpui_native_layout::{Constraint, LayoutTree, Size};
+use gpui_native_wire::{AttachmentId, Batch, BatchSeq, NodeId, WIRE_VERSION};
+use jni::errors::{Result, ThrowRuntimeExAndDefault};
+use jni::objects::{JByteArray, JClass, JFloatArray, JObject};
+use jni::sys::{jfloat, jint};
+use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
+
+use crate::native::HostEvent;
+use crate::native::android::app_thread;
+
+thread_local! {
+	// Android calls every native here on the main thread.
+	static MAIN_THREAD: RefCell<MainThread> = const {
+		RefCell::new(MainThread {
+			events: None,
+			attachments: 0,
+			attached: None,
+		})
+	};
+}
+
+struct MainThread {
+	/// The app thread's queue, once the first attachment has started the thread.
+	events: Option<Sender<HostEvent>>,
+	/// How many attachments there have been. The last one's id is this number.
+	attachments: u32,
+	attached: Option<Attached>,
+}
+
+impl MainThread {
+	fn attached(&mut self) -> &mut Attached {
+		self.attached
+			.as_mut()
+			.expect("the host calls this only while it is attached")
+	}
+
+	fn send(&self, event: HostEvent) {
+		self.events
+			.as_ref()
+			.expect("the first attachment started the app thread")
+			.send(event)
+			.expect("the app thread runs for the life of the process");
+	}
+}
+
+/// The host that is attached now.
+struct Attached {
+	id: AttachmentId,
+	tree: LayoutTree,
+	/// Four numbers a node, indexed by node id. Reused by every layout.
+	frames: Vec<f32>,
+}
+
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_wire_version<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>) -> jint {
+	WIRE_VERSION.cast_signed()
+}
+
+/// Returns the id of the new attachment, whose screen has `density` pixels to the dp.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_attach<'local>(
+	mut env: EnvUnowned<'local>, class: JClass<'local>, density: jfloat,
+) -> jint {
+	env.with_env_no_catch(|env| -> Result<jint> {
+		MAIN_THREAD.with_borrow_mut(|main| {
+			if main.events.is_none() {
+				let bridge = env.new_global_ref(&class)?;
+				main.events = Some(app_thread::start(env.get_java_vm()?, bridge));
+			}
+			main.attachments = main
+				.attachments
+				.checked_add(1)
+				.expect("fewer than 2^32 activities attach in the life of a process");
+			let id = AttachmentId(main.attachments);
+			main.attached = Some(Attached {
+				id,
+				tree: LayoutTree::new(density),
+				frames: Vec::new(),
+			});
+			main.send(HostEvent::Attached { attachment: id });
+			Ok(id.0.cast_signed())
+		})
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_detach<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.attached = None;
+		main.send(HostEvent::Detached { attachment });
+	});
+}
+
+/// Checks `batch`, which is written for the current attachment, and takes its layout props. The
+/// host then gives the same ops to its views.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_apply<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, batch: JByteArray<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let bytes = env.convert_byte_array(&batch)?;
+		let batch = Batch::parse(&bytes).expect("the engine writes batches that decode");
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attached = main.attached();
+			assert_eq!(
+				batch.header().attachment,
+				attached.id,
+				"the host drops a batch written for an earlier attachment"
+			);
+			attached
+				.tree
+				.apply(&batch)
+				.expect("the engine writes batches that leave one well-formed tree");
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_applied<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		let seq = BatchSeq(seq.cast_unsigned());
+		main.send(HostEvent::Applied { attachment, seq });
+	});
+}
+
+/// Lays the tree out in `width` by `height` pixels, either of which is NaN for an unbounded axis,
+/// and writes each node's x, y, width and height to `frames` at four times the node's id.
+///
+/// Text is measured by `host.measureText(node, maxWidth)`, which packs the width and the height
+/// it returns as two floats in a long.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_layout<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
+	host: JObject<'local>, frames: JFloatArray<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let Attached {
+				tree,
+				frames: buffer,
+				..
+			} = main.attached();
+			let bound = |length: f32| (!length.is_nan()).then_some(length);
+			let available = Size {
+				width: bound(width),
+				height: bound(height),
+			};
+			tree.compute(available, |node, constraints| {
+				measure_text(env, &host, node, constraints.width)
+					.expect("`GpuiView.measureText` does not throw")
+			});
+
+			buffer.clear();
+			for (node, frame) in tree.frames() {
+				let index = usize::try_from(node.0).expect("a `u32` fits in a `usize` here");
+				buffer.resize(4 * index, 0.);
+				buffer.extend([frame.x, frame.y, frame.width, frame.height]);
+			}
+			frames.set_region(env, 0, buffer)
+		})
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+fn measure_text(
+	env: &mut Env<'_>, host: &JObject<'_>, node: NodeId, width: Constraint,
+) -> Result<Size<f32>> {
+	let max_width = match width {
+		Constraint::AtMost(width) => width,
+		// As in GPUI, text is broken to fit a width and never to be as narrow as it can.
+		Constraint::MinContent | Constraint::MaxContent => f32::INFINITY,
+	};
+	let packed = env
+		.call_method(host, jni_str!("measureText"), jni_sig!("(IF)J"), &[
+			JValue::Int(node.0.cast_signed()),
+			JValue::Float(max_width),
+		])
+		.and_then(JValueOwned::j)?
+		.cast_unsigned();
+	let float = |bits: u64| {
+		let bits = u32::try_from(bits & 0xffff_ffff).expect("masked to 32 bits");
+		f32::from_bits(bits)
+	};
+	Ok(Size {
+		width: float(packed >> 32),
+		height: float(packed),
+	})
+}

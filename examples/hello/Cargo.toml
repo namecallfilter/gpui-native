@@ -6,6 +6,9 @@ publish = false
 edition.workspace = true
 license.workspace = true
 
+[lib]
+crate-type = ["cdylib", "rlib"]
+
 [dependencies]
 gpui = { package = "gpui-native", path = "../../crates/gpui" }
 
