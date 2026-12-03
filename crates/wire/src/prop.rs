@@ -17,6 +17,9 @@ macro_rules! props {
 		$(const _: () = assert!($code != END && $code & RESET == 0, "id is reserved");)+
 
 		impl PropId {
+			#[cfg(test)]
+			pub(crate) const VARIANTS: &[(&str, u16)] = &[$((stringify!($name), $code),)+];
+
 			fn code(self) -> u16 {
 				self as u16
 			}
@@ -78,8 +81,8 @@ props! {
 	TextSize = 13 => f32,
 }
 
-const END: u16 = 0;
-const RESET: u16 = 0x8000;
+pub(crate) const END: u16 = 0;
+pub(crate) const RESET: u16 = 0x8000;
 
 /// One entry of a [`SetProps`](crate::Op::SetProps) op.
 #[derive(Debug, Clone, Copy, PartialEq)]

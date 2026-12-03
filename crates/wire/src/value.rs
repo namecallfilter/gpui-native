@@ -1,6 +1,6 @@
 use std::fmt::{self, Debug, Formatter};
 
-use crate::decode_error::{DecodeError, DecodeErrorKind};
+use crate::decode_error::DecodeError;
 use crate::reader::Reader;
 
 /// A type with one fixed encoding, so a value on the wire needs no type tag.
@@ -17,6 +17,11 @@ macro_rules! wire_enum {
 		#[repr(u8)]
 		$vis enum $name {
 			$($(#[$variant_meta])* $variant = $code,)+
+		}
+
+		#[cfg(test)]
+		impl $name {
+			pub(crate) const VARIANTS: &[(&str, u16)] = &[$((stringify!($variant), $code),)+];
 		}
 
 		impl $crate::value::Value<'_> for $name {
@@ -96,35 +101,35 @@ pub enum Length {
 	Fraction(f32),
 }
 
+wire_enum! {
+	pub(crate) enum LengthTag {
+		Auto = 0,
+		Dp = 1,
+		Fraction = 2,
+	}
+}
+
 impl Value<'_> for Length {
 	fn write(&self, out: &mut Vec<u8>) {
 		match self {
-			Self::Auto => out.push(0),
+			Self::Auto => LengthTag::Auto.write(out),
 			Self::Dp(dp) => {
-				out.push(1);
+				LengthTag::Dp.write(out);
 				dp.write(out);
 			}
 			Self::Fraction(fraction) => {
-				out.push(2);
+				LengthTag::Fraction.write(out);
 				fraction.write(out);
 			}
 		}
 	}
 
 	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
-		let offset = reader.position();
-		match reader.u8()? {
-			0 => Ok(Self::Auto),
-			1 => reader.f32().map(Self::Dp),
-			2 => reader.f32().map(Self::Fraction),
-			tag => Err(DecodeError {
-				offset,
-				kind: DecodeErrorKind::UnknownCode {
-					type_name: "Length",
-					code: u16::from(tag),
-				},
-			}),
-		}
+		Ok(match LengthTag::read(reader)? {
+			LengthTag::Auto => Self::Auto,
+			LengthTag::Dp => Self::Dp(reader.f32()?),
+			LengthTag::Fraction => Self::Fraction(reader.f32()?),
+		})
 	}
 }
 
