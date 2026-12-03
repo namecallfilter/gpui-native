@@ -4,7 +4,8 @@ A Rust UI engine for Android with [GPUI](https://www.gpui.rs)'s programming mode
 real Android views instead of a GPU scene. App state, rendering and diffing run in Rust on their own thread;
 Android creates, lays out and draws the views.
 
-This is early work and nothing here is usable yet.
+This is early work and nothing here is usable yet. [COMPAT.md](COMPAT.md) lists what GPUI code can expect
+from it today.
 
 ## License
 

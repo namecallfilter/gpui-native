@@ -4,10 +4,11 @@
 //! are only descriptions: the engine compares them with the tree of native views it keeps and
 //! sends the host the difference.
 
+use std::fmt::{self, Debug, Formatter};
 use std::iter;
 
 use crate::util::FluentBuilder;
-use crate::{Context, SharedString, StyleRefinement, Window};
+use crate::{App, Context, SharedString, StyleRefinement, Window};
 
 pub(crate) mod seal {
 	/// Restricts implementations of [`Element`](super::Element) to this crate.
@@ -45,6 +46,18 @@ impl<T: IntoElement> FluentBuilder for T {}
 pub trait Render: 'static + Sized {
 	/// Render this view into an element tree.
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement;
+}
+
+/// You can derive [`IntoElement`] on any type that implements this trait.
+/// It is used to construct reusable `components` out of plain data. Think of
+/// components as a recipe for a certain pattern of elements. `RenderOnce` allows
+/// you to invoke this pattern, without breaking the fluent builder pattern of
+/// the element APIs.
+pub trait RenderOnce: 'static {
+	/// Render this component into an element tree. Note that this method
+	/// takes ownership of self, as compared to [`Render::render()`] method
+	/// which takes a mutable reference.
+	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement;
 }
 
 /// This is a helper trait to provide a uniform interface for constructing elements that
@@ -85,6 +98,25 @@ pub(crate) enum ElementKind {
 		children: Vec<AnyElement>,
 	},
 	Text(SharedString),
+	/// Stands for the element its function returns, which takes the component's place in the
+	/// tree.
+	Component(RenderComponent),
+}
+
+pub(crate) struct RenderComponent(Box<RenderFn>);
+
+type RenderFn = dyn FnOnce(&mut Window, &mut App) -> AnyElement;
+
+impl RenderComponent {
+	pub(crate) fn render(self, window: &mut Window, cx: &mut App) -> AnyElement {
+		(self.0)(window, cx)
+	}
+}
+
+impl Debug for RenderComponent {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("RenderComponent").finish_non_exhaustive()
+	}
 }
 
 impl seal::Sealed for AnyElement {}
@@ -104,5 +136,70 @@ impl IntoElement for AnyElement {
 
 	fn into_any_element(self) -> AnyElement {
 		self
+	}
+}
+
+/// An element for rendering components. An implementation detail of the [`IntoElement`] derive
+/// macro for [`RenderOnce`].
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct Component<C: RenderOnce> {
+	component: C,
+}
+
+impl<C: RenderOnce> Component<C> {
+	/// Create a new component from the given `RenderOnce` type.
+	pub fn new(component: C) -> Self {
+		Self { component }
+	}
+}
+
+impl<C: RenderOnce> seal::Sealed for Component<C> {}
+
+impl<C: RenderOnce> Element for Component<C> {
+	fn into_any(self) -> AnyElement {
+		let render = |window: &mut Window, cx: &mut App| {
+			self.component.render(window, cx).into_any_element()
+		};
+		AnyElement(ElementKind::Component(RenderComponent(Box::new(render))))
+	}
+}
+
+impl<C: RenderOnce> IntoElement for Component<C> {
+	type Element = Self;
+
+	fn into_element(self) -> Self::Element {
+		self
+	}
+}
+
+/// The empty element, which renders nothing.
+///
+/// It still takes a place among its siblings, as a view with no size.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Empty;
+
+impl seal::Sealed for Empty {}
+
+impl Element for Empty {
+	fn into_any(self) -> AnyElement {
+		AnyElement(ElementKind::Div {
+			style: Box::default(),
+			children: Vec::new(),
+		})
+	}
+}
+
+impl IntoElement for Empty {
+	type Element = Self;
+
+	fn into_element(self) -> Self::Element {
+		self
+	}
+}
+
+impl Render for Empty {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		Empty
 	}
 }

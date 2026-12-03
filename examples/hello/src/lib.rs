@@ -1,0 +1,49 @@
+//! The smallest gpui-native app: one screen of text.
+
+use gpui::prelude::*;
+use gpui::{App, Result, SharedString, Window, WindowHandle, WindowOptions, div, rgb, white};
+
+/// The app's one screen.
+#[derive(Debug)]
+pub struct Hello {
+	name: SharedString,
+}
+
+impl Render for Hello {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div()
+			.flex()
+			.flex_col()
+			.size_full()
+			.p_4()
+			.bg(rgb(0x1e_1f22))
+			.text_color(white())
+			.child(Greeting {
+				name: self.name.clone(),
+			})
+			.child("Every node on this screen is an Android view.")
+	}
+}
+
+#[derive(IntoElement)]
+struct Greeting {
+	name: SharedString,
+}
+
+impl RenderOnce for Greeting {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		div()
+			.pb_2()
+			.text_xl()
+			.child(format!("Hello, {}!", self.name))
+	}
+}
+
+/// Opens the app's window, greeting `name`.
+///
+/// # Errors
+///
+/// Returns an error if the app already has a window.
+pub fn open(name: SharedString, cx: &mut App) -> Result<WindowHandle<Hello>> {
+	cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Hello { name }))
+}

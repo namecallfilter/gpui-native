@@ -26,12 +26,14 @@ mod util;
 mod view;
 mod window;
 
+pub use anyhow::Result;
 pub use app::*;
 pub use arc_cow::ArcCow;
 pub use color::*;
 pub use element::*;
 pub use elements::*;
 pub use geometry::*;
+pub use gpui_macros::{IntoElement, Render};
 pub use platform::*;
 pub use refineable::*;
 pub use scene::*;

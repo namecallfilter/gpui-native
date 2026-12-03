@@ -1,0 +1,75 @@
+# Compatibility with GPUI
+
+What code written for [GPUI](https://crates.io/crates/gpui) 0.2.2 can expect from this crate today. The crate
+is imported as `gpui`, so the same `use` lines work. This file is updated in the pull request that changes
+what it describes.
+
+## The same
+
+These have GPUI's names, signatures and behavior. A type listed here can still lack some of GPUI's members:
+the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) lists as removed from its file.
+
+- **Value types:** the geometry types (`Pixels`, `Rems`, `Point`, `Size`, `Bounds`, `Edges`, `Corners`, the
+  length types and their constructors `px`, `rems`, `relative`), the color types and constructors (`Rgba`,
+  `Hsla`, `rgb`, `rgba`, `hsla`, the named colors), `Style`, `StyleRefinement`, `TextStyle`, `SharedString`
+  and the font value types.
+- **Styling:** `Styled` and every helper method on it, apart from the grid and debug ones.
+- **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
+  `SharedString`, `Empty`, and `FluentBuilder` (`when`, `when_some`, `map`).
+- **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
+  macros.
+- **Entities:** `Entity`, `WeakEntity`, `AnyEntity`, `AnyWeakEntity`, `EntityId`, `AppContext::new`,
+  `update_entity` and `read_entity`, and `Context::entity_id`, `entity`, `weak_entity` and `notify`.
+- **Windows:** `App::open_window` and `WindowHandle`.
+
+## Accepted, with no effect yet
+
+Every `Styled` method compiles and is stored in the element's style. The host is sent only these:
+
+| Style | Limits |
+| --- | --- |
+| `display` | |
+| `flex_direction` | |
+| `flex_grow` | |
+| `size.width`, `size.height` | |
+| `padding` | |
+| `background` | A solid color. A gradient or a pattern is shown as no fill. |
+| `text.color`, `text.font_size` | |
+
+Everything else in `Style` and `TextStyle` is ignored for now, including margins, gaps, alignment, borders,
+corner radii, shadows, opacity, overflow, position, min and max sizes, font family and font weight.
+
+## Different
+
+- **Rendering:** an element becomes an Android view and not painted quads. There is no `paint`, no `Scene`
+  and no custom drawing.
+- **`Element` is sealed.** Its only method is `into_any`, and app code cannot implement it. `AnyElement` has
+  no methods. Compose with `RenderOnce` and views instead of writing an element.
+- **One window.** The host Activity is the window, so `open_window` returns an error once the app has one,
+  and `WindowOptions` has no fields.
+- **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
+  text follows the system font scale and geometry does not.
+- **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
+- **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
+- **Entry point:** there is no `Application`. An app is driven through `gpui::native::Engine`.
+- **Notifying** any entity re-renders the window's root view. GPUI re-renders the views that observe the
+  entity.
+
+## Absent
+
+Nothing below exists yet. Using it is a compile error, never a silent no-op.
+
+- Input: `InteractiveElement`, `StatefulInteractiveElement`, the `on_*` listeners, actions, key bindings and
+  focus.
+- Views as elements: `Entity<V>` is not `IntoElement`, and `AnyView` is not public. Only the root view
+  renders.
+- Observation: `observe`, `subscribe`, `EventEmitter`, `Global` and the release and drop callbacks.
+- Async: `spawn`, `Task`, the executors and `AsyncApp`.
+- Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update`,
+  `update_in` and `read_with`.
+- Elements: `img`, `svg`, `canvas`, `list`, `uniform_list`, `anchored`, `deferred`, `StyledText` and
+  `InteractiveText`.
+- Layout: grid.
+- Animation, the text system, assets, menus, the clipboard and the other platform services.
+- `Window`'s methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
+  `VisualContext` and the `gpui::test` macro.

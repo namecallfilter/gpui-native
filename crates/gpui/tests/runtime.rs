@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui::native::TestApp;
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, AnyEntity, AnyWeakEntity, App, Entity, SharedString, WeakEntity, Window,
+	AnyElement, AnyEntity, AnyWeakEntity, App, Empty, Entity, SharedString, WeakEntity, Window,
 	WindowOptions, div, px, relative, rems, rgb,
 };
 use gpui_native_wire::{Batch, BatchSeq};
@@ -25,6 +25,17 @@ struct Label {
 impl Render for Label {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
 		div().child(self.text)
+	}
+}
+
+#[derive(IntoElement)]
+struct Badge {
+	label: SharedString,
+}
+
+impl RenderOnce for Badge {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		div().child(self.label)
 	}
 }
 
@@ -634,6 +645,191 @@ fn fluent_builders_work_on_elements() {
 		"Create { node: NodeId(1), kind: Text }",
 		"SetProps { node: NodeId(1), props: [Set(Text(\"shown\"))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
+fn a_component_is_replaced_by_what_it_renders() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app, Screen {
+		build: || {
+			div()
+				.child(Badge {
+					label: "new".into(),
+				})
+				.into_any_element()
+		},
+	});
+	assert_eq!(
+		ops(&mut app),
+		[
+			"Create { node: NodeId(0), kind: Container }",
+			"Create { node: NodeId(1), kind: Container }",
+			"Create { node: NodeId(2), kind: Text }",
+			"SetProps { node: NodeId(2), props: [Set(Text(\"new\"))] }",
+			"SetChildren { node: NodeId(1), children: [NodeId(2)] }",
+			"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+			"SetRoot { node: NodeId(0) }",
+		],
+		"the component itself has no node"
+	);
+
+	show(&mut app, &screen, || {
+		div()
+			.child(Badge {
+				label: "seen".into(),
+			})
+			.into_any_element()
+	});
+	assert_eq!(
+		ops(&mut app),
+		["SetProps { node: NodeId(2), props: [Set(Text(\"seen\"))] }"],
+		"what a component renders reuses the nodes of its last render"
+	);
+}
+
+#[test]
+fn a_component_renders_with_the_app_and_can_render_another_component() {
+	#[derive(IntoElement)]
+	struct Title {
+		text: Entity<SharedString>,
+	}
+
+	impl RenderOnce for Title {
+		fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+			Badge {
+				label: self.text.read(cx).clone(),
+			}
+		}
+	}
+
+	struct Page {
+		title: Entity<SharedString>,
+	}
+
+	impl Render for Page {
+		fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+			Title {
+				text: self.title.clone(),
+			}
+		}
+	}
+
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let title = cx.new(|_| SharedString::from("inbox"));
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Page { title }))
+			.expect("the app has no window yet");
+	});
+	assert_eq!(ops(&mut app), [
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: Text }",
+		"SetProps { node: NodeId(1), props: [Set(Text(\"inbox\"))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
+fn what_a_component_renders_inherits_the_text_style_around_the_component() {
+	let mut app = TestApp::new();
+	open(&mut app, Screen {
+		build: || {
+			div()
+				.text_size(px(20.))
+				.child(Badge {
+					label: "new".into(),
+				})
+				.into_any_element()
+		},
+	});
+
+	let ops = ops(&mut app);
+	assert_eq!(
+		ops[3],
+		"SetProps { node: NodeId(2), props: [Set(Text(\"new\")), Set(TextSize(20.0))] }"
+	);
+}
+
+#[test]
+fn a_notify_during_a_component_render_does_not_render_again() {
+	#[derive(IntoElement)]
+	struct Tally {
+		renders: Entity<u32>,
+	}
+
+	impl RenderOnce for Tally {
+		fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+			self.renders.update(cx, |renders, cx| {
+				*renders += 1;
+				cx.notify();
+				renders.to_string()
+			})
+		}
+	}
+
+	struct Page {
+		renders: Entity<u32>,
+	}
+
+	impl Render for Page {
+		fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+			Tally {
+				renders: self.renders.clone(),
+			}
+		}
+	}
+
+	let mut app = TestApp::new();
+	let renders = app.update(|cx| {
+		let renders = cx.new(|_| 0_u32);
+		let page = Page {
+			renders: renders.clone(),
+		};
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| page))
+			.expect("the app has no window yet");
+		renders
+	});
+	app.take_batches();
+
+	app.update(|_| {});
+	assert!(
+		app.take_batches().is_empty(),
+		"the window was not left dirty by a component it rendered"
+	);
+	assert_eq!(app.update(|cx| *renders.read(cx)), 1);
+}
+
+#[test]
+fn an_empty_element_is_a_node_with_the_default_style() {
+	let mut app = TestApp::new();
+	open(&mut app, Screen {
+		build: || div().child(Empty).child("a").into_any_element(),
+	});
+	assert_eq!(
+		ops(&mut app),
+		[
+			"Create { node: NodeId(0), kind: Container }",
+			"Create { node: NodeId(1), kind: Container }",
+			"Create { node: NodeId(2), kind: Text }",
+			"SetProps { node: NodeId(2), props: [Set(Text(\"a\"))] }",
+			"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2)] }",
+			"SetRoot { node: NodeId(0) }",
+		],
+		"the empty element takes its place among its siblings"
+	);
+}
+
+#[test]
+fn the_render_derive_renders_the_empty_element() {
+	#[derive(Render)]
+	struct Blank;
+
+	let mut app = TestApp::new();
+	open(&mut app, Blank);
+	assert_eq!(ops(&mut app), [
+		"Create { node: NodeId(0), kind: Container }",
 		"SetRoot { node: NodeId(0) }",
 	]);
 }
