@@ -7,6 +7,7 @@
 extern crate self as gpui;
 
 mod app;
+mod application;
 mod arc_cow;
 mod color;
 mod element;
@@ -28,6 +29,7 @@ mod window;
 
 pub use anyhow::Result;
 pub use app::*;
+pub use application::Application;
 pub use arc_cow::ArcCow;
 pub use color::*;
 pub use element::*;

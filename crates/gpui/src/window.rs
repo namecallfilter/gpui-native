@@ -1,14 +1,12 @@
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 
-use gpui_native_wire::{AttachmentId, BatchSeq, BatchWriter, Header};
+use gpui_native_wire::{BatchWriter, Header};
 
 use crate::App;
+use crate::app::Base;
 use crate::tree::Tree;
 use crate::view::AnyView;
-
-/// Hosts cannot re-attach yet, so every batch belongs to the first attachment.
-const ATTACHMENT: AttachmentId = AttachmentId(1);
 
 /// The variables that can be configured when creating a new window.
 ///
@@ -50,7 +48,6 @@ impl Window {
 pub(crate) struct Presentation {
 	pub(crate) window: Window,
 	tree: Tree,
-	next_seq: BatchSeq,
 }
 
 impl Presentation {
@@ -58,42 +55,31 @@ impl Presentation {
 		Self {
 			window,
 			tree: Tree::new(),
-			next_seq: BatchSeq(1),
 		}
 	}
 
-	/// Renders the root view if the window was invalidated, and returns the batch that brings the
-	/// host up to date. Returns `None` if the host already shows what was rendered.
-	pub(crate) fn draw(&mut self, cx: &mut App) -> Option<Vec<u8>> {
-		let Self {
-			window,
-			tree,
-			next_seq,
-		} = self;
-		if !window.dirty {
+	/// Renders the root view if the window was invalidated, and returns the batch that takes a
+	/// host from `base` to what was rendered. Returns `None` if the host already shows it.
+	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Vec<u8>> {
+		let Self { window, tree } = self;
+		if base == Base::LastBatch && !window.dirty {
 			return None;
 		}
-		window.dirty = false;
-
-		let render = window
-			.root
-			.as_ref()
-			.expect("`open_window` sets the root view before the window can be drawn")
-			.renderer();
-		let element = render(window, cx);
-
-		let header = Header {
-			attachment: ATTACHMENT,
-			seq: *next_seq,
-		};
 		let mut writer = BatchWriter::new(Vec::new(), header);
-		tree.update(element, window, cx, &mut writer);
-		if writer.is_empty() {
-			return None;
+		if base == Base::Nothing {
+			tree.snapshot(&mut writer);
 		}
-		let following = next_seq.0.checked_add(1);
-		*next_seq = BatchSeq(following.expect("a window sends fewer than 2^32 batches"));
-		Some(writer.finish())
+		if window.dirty {
+			window.dirty = false;
+			let render = window
+				.root
+				.as_ref()
+				.expect("`open_window` sets the root view before the window can be drawn")
+				.renderer();
+			let element = render(window, cx);
+			tree.update(element, window, cx, &mut writer);
+		}
+		(!writer.is_empty()).then(|| writer.finish())
 	}
 }
 

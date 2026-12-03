@@ -17,6 +17,10 @@ test-support = ["dep:gpui-native-layout"]
 name = "runtime"
 required-features = ["test-support"]
 
+[[test]]
+name = "attachment"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 collections.workspace = true
