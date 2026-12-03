@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
+      - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target x86_64-linux-android
       - run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
       - uses: Swatinem/rust-cache@v2
       - run: cargo +nightly fmt --all -- --check
@@ -26,3 +26,5 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
       - run: cargo test --workspace
+      - run: cargo check -p gpui-native --target aarch64-linux-android
+      - run: cargo check -p gpui-native --target x86_64-linux-android
