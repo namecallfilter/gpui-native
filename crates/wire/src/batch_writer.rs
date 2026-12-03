@@ -6,6 +6,7 @@ use crate::value::Value;
 #[derive(Debug, Clone)]
 pub struct BatchWriter {
 	bytes: Vec<u8>,
+	header_len: usize,
 }
 
 impl BatchWriter {
@@ -16,7 +17,16 @@ impl BatchWriter {
 		for field in [WIRE_VERSION, header.attachment.0, header.seq.0] {
 			bytes.extend_from_slice(&field.to_le_bytes());
 		}
-		Self { bytes }
+		Self {
+			header_len: bytes.len(),
+			bytes,
+		}
+	}
+
+	/// Whether no op has been written, so the batch would change nothing on the host.
+	#[must_use]
+	pub fn is_empty(&self) -> bool {
+		self.bytes.len() == self.header_len
 	}
 
 	pub fn create(&mut self, node: NodeId, kind: NodeKind) {

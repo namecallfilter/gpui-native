@@ -145,6 +145,17 @@ fn the_writer_clears_the_buffer_it_reuses() {
 }
 
 #[test]
+fn the_writer_is_empty_until_its_first_op() {
+	let mut writer = BatchWriter::new(hello(), HEADER);
+	assert!(
+		writer.is_empty(),
+		"the header and a reused buffer's old bytes are not ops"
+	);
+	writer.set_root(NodeId(0));
+	assert!(!writer.is_empty(), "`SetRoot` is an op");
+}
+
+#[test]
 fn a_batch_cut_short_is_rejected_unless_the_cut_is_between_ops() {
 	let bytes = hello();
 	let op_ends = [12, 18, 24, 57, 78, 91, 96];
