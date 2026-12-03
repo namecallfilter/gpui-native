@@ -192,7 +192,7 @@ impl Commit<'_> {
 				let id = self.node(existing, NodeKind::Container, element_id, props);
 				if clickable {
 					self.click_targets
-						.insert(id, click_listeners.into(), inherited.click_target);
+						.insert(id, click_listeners, inherited.click_target);
 					inherited.click_target = Some(id);
 				}
 				self.reconcile_children(id, children, inherited);

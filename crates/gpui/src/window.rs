@@ -4,8 +4,8 @@ use std::marker::PhantomData;
 use gpui_native_wire::{BatchWriter, Header};
 
 use crate::App;
-use crate::app::Base;
 use crate::click_targets::ClickTargets;
+use crate::native::Base;
 use crate::tree::Tree;
 use crate::view::AnyView;
 
@@ -39,7 +39,7 @@ impl Window {
 /// which are given the window.
 #[derive(Debug)]
 pub(crate) struct Presentation {
-	pub(crate) window: Window,
+	window: Window,
 	tree: Tree,
 }
 
@@ -59,9 +59,9 @@ impl Presentation {
 		}
 	}
 
-	/// The click targets of the window as it was last rendered.
-	pub(crate) fn click_targets(&self) -> &ClickTargets {
-		self.tree.click_targets()
+	/// The window, and the click targets of it as it was last rendered.
+	pub(crate) fn window_and_click_targets(&mut self) -> (&mut Window, &ClickTargets) {
+		(&mut self.window, self.tree.click_targets())
 	}
 
 	/// Renders the root view if the window was invalidated, and returns the batch that takes a

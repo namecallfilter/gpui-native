@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::iter;
 
 use collections::HashMap;
 use gpui_native_wire::NodeId;
@@ -15,8 +15,7 @@ pub(crate) struct ClickTargets(HashMap<NodeId, ClickTarget>);
 
 #[derive(Debug)]
 struct ClickTarget {
-	/// Shared, so that the listeners can run with the `App` that owns this table.
-	listeners: Rc<[ClickListener]>,
+	listeners: Vec<ClickListener>,
 	/// The nearest node around this one that is a target too.
 	parent: Option<NodeId>,
 }
@@ -24,13 +23,13 @@ struct ClickTarget {
 impl ClickTargets {
 	/// Makes `node` a target inside `parent`, the nearest target around it.
 	pub(crate) fn insert(
-		&mut self, node: NodeId, listeners: Rc<[ClickListener]>, parent: Option<NodeId>,
+		&mut self, node: NodeId, listeners: Vec<ClickListener>, parent: Option<NodeId>,
 	) {
 		self.0.insert(node, ClickTarget { listeners, parent });
 	}
 
 	/// Takes `node` out of the table and returns its listeners, if it is a target.
-	pub(crate) fn remove(&mut self, node: NodeId) -> Option<Rc<[ClickListener]>> {
+	pub(crate) fn remove(&mut self, node: NodeId) -> Option<Vec<ClickListener>> {
 		self.0.remove(&node).map(|target| target.listeners)
 	}
 
@@ -39,19 +38,17 @@ impl ClickTargets {
 	///
 	/// # Panics
 	///
-	/// Panics if `node` is not a target. A host reports clicks only on the nodes it was told are
-	/// clickable, so that is a bug in the host.
-	pub(crate) fn path(&self, node: NodeId) -> Vec<Rc<[ClickListener]>> {
-		let mut path = Vec::new();
+	/// The iterator panics if `node` is not a target. A host reports clicks only on the nodes it
+	/// was told are clickable, so that is a bug in the host.
+	pub(crate) fn path(&self, node: NodeId) -> impl Iterator<Item = &[ClickListener]> {
 		let mut next = Some(node);
-		while let Some(node) = next {
+		iter::from_fn(move || {
 			let target = self
 				.0
-				.get(&node)
+				.get(&next?)
 				.expect("the host reported a click on a node that had no click listener then");
-			path.push(Rc::clone(&target.listeners));
 			next = target.parent;
-		}
-		path
+			Some(target.listeners.as_slice())
+		})
 	}
 }
