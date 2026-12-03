@@ -29,10 +29,10 @@ struct StyleProps {
 	flex_grow: f32,
 	width: wire::Length,
 	height: wire::Length,
-	padding_top: wire::Length,
-	padding_right: wire::Length,
-	padding_bottom: wire::Length,
-	padding_left: wire::Length,
+	padding_top: wire::DefiniteLength,
+	padding_right: wire::DefiniteLength,
+	padding_bottom: wire::DefiniteLength,
+	padding_left: wire::DefiniteLength,
 	background: wire::Rgba,
 }
 
@@ -146,14 +146,14 @@ impl TextProps {
 fn length(length: Length) -> wire::Length {
 	match length {
 		Length::Auto => wire::Length::Auto,
-		Length::Definite(length) => definite_length(length),
+		Length::Definite(length) => definite_length(length).into(),
 	}
 }
 
-fn definite_length(length: DefiniteLength) -> wire::Length {
+fn definite_length(length: DefiniteLength) -> wire::DefiniteLength {
 	match length {
-		DefiniteLength::Absolute(length) => wire::Length::Dp(dp(length)),
-		DefiniteLength::Fraction(fraction) => wire::Length::Fraction(fraction),
+		DefiniteLength::Absolute(length) => wire::DefiniteLength::Dp(dp(length)),
+		DefiniteLength::Fraction(fraction) => wire::DefiniteLength::Fraction(fraction),
 	}
 }
 
@@ -186,5 +186,24 @@ fn background(fill: Option<&Fill>) -> wire::Rgba {
 			rgba(background.solid)
 		}
 		Some(Fill::Color(_)) | None => rgba(transparent_black()),
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use gpui_native_wire::PropId;
+
+	use super::*;
+
+	#[test]
+	fn the_default_style_lowers_to_the_wire_defaults() {
+		let defaults = NodeProps::default();
+		let wire_defaults: Vec<Prop<'_>> =
+			PropId::ALL.iter().map(|id| id.default_value()).collect();
+		assert_eq!(
+			defaults.props().as_slice(),
+			wire_defaults,
+			"a host gives a new node the wire defaults, so the engine sends only what differs"
+		);
 	}
 }

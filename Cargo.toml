@@ -11,6 +11,7 @@ repository = "https://github.com/namecallfilter/gpui-native"
 anyhow = "1.0.105"
 collections = { package = "gpui_collections", version = "0.2.2" }
 derive_more = "2.1.1"
+gpui-native-layout = { path = "crates/layout", version = "0.0.0" }
 gpui-native-wire = { path = "crates/wire", version = "0.0.0" }
 gpui_macros = { package = "gpui-macros", version = "0.2.2" }
 log = "0.4.35"
@@ -19,6 +20,8 @@ refineable = { package = "gpui_refineable", version = "0.2.2" }
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_json = "1.0.154"
 slotmap = "1.1.1"
+taffy = { version = "0.16.1", default-features = false, features = ["std", "taffy_tree", "flexbox", "block_layout"] }
+thiserror = "2"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
