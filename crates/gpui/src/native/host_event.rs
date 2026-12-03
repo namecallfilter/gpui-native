@@ -4,7 +4,7 @@ use gpui_native_wire::{AttachmentId, BatchSeq};
 ///
 /// Every event names the attachment it comes from, and one from an attachment that is no longer
 /// the current one is dropped.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum HostEvent {
 	/// A host with no views yet is ready to show the app. It replaces any host attached before,

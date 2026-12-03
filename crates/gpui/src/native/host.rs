@@ -3,10 +3,11 @@
 /// A host is attached and detached with [`HostEvent`](crate::native::HostEvent)s, and is sent
 /// batches only while attached.
 pub trait Host {
-	/// Takes the changes of one turn, encoded as the `gpui-native-wire` crate documents.
+	/// Takes everything that changed since the last batch, encoded as the `gpui-native-wire` crate
+	/// documents.
 	///
 	/// A batch is one complete tree state. The host applies it whole, so that what is on screen is
-	/// never part of one turn's changes without the rest, and then reports it with
+	/// never part of those changes without the rest, and then reports it with
 	/// [`HostEvent::Applied`](crate::native::HostEvent::Applied). It is sent no other batch until
 	/// it has.
 	///

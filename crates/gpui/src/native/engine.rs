@@ -3,8 +3,8 @@ use crate::native::{Host, HostEvent};
 
 /// An [`App`] and its [`Host`], driven one turn at a time.
 ///
-/// App code only ever sees the [`App`] inside a turn, so every change it makes is followed by the
-/// render and the batch that show it.
+/// App code only ever sees the [`App`] inside a turn, so the end of a turn is the one place where
+/// what it changed is rendered and sent.
 #[derive(Debug)]
 pub(crate) struct Engine {
 	app: App,

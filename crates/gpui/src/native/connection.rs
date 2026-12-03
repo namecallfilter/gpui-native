@@ -16,7 +16,8 @@ pub(crate) struct Connection {
 /// Makes the calling thread the app thread of `host`: the next [`Application`] created on it
 /// sends its batches to `host` and takes its events from `events`.
 ///
-/// [`Application::run`] returns when every sender of `events` is dropped.
+/// [`Application::run`] returns when every sender of `events` is dropped. Connecting again before
+/// an `Application` is created drops the host connected before.
 ///
 /// [`Application`]: crate::Application
 /// [`Application::run`]: crate::Application::run

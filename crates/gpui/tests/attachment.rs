@@ -113,14 +113,17 @@ fn nothing_is_rendered_with_no_host_and_the_next_host_is_sent_the_screen_as_it_i
 	app.send(attached(2));
 	let (first, ops) = batch(&mut app);
 	assert_eq!(first, header(2, 1), "a host's batches are numbered from 1");
-	assert_eq!(ops, [
-		"Create { node: NodeId(0), kind: Container }",
-		"Create { node: NodeId(1), kind: Text }",
-		"SetProps { node: NodeId(1), props: [Set(Text(\"a\"))] }",
-		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
-		"SetRoot { node: NodeId(0) }",
-		"SetProps { node: NodeId(1), props: [Set(Text(\"c\"))] }",
-	]);
+	assert_eq!(
+		ops,
+		[
+			"Create { node: NodeId(0), kind: Container }",
+			"Create { node: NodeId(1), kind: Text }",
+			"SetProps { node: NodeId(1), props: [Set(Text(\"c\"))] }",
+			"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+			"SetRoot { node: NodeId(0) }",
+		],
+		"the screen is rendered once and built as it is, not as the last host saw it"
+	);
 }
 
 #[test]
@@ -173,6 +176,27 @@ fn a_host_that_attaches_later_is_sent_what_a_first_host_would_be() {
 }
 
 #[test]
+fn a_host_that_attaches_to_a_changed_screen_is_not_sent_the_nodes_the_change_removed() {
+	let mut first_host = TestApp::new();
+	open(&mut first_host, label_a);
+	let (_, expected) = batch(&mut first_host);
+
+	let mut app = TestApp::new();
+	let screen = open(&mut app, || {
+		div()
+			.child(div().children(["x", "y"]))
+			.child("z")
+			.into_any_element()
+	});
+	app.take_batches();
+	app.send(detached(1));
+	show(&mut app, &screen, label_a);
+	app.send(attached(2));
+
+	assert_eq!(batch(&mut app).1, expected);
+}
+
+#[test]
 fn changes_after_a_snapshot_name_the_nodes_by_their_new_ids() {
 	let mut app = TestApp::new();
 	let screen = open_renumbered(&mut app);
@@ -213,8 +237,7 @@ fn a_host_destroyed_with_a_batch_outstanding_does_not_hold_up_the_next_host() {
 	let (snapshot, ops) = batch(&mut app);
 	assert_eq!(snapshot, header(2, 1));
 	assert_eq!(
-		ops.last().map(String::as_str),
-		Some("SetProps { node: NodeId(1), props: [Set(Text(\"b\"))] }"),
+		ops[2], "SetProps { node: NodeId(1), props: [Set(Text(\"b\"))] }",
 		"the change the first host never got is in the new host's first batch"
 	);
 }
@@ -234,13 +257,12 @@ fn an_acknowledgement_from_a_host_that_was_replaced_is_dropped() {
 		"the first host's acknowledgement is not the second host's"
 	);
 	app.send(detached(1));
-	assert!(
-		app.take_batches().is_empty(),
-		"the first host detaching does not detach the second"
-	);
-
 	app.send(applied(2, 1));
-	assert_eq!(batch(&mut app).0, header(2, 2));
+	assert_eq!(
+		batch(&mut app).0,
+		header(2, 2),
+		"the first host detaching did not detach the second"
+	);
 }
 
 #[test]

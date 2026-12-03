@@ -66,9 +66,6 @@ impl Presentation {
 			return None;
 		}
 		let mut writer = BatchWriter::new(Vec::new(), header);
-		if base == Base::Nothing {
-			tree.snapshot(&mut writer);
-		}
 		if window.dirty {
 			window.dirty = false;
 			let render = window
@@ -78,6 +75,12 @@ impl Presentation {
 				.renderer();
 			let element = render(window, cx);
 			tree.update(element, window, cx, &mut writer);
+		}
+		if base == Base::Nothing {
+			// The ops so far change a tree this host does not have. The ops that build the tree
+			// as it now is take their place.
+			writer = BatchWriter::new(writer.finish(), header);
+			tree.snapshot(&mut writer);
 		}
 		(!writer.is_empty()).then(|| writer.finish())
 	}

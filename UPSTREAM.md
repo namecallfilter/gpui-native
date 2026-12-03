@@ -27,10 +27,10 @@ are kept.
 | `crates/gpui/src/text_system/font_features.rs` | `gpui` 0.2.2, `src/text_system/font_features.rs` | Unchanged apart from the common removals. |
 | `crates/gpui/src/util.rs` | `gpui` 0.2.2, `src/util.rs` | Only `FluentBuilder` is kept. |
 
-`crates/gpui/src/application.rs`, `elements/div.rs`, `elements/text.rs`, `view.rs` and `window.rs` are written
-for this engine.
+`crates/gpui/src/elements/div.rs`, `elements/text.rs`, `view.rs` and `window.rs` are written for this engine.
 They take their module and item names, their public signatures and some doc comments from the upstream files
-of the same names.
+of the same names. `crates/gpui/src/application.rs` is also ours, and takes `Application`'s name and the
+signatures of `new` and `run` from upstream's `src/app.rs`.
 
 The `Styled` helper methods and the `IntoElement` and `Render` derives come from upstream's `gpui-macros`
 0.2.2, which is used as a dependency and not vendored, as are `gpui_refineable` 0.2.2 and
