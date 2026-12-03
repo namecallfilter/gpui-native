@@ -1,0 +1,190 @@
+use std::iter;
+
+use gpui_native_wire::{self as wire, Prop, PropChange};
+
+use crate::color::BackgroundTag;
+use crate::{
+	AbsoluteLength, DefiniteLength, Display, Fill, FlexDirection, Hsla, Length, Pixels, Rgba,
+	SharedString, Style, TextStyle, px, transparent_black,
+};
+
+/// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
+/// sp.
+const REM_SIZE: Pixels = px(16.);
+
+/// The value of every wire prop of one node.
+///
+/// A node of any kind has every prop, as it does on the host: the ones its element does not set
+/// stay at their defaults.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct NodeProps {
+	style: StyleProps,
+	text: TextProps,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct StyleProps {
+	display: wire::Display,
+	flex_direction: wire::FlexDirection,
+	flex_grow: f32,
+	width: wire::Length,
+	height: wire::Length,
+	padding_top: wire::Length,
+	padding_right: wire::Length,
+	padding_bottom: wire::Length,
+	padding_left: wire::Length,
+	background: wire::Rgba,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct TextProps {
+	text: SharedString,
+	color: wire::Rgba,
+	size: f32,
+}
+
+impl NodeProps {
+	/// These props with the ones a container's `style` decides replaced.
+	pub(crate) fn with_style(&self, style: &Style) -> Self {
+		Self {
+			style: StyleProps::lower(style),
+			text: self.text.clone(),
+		}
+	}
+
+	/// These props with the ones a text node's content and resolved `style` decide replaced.
+	pub(crate) fn with_text(&self, text: SharedString, style: &TextStyle) -> Self {
+		Self {
+			style: self.style,
+			text: TextProps::lower(text, style),
+		}
+	}
+
+	/// The entries of the `SetProps` that takes a node from `old` to these props, in prop id
+	/// order. A prop that is back at its value in `default` is reset.
+	pub(crate) fn changes_from<'new>(
+		&'new self, old: &Self, default: &Self,
+	) -> impl Iterator<Item = PropChange<'new>> {
+		let others = iter::zip(old.props(), default.props());
+		iter::zip(self.props(), others)
+			.filter(|(new, (old, _))| new != old)
+			.map(|(new, (_, default))| {
+				if new == default {
+					PropChange::Reset(new.id())
+				} else {
+					PropChange::Set(new)
+				}
+			})
+	}
+
+	fn props(&self) -> [Prop<'_>; 13] {
+		let Self { style, text } = self;
+		[
+			Prop::Display(style.display),
+			Prop::FlexDirection(style.flex_direction),
+			Prop::FlexGrow(style.flex_grow),
+			Prop::Width(style.width),
+			Prop::Height(style.height),
+			Prop::PaddingTop(style.padding_top),
+			Prop::PaddingRight(style.padding_right),
+			Prop::PaddingBottom(style.padding_bottom),
+			Prop::PaddingLeft(style.padding_left),
+			Prop::Background(style.background),
+			Prop::Text(&text.text),
+			Prop::TextColor(text.color),
+			Prop::TextSize(text.size),
+		]
+	}
+}
+
+impl Default for NodeProps {
+	/// The value each prop has on the host until it is set, and again after it is reset.
+	fn default() -> Self {
+		Self {
+			style: StyleProps::lower(&Style::default()),
+			text: TextProps::lower(SharedString::default(), &TextStyle::default()),
+		}
+	}
+}
+
+impl StyleProps {
+	fn lower(style: &Style) -> Self {
+		Self {
+			display: match style.display {
+				Display::Block => wire::Display::Block,
+				Display::Flex => wire::Display::Flex,
+				Display::None => wire::Display::None,
+			},
+			flex_direction: match style.flex_direction {
+				FlexDirection::Row => wire::FlexDirection::Row,
+				FlexDirection::Column => wire::FlexDirection::Column,
+				FlexDirection::RowReverse => wire::FlexDirection::RowReverse,
+				FlexDirection::ColumnReverse => wire::FlexDirection::ColumnReverse,
+			},
+			flex_grow: style.flex_grow,
+			width: length(style.size.width),
+			height: length(style.size.height),
+			padding_top: definite_length(style.padding.top),
+			padding_right: definite_length(style.padding.right),
+			padding_bottom: definite_length(style.padding.bottom),
+			padding_left: definite_length(style.padding.left),
+			background: background(style.background.as_ref()),
+		}
+	}
+}
+
+impl TextProps {
+	fn lower(text: SharedString, style: &TextStyle) -> Self {
+		Self {
+			text,
+			color: rgba(style.color),
+			size: dp(style.font_size),
+		}
+	}
+}
+
+fn length(length: Length) -> wire::Length {
+	match length {
+		Length::Auto => wire::Length::Auto,
+		Length::Definite(length) => definite_length(length),
+	}
+}
+
+fn definite_length(length: DefiniteLength) -> wire::Length {
+	match length {
+		DefiniteLength::Absolute(length) => wire::Length::Dp(dp(length)),
+		DefiniteLength::Fraction(fraction) => wire::Length::Fraction(fraction),
+	}
+}
+
+fn dp(length: AbsoluteLength) -> f32 {
+	length.to_pixels(REM_SIZE).into()
+}
+
+fn rgba(color: Hsla) -> wire::Rgba {
+	let Rgba { r, g, b, a } = color.into();
+	wire::Rgba(u32::from_be_bytes([r, g, b, a].map(channel)))
+}
+
+/// Rounds to the nearest of a channel's 256 steps. GPUI's `u32::from(Rgba)` truncates, which
+/// darkens a color that was converted through `Hsla` by a step.
+fn channel(value: f32) -> u8 {
+	#[expect(
+		clippy::cast_possible_truncation,
+		clippy::cast_sign_loss,
+		reason = "the value is clamped to 0..=255 first"
+	)]
+	let step = (value.clamp(0., 1.) * 255.).round() as u8;
+	step
+}
+
+/// Only a solid color has a wire value. A gradient or a pattern is sent as no fill, which is the
+/// same on the wire as a transparent one.
+fn background(fill: Option<&Fill>) -> wire::Rgba {
+	match fill {
+		Some(Fill::Color(background)) if background.tag == BackgroundTag::Solid => {
+			rgba(background.solid)
+		}
+		Some(Fill::Color(_)) | None => rgba(transparent_black()),
+	}
+}

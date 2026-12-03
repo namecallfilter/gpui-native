@@ -9,15 +9,26 @@ repository.workspace = true
 [lib]
 name = "gpui"
 
+[features]
+# Adds `gpui::native::TestApp`, a headless app whose batches a test can read back.
+test-support = []
+
+[[test]]
+name = "runtime"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 collections.workspace = true
 derive_more = { workspace = true, features = ["add", "add_assign", "deref", "deref_mut", "from_str", "mul", "mul_assign", "not"] }
+gpui-native-wire.workspace = true
 gpui_macros.workspace = true
 log.workspace = true
+parking_lot.workspace = true
 refineable.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+slotmap.workspace = true
 
 [lints]
 workspace = true

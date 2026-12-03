@@ -1,13 +1,19 @@
 //! GPUI's API shape for Android, rendered with real Android views.
 //!
-//! The value types (geometry, colors, styles and the [`Styled`] helper methods) are adapted from
-//! GPUI; `UPSTREAM.md` at the repository root lists each file and what was changed.
+//! The value types (geometry, colors, styles and the [`Styled`] helper methods) and parts of the
+//! entity and element API are adapted from GPUI; `UPSTREAM.md` at the repository root lists each
+//! file and what was changed. What GPUI does not have is in [`native`].
 
 extern crate self as gpui;
 
+mod app;
 mod arc_cow;
 mod color;
+mod element;
+mod elements;
 mod geometry;
+pub mod native;
+mod node_props;
 mod platform;
 pub mod prelude;
 mod scene;
@@ -15,10 +21,16 @@ mod shared_string;
 mod style;
 mod styled;
 mod text_system;
+mod tree;
 mod util;
+mod view;
+mod window;
 
+pub use app::*;
 pub use arc_cow::ArcCow;
 pub use color::*;
+pub use element::*;
+pub use elements::*;
 pub use geometry::*;
 pub use platform::*;
 pub use refineable::*;
@@ -27,3 +39,4 @@ pub use shared_string::*;
 pub use style::*;
 pub use styled::*;
 pub use text_system::*;
+pub use window::*;
