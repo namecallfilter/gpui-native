@@ -1,0 +1,64 @@
+//! The binary protocol between the gpui-native engine and its host.
+//!
+//! The engine describes each change to the view tree as a batch of ops. A batch is one buffer that
+//! crosses to the host's thread whole, so the host only ever shows a complete tree state.
+//!
+//! # Format
+//!
+//! Integers and floats are little-endian and nothing is padded.
+//!
+//! ```text
+//! batch       = version:u32 attachment:u32 seq:u32 op*
+//! op          = code:u8 node:u32 body
+//! Create      = kind:u8
+//! SetProps    = entry* 0:u16
+//! entry       = id:u16 value              sets the prop
+//!             | (id | 0x8000):u16         resets the prop to its default
+//! SetChildren = count:u32 child:u32*
+//! string      = len:u32 utf8:u8*
+//! ```
+//!
+//! `Delete`, `SetRoot` and `Focus` have no body. Each prop has one value type, so a value carries
+//! no tag.
+//!
+//! # Examples
+//!
+//! ```
+//! use gpui_native_wire::{
+//! 	AttachmentId, Batch, BatchSeq, BatchWriter, Header, NodeId, NodeKind, Op, Prop, PropChange,
+//! };
+//!
+//! let header = Header {
+//! 	attachment: AttachmentId(1),
+//! 	seq: BatchSeq(1),
+//! };
+//! let mut writer = BatchWriter::new(Vec::new(), header);
+//! writer.create(NodeId(0), NodeKind::Text);
+//! writer.set_props(NodeId(0), [PropChange::Set(Prop::Text("hello"))]);
+//! writer.set_root(NodeId(0));
+//! let bytes = writer.finish();
+//!
+//! let batch = Batch::parse(&bytes)?;
+//! assert_eq!(batch.header(), header);
+//! assert_eq!(batch.ops().count(), 3);
+//! let Some(Op::SetProps { mut props, .. }) = batch.ops().nth(1) else {
+//! 	panic!("the second op sets the text");
+//! };
+//! assert_eq!(props.next(), Some(PropChange::Set(Prop::Text("hello"))));
+//! # Ok::<(), gpui_native_wire::DecodeError>(())
+//! ```
+
+mod batch;
+mod batch_writer;
+mod decode_error;
+mod prop;
+mod reader;
+mod value;
+
+pub use batch::{
+	AttachmentId, Batch, BatchSeq, Children, Header, NodeId, NodeKind, Op, Ops, WIRE_VERSION,
+};
+pub use batch_writer::BatchWriter;
+pub use decode_error::{DecodeError, DecodeErrorKind};
+pub use prop::{Prop, PropChange, PropId, Props};
+pub use value::{Display, FlexDirection, Length, Rgba};
