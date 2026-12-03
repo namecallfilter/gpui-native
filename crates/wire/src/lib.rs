@@ -19,7 +19,7 @@
 //! ```
 //!
 //! `Delete`, `SetRoot` and `Focus` have no body. Each prop has one value type, so a value carries
-//! no tag.
+//! no tag, and one default ([`PropId::default_value`]), which a new node has for every prop.
 //!
 //! # Examples
 //!
@@ -63,4 +63,4 @@ pub use batch::{
 pub use batch_writer::BatchWriter;
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use prop::{Prop, PropChange, PropId, Props};
-pub use value::{Display, FlexDirection, Length, Rgba};
+pub use value::{DefiniteLength, Display, FlexDirection, Length, Rgba};

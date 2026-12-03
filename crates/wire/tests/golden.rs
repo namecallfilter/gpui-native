@@ -2,8 +2,8 @@
 //! needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
-	AttachmentId, Batch, BatchSeq, BatchWriter, DecodeError, DecodeErrorKind, Display, Header,
-	Length, NodeId, NodeKind, Prop, PropChange, PropId, Rgba, WIRE_VERSION,
+	AttachmentId, Batch, BatchSeq, BatchWriter, DecodeError, DecodeErrorKind, DefiniteLength,
+	Display, Header, Length, NodeId, NodeKind, Prop, PropChange, PropId, Rgba, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -27,7 +27,7 @@ fn hello() -> Vec<u8> {
 		PropChange::Set(Prop::Display(Display::Flex)),
 		PropChange::Set(Prop::Width(Length::Fraction(1.0))),
 		PropChange::Set(Prop::Height(Length::Auto)),
-		PropChange::Set(Prop::PaddingTop(Length::Dp(8.0))),
+		PropChange::Set(Prop::PaddingTop(DefiniteLength::Dp(8.0))),
 		PropChange::Set(Prop::Background(Rgba(0x1122_33ff))),
 	]);
 	writer.set_props(NodeId(1), [
@@ -214,12 +214,14 @@ fn another_wire_version_is_rejected() {
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 5] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 6] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
 		(&[3, 0, 0, 0, 0, 1, 0, 9], 19, unknown("Display", 9)),
 		(&[3, 0, 0, 0, 0, 4, 0, 3], 19, unknown("LengthTag", 3)),
+		// A padding is never automatic.
+		(&[3, 0, 0, 0, 0, 6, 0, 0], 19, unknown("DefiniteLength", 0)),
 	];
 	for (ops, offset, kind) in cases {
 		assert_eq!(parse_error(HEADER_BYTES, ops), DecodeError { offset, kind });

@@ -1,6 +1,6 @@
 use std::fmt::{self, Debug, Formatter};
 
-use crate::decode_error::DecodeError;
+use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
 
 /// A type with one fixed encoding, so a value on the wire needs no type tag.
@@ -101,6 +101,24 @@ pub enum Length {
 	Fraction(f32),
 }
 
+/// A length that is never automatic, encoded as the [`Length`] of the same value.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DefiniteLength {
+	/// Density-independent pixels.
+	Dp(f32),
+	/// A fraction of the parent's size, where 1.0 is all of it.
+	Fraction(f32),
+}
+
+impl From<DefiniteLength> for Length {
+	fn from(length: DefiniteLength) -> Self {
+		match length {
+			DefiniteLength::Dp(dp) => Self::Dp(dp),
+			DefiniteLength::Fraction(fraction) => Self::Fraction(fraction),
+		}
+	}
+}
+
 wire_enum! {
 	pub(crate) enum LengthTag {
 		Auto = 0,
@@ -130,6 +148,27 @@ impl Value<'_> for Length {
 			LengthTag::Dp => Self::Dp(reader.f32()?),
 			LengthTag::Fraction => Self::Fraction(reader.f32()?),
 		})
+	}
+}
+
+impl Value<'_> for DefiniteLength {
+	fn write(&self, out: &mut Vec<u8>) {
+		Length::from(*self).write(out);
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		let offset = reader.position();
+		match Length::read(reader)? {
+			Length::Dp(dp) => Ok(Self::Dp(dp)),
+			Length::Fraction(fraction) => Ok(Self::Fraction(fraction)),
+			Length::Auto => Err(DecodeError {
+				offset,
+				kind: DecodeErrorKind::UnknownCode {
+					type_name: "DefiniteLength",
+					code: u16::from(LengthTag::Auto as u8),
+				},
+			}),
+		}
 	}
 }
 

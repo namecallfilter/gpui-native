@@ -11,7 +11,7 @@ name = "gpui"
 
 [features]
 # Adds `gpui::native::TestApp`, a headless app whose batches a test can read back.
-test-support = []
+test-support = ["dep:gpui-native-layout"]
 
 [[test]]
 name = "runtime"
@@ -21,6 +21,7 @@ required-features = ["test-support"]
 anyhow.workspace = true
 collections.workspace = true
 derive_more = { workspace = true, features = ["add", "add_assign", "deref", "deref_mut", "from_str", "mul", "mul_assign", "not"] }
+gpui-native-layout = { workspace = true, optional = true }
 gpui-native-wire.workspace = true
 gpui_macros.workspace = true
 log.workspace = true

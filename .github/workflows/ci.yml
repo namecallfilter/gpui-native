@@ -27,5 +27,5 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
       - run: cargo test --workspace --all-features
-      - run: cargo build -p hello --target aarch64-linux-android --target x86_64-linux-android
-      - run: cargo build -p hello --target aarch64-linux-android --target x86_64-linux-android --release
+      - run: cargo build -p hello -p gpui-native-layout --target aarch64-linux-android --target x86_64-linux-android
+      - run: cargo build -p hello -p gpui-native-layout --target aarch64-linux-android --target x86_64-linux-android --release

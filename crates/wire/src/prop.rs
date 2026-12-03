@@ -2,11 +2,11 @@ use std::fmt::{self, Debug, Formatter};
 
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
-use crate::value::{Display, FlexDirection, Length, Rgba, Value};
+use crate::value::{DefiniteLength, Display, FlexDirection, Length, Rgba, Value};
 
-/// Declares every prop once: its name, its id on the wire and the type of its value.
+/// Declares every prop once: its name, its id on the wire, the type of its value and its default.
 macro_rules! props {
-	($($(#[$meta:meta])* $name:ident = $code:literal => $value:ty,)+) => {
+	($($(#[$meta:meta])* $name:ident = $code:literal => $value:ty = $default:expr,)+) => {
 		/// Identifies a prop on the wire.
 		#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 		#[repr(u16)]
@@ -17,8 +17,19 @@ macro_rules! props {
 		$(const _: () = assert!($code != END && $code & RESET == 0, "id is reserved");)+
 
 		impl PropId {
+			/// Every prop, in id order.
+			pub const ALL: &[Self] = &[$(Self::$name,)+];
+
 			#[cfg(test)]
 			pub(crate) const VARIANTS: &[(&str, u16)] = &[$((stringify!($name), $code),)+];
+
+			/// The value the prop has on a new node, and again after it is reset.
+			#[must_use]
+			pub fn default_value(self) -> Prop<'static> {
+				match self {
+					$(Self::$name => Prop::$name($default),)+
+				}
+			}
 
 			fn code(self) -> u16 {
 				self as u16
@@ -64,21 +75,21 @@ macro_rules! props {
 // Ids are part of the wire format: never reuse or renumber one. Id 0 ends a prop list and ids from
 // 0x8000 up are resets, so neither can name a prop.
 props! {
-	Display = 1 => Display,
-	FlexDirection = 2 => FlexDirection,
-	FlexGrow = 3 => f32,
-	Width = 4 => Length,
-	Height = 5 => Length,
-	PaddingTop = 6 => Length,
-	PaddingRight = 7 => Length,
-	PaddingBottom = 8 => Length,
-	PaddingLeft = 9 => Length,
-	Background = 10 => Rgba,
+	Display = 1 => Display = Display::Block,
+	FlexDirection = 2 => FlexDirection = FlexDirection::Row,
+	FlexGrow = 3 => f32 = 0.,
+	Width = 4 => Length = Length::Auto,
+	Height = 5 => Length = Length::Auto,
+	PaddingTop = 6 => DefiniteLength = DefiniteLength::Dp(0.),
+	PaddingRight = 7 => DefiniteLength = DefiniteLength::Dp(0.),
+	PaddingBottom = 8 => DefiniteLength = DefiniteLength::Dp(0.),
+	PaddingLeft = 9 => DefiniteLength = DefiniteLength::Dp(0.),
+	Background = 10 => Rgba = Rgba(0),
 	/// The content of a text node.
-	Text = 11 => &'text str,
-	TextColor = 12 => Rgba,
+	Text = 11 => &'text str = "",
+	TextColor = 12 => Rgba = Rgba(0x0000_00ff),
 	/// In sp, so the host applies the system font scale.
-	TextSize = 13 => f32,
+	TextSize = 13 => f32 = 16.,
 }
 
 pub(crate) const END: u16 = 0;
