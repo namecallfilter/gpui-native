@@ -17,6 +17,12 @@ android {
 		versionName = "0.0.0"
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 	}
+
+	buildTypes {
+		release {
+			isMinifyEnabled = true
+		}
+	}
 }
 
 dependencies {

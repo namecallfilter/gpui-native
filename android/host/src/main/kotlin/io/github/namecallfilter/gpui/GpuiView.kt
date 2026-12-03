@@ -199,7 +199,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 * a window. [GpuiActivity] calls this; an app that puts a [GpuiView] in its own activity
 		 * calls it before the view is shown.
 		 */
-		@JvmStatic
 		fun load(name: String) {
 			System.loadLibrary(name)
 			val version = Bridge.nativeWireVersion()

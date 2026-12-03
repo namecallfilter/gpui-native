@@ -3,7 +3,8 @@
 ///
 /// The function creates the [`Application`](crate::Application) and runs it, as `main` does on
 /// desktop, so it does not return. The app's crate is built as a `cdylib`, which the host's
-/// `Activity` loads by name.
+/// `Activity` loads by name. A library without an entry point fails to load, with an
+/// `UnsatisfiedLinkError` that names `gpui_native_android_main`.
 ///
 /// # Examples
 ///

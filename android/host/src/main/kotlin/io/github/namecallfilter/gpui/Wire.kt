@@ -134,7 +134,7 @@ internal object Wire {
 		}
 	}
 
-	fun readString(buffer: ByteBuffer): String {
+	private fun readString(buffer: ByteBuffer): String {
 		val bytes = ByteArray(buffer.getInt())
 		buffer.get(bytes)
 		return String(bytes, Charsets.UTF_8)

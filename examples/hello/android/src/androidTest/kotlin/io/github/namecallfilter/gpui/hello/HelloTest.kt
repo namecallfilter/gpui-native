@@ -76,7 +76,7 @@ class HelloTest {
 	}
 
 	@Test
-	fun activitiesDestroyedBeforeTheirBatchesAreAppliedLeaveTheLastOneWhole() {
+	fun activitiesRecreatedInQuickSuccessionLeaveTheLastOneWhole() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			repeat(5) { scenario.recreate() }
 			val first = shown(scenario)

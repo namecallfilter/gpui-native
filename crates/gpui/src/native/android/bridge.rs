@@ -64,13 +64,16 @@ pub fn native_wire_version<'local>(_env: EnvUnowned<'local>, _class: JClass<'loc
 pub fn native_attach<'local>(
 	mut env: EnvUnowned<'local>, class: JClass<'local>, density: jfloat,
 ) -> jint {
-	env.with_env(|env| -> Result<jint> {
+	env.with_env_no_catch(|env| -> Result<jint> {
 		MAIN_THREAD.with_borrow_mut(|main| {
 			if main.events.is_none() {
 				let bridge = env.new_global_ref(&class)?;
 				main.events = Some(app_thread::start(env.get_java_vm()?, bridge));
 			}
-			main.attachments += 1;
+			main.attachments = main
+				.attachments
+				.checked_add(1)
+				.expect("fewer than 2^32 activities attach in the life of a process");
 			let id = AttachmentId(main.attachments);
 			main.attached = Some(Attached {
 				id,
@@ -99,7 +102,7 @@ pub fn native_detach<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>) {
 pub fn native_apply<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, batch: JByteArray<'local>,
 ) {
-	env.with_env(|env| -> Result<()> {
+	env.with_env_no_catch(|env| -> Result<()> {
 		let bytes = env.convert_byte_array(&batch)?;
 		let batch = Batch::parse(&bytes).expect("the engine writes batches that decode");
 		MAIN_THREAD.with_borrow_mut(|main| {
@@ -138,7 +141,7 @@ pub fn native_layout<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
 	host: JObject<'local>, frames: JFloatArray<'local>,
 ) {
-	env.with_env(|env| -> Result<()> {
+	env.with_env_no_catch(|env| -> Result<()> {
 		MAIN_THREAD.with_borrow_mut(|main| {
 			let Attached {
 				tree,
@@ -172,9 +175,8 @@ fn measure_text(
 ) -> Result<Size<f32>> {
 	let max_width = match width {
 		Constraint::AtMost(width) => width,
-		// The host never makes text narrower than its longest word.
-		Constraint::MinContent => 0.,
-		Constraint::MaxContent => f32::INFINITY,
+		// As in GPUI, text is broken to fit a width and never to be as narrow as it can.
+		Constraint::MinContent | Constraint::MaxContent => f32::INFINITY,
 	};
 	let packed = env
 		.call_method(host, jni_str!("measureText"), jni_sig!("(IF)J"), &[

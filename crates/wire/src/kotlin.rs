@@ -131,10 +131,10 @@ fn generate() -> String {
 /// The Kotlin class a host extends to be given each prop's value with its own type. A prop the
 /// host does not handle is then a compile error there.
 fn prop_reader() -> String {
-	let mut methods = String::new();
-	let mut reads = String::new();
-	let mut resets = String::new();
-	let mut reset_all = String::new();
+	let mut methods = Vec::new();
+	let mut reads = Vec::new();
+	let mut resets = Vec::new();
+	let mut reset_all = Vec::new();
 	for ((id, (variant, _)), value_type) in PropId::ALL
 		.iter()
 		.zip(PropId::VARIANTS)
@@ -147,17 +147,18 @@ fn prop_reader() -> String {
 		PropChange::Set(id.default_value()).write(&mut default);
 		let default = shape.arguments(&default[2..]);
 
-		writeln!(methods, "\t\tabstract fun {method}({})", shape.parameters())
-			.expect("writing to a String cannot fail");
-		writeln!(
-			reads,
-			"\t\t\t\tPropId.{constant} -> {}",
+		methods.push(format!(
+			"\t\tabstract fun {method}({})\n",
+			shape.parameters()
+		));
+		reads.push(format!(
+			"\t\t\t\tPropId.{constant} -> {}\n",
 			shape.read(&method)
-		)
-		.expect("writing to a String cannot fail");
-		writeln!(resets, "\t\t\t\tPropId.{constant} -> {method}({default})")
-			.expect("writing to a String cannot fail");
-		writeln!(reset_all, "\t\t\t{method}({default})").expect("writing to a String cannot fail");
+		));
+		resets.push(format!(
+			"\t\t\t\tPropId.{constant} -> {method}({default})\n"
+		));
+		reset_all.push(format!("\t\t\t{method}({default})\n"));
 	}
 	format!(
 		"\n\t/**\n\
@@ -187,7 +188,7 @@ fn prop_reader() -> String {
 		 {reset_all}\
 		 \t\t}}\n\
 		 \t}}\n\n\
-		 \tfun readString(buffer: ByteBuffer): String {{\n\
+		 \tprivate fun readString(buffer: ByteBuffer): String {{\n\
 		 \t\tval bytes = ByteArray(buffer.getInt())\n\
 		 \t\tbuffer.get(bytes)\n\
 		 \t\treturn String(bytes, Charsets.UTF_8)\n\
@@ -195,7 +196,11 @@ fn prop_reader() -> String {
 		 \tprivate inline fun readLength(buffer: ByteBuffer, take: (Int, Float) -> Unit) {{\n\
 		 \t\tval tag = buffer.get().toInt()\n\
 		 \t\ttake(tag, if (tag == LengthTag.AUTO) 0f else buffer.getFloat())\n\
-		 \t}}\n"
+		 \t}}\n",
+		methods = methods.concat(),
+		reads = reads.concat(),
+		resets = resets.concat(),
+		reset_all = reset_all.concat(),
 	)
 }
 
