@@ -67,8 +67,9 @@ impl Tree {
 	/// Makes the tree match `root` and writes the ops that do the same to the host's tree.
 	///
 	/// An element with an id reuses the node its parent had for that id, wherever it was among
-	/// its siblings, and any other element the node at its position, if that node has no id and
-	/// is of its kind. A node no element reuses is deleted with its subtree.
+	/// its siblings. The elements without an id are matched in order with the nodes that have
+	/// none, and each reuses its node if that is of its kind. A node no element reuses is deleted
+	/// with its subtree.
 	pub(crate) fn update(
 		&mut self, root: AnyElement, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
 	) {
@@ -188,27 +189,40 @@ impl Commit<'_> {
 	) {
 		let old = mem::take(&mut self.nodes.get_mut(parent).children);
 		let mut reused = vec![false; old.len()];
-		// The ids are copied because the nodes they are read from change in the loop below.
-		let by_element_id: HashMap<ElementId, usize> = old
-			.iter()
-			.enumerate()
-			.filter_map(|(index, &id)| Some((self.nodes.get(id).element_id.clone()?, index)))
-			.collect();
+		// Built for the first child with an id that is not where it was.
+		let mut by_element_id: Option<HashMap<ElementId, usize>> = None;
+		// Where the search for the next node without an id starts.
+		let mut next_without_id = 0;
 
 		let mut new = Vec::with_capacity(children.len());
 		for (index, child) in children.into_iter().enumerate() {
 			let child = self.lower(child);
+			let has_element_id = |index: usize| self.nodes.get(old[index]).element_id.is_some();
 			let candidate = match child.id() {
-				Some(element_id) => by_element_id.get(element_id).copied(),
-				None => Some(index),
+				Some(_) if self.can_reuse(&old, &reused, index, &child) => Some(index),
+				Some(element_id) => by_element_id
+					.get_or_insert_with(|| {
+						// The ids are copied because the nodes they are read from change as
+						// the children after this one are reconciled.
+						let element_id = |(index, &id): (usize, &NodeId)| {
+							Some((self.nodes.get(id).element_id.clone()?, index))
+						};
+						old.iter().enumerate().filter_map(element_id).collect()
+					})
+					.get(element_id)
+					.copied(),
+				None => {
+					let found = (next_without_id..old.len()).find(|&index| !has_element_id(index));
+					next_without_id = found.map_or(old.len(), |index| index + 1);
+					found
+				}
 			};
-			let existing = candidate.and_then(|index| {
-				let &id = old.get(index)?;
-				(!reused[index] && self.nodes.get(id).shows(&child)).then(|| {
+			let existing = candidate
+				.filter(|&index| self.can_reuse(&old, &reused, index, &child))
+				.map(|index| {
 					reused[index] = true;
-					id
-				})
-			});
+					old[index]
+				});
 			new.push(self.reconcile(existing, child, text_style));
 		}
 
@@ -218,6 +232,14 @@ impl Commit<'_> {
 			self.writer.set_children(parent, &new);
 		}
 		self.nodes.get_mut(parent).children = new;
+	}
+
+	/// Whether `child` can be given the node its parent had at `index`.
+	fn can_reuse(
+		&self, old: &[NodeId], reused: &[bool], index: usize, child: &NodeElement,
+	) -> bool {
+		old.get(index)
+			.is_some_and(|&id| !reused[index] && self.nodes.get(id).shows(child))
 	}
 }
 

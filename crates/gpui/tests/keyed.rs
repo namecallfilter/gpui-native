@@ -1,42 +1,23 @@
 //! A child with an id keeps its node when it moves among its siblings.
 
+mod support;
+
 use gpui::native::TestApp;
 use gpui::prelude::*;
-use gpui::{AnyElement, Div, Entity, Stateful, Window, WindowOptions, div};
+use gpui::{AnyElement, App, Div, ElementId, Entity, SharedString, Stateful, Window, div};
 use gpui_native_wire::Batch;
-
-/// Renders whatever `build` returns, so a test can swap in the next tree.
-struct Screen {
-	build: fn() -> AnyElement,
-}
-
-impl Render for Screen {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-		(self.build)()
-	}
-}
+use support::Screen;
 
 /// Opens a window that shows `build`'s tree and drops the batch that creates it.
 fn open_screen(app: &mut TestApp, build: fn() -> AnyElement) -> Entity<Screen> {
-	let screen = app.update(|cx| {
-		let screen = cx.new(|_| Screen { build });
-		let root = screen.clone();
-		cx.open_window(WindowOptions::default(), |_, _| root)
-			.expect("the app has no window yet");
-		screen
-	});
+	let screen = support::open(app, build);
 	app.take_batches();
 	screen
 }
 
 /// Shows `build`'s tree and returns the ops of the batch that changes the host's to it.
 fn show(app: &mut TestApp, screen: &Entity<Screen>, build: fn() -> AnyElement) -> Vec<String> {
-	app.update(|cx| {
-		screen.update(cx, |screen, cx| {
-			screen.build = build;
-			cx.notify();
-		});
-	});
+	support::show(app, screen, build);
 	let batches = app.take_batches();
 	let [bytes] = batches.as_slice() else {
 		panic!("expected one batch, got {}", batches.len());
@@ -133,7 +114,7 @@ fn a_row_keeps_its_node_when_what_it_shows_changes() {
 }
 
 #[test]
-fn children_without_ids_are_matched_by_position_around_the_ones_with() {
+fn children_without_ids_are_matched_with_each_other_in_order() {
 	let mut app = TestApp::new();
 	let screen = open_screen(&mut app, || {
 		div()
@@ -150,17 +131,49 @@ fn children_without_ids_are_matched_by_position_around_the_ones_with() {
 			.child("last")
 			.into_any_element()
 	});
-	assert_eq!(
-		ops,
-		[
-			"Create { node: NodeId(5), kind: Text }",
-			"SetProps { node: NodeId(5), props: [Set(Text(\"first\"))] }",
-			"SetChildren { node: NodeId(0), children: [NodeId(2), NodeId(5), NodeId(4)] }",
-			"Delete { node: NodeId(1) }",
-		],
-		"the row moves with its id; the text now second finds the row's node at its position, \
-		 which is not one it can take"
-	);
+	assert_eq!(ops, [
+		"SetChildren { node: NodeId(0), children: [NodeId(2), NodeId(1), NodeId(4)] }"
+	]);
+}
+
+#[test]
+fn a_child_without_an_id_keeps_its_node_when_the_rows_before_it_change_in_number() {
+	let mut app = TestApp::new();
+	let screen = open_screen(&mut app, || {
+		div()
+			.child("header")
+			.child(row("a"))
+			.child("footer")
+			.into_any_element()
+	});
+
+	let ops = show(&mut app, &screen, || {
+		div()
+			.child("header")
+			.children([row("b"), row("a")])
+			.child("footer")
+			.into_any_element()
+	});
+	assert_eq!(ops, [
+		"Create { node: NodeId(5), kind: Container }",
+		"Create { node: NodeId(6), kind: Text }",
+		"SetProps { node: NodeId(6), props: [Set(Text(\"b\"))] }",
+		"SetChildren { node: NodeId(5), children: [NodeId(6)] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(5), NodeId(2), NodeId(4)] }",
+	]);
+}
+
+#[test]
+fn an_element_without_an_id_does_not_take_a_node_that_has_one() {
+	let mut app = TestApp::new();
+	let screen = open_screen(&mut app, || div().child(div().id("a")).into_any_element());
+
+	let ops = show(&mut app, &screen, || div().child(div()).into_any_element());
+	assert_eq!(ops, [
+		"Create { node: NodeId(2), kind: Container }",
+		"SetChildren { node: NodeId(0), children: [NodeId(2)] }",
+		"Delete { node: NodeId(1) }",
+	]);
 }
 
 #[test]
@@ -179,29 +192,74 @@ fn an_element_given_an_id_does_not_take_the_node_it_had_without_one() {
 }
 
 #[test]
-fn rows_that_share_an_id_each_get_a_node() {
+fn rows_that_share_an_id_keep_their_nodes_while_they_stay_in_place() {
 	let mut app = TestApp::new();
 	let screen = open_screen(&mut app, || {
-		div().children([row("a"), row("a")]).into_any_element()
+		div()
+			.children([row("a"), row("a"), row("b")])
+			.into_any_element()
 	});
 
+	support::show(&mut app, &screen, || {
+		div()
+			.children([row("a"), row("a"), row("b")])
+			.into_any_element()
+	});
+	assert!(
+		app.take_batches().is_empty(),
+		"each row is where a node with its id was"
+	);
+
 	let ops = show(&mut app, &screen, || {
-		div().children([row("a"), row("a")]).into_any_element()
+		div()
+			.children([row("b"), row("a"), row("a")])
+			.into_any_element()
 	});
 	assert_eq!(
 		ops,
 		[
-			"Create { node: NodeId(5), kind: Container }",
-			"Create { node: NodeId(6), kind: Text }",
-			"SetProps { node: NodeId(6), props: [Set(Text(\"a\"))] }",
-			"SetChildren { node: NodeId(5), children: [NodeId(6)] }",
-			"SetChildren { node: NodeId(0), children: [NodeId(3), NodeId(5)] }",
+			"Create { node: NodeId(7), kind: Container }",
+			"Create { node: NodeId(8), kind: Text }",
+			"SetProps { node: NodeId(8), props: [Set(Text(\"a\"))] }",
+			"SetChildren { node: NodeId(7), children: [NodeId(8)] }",
+			"SetChildren { node: NodeId(0), children: [NodeId(5), NodeId(3), NodeId(7)] }",
 			"Delete { node: NodeId(1) }",
 			"Delete { node: NodeId(2) }",
 		],
-		"an id names one node, the last that had it: the first row takes that one and the second \
-		 is built again"
+		"a row that is not where it was is found by its id, which names only the last node that 		 had it"
 	);
+}
+
+#[derive(IntoElement)]
+struct Row {
+	name: &'static str,
+}
+
+impl RenderOnce for Row {
+	fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+		row(self.name)
+	}
+}
+
+#[test]
+fn a_component_is_matched_by_the_id_of_the_element_it_renders() {
+	let mut app = TestApp::new();
+	let screen = open_screen(&mut app, || {
+		div()
+			.child(Row { name: "a" })
+			.child(Row { name: "b" })
+			.into_any_element()
+	});
+
+	let ops = show(&mut app, &screen, || {
+		div()
+			.child(Row { name: "b" })
+			.child(Row { name: "a" })
+			.into_any_element()
+	});
+	assert_eq!(ops, [
+		"SetChildren { node: NodeId(0), children: [NodeId(3), NodeId(1)] }"
+	]);
 }
 
 #[test]
@@ -210,6 +268,19 @@ fn a_root_with_another_id_replaces_the_root() {
 	let screen = open_screen(&mut app, || div().id("a").into_any_element());
 
 	let ops = show(&mut app, &screen, || div().id("b").into_any_element());
+	assert_eq!(ops, [
+		"Create { node: NodeId(1), kind: Container }",
+		"SetRoot { node: NodeId(1) }",
+		"Delete { node: NodeId(0) }",
+	]);
+}
+
+#[test]
+fn a_root_without_an_id_replaces_one_that_has_one() {
+	let mut app = TestApp::new();
+	let screen = open_screen(&mut app, || div().id("a").into_any_element());
+
+	let ops = show(&mut app, &screen, || div().into_any_element());
 	assert_eq!(ops, [
 		"Create { node: NodeId(1), kind: Container }",
 		"SetRoot { node: NodeId(1) }",
@@ -236,4 +307,31 @@ fn ids_are_made_from_names_and_numbers() {
 	assert_eq!(ops, [
 		"SetChildren { node: NodeId(0), children: [NodeId(2), NodeId(1)] }"
 	]);
+}
+
+#[test]
+fn a_conversion_builds_the_variant_that_holds_its_parts() {
+	let name = SharedString::from("row");
+	assert_eq!(ElementId::from("row"), ElementId::Name(name.clone()));
+	assert_eq!(ElementId::from(name.clone()), ElementId::Name(name.clone()));
+	assert_eq!(ElementId::from(7_usize), ElementId::Integer(7));
+	assert_eq!(
+		ElementId::from(-1_i32),
+		ElementId::Integer(u64::MAX),
+		"a negative number wraps, as in GPUI"
+	);
+	let named = ElementId::NamedInteger(name.clone(), 7);
+	assert_eq!(ElementId::from(("row", 7_usize)), named);
+	assert_eq!(ElementId::from((name.clone(), 7_usize)), named);
+	assert_eq!(ElementId::from(("row", 7_u64)), named);
+	assert_eq!(ElementId::from(("row", 7_u32)), named);
+	assert_eq!(ElementId::named_usize("row", 7), named);
+	assert_ne!(named, ElementId::Integer(7), "a name sets an id apart");
+
+	let mut app = TestApp::new();
+	let entity = app.update(|cx| cx.new(|_| ()));
+	assert_eq!(
+		ElementId::from(("row", entity.entity_id())),
+		ElementId::NamedInteger(name, entity.entity_id().as_u64())
+	);
 }

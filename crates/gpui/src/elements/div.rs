@@ -31,15 +31,12 @@ pub struct Interactivity {
 	element_id: Option<ElementId>,
 }
 
-/// A trait for elements that want to use the standard GPUI event handlers that don't
-/// require any state.
+/// A trait for elements that can be given an id.
 pub trait InteractiveElement: Sized {
 	/// Retrieve the interactivity state associated with this element.
 	fn interactivity(&mut self) -> &mut Interactivity;
 
-	/// Assign this element an ID, so that stateful interactivity can track it.
-	///
-	/// The id also keeps the element's view when the element moves among its siblings.
+	/// Assign this element an ID, which keeps its view when it moves among its siblings.
 	fn id(mut self, id: impl Into<ElementId>) -> Stateful<Self> {
 		self.interactivity().element_id = Some(id.into());
 		Stateful { element: self }
@@ -84,7 +81,7 @@ impl IntoElement for Div {
 	}
 }
 
-/// A wrapper around an element that can store state, produced after assigning an `ElementId`.
+/// A wrapper around an element, produced after assigning an `ElementId`.
 #[derive(Debug)]
 pub struct Stateful<E> {
 	element: E,

@@ -1,40 +1,13 @@
 //! A host is sent batches only while it is attached and ready for one, and a host that attaches
 //! later is sent the whole screen.
 
+mod support;
+
 use gpui::native::{AttachmentId, BatchSeq, HostEvent, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, Entity, Window, WindowOptions, div};
+use gpui::{AnyElement, Entity, div};
 use gpui_native_wire::{Batch, Header};
-
-/// Renders whatever `build` returns, so a test can swap in the next tree.
-struct Screen {
-	build: fn() -> AnyElement,
-}
-
-impl Render for Screen {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-		(self.build)()
-	}
-}
-
-fn open(app: &mut TestApp, build: fn() -> AnyElement) -> Entity<Screen> {
-	app.update(|cx| {
-		let screen = cx.new(|_| Screen { build });
-		let root = screen.clone();
-		cx.open_window(WindowOptions::default(), |_, _| root)
-			.expect("the app has no window yet");
-		screen
-	})
-}
-
-fn show(app: &mut TestApp, screen: &Entity<Screen>, build: fn() -> AnyElement) {
-	app.update(|cx| {
-		screen.update(cx, |screen, cx| {
-			screen.build = build;
-			cx.notify();
-		});
-	});
-}
+use support::{Screen, open, show};
 
 /// The header and ops of the one batch submitted since the last call.
 fn batch(app: &mut TestApp) -> (Header, Vec<String>) {

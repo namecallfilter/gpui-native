@@ -1,6 +1,6 @@
 // Adapted from gpui 0.2.2, `src/window.rs`.
 
-use crate::SharedString;
+use crate::{EntityId, SharedString};
 
 /// An identifier for an [`Element`](crate::Element).
 ///
@@ -17,6 +17,17 @@ pub enum ElementId {
 	Name(SharedString),
 	/// A combination of a name and an integer.
 	NamedInteger(SharedString, u64),
+}
+
+impl ElementId {
+	/// Constructs an `ElementId::NamedInteger` from a name and `usize`.
+	///
+	/// # Panics
+	///
+	/// Panics if a `usize` is wider than 64 bits, which it is on no supported target.
+	pub fn named_usize(name: impl Into<SharedString>, integer: usize) -> Self {
+		Self::NamedInteger(name.into(), self::integer(integer))
+	}
 }
 
 fn integer(id: usize) -> u64 {
@@ -47,15 +58,21 @@ impl From<&'static str> for ElementId {
 	}
 }
 
+impl From<(&'static str, EntityId)> for ElementId {
+	fn from((name, id): (&'static str, EntityId)) -> Self {
+		Self::NamedInteger(name.into(), id.as_u64())
+	}
+}
+
 impl From<(&'static str, usize)> for ElementId {
 	fn from((name, id): (&'static str, usize)) -> Self {
-		Self::NamedInteger(name.into(), integer(id))
+		Self::named_usize(name, id)
 	}
 }
 
 impl From<(SharedString, usize)> for ElementId {
 	fn from((name, id): (SharedString, usize)) -> Self {
-		Self::NamedInteger(name, integer(id))
+		Self::named_usize(name, id)
 	}
 }
 

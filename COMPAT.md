@@ -49,9 +49,10 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 - **One window.** The host Activity is the window, so `open_window` returns an error once the app has one,
   and `WindowOptions` has no fields.
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
-  compares each render with the views the host has, matching a child with an id to the sibling that had it
-  and any other child by its position and kind. `ElementId` has only the `Integer`, `Name` and
-  `NamedInteger` variants and the conversions from strings, numbers and pairs of the two.
+  compares each render with the views the host has. A child with an id is matched with the sibling that had
+  it, and the children without one are matched in order with each other. Siblings that share an id keep
+  their views only while they stay in place. `ElementId` has only the `Integer`, `Name` and `NamedInteger`
+  variants and the conversions that build them.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
@@ -71,8 +72,8 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
-- Input: `InteractiveElement`, `StatefulInteractiveElement`, the `on_*` listeners, actions, key bindings and
-  focus.
+- Input: every method of `InteractiveElement` but `id`, `StatefulInteractiveElement`, the `on_*` listeners,
+  actions, key bindings and focus.
 - Views as elements: `Entity<V>` is not `IntoElement`, and `AnyView` is not public. Only the root view
   renders.
 - Observation: `observe`, `subscribe`, `EventEmitter`, `Global` and the release and drop callbacks.
