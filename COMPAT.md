@@ -51,7 +51,12 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
-- **Entry point:** there is no `Application`. An app is driven through `gpui::native::Engine`.
+- **Entry point:** `Application::new` and `run` have GPUI's signatures. `new` takes the host that
+  `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the
+  host is gone. `Application`'s other methods are absent.
+- **When rendering happens:** only while a host is attached and has applied the last batch it was sent.
+  Changes made in between are rendered once, as the window is when the host is ready. A host that attaches
+  later is sent the whole window.
 - **Notifying** any entity re-renders the window's root view. GPUI re-renders the views that observe the
   entity.
 

@@ -1,58 +1,158 @@
+use std::mem;
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use gpui_native_layout::LayoutTree;
-use gpui_native_wire::Batch;
+use gpui_native_wire::{AttachmentId, Batch, BatchSeq, Header};
 
 use crate::App;
-use crate::native::{Engine, Host};
+use crate::native::{Engine, Host, HostEvent};
 
 /// A headless app for tests: its host shows nothing and keeps each batch for the test to read.
 ///
-/// The host checks every batch as a real one does, and panics on one a real host would refuse.
+/// The host checks every batch as a real one does, and panics on one a real host would refuse
+/// or should never be sent.
 #[derive(Debug)]
 pub struct TestApp {
 	engine: Engine,
-	batches: Receiver<Vec<u8>>,
+	submitted: Receiver<Vec<u8>>,
+	batches: Vec<Vec<u8>>,
+	attached: Option<Attached>,
+	acknowledges: bool,
 }
 
-struct ChannelHost {
-	batches: Sender<Vec<u8>>,
+/// What the attached host has been sent.
+#[derive(Debug)]
+struct Attached {
+	id: AttachmentId,
 	tree: LayoutTree,
+	last_seq: Option<BatchSeq>,
+	outstanding: Option<BatchSeq>,
 }
+
+struct ChannelHost(Sender<Vec<u8>>);
 
 impl Host for ChannelHost {
 	fn submit(&mut self, batch: Vec<u8>) {
-		let parsed = Batch::parse(&batch).expect("the engine writes well-formed batches");
-		self.tree
-			.apply(&parsed)
-			.expect("the engine's batches leave a well-formed tree");
-		self.batches
+		self.0
 			.send(batch)
 			.expect("the `TestApp` that owns this host also owns the receiver");
 	}
 }
 
 impl TestApp {
+	/// Creates an app with a host attached as [`AttachmentId`] 1, which reports every batch
+	/// applied as soon as the turn that submitted it ends.
 	#[must_use]
 	pub fn new() -> Self {
-		let (sender, batches) = mpsc::channel();
-		Self {
-			engine: Engine::new(ChannelHost {
-				batches: sender,
-				tree: LayoutTree::new(1.),
-			}),
-			batches,
-		}
+		let (sender, submitted) = mpsc::channel();
+		let mut app = Self {
+			engine: Engine::new(Box::new(ChannelHost(sender))),
+			submitted,
+			batches: Vec::new(),
+			attached: None,
+			acknowledges: true,
+		};
+		app.send(HostEvent::Attached {
+			attachment: AttachmentId(1),
+		});
+		app
 	}
 
-	/// Runs `f` and then finishes the turn, as [`Engine::turn`] does.
+	/// Runs `f` as one turn: when it returns, the window is rendered if anything invalidated it
+	/// and the host is sent what changed.
 	pub fn update<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
-		self.engine.turn(f)
+		let result = self.engine.turn(f);
+		self.receive();
+		result
+	}
+
+	/// Runs the turn that `event` starts, as if the host had sent it.
+	///
+	/// An `Attached` or `Detached` event also changes which host the batches are checked
+	/// against.
+	///
+	/// # Panics
+	///
+	/// Panics if a batch the engine submits is one a host would refuse, is not the next batch of
+	/// the attached host, or is sent while that host still has one to report.
+	pub fn send(&mut self, event: HostEvent) {
+		match event {
+			HostEvent::Attached { attachment } => {
+				self.attached = Some(Attached {
+					id: attachment,
+					tree: LayoutTree::new(1.),
+					last_seq: None,
+					outstanding: None,
+				});
+			}
+			HostEvent::Detached { attachment } => {
+				self.attached.take_if(|attached| attached.id == attachment);
+			}
+			HostEvent::Applied { attachment, seq } => {
+				if let Some(attached) = &mut self.attached
+					&& attached.id == attachment
+				{
+					attached
+						.outstanding
+						.take_if(|outstanding| *outstanding == seq);
+				}
+			}
+		}
+		self.engine.handle(event);
+		self.receive();
+	}
+
+	/// Stops the host reporting batches applied. From here on the test reports them itself, with
+	/// [`send`](Self::send).
+	pub fn hold_acknowledgements(&mut self) {
+		self.acknowledges = false;
 	}
 
 	/// Returns the batches submitted since the last call, oldest first.
 	pub fn take_batches(&mut self) -> Vec<Vec<u8>> {
-		self.batches.try_iter().collect()
+		mem::take(&mut self.batches)
+	}
+
+	/// Checks and keeps what the last turn submitted, and reports it applied if the host does
+	/// that itself.
+	fn receive(&mut self) {
+		while let Ok(batch) = self.submitted.try_recv() {
+			let header = self.check(&batch);
+			self.batches.push(batch);
+			if self.acknowledges {
+				self.send(HostEvent::Applied {
+					attachment: header.attachment,
+					seq: header.seq,
+				});
+			}
+		}
+	}
+
+	fn check(&mut self, batch: &[u8]) -> Header {
+		let batch = Batch::parse(batch).expect("the engine writes well-formed batches");
+		let header = batch.header();
+		let attached = self
+			.attached
+			.as_mut()
+			.filter(|attached| attached.id == header.attachment)
+			.expect("the engine sends batches only to the host that is attached");
+		assert_eq!(
+			attached.outstanding, None,
+			"the engine waits for a batch to be applied before it sends the next"
+		);
+		let expected = attached.last_seq.map_or(1, |seq| seq.0 + 1);
+		assert_eq!(
+			header.seq,
+			BatchSeq(expected),
+			"batches are numbered from 1 with no gaps"
+		);
+		attached
+			.tree
+			.apply(&batch)
+			.expect("the engine's batches leave a well-formed tree");
+		attached.last_seq = Some(header.seq);
+		attached.outstanding = Some(header.seq);
+		header
 	}
 }
 

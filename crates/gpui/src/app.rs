@@ -1,6 +1,7 @@
 // `AppContext` and the signature of `App::open_window` are adapted from gpui 0.2.2, `src/gpui.rs`
 // and `src/app.rs`. The rest is written for this engine.
 
+mod attachment;
 mod context;
 mod entity_map;
 
@@ -8,11 +9,13 @@ use std::fmt::{self, Debug, Formatter};
 use std::mem;
 
 use anyhow::bail;
+use attachment::Attachment;
+pub(crate) use attachment::Base;
 pub use context::Context;
 use entity_map::EntityMap;
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
 
-use crate::native::Host;
+use crate::native::{Host, HostEvent};
 use crate::window::Presentation;
 use crate::{Render, Window, WindowHandle, WindowOptions};
 
@@ -60,6 +63,8 @@ pub struct App {
 	entities: EntityMap,
 	window: WindowSlot,
 	host: Box<dyn Host>,
+	/// The host that is shown the window, if one is attached.
+	attachment: Option<Attachment>,
 }
 
 enum WindowSlot {
@@ -76,6 +81,7 @@ impl App {
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
 			host,
+			attachment: None,
 		}
 	}
 
@@ -112,23 +118,61 @@ impl App {
 		Ok(WindowHandle::new())
 	}
 
-	/// Ends a turn: renders the window if anything invalidated it, sends the host the batch of
-	/// what changed, and releases the entities whose last handle was dropped.
+	/// Starts a turn with what the host reported. An event from a host that is no longer the one
+	/// attached is dropped.
+	pub(crate) fn handle_host_event(&mut self, event: HostEvent) {
+		match event {
+			HostEvent::Attached { attachment } => {
+				self.attachment = Some(Attachment::new(attachment));
+			}
+			HostEvent::Detached { attachment } => {
+				self.attachment
+					.take_if(|current| current.id() == attachment);
+			}
+			HostEvent::Applied { attachment, seq } => {
+				if let Some(current) = &mut self.attachment
+					&& current.id() == attachment
+				{
+					current.applied(seq);
+				}
+			}
+		}
+	}
+
+	/// Ends a turn: sends the host what the turn changed, and releases the entities whose last
+	/// handle was dropped.
 	pub(crate) fn finish_turn(&mut self) {
+		self.commit();
+		self.entities.release_dropped();
+	}
+
+	/// Renders the window if anything invalidated it and sends the host the batch of what
+	/// changed.
+	///
+	/// With no host attached, or while the host has a batch it has not applied, this does nothing
+	/// and the window stays invalidated, so the changes of every turn until then go out as one
+	/// batch.
+	fn commit(&mut self) {
+		let Some((header, base)) = self.attachment.as_ref().and_then(Attachment::next_batch) else {
+			return;
+		};
 		// `render` needs `&mut Window` and `&mut App` at once, so the window leaves the app while
 		// it draws. Meanwhile the slot is `Leased`: `open_window` returns its error, and `notify`
 		// finds no window to invalidate.
 		match mem::replace(&mut self.window, WindowSlot::Leased) {
 			WindowSlot::Open(mut presentation) => {
-				let batch = presentation.draw(self);
+				let batch = presentation.batch(self, header, base);
 				self.window = WindowSlot::Open(presentation);
 				if let Some(batch) = batch {
 					self.host.submit(batch);
+					self.attachment
+						.as_mut()
+						.expect("only a host event changes the attachment, and none ran since")
+						.sent();
 				}
 			}
 			slot @ (WindowSlot::Closed | WindowSlot::Leased) => self.window = slot,
 		}
-		self.entities.release_dropped();
 	}
 
 	/// Runs `update` on the entity with `&mut App` available beside it.

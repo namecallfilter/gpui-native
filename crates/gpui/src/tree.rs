@@ -1,3 +1,5 @@
+use std::mem;
+
 use gpui_native_wire::{BatchWriter, NodeId, NodeKind};
 use refineable::Refineable;
 
@@ -80,6 +82,22 @@ impl Tree {
 			writer.set_root(new_root);
 		}
 		self.nodes.delete(&mut self.removed, writer);
+	}
+
+	/// Writes the ops that build the tree on a host that has none of it. They are the ops a
+	/// first update to this tree would have written: the nodes are renumbered from 0 in that
+	/// order, so the new host's ids are as dense as a first host's.
+	pub(crate) fn snapshot(&mut self, writer: &mut BatchWriter) {
+		let Some(root) = self.root else {
+			return;
+		};
+		let mut numbered_before = mem::take(&mut self.nodes.slots);
+		self.nodes.free.clear();
+		let root = self
+			.nodes
+			.renumber(&mut numbered_before, root, &self.default_props, writer);
+		self.root = Some(root);
+		writer.set_root(root);
 	}
 }
 
@@ -190,10 +208,42 @@ impl Nodes {
 			self.slots[slot_index(id)] = Some(node);
 			id
 		} else {
-			let id = u32::try_from(self.slots.len()).expect("a tree has fewer than 2^32 nodes");
-			self.slots.push(Some(node));
-			NodeId(id)
+			let id = self.insert_slot();
+			self.slots[slot_index(id)] = Some(node);
+			id
 		}
+	}
+
+	/// Moves the subtree at `id` here from `numbered_before`, giving each node the next id, and
+	/// writes the ops that create it under its new ids. Returns the new id of `id`.
+	fn renumber(
+		&mut self, numbered_before: &mut [Option<Node>], id: NodeId, default_props: &NodeProps,
+		writer: &mut BatchWriter,
+	) -> NodeId {
+		let mut node = numbered_before[slot_index(id)]
+			.take()
+			.expect("a node is in the tree once");
+		let new_id = self.insert_slot();
+		writer.create(new_id, node.kind);
+		if node.props != *default_props {
+			let changes = node.props.changes_from(default_props, default_props);
+			writer.set_props(new_id, changes);
+		}
+		for child in &mut node.children {
+			*child = self.renumber(numbered_before, *child, default_props, writer);
+		}
+		if !node.children.is_empty() {
+			writer.set_children(new_id, &node.children);
+		}
+		self.slots[slot_index(new_id)] = Some(node);
+		new_id
+	}
+
+	/// Adds an empty slot at the end and returns its id.
+	fn insert_slot(&mut self) -> NodeId {
+		let id = u32::try_from(self.slots.len()).expect("a tree has fewer than 2^32 nodes");
+		self.slots.push(None);
+		NodeId(id)
 	}
 
 	/// Deletes the subtrees rooted at `removed`, leaving it empty.

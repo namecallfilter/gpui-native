@@ -1,0 +1,291 @@
+//! A host is sent batches only while it is attached and ready for one, and a host that attaches
+//! later is sent the whole screen.
+
+use gpui::native::{AttachmentId, BatchSeq, HostEvent, TestApp};
+use gpui::prelude::*;
+use gpui::{AnyElement, Entity, Window, WindowOptions, div};
+use gpui_native_wire::{Batch, Header};
+
+/// Renders whatever `build` returns, so a test can swap in the next tree.
+struct Screen {
+	build: fn() -> AnyElement,
+}
+
+impl Render for Screen {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		(self.build)()
+	}
+}
+
+fn open(app: &mut TestApp, build: fn() -> AnyElement) -> Entity<Screen> {
+	app.update(|cx| {
+		let screen = cx.new(|_| Screen { build });
+		let root = screen.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		screen
+	})
+}
+
+fn show(app: &mut TestApp, screen: &Entity<Screen>, build: fn() -> AnyElement) {
+	app.update(|cx| {
+		screen.update(cx, |screen, cx| {
+			screen.build = build;
+			cx.notify();
+		});
+	});
+}
+
+/// The header and ops of the one batch submitted since the last call.
+fn batch(app: &mut TestApp) -> (Header, Vec<String>) {
+	let batches = app.take_batches();
+	let [bytes] = batches.as_slice() else {
+		panic!("expected one batch, got {}", batches.len());
+	};
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let ops = batch.ops().map(|op| format!("{op:?}")).collect();
+	(batch.header(), ops)
+}
+
+fn header(attachment: u32, seq: u32) -> Header {
+	Header {
+		attachment: AttachmentId(attachment),
+		seq: BatchSeq(seq),
+	}
+}
+
+fn applied(attachment: u32, seq: u32) -> HostEvent {
+	HostEvent::Applied {
+		attachment: AttachmentId(attachment),
+		seq: BatchSeq(seq),
+	}
+}
+
+fn attached(attachment: u32) -> HostEvent {
+	HostEvent::Attached {
+		attachment: AttachmentId(attachment),
+	}
+}
+
+fn detached(attachment: u32) -> HostEvent {
+	HostEvent::Detached {
+		attachment: AttachmentId(attachment),
+	}
+}
+
+fn label_a() -> AnyElement {
+	div().child("a").into_any_element()
+}
+
+fn label_b() -> AnyElement {
+	div().child("b").into_any_element()
+}
+
+fn label_c() -> AnyElement {
+	div().child("c").into_any_element()
+}
+
+/// A screen whose nodes are not numbered in tree order: node 1 was replaced by node 3.
+fn open_renumbered(app: &mut TestApp) -> Entity<Screen> {
+	let screen = open(app, || div().children(["a", "b"]).into_any_element());
+	show(app, &screen, replaced);
+	screen
+}
+
+fn replaced() -> AnyElement {
+	div().child(div()).child("b").into_any_element()
+}
+
+#[test]
+fn nothing_is_rendered_with_no_host_and_the_next_host_is_sent_the_screen_as_it_is_then() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app, label_a);
+	app.take_batches();
+
+	app.send(detached(1));
+	show(&mut app, &screen, label_b);
+	show(&mut app, &screen, label_c);
+	assert!(
+		app.take_batches().is_empty(),
+		"there is no host to send a batch to"
+	);
+
+	app.send(attached(2));
+	let (first, ops) = batch(&mut app);
+	assert_eq!(first, header(2, 1), "a host's batches are numbered from 1");
+	assert_eq!(
+		ops,
+		[
+			"Create { node: NodeId(0), kind: Container }",
+			"Create { node: NodeId(1), kind: Text }",
+			"SetProps { node: NodeId(1), props: [Set(Text(\"c\"))] }",
+			"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+			"SetRoot { node: NodeId(0) }",
+		],
+		"the screen is rendered once and built as it is, not as the last host saw it"
+	);
+}
+
+#[test]
+fn changes_made_while_a_batch_is_outstanding_go_out_as_one_batch_when_it_is_applied() {
+	let mut app = TestApp::new();
+	app.hold_acknowledgements();
+	let screen = open(&mut app, label_a);
+	assert_eq!(batch(&mut app).0, header(1, 1));
+
+	show(&mut app, &screen, label_b);
+	show(&mut app, &screen, label_c);
+	assert!(
+		app.take_batches().is_empty(),
+		"the host has not applied the first batch"
+	);
+
+	app.send(applied(1, 1));
+	let (second, ops) = batch(&mut app);
+	assert_eq!(second, header(1, 2));
+	assert_eq!(
+		ops,
+		["SetProps { node: NodeId(1), props: [Set(Text(\"c\"))] }"],
+		"the screen was rendered once, as it is now"
+	);
+
+	app.send(applied(1, 2));
+	assert!(
+		app.take_batches().is_empty(),
+		"nothing changed while the second batch was outstanding"
+	);
+}
+
+#[test]
+fn a_host_that_attaches_later_is_sent_what_a_first_host_would_be() {
+	let mut first_host = TestApp::new();
+	open(&mut first_host, replaced);
+	let (_, expected) = batch(&mut first_host);
+
+	let mut app = TestApp::new();
+	open_renumbered(&mut app);
+	app.take_batches();
+	app.send(attached(2));
+
+	let (snapshot, ops) = batch(&mut app);
+	assert_eq!(snapshot, header(2, 1));
+	assert_eq!(
+		ops, expected,
+		"the nodes are numbered as in a first render, whatever ids they had before"
+	);
+}
+
+#[test]
+fn a_host_that_attaches_to_a_changed_screen_is_not_sent_the_nodes_the_change_removed() {
+	let mut first_host = TestApp::new();
+	open(&mut first_host, label_a);
+	let (_, expected) = batch(&mut first_host);
+
+	let mut app = TestApp::new();
+	let screen = open(&mut app, || {
+		div()
+			.child(div().children(["x", "y"]))
+			.child("z")
+			.into_any_element()
+	});
+	app.take_batches();
+	app.send(detached(1));
+	show(&mut app, &screen, label_a);
+	app.send(attached(2));
+
+	assert_eq!(batch(&mut app).1, expected);
+}
+
+#[test]
+fn changes_after_a_snapshot_name_the_nodes_by_their_new_ids() {
+	let mut app = TestApp::new();
+	let screen = open_renumbered(&mut app);
+	app.send(attached(2));
+	app.take_batches();
+
+	show(&mut app, &screen, || {
+		div().child(div()).child("c").into_any_element()
+	});
+	let (second, ops) = batch(&mut app);
+	assert_eq!(second, header(2, 2));
+	assert_eq!(
+		ops,
+		["SetProps { node: NodeId(2), props: [Set(Text(\"c\"))] }"],
+		"the text was node 2 before the snapshot too, but node 1 is now the container"
+	);
+
+	show(&mut app, &screen, || {
+		div().child(div()).child("c").child("d").into_any_element()
+	});
+	assert_eq!(
+		batch(&mut app).1[0],
+		"Create { node: NodeId(3), kind: Text }",
+		"no id below the snapshot's is free"
+	);
+}
+
+#[test]
+fn a_host_destroyed_with_a_batch_outstanding_does_not_hold_up_the_next_host() {
+	let mut app = TestApp::new();
+	app.hold_acknowledgements();
+	let screen = open(&mut app, label_a);
+	app.take_batches();
+	show(&mut app, &screen, label_b);
+
+	app.send(detached(1));
+	app.send(attached(2));
+	let (snapshot, ops) = batch(&mut app);
+	assert_eq!(snapshot, header(2, 1));
+	assert_eq!(
+		ops[2], "SetProps { node: NodeId(1), props: [Set(Text(\"b\"))] }",
+		"the change the first host never got is in the new host's first batch"
+	);
+}
+
+#[test]
+fn an_acknowledgement_from_a_host_that_was_replaced_is_dropped() {
+	let mut app = TestApp::new();
+	app.hold_acknowledgements();
+	let screen = open(&mut app, label_a);
+	app.send(attached(2));
+	app.take_batches();
+
+	show(&mut app, &screen, label_b);
+	app.send(applied(1, 1));
+	assert!(
+		app.take_batches().is_empty(),
+		"the first host's acknowledgement is not the second host's"
+	);
+	app.send(detached(1));
+	app.send(applied(2, 1));
+	assert_eq!(
+		batch(&mut app).0,
+		header(2, 2),
+		"the first host detaching did not detach the second"
+	);
+}
+
+#[test]
+fn a_host_that_attaches_before_the_window_opens_is_sent_it_when_it_does() {
+	let mut app = TestApp::new();
+	app.send(attached(2));
+	assert!(app.take_batches().is_empty(), "there is no window yet");
+
+	open(&mut app, label_a);
+	let (first, ops) = batch(&mut app);
+	assert_eq!(first, header(2, 1));
+	assert_eq!(
+		ops.len(),
+		5,
+		"two nodes, the text, the child list, the root"
+	);
+}
+
+#[test]
+#[should_panic(expected = "the host reported a batch applied that is not the one outstanding")]
+fn an_acknowledgement_of_a_batch_that_is_not_outstanding_is_a_host_bug() {
+	let mut app = TestApp::new();
+	app.hold_acknowledgements();
+	open(&mut app, label_a);
+	app.send(applied(1, 2));
+}

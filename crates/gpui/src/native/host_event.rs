@@ -1,0 +1,20 @@
+use gpui_native_wire::{AttachmentId, BatchSeq};
+
+/// What a host tells the engine. Each event starts a turn on the app thread.
+///
+/// Every event names the attachment it comes from, and one from an attachment that is no longer
+/// the current one is dropped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum HostEvent {
+	/// A host with no views yet is ready to show the app. It replaces any host attached before,
+	/// and its first batch builds the whole tree.
+	Attached { attachment: AttachmentId },
+	/// The host is gone. Nothing is rendered until another attaches.
+	Detached { attachment: AttachmentId },
+	/// The host applied batch `seq`, so the next one can be sent.
+	Applied {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+	},
+}
