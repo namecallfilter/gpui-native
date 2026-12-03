@@ -63,6 +63,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "counter"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "derive_more"
 version = "2.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -17,5 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "gpui-native"
 
 include(":host")
-include(":hello")
-project(":hello").projectDir = file("../examples/hello/android")
+include(":examples")

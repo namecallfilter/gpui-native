@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 	<application
-		android:label="Hello"
+		android:label="${label}"
 		android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 		<activity
 			android:name="io.github.namecallfilter.gpui.GpuiActivity"
 			android:exported="true">
 			<meta-data
 				android:name="io.github.namecallfilter.gpui.library"
-				android:value="hello" />
+				android:value="${library}" />
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
