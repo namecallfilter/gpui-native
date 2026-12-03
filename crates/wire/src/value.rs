@@ -1,0 +1,140 @@
+use crate::reader::{DecodeError, DecodeErrorKind, Reader};
+
+/// A type with one fixed encoding, so a value on the wire needs no type tag.
+pub(crate) trait Value<'a>: Sized {
+	fn write(&self, out: &mut Vec<u8>);
+	fn read(reader: &mut Reader<'a>) -> Result<Self, DecodeError>;
+}
+
+/// Defines an enum sent as its one-byte code.
+macro_rules! wire_enum {
+	($(#[$meta:meta])* $vis:vis enum $name:ident { $($(#[$variant_meta:meta])* $variant:ident = $code:literal,)+ }) => {
+		$(#[$meta])*
+		#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+		#[repr(u8)]
+		$vis enum $name {
+			$($(#[$variant_meta])* $variant = $code,)+
+		}
+
+		impl $crate::value::Value<'_> for $name {
+			fn write(&self, out: &mut Vec<u8>) {
+				out.push(*self as u8);
+			}
+
+			fn read(
+				reader: &mut $crate::reader::Reader<'_>,
+			) -> Result<Self, $crate::reader::DecodeError> {
+				let offset = reader.position();
+				match reader.u8()? {
+					$($code => Ok(Self::$variant),)+
+					code => Err($crate::reader::DecodeError {
+						offset,
+						kind: $crate::reader::DecodeErrorKind::UnknownCode {
+							type_name: stringify!($name),
+							code: u16::from(code),
+						},
+					}),
+				}
+			}
+		}
+	};
+}
+pub(crate) use wire_enum;
+
+impl Value<'_> for f32 {
+	fn write(&self, out: &mut Vec<u8>) {
+		out.extend_from_slice(&self.to_le_bytes());
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		reader.f32()
+	}
+}
+
+impl<'a> Value<'a> for &'a str {
+	/// # Panics
+	///
+	/// Panics if the string is 4 GiB or longer.
+	fn write(&self, out: &mut Vec<u8>) {
+		let len = u32::try_from(self.len()).expect("a string on the wire is shorter than 4 GiB");
+		out.extend_from_slice(&len.to_le_bytes());
+		out.extend_from_slice(self.as_bytes());
+	}
+
+	fn read(reader: &mut Reader<'a>) -> Result<Self, DecodeError> {
+		reader.str()
+	}
+}
+
+/// A color as `0xRRGGBBAA`, with straight (not premultiplied) alpha.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Rgba(pub u32);
+
+impl Value<'_> for Rgba {
+	fn write(&self, out: &mut Vec<u8>) {
+		out.extend_from_slice(&self.0.to_le_bytes());
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		reader.u32().map(Self)
+	}
+}
+
+/// A length along one axis.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Length {
+	Auto,
+	/// Density-independent pixels.
+	Dp(f32),
+	/// A fraction of the parent's size, where 1.0 is all of it.
+	Fraction(f32),
+}
+
+impl Value<'_> for Length {
+	fn write(&self, out: &mut Vec<u8>) {
+		match self {
+			Self::Auto => out.push(0),
+			Self::Dp(dp) => {
+				out.push(1);
+				dp.write(out);
+			}
+			Self::Fraction(fraction) => {
+				out.push(2);
+				fraction.write(out);
+			}
+		}
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		let offset = reader.position();
+		match reader.u8()? {
+			0 => Ok(Self::Auto),
+			1 => reader.f32().map(Self::Dp),
+			2 => reader.f32().map(Self::Fraction),
+			tag => Err(DecodeError {
+				offset,
+				kind: DecodeErrorKind::UnknownCode {
+					type_name: "Length",
+					code: u16::from(tag),
+				},
+			}),
+		}
+	}
+}
+
+wire_enum! {
+	pub enum Display {
+		Block = 0,
+		Flex = 1,
+		None = 2,
+	}
+}
+
+wire_enum! {
+	pub enum FlexDirection {
+		Row = 0,
+		Column = 1,
+		RowReverse = 2,
+		ColumnReverse = 3,
+	}
+}

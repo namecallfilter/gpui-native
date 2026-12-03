@@ -1,0 +1,10 @@
+[package]
+name = "gpui-native-wire"
+version = "0.0.0"
+description = "The binary protocol between the gpui-native engine and its host."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
