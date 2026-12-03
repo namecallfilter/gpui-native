@@ -732,6 +732,76 @@ fn a_component_renders_with_the_app_and_can_render_another_component() {
 }
 
 #[test]
+fn what_a_component_renders_inherits_the_text_style_around_the_component() {
+	let mut app = TestApp::new();
+	open(&mut app, Screen {
+		build: || {
+			div()
+				.text_size(px(20.))
+				.child(Badge {
+					label: "new".into(),
+				})
+				.into_any_element()
+		},
+	});
+
+	let ops = ops(&mut app);
+	assert_eq!(
+		ops[3],
+		"SetProps { node: NodeId(2), props: [Set(Text(\"new\")), Set(TextSize(20.0))] }"
+	);
+}
+
+#[test]
+fn a_notify_during_a_component_render_does_not_render_again() {
+	#[derive(IntoElement)]
+	struct Tally {
+		renders: Entity<u32>,
+	}
+
+	impl RenderOnce for Tally {
+		fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+			self.renders.update(cx, |renders, cx| {
+				*renders += 1;
+				cx.notify();
+				renders.to_string()
+			})
+		}
+	}
+
+	struct Page {
+		renders: Entity<u32>,
+	}
+
+	impl Render for Page {
+		fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+			Tally {
+				renders: self.renders.clone(),
+			}
+		}
+	}
+
+	let mut app = TestApp::new();
+	let renders = app.update(|cx| {
+		let renders = cx.new(|_| 0_u32);
+		let page = Page {
+			renders: renders.clone(),
+		};
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| page))
+			.expect("the app has no window yet");
+		renders
+	});
+	app.take_batches();
+
+	app.update(|_| {});
+	assert!(
+		app.take_batches().is_empty(),
+		"the window was not left dirty by a component it rendered"
+	);
+	assert_eq!(app.update(|cx| *renders.read(cx)), 1);
+}
+
+#[test]
 fn an_empty_element_is_a_node_with_the_default_style() {
 	let mut app = TestApp::new();
 	open(&mut app, Screen {

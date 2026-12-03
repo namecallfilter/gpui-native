@@ -6,7 +6,8 @@ what it describes.
 
 ## The same
 
-These have GPUI's names, signatures and behavior.
+These have GPUI's names, signatures and behavior. A type listed here can still lack some of GPUI's members:
+the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) lists as removed from its file.
 
 - **Value types:** the geometry types (`Pixels`, `Rems`, `Point`, `Size`, `Bounds`, `Edges`, `Corners`, the
   length types and their constructors `px`, `rems`, `relative`), the color types and constructors (`Rgba`,
@@ -51,7 +52,6 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** there is no `Application`. An app is driven through `gpui::native::Engine`.
-- **`Empty`** is a view with no size, so it still takes a place among its siblings.
 - **Notifying** any entity re-renders the window's root view. GPUI re-renders the views that observe the
   entity.
 
@@ -64,9 +64,12 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Views as elements: `Entity<V>` is not `IntoElement`, and `AnyView` is not public. Only the root view
   renders.
 - Observation: `observe`, `subscribe`, `EventEmitter`, `Global` and the release and drop callbacks.
-- Async: `spawn`, `Task`, the executors, `AsyncApp` and `WeakEntity::update`.
+- Async: `spawn`, `Task`, the executors and `AsyncApp`.
+- Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update`,
+  `update_in` and `read_with`.
 - Elements: `img`, `svg`, `canvas`, `list`, `uniform_list`, `anchored`, `deferred`, `StyledText` and
   `InteractiveText`.
 - Layout: grid.
 - Animation, the text system, assets, menus, the clipboard and the other platform services.
-- `Window`'s methods, `WindowHandle`'s methods, `VisualContext` and the `gpui::test` macro.
+- `Window`'s methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
+  `VisualContext` and the `gpui::test` macro.

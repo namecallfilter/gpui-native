@@ -44,7 +44,6 @@ impl RenderOnce for Greeting {
 /// # Errors
 ///
 /// Returns an error if the app already has a window.
-pub fn open(name: impl Into<SharedString>, cx: &mut App) -> Result<WindowHandle<Hello>> {
-	let name = name.into();
+pub fn open(name: SharedString, cx: &mut App) -> Result<WindowHandle<Hello>> {
 	cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Hello { name }))
 }

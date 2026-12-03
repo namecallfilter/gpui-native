@@ -6,7 +6,7 @@ use gpui_native_wire::{Batch, Op, Prop, PropChange};
 #[test]
 fn the_screen_shows_the_greeting_and_the_caption() {
 	let mut app = TestApp::new();
-	app.update(|cx| hello::open("Android", cx))
+	app.update(|cx| hello::open("Android".into(), cx))
 		.expect("the app has no window yet");
 
 	let batches = app.take_batches();
