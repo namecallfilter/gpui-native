@@ -59,14 +59,27 @@ impl LayoutTree {
 
 	/// Applies every op of `batch`.
 	///
-	/// When this returns `Ok`, the host can apply the same batch to its views without checking
-	/// it: every node an op names exists, and the nodes form one tree under the root.
+	/// When this returns `Ok`, the host can apply the same ops in the same order to its views
+	/// without checking them. Every op kept to these rules:
+	///
+	/// - An op names a node that exists, and `Create` one that does not. A new id is a freed one
+	///   or the next unused one, so ids stay dense.
+	/// - `SetChildren` is given to a container. Each child has no parent at that moment (the
+	///   node's old children are let go first), is not the root, and is not above the node.
+	/// - `SetRoot` names a node with no parent.
+	/// - `Delete` names a node that has no parent and is not the root. Its children are let go,
+	///   so a host detaches them from the view it drops.
+	///
+	/// And at the end of the batch every node is the root or has a parent.
 	///
 	/// # Errors
 	///
-	/// Fails at the first op that would break the tree, or at the end of the batch if a node is
-	/// left outside the tree. Ops before the failure stay applied, so the tree must not be used
-	/// again.
+	/// Fails at the first op that breaks a rule, or at the end of the batch if a node is left
+	/// outside the tree. Ops before the failure stay applied, so the tree must not be used again.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier call failed.
 	pub fn apply(&mut self, batch: &Batch<'_>) -> Result<(), ApplyError> {
 		for op in batch.ops() {
 			match op {
@@ -93,9 +106,9 @@ impl LayoutTree {
 	/// Lays the tree out in `available` pixels. An axis with `None` is unbounded, and the tree
 	/// takes the size of its content along it.
 	///
-	/// `measure` is called for each text node whose size is needed and not already known from
-	/// an earlier call with the same constraints. It returns the size of the node's content in
-	/// pixels.
+	/// `measure` is called for each text node whose layout is out of date, often more than once
+	/// with different constraints. It returns the size of the node's content in pixels, without
+	/// the node's padding.
 	///
 	/// # Panics
 	///
@@ -121,21 +134,14 @@ impl LayoutTree {
 					inputs,
 					style,
 					|_, _| 0.,
-					|known, space| {
+					|_, space| {
 						let Some(&mut node) = node else {
 							return taffy::Size::ZERO;
 						};
 						let constraints = Size {
-							width: constraint(known.width, space.width),
-							height: constraint(known.height, space.height),
+							width: constraint(space.width),
+							height: constraint(space.height),
 						};
-						if let Size {
-							width: Constraint::Exactly(width),
-							height: Constraint::Exactly(height),
-						} = constraints
-						{
-							return taffy::Size { width, height };
-						}
 						let Size { width, height } = measure(node, constraints);
 						taffy::Size { width, height }
 					},
@@ -198,12 +204,13 @@ impl LayoutTree {
 	}
 
 	fn delete(&mut self, id: NodeId) -> Result<(), ApplyError> {
-		if self.nodes.get(id)?.parent.is_some() || self.root == Some(id) {
+		let slot = self.nodes.0.get_mut(slot_index(id));
+		let node = slot
+			.and_then(Option::take)
+			.ok_or(ApplyError::Missing { node: id })?;
+		if node.parent.is_some() || self.root == Some(id) {
 			return Err(ApplyError::DeletedInUse { node: id });
 		}
-		let node = self.nodes.0[slot_index(id)]
-			.take()
-			.expect("`get` found the node");
 		for &child in &node.children {
 			self.nodes.live_mut(child).parent = None;
 		}
@@ -339,11 +346,12 @@ fn slot_index(id: NodeId) -> usize {
 	usize::try_from(id.0).expect("a `u32` fits in `usize` on every supported target")
 }
 
-fn constraint(known: Option<f32>, available: AvailableSpace) -> Constraint {
-	match (known, available) {
-		(Some(length), _) => Constraint::Exactly(length),
-		(None, AvailableSpace::Definite(length)) => Constraint::AtMost(length),
-		(None, AvailableSpace::MinContent) => Constraint::MinContent,
-		(None, AvailableSpace::MaxContent) => Constraint::MaxContent,
+/// `compute_leaf_layout` has already set a length taffy knows as the space available, and taken
+/// the node's padding off.
+fn constraint(space: AvailableSpace) -> Constraint {
+	match space {
+		AvailableSpace::Definite(length) => Constraint::AtMost(length.max(0.)),
+		AvailableSpace::MinContent => Constraint::MinContent,
+		AvailableSpace::MaxContent => Constraint::MaxContent,
 	}
 }

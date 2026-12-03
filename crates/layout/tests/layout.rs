@@ -48,7 +48,6 @@ fn text(characters: f32) -> impl FnMut(NodeId, Size<Constraint>) -> Size<f32> {
 	move |_, constraints| {
 		let content = characters * CHARACTER;
 		let width = match constraints.width {
-			Constraint::Exactly(width) => width,
 			Constraint::AtMost(width) => content.min(width),
 			Constraint::MinContent => CHARACTER,
 			Constraint::MaxContent => content,
@@ -108,6 +107,55 @@ fn block_children_stack_at_the_width_of_their_parent() {
 		]],
 		"15 characters take two lines of a 100 pixel parent, and the parent is as tall as both \
 		 texts"
+	);
+}
+
+#[test]
+fn text_is_measured_in_the_room_its_padding_leaves() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		set(writer, 0, [Prop::Width(Length::Dp(100.))]);
+		writer.create(NodeId(1), NodeKind::Text);
+		set(writer, 1, [Prop::PaddingLeft(DefiniteLength::Dp(50.))]);
+		children(writer, 0, [1]);
+		writer.set_root(NodeId(0));
+	});
+
+	let mut widths = Vec::new();
+	tree.compute(SCREEN, |node, constraints| {
+		widths.push(constraints.width);
+		text(15.)(node, constraints)
+	});
+	assert_eq!(
+		frame(&tree, 1),
+		Frame {
+			x: 0.,
+			y: 0.,
+			width: 100.,
+			height: 60.
+		},
+		"15 characters take three lines of the 50 pixels beside the padding"
+	);
+	assert!(
+		widths.iter().all(|width| *width == Constraint::AtMost(50.)),
+		"the text is never measured at the width of its whole box: {widths:?}"
+	);
+
+	apply(&mut tree, |writer| {
+		set(writer, 0, [Prop::Width(Length::Dp(20.))]);
+	});
+	widths.clear();
+	tree.compute(SCREEN, |_, constraints| {
+		widths.push(constraints.width);
+		Size {
+			width: 0.,
+			height: LINE,
+		}
+	});
+	assert!(
+		widths.iter().all(|width| *width == Constraint::AtMost(0.)),
+		"a box narrower than its padding leaves no room, not a negative one: {widths:?}"
 	);
 }
 
@@ -378,7 +426,7 @@ fn an_empty_tree_has_no_frames() {
 #[test]
 fn a_batch_that_would_break_the_tree_is_refused() {
 	let node = NodeId;
-	let cases: [(Write, ApplyError); 12] = [
+	let cases: [(Write, ApplyError); 13] = [
 		(
 			|writer| writer.create(NodeId(1), NodeKind::Text),
 			ApplyError::Exists { node: node(1) },
@@ -424,6 +472,20 @@ fn a_batch_that_would_break_the_tree_is_refused() {
 			parent: node(1),
 			child: node(0),
 		}),
+		(
+			|writer| {
+				writer.create(NodeId(3), NodeKind::Container);
+				writer.create(NodeId(4), NodeKind::Container);
+				writer.create(NodeId(5), NodeKind::Container);
+				children(writer, 3, [4]);
+				children(writer, 4, [5]);
+				children(writer, 5, [3]);
+			},
+			ApplyError::Cycle {
+				parent: node(5),
+				child: node(3),
+			},
+		),
 		(
 			|writer| {
 				writer.create(NodeId(3), NodeKind::Container);

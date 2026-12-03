@@ -203,7 +203,7 @@ mod tests {
 		assert_eq!(
 			defaults.props().as_slice(),
 			wire_defaults,
-			"a host gives a new node the wire defaults, and the engine sends only what differs 			 from GPUI's default style"
+			"a host gives a new node the wire defaults, so the engine sends only what differs"
 		);
 	}
 }

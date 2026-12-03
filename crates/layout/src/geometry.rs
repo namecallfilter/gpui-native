@@ -5,17 +5,15 @@ pub struct Size<T> {
 	pub height: T,
 }
 
-/// What layout already knows about one axis of a node that the host is asked to measure, in
-/// pixels.
+/// The room the content of a measured node has along one axis, in pixels. The node's padding is
+/// already taken off.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Constraint {
-	/// The node is this long.
-	Exactly(f32),
-	/// The node can be up to this long.
+	/// The content can be up to this long.
 	AtMost(f32),
-	/// The node is as short as its content can be made, for text by breaking every line it can.
+	/// The content is made as short as it can be, for text by breaking every line it can.
 	MinContent,
-	/// The node is as long as its content is with nothing limiting it.
+	/// Nothing limits the content.
 	MaxContent,
 }
 
