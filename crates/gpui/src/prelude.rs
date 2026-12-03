@@ -6,6 +6,6 @@
 
 pub use crate::util::FluentBuilder;
 pub use crate::{
-	AppContext as _, Context, Element, IntoElement, ParentElement, Refineable, Render, RenderOnce,
-	Styled,
+	AppContext as _, Context, Element, InteractiveElement, IntoElement, ParentElement, Refineable,
+	Render, RenderOnce, Styled,
 };

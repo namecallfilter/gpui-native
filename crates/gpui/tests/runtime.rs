@@ -1,5 +1,7 @@
 //! Views opened in a headless app reach the host as wire batches that hold only what changed.
 
+mod support;
+
 use std::rc::Rc;
 
 use gpui::native::TestApp;
@@ -9,6 +11,7 @@ use gpui::{
 	WindowOptions, div, px, relative, rems, rgb,
 };
 use gpui_native_wire::{Batch, BatchSeq};
+use support::{Screen, show};
 
 struct Hello;
 
@@ -39,17 +42,6 @@ impl RenderOnce for Badge {
 	}
 }
 
-/// Renders whatever `build` returns, so a test can swap in the next tree.
-struct Screen {
-	build: fn() -> AnyElement,
-}
-
-impl Render for Screen {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-		(self.build)()
-	}
-}
-
 fn open<V: Render>(app: &mut TestApp, view: V) -> Entity<V> {
 	app.update(|cx| {
 		let view = cx.new(|_| view);
@@ -62,18 +54,9 @@ fn open<V: Render>(app: &mut TestApp, view: V) -> Entity<V> {
 
 /// Opens a window that shows `build`'s tree and drops the batch that creates it.
 fn open_screen(app: &mut TestApp, build: fn() -> AnyElement) -> Entity<Screen> {
-	let screen = open(app, Screen { build });
+	let screen = support::open(app, build);
 	app.take_batches();
 	screen
-}
-
-fn show(app: &mut TestApp, screen: &Entity<Screen>, build: fn() -> AnyElement) {
-	app.update(|cx| {
-		screen.update(cx, |screen, cx| {
-			screen.build = build;
-			cx.notify();
-		});
-	});
 }
 
 /// The sequence number and ops of the one batch submitted since the last call.

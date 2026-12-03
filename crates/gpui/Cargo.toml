@@ -21,6 +21,10 @@ required-features = ["test-support"]
 name = "attachment"
 required-features = ["test-support"]
 
+[[test]]
+name = "keyed"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 collections.workspace = true

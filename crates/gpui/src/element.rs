@@ -7,8 +7,10 @@
 use std::fmt::{self, Debug, Formatter};
 use std::iter;
 
+use gpui_native_wire::NodeKind;
+
 use crate::util::FluentBuilder;
-use crate::{App, Context, SharedString, StyleRefinement, Window};
+use crate::{App, Context, ElementId, SharedString, StyleRefinement, Window};
 
 pub(crate) mod seal {
 	/// Restricts implementations of [`Element`](super::Element) to this crate.
@@ -93,14 +95,37 @@ pub struct AnyElement(pub(crate) ElementKind);
 
 #[derive(Debug)]
 pub(crate) enum ElementKind {
+	Node(NodeElement),
+	/// Stands for the element its function returns, which takes the component's place in the
+	/// tree.
+	Component(RenderComponent),
+}
+
+/// An element that is shown by a node of its own.
+#[derive(Debug)]
+pub(crate) enum NodeElement {
 	Div {
+		id: Option<ElementId>,
 		style: Box<StyleRefinement>,
 		children: Vec<AnyElement>,
 	},
 	Text(SharedString),
-	/// Stands for the element its function returns, which takes the component's place in the
-	/// tree.
-	Component(RenderComponent),
+}
+
+impl NodeElement {
+	pub(crate) fn kind(&self) -> NodeKind {
+		match self {
+			Self::Div { .. } => NodeKind::Container,
+			Self::Text(_) => NodeKind::Text,
+		}
+	}
+
+	pub(crate) fn id(&self) -> Option<&ElementId> {
+		match self {
+			Self::Div { id, .. } => id.as_ref(),
+			Self::Text(_) => None,
+		}
+	}
 }
 
 pub(crate) struct RenderComponent(Box<RenderFn>);
@@ -183,10 +208,11 @@ impl seal::Sealed for Empty {}
 
 impl Element for Empty {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Div {
+		AnyElement(ElementKind::Node(NodeElement::Div {
+			id: None,
 			style: Box::default(),
 			children: Vec::new(),
-		})
+		}))
 	}
 }
 
