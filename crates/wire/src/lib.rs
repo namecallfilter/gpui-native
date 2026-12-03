@@ -51,6 +51,8 @@
 mod batch;
 mod batch_writer;
 mod decode_error;
+#[cfg(test)]
+mod kotlin;
 mod prop;
 mod reader;
 mod value;

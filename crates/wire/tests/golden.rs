@@ -208,7 +208,7 @@ fn unknown_codes_are_rejected_where_they_occur() {
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
 		(&[3, 0, 0, 0, 0, 1, 0, 9], 19, unknown("Display", 9)),
-		(&[3, 0, 0, 0, 0, 4, 0, 3], 19, unknown("Length", 3)),
+		(&[3, 0, 0, 0, 0, 4, 0, 3], 19, unknown("LengthTag", 3)),
 	];
 	for (ops, offset, kind) in cases {
 		assert_eq!(parse_error(HEADER_BYTES, ops), DecodeError { offset, kind });
