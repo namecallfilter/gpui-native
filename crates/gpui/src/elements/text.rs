@@ -1,5 +1,5 @@
-use crate::element::ElementKind;
 use crate::element::seal::Sealed;
+use crate::element::{ElementKind, NodeElement};
 use crate::{AnyElement, Element, IntoElement, SharedString};
 
 impl Sealed for &'static str {}
@@ -30,7 +30,7 @@ impl Sealed for SharedString {}
 
 impl Element for SharedString {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Text(self))
+		AnyElement(ElementKind::Node(NodeElement::Text(self)))
 	}
 }
 

@@ -15,6 +15,8 @@ are kept.
 | `crates/gpui/src/arc_cow.rs` | `gpui_util` 0.2.2, `src/arc_cow.rs` | Unchanged. |
 | `crates/gpui/src/color.rs` | `gpui` 0.2.2, `src/color.rs` | Removed `swap_rgba_pa_to_bgra`. |
 | `crates/gpui/src/element.rs` | `gpui` 0.2.2, `src/element.rs` | Only `Element`, `IntoElement`, `Render`, `RenderOnce`, `ParentElement`, `AnyElement`, `Component` and `Empty` are kept. `Element` is sealed and its only method is `into_any`. `AnyElement` is an enum over the element kinds, not a boxed trait object, and has no methods. `Component` is rendered when the tree is updated, and `Empty` is a container with the default style. |
+| `crates/gpui/src/element_id.rs` | `gpui` 0.2.2, `src/window.rs` | Only `ElementId` is taken, with its `Integer`, `Name` and `NamedInteger` variants and the conversions that build them. It is `#[non_exhaustive]`. |
+| `crates/gpui/src/elements/div.rs` | `gpui` 0.2.2, `src/elements/div.rs` | Only `InteractiveElement::id`, `Interactivity` as an opaque type that holds the id, and `Stateful` are upstream's. `div`, `Div` and the element impls are written for this engine. |
 | `crates/gpui/src/geometry.rs` | `gpui` 0.2.2, `src/geometry.rs` | Removed `Bounds::centered` and `Bounds::maximized` (they take a display and `App`), `GridLocation`, `GridPlacement` and the `taffy` conversion. The `Rems` docs no longer link to `Window::set_rem_size`. |
 | `crates/gpui/src/platform.rs` | `gpui` 0.2.2, `src/platform.rs` | Only `CursorStyle` is kept. |
 | `crates/gpui/src/prelude.rs` | `gpui` 0.2.2, `src/prelude.rs` | Re-exports only the items that exist here: `AppContext`, `Context`, `Element`, `IntoElement`, `ParentElement`, `Refineable`, `Render`, `RenderOnce`, `Styled` and `FluentBuilder`. |
@@ -27,7 +29,7 @@ are kept.
 | `crates/gpui/src/text_system/font_features.rs` | `gpui` 0.2.2, `src/text_system/font_features.rs` | Unchanged apart from the common removals. |
 | `crates/gpui/src/util.rs` | `gpui` 0.2.2, `src/util.rs` | Only `FluentBuilder` is kept. |
 
-`crates/gpui/src/elements/div.rs`, `elements/text.rs`, `view.rs` and `window.rs` are written for this engine.
+`crates/gpui/src/elements/text.rs`, `view.rs` and `window.rs` are written for this engine.
 They take their module and item names, their public signatures and some doc comments from the upstream files
 of the same names. `crates/gpui/src/application.rs` is also ours, and takes `Application`'s name and the
 signatures of `new` and `run` from upstream's `src/app.rs`.

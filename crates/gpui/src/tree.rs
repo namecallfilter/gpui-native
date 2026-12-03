@@ -1,11 +1,12 @@
-use std::mem;
+use std::{iter, mem};
 
+use collections::HashMap;
 use gpui_native_wire::{BatchWriter, NodeId, NodeKind};
 use refineable::Refineable;
 
-use crate::element::ElementKind;
+use crate::element::{ElementKind, NodeElement};
 use crate::node_props::NodeProps;
-use crate::{AnyElement, App, Style, TextStyle, Window};
+use crate::{AnyElement, App, ElementId, Style, TextStyle, Window};
 
 /// The node tree as the host has it after the last batch.
 ///
@@ -32,6 +33,8 @@ struct Nodes {
 #[derive(Debug)]
 struct Node {
 	kind: NodeKind,
+	/// The id of the element the node shows, if the element has one.
+	element_id: Option<ElementId>,
 	props: NodeProps,
 	children: Vec<NodeId>,
 }
@@ -63,8 +66,9 @@ impl Tree {
 
 	/// Makes the tree match `root` and writes the ops that do the same to the host's tree.
 	///
-	/// An element reuses the node at its position if that node is of its kind. Any other node at
-	/// that position is deleted with its subtree.
+	/// An element with an id reuses the node its parent had for that id, wherever it was among
+	/// its siblings, and any other element the node at its position, if that node has no id and
+	/// is of its kind. A node no element reuses is deleted with its subtree.
 	pub(crate) fn update(
 		&mut self, root: AnyElement, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
 	) {
@@ -76,8 +80,11 @@ impl Tree {
 			window,
 			cx,
 		};
-		let new_root = commit.reconcile(self.root, root, &self.text_style);
+		let root = commit.lower(root);
+		let existing = self.root.filter(|&id| commit.nodes.get(id).shows(&root));
+		let new_root = commit.reconcile(existing, root, &self.text_style);
 		if self.root != Some(new_root) {
+			self.removed.extend(self.root);
 			self.root = Some(new_root);
 			writer.set_root(new_root);
 		}
@@ -102,12 +109,28 @@ impl Tree {
 }
 
 impl Commit<'_> {
-	/// Returns the node that now shows `element`, which is `existing` if it was of the same kind.
+	/// Renders the components that stand for `element` until one returns an element with a node
+	/// of its own.
+	fn lower(&mut self, mut element: AnyElement) -> NodeElement {
+		loop {
+			match element.0 {
+				ElementKind::Node(node) => return node,
+				ElementKind::Component(render) => element = render.render(self.window, self.cx),
+			}
+		}
+	}
+
+	/// Returns the node that now shows `element`: `existing`, which the caller found to be a node
+	/// that [`shows`](Node::shows) it, or a new one.
 	fn reconcile(
-		&mut self, existing: Option<NodeId>, element: AnyElement, text_style: &TextStyle,
+		&mut self, existing: Option<NodeId>, element: NodeElement, text_style: &TextStyle,
 	) -> NodeId {
-		match element.0 {
-			ElementKind::Div { style, children } => {
+		match element {
+			NodeElement::Div {
+				id: element_id,
+				style,
+				children,
+			} => {
 				let mut refined_text_style;
 				let text_style = match &style.text {
 					Some(refinement) => {
@@ -119,26 +142,23 @@ impl Commit<'_> {
 				};
 				let style = Style::default().refined(*style);
 				let props = self.default_props.with_style(&style);
-				let id = self.node(existing, NodeKind::Container, props);
+				let id = self.node(existing, NodeKind::Container, element_id, props);
 				self.reconcile_children(id, children, text_style);
 				id
 			}
-			ElementKind::Text(text) => {
+			NodeElement::Text(text) => {
 				let props = self.default_props.with_text(text, text_style);
-				self.node(existing, NodeKind::Text, props)
-			}
-			ElementKind::Component(render) => {
-				let element = render.render(self.window, self.cx);
-				self.reconcile(existing, element, text_style)
+				self.node(existing, NodeKind::Text, None, props)
 			}
 		}
 	}
 
-	/// Gives `props` to `existing` if it is of `kind`, and to a new node that replaces it if not.
-	fn node(&mut self, existing: Option<NodeId>, kind: NodeKind, props: NodeProps) -> NodeId {
-		if let Some(id) = existing
-			&& self.nodes.get(id).kind == kind
-		{
+	/// Gives `props` to `existing`, or to a new node of `kind` if there is none.
+	fn node(
+		&mut self, existing: Option<NodeId>, kind: NodeKind, element_id: Option<ElementId>,
+		props: NodeProps,
+	) -> NodeId {
+		if let Some(id) = existing {
 			let node = self.nodes.get_mut(id);
 			if node.props != props {
 				let changes = props.changes_from(&node.props, self.default_props);
@@ -148,9 +168,9 @@ impl Commit<'_> {
 			return id;
 		}
 
-		self.removed.extend(existing);
 		let id = self.nodes.insert(Node {
 			kind,
+			element_id,
 			props,
 			children: Vec::new(),
 		});
@@ -166,27 +186,46 @@ impl Commit<'_> {
 	fn reconcile_children(
 		&mut self, parent: NodeId, children: Vec<AnyElement>, text_style: &TextStyle,
 	) {
-		let count = children.len();
-		let mut changed = false;
+		let old = mem::take(&mut self.nodes.get_mut(parent).children);
+		let mut reused = vec![false; old.len()];
+		// The ids are copied because the nodes they are read from change in the loop below.
+		let by_element_id: HashMap<ElementId, usize> = old
+			.iter()
+			.enumerate()
+			.filter_map(|(index, &id)| Some((self.nodes.get(id).element_id.clone()?, index)))
+			.collect();
+
+		let mut new = Vec::with_capacity(children.len());
 		for (index, child) in children.into_iter().enumerate() {
-			let existing = self.nodes.get(parent).children.get(index).copied();
-			let id = self.reconcile(existing, child, text_style);
-			if existing != Some(id) {
-				changed = true;
-				let siblings = &mut self.nodes.get_mut(parent).children;
-				match siblings.get_mut(index) {
-					Some(sibling) => *sibling = id,
-					None => siblings.push(id),
-				}
-			}
+			let child = self.lower(child);
+			let candidate = match child.id() {
+				Some(element_id) => by_element_id.get(element_id).copied(),
+				None => Some(index),
+			};
+			let existing = candidate.and_then(|index| {
+				let &id = old.get(index)?;
+				(!reused[index] && self.nodes.get(id).shows(&child)).then(|| {
+					reused[index] = true;
+					id
+				})
+			});
+			new.push(self.reconcile(existing, child, text_style));
 		}
-		let siblings = &mut self.nodes.get_mut(parent).children;
-		changed |= siblings.len() > count;
-		self.removed.extend(siblings.drain(count..));
-		if changed {
-			self.writer
-				.set_children(parent, &self.nodes.get(parent).children);
+
+		let unused = iter::zip(&old, reused).filter(|(_, reused)| !reused);
+		self.removed.extend(unused.map(|(&id, _)| id));
+		if new != old {
+			self.writer.set_children(parent, &new);
 		}
+		self.nodes.get_mut(parent).children = new;
+	}
+}
+
+impl Node {
+	/// Whether this node can be given `element` to show: it is of the element's kind and the two
+	/// have the same id, or neither has one.
+	fn shows(&self, element: &NodeElement) -> bool {
+		self.kind == element.kind() && self.element_id.as_ref() == element.id()
 	}
 }
 

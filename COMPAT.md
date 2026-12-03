@@ -15,7 +15,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   and the font value types.
 - **Styling:** `Styled` and every helper method on it, apart from the grid and debug ones.
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
-  `SharedString`, `Empty`, and `FluentBuilder` (`when`, `when_some`, `map`).
+  `SharedString`, `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), and `InteractiveElement::id` with
+  `Stateful`.
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
   macros.
 - **Entities:** `Entity`, `WeakEntity`, `AnyEntity`, `AnyWeakEntity`, `EntityId`, `AppContext::new`,
@@ -47,6 +48,10 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   no methods. Compose with `RenderOnce` and views instead of writing an element.
 - **One window.** The host Activity is the window, so `open_window` returns an error once the app has one,
   and `WindowOptions` has no fields.
+- **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
+  compares each render with the views the host has, matching a child with an id to the sibling that had it
+  and any other child by its position and kind. `ElementId` has only the `Integer`, `Name` and
+  `NamedInteger` variants and the conversions from strings, numbers and pairs of the two.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.

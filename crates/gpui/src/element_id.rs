@@ -1,0 +1,72 @@
+// Adapted from gpui 0.2.2, `src/window.rs`.
+
+use crate::SharedString;
+
+/// An identifier for an [`Element`](crate::Element).
+///
+/// Can be constructed with a string, a number, or both.
+///
+/// An element with an id is matched with the sibling that had the same id in the last render,
+/// wherever it then was among its siblings.
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+#[non_exhaustive]
+pub enum ElementId {
+	/// An integer ID.
+	Integer(u64),
+	/// A string based ID.
+	Name(SharedString),
+	/// A combination of a name and an integer.
+	NamedInteger(SharedString, u64),
+}
+
+fn integer(id: usize) -> u64 {
+	u64::try_from(id).expect("a `usize` fits in a `u64` on every supported target")
+}
+
+impl From<usize> for ElementId {
+	fn from(id: usize) -> Self {
+		Self::Integer(integer(id))
+	}
+}
+
+impl From<i32> for ElementId {
+	fn from(id: i32) -> Self {
+		Self::Integer(i64::from(id).cast_unsigned())
+	}
+}
+
+impl From<SharedString> for ElementId {
+	fn from(name: SharedString) -> Self {
+		Self::Name(name)
+	}
+}
+
+impl From<&'static str> for ElementId {
+	fn from(name: &'static str) -> Self {
+		Self::Name(name.into())
+	}
+}
+
+impl From<(&'static str, usize)> for ElementId {
+	fn from((name, id): (&'static str, usize)) -> Self {
+		Self::NamedInteger(name.into(), integer(id))
+	}
+}
+
+impl From<(SharedString, usize)> for ElementId {
+	fn from((name, id): (SharedString, usize)) -> Self {
+		Self::NamedInteger(name, integer(id))
+	}
+}
+
+impl From<(&'static str, u64)> for ElementId {
+	fn from((name, id): (&'static str, u64)) -> Self {
+		Self::NamedInteger(name.into(), id)
+	}
+}
+
+impl From<(&'static str, u32)> for ElementId {
+	fn from((name, id): (&'static str, u32)) -> Self {
+		Self::NamedInteger(name.into(), id.into())
+	}
+}
