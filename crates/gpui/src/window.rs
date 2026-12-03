@@ -22,18 +22,14 @@ pub struct WindowOptions {}
 #[derive(Debug)]
 pub struct Window {
 	root: Option<AnyView>,
-	tree: Tree,
 	dirty: bool,
-	next_seq: BatchSeq,
 }
 
 impl Window {
 	pub(crate) fn new() -> Self {
 		Self {
 			root: None,
-			tree: Tree::new(),
 			dirty: true,
-			next_seq: BatchSeq(1),
 		}
 	}
 
@@ -44,33 +40,59 @@ impl Window {
 	pub(crate) fn invalidate(&mut self) {
 		self.dirty = true;
 	}
+}
+
+/// A window together with the tree the host shows for it.
+///
+/// The tree is beside the window and not in it, because updating the tree renders components,
+/// which are given the window.
+#[derive(Debug)]
+pub(crate) struct Presentation {
+	pub(crate) window: Window,
+	tree: Tree,
+	next_seq: BatchSeq,
+}
+
+impl Presentation {
+	pub(crate) fn new(window: Window) -> Self {
+		Self {
+			window,
+			tree: Tree::new(),
+			next_seq: BatchSeq(1),
+		}
+	}
 
 	/// Renders the root view if the window was invalidated, and returns the batch that brings the
 	/// host up to date. Returns `None` if the host already shows what was rendered.
 	pub(crate) fn draw(&mut self, cx: &mut App) -> Option<Vec<u8>> {
-		if !self.dirty {
+		let Self {
+			window,
+			tree,
+			next_seq,
+		} = self;
+		if !window.dirty {
 			return None;
 		}
-		self.dirty = false;
+		window.dirty = false;
 
-		let render = self
+		let render = window
 			.root
 			.as_ref()
 			.expect("`open_window` sets the root view before the window can be drawn")
 			.renderer();
-		let element = render(self, cx);
+		let element = render(window, cx);
 
 		let header = Header {
 			attachment: ATTACHMENT,
-			seq: self.next_seq,
+			seq: *next_seq,
 		};
 		let mut writer = BatchWriter::new(Vec::new(), header);
-		self.tree.update(element, &mut writer);
+		tree.update(element, window, cx, &mut writer);
 		if writer.is_empty() {
 			return None;
 		}
-		let next_seq = self.next_seq.0.checked_add(1);
-		self.next_seq = BatchSeq(next_seq.expect("a window sends fewer than 2^32 batches"));
+		let following = next_seq.0.checked_add(1);
+		*next_seq = BatchSeq(following.expect("a window sends fewer than 2^32 batches"));
 		Some(writer.finish())
 	}
 }

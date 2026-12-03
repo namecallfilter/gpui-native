@@ -13,6 +13,7 @@ use entity_map::EntityMap;
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
 
 use crate::native::Host;
+use crate::window::Presentation;
 use crate::{Render, Window, WindowHandle, WindowOptions};
 
 /// The context trait, allows the different contexts in GPUI to be used
@@ -64,7 +65,7 @@ pub struct App {
 enum WindowSlot {
 	/// `open_window` has not been called.
 	Closed,
-	Open(Box<Window>),
+	Open(Box<Presentation>),
 	/// The window is with the code that is building its root view or rendering it.
 	Leased,
 }
@@ -103,11 +104,11 @@ impl App {
 		// The slot is `Leased` while `build_root_view` runs, so an `open_window` call inside it
 		// gets the error above.
 		self.window = WindowSlot::Leased;
-		let mut window = Box::new(Window::new());
+		let mut window = Window::new();
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
 		window.set_root(root_view.into());
-		self.window = WindowSlot::Open(window);
+		self.window = WindowSlot::Open(Box::new(Presentation::new(window)));
 		Ok(WindowHandle::new())
 	}
 
@@ -118,9 +119,9 @@ impl App {
 		// it draws. Meanwhile the slot is `Leased`: `open_window` returns its error, and `notify`
 		// finds no window to invalidate.
 		match mem::replace(&mut self.window, WindowSlot::Leased) {
-			WindowSlot::Open(mut window) => {
-				let batch = window.draw(self);
-				self.window = WindowSlot::Open(window);
+			WindowSlot::Open(mut presentation) => {
+				let batch = presentation.draw(self);
+				self.window = WindowSlot::Open(presentation);
 				if let Some(batch) = batch {
 					self.host.submit(batch);
 				}
@@ -149,8 +150,8 @@ impl App {
 	}
 
 	fn invalidate_window(&mut self) {
-		if let WindowSlot::Open(window) = &mut self.window {
-			window.invalidate();
+		if let WindowSlot::Open(presentation) = &mut self.window {
+			presentation.window.invalidate();
 		}
 	}
 }

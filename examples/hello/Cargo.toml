@@ -1,0 +1,17 @@
+[package]
+name = "hello"
+version = "0.0.0"
+description = "The smallest gpui-native app: one screen of text."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

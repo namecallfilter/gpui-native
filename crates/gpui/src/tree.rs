@@ -3,7 +3,7 @@ use refineable::Refineable;
 
 use crate::element::ElementKind;
 use crate::node_props::NodeProps;
-use crate::{AnyElement, Style, TextStyle};
+use crate::{AnyElement, App, Style, TextStyle, Window};
 
 /// The node tree as the host has it after the last batch.
 ///
@@ -40,6 +40,9 @@ struct Commit<'update> {
 	removed: &'update mut Vec<NodeId>,
 	default_props: &'update NodeProps,
 	writer: &'update mut BatchWriter,
+	/// For the components in the element tree, which are rendered as they are reached.
+	window: &'update mut Window,
+	cx: &'update mut App,
 }
 
 impl Tree {
@@ -60,12 +63,16 @@ impl Tree {
 	///
 	/// An element reuses the node at its position if that node is of its kind. Any other node at
 	/// that position is deleted with its subtree.
-	pub(crate) fn update(&mut self, root: AnyElement, writer: &mut BatchWriter) {
+	pub(crate) fn update(
+		&mut self, root: AnyElement, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
+	) {
 		let mut commit = Commit {
 			nodes: &mut self.nodes,
 			removed: &mut self.removed,
 			default_props: &self.default_props,
 			writer: &mut *writer,
+			window,
+			cx,
 		};
 		let new_root = commit.reconcile(self.root, root, &self.text_style);
 		if self.root != Some(new_root) {
@@ -101,6 +108,10 @@ impl Commit<'_> {
 			ElementKind::Text(text) => {
 				let props = self.default_props.with_text(text, text_style);
 				self.node(existing, NodeKind::Text, props)
+			}
+			ElementKind::Component(render) => {
+				let element = render.render(self.window, self.cx);
+				self.reconcile(existing, element, text_style)
 			}
 		}
 	}
