@@ -287,18 +287,46 @@ fn stopping_propagation_keeps_a_click_from_the_elements_around_and_not_from_the_
 			.id("button")
 			.on_click(stop)
 			.on_click(log("button again", cx));
+		let link = div().id("link").on_click(log("link", cx));
 		let card = div().id("card").on_click(log("card", cx));
-		div().child(card.child(button)).into_any_element()
+		div()
+			.child(card.child(button).child(link))
+			.into_any_element()
 	});
 
 	app.click(NodeId(2));
 	assert_eq!(logged(&mut app, &clicks), ["button", "button again"]);
 
-	app.click(NodeId(1));
+	app.click(NodeId(3));
 	assert_eq!(
 		logged(&mut app, &clicks),
-		["card"],
+		["link", "card"],
 		"a click propagates until a listener stops that click"
+	);
+}
+
+#[test]
+fn a_click_passes_the_elements_that_have_no_listener_on_its_way_out() {
+	let mut app = TestApp::new();
+	let clicks = open(&mut app, |cx| {
+		let button = div().id("button").on_click(log("button", cx));
+		let card = div().id("card").on_click(log("card", cx));
+		div()
+			.child(card.child(div().child(button)))
+			.into_any_element()
+	});
+
+	app.click(NodeId(3));
+	assert_eq!(logged(&mut app, &clicks), ["button", "card"]);
+
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+	});
+	app.click(NodeId(3));
+	assert_eq!(
+		logged(&mut app, &clicks),
+		["button", "card"],
+		"the nodes a new host is sent are around each other as they were"
 	);
 }
 

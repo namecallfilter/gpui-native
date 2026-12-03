@@ -1,5 +1,5 @@
-// `Interactivity`, `InteractiveElement` and `Stateful` are adapted from gpui 0.2.2,
-// `src/elements/div.rs`. The rest is written for this engine.
+// `Interactivity`, `InteractiveElement`, `StatefulInteractiveElement` and `Stateful` are adapted from
+// gpui 0.2.2, `src/elements/div.rs`. The rest is written for this engine.
 
 use std::fmt::{self, Debug, Formatter};
 
@@ -140,7 +140,12 @@ impl<E: InteractiveElement> InteractiveElement for Stateful<E> {
 	}
 }
 
-impl<E: InteractiveElement> StatefulInteractiveElement for Stateful<E> {}
+impl<E> StatefulInteractiveElement for Stateful<E>
+where
+	E: Element,
+	Self: InteractiveElement,
+{
+}
 
 impl<E: ParentElement> ParentElement for Stateful<E> {
 	fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {

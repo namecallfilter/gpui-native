@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.view.Choreographer
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import java.nio.ByteBuffer
@@ -20,6 +21,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The number of the last batch applied, or 0 before the attachment's first. */
 	private var applied = 0
+
+	/** How many touches have ended whose clicks the views may still have to report. */
+	private var settlingTouches = 0
+
+	/** The batch that came due while a touch was settling. */
+	private var held: ByteArray? = null
 
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
@@ -56,7 +63,29 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
 	internal fun submit(batch: ByteArray) {
-		Choreographer.getInstance().postFrameCallback { apply(batch) }
+		Choreographer.getInstance().postFrameCallback {
+			if (settlingTouches == 0) apply(batch) else held = batch
+		}
+	}
+
+	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+		val handled = super.dispatchTouchEvent(event)
+		val action = event.actionMasked
+		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+			// A view posts the click that a touch ends in, and a frame can run before what is
+			// posted. The click is on the views as they are now, so a batch that comes due before
+			// the click is reported waits for it.
+			settlingTouches++
+			post {
+				settlingTouches--
+				val batch = held
+				if (settlingTouches == 0 && batch != null) {
+					held = null
+					apply(batch)
+				}
+			}
+		}
+		return handled
 	}
 
 	private fun apply(batch: ByteArray) {
@@ -77,11 +106,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					nodes[node] = null
 				}
 				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
-				Wire.OpCode.SET_CHILDREN -> {
-					val container = nodes[node] as ViewGroup
-					container.removeAllViews()
-					repeat(buffer.getInt()) { container.addView(nodes[buffer.getInt()]) }
-				}
+				Wire.OpCode.SET_CHILDREN -> setChildren(nodes[node] as ViewGroup, buffer)
 				Wire.OpCode.SET_ROOT -> {
 					removeAllViews()
 					addView(nodes[node])
@@ -95,6 +120,24 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		requestLayout()
 		applied = seq
 		Bridge.nativeApplied(seq)
+	}
+
+	/**
+	 * Makes the children of [container] the nodes listed next in [buffer]. A child that stays
+	 * where it is among those kept is not detached, which would cancel a touch on it.
+	 */
+	private fun setChildren(container: ViewGroup, buffer: ByteBuffer) {
+		val count = buffer.getInt()
+		for (index in 0 until count) {
+			val child = nodes[buffer.getInt()]!!
+			if (child.parent == null) {
+				container.addView(child, index)
+			} else {
+				// The child is further on. Those before it have left or come back later.
+				while (container.getChildAt(index) !== child) container.removeViewAt(index)
+			}
+		}
+		container.removeViews(count, container.childCount - count)
 	}
 
 	private fun create(node: Int, kind: Int) {
@@ -200,7 +243,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (value) {
 				val node = node
 				view.setOnClickListener { Bridge.nativeClick(applied, node) }
-			} else {
+			} else if (view.isClickable) {
 				view.setOnClickListener(null)
 				view.isClickable = false
 			}

@@ -55,11 +55,13 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   it, and the children without one are matched in order with each other. Siblings that share an id keep
   their views only while they stay in place. `ElementId` has only the `Integer`, `Name` and `NamedInteger`
   variants and the conversions that build them.
-- **Clicks:** Android decides what a click is and which view it is on: a tap, or an activation from a
-  keyboard or an accessibility service, on the innermost element that has a click listener. The engine then
-  runs the listeners from that element out, until one stops the propagation. `ClickEvent` is an empty struct,
-  with no position, modifiers or click count. A click runs the listeners of the views that were on screen
-  when it was made, which are those of the render before while the host has not applied the latest batch.
+- **Clicks:** Android decides what a click is and which view it is on: a tap on the innermost element under
+  the finger that has a click listener, or an activation of the element that a keyboard has focused or an
+  accessibility service names. The engine then runs the listeners from that element out, until one stops the
+  propagation. `ClickEvent` is an empty struct, with no position, modifiers or click count, and no record of
+  what made the click. A click runs the listeners of the views the host had when it was made, which are those
+  of the render before while the host has not applied the latest batch. A render that changes no view is not
+  sent to the host, and its listeners take over at once.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
