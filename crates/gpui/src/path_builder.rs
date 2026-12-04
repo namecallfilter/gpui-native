@@ -1,16 +1,21 @@
 // Adapted from gpui 0.2.2, `src/path_builder.rs`.
 
+mod affine;
+mod arc;
+mod bounds;
+
 use std::error::Error;
-use std::f32::consts::TAU;
 use std::fmt::{self, Debug, Display, Formatter};
 
 use gpui_native_wire::{self as wire, DisplayListBuf, Segment};
 pub use gpui_native_wire::{FillRule, LineCap, LineJoin};
 
+use self::affine::Affine;
+use self::arc::ArcFlags;
 use crate::color::BackgroundTag;
 use crate::native::StrokeTrim;
 use crate::node_props::rgba;
-use crate::{Background, Bounds, Pixels, Point, Size, point, px, size};
+use crate::{Background, Bounds, Pixels, Point, Size, px};
 
 /// Style of the [`PathBuilder`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -297,12 +302,8 @@ impl PathBuilder {
 		&mut self, radii: Point<Pixels>, x_rotation: Pixels, large_arc: bool, sweep: bool,
 		to: Point<Pixels>,
 	) {
-		let from = self.current;
 		let flags = ArcFlags { large_arc, sweep };
-		let quarters = match Arc::new(from, radii, x_rotation.into(), flags, to) {
-			Some(arc) => arc.quarters(),
-			None => straight_quarters(from, to),
-		};
+		let quarters = arc::quarters(self.current, radii, x_rotation.into(), flags, to);
 		for (index, [control_a, control_b, end]) in quarters.into_iter().enumerate() {
 			let end = if index == 3 { to } else { end };
 			self.cubic_bezier_to(end, control_a, control_b);
@@ -370,7 +371,7 @@ impl PathBuilder {
 		if !segments.iter().all(is_finite) {
 			return Err(PathError::NotFinite);
 		}
-		let bounds = covered(&segments);
+		let bounds = bounds::covered(&segments);
 		let (outline, bounds) = match style {
 			PathStyle::Fill(options) => (Outline::Fill(options.fill_rule), bounds),
 			PathStyle::Stroke(options) => {
@@ -549,398 +550,10 @@ fn points(segment: Segment) -> [Option<(f32, f32)>; 3] {
 	}
 }
 
-/// The smallest bounds that hold each line and curve of `segments`, or empty bounds at the
-/// origin if they have none. A move that no line or curve follows covers nothing.
-fn covered(segments: &[Segment]) -> Bounds<Pixels> {
-	let mut covered: Option<(f32, f32, f32, f32)> = None;
-	let mut cover = |(x, y): (f32, f32)| {
-		let (left, top, right, bottom) = covered.get_or_insert((x, y, x, y));
-		*left = left.min(x);
-		*top = top.min(y);
-		*right = right.max(x);
-		*bottom = bottom.max(y);
-	};
-	let (mut current, mut start) = ((0., 0.), (0., 0.));
-	for &segment in segments {
-		let from = current;
-		match segment {
-			Segment::MoveTo { x, y } => {
-				start = (x, y);
-				current = start;
-			}
-			Segment::Close => current = start,
-			Segment::LineTo { x, y } => {
-				current = (x, y);
-				cover(from);
-				cover(current);
-			}
-			Segment::QuadTo {
-				control_x,
-				control_y,
-				x,
-				y,
-			} => {
-				current = (x, y);
-				let curve = Quad {
-					start: from,
-					control: (control_x, control_y),
-					end: current,
-				};
-				cover(from);
-				cover(current);
-				let turns = [curve.turn(|point| point.0), curve.turn(|point| point.1)];
-				for turn in turns.into_iter().flatten() {
-					cover(curve.at(turn));
-				}
-			}
-			Segment::CubicTo {
-				control_a_x,
-				control_a_y,
-				control_b_x,
-				control_b_y,
-				x,
-				y,
-			} => {
-				current = (x, y);
-				let curve = Cubic {
-					start: from,
-					control_a: (control_a_x, control_a_y),
-					control_b: (control_b_x, control_b_y),
-					end: current,
-				};
-				cover(from);
-				cover(current);
-				let turns = [curve.turns(|point| point.0), curve.turns(|point| point.1)];
-				for turn in turns.into_iter().flatten().flatten() {
-					cover(curve.at(turn));
-				}
-			}
-		}
-	}
-	let (left, top, right, bottom) = covered.unwrap_or_default();
-	Bounds::new(
-		point(px(left), px(top)),
-		size(px(right - left), px(bottom - top)),
-	)
-}
-
-/// A quadratic Bézier curve.
-struct Quad {
-	start: (f32, f32),
-	control: (f32, f32),
-	end: (f32, f32),
-}
-
-impl Quad {
-	/// Where strictly between its ends the curve turns back along the axis `axis` picks, as the
-	/// fraction of the way along it that the curve's parameter is there.
-	fn turn(&self, axis: impl Fn((f32, f32)) -> f32) -> Option<f32> {
-		let (start, control, end) = (axis(self.start), axis(self.control), axis(self.end));
-		inside((start - control) / (start - 2. * control + end))
-	}
-
-	fn at(&self, along: f32) -> (f32, f32) {
-		let rest = 1. - along;
-		let mix = |axis: fn((f32, f32)) -> f32| {
-			rest * rest * axis(self.start)
-				+ 2. * rest * along * axis(self.control)
-				+ along * along * axis(self.end)
-		};
-		(mix(|point| point.0), mix(|point| point.1))
-	}
-}
-
-/// A cubic Bézier curve.
-struct Cubic {
-	start: (f32, f32),
-	control_a: (f32, f32),
-	control_b: (f32, f32),
-	end: (f32, f32),
-}
-
-impl Cubic {
-	/// Where strictly between its ends the curve turns back along the axis `axis` picks, as
-	/// [`Quad::turn`] has it: where its derivative, a quadratic, is zero.
-	fn turns(&self, axis: impl Fn((f32, f32)) -> f32) -> [Option<f32>; 2] {
-		let (start, control_a) = (axis(self.start), axis(self.control_a));
-		let (control_b, end) = (axis(self.control_b), axis(self.end));
-		let square = 3. * (control_a - control_b) + end - start;
-		let linear = 2. * (start - 2. * control_a + control_b);
-		let constant = control_a - start;
-		if square == 0. {
-			return [inside(-constant / linear), None];
-		}
-		let root = (linear * linear - 4. * square * constant).sqrt();
-		[
-			inside((-linear + root) / (2. * square)),
-			inside((-linear - root) / (2. * square)),
-		]
-	}
-
-	fn at(&self, along: f32) -> (f32, f32) {
-		let rest = 1. - along;
-		let mix = |axis: fn((f32, f32)) -> f32| {
-			rest * rest * rest * axis(self.start)
-				+ 3. * rest * rest * along * axis(self.control_a)
-				+ 3. * rest * along * along * axis(self.control_b)
-				+ along * along * along * axis(self.end)
-		};
-		(mix(|point| point.0), mix(|point| point.1))
-	}
-}
-
-/// `along`, if it is strictly between 0 and 1, which an infinity or a NaN from a division by
-/// zero or a square root of a negative number is not.
-fn inside(along: f32) -> Option<f32> {
-	(along > 0. && along < 1.).then_some(along)
-}
-
-/// An elliptical arc in its center parameterization, from the SVG specification's conversion of
-/// an arc between two points: <https://www.w3.org/TR/SVG11/implnote.html#ArcConversionEndpointToCenter>.
-struct Arc {
-	center: (f32, f32),
-	radii: (f32, f32),
-	/// The cosine and sine of the ellipse's rotation.
-	rotation: (f32, f32),
-	/// The angle on the unturned ellipse that the arc starts at, in radians.
-	start: f32,
-	/// The angle it turns through, in radians: positive is clockwise.
-	sweep: f32,
-}
-
-/// Which of the four arcs between two points on an ellipse of given radii an arc is.
-#[derive(Clone, Copy)]
-struct ArcFlags {
-	/// The one that turns through more than half a turn, of the two that go that way.
-	large_arc: bool,
-	/// One that goes clockwise.
-	sweep: bool,
-}
-
-impl Arc {
-	/// The arc, or `None` if it is a straight line: one of its radii is zero, or its ends are
-	/// the same point, where the SVG specification leaves the arc out.
-	fn new(
-		from: Point<Pixels>, radii: Point<Pixels>, x_rotation: f32, flags: ArcFlags,
-		to: Point<Pixels>,
-	) -> Option<Self> {
-		let ArcFlags { large_arc, sweep } = flags;
-		let (x1, y1) = (f32::from(from.x), f32::from(from.y));
-		let (x2, y2) = (f32::from(to.x), f32::from(to.y));
-		let (sin, cos) = x_rotation.to_radians().sin_cos();
-		let (mut rx, mut ry) = (f32::from(radii.x).abs(), f32::from(radii.y).abs());
-		if rx == 0. || ry == 0. || from == to {
-			return None;
-		}
-		let (dx, dy) = ((x1 - x2) / 2., (y1 - y2) / 2.);
-		let x = cos * dx + sin * dy;
-		let y = -sin * dx + cos * dy;
-		let reach = (x * x) / (rx * rx) + (y * y) / (ry * ry);
-		if reach > 1. {
-			rx *= reach.sqrt();
-			ry *= reach.sqrt();
-		}
-		let (rx2, ry2, x2_, y2_) = (rx * rx, ry * ry, x * x, y * y);
-		let factor = ((rx2 * ry2 - rx2 * y2_ - ry2 * x2_) / (rx2 * y2_ + ry2 * x2_))
-			.max(0.)
-			.sqrt();
-		let factor = if large_arc == sweep { -factor } else { factor };
-		let (center_x, center_y) = (factor * rx * y / ry, -factor * ry * x / rx);
-		let center = (
-			cos * center_x - sin * center_y + f32::midpoint(x1, x2),
-			sin * center_x + cos * center_y + f32::midpoint(y1, y2),
-		);
-		let start_vector = ((x - center_x) / rx, (y - center_y) / ry);
-		let end_vector = ((-x - center_x) / rx, (-y - center_y) / ry);
-		let start = start_vector.1.atan2(start_vector.0);
-		let mut turned = angle_between(start_vector, end_vector) % TAU;
-		if !sweep && turned > 0. {
-			turned -= TAU;
-		} else if sweep && turned < 0. {
-			turned += TAU;
-		}
-		Some(Self {
-			center,
-			radii: (rx, ry),
-			rotation: (cos, sin),
-			start,
-			sweep: turned,
-		})
-	}
-
-	/// The controls and end of each of the cubic Béziers that draw a quarter of the arc.
-	fn quarters(&self) -> [[Point<Pixels>; 3]; 4] {
-		let step = self.sweep / 4.;
-		// The length of the tangents that best fit a circular arc of `step` radians.
-		let handle = 4. / 3. * (step / 4.).tan();
-		[0., 1., 2., 3.].map(|index| {
-			let from = self.start + step * index;
-			let (sin_from, cos_from) = from.sin_cos();
-			let (sin_to, cos_to) = (from + step).sin_cos();
-			[
-				self.at(cos_from - handle * sin_from, sin_from + handle * cos_from),
-				self.at(cos_to + handle * sin_to, sin_to - handle * cos_to),
-				self.at(cos_to, sin_to),
-			]
-		})
-	}
-
-	/// The point (`x`, `y`) of the unit circle, stretched to the ellipse and turned with it.
-	fn at(&self, x: f32, y: f32) -> Point<Pixels> {
-		let (rx, ry) = self.radii;
-		let (cos, sin) = self.rotation;
-		let (x, y) = (x * rx, y * ry);
-		point(
-			px(self.center.0 + cos * x - sin * y),
-			px(self.center.1 + sin * x + cos * y),
-		)
-	}
-}
-
-/// The controls and end of each of four cubic Béziers that go in a straight line from `from` to
-/// `to`, a quarter of the way each.
-fn straight_quarters(from: Point<Pixels>, to: Point<Pixels>) -> [[Point<Pixels>; 3]; 4] {
-	let along = |fraction: f32| from + (to - from) * fraction;
-	[0., 1., 2., 3.].map(|index| {
-		let start = index / 4.;
-		[
-			along(start + 1. / 12.),
-			along(start + 2. / 12.),
-			along(start + 1. / 4.),
-		]
-	})
-}
-
-/// The angle from `a` to `b`, in radians: positive is clockwise.
-fn angle_between(a: (f32, f32), b: (f32, f32)) -> f32 {
-	let cross = a.0 * b.1 - a.1 * b.0;
-	let dot = a.0 * b.0 + a.1 * b.1;
-	cross.atan2(dot)
-}
-
-/// A transform of the plane that keeps lines straight: a point (x, y) goes to (`xx` x + `xy` y +
-/// `x0`, `yx` x + `yy` y + `y0`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Affine {
-	xx: f32,
-	yx: f32,
-	xy: f32,
-	yy: f32,
-	x0: f32,
-	y0: f32,
-}
-
-impl Affine {
-	const IDENTITY: Self = Self {
-		xx: 1.,
-		yx: 0.,
-		xy: 0.,
-		yy: 1.,
-		x0: 0.,
-		y0: 0.,
-	};
-
-	fn translation(by: Point<Pixels>) -> Self {
-		Self {
-			x0: by.x.into(),
-			y0: by.y.into(),
-			..Self::IDENTITY
-		}
-	}
-
-	fn scale(factor: f32) -> Self {
-		Self {
-			xx: factor,
-			yy: factor,
-			..Self::IDENTITY
-		}
-	}
-
-	/// A turn of `degrees` clockwise about the origin.
-	fn rotation(degrees: f32) -> Self {
-		let (sin, cos) = degrees.to_radians().sin_cos();
-		Self {
-			xx: cos,
-			yx: sin,
-			xy: -sin,
-			yy: cos,
-			..Self::IDENTITY
-		}
-	}
-
-	/// This transform, then `next`.
-	fn then(self, next: Self) -> Self {
-		let (x0, y0) = next.apply(self.x0, self.y0);
-		Self {
-			xx: next.xx * self.xx + next.xy * self.yx,
-			yx: next.yx * self.xx + next.yy * self.yx,
-			xy: next.xx * self.xy + next.xy * self.yy,
-			yy: next.yx * self.xy + next.yy * self.yy,
-			x0,
-			y0,
-		}
-	}
-
-	fn apply(self, x: f32, y: f32) -> (f32, f32) {
-		(
-			self.xx * x + self.xy * y + self.x0,
-			self.yx * x + self.yy * y + self.y0,
-		)
-	}
-
-	fn segment(self, segment: Segment) -> Segment {
-		match segment {
-			Segment::MoveTo { x, y } => {
-				let (x, y) = self.apply(x, y);
-				Segment::MoveTo { x, y }
-			}
-			Segment::LineTo { x, y } => {
-				let (x, y) = self.apply(x, y);
-				Segment::LineTo { x, y }
-			}
-			Segment::QuadTo {
-				control_x,
-				control_y,
-				x,
-				y,
-			} => {
-				let (control_x, control_y) = self.apply(control_x, control_y);
-				let (x, y) = self.apply(x, y);
-				Segment::QuadTo {
-					control_x,
-					control_y,
-					x,
-					y,
-				}
-			}
-			Segment::CubicTo {
-				control_a_x,
-				control_a_y,
-				control_b_x,
-				control_b_y,
-				x,
-				y,
-			} => {
-				let control_a = self.apply(control_a_x, control_a_y);
-				let control_b = self.apply(control_b_x, control_b_y);
-				let (x, y) = self.apply(x, y);
-				Segment::CubicTo {
-					control_a_x: control_a.0,
-					control_a_y: control_a.1,
-					control_b_x: control_b.0,
-					control_b_y: control_b.1,
-					x,
-					y,
-				}
-			}
-			Segment::Close => Segment::Close,
-		}
-	}
-}
-
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::{point, size};
 
 	fn ends(builder: PathBuilder) -> Vec<(f32, f32)> {
 		let path = builder.build().unwrap();
