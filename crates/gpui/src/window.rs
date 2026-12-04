@@ -7,9 +7,10 @@ use gpui_native_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId
 use crate::app::RenderState;
 use crate::element::PaintCanvas;
 use crate::event_targets::EventTargets;
-use crate::focus::WindowFocus;
-use crate::native::{Base, Transform, TransformedDrawing};
-use crate::node_props::{rgba, solid};
+use crate::focus::{ActivationObserver, WindowFocus};
+use crate::native::{Base, Environment, Transform, TransformedDrawing};
+use crate::node_props::{REM_SIZE, rgba, solid};
+use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
 	AnyView, App, Background, BorderStyle, Bounds, Corners, Edges, FocusHandle, Hsla, Path, Pixels,
@@ -24,11 +25,33 @@ use crate::{
 #[derive(Debug, Default, Clone)]
 pub struct WindowOptions {}
 
+/// The appearance of the window, as defined by the operating system.
+///
+/// On Android the window is light, or dark while the system is in dark mode. It is never vibrant.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum WindowAppearance {
+	/// A light appearance.
+	#[default]
+	Light,
+	/// A light appearance with vibrant colors.
+	VibrantLight,
+	/// A dark appearance.
+	Dark,
+	/// A dark appearance with vibrant colors.
+	VibrantDark,
+}
+
+pub(crate) type AppearanceObserver = Box<dyn FnMut(&mut Window, &mut App) -> bool>;
+
 /// Holds the state for a specific window.
-#[derive(Debug)]
 pub struct Window {
 	root: Option<AnyView>,
 	focus: WindowFocus,
+	environment: Environment,
+	appearance_observers: SubscriberSet<(), AppearanceObserver>,
+	/// Whether the Activity that shows the window is resumed.
+	pub(crate) activity_resumed: bool,
+	pub(crate) resumption_observers: SubscriberSet<(), ActivationObserver>,
 	/// Whether the app asked to finish the Activity since the last batch.
 	pub(crate) finishing_activity: bool,
 	/// What the canvas whose closures are running has drawn so far.
@@ -44,12 +67,29 @@ pub struct ContentMask<P: Clone + Debug + Default + PartialEq> {
 	pub bounds: Bounds<P>,
 }
 
+impl Debug for Window {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("Window")
+			.field("root", &self.root)
+			.field("focus", &self.focus)
+			.field("environment", &self.environment)
+			.field("activity_resumed", &self.activity_resumed)
+			.field("finishing_activity", &self.finishing_activity)
+			.field("drawing", &self.drawing)
+			.finish_non_exhaustive()
+	}
+}
+
 impl Window {
-	/// A window that has input focus if `active`.
-	pub(crate) fn new(active: bool) -> Self {
+	/// A window that has input focus if `active`, in `environment`.
+	pub(crate) fn new(active: bool, environment: Environment) -> Self {
 		Self {
 			root: None,
 			focus: WindowFocus::new(active),
+			environment,
+			appearance_observers: SubscriberSet::new(),
+			activity_resumed: false,
+			resumption_observers: SubscriberSet::new(),
 			drawing: None,
 			finishing_activity: false,
 		}
@@ -142,6 +182,61 @@ impl Window {
 		});
 	}
 
+	/// The size of the host's view, which is what the root view fills.
+	///
+	/// It is empty until the host has laid its view out. Every view is rendered again when it
+	/// changes.
+	#[must_use]
+	pub fn viewport_size(&self) -> Size<Pixels> {
+		self.environment.viewport_size
+	}
+
+	/// The number of device pixels to a pixel. A pixel is Android's density-independent pixel.
+	///
+	/// Every view is rendered again when it changes.
+	#[must_use]
+	pub fn scale_factor(&self) -> f32 {
+		self.environment.scale_factor
+	}
+
+	/// The size of a rem, which is always 16 pixels: it does not follow the system font scale.
+	#[must_use]
+	pub fn rem_size(&self) -> Pixels {
+		REM_SIZE
+	}
+
+	/// The appearance the system gives the window: [`WindowAppearance::Dark`] while it is in dark
+	/// mode, and [`WindowAppearance::Light`] otherwise.
+	///
+	/// Every view is rendered again when it changes.
+	#[must_use]
+	pub fn appearance(&self) -> WindowAppearance {
+		self.environment.appearance
+	}
+
+	pub(crate) fn environment(&self) -> &Environment {
+		&self.environment
+	}
+
+	pub(crate) fn appearance_observers(&self) -> &SubscriberSet<(), AppearanceObserver> {
+		&self.appearance_observers
+	}
+
+	/// Records what the host told of its view and its screen. A change renders every view again,
+	/// and a change of the appearance tells the appearance observers.
+	pub(crate) fn set_environment(&mut self, environment: Environment, cx: &mut App) {
+		if environment == self.environment {
+			return;
+		}
+		let appearance_changed = environment.appearance != self.environment.appearance;
+		self.environment = environment;
+		cx.refresh_windows();
+		if appearance_changed {
+			let observers = self.appearance_observers.clone();
+			observers.retain((), |observer| observer(self, cx));
+		}
+	}
+
 	/// Paint the given `Path` in the canvas whose closures are running, over what they painted
 	/// before it.
 	///
@@ -214,6 +309,16 @@ impl Window {
 	pub(crate) fn set_active(&mut self, active: bool, cx: &mut App) {
 		if self.focus.set_active(active) {
 			let observers = self.focus.activation_observers().clone();
+			observers.retain((), |observer| observer(self, cx));
+		}
+	}
+
+	/// Records whether the Activity that shows the window is resumed, and tells the resumption
+	/// observers if that changed.
+	pub(crate) fn set_activity_resumed(&mut self, resumed: bool, cx: &mut App) {
+		if self.activity_resumed != resumed {
+			self.activity_resumed = resumed;
+			let observers = self.resumption_observers.clone();
 			observers.retain((), |observer| observer(self, cx));
 		}
 	}

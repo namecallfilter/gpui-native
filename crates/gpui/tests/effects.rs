@@ -7,7 +7,9 @@ use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{self, AttachmentId, ClickSource, Host, HostEvent, NodeId, TestApp};
+use gpui::native::{
+	self, AttachmentId, ClickSource, Environment, Host, HostEvent, NodeId, TestApp,
+};
 use gpui::prelude::*;
 use gpui::{App, Application, Entity, EventEmitter, Subscription, Window, WindowOptions, div};
 use gpui_native_wire::Batch;
@@ -501,6 +503,7 @@ fn an_effect_made_while_rendering_runs_without_another_event_from_the_host() {
 	event_sender
 		.send(HostEvent::Attached {
 			attachment: AttachmentId(1),
+			environment: Environment::default(),
 		})
 		.expect("the app runs until the events end");
 
@@ -617,6 +620,7 @@ fn effects_that_cause_effects_without_end_leave_room_for_the_hosts_events() {
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		environment: Environment::default(),
 	});
 	let (seq, _) = next_batch();
 	send(HostEvent::Applied {

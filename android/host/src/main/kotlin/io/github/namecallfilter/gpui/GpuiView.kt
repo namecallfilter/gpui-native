@@ -1,11 +1,14 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.PointF
 import android.os.Build
+import android.os.Bundle
 import android.os.Trace
 import android.util.SparseArray
 import android.util.SparseIntArray
@@ -15,6 +18,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -33,6 +37,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The number of the last batch applied, or 0 before the attachment's first. */
 	private var applied = 0
+
+	/** What the app was last told of this view and its screen. */
+	private var environment: Environment? = null
 
 	/** How many touches have ended whose clicks the views may still have to report. */
 	private var settlingTouches = 0
@@ -59,6 +66,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (attachment != null && !applying) reportFocus(always = false)
 	}
 
+	// What covers this view is measured against where the view is, which a layout of any view in the window can
+	// move. A node that it pads differently is laid out again before the frame is drawn.
+	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener {
+		val root = root
+		if (attachment != null && reportEnvironment() && root != null) {
+			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
+			place(nodes[root]!!)
+		}
+	}
+
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
 
@@ -73,10 +90,44 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** What takes back from Android while a back handler is shown, from Android 13 on. */
 	private val backCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(this) else null
+
+	/**
+	 * Whether the Activity this view is in is resumed. The view hears of the resumes and pauses of
+	 * the Activity it is made in from when it is made, so one made while the Activity is resumed
+	 * takes it to be paused until it is next resumed.
+	 */
+	private var resumed = false
+
+	private val lifecycle = object : Application.ActivityLifecycleCallbacks {
+		override fun onActivityResumed(activity: Activity) = resume(activity, true)
+
+		override fun onActivityPaused(activity: Activity) = resume(activity, false)
+
+		override fun onActivityDestroyed(activity: Activity) {
+			if (activity === activity()) activity.application.unregisterActivityLifecycleCallbacks(this)
+		}
+
+		override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+		override fun onActivityStarted(activity: Activity) = Unit
+
+		override fun onActivityStopped(activity: Activity) = Unit
+
+		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+	}
+
+	init {
+		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
+	}
+
 	private var root: Int? = null
 
 	/** Each node's x, y, width and height in pixels, at four times the node's id. */
 	private var frames = FloatArray(0)
+
+	/** The width and height in pixels that the nodes were last laid out in, NaN for an unbounded axis. */
+	private var spaceWidth = Float.NaN
+	private var spaceHeight = Float.NaN
 
 	/** The frame the app was last told of, of each node whose frame it asks for, or NaNs before the first. */
 	private val reportedFrames = SparseArray<FloatArray>()
@@ -85,17 +136,29 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
+		attach()
+		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
+		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
+	}
+
+	/** Takes the app from the view that has it. */
+	private fun attach() {
 		Bridge.host?.detach()
 		Bridge.host = this
 		applied = 0
 		reportedFocus = NO_NODE
-		attachment = Bridge.nativeAttach(resources.displayMetrics.density)
+		val environment = environment()
+		this.environment = environment
+		attachment = with(environment) {
+			Bridge.nativeAttach(width, height, density, fontScale, top, right, bottom, left, keyboard, dark)
+		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
-		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
+		if (resumed) Bridge.nativeActivityResumed(true)
 	}
 
 	override fun onDetachedFromWindow() {
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
+		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
 		detach()
 		super.onDetachedFromWindow()
 	}
@@ -103,6 +166,98 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
 		super.onWindowFocusChanged(hasWindowFocus)
 		if (attachment != null) Bridge.nativeWindowActive(hasWindowFocus)
+	}
+
+	override fun onConfigurationChanged(newConfig: Configuration) {
+		super.onConfigurationChanged(newConfig)
+		val reported = environment ?: return
+		if (attachment == null) return
+		val environment = environment()
+		// The layout keeps the density it was attached with, and each text view the size in pixels it was given.
+		if (environment.density != reported.density || environment.fontScale != reported.fontScale) {
+			detach()
+			attach()
+		} else {
+			requestLayout()
+		}
+	}
+
+	// The insets are told after the next layout, which places this view among them.
+	override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+		requestLayout()
+		return super.onApplyWindowInsets(insets)
+	}
+
+	/**
+	 * Tells the app of this view and its screen if they changed since it was last told, and returns whether that
+	 * pads a node differently. A new density or font scale is left to [onConfigurationChanged], which attaches again.
+	 */
+	private fun reportEnvironment(): Boolean {
+		val environment = environment()
+		val reported = this.environment
+		if (environment == reported) return false
+		if (reported != null && (environment.density != reported.density || environment.fontScale != reported.fontScale)) return false
+		this.environment = environment
+		return with(environment) {
+			Bridge.nativeEnvironment(width, height, density, fontScale, top, right, bottom, left, keyboard, dark)
+		}
+	}
+
+	/** This view and its screen as they are now, with what covers the view measured against its bounds. */
+	private fun environment(): Environment {
+		val configuration = resources.configuration
+		val dark = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+		val insets = rootWindowInsets
+		val bars: IntArray
+		val keyboard: Int
+		when {
+			insets == null -> {
+				bars = IntArray(4)
+				keyboard = 0
+			}
+			Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+				val covered = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				bars = intArrayOf(covered.left, covered.top, covered.right, covered.bottom)
+				keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+			}
+			else -> {
+				// Before Android 11 the keyboard is in the system window's bottom inset, and only there: the stable
+				// inset has the bars without it. Where the keyboard is up, the bottom inset reaches its top.
+				@Suppress("DEPRECATION")
+				val bottom = minOf(insets.systemWindowInsetBottom, insets.stableInsetBottom)
+				val cutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) insets.displayCutout else null
+				@Suppress("DEPRECATION")
+				bars = intArrayOf(
+					maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),
+					maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0),
+					maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0),
+					maxOf(bottom, cutout?.safeInsetBottom ?: 0),
+				)
+				@Suppress("DEPRECATION")
+				keyboard = if (insets.systemWindowInsetBottom > bottom) insets.systemWindowInsetBottom else 0
+			}
+		}
+		val at = IntArray(2)
+		getLocationInWindow(at)
+		val window = rootView
+		val (x, y) = at
+		// How far an inset from each edge of the window reaches into this view.
+		fun fromLeft(inset: Int) = (inset - x).coerceIn(0, width).toFloat()
+		fun fromTop(inset: Int) = (inset - y).coerceIn(0, height).toFloat()
+		fun fromRight(inset: Int) = (x + width - (window.width - inset)).coerceIn(0, width).toFloat()
+		fun fromBottom(inset: Int) = (y + height - (window.height - inset)).coerceIn(0, height).toFloat()
+		return Environment(
+			width = width.toFloat(),
+			height = height.toFloat(),
+			density = resources.displayMetrics.density,
+			fontScale = configuration.fontScale,
+			top = fromTop(bars[1]),
+			right = fromRight(bars[2]),
+			bottom = fromBottom(bars[3]),
+			left = fromLeft(bars[0]),
+			keyboard = fromBottom(keyboard),
+			dark = dark,
+		)
 	}
 
 	/** Drops every node's view. The app builds them again for its next host. */
@@ -385,6 +540,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 */
 	fun onBackPressed(): Boolean = back(gesture = false)
 
+	/** Records that [activity] was resumed, or paused if not [resumed], if it is the one this view is in. */
+	private fun resume(activity: Activity, resumed: Boolean) {
+		if (activity !== activity()) return
+		this.resumed = resumed
+		if (attachment != null) Bridge.nativeActivityResumed(resumed)
+	}
+
 	/** The Activity this view is in, if it is in one. */
 	private fun activity(): Activity? {
 		var context = context
@@ -543,9 +705,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		var height = 0f
 		val root = root
 		if (root != null) {
-			traced("gpui:layout") {
-				Bridge.nativeLayout(available(widthMeasureSpec), available(heightMeasureSpec), this, frames)
-			}
+			spaceWidth = available(widthMeasureSpec)
+			spaceHeight = available(heightMeasureSpec)
+			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
 			width = frames[4 * root + 2]
 			height = frames[4 * root + 3]
 		}
@@ -713,6 +875,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun bottomRightRadius(value: Float) = box { it.setRadius(Box.BOTTOM_RIGHT, pixels(value)) }
 
 		override fun bottomLeftRadius(value: Float) = box { it.setRadius(Box.BOTTOM_LEFT, pixels(value)) }
+
+		override fun safeAreaPadding(value: Boolean) = Unit
 
 		override fun boxShadows(value: List<Wire.BoxShadow>) = box { box ->
 			box.shadows = value.map { Shadow(argb(it.color), pixels(it.offsetX), pixels(it.offsetY), pixels(it.blur), pixels(it.spread)) }
@@ -1006,6 +1170,20 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 }
+
+/** What the app is told of a host's view and its screen, in pixels. */
+private data class Environment(
+	val width: Float,
+	val height: Float,
+	val density: Float,
+	val fontScale: Float,
+	val top: Float,
+	val right: Float,
+	val bottom: Float,
+	val left: Float,
+	val keyboard: Float,
+	val dark: Boolean,
+)
 
 /** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */
 internal fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)

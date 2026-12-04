@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use gpui_native_layout::{Constraint, LayoutTree, Size};
+use gpui_native_layout::{Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{
 	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, NodeId, PointerPhase,
 	WIRE_VERSION,
@@ -11,8 +11,8 @@ use jni::sys::{jboolean, jfloat, jint};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread;
-use crate::native::{EventSender, HostEvent, RangeAction};
-use crate::svg_renderer;
+use crate::native::{Environment, EventSender, HostEvent, RangeAction};
+use crate::{Edges, WindowAppearance, px, svg_renderer};
 
 thread_local! {
 	// Android calls every native here on the main thread.
@@ -62,11 +62,64 @@ pub fn native_wire_version<'local>(_env: EnvUnowned<'local>, _class: JClass<'loc
 	WIRE_VERSION.cast_signed()
 }
 
-/// Returns the id of the new attachment, whose screen has `density` pixels to the dp.
+/// What a host tells of its view and the screen the view is on, in pixels.
+struct Screen {
+	width: jfloat,
+	height: jfloat,
+	density: jfloat,
+	font_scale: jfloat,
+	/// How far the system bars and the display cutout cover the view at each edge.
+	safe_area: Insets,
+	/// How far up from the bottom of the view the keyboard covers it.
+	keyboard: jfloat,
+	dark: bool,
+}
+
+impl Screen {
+	fn environment(&self) -> Environment {
+		let dp = |pixels: f32| px(pixels / self.density);
+		Environment {
+			viewport_size: crate::size(dp(self.width), dp(self.height)),
+			scale_factor: self.density,
+			font_scale: self.font_scale,
+			safe_area: Edges {
+				top: dp(self.safe_area.top),
+				right: dp(self.safe_area.right),
+				bottom: dp(self.safe_area.bottom),
+				left: dp(self.safe_area.left),
+			},
+			keyboard_inset: dp(self.keyboard),
+			appearance: if self.dark {
+				WindowAppearance::Dark
+			} else {
+				WindowAppearance::Light
+			},
+		}
+	}
+}
+
+/// Attaches a host whose view and screen are as [`native_environment`] takes them, and returns
+/// the id of the new attachment.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_attach<'local>(
-	mut env: EnvUnowned<'local>, class: JClass<'local>, density: jfloat,
+	mut env: EnvUnowned<'local>, class: JClass<'local>, width: jfloat, height: jfloat,
+	density: jfloat, font_scale: jfloat, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
+	keyboard: jfloat, dark: jboolean,
 ) -> jint {
+	let screen = Screen {
+		width,
+		height,
+		density,
+		font_scale,
+		safe_area: Insets {
+			top,
+			right,
+			bottom,
+			left,
+		},
+		keyboard,
+		dark,
+	};
 	env.with_env_no_catch(|env| -> Result<jint> {
 		MAIN_THREAD.with_borrow_mut(|main| {
 			if main.events.is_none() {
@@ -78,12 +131,17 @@ pub fn native_attach<'local>(
 				.checked_add(1)
 				.expect("fewer than 2^32 activities attach in the life of a process");
 			let id = AttachmentId(main.attachments);
+			let mut tree = LayoutTree::new(density);
+			tree.set_safe_area(screen.safe_area);
 			main.attached = Some(Attached {
 				id,
-				tree: LayoutTree::new(density),
+				tree,
 				frames: Vec::new(),
 			});
-			main.send(HostEvent::Attached { attachment: id });
+			main.send(HostEvent::Attached {
+				attachment: id,
+				environment: screen.environment(),
+			});
 			Ok(id.0.cast_signed())
 		})
 	})
@@ -334,6 +392,60 @@ pub fn native_focus_changed<'local>(
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: (node != -1).then(|| NodeId(node.cast_unsigned())),
+		});
+	});
+}
+
+/// Tells the app that the host's view is `width` by `height` pixels at `density` pixels to the dp,
+/// that the host draws text `font_scale` times its size, that the system bars and the display
+/// cutout cover the view `top`, `right`, `bottom` and `left` pixels in from its edges and the
+/// keyboard `keyboard` pixels up from its bottom, and whether the system is in dark mode.
+///
+/// Returns whether that pads a node differently, which is when the host lays its views out again.
+/// A host whose density or font scale changes attaches again instead.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_environment<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
+	density: jfloat, font_scale: jfloat, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
+	keyboard: jfloat, dark: jboolean,
+) -> jboolean {
+	let screen = Screen {
+		width,
+		height,
+		density,
+		font_scale,
+		safe_area: Insets {
+			top,
+			right,
+			bottom,
+			left,
+		},
+		keyboard,
+		dark,
+	};
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attached = main.attached();
+		let padded_anew = attached.tree.set_safe_area(screen.safe_area);
+		let attachment = attached.id;
+		main.send(HostEvent::Environment {
+			attachment,
+			environment: screen.environment(),
+		});
+		padded_anew
+	})
+}
+
+/// Tells the app that the Activity that shows the host was resumed, or paused if not `resumed`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_activity_resumed<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, resumed: jboolean,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(if resumed {
+			HostEvent::Resumed { attachment }
+		} else {
+			HostEvent::Paused { attachment }
 		});
 	});
 }

@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
@@ -25,9 +26,9 @@ internal data class Text(val text: String, val bounds: Rect)
  * [settled] is asked of the activity as it is when the texts are read, where what [ready] reads
  * of the activity can have changed since.
  */
-internal fun texts(
-	scenario: ActivityScenario<GpuiActivity>,
-	settled: (GpuiActivity) -> Boolean = { true },
+internal fun <A : Activity> texts(
+	scenario: ActivityScenario<A>,
+	settled: (A) -> Boolean = { true },
 	ready: (List<Text>) -> Boolean,
 ): List<Text> {
 	val deadline = SystemClock.uptimeMillis() + 10_000
@@ -62,7 +63,7 @@ private fun collect(view: View, texts: MutableList<Text>) {
 	if (inSight || !view.isLaidOut) texts.add(Text(text.toString(), bounds))
 }
 
-internal fun <T> onActivity(scenario: ActivityScenario<GpuiActivity>, read: (GpuiActivity) -> T): T {
+internal fun <A : Activity, T> onActivity(scenario: ActivityScenario<A>, read: (A) -> T): T {
 	var result: T? = null
 	scenario.onActivity { result = read(it) }
 	@Suppress("UNCHECKED_CAST")

@@ -74,16 +74,28 @@ impl Engine {
 	pub(crate) fn handle(&mut self, event: HostEvent) {
 		let _timer = TurnTimer::start();
 		match event {
-			HostEvent::Attached { attachment } => {
+			HostEvent::Attached {
+				attachment,
+				environment,
+			} => {
 				self.attachment = Some(Attachment::new(attachment));
-				self.app.borrow_mut().window_activated(false);
+				let mut app = self.app.borrow_mut();
+				app.window_activated(false);
+				app.environment_changed(environment);
+				app.activity_resumed(false);
 			}
+			HostEvent::Environment {
+				attachment,
+				environment,
+			} => self.told_by(attachment, |app| app.environment_changed(environment)),
 			HostEvent::Detached { attachment } => {
 				let detached = self
 					.attachment
 					.take_if(|current| current.id() == attachment);
 				if detached.is_some() {
-					self.app.borrow_mut().window_activated(false);
+					let mut app = self.app.borrow_mut();
+					app.window_activated(false);
+					app.activity_resumed(false);
 				}
 			}
 			HostEvent::Applied { attachment, seq } => {
@@ -197,6 +209,12 @@ impl Engine {
 			} => self.focus_changed(attachment, seq, node),
 			HostEvent::WindowActive { attachment, active } => {
 				self.told_by(attachment, |app| app.window_activated(active));
+			}
+			HostEvent::Resumed { attachment } => {
+				self.told_by(attachment, |app| app.activity_resumed(true));
+			}
+			HostEvent::Paused { attachment } => {
+				self.told_by(attachment, |app| app.activity_resumed(false));
 			}
 			HostEvent::RowReleased {
 				attachment,

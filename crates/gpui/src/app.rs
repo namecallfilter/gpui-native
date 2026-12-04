@@ -29,7 +29,7 @@ use gpui_native_wire::{ClickSource, Header, NodeId, PointerPhase};
 
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
-use crate::native::{BackEvent, Base, RangeAction, TextReport};
+use crate::native::{BackEvent, Base, Environment, RangeAction, TextReport};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
@@ -187,6 +187,11 @@ pub struct App {
 	/// Whether the host's window has input focus. It is here as well as in the window so that a
 	/// window opened later starts with it.
 	window_active: bool,
+	/// What the host last told of its view and its screen, here for the same reason.
+	environment: Environment,
+	/// Whether the Activity that shows the window is resumed. It is here as well as in the window
+	/// so that a window opened later starts with it.
+	activity_resumed: bool,
 	/// It is here and not in the window so that a `notify` reaches it while the window is with an
 	/// event listener.
 	pub(crate) render_state: RenderState,
@@ -262,6 +267,8 @@ impl App {
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
 			window_active: false,
+			environment: Environment::default(),
+			activity_resumed: false,
 			render_state: RenderState::UpToDate,
 			tracked_entities: FxHashSet::default(),
 			notified: FxHashSet::default(),
@@ -302,7 +309,8 @@ impl App {
 		// The slot is `Leased` while `build_root_view` runs, so an `open_window` call inside it
 		// gets the error above.
 		self.window = WindowSlot::Leased;
-		let mut window = Window::new(self.window_active);
+		let mut window = Window::new(self.window_active, self.environment);
+		window.activity_resumed = self.activity_resumed;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
 		window.set_root(root_view.into());
@@ -858,6 +866,24 @@ impl App {
 	pub(crate) fn window_activated(&mut self, active: bool) {
 		self.window_active = active;
 		self.with_presentation(|presentation, cx| presentation.window_mut().set_active(active, cx));
+	}
+
+	/// Records what the host told of its view and its screen, and renders every view again if it
+	/// changed.
+	pub(crate) fn environment_changed(&mut self, environment: Environment) {
+		self.environment = environment;
+		self.with_presentation(|presentation, cx| {
+			presentation.window_mut().set_environment(environment, cx);
+		});
+	}
+
+	/// Records whether the Activity that shows the window is resumed, and tells the window's
+	/// resumption observers if that changed.
+	pub(crate) fn activity_resumed(&mut self, resumed: bool) {
+		self.activity_resumed = resumed;
+		self.with_presentation(|presentation, cx| {
+			presentation.window_mut().set_activity_resumed(resumed, cx);
+		});
 	}
 
 	/// Records where the host has the list `node`, and tells the scroll handler of the state that

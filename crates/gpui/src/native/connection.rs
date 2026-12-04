@@ -28,7 +28,7 @@ pub(crate) struct Connection {
 /// use std::sync::mpsc::{self, Sender};
 /// use std::thread;
 ///
-/// use gpui::native::{self, AttachmentId, BatchSeq, Host, HostEvent};
+/// use gpui::native::{self, AttachmentId, BatchSeq, Environment, Host, HostEvent};
 /// use gpui::prelude::*;
 /// use gpui::{Application, Window, WindowOptions, div};
 ///
@@ -59,7 +59,10 @@ pub(crate) struct Connection {
 /// });
 ///
 /// let attachment = AttachmentId(1);
-/// event_sender.send(HostEvent::Attached { attachment })?;
+/// event_sender.send(HostEvent::Attached {
+/// 	attachment,
+/// 	environment: Environment::default(),
+/// })?;
 /// let _whole_screen = batches.recv()?;
 /// event_sender.send(HostEvent::Applied {
 /// 	attachment,

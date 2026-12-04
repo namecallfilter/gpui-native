@@ -11,7 +11,7 @@ use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeId, PointerPhase};
 
 use crate::executor::send_task;
-use crate::native::{Engine, Host, HostEvent, RangeAction};
+use crate::native::{Engine, Environment, Host, HostEvent, RangeAction};
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, Pixels};
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -54,8 +54,9 @@ impl Host for ChannelHost {
 }
 
 impl TestApp {
-	/// Creates an app with a host attached as [`AttachmentId`] 1, which reports every batch
-	/// applied as soon as the turn that submitted it ends.
+	/// Creates an app with a host attached as [`AttachmentId`] 1 in the default
+	/// [`Environment`], which reports every batch applied as soon as the turn that submitted it
+	/// ends.
 	#[must_use]
 	pub fn new() -> Self {
 		Self::with_assets(())
@@ -81,6 +82,7 @@ impl TestApp {
 		};
 		app.send(HostEvent::Attached {
 			attachment: AttachmentId(1),
+			environment: Environment::default(),
 		});
 		app
 	}
@@ -346,6 +348,24 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the Activity that shows the host was resumed, or paused if not `resumed`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn activity_resumed(&mut self, resumed: bool) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the Activity of the host that is attached is resumed or paused");
+		let attachment = attached.id;
+		self.send(if resumed {
+			HostEvent::Resumed { attachment }
+		} else {
+			HostEvent::Paused { attachment }
+		});
+	}
+
 	/// Reports that the host's window gained input focus, or lost it if not `active`.
 	///
 	/// # Panics
@@ -399,6 +419,22 @@ impl TestApp {
 			node,
 			revision,
 			text: text.to_owned(),
+		});
+	}
+
+	/// Reports that the host's view or the screen it is on changed to `environment`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn environment_changed(&mut self, environment: Environment) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the view of the host that is attached changed");
+		self.send(HostEvent::Environment {
+			attachment: attached.id,
+			environment,
 		});
 	}
 
@@ -472,10 +508,13 @@ impl TestApp {
 	/// Runs the turn that `event` starts, and keeps up with what it tells of the attached host.
 	fn deliver(&mut self, event: HostEvent) {
 		match event {
-			HostEvent::Attached { attachment } => {
+			HostEvent::Attached {
+				attachment,
+				environment,
+			} => {
 				self.attached = Some(Attached {
 					id: attachment,
-					tree: LayoutTree::new(1.),
+					tree: LayoutTree::new(environment.scale_factor),
 					last_seq: None,
 					outstanding: None,
 					applied: BatchSeq(0),
@@ -506,8 +545,11 @@ impl TestApp {
 			| HostEvent::RowReleased { .. }
 			| HostEvent::FocusChanged { .. }
 			| HostEvent::WindowActive { .. }
+			| HostEvent::Resumed { .. }
+			| HostEvent::Paused { .. }
 			| HostEvent::TextChanged { .. }
-			| HostEvent::Submit { .. } => {}
+			| HostEvent::Submit { .. }
+			| HostEvent::Environment { .. } => {}
 		}
 		self.engine.handle(event);
 	}

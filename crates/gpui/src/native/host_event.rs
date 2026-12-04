@@ -1,6 +1,6 @@
 use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase};
 
-use crate::native::RangeAction;
+use crate::native::{Environment, RangeAction};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
@@ -9,9 +9,18 @@ use crate::native::RangeAction;
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum HostEvent {
-	/// A host with no views yet is ready to show the app. It replaces any host attached before,
-	/// and its first batch builds the whole tree.
-	Attached { attachment: AttachmentId },
+	/// A host with no views yet is ready to show the app in `environment`. It replaces any host
+	/// attached before, and its first batch builds the whole tree.
+	Attached {
+		attachment: AttachmentId,
+		environment: Environment,
+	},
+	/// What the host's view is and the screen it is on changed to `environment`. The app is not
+	/// told of a change that another follows before it has handled the first.
+	Environment {
+		attachment: AttachmentId,
+		environment: Environment,
+	},
 	/// The host is gone. Nothing is rendered until another attaches.
 	Detached { attachment: AttachmentId },
 	/// The host applied batch `seq`, so the next one can be sent.
@@ -161,6 +170,12 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		active: bool,
 	},
+	/// The Activity that shows the host was resumed. A host reports it when that happens, and once
+	/// it attaches if its Activity is resumed then. Until then, and once the host detaches, the
+	/// app's window is paused.
+	Resumed { attachment: AttachmentId },
+	/// The Activity that shows the host was paused.
+	Paused { attachment: AttachmentId },
 	/// The host has let go of `row`, a node it was given for a row of the list `node`: it wants
 	/// no node for that row and none of its views shows the node. The app deletes the node. A
 	/// host reports it once for each node it lets go of, unless a `ListSplice` op took the

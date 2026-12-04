@@ -3,7 +3,7 @@
 
 mod support;
 
-use gpui::native::{AttachmentId, BatchSeq, HostEvent, TestApp};
+use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, Entity, div};
 use gpui_native_wire::{Batch, Header};
@@ -37,6 +37,7 @@ fn applied(attachment: u32, seq: u32) -> HostEvent {
 fn attached(attachment: u32) -> HostEvent {
 	HostEvent::Attached {
 		attachment: AttachmentId(attachment),
+		environment: Environment::default(),
 	}
 }
 
