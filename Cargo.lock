@@ -699,6 +699,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ripple"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+]
+
+[[package]]
 name = "roxmltree"
 version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

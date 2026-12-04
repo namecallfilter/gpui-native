@@ -266,6 +266,10 @@ features and font fallbacks.
   `onBackPressed`, and one that shows the host's view calls `GpuiView.onBackPressed` there, as `GpuiActivity`
   does. `gpui::native::WindowExt::finish_activity` finishes the Activity at the end of the turn, unless the
   Activity is gone before its host is sent the batch that finishes it.
+- **Ripples**, which GPUI lacks: `gpui::native::RippleElement` gives every interactive element `ripple`,
+  which has Android draw its ripple in the given color over the element while it is pressed, within the
+  element's corners. Like an element with an active style, one with a ripple is pressed with no click
+  listener.
 - **The Activity's lifecycle**, which GPUI lacks: `gpui::native::WindowExt::is_activity_resumed` says whether an
   Activity shows the window and is resumed, from its `onResume` to its `onPause`, and
   `gpui::native::ContextExt::observe_activity_resumption` registers a callback for when that changes. The

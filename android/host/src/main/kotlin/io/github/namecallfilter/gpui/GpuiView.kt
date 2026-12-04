@@ -4,9 +4,13 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.PointF
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Trace
@@ -857,6 +861,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun background(rgba: Int) = box { it.color = argb(rgba) }
 
 		override fun pressedBackground(rgba: Int?) = box { it.pressedColor = rgba?.let { argb(it) } }
+
+		// The mask bounds the ripple to the view, which its outline or [drawBox] cuts to its corners.
+		override fun ripple(rgba: Int?) {
+			view.foreground = rgba?.let { RippleDrawable(ColorStateList.valueOf(argb(it)), null, ColorDrawable(Color.WHITE)) }
+		}
 
 		override fun borderTopWidth(value: Float) = box { it.setBorderWidth(Box.TOP, pixels(value)) }
 

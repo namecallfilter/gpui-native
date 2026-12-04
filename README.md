@@ -31,8 +31,10 @@ sidebar beside the box, `examples/visibility` is a box that a button hides and s
 leaves the app, `examples/canvas` is canvases that draw paths: one of a fixed size, one as wide as a
 box that buttons narrow and widen, and one that strokes, clips, turns and trims what it draws,
 `examples/lifecycle` is a column of items, a list and a note that a new Activity finds where they were,
-under a line that says when the Activity is resumed and paused, and `examples/environment` is what the
-host tells the app of its view and its screen, which its tests also show under the system bars.
+under a line that says when the Activity is resumed and paused, `examples/environment` is what the
+host tells the app of its view and its screen, which its tests also show under the system bars, and
+`examples/ripple` is boxes that Android's ripple shows pressed: a round one, one with a round corner, one
+that an active style also colors and one in a box that scrolls.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
