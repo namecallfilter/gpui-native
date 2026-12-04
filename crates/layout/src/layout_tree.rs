@@ -339,8 +339,8 @@ impl LayoutTree {
 
 	/// The size of what each node that scrolls has to show, for the nodes that were last laid
 	/// out, in the order of [`frames`](Self::frames): from the node's top left corner to the far
-	/// edges of its children, and its padding past them. The node scrolls by what that is larger
-	/// than its frame.
+	/// edges of its children, and its padding and its border past them. The node scrolls by what
+	/// that is larger than its frame.
 	///
 	/// # Panics
 	///
@@ -357,10 +357,12 @@ impl LayoutTree {
 				right = right.max(child.location.x + child.size.width);
 				bottom = bottom.max(child.location.y + child.size.height);
 			}
-			let padding = self.layout(node).padding;
+			let taffy::Layout {
+				padding, border, ..
+			} = self.layout(node);
 			let size = Size {
-				width: right + padding.right,
-				height: bottom + padding.bottom,
+				width: right + padding.right + border.right,
+				height: bottom + padding.bottom + border.bottom,
 			};
 			(id, size)
 		})

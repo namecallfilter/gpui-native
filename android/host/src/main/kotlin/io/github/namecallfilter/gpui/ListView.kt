@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.util.SparseArray
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +22,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	RecyclerView(context),
 	InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	/** What the last `ListSplice` or `ListScrollTo` op gave the list. */
 	private var version = 0
@@ -350,5 +353,10 @@ internal class RowView(context: Context, private val list: ListView, private val
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		getChildAt(0)?.let { host.place(it) }
+	}
+
+	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+		drawShadows(canvas, child)
+		return super.drawChild(canvas, child, drawingTime)
 	}
 }

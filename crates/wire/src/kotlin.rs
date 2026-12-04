@@ -9,6 +9,7 @@ use std::fmt::Write;
 use std::{env, fs};
 
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
+use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
@@ -72,6 +73,8 @@ enum Kind {
 	TextRuns,
 	/// The `InlineImage` class that [`text_runs`] writes.
 	InlineImage,
+	/// A list of the `BoxShadow` class that [`box_shadows`] writes.
+	BoxShadows,
 }
 
 impl Shape {
@@ -131,6 +134,7 @@ impl One {
 			"&'text str" => Kind::Text,
 			"TextRuns<'text>" => Kind::TextRuns,
 			"InlineImage<'text>" => Kind::InlineImage,
+			"BoxShadows<'text>" => Kind::BoxShadows,
 			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
 		};
 		Self {
@@ -147,6 +151,7 @@ impl One {
 			Kind::Text => "String",
 			Kind::TextRuns => "List<TextRun>",
 			Kind::InlineImage => "InlineImage",
+			Kind::BoxShadows => "List<BoxShadow>",
 		};
 		let optional = if self.optional { "?" } else { "" };
 		format!("{kind}{optional}")
@@ -162,6 +167,7 @@ impl One {
 			Kind::Text => "readString(buffer)",
 			Kind::TextRuns => "readTextRuns(buffer)",
 			Kind::InlineImage => "readInlineImage(buffer)",
+			Kind::BoxShadows => "readBoxShadows(buffer)",
 		};
 		if self.optional {
 			format!("if (buffer.get().toInt() != 0) {value} else null")
@@ -191,8 +197,11 @@ impl One {
 				);
 				format!("\"{text}\"")
 			}
-			Kind::TextRuns => {
-				assert_eq!(bytes, [0; 4], "write the Kotlin for a list that has runs");
+			Kind::TextRuns | Kind::BoxShadows => {
+				assert_eq!(
+					bytes, [0; 4],
+					"write the Kotlin for a list that is not empty"
+				);
 				"emptyList()".to_owned()
 			}
 			Kind::InlineImage => panic!("write the Kotlin for an inline image that is a default"),
@@ -227,6 +236,7 @@ fn generate() -> String {
 		kotlin.push_str("\t}\n");
 	}
 	kotlin.push_str(&text_runs());
+	kotlin.push_str(&box_shadows());
 	kotlin.push_str(&prop_reader());
 	kotlin.push_str("}\n");
 	kotlin
@@ -253,6 +263,21 @@ fn text_runs() -> String {
 		"{run}{image}\n\
 		 \tprivate fun readTextRuns(buffer: ByteBuffer): List<TextRun> =\n\
 		 \t\tList(buffer.getInt()) {{ readTextRun(buffer) }}\n"
+	)
+}
+
+/// The Kotlin class that a shadow of a box is read into, and the function that reads the shadows
+/// of a box.
+fn box_shadows() -> String {
+	let shadow = class(
+		"BoxShadow",
+		&["A shadow of a box, in the color [color], with its lengths in dp."],
+		BoxShadow::FIELDS,
+	);
+	format!(
+		"{shadow}\n\
+		 \tprivate fun readBoxShadows(buffer: ByteBuffer): List<BoxShadow> =\n\
+		 \t\tList(buffer.getInt()) {{ readBoxShadow(buffer) }}\n"
 	)
 }
 

@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Canvas
+import android.view.View
 import android.view.ViewGroup
 
 /** The view of a node. */
@@ -29,4 +31,11 @@ internal class ContainerView(context: Context, override val node: Int) : ViewGro
 
 	// A container does not scroll, so a view in it is pressed as soon as a finger is on it.
 	override fun shouldDelayChildPressedState(): Boolean = false
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+		drawShadows(canvas, child)
+		return super.drawChild(canvas, child, drawingTime)
+	}
 }

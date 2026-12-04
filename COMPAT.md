@@ -91,6 +91,11 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `margin` | The root and an item of a list are laid out inside their margins, and an item of a list takes its top and bottom margins in the list, where GPUI lays both out at their origin and leaves an item's margins out of its height. A host view that takes its size from what it shows leaves the root's margins out of it, so they cut the root. |
 | `position`, `inset` | An element positioned `Absolute` is placed against the padding box of its parent, whatever the parent's position, as in GPUI. Inside an element that scrolls it is placed against the element's box before it scrolls, scrolls with the children, and what the element scrolls reaches as far as it does. An element positioned `Relative` is moved by its insets, and so are the root and an item of a list, which GPUI keeps at their origin. |
 | `background` | A solid color. A gradient or a pattern is shown as no fill. |
+| `border_widths` | A border takes room in the layout and is drawn over what is in the element, as in GPUI. What an element scrolls passes under its border, where GPUI cuts what it hides or scrolls inside a border that has a color. |
+| `border_color` | A dashed `border_style` is drawn solid. |
+| `corner_radii` | A radius larger than half the shorter side of the element is drawn as that half, as in GPUI. The corners cut what is in the element, which GPUI paints past them, and an image or an SVG is cut to the corners of its element, where GPUI rounds the corners of the image as it is fitted. |
+| `box_shadow` | Drawn by the host under the element, in their order, each the element's box with its corners moved by its offset and grown by its spread, and blurred with a standard deviation of its blur radius, as in GPUI. A shadow is cut where the element's parent ends and by the parent's corners, as anything in the parent is, and an item's shadow in a list where the room that the item takes ends. |
+| `opacity` | The element and what is in it are faded as one picture, where GPUI fades each thing it paints, so where they overlap, what is under shows through each. Its shadows are faded on their own, and show through it, as in GPUI. An opacity past 0 or 1 is that end. |
 | `text.color`, `text.font_size` | |
 | `text.font_weight` | The nearest weight that Android has for the family. Before Android 9 that is normal or bold. |
 | `text.font_style` | `Oblique` is drawn as `Italic`. |
@@ -105,9 +110,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 
 Of the style given to `active`, only `background` is shown.
 
-Everything else in `Style` and `TextStyle` is ignored for now, including borders, which take no room in the
-layout either, corner radii, shadows, opacity, visibility, the width of a scrollbar, font features and font
-fallbacks.
+Everything else in `Style` and `TextStyle` is ignored for now, including visibility, the width of a
+scrollbar, font features and font fallbacks.
 
 ## Different
 
@@ -205,7 +209,8 @@ fallbacks.
   out on its own, as wide as the list less its margins unless its style gives it a width, and as tall as what
   it shows, so the items need not be one height, where GPUI gives every item the height of the first. The
   list takes its size from its style and none from its items, so a list that is given no height shows
-  nothing. A list has at most `i32::MAX` items. Padding on the list has no effect. Of the listeners
+  nothing. A list has at most `i32::MAX` items. Padding on the list has no effect, and its border gives its
+  items no room and is drawn over them. Of the listeners
   that an id lets the list itself take, the one for clicks runs only for a click on an item that has a click
   listener, and an active style of the list never shows. A list that is rendered with another number of items
   gains or loses its last ones. A new Activity shows the list where the last one had it scrolled to. The

@@ -42,6 +42,8 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 		invalidate()
 	}
 
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
 	// The paint's color is drawn where an alpha-only bitmap covers.
 	override fun onDraw(canvas: Canvas) {
 		val mask = mask ?: return

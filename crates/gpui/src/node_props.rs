@@ -6,9 +6,9 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 use crate::color::BackgroundTag;
 use crate::native::InlineImage;
 use crate::{
-	AbsoluteLength, AlignContent, AlignItems, DefiniteLength, Display, Fill, FlexDirection,
-	FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels, Position, Rgba,
-	SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, WhiteSpace, px,
+	AbsoluteLength, AlignContent, AlignItems, BoxShadow, DefiniteLength, Display, Fill,
+	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
+	Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, WhiteSpace, px,
 	transparent_black,
 };
 
@@ -37,7 +37,7 @@ pub(crate) struct NodeProps {
 	native_view: SharedString,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 struct StyleProps {
 	display: wire::Display,
 	flex_direction: wire::FlexDirection,
@@ -73,6 +73,17 @@ struct StyleProps {
 	inset_right: wire::Length,
 	inset_bottom: wire::Length,
 	inset_left: wire::Length,
+	border_top_width: f32,
+	border_right_width: f32,
+	border_bottom_width: f32,
+	border_left_width: f32,
+	border_color: wire::Rgba,
+	opacity: f32,
+	box_shadows: wire::BoxShadowsBuf,
+	top_left_radius: f32,
+	top_right_radius: f32,
+	bottom_right_radius: f32,
+	bottom_left_radius: f32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -120,9 +131,9 @@ impl NodeProps {
 	) -> Self {
 		let style = StyleProps::lower(style, pressed_style);
 		Self {
+			clickable: has_click_listeners || style.pressed_background.is_some(),
 			style,
 			text: self.text.clone(),
-			clickable: has_click_listeners || style.pressed_background.is_some(),
 			pointer_events,
 			list_alignment: self.list_alignment,
 			image: self.image.clone(),
@@ -180,7 +191,7 @@ impl NodeProps {
 	/// These props with the ones a text node's content and resolved `style` decide replaced.
 	pub(crate) fn with_text(&self, text: StyledText, style: &TextStyle) -> Self {
 		Self {
-			style: self.style,
+			style: self.style.clone(),
 			text: TextProps::lower(text, style),
 			clickable: self.clickable,
 			pointer_events: self.pointer_events,
@@ -209,7 +220,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 58] {
+	fn props(&self) -> [Prop<'_>; 69] {
 		let Self {
 			style,
 			text,
@@ -278,7 +289,18 @@ impl NodeProps {
 			Prop::InsetRight(style.inset_right),
 			Prop::InsetBottom(style.inset_bottom),
 			Prop::InsetLeft(style.inset_left),
+			Prop::BorderTopWidth(style.border_top_width),
+			Prop::BorderRightWidth(style.border_right_width),
+			Prop::BorderBottomWidth(style.border_bottom_width),
+			Prop::BorderLeftWidth(style.border_left_width),
+			Prop::BorderColor(style.border_color),
+			Prop::Opacity(style.opacity),
+			Prop::BoxShadows(style.box_shadows.as_shadows()),
 			Prop::Focusable(*focusable),
+			Prop::TopLeftRadius(style.top_left_radius),
+			Prop::TopRightRadius(style.top_right_radius),
+			Prop::BottomRightRadius(style.bottom_right_radius),
+			Prop::BottomLeftRadius(style.bottom_left_radius),
 			Prop::NativeViewName(native_view),
 		]
 	}
@@ -362,6 +384,17 @@ impl StyleProps {
 			inset_right: length(style.inset.right),
 			inset_bottom: length(style.inset.bottom),
 			inset_left: length(style.inset.left),
+			border_top_width: dp(style.border_widths.top),
+			border_right_width: dp(style.border_widths.right),
+			border_bottom_width: dp(style.border_widths.bottom),
+			border_left_width: dp(style.border_widths.left),
+			border_color: rgba(style.border_color.unwrap_or_else(transparent_black)),
+			opacity: style.opacity.map_or(1., |opacity| opacity.clamp(0., 1.)),
+			box_shadows: box_shadows(&style.box_shadow),
+			top_left_radius: dp(style.corner_radii.top_left),
+			top_right_radius: dp(style.corner_radii.top_right),
+			bottom_right_radius: dp(style.corner_radii.bottom_right),
+			bottom_left_radius: dp(style.corner_radii.bottom_left),
 		}
 	}
 }
@@ -528,6 +561,20 @@ fn align_content(align: AlignContent) -> wire::AlignContent {
 		AlignContent::SpaceEvenly => wire::AlignContent::SpaceEvenly,
 		AlignContent::SpaceAround => wire::AlignContent::SpaceAround,
 	}
+}
+
+fn box_shadows(shadows: &[BoxShadow]) -> wire::BoxShadowsBuf {
+	let mut lowered = wire::BoxShadowsBuf::default();
+	for shadow in shadows {
+		lowered.push(&wire::BoxShadow {
+			color: rgba(shadow.color),
+			offset_x: shadow.offset.x.into(),
+			offset_y: shadow.offset.y.into(),
+			blur: shadow.blur_radius.into(),
+			spread: shadow.spread_radius.into(),
+		});
+	}
+	lowered
 }
 
 fn dp(length: AbsoluteLength) -> f32 {

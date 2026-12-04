@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.view.ViewGroup
 
 /**
@@ -45,6 +46,8 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		getChildAt(0)?.layout(0, 0, right - left, bottom - top)
 	}
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	// The view it holds asks for a layout when what it shows changes, which can change the size it
 	// measures. ViewGroup's constructor asks for one before `host` is set.
