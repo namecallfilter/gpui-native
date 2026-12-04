@@ -44,8 +44,7 @@ class ImagesTest {
 	@Test
 	fun anImageInGrayHasNoColor() {
 		val red = read { images -> Drawn(images[GRAY]).at(5, 10) }
-		val (gray, green, blue) = Triple(Color.red(red), Color.green(red), Color.blue(red))
-		assertTrue("the red of the flag is drawn as ${Integer.toHexString(red)}", gray == green && gray == blue && gray in 1..254)
+		assertTrue("the red of the flag is drawn as ${Integer.toHexString(red)}", isGray(red))
 	}
 
 	@Test
@@ -141,22 +140,40 @@ class ImagesTest {
 
 			texts(scenario, { loaded(it) && Size(images(it)[FLIPS]).isDp(20, 40) }) { true }
 			assertEquals(Color.GREEN, onActivity(scenario) { Drawn(images(it)[FLIPS]).at(10, 20) })
+			assertEquals(
+				"the square shows the image as high as it is, in its middle",
+				listOf(Color.GREEN, CLEAR),
+				onActivity(scenario) { Drawn(images(it)[FLIPS_IN_A_SQUARE]).at(20 to 2, 5 to 20) },
+			)
 
 			tap(image(scenario, FLIPS))
 
 			texts(scenario, { loaded(it) && Size(images(it)[FLIPS]).isDp(40, 20) }) { true }
 			assertEquals(Color.RED, onActivity(scenario) { Drawn(images(it)[FLIPS]).at(5, 10) })
+			assertEquals(
+				"the square shows the flag as wide as it is, in its middle",
+				listOf(CLEAR, Color.RED),
+				onActivity(scenario) { Drawn(images(it)[FLIPS_IN_A_SQUARE]).at(20 to 2, 5 to 20) },
+			)
 		}
 	}
 
 	@Test
-	fun anImageIsToldOfTheFingerThatGoesDownOnIt() {
+	fun anImageThatAFingerGoesDownOnIsShownAnotherWayAndThenAsItWas() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val before = texts(scenario, ::loaded) { true }.single().text.removePrefix("Pressed ").toInt()
 
 			tap(image(scenario, PRESSED))
 
 			texts(scenario) { it.single().text == "Pressed ${before + 1}" }
+			val blue = onActivity(scenario) { Drawn(images(it)[PRESSED]).at(5, 2) }
+			assertTrue("the flag covers its element in gray, and draws ${Integer.toHexString(blue)}", isGray(blue))
+
+			tap(image(scenario, PRESSED))
+
+			texts(scenario) { it.single().text == "Pressed ${before + 2}" }
+			val contained = onActivity(scenario) { Drawn(images(it)[PRESSED]).at(5 to 2, 5 to 20) }
+			assertEquals("the flag is in the middle of its element in color", listOf(CLEAR, Color.RED), contained)
 		}
 	}
 
@@ -203,6 +220,12 @@ class ImagesTest {
 		}
 	}
 
+	/** Whether [color] is a gray that is neither black nor white, and not see-through. */
+	private fun isGray(color: Int): Boolean {
+		val gray = Color.red(color)
+		return Color.alpha(color) == 255 && gray == Color.green(color) && gray == Color.blue(color) && gray in 1..254
+	}
+
 	private fun assertDp(width: Int, height: Int, size: Size) {
 		assertTrue("an image that is $width by $height dp is ${size.width} by ${size.height} pixels", size.isDp(width, height))
 	}
@@ -246,10 +269,11 @@ class ImagesTest {
 		const val NOT_SCALED_UP = 11
 		const val CONTAINED_BY_A_LARGER_ELEMENT = 12
 		const val FLIPS = 13
-		const val PRESSED = 14
-		const val FIRST_ROW = 15
-		const val SECOND_ROW = 16
-		const val IMAGES = 17
+		const val FLIPS_IN_A_SQUARE = 14
+		const val PRESSED = 15
+		const val FIRST_ROW = 16
+		const val SECOND_ROW = 17
+		const val IMAGES = 18
 
 		const val CLEAR = 0
 

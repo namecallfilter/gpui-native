@@ -39,8 +39,8 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 	}
 	assert_eq!(
 		images.len(),
-		15,
-		"the screen has fifteen images outside its list"
+		16,
+		"the screen has sixteen images outside its list"
 	);
 	assert_eq!(images[0], [Prop::ImageSource(FLAG)]);
 	assert_eq!(images[1], [
@@ -59,16 +59,30 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 	]);
 	assert_eq!(images[13], [Prop::Clickable(true), Prop::ImageSource(FLAG)]);
 	assert_eq!(images[14], [
+		Prop::Width(Length::Dp(40.)),
+		Prop::Height(Length::Dp(40.)),
+		Prop::ImageSource(FLAG),
+	]);
+	assert_eq!(images[15], [
+		Prop::Width(Length::Dp(40.)),
+		Prop::Height(Length::Dp(40.)),
 		Prop::PointerEvents(PointerEvents::Edges),
-		Prop::ImageSource(FLAG)
+		Prop::ImageSource(FLAG),
 	]);
 
 	let flip: NodeId = nodes[13];
+	let square: NodeId = nodes[14];
 	app.click(flip);
 	let bytes = self::batch(&mut app);
 	let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
 	let ops: Vec<String> = batch.ops().map(|op| format!("{op:?}")).collect();
-	assert_eq!(ops, [format!(
-		"SetProps {{ node: {flip:?}, props: [Set(ImageSource(\"file:///android_asset/tall.png\"))] }}"
-	)]);
+	let shows_the_tall_image = |node: NodeId| {
+		format!(
+			"SetProps {{ node: {node:?}, props: [Set(ImageSource(\"file:///android_asset/tall.png\"))] }}"
+		)
+	};
+	assert_eq!(ops, [
+		shows_the_tall_image(flip),
+		shows_the_tall_image(square)
+	]);
 }

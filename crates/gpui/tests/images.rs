@@ -12,7 +12,8 @@ use std::sync::Arc;
 use gpui::native::TestApp;
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, ImageSource, ObjectFit, Resource, SharedString, SharedUri, WindowOptions, img, px,
+	AnyElement, ImageSource, ObjectFit, Resource, SharedString, SharedUri, WindowOptions, div, img,
+	px,
 };
 use gpui_native_wire::NodeId;
 
@@ -49,6 +50,17 @@ fn an_image_is_sent_its_style_and_how_it_is_shown_where_that_is_not_the_default(
 		"SetProps { node: NodeId(0), props: [Set(Width(Dp(40.0))), \
 		 Set(ImageSource(\"https://example.com/cat.png\")), Set(ObjectFit(Cover)), \
 		 Set(Grayscale(true))] }"
+	);
+
+	let ops = shown(|| {
+		img("/cat.png")
+			.grayscale(true)
+			.grayscale(false)
+			.into_any_element()
+	});
+	assert_eq!(
+		ops[1], "SetProps { node: NodeId(0), props: [Set(ImageSource(\"/cat.png\"))] }",
+		"an image that is no longer to be in gray is in color"
 	);
 }
 
@@ -174,6 +186,28 @@ fn an_image_that_is_shown_another_way_keeps_its_node() {
 		[["SetProps { node: NodeId(0), props: [Reset(ImageSource)] }"]],
 		"an embedded image has no source"
 	);
+}
+
+#[test]
+fn images_with_ids_keep_their_nodes_when_they_change_places() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.child(img("/cat.png").id("cat").grayscale(true))
+			.child(img("/dog.png").id("dog"))
+			.into_any_element()
+	});
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		div()
+			.child(img("/dog.png").id("dog"))
+			.child(img("/cat.png").id("cat").grayscale(true))
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"SetChildren { node: NodeId(0), children: [NodeId(2), NodeId(1)] }"
+	]]);
 }
 
 #[test]

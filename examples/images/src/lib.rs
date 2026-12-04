@@ -32,7 +32,9 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The app's one screen.
+/// The app's one screen: rows of images, then an image that a click gives another source and a
+/// square that shows the same image, an image that every other finger that goes down on it shows
+/// in gray and covering its element, and a list of images.
 #[derive(Debug)]
 pub struct Images {
 	flipped: bool,
@@ -49,7 +51,16 @@ impl Render for Images {
 			images.presses += 1;
 			cx.notify();
 		});
-		let flipped = asset(if self.flipped { TALL } else { FLAG });
+		let flipped = || asset(if self.flipped { TALL } else { FLAG });
+		let pressed_twice = self.presses.is_multiple_of(2);
+		let pressed = asset(FLAG)
+			.size(px(40.))
+			.object_fit(if pressed_twice {
+				ObjectFit::Contain
+			} else {
+				ObjectFit::Cover
+			})
+			.grayscale(!pressed_twice);
 		let rows = cx.processor(|_: &mut Self, rows: Range<usize>, _, _| {
 			let row = |_| div().p_1().child(asset(FLAG));
 			rows.map(row).collect::<Vec<_>>()
@@ -63,11 +74,12 @@ impl Render for Images {
 			.child(
 				div()
 					.flex()
-					.child(div().p_1().child(flipped.id("flip").on_click(flip)))
+					.child(div().p_1().child(flipped().id("flip").on_click(flip)))
+					.child(div().p_1().child(flipped().size(px(40.))))
 					.child(
 						div()
 							.p_1()
-							.child(asset(FLAG).on_mouse_down(MouseButton::Left, press)),
+							.child(pressed.on_mouse_down(MouseButton::Left, press)),
 					)
 					.child(div().p_1().child(format!("Pressed {}", self.presses))),
 			)
