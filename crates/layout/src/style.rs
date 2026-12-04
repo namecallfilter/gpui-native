@@ -10,6 +10,8 @@ pub(crate) enum Effect {
 	Style,
 	/// The prop changes what a measured node measures.
 	Content,
+	/// The prop says which image an image node shows.
+	Image,
 }
 
 /// Sets `prop` in `style` if it is a layout prop, and says which kind of prop it is.
@@ -50,6 +52,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TextEllipsis(_)
 		| Prop::LineClamp(_)
 		| Prop::TextRuns(_) => return Effect::Content,
+		Prop::ImageSource(_) => return Effect::Image,
 		Prop::Background(_)
 		| Prop::TextColor(_)
 		| Prop::Clickable(_)
@@ -59,7 +62,9 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TextAlign(_)
 		| Prop::Underline(_)
 		| Prop::Strikethrough(_)
-		| Prop::TextBackground(_) => return Effect::None,
+		| Prop::TextBackground(_)
+		| Prop::ObjectFit(_)
+		| Prop::Grayscale(_) => return Effect::None,
 	}
 	Effect::Style
 }

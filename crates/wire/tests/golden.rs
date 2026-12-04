@@ -14,7 +14,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	11, 0, 0, 0,
+	12, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -72,7 +72,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 11, "these bytes are version 11");
+	assert_eq!(WIRE_VERSION, 12, "these bytes are version 12");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);

@@ -84,5 +84,6 @@ pub use prop::{Prop, PropChange, PropId, Props};
 pub use rows::Rows;
 pub use text_runs::{TextRun, TextRuns, TextRunsBuf};
 pub use value::{
-	DefiniteLength, Display, FlexDirection, Length, ListAlignment, PointerEvents, Rgba, TextAlign,
+	DefiniteLength, Display, FlexDirection, Length, ListAlignment, ObjectFit, PointerEvents, Rgba,
+	TextAlign,
 };

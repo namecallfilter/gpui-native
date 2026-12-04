@@ -1,7 +1,7 @@
 use std::mem;
 
 use gpui_native_wire::{Batch, NodeId, NodeIds, NodeKind, Op, PropChange, PropId, Props, Rows};
-use taffy::{AvailableSpace, Overflow, Style, TaffyTree};
+use taffy::{AvailableSpace, Dimension, ExpandedDimension, Overflow, Style, TaffyTree};
 
 use crate::apply_error::ApplyError;
 use crate::geometry::{Constraint, Frame, Size};
@@ -41,6 +41,8 @@ struct Node {
 	children: Vec<NodeId>,
 	/// Present on a list.
 	list: Option<List>,
+	/// Present on an image.
+	image: Option<Image>,
 }
 
 /// Where a node is.
@@ -60,6 +62,16 @@ struct List {
 	/// How many rows the list has.
 	count: u32,
 	rows: Rows,
+}
+
+/// What the tree keeps of an image.
+#[derive(Debug)]
+struct Image {
+	/// The width and the height that the node's props give it. The node's style has
+	/// [`size`](Self::size) for them.
+	styled: taffy::Size<Dimension>,
+	/// The size of the image that the host shows, in pixels, once the host has loaded it.
+	loaded: Option<Size<f32>>,
 }
 
 impl LayoutTree {
@@ -89,7 +101,7 @@ impl LayoutTree {
 	///
 	/// - An op names a node that exists, and `Create` one that does not. A new id is a freed one
 	///   or the next unused one, so ids stay dense.
-	/// - `SetChildren` is given to a node that is neither a text nor a list. Each child has no
+	/// - `SetChildren` is given to a node that is not a text, a list or an image. Each child has no
 	///   parent and shows no row at that moment (the node's old children are let go first), is not
 	///   the root, and is not above the node.
 	/// - `SetRoot` names a node that has no parent and shows no row.
@@ -170,6 +182,47 @@ impl LayoutTree {
 		let released = rows.and_then(|list| list.rows.remove(row));
 		assert!(released.is_some(), "a host lets go of a row it was given");
 		self.nodes.live_mut(row).place = Place::Nowhere;
+	}
+
+	/// Records that the host shows an image in the image node `node`. `size` is that of the image
+	/// in its own pixels, each of which the node gives a dp, as GPUI gives each a pixel of its own.
+	///
+	/// The node is then as wide as the image if its props leave its width auto, and as high as
+	/// the image if they leave its height auto. If they give one of the two as a length in dp, the
+	/// other that is auto keeps the image's ratio to that length. The node loses the size when a
+	/// batch gives it an `ImageSource`, set or reset: the host has not loaded that image yet.
+	///
+	/// An image with no size of its own, like a color, gives the node none. A host has such an
+	/// image as one whose width or height is not positive.
+	///
+	/// Returns whether that gives the node's style another width or height, which is when the tree
+	/// is to be laid out again.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` is not an image node, and may panic if an earlier [`apply`](Self::apply)
+	/// failed.
+	pub fn set_image_size(&mut self, node: NodeId, size: Size<f32>) -> bool {
+		let node = self.nodes.live_mut(node);
+		let image = node.image.as_mut();
+		let image = image.expect("a host loads an image only for an image node");
+		let loaded = (size.width > 0. && size.height > 0.).then_some(Size {
+			width: size.width * self.density,
+			height: size.height * self.density,
+		});
+		let before = image.size();
+		image.loaded = loaded;
+		let size = image.size();
+		if size == before {
+			return false;
+		}
+		let style = self.taffy.style(node.taffy);
+		let mut style = style.expect("a live node has a taffy node").clone();
+		style.size = size;
+		self.taffy
+			.set_style(node.taffy, style)
+			.expect("a live node has a taffy node");
+		true
 	}
 
 	/// Lays the tree out in `available` pixels. An axis with `None` is unbounded, and the tree
@@ -332,7 +385,7 @@ impl LayoutTree {
 		let mut style = self.default_style.clone();
 		let taffy = match kind {
 			// A list has no children: its rows are laid out on their own.
-			NodeKind::Container | NodeKind::List => self.taffy.new_leaf(style),
+			NodeKind::Container | NodeKind::List | NodeKind::Image => self.taffy.new_leaf(style),
 			// The context marks the node as one the host measures.
 			NodeKind::Text => self.taffy.new_leaf_with_context(style, id),
 			// A node is no smaller than its children along an axis unless it scrolls them there.
@@ -351,6 +404,10 @@ impl LayoutTree {
 			place: Place::Nowhere,
 			children: Vec::new(),
 			list: (kind == NodeKind::List).then(List::default),
+			image: (kind == NodeKind::Image).then_some(Image {
+				styled: self.default_style.size,
+				loaded: None,
+			}),
 		});
 		self.displaced.push(id);
 		Ok(())
@@ -381,12 +438,13 @@ impl LayoutTree {
 	}
 
 	fn set_props(&mut self, id: NodeId, props: Props<'_>) -> Result<(), ApplyError> {
-		let taffy = self.nodes.get(id)?.taffy;
-		let mut style = self
-			.taffy
-			.style(taffy)
-			.expect("a live node has a taffy node")
-			.clone();
+		let node = self.nodes.get_mut(id)?;
+		let taffy = node.taffy;
+		let style = self.taffy.style(taffy);
+		let mut style = style.expect("a live node has a taffy node").clone();
+		if let Some(image) = &node.image {
+			style.size = image.styled;
+		}
 		let (mut style_changed, mut content_changed) = (false, false);
 		for change in props {
 			let prop = match change {
@@ -397,7 +455,17 @@ impl LayoutTree {
 				Effect::None => {}
 				Effect::Style => style_changed = true,
 				Effect::Content => content_changed = true,
+				Effect::Image => {
+					if let Some(image) = &mut node.image {
+						image.loaded = None;
+						style_changed = true;
+					}
+				}
 			}
+		}
+		if let Some(image) = &mut node.image {
+			image.styled = style.size;
+			style.size = image.size();
 		}
 		if style_changed {
 			self.taffy.set_style(taffy, style)
@@ -420,7 +488,10 @@ impl LayoutTree {
 			..
 		} = self;
 		let parent = nodes.get_mut(id)?;
-		if matches!(parent.kind, NodeKind::Text | NodeKind::List) {
+		if matches!(
+			parent.kind,
+			NodeKind::Text | NodeKind::List | NodeKind::Image
+		) {
 			return Err(ApplyError::NotAContainer {
 				node: id,
 				kind: parent.kind,
@@ -504,6 +575,36 @@ impl LayoutTree {
 			}
 		}
 		Ok(())
+	}
+}
+
+impl Image {
+	/// The width and the height of the node's style: what the node's props give it, with the
+	/// image's own for each that is auto once the host has loaded the image.
+	fn size(&self) -> taffy::Size<Dimension> {
+		let styled = self.styled;
+		let Some(loaded) = self.loaded else {
+			return styled;
+		};
+		taffy::Size {
+			width: fitted(styled.width, styled.height, loaded.width, loaded.height),
+			height: fitted(styled.height, styled.width, loaded.height, loaded.width),
+		}
+	}
+}
+
+/// `styled`, the length of an image node along one axis, or what takes its place if it is auto:
+/// the length `loaded` of the image along that axis, at the ratio that `styled_across` has to
+/// `loaded_across` along the other axis if `styled_across` is a length in pixels.
+fn fitted(
+	styled: Dimension, styled_across: Dimension, loaded: f32, loaded_across: f32,
+) -> Dimension {
+	match (styled.expand(), styled_across.expand()) {
+		(ExpandedDimension::Auto, ExpandedDimension::Length(across)) => {
+			Dimension::length(loaded * across / loaded_across)
+		}
+		(ExpandedDimension::Auto, _) => Dimension::length(loaded),
+		_ => styled,
 	}
 }
 

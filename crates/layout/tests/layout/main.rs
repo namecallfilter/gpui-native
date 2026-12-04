@@ -1,5 +1,7 @@
 //! Batches become frames, and a batch that would break the tree is refused.
 
+mod images;
+mod lists;
 mod support;
 
 use gpui_native_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};

@@ -5,8 +5,8 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
 use crate::text_runs::TextRuns;
 use crate::value::{
-	DefiniteLength, Display, FlexDirection, Length, ListAlignment, PointerEvents, Rgba, TextAlign,
-	Value,
+	DefiniteLength, Display, FlexDirection, Length, ListAlignment, ObjectFit, PointerEvents, Rgba,
+	TextAlign, Value,
 };
 
 /// Declares every prop once: its name, its id on the wire, the type of its value and its default.
@@ -133,6 +133,12 @@ props! {
 	/// The parts of a text that are drawn in another style than the one its other props give
 	/// it.
 	TextRuns = 30 => TextRuns<'text> = TextRuns::NONE,
+	/// The URI that a host loads the image of an image node from. One that is only a path names
+	/// a file. An empty one is no image.
+	ImageSource = 31 => &'text str = "",
+	ObjectFit = 32 => ObjectFit = ObjectFit::Contain,
+	/// Whether an image is drawn in shades of gray.
+	Grayscale = 33 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

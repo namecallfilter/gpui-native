@@ -160,8 +160,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		var left = x
 		var top = y
 		var view = childAt(this, left, top)
-		while (view is ViewGroup) {
+		while (view != null) {
 			if (view is InteractiveView && view.pointerEvents >= least) node = view.node
+			if (view !is ViewGroup) break
 			left += view.scrollX - view.left
 			top += view.scrollY - view.top
 			view = childAt(view, left, top)
@@ -285,6 +286,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node)
 			Wire.NodeKind.LIST -> ListView(context, node, this)
+			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
@@ -317,6 +319,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val content = (nodes[node] as ScrollNode).content
 		content.contentWidth = width.toInt()
 		content.contentHeight = height.toInt()
+	}
+
+	/** Lays the nodes out again if an image of [width] by [height] pixels changes the size of the image node [node]. */
+	internal fun imageLoaded(node: Int, width: Int, height: Int) {
+		if (Bridge.nativeImageSize(node, width.toFloat(), height.toFloat())) requestLayout()
 	}
 
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -494,6 +501,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun listAlignment(value: Int) {
 			(view as? ListView)?.align(value)
+		}
+
+		override fun imageSource(value: String) {
+			(view as? ImageNodeView)?.source(value)
+		}
+
+		override fun objectFit(value: Int) {
+			(view as? ImageNodeView)?.fit(value)
+		}
+
+		override fun grayscale(value: Boolean) {
+			(view as? ImageNodeView)?.grayscale(value)
 		}
 	}
 

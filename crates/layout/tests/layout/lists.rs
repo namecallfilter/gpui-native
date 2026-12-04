@@ -1,10 +1,9 @@
 //! A list is laid out without its rows, and each row on its own.
 
-mod support;
-
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{Length, NodeId, NodeKind, Prop};
-use support::{
+
+use crate::support::{
 	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
 	two_children,
 };

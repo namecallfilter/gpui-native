@@ -4,9 +4,9 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
 use crate::{
-	AbsoluteLength, DefiniteLength, Display, Fill, FlexDirection, FontStyle, Hsla, Length, Pixels,
-	Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, WhiteSpace, px,
-	transparent_black,
+	AbsoluteLength, DefiniteLength, Display, Fill, FlexDirection, FontStyle, Hsla, ImageSource,
+	ImageStyle, Length, ObjectFit, Pixels, Rgba, SharedString, Style, StyledText, TextAlign,
+	TextRun, TextStyle, WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -24,6 +24,7 @@ pub(crate) struct NodeProps {
 	clickable: bool,
 	pointer_events: wire::PointerEvents,
 	list_alignment: wire::ListAlignment,
+	image: ImageProps,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -65,6 +66,15 @@ struct TextProps {
 	runs: wire::TextRunsBuf,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+struct ImageProps {
+	/// The URI that the host loads the image from, which is empty on a node that is not an
+	/// image and on one whose image the host is given nowhere to load from.
+	source: SharedString,
+	object_fit: wire::ObjectFit,
+	grayscale: bool,
+}
+
 impl NodeProps {
 	/// These props with the ones a container decides replaced: those of its `style` and of
 	/// `pressed_style`, which is its style while it is pressed if it has another then, whether
@@ -83,12 +93,29 @@ impl NodeProps {
 			clickable: has_click_listeners || style.pressed_background.is_some(),
 			pointer_events,
 			list_alignment: self.list_alignment,
+			image: self.image.clone(),
 		}
 	}
 
 	/// These props for a list that lays its rows out from the end `alignment`.
 	pub(crate) fn with_list_alignment(mut self, alignment: wire::ListAlignment) -> Self {
 		self.list_alignment = alignment;
+		self
+	}
+
+	/// These props for an image node that shows the image at `source` as `style` has it.
+	pub(crate) fn with_image(mut self, source: &ImageSource, style: &ImageStyle) -> Self {
+		self.image = ImageProps {
+			source: source.location(),
+			object_fit: match style.object_fit {
+				ObjectFit::Fill => wire::ObjectFit::Fill,
+				ObjectFit::Contain => wire::ObjectFit::Contain,
+				ObjectFit::Cover => wire::ObjectFit::Cover,
+				ObjectFit::ScaleDown => wire::ObjectFit::ScaleDown,
+				ObjectFit::None => wire::ObjectFit::None,
+			},
+			grayscale: style.grayscale,
+		};
 		self
 	}
 
@@ -104,6 +131,7 @@ impl NodeProps {
 			clickable: self.clickable,
 			pointer_events: self.pointer_events,
 			list_alignment: self.list_alignment,
+			image: self.image.clone(),
 		}
 	}
 
@@ -124,13 +152,14 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 30] {
+	fn props(&self) -> [Prop<'_>; 33] {
 		let Self {
 			style,
 			text,
 			clickable,
 			pointer_events,
 			list_alignment,
+			image,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -163,6 +192,9 @@ impl NodeProps {
 			Prop::Strikethrough(text.strikethrough),
 			Prop::TextBackground(text.background),
 			Prop::TextRuns(text.runs.as_runs()),
+			Prop::ImageSource(&image.source),
+			Prop::ObjectFit(image.object_fit),
+			Prop::Grayscale(image.grayscale),
 		]
 	}
 }
@@ -176,6 +208,11 @@ impl Default for NodeProps {
 			clickable: false,
 			pointer_events: wire::PointerEvents::None,
 			list_alignment: wire::ListAlignment::Top,
+			image: ImageProps {
+				source: SharedString::default(),
+				object_fit: wire::ObjectFit::Contain,
+				grayscale: false,
+			},
 		}
 	}
 }

@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 11
+	const val VERSION = 12
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -27,6 +27,7 @@ internal object Wire {
 		const val SCROLL_X = 2
 		const val SCROLL_Y = 3
 		const val LIST = 4
+		const val IMAGE = 5
 	}
 
 	object PropId {
@@ -60,6 +61,9 @@ internal object Wire {
 		const val STRIKETHROUGH = 28
 		const val TEXT_BACKGROUND = 29
 		const val TEXT_RUNS = 30
+		const val IMAGE_SOURCE = 31
+		const val OBJECT_FIT = 32
+		const val GRAYSCALE = 33
 	}
 
 	object LengthTag {
@@ -96,6 +100,14 @@ internal object Wire {
 		const val START = 0
 		const val CENTER = 1
 		const val END = 2
+	}
+
+	object ObjectFit {
+		const val FILL = 0
+		const val CONTAIN = 1
+		const val COVER = 2
+		const val SCALE_DOWN = 3
+		const val NONE = 4
 	}
 
 	object ClickSource {
@@ -178,6 +190,9 @@ internal object Wire {
 		abstract fun strikethrough(value: Boolean)
 		abstract fun textBackground(rgba: Int)
 		abstract fun textRuns(value: List<TextRun>)
+		abstract fun imageSource(value: String)
+		abstract fun objectFit(value: Int)
+		abstract fun grayscale(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -212,6 +227,9 @@ internal object Wire {
 				PropId.STRIKETHROUGH -> strikethrough(buffer.get().toInt() != 0)
 				PropId.TEXT_BACKGROUND -> textBackground(buffer.getInt())
 				PropId.TEXT_RUNS -> textRuns(readTextRuns(buffer))
+				PropId.IMAGE_SOURCE -> imageSource(readString(buffer))
+				PropId.OBJECT_FIT -> objectFit(buffer.get().toInt())
+				PropId.GRAYSCALE -> grayscale(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -249,6 +267,9 @@ internal object Wire {
 				PropId.STRIKETHROUGH -> strikethrough(false)
 				PropId.TEXT_BACKGROUND -> textBackground(0)
 				PropId.TEXT_RUNS -> textRuns(emptyList())
+				PropId.IMAGE_SOURCE -> imageSource("")
+				PropId.OBJECT_FIT -> objectFit(1)
+				PropId.GRAYSCALE -> grayscale(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -285,6 +306,9 @@ internal object Wire {
 			strikethrough(false)
 			textBackground(0)
 			textRuns(emptyList())
+			imageSource("")
+			objectFit(1)
+			grayscale(false)
 		}
 	}
 

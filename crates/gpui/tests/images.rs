@@ -1,0 +1,272 @@
+//! An image reaches the host as an image node with where its image is loaded from and how it is
+//! shown.
+
+mod batches;
+mod support;
+
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+
+use gpui::native::TestApp;
+use gpui::prelude::*;
+use gpui::{
+	AnyElement, ImageSource, ObjectFit, Resource, SharedString, SharedUri, WindowOptions, div, img,
+	px,
+};
+use gpui_native_wire::NodeId;
+
+type Build = fn() -> AnyElement;
+
+/// The ops of the batch that shows `build`'s tree.
+fn shown(build: Build) -> Vec<String> {
+	let mut app = TestApp::new();
+	support::open(&mut app, build);
+	batches::batches(&mut app).concat()
+}
+
+#[test]
+fn an_image_is_an_image_node_with_its_source() {
+	let ops = shown(|| img("https://example.com/cat.png").into_any_element());
+	assert_eq!(ops, [
+		"Create { node: NodeId(0), kind: Image }",
+		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"https://example.com/cat.png\"))] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
+fn an_image_is_sent_its_style_and_how_it_is_shown_where_that_is_not_the_default() {
+	let ops = shown(|| {
+		img("https://example.com/cat.png")
+			.w(px(40.))
+			.object_fit(ObjectFit::Cover)
+			.grayscale(true)
+			.into_any_element()
+	});
+	assert_eq!(
+		ops[1],
+		"SetProps { node: NodeId(0), props: [Set(Width(Dp(40.0))), \
+		 Set(ImageSource(\"https://example.com/cat.png\")), Set(ObjectFit(Cover)), \
+		 Set(Grayscale(true))] }"
+	);
+
+	let ops = shown(|| {
+		img("/cat.png")
+			.grayscale(true)
+			.grayscale(false)
+			.into_any_element()
+	});
+	assert_eq!(
+		ops[1], "SetProps { node: NodeId(0), props: [Set(ImageSource(\"/cat.png\"))] }",
+		"an image that is no longer to be in gray is in color"
+	);
+}
+
+#[test]
+fn each_way_to_fit_an_image_is_sent_as_itself() {
+	let fits: [(Build, &str); 5] = [
+		(
+			|| img("/a").object_fit(ObjectFit::Fill).into_any_element(),
+			"Set(ObjectFit(Fill))",
+		),
+		(
+			|| img("/a").object_fit(ObjectFit::Contain).into_any_element(),
+			"Set(ImageSource(\"/a\"))]",
+		),
+		(
+			|| img("/a").object_fit(ObjectFit::Cover).into_any_element(),
+			"Set(ObjectFit(Cover))",
+		),
+		(
+			|| {
+				img("/a")
+					.object_fit(ObjectFit::ScaleDown)
+					.into_any_element()
+			},
+			"Set(ObjectFit(ScaleDown))",
+		),
+		(
+			|| img("/a").object_fit(ObjectFit::None).into_any_element(),
+			"Set(ObjectFit(None))",
+		),
+	];
+	for (build, sent) in fits {
+		let props = &shown(build)[1];
+		assert!(
+			props.contains(sent),
+			"{props} has {sent}: an image is contained unless it is fitted another way"
+		);
+	}
+}
+
+#[test]
+fn an_image_at_a_path_is_sent_it_as_a_file_uri() {
+	let ops = shown(|| img(PathBuf::from("/data/my cat #1.png")).into_any_element());
+	assert_eq!(
+		ops[1],
+		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"file:///data/my%20cat%20%231.png\"))] }"
+	);
+}
+
+#[test]
+fn an_image_at_a_path_that_is_not_absolute_is_sent_no_source() {
+	let ops = shown(|| img(Path::new("cat.png")).into_any_element());
+	assert_eq!(ops, [
+		"Create { node: NodeId(0), kind: Image }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
+fn an_image_whose_source_is_given_another_way_that_the_host_loads_alike_is_sent_nothing() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		img(SharedUri::from("file:///data/cat.png")).into_any_element()
+	});
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		img(Path::new("/data/cat.png")).into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn an_embedded_image_is_sent_no_source() {
+	let ops = shown(|| img("images/cat.png").into_any_element());
+	assert_eq!(ops, [
+		"Create { node: NodeId(0), kind: Image }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
+fn a_string_is_a_uri_if_it_parses_as_one() {
+	let uri = |uri: &'static str| ImageSource::Resource(Resource::Uri(SharedUri::from(uri)));
+	let embedded = |path: &'static str| ImageSource::Resource(Resource::Embedded(path.into()));
+	let cases = [
+		(
+			"https://example.com/cat.png",
+			uri("https://example.com/cat.png"),
+		),
+		("/data/cat.png", uri("/data/cat.png")),
+		("cat.png", uri("cat.png")),
+		("images/cat.png", embedded("images/cat.png")),
+		("/data/my cat.png", embedded("/data/my cat.png")),
+		(
+			"file:///android_asset/cat.png",
+			embedded("file:///android_asset/cat.png"),
+		),
+	];
+	for (string, source) in cases {
+		assert_eq!(ImageSource::from(string), source);
+		assert_eq!(ImageSource::from(string.to_owned()), source);
+		assert_eq!(ImageSource::from(SharedString::from(string)), source);
+	}
+}
+
+#[test]
+fn a_shared_uri_is_a_uri_whatever_it_holds() {
+	let ops = shown(|| img(SharedUri::from("file:///android_asset/cat.png")).into_any_element());
+	assert_eq!(
+		ops[1],
+		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"file:///android_asset/cat.png\"))] }"
+	);
+}
+
+#[test]
+fn a_path_is_a_path_however_it_is_given() {
+	let path = ImageSource::Resource(Resource::Path(Arc::from(Path::new("cat.png"))));
+	assert_eq!(ImageSource::from(Path::new("cat.png")), path);
+	assert_eq!(ImageSource::from(PathBuf::from("cat.png")), path);
+	assert_eq!(
+		ImageSource::from(Arc::<Path>::from(Path::new("cat.png"))),
+		path
+	);
+}
+
+#[test]
+fn an_image_that_is_shown_another_way_keeps_its_node() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		img("https://example.com/cat.png")
+			.object_fit(ObjectFit::Cover)
+			.grayscale(true)
+			.into_any_element()
+	});
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		img("https://example.com/dog.png").into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"https://example.com/dog.png\")), \
+		 Reset(ObjectFit), Reset(Grayscale)] }"
+	]]);
+
+	support::show(&mut app, &screen, || {
+		img("images/dog.png").into_any_element()
+	});
+	assert_eq!(
+		batches::batches(&mut app),
+		[["SetProps { node: NodeId(0), props: [Reset(ImageSource)] }"]],
+		"an embedded image has no source"
+	);
+}
+
+#[test]
+fn images_with_ids_keep_their_nodes_when_they_change_places() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.child(img("/cat.png").id("cat").grayscale(true))
+			.child(img("/dog.png").id("dog"))
+			.into_any_element()
+	});
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		div()
+			.child(img("/dog.png").id("dog"))
+			.child(img("/cat.png").id("cat").grayscale(true))
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"SetChildren { node: NodeId(0), children: [NodeId(2), NodeId(1)] }"
+	]]);
+}
+
+#[test]
+fn an_image_with_an_id_is_clicked() {
+	let clicks = Rc::new(Cell::new(0));
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let clicks = Rc::clone(&clicks);
+		cx.open_window(WindowOptions::default(), |_, cx| {
+			cx.new(|_| Clicked(clicks))
+		})
+		.expect("the app has no window yet");
+	});
+	let ops = batches::batches(&mut app).concat();
+	assert_eq!(
+		ops[1],
+		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(ImageSource(\"/cat.png\"))] }"
+	);
+
+	app.click(NodeId(0));
+	assert_eq!(clicks.get(), 1);
+}
+
+/// An image that counts the clicks on it.
+struct Clicked(Rc<Cell<u32>>);
+
+impl Render for Clicked {
+	fn render(&mut self, _window: &mut gpui::Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let clicks = Rc::clone(&self.0);
+		img("/cat.png")
+			.id("cat")
+			.on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+	}
+}

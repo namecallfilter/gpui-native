@@ -13,7 +13,9 @@ use crate::click_source::ClickSource;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::TextRun;
-use crate::value::{Display, FlexDirection, LengthTag, ListAlignment, PointerEvents, TextAlign};
+use crate::value::{
+	Display, FlexDirection, LengthTag, ListAlignment, ObjectFit, PointerEvents, TextAlign,
+};
 
 const PATH: &str = concat!(
 	env!("CARGO_MANIFEST_DIR"),
@@ -30,6 +32,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("PointerEvents", PointerEvents::VARIANTS),
 	("ListAlignment", ListAlignment::VARIANTS),
 	("TextAlign", TextAlign::VARIANTS),
+	("ObjectFit", ObjectFit::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
 	("PointerPhase", PointerPhase::VARIANTS),
 ];
@@ -113,9 +116,8 @@ impl One {
 			.and_then(|rest| rest.strip_suffix('>'));
 		let kind = match inner.unwrap_or(value_type) {
 			"bool" => Kind::Bool,
-			"Display" | "FlexDirection" | "PointerEvents" | "ListAlignment" | "TextAlign" => {
-				Kind::Code
-			}
+			"Display" | "FlexDirection" | "PointerEvents" | "ListAlignment" | "TextAlign"
+			| "ObjectFit" => Kind::Code,
 			"u32" => Kind::Count,
 			"f32" => Kind::Float,
 			"Rgba" => Kind::Rgba,

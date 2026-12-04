@@ -265,6 +265,27 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// How an image is fitted to its node when the two are not one size. An image that does not
+	/// fill its node is in the middle of it, unless it is fitted as `None`.
+	pub enum ObjectFit {
+		/// The image is stretched to the size of the node.
+		Fill = 0,
+		/// The image is as large as fits in the node with nothing cut off and its proportions
+		/// kept.
+		Contain = 1,
+		/// The image is as small as covers the node with its proportions kept, and what is
+		/// outside the node is cut off.
+		Cover = 2,
+		/// As `Contain` for an image that is larger than the node, and the image at its own
+		/// size for any other.
+		ScaleDown = 3,
+		/// The image is its own size from the top left corner of the node, and what is outside
+		/// the node is cut off.
+		None = 4,
+	}
+}
+
+wire_enum! {
 	/// Which events of a pointer over a node's view the host reports as on that node. A variant
 	/// reports what those of a lower code report, which is how a host compares them.
 	pub enum PointerEvents {
