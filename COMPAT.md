@@ -431,9 +431,9 @@ features and font fallbacks.
   - The element's mouse listeners are told of the touches on it as on any element, but the view is given
     each touch first, as in any Android view group, so the element is clicked only by a touch that the view
     does not take.
-- **Canvases:** a `canvas` draws with `Window::paint_path` and `with_content_mask` in its closures, and what
-  they draw is sent to the host, which draws it again whenever it shows the canvas. Painting outside of a
-  canvas's closures panics.
+- **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad` and `with_content_mask` in its
+  closures, and what they draw is sent to the host, which draws it again whenever it shows the canvas.
+  Painting outside of a canvas's closures panics.
   - The closures run as the canvas is rendered, not on each frame, and only once its size is known. A canvas
     whose style gives it an absolute width and height is drawn in the render that adds it. Any other is blank
     until the host lays it out and reports its size, which renders the view or the list row it is in again,
@@ -456,6 +456,9 @@ features and font fallbacks.
   - A linear gradient spans the bounds of the path, as in GPUI, with a stroke's bounds those of its path
     widened by half its width, where GPUI's are those of its tessellation. It is mixed in sRGB whatever color
     space it was given. A pattern paints nothing.
+  - `paint_quad` draws a quad as a div's box is drawn: its corners are no rounder than half its shorter side,
+    where GPUI lets them reach past its bounds, a dashed border is drawn solid, and a gradient or a pattern
+    fills nothing.
   - What GPUI lacks, under `gpui::native`: `TransformedDrawing::with_transform` draws a group in coordinates
     that are scaled, rotated and translated, and `StrokeTrim::trim` shows only part of a stroke. Every number
     and color a canvas draws with is in what it sends the host, and two canvases that draw with the same

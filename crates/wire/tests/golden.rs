@@ -6,8 +6,8 @@ use gpui_native_wire::{
 	BoxShadow, BoxShadowsBuf, ClickSource, ClipRect, Command, DecodeError, DecodeErrorKind,
 	DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap, Header, InlineImage, Length,
 	LineCap, LineJoin, LinearGradient, LiveRegion, NodeId, NodeKind, Op, Paint, PointerPhase,
-	Position, Prop, PropChange, PropId, Rgba, Role, Rows, Segment, Stroke, TextRun, TextRunsBuf,
-	Toggled, Transform, ValueRange, WIRE_VERSION,
+	Position, Prop, PropChange, PropId, Quad, Rgba, Role, Rows, Segment, Stroke, TextRun,
+	TextRunsBuf, Toggled, Transform, ValueRange, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -396,10 +396,27 @@ fn each_number_and_color_of_a_command_is_read_back() {
 			y: 11.,
 		},
 	];
+	let quad = Quad {
+		x: 1.,
+		y: 2.,
+		width: 3.,
+		height: 4.,
+		top_left_radius: 5.,
+		top_right_radius: 6.,
+		bottom_right_radius: 7.,
+		bottom_left_radius: 8.,
+		background: Rgba(0x7788_99ff),
+		border_top_width: 9.,
+		border_right_width: 10.,
+		border_bottom_width: 11.,
+		border_left_width: 12.,
+		border_color: Rgba(0xaabb_ccff),
+	};
 	let mut list = DisplayListBuf::new(20., 30.);
 	list.transform(&transform);
 	list.stroke(&stroke, &[3., 1.], gradient, &segments);
 	list.end();
+	list.quad(&quad);
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(0), [PropChange::Set(Prop::DisplayList(
 		list.as_list(),
@@ -423,15 +440,17 @@ fn each_number_and_color_of_a_command_is_read_back() {
 			segments: read_segments,
 		},
 		Command::End,
+		Command::Quad(read_quad),
 	] = commands.as_slice()
 	else {
-		panic!("the list is a stroke in a transform, and not {commands:?}");
+		panic!("the list is a stroke in a transform and a quad, and not {commands:?}");
 	};
 	assert_eq!(*read_transform, transform);
 	assert_eq!(*read_stroke, stroke);
 	assert_eq!(dashes.iter().collect::<Vec<_>>(), [3., 1.]);
 	assert_eq!(*paint, gradient);
 	assert_eq!(read_segments.iter().collect::<Vec<_>>(), segments);
+	assert_eq!(*read_quad, quad);
 }
 
 #[test]
