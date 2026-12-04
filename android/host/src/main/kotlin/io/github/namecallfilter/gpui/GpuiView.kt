@@ -161,7 +161,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		var top = y
 		var view = childAt(this, left, top)
 		while (view is ViewGroup) {
-			if (view is ParentView && view.pointerEvents >= least) node = view.node
+			if (view is InteractiveView && view.pointerEvents >= least) node = view.node
 			left += view.scrollX - view.left
 			top += view.scrollY - view.top
 			view = childAt(view, left, top)
@@ -235,6 +235,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					val x = buffer.getFloat() * density
 					(nodes[node] as ScrollNode).target = PointF(x, buffer.getFloat() * density)
 				}
+				Wire.OpCode.LIST_SPLICE -> {
+					val version = buffer.getInt()
+					val start = buffer.getInt()
+					val removed = buffer.getInt()
+					(nodes[node] as ListView).splice(version, start, removed, buffer.getInt())
+				}
+				Wire.OpCode.LIST_ROWS -> {
+					val list = nodes[node] as ListView
+					val start = buffer.getInt()
+					for (offset in 0 until buffer.getInt()) list.giveRow(start + offset, nodes[buffer.getInt()]!!)
+				}
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
@@ -265,9 +276,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun create(node: Int, kind: Int) {
 		val view = when (kind) {
 			Wire.NodeKind.CONTAINER -> ContainerView(context, node)
-			Wire.NodeKind.TEXT -> TextNodeView(context)
+			Wire.NodeKind.TEXT -> TextNodeView(context, node)
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node)
+			Wire.NodeKind.LIST -> ListView(context, node, this)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
@@ -287,11 +299,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 
-	/** Called by [Bridge.nativeLayout] for each text node it has to measure. */
+	/** Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] for each text node they have to measure. */
 	@Suppress("unused")
 	private fun measureText(node: Int, maxWidth: Float): Long = (nodes[node] as TextNodeView).measure(maxWidth)
 
-	/** Called by [Bridge.nativeLayout] with the size in pixels of what each node that scrolls shows. */
+	/**
+	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] with the size in pixels of what each
+	 * node that scrolls shows.
+	 */
 	@Suppress("unused")
 	private fun scrollContent(node: Int, width: Float, height: Float) {
 		val content = (nodes[node] as ScrollNode).content
@@ -321,13 +336,33 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	override fun shouldDelayChildPressedState(): Boolean = false
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-		for (node in nodes.indices) {
-			val view = nodes[node] ?: continue
-			val x = frames[4 * node].toInt()
-			val y = frames[4 * node + 1].toInt()
-			val width = frames[4 * node + 2].toInt()
-			val height = frames[4 * node + 3].toInt()
-			if (view is ScrollNode) layoutScroll(view, x, y, width, height) else view.layout(x, y, x + width, y + height)
+		root?.let { place(nodes[it]!!) }
+	}
+
+	/** Lays out [row], a node that shows a row of a list, [width] pixels wide, and returns its height. */
+	internal fun layoutRow(row: Int, width: Int): Int {
+		traced("gpui:layout") { Bridge.nativeLayoutRow(row, width.toFloat(), this, frames) }
+		return frames[4 * row + 3].toInt()
+	}
+
+	/**
+	 * Gives [view], the view of a node, the frame of the node's last layout, and so each view of a
+	 * node in it. A list places the views of its rows itself, each when it has laid the row out.
+	 */
+	internal fun place(view: View) {
+		val node = (view as NodeView).node
+		val x = frames[4 * node].toInt()
+		val y = frames[4 * node + 1].toInt()
+		val width = frames[4 * node + 2].toInt()
+		val height = frames[4 * node + 3].toInt()
+		when (view) {
+			is ScrollNode -> layoutScroll(view, x, y, width, height)
+			is ListView -> view.layoutRows(x, y, width, height)
+			else -> view.layout(x, y, x + width, y + height)
+		}
+		if (view is ParentView) {
+			val content = view.content
+			for (index in 0 until content.childCount) place(content.getChildAt(index))
 		}
 	}
 
@@ -401,7 +436,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun pointerEvents(value: Int) {
-			(view as? ParentView)?.pointerEvents = value
+			(view as? InteractiveView)?.pointerEvents = value
 		}
 
 		private fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)

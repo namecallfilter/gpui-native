@@ -1,0 +1,90 @@
+// `uniform_list` and `UniformList` take their names, their signatures and parts of their doc
+// comments from gpui 0.2.2, `src/elements/uniform_list.rs`. The rest is written for this engine.
+
+use std::ops::Range;
+
+use crate::element::seal::Sealed;
+use crate::element::{ElementKind, NodeElement, RenderRows};
+use crate::{
+	AnyElement, App, Element, ElementId, InteractiveElement, Interactivity, IntoElement,
+	StyleRefinement, Styled, Window,
+};
+
+/// `uniform_list` provides lazy rendering for a set of items that are of uniform height.
+///
+/// The list becomes an Android `RecyclerView`, which scrolls it without the app taking part and
+/// asks for the items it shows and some around them. `f` is called with those, and each element
+/// it returns becomes the views of one item. Until an item's views arrive the list shows a blank
+/// in its place, as tall as its items are on average.
+///
+/// Every item is laid out on its own, as wide as the list and as tall as its content, so items of
+/// different heights are shown as they are. The list itself takes the size its style gives it and
+/// none from its items.
+///
+/// `f` is called again for every item the host has views for each time the view that renders the
+/// list is rendered, and that view is rendered whenever the host asks for other items.
+///
+/// # Panics
+///
+/// When the list is rendered, panics if `f` does not return an element for each item of the range
+/// it is given.
+pub fn uniform_list<R>(
+	id: impl Into<ElementId>, item_count: usize,
+	f: impl 'static + Fn(Range<usize>, &mut Window, &mut App) -> Vec<R>,
+) -> UniformList
+where
+	R: IntoElement,
+{
+	let render_items = move |range: Range<usize>, window: &mut Window, cx: &mut App| {
+		let items = f(range, window, cx).into_iter();
+		items.map(IntoElement::into_any_element).collect()
+	};
+	UniformList {
+		item_count,
+		render_items: RenderRows::new(render_items),
+		interactivity: Interactivity {
+			element_id: Some(id.into()),
+			..Interactivity::default()
+		},
+	}
+}
+
+/// A list element for efficiently laying out and displaying a list of uniform-height elements.
+#[derive(Debug)]
+pub struct UniformList {
+	item_count: usize,
+	render_items: RenderRows,
+	interactivity: Interactivity,
+}
+
+impl Styled for UniformList {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.interactivity.base_style
+	}
+}
+
+impl InteractiveElement for UniformList {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl Sealed for UniformList {}
+
+impl Element for UniformList {
+	fn into_any(self) -> AnyElement {
+		AnyElement(ElementKind::Node(NodeElement::List {
+			interactivity: self.interactivity,
+			count: self.item_count,
+			render: self.render_items,
+		}))
+	}
+}
+
+impl IntoElement for UniformList {
+	type Element = Self;
+
+	fn into_element(self) -> Self::Element {
+		self
+	}
+}

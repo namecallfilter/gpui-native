@@ -18,7 +18,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `SharedString`, `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
   `Stateful`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
   `StatefulInteractiveElement::on_click`, `active`, `overflow_scroll`, `overflow_x_scroll`,
-  `overflow_y_scroll` and `track_scroll`.
+  `overflow_y_scroll` and `track_scroll`. `uniform_list` has GPUI's signature, and what it does is under
+  [Different](#different).
 - **Input types:** `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `MouseButton`, `NavigationDirection`
   and `Modifiers`.
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
@@ -26,8 +27,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   renders. `AnyView` has `From<Entity<V>>`, `entity_id`, `entity_type`, `downcast`, `Clone` and `Eq`. When a
   view is rendered again is under [Different](#different).
 - **Entities:** `Entity`, `WeakEntity`, `AnyEntity`, `AnyWeakEntity`, `EntityId`, `AppContext::new`,
-  `update_entity` and `read_entity`, and `Context::entity_id`, `entity`, `weak_entity`, `notify` and
-  `listener`. `WeakEntity::update` and `read_with` return an error once the entity is released, and
+  `update_entity` and `read_entity`, and `Context::entity_id`, `entity`, `weak_entity`, `notify`,
+  `listener` and `processor`. `WeakEntity::update` and `read_with` return an error once the entity is released, and
   `Flatten` is what gives them one `Result` in every context.
 - **Observation:** `App::observe`, `subscribe`, `observe_release`, `defer` and `notify`,
   `Context::observe`, `observe_self`, `subscribe`, `subscribe_self`, `emit`, `on_release` and
@@ -138,6 +139,19 @@ weight.
   changes the offset of a handle notifies the view that gave the handle to its element, as GPUI does, and the
   app is not told of the others. A new Activity is scrolled to where
   the last one was. `ScrollHandle` has `new`, `offset`, `set_offset` and `scroll_to_bottom` only.
+- **Lists:** `uniform_list` is an Android `RecyclerView`, which scrolls and flings it without the app. The
+  host asks for the items in sight and as many again before and after them, and the list's function is called
+  for those and for every other item whose views the host still has: whenever the host asks for other items,
+  and each time the view that renders the list is rendered. It is not called when the list is first shown, and
+  what it reads counts as that view's render. Until the views of an item come, the list shows a blank in its
+  place, as tall as the items it shows are on average, and 48 dp before it has shown any. Every item is laid
+  out on its own, as wide as the list and as tall as what it shows, so the items need not be one height, where
+  GPUI gives every item the height of the first. The list takes its size from its style and none from its
+  items, so a list that is given no height shows nothing. Padding on the list has no effect. Of the listeners
+  that an id lets the list itself take, the one for clicks runs only for a click on an item that has a click
+  listener, and an active style of the list never shows. A list that is rendered with another number of items
+  gains or loses its last ones. A new Activity shows the list from its top. The function panics if it does not
+  return an element for each item it is asked for.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
@@ -187,7 +201,7 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   `children_count`, `ScrollAnchor` and `anchor_scroll`.
 - Views: `AnyView::cached`, because every view is kept as GPUI keeps a cached one, `AnyView::downgrade` with
   `AnyWeakView`, and `EmptyView`.
-- Observation: `observe_new`, `on_drop`, `processor`, the quit and restart callbacks, and the variants that
+- Observation: `observe_new`, `on_drop`, the quit and restart callbacks, and the variants that
   are given the window (`observe_in`, `subscribe_in`, `observe_global_in`, `defer_in` and the like).
 - Globals: `AppContext::read_global` and `App::clear_globals`.
 - Async: `AsyncWindowContext`, `spawn_in` and whatever else is given the window, `AsyncApp`'s `refresh`,
@@ -195,8 +209,10 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`, `spawn_labeled` with `TaskLabel`, and
   the methods that tests use to run tasks and move time by hand.
 - Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update_in`.
-- Elements: `img`, `svg`, `canvas`, `list`, `uniform_list`, `anchored`, `deferred`, `StyledText` and
-  `InteractiveText`.
+- Elements: `img`, `svg`, `canvas`, `list`, `anchored`, `deferred`, `StyledText` and `InteractiveText`.
+- Lists: `UniformList`'s `track_scroll`, `with_sizing_behavior`, `with_horizontal_sizing_behavior`,
+  `with_width_from_item`, `with_decoration` and `y_flipped`, and with them `UniformListScrollHandle`,
+  `ScrollStrategy`, `UniformListDecoration`, `ListSizingBehavior` and `ListHorizontalSizingBehavior`.
 - Layout: grid.
 - Animation, the text system, assets, menus, the clipboard and the other platform services.
 - `Window`'s methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,

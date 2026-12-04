@@ -3,13 +3,19 @@ package io.github.namecallfilter.gpui
 import android.content.Context
 import android.view.ViewGroup
 
-/** The view of a node that can have children. */
-internal interface ParentView {
+/** The view of a node. */
+internal interface NodeView {
 	val node: Int
+}
 
+/** The view of a node that is not a text, whose element can have listeners. */
+internal interface InteractiveView : NodeView {
 	/** The [Wire.PointerEvents] of the pointer over this view that the app is told of as on [node]. */
 	var pointerEvents: Int
+}
 
+/** The view of a node that can have children. */
+internal interface ParentView : InteractiveView {
 	/** The view that holds the views of the node's children. */
 	val content: ViewGroup
 }
@@ -18,7 +24,7 @@ internal class ContainerView(context: Context, override val node: Int) : ViewGro
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override val content: ViewGroup get() = this
 
-	// `GpuiView` places every node's view, at any depth.
+	// `GpuiView.place` places every node's view, at any depth.
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
 
 	// A container does not scroll, so a view in it is pressed as soon as a finger is on it.

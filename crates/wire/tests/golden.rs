@@ -4,7 +4,7 @@
 use gpui_native_wire::{
 	AttachmentId, Batch, BatchSeq, BatchWriter, ClickSource, DecodeError, DecodeErrorKind,
 	DefiniteLength, Display, Header, Length, NodeId, NodeKind, PointerPhase, Prop, PropChange,
-	PropId, Rgba, WIRE_VERSION,
+	PropId, Rgba, Rows, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -14,7 +14,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	6, 0, 0, 0,
+	7, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -72,7 +72,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 6, "these bytes are version 6");
+	assert_eq!(WIRE_VERSION, 7, "these bytes are version 7");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -202,6 +202,40 @@ fn scroll_to_is_its_code_the_node_and_two_floats() {
 }
 
 #[test]
+fn list_splice_is_its_code_the_node_and_four_numbers() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.list_splice(NodeId(9), 0x0102, 3, 4, 5);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		8, 9, 0, 0, 0,
+		2, 1, 0, 0,
+		3, 0, 0, 0,
+		4, 0, 0, 0,
+		5, 0, 0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"ListSplice { node: NodeId(9), version: 258, start: 3, removed: 4, inserted: 5 }"
+	]);
+}
+
+#[test]
+fn list_rows_is_its_code_the_node_the_first_row_and_the_nodes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.list_rows(NodeId(9), 0x0102, &[NodeId(4), NodeId(6)]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		9, 9, 0, 0, 0,
+		2, 1, 0, 0,
+		2, 0, 0, 0, 4, 0, 0, 0, 6, 0, 0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"ListRows { node: NodeId(9), start: 258, rows: [NodeId(4), NodeId(6)] }"
+	]);
+}
+
+#[test]
 fn a_batch_with_no_ops_is_valid() {
 	let bytes = BatchWriter::new(Vec::new(), HEADER).finish();
 	assert_eq!(bytes, HEADER_BYTES);
@@ -326,4 +360,73 @@ fn a_child_count_larger_than_the_batch_is_rejected() {
 		offset: 21,
 		kind: DecodeErrorKind::Truncated,
 	});
+}
+
+fn rows<const N: usize>(given: [(u32, u32); N]) -> Rows {
+	let mut rows = Rows::default();
+	for (index, node) in given {
+		assert_eq!(
+			rows.set(index, NodeId(node)),
+			None,
+			"each row is given once"
+		);
+	}
+	rows
+}
+
+fn given(rows: &Rows) -> Vec<(u32, u32)> {
+	rows.iter().map(|(index, node)| (index, node.0)).collect()
+}
+
+#[test]
+fn rows_are_kept_in_the_order_of_the_list_however_they_are_given() {
+	let rows = rows([(7, 1), (2, 2), (5, 3)]);
+	assert_eq!(given(&rows), [(2, 2), (5, 3), (7, 1)]);
+	assert_eq!(rows.get(5), Some(NodeId(3)));
+	assert_eq!(rows.get(6), None, "the row has no node");
+}
+
+#[test]
+fn a_row_that_is_given_another_node_returns_the_one_it_had() {
+	let mut rows = rows([(2, 2), (5, 3)]);
+	assert_eq!(rows.set(5, NodeId(9)), Some(NodeId(3)));
+	assert_eq!(given(&rows), [(2, 2), (5, 9)]);
+}
+
+#[test]
+fn a_node_that_is_removed_leaves_its_row_without_one() {
+	let mut rows = rows([(2, 2), (5, 3)]);
+	assert_eq!(rows.remove(NodeId(2)), Some(2));
+	assert_eq!(
+		rows.remove(NodeId(2)),
+		None,
+		"the node shows no row any more"
+	);
+	assert_eq!(given(&rows), [(5, 3)]);
+}
+
+#[test]
+fn a_splice_returns_the_nodes_of_the_rows_it_removes_and_moves_the_rows_after_them() {
+	let mut rows = rows([(1, 1), (2, 2), (3, 3), (4, 4), (9, 9)]);
+	let removed: Vec<NodeId> = rows.splice(2, 2, 5).collect();
+	assert_eq!(removed, [NodeId(2), NodeId(3)]);
+	assert_eq!(
+		given(&rows),
+		[(1, 1), (7, 4), (12, 9)],
+		"two rows went and five came, so the rows after them are three further on"
+	);
+}
+
+#[test]
+fn a_splice_that_only_inserts_moves_the_row_at_its_start() {
+	let mut rows = rows([(1, 1), (2, 2)]);
+	assert_eq!(rows.splice(2, 0, 3).count(), 0);
+	assert_eq!(given(&rows), [(1, 1), (5, 2)]);
+}
+
+#[test]
+fn a_splice_whose_removed_nodes_are_not_read_still_removes_them() {
+	let mut rows = rows([(1, 1), (2, 2), (3, 3)]);
+	drop(rows.splice(1, 2, 0));
+	assert_eq!(given(&rows), [(1, 3)]);
 }

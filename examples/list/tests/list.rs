@@ -1,0 +1,85 @@
+//! The example gives the host the rows it asks for, says which row was clicked last, and its
+//! button changes how many rows the list has.
+
+use gpui::native::{NodeId, TestApp};
+use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use list::{FEW, MANY};
+
+// The root is node 0. Before the list come a text in an element, and a button with a text in an
+// element.
+const RESIZE: NodeId = NodeId(4);
+const LIST: NodeId = NodeId(6);
+
+/// The node of the element of the `nth` row that the host was given, counted from 0: the rows
+/// are an element and a text each.
+fn row(nth: u32) -> NodeId {
+	NodeId(LIST.0 + 1 + 2 * nth)
+}
+
+/// What the batches submitted since the last call did: the texts they set, the splices of the
+/// list and how many rows they gave the host.
+fn changes(app: &mut TestApp) -> Vec<String> {
+	let mut changes = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			match op {
+				Op::SetProps { props, .. } => {
+					for change in props {
+						if let PropChange::Set(Prop::Text(text)) = change {
+							changes.push(text.to_owned());
+						}
+					}
+				}
+				Op::ListSplice {
+					start,
+					removed,
+					inserted,
+					..
+				} => changes.push(format!("{removed} rows out and {inserted} in at {start}")),
+				Op::ListRows { start, rows, .. } => {
+					changes.push(format!("{} rows from {start}", rows.len()));
+				}
+				_ => {}
+			}
+		}
+	}
+	changes
+}
+
+#[test]
+fn the_list_gives_the_host_the_rows_it_asks_for_and_says_which_was_clicked() {
+	let mut app = TestApp::new();
+	app.update(list::open).expect("the app has no window yet");
+	assert_eq!(changes(&mut app), [
+		"No row clicked yet".to_owned(),
+		format!("Show {FEW} rows"),
+		format!("0 rows out and {MANY} in at 0"),
+	]);
+
+	app.list_range(LIST, 1, 40..42);
+	assert_eq!(changes(&mut app), ["Row 40", "Row 41", "2 rows from 40"]);
+
+	app.click(row(1));
+	assert_eq!(changes(&mut app), ["Clicked row 41"]);
+}
+
+#[test]
+fn the_button_leaves_the_list_a_few_rows_and_gives_it_back_the_rest() {
+	let mut app = TestApp::new();
+	app.update(list::open).expect("the app has no window yet");
+	app.list_range(LIST, 1, 0..8);
+	app.take_batches();
+
+	app.click(RESIZE);
+	assert_eq!(changes(&mut app), [
+		format!("Show {MANY} rows"),
+		format!("{} rows out and 0 in at {FEW}", MANY - FEW),
+	]);
+
+	app.click(RESIZE);
+	assert_eq!(changes(&mut app), [
+		format!("Show {FEW} rows"),
+		format!("0 rows out and {} in at {FEW}", MANY - FEW),
+	]);
+}

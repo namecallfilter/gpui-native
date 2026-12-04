@@ -1,6 +1,6 @@
 use std::mem;
 
-use gpui_native_wire::{Batch, Children, NodeId, NodeKind, Op, PropChange, PropId, Props};
+use gpui_native_wire::{Batch, NodeId, NodeIds, NodeKind, Op, PropChange, PropId, Props, Rows};
 use taffy::{AvailableSpace, Overflow, Style, TaffyTree};
 
 use crate::apply_error::ApplyError;
@@ -24,6 +24,9 @@ pub struct LayoutTree {
 	displaced: Vec<NodeId>,
 	/// Reused by every `SetChildren`.
 	taffy_children: Vec<taffy::NodeId>,
+	/// The nodes that were last laid out together: the root or the node of a row, and then every
+	/// node inside it, each after the node it is a child of.
+	laid_out: Vec<NodeId>,
 }
 
 /// Indexed by [`NodeId`], as the host's views are.
@@ -34,8 +37,29 @@ struct Nodes(Vec<Option<Node>>);
 struct Node {
 	kind: NodeKind,
 	taffy: taffy::NodeId,
-	parent: Option<NodeId>,
+	place: Place,
 	children: Vec<NodeId>,
+	/// Present on a list.
+	list: Option<List>,
+}
+
+/// Where a node is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Place {
+	/// Outside every node. The root is, and so is a node that showed a row until the host let go
+	/// of it. A batch leaves no other node there.
+	Nowhere,
+	ChildOf(NodeId),
+	/// The node shows a row of the list, and is laid out on its own.
+	RowOf(NodeId),
+}
+
+/// What the tree keeps of a list.
+#[derive(Debug, Default)]
+struct List {
+	/// How many rows the list has.
+	count: u32,
+	rows: Rows,
 }
 
 impl LayoutTree {
@@ -54,6 +78,7 @@ impl LayoutTree {
 			default_style,
 			displaced: Vec::new(),
 			taffy_children: Vec::new(),
+			laid_out: Vec::new(),
 		}
 	}
 
@@ -64,15 +89,19 @@ impl LayoutTree {
 	///
 	/// - An op names a node that exists, and `Create` one that does not. A new id is a freed one
 	///   or the next unused one, so ids stay dense.
-	/// - `SetChildren` is given to a node that is not a text. Each child has no parent at that
-	///   moment (the node's old children are let go first), is not the root, and is not above the
-	///   node.
-	/// - `SetRoot` names a node with no parent.
-	/// - `Delete` names a node that has no parent and is not the root. Its children are let go,
-	///   so a host detaches them from the view it drops.
+	/// - `SetChildren` is given to a node that is neither a text nor a list. Each child has no
+	///   parent and shows no row at that moment (the node's old children are let go first), is not
+	///   the root, and is not above the node.
+	/// - `SetRoot` names a node that has no parent and shows no row.
+	/// - `Delete` names a node that has no parent, shows no row and is not the root. Its children
+	///   and the nodes of its rows are let go, so a host detaches them from the view it drops.
 	/// - `ScrollTo` names a node that scrolls.
+	/// - `ListSplice` and `ListRows` name a list, and rows that the list has. A node that showed a
+	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
+	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
 	///
-	/// And at the end of the batch every node is the root or has a parent.
+	/// And at the end of the batch every node is the root, has a parent or shows a row, apart
+	/// from the nodes that the host [let go of](Self::release_row).
 	///
 	/// # Errors
 	///
@@ -99,11 +128,22 @@ impl LayoutTree {
 						return Err(ApplyError::NotAScroll { node, kind });
 					}
 				}
+				Op::ListSplice {
+					node,
+					start,
+					removed,
+					inserted,
+					..
+				} => self.list_splice(node, start, removed, inserted)?,
+				Op::ListRows { node, start, rows } => self.list_rows(node, start, rows)?,
 			}
 		}
 		for node in self.displaced.drain(..) {
 			if self.root != Some(node)
-				&& let Some(Node { parent: None, .. }) = self.nodes.slot(node)
+				&& let Some(Node {
+					place: Place::Nowhere,
+					..
+				}) = self.nodes.slot(node)
 			{
 				return Err(ApplyError::Detached { node });
 			}
@@ -111,8 +151,22 @@ impl LayoutTree {
 		Ok(())
 	}
 
+	/// Records that the host has let go of `row`, a node it was given for a row of `list`: the
+	/// node shows no row from here on. The engine then deletes it, or gives it a row again.
+	///
+	/// # Panics
+	///
+	/// Panics if `row` does not show a row of `list`, and may panic if an earlier
+	/// [`apply`](Self::apply) failed.
+	pub fn release_row(&mut self, list: NodeId, row: NodeId) {
+		let rows = self.nodes.live_mut(list).list.as_mut();
+		let released = rows.and_then(|list| list.rows.remove(row));
+		assert!(released.is_some(), "a host lets go of a row it was given");
+		self.nodes.live_mut(row).place = Place::Nowhere;
+	}
+
 	/// Lays the tree out in `available` pixels. An axis with `None` is unbounded, and the tree
-	/// takes the size of its content along it.
+	/// takes the size of its content along it. The rows of a list are not laid out with it.
 	///
 	/// `measure` is called for each text node whose layout is out of date, often more than once
 	/// with different constraints. It returns the size of the node's content in pixels, without
@@ -123,12 +177,12 @@ impl LayoutTree {
 	/// May panic if an earlier [`apply`](Self::apply) failed.
 	pub fn compute(
 		&mut self, available: Size<Option<f32>>,
-		mut measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+		measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
 	) {
 		let Some(root) = self.root else {
+			self.laid_out.clear();
 			return;
 		};
-		let root = self.nodes.live(root).taffy;
 		let available_space = |length: Option<f32>| {
 			length.map_or(AvailableSpace::MaxContent, AvailableSpace::Definite)
 		};
@@ -136,8 +190,90 @@ impl LayoutTree {
 			width: available_space(available.width),
 			height: available_space(available.height),
 		};
+		self.lay_out(root, available, measure);
+	}
+
+	/// Lays out `row`, a node that shows a row of a list, and the nodes inside it, `width` pixels
+	/// wide and as tall as its content. `measure` is called as for [`compute`](Self::compute).
+	///
+	/// # Panics
+	///
+	/// Panics if `row` shows no row, and may panic if an earlier [`apply`](Self::apply) failed.
+	pub fn compute_row(
+		&mut self, row: NodeId, width: f32,
+		measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+	) {
+		assert!(
+			matches!(self.nodes.live(row).place, Place::RowOf(_)),
+			"a host lays out on its own only a node that shows a row"
+		);
+		let available = taffy::Size {
+			width: AvailableSpace::Definite(width),
+			height: AvailableSpace::MaxContent,
+		};
+		self.lay_out(row, available, measure);
+	}
+
+	/// The frame of every node that was last laid out: by [`compute`](Self::compute), the root
+	/// and the nodes inside it, and by [`compute_row`](Self::compute_row), the node of the row and
+	/// those inside it. A node comes after the node it is a child of.
+	///
+	/// A node inside a `Display::None` subtree has an empty frame.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn frames(&self) -> impl Iterator<Item = (NodeId, Frame)> {
+		self.laid_out.iter().map(|&id| {
+			let layout = self.layout(self.nodes.live(id));
+			let frame = Frame {
+				x: layout.location.x,
+				y: layout.location.y,
+				width: layout.size.width,
+				height: layout.size.height,
+			};
+			(id, frame)
+		})
+	}
+
+	/// The size of what each node that scrolls has to show, for the nodes that were last laid
+	/// out, in the order of [`frames`](Self::frames): from the node's top left corner to the far
+	/// edges of its children, and its padding past them. The node scrolls by what that is larger
+	/// than its frame.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn content_sizes(&self) -> impl Iterator<Item = (NodeId, Size<f32>)> {
+		let laid_out = self.laid_out.iter();
+		let scrolling = laid_out
+			.map(|&id| (id, self.nodes.live(id)))
+			.filter(|(_, node)| node.kind.scrolls());
+		scrolling.map(|(id, node)| {
+			let (mut right, mut bottom) = (0_f32, 0_f32);
+			for &child in &node.children {
+				let child = self.layout(self.nodes.live(child));
+				right = right.max(child.location.x + child.size.width);
+				bottom = bottom.max(child.location.y + child.size.height);
+			}
+			let padding = self.layout(node).padding;
+			let size = Size {
+				width: right + padding.right,
+				height: bottom + padding.bottom,
+			};
+			(id, size)
+		})
+	}
+
+	/// Lays out `from` and the nodes inside it in `available`, and makes them the nodes that
+	/// were last laid out.
+	fn lay_out(
+		&mut self, from: NodeId, available: taffy::Size<AvailableSpace>,
+		mut measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+	) {
+		let taffy_node = self.nodes.live(from).taffy;
 		self.taffy
-			.compute_layout_with_measure(root, available, |inputs, _, node, style| {
+			.compute_layout_with_measure(taffy_node, available, |inputs, _, node, style| {
 				taffy::compute_leaf_layout(
 					inputs,
 					style,
@@ -155,53 +291,15 @@ impl LayoutTree {
 					},
 				)
 			})
-			.expect("the root is a node of the taffy tree");
-	}
+			.expect("a live node has a taffy node");
 
-	/// The frame of every node as of the last [`compute`](Self::compute), in id order.
-	///
-	/// A node inside a `Display::None` subtree has an empty frame.
-	///
-	/// # Panics
-	///
-	/// May panic if an earlier [`apply`](Self::apply) failed.
-	pub fn frames(&self) -> impl Iterator<Item = (NodeId, Frame)> {
-		self.nodes.iter().map(|(id, node)| {
-			let layout = self.layout(node);
-			let frame = Frame {
-				x: layout.location.x,
-				y: layout.location.y,
-				width: layout.size.width,
-				height: layout.size.height,
-			};
-			(id, frame)
-		})
-	}
-
-	/// The size of what each node that scrolls has to show, as of the last
-	/// [`compute`](Self::compute), in id order: from the node's top left corner to the far edges
-	/// of its children, and its padding past them. The node scrolls by what that is larger than
-	/// its frame.
-	///
-	/// # Panics
-	///
-	/// May panic if an earlier [`apply`](Self::apply) failed.
-	pub fn content_sizes(&self) -> impl Iterator<Item = (NodeId, Size<f32>)> {
-		let scrolling = self.nodes.iter().filter(|(_, node)| node.kind.scrolls());
-		scrolling.map(|(id, node)| {
-			let (mut right, mut bottom) = (0_f32, 0_f32);
-			for &child in &node.children {
-				let child = self.layout(self.nodes.live(child));
-				right = right.max(child.location.x + child.size.width);
-				bottom = bottom.max(child.location.y + child.size.height);
-			}
-			let padding = self.layout(node).padding;
-			let size = Size {
-				width: right + padding.right,
-				height: bottom + padding.bottom,
-			};
-			(id, size)
-		})
+		self.laid_out.clear();
+		self.laid_out.push(from);
+		let mut next = 0;
+		while let Some(&id) = self.laid_out.get(next) {
+			next += 1;
+			self.laid_out.extend(&self.nodes.live(id).children);
+		}
 	}
 
 	fn layout(&self, node: &Node) -> &taffy::Layout {
@@ -224,7 +322,8 @@ impl LayoutTree {
 		}
 		let mut style = self.default_style.clone();
 		let taffy = match kind {
-			NodeKind::Container => self.taffy.new_leaf(style),
+			// A list has no children: its rows are laid out on their own.
+			NodeKind::Container | NodeKind::List => self.taffy.new_leaf(style),
 			// The context marks the node as one the host measures.
 			NodeKind::Text => self.taffy.new_leaf_with_context(style, id),
 			// A node is no smaller than its children along an axis unless it scrolls them there.
@@ -240,8 +339,9 @@ impl LayoutTree {
 		slots[index] = Some(Node {
 			kind,
 			taffy: taffy.expect("taffy creates a leaf without failing"),
-			parent: None,
+			place: Place::Nowhere,
 			children: Vec::new(),
+			list: (kind == NodeKind::List).then(List::default),
 		});
 		self.displaced.push(id);
 		Ok(())
@@ -252,13 +352,19 @@ impl LayoutTree {
 		let node = slot
 			.and_then(Option::take)
 			.ok_or(ApplyError::Missing { node: id })?;
-		if node.parent.is_some() || self.root == Some(id) {
+		if node.place != Place::Nowhere || self.root == Some(id) {
 			return Err(ApplyError::DeletedInUse { node: id });
 		}
-		for &child in &node.children {
-			self.nodes.live_mut(child).parent = None;
+		let rows = node.list.iter().flat_map(|list| list.rows.iter());
+		let inside = node
+			.children
+			.iter()
+			.copied()
+			.chain(rows.map(|(_, row)| row));
+		for inside in inside {
+			self.nodes.live_mut(inside).place = Place::Nowhere;
+			self.displaced.push(inside);
 		}
-		self.displaced.extend(node.children);
 		self.taffy
 			.remove(node.taffy)
 			.expect("a live node has a taffy node");
@@ -295,7 +401,7 @@ impl LayoutTree {
 		Ok(())
 	}
 
-	fn set_children(&mut self, id: NodeId, children: Children<'_>) -> Result<(), ApplyError> {
+	fn set_children(&mut self, id: NodeId, children: NodeIds<'_>) -> Result<(), ApplyError> {
 		let Self {
 			taffy,
 			nodes,
@@ -305,7 +411,7 @@ impl LayoutTree {
 			..
 		} = self;
 		let parent = nodes.get_mut(id)?;
-		if parent.kind == NodeKind::Text {
+		if matches!(parent.kind, NodeKind::Text | NodeKind::List) {
 			return Err(ApplyError::NotAContainer {
 				node: id,
 				kind: parent.kind,
@@ -313,32 +419,17 @@ impl LayoutTree {
 		}
 		let taffy_parent = parent.taffy;
 		// The node's child list is empty while the new one is built in the old one's buffer.
-		// Nothing reads it meanwhile: the loops below only follow parent links.
+		// Nothing reads it meanwhile: the loops below only follow the nodes' places.
 		let mut list = mem::take(&mut parent.children);
 		for &child in &list {
-			nodes.live_mut(child).parent = None;
+			nodes.live_mut(child).place = Place::Nowhere;
 		}
 		displaced.append(&mut list);
 
-		// A child cannot have a parent, so the only node above `id` that could be named as a
-		// child is the one at the top.
-		let mut top = id;
-		while let Some(above) = nodes.live(top).parent {
-			top = above;
-		}
+		let top = nodes.top(id);
 		taffy_children.clear();
 		for child in children {
-			let node = nodes.get_mut(child)?;
-			if child == top {
-				return Err(ApplyError::Cycle { parent: id, child });
-			}
-			if node.parent.is_some() {
-				return Err(ApplyError::ChildHasParent { parent: id, child });
-			}
-			if *root == Some(child) {
-				return Err(ApplyError::ChildIsRoot { parent: id, child });
-			}
-			node.parent = Some(id);
+			let node = nodes.put(*root, top, id, child, Place::ChildOf)?;
 			taffy_children.push(node.taffy);
 			list.push(child);
 		}
@@ -350,24 +441,64 @@ impl LayoutTree {
 	}
 
 	fn set_root(&mut self, id: NodeId) -> Result<(), ApplyError> {
-		if self.nodes.get(id)?.parent.is_some() {
+		if self.nodes.get(id)?.place != Place::Nowhere {
 			return Err(ApplyError::RootHasParent { node: id });
 		}
 		self.displaced.extend(self.root.replace(id));
 		Ok(())
 	}
+
+	fn list_splice(
+		&mut self, id: NodeId, start: u32, removed: u32, inserted: u32,
+	) -> Result<(), ApplyError> {
+		let Self {
+			nodes, displaced, ..
+		} = self;
+		let list = nodes.list_mut(id)?;
+		let out_of_range = ApplyError::RowsOutOfRange { node: id };
+		let kept_after = start
+			.checked_add(removed)
+			.and_then(|end| list.count.checked_sub(end))
+			.ok_or(out_of_range)?;
+		let count = (start + kept_after).checked_add(inserted);
+		list.count = count.ok_or(out_of_range)?;
+
+		let first = displaced.len();
+		displaced.extend(list.rows.splice(start, removed, inserted));
+		for &row in &displaced[first..] {
+			nodes.live_mut(row).place = Place::Nowhere;
+		}
+		Ok(())
+	}
+
+	fn list_rows(&mut self, id: NodeId, start: u32, rows: NodeIds<'_>) -> Result<(), ApplyError> {
+		let Self {
+			nodes,
+			root,
+			displaced,
+			..
+		} = self;
+		let count = nodes.list_mut(id)?.count;
+		let given = u32::try_from(rows.len()).ok();
+		let end = given.and_then(|given| start.checked_add(given));
+		if end.is_none_or(|end| end > count) {
+			return Err(ApplyError::RowsOutOfRange { node: id });
+		}
+
+		let top = nodes.top(id);
+		for (row, index) in rows.zip(start..) {
+			nodes.put(*root, top, id, row, Place::RowOf)?;
+			let before = nodes.list_mut(id)?.rows.set(index, row);
+			if let Some(before) = before {
+				nodes.live_mut(before).place = Place::Nowhere;
+				displaced.push(before);
+			}
+		}
+		Ok(())
+	}
 }
 
 impl Nodes {
-	/// Every node, in id order.
-	fn iter(&self) -> impl Iterator<Item = (NodeId, &Node)> {
-		let slots = self.0.iter().enumerate();
-		slots.filter_map(|(index, node)| {
-			let id = u32::try_from(index).expect("slots are indexed by `NodeId`, a `u32`");
-			Some((NodeId(id), node.as_ref()?))
-		})
-	}
-
 	fn slot(&self, id: NodeId) -> Option<&Node> {
 		self.0.get(slot_index(id))?.as_ref()
 	}
@@ -382,6 +513,15 @@ impl Nodes {
 		slot.ok_or(ApplyError::Missing { node: id })
 	}
 
+	/// The list that an op names.
+	fn list_mut(&mut self, id: NodeId) -> Result<&mut List, ApplyError> {
+		let node = self.get_mut(id)?;
+		let kind = node.kind;
+		node.list
+			.as_mut()
+			.ok_or(ApplyError::NotAList { node: id, kind })
+	}
+
 	/// A node the tree itself links to.
 	fn live(&self, id: NodeId) -> &Node {
 		self.slot(id)
@@ -392,6 +532,36 @@ impl Nodes {
 		self.0[slot_index(id)]
 			.as_mut()
 			.expect("the tree links only to nodes that exist")
+	}
+
+	/// The node that `id` is inside of and that is itself nowhere, or `id` if it is nowhere.
+	fn top(&self, id: NodeId) -> NodeId {
+		let mut top = id;
+		while let Place::ChildOf(around) | Place::RowOf(around) = self.live(top).place {
+			top = around;
+		}
+		top
+	}
+
+	/// Gives `id` the place that `place` makes of `parent`, whose [`top`](Self::top) is `top`.
+	fn put(
+		&mut self, root: Option<NodeId>, top: NodeId, parent: NodeId, id: NodeId,
+		place: fn(NodeId) -> Place,
+	) -> Result<&mut Node, ApplyError> {
+		let node = self.get_mut(id)?;
+		// A node that is put somewhere is nowhere, so the only node above `parent` that could
+		// be named is the one at the top.
+		if id == top {
+			return Err(ApplyError::Cycle { parent, child: id });
+		}
+		if node.place != Place::Nowhere {
+			return Err(ApplyError::ChildHasParent { parent, child: id });
+		}
+		if root == Some(id) {
+			return Err(ApplyError::ChildIsRoot { parent, child: id });
+		}
+		node.place = place(parent);
+		Ok(node)
 	}
 }
 

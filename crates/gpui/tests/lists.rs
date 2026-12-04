@@ -1,0 +1,605 @@
+//! A list is a node with no children: the host asks for the rows it shows, each row it is given
+//! is a node of its own, and it says which of those it has let go of.
+
+mod batches;
+
+use std::ops::Range;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::Duration;
+use std::{mem, thread};
+
+use batches::batches;
+use gpui::native::{self, AttachmentId, BatchSeq, Host, HostEvent, NodeId, PointerPhase, TestApp};
+use gpui::prelude::*;
+use gpui::{
+	AnyElement, Application, Entity, MouseButton, Window, WindowOptions, div, uniform_list,
+};
+
+/// The list of every [`Feed`].
+const LIST: NodeId = NodeId(1);
+
+/// What a list was asked for that was asked for no rows.
+const NO_ROWS: [&str; 0] = [];
+/// What was submitted when no batch was.
+const NO_BATCHES: [[&str; 0]; 0] = [];
+
+/// Shows a list that is node 1 unless it is hidden, and keeps the rows that the list was asked
+/// to render.
+struct Feed {
+	hidden: bool,
+	rows: usize,
+	label: &'static str,
+	render_rows: fn(&Feed, Range<usize>, &mut Context<Feed>) -> Vec<AnyElement>,
+	asked_for: Vec<String>,
+	clicked: Vec<usize>,
+	labels: Vec<Entity<Label>>,
+}
+
+impl Render for Feed {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let render_rows = cx.processor(|feed: &mut Self, rows: Range<usize>, _, cx| {
+			feed.asked_for.push(format!("{rows:?}"));
+			(feed.render_rows)(feed, rows, cx)
+		});
+		let list = uniform_list("feed", self.rows, render_rows);
+		div().children((!self.hidden).then_some(list))
+	}
+}
+
+/// Shows its text, in a box of its own if it is boxed.
+struct Label {
+	text: &'static str,
+	boxed: bool,
+}
+
+impl Render for Label {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		if self.boxed {
+			div().child(self.text).into_any_element()
+		} else {
+			self.text.into_any_element()
+		}
+	}
+}
+
+/// Each row is a text that says the feed's label and which row it is.
+fn texts(feed: &Feed, rows: Range<usize>, _: &mut Context<Feed>) -> Vec<AnyElement> {
+	let text = |row| format!("{} {row}", feed.label).into_any_element();
+	rows.map(text).collect()
+}
+
+/// Opens a window that shows a feed of `rows` rows, which `render_rows` renders.
+fn open(
+	app: &mut TestApp, rows: usize,
+	render_rows: fn(&Feed, Range<usize>, &mut Context<Feed>) -> Vec<AnyElement>,
+) -> Entity<Feed> {
+	app.update(|cx| {
+		let feed = cx.new(|_| Feed {
+			hidden: false,
+			rows,
+			label: "row",
+			render_rows,
+			asked_for: Vec::new(),
+			clicked: Vec::new(),
+			labels: Vec::new(),
+		});
+		let root = feed.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		feed
+	})
+}
+
+/// Changes the feed and has it rendered again.
+fn change(app: &mut TestApp, feed: &Entity<Feed>, change: impl FnOnce(&mut Feed)) {
+	app.update(|cx| {
+		feed.update(cx, |feed, cx| {
+			change(feed);
+			cx.notify();
+		});
+	});
+}
+
+/// The rows that the list was asked to render since the last call.
+fn asked_for(app: &mut TestApp, feed: &Entity<Feed>) -> Vec<String> {
+	app.update(|cx| feed.update(cx, |feed, _| mem::take(&mut feed.asked_for)))
+}
+
+#[test]
+fn a_list_tells_the_host_how_many_rows_it_has_and_renders_none_until_it_is_asked() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: List }",
+		"ListSplice { node: NodeId(1), version: 1, start: 0, removed: 0, inserted: 100 }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
+}
+
+#[test]
+fn each_row_that_the_host_asks_for_becomes_a_node_of_its_own() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.take_batches();
+
+	app.list_range(LIST, 1, 0..3);
+
+	assert_eq!(asked_for(&mut app, &feed), ["0..3"]);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(2), kind: Text }",
+		"SetProps { node: NodeId(2), props: [Set(Text(\"row 0\"))] }",
+		"Create { node: NodeId(3), kind: Text }",
+		"SetProps { node: NodeId(3), props: [Set(Text(\"row 1\"))] }",
+		"Create { node: NodeId(4), kind: Text }",
+		"SetProps { node: NodeId(4), props: [Set(Text(\"row 2\"))] }",
+		"ListRows { node: NodeId(1), start: 0, rows: [NodeId(2), NodeId(3), NodeId(4)] }",
+	]]);
+}
+
+#[test]
+fn the_rows_that_the_host_has_are_rendered_again_with_the_view_that_shows_the_list() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.list_range(LIST, 1, 0..2);
+	app.take_batches();
+	asked_for(&mut app, &feed);
+
+	change(&mut app, &feed, |feed| feed.label = "item");
+
+	assert_eq!(asked_for(&mut app, &feed), ["0..2"]);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(2), props: [Set(Text(\"item 0\"))] }",
+		"SetProps { node: NodeId(3), props: [Set(Text(\"item 1\"))] }",
+	]]);
+}
+
+#[test]
+fn the_host_keeps_the_rows_it_does_not_let_go_of_and_is_given_the_others_it_asks_for() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.list_range(LIST, 1, 0..2);
+	app.take_batches();
+	asked_for(&mut app, &feed);
+
+	app.list_range(LIST, 1, 1..4);
+	assert_eq!(asked_for(&mut app, &feed), ["0..4"]);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(4), kind: Text }",
+		"SetProps { node: NodeId(4), props: [Set(Text(\"row 2\"))] }",
+		"Create { node: NodeId(5), kind: Text }",
+		"SetProps { node: NodeId(5), props: [Set(Text(\"row 3\"))] }",
+		"ListRows { node: NodeId(1), start: 2, rows: [NodeId(4), NodeId(5)] }",
+	]]);
+
+	app.list_range(LIST, 1, 50..51);
+	assert_eq!(
+		asked_for(&mut app, &feed),
+		["0..4", "50..51"],
+		"the list is asked for the rows that follow one another at once"
+	);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(6), kind: Text }",
+		"SetProps { node: NodeId(6), props: [Set(Text(\"row 50\"))] }",
+		"ListRows { node: NodeId(1), start: 50, rows: [NodeId(6)] }",
+	]]);
+}
+
+#[test]
+fn the_host_is_not_given_again_the_rows_it_asks_for_twice() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.list_range(LIST, 1, 0..2);
+	app.take_batches();
+	asked_for(&mut app, &feed);
+
+	app.list_range(LIST, 1, 0..2);
+
+	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
+	assert_eq!(batches(&mut app), NO_BATCHES);
+}
+
+#[test]
+fn a_list_that_gets_another_number_of_rows_gains_or_loses_its_last() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.list_range(LIST, 1, 0..3);
+	app.take_batches();
+	asked_for(&mut app, &feed);
+
+	change(&mut app, &feed, |feed| feed.rows = 2);
+	assert_eq!(asked_for(&mut app, &feed), ["0..2"]);
+	assert_eq!(batches(&mut app), [[
+		"ListSplice { node: NodeId(1), version: 2, start: 2, removed: 98, inserted: 0 }",
+		"Delete { node: NodeId(4) }",
+	]]);
+
+	change(&mut app, &feed, |feed| feed.rows = 5);
+	assert_eq!(
+		asked_for(&mut app, &feed),
+		["0..2"],
+		"the host has not asked for the rows that the list gained"
+	);
+	assert_eq!(batches(&mut app), [[
+		"ListSplice { node: NodeId(1), version: 3, start: 2, removed: 0, inserted: 3 }",
+	]]);
+}
+
+#[test]
+fn rows_that_the_host_asked_for_before_it_ran_a_splice_are_not_rendered() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+
+	app.list_range(LIST, 0, 0..3);
+	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
+
+	app.list_range(LIST, 1, 0..3);
+	app.hold_acknowledgements();
+	change(&mut app, &feed, |feed| feed.rows = 50);
+	app.take_batches();
+	asked_for(&mut app, &feed);
+
+	app.list_range(LIST, 1, 60..63);
+	app.send(HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(3),
+	});
+	assert_eq!(
+		asked_for(&mut app, &feed),
+		NO_ROWS,
+		"the list has no rows 60 to 62 since the splice"
+	);
+	assert_eq!(batches(&mut app), NO_BATCHES);
+
+	app.list_range(LIST, 2, 40..41);
+	assert_eq!(asked_for(&mut app, &feed), ["0..3", "40..41"]);
+}
+
+#[test]
+fn a_row_that_the_host_lets_go_of_is_deleted_and_made_again_when_it_is_asked_for() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.list_range(LIST, 1, 0..3);
+	app.list_range(LIST, 1, 1..3);
+	app.take_batches();
+	asked_for(&mut app, &feed);
+
+	app.release_row(LIST, NodeId(2));
+	assert_eq!(asked_for(&mut app, &feed), ["1..3"]);
+	assert_eq!(batches(&mut app), [["Delete { node: NodeId(2) }"]]);
+
+	app.list_range(LIST, 1, 0..3);
+	assert_eq!(asked_for(&mut app, &feed), ["0..3"]);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(2), kind: Text }",
+		"SetProps { node: NodeId(2), props: [Set(Text(\"row 0\"))] }",
+		"ListRows { node: NodeId(1), start: 0, rows: [NodeId(2)] }",
+	]]);
+}
+
+#[test]
+fn a_row_that_the_host_lets_go_of_before_it_runs_the_splice_that_removes_it_is_gone_already() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 3, texts);
+	app.list_range(LIST, 1, 0..3);
+	app.hold_acknowledgements();
+	change(&mut app, &feed, |feed| feed.rows = 1);
+	assert_eq!(batches(&mut app).last().expect("the list is spliced"), &[
+		"ListSplice { node: NodeId(1), version: 2, start: 1, removed: 2, inserted: 0 }",
+		"Delete { node: NodeId(3) }",
+		"Delete { node: NodeId(4) }",
+	]);
+
+	// The test's host has run the splice, so it has no such row to let go of.
+	app.send(HostEvent::RowReleased {
+		attachment: AttachmentId(1),
+		node: LIST,
+		row: NodeId(4),
+	});
+	app.send(HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(3),
+	});
+
+	assert_eq!(batches(&mut app), NO_BATCHES);
+}
+
+#[test]
+fn a_row_whose_element_is_of_another_kind_gets_another_node() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.list_range(LIST, 1, 0..2);
+	app.take_batches();
+
+	change(&mut app, &feed, |feed| {
+		feed.render_rows = |_, rows, _| {
+			let row = |row| match row {
+				0 => "row 0".into_any_element(),
+				_ => div().into_any_element(),
+			};
+			rows.map(row).collect()
+		};
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(4), kind: Container }",
+		"ListRows { node: NodeId(1), start: 1, rows: [NodeId(4)] }",
+		"Delete { node: NodeId(3) }",
+	]]);
+}
+
+#[test]
+fn a_list_that_goes_takes_the_nodes_of_its_rows_with_it() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.list_range(LIST, 1, 0..2);
+	app.take_batches();
+
+	change(&mut app, &feed, |feed| feed.hidden = true);
+
+	assert_eq!(batches(&mut app), [[
+		"SetChildren { node: NodeId(0), children: [] }",
+		"Delete { node: NodeId(1) }",
+		"Delete { node: NodeId(2) }",
+		"Delete { node: NodeId(3) }",
+	]]);
+}
+
+#[test]
+fn a_list_in_a_row_is_given_its_rows_by_the_view_that_shows_the_list_around_it() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, |_, rows, _| {
+		let inner = |row| {
+			uniform_list(("inner", row), 3, |rows, _, _| {
+				rows.map(|_| "cell").collect()
+			})
+		};
+		rows.map(|row| inner(row).into_any_element()).collect()
+	});
+	app.list_range(LIST, 1, 0..1);
+	app.take_batches();
+	asked_for(&mut app, &feed);
+
+	app.list_range(NodeId(2), 1, 1..2);
+
+	assert_eq!(asked_for(&mut app, &feed), ["0..1"]);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(3), kind: Text }",
+		"SetProps { node: NodeId(3), props: [Set(Text(\"cell\"))] }",
+		"ListRows { node: NodeId(2), start: 1, rows: [NodeId(3)] }",
+	]]);
+}
+
+/// Each row is one of the feed's labels.
+fn labels(feed: &Feed, rows: Range<usize>, _: &mut Context<Feed>) -> Vec<AnyElement> {
+	let label = |row: usize| feed.labels[row].clone().into_any_element();
+	rows.map(label).collect()
+}
+
+/// An app whose window shows a feed of two rows that are labels, which the host has asked for.
+fn open_labels() -> (TestApp, Entity<Feed>) {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 0, labels);
+	app.update(|cx| {
+		let mut label = |text| cx.new(|_| Label { text, boxed: false });
+		let labels = vec![label("first"), label("second")];
+		feed.update(cx, |feed, cx| {
+			feed.rows = labels.len();
+			feed.labels = labels;
+			cx.notify();
+		});
+	});
+	app.list_range(LIST, 1, 0..2);
+	app.take_batches();
+	asked_for(&mut app, &feed);
+	(app, feed)
+}
+
+#[test]
+fn a_view_in_a_row_is_rendered_again_without_the_list() {
+	let (mut app, feed) = open_labels();
+	let second = app.update(|cx| feed.read(cx).labels[1].clone());
+
+	app.update(|cx| {
+		second.update(cx, |label, cx| {
+			label.text = "last";
+			cx.notify();
+		});
+	});
+
+	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(3), props: [Set(Text(\"last\"))] }"
+	]]);
+}
+
+#[test]
+fn a_view_in_a_row_that_renders_another_kind_of_element_gives_the_row_another_node() {
+	let (mut app, feed) = open_labels();
+	let second = app.update(|cx| feed.read(cx).labels[1].clone());
+
+	app.update(|cx| {
+		second.update(cx, |label, cx| {
+			label.boxed = true;
+			cx.notify();
+		});
+	});
+
+	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(4), kind: Container }",
+		"Create { node: NodeId(5), kind: Text }",
+		"SetProps { node: NodeId(5), props: [Set(Text(\"second\"))] }",
+		"SetChildren { node: NodeId(4), children: [NodeId(5)] }",
+		"ListRows { node: NodeId(1), start: 1, rows: [NodeId(4)] }",
+		"Delete { node: NodeId(3) }",
+	]]);
+}
+
+#[test]
+fn a_click_on_a_row_runs_its_listener() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, |_, rows, cx| {
+		let row = |row| {
+			let clicked = cx.listener(move |feed: &mut Feed, _, _, _| feed.clicked.push(row));
+			let row = div().id(("row", row)).on_click(clicked);
+			row.into_any_element()
+		};
+		rows.map(row).collect()
+	});
+	app.list_range(LIST, 1, 4..6);
+
+	app.click(NodeId(3));
+
+	let clicked = app.update(|cx| feed.read(cx).clicked.clone());
+	assert_eq!(clicked, [5]);
+}
+
+#[test]
+fn a_host_that_attaches_later_is_told_of_the_list_and_asks_for_its_rows() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.list_range(LIST, 1, 0..3);
+	app.take_batches();
+	asked_for(&mut app, &feed);
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: List }",
+		"ListSplice { node: NodeId(1), version: 1, start: 0, removed: 0, inserted: 100 }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
+
+	app.list_range(LIST, 1, 7..8);
+	assert_eq!(asked_for(&mut app, &feed), ["7..8"]);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(2), kind: Text }",
+		"SetProps { node: NodeId(2), props: [Set(Text(\"row 7\"))] }",
+		"ListRows { node: NodeId(1), start: 7, rows: [NodeId(2)] }",
+	]]);
+}
+
+#[test]
+#[should_panic(expected = "one element for each item it is asked for")]
+fn a_list_that_renders_another_number_of_rows_than_it_is_asked_for_panics() {
+	let mut app = TestApp::new();
+	open(&mut app, 100, |_, _, _| Vec::new());
+
+	app.list_range(LIST, 1, 0..3);
+}
+
+struct ChannelHost(Sender<Vec<u8>>);
+
+impl Host for ChannelHost {
+	fn submit(&mut self, batch: Vec<u8>) {
+		self.0.send(batch).expect("the test outlives the app");
+	}
+}
+
+/// A pad that is node 1 and a list that is node 2, which logs the rows it is asked to render. A
+/// mouse down on the pad waits at the gate, so the test decides what is on the app's queue when
+/// the app comes back to it.
+struct GatedList {
+	log: Sender<String>,
+	gate: Receiver<()>,
+}
+
+impl Render for GatedList {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let pad = div().on_mouse_down(
+			MouseButton::Left,
+			cx.listener(|list, _, _, _| {
+				list.log
+					.send("down".to_owned())
+					.expect("the test outlives the app");
+				list.gate.recv().expect("the test opens the gate");
+			}),
+		);
+		let render_rows = cx.processor(|list: &mut Self, rows: Range<usize>, _, _| {
+			list.log
+				.send(format!("{rows:?}"))
+				.expect("the test outlives the app");
+			rows.map(|_| div()).collect()
+		});
+		div()
+			.child(pad)
+			.child(uniform_list("list", 100, render_rows))
+	}
+}
+
+#[test]
+fn an_app_that_is_behind_is_told_of_the_last_rows_that_the_host_asked_for() {
+	const ATTACHMENT: AttachmentId = AttachmentId(1);
+	const WAIT: Duration = Duration::from_secs(60);
+
+	let (batch_sender, batches) = mpsc::channel();
+	let (log_sender, log) = mpsc::channel();
+	let (gate_sender, gate) = mpsc::channel();
+	let (event_sender, queue) = native::event_queue();
+	let app_thread = thread::spawn(move || {
+		native::connect(ChannelHost(batch_sender), queue);
+		Application::new().run(|cx| {
+			cx.open_window(WindowOptions::default(), |_, cx| {
+				cx.new(|_| GatedList {
+					log: log_sender,
+					gate,
+				})
+			})
+			.expect("the app has no window yet");
+		});
+	});
+	let send = |event| {
+		event_sender
+			.send(event)
+			.expect("the app runs until the events end");
+	};
+	let ask_for = |rows: Range<u32>| {
+		send(HostEvent::ListRange {
+			attachment: ATTACHMENT,
+			node: NodeId(2),
+			version: 1,
+			start: rows.start,
+			end: rows.end,
+		});
+	};
+	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");
+
+	send(HostEvent::Attached {
+		attachment: ATTACHMENT,
+	});
+	batches
+		.recv_timeout(WAIT)
+		.expect("the app shows its window to the host");
+	send(HostEvent::Applied {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+	});
+
+	send(HostEvent::Pointer {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+		node: Some(NodeId(1)),
+		phase: PointerPhase::Down,
+		x: 0.,
+		y: 0.,
+	});
+	assert_eq!(logged(), "down");
+	ask_for(0..1);
+	ask_for(0..2);
+	gate_sender.send(()).expect("the app waits at the gate");
+	assert_eq!(logged(), "0..2");
+
+	drop(event_sender);
+	app_thread.join().expect("the app does not panic");
+}

@@ -51,7 +51,7 @@ impl MainThread {
 struct Attached {
 	id: AttachmentId,
 	tree: LayoutTree,
-	/// Four numbers a node, indexed by node id. Reused by every layout.
+	/// Four numbers a node, indexed by node id: what the last layout of the node gave it.
 	frames: Vec<f32>,
 }
 
@@ -195,8 +195,47 @@ pub fn native_scroll<'local>(
 	});
 }
 
+/// Tells the app that the host wants a node for each of the rows from `start` up to `end` of
+/// the list `node`, which it has as it is after the splice that gave it `version`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_list_range<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, version: jint, start: jint,
+	end: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::ListRange {
+			attachment,
+			node: NodeId(node.cast_unsigned()),
+			version: version.cast_unsigned(),
+			start: start.cast_unsigned(),
+			end: end.cast_unsigned(),
+		});
+	});
+}
+
+/// Lets go of `row`, a node that the host was given for a row of the list `node`, and tells the
+/// app.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_row_released<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, row: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let (node, row) = (NodeId(node.cast_unsigned()), NodeId(row.cast_unsigned()));
+		let attached = main.attached();
+		attached.tree.release_row(node, row);
+		let attachment = attached.id;
+		main.send(HostEvent::RowReleased {
+			attachment,
+			node,
+			row,
+		});
+	});
+}
+
 /// Lays the tree out in `width` by `height` pixels, either of which is NaN for an unbounded axis,
-/// and writes each node's x, y, width and height to `frames` at four times the node's id.
+/// and writes the x, y, width and height of each node it lays out to `frames` at four times the
+/// node's id. The nodes that show the rows of a list are not laid out.
 ///
 /// Text is measured by `host.measureText(node, maxWidth)`, which packs the width and the height
 /// it returns as two floats in a long. Each node that scrolls is given the size of what it has
@@ -208,40 +247,70 @@ pub fn native_layout<'local>(
 ) {
 	env.with_env_no_catch(|env| -> Result<()> {
 		MAIN_THREAD.with_borrow_mut(|main| {
-			let Attached {
-				tree,
-				frames: buffer,
-				..
-			} = main.attached();
+			let attached = main.attached();
 			let bound = |length: f32| (!length.is_nan()).then_some(length);
 			let available = Size {
 				width: bound(width),
 				height: bound(height),
 			};
-			tree.compute(available, |node, constraints| {
+			attached.tree.compute(available, |node, constraints| {
 				measure_text(env, &host, node, constraints.width)
 					.expect("`GpuiView.measureText` does not throw")
 			});
-
-			buffer.clear();
-			for (node, frame) in tree.frames() {
-				let index = usize::try_from(node.0).expect("a `u32` fits in a `usize` here");
-				buffer.resize(4 * index, 0.);
-				buffer.extend([frame.x, frame.y, frame.width, frame.height]);
-			}
-			frames.set_region(env, 0, buffer)?;
-
-			for (node, size) in tree.content_sizes() {
-				env.call_method(&host, jni_str!("scrollContent"), jni_sig!("(IFF)V"), &[
-					JValue::Int(node.0.cast_signed()),
-					JValue::Float(size.width),
-					JValue::Float(size.height),
-				])?;
-			}
-			Ok(())
+			attached.report(env, &host, &frames)
 		})
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Lays out `row`, a node that shows a row of a list, and the nodes in it, `width` pixels wide
+/// and as tall as what the row shows. The host is told of the layout as [`native_layout`] tells
+/// it.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_layout_row<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, row: jint, width: jfloat,
+	host: JObject<'local>, frames: JFloatArray<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attached = main.attached();
+			let row = NodeId(row.cast_unsigned());
+			attached.tree.compute_row(row, width, |node, constraints| {
+				measure_text(env, &host, node, constraints.width)
+					.expect("`GpuiView.measureText` does not throw")
+			});
+			attached.report(env, &host, &frames)
+		})
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+impl Attached {
+	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, and
+	/// the size of what each of those that scroll has to show to `host.scrollContent`.
+	fn report(
+		&mut self, env: &mut Env<'_>, host: &JObject<'_>, frames: &JFloatArray<'_>,
+	) -> Result<()> {
+		for (node, frame) in self.tree.frames() {
+			let at = 4 * usize::try_from(node.0).expect("a `u32` fits in a `usize` here");
+			if self.frames.len() < at + 4 {
+				self.frames.resize(at + 4, 0.);
+			}
+			self.frames[at..at + 4].copy_from_slice(&[frame.x, frame.y, frame.width, frame.height]);
+		}
+		// The host reads the frame of a node at the node's id, so it is given every frame and
+		// not the ones that changed, which are scattered.
+		frames.set_region(env, 0, &self.frames)?;
+
+		for (node, size) in self.tree.content_sizes() {
+			env.call_method(host, jni_str!("scrollContent"), jni_sig!("(IFF)V"), &[
+				JValue::Int(node.0.cast_signed()),
+				JValue::Float(size.width),
+				JValue::Float(size.height),
+			])?;
+		}
+		Ok(())
+	}
 }
 
 fn measure_text(

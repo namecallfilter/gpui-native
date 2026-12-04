@@ -1,10 +1,11 @@
+use std::ops::Range;
 use std::{iter, mem};
 
 use collections::{FxHashSet, HashMap};
-use gpui_native_wire::{BatchWriter, NodeId, NodeKind, PointerEvents};
+use gpui_native_wire::{BatchWriter, NodeId, NodeKind, PointerEvents, Rows};
 use refineable::Refineable;
 
-use crate::element::{ElementKind, NodeElement};
+use crate::element::{ElementKind, NodeElement, RenderRows};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::node_props::NodeProps;
 use crate::{
@@ -19,8 +20,8 @@ use crate::{
 #[derive(Debug)]
 pub(crate) struct Tree {
 	nodes: Nodes,
-	/// The roots of the subtrees the update in progress took out of the tree. Empty between
-	/// updates.
+	/// The roots of the subtrees that the update in progress took out of the tree, and of the
+	/// rows that a host has let go of since the last update.
 	removed: Vec<NodeId>,
 	root: Option<NodeId>,
 	default_props: NodeProps,
@@ -51,6 +52,8 @@ struct Node {
 	views: Vec<RenderedView>,
 	/// Present on a node that scrolls.
 	scroll: Option<Scroll>,
+	/// Present on a list.
+	list: Option<List>,
 }
 
 /// A view as it was last rendered.
@@ -72,6 +75,21 @@ struct Scroll {
 	offset: Point<Pixels>,
 	/// The handle that the node's element was given to track it.
 	handle: Option<ScrollHandle>,
+}
+
+/// What the tree keeps of a node that is a list.
+#[derive(Debug, Default)]
+struct List {
+	/// Counts the splices of the list. A host that asks for rows says which splice its list is
+	/// as of.
+	version: u32,
+	/// How many rows the list has.
+	count: u32,
+	/// The rows that the host last asked for, which is none since the list was last spliced.
+	wanted: Range<u32>,
+	/// The nodes of the rows that the host has one for, which are inside the list's node as
+	/// children are inside theirs.
+	rows: Rows,
 }
 
 /// One update's borrows of the tree and of the batch it writes.
@@ -210,6 +228,50 @@ impl Tree {
 		moved.then(|| self.rendered_by(node))
 	}
 
+	/// Records that the host wants the rows `wanted` of the list `node`, which it has as of
+	/// `version`: those it shows and some around them. If they are other rows than it wanted,
+	/// returns the view that gave the list its element, whose render gives the host the rows.
+	///
+	/// A host tells of the list as it has it, which is without the last batch until it applies
+	/// it. The node can be gone. If the list was spliced, its rows are at other indices than the
+	/// host says, and the host asks again once it has spliced its own.
+	///
+	/// # Panics
+	///
+	/// Panics if the list has fewer rows than the host asks for, which is a bug in the host.
+	pub(crate) fn list_range(
+		&mut self, node: NodeId, version: u32, wanted: Range<u32>,
+	) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
+		if list.version != version || list.wanted == wanted {
+			return None;
+		}
+		assert!(
+			wanted.end <= list.count,
+			"the host asked for rows {wanted:?} of a list that has {} rows",
+			list.count
+		);
+		list.wanted = wanted;
+		Some(self.rendered_by(node))
+	}
+
+	/// Records that the host has let go of `row`, a node that showed a row of the list `node`,
+	/// and takes that node out of the tree. Returns the view that gave the list its element: its
+	/// render gives the host a node for the row again if the host has asked for the row since.
+	///
+	/// A host tells of the nodes it has, which are without the last batch until it applies it.
+	/// The list can be gone, and so can the row, with the node that showed it. The id of a node
+	/// that is gone names no other node here: an id is used again only in the batch after the
+	/// one that deletes its node, which is written once the host has applied that one.
+	pub(crate) fn row_released(&mut self, node: NodeId, row: NodeId) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
+		list.rows.remove(row)?;
+		self.removed.push(row);
+		Some(self.rendered_by(node))
+	}
+
 	/// The view whose render gave `target` its element: the innermost of the views that have
 	/// the place of `target` or, if none has, of the nearest node around it that one has.
 	fn rendered_by(&self, target: NodeId) -> EntityId {
@@ -223,7 +285,7 @@ impl Tree {
 			if id == target {
 				return view.expect("the root view has the place of the root");
 			}
-			inside.extend(node.children.iter().map(|&child| (child, view)));
+			inside.extend(node.inside().map(|inside| (inside, view)));
 		}
 	}
 
@@ -407,6 +469,18 @@ impl Commit<'_> {
 		if changed {
 			self.writer.set_children(id, &self.nodes.get(id).children);
 		}
+
+		let list = self.nodes.get(id).list.as_ref();
+		let rows = list.map_or(0, |list| list.rows.iter().len());
+		for at in 0..rows {
+			let held = self.nodes.get(id).list().rows.iter().nth(at);
+			let (row, node) = held.expect("a list that is kept keeps its rows");
+			let placed = self.place(Some(node), Content::Kept, event_target);
+			if placed != node {
+				self.nodes.get_mut(id).list_mut().rows.set(row, placed);
+				self.writer.list_rows(id, row, &[placed]);
+			}
+		}
 	}
 
 	/// Returns the node that now shows `element`: `existing`, which the caller found to be a node
@@ -420,51 +494,142 @@ impl Commit<'_> {
 				interactivity,
 				children,
 			} => {
-				let Interactivity {
-					element_id,
-					base_style,
-					active_style,
-					listeners,
-					tracked_scroll_handle,
-				} = interactivity;
-				let mut inherited = inherited;
-				let mut refined_text_style;
-				if let Some(refinement) = &base_style.text {
-					refined_text_style = inherited.text_style.clone();
-					refined_text_style.refine(refinement);
-					inherited.text_style = &refined_text_style;
-				}
-				let style = Style::default().refined(*base_style);
-				let pressed_style = active_style.map(|active| style.clone().refined(*active));
-				let pointer_events = listeners.pointer_events();
-				let props = self.default_props.with_container(
-					&style,
-					pressed_style.as_ref(),
-					!listeners.click.is_empty(),
-					pointer_events,
-				);
-				let clickable = props.clickable();
-				let id = self.node(existing, kind, element_id, props);
-				if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
-					scroll.track(tracked_scroll_handle);
-				}
-				if clickable || pointer_events != PointerEvents::None {
-					let target = EventTarget {
-						listeners,
-						clickable,
-					};
-					self.event_targets
-						.insert(id, target, inherited.event_target);
-					inherited.event_target = Some(id);
-				}
-				self.reconcile_children(id, children, inherited);
-				id
+				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
+					commit.reconcile_children(id, children, inherited);
+				};
+				self.interactive(existing, kind, interactivity, inherited, inside)
 			}
 			NodeElement::Text(text) => {
 				let props = self.default_props.with_text(text, inherited.text_style);
 				self.node(existing, kind, None, props)
 			}
+			NodeElement::List {
+				interactivity,
+				count,
+				render,
+			} => {
+				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
+					commit.reconcile_rows(id, count, render, inherited);
+				};
+				self.interactive(existing, kind, interactivity, inherited, inside)
+			}
 		}
+	}
+
+	/// Gives `existing`, or a new node of `kind`, what `interactivity` decides of a node, and
+	/// then has `inside` place what the element holds in that node. Returns the node.
+	fn interactive(
+		&mut self, existing: Option<NodeId>, kind: NodeKind, interactivity: Interactivity,
+		inherited: Inherited<'_>, inside: impl FnOnce(&mut Self, NodeId, Inherited<'_>),
+	) -> NodeId {
+		let Interactivity {
+			element_id,
+			base_style,
+			active_style,
+			listeners,
+			tracked_scroll_handle,
+		} = interactivity;
+		let mut inherited = inherited;
+		let mut refined_text_style;
+		if let Some(refinement) = &base_style.text {
+			refined_text_style = inherited.text_style.clone();
+			refined_text_style.refine(refinement);
+			inherited.text_style = &refined_text_style;
+		}
+		let style = Style::default().refined(*base_style);
+		let pressed_style = active_style.map(|active| style.clone().refined(*active));
+		let pointer_events = listeners.pointer_events();
+		let props = self.default_props.with_container(
+			&style,
+			pressed_style.as_ref(),
+			!listeners.click.is_empty(),
+			pointer_events,
+		);
+		let clickable = props.clickable();
+		let id = self.node(existing, kind, element_id, props);
+		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
+			scroll.track(tracked_scroll_handle);
+		}
+		if clickable || pointer_events != PointerEvents::None {
+			let target = EventTarget {
+				listeners,
+				clickable,
+			};
+			self.event_targets
+				.insert(id, target, inherited.event_target);
+			inherited.event_target = Some(id);
+		}
+		inside(self, id, inherited);
+		id
+	}
+
+	/// Makes the list `id` one of `count` rows, and has `render` render each row that the host
+	/// has a node for or has asked for.
+	fn reconcile_rows(
+		&mut self, id: NodeId, count: usize, mut render: RenderRows, inherited: Inherited<'_>,
+	) {
+		let count = u32::try_from(count).expect("a list has fewer than 2^32 rows");
+		let list = self.nodes.get_mut(id).list_mut();
+		if count != list.count {
+			// The element says only how many rows it has, so the rows it gains or loses are its
+			// last.
+			let kept = count.min(list.count);
+			let (removed, inserted) = (list.count - kept, count - kept);
+			list.version = list.version.wrapping_add(1);
+			list.count = count;
+			list.wanted = 0..0;
+			self.removed
+				.extend(list.rows.splice(kept, removed, inserted));
+			self.writer
+				.list_splice(id, list.version, kept, removed, inserted);
+		}
+		// Nothing reads the rows of the list while they are rendered: what is placed is in them.
+		let before = mem::take(&mut list.rows);
+		let wanted = list.wanted.clone();
+		let unasked = before.iter().map(|(row, _)| row);
+		let unasked = unasked.filter(|row| !wanted.contains(row));
+		let mut shown: Vec<u32> = unasked.chain(wanted.clone()).collect();
+		shown.sort_unstable();
+
+		let mut rows = Rows::default();
+		// The nodes that the rows just before the next one are given and the host has yet to be.
+		let mut given = Vec::new();
+		for run in shown.chunk_by(|row, next| row + 1 == *next) {
+			let first = run[0];
+			let range = index(first)..index(first) + run.len();
+			let elements = render.render(range, self.window, self.cx);
+			let mut end = first;
+			for (element, row) in iter::zip(elements, first..) {
+				let element = self.lower(element);
+				let had = before.get(row);
+				let existing = had.filter(|&node| self.nodes.get(node).shows(&element));
+				if existing.is_none() {
+					self.removed.extend(had);
+				}
+				let content = Content::Element(element, inherited.text_style);
+				let node = self.place(existing, content, inherited.event_target);
+				rows.set(row, node);
+				if had == Some(node) {
+					self.give_rows(id, row, &mut given);
+				} else {
+					given.push(node);
+				}
+				end = row + 1;
+			}
+			self.give_rows(id, end, &mut given);
+		}
+		self.nodes.get_mut(id).list_mut().rows = rows;
+	}
+
+	/// Writes the op that gives the host `nodes` for the rows of the list `id` that end before
+	/// the row `end`, and leaves `nodes` empty.
+	fn give_rows(&mut self, id: NodeId, end: u32, nodes: &mut Vec<NodeId>) {
+		if nodes.is_empty() {
+			return;
+		}
+		let count = u32::try_from(nodes.len()).expect("a list has fewer than 2^32 rows");
+		self.writer.list_rows(id, end - count, nodes);
+		nodes.clear();
 	}
 
 	/// Gives `props` to `existing`, or to a new node of `kind` if there is none.
@@ -489,6 +654,7 @@ impl Commit<'_> {
 			children: Vec::new(),
 			views: Vec::new(),
 			scroll: kind.scrolls().then(Scroll::default),
+			list: (kind == NodeKind::List).then(List::default),
 		});
 		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;
@@ -620,6 +786,13 @@ impl Renumber<'_> {
 		{
 			scroll_to(self.writer, new_id, scroll.offset);
 		}
+		if let Some(list) = &mut node.list {
+			// The host has a node for no row, and asks for the rows it shows.
+			list.wanted = 0..0;
+			list.rows = Rows::default();
+			self.writer
+				.list_splice(new_id, list.version, 0, 0, list.count);
+		}
 		for child in &mut node.children {
 			*child = self.subtree(*child, event_target);
 		}
@@ -648,6 +821,29 @@ impl Scroll {
 }
 
 impl Node {
+	/// The nodes inside this one: its children, or the nodes of its rows.
+	fn inside(&self) -> impl Iterator<Item = NodeId> {
+		let rows = self.list.iter().flat_map(|list| list.rows.iter());
+		self.children
+			.iter()
+			.copied()
+			.chain(rows.map(|(_, row)| row))
+	}
+
+	/// # Panics
+	///
+	/// Panics if the node is not a list.
+	fn list(&self) -> &List {
+		self.list.as_ref().expect("a node of the kind is a list")
+	}
+
+	/// # Panics
+	///
+	/// Panics if the node is not a list.
+	fn list_mut(&mut self) -> &mut List {
+		self.list.as_mut().expect("a node of the kind is a list")
+	}
+
 	/// The view that the node has the place of, or else the id of the element it shows.
 	fn key(&self) -> Option<Key<'_>> {
 		match self.views.last() {
@@ -724,7 +920,7 @@ impl Nodes {
 			if node.scroll.is_some() {
 				self.scrolling.retain(|&scrolling| scrolling != id);
 			}
-			removed.extend(node.children);
+			removed.extend(node.inside());
 		}
 		self.free.append(removed);
 	}
@@ -744,5 +940,9 @@ fn flipped(offset: Point<Pixels>) -> Point<Pixels> {
 }
 
 fn slot_index(id: NodeId) -> usize {
-	usize::try_from(id.0).expect("a `u32` fits in `usize` on every supported target")
+	index(id.0)
+}
+
+fn index(number: u32) -> usize {
+	usize::try_from(number).expect("a `u32` fits in `usize` on every supported target")
 }

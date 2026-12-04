@@ -28,7 +28,7 @@ internal class ScrollContent(context: Context) : ViewGroup(context) {
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
 		setMeasuredDimension(contentWidth, contentHeight)
 
-	// `GpuiView` places every node's view, at any depth.
+	// `GpuiView.place` places every node's view, at any depth.
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
 }
 
