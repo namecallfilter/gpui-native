@@ -13,6 +13,7 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	ViewGroup(context),
 	InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
 
 	/** How far in from each of its edges, in pixels, it shows the view it holds. */
 	private val insets = Rect()

@@ -3,7 +3,6 @@ package io.github.namecallfilter.gpui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.PointF
-import android.os.Bundle
 import android.os.Trace
 import android.view.Choreographer
 import android.view.KeyEvent
@@ -42,11 +41,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The [Wire.ClickSource] of a click that a view reports now. */
 	private var clickSource = Wire.ClickSource.TOUCH
-
-	private val accessibilityClicks = object : AccessibilityDelegate() {
-		override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
-			clicking(Wire.ClickSource.ACCESSIBILITY) { super.performAccessibilityAction(host, action, args) }
-	}
 
 	/** The node whose view the app was last told has input focus, or [NO_NODE] for none. */
 	private var reportedFocus = NO_NODE
@@ -216,6 +210,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			clickSource = before
 		}
 	}
+
+	/** Runs [dispatch], the action that an accessibility service asked of a view, in which it makes the clicks. */
+	internal fun accessibilityAction(dispatch: () -> Boolean): Boolean = clicking(Wire.ClickSource.ACCESSIBILITY, dispatch)
+
+	/**
+	 * Tells the app that an accessibility service asked for [action], a [Wire.AccessibilityAction], on
+	 * the range of the view of [node]. [value] is the value to set, which is read only for a set.
+	 */
+	internal fun rangeAction(node: Int, action: Int, value: Float) =
+		Bridge.nativeAccessibilityAction(applied, node, action, value)
 
 	/** Runs [block] as the section [name] of the system trace. */
 	private inline fun <T> traced(name: String, block: () -> T): T {
@@ -668,12 +672,58 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (value) {
 				val node = node
 				view.setOnClickListener { Bridge.nativeClick(applied, node, clickSource) }
-				view.accessibilityDelegate = accessibilityClicks
 			} else if (view.isClickable) {
 				view.setOnClickListener(null)
 				view.isClickable = false
-				view.accessibilityDelegate = null
 			}
+			// A service's click is reported as one.
+			described { it.clickable = value }
+		}
+
+		override fun accessibilityLabel(value: String) = described { it.label = value }
+
+		override fun accessibilityRole(value: Int?) = described { it.role = value }
+
+		override fun checked(value: Int?) = described { it.checked = value }
+
+		override fun selected(value: Boolean) = described { it.selected = value }
+
+		override fun expanded(value: Boolean?) = described { it.expanded = value }
+
+		override fun disabled(value: Boolean) = described { it.disabled = value }
+
+		override fun valueRange(value: Wire.ValueRange?) = described { it.range = value }
+
+		override fun adjustable(value: Boolean) = described { it.adjustable = value }
+
+		override fun liveRegion(value: Int) {
+			view.accessibilityLiveRegion = when (value) {
+				Wire.LiveRegion.POLITE -> ACCESSIBILITY_LIVE_REGION_POLITE
+				Wire.LiveRegion.ASSERTIVE -> ACCESSIBILITY_LIVE_REGION_ASSERTIVE
+				else -> ACCESSIBILITY_LIVE_REGION_NONE
+			}
+		}
+
+		/** What tells services nothing, for the next view that tells them something. */
+		private var spareAccessibility = NodeAccessibility(this@GpuiView)
+
+		/**
+		 * Changes what the node's view tells accessibility services. A view has a [NodeAccessibility]
+		 * only while it tells them something or is clickable.
+		 */
+		private inline fun described(change: (NodeAccessibility) -> Unit) {
+			val view = view as? InteractiveView ?: return
+			val accessibility = view.accessibility ?: spareAccessibility
+			change(accessibility)
+			if (accessibility.isEmpty) {
+				if (accessibility === spareAccessibility) return
+				view.accessibility = null
+				spareAccessibility = accessibility
+			} else if (accessibility === spareAccessibility) {
+				view.accessibility = accessibility
+				spareAccessibility = NodeAccessibility(this@GpuiView)
+			}
+			accessibility.applyTo(view as View)
 		}
 
 		override fun pointerEvents(value: Int) {

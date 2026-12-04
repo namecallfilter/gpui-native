@@ -25,6 +25,7 @@
 //! image       = source:string width:f32 height:f32   the value of a run's `image`
 //! shadows     = count:u32 shadow*
 //! shadow      = color:u32 x:f32 y:f32 blur:f32 spread:f32
+//! range       = min:f32 max:f32 value:f32
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
 //! ```
@@ -63,6 +64,7 @@
 //! # Ok::<(), gpui_native_wire::DecodeError>(())
 //! ```
 
+mod accessibility;
 mod batch;
 mod batch_writer;
 mod box_shadows;
@@ -77,6 +79,7 @@ mod rows;
 mod text_runs;
 mod value;
 
+pub use accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
 pub use batch::{
 	AttachmentId, Batch, BatchSeq, Header, NodeId, NodeIds, NodeKind, Op, Ops, WIRE_VERSION,
 };

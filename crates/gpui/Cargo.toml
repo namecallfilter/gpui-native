@@ -93,6 +93,10 @@ required-features = ["test-support"]
 name = "focus"
 required-features = ["test-support"]
 
+[[test]]
+name = "accessibility"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 async-task.workspace = true

@@ -1,6 +1,7 @@
 use std::f32::consts::GOLDEN_RATIO;
 use std::fmt::{self, Debug, Formatter};
 
+use crate::accessibility::{LiveRegion, Role, Toggled, ValueRange};
 use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
@@ -197,6 +198,24 @@ props! {
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",
+	/// What an accessibility service reads for the node in place of what is in it. An empty one is
+	/// none, and the service reads what is in the node.
+	AccessibilityLabel = 600 => &'text str = "",
+	AccessibilityRole = 601 => Option<Role> = None,
+	/// Whether the node is checked, if it is something that can be.
+	Checked = 602 => Option<Toggled> = None,
+	/// Whether the node is the one chosen of those beside it, as a tab is.
+	Selected = 603 => bool = false,
+	/// Whether what the node shows and hides is shown, if it is something that can be.
+	Expanded = 604 => Option<bool> = None,
+	/// Whether the node does nothing for now, which an accessibility service tells the user.
+	Disabled = 605 => bool = false,
+	/// The value of the node, as a slider or a progress indicator has one.
+	ValueRange = 606 => Option<ValueRange> = None,
+	/// Whether an accessibility service can set the value of the node's range or move it a step,
+	/// which the host reports and does not do itself.
+	Adjustable = 607 => bool = false,
+	LiveRegion = 608 => LiveRegion = LiveRegion::Off,
 }
 
 pub(crate) const END: u16 = 0;

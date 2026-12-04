@@ -75,6 +75,21 @@ impl EventTargets {
 		self.path(Some(node))
 	}
 
+	/// The listeners of `node`, whose range an accessibility service asked for an action on.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for one. A host reports a range action only on the nodes
+	/// it was told are adjustable, so that is a bug in the host.
+	pub(crate) fn adjusted(&self, node: NodeId) -> &Listeners {
+		let entry = self.0.get(&node);
+		let adjustable = entry.filter(|entry| !entry.target.listeners.range_action.is_empty());
+		&adjustable
+			.expect("the host reported a range action on a node that was not adjustable then")
+			.target
+			.listeners
+	}
+
 	/// The listeners an event of a pointer over `node` reaches, in the order it reaches them:
 	/// the node's own, then those of each target around it, from the nearest out. A pointer over
 	/// no target reaches none.

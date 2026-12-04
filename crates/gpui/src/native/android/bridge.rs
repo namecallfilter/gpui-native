@@ -2,7 +2,8 @@ use std::cell::RefCell;
 
 use gpui_native_layout::{Constraint, LayoutTree, Size};
 use gpui_native_wire::{
-	AttachmentId, Batch, BatchSeq, ClickSource, NodeId, PointerPhase, WIRE_VERSION,
+	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, NodeId, PointerPhase,
+	WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JObject, JString};
@@ -10,7 +11,7 @@ use jni::sys::{jboolean, jfloat, jint};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread;
-use crate::native::{EventSender, HostEvent};
+use crate::native::{EventSender, HostEvent, RangeAction};
 use crate::svg_renderer;
 
 thread_local! {
@@ -150,6 +151,36 @@ pub fn native_click<'local>(
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: NodeId(node.cast_unsigned()),
 			source,
+		});
+	});
+}
+
+/// Tells the app that an accessibility service asked for `action`, the code of an
+/// [`AccessibilityAction`], on the range of the view of `node` when `seq` was the last batch
+/// applied. `value` is the value to set, which is read only for a set.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_accessibility_action<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, action: jint,
+	value: jfloat,
+) {
+	let action = u8::try_from(action)
+		.ok()
+		.and_then(AccessibilityAction::from_code)
+		.expect(
+			"the host has the accessibility actions of the wire version it checked when it loaded",
+		);
+	let action = match action {
+		AccessibilityAction::SetValue => RangeAction::Set(value),
+		AccessibilityAction::Increment => RangeAction::Increment,
+		AccessibilityAction::Decrement => RangeAction::Decrement,
+	};
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::AccessibilityAction {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			action,
 		});
 	});
 }
