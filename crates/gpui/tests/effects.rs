@@ -7,7 +7,7 @@ use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{self, AttachmentId, Host, HostEvent, NodeId, TestApp};
+use gpui::native::{self, AttachmentId, ClickSource, Host, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{App, Application, Entity, EventEmitter, Subscription, Window, WindowOptions, div};
 use gpui_native_wire::Batch;
@@ -627,6 +627,7 @@ fn effects_that_cause_effects_without_end_leave_room_for_the_hosts_events() {
 		attachment: ATTACHMENT,
 		seq,
 		node: ROOT,
+		source: ClickSource::Touch,
 	});
 	loop {
 		let (seq, stopped) = next_batch();

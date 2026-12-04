@@ -9,6 +9,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -84,11 +85,12 @@ internal fun motion(text: Text, action: Int, downTime: Long): MotionEvent {
 }
 
 /**
- * Clicks the element labelled [label] with no touch, as a keyboard or an accessibility service
- * does. The click is made before this returns.
+ * Clicks the element labelled [label] as an accessibility service does, with no touch. The click
+ * is made before this returns.
  */
 internal fun click(activity: GpuiActivity, label: String) {
-	element(activity, label).performClick()
+	val clicked = element(activity, label).performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)
+	check(clicked) { "$label cannot be clicked" }
 }
 
 /** The color that the element labelled [label] draws at its top left corner, as `0xAARRGGBB`. */

@@ -2,8 +2,9 @@
 //! needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
-	AttachmentId, Batch, BatchSeq, BatchWriter, DecodeError, DecodeErrorKind, DefiniteLength,
-	Display, Header, Length, NodeId, NodeKind, Prop, PropChange, PropId, Rgba, WIRE_VERSION,
+	AttachmentId, Batch, BatchSeq, BatchWriter, ClickSource, DecodeError, DecodeErrorKind,
+	DefiniteLength, Display, Header, Length, NodeId, NodeKind, Prop, PropChange, PropId, Rgba,
+	WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -13,7 +14,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	3, 0, 0, 0,
+	4, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -71,7 +72,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 3, "these bytes are version 3");
+	assert_eq!(WIRE_VERSION, 4, "these bytes are version 4");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -150,6 +151,14 @@ fn an_option_is_a_bool_and_then_its_value_if_it_has_one() {
 		"SetProps { node: NodeId(3), props: [Set(PressedBackground(Some(Rgba(0x112233ff))))] }",
 		"SetProps { node: NodeId(4), props: [Set(PressedBackground(None))] }",
 	]);
+}
+
+#[test]
+fn a_click_source_is_one_of_three_codes() {
+	assert_eq!(ClickSource::from_code(0), Some(ClickSource::Touch));
+	assert_eq!(ClickSource::from_code(1), Some(ClickSource::Keyboard));
+	assert_eq!(ClickSource::from_code(2), Some(ClickSource::Accessibility));
+	assert_eq!(ClickSource::from_code(3), None);
 }
 
 #[test]

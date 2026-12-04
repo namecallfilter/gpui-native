@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use gpui_native_layout::{Constraint, LayoutTree, Size};
-use gpui_native_wire::{AttachmentId, Batch, BatchSeq, NodeId, WIRE_VERSION};
+use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, NodeId, WIRE_VERSION};
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JObject};
 use jni::sys::{jfloat, jint};
@@ -130,17 +130,23 @@ pub fn native_applied<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, 
 	});
 }
 
-/// Tells the app that the view of `node` was clicked when `seq` was the last batch applied.
+/// Tells the app that `source`, the code of a [`ClickSource`], clicked the view of `node` when
+/// `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_click<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint,
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, source: jint,
 ) {
+	let source = u8::try_from(source)
+		.ok()
+		.and_then(ClickSource::from_code)
+		.expect("the host has the click sources of the wire version it checked when it loaded");
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached().id;
 		main.send(HostEvent::Click {
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: NodeId(node.cast_unsigned()),
+			source,
 		});
 	});
 }

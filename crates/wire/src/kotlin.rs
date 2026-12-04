@@ -9,6 +9,7 @@ use std::fmt::Write;
 use std::{env, fs};
 
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
+use crate::click_source::ClickSource;
 use crate::prop::{self, PropChange, PropId};
 use crate::value::{Display, FlexDirection, LengthTag};
 
@@ -24,6 +25,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("LengthTag", LengthTag::VARIANTS),
 	("Display", Display::VARIANTS),
 	("FlexDirection", FlexDirection::VARIANTS),
+	("ClickSource", ClickSource::VARIANTS),
 ];
 
 /// How a value of one wire type crosses into Kotlin.

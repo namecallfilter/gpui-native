@@ -71,10 +71,12 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 - **Clicks:** Android decides what a click is and which view it is on: a tap on the innermost element under
   the finger that has a click listener, or an activation of the element that a keyboard has focused or an
   accessibility service names. The engine then runs the listeners from that element out, until one stops the
-  propagation. `ClickEvent` is an empty struct, with no position, modifiers or click count, and no record of
-  what made the click. A click runs the listeners of the views the host had when it was made, which are those
-  of the render before while the host has not applied the latest batch. A render that changes no view is not
-  sent to the host, and its listeners take over at once.
+  propagation. `ClickEvent` is a struct, with no position, modifiers or click count. It has `is_keyboard`, and
+  `source`, which GPUI lacks and which tells a touch, a keyboard and an accessibility service apart. A click
+  that the host app's own code makes on a view counts as a touch. `ClickEvent::default()` is a keyboard click,
+  as in GPUI. A click runs the listeners of the views the host had when it was made, which are those of the
+  render before while the host has not applied the latest batch. A render that changes no view is not sent to
+  the host, and its listeners take over at once.
 - **Active styles:** an element is active while Android has its view pressed, and the host shows the
   active style by itself, without a render. The press ends when the finger leaves the element, and starts
   a little later when the app's view is inside something that scrolls. A finger on an element inside this

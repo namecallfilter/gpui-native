@@ -23,6 +23,9 @@
 //! `Delete`, `SetRoot` and `Focus` have no body. Each prop has one value type, so a value carries
 //! no tag, and one default ([`PropId::default_value`]), which a new node has for every prop.
 //!
+//! What the host tells the engine does not cross as bytes and is not defined here, apart from the
+//! codes it carries, such as a [`ClickSource`], so that both sides are built from one table.
+//!
 //! # Examples
 //!
 //! ```
@@ -52,6 +55,7 @@
 
 mod batch;
 mod batch_writer;
+mod click_source;
 mod decode_error;
 #[cfg(test)]
 mod kotlin;
@@ -63,6 +67,7 @@ pub use batch::{
 	AttachmentId, Batch, BatchSeq, Children, Header, NodeId, NodeKind, Op, Ops, WIRE_VERSION,
 };
 pub use batch_writer::BatchWriter;
+pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use value::{DefiniteLength, Display, FlexDirection, Length, Rgba};

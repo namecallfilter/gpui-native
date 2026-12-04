@@ -69,11 +69,12 @@ impl Engine {
 				attachment,
 				seq,
 				node,
+				source,
 			} => {
 				if let Some(current) = &self.attachment
 					&& current.id() == attachment
 				{
-					self.app.click(node, current.shown(seq));
+					self.app.click(node, source, current.shown(seq));
 				}
 			}
 		}

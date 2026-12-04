@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use gpui::native::{AttachmentId, BatchSeq, HostEvent, NodeId, TestApp};
+use gpui::native::{AttachmentId, BatchSeq, ClickSource, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div, rgb};
 use gpui_native_wire::Batch;
@@ -223,6 +223,7 @@ fn a_click_that_names_a_batch_the_host_has_not_reported_applied_is_a_host_bug() 
 		attachment: AttachmentId(1),
 		seq: BatchSeq(2),
 		node: NodeId(1),
+		source: ClickSource::Touch,
 	});
 }
 
@@ -238,6 +239,7 @@ fn a_click_from_a_host_that_is_no_longer_attached_is_dropped() {
 		attachment: AttachmentId(1),
 		seq: BatchSeq(1),
 		node: NodeId(1),
+		source: ClickSource::Touch,
 	});
 	assert!(
 		logged(&mut app, &clicks).is_empty(),
@@ -510,4 +512,55 @@ fn a_click_on_an_element_that_is_clickable_only_to_look_pressed_runs_the_listene
 	app.click(NodeId(2));
 
 	assert_eq!(logged(&mut app, &clicks), ["button"]);
+}
+
+#[test]
+fn a_click_event_says_what_made_the_click() {
+	/// A button that is node 1.
+	fn button(cx: &mut Context<Clicks>) -> AnyElement {
+		let log_source = cx.listener(|clicks: &mut Clicks, event: &ClickEvent, _, _| {
+			clicks.log.push(match event.source() {
+				ClickSource::Touch => "touch",
+				ClickSource::Keyboard => "keyboard",
+				ClickSource::Accessibility => "accessibility",
+			});
+			if event.is_keyboard() {
+				clicks.log.push("is_keyboard");
+			}
+		});
+		div()
+			.child(div().id("button").on_click(log_source))
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let clicks = open(&mut app, button);
+
+	let sources = [
+		ClickSource::Touch,
+		ClickSource::Keyboard,
+		ClickSource::Accessibility,
+	];
+	for source in sources {
+		app.send(HostEvent::Click {
+			attachment: AttachmentId(1),
+			seq: BatchSeq(1),
+			node: NodeId(1),
+			source,
+		});
+	}
+
+	assert_eq!(logged(&mut app, &clicks), [
+		"touch",
+		"keyboard",
+		"is_keyboard",
+		"accessibility"
+	]);
+}
+
+#[test]
+fn the_default_click_event_is_a_keyboard_click() {
+	let event = ClickEvent::default();
+	assert_eq!(event.source(), ClickSource::Keyboard);
+	assert!(event.is_keyboard(), "GPUI's default click is a keyboard's");
 }
