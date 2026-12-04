@@ -142,7 +142,7 @@ fn a_native_view_shows_its_view_inside_its_padding_and_its_border() {
 	});
 	tree.compute(SCREEN, wide);
 
-	let insets: Vec<_> = tree.native_view_insets().collect();
+	let insets: Vec<_> = tree.insets().collect();
 	assert_eq!(insets, [
 		(NodeId(1), Insets {
 			top: 8.,

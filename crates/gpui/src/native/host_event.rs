@@ -6,7 +6,7 @@ use crate::native::RangeAction;
 ///
 /// Every event names the attachment it comes from, and one from an attachment that is no longer
 /// the current one is dropped.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum HostEvent {
 	/// A host with no views yet is ready to show the app. It replaces any host attached before,
@@ -148,5 +148,33 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		node: NodeId,
 		row: NodeId,
+	},
+	/// The user edited the text of the text input `node`, which is `text` now, when `seq` was
+	/// the last batch the host had applied. `revision` is the text's revision: the host adds one
+	/// to it for each edit, and makes it the `base` of each `SetText` op that it runs. A host
+	/// reports each edit, and not the change that a `SetText` op makes.
+	///
+	/// The app drops a report of a text that it has set since: one made before the host applied a
+	/// batch that sets the text, based on `revision` or a later one or forced, and one made after
+	/// the app set the text and before it sent the batch that sets it, of a revision the app had
+	/// heard of or of any if the set is forced. The app is not told of a report that another for
+	/// the same node follows before it has handled the first.
+	TextChanged {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		revision: u32,
+		text: String,
+	},
+	/// The user submitted `text`, the text of the text input `node`, whose revision is
+	/// `revision`, when `seq` was the last batch the host had applied: with the action key of the
+	/// on-screen keyboard, or with the Enter key in an input of one line. The host reports the
+	/// edits that made the text first. The app drops a submit as it drops a `TextChanged`.
+	Submit {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		revision: u32,
+		text: String,
 	},
 }

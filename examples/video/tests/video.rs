@@ -84,10 +84,10 @@ fn opened() -> (TestApp, Host) {
 fn the_video_is_as_wide_as_the_app_says_at_its_ratio_and_the_caption_as_large_as_it_measures() {
 	let (mut app, mut host) = opened();
 
-	assert_eq!(host.frame(&mut app, "player"), [0., 0., LARGE, 180.]);
+	assert_eq!(host.frame(&mut app, "player"), [0., 0., LARGE, 135.]);
 	assert_eq!(
 		host.frame(&mut app, "caption"),
-		[16., 272., 152., 36.],
+		[16., 227., 152., 36.],
 		"the caption is 16 dp under the buttons, which are their 20 dp labels and 12 dp around \
 		 them, and is what it measures, 16 dp to each side of it and 8 dp above and below it"
 	);
@@ -121,7 +121,7 @@ fn a_poster_is_as_wide_as_the_video_and_a_frame_takes_its_room_from_the_video() 
 	app.click(POSTER);
 	assert_eq!(
 		host.frame(&mut app, "player"),
-		[0., 0., LARGE, 180.],
+		[0., 0., LARGE, 135.],
 		"the frame is inside the size that the app gives the video"
 	);
 }

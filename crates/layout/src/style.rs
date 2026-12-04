@@ -74,6 +74,9 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TextEllipsis(_)
 		| Prop::LineClamp(_)
 		| Prop::TextRuns(_)
+		| Prop::Hint(_)
+		| Prop::MultiLine(_)
+		| Prop::InputType(_)
 		| Prop::NativeViewName(_) => return Effect::Content,
 		Prop::ImageSource(_) => return Effect::Image,
 		Prop::Background(_)
@@ -92,7 +95,9 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::BorderColor(_)
 		| Prop::Opacity(_)
 		| Prop::BoxShadows(_)
+		| Prop::Hidden(_)
 		| Prop::Focusable(_)
+		| Prop::ImeAction(_)
 		| Prop::TopLeftRadius(_)
 		| Prop::TopRightRadius(_)
 		| Prop::BottomRightRadius(_)

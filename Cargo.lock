@@ -395,6 +395,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "input"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -958,6 +966,15 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "video"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-layout",
+ "gpui-native-wire",
+]
+
+[[package]]
+name = "visibility"
 version = "0.0.0"
 dependencies = [
  "gpui-native",

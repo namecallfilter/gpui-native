@@ -21,8 +21,9 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The width of the video while it is large, in dp.
-pub const LARGE: f32 = 320.;
+/// The width of the video while it is large, in dp, which with the padding around it fits a
+/// phone screen 320 dp wide.
+pub const LARGE: f32 = 240.;
 /// The width of the video while it is small, in dp.
 pub const SMALL: f32 = 200.;
 /// The padding that frames the video, in dp.

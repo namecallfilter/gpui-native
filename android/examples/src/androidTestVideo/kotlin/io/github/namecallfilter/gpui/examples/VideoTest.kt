@@ -80,7 +80,7 @@ class VideoTest {
 		show { scenario ->
 			awaitAsLargeAsItMeasures(scenario)
 
-			onActivity(scenario) { caption(it).text = "${VideoApp.CAPTION}, which says more now" }
+			onActivity(scenario) { caption(it).text = "${VideoApp.CAPTION} too" }
 
 			awaitAsLargeAsItMeasures(scenario)
 		}
@@ -284,7 +284,7 @@ class VideoTest {
 
 	private companion object {
 		/** The widths of the video in dp, as the app's `LARGE` and `SMALL` say. */
-		const val LARGE = 320
+		const val LARGE = 240
 		const val SMALL = 200
 
 		/** How far a color of the video can be from what is drawn of it once it is encoded and decoded. */
