@@ -173,6 +173,66 @@ fn reading_a_global_inside_its_own_update_panics() {
 }
 
 #[test]
+fn a_global_that_is_being_updated_is_out_of_the_app_and_comes_back_as_its_update_left_it() {
+	let mut app = TestApp::new();
+
+	let inside = app.update(|cx| {
+		cx.set_global(Volume(1));
+		cx.update_global(|volume: &mut Volume, cx| {
+			let inside = (
+				cx.has_global::<Volume>(),
+				cx.try_global::<Volume>().is_some(),
+			);
+			cx.set_global(Volume(9));
+			volume.0 = 5;
+			inside
+		})
+	});
+
+	assert_eq!(inside, (false, false));
+	assert_eq!(
+		app.update(|cx| cx.global::<Volume>().0),
+		5,
+		"the value that the update was given replaces the one set meanwhile"
+	);
+}
+
+#[test]
+#[should_panic(expected = "no state of type globals::Volume exists")]
+fn borrowing_a_global_mutably_inside_its_own_update_panics() {
+	let mut app = TestApp::new();
+
+	app.update(|cx| {
+		cx.set_global(Volume(1));
+		cx.update_global(|_: &mut Volume, cx| cx.global_mut::<Volume>().0 = 2);
+	});
+}
+
+#[test]
+#[should_panic(expected = "no global added for globals::Volume")]
+fn removing_a_global_inside_its_own_update_panics() {
+	let mut app = TestApp::new();
+
+	app.update(|cx| {
+		cx.set_global(Volume(1));
+		cx.update_global(|_: &mut Volume, cx| cx.remove_global::<Volume>());
+	});
+}
+
+#[test]
+#[should_panic(expected = "no global registered of type globals::Volume")]
+fn updating_a_global_inside_its_own_update_panics() {
+	let mut app = TestApp::new();
+
+	app.update(|cx| {
+		cx.set_global(Volume(1));
+		cx.update_global(|_: &mut Volume, cx| {
+			cx.update_global(|volume: &mut Volume, _| volume.0 += 1);
+		});
+	});
+}
+
+#[test]
 #[should_panic(expected = "no global registered of type globals::Volume")]
 fn updating_a_global_that_was_never_set_panics() {
 	let mut app = TestApp::new();
@@ -361,8 +421,32 @@ fn an_observer_of_a_global_made_in_a_context_updates_its_entity_and_ends_with_it
 	assert_eq!(
 		Rc::strong_count(&calls),
 		1,
-		"the observer is dropped once its entity is released"
+		"the observer is dropped when the global next changes after its entity is released"
 	);
+}
+
+#[test]
+fn an_observer_made_in_a_context_is_told_only_of_changes_made_after_it_was_registered() {
+	let mut app = TestApp::new();
+
+	let listener = app.update(|cx| {
+		cx.set_global(Volume(1));
+		cx.new(|cx| {
+			cx.observe_global::<Volume>(|listener: &mut Listener, cx| {
+				listener.heard.push(cx.global::<Volume>().0);
+			})
+			.detach();
+			Listener { heard: Vec::new() }
+		})
+	});
+	assert_eq!(
+		app.update(|cx| listener.read(cx).heard.clone()),
+		[0; 0],
+		"the global was set before the observer was registered"
+	);
+
+	app.update(|cx| cx.set_global(Volume(2)));
+	assert_eq!(app.update(|cx| listener.read(cx).heard.clone()), [2]);
 }
 
 /// Shows the volume, which it reads from the global each time it renders, and counts its renders.
@@ -422,7 +506,7 @@ fn a_view_that_read_a_global_while_rendering_is_not_rendered_again_when_it_chang
 }
 
 #[test]
-fn a_view_that_observes_a_global_and_notifies_is_rendered_again_in_the_turn_that_changed_it() {
+fn a_view_that_observes_a_global_and_notifies_is_rendered_again_when_it_changes() {
 	let mut app = TestApp::new();
 	let renders = Rc::new(Cell::new(0));
 	app.update(|cx| {

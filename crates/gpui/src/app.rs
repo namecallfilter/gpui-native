@@ -427,8 +427,10 @@ impl App {
 	#[must_use]
 	#[track_caller]
 	pub fn global<G: Global>(&self) -> &G {
-		self.try_global()
-			.unwrap_or_else(|| panic!("no state of type {} exists", type_name::<G>()))
+		let Some(global) = self.try_global() else {
+			panic!("no state of type {} exists", type_name::<G>())
+		};
+		global
 	}
 
 	/// Access the global of the given type if a value has been assigned.
@@ -447,10 +449,11 @@ impl App {
 	pub fn global_mut<G: Global>(&mut self) -> &mut G {
 		let global_type = TypeId::of::<G>();
 		self.notify_global_observers(global_type);
-		self.globals_by_type
-			.get_mut(&global_type)
-			.and_then(|global| global.downcast_mut())
-			.unwrap_or_else(|| panic!("no state of type {} exists", type_name::<G>()))
+		let global = self.globals_by_type.get_mut(&global_type);
+		let Some(global) = global.and_then(|global| global.downcast_mut()) else {
+			panic!("no state of type {} exists", type_name::<G>())
+		};
+		global
 	}
 
 	/// Access the global of the given type mutably. A default value is assigned if a global of
@@ -478,9 +481,10 @@ impl App {
 	#[track_caller]
 	pub fn remove_global<G: Global>(&mut self) -> G {
 		self.notify_global_observers(TypeId::of::<G>());
-		*self
-			.take_global()
-			.unwrap_or_else(|| panic!("no global added for {}", type_name::<G>()))
+		let Some(global) = self.take_global() else {
+			panic!("no global added for {}", type_name::<G>())
+		};
+		*global
 	}
 
 	/// Register a callback to be invoked when a global of the given type is updated.
@@ -501,8 +505,10 @@ impl App {
 	/// Move the global of the given type to the stack.
 	#[track_caller]
 	fn lease_global<G: Global>(&mut self) -> Box<G> {
-		self.take_global()
-			.unwrap_or_else(|| panic!("no global registered of type {}", type_name::<G>()))
+		let Some(global) = self.take_global() else {
+			panic!("no global registered of type {}", type_name::<G>())
+		};
+		global
 	}
 
 	/// Restore the global of the given type after it is moved to the stack.
