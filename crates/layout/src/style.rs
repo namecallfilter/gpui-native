@@ -91,6 +91,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::BorderColor(_)
 		| Prop::Opacity(_)
 		| Prop::BoxShadows(_)
+		| Prop::Hidden(_)
 		| Prop::Focusable(_)
 		| Prop::TopLeftRadius(_)
 		| Prop::TopRightRadius(_)

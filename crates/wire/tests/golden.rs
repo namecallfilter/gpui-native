@@ -15,7 +15,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	17, 0, 0, 0,
+	18, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -73,7 +73,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 17, "these bytes are version 17");
+	assert_eq!(WIRE_VERSION, 18, "these bytes are version 18");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -206,7 +206,7 @@ fn the_box_and_flex_props_have_the_pinned_bytes() {
 }
 
 #[test]
-fn the_border_corner_and_opacity_props_have_the_pinned_bytes() {
+fn the_border_corner_opacity_and_hidden_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
 		NodeId(3),
@@ -215,6 +215,7 @@ fn the_border_corner_and_opacity_props_have_the_pinned_bytes() {
 			Prop::BorderLeftWidth(2.0),
 			Prop::BorderColor(Rgba(0x1122_33ff)),
 			Prop::Opacity(0.5),
+			Prop::Hidden(true),
 			Prop::TopLeftRadius(4.0),
 			Prop::BottomLeftRadius(8.0),
 		]
@@ -228,6 +229,7 @@ fn the_border_corner_and_opacity_props_have_the_pinned_bytes() {
 		65, 0, 0x00, 0x00, 0x00, 0x40,      // BorderLeftWidth = 2.0
 		66, 0, 0xff, 0x33, 0x22, 0x11,      // BorderColor
 		67, 0, 0x00, 0x00, 0x00, 0x3f,      // Opacity = 0.5
+		69, 0, 1,                           // Hidden = true
 		200, 0, 0x00, 0x00, 0x80, 0x40,     // TopLeftRadius = 4.0
 		203, 0, 0x00, 0x00, 0x00, 0x41,     // BottomLeftRadius = 8.0
 		0, 0,

@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.BitSet
 
 /**
  * Shows the app of the library given to [load], with an Android view for every node the app
@@ -60,6 +61,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
+
+	/** The nodes that are hidden, whose views are invisible while they are not gone. */
+	private val hidden = BitSet()
 	private var root: Int? = null
 
 	/** Each node's x, y, width and height in pixels, at four times the node's id. */
@@ -290,6 +294,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
+		if (focus != NO_NODE && !isShownHere(nodes[focus]!!)) {
+			findFocus()?.clearFocus()
+			focus = NO_NODE
+		}
 		descendantFocusability = focusability
 		if (focus != NO_NODE) nodes[focus]!!.requestFocus()
 		applying = false
@@ -312,6 +320,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		reportedFocus = node
 		Bridge.nativeFocusChanged(applied, node)
 	}
+
+	/**
+	 * Whether [view] and each view it is in, up to this one, are visible. Android focuses a view in
+	 * an invisible or gone one when it is asked to, where a node that is hidden or in a hidden one
+	 * takes no focus, and focusing it takes focus from every view as a `Blur` op does.
+	 */
+	private fun isShownHere(view: View): Boolean =
+		generateSequence(view) { it.parent as? View }.takeWhile { it !== this }.all { it.visibility == VISIBLE }
 
 	/**
 	 * Makes the children of [container] the nodes listed next in [buffer]. A child that stays
@@ -450,7 +466,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private val view: View get() = nodes[node]!!
 
 		override fun display(value: Int) {
-			view.visibility = if (value == Wire.Display.NONE) GONE else VISIBLE
+			view.visibility = when {
+				value == Wire.Display.NONE -> GONE
+				hidden[node] -> INVISIBLE
+				else -> VISIBLE
+			}
 		}
 
 		override fun flexDirection(value: Int) = Unit
@@ -545,6 +565,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			view.alpha = value
 			// The view's parent draws its shadows, as faded as the view is.
 			(view.parent as? View)?.invalidate()
+		}
+
+		override fun hidden(value: Boolean) {
+			hidden[node] = value
+			if (view.visibility != GONE) view.visibility = if (value) INVISIBLE else VISIBLE
 		}
 
 		/** A box with nothing in it, for the next view that needs one. */

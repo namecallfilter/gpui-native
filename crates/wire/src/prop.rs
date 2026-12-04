@@ -185,6 +185,9 @@ props! {
 	Opacity = 67 => f32 = 1.,
 	/// The shadows that a node's box casts, which are drawn under it and may reach past it.
 	BoxShadows = 68 => BoxShadows<'text> = BoxShadows::NONE,
+	/// Whether a node is hidden: it keeps its place in layout, and it and what is in it are not
+	/// drawn and take no touch and no focus, and accessibility services do not see them.
+	Hidden = 69 => bool = false,
 	/// Whether the node can take input focus, which a node of the kind cannot take otherwise.
 	Focusable = 70 => bool = false,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
