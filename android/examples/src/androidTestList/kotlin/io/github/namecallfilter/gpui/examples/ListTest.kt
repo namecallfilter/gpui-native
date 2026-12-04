@@ -118,10 +118,11 @@ class ListTest {
 	/**
 	 * The texts in sight with the list long and at its first row. The app keeps its state from one
 	 * activity to the next, so the list is as long as the test before left it, and where that test
-	 * scrolled it to.
+	 * scrolled it to. The list is scrolled to its top once it shows the rows it was left at: until
+	 * then the host puts it back where the app says it is.
 	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		val start = texts(scenario) { it.size >= 2 }
+		val start = shown(scenario) { true }
 		if (start[1].text != "Show 5 rows") tap(start[1])
 		scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
 		return shown(scenario) { it[1].text == "Show 5 rows" && it.rows.first().text == "Row 0" }
