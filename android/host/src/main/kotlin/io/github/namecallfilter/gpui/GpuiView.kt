@@ -432,9 +432,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return context as? Activity
 	}
 
-	/** Shows the on-screen keyboard if a text input has input focus, and hides it if not. */
+	/** Shows the on-screen keyboard if a text input that is not read only has input focus, and hides it if not. */
 	private fun keyboardFollowsFocus() {
-		val input = findFocus() as? TextInputView
+		val input = (findFocus() as? TextInputView)?.takeIf { it.onCheckIsTextEditor() }
 		if (input != null) {
 			input.showKeyboard()
 		} else {
@@ -999,6 +999,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun imeAction(value: Int) {
 			(view as? TextInputView)?.imeAction(value)
+		}
+
+		override fun cursorColor(rgba: Int?) {
+			(view as? TextInputView)?.cursorColor(rgba?.let { argb(it) })
+		}
+
+		override fun selectionColor(rgba: Int?) {
+			(view as? TextInputView)?.selectionColor(rgba?.let { argb(it) })
+		}
+
+		override fun readOnly(value: Boolean) {
+			(view as? TextInputView)?.readOnly(value)
+		}
+
+		override fun inputDisabled(value: Boolean) {
+			(view as? TextInputView)?.disabled(value)
 		}
 	}
 

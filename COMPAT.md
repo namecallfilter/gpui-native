@@ -181,9 +181,15 @@ features and font fallbacks.
   hear of what the user typed before the input had it, nor of a submit of a text that the app has set
   since. Setting the text that the input has leaves it alone, with its selection and what the keyboard is
   composing, and setting another moves the cursor to its end. An input is one line unless it is
-  `multi_line`, where Enter starts a line, `input_type` makes it an input of a password, and `ime_action`
-  names the keyboard's action key: `Next` and `Previous` also move focus, `Done` also hides the keyboard,
-  and the others keep it. An input is as wide as its text or its hint unless its style gives it a width,
+  `multi_line`, where Enter starts a line, but for an input of a number or a phone number. `input_type`
+  makes it an input of a password, an email address, a number, a phone number or a web address, which is
+  the type of keyboard that shows for it, and
+  `ime_action` names the keyboard's action key: `Next` and `Previous` also move focus, `Done` also hides
+  the keyboard, and the others keep it. `read_only` lets the user select and copy its text but not edit
+  it, and shows no keyboard for it. `disabled` keeps it from taking a touch or focus, and takes focus
+  from it, which hides the keyboard. `cursor_color` colors its cursor and the handles that select its
+  text, from Android 10 on, and `selection_color` the color behind the selected text, which are the
+  theme's without them. An input is as wide as its text or its hint unless its style gives it a width,
   and its lines are as high as its line height, unless that is less than its font needs, with its text
   inside its padding and border. Of its text style, its color, size, weight, style, family, line height and
   alignment are used. It draws no background of its own. It tracks its state's focus handle unless it is

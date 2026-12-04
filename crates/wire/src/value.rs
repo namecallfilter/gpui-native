@@ -379,11 +379,19 @@ wire_enum! {
 }
 
 wire_enum! {
-	/// What is typed in a text input.
+	/// What is typed in a text input, which the on-screen keyboard offers keys for.
 	pub enum InputType {
 		Text = 0,
 		/// A password, which the input hides.
 		Password = 1,
+		/// An email address.
+		Email = 2,
+		/// A whole number of digits.
+		Number = 3,
+		/// A phone number.
+		Phone = 4,
+		/// A web address.
+		Uri = 5,
 	}
 }
 

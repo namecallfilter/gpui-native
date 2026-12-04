@@ -1,0 +1,176 @@
+//! A gpui-native app with a code that the user types in an input, under lines that say what the
+//! app has of it and whether it has focus, and buttons that change the input's kind, make it read
+//! only, disable it, take its colors off, set its code and focus it.
+
+use gpui::native::{InputType, TextInputState, text_input};
+use gpui::prelude::*;
+use gpui::{
+	App, Application, ClickEvent, Div, Entity, Result, Stateful, Window, WindowHandle,
+	WindowOptions, div, rgb, rgba, white,
+};
+
+fn main() {
+	Application::new().run(|cx| {
+		open(cx).expect("the app has no window yet");
+	});
+}
+
+gpui::native::android_entry!(main);
+
+/// The kinds of input that the "Kind" button goes through, in turn.
+const KINDS: [InputType; 6] = [
+	InputType::Text,
+	InputType::Password,
+	InputType::Email,
+	InputType::Number,
+	InputType::Phone,
+	InputType::Uri,
+];
+
+/// The input's cursor color while it has the app's colors.
+pub const CURSOR: u32 = 0x23_a55a;
+
+/// The input's selection color, `0xRRGGBBAA`, while it has the app's colors.
+pub const SELECTION: u32 = 0x5865_f266;
+
+/// The app's one screen.
+pub struct Fields {
+	code: Entity<TextInputState>,
+	settings: Settings,
+}
+
+/// What the buttons change of the input.
+struct Settings {
+	/// The index in [`KINDS`] of the input's kind.
+	kind: usize,
+	read_only: bool,
+	disabled: bool,
+	colored: bool,
+}
+
+const START: Settings = Settings {
+	kind: 0,
+	read_only: false,
+	disabled: false,
+	colored: true,
+};
+
+impl Render for Fields {
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let state = self.code.read(cx);
+		let focus = if state.focus_handle().is_focused(window) {
+			"Focused"
+		} else {
+			"Not focused"
+		};
+		let settings = &self.settings;
+		let kind = KINDS[settings.kind];
+		let mut code = text_input(&self.code)
+			.hint("Code")
+			.input_type(kind)
+			.read_only(settings.read_only)
+			.disabled(settings.disabled)
+			.mt_4()
+			.p_2()
+			.bg(rgb(0x2b_2d31));
+		if settings.colored {
+			code = code
+				.cursor_color(rgb(CURSOR))
+				.selection_color(rgba(SELECTION));
+		}
+		let edits = if settings.read_only {
+			"Read only"
+		} else {
+			"Editable"
+		};
+		let touches = if settings.disabled {
+			"Disabled"
+		} else {
+			"Enabled"
+		};
+		let colors = if settings.colored {
+			"Colored"
+		} else {
+			"Themed"
+		};
+		div()
+			.flex()
+			.flex_col()
+			.size_full()
+			.p_4()
+			.bg(rgb(0x1e_1f22))
+			.text_color(white())
+			.child(format!("Code: {}", state.text()))
+			.child(format!("Kind: {kind:?}, {edits}, {touches}, {colors}"))
+			.child(focus)
+			.child(code)
+			.child(button("kind", "Kind").mt_4().on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields.settings.kind = (fields.settings.kind + 1) % KINDS.len();
+					cx.notify();
+				},
+			)))
+			.child(button("read-only", "Read only").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields.settings.read_only = !fields.settings.read_only;
+					cx.notify();
+				},
+			)))
+			.child(button("disabled", "Disabled").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields.settings.disabled = !fields.settings.disabled;
+					cx.notify();
+				},
+			)))
+			.child(button("colors", "Colors").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields.settings.colored = !fields.settings.colored;
+					cx.notify();
+				},
+			)))
+			.child(button("set-code", "Set code").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields
+						.code
+						.update(cx, |code, cx| code.replace_text("12345", cx));
+				},
+			)))
+			.child(button("start-over", "Start over").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, window, cx| {
+					fields.code.update(cx, |code, cx| code.replace_text("", cx));
+					fields.settings = START;
+					window.blur();
+					cx.notify();
+				},
+			)))
+			.child(button("focus", "Focus").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, window, cx| {
+					fields.code.read(cx).focus_handle().focus(window);
+				},
+			)))
+	}
+}
+
+fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
+	div()
+		.id(id)
+		.mt_2()
+		.p_4()
+		.bg(rgb(0x3b_3d44))
+		.active(|style| style.bg(rgb(0x47_52c4)))
+		.child(label)
+}
+
+/// Opens the app's window, with an empty code in an input of text that has the app's colors.
+///
+/// # Errors
+///
+/// Returns an error if the app already has a window.
+pub fn open(cx: &mut App) -> Result<WindowHandle<Fields>> {
+	cx.open_window(WindowOptions::default(), |_, cx| {
+		cx.new(|cx: &mut Context<Fields>| Fields {
+			code: cx.new(TextInputState::new),
+			settings: START,
+		})
+	})
+}

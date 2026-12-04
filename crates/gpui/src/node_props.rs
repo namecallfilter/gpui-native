@@ -131,6 +131,10 @@ struct InputProps {
 	multi_line: bool,
 	input_type: wire::InputType,
 	ime_action: wire::ImeAction,
+	cursor_color: Option<wire::Rgba>,
+	selection_color: Option<wire::Rgba>,
+	read_only: bool,
+	disabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -249,6 +253,10 @@ impl NodeProps {
 			multi_line: input.multi_line,
 			input_type: input.input_type,
 			ime_action: input.ime_action,
+			cursor_color: input.cursor_color.map(rgba),
+			selection_color: input.selection_color.map(rgba),
+			read_only: input.read_only,
+			disabled: input.disabled,
 		};
 		self
 	}
@@ -305,7 +313,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 86] {
+	fn props(&self) -> [Prop<'_>; 90] {
 		let Self {
 			style,
 			text,
@@ -394,6 +402,10 @@ impl NodeProps {
 			Prop::InputType(input.input_type),
 			Prop::ImeAction(input.ime_action),
 			Prop::BackHandler(*back_handler),
+			Prop::CursorColor(input.cursor_color),
+			Prop::SelectionColor(input.selection_color),
+			Prop::ReadOnly(input.read_only),
+			Prop::InputDisabled(input.disabled),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -435,6 +447,10 @@ impl Default for NodeProps {
 				multi_line: false,
 				input_type: wire::InputType::Text,
 				ime_action: wire::ImeAction::Done,
+				cursor_color: None,
+				selection_color: None,
+				read_only: false,
+				disabled: false,
 			},
 			native_view: SharedString::default(),
 			accessibility: Accessibility::default(),
