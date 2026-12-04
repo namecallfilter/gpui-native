@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.PointF
 import android.os.Trace
+import android.util.SparseArray
 import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -58,6 +59,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** Each node's x, y, width and height in pixels, at four times the node's id. */
 	private var frames = FloatArray(0)
+
+	/** The frame the app was last told of, of each node whose frame it asks for, or NaNs before the first. */
+	private val reportedFrames = SparseArray<FloatArray>()
 
 	private val props = Props()
 
@@ -435,10 +439,21 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			is ListView -> view.layoutRows(x, y, width, height)
 			else -> view.layout(x, y, x + width, y + height)
 		}
+		reportedFrames[node]?.let { reportFrame(node, it) }
 		if (view is ParentView) {
 			val content = view.content
 			for (index in 0 until content.childCount) place(content.getChildAt(index))
 		}
+	}
+
+	/** Tells the app the frame of [node] if it is not [reported], the one the app was last told of. */
+	private fun reportFrame(node: Int, reported: FloatArray) {
+		val at = 4 * node
+		if ((0..3).all { frames[at + it] == reported[it] }) return
+		frames.copyInto(reported, 0, at, at + 4)
+		val density = resources.displayMetrics.density
+		val (x, y, width, height) = reported
+		Bridge.nativeLaidOut(applied, node, x / density, y / density, width / density, height / density)
 	}
 
 	private fun available(measureSpec: Int): Float =
@@ -670,6 +685,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun valueRange(value: Wire.ValueRange?) = described { it.range = value }
 
 		override fun adjustable(value: Boolean) = described { it.adjustable = value }
+
+		override fun reportsLayout(value: Boolean) {
+			if (value) reportedFrames[node] = FloatArray(4) { Float.NaN } else reportedFrames.remove(node)
+		}
 
 		override fun liveRegion(value: Int) {
 			view.accessibilityLiveRegion = when (value) {
