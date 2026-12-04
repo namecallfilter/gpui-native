@@ -21,7 +21,7 @@ android {
 	// `examples/`.
 	flavorDimensions += "example"
 	productFlavors {
-		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "chat", "feed", "text", "images", "icons", "layout", "focus", "decoration", "accessibility", "measure")) {
+		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "chat", "feed", "text", "images", "icons", "layout", "focus", "decoration", "accessibility", "video", "measure")) {
 			create(example) {
 				applicationId = "io.github.namecallfilter.gpui.$example"
 				manifestPlaceholders["library"] = example
@@ -42,6 +42,8 @@ dependencies {
 	androidTestImplementation("androidx.test:core:1.7.0")
 	androidTestImplementation("androidx.test:runner:1.7.0")
 	androidTestImplementation("androidx.test.ext:junit:1.3.0")
+	"videoImplementation"("androidx.media3:media3-exoplayer:1.11.1")
+	"videoImplementation"("androidx.media3:media3-ui:1.11.1")
 }
 
 /** Builds a package's Rust library for each ABI with `cargo ndk`, which finds the NDK itself. */

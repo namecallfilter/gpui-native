@@ -1,6 +1,6 @@
 //! What this engine has that GPUI does not: the boundary to the host that owns the native views,
-//! images in text, what elements tell accessibility services, and the frames the host lays them
-//! out in.
+//! images in text, what elements tell accessibility services, views that the app makes itself,
+//! and the frames the host lays elements out in.
 
 mod accessibility;
 #[cfg(target_os = "android")]
@@ -13,6 +13,7 @@ mod host;
 mod host_event;
 mod inline_image;
 mod measured_element;
+mod native_view;
 mod queue;
 #[cfg(feature = "test-support")]
 mod test_app;
@@ -28,6 +29,7 @@ pub use host::Host;
 pub use host_event::HostEvent;
 pub use inline_image::{InlineImage, StyledTextExt};
 pub use measured_element::MeasuredElement;
+pub use native_view::{NativeView, native_view};
 pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, event_queue};
 #[cfg(feature = "test-support")]

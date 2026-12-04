@@ -105,6 +105,13 @@ internal object Bridge {
 	external fun nativeImageSize(node: Int, width: Float, height: Float): Boolean
 
 	/**
+	 * Tells the layout that what the view of the native view node [node] shows has changed size, so
+	 * that the next layout measures the node again.
+	 */
+	@JvmStatic
+	external fun nativeMeasureAgain(node: Int)
+
+	/**
 	 * Returns how much of each pixel the SVG [document] covers once it is scaled until it is [width]
 	 * pixels wide, one byte a pixel, row by row from the top, or null if it cannot be shown at that
 	 * width. The number of rows follows from the SVG's proportions.
@@ -115,9 +122,10 @@ internal object Bridge {
 	/**
 	 * Lays the nodes out in [width] by [height] pixels, either of which is NaN for an unbounded axis,
 	 * apart from the nodes that show the rows of a list. The x, y, width and height of each node that
-	 * is laid out are written to [frames] at four times the node's id. Text is measured with
-	 * [GpuiView.measureText], and each node that scrolls is given the size of what it shows with
-	 * [GpuiView.scrollContent].
+	 * is laid out are written to [frames] at four times the node's id. Text and native views are
+	 * measured with [GpuiView.measureNode], each node that scrolls is given the size of what it shows
+	 * with [GpuiView.scrollContent], and each native view the insets of what it holds with
+	 * [GpuiView.nativeViewInsets].
 	 */
 	@JvmStatic
 	external fun nativeLayout(width: Float, height: Float, host: GpuiView, frames: FloatArray)

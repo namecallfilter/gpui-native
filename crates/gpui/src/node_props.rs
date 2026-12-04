@@ -36,6 +36,9 @@ pub(crate) struct NodeProps {
 	/// The text of the SVG document that the host renders, which is empty on a node that is not
 	/// an SVG and on one that shows none.
 	svg: SharedString,
+	/// The name of the factory that makes the view of a native view node, which is empty on a node
+	/// of another kind.
+	native_view: SharedString,
 	accessibility: Accessibility,
 	/// Whether the host offers accessibility services to set the node's range and to move it a
 	/// step.
@@ -145,6 +148,7 @@ impl NodeProps {
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
+			native_view: self.native_view.clone(),
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
 			reports_layout: self.reports_layout,
@@ -202,6 +206,12 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a native view node whose view the factory registered as `name` makes.
+	pub(crate) fn with_native_view(mut self, name: SharedString) -> Self {
+		self.native_view = name;
+		self
+	}
+
 	pub(crate) fn clickable(&self) -> bool {
 		self.clickable
 	}
@@ -217,6 +227,7 @@ impl NodeProps {
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
+			native_view: self.native_view.clone(),
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
 			reports_layout: self.reports_layout,
@@ -240,7 +251,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 78] {
+	fn props(&self) -> [Prop<'_>; 79] {
 		let Self {
 			style,
 			text,
@@ -250,6 +261,7 @@ impl NodeProps {
 			image,
 			focusable,
 			svg,
+			native_view,
 			accessibility,
 			adjustable,
 			reports_layout,
@@ -323,6 +335,7 @@ impl NodeProps {
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
 			Prop::BottomLeftRadius(style.bottom_left_radius),
+			Prop::NativeViewName(native_view),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
 			Prop::Checked(accessibility.checked),
@@ -353,6 +366,7 @@ impl Default for NodeProps {
 			},
 			focusable: false,
 			svg: SharedString::default(),
+			native_view: SharedString::default(),
 			accessibility: Accessibility::default(),
 			adjustable: false,
 			reports_layout: false,

@@ -349,6 +349,16 @@ pub fn native_image_size<'local>(
 	})
 }
 
+/// Records that what the view of the native view node `node` shows has changed size, so that the
+/// next layout measures the node again.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_measure_again<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let node = NodeId(node.cast_unsigned());
+		main.attached().tree.measure_again(node);
+	});
+}
+
 /// Returns how much of each pixel the SVG `document` covers once it is scaled until it is `width`
 /// pixels wide, one byte a pixel, row by row from the top. The number of rows follows from the
 /// SVG's proportions. Returns null, and logs why, if the document cannot be shown at that width.
@@ -373,9 +383,10 @@ pub fn native_svg_mask<'local>(
 /// and writes the x, y, width and height of each node it lays out to `frames` at four times the
 /// node's id. The nodes that show the rows of a list are not laid out.
 ///
-/// Text is measured by `host.measureText(node, maxWidth)`, which packs the width and the height
-/// it returns as two floats in a long. Each node that scrolls is given the size of what it has
-/// to show with `host.scrollContent(node, width, height)`.
+/// Text and native views are measured as [`measure`] says. Each node that scrolls is given the
+/// size of what it has to show with `host.scrollContent(node, width, height)`, and each native view
+/// how far in from the edges of its frame its view goes with
+/// `host.nativeViewInsets(node, left, top, right, bottom)`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
@@ -390,8 +401,8 @@ pub fn native_layout<'local>(
 				height: bound(height),
 			};
 			attached.tree.compute(available, |node, constraints| {
-				measure_text(env, &host, node, constraints.width)
-					.expect("`GpuiView.measureText` does not throw")
+				measure(env, &host, node, constraints)
+					.expect("`GpuiView.measureNode` does not throw")
 			});
 			attached.report(env, &host, &frames)
 		})
@@ -413,8 +424,8 @@ pub fn native_layout_row<'local>(
 			let attached = main.attached();
 			let row = NodeId(row.cast_unsigned());
 			let height = attached.tree.compute_row(row, width, |node, constraints| {
-				measure_text(env, &host, node, constraints.width)
-					.expect("`GpuiView.measureText` does not throw")
+				measure(env, &host, node, constraints)
+					.expect("`GpuiView.measureNode` does not throw")
 			});
 			attached.report(env, &host, &frames)?;
 			Ok(height)
@@ -424,8 +435,9 @@ pub fn native_layout_row<'local>(
 }
 
 impl Attached {
-	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, and
-	/// the size of what each of those that scroll has to show to `host.scrollContent`.
+	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, the
+	/// size of what each of those that scroll has to show to `host.scrollContent`, and the insets
+	/// of each native view to `host.nativeViewInsets`.
 	fn report(
 		&mut self, env: &mut Env<'_>, host: &JObject<'_>, frames: &JFloatArray<'_>,
 	) -> Result<()> {
@@ -447,22 +459,48 @@ impl Attached {
 				JValue::Float(size.height),
 			])?;
 		}
+		for (node, insets) in self.tree.native_view_insets() {
+			env.call_method(host, jni_str!("nativeViewInsets"), jni_sig!("(IFFFF)V"), &[
+				JValue::Int(node.0.cast_signed()),
+				JValue::Float(insets.left),
+				JValue::Float(insets.top),
+				JValue::Float(insets.right),
+				JValue::Float(insets.bottom),
+			])?;
+		}
 		Ok(())
 	}
 }
 
-fn measure_text(
-	env: &mut Env<'_>, host: &JObject<'_>, node: NodeId, width: Constraint,
+/// The modes of Android's `View.MeasureSpec`.
+const EXACTLY: jint = 0x4000_0000;
+const AT_MOST: jint = 0x8000_0000_u32.cast_signed();
+const UNSPECIFIED: jint = 0;
+
+/// Measures the text or native view node `node` with
+/// `host.measureNode(node, widthMode, width, heightMode, height)`, which is given a mode of
+/// `View.MeasureSpec` and a length in pixels for each axis, and packs the width and the height it
+/// returns as two floats in a long.
+fn measure(
+	env: &mut Env<'_>, host: &JObject<'_>, node: NodeId, constraints: Size<Constraint>,
 ) -> Result<Size<f32>> {
-	let max_width = match width {
-		Constraint::AtMost(width) => width,
-		// As in GPUI, text is broken to fit a width and never to be as narrow as it can.
-		Constraint::MinContent | Constraint::MaxContent => f32::INFINITY,
+	let spec = |constraint: Constraint| match constraint {
+		Constraint::Exactly(length) => (EXACTLY, length),
+		Constraint::AtMost(length) => (AT_MOST, length),
+		// Android has no mode for as small as a view can be. A text that is measured without a
+		// width is not broken, as GPUI breaks text to fit a width and never to be as narrow as it
+		// can.
+		Constraint::MinContent | Constraint::MaxContent => (UNSPECIFIED, 0.),
 	};
+	let (width_mode, width) = spec(constraints.width);
+	let (height_mode, height) = spec(constraints.height);
 	let packed = env
-		.call_method(host, jni_str!("measureText"), jni_sig!("(IF)J"), &[
+		.call_method(host, jni_str!("measureNode"), jni_sig!("(IIFIF)J"), &[
 			JValue::Int(node.0.cast_signed()),
-			JValue::Float(max_width),
+			JValue::Int(width_mode),
+			JValue::Float(width),
+			JValue::Int(height_mode),
+			JValue::Float(height),
 		])
 		.and_then(JValueOwned::j)?
 		.cast_unsigned();

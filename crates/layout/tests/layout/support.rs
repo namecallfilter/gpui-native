@@ -47,7 +47,7 @@ pub fn text(characters: f32) -> impl FnMut(NodeId, Size<Constraint>) -> Size<f32
 	move |_, constraints| {
 		let content = characters * CHARACTER;
 		let width = match constraints.width {
-			Constraint::AtMost(width) => content.min(width),
+			Constraint::Exactly(width) | Constraint::AtMost(width) => content.min(width),
 			Constraint::MinContent => CHARACTER,
 			Constraint::MaxContent => content,
 		};

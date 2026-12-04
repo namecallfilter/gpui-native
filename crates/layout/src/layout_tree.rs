@@ -1,10 +1,13 @@
 use std::mem;
 
 use gpui_native_wire::{Batch, NodeId, NodeIds, NodeKind, Op, PropChange, PropId, Props, Rows};
-use taffy::{AvailableSpace, Dimension, Display, ExpandedDimension, Overflow, Style, TaffyTree};
+use taffy::{
+	AvailableSpace, Dimension, Display, ExpandedDimension, MaybeResolve, Overflow, SizingMode,
+	Style, TaffyTree,
+};
 
 use crate::apply_error::ApplyError;
-use crate::geometry::{Constraint, Frame, Size};
+use crate::geometry::{Constraint, Frame, Insets, Size};
 use crate::style::{self, Effect};
 
 /// The layout of one attachment's node tree, in device pixels.
@@ -101,9 +104,9 @@ impl LayoutTree {
 	///
 	/// - An op names a node that exists, and `Create` one that does not. A new id is a freed one
 	///   or the next unused one, so ids stay dense.
-	/// - `SetChildren` is given to a node that is not a text, a list or an image. Each child has no
-	///   parent and shows no row at that moment (the node's old children are let go first), is not
-	///   the root, and is not above the node.
+	/// - `SetChildren` is given to a node that is not a text, a list, an image, an SVG or a native
+	///   view. Each child has no parent and shows no row at that moment (the node's old children
+	///   are let go first), is not the root, and is not above the node.
 	/// - `SetRoot` names a node that has no parent and shows no row.
 	/// - `Delete` names a node that has no parent, shows no row and is not the root. Its children
 	///   and the nodes of its rows are let go, so a host detaches them from the view it drops.
@@ -225,12 +228,30 @@ impl LayoutTree {
 		true
 	}
 
+	/// Records that what the node `node` shows has changed size, so that the next layout measures
+	/// it again if it is measured.
+	///
+	/// The node can be gone: while a host gives a batch to its views, the view of a node that the
+	/// batch deletes can still say this.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn measure_again(&mut self, node: NodeId) {
+		if let Some(node) = self.nodes.slot(node) {
+			self.taffy
+				.mark_dirty(node.taffy)
+				.expect("a live node has a taffy node");
+		}
+	}
+
 	/// Lays the tree out in `available` pixels. An axis with `None` is unbounded, and the tree
 	/// takes the size of its content along it. The rows of a list are not laid out with it.
 	///
-	/// `measure` is called for each text node whose layout is out of date, often more than once
-	/// with different constraints. It returns the size of the node's content in pixels, without
-	/// the node's padding.
+	/// `measure` is called for each text node and native view node whose layout is out of date,
+	/// often more than once with different constraints, unless the layout has decided both its
+	/// width and its height. It returns the size of the node's content in pixels, without the
+	/// node's padding.
 	///
 	/// # Panics
 	///
@@ -347,6 +368,32 @@ impl LayoutTree {
 		})
 	}
 
+	/// How far in from each edge of its frame each native view node that was last laid out shows
+	/// its view, which is as far as its padding and its border reach, in the order of
+	/// [`frames`](Self::frames). The view is measured in what is left.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn native_view_insets(&self) -> impl Iterator<Item = (NodeId, Insets)> {
+		let laid_out = self.laid_out.iter();
+		let native_views = laid_out
+			.map(|&id| (id, self.nodes.live(id)))
+			.filter(|(_, node)| node.kind == NodeKind::NativeView);
+		native_views.map(|(id, node)| {
+			let taffy::Layout {
+				padding, border, ..
+			} = self.layout(node);
+			let insets = Insets {
+				top: padding.top + border.top,
+				right: padding.right + border.right,
+				bottom: padding.bottom + border.bottom,
+				left: padding.left + border.left,
+			};
+			(id, insets)
+		})
+	}
+
 	/// Lays out `from` and the nodes inside it in `available`, and makes them the nodes that
 	/// were last laid out.
 	fn lay_out(
@@ -356,6 +403,15 @@ impl LayoutTree {
 		let taffy_node = self.nodes.live(from).taffy;
 		self.taffy
 			.compute_layout_with_measure(taffy_node, available, |inputs, _, node, style| {
+				// The lengths that `compute_leaf_layout` takes as the node's own and passes, less
+				// the padding, as the space available.
+				let decided = match inputs.sizing_mode {
+					SizingMode::ContentSize => inputs.known_dimensions,
+					SizingMode::InherentSize => inputs.known_dimensions.or(style
+						.size
+						.maybe_resolve(inputs.parent_size, |_, _| 0.)
+						.maybe_apply_aspect_ratio(style.aspect_ratio)),
+				};
 				taffy::compute_leaf_layout(
 					inputs,
 					style,
@@ -365,10 +421,17 @@ impl LayoutTree {
 							return taffy::Size::ZERO;
 						};
 						let constraints = Size {
-							width: constraint(space.width),
-							height: constraint(space.height),
+							width: constraint(space.width, decided.width.is_some()),
+							height: constraint(space.height, decided.height.is_some()),
 						};
-						let Size { width, height } = measure(node, constraints);
+						let Size { width, height } = match constraints {
+							// taffy keeps the decided lengths whatever the node measures.
+							Size {
+								width: Constraint::Exactly(width),
+								height: Constraint::Exactly(height),
+							} => Size { width, height },
+							_ => measure(node, constraints),
+						};
 						taffy::Size { width, height }
 					},
 				)
@@ -409,7 +472,7 @@ impl LayoutTree {
 				self.taffy.new_leaf(style)
 			}
 			// The context marks the node as one the host measures.
-			NodeKind::Text => self.taffy.new_leaf_with_context(style, id),
+			NodeKind::Text | NodeKind::NativeView => self.taffy.new_leaf_with_context(style, id),
 			// A node is no smaller than its children along an axis unless it scrolls them there.
 			NodeKind::ScrollX => {
 				style.overflow.x = Overflow::Scroll;
@@ -512,7 +575,11 @@ impl LayoutTree {
 		let parent = nodes.get_mut(id)?;
 		if matches!(
 			parent.kind,
-			NodeKind::Text | NodeKind::List | NodeKind::Image | NodeKind::Svg
+			NodeKind::Text
+				| NodeKind::List
+				| NodeKind::Image
+				| NodeKind::Svg
+				| NodeKind::NativeView
 		) {
 			return Err(ApplyError::NotAContainer {
 				node: id,
@@ -702,9 +769,10 @@ fn slot_index(id: NodeId) -> usize {
 }
 
 /// `compute_leaf_layout` has already set a length taffy knows as the space available, and taken
-/// the node's padding off.
-fn constraint(space: AvailableSpace) -> Constraint {
+/// the node's padding off. The length is the node's own if the layout has `decided` it.
+fn constraint(space: AvailableSpace, decided: bool) -> Constraint {
 	match space {
+		AvailableSpace::Definite(length) if decided => Constraint::Exactly(length.max(0.)),
 		AvailableSpace::Definite(length) => Constraint::AtMost(length.max(0.)),
 		AvailableSpace::MinContent => Constraint::MinContent,
 		AvailableSpace::MaxContent => Constraint::MaxContent,
