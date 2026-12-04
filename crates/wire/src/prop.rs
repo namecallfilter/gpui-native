@@ -141,6 +141,8 @@ props! {
 	Grayscale = 33 => bool = false,
 	/// The text of the SVG document that a host renders in an SVG node. An empty one is no SVG.
 	SvgDocument = 34 => &'text str = "",
+	/// Whether the node can take input focus, which a node of the kind cannot take otherwise.
+	Focusable = 70 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

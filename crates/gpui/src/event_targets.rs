@@ -1,13 +1,15 @@
 use std::iter;
 use std::rc::Rc;
 
-use collections::IndexMap;
+use collections::{FxHashMap, IndexMap};
 use gpui_native_wire::{NodeId, PointerEvents};
 
+use crate::WeakFocusHandle;
+use crate::focus::Focusable;
 use crate::listeners::Listeners;
 
-/// The nodes of one tree that the host reports events on: those with listeners, and those that
-/// are clickable only to be shown pressed, which have none.
+/// The nodes of one tree that the host reports events on: those with listeners, those that are
+/// clickable only to be shown pressed, which have none, and those that track a focus handle.
 ///
 /// A table is the listeners of one render. The host reports an event on the views it had when
 /// the event happened, so the table of the tree those views show is kept until the host shows the
@@ -32,6 +34,8 @@ pub(crate) struct EventTarget {
 	pub(crate) listeners: Listeners,
 	/// Whether the host reports clicks on the node.
 	pub(crate) clickable: bool,
+	/// The handle the node's element tracks, which is focused while the node's view has focus.
+	pub(crate) focus: Option<WeakFocusHandle>,
 }
 
 impl EventTargets {
@@ -105,6 +109,42 @@ impl EventTargets {
 			.iter()
 			.filter(move |(id, _)| !over.contains(id))
 			.map(|(_, entry)| &entry.target.listeners)
+	}
+
+	/// The node whose element tracks `handle`, or the last inserted of them if more than one
+	/// does.
+	pub(crate) fn node_tracking(&self, handle: &WeakFocusHandle) -> Option<NodeId> {
+		let tracks = |entry: &Entry| entry.target.focus.as_ref() == Some(handle);
+		let mut targets = self.0.iter().rev();
+		targets.find(|(_, entry)| tracks(entry)).map(|(&id, _)| id)
+	}
+
+	/// The handle that the element of `node` tracks, if `node` is a target that tracks one.
+	pub(crate) fn focus_handle(&self, node: NodeId) -> Option<WeakFocusHandle> {
+		self.0.get(&node)?.target.focus.clone()
+	}
+
+	/// The targets that track a focus handle, in the order they were inserted.
+	pub(crate) fn focusables(&self) -> Vec<Focusable> {
+		let mut focusables = Vec::new();
+		// For each target, the index in `focusables` of the target or of the nearest one around
+		// it that tracks a handle. A target is inserted after those around it.
+		let mut nearest: FxHashMap<NodeId, Option<usize>> = FxHashMap::default();
+		for (&id, entry) in &self.0 {
+			let around = entry.parent.and_then(|parent| nearest[&parent]);
+			let at = match &entry.target.focus {
+				Some(handle) => {
+					focusables.push(Focusable {
+						handle: handle.clone(),
+						parent: around,
+					});
+					Some(focusables.len() - 1)
+				}
+				None => around,
+			};
+			nearest.insert(id, at);
+		}
+		focusables
 	}
 
 	fn path(&self, node: Option<NodeId>) -> impl Iterator<Item = &Listeners> {

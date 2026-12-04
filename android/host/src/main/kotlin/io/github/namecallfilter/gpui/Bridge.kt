@@ -65,6 +65,17 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeListScroll(node: Int, version: Int, first: Int, end: Int, offset: Float, atStart: Boolean)
 
+	/**
+	 * Tells the app that input focus moved to the view of [node], or to none of the host's views if it
+	 * is -1, when batch [seq] was the last applied.
+	 */
+	@JvmStatic
+	external fun nativeFocusChanged(seq: Int, node: Int)
+
+	/** Tells the app that the host's window gained input focus, or lost it if not [active]. */
+	@JvmStatic
+	external fun nativeWindowActive(active: Boolean)
+
 	/** Lets go of [row], a node that the host was given for a row of the list [node], and tells the app. */
 	@JvmStatic
 	external fun nativeRowReleased(node: Int, row: Int)

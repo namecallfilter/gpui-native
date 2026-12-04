@@ -250,6 +250,40 @@ impl TestApp {
 		});
 	}
 
+	/// Reports input focus on the view of `node`, or on none of the host's views, as the host has
+	/// them, which is as the last batch reported applied left them.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn focus_changed(&mut self, node: Option<NodeId>) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("focus moves among the views of the host that is attached");
+		self.send(HostEvent::FocusChanged {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+		});
+	}
+
+	/// Reports that the host's window gained input focus, or lost it if not `active`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn window_active(&mut self, active: bool) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the window of the host that is attached has focus or not");
+		self.send(HostEvent::WindowActive {
+			attachment: attached.id,
+			active,
+		});
+	}
+
 	/// Stops the host reporting batches applied. From here on the test reports them itself, with
 	/// [`send`](Self::send).
 	pub fn hold_acknowledgements(&mut self) {
@@ -347,7 +381,9 @@ impl TestApp {
 			| HostEvent::Scroll { .. }
 			| HostEvent::ListRange { .. }
 			| HostEvent::ListScroll { .. }
-			| HostEvent::RowReleased { .. } => {}
+			| HostEvent::RowReleased { .. }
+			| HostEvent::FocusChanged { .. }
+			| HostEvent::WindowActive { .. } => {}
 		}
 		self.engine.handle(event);
 	}

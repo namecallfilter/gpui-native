@@ -1,0 +1,148 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.app.AlertDialog
+import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class FocusTest {
+	private val keyboard = InstrumentationRegistry.getInstrumentation()
+
+	@Test
+	fun theAppsFocusLandsOnTheViewOfTheFieldThatTracksIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			// The first key leaves touch mode, which only a keyboard's focus is shown in, and gives
+			// the focus to the first field.
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, "Name")
+
+			scenario.onActivity { click(it, "Focus email") }
+			focused(scenario, "Email")
+		}
+	}
+
+	@Test
+	fun theKeyboardMovesFocusAndClicksAndTheAppHearsOfIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, "Name")
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, "Email")
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+			focused(scenario, "Notes")
+
+			// No handle tracks the button, so the app has nothing focused while it has focus.
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, "Focus email", status = "none")
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+			focused(scenario, "Email")
+		}
+	}
+
+	@Test
+	fun clearingFocusLeavesNoViewFocused() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, "Email")
+
+			// With a keyboard in use, Android gives focus to the first view that can take it when
+			// the view that has it lets go of it. The app's blur leaves no view focused.
+			scenario.onActivity { click(it, "Clear focus") }
+			focused(scenario, null, status = "none")
+			check(onActivity(scenario) { it.currentFocus } == null) { "a view has focus" }
+		}
+	}
+
+	@Test
+	fun inTouchModeAndroidRefusesTheAppsFocusAndTheAppHearsOfIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, "Name")
+			val texts = inTouchMode(scenario)
+			heard(scenario, "Last focused: Name, last blurred: Name")
+
+			tap(texts[TEXTS - 2])
+			heard(scenario, "Last focused: Email, last blurred: Email")
+			focused(scenario, null, status = "none")
+		}
+	}
+
+	@Test
+	fun theWindowIsNotActiveWhileADialogHasFocus() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val lost = timesLost(texts(scenario) { it.size == TEXTS && it[1].text.startsWith("Window: active") })
+			var dialog: AlertDialog? = null
+			scenario.onActivity { dialog = AlertDialog.Builder(it).setMessage("Dialog").show() }
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (onActivity(scenario) { it.hasWindowFocus() }) {
+				check(SystemClock.uptimeMillis() < deadline) { "the dialog did not take focus" }
+				SystemClock.sleep(16)
+			}
+			scenario.onActivity { dialog!!.dismiss() }
+			texts(scenario) { it.size == TEXTS && it[1].text == "Window: active, lost focus ${lost + 1} times" }
+		}
+	}
+
+	@Test
+	fun aNewActivityFocusesTheFieldThatHadFocus() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, "Email")
+
+			scenario.recreate()
+			focused(scenario, "Email")
+		}
+	}
+
+	/**
+	 * Touches the screen where nothing takes the touch, which puts the window in touch mode: no view
+	 * the app has can have focus then. The app keeps its focus from one test's activity to the next.
+	 */
+	private fun inTouchMode(scenario: ActivityScenario<GpuiActivity>): List<Text> {
+		val texts = texts(scenario) { it.size == TEXTS }
+		tap(texts[0])
+		focused(scenario, null, status = "none")
+		return texts
+	}
+
+	/** Waits until the screen says what the app last heard of focus moving among the fields. */
+	private fun heard(scenario: ActivityScenario<GpuiActivity>, heard: String) {
+		texts(scenario) { it.size == TEXTS && it[2].text == heard }
+	}
+
+	/**
+	 * Waits until the view of the element labelled [view] has input focus, or no field's does if it
+	 * is null, and the screen says that [status] is focused.
+	 */
+	private fun focused(scenario: ActivityScenario<GpuiActivity>, view: String?, status: String? = view) {
+		val hasFocus = { activity: GpuiActivity ->
+			val fields = FIELDS.filter { element(activity, it).isFocused }
+			if (view == null) fields.isEmpty() else element(activity, view).isFocused
+		}
+		texts(scenario, hasFocus) { it.size == TEXTS && it[0].text == "Focused: $status" }
+	}
+
+	/** How many times the window has lost focus, as [texts] say. */
+	private fun timesLost(texts: List<Text>): Int =
+		Regex("""lost focus (\d+) times""").find(texts[1].text)!!.groupValues[1].toInt()
+
+	private companion object {
+		val FIELDS = listOf("Name", "Email", "Notes")
+
+		/** The three lines of the app's status, the fields and the buttons. */
+		const val TEXTS = 8
+	}
+}

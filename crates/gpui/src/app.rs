@@ -2,7 +2,7 @@
 // `Flatten`, `EventEmitter`, `Effect` and how each one is applied, the callback aliases,
 // `App::observe`, `subscribe`, `observe_release`, `defer`, `notify`, the globals,
 // `release_dropped_entities`, `foreground_executor`, `background_executor`, `asset_source`,
-// `to_async`, `spawn`, `stop_propagation` and `propagate`, and the signature of
+// `to_async`, `spawn`, `stop_propagation`, `propagate` and `focus_handle`, and the signature of
 // `App::open_window`. The window, the dispatch of a click and the number of effects a turn runs
 // are written for this engine.
 
@@ -35,9 +35,9 @@ use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
 use crate::window::{Presentation, Rendered};
 use crate::{
-	AssetSource, BackgroundExecutor, ClickEvent, ForegroundExecutor, Global, Modifiers,
-	MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, SharedString,
-	Subscription, Task, Window, WindowHandle, WindowOptions,
+	AssetSource, BackgroundExecutor, ClickEvent, FocusHandle, ForegroundExecutor, Global,
+	Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render,
+	SharedString, Subscription, Task, Window, WindowHandle, WindowOptions,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -184,6 +184,9 @@ pub struct App {
 	svg_renderer: SvgRenderer,
 	entities: EntityMap,
 	window: WindowSlot,
+	/// Whether the host's window has input focus. It is here as well as in the window so that a
+	/// window opened later starts with it.
+	window_active: bool,
 	/// It is here and not in the window so that a `notify` reaches it while the window is with an
 	/// event listener.
 	pub(crate) render_state: RenderState,
@@ -258,6 +261,7 @@ impl App {
 			asset_source,
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
+			window_active: false,
 			render_state: RenderState::UpToDate,
 			tracked_entities: FxHashSet::default(),
 			notified: FxHashSet::default(),
@@ -298,7 +302,7 @@ impl App {
 		// The slot is `Leased` while `build_root_view` runs, so an `open_window` call inside it
 		// gets the error above.
 		self.window = WindowSlot::Leased;
-		let mut window = Window::new();
+		let mut window = Window::new(self.window_active);
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
 		window.set_root(root_view.into());
@@ -642,6 +646,13 @@ impl App {
 			.spawn(async move { f(&mut cx).await })
 	}
 
+	/// Obtain a new [`FocusHandle`], which allows you to track and manipulate the keyboard focus
+	/// for elements rendered within this window.
+	#[must_use]
+	pub fn focus_handle(&self) -> FocusHandle {
+		FocusHandle::new()
+	}
+
 	/// Event handlers propagate events by default. Call this method to stop dispatching to
 	/// event handlers higher in the tree. This is the opposite of [`Self::propagate`].
 	///
@@ -772,6 +783,19 @@ impl App {
 		}
 	}
 
+	/// Records that the host has input focus on the view of `node`, or on none of its views.
+	pub(crate) fn focus_moved_on_host(&mut self, node: Option<NodeId>) {
+		self.with_presentation(|presentation, _| presentation.focus_moved_on_host(node))
+			.expect("a host has views to focus only once the app has opened its window");
+	}
+
+	/// Records whether the host's window has input focus, and tells the window's activation
+	/// observers if that changed.
+	pub(crate) fn window_activated(&mut self, active: bool) {
+		self.window_active = active;
+		self.with_presentation(|presentation, cx| presentation.window_mut().set_active(active, cx));
+	}
+
 	/// Records where the host has the list `node`, and tells the scroll handler of the state that
 	/// the list shows.
 	pub(crate) fn list_scrolled(&mut self, node: NodeId, scrolled: ListScrolled) {
@@ -788,11 +812,18 @@ impl App {
 	}
 
 	/// Runs the effects that are pending and the ones they cause, oldest first, up to
-	/// [`EFFECTS_PER_TURN`] of them.
+	/// [`EFFECTS_PER_TURN`] of them. Once none is left, tells the focus listeners how focus moved,
+	/// and runs the effects that causes.
 	pub(crate) fn flush_effects(&mut self) {
 		for _ in 0..EFFECTS_PER_TURN {
 			self.release_dropped_entities();
 			let Some(effect) = self.pending_effects.pop_front() else {
+				let moved = self.with_presentation(|presentation, cx| {
+					presentation.window_mut().dispatch_focus_event(cx)
+				});
+				if moved == Some(true) {
+					continue;
+				}
 				return;
 			};
 			match effect {

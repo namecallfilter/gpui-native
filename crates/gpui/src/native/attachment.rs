@@ -11,6 +11,8 @@ pub(crate) struct Attachment {
 	next_seq: BatchSeq,
 	/// The batch the host has been sent and has not yet reported applied.
 	outstanding: Option<Outstanding>,
+	/// The last batch sent that moves input focus, or 0 if none has.
+	moved_focus: BatchSeq,
 }
 
 #[derive(Debug)]
@@ -36,6 +38,7 @@ impl Attachment {
 			id,
 			next_seq: FIRST,
 			outstanding: None,
+			moved_focus: BatchSeq(0),
 		}
 	}
 
@@ -61,16 +64,25 @@ impl Attachment {
 		Some((header, base))
 	}
 
-	/// Records that the batch [`next_batch`](Self::next_batch) described was submitted, and that
+	/// Records that the batch [`next_batch`](Self::next_batch) described was submitted, that
 	/// until the host applies it an event is on one of `shown`, or on one of the window's event
-	/// targets if that is `None`.
-	pub(crate) fn sent(&mut self, shown: Option<EventTargets>) {
+	/// targets if that is `None`, and whether it `moves_focus`.
+	pub(crate) fn sent(&mut self, shown: Option<EventTargets>, moves_focus: bool) {
 		self.outstanding = Some(Outstanding {
 			seq: self.next_seq,
 			shown,
 		});
+		if moves_focus {
+			self.moved_focus = self.next_seq;
+		}
 		let following = self.next_seq.0.checked_add(1);
 		self.next_seq = BatchSeq(following.expect("a host is sent fewer than 2^32 batches"));
+	}
+
+	/// Whether the host was sent a batch after `seq` that moves input focus. Where the host says
+	/// focus is when `seq` was the last batch it applied is then older than where the app moved it.
+	pub(crate) fn moved_focus_after(&self, seq: BatchSeq) -> bool {
+		self.moved_focus > seq
 	}
 
 	/// Records that the host applied batch `seq`.

@@ -5,9 +5,10 @@ use gpui_native_wire::{BatchWriter, Header, NodeId};
 
 use crate::app::RenderState;
 use crate::event_targets::EventTargets;
+use crate::focus::WindowFocus;
 use crate::native::Base;
 use crate::tree::{ListScrolled, Tree};
-use crate::{AnyView, App};
+use crate::{AnyView, App, FocusHandle};
 
 /// The variables that can be configured when creating a new window.
 ///
@@ -21,15 +22,85 @@ pub struct WindowOptions {}
 #[derive(Debug)]
 pub struct Window {
 	root: Option<AnyView>,
+	focus: WindowFocus,
 }
 
 impl Window {
-	pub(crate) fn new() -> Self {
-		Self { root: None }
+	/// A window that has input focus if `active`.
+	pub(crate) fn new(active: bool) -> Self {
+		Self {
+			root: None,
+			focus: WindowFocus::new(active),
+		}
 	}
 
 	pub(crate) fn set_root(&mut self, root: AnyView) {
 		self.root = Some(root);
+	}
+
+	/// Obtain the currently focused [`FocusHandle`]. If no elements are focused, returns `None`.
+	///
+	/// A handle that is released is not focused. A view that asks this while it renders is
+	/// rendered again when focus moves.
+	#[must_use]
+	pub fn focused(&self, _cx: &App) -> Option<FocusHandle> {
+		self.focus.focused()?.upgrade()
+	}
+
+	/// Move focus to the element associated with the given [`FocusHandle`].
+	///
+	/// The handle is focused at once, and the host is asked to focus the element's view at the end
+	/// of the turn. If no element tracks the handle then, nothing is focused instead. Android can
+	/// refuse to focus the view, and moves focus as the user acts, and the window then follows
+	/// what the host says has focus.
+	///
+	/// In touch mode Android focuses only a view that a touch can focus, which no element is yet.
+	/// With a keyboard in use it focuses any element that tracks a handle or is clickable.
+	///
+	/// When the element that has focus is removed, nothing has focus. When it is shown by a new
+	/// view, such as after the Activity is created again, that view is focused.
+	pub fn focus(&mut self, handle: &FocusHandle) {
+		self.focus.focus(handle);
+	}
+
+	/// Remove focus from all elements within this context's window.
+	///
+	/// The host takes focus from the view that has it at the end of the turn, whether or not
+	/// that view's element tracks a handle.
+	pub fn blur(&mut self) {
+		self.focus.blur();
+	}
+
+	/// Returns whether this window is focused by the operating system (receiving key events).
+	///
+	/// A view that asks this while it renders is rendered again when it changes.
+	#[must_use]
+	pub fn is_window_active(&self) -> bool {
+		self.focus.is_active()
+	}
+
+	pub(crate) fn focus_state(&self) -> &WindowFocus {
+		&self.focus
+	}
+
+	/// Records whether the host's window has input focus, and tells the activation observers if
+	/// that changed.
+	pub(crate) fn set_active(&mut self, active: bool, cx: &mut App) {
+		if self.focus.set_active(active) {
+			let observers = self.focus.activation_observers().clone();
+			observers.retain((), |observer| observer(self, cx));
+		}
+	}
+
+	/// Tells the focus listeners how focus moved since they were last told, and returns whether
+	/// it had moved.
+	pub(crate) fn dispatch_focus_event(&mut self, cx: &mut App) -> bool {
+		let Some(event) = self.focus.take_event() else {
+			return false;
+		};
+		let listeners = self.focus.listeners().clone();
+		listeners.retain((), |listener| listener(&event, self, cx));
+		true
 	}
 }
 
@@ -50,6 +121,9 @@ pub(crate) struct Rendered {
 	/// The event targets of what the host shows until it applies `batch`, or `None` if they are
 	/// the window's: the batch changes no node.
 	pub(crate) shown: Option<EventTargets>,
+	/// Whether `batch` moves input focus, so that where the host has it until it applies the
+	/// batch is not where the app has it.
+	pub(crate) moves_focus: bool,
 }
 
 impl Presentation {
@@ -58,6 +132,10 @@ impl Presentation {
 			window,
 			tree: Tree::new(),
 		}
+	}
+
+	pub(crate) fn window_mut(&mut self) -> &mut Window {
+		&mut self.window
 	}
 
 	/// The window, and the event targets of it as it was last rendered.
@@ -70,6 +148,17 @@ impl Presentation {
 		&mut self.tree
 	}
 
+	/// Records that the host has input focus on the view of `node`, or on none of its views,
+	/// unless the app has moved focus since and has yet to tell the host.
+	///
+	/// The handle that has focus is the one the element of `node` tracks as the window was last
+	/// rendered, even if the host has yet to apply that render: once it does, the view of `node`
+	/// shows that element, or is gone and has no focus.
+	pub(crate) fn focus_moved_on_host(&mut self, node: Option<NodeId>) {
+		let handle = node.and_then(|node| self.tree.event_targets().focus_handle(node));
+		self.window.focus.moved_on_host(handle);
+	}
+
 	/// Records in the tree where the host has the list `node`, and tells the scroll handler of
 	/// the state that the list shows.
 	pub(crate) fn list_scrolled(&mut self, cx: &mut App, node: NodeId, scrolled: ListScrolled) {
@@ -79,13 +168,22 @@ impl Presentation {
 		}
 	}
 
-	/// Renders the views that are out of date if the window was invalidated, and returns the batch
-	/// that takes a host from `base` to what was rendered and scrolls what a handle was asked to.
-	/// Returns `None` if the host already shows all of it.
+	/// Renders the views that are out of date if the window was invalidated or focus changed, and
+	/// returns the batch that takes a host from `base` to what was rendered, scrolls what a
+	/// handle was asked to, and moves focus. Returns `None` if the host already shows all of it.
+	///
+	/// The batch focuses the view of the element that tracks the focused handle when the app
+	/// moved focus, when that element has a view the host has not focused, and when the host has
+	/// no views yet. When the app moved focus to a handle that no element tracks, or blurred the
+	/// window, the batch takes focus from every view.
 	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
 		let Self { window, tree } = self;
 		for view in tree.views_of_spliced_lists() {
 			cx.notified.insert(view);
+			cx.render_state = RenderState::Invalidated;
+		}
+		let focus_changed = window.focus.take_changed();
+		if focus_changed {
 			cx.render_state = RenderState::Invalidated;
 		}
 		if base == Base::LastBatch
@@ -94,6 +192,11 @@ impl Presentation {
 		{
 			return None;
 		}
+		let tracking = |window: &Window, tree: &Tree| {
+			let handle = window.focus.target()?;
+			tree.event_targets().node_tracking(handle)
+		};
+		let tracked_before = tracking(window, tree);
 		let mut writer = BatchWriter::new(Vec::new(), header);
 		let mut shown = None;
 		if cx.render_state == RenderState::Invalidated {
@@ -103,7 +206,8 @@ impl Presentation {
 				.root
 				.clone()
 				.expect("`open_window` sets the root view before the window can be drawn");
-			shown = Some(tree.update(root, window, cx, &mut writer));
+			shown = Some(tree.update(root, window, cx, &mut writer, focus_changed));
+			window.focus.rendered(tree.event_targets().focusables());
 			cx.notified.clear();
 			cx.render_state = RenderState::UpToDate;
 		}
@@ -116,9 +220,23 @@ impl Presentation {
 			shown = Some(EventTargets::default());
 		}
 		tree.take_scroll_requests(&mut writer);
+		let requested = window.focus.take_request();
+		let tracked = tracking(window, tree);
+		let moves_focus = match tracked {
+			Some(node) if requested || base == Base::Nothing || tracked != tracked_before => {
+				writer.focus(node);
+				true
+			}
+			None if requested => {
+				writer.blur(tree.root().expect("a window that was rendered has a root"));
+				true
+			}
+			_ => false,
+		};
 		(!writer.is_empty()).then(|| Rendered {
 			batch: writer.finish(),
 			shown,
+			moves_focus,
 		})
 	}
 }

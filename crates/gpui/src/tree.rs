@@ -13,8 +13,8 @@ use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::node_props::NodeProps;
 use crate::{
-	AnyElement, AnyView, App, ElementId, EntityId, Interactivity, ListScrollEvent, ListState,
-	Pixels, Point, ScrollHandle, Style, TextStyle, Window,
+	AnyElement, AnyView, App, ElementId, EntityId, FocusHandle, Interactivity, ListScrollEvent,
+	ListState, Pixels, Point, ScrollHandle, Style, TextStyle, Window,
 };
 
 /// The node tree as the host has it after the last batch.
@@ -71,6 +71,9 @@ struct RenderedView {
 	/// The entities that rendering the view read or updated, its own among them. The view is
 	/// rendered again when one of them notifies.
 	accessed_entities: FxHashSet<EntityId>,
+	/// Whether rendering the view asked about focus or the window's activation. The view is
+	/// rendered again when either changes.
+	reads_focus: bool,
 }
 
 /// What the tree keeps of a node that scrolls.
@@ -97,6 +100,8 @@ struct Commit<'update> {
 	/// reached.
 	window: &'update mut Window,
 	cx: &'update mut App,
+	/// Whether focus or the window's activation changed since the last update.
+	focus_changed: bool,
 }
 
 /// What an element takes from the elements around it.
@@ -166,8 +171,9 @@ impl Tree {
 	/// host's tree.
 	///
 	/// A view that the tree already shows in its place is rendered only if an entity that its
-	/// last render read or updated has notified since, or the text style it inherits is no longer
-	/// the one it was rendered with. Otherwise the nodes that show it are kept as they are, and
+	/// last render read or updated has notified since, its last render asked about focus or the
+	/// window's activation and `focus_changed` says that changed, or the text style it inherits
+	/// is no longer the one it was rendered with. Otherwise the nodes that show it are kept as they are, and
 	/// so is each view inside it that is not to be rendered for one of those reasons.
 	///
 	/// A view reuses the node its parent had for that view, and an element with an id the node
@@ -179,6 +185,7 @@ impl Tree {
 	/// ops.
 	pub(crate) fn update(
 		&mut self, root: AnyView, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
+		focus_changed: bool,
 	) -> EventTargets {
 		let mut event_targets = EventTargets::default();
 		let mut commit = Commit {
@@ -190,6 +197,7 @@ impl Tree {
 			event_targets: &mut event_targets,
 			window,
 			cx,
+			focus_changed,
 		};
 		let root = Content::Element(Lowered::View(root), &self.text_style);
 		let new_root = commit.place(self.root, root, None);
@@ -203,6 +211,10 @@ impl Tree {
 
 	pub(crate) fn event_targets(&self) -> &EventTargets {
 		&self.event_targets
+	}
+
+	pub(crate) fn root(&self) -> Option<NodeId> {
+		self.root
 	}
 
 	/// Records that the host has `node` scrolled by `scrolled`: its children are that far left
@@ -391,7 +403,7 @@ impl Commit<'_> {
 	) -> NodeId {
 		if let (Some(id), Content::Kept) = (existing, &content) {
 			let mut views = self.nodes.get(id).views.iter();
-			if views.all(|view| self.cx.notified.is_disjoint(&view.accessed_entities)) {
+			if views.all(|view| self.is_up_to_date(view)) {
 				self.keep(id, event_target);
 				return id;
 			}
@@ -449,7 +461,7 @@ impl Commit<'_> {
 			}
 		};
 		let (view, text_style) = match view {
-			Ok(up_to_date) if self.cx.notified.is_disjoint(&up_to_date.accessed_entities) => {
+			Ok(up_to_date) if self.is_up_to_date(&up_to_date) => {
 				let id = self.place_inside(existing, shown, Content::Kept, event_target, views);
 				views.push(up_to_date);
 				return id;
@@ -461,16 +473,25 @@ impl Commit<'_> {
 		// The record is of the view's render and of the components in what it rendered, which
 		// are rendered as they are placed. A view in there keeps a record of its own.
 		self.cx.record_accessed_entities();
+		let reads_around = self.window.focus_state().start_reads();
 		let element = view.render(self.window, self.cx);
 		let content = Content::Element(self.lower(element), &text_style);
 		let id = self.place_inside(existing, shown, content, event_target, views);
+		let reads_focus = self.window.focus_state().end_reads(reads_around);
 		let accessed_entities = self.cx.take_accessed_entities();
 		views.push(RenderedView {
 			view,
 			text_style,
 			accessed_entities,
+			reads_focus,
 		});
 		id
+	}
+
+	/// Whether `view` would render what it rendered last.
+	fn is_up_to_date(&self, view: &RenderedView) -> bool {
+		self.cx.notified.is_disjoint(&view.accessed_entities)
+			&& !(self.focus_changed && view.reads_focus)
 	}
 
 	/// Keeps the node and what is in it as they are, apart from the views in it that are to be
@@ -593,6 +614,7 @@ impl Commit<'_> {
 			active_style,
 			listeners,
 			tracked_scroll_handle,
+			tracked_focus_handle,
 		} = interactivity;
 		let mut inherited = inherited;
 		let mut refined_text_style;
@@ -610,16 +632,17 @@ impl Commit<'_> {
 			!listeners.click.is_empty(),
 			pointer_events,
 		);
-		let props = of_kind(props);
+		let props = of_kind(props).with_focusable(tracked_focus_handle.is_some());
 		let clickable = props.clickable();
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
 			scroll.track(tracked_scroll_handle);
 		}
-		if clickable || pointer_events != PointerEvents::None {
+		if clickable || pointer_events != PointerEvents::None || tracked_focus_handle.is_some() {
 			let target = EventTarget {
 				listeners,
 				clickable,
+				focus: tracked_focus_handle.as_ref().map(FocusHandle::downgrade),
 			};
 			self.event_targets
 				.insert(id, target, inherited.event_target);

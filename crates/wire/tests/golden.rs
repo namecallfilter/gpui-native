@@ -14,7 +14,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	14, 0, 0, 0,
+	15, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -72,7 +72,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 14, "these bytes are version 14");
+	assert_eq!(WIRE_VERSION, 15, "these bytes are version 15");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -308,6 +308,15 @@ fn a_batch_can_hold_only_a_command() {
 	let bytes = writer.finish();
 	assert_eq!(bytes[HEADER_BYTES.len()..], [6, 9, 0, 0, 0]);
 	assert_eq!(debug_ops(&bytes), ["Focus { node: NodeId(9) }"]);
+}
+
+#[test]
+fn blur_is_its_code_and_the_node() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.blur(NodeId(9));
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [11, 9, 0, 0, 0]);
+	assert_eq!(debug_ops(&bytes), ["Blur { node: NodeId(9) }"]);
 }
 
 #[test]

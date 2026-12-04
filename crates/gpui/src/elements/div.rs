@@ -9,9 +9,9 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
 use crate::{
-	AnyElement, App, ClickEvent, Element, ElementId, IntoElement, MouseButton, MouseDownEvent,
-	MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point, StyleRefinement, Styled,
-	Window, point, px,
+	AnyElement, App, ClickEvent, Element, ElementId, FocusHandle, IntoElement, MouseButton,
+	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point,
+	StyleRefinement, Styled, Window, point, px,
 };
 
 /// Construct a new [`Div`] element.
@@ -33,8 +33,8 @@ pub struct Div {
 }
 
 /// The interactivity state of an element: what identifies it between renders, its style, the
-/// style it has while it is pressed, its event listeners, and the handle that tracks how far it
-/// is scrolled.
+/// style it has while it is pressed, its event listeners, the handle that tracks how far it is
+/// scrolled, and the handle that tracks whether it has focus.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -42,6 +42,7 @@ pub struct Interactivity {
 	pub(crate) active_style: Option<Box<StyleRefinement>>,
 	pub(crate) listeners: Listeners,
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
+	pub(crate) tracked_focus_handle: Option<FocusHandle>,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't
@@ -63,6 +64,17 @@ pub trait InteractiveElement: Sized {
 	fn id(mut self, id: impl Into<ElementId>) -> Stateful<Self> {
 		self.interactivity().element_id = Some(id.into());
 		Stateful { element: self }
+	}
+
+	/// Track the focus state of the given focus handle on this element.
+	///
+	/// The element's view can take input focus: [`Window::focus`] moves focus to it, and with a
+	/// keyboard in use Tab and the arrow keys reach it. The handle is focused while the view has
+	/// focus.
+	#[must_use]
+	fn track_focus(mut self, focus_handle: &FocusHandle) -> Self {
+		self.interactivity().tracked_focus_handle = Some(focus_handle.clone());
+		self
 	}
 
 	/// Bind the given callback to the mouse down event for the given mouse button.

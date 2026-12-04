@@ -109,7 +109,7 @@ internal fun color(activity: GpuiActivity, label: String): Int {
 }
 
 /** The view of the element whose only child is the text [label]. */
-private fun element(activity: GpuiActivity, label: String): View {
+internal fun element(activity: GpuiActivity, label: String): View {
 	val text = checkNotNull(find(activity.findViewById(android.R.id.content), label)) { "nothing shows $label" }
 	return text.parent as View
 }

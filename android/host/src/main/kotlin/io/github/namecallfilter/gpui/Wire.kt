@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 14
+	const val VERSION = 15
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -19,6 +19,7 @@ internal object Wire {
 		const val LIST_SPLICE = 8
 		const val LIST_ROWS = 9
 		const val LIST_SCROLL_TO = 10
+		const val BLUR = 11
 	}
 
 	object NodeKind {
@@ -66,6 +67,7 @@ internal object Wire {
 		const val OBJECT_FIT = 32
 		const val GRAYSCALE = 33
 		const val SVG_DOCUMENT = 34
+		const val FOCUSABLE = 70
 	}
 
 	object LengthTag {
@@ -215,6 +217,7 @@ internal object Wire {
 		abstract fun objectFit(value: Int)
 		abstract fun grayscale(value: Boolean)
 		abstract fun svgDocument(value: String)
+		abstract fun focusable(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -253,6 +256,7 @@ internal object Wire {
 				PropId.OBJECT_FIT -> objectFit(buffer.get().toInt())
 				PropId.GRAYSCALE -> grayscale(buffer.get().toInt() != 0)
 				PropId.SVG_DOCUMENT -> svgDocument(readString(buffer))
+				PropId.FOCUSABLE -> focusable(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -294,6 +298,7 @@ internal object Wire {
 				PropId.OBJECT_FIT -> objectFit(1)
 				PropId.GRAYSCALE -> grayscale(false)
 				PropId.SVG_DOCUMENT -> svgDocument("")
+				PropId.FOCUSABLE -> focusable(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -334,6 +339,7 @@ internal object Wire {
 			objectFit(1)
 			grayscale(false)
 			svgDocument("")
+			focusable(false)
 		}
 	}
 
