@@ -1,7 +1,10 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.view.Choreographer
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -112,17 +115,57 @@ class ListTest {
 		}
 	}
 
+	@Test
+	fun aListThatIsScrolledBeforeItsRowsComeStaysWhereItIsScrolledTo() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			scenario.onActivity { list(it).scrollBy(0, 20_050) }
+			shown(scenario) { it.rows.first().text != "Row 0" }
+
+			var blank: Boolean? = null
+			scenario.onActivity { old ->
+				whenNewListIsLaidOut(old) { activity ->
+					blank = slots(activity).all { it.childCount == 0 }
+					list(activity).scrollBy(0, -3_000_000)
+				}
+			}
+			scenario.recreate()
+
+			shown(scenario) { it.rows.first().text == "Row 0" }
+			assertEquals("the list was scrolled before its rows came", true, blank)
+			scenario.recreate()
+			shown(scenario) { it.rows.first().text == "Row 0" }
+		}
+	}
+
+	/**
+	 * Runs [act] on the activity that takes the place of [old], at the start of the frame after the
+	 * one that first lays its list out. The list asks for the rows it shows as it is laid out, and the
+	 * host applies the batch that has them in a callback of a frame that it posts after this one's.
+	 */
+	private fun whenNewListIsLaidOut(old: GpuiActivity, act: (GpuiActivity) -> Unit) {
+		Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {
+			override fun doFrame(frameTimeNanos: Long) {
+				val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).singleOrNull()
+				if (activity is GpuiActivity && activity !== old && given(activity) && list(activity).childCount > 0) {
+					act(activity)
+				} else {
+					Choreographer.getInstance().postFrameCallback(this)
+				}
+			}
+		})
+	}
+
 	/** The rows among the texts of the screen, which come after what was clicked and the button's label. */
 	private val List<Text>.rows: List<Text> get() = drop(2)
 
 	/**
 	 * The texts in sight with the list long and at its first row. The app keeps its state from one
 	 * activity to the next, so the list is as long as the test before left it, and where that test
-	 * scrolled it to. The list is scrolled to its top once it shows the rows it was left at: until
-	 * then the host puts it back where the app says it is.
+	 * scrolled it to.
 	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		val start = shown(scenario) { true }
+		val start = texts(scenario) { it.size >= 2 }
 		if (start[1].text != "Show 5 rows") tap(start[1])
 		scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
 		return shown(scenario) { it[1].text == "Show 5 rows" && it.rows.first().text == "Row 0" }

@@ -28,8 +28,9 @@ pub(super) struct List {
 	spliced: Vec<Splice>,
 	unspliced: u32,
 	/// Whether the list was asked to scroll and no host has said where that left it. A host
-	/// says nothing of where a list is until it has scrolled it as asked, so one whose list is
-	/// as of another version then says where the list was before it was asked.
+	/// says nothing of where a list is until it has scrolled it as asked or the list is scrolled
+	/// otherwise, so one whose list is as of another version then says where the list was before
+	/// it was asked.
 	asked: bool,
 	/// How many rows the list has.
 	count: u32,
@@ -76,7 +77,7 @@ impl List {
 	/// Of a list that the last batch splices, a host that has yet to apply that batch is taken
 	/// to be where those splices [leave](ScrollTop::after) it, with as many rows in sight. Where
 	/// a host has a list that it has yet to scroll as it was asked is not recorded: it says
-	/// where the list is once it has.
+	/// where the list is once it has, or once the list is scrolled otherwise.
 	///
 	/// # Panics
 	///

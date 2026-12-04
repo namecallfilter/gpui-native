@@ -51,8 +51,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/**
 	 * Where the last `ListScrollTo` op asked for, until the list is laid out there with the node of
-	 * that row: a blank is not as high as the row, so the list is not where it was asked to be until
-	 * the node has come. The app asks again in the batch of a splice that comes before then.
+	 * that row or is scrolled: a blank is not as high as the row, so the list is not where it was
+	 * asked to be until the node has come. The app asks again in the batch of a splice that comes
+	 * before then.
 	 */
 	private var asked: Asked? = null
 
@@ -156,7 +157,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	/**
 	 * Runs a `ListScrollTo` op, which gives the list [version]: the list is laid out from here on
 	 * with the top of [row] [offset] dp above its own, or as near that as its rows go, and at its end
-	 * if [row] is the number of its rows, until it has been with the node of that row.
+	 * if [row] is the number of its rows, until it has been with the node of that row or is scrolled.
 	 */
 	fun scrollTo(version: Int, row: Int, offset: Float) {
 		this.version = version
@@ -165,13 +166,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	/**
-	 * Says where the list is laid out next: where it was asked to be or, if it has been there, where
-	 * it is. A list at its start stays there, so a row that comes before its first, or after its last
-	 * if it is aligned to its bottom, comes in sight. Any other list keeps where it is the first row
-	 * in sight that shows its node, or the first in sight if none does: a blank that gets its node,
-	 * and the height of it, then moves no row that was shown. `LinearLayoutManager` on its own keeps
-	 * the first row in sight where it is, or the last if it lays its rows out from the end, blank or
-	 * not.
+	 * Says where the list is laid out next: where it was asked to be or, if it has been there or has
+	 * been scrolled since, where it is. A list at its start stays there, so a row that comes before
+	 * its first, or after its last if it is aligned to its bottom, comes in sight. Any other list
+	 * keeps where it is the first row in sight that shows its node, or the first in sight if none
+	 * does: a blank that gets its node, and the height of it, then moves no row that was shown.
+	 * `LinearLayoutManager` on its own keeps the first row in sight where it is, or the last if it
+	 * lays its rows out from the end, blank or not.
 	 */
 	private fun place() {
 		asked?.let {
@@ -250,7 +251,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		rowsMoved()
 	}
 
-	override fun onScrolled(dx: Int, dy: Int) = rowsMoved()
+	override fun onScrolled(dx: Int, dy: Int) {
+		// A layout that changes the rows in sight calls this too, with no distance.
+		if (dy != 0) asked = null
+		rowsMoved()
+	}
 
 	private fun rowsMoved() {
 		val top = rowLayout.findFirstVisibleItemPosition()
@@ -289,7 +294,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * into the first of them and whether it is at its start, if any of that is other than it was
 	 * last told or the list has been spliced or asked to scroll since: the app only reckons where
 	 * a splice leaves the list, and takes the list to be where it asked for. A list that is yet to be
-	 * there tells nothing.
+	 * there, and has not been scrolled since it was asked, tells nothing.
 	 */
 	private fun tellOfScroll(first: Int, end: Int) {
 		val edge = rowLayout.findViewByPosition(if (rowLayout.stackFromEnd) count - 1 else 0)

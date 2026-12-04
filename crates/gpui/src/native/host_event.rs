@@ -78,10 +78,11 @@ pub enum HostEvent {
 	/// at its start.
 	///
 	/// A host reports it when any of that changes, but not of a list that it has yet to scroll
-	/// to where a `ListScrollTo` op said. The app takes a report of a list as it was before
-	/// splices the host has yet to run for where those splices leave the list, and drops one of
-	/// a list as it was before a `ListScrollTo` op the host has yet to run. The app is not told
-	/// of a report that another for the same list follows before it has handled the first.
+	/// to where a `ListScrollTo` op said and that has not been scrolled since. The app takes a
+	/// report of a list as it was before splices the host has yet to run for where those splices
+	/// leave the list, and drops one of a list as it was before a `ListScrollTo` op the host has
+	/// yet to run. The app is not told of a report that another for the same list follows before
+	/// it has handled the first.
 	ListScroll {
 		attachment: AttachmentId,
 		node: NodeId,
