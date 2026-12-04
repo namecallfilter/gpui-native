@@ -22,7 +22,7 @@ pub(crate) struct Tree {
 	default_props: NodeProps,
 	/// The text style the root inherits.
 	text_style: TextStyle,
-	/// The nodes that have click listeners, and the listeners the last update gave them.
+	/// The nodes that the host reports clicks on, and the listeners the last update gave them.
 	click_targets: ClickTargets,
 }
 
@@ -58,7 +58,7 @@ struct Commit<'update> {
 #[derive(Clone, Copy)]
 struct Inherited<'update> {
 	text_style: &'update TextStyle,
-	/// The nearest node around the element that has click listeners.
+	/// The nearest node around the element that the host reports clicks on.
 	click_target: Option<NodeId>,
 }
 
@@ -177,6 +177,7 @@ impl Commit<'_> {
 			} => {
 				let Interactivity {
 					element_id,
+					active_style,
 					click_listeners,
 				} = interactivity;
 				let mut inherited = inherited;
@@ -187,8 +188,13 @@ impl Commit<'_> {
 					inherited.text_style = &refined_text_style;
 				}
 				let style = Style::default().refined(*style);
-				let clickable = !click_listeners.is_empty();
-				let props = self.default_props.with_container(&style, clickable);
+				let pressed_style = active_style.map(|active| style.clone().refined(*active));
+				let props = self.default_props.with_container(
+					&style,
+					pressed_style.as_ref(),
+					!click_listeners.is_empty(),
+				);
+				let clickable = props.clickable();
 				let id = self.node(existing, NodeKind::Container, element_id, props);
 				if clickable {
 					self.click_targets
@@ -297,7 +303,7 @@ impl Commit<'_> {
 impl Renumber<'_> {
 	/// Moves the subtree at `id` out of the tree as it was numbered, giving each node the next
 	/// id, and writes the ops that create it under its new ids. `click_target` is the new id of
-	/// the nearest node around it that has click listeners. Returns the new id of `id`.
+	/// the nearest node around it that is a click target. Returns the new id of `id`.
 	fn subtree(&mut self, id: NodeId, mut click_target: Option<NodeId>) -> NodeId {
 		let mut node = self.numbered_before[slot_index(id)]
 			.take()

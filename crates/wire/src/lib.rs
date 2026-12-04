@@ -17,6 +17,7 @@
 //! SetChildren = count:u32 child:u32*
 //! string      = len:u32 utf8:u8*
 //! bool        = 0:u8 | 1:u8
+//! option      = 0:u8 | 1:u8 value
 //! ```
 //!
 //! `Delete`, `SetRoot` and `Focus` have no body. Each prop has one value type, so a value carries

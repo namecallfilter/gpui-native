@@ -30,11 +30,12 @@ pub struct Div {
 	children: Vec<AnyElement>,
 }
 
-/// The interactivity state of an element: what identifies it between renders, and its event
-/// listeners.
+/// The interactivity state of an element: what identifies it between renders, its event
+/// listeners, and the style it has while it is pressed.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
+	pub(crate) active_style: Option<Box<StyleRefinement>>,
 	pub(crate) click_listeners: Vec<ClickListener>,
 }
 
@@ -69,6 +70,20 @@ pub trait InteractiveElement: Sized {
 /// A trait for elements that want to use the standard GPUI interactivity features
 /// that require state.
 pub trait StatefulInteractiveElement: InteractiveElement {
+	/// Set the given styles to be applied when this element is active.
+	///
+	/// The element is active while Android has its view pressed: from when a finger goes down
+	/// on it, a little later inside something that scrolls, until the finger lifts or leaves. A
+	/// finger on an element inside this one that is itself clickable or has an active style
+	/// presses that element and not this one.
+	///
+	/// Of the given styles only the background is shown.
+	#[must_use]
+	fn active(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
+		self.interactivity().active_style = Some(Box::new(f(StyleRefinement::default())));
+		self
+	}
+
 	/// Bind the given callback to click events of this element.
 	///
 	/// A click on an element inside this one runs that element's listeners first and then

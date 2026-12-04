@@ -5,7 +5,7 @@ use std::mem;
 
 use gpui::native::{AttachmentId, BatchSeq, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div};
+use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div, rgb};
 use gpui_native_wire::Batch;
 
 /// Renders whatever `build` returns and keeps what its listeners log.
@@ -198,7 +198,7 @@ fn a_view_that_an_outstanding_batch_deletes_can_still_be_clicked() {
 }
 
 #[test]
-#[should_panic(expected = "a node that had no click listener")]
+#[should_panic(expected = "a node that was not clickable")]
 fn a_click_on_a_view_that_an_applied_batch_made_unclickable_is_a_host_bug() {
 	let mut app = TestApp::new();
 	let clicks = open(&mut app, remove_alice);
@@ -445,4 +445,69 @@ fn a_listener_of_a_released_entity_does_nothing() {
 	app.update(|cx| holder.update(cx, |holder, _| holder.model = None));
 
 	app.click(NodeId(1));
+}
+
+/// A card that is node 1.
+fn card(_cx: &mut Context<Clicks>) -> AnyElement {
+	div()
+		.child(div().id("card").bg(rgb(0x58_65f2)))
+		.into_any_element()
+}
+
+fn card_with_an_active_background(_cx: &mut Context<Clicks>) -> AnyElement {
+	let card = div().id("card").bg(rgb(0x58_65f2));
+	div()
+		.child(card.active(|style| style.bg(rgb(0x47_52c4))))
+		.into_any_element()
+}
+
+#[test]
+fn an_active_background_is_sent_before_any_press_and_makes_the_element_clickable() {
+	let mut app = TestApp::new();
+	let clicks = open(&mut app, card);
+
+	show(&mut app, &clicks, card_with_an_active_background);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), \
+		 Set(PressedBackground(Some(Rgba(0x4752c4ff))))] }"
+	]]);
+
+	show(&mut app, &clicks, card);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(Clickable), Reset(PressedBackground)] }"
+	]]);
+}
+
+#[test]
+fn an_active_style_that_shows_nothing_new_is_not_sent() {
+	fn card_with_the_same_background_active(_cx: &mut Context<Clicks>) -> AnyElement {
+		let card = div().id("card").bg(rgb(0x58_65f2));
+		div()
+			.child(card.active(|style| style.bg(rgb(0x58_65f2)).p_4()))
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let clicks = open(&mut app, card);
+
+	show(&mut app, &clicks, card_with_the_same_background_active);
+
+	assert_eq!(batches(&mut app), [[""; 0]; 0]);
+}
+
+#[test]
+fn a_click_on_an_element_that_is_clickable_only_to_look_pressed_runs_the_listeners_around_it() {
+	/// A button that is node 1, with a card in it that is node 2.
+	fn card_in_a_button(cx: &mut Context<Clicks>) -> AnyElement {
+		let card = div().id("card").active(|style| style.bg(rgb(0x47_52c4)));
+		let button = div().id("button").on_click(log("button", cx));
+		div().child(button.child(card)).into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let clicks = open(&mut app, card_in_a_button);
+
+	app.click(NodeId(2));
+
+	assert_eq!(logged(&mut app, &clicks), ["button"]);
 }

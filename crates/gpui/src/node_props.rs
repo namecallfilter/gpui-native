@@ -35,6 +35,7 @@ struct StyleProps {
 	padding_bottom: wire::DefiniteLength,
 	padding_left: wire::DefiniteLength,
 	background: wire::Rgba,
+	pressed_background: Option<wire::Rgba>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -45,14 +46,25 @@ struct TextProps {
 }
 
 impl NodeProps {
-	/// These props with the ones a container decides replaced: those of its `style`, and
-	/// whether it has click listeners.
-	pub(crate) fn with_container(&self, style: &Style, clickable: bool) -> Self {
+	/// These props with the ones a container decides replaced: those of its `style` and of
+	/// `pressed_style`, which is its style while it is pressed if it has another then, and
+	/// whether the host reports clicks on it.
+	///
+	/// A container with no click listeners is clickable all the same if it looks different
+	/// pressed, because Android presses only a view that is clickable.
+	pub(crate) fn with_container(
+		&self, style: &Style, pressed_style: Option<&Style>, has_click_listeners: bool,
+	) -> Self {
+		let style = StyleProps::lower(style, pressed_style);
 		Self {
-			style: StyleProps::lower(style),
+			style,
 			text: self.text.clone(),
-			clickable,
+			clickable: has_click_listeners || style.pressed_background.is_some(),
 		}
+	}
+
+	pub(crate) fn clickable(&self) -> bool {
+		self.clickable
 	}
 
 	/// These props with the ones a text node's content and resolved `style` decide replaced.
@@ -81,7 +93,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 14] {
+	fn props(&self) -> [Prop<'_>; 15] {
 		let Self {
 			style,
 			text,
@@ -102,6 +114,7 @@ impl NodeProps {
 			Prop::TextColor(text.color),
 			Prop::TextSize(text.size),
 			Prop::Clickable(*clickable),
+			Prop::PressedBackground(style.pressed_background),
 		]
 	}
 }
@@ -110,7 +123,7 @@ impl Default for NodeProps {
 	/// The value each prop has on the host until it is set, and again after it is reset.
 	fn default() -> Self {
 		Self {
-			style: StyleProps::lower(&Style::default()),
+			style: StyleProps::lower(&Style::default(), None),
 			text: TextProps::lower(SharedString::default(), &TextStyle::default()),
 			clickable: false,
 		}
@@ -118,7 +131,11 @@ impl Default for NodeProps {
 }
 
 impl StyleProps {
-	fn lower(style: &Style) -> Self {
+	fn lower(style: &Style, pressed_style: Option<&Style>) -> Self {
+		let background = background(style.background.as_ref());
+		let pressed_background = pressed_style
+			.map(|pressed| self::background(pressed.background.as_ref()))
+			.filter(|&pressed| pressed != background);
 		Self {
 			display: match style.display {
 				Display::Block => wire::Display::Block,
@@ -138,7 +155,8 @@ impl StyleProps {
 			padding_right: definite_length(style.padding.right),
 			padding_bottom: definite_length(style.padding.bottom),
 			padding_left: definite_length(style.padding.left),
-			background: background(style.background.as_ref()),
+			background,
+			pressed_background,
 		}
 	}
 }

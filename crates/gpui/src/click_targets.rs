@@ -5,7 +5,8 @@ use gpui_native_wire::NodeId;
 
 use crate::elements::ClickListener;
 
-/// The nodes of one tree that have click listeners.
+/// The nodes of one tree that the host reports clicks on: those with click listeners, and those
+/// that are clickable only to be shown pressed, which have none.
 ///
 /// A table is the listeners of one render. The host reports a click on the views it had when the
 /// click was made, so the table of the tree those views show is kept until the host shows the
@@ -46,7 +47,7 @@ impl ClickTargets {
 			let target = self
 				.0
 				.get(&next?)
-				.expect("the host reported a click on a node that had no click listener then");
+				.expect("the host reported a click on a node that was not clickable then");
 			next = target.parent;
 			Some(target.listeners.as_slice())
 		})

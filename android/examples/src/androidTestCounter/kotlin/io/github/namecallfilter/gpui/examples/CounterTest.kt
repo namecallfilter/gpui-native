@@ -1,8 +1,11 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -38,6 +41,23 @@ class CounterTest {
 			scenario.recreate()
 			tap(showing(scenario, 1)[1])
 			showing(scenario, 2)
+		}
+	}
+
+	@Test
+	fun aButtonShowsItsActiveBackgroundWhileAFingerIsOnIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, addOne) = startingFromZero(scenario)
+			val color = { onActivity(scenario) { color(it, "Add one") } }
+			assertEquals(0xFF5865F2.toInt(), color())
+
+			val down = SystemClock.uptimeMillis()
+			touch(addOne, MotionEvent.ACTION_DOWN, down)
+			assertEquals(0xFF4752C4.toInt(), color())
+
+			touch(addOne, MotionEvent.ACTION_UP, down)
+			showing(scenario, 1)
+			assertEquals(0xFF5865F2.toInt(), color())
 		}
 	}
 
