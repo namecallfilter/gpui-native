@@ -607,6 +607,23 @@ fn list_scroll_to_is_its_code_the_node_the_version_the_row_and_a_float() {
 }
 
 #[test]
+fn set_text_is_its_code_the_node_the_base_whether_it_is_forced_and_the_text() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_text(NodeId(9), 0x0102, true, "hé");
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		12, 9, 0, 0, 0,
+		2, 1, 0, 0,
+		1,
+		3, 0, 0, 0, b'h', 0xc3, 0xa9,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetText { node: NodeId(9), base: 258, forced: true, text: \"hé\" }"
+	]);
+}
+
+#[test]
 fn a_batch_with_no_ops_is_valid() {
 	let bytes = BatchWriter::new(Vec::new(), HEADER).finish();
 	assert_eq!(bytes, HEADER_BYTES);
@@ -689,7 +706,7 @@ fn another_wire_version_is_rejected() {
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 17] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 20] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
@@ -709,6 +726,9 @@ fn unknown_codes_are_rejected_where_they_occur() {
 			unknown("AlignContent", 9),
 		),
 		(&[3, 0, 0, 0, 0, 57, 0, 2], 19, unknown("Position", 2)),
+		(&[3, 0, 0, 0, 0, 73, 0, 2], 19, unknown("InputType", 2)),
+		(&[3, 0, 0, 0, 0, 74, 0, 6], 19, unknown("ImeAction", 6)),
+		(&[12, 0, 0, 0, 0, 0, 0, 0, 0, 2], 21, unknown("bool", 2)),
 		(&[3, 0, 0, 0, 0, 0x59, 0x02, 1, 8], 20, unknown("Role", 8)),
 		(
 			&[3, 0, 0, 0, 0, 0x5a, 0x02, 1, 3],

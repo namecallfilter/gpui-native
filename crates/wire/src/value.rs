@@ -379,6 +379,29 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// What is typed in a text input.
+	pub enum InputType {
+		Text = 0,
+		/// A password, which the input hides.
+		Password = 1,
+	}
+}
+
+wire_enum! {
+	/// The action key of the on-screen keyboard, which submits the text. As well as that, `Done`
+	/// hides the keyboard, and `Next` and `Previous` move input focus on to the next view or
+	/// back to the one before.
+	pub enum ImeAction {
+		Done = 0,
+		Go = 1,
+		Next = 2,
+		Previous = 3,
+		Search = 4,
+		Send = 5,
+	}
+}
+
+wire_enum! {
 	/// Which events of a pointer over a node's view the host reports as on that node. A variant
 	/// reports what those of a lower code report, which is how a host compares them.
 	pub enum PointerEvents {

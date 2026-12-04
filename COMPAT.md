@@ -170,6 +170,26 @@ features and font fallbacks.
   effects of the turn in which focus moved, so a move that is undone in that turn calls neither. GPUI calls
   them when it next draws the window. As in GPUI, nothing is focused for them while the window is not
   active.
+- **Text inputs**, which GPUI lacks, are made with `gpui::native::text_input`, an Android `EditText` that
+  shows and edits the text of a `TextInputState` entity. The state's text is what the host last said the
+  input has, which counts what the keyboard is composing, or what the app set since. The state emits
+  `TextInputEvent::Changed` when the user changes the text, and `Submit` with the text when the user
+  presses the keyboard's action key, or Enter in an input of one line. The host counts the user's edits:
+  `set_text` gives the input its text only if the user has not typed in it since the app last heard of
+  its text, so that clearing an input after a submit keeps what the user typed meanwhile, and the app
+  hears of that instead. `replace_text` gives it its text whatever the user typed, and the app does not
+  hear of what the user typed before the input had it, nor of a submit of a text that the app has set
+  since. Setting the text that the input has leaves it alone, with its selection and what the keyboard is
+  composing, and setting another moves the cursor to its end. An input is one line unless it is
+  `multi_line`, where Enter starts a line, `input_type` makes it an input of a password, and `ime_action`
+  names the keyboard's action key: `Next` and `Previous` also move focus, `Done` also hides the keyboard,
+  and the others keep it. An input is as wide as its text or its hint unless its style gives it a width,
+  and its lines are as high as its line height, unless that is less than its font needs, with its text
+  inside its padding and border. Of its text style, its color, size, weight, style, family, line height and
+  alignment are used. It draws no background of its own. It tracks its state's focus handle unless it is
+  given another. The keyboard shows when the app focuses an input, and hides when the app moves focus
+  to an element that is not one or blurs. A new Activity shows each input with its state's text, and
+  focuses the one that had focus.
 - **Accessibility:** GPUI tells accessibility services nothing of an element. Here
   `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
   role, whether it is checked, selected, expanded or disabled, a range with its value, and a live region, and
