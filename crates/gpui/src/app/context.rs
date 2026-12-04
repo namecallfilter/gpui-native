@@ -192,6 +192,25 @@ impl<'app, T: 'static> Context<'app, T> {
 		subscription
 	}
 
+	/// Register a callback to be invoked when the window's appearance changes.
+	///
+	/// It changes when the system goes into dark mode or out of it.
+	pub fn observe_window_appearance(
+		&self, window: &mut Window,
+		mut callback: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let view = self.weak_entity();
+		let (subscription, activate) = window.appearance_observers().insert(
+			(),
+			Box::new(move |window, cx| {
+				view.update(cx, |view, cx| callback(view, window, cx))
+					.is_ok()
+			}),
+		);
+		activate();
+		subscription
+	}
+
 	/// Register a listener to be called when the given focus handle receives focus.
 	/// Returns a subscription and persists until the subscription is dropped.
 	///

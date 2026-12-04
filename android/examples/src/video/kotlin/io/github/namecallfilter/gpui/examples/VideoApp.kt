@@ -2,8 +2,10 @@ package io.github.namecallfilter.gpui.examples
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.View
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -16,7 +18,7 @@ import io.github.namecallfilter.gpui.GpuiView
 /**
  * Plays the example's video for as long as the app runs, and registers the factories of the views
  * that the app's `native_view` elements show: a "player" that shows the video while it is in a
- * window, and a "caption".
+ * window, a "poster" of the video, and a "caption".
  */
 class VideoApp : Application() {
 	private lateinit var player: ExoPlayer
@@ -35,6 +37,7 @@ class VideoApp : Application() {
 			prepare()
 		}
 		GpuiView.registerNativeView("player", ::playerView)
+		GpuiView.registerNativeView("poster", ::poster)
 		GpuiView.registerNativeView("caption", ::caption)
 	}
 
@@ -53,9 +56,32 @@ class VideoApp : Application() {
 		return view
 	}
 
+	/** Makes the view of a `native_view("poster")` element, which shows the video's quadrants at the video's ratio. */
+	private fun poster(context: Context): ImageView {
+		val view = ImageView(context)
+		view.contentDescription = POSTER
+		// Given its width exactly, it is as high as the image is at that width.
+		view.adjustViewBounds = true
+		val quadrants = IntArray(32 * 18) { pixel ->
+			val right = pixel % 32 >= 16
+			val bottom = pixel / 32 >= 9
+			when {
+				bottom && right -> Color.YELLOW
+				bottom -> Color.BLUE
+				right -> Color.GREEN
+				else -> Color.RED
+			}
+		}
+		view.setImageBitmap(Bitmap.createBitmap(quadrants, 32, 18, Bitmap.Config.ARGB_8888))
+		return view
+	}
+
 	companion object {
 		/** What the caption says. */
 		const val CAPTION = "Made by the app's Android code"
+
+		/** What the poster says to accessibility services. */
+		const val POSTER = "The video's poster"
 
 		/** Makes the view of a `native_view("caption")` element. */
 		fun caption(context: Context): TextView {

@@ -212,6 +212,22 @@ props! {
 	TopRightRadius = 201 => f32 = 0.,
 	BottomRightRadius = 202 => f32 = 0.,
 	BottomLeftRadius = 203 => f32 = 0.,
+	/// Whether the node is padded by the safe area: at each edge, how far the system bars and the
+	/// display cutout cover the host's view is added to the node's padding.
+	SafeAreaPadding = 204 => bool = false,
+	/// How far right of its frame a node is drawn. A fraction is of the node's own width, which
+	/// the host reads on each layout. A node's transform does not change its frame, so it does not
+	/// change the layout; a touch goes to where the node is drawn.
+	TranslateX = 205 => DefiniteLength = DefiniteLength::Dp(0.),
+	/// How far down from its frame a node is drawn. A fraction is of the node's own height.
+	TranslateY = 206 => DefiniteLength = DefiniteLength::Dp(0.),
+	/// How many times its width a node is drawn, about its center.
+	ScaleX = 207 => f32 = 1.,
+	/// How many times its height a node is drawn, about its center.
+	ScaleY = 208 => f32 = 1.,
+	/// How far a node is turned about its center, in degrees clockwise. A node is scaled, then
+	/// turned, then moved by its translation.
+	Rotation = 209 => f32 = 0.,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

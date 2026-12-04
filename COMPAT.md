@@ -32,6 +32,9 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `InteractiveElement::track_focus`, `Window::focused`, `focus`, `blur` and `is_window_active`, and
   `Context::on_focus`, `on_blur` and `observe_window_activation` have GPUI's signatures, and what they do is
   under [Different](#different).
+- **Window:** `Window::viewport_size`, `scale_factor`, `rem_size` and `appearance`, `WindowAppearance`, and
+  `Context::observe_window_appearance` have GPUI's signatures, and what they return is under
+  [Different](#different).
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
   macros. `Entity<V>` and `AnyView` are elements, so a view can be a child anywhere in what another view
   renders. `AnyView` has `From<Entity<V>>`, `entity_id`, `entity_type`, `downcast`, `Clone` and `Eq`. When a
@@ -122,6 +125,22 @@ features and font fallbacks.
   no methods. Compose with `RenderOnce` and views instead of writing an element.
 - **One window.** The host Activity is the window, so `open_window` returns an error once the app has one,
   and `WindowOptions` has no fields.
+- **The window's environment:** `viewport_size` is the size of the host's view, `scale_factor` the density of
+  its screen, and `appearance` is `Dark` while the system is in dark mode and `Light` otherwise, never
+  vibrant. `rem_size` is always 16 px and cannot be set. The host tells the app of them as it attaches and
+  whenever its view or the screen changes, and every view is rendered again then. `gpui::native::WindowExt`
+  adds `font_scale`, `safe_area_insets`, how far the system bars and the display cutout cover the host's view
+  at each edge, and `keyboard_inset`, how far up from its bottom the keyboard covers it. The host measures
+  them against its own view. `GpuiActivity` pads its view clear of the system bars and the keyboard for now,
+  so there they are 0, and the view is shorter while the keyboard is up. An app that embeds `GpuiView` edge
+  to edge gets real ones. `gpui::native::SafeAreaElement` gives every interactive element
+  `safe_area_padding`, which adds the safe area to the element's padding: the host pads it as soon as the
+  safe area moves, before the app renders again. An edge padded by a fraction is padded by the safe area
+  alone where that covers it. `GpuiActivity` is not made again for a rotation, a resize, dark mode, a new
+  density or a new font scale. For a new density or font scale its view attaches again, as a new activity's
+  view does, so the host makes every view of the app again. A subclass of `GpuiActivity` gets neither the
+  padding for the keyboard nor this unless its own manifest entry repeats the `windowSoftInputMode` and
+  `configChanges` of the host's.
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
   compares each render with the views the host has. A child with an id is matched with the sibling that had
   it, a child that is a view with the sibling that showed that view, and the children that are neither are
@@ -232,6 +251,13 @@ features and font fallbacks.
   the listeners are those of the views the host had. The report is of the element's node, so an element with
   no id that takes over the node of a sibling, as the other branch of an `if` does, is told of a frame only
   once that changes. GPUI gives every element its bounds on each frame.
+- **Transforms**, which GPUI lacks for `div`: `gpui::native::StyledExt` gives every styled element
+  `translate_x` and `translate_y`, each a length or a fraction of the element's own width or height, `scale`,
+  `scale_x` and `scale_y`, and `rotate` in degrees clockwise. The element is scaled and turned about its
+  center and then moved, and drawn so with what is in it and its shadows, while its layout and the frame
+  that `on_layout` reports stay where they were. A touch goes to where the element is drawn, for clicks and
+  for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
+  is put in a parent that covers where it goes.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it
@@ -412,9 +438,9 @@ features and font fallbacks.
   - The element's mouse listeners are told of the touches on it as on any element, but the view is given
     each touch first, as in any Android view group, so the element is clicked only by a touch that the view
     does not take.
-- **Canvases:** a `canvas` draws with `Window::paint_path` and `with_content_mask` in its closures, and what
-  they draw is sent to the host, which draws it again whenever it shows the canvas. Painting outside of a
-  canvas's closures panics.
+- **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad` and `with_content_mask` in its
+  closures, and what they draw is sent to the host, which draws it again whenever it shows the canvas.
+  Painting outside of a canvas's closures panics.
   - The closures run as the canvas is rendered, not on each frame, and only once its size is known. A canvas
     whose style gives it an absolute width and height is drawn in the render that adds it. Any other is blank
     until the host lays it out and reports its size, which renders the view or the list row it is in again,
@@ -437,6 +463,9 @@ features and font fallbacks.
   - A linear gradient spans the bounds of the path, as in GPUI, with a stroke's bounds those of its path
     widened by half its width, where GPUI's are those of its tessellation. It is mixed in sRGB whatever color
     space it was given. A pattern paints nothing.
+  - `paint_quad` draws a quad as a div's box is drawn: its corners are no rounder than half its shorter side,
+    where GPUI lets them reach past its bounds, a dashed border is drawn solid, and a gradient or a pattern
+    fills nothing.
   - What GPUI lacks, under `gpui::native`: `TransformedDrawing::with_transform` draws a group in coordinates
     that are scaled, rotated and translated, and `StrokeTrim::trim` shows only part of a stroke. Every number
     and color a canvas draws with is in what it sends the host, and two canvases that draw with the same

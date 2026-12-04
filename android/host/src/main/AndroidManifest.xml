@@ -2,4 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 	<!-- An image element loads the image at an `http` or `https` URI. -->
 	<uses-permission android:name="android.permission.INTERNET" />
+	<application>
+		<!-- The view takes a change of these without the activity being made again: it tells the app, and
+		     attaches again for a new density or font scale. The activity pads the view clear of the
+		     keyboard as well as the system bars. -->
+		<activity
+			android:name="io.github.namecallfilter.gpui.GpuiActivity"
+			android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|keyboard|keyboardHidden|navigation"
+			android:windowSoftInputMode="adjustResize" />
+	</application>
 </manifest>

@@ -254,6 +254,18 @@ pub struct Style {
 
 	/// The opacity of this element
 	pub opacity: Option<f32>,
+
+	/// How far from where it is laid out the element is drawn, along each axis. A fraction is of
+	/// the element's own size.
+	#[refineable]
+	pub translate: Point<DefiniteLength>,
+
+	/// How many times its size the element is drawn along each axis, about its center.
+	#[refineable]
+	pub scale: Size<f32>,
+
+	/// How far the element is turned about its center, in degrees clockwise.
+	pub rotate: f32,
 }
 
 impl Styled for StyleRefinement {
@@ -559,6 +571,9 @@ impl Default for Style {
 			text: TextStyleRefinement::default(),
 			mouse_cursor: None,
 			opacity: None,
+			translate: Point::default(),
+			scale: size(1., 1.),
+			rotate: 0.,
 		}
 	}
 }

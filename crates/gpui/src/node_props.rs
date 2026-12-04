@@ -6,7 +6,7 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 use crate::color::BackgroundTag;
 use crate::native::{Accessibility, InlineImage, TextInput};
 use crate::{
-	AbsoluteLength, AlignContent, AlignItems, BoxShadow, DefiniteLength, Display, Fill,
+	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display, Fill,
 	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
 	Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, Visibility,
 	WhiteSpace, px, transparent_black,
@@ -50,6 +50,7 @@ pub(crate) struct NodeProps {
 	display_list: wire::DisplayListBuf,
 	/// Where the node's back listeners come in the order that the window's were given in.
 	back_handler: Option<u32>,
+	safe_area_padding: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -100,6 +101,11 @@ struct StyleProps {
 	top_right_radius: f32,
 	bottom_right_radius: f32,
 	bottom_left_radius: f32,
+	translate_x: wire::DefiniteLength,
+	translate_y: wire::DefiniteLength,
+	scale_x: f32,
+	scale_y: f32,
+	rotation: f32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -170,6 +176,7 @@ impl NodeProps {
 			reports_layout: self.reports_layout,
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
+			safe_area_padding: self.safe_area_padding,
 		}
 	}
 
@@ -216,6 +223,12 @@ impl NodeProps {
 
 	pub(crate) fn back_handler(&self) -> Option<u32> {
 		self.back_handler
+	}
+
+	/// These props for a node that the host pads by the safe area if `safe_area_padding`.
+	pub(crate) fn with_safe_area_padding(mut self, safe_area_padding: bool) -> Self {
+		self.safe_area_padding = safe_area_padding;
+		self
 	}
 
 	/// These props for an image node that shows the image at `source` as `style` has it.
@@ -281,6 +294,7 @@ impl NodeProps {
 			reports_layout: self.reports_layout,
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
+			safe_area_padding: self.safe_area_padding,
 		}
 	}
 
@@ -305,7 +319,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 86] {
+	fn props(&self) -> [Prop<'_>; 92] {
 		let Self {
 			style,
 			text,
@@ -322,6 +336,7 @@ impl NodeProps {
 			reports_layout,
 			display_list,
 			back_handler,
+			safe_area_padding,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -398,6 +413,12 @@ impl NodeProps {
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
 			Prop::BottomLeftRadius(style.bottom_left_radius),
+			Prop::SafeAreaPadding(*safe_area_padding),
+			Prop::TranslateX(style.translate_x),
+			Prop::TranslateY(style.translate_y),
+			Prop::ScaleX(style.scale_x),
+			Prop::ScaleY(style.scale_y),
+			Prop::Rotation(style.rotation),
 			Prop::NativeViewName(native_view),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
@@ -442,6 +463,7 @@ impl Default for NodeProps {
 			reports_layout: false,
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
+			safe_area_padding: false,
 		}
 	}
 }
@@ -515,6 +537,11 @@ impl StyleProps {
 			top_right_radius: dp(style.corner_radii.top_right),
 			bottom_right_radius: dp(style.corner_radii.bottom_right),
 			bottom_left_radius: dp(style.corner_radii.bottom_left),
+			translate_x: definite_length(style.translate.x),
+			translate_y: definite_length(style.translate.y),
+			scale_x: finite_scale(style.scale.width),
+			scale_y: finite_scale(style.scale.height),
+			rotation: style.rotate,
 		}
 	}
 }
@@ -643,6 +670,11 @@ fn text_background(color: Option<Hsla>) -> wire::Rgba {
 	rgba(color.unwrap_or_else(transparent_black))
 }
 
+/// `scale`, or 0 if it is not a finite number, which an Android view throws on.
+fn finite_scale(scale: f32) -> f32 {
+	if scale.is_finite() { scale } else { 0. }
+}
+
 fn length(length: Length) -> wire::Length {
 	match length {
 		Length::Auto => wire::Length::Auto,
@@ -718,14 +750,19 @@ fn channel(value: f32) -> u8 {
 	step
 }
 
+fn background(fill: Option<&Fill>) -> wire::Rgba {
+	fill.map_or(rgba(transparent_black()), |Fill::Color(background)| {
+		solid(background)
+	})
+}
+
 /// Only a solid color has a wire value. A gradient or a pattern is sent as no fill, which is the
 /// same on the wire as a transparent one.
-fn background(fill: Option<&Fill>) -> wire::Rgba {
-	match fill {
-		Some(Fill::Color(background)) if background.tag == BackgroundTag::Solid => {
-			rgba(background.solid)
-		}
-		Some(Fill::Color(_)) | None => rgba(transparent_black()),
+pub(crate) fn solid(background: &Background) -> wire::Rgba {
+	if background.tag == BackgroundTag::Solid {
+		rgba(background.solid)
+	} else {
+		rgba(transparent_black())
 	}
 }
 

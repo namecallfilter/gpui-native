@@ -10,7 +10,8 @@ use std::{mem, thread};
 
 use batches::batches;
 use gpui::native::{
-	self, AttachmentId, BatchSeq, Host, HostEvent, MeasuredElement, NodeId, PointerPhase, TestApp,
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, MeasuredElement, NodeId,
+	PointerPhase, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -371,6 +372,7 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_frames_of_an_element_that_it
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		environment: Environment::default(),
 	});
 	batches
 		.recv_timeout(WAIT)

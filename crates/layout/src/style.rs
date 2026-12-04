@@ -15,11 +15,14 @@ pub(crate) enum Effect {
 	Content,
 	/// The prop says which image an image node shows.
 	Image,
+	/// The prop says whether the node is padded by the safe area.
+	SafeArea(bool),
 }
 
 /// Sets `prop` in `style` if it is a layout prop, and says which kind of prop it is.
 ///
 /// Lengths in dp become pixels at `density` pixels to the dp.
+#[expect(clippy::too_many_lines, reason = "one short arm for each prop")]
 pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 	match prop {
 		Prop::Display(kind) => style.display = display(kind),
@@ -79,6 +82,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::InputType(_)
 		| Prop::NativeViewName(_) => return Effect::Content,
 		Prop::ImageSource(_) => return Effect::Image,
+		Prop::SafeAreaPadding(pads) => return Effect::SafeArea(pads),
 		Prop::Background(_)
 		| Prop::TextColor(_)
 		| Prop::Clickable(_)
@@ -103,6 +107,11 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TopRightRadius(_)
 		| Prop::BottomRightRadius(_)
 		| Prop::BottomLeftRadius(_)
+		| Prop::TranslateX(_)
+		| Prop::TranslateY(_)
+		| Prop::ScaleX(_)
+		| Prop::ScaleY(_)
+		| Prop::Rotation(_)
 		| Prop::AccessibilityLabel(_)
 		| Prop::AccessibilityRole(_)
 		| Prop::Checked(_)
