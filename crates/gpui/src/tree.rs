@@ -1,12 +1,14 @@
+mod list;
+
 use std::ops::Range;
 use std::{iter, mem};
 
 use collections::{FxHashSet, HashMap};
 use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, NodeKind, PointerEvents, Rows};
+use list::List;
 use refineable::Refineable;
 
-use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, Splice, row_count};
-use crate::elements::Splices;
+use crate::element::{ElementKind, NodeElement, RenderRows, RowCount};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::node_props::NodeProps;
 use crate::{
@@ -78,28 +80,6 @@ struct Scroll {
 	offset: Point<Pixels>,
 	/// The handle that the node's element was given to track it.
 	handle: Option<ScrollHandle>,
-}
-
-/// What the tree keeps of a node that is a list.
-#[derive(Debug, Default)]
-struct List {
-	/// Counts the batches that spliced the list. A host that asks for rows says which of them
-	/// its list is as of.
-	version: u32,
-	/// The splices of the last of those batches, in the order the host runs them. A host that
-	/// has yet to apply that batch tells of the list as it was before them.
-	spliced: Vec<Splice>,
-	/// How many rows the list has.
-	count: u32,
-	/// The rows that the host wants: those it last asked for, as each splice since
-	/// [left](wanted_after) them.
-	wanted: Range<u32>,
-	/// The nodes of the rows that the host has one for, which are inside the list's node as
-	/// children are inside theirs.
-	rows: Rows,
-	/// The splices of the state that the list shows, if it shows one, that are yet to be made of
-	/// the list.
-	splices: Option<Splices>,
 }
 
 /// One update's borrows of the tree and of the batch it writes.
@@ -243,8 +223,7 @@ impl Tree {
 	/// returns the view that gave the list its element, whose render gives the host the rows.
 	///
 	/// A host tells of the list as it has it, which is without the last batch until it applies
-	/// it. The node can be gone. Of a list that the last batch splices, the host wants the rows
-	/// that those splices [leave](wanted_after) of the ones it asks for.
+	/// it. The node can be gone.
 	///
 	/// # Panics
 	///
@@ -254,22 +233,11 @@ impl Tree {
 	) -> Option<EntityId> {
 		let slot = self.nodes.slots.get_mut(slot_index(node));
 		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
-		let wanted = if version == list.version {
-			wanted
+		if list.want(version, wanted) {
+			self.rendered_by(node)
 		} else {
-			let spliced = list.spliced.iter();
-			spliced.fold(wanted, |wanted, &splice| wanted_after(&wanted, splice))
-		};
-		assert!(
-			wanted.end <= list.count,
-			"the host asked for rows {wanted:?} of a list that has {} rows",
-			list.count
-		);
-		if list.wanted == wanted {
-			return None;
+			None
 		}
-		list.wanted = wanted;
-		self.rendered_by(node)
 	}
 
 	/// Records that the host has let go of `row`, a node that showed a row of the list `node`,
@@ -291,10 +259,7 @@ impl Tree {
 	/// The views that gave their elements to the lists whose states were spliced since those
 	/// views were rendered. A render of each makes the splices of its list.
 	pub(crate) fn views_of_spliced_lists(&self) -> impl Iterator<Item = EntityId> {
-		let is_spliced = |&&id: &&NodeId| {
-			let splices = self.nodes.get(id).list().splices.as_ref();
-			splices.is_some_and(|splices| !splices.is_empty())
-		};
+		let is_spliced = |&&id: &&NodeId| self.nodes.get(id).list().has_splices();
 		let spliced = self.nodes.lists.iter().filter(is_spliced);
 		spliced.filter_map(|&id| self.rendered_by(id))
 	}
@@ -607,50 +572,7 @@ impl Commit<'_> {
 		&mut self, id: NodeId, rows: RowCount, mut render: RenderRows, inherited: Inherited<'_>,
 	) {
 		let list = self.nodes.get_mut(id).list_mut();
-		let replaces_rows = |splice: &Splice| splice.removed != 0 || splice.inserted != 0;
-		let splices = match rows {
-			RowCount::Fixed(count) => {
-				let count = row_count(count);
-				let kept = count.min(list.count);
-				let last_rows = Splice {
-					start: kept,
-					removed: list.count - kept,
-					inserted: count - kept,
-				};
-				Vec::from_iter(replaces_rows(&last_rows).then_some(last_rows))
-			}
-			RowCount::Tracked(state) => {
-				let mut splices = if let Some(splices) = &list.splices {
-					splices.take()
-				} else {
-					list.splices = Some(state.splices());
-					vec![Splice {
-						start: 0,
-						removed: list.count,
-						inserted: state.row_count(),
-					}]
-				};
-				splices.retain(replaces_rows);
-				splices
-			}
-		};
-		if !splices.is_empty() {
-			list.version = list.version.wrapping_add(1);
-			for &splice in &splices {
-				let Splice {
-					start,
-					removed,
-					inserted,
-				} = splice;
-				list.count = list.count - removed + inserted;
-				list.wanted = wanted_after(&list.wanted, splice);
-				self.removed
-					.extend(list.rows.splice(start, removed, inserted));
-				self.writer
-					.list_splice(id, list.version, start, removed, inserted);
-			}
-			list.spliced = splices;
-		}
+		list.splice(id, rows, self.removed, self.writer);
 		// Nothing reads the rows of the list while they are rendered: what is placed is in them.
 		let before = mem::take(&mut list.rows);
 		let Range { start, end } = list.wanted;
@@ -855,11 +777,7 @@ impl Renumber<'_> {
 			scroll_to(self.writer, new_id, scroll.offset);
 		}
 		if let Some(list) = &mut node.list {
-			// The host has a node for no row, and asks for the rows it shows.
-			list.wanted = 0..0;
-			list.rows = Rows::default();
-			self.writer
-				.list_splice(new_id, list.version, 0, 0, list.count);
+			list.snapshot(new_id, self.writer);
 		}
 		for child in &mut node.children {
 			*child = self.subtree(*child, event_target);
@@ -1011,25 +929,6 @@ fn scroll_to(writer: &mut BatchWriter, node: NodeId, offset: Point<Pixels>) {
 /// keeps a zero positive.
 fn flipped(offset: Point<Pixels>) -> Point<Pixels> {
 	Point::default() - offset
-}
-
-/// The rows that a host which wanted the rows `wanted` wants once it has run `splice`: those
-/// that come before the splice and, if the splice starts among them or right after them, as many
-/// of the rows it inserts as there were wanted rows. A list that shows the rows around a splice
-/// then has the nodes of the new ones in the batch that splices it, and shows no blank for them.
-///
-/// `ListView.splice` in the Android host makes the same of the rows it wants.
-fn wanted_after(wanted: &Range<u32>, splice: Splice) -> Range<u32> {
-	let Splice {
-		start, inserted, ..
-	} = splice;
-	let new = if (wanted.start..=wanted.end).contains(&start) {
-		inserted.min(wanted.end - wanted.start)
-	} else {
-		0
-	};
-	let end = wanted.end.min(start) + new;
-	wanted.start.min(end)..end
 }
 
 fn slot_index(id: NodeId) -> usize {

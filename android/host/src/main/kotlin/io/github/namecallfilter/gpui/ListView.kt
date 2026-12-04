@@ -97,7 +97,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * Of the rows the list asked for, it still wants those before [start]. If the splice starts among
 	 * them or right after them, it wants as many of the new rows as it wanted rows too, and the app
 	 * gives it their nodes in the batch of the splice. The app makes the same of what the list asked
-	 * for: `wanted_after` in the engine's `tree.rs`.
+	 * for: `wanted_after` in the engine's `tree/list.rs`.
 	 */
 	fun splice(version: Int, start: Int, removed: Int, inserted: Int) {
 		this.version = version
