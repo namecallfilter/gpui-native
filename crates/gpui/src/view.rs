@@ -17,7 +17,7 @@ use crate::{AnyElement, AnyEntity, App, Element, Entity, EntityId, IntoElement, 
 /// not have.
 #[derive(Clone, Debug)]
 pub struct AnyView {
-	entity: AnyEntity,
+	pub(crate) entity: AnyEntity,
 	render: fn(EntityId, &mut Window, &mut App) -> AnyElement,
 }
 

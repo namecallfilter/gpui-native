@@ -265,6 +265,29 @@ fn a_view_is_rendered_again_when_an_entity_that_its_render_read_notifies() {
 }
 
 #[test]
+fn a_view_is_rendered_again_when_an_entity_that_its_render_only_updated_notifies() {
+	let mut app = TestApp::new();
+	let log = Log::default();
+	let (root, model) = app.update(|cx| {
+		let model = cx.new(|_| 41_u32);
+		let updated = model.clone();
+		let root = view(cx, "root", &log, move |cx| {
+			let value = updated.update(cx, |value, _| *value);
+			div().child(value.to_string()).into_any_element()
+		});
+		(root, model)
+	});
+	open(&mut app, &log, &root);
+
+	set(&mut app, &model, 42);
+
+	assert_eq!(logged(&log), ["root"]);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Text(\"42\"))] }"
+	]]);
+}
+
+#[test]
 fn what_a_view_read_is_remembered_while_the_view_is_kept() {
 	let mut app = TestApp::new();
 	let log = Log::default();
@@ -636,6 +659,51 @@ fn a_view_that_renders_another_view_than_before_shows_that_view_in_the_same_node
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Set(Text(\"second\"))] }"
 	]]);
+}
+
+#[test]
+fn a_view_keeps_its_place_when_another_view_takes_the_place_of_the_one_that_rendered_it() {
+	let mut app = TestApp::new();
+	let log = Log::default();
+	let (root, second) = app.update(|cx| {
+		let inner = label(cx, "inner", &log, "inner");
+		let rendered = inner.clone();
+		let first = view(cx, "first", &log, move |_| {
+			rendered.clone().into_any_element()
+		});
+		let second = view(cx, "second", &log, move |_| {
+			inner.clone().into_any_element()
+		});
+		let root = view(cx, "root", &log, move |_| first.clone().into_any_element());
+		(root, second)
+	});
+	open(&mut app, &log, &root);
+
+	show(&mut app, &root, move |_| second.clone().into_any_element());
+
+	assert_eq!(
+		logged(&log),
+		["root", "second"],
+		"the inner view is in the node it was in"
+	);
+	assert_eq!(batches(&mut app), [[""; 0]; 0]);
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "used a entity with the wrong context")]
+fn a_view_of_another_app_is_not_shown() {
+	let log = Log::default();
+	let mut other = TestApp::new();
+	let theirs = other.update(|cx| label(cx, "theirs", &log, "theirs"));
+	let mut app = TestApp::new();
+	let root = app.update(|cx| {
+		// The root has another id than the view of the other app, which has that of this label.
+		let ours = label(cx, "ours", &log, "ours");
+		view(cx, "root", &log, move |_| page("title", &[&ours, &theirs]))
+	});
+
+	open(&mut app, &log, &root);
 }
 
 #[test]

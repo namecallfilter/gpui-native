@@ -265,10 +265,15 @@ impl Commit<'_> {
 				};
 				return self.reconcile(existing, element, inherited);
 			}
-			Content::Element(Lowered::View(view), text_style) => shown
-				.next()
-				.filter(|shown| shown.view == view && shown.text_style == *text_style)
-				.ok_or_else(|| (view, text_style.clone())),
+			Content::Element(Lowered::View(view), text_style) => {
+				// Two apps number their entities alike, so a view of another app would pass for
+				// one of this app's.
+				self.cx.assert_valid_context(&view.entity);
+				shown
+					.next()
+					.filter(|shown| shown.view == view && shown.text_style == *text_style)
+					.ok_or_else(|| (view, text_style.clone()))
+			}
 			Content::Kept => {
 				let Some(shown) = shown.next() else {
 					let id = existing.expect("content that is kept is that of a node");

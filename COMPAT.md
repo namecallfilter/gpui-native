@@ -78,20 +78,22 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
   compares each render with the views the host has. A child with an id is matched with the sibling that had
   it, a child that is a view with the sibling that showed that view, and the children that are neither are
-  matched in order with each other. Siblings that share an id, or show the same view, keep their Android
-  views only while they stay in place. `ElementId` has only the `Integer`, `Name` and `NamedInteger`
-  variants and the conversions that build them: it has no `View` variant, and a view needs no id.
-- **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies,
-  when another entity that its last render read or updated notifies, or when the text style it inherits
-  changes. What its components read counts as its render, and what a view inside it reads does not. Until
-  then it keeps what it shows: `render` is not called, and its Android views, their properties and its
-  listeners stay as they are, also while the views around it and inside it are rendered again. This goes
-  for the root view too. A view that is shown in several places is rendered for each, and a view that is
-  moved anywhere but among its siblings is rendered in its new place. The element a view renders takes the
-  view's place, with no Android view for the view itself, and a view that renders an element of another
-  kind or with another id than before gets a new Android view. GPUI renders every view on each frame unless
-  the app gives it to `AnyView::cached`, which this crate does not have, and a view that GPUI caches is not
-  rendered again for an entity that it only read.
+  matched in order with each other. Siblings that share an id, or show the same view, all keep their Android
+  views only while they all stay in place: when one of them does not, some of them get new ones. `ElementId`
+  has only the `Integer`, `Name` and `NamedInteger` variants and the conversions that build them: it has no
+  `View` variant, and a view needs no id.
+- **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies, when
+  another entity that its last render read or updated notifies, or when the text style it inherits changes.
+  What its components read counts as its render, and what a view inside it reads does not. Until then it keeps
+  what it shows: `render` is not called, and its Android views, their properties and its listeners stay as
+  they are, also while the views around it and inside it are rendered again. This goes for the root view too.
+  A view that is shown in several places is rendered for each, and a view that is moved anywhere but among its
+  siblings is rendered in its new place. The element a view renders takes the view's place, with no Android
+  view for the view itself, so a view that another view renders with no element around it keeps its place when
+  a different view comes to render it there, and a view that renders an element of another kind or with
+  another id than before gets a new Android view. GPUI renders every view on each frame unless the app gives
+  it to `AnyView::cached`, which this crate does not have, and a view that GPUI caches is not rendered again
+  for an entity that it only read.
 - **Clicks:** Android decides what a click is and which view it is on: a tap on the innermost element under
   the finger that has a click listener, or an activation of the element that a keyboard has focused or an
   accessibility service names. The engine then runs the listeners from that element out, until one stops the
@@ -100,7 +102,9 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   that the host app's own code makes on a view counts as a touch. `ClickEvent::default()` is a keyboard click,
   as in GPUI. A click runs the listeners of the views the host had when it was made, which are those of the
   render before while the host has not applied the latest batch. A render that changes no view is not sent to
-  the host, and its listeners take over at once.
+  the host, and its listeners take over at once. A listener that `cx.listener` made does nothing once its
+  entity is released, so a click on a view that the app has dropped but the host still shows goes on to the
+  listeners around it.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the

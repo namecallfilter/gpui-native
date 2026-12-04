@@ -826,6 +826,13 @@ impl App {
 		}
 	}
 
+	/// # Panics
+	///
+	/// Panics in a debug build if `entity` is a handle of another app.
+	pub(crate) fn assert_valid_context(&self, entity: &AnyEntity) {
+		self.entities.assert_valid_context(entity);
+	}
+
 	/// Starts a record of the entities that are read or updated from here on, for the view that
 	/// is about to be rendered. An entity goes to the record that was started last and is not
 	/// yet taken.
