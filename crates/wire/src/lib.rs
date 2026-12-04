@@ -90,7 +90,7 @@ pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use display_list::{
 	ClipRect, Command, DisplayList, DisplayListBuf, FillRule, Floats, LineCap, LineJoin,
-	LinearGradient, Paint, Segment, Segments, Stroke, Transform,
+	LinearGradient, Paint, Quad, Segment, Segments, Stroke, Transform,
 };
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};

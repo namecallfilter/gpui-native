@@ -13,7 +13,7 @@ use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
 use crate::display_list::{
-	ClipRect, CommandTag, FillRule, LineCap, LineJoin, LinearGradient, PaintTag, SegmentTag,
+	ClipRect, CommandTag, FillRule, LineCap, LineJoin, LinearGradient, PaintTag, Quad, SegmentTag,
 	Stroke, Transform,
 };
 use crate::pointer_phase::PointerPhase;
@@ -350,6 +350,14 @@ fn display_list() -> String {
 		],
 		Transform::FIELDS,
 	);
+	let quad = class(
+		"Quad",
+		&[
+			"A rectangle with rounded corners and a border, in dp, drawn as a node's box is, with its",
+			"colors as `0xRRGGBBAA`.",
+		],
+		Quad::FIELDS,
+	);
 	let list = "\n\t/**\n\
 	 \t * What a canvas draws: [count] commands, as the wire encodes them in [commands], recorded for a\n\
 	 \t * canvas [width] by [height] dp.\n\
@@ -367,7 +375,7 @@ fn display_list() -> String {
 	 \t\tbuffer.get(commands)\n\
 	 \t\treturn DisplayList(width, height, count, commands)\n\
 	 \t}\n";
-	format!("{list}{stroke}{gradient}{clip}{transform}")
+	format!("{list}{stroke}{gradient}{clip}{transform}{quad}")
 }
 
 /// The Kotlin class `name` of a struct with `fields`, documented with the lines of `doc`, and the

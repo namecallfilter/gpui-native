@@ -12,6 +12,7 @@ wire_enum! {
 		Clip = 2,
 		Transform = 3,
 		End = 4,
+		Quad = 5,
 	}
 }
 
@@ -121,6 +122,28 @@ wire_struct! {
 	}
 }
 
+wire_struct! {
+	/// A rectangle with rounded corners and a border, in dp, drawn as a node's box is: its
+	/// background fills it to its corners, which are no rounder than half its shorter side, and its
+	/// border is drawn over that, inside its edges.
+	Quad {
+		x: f32,
+		y: f32,
+		width: f32,
+		height: f32,
+		top_left_radius: f32,
+		top_right_radius: f32,
+		bottom_right_radius: f32,
+		bottom_left_radius: f32,
+		background: Rgba,
+		border_top_width: f32,
+		border_right_width: f32,
+		border_bottom_width: f32,
+		border_left_width: f32,
+		border_color: Rgba,
+	}
+}
+
 /// What an outline is painted with.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Paint {
@@ -184,6 +207,8 @@ pub enum Command<'list> {
 	Transform(Transform),
 	/// Ends the innermost clip or transform.
 	End,
+	/// Draws the quad.
+	Quad(Quad),
 }
 
 /// What a canvas draws, as commands in the order they are drawn, in the coordinates of a canvas
@@ -281,7 +306,7 @@ impl<'list> Value<'list> for DisplayList<'list> {
 			match command {
 				Command::Clip(_) | Command::Transform(_) => open += 1,
 				Command::End => open = open.checked_sub(1).ok_or(malformed(offset))?,
-				Command::Fill { .. } | Command::Stroke { .. } => {}
+				Command::Fill { .. } | Command::Stroke { .. } | Command::Quad(_) => {}
 			}
 		}
 		if open != 0 || !commands.is_at_end() {
@@ -338,6 +363,13 @@ impl DisplayListBuf {
 		}
 		paint.write(&mut self.encoded);
 		write_segments(segments, &mut self.encoded);
+		self.count += 1;
+	}
+
+	/// Adds a command that draws `quad`.
+	pub fn quad(&mut self, quad: &Quad) {
+		CommandTag::Quad.write(&mut self.encoded);
+		quad.write(&mut self.encoded);
 		self.count += 1;
 	}
 
@@ -527,6 +559,10 @@ impl<'list> Value<'list> for Command<'list> {
 				transform.write(out);
 			}
 			Self::End => CommandTag::End.write(out),
+			Self::Quad(quad) => {
+				CommandTag::Quad.write(out);
+				quad.write(out);
+			}
 		}
 	}
 
@@ -546,6 +582,7 @@ impl<'list> Value<'list> for Command<'list> {
 			CommandTag::Clip => Self::Clip(Value::read(reader)?),
 			CommandTag::Transform => Self::Transform(Value::read(reader)?),
 			CommandTag::End => Self::End,
+			CommandTag::Quad => Self::Quad(Value::read(reader)?),
 		})
 	}
 }
