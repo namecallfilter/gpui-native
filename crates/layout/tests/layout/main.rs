@@ -8,6 +8,7 @@ mod native_views;
 mod safe_area;
 mod support;
 mod svgs;
+mod text_inputs;
 
 use gpui_native_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_native_wire::{

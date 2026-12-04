@@ -29,7 +29,7 @@ use gpui_native_wire::{ClickSource, Header, NodeId, PointerPhase};
 
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
-use crate::native::{Base, Environment, RangeAction};
+use crate::native::{Base, Environment, RangeAction, TextReport};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
@@ -857,6 +857,17 @@ impl App {
 	pub(crate) fn list_scrolled(&mut self, node: NodeId, scrolled: ListScrolled) {
 		self.with_presentation(|presentation, cx| presentation.list_scrolled(cx, node, scrolled))
 			.expect("a host has views to tell of only once the app has opened its window");
+	}
+
+	/// Records what the host told of the text of the text input `node`, and tells the input's
+	/// state.
+	pub(crate) fn text_reported(&mut self, node: NodeId, report: TextReport) {
+		self.with_presentation(|presentation, cx| {
+			if let Some(input) = presentation.tree_mut().text_input(node) {
+				input.reported(report, cx);
+			}
+		})
+		.expect("a host has views to tell of only once the app has opened its window");
 	}
 
 	/// Renders the views that are out of date if anything invalidated the window, and returns the

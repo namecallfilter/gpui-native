@@ -327,6 +327,46 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the user edited the text of the text input `node`, as the host has it, which
+	/// is as the last batch reported applied left it, to `text` of `revision`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn edit_text(&mut self, node: NodeId, revision: u32, text: &str) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the user edits a view of the host that is attached");
+		self.send(HostEvent::TextChanged {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			revision,
+			text: text.to_owned(),
+		});
+	}
+
+	/// Reports that the user submitted `text` of `revision` in the text input `node`, as the host
+	/// has it, which is as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn submit_text(&mut self, node: NodeId, revision: u32, text: &str) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the user submits in a view of the host that is attached");
+		self.send(HostEvent::Submit {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			revision,
+			text: text.to_owned(),
+		});
+	}
+
 	/// Reports that the host's view or the screen it is on changed to `environment`.
 	///
 	/// # Panics
@@ -448,6 +488,8 @@ impl TestApp {
 			| HostEvent::RowReleased { .. }
 			| HostEvent::FocusChanged { .. }
 			| HostEvent::WindowActive { .. }
+			| HostEvent::TextChanged { .. }
+			| HostEvent::Submit { .. }
 			| HostEvent::Environment { .. } => {}
 		}
 		self.engine.handle(event);

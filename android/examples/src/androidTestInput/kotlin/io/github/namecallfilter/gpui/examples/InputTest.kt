@@ -1,0 +1,238 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.app.AlertDialog
+import android.graphics.Rect
+import android.os.SystemClock
+import android.text.method.PasswordTransformationMethod
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.roundToInt
+
+@RunWith(AndroidJUnit4::class)
+class InputTest {
+	@Test
+	fun whatIsTypedReachesTheAppAndTheSendKeyAndEnterSendIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, MESSAGE)
+			type(scenario, MESSAGE, "hello")
+			status(scenario, "Message: hello")
+
+			scenario.onActivity { inputs(it)[MESSAGE].onEditorAction(EditorInfo.IME_ACTION_SEND) }
+			status(scenario, "Message: ", "Sent: hello") { inputs(it)[MESSAGE].text.isEmpty() }
+
+			type(scenario, MESSAGE, "again")
+			pressEnter(scenario, MESSAGE)
+			status(scenario, "Message: ", "Sent: hello, again") { inputs(it)[MESSAGE].text.isEmpty() }
+		}
+	}
+
+	@Test
+	fun aPasswordIsHiddenAndReachesTheApp() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, PASSWORD)
+			type(scenario, PASSWORD, "secret")
+			status(scenario, "Password: 6 characters") { inputs(it)[PASSWORD].transformationMethod is PasswordTransformationMethod }
+		}
+	}
+
+	@Test
+	fun enterStartsALineInTheNotesAndStartingOverClearsThemAndHidesTheKeyboard() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, NOTES)
+			type(scenario, NOTES, "a")
+			pressEnter(scenario, NOTES)
+			type(scenario, NOTES, "b")
+			status(scenario, "Notes: 2 lines", "Sent: ") { inputs(it)[NOTES].text.toString() == "a\nb" }
+
+			startOver(scenario)
+			status(scenario) {
+				val notes = inputs(it)[NOTES]
+				notes.text.isEmpty() && !notes.isFocused && !keyboardShown(notes)
+			}
+		}
+	}
+
+	@Test
+	fun eachLineOfAnInputIsAsHighAsALineOfTextAndTheTextIsInsideThePadding() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			type(scenario, MESSAGE, LONG)
+			type(scenario, NOTES, "a")
+			pressEnter(scenario, NOTES)
+			type(scenario, NOTES, "b")
+			val padding = onActivity(scenario) { (8 * it.resources.displayMetrics.density).roundToInt() }
+			texts(scenario, { inputs(it).size == INPUTS && inputs(it).all { input -> input.paddingLeft == padding } }) { texts ->
+				val line = texts[1].bounds.height()
+				texts.size == TEXTS &&
+					texts[0].text == "Message: $LONG" &&
+					texts[3].text == "Notes: 2 lines" &&
+					texts[4].bounds.height() == line + 2 * padding &&
+					texts[6].bounds.height() == 2 * line + 2 * padding
+			}
+		}
+	}
+
+	@Test
+	fun theAppsFocusShowsTheKeyboard() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			scenario.onActivity { click(it, "Focus message") }
+			status(scenario) {
+				val message = inputs(it)[MESSAGE]
+				message.isFocused && keyboardShown(message)
+			}
+		}
+	}
+
+	@Test
+	fun theAppsFocusWhileADialogHasFocusShowsTheKeyboardOnceTheDialogIsGone() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			var dialog: AlertDialog? = null
+			scenario.onActivity { dialog = AlertDialog.Builder(it).setMessage("Dialog").show() }
+			until(scenario, "the dialog took focus") { !it.hasWindowFocus() }
+
+			// The input method takes the input of no view of a window that does not have focus.
+			scenario.onActivity { click(it, "Focus message") }
+			until(scenario, "the message took focus") { inputs(it)[MESSAGE].isFocused }
+			scenario.onActivity { dialog!!.dismiss() }
+			status(scenario) {
+				val message = inputs(it)[MESSAGE]
+				message.isFocused && keyboardShown(message)
+			}
+		}
+	}
+
+	@Test
+	fun aNewActivityHasTheTextAndTheFocusOfTheLast() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, MESSAGE)
+			type(scenario, MESSAGE, "draft")
+			status(scenario, "Message: draft")
+
+			scenario.recreate()
+			status(scenario, "Message: draft") {
+				val message = inputs(it)[MESSAGE]
+				message.text.toString() == "draft" && message.isFocused && keyboardShown(message)
+			}
+
+			// The app hears of the submit, and clears the message, only after the host has what was
+			// typed since, which stays.
+			scenario.onActivity {
+				inputs(it)[MESSAGE].onEditorAction(EditorInfo.IME_ACTION_SEND)
+				type(it, MESSAGE, " more")
+			}
+			status(scenario, "Message: draft more", "Sent: draft") { inputs(it)[MESSAGE].text.toString() == "draft more" }
+		}
+	}
+
+	/**
+	 * Starts the app over, which empties every input and takes focus from them, unless it is as it
+	 * starts, and waits until it is. The app keeps what the inputs have from one test's activity to
+	 * the next. Starting over an app that is as it starts changes nothing on the screen, so the wait
+	 * would end before the host had the batch that empties the inputs.
+	 */
+	private fun startOver(scenario: ActivityScenario<GpuiActivity>) {
+		val shown = texts(scenario, { inputs(it).size == INPUTS }) { it.size == TEXTS }.take(STATUS).map { it.text }
+		if (shown != START || !onActivity(scenario, ::cleared)) scenario.onActivity { click(it, "Start over") }
+		status(scenario, *START.toTypedArray(), settled = ::cleared)
+	}
+
+	/** Whether every input of [activity] is empty and none has input focus. */
+	private fun cleared(activity: GpuiActivity): Boolean = inputs(activity).none { it.isFocused || it.text.isNotEmpty() }
+
+	/** Taps the input [index] and waits until it has input focus. */
+	private fun focus(scenario: ActivityScenario<GpuiActivity>, index: Int) {
+		val bounds = onActivity(scenario) { activity -> Rect().also { inputs(activity)[index].getGlobalVisibleRect(it) } }
+		tap(Text("", bounds))
+		until(scenario, "the input $index took focus") { inputs(it)[index].isFocused }
+	}
+
+	/** Waits until [condition] holds of the activity, which is [what]. */
+	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (!onActivity(scenario, condition)) {
+			check(SystemClock.uptimeMillis() < deadline) { "never $what" }
+			SystemClock.sleep(16)
+		}
+	}
+
+	/**
+	 * Types [text] in the input [index] as an on-screen keyboard does. Key events go to the keyboard
+	 * first, which can drop them while it starts up for the input.
+	 */
+	private fun type(scenario: ActivityScenario<GpuiActivity>, index: Int, text: String) {
+		scenario.onActivity { type(it, index, text) }
+	}
+
+	private fun type(activity: GpuiActivity, index: Int, text: String) {
+		inputs(activity)[index].onCreateInputConnection(EditorInfo())!!.commitText(text, 1)
+	}
+
+	/** Presses the Enter key of a keyboard that is plugged in, in the input [index]. */
+	private fun pressEnter(scenario: ActivityScenario<GpuiActivity>, index: Int) {
+		scenario.onActivity {
+			val input = inputs(it)[index]
+			input.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+			input.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+		}
+	}
+
+	/**
+	 * Waits until the screen's lines of status include [lines] and [settled] accepts the activity,
+	 * which it is asked once the activity has its inputs.
+	 */
+	private fun status(scenario: ActivityScenario<GpuiActivity>, vararg lines: String, settled: (GpuiActivity) -> Boolean = { true }) {
+		texts(scenario, { inputs(it).size == INPUTS && settled(it) }) { texts ->
+			texts.size == TEXTS && texts.take(STATUS).map { it.text }.containsAll(lines.asList())
+		}
+	}
+
+	private fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
+
+	/** The views of the inputs, top to bottom: the message, the password and the notes. */
+	private fun inputs(activity: GpuiActivity): List<EditText> {
+		val inputs = ArrayList<EditText>()
+		collectInputs(activity.findViewById(android.R.id.content), inputs)
+		return inputs
+	}
+
+	private fun collectInputs(view: View, inputs: MutableList<EditText>) {
+		when (view) {
+			is EditText -> inputs.add(view)
+			is ViewGroup -> for (index in 0 until view.childCount) collectInputs(view.getChildAt(index), inputs)
+		}
+	}
+
+	private companion object {
+		const val MESSAGE = 0
+		const val PASSWORD = 1
+		const val NOTES = 2
+		const val INPUTS = 3
+
+		/** The lines that say what the app has of each input. */
+		const val STATUS = 4
+
+		/** The lines of status of an app that is as it starts. */
+		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines")
+
+		/** A message wider than the screen, which an input of one line does not wrap. */
+		const val LONG = "A message that is much too long to fit on one line of the narrowest of screens"
+
+		/** The lines of status, the inputs, which show their text or their hint, and the buttons. */
+		const val TEXTS = 9
+	}
+}

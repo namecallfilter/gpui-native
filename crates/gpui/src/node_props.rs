@@ -4,12 +4,12 @@ use std::ops::Range;
 use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
-use crate::native::{Accessibility, InlineImage};
+use crate::native::{Accessibility, InlineImage, TextInput};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, BoxShadow, DefiniteLength, Display, Fill,
 	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
-	Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, WhiteSpace, px,
-	transparent_black,
+	Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, Visibility,
+	WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -36,6 +36,7 @@ pub(crate) struct NodeProps {
 	/// The text of the SVG document that the host renders, which is empty on a node that is not
 	/// an SVG and on one that shows none.
 	svg: SharedString,
+	input: InputProps,
 	/// The name of the factory that makes the view of a native view node, which is empty on a node
 	/// of another kind.
 	native_view: SharedString,
@@ -90,6 +91,7 @@ struct StyleProps {
 	border_color: wire::Rgba,
 	opacity: f32,
 	box_shadows: wire::BoxShadowsBuf,
+	hidden: bool,
 	top_left_radius: f32,
 	top_right_radius: f32,
 	bottom_right_radius: f32,
@@ -117,6 +119,14 @@ struct TextProps {
 	strikethrough: bool,
 	background: wire::Rgba,
 	runs: wire::TextRunsBuf,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct InputProps {
+	hint: SharedString,
+	multi_line: bool,
+	input_type: wire::InputType,
+	ime_action: wire::ImeAction,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -149,6 +159,7 @@ impl NodeProps {
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
+			input: self.input.clone(),
 			native_view: self.native_view.clone(),
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
@@ -214,6 +225,18 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a text input that `input` describes, whose text is in `style`.
+	pub(crate) fn with_text_input(mut self, input: &TextInput, style: &TextStyle) -> Self {
+		self.text = TextProps::lower(StyledText::new(""), style);
+		self.input = InputProps {
+			hint: input.hint.clone(),
+			multi_line: input.multi_line,
+			input_type: input.input_type,
+			ime_action: input.ime_action,
+		};
+		self
+	}
+
 	/// These props for a native view node whose view the factory registered as `name` makes.
 	pub(crate) fn with_native_view(mut self, name: SharedString) -> Self {
 		self.native_view = name;
@@ -235,6 +258,7 @@ impl NodeProps {
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
+			input: self.input.clone(),
 			native_view: self.native_view.clone(),
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
@@ -260,7 +284,11 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 80] {
+	#[expect(
+		clippy::too_many_lines,
+		reason = "the array names each prop of the wire on a line of its own"
+	)]
+	fn props(&self) -> [Prop<'_>; 85] {
 		let Self {
 			style,
 			text,
@@ -270,6 +298,7 @@ impl NodeProps {
 			image,
 			focusable,
 			svg,
+			input,
 			native_view,
 			accessibility,
 			adjustable,
@@ -340,7 +369,12 @@ impl NodeProps {
 			Prop::BorderColor(style.border_color),
 			Prop::Opacity(style.opacity),
 			Prop::BoxShadows(style.box_shadows.as_shadows()),
+			Prop::Hidden(style.hidden),
 			Prop::Focusable(*focusable),
+			Prop::Hint(&input.hint),
+			Prop::MultiLine(input.multi_line),
+			Prop::InputType(input.input_type),
+			Prop::ImeAction(input.ime_action),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -377,6 +411,12 @@ impl Default for NodeProps {
 			},
 			focusable: false,
 			svg: SharedString::default(),
+			input: InputProps {
+				hint: SharedString::default(),
+				multi_line: false,
+				input_type: wire::InputType::Text,
+				ime_action: wire::ImeAction::Done,
+			},
 			native_view: SharedString::default(),
 			accessibility: Accessibility::default(),
 			adjustable: false,
@@ -450,6 +490,7 @@ impl StyleProps {
 			border_color: rgba(style.border_color.unwrap_or_else(transparent_black)),
 			opacity: style.opacity.map_or(1., |opacity| opacity.clamp(0., 1.)),
 			box_shadows: box_shadows(&style.box_shadow),
+			hidden: style.visibility == Visibility::Hidden,
 			top_left_radius: dp(style.corner_radii.top_left),
 			top_right_radius: dp(style.corner_radii.top_right),
 			bottom_right_radius: dp(style.corner_radii.bottom_right),

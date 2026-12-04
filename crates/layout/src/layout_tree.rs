@@ -110,13 +110,13 @@ impl LayoutTree {
 	///
 	/// - An op names a node that exists, and `Create` one that does not. A new id is a freed one
 	///   or the next unused one, so ids stay dense.
-	/// - `SetChildren` is given to a node that is not a text, a list, an image, an SVG or a native
-	///   view. Each child has no parent and shows no row at that moment (the node's old children
+	/// - `SetChildren` is given to a node that is not a text, a list, an image, an SVG, a native
+	///   view or a text input. Each child has no parent and shows no row at that moment (the node's old children
 	///   are let go first), is not the root, and is not above the node.
 	/// - `SetRoot` names a node that has no parent and shows no row.
 	/// - `Delete` names a node that has no parent, shows no row and is not the root. Its children
 	///   and the nodes of its rows are let go, so a host detaches them from the view it drops.
-	/// - `ScrollTo` names a node that scrolls.
+	/// - `ScrollTo` names a node that scrolls, and `SetText` a text input.
 	/// - `ListSplice` and `ListRows` name a list, and rows that the list has. A node that showed a
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
@@ -150,6 +150,15 @@ impl LayoutTree {
 					if !kind.scrolls() {
 						return Err(ApplyError::NotAScroll { node, kind });
 					}
+				}
+				Op::SetText { node, .. } => {
+					let &Node { kind, taffy, .. } = self.nodes.get(node)?;
+					if kind != NodeKind::TextInput {
+						return Err(ApplyError::NotATextInput { node, kind });
+					}
+					self.taffy
+						.mark_dirty(taffy)
+						.expect("a live node has a taffy node");
 				}
 				Op::ListSplice {
 					node,
@@ -283,9 +292,9 @@ impl LayoutTree {
 	/// Lays the tree out in `available` pixels. An axis with `None` is unbounded, and the tree
 	/// takes the size of its content along it. The rows of a list are not laid out with it.
 	///
-	/// `measure` is called for each text node and native view node whose layout is out of date,
-	/// often more than once with different constraints, unless the layout has decided both its
-	/// width and its height. It returns the size of the node's content in pixels, without the
+	/// `measure` is called for each text, native view and text input node whose layout is out of
+	/// date, often more than once with different constraints, unless the layout has decided both
+	/// its width and its height. It returns the size of the node's content in pixels, without the
 	/// node's padding.
 	///
 	/// # Panics
@@ -403,19 +412,19 @@ impl LayoutTree {
 		})
 	}
 
-	/// How far in from each edge of its frame each native view node that was last laid out shows
-	/// its view, which is as far as its padding and its border reach, in the order of
-	/// [`frames`](Self::frames). The view is measured in what is left.
+	/// How far in from each edge of its frame each native view and text input node that was last
+	/// laid out shows what it holds, which is as far as its padding and its border reach, in the
+	/// order of [`frames`](Self::frames). What it holds is measured in what is left.
 	///
 	/// # Panics
 	///
 	/// May panic if an earlier [`apply`](Self::apply) failed.
-	pub fn native_view_insets(&self) -> impl Iterator<Item = (NodeId, Insets)> {
+	pub fn insets(&self) -> impl Iterator<Item = (NodeId, Insets)> {
 		let laid_out = self.laid_out.iter();
-		let native_views = laid_out
+		let inset = laid_out
 			.map(|&id| (id, self.nodes.live(id)))
-			.filter(|(_, node)| node.kind == NodeKind::NativeView);
-		native_views.map(|(id, node)| {
+			.filter(|(_, node)| matches!(node.kind, NodeKind::NativeView | NodeKind::TextInput));
+		inset.map(|(id, node)| {
 			let taffy::Layout {
 				padding, border, ..
 			} = self.layout(node);
@@ -507,7 +516,9 @@ impl LayoutTree {
 				self.taffy.new_leaf(style)
 			}
 			// The context marks the node as one the host measures.
-			NodeKind::Text | NodeKind::NativeView => self.taffy.new_leaf_with_context(style, id),
+			NodeKind::Text | NodeKind::NativeView | NodeKind::TextInput => {
+				self.taffy.new_leaf_with_context(style, id)
+			}
 			// A node is no smaller than its children along an axis unless it scrolls them there.
 			NodeKind::ScrollX => {
 				style.overflow.x = Overflow::Scroll;
@@ -628,6 +639,7 @@ impl LayoutTree {
 				| NodeKind::Image
 				| NodeKind::Svg
 				| NodeKind::NativeView
+				| NodeKind::TextInput
 		) {
 			return Err(ApplyError::NotAContainer {
 				node: id,

@@ -11,8 +11,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.inputmethod.InputMethodManager
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.BitSet
 
 /**
  * Shows the app of the library given to [load], with an Android view for every node the app
@@ -55,6 +57,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
+
+	/** The nodes that are hidden, whose views are invisible while they are not gone. */
+	private val hidden = BitSet()
 	private var root: Int? = null
 
 	/** Each node's x, y, width and height in pixels, at four times the node's id. */
@@ -296,17 +301,37 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					val row = buffer.getInt()
 					(nodes[node] as ListView).scrollTo(version, row, buffer.getFloat())
 				}
+				Wire.OpCode.SET_TEXT -> {
+					val base = buffer.getInt()
+					val forced = buffer.get().toInt() != 0
+					(nodes[node] as TextInputView).set(base, forced, Wire.readString(buffer))
+				}
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
+		if (focus != NO_NODE && !isShownHere(nodes[focus]!!)) {
+			findFocus()?.clearFocus()
+			focus = NO_NODE
+		}
 		descendantFocusability = focusability
 		if (focus != NO_NODE) nodes[focus]!!.requestFocus()
+		if (commandsFocus) keyboardFollowsFocus()
 		applying = false
 		if (frames.size < 4 * nodes.size) frames = FloatArray(8 * nodes.size)
 		requestLayout()
 		applied = seq
 		Bridge.nativeApplied(seq)
 		reportFocus(always = commandsFocus)
+	}
+
+	/** Shows the on-screen keyboard if a text input has input focus, and hides it if not. */
+	private fun keyboardFollowsFocus() {
+		val input = findFocus() as? TextInputView
+		if (input != null) {
+			input.showKeyboard()
+		} else {
+			context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+		}
 	}
 
 	/**
@@ -321,6 +346,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		reportedFocus = node
 		Bridge.nativeFocusChanged(applied, node)
 	}
+
+	/**
+	 * Whether [view] and each view it is in, up to this one, are visible. Android focuses a view in
+	 * an invisible or gone one when it is asked to, where a node that is hidden or in a hidden one
+	 * takes no focus, and focusing it takes focus from every view as a `Blur` op does.
+	 */
+	private fun isShownHere(view: View): Boolean =
+		generateSequence(view) { it.parent as? View }.takeWhile { it !== this }.all { it.visibility == VISIBLE }
 
 	/**
 	 * Makes the children of [container] the nodes listed next in [buffer]. A child that stays
@@ -349,6 +382,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.LIST -> ListView(context, node, this)
 			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this)
 			Wire.NodeKind.SVG -> SvgNodeView(context, node)
+			Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
 			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
@@ -370,8 +404,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	/**
-	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] for each text or native view node they have to
-	 * measure, with a `View.MeasureSpec` mode and a length in pixels for each axis. Returns the width and the height
+	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] for each text, native view or text input node they
+	 * have to measure, with a `View.MeasureSpec` mode and a length in pixels for each axis. Returns the width and the height
 	 * in pixels as two floats in a long. A text is measured in its width, and is not broken without one.
 	 */
 	@Suppress("unused")
@@ -379,6 +413,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		when (val view = nodes[node]) {
 			is TextNodeView -> view.measure(if (widthMode == MeasureSpec.UNSPECIFIED) Float.POSITIVE_INFINITY else width)
 			is NativeSlotView -> view.measure(widthMode, width, heightMode, height)
+			is TextInputView -> view.measure(if (widthMode == MeasureSpec.UNSPECIFIED) Float.POSITIVE_INFINITY else width)
 			else -> throw IllegalArgumentException("node $node is not measured")
 		}
 
@@ -400,12 +435,27 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] with how far in from each edge of its frame, in
-	 * pixels, the view of each native view node shows the view it holds.
+	 * pixels, the view of each native view or text input node shows what it holds.
 	 */
 	@Suppress("unused")
-	private fun nativeViewInsets(node: Int, left: Float, top: Float, right: Float, bottom: Float) {
-		(nodes[node] as NativeSlotView).inset(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+	private fun insets(node: Int, left: Float, top: Float, right: Float, bottom: Float) {
+		when (val view = nodes[node]) {
+			is NativeSlotView -> view.inset(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+			else -> (view as TextInputView).inset(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+		}
 	}
+
+	/**
+	 * Tells the app that the user edited the text of the text input [node] to [text], whose revision
+	 * is [revision], and lays the nodes out again.
+	 */
+	internal fun textEdited(node: Int, revision: Int, text: String) {
+		Bridge.nativeTextChanged(applied, node, revision, text)
+		requestLayout()
+	}
+
+	/** Tells the app that the user submitted [text], whose revision is [revision], in the text input [node]. */
+	internal fun textSubmitted(node: Int, revision: Int, text: String) = Bridge.nativeSubmit(applied, node, revision, text)
 
 	/** Lays the nodes out again if an image of [width] by [height] pixels changes the size of the image node [node]. */
 	internal fun imageLoaded(node: Int, width: Int, height: Int) {
@@ -462,6 +512,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		when (view) {
 			is ScrollNode -> layoutScroll(view, x, y, width, height)
 			is ListView -> view.layoutRows(x, y, width, height)
+			is TextInputView -> view.place(x, y, width, height)
 			is NativeSlotView -> view.place(x, y, width, height)
 			else -> view.layout(x, y, x + width, y + height)
 		}
@@ -495,7 +546,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private val view: View get() = nodes[node]!!
 
 		override fun display(value: Int) {
-			view.visibility = if (value == Wire.Display.NONE) GONE else VISIBLE
+			view.visibility = when {
+				value == Wire.Display.NONE -> GONE
+				hidden[node] -> INVISIBLE
+				else -> VISIBLE
+			}
 		}
 
 		override fun flexDirection(value: Int) = Unit
@@ -592,6 +647,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view.parent as? View)?.invalidate()
 		}
 
+		override fun hidden(value: Boolean) {
+			hidden[node] = value
+			if (view.visibility != GONE) view.visibility = if (value) INVISIBLE else VISIBLE
+		}
+
 		/** A box with nothing in it, for the next view that needs one. */
 		private var spare = Box()
 
@@ -629,31 +689,50 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			when (val view = view) {
 				is TextNodeView -> view.color(argb(rgba))
 				is SvgNodeView -> view.color(argb(rgba))
+				is TextInputView -> view.color(argb(rgba))
 			}
 		}
 
 		override fun textSize(value: Float) {
-			(view as? TextNodeView)?.size(value)
+			when (val view = view) {
+				is TextNodeView -> view.size(value)
+				is TextInputView -> view.size(value)
+			}
 		}
 
 		override fun fontWeight(value: Float) {
-			(view as? TextNodeView)?.weight(value)
+			when (val view = view) {
+				is TextNodeView -> view.weight(value)
+				is TextInputView -> view.weight(value)
+			}
 		}
 
 		override fun fontItalic(value: Boolean) {
-			(view as? TextNodeView)?.italic(value)
+			when (val view = view) {
+				is TextNodeView -> view.italic(value)
+				is TextInputView -> view.italic(value)
+			}
 		}
 
 		override fun fontFamily(value: String) {
-			(view as? TextNodeView)?.family(value)
+			when (val view = view) {
+				is TextNodeView -> view.family(value)
+				is TextInputView -> view.family(value)
+			}
 		}
 
 		override fun lineHeight(value: Float) {
-			(view as? TextNodeView)?.lineHeight(value)
+			when (val view = view) {
+				is TextNodeView -> view.lineHeight(value)
+				is TextInputView -> view.lineHeight(value)
+			}
 		}
 
 		override fun textAlign(value: Int) {
-			(view as? TextNodeView)?.align(value)
+			when (val view = view) {
+				is TextNodeView -> view.align(value)
+				is TextInputView -> view.align(value)
+			}
 		}
 
 		override fun textWrap(value: Boolean) {
@@ -690,7 +769,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				view.setOnClickListener { Bridge.nativeClick(applied, node, clickSource) }
 			} else if (view.isClickable) {
 				view.setOnClickListener(null)
-				view.isClickable = false
+				// A touch focuses a text input only while it is clickable.
+				view.isClickable = view is TextInputView
 			}
 			// A service's click is reported as one.
 			described { it.clickable = value }
@@ -778,6 +858,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		// focus from a keyboard, and one that scrolls is focusable so that a keyboard can scroll it.
 		override fun focusable(value: Boolean) {
 			view.focusable = if (value || view is ScrollNode || view is ListView) FOCUSABLE else FOCUSABLE_AUTO
+		}
+
+		override fun hint(value: String) {
+			(view as? TextInputView)?.hint(value)
+		}
+
+		override fun multiLine(value: Boolean) {
+			(view as? TextInputView)?.multiLine(value)
+		}
+
+		override fun inputType(value: Int) {
+			(view as? TextInputView)?.inputType(value)
+		}
+
+		override fun imeAction(value: Int) {
+			(view as? TextInputView)?.imeAction(value)
 		}
 	}
 
