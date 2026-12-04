@@ -53,7 +53,7 @@ pub trait UpdateGlobal {
 	///
 	/// # Panics
 	///
-	/// Panics if a global for that type has not been assigned.
+	/// Panics if a global for that type has not been assigned, or is already being updated.
 	fn update_global<C, F, R>(cx: &mut C, update: F) -> R
 	where
 		C: BorrowAppContext,
