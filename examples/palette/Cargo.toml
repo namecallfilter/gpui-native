@@ -1,0 +1,16 @@
+[package]
+name = "palette"
+version = "0.0.0"
+description = "The system's tonal palettes, as a gpui-native app reads them."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[lints]
+workspace = true
