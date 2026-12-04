@@ -50,7 +50,7 @@ fn a_text_input_is_measured_again_once_its_text_is_set_or_edited() {
 	tree.compute(SCREEN, text(10.));
 
 	apply(&mut tree, |writer| {
-		writer.set_text(NodeId(1), 0, false, "longer")
+		writer.set_text(NodeId(1), 0, false, "longer");
 	});
 	tree.compute(SCREEN, text(20.));
 	assert_eq!(

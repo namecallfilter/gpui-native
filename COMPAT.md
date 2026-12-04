@@ -91,6 +91,11 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `margin` | The root and an item of a list are laid out inside their margins, and an item of a list takes its top and bottom margins in the list, where GPUI lays both out at their origin and leaves an item's margins out of its height. A host view that takes its size from what it shows leaves the root's margins out of it, so they cut the root. |
 | `position`, `inset` | An element positioned `Absolute` is placed against the padding box of its parent, whatever the parent's position, as in GPUI. Inside an element that scrolls it is placed against the element's box before it scrolls, scrolls with the children, and what the element scrolls reaches as far as it does. An element positioned `Relative` is moved by its insets, and so are the root and an item of a list, which GPUI keeps at their origin. |
 | `background` | A solid color. A gradient or a pattern is shown as no fill. |
+| `border_widths` | A border takes room in the layout and is drawn over what is in the element, as in GPUI. What an element scrolls passes under its border, where GPUI cuts what it hides or scrolls inside a border that has a color. |
+| `border_color` | A dashed `border_style` is drawn solid. |
+| `corner_radii` | A radius larger than half the shorter side of the element is drawn as that half, as in GPUI. The corners cut what is in the element, which GPUI paints past them, and an image or an SVG is cut to the corners of its element, where GPUI rounds the corners of the image as it is fitted. |
+| `box_shadow` | Drawn by the host under the element, in their order, each the element's box with its corners moved by its offset and grown by its spread, and blurred with a standard deviation of its blur radius, as in GPUI. A shadow is cut where the element's parent ends and by the parent's corners, as anything in the parent is, and an item's shadow in a list where the room that the item takes ends. |
+| `opacity` | The element and what is in it are faded as one picture, where GPUI fades each thing it paints, so where they overlap, what is under shows through each. Its shadows are faded on their own, and show through it, as in GPUI. An opacity past 0 or 1 is that end. |
 | `text.color`, `text.font_size` | |
 | `text.font_weight` | The nearest weight that Android has for the family. Before Android 9 that is normal or bold. |
 | `text.font_style` | `Oblique` is drawn as `Italic`. |
@@ -105,9 +110,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 
 Of the style given to `active`, only `background` is shown.
 
-Everything else in `Style` and `TextStyle` is ignored for now, including borders, which take no room in the
-layout either, corner radii, shadows, opacity, visibility, the width of a scrollbar, font features and font
-fallbacks.
+Everything else in `Style` and `TextStyle` is ignored for now, including visibility, the width of a
+scrollbar, font features and font fallbacks.
 
 ## Different
 
@@ -184,6 +188,37 @@ fallbacks.
   given another. The keyboard shows when the app focuses an input, and hides when the app moves focus
   to an element that is not one or blurs. A new Activity shows each input with its state's text, and
   focuses the one that had focus.
+- **Accessibility:** GPUI tells accessibility services nothing of an element. Here
+  `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
+  role, whether it is checked, selected, expanded or disabled, a range with its value, and a live region, and
+  `on_range_action`, which a service's set or step of that range reaches. A click that a service makes is a
+  click whose `source` is `ClickSource::Accessibility`. On Android each is what the element's view tells in its
+  `AccessibilityNodeInfo`:
+  - The label is the view's content description, which a service reads in place of the text in the element.
+  - A role is the class name of the widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`,
+    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one from API 28 on. Before that it is
+    told as nothing more than its text.
+  - Checked makes the node checkable, and checked or not. From API 36 on, one that is checked in part is told
+    so. Before that it is told as not checked.
+  - Selected is the node's `isSelected`. Disabled makes it not enabled, though its listeners still run for
+    what a service asks of it.
+  - Expanded gives a clickable element the action that collapses it or the one that expands it, either of
+    which is a click, and is refused while the element is already as it asks. From API 36 on the node's
+    expanded state is told too.
+  - A range is a `RangeInfo` of floats. With a range listener the node offers `ACTION_SET_PROGRESS`, and
+    scrolling forward while the value is below its end and backward while it is above its start, as Android's
+    seek bar does, in place of the scrolling of an element that scrolls. These reach the listeners as
+    `RangeAction::Set`, with the value clamped to the range, and as `Increment` and `Decrement`, whose step the
+    app decides. A set that gives no value, or one that is not a number, is refused.
+  - A live region is the view's polite or assertive live region. A change of a text in it, of its label or of
+    its state is told to services, as Android's own views tell them.
+
+  An element that describes itself is important for accessibility, and Android decides for one that does not.
+  From API 28 on such an element is also one stop for a screen reader, which reads the texts in it with what
+  it is. Before that a screen reader stops at the texts in an element that is neither clickable nor labelled,
+  and tells nothing of its role or its state. A list takes only a label and a live region: Android's list tells services of itself. A range action, like
+  a click, reaches the listeners of the views the host had when it was made: those of the element alone, from
+  the first added, until one stops the propagation.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the
@@ -225,7 +260,8 @@ fallbacks.
   out on its own, as wide as the list less its margins unless its style gives it a width, and as tall as what
   it shows, so the items need not be one height, where GPUI gives every item the height of the first. The
   list takes its size from its style and none from its items, so a list that is given no height shows
-  nothing. A list has at most `i32::MAX` items. Padding on the list has no effect. Of the listeners
+  nothing. A list has at most `i32::MAX` items. Padding on the list has no effect, and its border gives its
+  items no room and is drawn over them. Of the listeners
   that an id lets the list itself take, the one for clicks runs only for a click on an item that has a click
   listener, and an active style of the list never shows. A list that is rendered with another number of items
   gains or loses its last ones. A new Activity shows the list where the last one had it scrolled to. The

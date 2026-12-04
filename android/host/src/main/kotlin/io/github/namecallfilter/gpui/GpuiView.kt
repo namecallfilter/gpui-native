@@ -1,8 +1,8 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.PointF
-import android.os.Bundle
 import android.os.Trace
 import android.view.Choreographer
 import android.view.KeyEvent
@@ -43,11 +43,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The [Wire.ClickSource] of a click that a view reports now. */
 	private var clickSource = Wire.ClickSource.TOUCH
-
-	private val accessibilityClicks = object : AccessibilityDelegate() {
-		override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
-			clicking(Wire.ClickSource.ACCESSIBILITY) { super.performAccessibilityAction(host, action, args) }
-	}
 
 	/** The node whose view the app was last told has input focus, or [NO_NODE] for none. */
 	private var reportedFocus = NO_NODE
@@ -217,6 +212,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			clickSource = before
 		}
 	}
+
+	/** Runs [dispatch], the action that an accessibility service asked of a view, in which it makes the clicks. */
+	internal fun accessibilityAction(dispatch: () -> Boolean): Boolean = clicking(Wire.ClickSource.ACCESSIBILITY, dispatch)
+
+	/**
+	 * Tells the app that an accessibility service asked for [action], a [Wire.AccessibilityAction], on
+	 * the range of the view of [node]. [value] is the value to set, which is read only for a set.
+	 */
+	internal fun rangeAction(node: Int, action: Int, value: Float) =
+		Bridge.nativeAccessibilityAction(applied, node, action, value)
 
 	/** Runs [block] as the section [name] of the system trace. */
 	private inline fun <T> traced(name: String, block: () -> T): T {
@@ -444,6 +449,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		root?.let { place(nodes[it]!!) }
 	}
 
+	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+		drawShadows(canvas, child)
+		return super.drawChild(canvas, child, drawingTime)
+	}
+
 	/**
 	 * Lays out [row], a node that shows a row of a list, in a space [width] pixels wide, and returns the
 	 * height that it and its margins take.
@@ -551,16 +561,66 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun insetLeft(tag: Int, value: Float) = Unit
 
-		override fun background(rgba: Int) = fill { it.color = argb(rgba) }
+		override fun background(rgba: Int) = box { it.color = argb(rgba) }
 
-		override fun pressedBackground(rgba: Int?) = fill { it.pressedColor = rgba?.let { argb(it) } }
+		override fun pressedBackground(rgba: Int?) = box { it.pressedColor = rgba?.let { argb(it) } }
 
-		/** Changes the fill of the node's view, which has none while there is nothing to draw. */
-		private inline fun fill(change: (Fill) -> Unit) {
-			val fill = view.background as Fill? ?: Fill()
-			change(fill)
-			view.background = fill.takeUnless { it.isClear }
+		override fun borderTopWidth(value: Float) = box { it.setBorderWidth(Box.TOP, pixels(value)) }
+
+		override fun borderRightWidth(value: Float) = box { it.setBorderWidth(Box.RIGHT, pixels(value)) }
+
+		override fun borderBottomWidth(value: Float) = box { it.setBorderWidth(Box.BOTTOM, pixels(value)) }
+
+		override fun borderLeftWidth(value: Float) = box { it.setBorderWidth(Box.LEFT, pixels(value)) }
+
+		override fun borderColor(rgba: Int) = box { it.borderColor = argb(rgba) }
+
+		override fun topLeftRadius(value: Float) = box { it.setRadius(Box.TOP_LEFT, pixels(value)) }
+
+		override fun topRightRadius(value: Float) = box { it.setRadius(Box.TOP_RIGHT, pixels(value)) }
+
+		override fun bottomRightRadius(value: Float) = box { it.setRadius(Box.BOTTOM_RIGHT, pixels(value)) }
+
+		override fun bottomLeftRadius(value: Float) = box { it.setRadius(Box.BOTTOM_LEFT, pixels(value)) }
+
+		override fun boxShadows(value: List<Wire.BoxShadow>) = box { box ->
+			box.shadows = value.map { Shadow(argb(it.color), pixels(it.offsetX), pixels(it.offsetY), pixels(it.blur), pixels(it.spread)) }
 		}
+
+		override fun opacity(value: Float) {
+			view.alpha = value
+			// The view's parent draws its shadows, as faded as the view is.
+			(view.parent as? View)?.invalidate()
+		}
+
+		/** A box with nothing in it, for the next view that needs one. */
+		private var spare = Box()
+
+		/**
+		 * Changes the box of the node's view. A view has no box while there is nothing in it: a view
+		 * group that has no background is not asked to draw itself.
+		 */
+		private inline fun box(change: (Box) -> Unit) {
+			val view = view
+			val box = view.background as Box? ?: spare
+			val hadShadows = box.shadows.isNotEmpty()
+			change(box)
+			if (box.isEmpty) {
+				if (box !== spare) {
+					view.background = null
+					spare = box
+				}
+			} else if (box === spare) {
+				view.background = box
+				spare = Box()
+			}
+			if (view.clipToOutline != box.roundsOutline) view.clipToOutline = box.roundsOutline
+			view.invalidateOutline()
+			// The view's parent draws its shadows.
+			if (hadShadows || box.shadows.isNotEmpty()) (view.parent as? View)?.invalidate()
+		}
+
+		private fun pixels(dp: Float): Float = dp * resources.displayMetrics.density
 
 		override fun text(value: String) {
 			(view as? TextNodeView)?.text(value)
@@ -648,13 +708,59 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (value) {
 				val node = node
 				view.setOnClickListener { Bridge.nativeClick(applied, node, clickSource) }
-				view.accessibilityDelegate = accessibilityClicks
 			} else if (view.isClickable) {
 				view.setOnClickListener(null)
 				// A touch focuses a text input only while it is clickable.
 				view.isClickable = view is TextInputView
-				view.accessibilityDelegate = null
 			}
+			// A service's click is reported as one.
+			described { it.clickable = value }
+		}
+
+		override fun accessibilityLabel(value: String) = described { it.label = value }
+
+		override fun accessibilityRole(value: Int?) = described { it.role = value }
+
+		override fun checked(value: Int?) = described { it.checked = value }
+
+		override fun selected(value: Boolean) = described { it.selected = value }
+
+		override fun expanded(value: Boolean?) = described { it.expanded = value }
+
+		override fun disabled(value: Boolean) = described { it.disabled = value }
+
+		override fun valueRange(value: Wire.ValueRange?) = described { it.range = value }
+
+		override fun adjustable(value: Boolean) = described { it.adjustable = value }
+
+		override fun liveRegion(value: Int) {
+			view.accessibilityLiveRegion = when (value) {
+				Wire.LiveRegion.POLITE -> ACCESSIBILITY_LIVE_REGION_POLITE
+				Wire.LiveRegion.ASSERTIVE -> ACCESSIBILITY_LIVE_REGION_ASSERTIVE
+				else -> ACCESSIBILITY_LIVE_REGION_NONE
+			}
+		}
+
+		/** What tells services nothing, for the next view that tells them something. */
+		private var spareAccessibility = NodeAccessibility(this@GpuiView)
+
+		/**
+		 * Changes what the node's view tells accessibility services. A view has a [NodeAccessibility]
+		 * only while it tells them something or is clickable.
+		 */
+		private inline fun described(change: (NodeAccessibility) -> Unit) {
+			val view = view as? InteractiveView ?: return
+			val accessibility = view.accessibility ?: spareAccessibility
+			change(accessibility)
+			if (accessibility.isEmpty) {
+				if (accessibility === spareAccessibility) return
+				view.accessibility = null
+				spareAccessibility = accessibility
+			} else if (accessibility === spareAccessibility) {
+				view.accessibility = accessibility
+				spareAccessibility = NodeAccessibility(this@GpuiView)
+			}
+			accessibility.applyTo(view as View)
 		}
 
 		override fun pointerEvents(value: Int) {

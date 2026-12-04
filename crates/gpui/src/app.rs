@@ -29,7 +29,7 @@ use gpui_native_wire::{ClickSource, Header, NodeId, PointerPhase};
 
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
-use crate::native::{Base, TextReport};
+use crate::native::{Base, RangeAction, TextReport};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
@@ -696,6 +696,28 @@ impl App {
 			}
 		})
 		.expect("a host has views to click only once the app has opened its window");
+	}
+
+	/// Runs the listeners of `node` for `action`, which an accessibility service asked of its
+	/// range, from the first added to the last, until one of them stops its propagation.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports
+	/// range actions only on the nodes it was told are adjustable.
+	pub(crate) fn range_action(
+		&mut self, node: NodeId, action: RangeAction, shown: Option<&EventTargets>,
+	) {
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listeners = shown.unwrap_or(rendered).adjusted(node);
+			dispatch(listeners.range_action.iter(), &action, window, cx);
+		})
+		.expect("a host has views to adjust only once the app has opened its window");
 	}
 
 	/// Runs the mouse listeners that the pointer reaches as it goes through `phase` at

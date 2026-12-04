@@ -49,6 +49,44 @@ macro_rules! wire_enum {
 }
 pub(crate) use wire_enum;
 
+/// Declares the fields of a struct that crosses the wire once: the struct, how it is encoded,
+/// which is each field in the order they are declared, and the names and types that the Kotlin
+/// host's copy is generated from. A struct that borrows text from the batch is declared with the
+/// lifetime `'text`.
+macro_rules! wire_struct {
+	(
+		$(#[$struct_meta:meta])*
+		$name:ident $(<$text:lifetime>)? { $($(#[$meta:meta])* $field:ident: $value:ty,)+ }
+	) => {
+		$(#[$struct_meta])*
+		#[derive(Debug, Clone, Copy, PartialEq)]
+		pub struct $name $(<$text>)? {
+			$($(#[$meta])* pub $field: $value,)+
+		}
+
+		#[cfg(test)]
+		impl $(<$text>)? $name $(<$text>)? {
+			pub(crate) const FIELDS: &'static [(&'static str, &'static str)] =
+				&[$((stringify!($field), stringify!($value)),)+];
+		}
+
+		impl<'text> $crate::value::Value<'text> for $name $(<$text>)? {
+			fn write(&self, out: &mut Vec<u8>) {
+				$(self.$field.write(out);)+
+			}
+
+			fn read(
+				reader: &mut $crate::reader::Reader<'text>,
+			) -> Result<Self, $crate::decode_error::DecodeError> {
+				Ok(Self {
+					$($field: $crate::value::Value::read(reader)?,)+
+				})
+			}
+		}
+	};
+}
+pub(crate) use wire_struct;
+
 impl Value<'_> for bool {
 	fn write(&self, out: &mut Vec<u8>) {
 		out.push(u8::from(*self));

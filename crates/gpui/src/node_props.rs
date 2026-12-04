@@ -4,11 +4,11 @@ use std::ops::Range;
 use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
-use crate::native::{InlineImage, TextInput};
+use crate::native::{Accessibility, InlineImage, TextInput};
 use crate::{
-	AbsoluteLength, AlignContent, AlignItems, DefiniteLength, Display, Fill, FlexDirection,
-	FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels, Position, Rgba,
-	SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, WhiteSpace, px,
+	AbsoluteLength, AlignContent, AlignItems, BoxShadow, DefiniteLength, Display, Fill,
+	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
+	Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, WhiteSpace, px,
 	transparent_black,
 };
 
@@ -33,9 +33,13 @@ pub(crate) struct NodeProps {
 	/// an SVG and on one that shows none.
 	svg: SharedString,
 	input: InputProps,
+	accessibility: Accessibility,
+	/// Whether the host offers accessibility services to set the node's range and to move it a
+	/// step.
+	adjustable: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 struct StyleProps {
 	display: wire::Display,
 	flex_direction: wire::FlexDirection,
@@ -71,6 +75,17 @@ struct StyleProps {
 	inset_right: wire::Length,
 	inset_bottom: wire::Length,
 	inset_left: wire::Length,
+	border_top_width: f32,
+	border_right_width: f32,
+	border_bottom_width: f32,
+	border_left_width: f32,
+	border_color: wire::Rgba,
+	opacity: f32,
+	box_shadows: wire::BoxShadowsBuf,
+	top_left_radius: f32,
+	top_right_radius: f32,
+	bottom_right_radius: f32,
+	bottom_left_radius: f32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -126,15 +141,17 @@ impl NodeProps {
 	) -> Self {
 		let style = StyleProps::lower(style, pressed_style);
 		Self {
+			clickable: has_click_listeners || style.pressed_background.is_some(),
 			style,
 			text: self.text.clone(),
-			clickable: has_click_listeners || style.pressed_background.is_some(),
 			pointer_events,
 			list_alignment: self.list_alignment,
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
 			input: self.input.clone(),
+			accessibility: self.accessibility.clone(),
+			adjustable: self.adjustable,
 		}
 	}
 
@@ -147,6 +164,16 @@ impl NodeProps {
 	/// These props for a node that can take input focus if `focusable`.
 	pub(crate) fn with_focusable(mut self, focusable: bool) -> Self {
 		self.focusable = focusable;
+		self
+	}
+
+	/// These props for a node that tells accessibility services what `accessibility` says, and
+	/// whose range they can set and move a step if `adjustable`.
+	pub(crate) fn with_accessibility(
+		mut self, accessibility: Accessibility, adjustable: bool,
+	) -> Self {
+		self.accessibility = accessibility;
+		self.adjustable = adjustable;
 		self
 	}
 
@@ -192,7 +219,7 @@ impl NodeProps {
 	/// These props with the ones a text node's content and resolved `style` decide replaced.
 	pub(crate) fn with_text(&self, text: StyledText, style: &TextStyle) -> Self {
 		Self {
-			style: self.style,
+			style: self.style.clone(),
 			text: TextProps::lower(text, style),
 			clickable: self.clickable,
 			pointer_events: self.pointer_events,
@@ -201,6 +228,8 @@ impl NodeProps {
 			focusable: self.focusable,
 			svg: self.svg.clone(),
 			input: self.input.clone(),
+			accessibility: self.accessibility.clone(),
+			adjustable: self.adjustable,
 		}
 	}
 
@@ -221,7 +250,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 61] {
+	fn props(&self) -> [Prop<'_>; 81] {
 		let Self {
 			style,
 			text,
@@ -232,6 +261,8 @@ impl NodeProps {
 			focusable,
 			svg,
 			input,
+			accessibility,
+			adjustable,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -290,11 +321,31 @@ impl NodeProps {
 			Prop::InsetRight(style.inset_right),
 			Prop::InsetBottom(style.inset_bottom),
 			Prop::InsetLeft(style.inset_left),
+			Prop::BorderTopWidth(style.border_top_width),
+			Prop::BorderRightWidth(style.border_right_width),
+			Prop::BorderBottomWidth(style.border_bottom_width),
+			Prop::BorderLeftWidth(style.border_left_width),
+			Prop::BorderColor(style.border_color),
+			Prop::Opacity(style.opacity),
+			Prop::BoxShadows(style.box_shadows.as_shadows()),
 			Prop::Focusable(*focusable),
 			Prop::Hint(&input.hint),
 			Prop::MultiLine(input.multi_line),
 			Prop::InputType(input.input_type),
 			Prop::ImeAction(input.ime_action),
+			Prop::TopLeftRadius(style.top_left_radius),
+			Prop::TopRightRadius(style.top_right_radius),
+			Prop::BottomRightRadius(style.bottom_right_radius),
+			Prop::BottomLeftRadius(style.bottom_left_radius),
+			Prop::AccessibilityLabel(&accessibility.label),
+			Prop::AccessibilityRole(accessibility.role),
+			Prop::Checked(accessibility.checked),
+			Prop::Selected(accessibility.selected),
+			Prop::Expanded(accessibility.expanded),
+			Prop::Disabled(accessibility.disabled),
+			Prop::ValueRange(accessibility.range),
+			Prop::Adjustable(*adjustable),
+			Prop::LiveRegion(accessibility.live_region),
 		]
 	}
 }
@@ -321,6 +372,8 @@ impl Default for NodeProps {
 				input_type: wire::InputType::Text,
 				ime_action: wire::ImeAction::Done,
 			},
+			accessibility: Accessibility::default(),
+			adjustable: false,
 		}
 	}
 }
@@ -382,6 +435,17 @@ impl StyleProps {
 			inset_right: length(style.inset.right),
 			inset_bottom: length(style.inset.bottom),
 			inset_left: length(style.inset.left),
+			border_top_width: dp(style.border_widths.top),
+			border_right_width: dp(style.border_widths.right),
+			border_bottom_width: dp(style.border_widths.bottom),
+			border_left_width: dp(style.border_widths.left),
+			border_color: rgba(style.border_color.unwrap_or_else(transparent_black)),
+			opacity: style.opacity.map_or(1., |opacity| opacity.clamp(0., 1.)),
+			box_shadows: box_shadows(&style.box_shadow),
+			top_left_radius: dp(style.corner_radii.top_left),
+			top_right_radius: dp(style.corner_radii.top_right),
+			bottom_right_radius: dp(style.corner_radii.bottom_right),
+			bottom_left_radius: dp(style.corner_radii.bottom_left),
 		}
 	}
 }
@@ -548,6 +612,20 @@ fn align_content(align: AlignContent) -> wire::AlignContent {
 		AlignContent::SpaceEvenly => wire::AlignContent::SpaceEvenly,
 		AlignContent::SpaceAround => wire::AlignContent::SpaceAround,
 	}
+}
+
+fn box_shadows(shadows: &[BoxShadow]) -> wire::BoxShadowsBuf {
+	let mut lowered = wire::BoxShadowsBuf::default();
+	for shadow in shadows {
+		lowered.push(&wire::BoxShadow {
+			color: rgba(shadow.color),
+			offset_x: shadow.offset.x.into(),
+			offset_y: shadow.offset.y.into(),
+			blur: shadow.blur_radius.into(),
+			spread: shadow.spread_radius.into(),
+		});
+	}
+	lowered
 }
 
 fn dp(length: AbsoluteLength) -> f32 {

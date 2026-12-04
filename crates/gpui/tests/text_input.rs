@@ -5,8 +5,8 @@
 mod batches;
 
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::thread;
 use std::time::Duration;
+use std::{mem, thread};
 
 use batches::batches;
 use gpui::native::{
@@ -122,7 +122,7 @@ fn text(app: &mut TestApp, chat: &Entity<Chat>) -> SharedString {
 }
 
 fn heard(app: &mut TestApp, chat: &Entity<Chat>) -> Vec<String> {
-	app.update(|cx| chat.update(cx, |chat, _| std::mem::take(&mut chat.heard)))
+	app.update(|cx| chat.update(cx, |chat, _| mem::take(&mut chat.heard)))
 }
 
 fn set(node: NodeId, base: u32, forced: bool, text: &str) -> String {

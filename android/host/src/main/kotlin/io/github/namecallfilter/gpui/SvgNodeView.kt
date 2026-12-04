@@ -14,6 +14,7 @@ import java.nio.ByteBuffer
  */
 internal class SvgNodeView(context: Context, override val node: Int) : View(context), InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
 
 	private var document = ""
 
@@ -41,6 +42,8 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 		mask = if (document.isEmpty() || width == 0) null else maskOf(document, width)
 		invalidate()
 	}
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	// The paint's color is drawn where an alpha-only bitmap covers.
 	override fun onDraw(canvas: Canvas) {

@@ -100,6 +100,10 @@ pub trait ParentElement {
 pub struct AnyElement(pub(crate) ElementKind);
 
 #[derive(Debug)]
+#[expect(
+	clippy::large_enum_variant,
+	reason = "nearly every element is a node, so a box would allocate for each and save no space"
+)]
 pub(crate) enum ElementKind {
 	Node(NodeElement),
 	/// Stands for the element its function returns, which takes the component's place in the

@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.PointF
 import android.view.View
 import android.view.View.MeasureSpec
@@ -30,12 +31,26 @@ internal class ScrollContent(context: Context) : ViewGroup(context) {
 
 	// `GpuiView.place` places every node's view, at any depth.
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
+
+	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+		drawShadows(canvas, child)
+		return super.drawChild(canvas, child, drawingTime)
+	}
 }
 
 internal class ScrollYView(context: Context, override val node: Int) : ScrollView(context), ScrollNode {
 	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
 	override val content = ScrollContent(context).also { addView(it) }
 	override var target: PointF? = null
+
+	init {
+		// The content is only as large as what is in it, and a shadow past that is cut where this
+		// view ends.
+		clipChildren = false
+	}
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)
@@ -45,8 +60,17 @@ internal class ScrollYView(context: Context, override val node: Int) : ScrollVie
 
 internal class ScrollXView(context: Context, override val node: Int) : HorizontalScrollView(context), ScrollNode {
 	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
 	override val content = ScrollContent(context).also { addView(it) }
 	override var target: PointF? = null
+
+	init {
+		// The content is only as large as what is in it, and a shadow past that is cut where this
+		// view ends.
+		clipChildren = false
+	}
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)

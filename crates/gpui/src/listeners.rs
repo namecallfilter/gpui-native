@@ -2,6 +2,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use gpui_native_wire::PointerEvents;
 
+use crate::native::RangeAction;
 use crate::{App, ClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Window};
 
 /// A callback that an element was given for its events of type `E`.
@@ -34,6 +35,7 @@ pub(crate) struct Listeners {
 	pub(crate) mouse_up: Vec<ElementListener<MouseUpEvent>>,
 	/// Those for a mouse that comes up when it is not over the element.
 	pub(crate) mouse_up_out: Vec<ElementListener<MouseUpEvent>>,
+	pub(crate) range_action: Vec<ElementListener<RangeAction>>,
 }
 
 impl Listeners {

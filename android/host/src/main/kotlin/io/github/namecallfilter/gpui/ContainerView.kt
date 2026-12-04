@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Canvas
+import android.view.View
 import android.view.ViewGroup
 
 /** The view of a node. */
@@ -12,6 +14,9 @@ internal interface NodeView {
 internal interface InteractiveView : NodeView {
 	/** The [Wire.PointerEvents] of the pointer over this view that the app is told of as on [node]. */
 	var pointerEvents: Int
+
+	/** What this view tells accessibility services of itself, while it tells them anything or is clickable. */
+	var accessibility: NodeAccessibility?
 }
 
 /** The view of a node that can have children. */
@@ -22,6 +27,7 @@ internal interface ParentView : InteractiveView {
 
 internal class ContainerView(context: Context, override val node: Int) : ViewGroup(context), ParentView {
 	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
 	override val content: ViewGroup get() = this
 
 	// `GpuiView.place` places every node's view, at any depth.
@@ -29,4 +35,11 @@ internal class ContainerView(context: Context, override val node: Int) : ViewGro
 
 	// A container does not scroll, so a view in it is pressed as soon as a finger is on it.
 	override fun shouldDelayChildPressedState(): Boolean = false
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+		drawShadows(canvas, child)
+		return super.drawChild(canvas, child, drawingTime)
+	}
 }

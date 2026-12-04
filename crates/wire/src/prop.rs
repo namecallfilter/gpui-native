@@ -1,6 +1,8 @@
 use std::f32::consts::GOLDEN_RATIO;
 use std::fmt::{self, Debug, Formatter};
 
+use crate::accessibility::{LiveRegion, Role, Toggled, ValueRange};
+use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
 use crate::text_runs::TextRuns;
@@ -173,6 +175,17 @@ props! {
 	InsetRight = 59 => Length = Length::Auto,
 	InsetBottom = 60 => Length = Length::Auto,
 	InsetLeft = 61 => Length = Length::Auto,
+	/// The width of the border along the top edge of a node's box, in dp. A border takes room in
+	/// layout as padding does, and is drawn over what the node shows.
+	BorderTopWidth = 62 => f32 = 0.,
+	BorderRightWidth = 63 => f32 = 0.,
+	BorderBottomWidth = 64 => f32 = 0.,
+	BorderLeftWidth = 65 => f32 = 0.,
+	BorderColor = 66 => Rgba = Rgba(0),
+	/// How opaque a node and what is inside it are drawn, as one picture, from 0 to 1.
+	Opacity = 67 => f32 = 1.,
+	/// The shadows that a node's box casts, which are drawn under it and may reach past it.
+	BoxShadows = 68 => BoxShadows<'text> = BoxShadows::NONE,
 	/// Whether the node can take input focus, which a node of the kind cannot take otherwise.
 	Focusable = 70 => bool = false,
 	/// What a text input shows while it has no text.
@@ -184,6 +197,31 @@ props! {
 	/// What the action key of the on-screen keyboard is for a text input of one line. Pressing
 	/// it submits the text.
 	ImeAction = 74 => ImeAction = ImeAction::Done,
+	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
+	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
+	/// or height is drawn as that half.
+	TopLeftRadius = 200 => f32 = 0.,
+	TopRightRadius = 201 => f32 = 0.,
+	BottomRightRadius = 202 => f32 = 0.,
+	BottomLeftRadius = 203 => f32 = 0.,
+	/// What an accessibility service reads for the node in place of what is in it. An empty one is
+	/// none, and the service reads what is in the node.
+	AccessibilityLabel = 600 => &'text str = "",
+	AccessibilityRole = 601 => Option<Role> = None,
+	/// Whether the node is checked, if it is something that can be.
+	Checked = 602 => Option<Toggled> = None,
+	/// Whether the node is the one chosen of those beside it, as a tab is.
+	Selected = 603 => bool = false,
+	/// Whether what the node shows and hides is shown, if it is something that can be.
+	Expanded = 604 => Option<bool> = None,
+	/// Whether the node does nothing for now, which an accessibility service tells the user.
+	Disabled = 605 => bool = false,
+	/// The value of the node, as a slider or a progress indicator has one.
+	ValueRange = 606 => Option<ValueRange> = None,
+	/// Whether an accessibility service can set the value of the node's range or move it a step,
+	/// which the host reports and does not do itself.
+	Adjustable = 607 => bool = false,
+	LiveRegion = 608 => LiveRegion = LiveRegion::Off,
 }
 
 pub(crate) const END: u16 = 0;

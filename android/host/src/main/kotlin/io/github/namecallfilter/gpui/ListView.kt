@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Canvas
+import android.os.Bundle
 import android.util.SparseArray
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +23,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	RecyclerView(context),
 	InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	// Android's list tells accessibility services of itself, so it is given no [NodeAccessibility]
+	// delegate, and a click that a service makes on it is reported as one here.
+	override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean =
+		host.accessibilityAction { super.performAccessibilityAction(action, arguments) }
 
 	/** What the last `ListSplice` or `ListScrollTo` op gave the list. */
 	private var version = 0
@@ -350,5 +360,10 @@ internal class RowView(context: Context, private val list: ListView, private val
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		getChildAt(0)?.let { host.place(it) }
+	}
+
+	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+		drawShadows(canvas, child)
+		return super.drawChild(canvas, child, drawingTime)
 	}
 }

@@ -1,0 +1,195 @@
+use std::mem;
+use std::ops::RangeInclusive;
+
+use gpui_native_wire::{LiveRegion, Role, Toggled, ValueRange};
+
+use crate::listeners::ElementListener;
+use crate::{App, InteractiveElement, SharedString, Window};
+
+/// What an element tells accessibility services of itself, beside what it shows.
+///
+/// An element that is given none of it is told as Android tells a view: a service reads the text
+/// in it, and offers to click it if it has a click listener. What each part is on Android is said
+/// on its method.
+///
+/// # Examples
+///
+/// ```
+/// use gpui::div;
+/// use gpui::native::{AccessibleElement, Role};
+/// use gpui::prelude::*;
+///
+/// let volume = 0.4;
+/// let slider = div()
+/// 	.accessibility(|a| {
+/// 		a.role(Role::Slider)
+/// 			.label("Volume")
+/// 			.range(0.0..=1.0, volume)
+/// 	})
+/// 	.on_range_action(|action, _, _| println!("asked for {action:?}"));
+/// ```
+#[derive(Debug, Clone, PartialEq)]
+#[must_use]
+pub struct Accessibility {
+	pub(crate) label: SharedString,
+	pub(crate) role: Option<Role>,
+	pub(crate) checked: Option<Toggled>,
+	pub(crate) selected: bool,
+	pub(crate) expanded: Option<bool>,
+	pub(crate) disabled: bool,
+	pub(crate) range: Option<ValueRange>,
+	pub(crate) live_region: LiveRegion,
+}
+
+impl Accessibility {
+	/// What a service reads for the element in place of the text in it, which is the view's
+	/// content description. An empty label is none.
+	pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+		self.label = label.into();
+		self
+	}
+
+	/// What the element is, which a service tells the user and which decides what it offers to do
+	/// with it. On Android a role is the class name of the view's accessibility node, that of the
+	/// widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`, `SeekBar`,
+	/// `ProgressBar` and `ImageView`. A heading is a node that is one, from Android 9 on, and
+	/// before that it is told as nothing more than its text.
+	pub fn role(mut self, role: Role) -> Self {
+		self.role = Some(role);
+		self
+	}
+
+	/// Whether the element is checked, which makes it something that can be. `true` and `false`
+	/// convert to a [`Toggled`]. One that is checked in part is told so from Android 16 on, and as
+	/// one that is not before that.
+	pub fn checked(mut self, checked: impl Into<Toggled>) -> Self {
+		self.checked = Some(checked.into());
+		self
+	}
+
+	/// Whether the element is the one chosen of those beside it, as a tab is.
+	pub fn selected(mut self, selected: bool) -> Self {
+		self.selected = selected;
+		self
+	}
+
+	/// Whether what the element shows and hides is shown, which makes it something that can be.
+	/// A service offers to collapse an element that is expanded and to expand one that is not,
+	/// and either of those is a click on the element, so it is offered only for an element with a
+	/// click listener. From Android 16 on the state is also told as it is.
+	pub fn expanded(mut self, expanded: bool) -> Self {
+		self.expanded = Some(expanded);
+		self
+	}
+
+	/// Whether the element is told as one that does nothing for now. A service still asks the
+	/// element for what it offers: its listeners decide what that does.
+	pub fn disabled(mut self, disabled: bool) -> Self {
+		self.disabled = disabled;
+		self
+	}
+
+	/// The range of the element's value, as a slider or a progress indicator has one, and where
+	/// in it the value is. A value outside the range is told as the end it is past, as Android's
+	/// progress bars clamp theirs.
+	///
+	/// A service can ask to set the value, or to move it a step, only of an element that is given
+	/// a listener with [`AccessibleElement::on_range_action`].
+	///
+	/// # Panics
+	///
+	/// Panics if the range ends before it starts, or a number is not finite.
+	pub fn range(mut self, range: RangeInclusive<f32>, value: f32) -> Self {
+		let (min, max) = range.into_inner();
+		assert!(
+			min.is_finite() && max.is_finite() && value.is_finite() && min <= max,
+			"invalid accessibility range {min}..={max} with the value {value}"
+		);
+		self.range = Some(ValueRange {
+			min,
+			max,
+			value: value.clamp(min, max),
+		});
+		self
+	}
+
+	/// Whether a service tells the user of a change to the element, or to what is in it, as it
+	/// happens, wherever the user is: a change of its text, its label or its state.
+	pub fn live_region(mut self, live_region: LiveRegion) -> Self {
+		self.live_region = live_region;
+		self
+	}
+}
+
+impl Default for Accessibility {
+	/// What an element that is told as Android tells a view has.
+	fn default() -> Self {
+		Self {
+			label: SharedString::default(),
+			role: None,
+			checked: None,
+			selected: false,
+			expanded: None,
+			disabled: false,
+			range: None,
+			live_region: LiveRegion::Off,
+		}
+	}
+}
+
+/// What an accessibility service asks of the range of an element, as a screen reader does when
+/// the user moves a slider.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub enum RangeAction {
+	/// Set the value to this one, which is in the range that the element showed.
+	Set(f32),
+	/// Move the value a step up. How far a step goes is the app's to say: Android's own sliders
+	/// move a twentieth of their range.
+	Increment,
+	/// Move the value a step down.
+	Decrement,
+}
+
+/// What this engine adds to [`InteractiveElement`]: what an element tells accessibility services,
+/// and what it does with what they ask of it.
+///
+/// A click that a service makes reaches the element's click listeners as one whose
+/// [`source`](crate::ClickEvent::source) is [`ClickSource::Accessibility`](crate::native::ClickSource::Accessibility).
+///
+/// A list takes only a label and a live region of these: Android's list describes itself to the
+/// services.
+pub trait AccessibleElement: InteractiveElement {
+	/// Changes what the element tells accessibility services, which is passed to `f` and replaced
+	/// by what it returns.
+	#[must_use]
+	fn accessibility(mut self, f: impl FnOnce(Accessibility) -> Accessibility) -> Self {
+		let accessibility: &mut Accessibility =
+			self.interactivity().accessibility.get_or_insert_default();
+		*accessibility = f(mem::take(accessibility));
+		self
+	}
+
+	/// Bind the given callback to what an accessibility service asks of the element's range.
+	///
+	/// A service asks only of an element that has a [range](Accessibility::range): it can then set
+	/// the value to one in the range, and move it a step up while it is below the end and a step
+	/// down while it is above the start. The element is told the same until the listener renders
+	/// another value. Only the element's own listeners run, from the first added to the last,
+	/// unless one of them calls [`App::stop_propagation`].
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_range_action(
+		mut self, listener: impl Fn(&RangeAction, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity()
+			.listeners
+			.range_action
+			.push(ElementListener::new(listener));
+		self
+	}
+}
+
+impl<E: InteractiveElement> AccessibleElement for E {}

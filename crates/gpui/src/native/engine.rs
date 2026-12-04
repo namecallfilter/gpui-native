@@ -70,10 +70,7 @@ impl Engine {
 
 	/// Runs the turn that `event` starts. An event from a host that is no longer the one attached
 	/// is dropped.
-	#[expect(
-		clippy::too_many_lines,
-		reason = "one arm for each host event, each of which says what of the event goes where"
-	)]
+	#[expect(clippy::too_many_lines, reason = "one short arm for each host event")]
 	pub(crate) fn handle(&mut self, event: HostEvent) {
 		let _timer = TurnTimer::start();
 		match event {
@@ -102,6 +99,14 @@ impl Engine {
 				node,
 				source,
 			} => self.on_views(attachment, seq, |app, shown| app.click(node, source, shown)),
+			HostEvent::AccessibilityAction {
+				attachment,
+				seq,
+				node,
+				action,
+			} => self.on_views(attachment, seq, |app, shown| {
+				app.range_action(node, action, shown);
+			}),
 			HostEvent::Pointer {
 				attachment,
 				seq,
