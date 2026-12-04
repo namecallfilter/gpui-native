@@ -26,6 +26,10 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    # Debug info makes each example's debug library about 56 MB for each ABI. Gradle keeps three
+    # copies of each, which fill the runner's disk, and strips the one it packages.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-linux-android --target x86_64-linux-android
