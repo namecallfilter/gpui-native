@@ -27,6 +27,8 @@ import kotlin.math.roundToInt
  * The view draws the rest with [drawBox] and its parent with [drawShadows]: what the view shows is
  * cut to the corners, the border is drawn over it, and the shadows under the view, past its
  * bounds, where Android cuts what a view draws.
+ *
+ * [drawFill] and [drawBorder] draw the box at any size, from the canvas's origin.
  */
 internal class Box : Drawable() {
 	/** As `0xAARRGGBB`. */
@@ -87,8 +89,8 @@ internal class Box : Drawable() {
 	private val rect = RectF()
 
 	/** The size that [outline], [border] and each shadow's shape are for, until [changed]. */
-	private var shapedWidth = 0
-	private var shapedHeight = 0
+	private var shapedWidth = 0f
+	private var shapedHeight = 0f
 	private var changed = true
 
 	fun setRadius(corner: Int, radius: Float) {
@@ -109,26 +111,29 @@ internal class Box : Drawable() {
 
 	override fun onStateChange(state: IntArray): Boolean = pressedColor != null
 
-	override fun draw(canvas: Canvas) {
+	override fun draw(canvas: Canvas) = drawFill(canvas, bounds.width().toFloat(), bounds.height().toFloat())
+
+	/** Fills a box [width] by [height] to its corners, in [pressedColor] while the view it is the background of is pressed. */
+	fun drawFill(canvas: Canvas, width: Float, height: Float) {
 		paint.color = pressedColor?.takeIf { android.R.attr.state_pressed in state } ?: color
 		if (paint.alpha == 0) return
-		shape(bounds.width(), bounds.height())
+		shape(width, height)
 		canvas.drawPath(outline, paint)
 	}
 
 	override fun getOutline(outline: Outline) {
-		shape(bounds.width(), bounds.height())
+		shape(bounds.width().toFloat(), bounds.height().toFloat())
 		if (hasOneRadius) outline.setRoundRect(bounds, corners[0]) else outline.setRect(bounds)
 	}
 
 	/** Cuts what [canvas] draws next to the corners of a box [width] by [height], where its outline does not. */
-	fun clipCorners(canvas: Canvas, width: Int, height: Int) {
+	fun clipCorners(canvas: Canvas, width: Float, height: Float) {
 		if (hasOneRadius) return
 		shape(width, height)
 		canvas.clipPath(outline)
 	}
 
-	fun drawBorder(canvas: Canvas, width: Int, height: Int) {
+	fun drawBorder(canvas: Canvas, width: Float, height: Float) {
 		if (Color.alpha(borderColor) == 0 || borderWidths.all { it == 0f }) return
 		shape(width, height)
 		borderPaint.color = borderColor
@@ -136,24 +141,24 @@ internal class Box : Drawable() {
 	}
 
 	/** Draws the shadows of a box [width] by [height] whose view is drawn with [alpha]. */
-	fun drawShadows(canvas: Canvas, width: Int, height: Int, alpha: Float) {
+	fun drawShadows(canvas: Canvas, width: Float, height: Float, alpha: Float) {
 		shape(width, height)
 		for (shadow in shadows) shadow.draw(canvas, alpha)
 	}
 
 	/** Shapes the box for a size of [width] by [height], with its corners no rounder than half its shorter side, as GPUI has them. */
-	private fun shape(width: Int, height: Int) {
+	private fun shape(width: Float, height: Float) {
 		if (!changed && width == shapedWidth && height == shapedHeight) return
 		changed = false
 		shapedWidth = width
 		shapedHeight = height
-		val half = min(width, height) / 2f
+		val half = min(width, height) / 2
 		for (corner in 0 until 4) {
 			val radius = min(radii[corner], half)
 			corners[2 * corner] = radius
 			corners[2 * corner + 1] = radius
 		}
-		rect.set(0f, 0f, width.toFloat(), height.toFloat())
+		rect.set(0f, 0f, width, height)
 		outline.rewind()
 		outline.addRoundRect(rect, corners, Path.Direction.CW)
 
@@ -171,7 +176,7 @@ internal class Box : Drawable() {
 		}
 
 		for (shadow in shadows) {
-			rect.set(0f, 0f, width.toFloat(), height.toFloat())
+			rect.set(0f, 0f, width, height)
 			rect.offset(shadow.dx, shadow.dy)
 			rect.inset(-shadow.spread, -shadow.spread)
 			shadow.shape(rect, corners)
@@ -293,6 +298,8 @@ internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 	// The canvas is moved by how far the view is scrolled, and the view's box is not.
 	val x = scrollX.toFloat()
 	val y = scrollY.toFloat()
+	val width = this.width.toFloat()
+	val height = this.height.toFloat()
 	canvas.translate(x, y)
 	box.clipCorners(canvas, width, height)
 	canvas.translate(-x, -y)
@@ -312,6 +319,6 @@ internal fun drawShadows(canvas: Canvas, child: View) {
 	if (box.shadows.isEmpty()) return
 	val saved = canvas.save()
 	canvas.translate(child.left.toFloat(), child.top.toFloat())
-	box.drawShadows(canvas, child.width, child.height, child.alpha)
+	box.drawShadows(canvas, child.width.toFloat(), child.height.toFloat(), child.alpha)
 	canvas.restoreToCount(saved)
 }
