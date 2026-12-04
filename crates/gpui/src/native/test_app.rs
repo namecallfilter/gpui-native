@@ -11,7 +11,7 @@ use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeId, PointerPhase};
 
 use crate::executor::send_task;
-use crate::native::{Engine, Host, HostEvent};
+use crate::native::{Engine, Host, HostEvent, RangeAction};
 use crate::{App, AssetSource, ForegroundExecutor};
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -127,6 +127,25 @@ impl TestApp {
 			seq: attached.applied,
 			node,
 			source: ClickSource::Touch,
+		});
+	}
+
+	/// Has an accessibility service ask for `action` on the range of the view of `node`, as the
+	/// host has it, which is as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node is not adjustable in that batch.
+	pub fn range_action(&mut self, node: NodeId, action: RangeAction) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a range action is on a view of the host that is attached");
+		self.send(HostEvent::AccessibilityAction {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			action,
 		});
 	}
 
@@ -377,6 +396,7 @@ impl TestApp {
 				}
 			}
 			HostEvent::Click { .. }
+			| HostEvent::AccessibilityAction { .. }
 			| HostEvent::Pointer { .. }
 			| HostEvent::Scroll { .. }
 			| HostEvent::ListRange { .. }

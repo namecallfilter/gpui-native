@@ -8,6 +8,7 @@
 use std::fmt::Write;
 use std::{env, fs};
 
+use crate::accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
@@ -41,6 +42,10 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("ObjectFit", ObjectFit::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
 	("PointerPhase", PointerPhase::VARIANTS),
+	("Role", Role::VARIANTS),
+	("Toggled", Toggled::VARIANTS),
+	("LiveRegion", LiveRegion::VARIANTS),
+	("AccessibilityAction", AccessibilityAction::VARIANTS),
 ];
 
 /// How a value of one wire type crosses into Kotlin.
@@ -75,6 +80,8 @@ enum Kind {
 	InlineImage,
 	/// A list of the `BoxShadow` class that [`box_shadows`] writes.
 	BoxShadows,
+	/// The `ValueRange` class that [`generate`] writes.
+	ValueRange,
 }
 
 impl Shape {
@@ -127,7 +134,8 @@ impl One {
 		let kind = match inner.unwrap_or(value_type) {
 			"bool" => Kind::Bool,
 			"Display" | "FlexDirection" | "FlexWrap" | "AlignItems" | "AlignContent"
-			| "Position" | "PointerEvents" | "ListAlignment" | "TextAlign" | "ObjectFit" => Kind::Code,
+			| "Position" | "PointerEvents" | "ListAlignment" | "TextAlign" | "ObjectFit"
+			| "Role" | "Toggled" | "LiveRegion" => Kind::Code,
 			"u32" => Kind::Count,
 			"f32" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -135,6 +143,7 @@ impl One {
 			"TextRuns<'text>" => Kind::TextRuns,
 			"InlineImage<'text>" => Kind::InlineImage,
 			"BoxShadows<'text>" => Kind::BoxShadows,
+			"ValueRange" => Kind::ValueRange,
 			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
 		};
 		Self {
@@ -152,6 +161,7 @@ impl One {
 			Kind::TextRuns => "List<TextRun>",
 			Kind::InlineImage => "InlineImage",
 			Kind::BoxShadows => "List<BoxShadow>",
+			Kind::ValueRange => "ValueRange",
 		};
 		let optional = if self.optional { "?" } else { "" };
 		format!("{kind}{optional}")
@@ -168,6 +178,7 @@ impl One {
 			Kind::TextRuns => "readTextRuns(buffer)",
 			Kind::InlineImage => "readInlineImage(buffer)",
 			Kind::BoxShadows => "readBoxShadows(buffer)",
+			Kind::ValueRange => "readValueRange(buffer)",
 		};
 		if self.optional {
 			format!("if (buffer.get().toInt() != 0) {value} else null")
@@ -205,6 +216,7 @@ impl One {
 				"emptyList()".to_owned()
 			}
 			Kind::InlineImage => panic!("write the Kotlin for an inline image that is a default"),
+			Kind::ValueRange => panic!("write the Kotlin for a range that is a default"),
 		}
 	}
 }
@@ -237,6 +249,11 @@ fn generate() -> String {
 	}
 	kotlin.push_str(&text_runs());
 	kotlin.push_str(&box_shadows());
+	kotlin.push_str(&class(
+		"ValueRange",
+		&["A value from [min] to [max], as a slider or a progress indicator has one."],
+		ValueRange::FIELDS,
+	));
 	kotlin.push_str(&prop_reader());
 	kotlin.push_str("}\n");
 	kotlin

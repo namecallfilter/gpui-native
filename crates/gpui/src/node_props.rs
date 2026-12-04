@@ -4,7 +4,7 @@ use std::ops::Range;
 use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
-use crate::native::InlineImage;
+use crate::native::{Accessibility, InlineImage};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, BoxShadow, DefiniteLength, Display, Fill,
 	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
@@ -32,6 +32,10 @@ pub(crate) struct NodeProps {
 	/// The text of the SVG document that the host renders, which is empty on a node that is not
 	/// an SVG and on one that shows none.
 	svg: SharedString,
+	accessibility: Accessibility,
+	/// Whether the host offers accessibility services to set the node's range and to move it a
+	/// step.
+	adjustable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -136,6 +140,8 @@ impl NodeProps {
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
+			accessibility: self.accessibility.clone(),
+			adjustable: self.adjustable,
 		}
 	}
 
@@ -148,6 +154,16 @@ impl NodeProps {
 	/// These props for a node that can take input focus if `focusable`.
 	pub(crate) fn with_focusable(mut self, focusable: bool) -> Self {
 		self.focusable = focusable;
+		self
+	}
+
+	/// These props for a node that tells accessibility services what `accessibility` says, and
+	/// whose range they can set and move a step if `adjustable`.
+	pub(crate) fn with_accessibility(
+		mut self, accessibility: Accessibility, adjustable: bool,
+	) -> Self {
+		self.accessibility = accessibility;
+		self.adjustable = adjustable;
 		self
 	}
 
@@ -189,6 +205,8 @@ impl NodeProps {
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
+			accessibility: self.accessibility.clone(),
+			adjustable: self.adjustable,
 		}
 	}
 
@@ -209,7 +227,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 68] {
+	fn props(&self) -> [Prop<'_>; 77] {
 		let Self {
 			style,
 			text,
@@ -219,6 +237,8 @@ impl NodeProps {
 			image,
 			focusable,
 			svg,
+			accessibility,
+			adjustable,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -289,6 +309,15 @@ impl NodeProps {
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
 			Prop::BottomLeftRadius(style.bottom_left_radius),
+			Prop::AccessibilityLabel(&accessibility.label),
+			Prop::AccessibilityRole(accessibility.role),
+			Prop::Checked(accessibility.checked),
+			Prop::Selected(accessibility.selected),
+			Prop::Expanded(accessibility.expanded),
+			Prop::Disabled(accessibility.disabled),
+			Prop::ValueRange(accessibility.range),
+			Prop::Adjustable(*adjustable),
+			Prop::LiveRegion(accessibility.live_region),
 		]
 	}
 }
@@ -309,6 +338,8 @@ impl Default for NodeProps {
 			},
 			focusable: false,
 			svg: SharedString::default(),
+			accessibility: Accessibility::default(),
+			adjustable: false,
 		}
 	}
 }

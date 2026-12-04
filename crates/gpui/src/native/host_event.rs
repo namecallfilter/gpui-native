@@ -1,5 +1,7 @@
 use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase};
 
+use crate::native::RangeAction;
+
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
 /// Every event names the attachment it comes from, and one from an attachment that is no longer
@@ -24,6 +26,16 @@ pub enum HostEvent {
 		seq: BatchSeq,
 		node: NodeId,
 		source: ClickSource,
+	},
+	/// An accessibility service asked for `action` on the range of the view of `node` when `seq`
+	/// was the last batch the host had applied, or 0 if it had applied none. Only a node whose
+	/// `Adjustable` prop is set and that has a `ValueRange` is asked, and a value that is set is in
+	/// that range.
+	AccessibilityAction {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		action: RangeAction,
 	},
 	/// The pointer went through `phase` when `seq` was the last batch the host had applied, or 0
 	/// if it had applied none. The pointer is the first finger of a touch, and the app is told

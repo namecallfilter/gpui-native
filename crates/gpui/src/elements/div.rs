@@ -8,6 +8,7 @@ use std::rc::Rc;
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
+use crate::native::Accessibility;
 use crate::{
 	AnyElement, App, ClickEvent, Element, ElementId, FocusHandle, IntoElement, MouseButton,
 	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point,
@@ -34,7 +35,8 @@ pub struct Div {
 
 /// The interactivity state of an element: what identifies it between renders, its style, the
 /// style it has while it is pressed, its event listeners, the handle that tracks how far it is
-/// scrolled, and the handle that tracks whether it has focus.
+/// scrolled, the handle that tracks whether it has focus, and what it tells accessibility
+/// services.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -43,6 +45,7 @@ pub struct Interactivity {
 	pub(crate) listeners: Listeners,
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
+	pub(crate) accessibility: Option<Box<Accessibility>>,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't
