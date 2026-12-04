@@ -1,0 +1,253 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.app.Activity
+import android.app.UiAutomation
+import android.os.ParcelFileDescriptor
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
+import kotlin.math.abs
+import org.junit.After
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class EnvironmentTest {
+	private val automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+	@After
+	fun restoreTheDevice() {
+		shell("cmd uimode night no")
+		shell("settings put system font_scale 1.0")
+		automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+		automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+	}
+
+	@Test
+	fun gpuiActivityKeepsItsViewClearOfTheSystemBarsAndTellsTheAppItsSize() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { activity, status ->
+				val view = gpuiView(activity)
+				val density = view.resources.displayMetrics.density
+				status.shows("Viewport", view.width / density, view.height / density) &&
+					status.shows("Scale", density) &&
+					status.shows("Font scale", 1f) &&
+					status.shows("Safe area", 0f, 0f, 0f, 0f) &&
+					status.shows("Keyboard", 0f) &&
+					status.line("Appearance") == "Light, changed 0 times"
+			}
+		}
+	}
+
+	@Test
+	fun gpuiActivityKeepsItsViewClearOfTheKeyboard() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { activity, _ -> gpuiView(activity).height > 0 }
+			val clear = onActivity(scenario) { gpuiView(it).height }
+			scenario.onActivity { showKeyboard(it) }
+			awaitStatus(scenario) { activity, status ->
+				val view = gpuiView(activity)
+				keyboardShown(view) && view.height < clear &&
+					status.shows("Viewport", view.width / view.density, view.height / view.density) &&
+					status.shows("Keyboard", 0f)
+			}
+		}
+	}
+
+	@Test
+	fun darkModeTurnsTheScreenDarkInTheSameActivity() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Light, changed 0 times" }
+			val (activity, view) = onActivity(scenario) { it to gpuiView(it) }
+
+			shell("cmd uimode night yes")
+			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Dark, changed 1 times" }
+			shell("cmd uimode night no")
+			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Light, changed 2 times" }
+
+			scenario.onActivity {
+				assertSame("the activity is not made again", activity, it)
+				assertSame("the view stays", view, gpuiView(it))
+			}
+		}
+	}
+
+	@Test
+	fun rotatingTellsTheAppItsNewSizeInTheSameActivity() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { activity, _ -> gpuiView(activity).let { it.height > it.width } }
+			val activity = onActivity(scenario) { it }
+
+			automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+			awaitStatus(scenario) { current, status ->
+				val view = gpuiView(current)
+				view.width > view.height && status.shows("Viewport", view.width / view.density, view.height / view.density)
+			}
+
+			scenario.onActivity { assertSame("the activity is not made again", activity, it) }
+		}
+	}
+
+	@Test
+	fun aNewFontScaleShowsTextAtTheNewSizeInTheSameActivity() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val before = textHeight(texts(scenario) { texts -> texts.any { it.text == "Font scale: 1.00" } })
+			val activity = onActivity(scenario) { it }
+
+			shell("settings put system font_scale 1.3")
+			val after = textHeight(texts(scenario) { texts -> texts.any { it.text == "Font scale: 1.30" } })
+
+			assertTrue("the text is taller at the larger scale: $before, then $after", after > before * 1.2f)
+			scenario.onActivity { assertSame("the activity is not made again", activity, it) }
+		}
+	}
+
+	@Test
+	fun edgeToEdgeTheSafeAreaIsWhatTheSystemBarsCoverAndPadsTheRoot() {
+		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { activity, status ->
+				val view = gpuiView(activity)
+				val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				val density = view.density
+				view.width == view.rootView.width && view.height == view.rootView.height &&
+					status.shows("Viewport", view.width / density, view.height / density) &&
+					status.shows("Safe area", bars.top / density, bars.right / density, bars.bottom / density, bars.left / density) &&
+					status.shows("Keyboard", 0f)
+			}
+			val (bars, density) = onActivity(scenario) {
+				val view = gpuiView(it)
+				view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()) to view.density
+			}
+			assertTrue("the device has a status bar and a navigation bar: $bars", bars.top > 0 && bars.bottom > 0)
+
+			// The root's own padding is 16 dp, and the safe area is added to it.
+			val viewport = texts(scenario) { texts -> texts.any { it.text.startsWith("Viewport: ") } }
+				.first { it.text.startsWith("Viewport: ") }
+			assertTrue(
+				"the first line is 16 dp below the status bar and 16 dp in from the left: ${viewport.bounds}",
+				abs(viewport.bounds.top - (bars.top + 16 * density)) <= 1 && abs(viewport.bounds.left - (bars.left + 16 * density)) <= 1,
+			)
+		}
+	}
+
+	@Test
+	fun edgeToEdgeEachFrameIsPaddedByTheSafeAreaItIsDrawnIn() {
+		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { activity, _ -> gpuiView(activity).let { it.height > it.width } }
+			// Where the first line is in each frame drawn, and where the safe area and the root's own
+			// padding of 16 dp put it.
+			val frames = ArrayList<Pair<List<Int>, List<Int>>>()
+			val portrait = onActivity(scenario) { activity ->
+				val view = gpuiView(activity)
+				val line = find(view) { it.createAccessibilityNodeInfo().text?.startsWith("Viewport: ") == true }!!
+				fun padded(): List<Int> {
+					val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+					val padding = (16 * view.density).toInt()
+					return listOf(bars.left + padding, bars.top + padding)
+				}
+				view.viewTreeObserver.addOnPreDrawListener {
+					frames.add(IntArray(2).also(line::getLocationInWindow).toList() to padded())
+					true
+				}
+				padded()
+			}
+
+			automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+			awaitStatus(scenario) { activity, status ->
+				val view = gpuiView(activity)
+				val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				view.width > view.height &&
+					status.shows("Safe area", bars.top / view.density, bars.right / view.density, bars.bottom / view.density, bars.left / view.density)
+			}
+
+			scenario.onActivity {
+				assertTrue("the safe area moves in the rotation: from $portrait to $frames", frames.last().second != portrait)
+				val wrong = frames.filter { (at, padded) -> at.zip(padded).any { (at, padded) -> abs(at - padded) > 1 } }
+				assertTrue("no frame is drawn before its root is padded by its safe area: $wrong", wrong.isEmpty())
+			}
+		}
+	}
+
+	@Test
+	fun edgeToEdgeTheKeyboardInsetIsHowFarTheKeyboardCoversTheView() {
+		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { _, status -> status.shows("Keyboard", 0f) }
+
+			scenario.onActivity { showKeyboard(it) }
+			awaitStatus(scenario) { activity, status ->
+				val view = gpuiView(activity)
+				val keyboard = view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				keyboardShown(view) && keyboard > 0 && status.shows("Keyboard", keyboard / view.density)
+			}
+
+			scenario.onActivity { hideKeyboard(it) }
+			awaitStatus(scenario) { activity, status -> !keyboardShown(gpuiView(activity)) && status.shows("Keyboard", 0f) }
+		}
+	}
+
+	/** The lines of the status, by their labels, as the app shows them. */
+	private class Status(texts: List<Text>) {
+		private val lines = texts.mapNotNull { text ->
+			val label = text.text.substringBefore(": ", "")
+			if (label.isEmpty()) null else label to text.text.substringAfter(": ")
+		}.toMap()
+
+		fun line(label: String): String? = lines[label]
+
+		/** Whether the line [label] shows [values], to the hundredth that it rounds them to. */
+		fun shows(label: String, vararg values: Float): Boolean {
+			val shown = NUMBER.findAll(line(label) ?: return false).map { it.value.toFloat() }.toList()
+			return shown.size == values.size && shown.zip(values.asList()).all { (shown, value) -> abs(shown - value) <= 0.006f }
+		}
+
+		override fun toString() = lines.toString()
+	}
+
+	/** Waits until [shows] accepts the activity and the status as it is at the same moment. */
+	private fun <A : Activity> awaitStatus(scenario: ActivityScenario<A>, shows: (A, Status) -> Boolean) {
+		texts(scenario) { texts -> onActivity(scenario) { shows(it, Status(texts)) } }
+	}
+
+	private fun gpuiView(activity: Activity): GpuiView = find(activity.findViewById(android.R.id.content)) { it is GpuiView } as GpuiView
+
+	/** The first view in [view] or in its children that is [wanted], depth first. */
+	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
+		wanted(view) -> view
+		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), wanted) }
+		else -> null
+	}
+
+	private fun showKeyboard(activity: Activity) {
+		val input = find(activity.findViewById(android.R.id.content)) { it is EditText }!!
+		input.requestFocus()
+		activity.getSystemService(InputMethodManager::class.java).showSoftInput(input, 0)
+	}
+
+	private fun hideKeyboard(activity: Activity) {
+		val view = gpuiView(activity)
+		activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(view.windowToken, 0)
+	}
+
+	private fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
+
+	private fun textHeight(texts: List<Text>): Int = texts.first { it.text.startsWith("Scale: ") }.bounds.height()
+
+	private val View.density: Float get() = resources.displayMetrics.density
+
+	private fun shell(command: String) {
+		ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+	}
+
+	private companion object {
+		val NUMBER = Regex("-?\\d+(\\.\\d+)?")
+	}
+}

@@ -101,10 +101,6 @@ impl Screen {
 /// Attaches a host whose view and screen are as [`native_environment`] takes them, and returns
 /// the id of the new attachment.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
-#[expect(
-	clippy::too_many_arguments,
-	reason = "a JNI call takes the values it passes as arguments"
-)]
 pub fn native_attach<'local>(
 	mut env: EnvUnowned<'local>, class: JClass<'local>, width: jfloat, height: jfloat,
 	density: jfloat, font_scale: jfloat, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
@@ -373,12 +369,8 @@ pub fn native_focus_changed<'local>(
 /// keyboard `keyboard` pixels up from its bottom, and whether the system is in dark mode.
 ///
 /// Returns whether that pads a node differently, which is when the host lays its views out again.
-/// A host whose density changes attaches again instead.
+/// A host whose density or font scale changes attaches again instead.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
-#[expect(
-	clippy::too_many_arguments,
-	reason = "a JNI call takes the values it passes as arguments"
-)]
 pub fn native_environment<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
 	density: jfloat, font_scale: jfloat, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,

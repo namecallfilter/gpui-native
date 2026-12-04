@@ -845,8 +845,8 @@ fn constraint(space: AvailableSpace, decided: bool) -> Constraint {
 fn padded(own: Rect<LengthPercentage>, safe_area: Insets) -> Rect<LengthPercentage> {
 	let side = |own: LengthPercentage, inset: f32| match own.expand() {
 		ExpandedLengthPercentage::Length(length) => LengthPercentage::length(length + inset),
-		_ if inset <= 0. => own,
-		_ => LengthPercentage::length(inset),
+		ExpandedLengthPercentage::Percent(_) if inset <= 0. => own,
+		ExpandedLengthPercentage::Percent(_) => LengthPercentage::length(inset),
 	};
 	Rect {
 		top: side(own.top, safe_area.top),
