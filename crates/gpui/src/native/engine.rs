@@ -8,7 +8,7 @@ use async_task::Runnable;
 
 use crate::event_targets::EventTargets;
 use crate::native::attachment::Attachment;
-use crate::native::{AttachmentId, BackEvent, BatchSeq, Host, HostEvent, NodeId};
+use crate::native::{AttachmentId, BackEvent, BatchSeq, Host, HostEvent, NodeId, TextReport};
 use crate::tree::ListScrolled;
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, point, px, size};
 
@@ -194,6 +194,36 @@ impl Engine {
 			} => self.told_by(attachment, |app| {
 				app.host_told(|tree| tree.row_released(node, row));
 			}),
+			HostEvent::TextChanged {
+				attachment,
+				seq,
+				node,
+				revision,
+				text,
+			} => {
+				let report = TextReport {
+					seq,
+					revision,
+					text,
+					submitted: false,
+				};
+				self.told_by(attachment, |app| app.text_reported(node, report));
+			}
+			HostEvent::Submit {
+				attachment,
+				seq,
+				node,
+				revision,
+				text,
+			} => {
+				let report = TextReport {
+					seq,
+					revision,
+					text,
+					submitted: true,
+				};
+				self.told_by(attachment, |app| app.text_reported(node, report));
+			}
 		}
 		self.finish_turn();
 	}

@@ -221,17 +221,6 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		}
 	}
 
-	private fun typeface(family: String, weight: Float, italic: Boolean): Typeface {
-		val regular = Typeface.create(family, Typeface.NORMAL)
-		return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-			Typeface.create(regular, weight.toInt().coerceIn(1, 1000), italic)
-		} else {
-			// Before API 28 a typeface can be asked for as bold or not, and in no other weight.
-			val bold = if (weight >= 600) Typeface.BOLD else Typeface.NORMAL
-			Typeface.create(regular, bold or if (italic) Typeface.ITALIC else Typeface.NORMAL)
-		}
-	}
-
 	private fun fontChanged() {
 		paint.typeface = typeface(family, weight, italic)
 		contentChanged()
@@ -346,6 +335,18 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 
 	private companion object {
 		const val OBJECT_REPLACEMENT = "\uFFFC"
+	}
+}
+
+/** The typeface of the font [family] in [weight], italic or not. */
+internal fun typeface(family: String, weight: Float, italic: Boolean): Typeface {
+	val regular = Typeface.create(family, Typeface.NORMAL)
+	return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+		Typeface.create(regular, weight.toInt().coerceIn(1, 1000), italic)
+	} else {
+		// Before API 28 a typeface can be asked for as bold or not, and in no other weight.
+		val bold = if (weight >= 600) Typeface.BOLD else Typeface.NORMAL
+		Typeface.create(regular, bold or if (italic) Typeface.ITALIC else Typeface.NORMAL)
 	}
 }
 

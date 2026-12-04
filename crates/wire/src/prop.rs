@@ -7,8 +7,8 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
 use crate::text_runs::TextRuns;
 use crate::value::{
-	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, Length,
-	ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign, Value,
+	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, ImeAction,
+	InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign, Value,
 };
 
 /// Declares every prop once: its name, its id on the wire, the type of its value and its default.
@@ -191,6 +191,15 @@ props! {
 	Hidden = 69 => bool = false,
 	/// Whether the node can take input focus, which a node of the kind cannot take otherwise.
 	Focusable = 70 => bool = false,
+	/// What a text input shows while it has no text.
+	Hint = 71 => &'text str = "",
+	/// Whether a text input has as many lines as its text needs, each started by the Enter key.
+	/// One that does not has one line, which the Enter key submits.
+	MultiLine = 72 => bool = false,
+	InputType = 73 => InputType = InputType::Text,
+	/// What the action key of the on-screen keyboard is for a text input of one line. Pressing
+	/// it submits the text.
+	ImeAction = 74 => ImeAction = ImeAction::Done,
 	/// Where the node's back handler comes in the order that the window's back handlers were
 	/// given in, if it has one. While a node that is not hidden and is in no hidden node has one,
 	/// the host takes back from the system and reports it on the one of those last in that order.

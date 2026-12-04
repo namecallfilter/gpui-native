@@ -352,6 +352,57 @@ pub fn native_row_released<'local>(
 	});
 }
 
+/// Measures the text input `node` again at the next layout, and tells the app that the user edited
+/// its text to `text`, whose revision is `revision`, when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_text_changed<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, revision: jint,
+	text: JString<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let text = text.try_to_string(env)?;
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let node = NodeId(node.cast_unsigned());
+			let attached = main.attached();
+			attached.tree.measure_again(node);
+			let attachment = attached.id;
+			main.send(HostEvent::TextChanged {
+				attachment,
+				seq: BatchSeq(seq.cast_unsigned()),
+				node,
+				revision: revision.cast_unsigned(),
+				text,
+			});
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Tells the app that the user submitted `text`, whose revision is `revision`, in the text input
+/// `node` when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_submit<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, revision: jint,
+	text: JString<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let text = text.try_to_string(env)?;
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attachment = main.attached().id;
+			main.send(HostEvent::Submit {
+				attachment,
+				seq: BatchSeq(seq.cast_unsigned()),
+				node: NodeId(node.cast_unsigned()),
+				revision: revision.cast_unsigned(),
+				text,
+			});
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
 /// Records that the view of the image node `node` shows an image `width` by `height` of its own
 /// pixels, and returns whether that changes the node's size, so that the host is to lay its views
 /// out again.
@@ -400,10 +451,10 @@ pub fn native_svg_mask<'local>(
 /// and writes the x, y, width and height of each node it lays out to `frames` at four times the
 /// node's id. The nodes that show the rows of a list are not laid out.
 ///
-/// Text and native views are measured as [`measure`] says. Each node that scrolls is given the
-/// size of what it has to show with `host.scrollContent(node, width, height)`, and each native view
-/// how far in from the edges of its frame its view goes with
-/// `host.nativeViewInsets(node, left, top, right, bottom)`.
+/// Text, native views and text inputs are measured as [`measure`] says. Each node that scrolls is
+/// given the size of what it has to show with `host.scrollContent(node, width, height)`, and each
+/// native view and text input how far in from the edges of its frame what it holds goes with
+/// `host.insets(node, left, top, right, bottom)`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
@@ -454,7 +505,7 @@ pub fn native_layout_row<'local>(
 impl Attached {
 	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, the
 	/// size of what each of those that scroll has to show to `host.scrollContent`, and the insets
-	/// of each native view to `host.nativeViewInsets`.
+	/// of each native view and text input to `host.insets`.
 	fn report(
 		&mut self, env: &mut Env<'_>, host: &JObject<'_>, frames: &JFloatArray<'_>,
 	) -> Result<()> {
@@ -476,8 +527,8 @@ impl Attached {
 				JValue::Float(size.height),
 			])?;
 		}
-		for (node, insets) in self.tree.native_view_insets() {
-			env.call_method(host, jni_str!("nativeViewInsets"), jni_sig!("(IFFFF)V"), &[
+		for (node, insets) in self.tree.insets() {
+			env.call_method(host, jni_str!("insets"), jni_sig!("(IFFFF)V"), &[
 				JValue::Int(node.0.cast_signed()),
 				JValue::Float(insets.left),
 				JValue::Float(insets.top),
@@ -494,7 +545,7 @@ const EXACTLY: jint = 0x4000_0000;
 const AT_MOST: jint = 0x8000_0000_u32.cast_signed();
 const UNSPECIFIED: jint = 0;
 
-/// Measures the text or native view node `node` with
+/// Measures the text, native view or text input node `node` with
 /// `host.measureNode(node, widthMode, width, heightMode, height)`, which is given a mode of
 /// `View.MeasureSpec` and a length in pixels for each axis, and packs the width and the height it
 /// returns as two floats in a long.

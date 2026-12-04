@@ -10,6 +10,7 @@ use std::ops::Range;
 
 use gpui_native_wire::NodeKind;
 
+use crate::native::TextInput;
 use crate::util::FluentBuilder;
 use crate::{
 	AnyView, App, Context, ElementId, ImageSource, ImageStyle, Interactivity, ListState, Overflow,
@@ -135,6 +136,7 @@ pub(crate) enum NodeElement {
 		interactivity: Interactivity,
 		path: Option<SharedString>,
 	},
+	TextInput(Box<TextInput>),
 	/// A view that the factory the app registered as `name` makes on the host.
 	NativeView {
 		interactivity: Interactivity,
@@ -194,6 +196,7 @@ impl NodeElement {
 			Self::List { .. } => NodeKind::List,
 			Self::Img { .. } => NodeKind::Image,
 			Self::Svg { .. } => NodeKind::Svg,
+			Self::TextInput(_) => NodeKind::TextInput,
 			Self::NativeView { .. } => NodeKind::NativeView,
 		}
 	}
@@ -205,6 +208,7 @@ impl NodeElement {
 			| Self::Img { interactivity, .. }
 			| Self::Svg { interactivity, .. }
 			| Self::NativeView { interactivity, .. } => interactivity.element_id.as_ref(),
+			Self::TextInput(input) => input.interactivity.element_id.as_ref(),
 			Self::Text(_) => None,
 		}
 	}
