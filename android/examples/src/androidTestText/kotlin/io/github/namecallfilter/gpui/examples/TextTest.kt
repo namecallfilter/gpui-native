@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -240,6 +241,33 @@ class TextTest {
 			for (width in asTheyWere) assertEquals(regular, width)
 			assertEquals("the text that was marked has no background", 0, background)
 		}
+	}
+
+	@Test
+	fun textIsAsLargeAsTheFontScaleOfTheSystemMakesItWhenThatChanges() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::laidOut) { true }
+			val regular = { activity: GpuiActivity ->
+				val text = views(activity)[REGULAR]
+				Triple(text.width, text.height, lineHeight(text, 16f, 1.618034f))
+			}
+			val before = onActivity(scenario, regular)
+			try {
+				fontScale(scenario, 1.3f)
+				val scaled = onActivity(scenario, regular)
+				assertTrue("the text was ${before.first} wide and is ${scaled.first} wide", scaled.first > before.first)
+				assertTrue("a line was ${before.third} high and is ${scaled.third} high", scaled.third > before.third)
+				assertEquals(scaled.third, scaled.second)
+			} finally {
+				fontScale(scenario, 1f)
+			}
+		}
+	}
+
+	/** Sets the font scale of the system, and waits for the app to show its texts at that scale. */
+	private fun fontScale(scenario: ActivityScenario<GpuiActivity>, scale: Float) {
+		InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("settings put system font_scale $scale").close()
+		texts(scenario, { it.resources.configuration.fontScale == scale && laidOut(it) }) { true }
 	}
 
 	private class Restyled(
