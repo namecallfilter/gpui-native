@@ -35,12 +35,7 @@ class VideoApp : Application() {
 			prepare()
 		}
 		GpuiView.registerNativeView("player", ::playerView)
-		GpuiView.registerNativeView("caption") { context ->
-			TextView(context).apply {
-				text = CAPTION
-				setTextColor(Color.WHITE)
-			}
-		}
+		GpuiView.registerNativeView("caption", ::caption)
 	}
 
 	private fun playerView(context: Context): PlayerView {
@@ -61,5 +56,13 @@ class VideoApp : Application() {
 	companion object {
 		/** What the caption says. */
 		const val CAPTION = "Made by the app's Android code"
+
+		/** Makes the view of a `native_view("caption")` element. */
+		fun caption(context: Context): TextView {
+			val view = TextView(context)
+			view.text = CAPTION
+			view.setTextColor(Color.WHITE)
+			return view
+		}
 	}
 }

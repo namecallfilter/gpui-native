@@ -389,6 +389,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		content.contentHeight = height.toInt()
 	}
 
+	/**
+	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] with how far in from each edge of its frame, in
+	 * pixels, the view of each native view node shows the view it holds.
+	 */
+	@Suppress("unused")
+	private fun nativeViewInsets(node: Int, left: Float, top: Float, right: Float, bottom: Float) {
+		(nodes[node] as NativeSlotView).inset(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+	}
+
 	/** Lays the nodes out again if an image of [width] by [height] pixels changes the size of the image node [node]. */
 	internal fun imageLoaded(node: Int, width: Int, height: Int) {
 		if (Bridge.nativeImageSize(node, width.toFloat(), height.toFloat())) requestLayout()

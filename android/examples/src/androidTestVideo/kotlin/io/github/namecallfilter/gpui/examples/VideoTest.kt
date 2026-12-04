@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.content.Context
 import android.os.SystemClock
 import android.view.View
 import android.view.View.MeasureSpec
@@ -15,6 +16,7 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Reads the screen for the video, which is drawn on a surface of its own that a view's own drawing
@@ -59,10 +61,10 @@ class VideoTest {
 		show { scenario ->
 			onActivity(scenario) { activity ->
 				click(activity, "Shrink")
-				// The app makes and sends the batch that shrinks the video meanwhile, and the main
-				// thread, which applies batches, is held here until the host goes.
+				// The app thread makes and sends the batch that shrinks the video well within this,
+				// while the main thread, which applies batches, is held here until the host goes.
 				SystemClock.sleep(500)
-				val host = find<GpuiView>(activity.findViewById(android.R.id.content)) { true }
+				val host = host(activity)
 				(host.parent as ViewGroup).removeView(host)
 			}
 
@@ -81,6 +83,42 @@ class VideoTest {
 			onActivity(scenario) { caption(it).text = "${VideoApp.CAPTION}, which says more now" }
 
 			awaitAsLargeAsItMeasures(scenario)
+		}
+	}
+
+	@Test
+	fun aViewThatAsksForALayoutAsItIsMeasuredIsMeasuredWithTheNodesAroundIt() {
+		GpuiView.registerNativeView("caption", ::AskingCaption)
+		try {
+			show { scenario ->
+				awaitAsLargeAsItMeasures(scenario)
+
+				// The caption is measured again in the room that the narrower host leaves it, without
+				// having asked for a layout.
+				val narrower = onActivity(scenario) { activity ->
+					val host = host(activity)
+					val width = host.width * 9 / 10
+					host.layoutParams = host.layoutParams.apply { this.width = width }
+					width
+				}
+
+				await(scenario) { host(it).width == narrower }
+				awaitAsLargeAsItMeasures(scenario)
+			}
+		} finally {
+			GpuiView.registerNativeView("caption", VideoApp::caption)
+		}
+	}
+
+	/** A caption that asks for a layout each time it is measured, as some of Android's own views do. */
+	private class AskingCaption(context: Context) : TextView(context) {
+		init {
+			text = VideoApp.CAPTION
+		}
+
+		override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+			super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+			requestLayout()
 		}
 	}
 
@@ -114,14 +152,14 @@ class VideoTest {
 	}
 
 	/**
-	 * Waits until the video's view is [width] dp wide at the video's ratio and the video fills it,
-	 * with its quadrants' colors at the view's corners.
+	 * Waits until the video's view is [width] dp wide at the video's ratio and plays the video, which
+	 * fills it, with its quadrants' colors at the view's corners.
 	 */
 	private fun showsTheVideo(scenario: ActivityScenario<GpuiActivity>, width: Int) {
 		await(scenario) { activity ->
 			val player = player(activity)
 			val density = player.resources.displayMetrics.density
-			abs(player.width - width * density) <= 1 && abs(player.height - player.width * 9 / 16f) <= 1
+			abs(player.width - width * density) <= 1 && abs(player.height - player.width * 9 / 16f) <= 1 && player.player?.isPlaying == true
 		}
 		val height = width * 9 / 16
 		awaitShown(scenario, RED, 2, 2, ENCODED) { player(it) }
@@ -130,7 +168,10 @@ class VideoTest {
 		awaitShown(scenario, YELLOW, width - 3, height - 3, ENCODED) { player(it) }
 	}
 
-	/** Waits until the caption's view, and the slot that holds it, are as large as the caption measures on its own. */
+	/**
+	 * Waits until the caption's view is as large as the caption measures on its own, which is on one
+	 * line, inside the padding of the slot that holds it.
+	 */
 	private fun awaitAsLargeAsItMeasures(scenario: ActivityScenario<GpuiActivity>) {
 		await(scenario) { activity ->
 			val caption = caption(activity)
@@ -139,7 +180,10 @@ class VideoTest {
 			val unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
 			measured.measure(unspecified, unspecified)
 			val slot = caption.parent as View
-			listOf(caption, slot).all { it.width == measured.measuredWidth && it.height == measured.measuredHeight }
+			val padding = (CAPTION_PADDING * caption.resources.displayMetrics.density).roundToInt()
+			caption.left == padding && caption.top == padding &&
+				caption.width == measured.measuredWidth && caption.height == measured.measuredHeight &&
+				slot.width == caption.width + 2 * padding && slot.height == caption.height + 2 * padding
 		}
 	}
 
@@ -157,6 +201,8 @@ class VideoTest {
 			SystemClock.sleep(16)
 		}
 	}
+
+	private fun host(activity: GpuiActivity): GpuiView = find(activity.findViewById(android.R.id.content)) { true }
 
 	private fun player(activity: GpuiActivity): PlayerView = find(activity.findViewById(android.R.id.content)) { true }
 
@@ -179,6 +225,9 @@ class VideoTest {
 
 		/** How far a color of the video can be from what is drawn of it once it is encoded and decoded. */
 		const val ENCODED = 40
+
+		/** The padding of the caption in dp, as the app gives it. */
+		const val CAPTION_PADDING = 8
 
 		/** The colors of the video's quadrants, top left, top right, bottom left and bottom right. */
 		val RED = 0xffff0000.toInt()

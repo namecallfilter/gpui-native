@@ -4,7 +4,7 @@
 
 use std::cell::Cell;
 
-use gpui_native_layout::{ApplyError, Constraint, LayoutTree, Size};
+use gpui_native_layout::{ApplyError, Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{AlignItems, DefiniteLength, Display, Length, NodeId, NodeKind, Prop};
 
 use crate::support::{SCREEN, apply, children, frames, no_text, set, try_apply};
@@ -104,6 +104,42 @@ fn a_native_view_is_measured_exactly_along_the_axis_the_layout_decides() {
 }
 
 #[test]
+fn a_native_view_shows_its_view_inside_its_padding_and_its_border() {
+	let mut tree = LayoutTree::new(2.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		writer.create(NodeId(1), NodeKind::NativeView);
+		set(writer, 1, [
+			Prop::NativeViewName("player"),
+			Prop::PaddingTop(DefiniteLength::Dp(4.)),
+			Prop::PaddingLeft(DefiniteLength::Fraction(0.1)),
+			Prop::BorderLeftWidth(1.),
+			Prop::BorderBottomWidth(2.),
+		]);
+		writer.create(NodeId(2), NodeKind::NativeView);
+		children(writer, 0, [1, 2]);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, wide);
+
+	let insets: Vec<_> = tree.native_view_insets().collect();
+	assert_eq!(insets, [
+		(NodeId(1), Insets {
+			top: 8.,
+			right: 0.,
+			bottom: 4.,
+			left: 42.,
+		}),
+		(NodeId(2), Insets::default()),
+	]);
+	assert_eq!(
+		frames(&tree)[1],
+		[0., 0., 400., 191.],
+		"the view is measured in the 358 pixels that the padding and the border leave"
+	);
+}
+
+#[test]
 fn a_native_view_that_nothing_sizes_is_as_large_as_it_measures() {
 	let mut tree = LayoutTree::new(1.);
 	apply(&mut tree, |writer| {
@@ -131,6 +167,34 @@ fn a_native_view_that_nothing_sizes_is_as_large_as_it_measures() {
 		}),
 		"the view is asked how wide it is, in the height of the screen: {asked:?}"
 	);
+}
+
+#[test]
+fn a_flex_row_does_not_shrink_a_native_view_below_what_it_measures() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		set(writer, 0, [
+			Prop::Display(Display::Flex),
+			Prop::Width(Length::Dp(400.)),
+		]);
+		writer.create(NodeId(1), NodeKind::NativeView);
+		writer.create(NodeId(2), NodeKind::NativeView);
+		children(writer, 0, [1, 2]);
+		writer.set_root(NodeId(0));
+	});
+	// Each view is 300 pixels wide in the room for it, or as wide as the room is if it is narrower.
+	tree.compute(SCREEN, |_, constraints| Size {
+		width: match constraints.width {
+			Constraint::Exactly(width) => width,
+			Constraint::AtMost(room) => room.min(300.),
+			Constraint::MinContent | Constraint::MaxContent => 300.,
+		},
+		height: 30.,
+	});
+	assert_eq!(frames(&tree)[1..], [[0., 0., 300., 30.], [
+		300., 0., 300., 30.
+	]]);
 }
 
 #[test]

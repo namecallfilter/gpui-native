@@ -1,6 +1,6 @@
 //! A video that the app's own Android code plays in a view that it makes, [`LARGE`] dp wide at the
 //! video's ratio or [`SMALL`] dp wide, which a click on the button under it changes, and under that
-//! a caption that the app's Android code also makes, as large as it measures.
+//! a caption that the app's Android code also makes, as large as it measures inside its padding.
 //!
 //! The example's Android code registers the factories of the views named "player" and "caption".
 
@@ -60,7 +60,7 @@ impl Render for Video {
 					.child(label)
 					.on_click(resize),
 			)
-			.child(native_view("caption"))
+			.child(native_view("caption").p(px(8.)).bg(rgb(0x2b_2d31)))
 	}
 }
 

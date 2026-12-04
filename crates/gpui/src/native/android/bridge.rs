@@ -332,7 +332,9 @@ pub fn native_svg_mask<'local>(
 /// node's id. The nodes that show the rows of a list are not laid out.
 ///
 /// Text and native views are measured as [`measure`] says. Each node that scrolls is given the
-/// size of what it has to show with `host.scrollContent(node, width, height)`.
+/// size of what it has to show with `host.scrollContent(node, width, height)`, and each native view
+/// how far in from the edges of its frame its view goes with
+/// `host.nativeViewInsets(node, left, top, right, bottom)`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
@@ -381,8 +383,9 @@ pub fn native_layout_row<'local>(
 }
 
 impl Attached {
-	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, and
-	/// the size of what each of those that scroll has to show to `host.scrollContent`.
+	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, the
+	/// size of what each of those that scroll has to show to `host.scrollContent`, and the insets
+	/// of each native view to `host.nativeViewInsets`.
 	fn report(
 		&mut self, env: &mut Env<'_>, host: &JObject<'_>, frames: &JFloatArray<'_>,
 	) -> Result<()> {
@@ -402,6 +405,15 @@ impl Attached {
 				JValue::Int(node.0.cast_signed()),
 				JValue::Float(size.width),
 				JValue::Float(size.height),
+			])?;
+		}
+		for (node, insets) in self.tree.native_view_insets() {
+			env.call_method(host, jni_str!("nativeViewInsets"), jni_sig!("(IFFFF)V"), &[
+				JValue::Int(node.0.cast_signed()),
+				JValue::Float(insets.left),
+				JValue::Float(insets.top),
+				JValue::Float(insets.right),
+				JValue::Float(insets.bottom),
 			])?;
 		}
 		Ok(())

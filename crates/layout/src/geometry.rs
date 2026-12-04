@@ -27,3 +27,12 @@ pub struct Frame {
 	pub width: f32,
 	pub height: f32,
 }
+
+/// How far in from each edge of a node's frame its view shows what is in it, in whole pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Insets {
+	pub top: f32,
+	pub right: f32,
+	pub bottom: f32,
+	pub left: f32,
+}

@@ -311,13 +311,16 @@ scrollbar, font features and font fallbacks.
     belongs to the host from then on, so what the app keeps across views, such as the player of a video, it
     keeps outside of them, and a view takes it when it is attached to a window, as `examples/video` does.
     The app's Rust code has no channel to the view: what it shows is for the app's Android code to say.
-  - The element is a leaf of the layout, as large as its style makes it. Along an axis that its style and its
-    parent leave open, the view is measured with `View.measure`: `EXACTLY` the length that the layout decided
-    for the axis, `AT_MOST` the space there is, or `UNSPECIFIED`, for the length it has with nothing around
-    it. A view whose width and height the layout has both decided is not measured, but a flex container can
-    still measure one that its style sizes for its smallest size, as it does any element's content, and keeps
-    the style's size. The view is measured again when it asks for a layout, as a `TextView` does when its
-    text changes, and it is then given its element's frame exactly.
+  - The element is a leaf of the layout, as large as its style makes it, and the view is shown inside its
+    padding and its border. Where its style and its parent leave its width or its height open, the layout
+    asks the view how large it is with `View.measure`, in the room inside the padding and the border:
+    `EXACTLY` the length that the layout has decided on an axis, `AT_MOST` the room there is on an open one,
+    and `UNSPECIFIED` where the layout asks how long the view is with nothing around it. That length is the
+    smallest the view can be, so a flex container does not shrink it below that.
+    A view whose width and height the layout has both decided is not asked, but a flex container can still
+    ask one that its style sizes how small it can be, as it does any element's content, and keeps the style's
+    size. The view is asked again when it asks for a layout, as a `TextView` does when its text changes, but
+    not for one that it asks for while it is being measured, which the layout of the same pass answers.
   - The box is drawn around and over the view as for any element. Opacity and the cut of rounded corners
     are not promised for what the view draws on a surface of its own, as a `SurfaceView` draws a video:
     before Android 14 a `SurfaceView` ignores an opacity between 0 and 1.

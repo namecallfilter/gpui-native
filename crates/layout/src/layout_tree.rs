@@ -7,7 +7,7 @@ use taffy::{
 };
 
 use crate::apply_error::ApplyError;
-use crate::geometry::{Constraint, Frame, Size};
+use crate::geometry::{Constraint, Frame, Insets, Size};
 use crate::style::{self, Effect};
 
 /// The layout of one attachment's node tree, in device pixels.
@@ -365,6 +365,32 @@ impl LayoutTree {
 				height: bottom + padding.bottom + border.bottom,
 			};
 			(id, size)
+		})
+	}
+
+	/// How far in from each edge of its frame each native view node that was last laid out shows
+	/// its view, which is as far as its padding and its border reach, in the order of
+	/// [`frames`](Self::frames). The view is measured in what is left.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn native_view_insets(&self) -> impl Iterator<Item = (NodeId, Insets)> {
+		let laid_out = self.laid_out.iter();
+		let native_views = laid_out
+			.map(|&id| (id, self.nodes.live(id)))
+			.filter(|(_, node)| node.kind == NodeKind::NativeView);
+		native_views.map(|(id, node)| {
+			let taffy::Layout {
+				padding, border, ..
+			} = self.layout(node);
+			let insets = Insets {
+				top: padding.top + border.top,
+				right: padding.right + border.right,
+				bottom: padding.bottom + border.bottom,
+				left: padding.left + border.left,
+			};
+			(id, insets)
 		})
 	}
 
