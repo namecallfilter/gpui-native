@@ -77,9 +77,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private val backCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(this) else null
 
 	/**
-	 * Whether the Activity this view is in is resumed. The view hears of its Activity's resumes and
-	 * pauses from when it is made, so one made while the Activity is resumed takes it to be paused
-	 * until it is next resumed.
+	 * Whether the Activity this view is in is resumed. The view hears of the resumes and pauses of
+	 * the Activity it is made in from when it is made, so one made while the Activity is resumed
+	 * takes it to be paused until it is next resumed.
 	 */
 	private var resumed = false
 
@@ -104,6 +104,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	init {
 		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
 	}
+
 	private var root: Int? = null
 
 	/** Each node's x, y, width and height in pixels, at four times the node's id. */

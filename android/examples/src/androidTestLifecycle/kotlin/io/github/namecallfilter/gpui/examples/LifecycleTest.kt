@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.accessibilityservice.AccessibilityService
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -9,6 +10,7 @@ import android.widget.ScrollView
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Test
@@ -18,6 +20,8 @@ import org.junit.runner.RunWith
 class LifecycleTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
+	// UiAutomation adopts the shell's permissions from Android 10 on.
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
 	@Test
 	fun anActivityMadeAfterAndroidDestroyedTheLastFindsWhatItShowedWhereItWas() {
 		val note = "kept ${SystemClock.uptimeMillis() % 1000}"
@@ -31,7 +35,7 @@ class LifecycleTest {
 			scenario.onActivity { input(it).requestFocus() }
 			instrumentation.sendStringSync(note)
 			// The app hears of the scrolls before the keys that type the note.
-			texts(scenario) { it.size > NOTE && it[NOTE].text == "Note: $note" }
+			texts(scenario, ::rowsShown) { it.size > NOTE && it[NOTE].text == "Note: $note" }
 			val before = onActivity(scenario, ::shown)
 
 			// ActivityScenario launches no activity while "Don't keep activities" is on.
@@ -99,7 +103,8 @@ class LifecycleTest {
 		automation.adoptShellPermissionIdentity("android.permission.SET_ALWAYS_FINISH")
 		try {
 			val service = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null)
-			service.javaClass.getMethod("setAlwaysFinish", Boolean::class.javaPrimitiveType).invoke(service, always)
+			val manager = Class.forName("android.app.IActivityManager")
+			manager.getMethod("setAlwaysFinish", Boolean::class.javaPrimitiveType).invoke(service, always)
 		} finally {
 			automation.dropShellPermissionIdentity()
 		}

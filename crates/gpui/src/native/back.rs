@@ -19,8 +19,8 @@ pub trait BackHandlingElement: InteractiveElement {
 	///
 	/// While the element is shown, the host takes back from Android, which would otherwise leave
 	/// the app, and the listener always handles it: to leave the app, it
-	/// [finishes the Activity](crate::native::WindowExt::finish_activity). An element that is hidden, or in a
-	/// hidden one, does not take back. Of the elements that take it, back goes to the one that
+	/// [finishes the Activity](super::WindowExt::finish_activity). An element that is hidden, or
+	/// in a hidden one, does not take back. Of the elements that take it, back goes to the one that
 	/// was given a listener last, and on a new Activity too, and only its own listeners run, from
 	/// the first added to the last, unless one of them calls [`App::stop_propagation`].
 	///
