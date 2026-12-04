@@ -1,5 +1,8 @@
 use gpui_native_wire::{self as wire, DefiniteLength, Length, Prop};
-use taffy::{Dimension, Display, FlexDirection, LengthPercentage, Style};
+use taffy::{
+	AlignContent, AlignItems, Dimension, Display, FlexDirection, FlexWrap, LengthPercentage,
+	LengthPercentageAuto, Position, Style,
+};
 
 /// What a prop means to layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +45,45 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::PaddingRight(padding) => style.padding.right = length_percentage(padding, density),
 		Prop::PaddingBottom(padding) => style.padding.bottom = length_percentage(padding, density),
 		Prop::PaddingLeft(padding) => style.padding.left = length_percentage(padding, density),
+		Prop::MarginTop(margin) => style.margin.top = length_percentage_auto(margin, density),
+		Prop::MarginRight(margin) => style.margin.right = length_percentage_auto(margin, density),
+		Prop::MarginBottom(margin) => style.margin.bottom = length_percentage_auto(margin, density),
+		Prop::MarginLeft(margin) => style.margin.left = length_percentage_auto(margin, density),
+		Prop::ColumnGap(gap) => style.gap.width = length_percentage(gap, density),
+		Prop::RowGap(gap) => style.gap.height = length_percentage(gap, density),
+		Prop::AlignItems(align) => {
+			style.align_items = align.map_or(AlignItems::NORMAL, align_items);
+		}
+		Prop::AlignSelf(align) => style.align_self = align.map(align_items),
+		Prop::AlignContent(align) => {
+			style.align_content = align.map_or(AlignContent::NORMAL, align_content);
+		}
+		Prop::JustifyContent(justify) => {
+			style.justify_content = justify.map_or(AlignContent::NORMAL, align_content);
+		}
+		Prop::FlexWrap(wrap) => {
+			style.flex_wrap = match wrap {
+				wire::FlexWrap::NoWrap => FlexWrap::NoWrap,
+				wire::FlexWrap::Wrap => FlexWrap::Wrap,
+				wire::FlexWrap::WrapReverse => FlexWrap::WrapReverse,
+			};
+		}
+		Prop::FlexBasis(basis) => style.flex_basis = dimension(basis, density),
+		Prop::MinWidth(width) => style.min_size.width = length_percentage_auto(width, density),
+		Prop::MinHeight(height) => style.min_size.height = length_percentage_auto(height, density),
+		Prop::MaxWidth(width) => style.max_size.width = length_percentage_auto(width, density),
+		Prop::MaxHeight(height) => style.max_size.height = length_percentage_auto(height, density),
+		Prop::AspectRatio(ratio) => style.aspect_ratio = ratio,
+		Prop::Position(position) => {
+			style.position = match position {
+				wire::Position::Relative => Position::Relative,
+				wire::Position::Absolute => Position::Absolute,
+			};
+		}
+		Prop::InsetTop(inset) => style.inset.top = length_percentage_auto(inset, density),
+		Prop::InsetRight(inset) => style.inset.right = length_percentage_auto(inset, density),
+		Prop::InsetBottom(inset) => style.inset.bottom = length_percentage_auto(inset, density),
+		Prop::InsetLeft(inset) => style.inset.left = length_percentage_auto(inset, density),
 		Prop::Text(_)
 		| Prop::TextSize(_)
 		| Prop::FontWeight(_)
@@ -71,10 +113,14 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 }
 
 fn dimension(length: Length, density: f32) -> Dimension {
+	length_percentage_auto(length, density).into()
+}
+
+fn length_percentage_auto(length: Length, density: f32) -> LengthPercentageAuto {
 	match length {
-		Length::Auto => Dimension::auto(),
-		Length::Dp(dp) => Dimension::length(dp * density),
-		Length::Fraction(fraction) => Dimension::percent(fraction),
+		Length::Auto => LengthPercentageAuto::auto(),
+		Length::Dp(dp) => LengthPercentageAuto::length(dp * density),
+		Length::Fraction(fraction) => LengthPercentageAuto::percent(fraction),
 	}
 }
 
@@ -82,5 +128,31 @@ fn length_percentage(length: DefiniteLength, density: f32) -> LengthPercentage {
 	match length {
 		DefiniteLength::Dp(dp) => LengthPercentage::length(dp * density),
 		DefiniteLength::Fraction(fraction) => LengthPercentage::percent(fraction),
+	}
+}
+
+fn align_items(align: wire::AlignItems) -> AlignItems {
+	match align {
+		wire::AlignItems::Start => AlignItems::START,
+		wire::AlignItems::End => AlignItems::END,
+		wire::AlignItems::FlexStart => AlignItems::FLEX_START,
+		wire::AlignItems::FlexEnd => AlignItems::FLEX_END,
+		wire::AlignItems::Center => AlignItems::CENTER,
+		wire::AlignItems::Baseline => AlignItems::BASELINE,
+		wire::AlignItems::Stretch => AlignItems::STRETCH,
+	}
+}
+
+fn align_content(align: wire::AlignContent) -> AlignContent {
+	match align {
+		wire::AlignContent::Start => AlignContent::START,
+		wire::AlignContent::End => AlignContent::END,
+		wire::AlignContent::FlexStart => AlignContent::FLEX_START,
+		wire::AlignContent::FlexEnd => AlignContent::FLEX_END,
+		wire::AlignContent::Center => AlignContent::CENTER,
+		wire::AlignContent::Stretch => AlignContent::STRETCH,
+		wire::AlignContent::SpaceBetween => AlignContent::SPACE_BETWEEN,
+		wire::AlignContent::SpaceEvenly => AlignContent::SPACE_EVENLY,
+		wire::AlignContent::SpaceAround => AlignContent::SPACE_AROUND,
 	}
 }

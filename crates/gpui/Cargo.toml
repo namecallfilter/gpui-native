@@ -85,6 +85,10 @@ required-features = ["test-support"]
 name = "svgs"
 required-features = ["test-support"]
 
+[[test]]
+name = "flex"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 async-task.workspace = true

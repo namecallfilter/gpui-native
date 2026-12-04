@@ -1,0 +1,65 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.view.View
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LayoutTest {
+	@Test
+	fun aRowThatWrapsPutsWhatDoesNotFitOnTheNextLineAGapBelow() {
+		assertFrames("A1" to listOf(0, 0, 60, 60), "A2" to listOf(70, 0, 60, 60), "A3" to listOf(0, 80, 60, 60))
+	}
+
+	@Test
+	fun boxesAreSpreadAlongTheirRowAndInTheMiddleAcrossIt() {
+		assertFrames("B1" to listOf(0, 20, 20, 20), "B2" to listOf(180, 20, 20, 20))
+	}
+
+	@Test
+	fun autoMarginsPutABoxInTheMiddleOfItsRow() {
+		assertFrames("C" to listOf(80, 10, 40, 40))
+	}
+
+	@Test
+	fun aBoxIsKeptToItsLargestWidthAndItsSmallestHeight() {
+		assertFrames("D" to listOf(0, 0, 120, 30))
+	}
+
+	@Test
+	fun anAspectRatioMakesABoxHalfAsHighAsItIsWide() {
+		assertFrames("E" to listOf(8, 330, 80, 40))
+	}
+
+	@Test
+	fun anAbsoluteBoxIsAtItsInsetsFromItsParentsCornerAndTakesNoRoom() {
+		assertFrames("F1" to listOf(0, 0, 20, 20), "F2" to listOf(170, 35, 20, 20))
+	}
+
+	/** Checks that the box labelled with each label is at the x and y and of the width and height in dp that it is paired with. */
+	private fun assertFrames(vararg expected: Pair<String, List<Int>>) {
+		val frames = frames(*expected.map { it.first }.toTypedArray())
+		for ((frame, pair) in frames.zip(expected)) {
+			val (label, dp) = pair
+			val (x, y, width, height) = dp
+			assertTrue("${label}'s frame is $frame", frame.isDp(x, y, width, height))
+		}
+	}
+
+	/** The frames of the boxes labelled [labels], once the app's boxes are laid out. */
+	private fun frames(vararg labels: String): List<Frame> =
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::laidOut) { it.size == BOXES }
+			onActivity(scenario) { activity -> labels.map { Frame(element(activity, it)) } }
+		}
+
+	private fun laidOut(activity: GpuiActivity): Boolean = !activity.findViewById<View>(android.R.id.content).isLayoutRequested
+
+	private companion object {
+		const val BOXES = 10
+	}
+}

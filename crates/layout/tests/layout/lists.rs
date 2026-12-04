@@ -1,7 +1,7 @@
 //! A list is laid out without its rows, and each row on its own.
 
 use gpui_native_layout::{ApplyError, LayoutTree};
-use gpui_native_wire::{Length, NodeId, NodeKind, Prop};
+use gpui_native_wire::{Length, NodeId, NodeKind, Position, Prop};
 
 use crate::support::{
 	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
@@ -55,6 +55,50 @@ fn a_list_is_laid_out_without_its_rows_and_a_row_at_the_width_it_is_given() {
 		[[0., 0., 300., 0.]],
 		"each row is laid out on its own"
 	);
+}
+
+#[test]
+fn a_row_is_inside_its_margins_and_takes_them_in_the_list() {
+	let mut tree = list(100, 0);
+	apply(&mut tree, |writer| {
+		set(writer, 1, [
+			Prop::Height(Length::Dp(30.)),
+			Prop::MarginTop(Length::Dp(5.)),
+			Prop::MarginRight(Length::Dp(20.)),
+			Prop::MarginBottom(Length::Dp(7.)),
+			Prop::MarginLeft(Length::Dp(10.)),
+			Prop::InsetTop(Length::Dp(3.)),
+		]);
+	});
+
+	let height = tree.compute_row(NodeId(1), 300., no_text);
+	assert_eq!(frames(&tree), [[10., 8., 270., 30.]]);
+	assert_eq!(height, 42.);
+}
+
+#[test]
+fn an_absolute_node_in_a_row_is_placed_against_the_row_and_takes_no_room_in_it() {
+	let mut tree = list(100, 0);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(3), NodeKind::Text);
+		writer.create(NodeId(4), NodeKind::Container);
+		set(writer, 4, [
+			Prop::Position(Position::Absolute),
+			Prop::InsetTop(Length::Dp(0.)),
+			Prop::InsetRight(Length::Dp(0.)),
+			Prop::Width(Length::Dp(20.)),
+			Prop::Height(Length::Dp(50.)),
+		]);
+		children(writer, 1, [3, 4]);
+	});
+
+	let height = tree.compute_row(NodeId(1), 300., text(10.));
+	assert_eq!(frames(&tree), [
+		[0., 0., 300., LINE],
+		[0., 0., 300., LINE],
+		[280., 0., 20., 50.]
+	]);
+	assert_eq!(height, LINE, "the row is as tall as its text");
 }
 
 #[test]

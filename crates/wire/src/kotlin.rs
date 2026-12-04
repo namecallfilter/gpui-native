@@ -14,7 +14,8 @@ use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::{InlineImage, TextRun};
 use crate::value::{
-	Display, FlexDirection, LengthTag, ListAlignment, ObjectFit, PointerEvents, TextAlign,
+	AlignContent, AlignItems, Display, FlexDirection, FlexWrap, LengthTag, ListAlignment,
+	ObjectFit, PointerEvents, Position, TextAlign,
 };
 
 const PATH: &str = concat!(
@@ -29,6 +30,10 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("LengthTag", LengthTag::VARIANTS),
 	("Display", Display::VARIANTS),
 	("FlexDirection", FlexDirection::VARIANTS),
+	("FlexWrap", FlexWrap::VARIANTS),
+	("AlignItems", AlignItems::VARIANTS),
+	("AlignContent", AlignContent::VARIANTS),
+	("Position", Position::VARIANTS),
 	("PointerEvents", PointerEvents::VARIANTS),
 	("ListAlignment", ListAlignment::VARIANTS),
 	("TextAlign", TextAlign::VARIANTS),
@@ -118,8 +123,8 @@ impl One {
 			.and_then(|rest| rest.strip_suffix('>'));
 		let kind = match inner.unwrap_or(value_type) {
 			"bool" => Kind::Bool,
-			"Display" | "FlexDirection" | "PointerEvents" | "ListAlignment" | "TextAlign"
-			| "ObjectFit" => Kind::Code,
+			"Display" | "FlexDirection" | "FlexWrap" | "AlignItems" | "AlignContent"
+			| "Position" | "PointerEvents" | "ListAlignment" | "TextAlign" | "ObjectFit" => Kind::Code,
 			"u32" => Kind::Count,
 			"f32" => Kind::Float,
 			"Rgba" => Kind::Rgba,

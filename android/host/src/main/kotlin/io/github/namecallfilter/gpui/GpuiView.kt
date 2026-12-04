@@ -197,10 +197,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	/** Runs [block] as the section [name] of the system trace. */
-	private inline fun traced(name: String, block: () -> Unit) {
+	private inline fun <T> traced(name: String, block: () -> T): T {
 		Trace.beginSection(name)
 		try {
-			block()
+			return block()
 		} finally {
 			Trace.endSection()
 		}
@@ -352,11 +352,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		root?.let { place(nodes[it]!!) }
 	}
 
-	/** Lays out [row], a node that shows a row of a list, in a space [width] pixels wide, and returns its height. */
-	internal fun layoutRow(row: Int, width: Int): Int {
-		traced("gpui:layout") { Bridge.nativeLayoutRow(row, width.toFloat(), this, frames) }
-		return frames[4 * row + 3].toInt()
-	}
+	/**
+	 * Lays out [row], a node that shows a row of a list, in a space [width] pixels wide, and returns the
+	 * height that it and its margins take.
+	 */
+	internal fun layoutRow(row: Int, width: Int): Int =
+		traced("gpui:layout") { Bridge.nativeLayoutRow(row, width.toFloat(), this, frames) }.toInt()
 
 	/**
 	 * Gives [view], the view of a node, the frame of the node's last layout, and so each view of a
@@ -412,6 +413,50 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun paddingBottom(tag: Int, value: Float) = Unit
 
 		override fun paddingLeft(tag: Int, value: Float) = Unit
+
+		override fun marginTop(tag: Int, value: Float) = Unit
+
+		override fun marginRight(tag: Int, value: Float) = Unit
+
+		override fun marginBottom(tag: Int, value: Float) = Unit
+
+		override fun marginLeft(tag: Int, value: Float) = Unit
+
+		override fun columnGap(tag: Int, value: Float) = Unit
+
+		override fun rowGap(tag: Int, value: Float) = Unit
+
+		override fun alignItems(value: Int?) = Unit
+
+		override fun alignSelf(value: Int?) = Unit
+
+		override fun alignContent(value: Int?) = Unit
+
+		override fun justifyContent(value: Int?) = Unit
+
+		override fun flexWrap(value: Int) = Unit
+
+		override fun flexBasis(tag: Int, value: Float) = Unit
+
+		override fun minWidth(tag: Int, value: Float) = Unit
+
+		override fun minHeight(tag: Int, value: Float) = Unit
+
+		override fun maxWidth(tag: Int, value: Float) = Unit
+
+		override fun maxHeight(tag: Int, value: Float) = Unit
+
+		override fun aspectRatio(value: Float?) = Unit
+
+		override fun position(value: Int) = Unit
+
+		override fun insetTop(tag: Int, value: Float) = Unit
+
+		override fun insetRight(tag: Int, value: Float) = Unit
+
+		override fun insetBottom(tag: Int, value: Float) = Unit
+
+		override fun insetLeft(tag: Int, value: Float) = Unit
 
 		override fun background(rgba: Int) = fill { it.color = argb(rgba) }
 
