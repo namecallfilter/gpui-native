@@ -71,6 +71,8 @@ abstract class CargoNdk : DefaultTask() {
 	@TaskAction
 	fun build() {
 		val profile = if (release.get()) listOf("--release") else emptyList()
+		// A library left from a build for other ABIs would be packaged as it was.
+		jniLibs.get().asFile.deleteRecursively()
 		exec.exec {
 			workingDir = workspace.get().asFile
 			commandLine(

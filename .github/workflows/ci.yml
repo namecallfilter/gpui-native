@@ -27,8 +27,8 @@ jobs:
   android:
     runs-on: ubuntu-latest
     env:
-      # Each example's debug library is built for two ABIs and then copied three times on its way
-      # into an APK. With full debug info those fill the runner's disk.
+      # Each example's debug library is copied three times on its way into an APK. With full debug
+      # info those fill the runner's disk.
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v7
