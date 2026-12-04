@@ -428,6 +428,46 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? TextNodeView)?.size(value)
 		}
 
+		override fun fontWeight(value: Float) {
+			(view as? TextNodeView)?.weight(value)
+		}
+
+		override fun fontItalic(value: Boolean) {
+			(view as? TextNodeView)?.italic(value)
+		}
+
+		override fun fontFamily(value: String) {
+			(view as? TextNodeView)?.family(value)
+		}
+
+		override fun lineHeight(value: Float) {
+			(view as? TextNodeView)?.lineHeight(value)
+		}
+
+		override fun textAlign(value: Int) {
+			(view as? TextNodeView)?.align(value)
+		}
+
+		override fun textWrap(value: Boolean) {
+			(view as? TextNodeView)?.wrap(value)
+		}
+
+		override fun textEllipsis(value: Boolean) {
+			(view as? TextNodeView)?.ellipsis(value)
+		}
+
+		override fun lineClamp(value: Int?) {
+			(view as? TextNodeView)?.lineClamp(value)
+		}
+
+		override fun underline(value: Boolean) {
+			(view as? TextNodeView)?.underline(value)
+		}
+
+		override fun strikethrough(value: Boolean) {
+			(view as? TextNodeView)?.strikethrough(value)
+		}
+
 		override fun clickable(value: Boolean) {
 			if (value) {
 				val node = node

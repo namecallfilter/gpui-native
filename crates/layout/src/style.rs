@@ -40,13 +40,24 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::PaddingRight(padding) => style.padding.right = length_percentage(padding, density),
 		Prop::PaddingBottom(padding) => style.padding.bottom = length_percentage(padding, density),
 		Prop::PaddingLeft(padding) => style.padding.left = length_percentage(padding, density),
-		Prop::Text(_) | Prop::TextSize(_) => return Effect::Content,
+		Prop::Text(_)
+		| Prop::TextSize(_)
+		| Prop::FontWeight(_)
+		| Prop::FontItalic(_)
+		| Prop::FontFamily(_)
+		| Prop::LineHeight(_)
+		| Prop::TextWrap(_)
+		| Prop::TextEllipsis(_)
+		| Prop::LineClamp(_) => return Effect::Content,
 		Prop::Background(_)
 		| Prop::TextColor(_)
 		| Prop::Clickable(_)
 		| Prop::PressedBackground(_)
 		| Prop::PointerEvents(_)
-		| Prop::ListAlignment(_) => return Effect::None,
+		| Prop::ListAlignment(_)
+		| Prop::TextAlign(_)
+		| Prop::Underline(_)
+		| Prop::Strikethrough(_) => return Effect::None,
 	}
 	Effect::Style
 }
