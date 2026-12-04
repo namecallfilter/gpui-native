@@ -11,6 +11,7 @@ import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
@@ -28,11 +29,12 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 
 	private var text = ""
 	private var runs = emptyList<Wire.TextRun>()
+	private var background = 0
 
 	/**
-	 * The text with [lines] over all of it and its style over each of its runs. It is made when
-	 * it is next measured or drawn: a batch sets the text and then its runs, which may be past the
-	 * end of the text they are not of.
+	 * The text with [lines] and its background over all of it and its style over each of its
+	 * runs. It is made when it is next measured or drawn: a batch sets the text and then its runs,
+	 * which may be past the end of the text they are not of.
 	 */
 	private var content: SpannableString? = null
 	private var weight = 400f
@@ -86,8 +88,8 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	}
 
 	fun background(argb: Int) {
-		paint.bgColor = argb
-		invalidate()
+		background = argb
+		textChanged()
 	}
 
 	fun size(sp: Float) {
@@ -217,6 +219,8 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 
 	private fun content(): SpannableString = content ?: SpannableString(text).also { spanned ->
 		spanned.setSpan(lines, 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+		// A layout draws the background of its paint only behind text that a span styles.
+		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		for (run in runs) spanned.setSpan(span(run), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		content = spanned
 	}
