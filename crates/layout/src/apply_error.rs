@@ -19,6 +19,8 @@ pub enum ApplyError {
 	NotAContainer { node: NodeId, kind: NodeKind },
 	#[error("{node:?} is scrolled, but it is a {kind:?}")]
 	NotAScroll { node: NodeId, kind: NodeKind },
+	#[error("{node:?} is given a text to edit, but it is a {kind:?}")]
+	NotATextInput { node: NodeId, kind: NodeKind },
 	#[error("{node:?} is given rows, but it is a {kind:?}")]
 	NotAList { node: NodeId, kind: NodeKind },
 	/// The rows are past the end of the list, or the list would have more rows than a `u32`

@@ -49,6 +49,10 @@ wire_enum! {
 		/// An SVG, which the host renders from the node's `SvgDocument` in the node's
 		/// `TextColor`. It has no children.
 		Svg = 6,
+		/// A text that the user edits, which the host measures. It has no children. `SetText`
+		/// gives it its text, and the host counts the user's edits of it: each one adds one to
+		/// the text's revision.
+		TextInput = 7,
 		/// A view that the app's own code on the host makes, with the factory it registered
 		/// under the node's `NativeViewName`. It has no children.
 		NativeView = 8,
@@ -68,6 +72,7 @@ impl NodeKind {
 			| Self::List
 			| Self::Image
 			| Self::Svg
+			| Self::TextInput
 			| Self::NativeView
 			| Self::Canvas => false,
 			Self::ScrollX | Self::ScrollY => true,
@@ -88,6 +93,8 @@ wire_enum! {
 		ListRows = 9,
 		ListScrollTo = 10,
 		Blur = 11,
+		SetText = 12,
+		FinishActivity = 13,
 	}
 }
 
@@ -121,6 +128,11 @@ pub enum Op<'batch> {
 	/// Takes input focus from the node and the nodes in it, so that none of them has it. A
 	/// command, like `Focus`.
 	Blur {
+		node: NodeId,
+	},
+	/// Finishes the Activity that shows the tree whose root is the node, as Android's back does
+	/// when no back handler takes it. A command, like `Focus`.
+	FinishActivity {
 		node: NodeId,
 	},
 	/// Scrolls the node until its children are `x` dp left and `y` dp up of where they start, or
@@ -158,6 +170,15 @@ pub enum Op<'batch> {
 		row: u32,
 		offset: f32,
 	},
+	/// Gives the text input the text `text`, unless the text's revision on the host is not
+	/// `base` and the set is not `forced`. The text's revision is `base` once it is set. A
+	/// command, like `Focus`.
+	SetText {
+		node: NodeId,
+		base: u32,
+		forced: bool,
+		text: &'batch str,
+	},
 }
 
 impl<'batch> Op<'batch> {
@@ -183,6 +204,7 @@ impl<'batch> Op<'batch> {
 			OpCode::SetRoot => Self::SetRoot { node },
 			OpCode::Focus => Self::Focus { node },
 			OpCode::Blur => Self::Blur { node },
+			OpCode::FinishActivity => Self::FinishActivity { node },
 			OpCode::ScrollTo => Self::ScrollTo {
 				node,
 				x: reader.f32()?,
@@ -205,6 +227,12 @@ impl<'batch> Op<'batch> {
 				version: reader.u32()?,
 				row: reader.u32()?,
 				offset: reader.f32()?,
+			},
+			OpCode::SetText => Self::SetText {
+				node,
+				base: reader.u32()?,
+				forced: bool::read(reader)?,
+				text: reader.str()?,
 			},
 		})
 	}
