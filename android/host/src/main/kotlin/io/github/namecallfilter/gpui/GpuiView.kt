@@ -1,12 +1,14 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.PointF
 import android.os.Build
+import android.os.Bundle
 import android.os.Trace
 import android.util.SparseArray
 import android.util.SparseIntArray
@@ -88,6 +90,36 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** What takes back from Android while a back handler is shown, from Android 13 on. */
 	private val backCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(this) else null
+
+	/**
+	 * Whether the Activity this view is in is resumed. The view hears of the resumes and pauses of
+	 * the Activity it is made in from when it is made, so one made while the Activity is resumed
+	 * takes it to be paused until it is next resumed.
+	 */
+	private var resumed = false
+
+	private val lifecycle = object : Application.ActivityLifecycleCallbacks {
+		override fun onActivityResumed(activity: Activity) = resume(activity, true)
+
+		override fun onActivityPaused(activity: Activity) = resume(activity, false)
+
+		override fun onActivityDestroyed(activity: Activity) {
+			if (activity === activity()) activity.application.unregisterActivityLifecycleCallbacks(this)
+		}
+
+		override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+		override fun onActivityStarted(activity: Activity) = Unit
+
+		override fun onActivityStopped(activity: Activity) = Unit
+
+		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+	}
+
+	init {
+		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
+	}
+
 	private var root: Int? = null
 
 	/** Each node's x, y, width and height in pixels, at four times the node's id. */
@@ -121,6 +153,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Bridge.nativeAttach(width, height, density, fontScale, top, right, bottom, left, keyboard, dark)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
+		if (resumed) Bridge.nativeActivityResumed(true)
 	}
 
 	override fun onDetachedFromWindow() {
@@ -506,6 +539,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * `android:enableOnBackInvokedCallback="true"`.
 	 */
 	fun onBackPressed(): Boolean = back(gesture = false)
+
+	/** Records that [activity] was resumed, or paused if not [resumed], if it is the one this view is in. */
+	private fun resume(activity: Activity, resumed: Boolean) {
+		if (activity !== activity()) return
+		this.resumed = resumed
+		if (attachment != null) Bridge.nativeActivityResumed(resumed)
+	}
 
 	/** The Activity this view is in, if it is in one. */
 	private fun activity(): Activity? {

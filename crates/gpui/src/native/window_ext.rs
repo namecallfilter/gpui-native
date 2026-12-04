@@ -17,6 +17,15 @@ pub trait WindowExt: Sealed {
 	/// it is then.
 	fn finish_activity(&mut self);
 
+	/// Whether an Activity shows the window and is resumed, from Android's `onResume` to its
+	/// `onPause`, as the host last said. A window that no Activity shows is not.
+	///
+	/// A view that asks this while it renders is not rendered again when it changes: one that
+	/// shows it observes it with
+	/// [`ContextExt::observe_activity_resumption`](super::ContextExt::observe_activity_resumption).
+	#[must_use]
+	fn is_activity_resumed(&self) -> bool;
+
 	/// How far the system bars and the display cutout cover the host's view at each edge. A
 	/// container that has [`safe_area_padding`](super::SafeAreaElement::safe_area_padding) is
 	/// padded by them without waiting for a render.
@@ -42,6 +51,10 @@ impl Sealed for Window {}
 impl WindowExt for Window {
 	fn finish_activity(&mut self) {
 		self.finishing_activity = true;
+	}
+
+	fn is_activity_resumed(&self) -> bool {
+		self.activity_resumed
 	}
 
 	fn safe_area_insets(&self) -> Edges<Pixels> {

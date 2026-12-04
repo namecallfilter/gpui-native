@@ -7,7 +7,7 @@ use gpui_native_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId
 use crate::app::RenderState;
 use crate::element::PaintCanvas;
 use crate::event_targets::EventTargets;
-use crate::focus::WindowFocus;
+use crate::focus::{ActivationObserver, WindowFocus};
 use crate::native::{Base, Environment, Transform, TransformedDrawing};
 use crate::node_props::REM_SIZE;
 use crate::subscription::SubscriberSet;
@@ -46,6 +46,9 @@ pub struct Window {
 	focus: WindowFocus,
 	environment: Environment,
 	appearance_observers: SubscriberSet<(), AppearanceObserver>,
+	/// Whether the Activity that shows the window is resumed.
+	pub(crate) activity_resumed: bool,
+	pub(crate) resumption_observers: SubscriberSet<(), ActivationObserver>,
 	/// Whether the app asked to finish the Activity since the last batch.
 	pub(crate) finishing_activity: bool,
 	/// What the canvas whose closures are running has drawn so far.
@@ -61,6 +64,19 @@ pub struct ContentMask<P: Clone + Debug + Default + PartialEq> {
 	pub bounds: Bounds<P>,
 }
 
+impl Debug for Window {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("Window")
+			.field("root", &self.root)
+			.field("focus", &self.focus)
+			.field("environment", &self.environment)
+			.field("activity_resumed", &self.activity_resumed)
+			.field("finishing_activity", &self.finishing_activity)
+			.field("drawing", &self.drawing)
+			.finish_non_exhaustive()
+	}
+}
+
 impl Window {
 	/// A window that has input focus if `active`, in `environment`.
 	pub(crate) fn new(active: bool, environment: Environment) -> Self {
@@ -69,6 +85,8 @@ impl Window {
 			focus: WindowFocus::new(active),
 			environment,
 			appearance_observers: SubscriberSet::new(),
+			activity_resumed: false,
+			resumption_observers: SubscriberSet::new(),
 			drawing: None,
 			finishing_activity: false,
 		}
@@ -250,6 +268,16 @@ impl Window {
 		}
 	}
 
+	/// Records whether the Activity that shows the window is resumed, and tells the resumption
+	/// observers if that changed.
+	pub(crate) fn set_activity_resumed(&mut self, resumed: bool, cx: &mut App) {
+		if self.activity_resumed != resumed {
+			self.activity_resumed = resumed;
+			let observers = self.resumption_observers.clone();
+			observers.retain((), |observer| observer(self, cx));
+		}
+	}
+
 	/// Tells the focus listeners how focus moved since they were last told, and returns whether
 	/// it had moved.
 	pub(crate) fn dispatch_focus_event(&mut self, cx: &mut App) -> bool {
@@ -259,18 +287,6 @@ impl Window {
 		let listeners = self.focus.listeners().clone();
 		listeners.retain((), |listener| listener(&event, self, cx));
 		true
-	}
-}
-
-impl Debug for Window {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		f.debug_struct("Window")
-			.field("root", &self.root)
-			.field("focus", &self.focus)
-			.field("environment", &self.environment)
-			.field("finishing_activity", &self.finishing_activity)
-			.field("drawing", &self.drawing)
-			.finish_non_exhaustive()
 	}
 }
 

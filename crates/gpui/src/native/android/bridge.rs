@@ -435,6 +435,21 @@ pub fn native_environment<'local>(
 	})
 }
 
+/// Tells the app that the Activity that shows the host was resumed, or paused if not `resumed`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_activity_resumed<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, resumed: jboolean,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(if resumed {
+			HostEvent::Resumed { attachment }
+		} else {
+			HostEvent::Paused { attachment }
+		});
+	});
+}
+
 /// Tells the app that the host's window gained input focus, or lost it if not `active`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_window_active<'local>(

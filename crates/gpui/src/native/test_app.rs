@@ -348,6 +348,24 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the Activity that shows the host was resumed, or paused if not `resumed`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn activity_resumed(&mut self, resumed: bool) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the Activity of the host that is attached is resumed or paused");
+		let attachment = attached.id;
+		self.send(if resumed {
+			HostEvent::Resumed { attachment }
+		} else {
+			HostEvent::Paused { attachment }
+		});
+	}
+
 	/// Reports that the host's window gained input focus, or lost it if not `active`.
 	///
 	/// # Panics
@@ -527,6 +545,8 @@ impl TestApp {
 			| HostEvent::RowReleased { .. }
 			| HostEvent::FocusChanged { .. }
 			| HostEvent::WindowActive { .. }
+			| HostEvent::Resumed { .. }
+			| HostEvent::Paused { .. }
 			| HostEvent::TextChanged { .. }
 			| HostEvent::Submit { .. }
 			| HostEvent::Environment { .. } => {}
