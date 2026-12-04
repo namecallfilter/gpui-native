@@ -273,6 +273,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		removeAllViews()
 		nodes.clear()
 		reportedFrames.clear()
+		translations.clear()
 		backHandlers.clear()
 		rowLists.clear()
 		root = null
@@ -385,7 +386,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			point[0] = x - child.left
 			point[1] = y - child.top
 			if (!child.matrix.isIdentity) {
-				child.matrix.invert(inverse)
+				// A view scaled to nothing is drawn nowhere.
+				if (!child.matrix.invert(inverse)) continue
 				inverse.mapPoints(point)
 			}
 			if (point[0] >= 0 && point[0] < child.width && point[1] >= 0 && point[1] < child.height) return child
@@ -896,12 +898,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun safeAreaPadding(value: Boolean) = Unit
 
-		override fun translateX(tag: Int, value: Float) = translate {
+		override fun translateX(tag: Int, value: Float) = translate(value) {
 			it.xTag = tag
 			it.x = value
 		}
 
-		override fun translateY(tag: Int, value: Float) = translate {
+		override fun translateY(tag: Int, value: Float) = translate(value) {
 			it.yTag = tag
 			it.y = value
 		}
@@ -912,25 +914,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun rotation(value: Float) = transform { it.rotation = value }
 
-		/** A translation that moves nothing, for the next node that is moved. */
-		private var spareTranslation = Translation()
-
-		private inline fun translate(change: (Translation) -> Unit) {
-			val translation = translations[node] ?: spareTranslation
+		/** Moves the node's view along one axis to [value], which [change] records. Only a node that is moved has a [Translation]. */
+		private inline fun translate(value: Float, change: (Translation) -> Unit) {
+			val translation = translations[node] ?: if (value == 0f) return else Translation().also { translations.put(node, it) }
 			change(translation)
-			if (translation.isNone) {
-				translations.remove(node)
-			} else if (translation === spareTranslation) {
-				translations.put(node, translation)
-				spareTranslation = Translation()
-			}
+			if (translation.isNone) translations.remove(node)
 			transform { translation.moveBy(it, resources.displayMetrics.density) }
 		}
 
 		private inline fun transform(change: (View) -> Unit) {
+			val view = view
 			change(view)
 			// The view's parent draws its shadows, where the view is drawn.
-			(view.parent as? View)?.invalidate()
+			if ((view.background as? Box)?.shadows?.isNotEmpty() == true) (view.parent as? View)?.invalidate()
 		}
 
 		override fun boxShadows(value: List<Wire.BoxShadow>) = box { box ->

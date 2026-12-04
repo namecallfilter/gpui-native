@@ -36,3 +36,22 @@ fn an_element_sends_its_transform_and_a_transform_taken_away_is_reset() {
 		 Set(ScaleY(0.5)), Reset(Rotation)] }"
 	]);
 }
+
+#[test]
+fn a_scale_that_is_not_a_finite_number_draws_nothing() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		div()
+			.scale_x(f32::INFINITY)
+			.scale_y(f32::NAN)
+			.into_any_element()
+	});
+	let props: Vec<String> = batches::batches(&mut app)
+		.concat()
+		.into_iter()
+		.filter(|op| op.starts_with("SetProps"))
+		.collect();
+	assert_eq!(props, [
+		"SetProps { node: NodeId(0), props: [Set(ScaleX(0.0)), Set(ScaleY(0.0))] }"
+	]);
+}

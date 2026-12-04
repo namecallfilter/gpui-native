@@ -36,13 +36,13 @@ class TransformTest {
 	}
 
 	@Test
-	fun aTouchGoesToTheBoxWhereItIsDrawnAndNotWhereItIsLaidOut() {
+	fun aTouchPressesAndClicksTheBoxWhereItIsDrawnAndNotWhereItIsLaidOut() {
 		show { scenario ->
-			val (box, stage) = presses(scenario)
+			val counts = counts(scenario)
 			touch(scenario, 60, 20) { stage(it, "Moved") }
-			awaitPresses(scenario, box + 1, stage + 1)
+			awaitCounts(scenario, counts.copy(box = counts.box + 1, stage = counts.stage + 1, clicks = counts.clicks + 1))
 			touch(scenario, 20, 20) { stage(it, "Moved") }
-			awaitPresses(scenario, box + 1, stage + 2)
+			awaitCounts(scenario, counts.copy(box = counts.box + 1, stage = counts.stage + 2, clicks = counts.clicks + 1))
 		}
 	}
 
@@ -88,15 +88,23 @@ class TransformTest {
 		texts(scenario) { texts -> texts.any { it.text == other } }
 	}
 
-	/** How many times the moved box and its stage have been pressed, as the app last said. */
-	private fun presses(scenario: ActivityScenario<GpuiActivity>): Pair<Int, Int> {
-		val line = texts(scenario) { true }.first { it.text.startsWith("Pressed:") }.text
-		val (box, stage) = checkNotNull(PRESSES.matchEntire(line)) { "the app says $line" }.destructured
-		return box.toInt() to stage.toInt()
+	/** How many times the moved box and its stage have been pressed, and the box clicked. */
+	private data class Counts(val box: Int, val stage: Int, val clicks: Int)
+
+	/** The counts that the app last showed. */
+	private fun counts(scenario: ActivityScenario<GpuiActivity>): Counts {
+		val texts = texts(scenario) { true }.map { it.text }
+		val pressed = texts.first { it.startsWith("Pressed:") }
+		val (box, stage) = checkNotNull(PRESSES.matchEntire(pressed)) { "the app says $pressed" }.destructured
+		val clicks = texts.first { it.startsWith("Clicked: ") }.removePrefix("Clicked: ").toInt()
+		return Counts(box.toInt(), stage.toInt(), clicks)
 	}
 
-	private fun awaitPresses(scenario: ActivityScenario<GpuiActivity>, box: Int, stage: Int) {
-		texts(scenario) { texts -> texts.any { it.text == "Pressed: box $box, stage $stage" } }
+	private fun awaitCounts(scenario: ActivityScenario<GpuiActivity>, counts: Counts) {
+		texts(scenario) { texts ->
+			texts.any { it.text == "Pressed: box ${counts.box}, stage ${counts.stage}" } &&
+				texts.any { it.text == "Clicked: ${counts.clicks}" }
+		}
 	}
 
 	/** Touches the screen [x] and [y] dp from the top left of the view that [view] picks, and lifts. */
@@ -117,7 +125,7 @@ class TransformTest {
 	}
 
 	private companion object {
-		const val TEXTS = 6
+		const val TEXTS = 7
 
 		val PRESSES = Regex("""Pressed: box (\d+), stage (\d+)""")
 

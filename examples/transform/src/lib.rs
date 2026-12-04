@@ -1,7 +1,7 @@
 //! Boxes that their transforms draw away from where they are laid out, each on a gray stage the
 //! layout fits around it: a box moved right by its own width, which a button widens and narrows
 //! again, a box turned an eighth of a turn, a box grown by half, and a box moved down with its
-//! shadow. A line counts the presses of the moved box and of its stage.
+//! shadow. Lines count the presses of the moved box and of its stage, and the clicks of the box.
 //!
 //! Each box has its label, by which the example's tests find it, in a color that cannot be seen.
 
@@ -31,11 +31,13 @@ pub struct Transforms {
 	wide: bool,
 	box_presses: u32,
 	stage_presses: u32,
+	clicks: u32,
 }
 
 impl Render for Transforms {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let moved = labelled("Moved", BLUE)
+			.id("moved")
 			.w(px(if self.wide { 60. } else { 40. }))
 			.h(px(40.))
 			.translate_x(relative(1.))
@@ -45,7 +47,11 @@ impl Render for Transforms {
 					transforms.box_presses += 1;
 					cx.notify();
 				}),
-			);
+			)
+			.on_click(cx.listener(|transforms: &mut Self, _, _, cx| {
+				transforms.clicks += 1;
+				cx.notify();
+			}));
 		let widen = cx.listener(|transforms: &mut Self, _, _, cx| {
 			transforms.wide = !transforms.wide;
 			cx.notify();
@@ -74,6 +80,7 @@ impl Render for Transforms {
 				"Pressed: box {}, stage {}",
 				self.box_presses, self.stage_presses
 			))
+			.child(format!("Clicked: {}", self.clicks))
 			.child(
 				div()
 					.id("widen")

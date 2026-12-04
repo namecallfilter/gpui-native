@@ -539,8 +539,8 @@ impl StyleProps {
 			bottom_left_radius: dp(style.corner_radii.bottom_left),
 			translate_x: definite_length(style.translate.x),
 			translate_y: definite_length(style.translate.y),
-			scale_x: style.scale.width,
-			scale_y: style.scale.height,
+			scale_x: finite_scale(style.scale.width),
+			scale_y: finite_scale(style.scale.height),
 			rotation: style.rotate,
 		}
 	}
@@ -668,6 +668,11 @@ fn other_than<T: PartialEq>(own: &T, of_run: T) -> Option<T> {
 
 fn text_background(color: Option<Hsla>) -> wire::Rgba {
 	rgba(color.unwrap_or_else(transparent_black))
+}
+
+/// `scale`, or 0 if it is not a finite number, which an Android view throws on.
+fn finite_scale(scale: f32) -> f32 {
+	if scale.is_finite() { scale } else { 0. }
 }
 
 fn length(length: Length) -> wire::Length {

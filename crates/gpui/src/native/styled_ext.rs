@@ -3,8 +3,8 @@ use crate::{DefiniteLength, Styled};
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
 /// drawn without changing its layout.
 ///
-/// An element is scaled and turned about its center, and then moved by its translation. A touch
-/// goes to where the element is drawn. Android gives a view no touch outside its parent, so an
+/// An element is scaled and turned about its center, and then moved by its translation. A scale
+/// that is not a finite number draws nothing. A touch goes to where the element is drawn. Android gives a view no touch outside its parent, so an
 /// element that moves far is put in a parent that covers where it goes.
 pub trait StyledExt: Styled {
 	/// Draw the element `x` right of where it is laid out: a length, or a fraction of the
