@@ -69,7 +69,8 @@ impl TextRun<'_> {
 	}
 }
 
-/// The runs of a text, in the order they are in it. No two of them cover the same part of it.
+/// The runs of a text. An engine gives them in the order they are in the text, and no two of them
+/// that cover the same part of it.
 #[derive(Clone, Copy, PartialEq)]
 pub struct TextRuns<'text> {
 	count: u32,
@@ -136,6 +137,7 @@ impl TextRunsBuf {
 		self.count += 1;
 	}
 
+	/// The runs as a prop takes them.
 	#[must_use]
 	pub fn as_runs(&self) -> TextRuns<'_> {
 		TextRuns {

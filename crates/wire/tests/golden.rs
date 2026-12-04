@@ -171,20 +171,25 @@ fn a_number_of_lines_is_four_bytes() {
 
 #[test]
 fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
+	let written = [
+		TextRun {
+			text_color: Some(Rgba(0x1122_33ff)),
+			font_weight: Some(700.),
+			font_family: Some("m"),
+			strikethrough: Some(true),
+			..TextRun::new(1, 0x0102)
+		},
+		TextRun {
+			text_background: Some(Rgba(0x4455_66ff)),
+			font_italic: Some(true),
+			underline: Some(false),
+			..TextRun::new(0x0102, 0x0103)
+		},
+	];
 	let mut runs = TextRunsBuf::default();
-	runs.push(&TextRun {
-		text_color: Some(Rgba(0x1122_33ff)),
-		font_weight: Some(700.),
-		font_family: Some("m"),
-		strikethrough: Some(true),
-		..TextRun::new(1, 0x0102)
-	});
-	runs.push(&TextRun {
-		text_background: Some(Rgba(0x4455_66ff)),
-		font_italic: Some(true),
-		underline: Some(false),
-		..TextRun::new(0x0102, 0x0103)
-	});
+	for run in &written {
+		runs.push(run);
+	}
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::TextRuns(runs.as_runs()))]);
 	let bytes = writer.finish();
@@ -218,16 +223,7 @@ fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 		panic!("the op sets the runs");
 	};
 	assert_eq!(read, runs.as_runs());
-	assert_eq!(
-		read.iter().collect::<Vec<_>>(),
-		runs.as_runs().iter().collect::<Vec<_>>()
-	);
-	assert_eq!(
-		read.iter()
-			.map(|run| (run.start, run.end))
-			.collect::<Vec<_>>(),
-		[(1, 258), (258, 259)]
-	);
+	assert_eq!(read.iter().collect::<Vec<_>>(), written);
 }
 
 #[test]

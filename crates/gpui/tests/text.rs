@@ -390,20 +390,26 @@ fn runs_that_are_not_as_long_as_their_text_are_refused() {
 }
 
 #[test]
-#[should_panic(expected = "a run ends in its text")]
+#[should_panic(expected = "invalid highlight 2..4")]
 fn highlights_that_overlap_are_refused() {
-	check_runs(
-		|| {
-			let highlights = [
-				(0..3, HighlightStyle::from(FontWeight::BOLD)),
-				(2..4, HighlightStyle::from(FontStyle::Italic)),
-			];
-			StyledText::new("text")
-				.with_highlights(highlights)
-				.into_any_element()
-		},
-		|_| {},
-	);
+	let _ = StyledText::new("text").with_highlights([
+		(0..3, HighlightStyle::from(FontWeight::BOLD)),
+		(2..4, HighlightStyle::from(FontStyle::Italic)),
+	]);
+}
+
+#[test]
+#[should_panic(expected = "invalid highlight 2..5")]
+fn a_highlight_that_ends_past_its_text_is_refused() {
+	let _ =
+		StyledText::new("text").with_highlights([(2..5, HighlightStyle::from(FontWeight::BOLD))]);
+}
+
+#[test]
+#[should_panic(expected = "invalid highlight 1..2")]
+fn a_highlight_that_starts_inside_a_character_is_refused() {
+	let _ =
+		StyledText::new("\u{e9}").with_highlights([(1..2, HighlightStyle::from(FontWeight::BOLD))]);
 }
 
 #[test]

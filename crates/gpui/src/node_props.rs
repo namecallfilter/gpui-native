@@ -259,7 +259,7 @@ impl TextProps {
 		for run in runs {
 			let (run_text, after) = rest
 				.split_at_checked(run.len)
-				.expect("a run ends in its text, and not between the bytes of a character");
+				.expect("a `StyledText` checks its runs and its highlights against its text");
 			// A host counts a text in UTF-16 code units.
 			let len = u32::try_from(run_text.encode_utf16().count())
 				.expect("a text on the wire is shorter than 4 GiB");

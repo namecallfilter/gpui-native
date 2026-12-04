@@ -75,7 +75,8 @@ impl StyledText {
 	///
 	/// # Panics
 	///
-	/// Panics if a range ends past the text or between the bytes of a character.
+	/// Panics if a range starts before the one before it ends, ends past the text, or starts or
+	/// ends between the bytes of a character.
 	#[must_use]
 	pub fn with_default_highlights(
 		self, default_style: &TextStyle,
@@ -92,6 +93,11 @@ impl StyledText {
 	/// Gives the text the style it inherits, with each of the `highlights` over the range of
 	/// bytes it comes with. The ranges are in the order they are in the text, and no two of them
 	/// overlap.
+	///
+	/// # Panics
+	///
+	/// Panics if a range starts before the one before it ends, ends past the text, or starts or
+	/// ends between the bytes of a character.
 	#[must_use]
 	pub fn with_highlights(
 		mut self, highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
@@ -101,9 +107,13 @@ impl StyledText {
 			"Can't use `with_highlights` and `with_default_highlights`"
 		);
 		let highlights: Vec<_> = highlights.into_iter().collect();
+		let mut ix = 0;
 		for (range, _) in &highlights {
-			debug_assert!(self.text.is_char_boundary(range.start));
-			debug_assert!(self.text.is_char_boundary(range.end));
+			assert!(
+				self.text.get(ix..range.start).is_some() && self.text.get(range.clone()).is_some(),
+				"invalid highlight {range:?}"
+			);
+			ix = range.end;
 		}
 		self.delayed_highlights = Some(highlights);
 		self

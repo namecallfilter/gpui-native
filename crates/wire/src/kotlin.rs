@@ -60,7 +60,7 @@ enum Kind {
 	/// The color's `0xRRGGBBAA` bits, passed as an `Int`.
 	Rgba,
 	Text,
-	/// A list of the `TextRun` class that [`text_runs`] writes.
+	/// A list of the `TextRun` class that [`text_run`] writes.
 	TextRuns,
 }
 

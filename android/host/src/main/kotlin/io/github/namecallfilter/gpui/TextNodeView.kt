@@ -170,11 +170,11 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	 * What draws [run] with what it has of another style than the text's own. Android shapes the
 	 * letters on each side of a change of font apart, so that only a run in another font is one.
 	 */
-	private fun style(run: Wire.TextRun): CharacterStyle =
+	private fun span(run: Wire.TextRun): CharacterStyle =
 		if (run.fontFamily != null || run.fontWeight != null || run.fontItalic != null) RunFont(run) else RunPaint(run)
 
 	private class RunPaint(private val run: Wire.TextRun) : CharacterStyle() {
-		override fun updateDrawState(paint: TextPaint) = paint(run, paint)
+		override fun updateDrawState(paint: TextPaint) = restyle(paint, run)
 	}
 
 	private inner class RunFont(private val run: Wire.TextRun) : MetricAffectingSpan() {
@@ -184,7 +184,7 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 
 		override fun updateDrawState(paint: TextPaint) {
 			updateMeasureState(paint)
-			paint(run, paint)
+			restyle(paint, run)
 		}
 	}
 
@@ -217,7 +217,7 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 
 	private fun content(): SpannableString = content ?: SpannableString(text).also { spanned ->
 		spanned.setSpan(lines, 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-		for (run in runs) spanned.setSpan(style(run), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		for (run in runs) spanned.setSpan(span(run), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		content = spanned
 	}
 
@@ -238,7 +238,7 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 }
 
 /** Gives [paint] what [run] has of another color and of other lines than the text's own. */
-private fun paint(run: Wire.TextRun, paint: TextPaint) {
+private fun restyle(paint: TextPaint, run: Wire.TextRun) {
 	run.textColor?.let { paint.color = argb(it) }
 	run.textBackground?.let { paint.bgColor = argb(it) }
 	run.underline?.let { paint.isUnderlineText = it }

@@ -1,19 +1,11 @@
 //! The example builds against the crate the way an app does, and its styles reach the host.
 
 use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange, Rgba, TextAlign, TextRun, TextRunsBuf};
+use gpui_native_wire::{Batch, Op, Prop, PropChange, Rgba, TextAlign, TextRun};
 
 // The root is node 0, and each text is in an element of its own, which is the node before the
 // text's: the button's, and then those of the other texts in the order they are on the screen.
 const RESTYLE_BUTTON: NodeId = NodeId(1);
-
-fn runs<const N: usize>(runs: [TextRun<'_>; N]) -> TextRunsBuf {
-	let mut buf = TextRunsBuf::default();
-	for run in &runs {
-		buf.push(run);
-	}
-	buf
-}
 
 /// The one batch submitted since the last call.
 fn batch(app: &mut TestApp) -> Vec<u8> {
@@ -70,48 +62,47 @@ fn each_text_is_sent_the_style_it_is_given() {
 		..TextRun::new(start, end)
 	};
 	let yellow = Rgba(0xffff_00ff);
-	let expected = [
-		runs([bold(0, 22)]),
-		runs([bold(0, 6)]),
-		runs([TextRun {
-			font_family: Some("monospace"),
-			..TextRun::new(0, 8)
-		}]),
-		runs([TextRun {
+	let monospace = |start, end| TextRun {
+		font_family: Some("monospace"),
+		..TextRun::new(start, end)
+	};
+	let expected: [&[TextRun<'_>]; 12] = [
+		&[bold(0, 22)],
+		&[monospace(0, 4)],
+		&[monospace(0, 8)],
+		&[TextRun {
 			font_italic: Some(true),
 			..TextRun::new(0, 8)
-		}]),
-		runs([TextRun {
+		}],
+		&[TextRun {
 			text_color: Some(Rgba(0xff00_00ff)),
 			..TextRun::new(0, 3)
-		}]),
-		runs([]),
-		runs([TextRun {
+		}],
+		&[],
+		&[TextRun {
 			text_background: Some(yellow),
 			..TextRun::new(6, 12)
-		}]),
-		runs([TextRun {
+		}],
+		&[TextRun {
 			underline: Some(true),
 			..TextRun::new(0, 10)
-		}]),
-		runs([TextRun {
+		}],
+		&[TextRun {
 			strikethrough: Some(true),
 			..TextRun::new(0, 6)
-		}]),
-		runs([TextRun {
+		}],
+		&[TextRun {
 			underline: Some(false),
 			..TextRun::new(0, 14)
-		}]),
-		runs([bold(0, 22)]),
-		runs([]),
+		}],
+		&[bold(0, 22)],
+		&[],
 	];
-	for (text, expected) in texts[20..].iter().zip(&expected) {
+	for (text, expected) in texts[20..].iter().zip(expected) {
 		let sent = text.iter().find_map(|prop| match prop {
-			Prop::TextRuns(sent) => Some(*sent),
+			Prop::TextRuns(sent) => Some(sent.iter().collect::<Vec<_>>()),
 			_ => None,
 		});
-		let sent = sent.map(|sent| sent.iter().collect::<Vec<_>>());
-		let expected: Vec<_> = expected.as_runs().iter().collect();
 		assert_eq!(sent.unwrap_or_default(), expected);
 	}
 	assert_eq!(texts[23][0], Prop::FontFamily("monospace"));

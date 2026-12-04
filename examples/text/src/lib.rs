@@ -99,7 +99,13 @@ fn styles() -> [Div; 16] {
 fn runs() -> [Div; 10] {
 	[
 		as_wide_as_it_is().child(highlighted(PANGRAM, 0..PANGRAM.len(), FontWeight::BOLD)),
-		as_wide_as_it_is().child(highlighted(PANGRAM, 0..6, FontWeight::BOLD)),
+		as_wide_as_it_is().child(StyledText::new("iiiiiiii").with_runs(vec![
+			gpui::TextRun {
+				font: font("monospace"),
+				..TextStyle::default().to_run(4)
+			},
+			TextStyle::default().to_run(4),
+		])),
 		as_wide_as_it_is().child(StyledText::new("iiiiiiii").with_runs(vec![gpui::TextRun {
 			font: font("monospace"),
 			..TextStyle::default().to_run(8)
@@ -153,7 +159,7 @@ impl Text {
 		};
 		let bold = if self.restyled { PANGRAM.len() } else { 0 };
 		[
-			as_wide_as_it_is().child(highlighted(words, 0..PANGRAM.len(), FontWeight::BOLD)),
+			as_wide_as_it_is().child(highlighted(words, 0..words.len(), FontWeight::BOLD)),
 			as_wide_as_it_is().child(highlighted(PANGRAM, 0..bold, FontWeight::BOLD)),
 		]
 	}

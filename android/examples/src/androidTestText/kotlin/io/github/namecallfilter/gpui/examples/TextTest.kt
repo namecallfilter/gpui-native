@@ -144,11 +144,12 @@ class TextTest {
 	fun aRunIsMeasuredInItsOwnFont() {
 		val widths = read { views -> views.map { it.width } }
 		assertEquals(widths[BOLD], widths[BOLD_RUN])
-		assertTrue(
-			"a text with one bold word is ${widths[BOLD_WORD]} wide, between ${widths[REGULAR]} and ${widths[BOLD]}",
-			widths[BOLD_WORD] > widths[REGULAR] && widths[BOLD_WORD] < widths[BOLD],
-		)
 		assertEquals(widths[NARROW_LETTERS], widths[MONOSPACE_RUN])
+		// Half of its letters are as wide as those of the monospace family, and the others are narrower.
+		assertTrue(
+			"a text that is half monospace is ${widths[HALF_MONOSPACE]} wide, and all monospace ${widths[MONOSPACE_RUN]}",
+			widths[HALF_MONOSPACE] > widths[MONOSPACE_RUN] / 2 && widths[HALF_MONOSPACE] < widths[MONOSPACE_RUN],
+		)
 		assertEquals(widths[NARROW_LETTERS], widths[ITALIC_RUN_IN_MONOSPACE])
 		assertEquals(widths[REGULAR], widths[BOLD_RUN_WHEN_RESTYLED])
 	}
@@ -178,7 +179,7 @@ class TextTest {
 		val (text, run) = read { views ->
 			val run = Ink(views[MARKED_RUN])
 			val behind = run.columns(0 until run.width, 0..0)
-			Ink(views[MARKED]).pixel(0, 0) to (behind.first to run.pixel(behind.last, 0))
+			Ink(views[MARKED]).pixel(0, 0) to (behind.first to run.pixel((behind.first + behind.last) / 2, 0))
 		}
 		assertYellow(text)
 		assertTrue("the background starts with the run, ${run.first} pixels into the text", run.first > 0)
@@ -367,7 +368,7 @@ class TextTest {
 		const val HIGH_WHEN_RESTYLED = 18
 		const val CENTERED_WHEN_RESTYLED = 19
 		const val BOLD_RUN = 20
-		const val BOLD_WORD = 21
+		const val HALF_MONOSPACE = 21
 		const val MONOSPACE_RUN = 22
 		const val ITALIC_RUN_IN_MONOSPACE = 23
 		const val RED_RUN = 24

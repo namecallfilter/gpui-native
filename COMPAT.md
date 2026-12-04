@@ -208,11 +208,12 @@ font fallbacks.
   to a device pixel and not to a `px`.
 - **Styled text:** a run or a highlight of a `StyledText` gives its part of the text a color, a background,
   a weight, a style, a family, an underline and a strikethrough, each with the limits the table above
-  gives it for a whole text. Its font features and fallbacks are ignored. Letters on the two sides of a
-  change of weight, style or family are shaped apart, and those on the two sides of any other change
-  together, so a color can change inside a word of joined letters. Highlights that overlap, are out of
-  order or end past the text or inside a character panic when the text is rendered, in every build: GPUI
-  checks only that each starts and ends between characters, and only in a debug build.
+  gives it for a whole text. Its font features and fallbacks are ignored. A part with another weight, style
+  or family than its text is shaped apart from the letters around it, and a part that differs from its text
+  in anything else is shaped with them, so a color can change inside a word of joined letters.
+  `with_highlights` panics if its highlights overlap, are out of order or end past the text or inside a
+  character, in every build: GPUI checks only that each starts and ends between characters, and only in a
+  debug build.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the
