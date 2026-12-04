@@ -67,6 +67,14 @@ class AccessibilityTest {
 			}
 			shown(scenario, "Volume: 45")
 
+			// What is not a value is refused.
+			assertFalse(onActivity(scenario) { setVolume(it, Float.NaN) })
+			val set = AccessibilityAction.ACTION_SET_PROGRESS.id
+			assertFalse(onActivity(scenario) { volume(it).performAccessibilityAction(set, null) })
+			val notAFloat = Bundle()
+			notAFloat.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 80)
+			assertFalse(onActivity(scenario) { volume(it).performAccessibilityAction(set, notAFloat) })
+
 			// A value past the end is set as the end.
 			assertTrue(onActivity(scenario) { setVolume(it, 250f) })
 			shown(scenario, "Volume: 100")
@@ -87,6 +95,7 @@ class AccessibilityTest {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
 				assertEquals(AccessibilityNodeInfo.EXPANDED_STATE_COLLAPSED, collapsed.expandedState)
 			}
+			assertFalse(onActivity(scenario) { element(it, "Advanced").performAccessibilityAction(AccessibilityNodeInfo.ACTION_COLLAPSE, null) })
 
 			assertTrue(onActivity(scenario) { element(it, "Advanced").performAccessibilityAction(AccessibilityNodeInfo.ACTION_EXPAND, null) })
 			shown(scenario, "Developer options")
@@ -95,6 +104,7 @@ class AccessibilityTest {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
 				assertEquals(AccessibilityNodeInfo.EXPANDED_STATE_FULL, expanded.expandedState)
 			}
+			assertFalse(onActivity(scenario) { element(it, "Advanced").performAccessibilityAction(AccessibilityNodeInfo.ACTION_EXPAND, null) })
 		}
 	}
 
@@ -103,7 +113,12 @@ class AccessibilityTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startMetric(scenario)
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-				assertTrue(onActivity(scenario) { element(it, "Settings").createAccessibilityNodeInfo() }.isHeading)
+				val heading = onActivity(scenario) { element(it, "Settings").createAccessibilityNodeInfo() }
+				assertTrue(heading.isHeading)
+				// A screen reader stops at the heading and the button, which are neither clickable nor
+				// labelled, and not only at their texts.
+				assertTrue(heading.isScreenReaderFocusable)
+				assertTrue(onActivity(scenario) { element(it, "Delete account").createAccessibilityNodeInfo() }.isScreenReaderFocusable)
 			}
 			val delete = onActivity(scenario) { element(it, "Delete account").createAccessibilityNodeInfo() }
 			assertEquals(Button::class.java.name, delete.className)
@@ -113,6 +128,10 @@ class AccessibilityTest {
 			scenario.onActivity { click(it, "Imperial") }
 			shown(scenario, "Status: Units Imperial")
 			assertEquals(listOf(false, true), onActivity(scenario) { units(it) })
+			// A unit that is no longer chosen tells nothing of itself, and Android decides again whether it
+			// is told of.
+			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, onActivity(scenario) { element(it, "Metric").importantForAccessibility })
+			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, onActivity(scenario) { element(it, "Imperial").importantForAccessibility })
 		}
 	}
 

@@ -183,17 +183,20 @@ scrollbar, font features and font fallbacks.
   - Selected is the node's `isSelected`. Disabled makes it not enabled, though its listeners still run for
     what a service asks of it.
   - Expanded gives a clickable element the action that collapses it or the one that expands it, either of
-    which is a click. From API 36 on the node's expanded state is told too.
+    which is a click, and is refused while the element is already as it asks. From API 36 on the node's
+    expanded state is told too.
   - A range is a `RangeInfo` of floats. With a range listener the node offers `ACTION_SET_PROGRESS`, and
     scrolling forward while the value is below its end and backward while it is above its start, as Android's
-    seek bar does. These reach the listeners as `RangeAction::Set`, with the value clamped to the range, and as
-    `Increment` and `Decrement`, whose step the app decides. A service that sets a value that is not a number
-    is refused.
+    seek bar does, in place of the scrolling of an element that scrolls. These reach the listeners as
+    `RangeAction::Set`, with the value clamped to the range, and as `Increment` and `Decrement`, whose step the
+    app decides. A set that gives no value, or one that is not a number, is refused.
   - A live region is the view's polite or assertive live region. A change of a text in it, of its label or of
     its state is told to services, as Android's own views tell them.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
-  A list takes only a label and a live region: Android's list tells services of itself. A range action, like
+  From API 28 on such an element is also one stop for a screen reader, which reads the texts in it with what
+  it is. Before that a screen reader stops at the texts in an element that is neither clickable nor labelled,
+  and tells nothing of its role or its state. A list takes only a label and a live region: Android's list tells services of itself. A range action, like
   a click, reaches the listeners of the views the host had when it was made: those of the element alone, from
   the first added, until one stops the propagation.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only

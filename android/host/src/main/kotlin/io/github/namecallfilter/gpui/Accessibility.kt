@@ -49,6 +49,9 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		// itself, as one with a content description is.
 		view.importantForAccessibility =
 			if (describes) View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+		// A screen reader would otherwise stop at the texts in a view that is neither clickable nor
+		// labelled, and not tell what the view is.
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) view.isScreenReaderFocusable = describes
 		view.accessibilityDelegate = if (isEmpty) null else this
 		if (!relabelled) notifyAccessibilityChange(view, AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED)
 	}
@@ -95,7 +98,9 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 				RangeInfo.obtain(RangeInfo.RANGE_TYPE_FLOAT, range.min, range.max, range.value)
 			}
 			if (adjustable) {
-				// What Android's seek bar offers.
+				// What Android's seek bar offers, in place of what a view that scrolls would.
+				info.removeAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
+				info.removeAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
 				info.addAction(AccessibilityAction.ACTION_SET_PROGRESS)
 				if (range.value < range.max) info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
 				if (range.value > range.min) info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
@@ -109,24 +114,32 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		if (adjustable && range != null) {
 			when (action) {
 				AccessibilityAction.ACTION_SET_PROGRESS.id -> {
-					val key = AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE
-					val value = args?.takeIf { it.containsKey(key) }?.getFloat(key)
+					// A value that is missing or not a float is read as NaN.
+					val value = args?.getFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, Float.NaN)
 					if (value == null || value.isNaN()) return false
 					gpui.rangeAction(node, Wire.AccessibilityAction.SET_VALUE, value.coerceIn(range.min, range.max))
 					return true
 				}
-				AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> if (range.value < range.max) {
+				// A view that scrolls is not scrolled by these: they are steps of its range.
+				AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> {
+					if (range.value >= range.max) return false
 					gpui.rangeAction(node, Wire.AccessibilityAction.INCREMENT, 0f)
 					return true
 				}
-				AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> if (range.value > range.min) {
+				AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> {
+					if (range.value <= range.min) return false
 					gpui.rangeAction(node, Wire.AccessibilityAction.DECREMENT, 0f)
 					return true
 				}
 			}
 		}
-		val toggles = action == AccessibilityNodeInfo.ACTION_EXPAND || action == AccessibilityNodeInfo.ACTION_COLLAPSE
-		if (clickable && expanded != null && toggles) return gpui.accessibilityAction { host.performClick() }
+		val expanded = expanded
+		if (clickable && expanded != null) {
+			when (action) {
+				AccessibilityNodeInfo.ACTION_EXPAND -> return !expanded && gpui.accessibilityAction { host.performClick() }
+				AccessibilityNodeInfo.ACTION_COLLAPSE -> return expanded && gpui.accessibilityAction { host.performClick() }
+			}
+		}
 		return gpui.accessibilityAction { super.performAccessibilityAction(host, action, args) }
 	}
 }
