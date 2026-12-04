@@ -44,6 +44,9 @@ cd android
 ./gradlew :examples:connectedAndroidTest    # runs every example's tests on the connected device
 ```
 
+The Rust libraries are built for `arm64-v8a` and `x86_64`. `-Pabis=x86_64` builds them for an emulator
+alone, and `-Pabis=arm64-v8a` for a phone alone.
+
 `android/examples` builds each example as an app of its own. `android/host` is the Kotlin half of the engine. An app is a Rust `cdylib` that names its entry point with
 `gpui::native::android_entry!`, and an activity that extends or is `GpuiActivity`.
 
