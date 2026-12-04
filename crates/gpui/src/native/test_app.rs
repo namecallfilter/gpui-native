@@ -171,6 +171,25 @@ impl TestApp {
 		});
 	}
 
+	/// Takes back for `node`, as the host has it, which is as the last batch reported applied left
+	/// it, at the end of a predictive back gesture if `gesture`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no listener for back in that batch.
+	pub fn back(&mut self, node: NodeId, gesture: bool) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("back is taken for a view of the host that is attached");
+		self.send(HostEvent::Back {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			gesture,
+		});
+	}
+
 	/// Takes the pointer through `phase` at (`x`, `y`) over the view of `node` as the host has
 	/// it, which is as the last batch reported applied left it. `None` is a pointer over no node
 	/// that has a listener for that phase.
@@ -209,6 +228,24 @@ impl TestApp {
 			node,
 			x,
 			y,
+		});
+	}
+
+	/// Reports the view of the canvas `node` laid out `width` by `height` dp.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn canvas_size(&mut self, node: NodeId, width: f32, height: f32) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a canvas size is of a view of the host that is attached");
+		self.send(HostEvent::CanvasSize {
+			attachment: attached.id,
+			node,
+			width,
+			height,
 		});
 	}
 
@@ -306,6 +343,24 @@ impl TestApp {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
+		});
+	}
+
+	/// Reports that the Activity that shows the host was resumed, or paused if not `resumed`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn activity_resumed(&mut self, resumed: bool) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the Activity of the host that is attached is resumed or paused");
+		let attachment = attached.id;
+		self.send(if resumed {
+			HostEvent::Resumed { attachment }
+		} else {
+			HostEvent::Paused { attachment }
 		});
 	}
 
@@ -460,13 +515,17 @@ impl TestApp {
 			HostEvent::Click { .. }
 			| HostEvent::AccessibilityAction { .. }
 			| HostEvent::Layout { .. }
+			| HostEvent::Back { .. }
 			| HostEvent::Pointer { .. }
 			| HostEvent::Scroll { .. }
+			| HostEvent::CanvasSize { .. }
 			| HostEvent::ListRange { .. }
 			| HostEvent::ListScroll { .. }
 			| HostEvent::RowReleased { .. }
 			| HostEvent::FocusChanged { .. }
 			| HostEvent::WindowActive { .. }
+			| HostEvent::Resumed { .. }
+			| HostEvent::Paused { .. }
 			| HostEvent::TextChanged { .. }
 			| HostEvent::Submit { .. } => {}
 		}

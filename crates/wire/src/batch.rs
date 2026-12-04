@@ -56,6 +56,9 @@ wire_enum! {
 		/// A view that the app's own code on the host makes, with the factory it registered
 		/// under the node's `NativeViewName`. It has no children.
 		NativeView = 8,
+		/// A canvas, which the host draws from the node's `DisplayList`, scaled to the size it
+		/// lays the node out at. It has no children.
+		Canvas = 30,
 	}
 }
 
@@ -70,7 +73,8 @@ impl NodeKind {
 			| Self::Image
 			| Self::Svg
 			| Self::TextInput
-			| Self::NativeView => false,
+			| Self::NativeView
+			| Self::Canvas => false,
 			Self::ScrollX | Self::ScrollY => true,
 		}
 	}
@@ -90,6 +94,7 @@ wire_enum! {
 		ListScrollTo = 10,
 		Blur = 11,
 		SetText = 12,
+		FinishActivity = 13,
 	}
 }
 
@@ -123,6 +128,11 @@ pub enum Op<'batch> {
 	/// Takes input focus from the node and the nodes in it, so that none of them has it. A
 	/// command, like `Focus`.
 	Blur {
+		node: NodeId,
+	},
+	/// Finishes the Activity that shows the tree whose root is the node, as Android's back does
+	/// when no back handler takes it. A command, like `Focus`.
+	FinishActivity {
 		node: NodeId,
 	},
 	/// Scrolls the node until its children are `x` dp left and `y` dp up of where they start, or
@@ -194,6 +204,7 @@ impl<'batch> Op<'batch> {
 			OpCode::SetRoot => Self::SetRoot { node },
 			OpCode::Focus => Self::Focus { node },
 			OpCode::Blur => Self::Blur { node },
+			OpCode::FinishActivity => Self::FinishActivity { node },
 			OpCode::ScrollTo => Self::ScrollTo {
 				node,
 				x: reader.f32()?,

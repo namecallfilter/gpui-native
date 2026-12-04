@@ -21,6 +21,7 @@ internal object Wire {
 		const val LIST_SCROLL_TO = 10
 		const val BLUR = 11
 		const val SET_TEXT = 12
+		const val FINISH_ACTIVITY = 13
 	}
 
 	object NodeKind {
@@ -33,6 +34,7 @@ internal object Wire {
 		const val SVG = 6
 		const val TEXT_INPUT = 7
 		const val NATIVE_VIEW = 8
+		const val CANVAS = 30
 	}
 
 	object PropId {
@@ -105,6 +107,7 @@ internal object Wire {
 		const val MULTI_LINE = 72
 		const val INPUT_TYPE = 73
 		const val IME_ACTION = 74
+		const val BACK_HANDLER = 75
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -120,6 +123,7 @@ internal object Wire {
 		const val ADJUSTABLE = 607
 		const val LIVE_REGION = 608
 		const val REPORTS_LAYOUT = 609
+		const val DISPLAY_LIST = 610
 	}
 
 	object LengthTag {
@@ -255,6 +259,44 @@ internal object Wire {
 		const val DECREMENT = 2
 	}
 
+	object DrawCommand {
+		const val FILL = 0
+		const val STROKE = 1
+		const val CLIP = 2
+		const val TRANSFORM = 3
+		const val END = 4
+	}
+
+	object FillRule {
+		const val EVEN_ODD = 0
+		const val NON_ZERO = 1
+	}
+
+	object LineCap {
+		const val BUTT = 0
+		const val SQUARE = 1
+		const val ROUND = 2
+	}
+
+	object LineJoin {
+		const val MITER = 0
+		const val ROUND = 1
+		const val BEVEL = 2
+	}
+
+	object Paint {
+		const val SOLID = 0
+		const val LINEAR_GRADIENT = 1
+	}
+
+	object PathSegment {
+		const val MOVE_TO = 0
+		const val LINE_TO = 1
+		const val QUAD_TO = 2
+		const val CUBIC_TO = 3
+		const val CLOSE = 4
+	}
+
 	/**
 	 * A part of a text that is drawn in another style than the text's own, or as an image
 	 * in its place, from [start] to [end] in UTF-16 code units. A field that is null leaves
@@ -273,7 +315,7 @@ internal object Wire {
 		val image: InlineImage?,
 	)
 
-	private fun readTextRun(buffer: ByteBuffer) =
+	internal fun readTextRun(buffer: ByteBuffer) =
 		TextRun(
 			buffer.getInt(),
 			buffer.getInt(),
@@ -296,7 +338,7 @@ internal object Wire {
 		val height: Float,
 	)
 
-	private fun readInlineImage(buffer: ByteBuffer) =
+	internal fun readInlineImage(buffer: ByteBuffer) =
 		InlineImage(
 			readString(buffer),
 			buffer.getFloat(),
@@ -317,7 +359,7 @@ internal object Wire {
 		val spread: Float,
 	)
 
-	private fun readBoxShadow(buffer: ByteBuffer) =
+	internal fun readBoxShadow(buffer: ByteBuffer) =
 		BoxShadow(
 			buffer.getInt(),
 			buffer.getFloat(),
@@ -330,6 +372,108 @@ internal object Wire {
 		List(buffer.getInt()) { readBoxShadow(buffer) }
 
 	/**
+	 * What a canvas draws: [count] commands, as the wire encodes them in [commands], recorded for a
+	 * canvas [width] by [height] dp.
+	 */
+	class DisplayList(val width: Float, val height: Float, val count: Int, val commands: ByteArray) {
+		companion object {
+			val NONE = DisplayList(0f, 0f, 0, ByteArray(0))
+		}
+	}
+
+	private fun readDisplayList(buffer: ByteBuffer): DisplayList {
+		val width = buffer.getFloat()
+		val height = buffer.getFloat()
+		val count = buffer.getInt()
+		val commands = ByteArray(buffer.getInt())
+		buffer.get(commands)
+		return DisplayList(width, height, count, commands)
+	}
+
+	/**
+	 * How an outline is stroked, apart from its dashes, with its lengths in dp.
+	 */
+	class Stroke(
+		val width: Float,
+		val cap: Int,
+		val join: Int,
+		val miterLimit: Float,
+		val trimStart: Float,
+		val trimEnd: Float,
+	)
+
+	internal fun readStroke(buffer: ByteBuffer) =
+		Stroke(
+			buffer.getFloat(),
+			buffer.get().toInt(),
+			buffer.get().toInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	/**
+	 * A gradient from the start to the end, in dp, with the color of the nearer end past them.
+	 */
+	class LinearGradient(
+		val startX: Float,
+		val startY: Float,
+		val startColor: Int,
+		val endX: Float,
+		val endY: Float,
+		val endColor: Int,
+	)
+
+	internal fun readLinearGradient(buffer: ByteBuffer) =
+		LinearGradient(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getInt(),
+		)
+
+	/**
+	 * A rectangle that what is drawn is clipped to, in dp.
+	 */
+	class ClipRect(
+		val x: Float,
+		val y: Float,
+		val width: Float,
+		val height: Float,
+	)
+
+	internal fun readClipRect(buffer: ByteBuffer) =
+		ClipRect(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	/**
+	 * A change of coordinates: a point is scaled, then rotated [rotation] degrees clockwise, then
+	 * translated by dp.
+	 */
+	class Transform(
+		val translateX: Float,
+		val translateY: Float,
+		val rotation: Float,
+		val scaleX: Float,
+		val scaleY: Float,
+	)
+
+	internal fun readTransform(buffer: ByteBuffer) =
+		Transform(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	/**
 	 * A value from [min] to [max], as a slider or a progress indicator has one.
 	 */
 	class ValueRange(
@@ -338,7 +482,7 @@ internal object Wire {
 		val value: Float,
 	)
 
-	private fun readValueRange(buffer: ByteBuffer) =
+	internal fun readValueRange(buffer: ByteBuffer) =
 		ValueRange(
 			buffer.getFloat(),
 			buffer.getFloat(),
@@ -419,6 +563,7 @@ internal object Wire {
 		abstract fun multiLine(value: Boolean)
 		abstract fun inputType(value: Int)
 		abstract fun imeAction(value: Int)
+		abstract fun backHandler(value: Int?)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -434,6 +579,7 @@ internal object Wire {
 		abstract fun adjustable(value: Boolean)
 		abstract fun liveRegion(value: Int)
 		abstract fun reportsLayout(value: Boolean)
+		abstract fun displayList(value: DisplayList)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -507,6 +653,7 @@ internal object Wire {
 				PropId.MULTI_LINE -> multiLine(buffer.get().toInt() != 0)
 				PropId.INPUT_TYPE -> inputType(buffer.get().toInt())
 				PropId.IME_ACTION -> imeAction(buffer.get().toInt())
+				PropId.BACK_HANDLER -> backHandler(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -522,6 +669,7 @@ internal object Wire {
 				PropId.ADJUSTABLE -> adjustable(buffer.get().toInt() != 0)
 				PropId.LIVE_REGION -> liveRegion(buffer.get().toInt())
 				PropId.REPORTS_LAYOUT -> reportsLayout(buffer.get().toInt() != 0)
+				PropId.DISPLAY_LIST -> displayList(readDisplayList(buffer))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -598,6 +746,7 @@ internal object Wire {
 				PropId.MULTI_LINE -> multiLine(false)
 				PropId.INPUT_TYPE -> inputType(0)
 				PropId.IME_ACTION -> imeAction(0)
+				PropId.BACK_HANDLER -> backHandler(null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -613,6 +762,7 @@ internal object Wire {
 				PropId.ADJUSTABLE -> adjustable(false)
 				PropId.LIVE_REGION -> liveRegion(0)
 				PropId.REPORTS_LAYOUT -> reportsLayout(false)
+				PropId.DISPLAY_LIST -> displayList(DisplayList.NONE)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -688,6 +838,7 @@ internal object Wire {
 			multiLine(false)
 			inputType(0)
 			imeAction(0)
+			backHandler(null)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
@@ -703,6 +854,7 @@ internal object Wire {
 			adjustable(false)
 			liveRegion(0)
 			reportsLayout(false)
+			displayList(DisplayList.NONE)
 		}
 	}
 

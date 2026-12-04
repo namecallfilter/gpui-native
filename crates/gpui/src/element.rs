@@ -13,8 +13,8 @@ use gpui_native_wire::NodeKind;
 use crate::native::TextInput;
 use crate::util::FluentBuilder;
 use crate::{
-	AnyView, App, Context, ElementId, ImageSource, ImageStyle, Interactivity, ListState, Overflow,
-	SharedString, StyledText, Window,
+	AnyView, App, Bounds, Context, ElementId, ImageSource, ImageStyle, Interactivity, ListState,
+	Overflow, Pixels, SharedString, StyledText, Window,
 };
 
 pub(crate) mod seal {
@@ -142,6 +142,11 @@ pub(crate) enum NodeElement {
 		interactivity: Interactivity,
 		name: SharedString,
 	},
+	/// A canvas, which `paint` draws once its size is known.
+	Canvas {
+		interactivity: Interactivity,
+		paint: PaintCanvas,
+	},
 }
 
 /// How many rows a list has.
@@ -198,6 +203,7 @@ impl NodeElement {
 			Self::Svg { .. } => NodeKind::Svg,
 			Self::TextInput(_) => NodeKind::TextInput,
 			Self::NativeView { .. } => NodeKind::NativeView,
+			Self::Canvas { .. } => NodeKind::Canvas,
 		}
 	}
 
@@ -207,7 +213,8 @@ impl NodeElement {
 			| Self::List { interactivity, .. }
 			| Self::Img { interactivity, .. }
 			| Self::Svg { interactivity, .. }
-			| Self::NativeView { interactivity, .. } => interactivity.element_id.as_ref(),
+			| Self::NativeView { interactivity, .. }
+			| Self::Canvas { interactivity, .. } => interactivity.element_id.as_ref(),
 			Self::TextInput(input) => input.interactivity.element_id.as_ref(),
 			Self::Text(_) => None,
 		}
@@ -248,6 +255,27 @@ impl RenderRows {
 impl Debug for RenderRows {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		f.debug_struct("RenderRows").finish_non_exhaustive()
+	}
+}
+
+/// Draws a canvas in the bounds it is given.
+pub(crate) struct PaintCanvas(Box<PaintCanvasFn>);
+
+type PaintCanvasFn = dyn FnOnce(Bounds<Pixels>, &mut Window, &mut App);
+
+impl PaintCanvas {
+	pub(crate) fn new(paint: impl FnOnce(Bounds<Pixels>, &mut Window, &mut App) + 'static) -> Self {
+		Self(Box::new(paint))
+	}
+
+	pub(crate) fn paint(self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+		(self.0)(bounds, window, cx);
+	}
+}
+
+impl Debug for PaintCanvas {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("PaintCanvas").finish_non_exhaustive()
 	}
 }
 
