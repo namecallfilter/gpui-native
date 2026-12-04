@@ -129,7 +129,8 @@ pub enum Op<'batch> {
 	/// Scrolls the list until the top of the row `row` is `offset` dp above the top of the list,
 	/// or as far that way as the rows go, and makes `version` the list's version. A `row` that is
 	/// the number of rows the list has stands for its end. A command, which the host runs as it
-	/// lays the batch out, and again as it lays out the node of that row if it had none.
+	/// lays the batch out, and again as it lays out the node of that row if it had none and the
+	/// list has not been scrolled since.
 	ListScrollTo {
 		node: NodeId,
 		version: u32,
