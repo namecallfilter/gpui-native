@@ -26,8 +26,16 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    env:
+      # Each example's debug library is built for two ABIs and then copied three times on its way
+      # into an APK. With full debug info those fill the runner's disk.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v7
+      # Tools the runner comes with and this job does not use.
+      - run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-linux-android --target x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       - run: cargo install cargo-ndk --locked --version 4.1.2
@@ -52,3 +60,5 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             ./gradlew :examples:connectedAndroidTest
+      - if: always()
+        run: df -h /
