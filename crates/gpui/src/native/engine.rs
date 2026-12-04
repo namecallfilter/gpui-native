@@ -111,6 +111,18 @@ impl Engine {
 						.pointer(node, phase, position, current.shown(seq));
 				}
 			}
+			HostEvent::Scroll {
+				attachment,
+				node,
+				x,
+				y,
+			} => {
+				if let Some(current) = &self.attachment
+					&& current.id() == attachment
+				{
+					self.app.borrow_mut().scrolled(node, point(px(x), px(y)));
+				}
+			}
 		}
 		self.finish_turn();
 	}

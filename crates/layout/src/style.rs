@@ -33,6 +33,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 			};
 		}
 		Prop::FlexGrow(grow) => style.flex_grow = grow,
+		Prop::FlexShrink(shrink) => style.flex_shrink = shrink,
 		Prop::Width(width) => style.size.width = dimension(width, density),
 		Prop::Height(height) => style.size.height = dimension(height, density),
 		Prop::PaddingTop(padding) => style.padding.top = length_percentage(padding, density),

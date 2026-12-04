@@ -71,6 +71,12 @@ impl BatchWriter {
 		self.op(OpCode::Focus, node);
 	}
 
+	pub fn scroll_to(&mut self, node: NodeId, x: f32, y: f32) {
+		self.op(OpCode::ScrollTo, node);
+		x.write(&mut self.bytes);
+		y.write(&mut self.bytes);
+	}
+
 	#[must_use]
 	pub fn finish(self) -> Vec<u8> {
 		self.bytes

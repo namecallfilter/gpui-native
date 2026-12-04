@@ -29,6 +29,7 @@ struct StyleProps {
 	display: wire::Display,
 	flex_direction: wire::FlexDirection,
 	flex_grow: f32,
+	flex_shrink: f32,
 	width: wire::Length,
 	height: wire::Length,
 	padding_top: wire::DefiniteLength,
@@ -97,7 +98,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 16] {
+	fn props(&self) -> [Prop<'_>; 17] {
 		let Self {
 			style,
 			text,
@@ -121,6 +122,7 @@ impl NodeProps {
 			Prop::Clickable(*clickable),
 			Prop::PressedBackground(style.pressed_background),
 			Prop::PointerEvents(*pointer_events),
+			Prop::FlexShrink(style.flex_shrink),
 		]
 	}
 }
@@ -156,6 +158,7 @@ impl StyleProps {
 				FlexDirection::ColumnReverse => wire::FlexDirection::ColumnReverse,
 			},
 			flex_grow: style.flex_grow,
+			flex_shrink: style.flex_shrink,
 			width: length(style.size.width),
 			height: length(style.size.height),
 			padding_top: definite_length(style.padding.top),

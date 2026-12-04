@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.PointF
 import android.os.Bundle
 import android.os.Trace
 import android.view.Choreographer
@@ -31,8 +32,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The batch that came due while a touch was settling. */
 	private var held: ByteArray? = null
 
-	/** The id of the finger that is the app's pointer, while that finger is down. */
+	/** The id of the finger that is the app's pointer, while that finger is down and the app's. */
 	private var pointer = MotionEvent.INVALID_POINTER_ID
+
+	/** Where the pointer last was in this view, in pixels. */
+	private val pointerAt = PointF()
 
 	/** The [Wire.ClickSource] of a click that a view reports now. */
 	private var clickSource = Wire.ClickSource.TOUCH
@@ -122,17 +126,28 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		val index = event.findPointerIndex(pointer)
 		if (index < 0) return
-		val x = event.getX(index)
-		val y = event.getY(index)
+		// Android passes a cancel down to a view without moving it into the view's coordinates, so
+		// the finger is where it last was.
+		if (phase != Wire.PointerPhase.CANCEL) pointerAt.set(event.getX(index), event.getY(index))
 		val lifted = phase == Wire.PointerPhase.UP || phase == Wire.PointerPhase.CANCEL
 		if (lifted) pointer = MotionEvent.INVALID_POINTER_ID
 
 		// The elements that a pointer lifts outside of are told of it, so it is reported wherever
 		// it lifts.
-		val node = pointerTarget(x, y, phase == Wire.PointerPhase.MOVE)
+		val node = pointerTarget(pointerAt.x, pointerAt.y, phase == Wire.PointerPhase.MOVE)
 		if (node == NO_NODE && !lifted) return
 		val density = resources.displayMetrics.density
-		Bridge.nativePointer(applied, node, phase, x / density, y / density)
+		Bridge.nativePointer(applied, node, phase, pointerAt.x / density, pointerAt.y / density)
+	}
+
+	// A view asks this of the views around it when it takes a touch for itself, as one that scrolls
+	// does when a finger has moved far enough. The touch is then no longer the app's pointer.
+	override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+		super.requestDisallowInterceptTouchEvent(disallowIntercept)
+		if (!disallowIntercept || pointer == MotionEvent.INVALID_POINTER_ID) return
+		pointer = MotionEvent.INVALID_POINTER_ID
+		val density = resources.displayMetrics.density
+		Bridge.nativePointer(applied, NO_NODE, Wire.PointerPhase.CANCEL, pointerAt.x / density, pointerAt.y / density)
 	}
 
 	/**
@@ -145,10 +160,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		var left = x
 		var top = y
 		var view = childAt(this, left, top)
-		while (view is ContainerView) {
-			if (view.pointerEvents >= least) node = view.node
-			left -= view.left
-			top -= view.top
+		while (view is ViewGroup) {
+			if (view is ParentView && view.pointerEvents >= least) node = view.node
+			left += view.scrollX - view.left
+			top += view.scrollY - view.top
 			view = childAt(view, left, top)
 		}
 		return node
@@ -204,17 +219,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			when (op) {
 				Wire.OpCode.CREATE -> create(node, buffer.get().toInt())
 				Wire.OpCode.DELETE -> {
-					(nodes[node] as? ViewGroup)?.removeAllViews()
+					(nodes[node] as? ParentView)?.content?.removeAllViews()
 					nodes[node] = null
 				}
 				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
-				Wire.OpCode.SET_CHILDREN -> setChildren(nodes[node] as ViewGroup, buffer)
+				Wire.OpCode.SET_CHILDREN -> setChildren((nodes[node] as ParentView).content, buffer)
 				Wire.OpCode.SET_ROOT -> {
 					removeAllViews()
 					addView(nodes[node])
 					root = node
 				}
 				Wire.OpCode.FOCUS -> nodes[node]!!.requestFocus()
+				Wire.OpCode.SCROLL_TO -> {
+					val density = resources.displayMetrics.density
+					val x = buffer.getFloat() * density
+					(nodes[node] as ScrollNode).target = PointF(x, buffer.getFloat() * density)
+				}
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
@@ -246,6 +266,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val view = when (kind) {
 			Wire.NodeKind.CONTAINER -> ContainerView(context, node)
 			Wire.NodeKind.TEXT -> TextNodeView(context)
+			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node)
+			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
@@ -269,6 +291,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	@Suppress("unused")
 	private fun measureText(node: Int, maxWidth: Float): Long = (nodes[node] as TextNodeView).measure(maxWidth)
 
+	/** Called by [Bridge.nativeLayout] with the size in pixels of what each node that scrolls shows. */
+	@Suppress("unused")
+	private fun scrollContent(node: Int, width: Float, height: Float) {
+		val content = (nodes[node] as ScrollNode).content
+		content.contentWidth = width.toInt()
+		content.contentHeight = height.toInt()
+	}
+
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
 		var width = 0f
 		var height = 0f
@@ -286,7 +316,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		)
 	}
 
-	// Nothing here scrolls, so a view is pressed as soon as a finger is on it.
+	// This view does not scroll, so a view in it is pressed as soon as a finger is on it, unless
+	// it is in a view that does.
 	override fun shouldDelayChildPressedState(): Boolean = false
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -294,7 +325,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val view = nodes[node] ?: continue
 			val x = frames[4 * node].toInt()
 			val y = frames[4 * node + 1].toInt()
-			view.layout(x, y, x + frames[4 * node + 2].toInt(), y + frames[4 * node + 3].toInt())
+			val width = frames[4 * node + 2].toInt()
+			val height = frames[4 * node + 3].toInt()
+			if (view is ScrollNode) layoutScroll(view, x, y, width, height) else view.layout(x, y, x + width, y + height)
 		}
 	}
 
@@ -317,6 +350,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun flexDirection(value: Int) = Unit
 
 		override fun flexGrow(value: Float) = Unit
+
+		override fun flexShrink(value: Float) = Unit
 
 		override fun width(tag: Int, value: Float) = Unit
 
@@ -366,7 +401,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun pointerEvents(value: Int) {
-			(view as? ContainerView)?.pointerEvents = value
+			(view as? ParentView)?.pointerEvents = value
 		}
 
 		private fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)

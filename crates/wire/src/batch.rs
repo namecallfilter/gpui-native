@@ -7,7 +7,7 @@ use crate::value::wire_enum;
 
 /// Version of the batch format and of the codes the host sends with its events. A host and a
 /// library built with different versions cannot talk.
-pub const WIRE_VERSION: u32 = 5;
+pub const WIRE_VERSION: u32 = 6;
 
 /// Names one node of the tree. The host keeps its nodes in an array indexed by this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -34,6 +34,21 @@ wire_enum! {
 	pub enum NodeKind {
 		Container = 0,
 		Text = 1,
+		/// A container whose children scroll sideways when they are wider than it.
+		ScrollX = 2,
+		/// A container whose children scroll up and down when they are taller than it.
+		ScrollY = 3,
+	}
+}
+
+impl NodeKind {
+	/// Whether a node of this kind scrolls its children.
+	#[must_use]
+	pub fn scrolls(self) -> bool {
+		match self {
+			Self::Container | Self::Text => false,
+			Self::ScrollX | Self::ScrollY => true,
+		}
 	}
 }
 
@@ -45,6 +60,7 @@ wire_enum! {
 		SetChildren = 4,
 		SetRoot = 5,
 		Focus = 6,
+		ScrollTo = 7,
 	}
 }
 
@@ -75,6 +91,13 @@ pub enum Op<'batch> {
 	Focus {
 		node: NodeId,
 	},
+	/// Scrolls the node until its children are `x` dp left and `y` dp up of where they start, or
+	/// as far that way as they go. A command, which the host runs once it has laid the batch out.
+	ScrollTo {
+		node: NodeId,
+		x: f32,
+		y: f32,
+	},
 }
 
 impl<'batch> Op<'batch> {
@@ -99,6 +122,11 @@ impl<'batch> Op<'batch> {
 			},
 			OpCode::SetRoot => Self::SetRoot { node },
 			OpCode::Focus => Self::Focus { node },
+			OpCode::ScrollTo => Self::ScrollTo {
+				node,
+				x: reader.f32()?,
+				y: reader.f32()?,
+			},
 		})
 	}
 }

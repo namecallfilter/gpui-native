@@ -17,7 +17,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
   `SharedString`, `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
   `Stateful`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
-  `StatefulInteractiveElement::on_click` and `active`.
+  `StatefulInteractiveElement::on_click`, `active`, `overflow_scroll`, `overflow_x_scroll`,
+  `overflow_y_scroll` and `track_scroll`.
 - **Input types:** `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `MouseButton`, `NavigationDirection`
   and `Modifiers`.
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
@@ -55,6 +56,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `display` | |
 | `flex_direction` | |
 | `flex_grow` | |
+| `flex_shrink` | |
+| `overflow` | Only `Scroll`, as [Scrolling](#different) says. Whatever it is, an element shows nothing outside its bounds: Android clips a view's children to it. |
 | `size.width`, `size.height` | |
 | `padding` | |
 | `background` | A solid color. A gradient or a pattern is shown as no fill. |
@@ -63,7 +66,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 Of the style given to `active`, only `background` is shown.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including margins, gaps, alignment, borders,
-corner radii, shadows, opacity, overflow, position, min and max sizes, font family and font weight.
+corner radii, shadows, opacity, position, min and max sizes, the width of a scrollbar, font family and font
+weight.
 
 ## Different
 
@@ -101,10 +105,20 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   starts on it while it shows the app.
 - **Active styles:** an element is active while Android has its view pressed, and the host shows the
   active style by itself, without a render. The press ends when the finger leaves the element, and starts
-  a little later when the app's view is inside something that scrolls. A finger on an element inside this
+  a little later when the element or the app's view is inside something that scrolls. A finger on an element inside this
   one that is clickable, or has an active style of its own, presses that element only, where GPUI makes both
   active. An element with an active style is clickable to Android even if it has no click listener: a
   click on it runs the listeners of the elements around it.
+- **Scrolling:** an element that scrolls is an Android `ScrollView` or `HorizontalScrollView`. Android
+  scrolls it, flings it and draws its scrollbar and its edges, and the app is told how far it is scrolled
+  afterwards. An element scrolls one way: one that is asked to scroll both ways scrolls up and down. An
+  element that starts or stops scrolling gets a new view, and so does everything in it. What it scrolls ends
+  where its children do, plus its padding. `ScrollHandle::offset` is what the host said last, or what the app
+  set since, so it is behind a finger by a frame or more. `set_offset` and `scroll_to_bottom` are carried out
+  when the host has laid out the views of that turn, they stop a fling, and the host then says where the
+  element is, which is inside what it scrolls whatever was asked for, and on a whole pixel. A scroll that
+  changes the offset of a handle renders the window again, and the app is not told of the others. A new Activity is scrolled to where
+  the last one was. `ScrollHandle` has `new`, `offset`, `set_offset` and `scroll_to_bottom` only.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
@@ -141,8 +155,12 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
 - Input: every method of `InteractiveElement` but `id` and the four mouse listeners, and of
-  `StatefulInteractiveElement` but `on_click` and `active`, the methods of `Interactivity`, hover, drag and
-  drop, the scroll wheel, the other input events, keystrokes, actions, key bindings and focus.
+  `StatefulInteractiveElement` but `on_click`, `active`, `track_scroll` and the three that make it scroll,
+  the methods of `Interactivity`, hover, drag and drop, the scroll wheel, the other input events,
+  keystrokes, actions, key bindings and focus.
+- Scrolling: `ScrollHandle`'s `max_offset`, `bounds`, `bounds_for_item`, `top_item`, `bottom_item`,
+  `scroll_to_item`, `scroll_to_top_of_item`, `logical_scroll_top`, `logical_scroll_bottom` and
+  `children_count`, `ScrollAnchor` and `anchor_scroll`.
 - Views as elements: `Entity<V>` is not `IntoElement`, and `AnyView` is not public. Only the root view
   renders.
 - Observation: `observe_new`, `on_drop`, `processor`, the quit and restart callbacks, and the variants that

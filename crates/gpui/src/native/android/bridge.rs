@@ -178,11 +178,29 @@ pub fn native_pointer<'local>(
 	});
 }
 
+/// Tells the app that the view of `node`, which scrolls, has its children `x` dp left and `y` dp
+/// up of where they start.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_scroll<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, x: jfloat, y: jfloat,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::Scroll {
+			attachment,
+			node: NodeId(node.cast_unsigned()),
+			x,
+			y,
+		});
+	});
+}
+
 /// Lays the tree out in `width` by `height` pixels, either of which is NaN for an unbounded axis,
 /// and writes each node's x, y, width and height to `frames` at four times the node's id.
 ///
 /// Text is measured by `host.measureText(node, maxWidth)`, which packs the width and the height
-/// it returns as two floats in a long.
+/// it returns as two floats in a long. Each node that scrolls is given the size of what it has
+/// to show with `host.scrollContent(node, width, height)`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
@@ -211,7 +229,16 @@ pub fn native_layout<'local>(
 				buffer.resize(4 * index, 0.);
 				buffer.extend([frame.x, frame.y, frame.width, frame.height]);
 			}
-			frames.set_region(env, 0, buffer)
+			frames.set_region(env, 0, buffer)?;
+
+			for (node, size) in tree.content_sizes() {
+				env.call_method(&host, jni_str!("scrollContent"), jni_sig!("(IFF)V"), &[
+					JValue::Int(node.0.cast_signed()),
+					JValue::Float(size.width),
+					JValue::Float(size.height),
+				])?;
+			}
+			Ok(())
 		})
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();

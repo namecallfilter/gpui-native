@@ -16,8 +16,9 @@ pub(crate) struct Attachment {
 #[derive(Debug)]
 struct Outstanding {
 	seq: BatchSeq,
-	/// The event targets of what the host shows until it applies the batch.
-	shown: EventTargets,
+	/// The event targets of what the host shows until it applies the batch, or `None` if they
+	/// are the window's: the batch changes no node.
+	shown: Option<EventTargets>,
 }
 
 /// What a host has of the tree when a batch reaches it.
@@ -61,8 +62,9 @@ impl Attachment {
 	}
 
 	/// Records that the batch [`next_batch`](Self::next_batch) described was submitted, and that
-	/// until the host applies it an event is on one of `shown`.
-	pub(crate) fn sent(&mut self, shown: EventTargets) {
+	/// until the host applies it an event is on one of `shown`, or on one of the window's event
+	/// targets if that is `None`.
+	pub(crate) fn sent(&mut self, shown: Option<EventTargets>) {
 		self.outstanding = Some(Outstanding {
 			seq: self.next_seq,
 			shown,
@@ -103,6 +105,6 @@ impl Attachment {
 		);
 		self.outstanding
 			.as_ref()
-			.map(|outstanding| &outstanding.shown)
+			.and_then(|outstanding| outstanding.shown.as_ref())
 	}
 }
