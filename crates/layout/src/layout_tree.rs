@@ -1,7 +1,7 @@
 use std::mem;
 
 use gpui_native_wire::{Batch, NodeId, NodeIds, NodeKind, Op, PropChange, PropId, Props, Rows};
-use taffy::{AvailableSpace, Dimension, ExpandedDimension, Overflow, Style, TaffyTree};
+use taffy::{AvailableSpace, Dimension, Display, ExpandedDimension, Overflow, Style, TaffyTree};
 
 use crate::apply_error::ApplyError;
 use crate::geometry::{Constraint, Frame, Size};
@@ -260,7 +260,7 @@ impl LayoutTree {
 	///
 	/// The row's frame is inside its top and left margins, moved by its insets. Returns the height
 	/// that the row takes in the list, in whole pixels: that of its frame and of its top and
-	/// bottom margins.
+	/// bottom margins, and none if that is less than none or the row is not displayed.
 	///
 	/// # Panics
 	///
@@ -278,8 +278,19 @@ impl LayoutTree {
 			height: AvailableSpace::MaxContent,
 		};
 		self.lay_out(row, available, measure);
-		let layout = self.layout(self.nodes.live(row));
-		(layout.margin.top + layout.size.height + layout.margin.bottom).round()
+		let node = self.nodes.live(row);
+		let style = self
+			.taffy
+			.style(node.taffy)
+			.expect("a live node has a taffy node");
+		// taffy resolves the margins of a root that is not displayed.
+		if style.display == Display::None {
+			return 0.;
+		}
+		let layout = self.layout(node);
+		(layout.margin.top + layout.size.height + layout.margin.bottom)
+			.round()
+			.max(0.)
 	}
 
 	/// The frame of every node that was last laid out: by [`compute`](Self::compute), the root

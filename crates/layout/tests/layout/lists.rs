@@ -1,7 +1,7 @@
 //! A list is laid out without its rows, and each row on its own.
 
 use gpui_native_layout::{ApplyError, LayoutTree};
-use gpui_native_wire::{Length, NodeId, NodeKind, Position, Prop};
+use gpui_native_wire::{Display, Length, NodeId, NodeKind, Position, Prop};
 
 use crate::support::{
 	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
@@ -72,8 +72,42 @@ fn a_row_is_inside_its_margins_and_takes_them_in_the_list() {
 	});
 
 	let height = tree.compute_row(NodeId(1), 300., no_text);
-	assert_eq!(frames(&tree), [[10., 8., 270., 30.]]);
-	assert_eq!(height, 42.);
+	assert_eq!(
+		frames(&tree),
+		[[10., 8., 270., 30.]],
+		"the row is inside its top and left margins, and moved by its inset"
+	);
+	assert_eq!(
+		height, 42.,
+		"the row takes its height and its top and bottom margins"
+	);
+}
+
+#[test]
+fn a_row_that_is_not_displayed_or_that_its_margins_outweigh_takes_no_room_in_the_list() {
+	let mut tree = list(100, 0);
+	apply(&mut tree, |writer| {
+		set(writer, 1, [
+			Prop::Display(Display::None),
+			Prop::MarginTop(Length::Dp(8.)),
+			Prop::MarginBottom(Length::Dp(8.)),
+		]);
+		set(writer, 2, [
+			Prop::Height(Length::Dp(4.)),
+			Prop::MarginTop(Length::Dp(-8.)),
+		]);
+	});
+
+	assert_eq!(
+		tree.compute_row(NodeId(1), 300., no_text),
+		0.,
+		"a row that is not displayed takes no room, whatever its margins"
+	);
+	assert_eq!(
+		tree.compute_row(NodeId(2), 300., no_text),
+		0.,
+		"a row whose margins outweigh its height takes no room"
+	);
 }
 
 #[test]

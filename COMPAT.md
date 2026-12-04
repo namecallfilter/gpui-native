@@ -76,14 +76,14 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `flex_shrink` | |
 | `flex_basis` | |
 | `align_items`, `align_self` | `Baseline` lines up the bottom edges of the children, as in GPUI: a text gives the layout no baseline. |
-| `align_content`, `justify_content` | |
+| `align_content`, `justify_content` | `align_content` also places the children of a block element, where GPUI leaves them at its top. |
 | `gap` | |
 | `overflow` | Only `Scroll`, as [Scrolling](#different) says. Whatever it is, an element shows nothing outside its bounds: Android clips a view's children to it. |
 | `size.width`, `size.height` | |
 | `min_size`, `max_size` | |
 | `aspect_ratio` | |
 | `padding` | |
-| `margin` | The root and an item of a list are laid out inside their margins, and an item of a list takes its top and bottom margins in the list, where GPUI lays both out at their origin and leaves an item's margins out of its height. |
+| `margin` | The root and an item of a list are laid out inside their margins, and an item of a list takes its top and bottom margins in the list, where GPUI lays both out at their origin and leaves an item's margins out of its height. A host view that takes its size from what it shows leaves the root's margins out of it, so they cut the root. |
 | `position`, `inset` | An element positioned `Absolute` is placed against the padding box of its parent, whatever the parent's position, as in GPUI. Inside an element that scrolls it is placed against the element's box before it scrolls, scrolls with the children, and what the element scrolls reaches as far as it does. An element positioned `Relative` is moved by its insets, and so are the root and an item of a list, which GPUI keeps at their origin. |
 | `background` | A solid color. A gradient or a pattern is shown as no fill. |
 | `text.color`, `text.font_size` | |
