@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.PointF
 import android.os.Build
 import android.os.Bundle
@@ -81,6 +82,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The nodes that are hidden, whose views are invisible while they are not gone. */
 	private val hidden = BitSet()
+
+	/** The translation of each node that is moved, which is applied again whenever the node is laid out. */
+	private val translations = SparseArray<Translation>()
 
 	/** Where each node that has a back handler comes in the order that the app gave them in. */
 	private val backHandlers = SparseIntArray()
@@ -353,25 +357,38 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun pointerTarget(x: Float, y: Float, moved: Boolean): Int {
 		val least = if (moved) Wire.PointerEvents.ALL else Wire.PointerEvents.EDGES
 		var node = NO_NODE
-		var left = x
-		var top = y
-		var view = childAt(this, left, top)
+		pointIn[0] = x
+		pointIn[1] = y
+		var view = childAt(this, pointIn)
 		while (view != null) {
 			if (view is InteractiveView && view.pointerEvents >= least) node = view.node
 			if (view !is ViewGroup) break
-			left += view.scrollX - view.left
-			top += view.scrollY - view.top
-			view = childAt(view, left, top)
+			view = childAt(view, pointIn)
 		}
 		return node
 	}
 
-	/** The topmost child of [parent] that is shown at ([x], [y]) in it. */
-	private fun childAt(parent: ViewGroup, x: Float, y: Float): View? {
+	/** A point that [childAt] moves from a view's coordinates into its child's. */
+	private val pointIn = FloatArray(2)
+	private val inverse = Matrix()
+
+	/**
+	 * The topmost child of [parent] that is drawn at [point] in it, as Android finds the child a touch goes to,
+	 * with [point] moved into the child's coordinates.
+	 */
+	private fun childAt(parent: ViewGroup, point: FloatArray): View? {
+		val x = point[0] + parent.scrollX
+		val y = point[1] + parent.scrollY
 		for (index in parent.childCount - 1 downTo 0) {
 			val child = parent.getChildAt(index)
-			val shown = child.visibility == VISIBLE
-			if (shown && x >= child.left && x < child.right && y >= child.top && y < child.bottom) return child
+			if (child.visibility != VISIBLE) continue
+			point[0] = x - child.left
+			point[1] = y - child.top
+			if (!child.matrix.isIdentity) {
+				child.matrix.invert(inverse)
+				inverse.mapPoints(point)
+			}
+			if (point[0] >= 0 && point[0] < child.width && point[1] >= 0 && point[1] < child.height) return child
 		}
 		return null
 	}
@@ -755,6 +772,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			is CanvasNodeView -> view.place(x, y, width, height)
 			else -> view.layout(x, y, x + width, y + height)
 		}
+		translations[node]?.moveBy(view, resources.displayMetrics.density)
 		reportedFrames[node]?.let { reportFrame(node, it) }
 		if (view is ParentView) {
 			val content = view.content
@@ -877,6 +895,43 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun bottomLeftRadius(value: Float) = box { it.setRadius(Box.BOTTOM_LEFT, pixels(value)) }
 
 		override fun safeAreaPadding(value: Boolean) = Unit
+
+		override fun translateX(tag: Int, value: Float) = translate {
+			it.xTag = tag
+			it.x = value
+		}
+
+		override fun translateY(tag: Int, value: Float) = translate {
+			it.yTag = tag
+			it.y = value
+		}
+
+		override fun scaleX(value: Float) = transform { it.scaleX = value }
+
+		override fun scaleY(value: Float) = transform { it.scaleY = value }
+
+		override fun rotation(value: Float) = transform { it.rotation = value }
+
+		/** A translation that moves nothing, for the next node that is moved. */
+		private var spareTranslation = Translation()
+
+		private inline fun translate(change: (Translation) -> Unit) {
+			val translation = translations[node] ?: spareTranslation
+			change(translation)
+			if (translation.isNone) {
+				translations.remove(node)
+			} else if (translation === spareTranslation) {
+				translations.put(node, translation)
+				spareTranslation = Translation()
+			}
+			transform { translation.moveBy(it, resources.displayMetrics.density) }
+		}
+
+		private inline fun transform(change: (View) -> Unit) {
+			change(view)
+			// The view's parent draws its shadows, where the view is drawn.
+			(view.parent as? View)?.invalidate()
+		}
 
 		override fun boxShadows(value: List<Wire.BoxShadow>) = box { box ->
 			box.shadows = value.map { Shadow(argb(it.color), pixels(it.offsetX), pixels(it.offsetY), pixels(it.blur), pixels(it.spread)) }
@@ -1169,6 +1224,25 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 		}
 	}
+}
+
+/** How far a node's view is drawn from its frame along each axis, each a length as the wire tags it. */
+private class Translation {
+	var xTag = Wire.LengthTag.DP
+	var x = 0f
+	var yTag = Wire.LengthTag.DP
+	var y = 0f
+
+	val isNone get() = x == 0f && y == 0f
+
+	/** Moves [view] by this translation, where a fraction is of the view's size now. */
+	fun moveBy(view: View, density: Float) {
+		view.translationX = pixels(xTag, x, view.width, density)
+		view.translationY = pixels(yTag, y, view.height, density)
+	}
+
+	private fun pixels(tag: Int, length: Float, size: Int, density: Float): Float =
+		if (tag == Wire.LengthTag.FRACTION) length * size else length * density
 }
 
 /** What the app is told of a host's view and its screen, in pixels. */

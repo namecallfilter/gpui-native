@@ -672,6 +672,33 @@ fn the_safe_area_padding_prop_has_the_pinned_bytes() {
 }
 
 #[test]
+fn the_transform_props_have_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[
+			Prop::TranslateX(DefiniteLength::Dp(-2.0)),
+			Prop::TranslateY(DefiniteLength::Fraction(0.5)),
+			Prop::ScaleX(2.0),
+			Prop::ScaleY(0.5),
+			Prop::Rotation(90.0),
+		]
+		.map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		205, 0, 1, 0x00, 0x00, 0x00, 0xc0,  // TranslateX = Dp(-2.0)
+		206, 0, 2, 0x00, 0x00, 0x00, 0x3f,  // TranslateY = Fraction(0.5)
+		207, 0, 0x00, 0x00, 0x00, 0x40,     // ScaleX = 2.0
+		208, 0, 0x00, 0x00, 0x00, 0x3f,     // ScaleY = 0.5
+		209, 0, 0x00, 0x00, 0xb4, 0x42,     // Rotation = 90.0
+		0, 0,
+	]);
+}
+
+#[test]
 fn an_accessibility_action_is_one_of_three_codes() {
 	assert_eq!(
 		AccessibilityAction::from_code(0),

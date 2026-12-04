@@ -251,6 +251,13 @@ features and font fallbacks.
   the listeners are those of the views the host had. The report is of the element's node, so an element with
   no id that takes over the node of a sibling, as the other branch of an `if` does, is told of a frame only
   once that changes. GPUI gives every element its bounds on each frame.
+- **Transforms**, which GPUI lacks for `div`: `gpui::native::StyledExt` gives every styled element
+  `translate_x` and `translate_y`, each a length or a fraction of the element's own width or height, `scale`,
+  `scale_x` and `scale_y`, and `rotate` in degrees clockwise. The element is scaled and turned about its
+  center and then moved, and drawn so with what is in it and its shadows, while its layout and the frame
+  that `on_layout` reports stay where they were. A touch goes to where the element is drawn, for clicks and
+  for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
+  is put in a parent that covers where it goes.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it

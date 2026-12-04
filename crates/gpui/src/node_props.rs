@@ -101,6 +101,11 @@ struct StyleProps {
 	top_right_radius: f32,
 	bottom_right_radius: f32,
 	bottom_left_radius: f32,
+	translate_x: wire::DefiniteLength,
+	translate_y: wire::DefiniteLength,
+	scale_x: f32,
+	scale_y: f32,
+	rotation: f32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -314,7 +319,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 87] {
+	fn props(&self) -> [Prop<'_>; 92] {
 		let Self {
 			style,
 			text,
@@ -409,6 +414,11 @@ impl NodeProps {
 			Prop::BottomRightRadius(style.bottom_right_radius),
 			Prop::BottomLeftRadius(style.bottom_left_radius),
 			Prop::SafeAreaPadding(*safe_area_padding),
+			Prop::TranslateX(style.translate_x),
+			Prop::TranslateY(style.translate_y),
+			Prop::ScaleX(style.scale_x),
+			Prop::ScaleY(style.scale_y),
+			Prop::Rotation(style.rotation),
 			Prop::NativeViewName(native_view),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
@@ -527,6 +537,11 @@ impl StyleProps {
 			top_right_radius: dp(style.corner_radii.top_right),
 			bottom_right_radius: dp(style.corner_radii.bottom_right),
 			bottom_left_radius: dp(style.corner_radii.bottom_left),
+			translate_x: definite_length(style.translate.x),
+			translate_y: definite_length(style.translate.y),
+			scale_x: style.scale.width,
+			scale_y: style.scale.height,
+			rotation: style.rotate,
 		}
 	}
 }

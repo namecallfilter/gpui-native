@@ -22,6 +22,7 @@ pub(crate) enum Effect {
 /// Sets `prop` in `style` if it is a layout prop, and says which kind of prop it is.
 ///
 /// Lengths in dp become pixels at `density` pixels to the dp.
+#[expect(clippy::too_many_lines, reason = "one short arm for each prop")]
 pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 	match prop {
 		Prop::Display(kind) => style.display = display(kind),
@@ -106,6 +107,11 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TopRightRadius(_)
 		| Prop::BottomRightRadius(_)
 		| Prop::BottomLeftRadius(_)
+		| Prop::TranslateX(_)
+		| Prop::TranslateY(_)
+		| Prop::ScaleX(_)
+		| Prop::ScaleY(_)
+		| Prop::Rotation(_)
 		| Prop::AccessibilityLabel(_)
 		| Prop::AccessibilityRole(_)
 		| Prop::Checked(_)
