@@ -174,8 +174,8 @@ impl<'app, T: 'static> Context<'app, T> {
 
 	/// Tell GPUI that this entity has changed and observers of it should be notified.
 	///
-	/// The window is rendered again at the end of the turn. A call made while the window is
-	/// rendering is dropped: no observer is told and no other render follows.
+	/// The views it puts out of date and what a call made while the window is rendering does are
+	/// as for [`App::notify`].
 	pub fn notify(&mut self) {
 		self.app.notify(self.entity_id);
 	}

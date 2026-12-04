@@ -1,17 +1,19 @@
 //! The first finger of a touch is the mouse: what it does runs the mouse listeners of the views
 //! the host had when it did it.
 
+mod batches;
+
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 use std::{mem, thread};
 
+use batches::batches;
 use gpui::native::{self, AttachmentId, BatchSeq, Host, HostEvent, NodeId, PointerPhase, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Entity, MouseButton, MouseDownEvent, MouseMoveEvent,
 	MouseUpEvent, Window, WindowOptions, div, point, px,
 };
-use gpui_native_wire::Batch;
 
 /// Renders whatever `build` returns and keeps what its listeners log.
 struct Touches {
@@ -73,15 +75,6 @@ fn show(
 /// What the listeners logged since the last call.
 fn logged(app: &mut TestApp, touches: &Entity<Touches>) -> Vec<String> {
 	app.update(|cx| touches.update(cx, |touches, _| mem::take(&mut touches.log)))
-}
-
-/// The ops of each batch submitted since the last call.
-fn batches(app: &mut TestApp) -> Vec<Vec<String>> {
-	let ops = |bytes: &Vec<u8>| {
-		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
-		batch.ops().map(|op| format!("{op:?}")).collect()
-	};
-	app.take_batches().iter().map(ops).collect()
 }
 
 /// A card that is node 1 with a pad in it that is node 2, and a bar beside the card that is

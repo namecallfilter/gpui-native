@@ -55,4 +55,5 @@ pub use style::*;
 pub use styled::*;
 pub use subscription::Subscription;
 pub use text_system::*;
+pub use view::AnyView;
 pub use window::*;

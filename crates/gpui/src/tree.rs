@@ -1,6 +1,6 @@
 use std::{iter, mem};
 
-use collections::HashMap;
+use collections::{FxHashSet, HashMap};
 use gpui_native_wire::{BatchWriter, NodeId, NodeKind, PointerEvents};
 use refineable::Refineable;
 
@@ -8,13 +8,14 @@ use crate::element::{ElementKind, NodeElement};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::node_props::NodeProps;
 use crate::{
-	AnyElement, App, ElementId, Interactivity, Pixels, Point, ScrollHandle, Style, TextStyle,
-	Window,
+	AnyElement, AnyView, App, ElementId, EntityId, Interactivity, Pixels, Point, ScrollHandle,
+	Style, TextStyle, Window,
 };
 
 /// The node tree as the host has it after the last batch.
 ///
-/// Elements are compared with it on every render, and only the difference is written as ops.
+/// On every render the views that are out of date are rendered and what they return is compared
+/// with it, and only the difference is written as ops.
 #[derive(Debug)]
 pub(crate) struct Tree {
 	nodes: Nodes,
@@ -45,8 +46,22 @@ struct Node {
 	element_id: Option<ElementId>,
 	props: NodeProps,
 	children: Vec<NodeId>,
+	/// The views whose place in the tree the node has, from the innermost out: the node shows
+	/// the element the first rendered, and each view after it rendered the one before.
+	views: Vec<RenderedView>,
 	/// Present on a node that scrolls.
 	scroll: Option<Scroll>,
+}
+
+/// A view as it was last rendered.
+#[derive(Debug)]
+struct RenderedView {
+	view: AnyView,
+	/// The text style the view inherited, which the text it shows was resolved with.
+	text_style: TextStyle,
+	/// The entities that rendering the view read or updated, its own among them. The view is
+	/// rendered again when one of them notifies.
+	accessed_entities: FxHashSet<EntityId>,
 }
 
 /// What the tree keeps of a node that scrolls.
@@ -65,8 +80,12 @@ struct Commit<'update> {
 	removed: &'update mut Vec<NodeId>,
 	default_props: &'update NodeProps,
 	writer: &'update mut BatchWriter,
+	/// The event targets of the tree as it was, which those of the nodes that are kept are
+	/// taken from.
+	shown: &'update EventTargets,
 	event_targets: &'update mut EventTargets,
-	/// For the components in the element tree, which are rendered as they are reached.
+	/// For the views and components in the element tree, which are rendered as they are
+	/// reached.
 	window: &'update mut Window,
 	cx: &'update mut App,
 }
@@ -77,6 +96,39 @@ struct Inherited<'update> {
 	text_style: &'update TextStyle,
 	/// The nearest node around the element that the host reports events on.
 	event_target: Option<NodeId>,
+}
+
+/// An element that no component stands for.
+enum Lowered {
+	Node(NodeElement),
+	View(AnyView),
+}
+
+/// What a place in the tree is to show.
+#[expect(
+	clippy::large_enum_variant,
+	reason = "a `Content` is on the stack for one call, and a box would allocate for each element"
+)]
+enum Content<'update> {
+	/// An element, and the text style it inherits.
+	Element(Lowered, &'update TextStyle),
+	/// What the node in that place showed, with the text style it inherited then.
+	Kept,
+}
+
+/// What matches an element with the node its parent had for it, wherever that node was among its
+/// siblings.
+#[derive(Clone, Copy)]
+enum Key<'element> {
+	Id(&'element ElementId),
+	View(EntityId),
+}
+
+/// Where the nodes that have a key were among their siblings.
+#[derive(Default)]
+struct Keyed {
+	by_id: HashMap<ElementId, usize>,
+	by_view: HashMap<EntityId, usize>,
 }
 
 /// One snapshot's borrows: the tree as it was numbered, and what is built from it.
@@ -101,17 +153,23 @@ impl Tree {
 		}
 	}
 
-	/// Makes the tree match `root` and writes the ops that do the same to the host's tree.
+	/// Makes the tree show `root` as it now renders, and writes the ops that do the same to the
+	/// host's tree.
 	///
-	/// An element with an id reuses the node its parent had for that id, wherever it was among
-	/// its siblings. The elements without an id are matched in order with the nodes that have
-	/// none, and each reuses its node if that is of its kind. A node no element reuses is deleted
-	/// with its subtree.
+	/// A view that the tree already shows in its place is rendered only if an entity that its
+	/// last render read or updated has notified since, or the text style it inherits is no longer
+	/// the one it was rendered with. Otherwise the nodes that show it are kept as they are, and
+	/// so is each view inside it that is not to be rendered for one of those reasons.
+	///
+	/// A view reuses the node its parent had for that view, and an element with an id the node
+	/// its parent had for that id, wherever the node was among its siblings. The elements with
+	/// neither are matched in order with the nodes that have neither, and each reuses its node
+	/// if that is of its kind. A node nothing reuses is deleted with its subtree.
 	///
 	/// Returns the event targets of the tree as it was, which a host shows until it applies those
 	/// ops.
 	pub(crate) fn update(
-		&mut self, root: AnyElement, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
+		&mut self, root: AnyView, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
 	) -> EventTargets {
 		let mut event_targets = EventTargets::default();
 		let mut commit = Commit {
@@ -119,19 +177,14 @@ impl Tree {
 			removed: &mut self.removed,
 			default_props: &self.default_props,
 			writer: &mut *writer,
+			shown: &self.event_targets,
 			event_targets: &mut event_targets,
 			window,
 			cx,
 		};
-		let root = commit.lower(root);
-		let existing = self.root.filter(|&id| commit.nodes.get(id).shows(&root));
-		let inherited = Inherited {
-			text_style: &self.text_style,
-			event_target: None,
-		};
-		let new_root = commit.reconcile(existing, root, inherited);
+		let root = Content::Element(Lowered::View(root), &self.text_style);
+		let new_root = commit.place(self.root, root, None);
 		if self.root != Some(new_root) {
-			self.removed.extend(self.root);
 			self.root = Some(new_root);
 			writer.set_root(new_root);
 		}
@@ -144,21 +197,34 @@ impl Tree {
 	}
 
 	/// Records that the host has `node` scrolled by `scrolled`: its children are that far left
-	/// and up of where they start. Returns whether that moves a handle.
+	/// and up of where they start. If that moves a handle, returns the view that gave the node
+	/// its element, which can show what depends on the handle's offset.
 	///
 	/// The node can be gone: a host reports on the views it has, which are without the last batch
 	/// until it applies it.
-	pub(crate) fn scrolled(&mut self, node: NodeId, scrolled: Point<Pixels>) -> bool {
+	pub(crate) fn scrolled(&mut self, node: NodeId, scrolled: Point<Pixels>) -> Option<EntityId> {
 		let slot = self.nodes.slots.get_mut(slot_index(node));
-		let Some(scroll) = slot
-			.and_then(Option::as_mut)
-			.and_then(|node| node.scroll.as_mut())
-		else {
-			return false;
-		};
+		let scroll = slot.and_then(Option::as_mut)?.scroll.as_mut()?;
 		scroll.offset = flipped(scrolled);
-		let handle = scroll.handle.as_ref();
-		handle.is_some_and(|handle| handle.observe(scroll.offset))
+		let moved = scroll.handle.as_ref()?.observe(scroll.offset);
+		moved.then(|| self.rendered_by(node))
+	}
+
+	/// The view whose render gave `target` its element: the innermost of the views that have
+	/// the place of `target` or, if none has, of the nearest node around it that one has.
+	fn rendered_by(&self, target: NodeId) -> EntityId {
+		let root = self.root.expect("a tree that has a node has a root");
+		let mut inside = vec![(root, None)];
+		loop {
+			let (id, around) = inside.pop().expect("a node of the tree is under its root");
+			let node = self.nodes.get(id);
+			let innermost = node.views.first().map(|shown| shown.view.entity_id());
+			let view = innermost.or(around);
+			if id == target {
+				return view.expect("the root view has the place of the root");
+			}
+			inside.extend(node.children.iter().map(|&child| (child, view)));
+		}
 	}
 
 	/// Whether a handle was asked for an offset that the host has not been sent.
@@ -216,19 +282,135 @@ impl Tree {
 }
 
 impl Commit<'_> {
-	/// Renders the components that stand for `element` until one returns an element with a node
-	/// of its own.
-	fn lower(&mut self, mut element: AnyElement) -> NodeElement {
+	/// Renders the components that stand for `element` until one returns an element that is
+	/// not a component.
+	fn lower(&mut self, mut element: AnyElement) -> Lowered {
 		loop {
 			match element.0 {
-				ElementKind::Node(node) => return node,
+				ElementKind::Node(node) => return Lowered::Node(node),
+				ElementKind::View(view) => return Lowered::View(view),
 				ElementKind::Component(render) => element = render.render(self.window, self.cx),
 			}
 		}
 	}
 
+	/// Returns the node that now shows `content` in the place of `existing`: `existing` itself,
+	/// or a new node, and then `existing` is removed.
+	///
+	/// `existing` is a node the caller found to [show](Node::shows) the element, if there is one.
+	/// For [`Content::Kept`] it is the node whose content is kept.
+	fn place(
+		&mut self, existing: Option<NodeId>, content: Content<'_>, event_target: Option<NodeId>,
+	) -> NodeId {
+		if let (Some(id), Content::Kept) = (existing, &content) {
+			let mut views = self.nodes.get(id).views.iter();
+			if views.all(|view| self.cx.notified.is_disjoint(&view.accessed_entities)) {
+				self.keep(id, event_target);
+				return id;
+			}
+		}
+		// Nothing reads the views of a node while it is placed: its parent passes over the nodes
+		// it has reused, and what is placed inside the node reads those of the nodes in it.
+		let shown = existing.map(|id| mem::take(&mut self.nodes.get_mut(id).views));
+		let mut shown = shown.unwrap_or_default().into_iter().rev();
+		let mut views = Vec::with_capacity(shown.len());
+		let id = self.place_inside(existing, &mut shown, content, event_target, &mut views);
+		self.nodes.get_mut(id).views = views;
+		if let Some(existing) = existing
+			&& existing != id
+		{
+			self.removed.push(existing);
+		}
+		id
+	}
+
+	/// Does what [`place`](Self::place) does, for the content inside the views that are placed
+	/// so far. `shown` is the views `existing` showed inside those, from the outermost in.
+	/// `views` is given the views that the node returned shows inside those, from the innermost
+	/// out.
+	fn place_inside(
+		&mut self, existing: Option<NodeId>, shown: &mut impl Iterator<Item = RenderedView>,
+		content: Content<'_>, event_target: Option<NodeId>, views: &mut Vec<RenderedView>,
+	) -> NodeId {
+		// The view that the content is: as the node shows it, or as it is to be rendered because
+		// the node does not show it with the text style it now inherits.
+		let view = match content {
+			Content::Element(Lowered::Node(element), text_style) => {
+				let existing = existing.filter(|&id| self.nodes.get(id).fits(&element));
+				let inherited = Inherited {
+					text_style,
+					event_target,
+				};
+				return self.reconcile(existing, element, inherited);
+			}
+			Content::Element(Lowered::View(view), text_style) => {
+				// Two apps number their entities alike, so a view of another app would pass for
+				// one of this app's.
+				self.cx.assert_valid_context(&view.entity);
+				shown
+					.next()
+					.filter(|shown| shown.view == view && shown.text_style == *text_style)
+					.ok_or_else(|| (view, text_style.clone()))
+			}
+			Content::Kept => {
+				let Some(shown) = shown.next() else {
+					let id = existing.expect("content that is kept is that of a node");
+					self.keep(id, event_target);
+					return id;
+				};
+				Ok(shown)
+			}
+		};
+		let (view, text_style) = match view {
+			Ok(up_to_date) if self.cx.notified.is_disjoint(&up_to_date.accessed_entities) => {
+				let id = self.place_inside(existing, shown, Content::Kept, event_target, views);
+				views.push(up_to_date);
+				return id;
+			}
+			Ok(out_of_date) => (out_of_date.view, out_of_date.text_style),
+			Err(not_shown) => not_shown,
+		};
+
+		// The record is of the view's render and of the components in what it rendered, which
+		// are rendered as they are placed. A view in there keeps a record of its own.
+		self.cx.record_accessed_entities();
+		let element = view.render(self.window, self.cx);
+		let content = Content::Element(self.lower(element), &text_style);
+		let id = self.place_inside(existing, shown, content, event_target, views);
+		let accessed_entities = self.cx.take_accessed_entities();
+		views.push(RenderedView {
+			view,
+			text_style,
+			accessed_entities,
+		});
+		id
+	}
+
+	/// Keeps the node and what is in it as they are, apart from the views in it that are to be
+	/// rendered again.
+	fn keep(&mut self, id: NodeId, mut event_target: Option<NodeId>) {
+		let is_target = self
+			.event_targets
+			.insert_shared(id, self.shown, id, event_target);
+		if is_target {
+			event_target = Some(id);
+		}
+		let mut changed = false;
+		for index in 0..self.nodes.get(id).children.len() {
+			let child = self.nodes.get(id).children[index];
+			let placed = self.place(Some(child), Content::Kept, event_target);
+			if placed != child {
+				self.nodes.get_mut(id).children[index] = placed;
+				changed = true;
+			}
+		}
+		if changed {
+			self.writer.set_children(id, &self.nodes.get(id).children);
+		}
+	}
+
 	/// Returns the node that now shows `element`: `existing`, which the caller found to be a node
-	/// that [`shows`](Node::shows) it, or a new one.
+	/// that [`fits`](Node::fits) it, or a new one.
 	fn reconcile(
 		&mut self, existing: Option<NodeId>, element: NodeElement, inherited: Inherited<'_>,
 	) -> NodeId {
@@ -305,6 +487,7 @@ impl Commit<'_> {
 			element_id,
 			props,
 			children: Vec::new(),
+			views: Vec::new(),
 			scroll: kind.scrolls().then(Scroll::default),
 		});
 		self.writer.create(id, kind);
@@ -321,31 +504,26 @@ impl Commit<'_> {
 	) {
 		let old = mem::take(&mut self.nodes.get_mut(parent).children);
 		let mut reused = vec![false; old.len()];
-		// Built for the first child with an id that is not where it was.
-		let mut by_element_id: Option<HashMap<ElementId, usize>> = None;
-		// Where the search for the next node without an id starts.
-		let mut next_without_id = 0;
+		// Built for the first child with a key that is not where it was.
+		let mut keyed: Option<Keyed> = None;
+		// Where the search for the next node without a key starts.
+		let mut next_without_key = 0;
 
 		let mut new = Vec::with_capacity(children.len());
 		for (index, child) in children.into_iter().enumerate() {
 			let child = self.lower(child);
-			let has_element_id = |index: usize| self.nodes.get(old[index]).element_id.is_some();
-			let candidate = match child.id() {
+			// A node that was reused is passed over, here and in `keyed`: if its view rendered
+			// an element that the node does not fit, the node has lost the key it had.
+			let has_no_key =
+				|index: usize| !reused[index] && self.nodes.get(old[index]).key().is_none();
+			let candidate = match child.key() {
 				Some(_) if self.can_reuse(&old, &reused, index, &child) => Some(index),
-				Some(element_id) => by_element_id
-					.get_or_insert_with(|| {
-						// The ids are copied because the nodes they are read from change as
-						// the children after this one are reconciled.
-						let element_id = |(index, &id): (usize, &NodeId)| {
-							Some((self.nodes.get(id).element_id.clone()?, index))
-						};
-						old.iter().enumerate().filter_map(element_id).collect()
-					})
-					.get(element_id)
-					.copied(),
+				Some(key) => keyed
+					.get_or_insert_with(|| self.keyed(&old, &reused))
+					.index_of(key),
 				None => {
-					let found = (next_without_id..old.len()).find(|&index| !has_element_id(index));
-					next_without_id = found.map_or(old.len(), |index| index + 1);
+					let found = (next_without_key..old.len()).find(|&index| has_no_key(index));
+					next_without_key = found.map_or(old.len(), |index| index + 1);
 					found
 				}
 			};
@@ -355,7 +533,8 @@ impl Commit<'_> {
 					reused[index] = true;
 					old[index]
 				});
-			new.push(self.reconcile(existing, child, inherited));
+			let content = Content::Element(child, inherited.text_style);
+			new.push(self.place(existing, content, inherited.event_target));
 		}
 
 		let unused = iter::zip(&old, reused).filter(|(_, reused)| !reused);
@@ -367,11 +546,50 @@ impl Commit<'_> {
 	}
 
 	/// Whether `child` can be given the node its parent had at `index`.
-	fn can_reuse(
-		&self, old: &[NodeId], reused: &[bool], index: usize, child: &NodeElement,
-	) -> bool {
+	fn can_reuse(&self, old: &[NodeId], reused: &[bool], index: usize, child: &Lowered) -> bool {
 		old.get(index)
 			.is_some_and(|&id| !reused[index] && self.nodes.get(id).shows(child))
+	}
+
+	/// Where each of the nodes `old` that has a key and is not reused is among them.
+	fn keyed(&self, old: &[NodeId], reused: &[bool]) -> Keyed {
+		let mut keyed = Keyed::default();
+		let unused = iter::zip(old, reused)
+			.enumerate()
+			.filter(|(_, (_, reused))| !**reused);
+		for (index, (&id, _)) in unused {
+			// An id is copied because the node it is read from changes as the children after
+			// this one are reconciled.
+			match self.nodes.get(id).key() {
+				Some(Key::Id(element_id)) => {
+					keyed.by_id.insert(element_id.clone(), index);
+				}
+				Some(Key::View(view)) => {
+					keyed.by_view.insert(view, index);
+				}
+				None => {}
+			}
+		}
+		keyed
+	}
+}
+
+impl Lowered {
+	fn key(&self) -> Option<Key<'_>> {
+		match self {
+			Self::Node(element) => element.id().map(Key::Id),
+			Self::View(view) => Some(Key::View(view.entity_id())),
+		}
+	}
+}
+
+impl Keyed {
+	fn index_of(&self, key: Key<'_>) -> Option<usize> {
+		match key {
+			Key::Id(element_id) => self.by_id.get(element_id),
+			Key::View(view) => self.by_view.get(&view),
+		}
+		.copied()
 	}
 }
 
@@ -391,8 +609,10 @@ impl Renumber<'_> {
 				.changes_from(self.default_props, self.default_props);
 			self.writer.set_props(new_id, changes);
 		}
-		if let Some(target) = self.event_targets_before.remove(id) {
-			self.event_targets.insert(new_id, target, event_target);
+		let is_target =
+			self.event_targets
+				.insert_shared(new_id, &self.event_targets_before, id, event_target);
+		if is_target {
 			event_target = Some(new_id);
 		}
 		if let Some(scroll) = &node.scroll
@@ -428,9 +648,27 @@ impl Scroll {
 }
 
 impl Node {
-	/// Whether this node can be given `element` to show: it is of the element's kind and the two
-	/// have the same id, or neither has one.
-	fn shows(&self, element: &NodeElement) -> bool {
+	/// The view that the node has the place of, or else the id of the element it shows.
+	fn key(&self) -> Option<Key<'_>> {
+		match self.views.last() {
+			Some(outermost) => Some(Key::View(outermost.view.entity_id())),
+			None => self.element_id.as_ref().map(Key::Id),
+		}
+	}
+
+	/// Whether this node can be given `element` to show: it has the place of that view, or of
+	/// no view and it [`fits`](Self::fits) the element.
+	fn shows(&self, element: &Lowered) -> bool {
+		match (self.views.last(), element) {
+			(Some(outermost), Lowered::View(view)) => outermost.view == *view,
+			(None, Lowered::Node(element)) => self.fits(element),
+			(Some(_), Lowered::Node(_)) | (None, Lowered::View(_)) => false,
+		}
+	}
+
+	/// Whether this node is of the element's kind and the two have the same id, or neither has
+	/// one.
+	fn fits(&self, element: &NodeElement) -> bool {
 		self.kind == element.kind() && self.element_id.as_ref() == element.id()
 	}
 }
