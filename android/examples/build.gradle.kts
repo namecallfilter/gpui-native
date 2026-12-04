@@ -8,8 +8,6 @@ plugins {
 android {
 	namespace = "io.github.namecallfilter.gpui.examples"
 	compileSdk = 37
-	// The plugin strips the libraries only with an NDK it is told of. `cargo ndk` reads the same variable.
-	System.getenv("ANDROID_NDK_HOME")?.let { ndkPath = it }
 
 	defaultConfig {
 		minSdk = 26

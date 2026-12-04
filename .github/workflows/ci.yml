@@ -38,10 +38,14 @@ jobs:
           df -h /
       - run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-linux-android --target x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
+        with:
+          # A failing device test is no reason to compile everything again in the next run.
+          cache-on-failure: true
       - run: cargo install cargo-ndk --locked --version 4.1.2
       - run: echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
-      # A release build is what a phone runs, and the debug build below is what the emulator runs.
-      - run: ./gradlew :examples:assembleRelease -Pabis=arm64-v8a
+      # One release app shows that the engine and the host build for release, for the ABI a phone
+      # runs. The examples differ in little else, and packaging each one takes half a minute.
+      - run: ./gradlew :examples:assembleVideoRelease -Pabis=arm64-v8a
         working-directory: android
       # Lets the emulator use the runner's KVM.
       - run: |
