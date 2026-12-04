@@ -1,0 +1,114 @@
+use std::iter;
+
+use collections::IndexMap;
+use gpui_native_wire::{NodeId, PointerEvents};
+
+use crate::listeners::Listeners;
+
+/// The nodes of one tree that the host reports events on: those with listeners, and those that
+/// are clickable only to be shown pressed, which have none.
+///
+/// A table is the listeners of one render. The host reports an event on the views it had when
+/// the event happened, so the table of the tree those views show is kept until the host shows the
+/// next one.
+///
+/// The targets are kept in the order they were inserted, which is the order their views are
+/// painted: an element before those in it and those after it.
+#[derive(Debug, Default)]
+pub(crate) struct EventTargets(IndexMap<NodeId, Entry>);
+
+#[derive(Debug)]
+struct Entry {
+	target: EventTarget,
+	/// The nearest node around this one that is a target too.
+	parent: Option<NodeId>,
+}
+
+/// One node that the host reports events on.
+#[derive(Debug)]
+pub(crate) struct EventTarget {
+	pub(crate) listeners: Listeners,
+	/// Whether the host reports clicks on the node.
+	pub(crate) clickable: bool,
+}
+
+impl EventTargets {
+	/// Makes `node` a target inside `parent`, the nearest target around it.
+	pub(crate) fn insert(&mut self, node: NodeId, target: EventTarget, parent: Option<NodeId>) {
+		self.0.insert(node, Entry { target, parent });
+	}
+
+	/// Takes `node` out of the table and returns what it was there, if it is a target. The
+	/// targets left are no longer in the order they were inserted.
+	pub(crate) fn remove(&mut self, node: NodeId) -> Option<EventTarget> {
+		self.0.swap_remove(&node).map(|entry| entry.target)
+	}
+
+	/// The listeners a click on `node` reaches, in the order it reaches them: the node's own,
+	/// then those of each target around it, from the nearest out.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` is not clickable. A host reports clicks only on the nodes it was told
+	/// are clickable, so that is a bug in the host.
+	pub(crate) fn click_path(&self, node: NodeId) -> impl Iterator<Item = &Listeners> {
+		assert!(
+			self.0
+				.get(&node)
+				.is_some_and(|entry| entry.target.clickable),
+			"the host reported a click on a node that was not clickable then"
+		);
+		self.path(Some(node))
+	}
+
+	/// The listeners an event of a pointer over `node` reaches, in the order it reaches them:
+	/// the node's own, then those of each target around it, from the nearest out. A pointer over
+	/// no target reaches none.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for a pointer. A host reports a pointer only on the
+	/// nodes it was told to, so that is a bug in the host.
+	pub(crate) fn pointer_path(&self, node: Option<NodeId>) -> impl Iterator<Item = &Listeners> {
+		let has_pointer_listeners = |node| {
+			self.0
+				.get(&node)
+				.is_some_and(|entry| entry.target.listeners.pointer_events() != PointerEvents::None)
+		};
+		assert!(
+			node.is_none_or(has_pointer_listeners),
+			"the host reported a pointer on a node that had no listener for one then"
+		);
+		self.path(node)
+	}
+
+	/// The listeners of every target that a pointer over `node` is not over: all but those of
+	/// the node and of the targets around it, in the order the targets were inserted.
+	pub(crate) fn outside(&self, node: Option<NodeId>) -> impl Iterator<Item = &Listeners> {
+		let mut over = Vec::new();
+		let mut next = node;
+		while let Some(id) = next {
+			over.push(id);
+			next = self.entry(id).parent;
+		}
+		self.0
+			.iter()
+			.filter(move |(id, _)| !over.contains(id))
+			.map(|(_, entry)| &entry.target.listeners)
+	}
+
+	fn path(&self, node: Option<NodeId>) -> impl Iterator<Item = &Listeners> {
+		let mut next = node;
+		iter::from_fn(move || {
+			let entry = self.entry(next?);
+			next = entry.parent;
+			Some(&entry.target.listeners)
+		})
+	}
+
+	fn entry(&self, node: NodeId) -> &Entry {
+		self.0
+			.get(&node)
+			.expect("a pointer is over a target, and a target is inside targets of its table")
+	}
+}

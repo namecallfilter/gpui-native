@@ -1,6 +1,7 @@
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use async_task::Runnable;
+use gpui_native_wire::PointerPhase;
 use thiserror::Error;
 
 use crate::ForegroundExecutor;
@@ -25,7 +26,12 @@ pub fn event_queue() -> (EventSender, EventQueue) {
 	let host_end = EventSender {
 		messages: sender.clone(),
 	};
-	(host_end, EventQueue { messages, sender })
+	let queue = EventQueue {
+		messages,
+		sender,
+		next: None,
+	};
+	(host_end, queue)
 }
 
 /// The host's end of an app thread's queue. The app runs until it is dropped.
@@ -36,7 +42,8 @@ pub struct EventSender {
 
 impl EventSender {
 	/// Puts `event` on the queue. The app thread handles the queue's events in the order they
-	/// were sent, each in a turn of its own.
+	/// were sent, each in a turn of its own. It skips a move of the pointer that is followed at
+	/// once by another.
 	///
 	/// # Errors
 	///
@@ -68,19 +75,42 @@ pub struct EventQueue {
 	// ends are: a `Receiver` drops the messages it holds when it is dropped.
 	messages: Receiver<Message>,
 	sender: Sender<Message>,
+	/// The message that was taken to see whether it is a move of the pointer.
+	next: Option<Message>,
 }
 
 impl EventQueue {
 	/// Waits for the next message.
-	pub(crate) fn recv(&self) -> Message {
-		self.messages
-			.recv()
-			.expect("the queue holds a sender of its own, so it is never disconnected")
+	pub(crate) fn recv(&mut self) -> Message {
+		let message = self.next.take().unwrap_or_else(|| {
+			self.messages
+				.recv()
+				.expect("the queue holds a sender of its own, so it is never disconnected")
+		});
+		self.latest_move(message)
 	}
 
 	/// The next message, if one is waiting.
-	pub(crate) fn try_recv(&self) -> Option<Message> {
-		self.messages.try_recv().ok()
+	pub(crate) fn try_recv(&mut self) -> Option<Message> {
+		let message = self.next.take().or_else(|| self.messages.try_recv().ok())?;
+		Some(self.latest_move(message))
+	}
+
+	/// `message`, unless it is a move of the pointer that other moves follow at once: then the
+	/// last of them. An app that is behind is told where the pointer is, and not each place it
+	/// has been. Nothing but a move is ever skipped.
+	fn latest_move(&mut self, mut message: Message) -> Message {
+		while is_pointer_move(&message) {
+			match self.messages.try_recv() {
+				Ok(next) if is_pointer_move(&next) => message = next,
+				Ok(next) => {
+					self.next = Some(next);
+					break;
+				}
+				Err(_) => break,
+			}
+		}
+		message
 	}
 
 	/// An executor whose tasks are run by the thread that takes this queue's messages.
@@ -88,4 +118,14 @@ impl EventQueue {
 		let sender = self.sender.clone();
 		ForegroundExecutor::new(move |runnable| send_task(&sender, Message::Task(runnable)))
 	}
+}
+
+fn is_pointer_move(message: &Message) -> bool {
+	matches!(
+		message,
+		Message::Host(HostEvent::Pointer {
+			phase: PointerPhase::Move,
+			..
+		})
+	)
 }

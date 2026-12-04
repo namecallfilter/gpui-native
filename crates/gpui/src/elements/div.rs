@@ -1,13 +1,12 @@
 // `Interactivity`, `InteractiveElement`, `StatefulInteractiveElement` and `Stateful` are adapted from
 // gpui 0.2.2, `src/elements/div.rs`. The rest is written for this engine.
 
-use std::fmt::{self, Debug, Formatter};
-
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
+use crate::listeners::{ElementListener, Listeners};
 use crate::{
-	AnyElement, App, ClickEvent, Element, ElementId, IntoElement, ParentElement, StyleRefinement,
-	Styled, Window,
+	AnyElement, App, ClickEvent, Element, ElementId, IntoElement, MouseButton, MouseDownEvent,
+	MouseMoveEvent, MouseUpEvent, ParentElement, StyleRefinement, Styled, Window,
 };
 
 /// Construct a new [`Div`] element.
@@ -36,26 +35,20 @@ pub struct Div {
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
 	pub(crate) active_style: Option<Box<StyleRefinement>>,
-	pub(crate) click_listeners: Vec<ClickListener>,
+	pub(crate) listeners: Listeners,
 }
 
-pub(crate) struct ClickListener(Box<ClickFn>);
-
-type ClickFn = dyn Fn(&ClickEvent, &mut Window, &mut App);
-
-impl ClickListener {
-	pub(crate) fn call(&self, event: &ClickEvent, window: &mut Window, cx: &mut App) {
-		(self.0)(event, window, cx);
-	}
-}
-
-impl Debug for ClickListener {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		f.debug_struct("ClickListener").finish_non_exhaustive()
-	}
-}
-
-/// A trait for elements that can be given an id.
+/// A trait for elements that want to use the standard GPUI event handlers that don't
+/// require any state.
+///
+/// The mouse is the first finger of a touch. It presses [`MouseButton::Left`] when it goes down,
+/// moves only while it is down, and releases the button when it lifts. A listener for another
+/// button never runs.
+///
+/// A mouse event over an element runs the listeners of the innermost element under the finger
+/// that has any for the mouse, then those of each element around it. Those of one element run
+/// from the last added to the first. A listener that calls [`App::stop_propagation`] is the last
+/// to run.
 pub trait InteractiveElement: Sized {
 	/// Retrieve the interactivity state associated with this element.
 	fn interactivity(&mut self) -> &mut Interactivity;
@@ -64,6 +57,88 @@ pub trait InteractiveElement: Sized {
 	fn id(mut self, id: impl Into<ElementId>) -> Stateful<Self> {
 		self.interactivity().element_id = Some(id.into());
 		Stateful { element: self }
+	}
+
+	/// Bind the given callback to the mouse down event for the given mouse button.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to the view state from
+	/// this callback.
+	#[must_use]
+	fn on_mouse_down(
+		mut self, button: MouseButton,
+		listener: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let listener = ElementListener::new(move |event: &MouseDownEvent, window, cx| {
+			if event.button == button {
+				listener(event, window, cx);
+			}
+		});
+		self.interactivity().listeners.mouse_down.push(listener);
+		self
+	}
+
+	/// Bind the given callback to the mouse up event for the given button, when the mouse is
+	/// over this element.
+	///
+	/// A finger whose touch Android gives to something else, such as a list that starts to
+	/// scroll, never comes up over an element: see [`on_mouse_up_out`](Self::on_mouse_up_out).
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_mouse_up(
+		mut self, button: MouseButton,
+		listener: impl Fn(&MouseUpEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let listener = ElementListener::new(move |event: &MouseUpEvent, window, cx| {
+			if event.button == button {
+				listener(event, window, cx);
+			}
+		});
+		self.interactivity().listeners.mouse_up.push(listener);
+		self
+	}
+
+	/// Bind the given callback to the mouse up event, for the given button, when the mouse is
+	/// outside of the bounds of this element.
+	///
+	/// This is also how an element learns that a touch was cancelled: when Android gives the
+	/// touch to something else, the finger comes up outside of every element, where it last
+	/// was.
+	///
+	/// The callbacks for a mouse up outside run before those for a mouse up over an element, in
+	/// the order their elements are painted: those of an element before those of the elements in
+	/// it and after it.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_mouse_up_out(
+		mut self, button: MouseButton,
+		listener: impl Fn(&MouseUpEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let listener = ElementListener::new(move |event: &MouseUpEvent, window, cx| {
+			if event.button == button {
+				listener(event, window, cx);
+			}
+		});
+		self.interactivity().listeners.mouse_up_out.push(listener);
+		self
+	}
+
+	/// Bind the given callback to the mouse move event, while the mouse is over this element.
+	///
+	/// A move that the app is too busy to be told of in time is skipped for the latest one.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_mouse_move(
+		mut self, listener: impl Fn(&MouseMoveEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let listener = ElementListener::new(listener);
+		self.interactivity().listeners.mouse_move.push(listener);
+		self
 	}
 }
 
@@ -93,8 +168,10 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	/// this callback.
 	#[must_use]
 	fn on_click(mut self, listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
-		let listener = ClickListener(Box::new(listener));
-		self.interactivity().click_listeners.push(listener);
+		self.interactivity()
+			.listeners
+			.click
+			.push(ElementListener::new(listener));
 		self
 	}
 }

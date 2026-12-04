@@ -3,7 +3,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use async_task::Runnable;
 use gpui_native_layout::LayoutTree;
-use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeId};
+use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeId, PointerPhase};
 
 use crate::executor::send_task;
 use crate::native::{Engine, Host, HostEvent};
@@ -112,6 +112,28 @@ impl TestApp {
 		});
 	}
 
+	/// Takes the pointer through `phase` at (`x`, `y`) over the view of `node` as the host has
+	/// it, which is as the last batch reported applied left it. `None` is a pointer over no node
+	/// that has a listener for that phase.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no listener for the mouse in that batch.
+	pub fn pointer(&mut self, node: Option<NodeId>, phase: PointerPhase, x: f32, y: f32) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a pointer is on the view of the host that is attached");
+		self.send(HostEvent::Pointer {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			phase,
+			x,
+			y,
+		});
+	}
+
 	/// Stops the host reporting batches applied. From here on the test reports them itself, with
 	/// [`send`](Self::send).
 	pub fn hold_acknowledgements(&mut self) {
@@ -178,7 +200,7 @@ impl TestApp {
 					attached.applied = reported.unwrap_or(attached.applied);
 				}
 			}
-			HostEvent::Click { .. } => {}
+			HostEvent::Click { .. } | HostEvent::Pointer { .. } => {}
 		}
 		self.engine.handle(event);
 	}

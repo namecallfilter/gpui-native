@@ -1,10 +1,10 @@
-use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId};
+use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
 /// Every event names the attachment it comes from, and one from an attachment that is no longer
 /// the current one is dropped.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub enum HostEvent {
 	/// A host with no views yet is ready to show the app. It replaces any host attached before,
@@ -24,5 +24,23 @@ pub enum HostEvent {
 		seq: BatchSeq,
 		node: NodeId,
 		source: ClickSource,
+	},
+	/// The pointer went through `phase` when `seq` was the last batch the host had applied, or 0
+	/// if it had applied none. The pointer is the first finger of a touch, and the app is told
+	/// of no other.
+	///
+	/// `node` is the innermost node under the pointer whose `PointerEvents` prop asks for that
+	/// phase, if there is one. Only a pointer that comes up or is cancelled is reported over no
+	/// such node. The app is not told of a move that another move follows before it has handled
+	/// the first.
+	Pointer {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: Option<NodeId>,
+		phase: PointerPhase,
+		/// In dp from the left of the host's view.
+		x: f32,
+		/// In dp from the top of the host's view.
+		y: f32,
 	},
 }

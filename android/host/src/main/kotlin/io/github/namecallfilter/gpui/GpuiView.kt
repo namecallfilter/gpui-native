@@ -30,6 +30,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The batch that came due while a touch was settling. */
 	private var held: ByteArray? = null
 
+	/** The id of the finger that is the app's pointer, while that finger is down. */
+	private var pointer = MotionEvent.INVALID_POINTER_ID
+
 	/** The [Wire.ClickSource] of a click that a view reports now. */
 	private var clickSource = Wire.ClickSource.TOUCH
 
@@ -78,8 +81,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 
+	// The app is told of the pointer whichever view the touch is on, so this view takes every touch
+	// that starts on it while it shows the app: a touch that no view takes is not seen to its end.
 	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-		val handled = super.dispatchTouchEvent(event)
+		if (root != null) reportPointer(event)
+		val handled = super.dispatchTouchEvent(event) || root != null
 		val action = event.actionMasked
 		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
 			// A view posts the click that a touch ends in, and a frame can run before what is
@@ -96,6 +102,65 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 		}
 		return handled
+	}
+
+	/** Tells the app what the first finger of a touch does in [event], if anything. */
+	private fun reportPointer(event: MotionEvent) {
+		val phase = when (event.actionMasked) {
+			MotionEvent.ACTION_DOWN -> {
+				pointer = event.getPointerId(0)
+				Wire.PointerPhase.DOWN
+			}
+			MotionEvent.ACTION_MOVE -> Wire.PointerPhase.MOVE
+			MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+				if (event.getPointerId(event.actionIndex) != pointer) return
+				Wire.PointerPhase.UP
+			}
+			MotionEvent.ACTION_CANCEL -> Wire.PointerPhase.CANCEL
+			else -> return
+		}
+		val index = event.findPointerIndex(pointer)
+		if (index < 0) return
+		val x = event.getX(index)
+		val y = event.getY(index)
+		val lifted = phase == Wire.PointerPhase.UP || phase == Wire.PointerPhase.CANCEL
+		if (lifted) pointer = MotionEvent.INVALID_POINTER_ID
+
+		// The elements that a pointer lifts outside of are told of it, so it is reported wherever
+		// it lifts.
+		val node = pointerTarget(x, y, phase == Wire.PointerPhase.MOVE)
+		if (node == NO_NODE && !lifted) return
+		val density = resources.displayMetrics.density
+		Bridge.nativePointer(applied, node, phase, x / density, y / density)
+	}
+
+	/**
+	 * The innermost node at ([x], [y]) in this view that the app is told of the pointer on, or
+	 * [NO_NODE]: one that takes every event of the pointer if it [moved], and any of them if not.
+	 */
+	private fun pointerTarget(x: Float, y: Float, moved: Boolean): Int {
+		val least = if (moved) Wire.PointerEvents.ALL else Wire.PointerEvents.EDGES
+		var node = NO_NODE
+		var left = x
+		var top = y
+		var view = childAt(this, left, top)
+		while (view is ContainerView) {
+			if (view.pointerEvents >= least) node = view.node
+			left -= view.left
+			top -= view.top
+			view = childAt(view, left, top)
+		}
+		return node
+	}
+
+	/** The topmost child of [parent] that is shown at ([x], [y]) in it. */
+	private fun childAt(parent: ViewGroup, x: Float, y: Float): View? {
+		for (index in parent.childCount - 1 downTo 0) {
+			val child = parent.getChildAt(index)
+			val shown = child.visibility == VISIBLE
+			if (shown && x >= child.left && x < child.right && y >= child.top && y < child.bottom) return child
+		}
+		return null
 	}
 
 	// A view clicks itself while it is given the key or the accessibility action that makes the
@@ -168,7 +233,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	private fun create(node: Int, kind: Int) {
 		val view = when (kind) {
-			Wire.NodeKind.CONTAINER -> ContainerView(context)
+			Wire.NodeKind.CONTAINER -> ContainerView(context, node)
 			Wire.NodeKind.TEXT -> TextNodeView(context)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
@@ -287,10 +352,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 		}
 
+		override fun pointerEvents(value: Int) {
+			(view as? ContainerView)?.pointerEvents = value
+		}
+
 		private fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)
 	}
 
 	companion object {
+		private const val NO_NODE = -1
+
 		/**
 		 * Loads the app's library, `lib<name>.so`. The app starts when the first view is attached to
 		 * a window. [GpuiActivity] calls this; an app that puts a [GpuiView] in its own activity

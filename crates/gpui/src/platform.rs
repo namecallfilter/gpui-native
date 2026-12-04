@@ -6,6 +6,9 @@
 	reason = "vendored from GPUI; kept close to upstream"
 )]
 
+mod keystroke;
+
+pub use keystroke::*;
 use serde::{Deserialize, Serialize};
 
 /// The style of the cursor (pointer)

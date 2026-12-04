@@ -10,8 +10,9 @@ use std::{env, fs};
 
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::click_source::ClickSource;
+use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
-use crate::value::{Display, FlexDirection, LengthTag};
+use crate::value::{Display, FlexDirection, LengthTag, PointerEvents};
 
 const PATH: &str = concat!(
 	env!("CARGO_MANIFEST_DIR"),
@@ -25,7 +26,9 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("LengthTag", LengthTag::VARIANTS),
 	("Display", Display::VARIANTS),
 	("FlexDirection", FlexDirection::VARIANTS),
+	("PointerEvents", PointerEvents::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
+	("PointerPhase", PointerPhase::VARIANTS),
 ];
 
 /// How a value of one wire type crosses into Kotlin.
@@ -48,7 +51,7 @@ impl Shape {
 	fn of(value_type: &str) -> Self {
 		match value_type {
 			"bool" => Self::Bool,
-			"Display" | "FlexDirection" => Self::Code,
+			"Display" | "FlexDirection" | "PointerEvents" => Self::Code,
 			"f32" => Self::Float,
 			"Length" | "DefiniteLength" => Self::Length,
 			"Rgba" => Self::Rgba,

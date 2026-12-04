@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 4
+	const val VERSION = 5
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -38,6 +38,7 @@ internal object Wire {
 		const val TEXT_SIZE = 13
 		const val CLICKABLE = 14
 		const val PRESSED_BACKGROUND = 15
+		const val POINTER_EVENTS = 16
 	}
 
 	object LengthTag {
@@ -59,10 +60,23 @@ internal object Wire {
 		const val COLUMN_REVERSE = 3
 	}
 
+	object PointerEvents {
+		const val NONE = 0
+		const val EDGES = 1
+		const val ALL = 2
+	}
+
 	object ClickSource {
 		const val TOUCH = 0
 		const val KEYBOARD = 1
 		const val ACCESSIBILITY = 2
+	}
+
+	object PointerPhase {
+		const val DOWN = 0
+		const val MOVE = 1
+		const val UP = 2
+		const val CANCEL = 3
 	}
 
 	/**
@@ -85,6 +99,7 @@ internal object Wire {
 		abstract fun textSize(value: Float)
 		abstract fun clickable(value: Boolean)
 		abstract fun pressedBackground(rgba: Int?)
+		abstract fun pointerEvents(value: Int)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -104,6 +119,7 @@ internal object Wire {
 				PropId.TEXT_SIZE -> textSize(buffer.getFloat())
 				PropId.CLICKABLE -> clickable(buffer.get().toInt() != 0)
 				PropId.PRESSED_BACKGROUND -> pressedBackground(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.POINTER_EVENTS -> pointerEvents(buffer.get().toInt())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -126,6 +142,7 @@ internal object Wire {
 				PropId.TEXT_SIZE -> textSize(16.0f)
 				PropId.CLICKABLE -> clickable(false)
 				PropId.PRESSED_BACKGROUND -> pressedBackground(null)
+				PropId.POINTER_EVENTS -> pointerEvents(0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -147,6 +164,7 @@ internal object Wire {
 			textSize(16.0f)
 			clickable(false)
 			pressedBackground(null)
+			pointerEvents(0)
 		}
 	}
 

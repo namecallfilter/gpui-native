@@ -3,8 +3,8 @@
 
 use gpui_native_wire::{
 	AttachmentId, Batch, BatchSeq, BatchWriter, ClickSource, DecodeError, DecodeErrorKind,
-	DefiniteLength, Display, Header, Length, NodeId, NodeKind, Prop, PropChange, PropId, Rgba,
-	WIRE_VERSION,
+	DefiniteLength, Display, Header, Length, NodeId, NodeKind, PointerPhase, Prop, PropChange,
+	PropId, Rgba, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -14,7 +14,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	4, 0, 0, 0,
+	5, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -72,7 +72,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 4, "these bytes are version 4");
+	assert_eq!(WIRE_VERSION, 5, "these bytes are version 5");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -159,6 +159,15 @@ fn a_click_source_is_one_of_three_codes() {
 	assert_eq!(ClickSource::from_code(1), Some(ClickSource::Keyboard));
 	assert_eq!(ClickSource::from_code(2), Some(ClickSource::Accessibility));
 	assert_eq!(ClickSource::from_code(3), None);
+}
+
+#[test]
+fn a_pointer_phase_is_one_of_four_codes() {
+	assert_eq!(PointerPhase::from_code(0), Some(PointerPhase::Down));
+	assert_eq!(PointerPhase::from_code(1), Some(PointerPhase::Move));
+	assert_eq!(PointerPhase::from_code(2), Some(PointerPhase::Up));
+	assert_eq!(PointerPhase::from_code(3), Some(PointerPhase::Cancel));
+	assert_eq!(PointerPhase::from_code(4), None);
 }
 
 #[test]
@@ -262,7 +271,7 @@ fn another_wire_version_is_rejected() {
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 7] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 8] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
@@ -271,6 +280,7 @@ fn unknown_codes_are_rejected_where_they_occur() {
 		// A padding is never automatic.
 		(&[3, 0, 0, 0, 0, 6, 0, 0], 19, unknown("DefiniteLength", 0)),
 		(&[3, 0, 0, 0, 0, 14, 0, 2], 19, unknown("bool", 2)),
+		(&[3, 0, 0, 0, 0, 16, 0, 3], 19, unknown("PointerEvents", 3)),
 	];
 	for (ops, offset, kind) in cases {
 		assert_eq!(parse_error(HEADER_BYTES, ops), DecodeError { offset, kind });

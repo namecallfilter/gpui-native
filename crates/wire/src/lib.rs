@@ -24,7 +24,8 @@
 //! no tag, and one default ([`PropId::default_value`]), which a new node has for every prop.
 //!
 //! What the host tells the engine does not cross as bytes and is not defined here, apart from the
-//! codes it carries, such as a [`ClickSource`], so that both sides are built from one table.
+//! codes it carries, such as a [`ClickSource`] or a [`PointerPhase`], so that both sides are built
+//! from one table.
 //!
 //! # Examples
 //!
@@ -59,6 +60,7 @@ mod click_source;
 mod decode_error;
 #[cfg(test)]
 mod kotlin;
+mod pointer_phase;
 mod prop;
 mod reader;
 mod value;
@@ -69,5 +71,6 @@ pub use batch::{
 pub use batch_writer::BatchWriter;
 pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
+pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
-pub use value::{DefiniteLength, Display, FlexDirection, Length, Rgba};
+pub use value::{DefiniteLength, Display, FlexDirection, Length, PointerEvents, Rgba};

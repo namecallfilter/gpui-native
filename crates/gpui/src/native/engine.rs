@@ -4,7 +4,7 @@ use async_task::Runnable;
 
 use crate::native::attachment::Attachment;
 use crate::native::{Host, HostEvent};
-use crate::{App, ForegroundExecutor};
+use crate::{App, ForegroundExecutor, point, px};
 
 /// An [`App`] and its [`Host`], driven one turn at a time.
 ///
@@ -75,6 +75,21 @@ impl Engine {
 					&& current.id() == attachment
 				{
 					self.app.click(node, source, current.shown(seq));
+				}
+			}
+			HostEvent::Pointer {
+				attachment,
+				seq,
+				node,
+				phase,
+				x,
+				y,
+			} => {
+				if let Some(current) = &self.attachment
+					&& current.id() == attachment
+				{
+					let position = point(px(x), px(y));
+					self.app.pointer(node, phase, position, current.shown(seq));
 				}
 			}
 		}

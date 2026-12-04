@@ -229,3 +229,15 @@ wire_enum! {
 		ColumnReverse = 3,
 	}
 }
+
+wire_enum! {
+	/// Which events of a pointer over a node's view the host reports as on that node. A variant
+	/// reports what those of a lower code report, which is how a host compares them.
+	pub enum PointerEvents {
+		None = 0,
+		/// The pointer going down and coming up.
+		Edges = 1,
+		/// The edges, and the pointer's moves while it is down.
+		All = 2,
+	}
+}
