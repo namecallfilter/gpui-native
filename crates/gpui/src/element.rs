@@ -131,6 +131,11 @@ pub(crate) enum NodeElement {
 		interactivity: Interactivity,
 		path: Option<SharedString>,
 	},
+	/// A view that the factory the app registered as `name` makes on the host.
+	NativeView {
+		interactivity: Interactivity,
+		name: SharedString,
+	},
 }
 
 /// How many rows a list has.
@@ -185,6 +190,7 @@ impl NodeElement {
 			Self::List { .. } => NodeKind::List,
 			Self::Img { .. } => NodeKind::Image,
 			Self::Svg { .. } => NodeKind::Svg,
+			Self::NativeView { .. } => NodeKind::NativeView,
 		}
 	}
 
@@ -193,7 +199,8 @@ impl NodeElement {
 			Self::Div { interactivity, .. }
 			| Self::List { interactivity, .. }
 			| Self::Img { interactivity, .. }
-			| Self::Svg { interactivity, .. } => interactivity.element_id.as_ref(),
+			| Self::Svg { interactivity, .. }
+			| Self::NativeView { interactivity, .. } => interactivity.element_id.as_ref(),
 			Self::Text(_) => None,
 		}
 	}

@@ -3,6 +3,7 @@
 mod flex;
 mod images;
 mod lists;
+mod native_views;
 mod support;
 mod svgs;
 
@@ -72,7 +73,9 @@ fn text_is_measured_in_the_room_its_padding_leaves() {
 		"15 characters take three lines of the 50 pixels beside the padding"
 	);
 	assert!(
-		widths.iter().all(|width| *width == Constraint::AtMost(50.)),
+		widths
+			.iter()
+			.all(|width| *width == Constraint::Exactly(50.)),
 		"the text is never measured at the width of its whole box: {widths:?}"
 	);
 
@@ -88,7 +91,7 @@ fn text_is_measured_in_the_room_its_padding_leaves() {
 		}
 	});
 	assert!(
-		widths.iter().all(|width| *width == Constraint::AtMost(0.)),
+		widths.iter().all(|width| *width == Constraint::Exactly(0.)),
 		"a box narrower than its padding leaves no room, not a negative one: {widths:?}"
 	);
 }

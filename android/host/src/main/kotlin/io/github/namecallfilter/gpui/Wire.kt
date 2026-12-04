@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 16
+	const val VERSION = 17
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -30,6 +30,7 @@ internal object Wire {
 		const val LIST = 4
 		const val IMAGE = 5
 		const val SVG = 6
+		const val NATIVE_VIEW = 8
 	}
 
 	object PropId {
@@ -90,6 +91,7 @@ internal object Wire {
 		const val INSET_BOTTOM = 60
 		const val INSET_LEFT = 61
 		const val FOCUSABLE = 70
+		const val NATIVE_VIEW_NAME = 500
 	}
 
 	object LengthTag {
@@ -295,6 +297,7 @@ internal object Wire {
 		abstract fun insetBottom(tag: Int, value: Float)
 		abstract fun insetLeft(tag: Int, value: Float)
 		abstract fun focusable(value: Boolean)
+		abstract fun nativeViewName(value: String)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -356,6 +359,7 @@ internal object Wire {
 				PropId.INSET_BOTTOM -> readLength(buffer) { tag, value -> insetBottom(tag, value) }
 				PropId.INSET_LEFT -> readLength(buffer) { tag, value -> insetLeft(tag, value) }
 				PropId.FOCUSABLE -> focusable(buffer.get().toInt() != 0)
+				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -420,6 +424,7 @@ internal object Wire {
 				PropId.INSET_BOTTOM -> insetBottom(0, 0f)
 				PropId.INSET_LEFT -> insetLeft(0, 0f)
 				PropId.FOCUSABLE -> focusable(false)
+				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -483,6 +488,7 @@ internal object Wire {
 			insetBottom(0, 0f)
 			insetLeft(0, 0f)
 			focusable(false)
+			nativeViewName("")
 		}
 	}
 

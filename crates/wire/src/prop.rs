@@ -175,6 +175,9 @@ props! {
 	InsetLeft = 61 => Length = Length::Auto,
 	/// Whether the node can take input focus, which a node of the kind cannot take otherwise.
 	Focusable = 70 => bool = false,
+	/// The name that the app's own code on the host registered the factory of a native view
+	/// node's view under. An empty one is no view.
+	NativeViewName = 500 => &'text str = "",
 }
 
 pub(crate) const END: u16 = 0;

@@ -9,6 +9,8 @@ pub struct Size<T> {
 /// already taken off.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Constraint {
+	/// The content is this long: the layout has decided the node's length along the axis.
+	Exactly(f32),
 	/// The content can be up to this long.
 	AtMost(f32),
 	/// The content is made as short as it can be, for text by breaking every line it can.

@@ -93,7 +93,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TextWrap(_)
 		| Prop::TextEllipsis(_)
 		| Prop::LineClamp(_)
-		| Prop::TextRuns(_) => return Effect::Content,
+		| Prop::TextRuns(_)
+		| Prop::NativeViewName(_) => return Effect::Content,
 		Prop::ImageSource(_) => return Effect::Image,
 		Prop::Background(_)
 		| Prop::TextColor(_)

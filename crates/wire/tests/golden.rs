@@ -15,7 +15,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	16, 0, 0, 0,
+	17, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -73,7 +73,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 16, "these bytes are version 16");
+	assert_eq!(WIRE_VERSION, 17, "these bytes are version 17");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -309,6 +309,25 @@ fn runs_cut_short_are_rejected() {
 		offset: 12 + ops.len(),
 		kind: DecodeErrorKind::Truncated,
 	});
+}
+
+#[test]
+fn a_native_view_is_kind_8_and_its_name_is_prop_500() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.create(NodeId(3), NodeKind::NativeView);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::NativeViewName("v"))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		1, 3, 0, 0, 0, 8,
+		3, 3, 0, 0, 0,
+		0xf4, 0x01, 1, 0, 0, 0, b'v',
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"Create { node: NodeId(3), kind: NativeView }",
+		"SetProps { node: NodeId(3), props: [Set(NativeViewName(\"v\"))] }",
+	]);
 }
 
 #[test]
