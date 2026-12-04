@@ -44,6 +44,14 @@ internal object Bridge {
 	external fun nativeAccessibilityAction(seq: Int, node: Int, action: Int, value: Float)
 
 	/**
+	 * Tells the app that the view of [node] is laid out [width] by [height] dp, [x] dp right and [y] dp
+	 * down of the top left of the node it is in, before that node scrolls it, when batch [seq] was the
+	 * last applied.
+	 */
+	@JvmStatic
+	external fun nativeLaidOut(seq: Int, node: Int, x: Float, y: Float, width: Float, height: Float)
+
+	/**
 	 * Tells the app that the pointer went through [phase], a [Wire.PointerPhase], at ([x], [y]) dp in
 	 * the host's view when batch [seq] was the last applied. [node] is the node the phase is
 	 * reported on, or -1 for none.
