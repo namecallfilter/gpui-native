@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -49,6 +50,18 @@ class CanvasTest {
 		}
 	}
 
+	@Test
+	fun aQuadIsDrawnAsANodesBoxIs() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val drawn = waitFor("the quad's canvas laid out") {
+				onActivity(scenario) { activity -> canvases(activity).getOrNull(3)?.takeIf { it.width > 0 }?.let(::Drawn) }
+			}
+			assertEquals("fill", GREEN, drawn.at(60f, 30f))
+			assertEquals("border", BLACK, drawn.at(2f, 30f))
+			assertEquals("past the round corner", Color.TRANSPARENT, drawn.at(1f, 1f))
+		}
+	}
+
 	/** Taps [button], and waits until the canvas in the box is [width] dp wide and drawn at that width. */
 	private fun resize(scenario: ActivityScenario<GpuiActivity>, button: String, width: Float) {
 		tap(texts(scenario) { texts -> texts.any { it.text == button } }.first { it.text == button })
@@ -81,6 +94,8 @@ class CanvasTest {
 		const val RED = 0xffff0000.toInt()
 		const val BLUE = 0xff0000ff.toInt()
 		const val GRAY = 0xffdddddd.toInt()
+		const val GREEN = 0xff00aa00.toInt()
+		const val BLACK = 0xff000000.toInt()
 		const val SQUARE = 20f
 
 		/**

@@ -1,6 +1,7 @@
 //! Canvases that draw paths: one of a fixed size, half red and half blue, one as wide as a box
 //! that the buttons below it narrow and widen, gray with a red square in its top right corner,
-//! and one that strokes, clips, turns and trims what it draws.
+//! one that strokes, clips, turns and trims what it draws, and one that paints a green quad with
+//! round corners and a black border.
 //!
 //! The first is drawn in the render that shows it. The second is drawn once the host has laid it
 //! out, and again at each width it is laid out at after that.
@@ -9,7 +10,7 @@ use gpui::native::{StrokeTrim, Transform, TransformedDrawing};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Bounds, ContentMask, Div, LineCap, Path, PathBuilder, PathStyle, Pixels,
-	Result, Stateful, StrokeOptions, Window, WindowHandle, WindowOptions, canvas, div,
+	Result, Stateful, StrokeOptions, Window, WindowHandle, WindowOptions, black, canvas, div, fill,
 	linear_color_stop, linear_gradient, point, px, rgb, size, white,
 };
 
@@ -60,6 +61,7 @@ impl Render for Drawing {
 				})),
 			)
 			.child(canvas(|_, _, _| (), showcase).w(px(160.)).h(px(100.)))
+			.child(canvas(|_, _, _| (), panel).w(px(120.)).h(px(60.)))
 	}
 }
 
@@ -141,6 +143,15 @@ fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	ring.arc_to(radius, px(0.), false, true, left);
 	ring.arc_to(radius, px(0.), false, true, right);
 	window.paint_path(built(ring), rgb(0x00_8800));
+}
+
+/// A green quad over `bounds`, with corners of 12 dp and a black border 4 dp wide.
+fn panel(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
+	let quad = fill(bounds, rgb(0x00_aa00))
+		.corner_radii(px(12.))
+		.border_widths(px(4.))
+		.border_color(black());
+	window.paint_quad(quad);
 }
 
 /// A path that fills `bounds`.
