@@ -75,6 +75,10 @@ impl Presentation {
 	/// Returns `None` if the host already shows all of it.
 	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
 		let Self { window, tree } = self;
+		for view in tree.views_of_spliced_lists() {
+			cx.notified.insert(view);
+			cx.render_state = RenderState::Invalidated;
+		}
 		if base == Base::LastBatch
 			&& cx.render_state == RenderState::UpToDate
 			&& !tree.has_scroll_requests()

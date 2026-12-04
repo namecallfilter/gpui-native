@@ -78,8 +78,16 @@ fn the_button_leaves_the_list_a_few_rows_and_gives_it_back_the_rest() {
 	]);
 
 	app.click(RESIZE);
-	assert_eq!(changes(&mut app), [
+	let given = (FEW..2 * FEW).map(|row| format!("Row {row}"));
+	let mut grown = vec![
 		format!("Show {FEW} rows"),
 		format!("0 rows out and {} in at {FEW}", MANY - FEW),
-	]);
+	];
+	grown.extend(given);
+	grown.push(format!("{FEW} rows from {FEW}"));
+	assert_eq!(
+		changes(&mut app),
+		grown,
+		"the list is given as many of its new rows as the host wanted rows"
+	);
 }

@@ -28,9 +28,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	/** The view of the node of each row that has one, by the index of the row. */
 	private var rows = SparseArray<View>()
 
-	/** The rows last asked for, apart from those that a splice has reached since. */
+	/** The rows last asked for, as each splice since left them. */
 	private var wantedStart = 0
 	private var wantedEnd = 0
+
+	/** Whether the list was last laid out with the bottom of its last row in sight, or with no rows. */
+	private var atEnd = true
 
 	/** The height of the blank that was last shown for a row without a node, or would be. */
 	private var blank = (BLANK_HEIGHT_DP * resources.displayMetrics.density).toInt()
@@ -80,14 +83,27 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	/**
+	 * Lays the rows out from the end that [alignment], a `Wire.ListAlignment`, names. A list that is
+	 * aligned to its bottom starts at its last row and, while it is there, stays there as rows come.
+	 */
+	fun align(alignment: Int) {
+		rowLayout.stackFromEnd = alignment == Wire.ListAlignment.BOTTOM
+	}
+
+	/**
 	 * Runs a `ListSplice` op: [removed] rows from [start] on go, with the nodes that showed them, and
-	 * [inserted] rows without a node take their place. Of the rows the list asked for, it still
-	 * wants those before [start], which is what the app makes of them too.
+	 * [inserted] rows without a node take their place.
+	 *
+	 * Of the rows the list asked for, it still wants those before [start]. If the splice starts among
+	 * them or right after them, it wants as many of the new rows as it wanted rows too, and the app
+	 * gives it their nodes in the batch of the splice. The app makes the same of what the list asked
+	 * for: `wanted_after` in the engine's `tree.rs`.
 	 */
 	fun splice(version: Int, start: Int, removed: Int, inserted: Int) {
 		this.version = version
 		count += inserted - removed
-		wantedEnd = min(wantedEnd, start)
+		val new = if (start in wantedStart..wantedEnd) min(inserted, wantedEnd - wantedStart) else 0
+		wantedEnd = min(wantedEnd, start) + new
 		wantedStart = min(wantedStart, wantedEnd)
 		val kept = SparseArray<View>(rows.size())
 		for (index in 0 until rows.size()) {
@@ -103,6 +119,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		rows = kept
 		slots.notifyItemRangeRemoved(start, removed)
 		slots.notifyItemRangeInserted(start, inserted)
+		// `LinearLayoutManager` keeps the rows in sight where they are, so a row that comes after
+		// the last comes below the list's bottom edge.
+		if (rowLayout.stackFromEnd && atEnd && count > 0) scrollToPosition(count - 1)
 	}
 
 	/**
@@ -153,10 +172,16 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		super.onLayout(changed, left, top, right, bottom)
-		askForRows()
+		rowsMoved()
 	}
 
-	override fun onScrolled(dx: Int, dy: Int) = askForRows()
+	override fun onScrolled(dx: Int, dy: Int) = rowsMoved()
+
+	private fun rowsMoved() {
+		val last = rowLayout.findViewByPosition(count - 1)
+		atEnd = if (last == null) count == 0 else last.bottom <= height
+		askForRows()
+	}
 
 	/**
 	 * Asks the app for the rows that the list shows and as many again on either side, if those are

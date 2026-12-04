@@ -22,6 +22,7 @@ pub(crate) struct NodeProps {
 	text: TextProps,
 	clickable: bool,
 	pointer_events: wire::PointerEvents,
+	list_alignment: wire::ListAlignment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -64,7 +65,14 @@ impl NodeProps {
 			text: self.text.clone(),
 			clickable: has_click_listeners || style.pressed_background.is_some(),
 			pointer_events,
+			list_alignment: self.list_alignment,
 		}
+	}
+
+	/// These props for a list that lays its rows out from the end `alignment`.
+	pub(crate) fn with_list_alignment(mut self, alignment: wire::ListAlignment) -> Self {
+		self.list_alignment = alignment;
+		self
 	}
 
 	pub(crate) fn clickable(&self) -> bool {
@@ -78,6 +86,7 @@ impl NodeProps {
 			text: TextProps::lower(text, style),
 			clickable: self.clickable,
 			pointer_events: self.pointer_events,
+			list_alignment: self.list_alignment,
 		}
 	}
 
@@ -98,12 +107,13 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 17] {
+	fn props(&self) -> [Prop<'_>; 18] {
 		let Self {
 			style,
 			text,
 			clickable,
 			pointer_events,
+			list_alignment,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -123,6 +133,7 @@ impl NodeProps {
 			Prop::PressedBackground(style.pressed_background),
 			Prop::PointerEvents(*pointer_events),
 			Prop::FlexShrink(style.flex_shrink),
+			Prop::ListAlignment(*list_alignment),
 		]
 	}
 }
@@ -135,6 +146,7 @@ impl Default for NodeProps {
 			text: TextProps::lower(SharedString::default(), &TextStyle::default()),
 			clickable: false,
 			pointer_events: wire::PointerEvents::None,
+			list_alignment: wire::ListAlignment::Top,
 		}
 	}
 }

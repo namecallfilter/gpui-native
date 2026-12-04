@@ -231,6 +231,19 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// Which end of a list its rows are laid out from.
+	pub enum ListAlignment {
+		/// The rows are laid out from the top of the list down, and the list starts at its first
+		/// row.
+		Top = 0,
+		/// The rows are laid out from the bottom of the list up, and the list starts at its last
+		/// row. A list that is scrolled to its bottom stays there when rows come after the last
+		/// one.
+		Bottom = 1,
+	}
+}
+
+wire_enum! {
 	/// Which events of a pointer over a node's view the host reports as on that node. A variant
 	/// reports what those of a lower code report, which is how a host compares them.
 	pub enum PointerEvents {

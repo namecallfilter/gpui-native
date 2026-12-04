@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use crate::element::seal::Sealed;
-use crate::element::{ElementKind, NodeElement, RenderRows};
+use crate::element::{ElementKind, NodeElement, RenderRows, RowCount};
 use crate::{
 	AnyElement, App, Element, ElementId, InteractiveElement, Interactivity, IntoElement,
 	StyleRefinement, Styled, Window,
@@ -76,7 +76,7 @@ impl Element for UniformList {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::List {
 			interactivity: self.interactivity,
-			count: self.item_count,
+			rows: RowCount::Fixed(self.item_count),
 			render: self.render_items,
 		}))
 	}
