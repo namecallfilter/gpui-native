@@ -138,7 +138,9 @@ features and font fallbacks.
   safe area moves, before the app renders again. An edge padded by a fraction is padded by the safe area
   alone where that covers it. `GpuiActivity` is not made again for a rotation, a resize, dark mode, a new
   density or a new font scale. For a new density or font scale its view attaches again, as a new activity's
-  view does, so the host makes every view of the app again.
+  view does, so the host makes every view of the app again. A subclass of `GpuiActivity` gets neither the
+  padding for the keyboard nor this unless its own manifest entry repeats the `windowSoftInputMode` and
+  `configChanges` of the host's.
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
   compares each render with the views the host has. A child with an id is matched with the sibling that had
   it, a child that is a view with the sibling that showed that view, and the children that are neither are

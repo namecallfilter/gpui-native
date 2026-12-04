@@ -2,12 +2,12 @@ package io.github.namecallfilter.gpui.examples
 
 import android.app.Activity
 import android.app.UiAutomation
+import android.content.res.Configuration
 import android.os.ParcelFileDescriptor
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +16,7 @@ import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertSame
+import org.junit.Before
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,10 +25,23 @@ import org.junit.runner.RunWith
 class EnvironmentTest {
 	private val automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
+	/** The device's night mode, font scale and density before the test, which it puts back after. */
+	private lateinit var nightMode: String
+	private lateinit var fontScale: String
+	private var density: String? = null
+
+	@Before
+	fun noteTheDevice() {
+		nightMode = shell("cmd uimode night").substringAfter("Night mode: ").trim()
+		fontScale = shell("settings get system font_scale").trim()
+		density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()
+	}
+
 	@After
 	fun restoreTheDevice() {
-		shell("cmd uimode night no")
-		shell("settings put system font_scale 1.0")
+		shell("cmd uimode night $nightMode")
+		shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
+		shell(density?.let { "wm density $it" } ?: "wm density reset")
 		automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
 		automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
 	}
@@ -37,13 +51,14 @@ class EnvironmentTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
-				val density = view.resources.displayMetrics.density
-				status.shows("Viewport", view.width / density, view.height / density) &&
-					status.shows("Scale", density) &&
-					status.shows("Font scale", 1f) &&
+				val configuration = activity.resources.configuration
+				val dark = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+				status.shows("Viewport", view.width / view.density, view.height / view.density) &&
+					status.shows("Scale", view.density) &&
+					status.shows("Font scale", configuration.fontScale) &&
 					status.shows("Safe area", 0f, 0f, 0f, 0f) &&
 					status.shows("Keyboard", 0f) &&
-					status.line("Appearance") == "Light, changed 0 times"
+					status.line("Appearance")?.startsWith(if (dark) "Dark," else "Light,") == true
 			}
 		}
 	}
@@ -53,7 +68,7 @@ class EnvironmentTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			awaitStatus(scenario) { activity, _ -> gpuiView(activity).height > 0 }
 			val clear = onActivity(scenario) { gpuiView(it).height }
-			scenario.onActivity { showKeyboard(it) }
+			showKeyboard(scenario)
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
 				keyboardShown(view) && view.height < clear &&
@@ -65,14 +80,21 @@ class EnvironmentTest {
 
 	@Test
 	fun darkModeTurnsTheScreenDarkInTheSameActivity() {
+		shell("cmd uimode night no")
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Light, changed 0 times" }
+			// The app outlives the activities of earlier tests, and has counted their changes.
+			var changes = 0
+			awaitStatus(scenario) { _, status ->
+				val appearance = status.line("Appearance")
+				changes = appearance?.let { APPEARANCE.matchEntire(it) }?.groupValues?.get(1)?.toInt() ?: return@awaitStatus false
+				appearance.startsWith("Light,")
+			}
 			val (activity, view) = onActivity(scenario) { it to gpuiView(it) }
 
 			shell("cmd uimode night yes")
-			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Dark, changed 1 times" }
+			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Dark, changed ${changes + 1} times" }
 			shell("cmd uimode night no")
-			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Light, changed 2 times" }
+			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Light, changed ${changes + 2} times" }
 
 			scenario.onActivity {
 				assertSame("the activity is not made again", activity, it)
@@ -107,6 +129,24 @@ class EnvironmentTest {
 			val after = textHeight(texts(scenario) { texts -> texts.any { it.text == "Font scale: 1.30" } })
 
 			assertTrue("the text is taller at the larger scale: $before, then $after", after > before * 1.2f)
+			scenario.onActivity { assertSame("the activity is not made again", activity, it) }
+		}
+	}
+
+	@Test
+	fun aNewDensityIsTheScaleInTheSameActivity() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (activity, dpi) = onActivity(scenario) { it to it.resources.displayMetrics.densityDpi }
+			val larger = dpi * 5 / 4
+
+			shell("wm density $larger")
+			awaitStatus(scenario) { current, status ->
+				val view = gpuiView(current)
+				current.resources.displayMetrics.densityDpi == larger &&
+					status.shows("Scale", view.density) &&
+					status.shows("Viewport", view.width / view.density, view.height / view.density)
+			}
+
 			scenario.onActivity { assertSame("the activity is not made again", activity, it) }
 		}
 	}
@@ -182,7 +222,7 @@ class EnvironmentTest {
 		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
 			awaitStatus(scenario) { _, status -> status.shows("Keyboard", 0f) }
 
-			scenario.onActivity { showKeyboard(it) }
+			showKeyboard(scenario)
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
 				val keyboard = view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
@@ -226,10 +266,9 @@ class EnvironmentTest {
 		else -> null
 	}
 
-	private fun showKeyboard(activity: Activity) {
-		val input = find(activity.findViewById(android.R.id.content)) { it is EditText }!!
-		input.requestFocus()
-		activity.getSystemService(InputMethodManager::class.java).showSoftInput(input, 0)
+	/** Taps the text input, which brings the keyboard up. */
+	private fun <A : Activity> showKeyboard(scenario: ActivityScenario<A>) {
+		tap(texts(scenario) { texts -> texts.any { it.text == HINT } }.first { it.text == HINT })
 	}
 
 	private fun hideKeyboard(activity: Activity) {
@@ -243,11 +282,12 @@ class EnvironmentTest {
 
 	private val View.density: Float get() = resources.displayMetrics.density
 
-	private fun shell(command: String) {
-		ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
-	}
+	private fun shell(command: String): String =
+		ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
 
 	private companion object {
 		val NUMBER = Regex("-?\\d+(\\.\\d+)?")
+		const val HINT = "Type here"
+		val APPEARANCE = Regex("\\w+, changed (\\d+) times")
 	}
 }

@@ -61,6 +61,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (attachment != null && !applying) reportFocus(always = false)
 	}
 
+	// What covers this view is measured against where the view is, which a layout of any view in the window can
+	// move. A node that it pads differently is laid out again before the frame is drawn.
+	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener {
+		val root = root
+		if (attachment != null && reportEnvironment() && root != null) {
+			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
+			place(nodes[root]!!)
+		}
+	}
+
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
 
@@ -84,6 +94,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		super.onAttachedToWindow()
 		attach()
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
+		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
 	}
 
 	/** Takes the app from the view that has it. */
@@ -102,6 +113,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	override fun onDetachedFromWindow() {
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
+		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
 		detach()
 		super.onDetachedFromWindow()
 	}
@@ -125,7 +137,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 
-	// The insets are told at the next layout, which places this view among them.
+	// The insets are told after the next layout, which places this view among them.
 	override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
 		requestLayout()
 		return super.onApplyWindowInsets(insets)
@@ -133,11 +145,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * Tells the app of this view and its screen if they changed since it was last told, and returns whether that
-	 * pads a node differently.
+	 * pads a node differently. A new density or font scale is left to [onConfigurationChanged], which attaches again.
 	 */
 	private fun reportEnvironment(): Boolean {
 		val environment = environment()
-		if (environment == this.environment) return false
+		val reported = this.environment
+		if (environment == reported) return false
+		if (reported != null && (environment.density != reported.density || environment.fontScale != reported.fontScale)) return false
 		this.environment = environment
 		return with(environment) {
 			Bridge.nativeEnvironment(width, height, density, fontScale, top, right, bottom, left, keyboard, dark)
@@ -163,7 +177,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 			else -> {
 				// Before Android 11 the keyboard is in the system window's bottom inset, and only there: the stable
-				// inset has the bars without it.
+				// inset has the bars without it. Where the keyboard is up, the bottom inset reaches its top.
 				@Suppress("DEPRECATION")
 				val bottom = minOf(insets.systemWindowInsetBottom, insets.stableInsetBottom)
 				val cutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) insets.displayCutout else null
@@ -175,7 +189,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					maxOf(bottom, cutout?.safeInsetBottom ?: 0),
 				)
 				@Suppress("DEPRECATION")
-				keyboard = insets.systemWindowInsetBottom - bottom
+				keyboard = if (insets.systemWindowInsetBottom > bottom) insets.systemWindowInsetBottom else 0
 			}
 		}
 		val at = IntArray(2)
@@ -593,10 +607,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	override fun shouldDelayChildPressedState(): Boolean = false
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-		// What covers this view is only known once the view is placed, and a node it pads is laid out again at once.
-		if (attachment != null && reportEnvironment() && root != null) {
-			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
-		}
 		root?.let { place(nodes[it]!!) }
 	}
 
@@ -1037,7 +1047,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 }
 
-/** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */
 /** What the app is told of a host's view and its screen, in pixels. */
 private data class Environment(
 	val width: Float,
@@ -1052,4 +1061,5 @@ private data class Environment(
 	val dark: Boolean,
 )
 
+/** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */
 internal fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)

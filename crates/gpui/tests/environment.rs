@@ -3,13 +3,19 @@
 mod batches;
 mod support;
 
-use std::mem;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::Duration;
+use std::{mem, thread};
 
 use batches::batches;
-use gpui::native::{Environment, NodeId, SafeAreaElement, TestApp, WindowExt};
+use gpui::native::{
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
+	SafeAreaElement, TestApp, WindowExt,
+};
 use gpui::prelude::*;
 use gpui::{
-	AnyView, Edges, Entity, Subscription, Window, WindowAppearance, WindowOptions, div, px, size,
+	AnyView, Application, Edges, Entity, MouseButton, Subscription, Window, WindowAppearance,
+	WindowOptions, div, px, size,
 };
 
 const TEXT: NodeId = NodeId(1);
@@ -125,6 +131,35 @@ fn a_window_opened_after_the_host_told_of_its_environment_starts_in_it() {
 }
 
 #[test]
+fn a_host_tells_of_its_environment_as_it_attaches_and_a_host_that_is_gone_tells_nothing() {
+	let mut app = TestApp::new();
+	let (screen, _) = open(&mut app);
+	app.take_batches();
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: phone(),
+	});
+	let shown = batches(&mut app).concat();
+	let text = format!("Set(Text({ON_THE_PHONE:?}))");
+	assert!(
+		shown.iter().any(|op| op.contains(&text)),
+		"the new host is shown its environment: {shown:#?}"
+	);
+	assert_eq!(appearances(&mut app, &screen), [WindowAppearance::Dark]);
+
+	app.send(HostEvent::Environment {
+		attachment: AttachmentId(1),
+		environment: Environment::default(),
+	});
+	assert_eq!(batches(&mut app), Vec::<Vec<String>>::new());
+	assert_eq!(appearances(&mut app, &screen), []);
+}
+
+#[test]
 fn a_new_environment_renders_every_view_again_and_the_same_one_renders_nothing() {
 	let mut app = TestApp::new();
 	let (screen, inner) = open(&mut app);
@@ -182,4 +217,106 @@ fn an_element_padded_by_the_safe_area_tells_the_host_so() {
 	assert_eq!(batches(&mut app).concat(), [
 		"SetProps { node: NodeId(1), props: [Reset(SafeAreaPadding)] }"
 	]);
+}
+
+struct ChannelHost(Sender<Vec<u8>>);
+
+impl Host for ChannelHost {
+	fn submit(&mut self, batch: Vec<u8>) {
+		self.0.send(batch).expect("the test outlives the app");
+	}
+}
+
+/// A pad that logs how wide the host's view is at each render. A mouse down on it waits at the
+/// gate, so the test decides what is on the app's queue when the app comes back to it.
+struct Gated {
+	log: Sender<String>,
+	gate: Receiver<()>,
+}
+
+impl Render for Gated {
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		self.log
+			.send(format!("rendered at {}", window.viewport_size().width))
+			.expect("the test outlives the app");
+		div().on_mouse_down(
+			MouseButton::Left,
+			cx.listener(|gated, _, _, _| {
+				gated
+					.log
+					.send("down".to_owned())
+					.expect("the test outlives the app");
+				gated.gate.recv().expect("the test opens the gate");
+			}),
+		)
+	}
+}
+
+#[test]
+fn an_app_that_is_behind_is_told_of_the_last_environment_that_it_missed() {
+	const ATTACHMENT: AttachmentId = AttachmentId(1);
+	const WAIT: Duration = Duration::from_secs(60);
+
+	let (batch_sender, batches) = mpsc::channel();
+	let (log_sender, log) = mpsc::channel();
+	let (gate_sender, gate) = mpsc::channel();
+	let (event_sender, queue) = native::event_queue();
+	let app_thread = thread::spawn(move || {
+		native::connect(ChannelHost(batch_sender), queue);
+		Application::new().run(|cx| {
+			cx.open_window(WindowOptions::default(), |_, cx| {
+				cx.new(|_| Gated {
+					log: log_sender,
+					gate,
+				})
+			})
+			.expect("the app has no window yet");
+		});
+	});
+	let send = |event| {
+		event_sender
+			.send(event)
+			.expect("the app runs until the events end");
+	};
+	let width = |width| HostEvent::Environment {
+		attachment: ATTACHMENT,
+		environment: Environment {
+			viewport_size: size(px(width), px(10.)),
+			..Environment::default()
+		},
+	};
+	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");
+
+	send(HostEvent::Attached {
+		attachment: ATTACHMENT,
+		environment: Environment::default(),
+	});
+	assert_eq!(logged(), "rendered at 0px");
+	batches
+		.recv_timeout(WAIT)
+		.expect("the app shows its window to the host");
+	send(HostEvent::Applied {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+	});
+	send(HostEvent::Pointer {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+		node: Some(NodeId(0)),
+		phase: PointerPhase::Down,
+		x: 0.,
+		y: 0.,
+	});
+	assert_eq!(logged(), "down");
+	send(width(1.));
+	send(width(2.));
+	gate_sender.send(()).expect("the app waits at the gate");
+	assert_eq!(logged(), "rendered at 2px");
+
+	drop(event_sender);
+	app_thread.join().expect("the app does not panic");
+	assert!(
+		log.try_recv().is_err(),
+		"the app renders once for the environments it missed"
+	);
 }
