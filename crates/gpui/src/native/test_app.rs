@@ -98,7 +98,7 @@ impl TestApp {
 	///
 	/// # Panics
 	///
-	/// Panics if no host is attached, or the node has no click listener in that batch.
+	/// Panics if no host is attached, or the node is not clickable in that batch.
 	pub fn click(&mut self, node: NodeId) {
 		let attached = self
 			.attached

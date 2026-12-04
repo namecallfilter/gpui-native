@@ -16,7 +16,7 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Styling:** `Styled` and every helper method on it, apart from the grid and debug ones.
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
   `SharedString`, `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
-  `Stateful`, and `StatefulInteractiveElement::on_click`.
+  `Stateful`, and `StatefulInteractiveElement::on_click` and `active`.
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
   macros.
 - **Entities:** `Entity`, `WeakEntity`, `AnyEntity`, `AnyWeakEntity`, `EntityId`, `AppContext::new`,
@@ -44,6 +44,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `background` | A solid color. A gradient or a pattern is shown as no fill. |
 | `text.color`, `text.font_size` | |
 
+Of the style given to `active`, only `background` is shown.
+
 Everything else in `Style` and `TextStyle` is ignored for now, including margins, gaps, alignment, borders,
 corner radii, shadows, opacity, overflow, position, min and max sizes, font family and font weight.
 
@@ -67,6 +69,12 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   what made the click. A click runs the listeners of the views the host had when it was made, which are those
   of the render before while the host has not applied the latest batch. A render that changes no view is not
   sent to the host, and its listeners take over at once.
+- **Active styles:** an element is active while Android has its view pressed, and the host shows the
+  active style by itself, without a render. The press ends when the finger leaves the element, and starts
+  a little later when the app's view is inside something that scrolls. A finger on an element inside this
+  one that is clickable, or has an active style of its own, presses that element only, where GPUI makes both
+  active. An element with an active style is clickable to Android even if it has no click listener: a
+  click on it runs the listeners of the elements around it.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
@@ -94,7 +102,8 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
-- Input: every method of `InteractiveElement` but `id` and of `StatefulInteractiveElement` but `on_click`,
+- Input: every method of `InteractiveElement` but `id` and of `StatefulInteractiveElement` but `on_click` and
+  `active`,
   the methods of `Interactivity`, the other `on_*` listeners, actions, key bindings and focus.
 - Views as elements: `Entity<V>` is not `IntoElement`, and `AnyView` is not public. Only the root view
   renders.

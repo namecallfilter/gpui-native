@@ -335,7 +335,7 @@ impl App {
 	///
 	/// # Panics
 	///
-	/// Panics if `node` has no click listener there, which is a bug in the host: it reports
+	/// Panics if `node` is not clickable there, which is a bug in the host: it reports
 	/// clicks only on the nodes it was told are clickable.
 	pub(crate) fn click(&mut self, node: NodeId, shown: Option<&ClickTargets>) {
 		let event = ClickEvent::default();

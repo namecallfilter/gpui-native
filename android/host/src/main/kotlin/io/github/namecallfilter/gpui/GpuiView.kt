@@ -182,6 +182,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		)
 	}
 
+	// Nothing here scrolls, so a view is pressed as soon as a finger is on it.
+	override fun shouldDelayChildPressedState(): Boolean = false
+
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		for (node in nodes.indices) {
 			val view = nodes[node] ?: continue
@@ -223,8 +226,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun paddingLeft(tag: Int, value: Float) = Unit
 
-		override fun background(rgba: Int) {
-			if (rgba and 0xFF == 0) view.background = null else view.setBackgroundColor(argb(rgba))
+		override fun background(rgba: Int) = fill { it.color = argb(rgba) }
+
+		override fun pressedBackground(rgba: Int?) = fill { it.pressedColor = rgba?.let { argb(it) } }
+
+		/** Changes the fill of the node's view, which has none while there is nothing to draw. */
+		private inline fun fill(change: (Fill) -> Unit) {
+			val fill = view.background as Fill? ?: Fill()
+			change(fill)
+			view.background = fill.takeUnless { it.isClear }
 		}
 
 		override fun text(value: String) {

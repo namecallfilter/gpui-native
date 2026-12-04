@@ -48,7 +48,12 @@ impl Render for Counter {
 }
 
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
-	div().id(id).p_4().bg(rgb(0x58_65f2)).child(label)
+	div()
+		.id(id)
+		.p_4()
+		.bg(rgb(0x58_65f2))
+		.active(|style| style.bg(rgb(0x47_52c4)))
+		.child(label)
 }
 
 /// Opens the app's window, with the count at zero.

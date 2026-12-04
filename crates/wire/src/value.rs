@@ -70,6 +70,23 @@ impl Value<'_> for bool {
 	}
 }
 
+impl<'text, V: Value<'text>> Value<'text> for Option<V> {
+	fn write(&self, out: &mut Vec<u8>) {
+		out.push(u8::from(self.is_some()));
+		if let Some(value) = self {
+			value.write(out);
+		}
+	}
+
+	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+		if bool::read(reader)? {
+			V::read(reader).map(Some)
+		} else {
+			Ok(None)
+		}
+	}
+}
+
 impl Value<'_> for f32 {
 	fn write(&self, out: &mut Vec<u8>) {
 		out.extend_from_slice(&self.to_le_bytes());

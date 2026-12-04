@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 2
+	const val VERSION = 3
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -37,6 +37,7 @@ internal object Wire {
 		const val TEXT_COLOR = 12
 		const val TEXT_SIZE = 13
 		const val CLICKABLE = 14
+		const val PRESSED_BACKGROUND = 15
 	}
 
 	object LengthTag {
@@ -60,7 +61,7 @@ internal object Wire {
 
 	/**
 	 * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 for an
-	 * automatic one. A color is its `0xRRGGBBAA` bits.
+	 * automatic one. A color is its `0xRRGGBBAA` bits, or null where a prop can have none.
 	 */
 	abstract class PropReader {
 		abstract fun display(value: Int)
@@ -77,6 +78,7 @@ internal object Wire {
 		abstract fun textColor(rgba: Int)
 		abstract fun textSize(value: Float)
 		abstract fun clickable(value: Boolean)
+		abstract fun pressedBackground(rgba: Int?)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -95,6 +97,7 @@ internal object Wire {
 				PropId.TEXT_COLOR -> textColor(buffer.getInt())
 				PropId.TEXT_SIZE -> textSize(buffer.getFloat())
 				PropId.CLICKABLE -> clickable(buffer.get().toInt() != 0)
+				PropId.PRESSED_BACKGROUND -> pressedBackground(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -116,6 +119,7 @@ internal object Wire {
 				PropId.TEXT_COLOR -> textColor(255)
 				PropId.TEXT_SIZE -> textSize(16.0f)
 				PropId.CLICKABLE -> clickable(false)
+				PropId.PRESSED_BACKGROUND -> pressedBackground(null)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -136,6 +140,7 @@ internal object Wire {
 			textColor(255)
 			textSize(16.0f)
 			clickable(false)
+			pressedBackground(null)
 		}
 	}
 

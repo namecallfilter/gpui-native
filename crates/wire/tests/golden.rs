@@ -13,7 +13,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	2, 0, 0, 0,
+	3, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -71,7 +71,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 2, "these bytes are version 2");
+	assert_eq!(WIRE_VERSION, 3, "these bytes are version 3");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -126,6 +126,29 @@ fn a_bool_is_one_byte() {
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Set(Clickable(true))] }"
+	]);
+}
+
+#[test]
+fn an_option_is_a_bool_and_then_its_value_if_it_has_one() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::PressedBackground(Some(
+		Rgba(0x1122_33ff),
+	)))]);
+	writer.set_props(NodeId(4), [PropChange::Set(Prop::PressedBackground(None))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		15, 0, 1, 0xff, 0x33, 0x22, 0x11,
+		0, 0,
+		3, 4, 0, 0, 0,
+		15, 0, 0,
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(PressedBackground(Some(Rgba(0x112233ff))))] }",
+		"SetProps { node: NodeId(4), props: [Set(PressedBackground(None))] }",
 	]);
 }
 

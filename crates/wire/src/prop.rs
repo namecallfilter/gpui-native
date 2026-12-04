@@ -96,6 +96,8 @@ props! {
 	TextSize = 13 => f32 = 16.,
 	/// Whether the host reports clicks on the node.
 	Clickable = 14 => bool = false,
+	/// What replaces `Background` while the node's view is pressed, if anything does.
+	PressedBackground = 15 => Option<Rgba> = None,
 }
 
 pub(crate) const END: u16 = 0;

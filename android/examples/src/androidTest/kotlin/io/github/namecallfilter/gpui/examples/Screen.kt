@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
@@ -77,8 +79,21 @@ internal fun motion(text: Text, action: Int, downTime: Long): MotionEvent {
  * does. The click is made before this returns.
  */
 internal fun click(activity: GpuiActivity, label: String) {
+	element(activity, label).performClick()
+}
+
+/** The color that the element labelled [label] draws at its top left corner, as `0xAARRGGBB`. */
+internal fun color(activity: GpuiActivity, label: String): Int {
+	val element = element(activity, label)
+	val bitmap = Bitmap.createBitmap(element.width, element.height, Bitmap.Config.ARGB_8888)
+	element.draw(Canvas(bitmap))
+	return bitmap.getPixel(0, 0)
+}
+
+/** The view of the element whose only child is the text [label]. */
+private fun element(activity: GpuiActivity, label: String): View {
 	val text = checkNotNull(find(activity.findViewById(android.R.id.content), label)) { "nothing shows $label" }
-	(text.parent as View).performClick()
+	return text.parent as View
 }
 
 private fun find(view: View, text: String): View? {

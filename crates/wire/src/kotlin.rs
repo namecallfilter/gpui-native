@@ -37,6 +37,8 @@ enum Shape {
 	Length,
 	/// The color's `0xRRGGBBAA` bits, passed as an `Int`.
 	Rgba,
+	/// An [`Rgba`](Self::Rgba), or `null`.
+	OptionalRgba,
 	Text,
 }
 
@@ -48,6 +50,7 @@ impl Shape {
 			"f32" => Self::Float,
 			"Length" | "DefiniteLength" => Self::Length,
 			"Rgba" => Self::Rgba,
+			"Option<Rgba>" => Self::OptionalRgba,
 			"&'text str" => Self::Text,
 			other => panic!("teach `Shape` how Kotlin takes a `{other}`"),
 		}
@@ -60,6 +63,7 @@ impl Shape {
 			Self::Float => "value: Float",
 			Self::Length => "tag: Int, value: Float",
 			Self::Rgba => "rgba: Int",
+			Self::OptionalRgba => "rgba: Int?",
 			Self::Text => "value: String",
 		}
 	}
@@ -72,6 +76,9 @@ impl Shape {
 			Self::Float => format!("{method}(buffer.getFloat())"),
 			Self::Length => format!("readLength(buffer) {{ tag, value -> {method}(tag, value) }}"),
 			Self::Rgba => format!("{method}(buffer.getInt())"),
+			Self::OptionalRgba => {
+				format!("{method}(if (buffer.get().toInt() != 0) buffer.getInt() else null)")
+			}
 			Self::Text => format!("{method}(readString(buffer))"),
 		}
 	}
@@ -95,6 +102,11 @@ impl Shape {
 				let bits = u32::from_le_bytes(bytes.try_into().expect("a color is four bytes"));
 				bits.cast_signed().to_string()
 			}
+			Self::OptionalRgba => match bytes {
+				[0] => "null".to_owned(),
+				[_, color @ ..] => Self::Rgba.arguments(color),
+				[] => panic!("an option starts with whether it has a value"),
+			},
 			Self::Text => {
 				let text = str::from_utf8(&bytes[4..]).expect("the encoder writes UTF-8");
 				assert!(
@@ -169,7 +181,7 @@ fn prop_reader() -> String {
 		"\n\t/**\n\
 		 \t * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 \
 		 for an\n\
-		 \t * automatic one. A color is its `0xRRGGBBAA` bits.\n\
+		 \t * automatic one. A color is its `0xRRGGBBAA` bits, or null where a prop can have none.\n\
 		 \t */\n\
 		 \tabstract class PropReader {{\n\
 		 {methods}\n\
