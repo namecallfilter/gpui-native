@@ -6,9 +6,9 @@ use std::rc::Weak;
 use anyhow::Context as _;
 
 use super::{Context, WeakEntity};
-use crate::deferred::defer;
+use crate::deferred::{Deferred, defer};
 use crate::{
-	App, AppContext, BackgroundExecutor, BorrowAppContext, Deferred, Entity, EventEmitter,
+	App, AppContext, BackgroundExecutor, BorrowAppContext, Entity, EventEmitter,
 	ForegroundExecutor, Global, Result, Subscription, Task,
 };
 

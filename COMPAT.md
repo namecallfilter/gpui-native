@@ -52,8 +52,9 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   an error once the app is gone. It cannot leave the app thread. Its methods that reach the app panic when
   they are called from inside a callback that was given the app, apart from a read made inside a read:
   `read_entity`, `has_global`, `read_global` and `try_read_global` are the reads. So does dropping what
-  `on_drop` returned. That is a `Deferred`, which this crate exports and GPUI takes from `gpui_util`. What
-  `refresh` does is under [Different](#different).
+  `on_drop` returned. That is the `Deferred` that GPUI takes from `gpui_util`, which is
+  `gpui::util::Deferred` here: at the root of GPUI that name is the `deferred` element's. What `refresh`
+  does is under [Different](#different).
 - **Windows:** `App::open_window` and `WindowHandle`.
 - **Assets:** `AssetSource` with `load` and `list`, `Application::with_assets` and `App::asset_source`. An
   app that is given no source has `()`, which has no assets. The engine asks the source for nothing yet: an
@@ -237,9 +238,9 @@ fallbacks and the background of text.
   next waits or returns. GPUI flushes the effects each time `AsyncApp::update` or `update_global`, or an
   entity update made with an `AsyncApp`, returns, so there an observer has run by the next line of the
   future, and here it has not.
-- **Refreshing:** `AsyncApp::refresh` puts every view that the window shows out of date, so the end of the
-  turn renders them all again and sends the host what that changed. GPUI draws every window again. Nothing
-  else refreshes: `App::refresh_windows` and `Window::refresh` are absent.
+- **Refreshing:** `App::refresh_windows` and `AsyncApp::refresh` put every view that the window shows out
+  of date, so the end of the turn renders them all again and sends the host what that changed. GPUI draws
+  every window again. `Window::refresh` is absent.
 - **The background executor** is a pool of threads that the app owns: one for each core the process may use,
   and one more that keeps the timers. It has no dispatcher of the platform under it and no test double, so
   a timer always takes real time. `timer` panics on a duration that reaches past what an `Instant` holds. A

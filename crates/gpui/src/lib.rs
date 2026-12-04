@@ -32,7 +32,7 @@ mod styled;
 mod subscription;
 mod text_system;
 mod tree;
-mod util;
+pub mod util;
 mod view;
 mod window;
 
@@ -42,7 +42,6 @@ pub use application::Application;
 pub use arc_cow::ArcCow;
 pub use assets::AssetSource;
 pub use color::*;
-pub use deferred::Deferred;
 pub use element::*;
 pub use element_id::ElementId;
 pub use elements::*;
