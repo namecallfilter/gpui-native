@@ -1,4 +1,6 @@
+use std::cell::RefCell;
 use std::fmt::{self, Debug, Formatter};
+use std::rc::{Rc, Weak};
 
 use async_task::Runnable;
 
@@ -11,7 +13,10 @@ use crate::{App, ForegroundExecutor, point, px};
 /// App code only ever sees the [`App`] inside a turn, so the end of a turn is the one place where
 /// what it changed is rendered and sent.
 pub(crate) struct Engine {
-	app: App,
+	/// The handle that keeps the app alive. An [`AsyncApp`](crate::AsyncApp) holds a weak one,
+	/// which it upgrades only for the length of a call, so the futures of the foreground executor
+	/// find the app gone once the engine is dropped.
+	app: Rc<RefCell<App>>,
 	host: Box<dyn Host>,
 	/// The host that is shown the window, if one is attached.
 	attachment: Option<Attachment>,
@@ -21,7 +26,7 @@ impl Engine {
 	/// `executor` gives its tasks to whoever calls [`run_task`](Self::run_task) with them.
 	pub(crate) fn new(host: Box<dyn Host>, executor: ForegroundExecutor) -> Self {
 		Self {
-			app: App::new_app(executor),
+			app: Rc::new_cyclic(|this| RefCell::new(App::new_app(Weak::clone(this), executor))),
 			host,
 			attachment: None,
 		}
@@ -31,12 +36,15 @@ impl Engine {
 	/// rendered if anything invalidated it, and the host is sent one batch if that render changed
 	/// the tree and the host is ready for it.
 	pub(crate) fn turn<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
-		let result = f(&mut self.app);
+		let result = f(&mut self.app.borrow_mut());
 		self.finish_turn();
 		result
 	}
 
 	/// Runs the turn in which `task`, a task of the app's foreground executor, makes progress.
+	///
+	/// The app is not borrowed while the task runs, which is what lets the task's future borrow
+	/// it through an [`AsyncApp`](crate::AsyncApp).
 	pub(crate) fn run_task(&mut self, task: Runnable) {
 		task.run();
 		self.finish_turn();
@@ -44,7 +52,7 @@ impl Engine {
 
 	/// Whether the last turn left effects, which are flushed by the next turn whatever starts it.
 	pub(crate) fn has_pending_effects(&self) -> bool {
-		self.app.has_pending_effects()
+		self.app.borrow().has_pending_effects()
 	}
 
 	/// Runs the turn that `event` starts. An event from a host that is no longer the one attached
@@ -74,7 +82,9 @@ impl Engine {
 				if let Some(current) = &self.attachment
 					&& current.id() == attachment
 				{
-					self.app.click(node, source, current.shown(seq));
+					self.app
+						.borrow_mut()
+						.click(node, source, current.shown(seq));
 				}
 			}
 			HostEvent::Pointer {
@@ -89,7 +99,9 @@ impl Engine {
 					&& current.id() == attachment
 				{
 					let position = point(px(x), px(y));
-					self.app.pointer(node, phase, position, current.shown(seq));
+					self.app
+						.borrow_mut()
+						.pointer(node, phase, position, current.shown(seq));
 				}
 			}
 		}
@@ -103,15 +115,16 @@ impl Engine {
 	/// rendered and the window stays invalidated, so the changes of every turn until then go out
 	/// as one batch.
 	fn finish_turn(&mut self) {
-		self.app.flush_effects();
+		let mut app = self.app.borrow_mut();
+		app.flush_effects();
 		if let Some(attachment) = &mut self.attachment
 			&& let Some((header, base)) = attachment.next_batch()
-			&& let Some(rendered) = self.app.render(header, base)
+			&& let Some(rendered) = app.render(header, base)
 		{
 			self.host.submit(rendered.batch);
 			attachment.sent(rendered.shown);
 		}
-		self.app.release_dropped_entities();
+		app.release_dropped_entities();
 	}
 }
 

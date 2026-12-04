@@ -24,7 +24,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   macros.
 - **Entities:** `Entity`, `WeakEntity`, `AnyEntity`, `AnyWeakEntity`, `EntityId`, `AppContext::new`,
   `update_entity` and `read_entity`, and `Context::entity_id`, `entity`, `weak_entity`, `notify` and
-  `listener`.
+  `listener`. `WeakEntity::update` and `read_with` return an error once the entity is released, and
+  `Flatten` is what gives them one `Result` in every context.
 - **Observation:** `App::observe`, `subscribe`, `observe_release`, `defer` and `notify`,
   `Context::observe`, `observe_self`, `subscribe`, `subscribe_self`, `emit`, `on_release` and
   `observe_release`, `EventEmitter` and `Subscription`.
@@ -35,8 +36,14 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   shows a global observes it and notifies. A global that is being updated is out of the app until the
   update returns, and reading it there panics.
 - **Events:** `App::stop_propagation` and `propagate`.
-- **Tasks:** `App::foreground_executor`, `ForegroundExecutor::spawn`, and `Task` with `ready`, `detach` and
-  `detach_and_log_err`. A task that is dropped is cancelled.
+- **Tasks:** `App::foreground_executor` and `background_executor`, `ForegroundExecutor::spawn`,
+  `BackgroundExecutor::spawn` and `timer`, `AppContext::background_spawn`, and `Task` with `ready`, `detach`
+  and `detach_and_log_err`. A task that is dropped is cancelled.
+- **Async contexts:** `App::spawn` and `to_async`, `Context::spawn`, and `AsyncApp` with `update`, `spawn`,
+  `background_executor`, `foreground_executor` and `background_spawn`, and with `AppContext`'s `new`,
+  `update_entity` and `read_entity`, which return a `Result` there: an error once the app is gone. It cannot
+  leave the app thread. Its methods that reach the app panic when they are called from inside a callback
+  that was given the app, apart from a read made inside a read.
 - **Windows:** `App::open_window` and `WindowHandle`.
 
 ## Accepted, with no effect yet
@@ -120,6 +127,14 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   at most 100,000 effects and leaves the rest to the next turns. Before they run the window is rendered, and
   the listeners of an event the host sent meanwhile run first, so effects that cause each other without end
   keep the app busy but do not stop it responding.
+- **What a future changes:** a future of the foreground executor is polled in a turn of its own, and what
+  it changes through its `AsyncApp` is flushed and rendered when that turn ends, which is when the future
+  next waits or returns. GPUI flushes the effects each time `AsyncApp::update` or an entity update made with
+  an `AsyncApp` returns, so there an observer has run by the next line of the future, and here it has not.
+- **The background executor** is a pool of threads that the app owns: one for each core the process may use,
+  and one more that keeps the timers. It has no dispatcher of the platform under it and no test double, so
+  a timer always takes real time. `timer` panics on a duration that reaches past what an `Instant` holds. A
+  timer whose task is dropped is forgotten only when it is due.
 
 ## Absent
 
@@ -133,11 +148,11 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Observation: `observe_new`, `on_drop`, `processor`, the quit and restart callbacks, and the variants that
   are given the window (`observe_in`, `subscribe_in`, `observe_global_in`, `defer_in` and the like).
 - Globals: `AppContext::read_global` and `App::clear_globals`.
-- Async: the `spawn` methods of `App` and the contexts, `AsyncApp` and the other async contexts,
-  `BackgroundExecutor`, timers and `TaskLabel`. A future spawned on the foreground executor therefore cannot
-  reach the app or its entities.
-- Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update`,
-  `update_in` and `read_with`.
+- Async: `AsyncWindowContext`, `spawn_in` and whatever else is given the window, `AsyncApp`'s `refresh`,
+  `subscribe`, `open_window`, `on_drop` and methods for globals, and `BackgroundExecutor`'s `block`,
+  `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`, `spawn_labeled` with `TaskLabel`, and
+  the methods that tests use to run tasks and move time by hand.
+- Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update_in`.
 - Elements: `img`, `svg`, `canvas`, `list`, `uniform_list`, `anchored`, `deferred`, `StyledText` and
   `InteractiveText`.
 - Layout: grid.

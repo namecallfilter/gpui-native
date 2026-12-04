@@ -42,7 +42,7 @@ pub use color::*;
 pub use element::*;
 pub use element_id::ElementId;
 pub use elements::*;
-pub use executor::{ForegroundExecutor, Task};
+pub use executor::{BackgroundExecutor, ForegroundExecutor, Task};
 pub use geometry::*;
 pub use global::*;
 pub use gpui_macros::{IntoElement, Render};

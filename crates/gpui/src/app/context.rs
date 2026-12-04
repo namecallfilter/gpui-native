@@ -7,7 +7,10 @@ use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 
 use super::Effect;
-use crate::{App, AppContext, Entity, EntityId, EventEmitter, Subscription, WeakEntity, Window};
+use crate::{
+	App, AppContext, AsyncApp, Entity, EntityId, EventEmitter, Subscription, Task, WeakEntity,
+	Window,
+};
 
 /// The app context, with specialized behavior for the given entity.
 pub struct Context<'app, T> {
@@ -191,6 +194,19 @@ impl<'app, T: 'static> Context<'app, T> {
 		});
 	}
 
+	/// Spawn the future returned by the given function.
+	/// The function is provided a weak handle to the entity owned by this context and a context
+	/// that can be held across await points.
+	/// The returned task must be held or detached.
+	pub fn spawn<AsyncFn, R>(&self, f: AsyncFn) -> Task<R>
+	where
+		AsyncFn: AsyncFnOnce(WeakEntity<T>, &mut AsyncApp) -> R + 'static,
+		R: 'static,
+	{
+		let this = self.weak_entity();
+		self.app.spawn(async move |cx| f(this, cx).await)
+	}
+
 	/// Convenience method for accessing view state in an event callback.
 	///
 	/// Many GPUI callbacks take the form of `Fn(&E, &mut Window, &mut App)`,
@@ -227,6 +243,13 @@ impl<T> AppContext for Context<'_, T> {
 		&self, handle: &Entity<U>, read: impl FnOnce(&U, &App) -> R,
 	) -> R {
 		self.app.read_entity(handle, read)
+	}
+
+	fn background_spawn<R>(&self, future: impl Future<Output = R> + Send + 'static) -> Task<R>
+	where
+		R: Send + 'static,
+	{
+		self.app.background_executor.spawn(future)
 	}
 }
 
