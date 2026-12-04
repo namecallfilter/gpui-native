@@ -113,6 +113,11 @@ internal object Wire {
 		const val BOTTOM_RIGHT_RADIUS = 202
 		const val BOTTOM_LEFT_RADIUS = 203
 		const val SAFE_AREA_PADDING = 204
+		const val TRANSLATE_X = 205
+		const val TRANSLATE_Y = 206
+		const val SCALE_X = 207
+		const val SCALE_Y = 208
+		const val ROTATION = 209
 		const val NATIVE_VIEW_NAME = 500
 		const val ACCESSIBILITY_LABEL = 600
 		const val ACCESSIBILITY_ROLE = 601
@@ -610,6 +615,11 @@ internal object Wire {
 		abstract fun bottomRightRadius(value: Float)
 		abstract fun bottomLeftRadius(value: Float)
 		abstract fun safeAreaPadding(value: Boolean)
+		abstract fun translateX(tag: Int, value: Float)
+		abstract fun translateY(tag: Int, value: Float)
+		abstract fun scaleX(value: Float)
+		abstract fun scaleY(value: Float)
+		abstract fun rotation(value: Float)
 		abstract fun nativeViewName(value: String)
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
@@ -701,6 +711,11 @@ internal object Wire {
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(buffer.getFloat())
 				PropId.SAFE_AREA_PADDING -> safeAreaPadding(buffer.get().toInt() != 0)
+				PropId.TRANSLATE_X -> readLength(buffer) { tag, value -> translateX(tag, value) }
+				PropId.TRANSLATE_Y -> readLength(buffer) { tag, value -> translateY(tag, value) }
+				PropId.SCALE_X -> scaleX(buffer.getFloat())
+				PropId.SCALE_Y -> scaleY(buffer.getFloat())
+				PropId.ROTATION -> rotation(buffer.getFloat())
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
@@ -795,6 +810,11 @@ internal object Wire {
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(0.0f)
 				PropId.SAFE_AREA_PADDING -> safeAreaPadding(false)
+				PropId.TRANSLATE_X -> translateX(1, 0.0f)
+				PropId.TRANSLATE_Y -> translateY(1, 0.0f)
+				PropId.SCALE_X -> scaleX(1.0f)
+				PropId.SCALE_Y -> scaleY(1.0f)
+				PropId.ROTATION -> rotation(0.0f)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
@@ -888,6 +908,11 @@ internal object Wire {
 			bottomRightRadius(0.0f)
 			bottomLeftRadius(0.0f)
 			safeAreaPadding(false)
+			translateX(1, 0.0f)
+			translateY(1, 0.0f)
+			scaleX(1.0f)
+			scaleY(1.0f)
+			rotation(0.0f)
 			nativeViewName("")
 			accessibilityLabel("")
 			accessibilityRole(null)
