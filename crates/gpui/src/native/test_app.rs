@@ -231,6 +231,24 @@ impl TestApp {
 		});
 	}
 
+	/// Reports the view of the canvas `node` laid out `width` by `height` dp.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn canvas_size(&mut self, node: NodeId, width: f32, height: f32) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a canvas size is of a view of the host that is attached");
+		self.send(HostEvent::CanvasSize {
+			attachment: attached.id,
+			node,
+			width,
+			height,
+		});
+	}
+
 	/// Asks for a node for each of the rows `rows` of the list `node`, which the host has as it
 	/// is after the splice that gave it `version`.
 	///
@@ -482,6 +500,7 @@ impl TestApp {
 			| HostEvent::Back { .. }
 			| HostEvent::Pointer { .. }
 			| HostEvent::Scroll { .. }
+			| HostEvent::CanvasSize { .. }
 			| HostEvent::ListRange { .. }
 			| HostEvent::ListScroll { .. }
 			| HostEvent::RowReleased { .. }

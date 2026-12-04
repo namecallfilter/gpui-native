@@ -4,6 +4,7 @@ use std::fmt::{self, Debug, Formatter};
 use crate::accessibility::{LiveRegion, Role, Toggled, ValueRange};
 use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
+use crate::display_list::DisplayList;
 use crate::reader::Reader;
 use crate::text_runs::TextRuns;
 use crate::value::{
@@ -235,6 +236,8 @@ props! {
 	/// Whether the host reports the node's frame once it lays the node out, and again whenever
 	/// that changes.
 	ReportsLayout = 609 => bool = false,
+	/// What a canvas node draws.
+	DisplayList = 610 => DisplayList<'text> = DisplayList::NONE,
 }
 
 pub(crate) const END: u16 = 0;

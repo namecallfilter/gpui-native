@@ -28,7 +28,8 @@ and the rows of a list that say the frames they are laid out in, with buttons th
 sidebar beside the box, `examples/visibility` is a box that a button hides and shows again,
 `examples/input` is a message that the keyboard sends, a password and notes of several lines, and
 `examples/back` is pages that back closes, the last opened first, and a guard that asks before back
-leaves the app.
+leaves the app, and `examples/canvas` is canvases that draw paths: one of a fixed size, one as wide as a
+box that buttons narrow and widen, and one that strokes, clips, turns and trims what it draws.
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
 which is the first to link libraries for devices with 16 KB pages.

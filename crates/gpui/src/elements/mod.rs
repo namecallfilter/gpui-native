@@ -1,3 +1,4 @@
+mod canvas;
 mod div;
 mod img;
 mod list;
@@ -5,6 +6,7 @@ mod svg;
 mod text;
 mod uniform_list;
 
+pub use canvas::*;
 pub use div::*;
 pub use img::*;
 pub use list::*;
