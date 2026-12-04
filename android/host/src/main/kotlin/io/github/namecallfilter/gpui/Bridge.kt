@@ -66,6 +66,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeScroll(node: Int, x: Float, y: Float)
 
+	/** Tells the app that the view of the canvas [node] is laid out [width] by [height] dp. */
+	@JvmStatic
+	external fun nativeCanvasSize(node: Int, width: Float, height: Float)
+
 	/**
 	 * Tells the app that the host wants a node for each of the rows from [start] up to [end] of the
 	 * list [node], which it has as it is after the `ListSplice` op that gave it [version].
