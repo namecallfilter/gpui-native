@@ -13,7 +13,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 
-internal class TextNodeView(context: Context) : View(context) {
+internal class TextNodeView(context: Context, override val node: Int) : View(context), NodeView {
 	private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 	private var text = ""
 

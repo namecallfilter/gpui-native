@@ -7,7 +7,7 @@ use crate::value::wire_enum;
 
 /// Version of the batch format and of the codes the host sends with its events. A host and a
 /// library built with different versions cannot talk.
-pub const WIRE_VERSION: u32 = 6;
+pub const WIRE_VERSION: u32 = 7;
 
 /// Names one node of the tree. The host keeps its nodes in an array indexed by this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -38,6 +38,9 @@ wire_enum! {
 		ScrollX = 2,
 		/// A container whose children scroll up and down when they are taller than it.
 		ScrollY = 3,
+		/// A list of rows that scrolls up and down. It has no children: the host asks for the
+		/// rows it shows, and is given a node for each.
+		List = 4,
 	}
 }
 
@@ -46,7 +49,7 @@ impl NodeKind {
 	#[must_use]
 	pub fn scrolls(self) -> bool {
 		match self {
-			Self::Container | Self::Text => false,
+			Self::Container | Self::Text | Self::List => false,
 			Self::ScrollX | Self::ScrollY => true,
 		}
 	}
@@ -61,6 +64,8 @@ wire_enum! {
 		SetRoot = 5,
 		Focus = 6,
 		ScrollTo = 7,
+		ListSplice = 8,
+		ListRows = 9,
 	}
 }
 
@@ -81,7 +86,7 @@ pub enum Op<'batch> {
 	/// Replaces the node's whole child list.
 	SetChildren {
 		node: NodeId,
-		children: Children<'batch>,
+		children: NodeIds<'batch>,
 	},
 	/// Makes the node the root of the window.
 	SetRoot {
@@ -97,6 +102,23 @@ pub enum Op<'batch> {
 		node: NodeId,
 		x: f32,
 		y: f32,
+	},
+	/// Replaces `removed` rows of the list, from the row at `start` on, with `inserted` rows that
+	/// the host has no node for, and makes `version` the list's version. The nodes that showed the
+	/// removed rows show no row from here on, and the rows after them keep theirs.
+	ListSplice {
+		node: NodeId,
+		version: u32,
+		start: u32,
+		removed: u32,
+		inserted: u32,
+	},
+	/// Gives the host the nodes that show the rows of the list from the row at `start` on, one
+	/// each. A node that showed one of those rows until now shows no row from here on.
+	ListRows {
+		node: NodeId,
+		start: u32,
+		rows: NodeIds<'batch>,
 	},
 }
 
@@ -118,7 +140,7 @@ impl<'batch> Op<'batch> {
 			},
 			OpCode::SetChildren => Self::SetChildren {
 				node,
-				children: Children::read(reader)?,
+				children: NodeIds::read(reader)?,
 			},
 			OpCode::SetRoot => Self::SetRoot { node },
 			OpCode::Focus => Self::Focus { node },
@@ -127,18 +149,31 @@ impl<'batch> Op<'batch> {
 				x: reader.f32()?,
 				y: reader.f32()?,
 			},
+			OpCode::ListSplice => Self::ListSplice {
+				node,
+				version: reader.u32()?,
+				start: reader.u32()?,
+				removed: reader.u32()?,
+				inserted: reader.u32()?,
+			},
+			OpCode::ListRows => Self::ListRows {
+				node,
+				start: reader.u32()?,
+				rows: NodeIds::read(reader)?,
+			},
 		})
 	}
 }
 
-/// The children given by a [`SetChildren`](Op::SetChildren) op, first child first.
+/// The nodes that a [`SetChildren`](Op::SetChildren) or a [`ListRows`](Op::ListRows) op lists, in
+/// the order it lists them.
 #[must_use]
 #[derive(Clone, PartialEq)]
-pub struct Children<'batch> {
+pub struct NodeIds<'batch> {
 	ids: &'batch [u8],
 }
 
-impl<'batch> Children<'batch> {
+impl<'batch> NodeIds<'batch> {
 	fn read(reader: &mut Reader<'batch>) -> Result<Self, DecodeError> {
 		let count = reader.u32()?;
 		reader
@@ -147,7 +182,7 @@ impl<'batch> Children<'batch> {
 	}
 }
 
-impl Iterator for Children<'_> {
+impl Iterator for NodeIds<'_> {
 	type Item = NodeId;
 
 	fn next(&mut self) -> Option<Self::Item> {
@@ -155,9 +190,16 @@ impl Iterator for Children<'_> {
 		self.ids = rest;
 		Some(NodeId(u32::from_le_bytes(*id)))
 	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		let len = self.ids.len() / size_of::<u32>();
+		(len, Some(len))
+	}
 }
 
-impl Debug for Children<'_> {
+impl ExactSizeIterator for NodeIds<'_> {}
+
+impl Debug for NodeIds<'_> {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		f.debug_list().entries(self.clone()).finish()
 	}

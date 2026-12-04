@@ -56,11 +56,7 @@ impl BatchWriter {
 	/// Panics if there are more than `u32::MAX` children.
 	pub fn set_children(&mut self, node: NodeId, children: &[NodeId]) {
 		self.op(OpCode::SetChildren, node);
-		let count = u32::try_from(children.len()).expect("a node has fewer than 2^32 children");
-		self.bytes.extend_from_slice(&count.to_le_bytes());
-		for child in children {
-			self.bytes.extend_from_slice(&child.0.to_le_bytes());
-		}
+		self.nodes(children);
 	}
 
 	pub fn set_root(&mut self, node: NodeId) {
@@ -77,6 +73,24 @@ impl BatchWriter {
 		y.write(&mut self.bytes);
 	}
 
+	pub fn list_splice(
+		&mut self, node: NodeId, version: u32, start: u32, removed: u32, inserted: u32,
+	) {
+		self.op(OpCode::ListSplice, node);
+		for field in [version, start, removed, inserted] {
+			self.bytes.extend_from_slice(&field.to_le_bytes());
+		}
+	}
+
+	/// # Panics
+	///
+	/// Panics if there are more than `u32::MAX` rows.
+	pub fn list_rows(&mut self, node: NodeId, start: u32, rows: &[NodeId]) {
+		self.op(OpCode::ListRows, node);
+		self.bytes.extend_from_slice(&start.to_le_bytes());
+		self.nodes(rows);
+	}
+
 	#[must_use]
 	pub fn finish(self) -> Vec<u8> {
 		self.bytes
@@ -85,5 +99,13 @@ impl BatchWriter {
 	fn op(&mut self, code: OpCode, node: NodeId) {
 		code.write(&mut self.bytes);
 		self.bytes.extend_from_slice(&node.0.to_le_bytes());
+	}
+
+	fn nodes(&mut self, nodes: &[NodeId]) {
+		let count = u32::try_from(nodes.len()).expect("an op lists fewer than 2^32 nodes");
+		self.bytes.extend_from_slice(&count.to_le_bytes());
+		for node in nodes {
+			self.bytes.extend_from_slice(&node.0.to_le_bytes());
+		}
 	}
 }

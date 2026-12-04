@@ -1,96 +1,20 @@
 //! Batches become frames, and a batch that would break the tree is refused.
 
+mod support;
+
 use gpui_native_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_native_wire::{
-	AttachmentId, Batch, BatchSeq, BatchWriter, DefiniteLength, Display, FlexDirection, Header,
-	Length, NodeId, NodeKind, Prop, PropChange, PropId, Rgba,
+	DefiniteLength, Display, FlexDirection, Length, NodeId, NodeKind, Prop, PropChange, PropId,
+	Rgba,
 };
-
-const SCREEN: Size<Option<f32>> = Size {
-	width: Some(400.),
-	height: Some(800.),
+use support::{
+	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
+	two_children,
 };
-
-/// Text in these tests is 10 pixels a character and 20 pixels a line.
-const CHARACTER: f32 = 10.;
-const LINE: f32 = 20.;
-
-type Write = fn(&mut BatchWriter);
-
-fn try_apply(
-	tree: &mut LayoutTree, write: impl FnOnce(&mut BatchWriter),
-) -> Result<(), ApplyError> {
-	let header = Header {
-		attachment: AttachmentId(1),
-		seq: BatchSeq(1),
-	};
-	let mut writer = BatchWriter::new(Vec::new(), header);
-	write(&mut writer);
-	let bytes = writer.finish();
-	tree.apply(&Batch::parse(&bytes).expect("the writer writes well-formed batches"))
-}
-
-fn apply(tree: &mut LayoutTree, write: impl FnOnce(&mut BatchWriter)) {
-	try_apply(tree, write).expect("the batch leaves a well-formed tree");
-}
-
-fn set<const N: usize>(writer: &mut BatchWriter, node: u32, props: [Prop<'_>; N]) {
-	writer.set_props(NodeId(node), props.map(PropChange::Set));
-}
-
-fn children<const N: usize>(writer: &mut BatchWriter, node: u32, children: [u32; N]) {
-	writer.set_children(NodeId(node), &children.map(NodeId));
-}
-
-/// Measures every text node as `characters` characters, broken into lines at the width it is
-/// given.
-fn text(characters: f32) -> impl FnMut(NodeId, Size<Constraint>) -> Size<f32> {
-	move |_, constraints| {
-		let content = characters * CHARACTER;
-		let width = match constraints.width {
-			Constraint::AtMost(width) => content.min(width),
-			Constraint::MinContent => CHARACTER,
-			Constraint::MaxContent => content,
-		};
-		Size {
-			width,
-			height: (content / width).ceil() * LINE,
-		}
-	}
-}
-
-fn no_text(node: NodeId, _: Size<Constraint>) -> Size<f32> {
-	panic!("{node:?} is not a text node, so it is not measured");
-}
 
 fn frame(tree: &LayoutTree, node: u32) -> Frame {
 	let found = tree.frames().find(|(id, _)| *id == NodeId(node));
 	found.expect("the node exists").1
-}
-
-fn frames(tree: &LayoutTree) -> Vec<[f32; 4]> {
-	tree.frames()
-		.map(|(_, frame)| [frame.x, frame.y, frame.width, frame.height])
-		.collect()
-}
-
-fn content_sizes(tree: &LayoutTree) -> Vec<(NodeId, [f32; 2])> {
-	tree.content_sizes()
-		.map(|(node, size)| (node, [size.width, size.height]))
-		.collect()
-}
-
-/// A container with the two containers 1 and 2 as its children.
-fn two_children() -> LayoutTree {
-	let mut tree = LayoutTree::new(1.);
-	apply(&mut tree, |writer| {
-		for node in 0..3 {
-			writer.create(NodeId(node), NodeKind::Container);
-		}
-		children(writer, 0, [1, 2]);
-		writer.set_root(NodeId(0));
-	});
-	tree
 }
 
 #[test]
@@ -714,6 +638,7 @@ fn a_node_left_outside_the_tree_is_refused_at_the_end_of_the_batch() {
 		children(writer, 0, []);
 		children(writer, 0, [2, 1]);
 	});
+	tree.compute(SCREEN, no_text);
 	assert_eq!(
 		tree.frames().count(),
 		3,
@@ -732,4 +657,17 @@ fn a_tree_cannot_be_deleted_from_under_its_root() {
 		try_apply(&mut tree, |writer| writer.delete(NodeId(0))),
 		Err(ApplyError::DeletedInUse { node: NodeId(0) })
 	);
+}
+
+#[test]
+fn a_batch_leaves_no_node_laid_out() {
+	let mut tree = two_children();
+	tree.compute(SCREEN, no_text);
+	apply(&mut tree, |writer| {
+		children(writer, 0, [1]);
+		writer.delete(NodeId(2));
+	});
+
+	assert_eq!(frames(&tree), [[0.; 4]; 0]);
+	assert_eq!(content_sizes(&tree), []);
 }

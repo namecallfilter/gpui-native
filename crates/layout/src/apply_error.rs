@@ -19,17 +19,24 @@ pub enum ApplyError {
 	NotAContainer { node: NodeId, kind: NodeKind },
 	#[error("{node:?} is scrolled, but it is a {kind:?}")]
 	NotAScroll { node: NodeId, kind: NodeKind },
-	/// The child is still in another child list, or is named twice in this one.
-	#[error("{child:?} is made a child of {parent:?}, but it already has a parent")]
+	#[error("{node:?} is given rows, but it is a {kind:?}")]
+	NotAList { node: NodeId, kind: NodeKind },
+	/// The rows are past the end of the list, or the list would have more rows than a `u32`
+	/// counts.
+	#[error("an op names rows that {node:?} does not have")]
+	RowsOutOfRange { node: NodeId },
+	/// The child is still a child or a row somewhere, or is named twice by this op. `parent` is
+	/// the list if the child is given as a row.
+	#[error("{child:?} is put in {parent:?}, but it already has a parent or shows a row")]
 	ChildHasParent { parent: NodeId, child: NodeId },
-	#[error("{child:?} is made a child of {parent:?}, but it is the root")]
+	#[error("{child:?} is put in {parent:?}, but it is the root")]
 	ChildIsRoot { parent: NodeId, child: NodeId },
-	#[error("{child:?} is made a child of {parent:?}, which is inside it")]
+	#[error("{child:?} is put in {parent:?}, which is inside it")]
 	Cycle { parent: NodeId, child: NodeId },
-	#[error("{node:?} is made the root, but it has a parent")]
+	#[error("{node:?} is made the root, but it has a parent or shows a row")]
 	RootHasParent { node: NodeId },
-	#[error("{node:?} is deleted while it is the root or still a child")]
+	#[error("{node:?} is deleted while it is the root, a child or a row")]
 	DeletedInUse { node: NodeId },
-	#[error("{node:?} is left neither the root nor a child")]
+	#[error("{node:?} is left neither the root, a child nor a row")]
 	Detached { node: NodeId },
 }

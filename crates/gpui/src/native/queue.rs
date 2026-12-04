@@ -43,7 +43,8 @@ pub struct EventSender {
 impl EventSender {
 	/// Puts `event` on the queue. The app thread handles the queue's events in the order they
 	/// were sent, each in a turn of its own. It skips a move of the pointer that is followed at
-	/// once by another, and a scroll of a node that is followed at once by another of that node.
+	/// once by another, and a scroll of a node or the rows wanted of a list that is followed at
+	/// once by another of that node.
 	///
 	/// # Errors
 	///
@@ -98,7 +99,8 @@ impl EventQueue {
 
 	/// `message`, unless it reports a [`State`] that other reports of the same state follow at
 	/// once: then the last of them. An app that is behind is told where the pointer or a
-	/// scrolled node is, and not each place it has been. No other message is ever skipped.
+	/// scrolled node is and which rows of a list are wanted, and not each place or row that has
+	/// been. No other message is ever skipped.
 	fn latest(&mut self, mut message: Message) -> Message {
 		while let Some(state) = State::reported_by(&message) {
 			match self.messages.try_recv() {
@@ -127,6 +129,8 @@ enum State {
 	Pointer,
 	/// How far a node is scrolled.
 	Scroll(AttachmentId, NodeId),
+	/// Which rows of a list the host wants.
+	ListRange(AttachmentId, NodeId),
 }
 
 impl State {
@@ -139,6 +143,9 @@ impl State {
 			Message::Host(HostEvent::Scroll {
 				attachment, node, ..
 			}) => Some(Self::Scroll(attachment, node)),
+			Message::Host(HostEvent::ListRange {
+				attachment, node, ..
+			}) => Some(Self::ListRange(attachment, node)),
 			Message::Host(_) | Message::Task(_) | Message::HostGone => None,
 		}
 	}

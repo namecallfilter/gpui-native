@@ -16,6 +16,8 @@
 //!             | (id | 0x8000):u16         resets the prop to its default
 //! SetChildren = count:u32 child:u32*
 //! ScrollTo    = x:f32 y:f32
+//! ListSplice  = version:u32 start:u32 removed:u32 inserted:u32
+//! ListRows    = start:u32 count:u32 row:u32*
 //! string      = len:u32 utf8:u8*
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
@@ -64,14 +66,16 @@ mod kotlin;
 mod pointer_phase;
 mod prop;
 mod reader;
+mod rows;
 mod value;
 
 pub use batch::{
-	AttachmentId, Batch, BatchSeq, Children, Header, NodeId, NodeKind, Op, Ops, WIRE_VERSION,
+	AttachmentId, Batch, BatchSeq, Header, NodeId, NodeIds, NodeKind, Op, Ops, WIRE_VERSION,
 };
 pub use batch_writer::BatchWriter;
 pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
+pub use rows::Rows;
 pub use value::{DefiniteLength, Display, FlexDirection, Length, PointerEvents, Rgba};

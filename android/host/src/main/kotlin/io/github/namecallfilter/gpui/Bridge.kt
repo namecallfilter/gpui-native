@@ -51,13 +51,32 @@ internal object Bridge {
 	external fun nativeScroll(node: Int, x: Float, y: Float)
 
 	/**
-	 * Lays the nodes out in [width] by [height] pixels, either of which is NaN for an unbounded axis.
-	 * Each node's x, y, width and height are written to [frames] at four times the node's id. Text is
-	 * measured with [GpuiView.measureText], and each node that scrolls is given the size of what it
-	 * shows with [GpuiView.scrollContent].
+	 * Tells the app that the host wants a node for each of the rows from [start] up to [end] of the
+	 * list [node], which it has as it is after the `ListSplice` op that gave it [version].
+	 */
+	@JvmStatic
+	external fun nativeListRange(node: Int, version: Int, start: Int, end: Int)
+
+	/** Lets go of [row], a node that the host was given for a row of the list [node], and tells the app. */
+	@JvmStatic
+	external fun nativeRowReleased(node: Int, row: Int)
+
+	/**
+	 * Lays the nodes out in [width] by [height] pixels, either of which is NaN for an unbounded axis,
+	 * apart from the nodes that show the rows of a list. The x, y, width and height of each node that
+	 * is laid out are written to [frames] at four times the node's id. Text is measured with
+	 * [GpuiView.measureText], and each node that scrolls is given the size of what it shows with
+	 * [GpuiView.scrollContent].
 	 */
 	@JvmStatic
 	external fun nativeLayout(width: Float, height: Float, host: GpuiView, frames: FloatArray)
+
+	/**
+	 * Lays out [row], a node that shows a row of a list, and the nodes in it, in a space [width] pixels
+	 * wide and as tall as what the row shows. The host is told of the layout as [nativeLayout] tells it.
+	 */
+	@JvmStatic
+	external fun nativeLayoutRow(row: Int, width: Float, host: GpuiView, frames: FloatArray)
 
 	/** Called on the app thread with each batch. */
 	@JvmStatic

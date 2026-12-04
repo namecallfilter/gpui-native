@@ -6,6 +6,7 @@
 
 use std::fmt::{self, Debug, Formatter};
 use std::iter;
+use std::ops::Range;
 
 use gpui_native_wire::NodeKind;
 
@@ -111,6 +112,12 @@ pub(crate) enum NodeElement {
 		children: Vec<AnyElement>,
 	},
 	Text(SharedString),
+	/// A list of `count` rows. `render` renders those of them that the host asks for.
+	List {
+		interactivity: Interactivity,
+		count: usize,
+		render: RenderRows,
+	},
 }
 
 impl NodeElement {
@@ -129,14 +136,54 @@ impl NodeElement {
 				}
 			}
 			Self::Text(_) => NodeKind::Text,
+			Self::List { .. } => NodeKind::List,
 		}
 	}
 
 	pub(crate) fn id(&self) -> Option<&ElementId> {
 		match self {
-			Self::Div { interactivity, .. } => interactivity.element_id.as_ref(),
+			Self::Div { interactivity, .. } | Self::List { interactivity, .. } => {
+				interactivity.element_id.as_ref()
+			}
 			Self::Text(_) => None,
 		}
+	}
+}
+
+/// Renders the rows of a list.
+pub(crate) struct RenderRows(Box<RenderRowsFn>);
+
+type RenderRowsFn = dyn FnMut(Range<usize>, &mut Window, &mut App) -> Vec<AnyElement>;
+
+impl RenderRows {
+	pub(crate) fn new(
+		render: impl FnMut(Range<usize>, &mut Window, &mut App) -> Vec<AnyElement> + 'static,
+	) -> Self {
+		Self(Box::new(render))
+	}
+
+	/// The elements of the rows in `rows`, first row first.
+	///
+	/// # Panics
+	///
+	/// Panics if the app's function does not return one element for each row.
+	pub(crate) fn render(
+		&mut self, rows: Range<usize>, window: &mut Window, cx: &mut App,
+	) -> Vec<AnyElement> {
+		let asked_for = rows.len();
+		let elements = (self.0)(rows, window, cx);
+		assert_eq!(
+			elements.len(),
+			asked_for,
+			"the function given to a list returns one element for each item it is asked for"
+		);
+		elements
+	}
+}
+
+impl Debug for RenderRows {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("RenderRows").finish_non_exhaustive()
 	}
 }
 

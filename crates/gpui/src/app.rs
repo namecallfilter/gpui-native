@@ -29,6 +29,7 @@ use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
 use crate::native::Base;
 use crate::subscription::SubscriberSet;
+use crate::tree::Tree;
 use crate::window::{Presentation, Rendered};
 use crate::{
 	BackgroundExecutor, ClickEvent, ForegroundExecutor, Global, Modifiers, MouseButton,
@@ -731,13 +732,13 @@ impl App {
 		.expect("a host has views to touch only once the app has opened its window");
 	}
 
-	/// Records that the host has `node` scrolled by `scrolled`: its children are that far left
-	/// and up of where they start. If that moves a handle, the view that gave the node its
-	/// element is notified, because what it shows can depend on the handle's offset.
-	pub(crate) fn scrolled(&mut self, node: NodeId, scrolled: Point<Pixels>) {
+	/// Has `record` record in the tree what the host told of its views, and notifies the view
+	/// that it returns: one that gave a node its element, and that renders something else for
+	/// what the host told.
+	pub(crate) fn host_told(&mut self, record: impl FnOnce(&mut Tree) -> Option<EntityId>) {
 		let view = self
-			.with_presentation(|presentation, _| presentation.scrolled(node, scrolled))
-			.expect("a host has views to scroll only once the app has opened its window");
+			.with_presentation(|presentation, _| record(presentation.tree_mut()))
+			.expect("a host has views to tell of only once the app has opened its window");
 		if let Some(view) = view {
 			self.notify(view);
 		}

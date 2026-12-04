@@ -120,7 +120,35 @@ impl Engine {
 				if let Some(current) = &self.attachment
 					&& current.id() == attachment
 				{
-					self.app.borrow_mut().scrolled(node, point(px(x), px(y)));
+					let scrolled = point(px(x), px(y));
+					let mut app = self.app.borrow_mut();
+					app.host_told(|tree| tree.scrolled(node, scrolled));
+				}
+			}
+			HostEvent::ListRange {
+				attachment,
+				node,
+				version,
+				start,
+				end,
+			} => {
+				if let Some(current) = &self.attachment
+					&& current.id() == attachment
+				{
+					let mut app = self.app.borrow_mut();
+					app.host_told(|tree| tree.list_range(node, version, start..end));
+				}
+			}
+			HostEvent::RowReleased {
+				attachment,
+				node,
+				row,
+			} => {
+				if let Some(current) = &self.attachment
+					&& current.id() == attachment
+				{
+					let mut app = self.app.borrow_mut();
+					app.host_told(|tree| tree.row_released(node, row));
 				}
 			}
 		}

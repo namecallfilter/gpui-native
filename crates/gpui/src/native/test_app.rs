@@ -1,4 +1,5 @@
 use std::mem;
+use std::ops::Range;
 use std::pin::Pin;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::task::{Context, Poll, Waker};
@@ -159,6 +160,46 @@ impl TestApp {
 		});
 	}
 
+	/// Asks for a node for each of the rows `rows` of the list `node`, which the host has as it
+	/// is after the splice that gave it `version`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn list_range(&mut self, node: NodeId, version: u32, rows: Range<u32>) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("rows are wanted by the host that is attached");
+		self.send(HostEvent::ListRange {
+			attachment: attached.id,
+			node,
+			version,
+			start: rows.start,
+			end: rows.end,
+		});
+	}
+
+	/// Lets go of `row`, a node that the host was given for a row of the list `node`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or `row` shows no row of the list in the last batch
+	/// submitted.
+	pub fn release_row(&mut self, node: NodeId, row: NodeId) {
+		let attached = self
+			.attached
+			.as_mut()
+			.expect("a row is let go of by the host that is attached");
+		attached.tree.release_row(node, row);
+		let attachment = attached.id;
+		self.send(HostEvent::RowReleased {
+			attachment,
+			node,
+			row,
+		});
+	}
+
 	/// Stops the host reporting batches applied. From here on the test reports them itself, with
 	/// [`send`](Self::send).
 	pub fn hold_acknowledgements(&mut self) {
@@ -251,7 +292,11 @@ impl TestApp {
 					attached.applied = reported.unwrap_or(attached.applied);
 				}
 			}
-			HostEvent::Click { .. } | HostEvent::Pointer { .. } | HostEvent::Scroll { .. } => {}
+			HostEvent::Click { .. }
+			| HostEvent::Pointer { .. }
+			| HostEvent::Scroll { .. }
+			| HostEvent::ListRange { .. }
+			| HostEvent::RowReleased { .. } => {}
 		}
 		self.engine.handle(event);
 	}

@@ -53,4 +53,29 @@ pub enum HostEvent {
 		x: f32,
 		y: f32,
 	},
+	/// The host wants a node for each of the rows from `start` up to `end` of the list `node`,
+	/// as the list is after the `ListSplice` op that gave it `version`, or 0 if it has run none
+	/// on the list. They are the rows it shows and some around them.
+	///
+	/// A host reports it when those rows change. A `ListSplice` op leaves a host wanting those of
+	/// them that come before the op's `start`, which it does not report. Of a report of a list as
+	/// it was before a splice the host has yet to run, the app likewise keeps the rows before
+	/// that splice. The app is not told of a report that another for the same list follows
+	/// before it has handled the first.
+	ListRange {
+		attachment: AttachmentId,
+		node: NodeId,
+		version: u32,
+		start: u32,
+		end: u32,
+	},
+	/// The host has let go of `row`, a node it was given for a row of the list `node`: it wants
+	/// no node for that row and none of its views shows the node. The app deletes the node. A
+	/// host reports it once for each node it lets go of, unless a `ListSplice` op took the
+	/// node's row out of the list.
+	RowReleased {
+		attachment: AttachmentId,
+		node: NodeId,
+		row: NodeId,
+	},
 }

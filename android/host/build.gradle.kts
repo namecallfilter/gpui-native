@@ -11,3 +11,7 @@ android {
 		consumerProguardFiles("consumer-rules.pro")
 	}
 }
+
+dependencies {
+	implementation("androidx.recyclerview:recyclerview:1.4.0")
+}
