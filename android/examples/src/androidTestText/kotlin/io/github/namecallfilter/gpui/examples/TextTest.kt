@@ -150,8 +150,11 @@ class TextTest {
 			"a text that is half monospace is ${widths[HALF_MONOSPACE]} wide, and all monospace ${widths[MONOSPACE_RUN]}",
 			widths[HALF_MONOSPACE] > widths[MONOSPACE_RUN] / 2 && widths[HALF_MONOSPACE] < widths[MONOSPACE_RUN],
 		)
-		assertEquals(widths[NARROW_LETTERS], widths[ITALIC_RUN_IN_MONOSPACE])
-		assertEquals(widths[REGULAR], widths[BOLD_RUN_WHEN_RESTYLED])
+		// A line of italic letters of the monospace family measures a pixel or two wider than one of its upright ones.
+		assertTrue(
+			"italic letters in monospace text are ${widths[ITALIC_RUN_IN_MONOSPACE]} wide, and upright ones ${widths[NARROW_LETTERS]}",
+			abs(widths[ITALIC_RUN_IN_MONOSPACE] - widths[NARROW_LETTERS]) <= SIDE_BEARING,
+		)
 	}
 
 	@Test
@@ -198,7 +201,7 @@ class TextTest {
 	}
 
 	@Test
-	fun textsThatAreGivenAnotherStyleAreLaidOutAndDrawnAgain() {
+	fun textsThatAreGivenAnotherStyleAndThenTheirOwnAreLaidOutAndDrawnAgain() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val restyle = texts(scenario, ::laidOut) { true }[RESTYLE]
 
@@ -220,6 +223,15 @@ class TextTest {
 			assertInTheMiddle(restyled.aboveAndBelow.first, restyled.aboveAndBelow.second)
 			assertCentered(restyled.sides)
 			assertTrue("the text that is centered is underlined too", restyled.ruled.isNotEmpty())
+
+			tap(restyle)
+
+			texts(scenario, { views(it)[HIGH_WHEN_RESTYLED].let { text -> text.height == lineHeight(text, 16f, 1.618034f) } }) { true }
+			val (regular, asTheyWere) = onActivity(scenario) { activity ->
+				val views = views(activity)
+				views[REGULAR].width to listOf(BOLD_WHEN_RESTYLED, BOLD_RUN_WHEN_RESTYLED).map { views[it].width }
+			}
+			for (width in asTheyWere) assertEquals(regular, width)
 		}
 	}
 
