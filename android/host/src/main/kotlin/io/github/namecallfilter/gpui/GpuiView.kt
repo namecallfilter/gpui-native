@@ -499,6 +499,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.SVG -> SvgNodeView(context, node)
 			Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
 			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
+			Wire.NodeKind.CANVAS -> CanvasNodeView(context, node)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
@@ -629,6 +630,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			is ListView -> view.layoutRows(x, y, width, height)
 			is TextInputView -> view.place(x, y, width, height)
 			is NativeSlotView -> view.place(x, y, width, height)
+			is CanvasNodeView -> view.place(x, y, width, height)
 			else -> view.layout(x, y, x + width, y + height)
 		}
 		reportedFrames[node]?.let { reportFrame(node, it) }
@@ -971,6 +973,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun nativeViewName(value: String) {
 			(view as? NativeSlotView)?.name(value)
+		}
+
+		override fun displayList(value: Wire.DisplayList) {
+			(view as? CanvasNodeView)?.list(value)
 		}
 
 		// A view that is not focusable is left as Android makes it: one that is clickable can take

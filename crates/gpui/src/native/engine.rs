@@ -157,6 +157,17 @@ impl Engine {
 					app.host_told(|tree| tree.scrolled(node, scrolled));
 				});
 			}
+			HostEvent::CanvasSize {
+				attachment,
+				node,
+				width,
+				height,
+			} => {
+				let laid_out = size(px(width), px(height));
+				self.told_by(attachment, |app| {
+					app.host_told(|tree| tree.canvas_sized(node, laid_out));
+				});
+			}
 			HostEvent::ListRange {
 				attachment,
 				node,

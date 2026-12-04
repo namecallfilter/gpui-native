@@ -2,15 +2,16 @@ use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 use std::mem;
 
-use gpui_native_wire::{BatchWriter, Header, NodeId};
+use gpui_native_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
 
 use crate::app::RenderState;
+use crate::element::PaintCanvas;
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
-use crate::native::Base;
+use crate::native::{Base, Transform, TransformedDrawing};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
-use crate::{AnyView, App, FocusHandle};
+use crate::{AnyView, App, Background, Bounds, FocusHandle, Path, Pixels, Point, Size};
 
 /// The variables that can be configured when creating a new window.
 ///
@@ -29,6 +30,17 @@ pub struct Window {
 	pub(crate) resumption_observers: SubscriberSet<(), ActivationObserver>,
 	/// Whether the app asked to finish the Activity since the last batch.
 	pub(crate) finishing_activity: bool,
+	/// What the canvas whose closures are running has drawn so far.
+	drawing: Option<DisplayListBuf>,
+}
+
+/// Indicates which region of the window is visible. Content falling outside of this mask will
+/// not be rendered. Currently, only rectangular content masks are supported, but we give the
+/// mask its own type to leave room to support more complex shapes in the future.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ContentMask<P: Clone + Debug + Default + PartialEq> {
+	/// The bounds.
+	pub bounds: Bounds<P>,
 }
 
 impl Debug for Window {
@@ -38,6 +50,7 @@ impl Debug for Window {
 			.field("focus", &self.focus)
 			.field("activity_resumed", &self.activity_resumed)
 			.field("finishing_activity", &self.finishing_activity)
+			.field("drawing", &self.drawing)
 			.finish_non_exhaustive()
 	}
 }
@@ -50,6 +63,7 @@ impl Window {
 			focus: WindowFocus::new(active),
 			activity_resumed: false,
 			resumption_observers: SubscriberSet::new(),
+			drawing: None,
 			finishing_activity: false,
 		}
 	}
@@ -99,6 +113,69 @@ impl Window {
 		self.focus.is_active()
 	}
 
+	/// Paint the given `Path` in the canvas whose closures are running, over what they painted
+	/// before it.
+	///
+	/// A linear gradient spans the bounds of the path, as GPUI's does, and is mixed in sRGB
+	/// whatever color space it was given. A pattern paints nothing.
+	///
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	pub fn paint_path(&mut self, path: Path<Pixels>, color: impl Into<Background>) {
+		path.paint(&color.into(), self.drawing());
+	}
+
+	/// Invoke the given function with what it paints cut to the given content mask, inside any
+	/// mask around it. A mask of `None` cuts nothing.
+	///
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	#[expect(
+		clippy::needless_pass_by_value,
+		reason = "GPUI's signature, which takes the mask"
+	)]
+	pub fn with_content_mask<R>(
+		&mut self, mask: Option<ContentMask<Pixels>>, f: impl FnOnce(&mut Self) -> R,
+	) -> R {
+		let drawing = self.drawing();
+		let Some(ContentMask { bounds }) = mask else {
+			return f(self);
+		};
+		drawing.clip(&wire::ClipRect {
+			x: bounds.origin.x.into(),
+			y: bounds.origin.y.into(),
+			width: bounds.size.width.into(),
+			height: bounds.size.height.into(),
+		});
+		let result = f(self);
+		self.drawing().end();
+		result
+	}
+
+	/// Runs `paint` on a canvas `size` big, and returns what it drew.
+	pub(crate) fn record(
+		&mut self, size: Size<Pixels>, paint: PaintCanvas, cx: &mut App,
+	) -> DisplayListBuf {
+		let width = size.width.into();
+		let height = size.height.into();
+		self.drawing = Some(DisplayListBuf::new(width, height));
+		paint.paint(Bounds::new(Point::default(), size), self, cx);
+		self.drawing
+			.take()
+			.expect("what a canvas draws is taken only once it is done")
+	}
+
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	fn drawing(&mut self) -> &mut DisplayListBuf {
+		self.drawing
+			.as_mut()
+			.expect("a window draws only in a canvas's closures")
+	}
+
 	pub(crate) fn focus_state(&self) -> &WindowFocus {
 		&self.focus
 	}
@@ -131,6 +208,26 @@ impl Window {
 		let listeners = self.focus.listeners().clone();
 		listeners.retain((), |listener| listener(&event, self, cx));
 		true
+	}
+}
+
+impl TransformedDrawing for Window {
+	fn with_transform<R>(&mut self, transform: Transform, f: impl FnOnce(&mut Self) -> R) -> R {
+		let Transform {
+			translation,
+			rotation,
+			scale,
+		} = transform;
+		self.drawing().transform(&wire::Transform {
+			translate_x: translation.x.into(),
+			translate_y: translation.y.into(),
+			rotation,
+			scale_x: scale.width,
+			scale_y: scale.height,
+		});
+		let result = f(self);
+		self.drawing().end();
+		result
 	}
 }
 
