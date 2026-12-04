@@ -532,6 +532,27 @@ fn a_run_over_all_of_an_inline_image_styles_the_text_on_either_side_of_it() {
 }
 
 #[test]
+fn a_run_that_ends_before_an_inline_image_styles_only_its_own_text() {
+	check_runs(
+		|| {
+			StyledText::new("ab:wave:")
+				.with_highlights([(0..1, HighlightStyle::from(FontWeight::BOLD))])
+				.with_inline_images([(2..8, wave())])
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					font_weight: Some(700.),
+					..TextRun::new(0, 1)
+				},
+				waving(2, 8),
+			]);
+		},
+	);
+}
+
+#[test]
 fn an_inline_image_at_a_path_that_is_not_absolute_is_sent_no_source() {
 	check_runs(
 		|| {
@@ -554,6 +575,28 @@ fn an_inline_image_at_a_path_that_is_not_absolute_is_sent_no_source() {
 }
 
 #[test]
+fn an_inline_image_of_no_size_is_sent_with_its_size() {
+	check_runs(
+		|| {
+			let flat = InlineImage::new(WAVE, size(px(0.), px(0.)));
+			StyledText::new(":wave:")
+				.with_inline_images([(0..6, flat)])
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [TextRun {
+				image: Some(wire::InlineImage {
+					source: WAVE,
+					width: 0.,
+					height: 0.,
+				}),
+				..TextRun::new(0, 6)
+			}]);
+		},
+	);
+}
+
+#[test]
 #[should_panic(expected = "invalid inline image 1..1")]
 fn an_inline_image_with_no_text_is_refused() {
 	let _ = StyledText::new("text").with_inline_images([(1..1, wave())]);
@@ -563,6 +606,12 @@ fn an_inline_image_with_no_text_is_refused() {
 #[should_panic(expected = "invalid inline image size")]
 fn an_inline_image_that_is_not_a_number_of_pixels_wide_is_refused() {
 	let _ = InlineImage::new(WAVE, size(px(f32::NAN), px(16.)));
+}
+
+#[test]
+#[should_panic(expected = "invalid inline image size")]
+fn an_inline_image_that_is_infinitely_high_is_refused() {
+	let _ = InlineImage::new(WAVE, size(px(20.), px(f32::INFINITY)));
 }
 
 #[test]
