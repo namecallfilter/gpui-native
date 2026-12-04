@@ -438,7 +438,7 @@ fn the_checked_in_kotlin_constants_match_the_tables() {
 	assert!(
 		checked_in == generated,
 		"Wire.kt is out of date with the wire tables. If the change is meant, rerun this test with \
-		 GPUI_NATIVE_BLESS=1, and leave `WIRE_VERSION` as it is: it changes at a release.\n\n\
+		 GPUI_NATIVE_BLESS=1. A change to the tables does not raise `WIRE_VERSION`; a release does.\n\n\
 		 Expected:\n{generated}"
 	);
 }
