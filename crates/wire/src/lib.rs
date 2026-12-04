@@ -70,6 +70,7 @@ mod batch_writer;
 mod box_shadows;
 mod click_source;
 mod decode_error;
+mod display_list;
 #[cfg(test)]
 mod kotlin;
 mod pointer_phase;
@@ -87,6 +88,10 @@ pub use batch_writer::BatchWriter;
 pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
+pub use display_list::{
+	ClipRect, Command, DisplayList, DisplayListBuf, FillRule, Floats, LineCap, LineJoin,
+	LinearGradient, Paint, Segment, Segments, Stroke, Transform,
+};
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use rows::Rows;

@@ -1,0 +1,637 @@
+use std::fmt::{self, Debug, Formatter};
+
+use crate::decode_error::{DecodeError, DecodeErrorKind};
+use crate::reader::Reader;
+use crate::value::{Rgba, Value, wire_enum, wire_struct};
+
+wire_enum! {
+	/// Which command of a display list follows.
+	pub(crate) enum CommandTag {
+		Fill = 0,
+		Stroke = 1,
+		Clip = 2,
+		Transform = 3,
+		End = 4,
+	}
+}
+
+wire_enum! {
+	/// Which points are inside a filled outline.
+	pub enum FillRule {
+		/// A point is inside if a ray from it crosses the outline an odd number of times.
+		EvenOdd = 0,
+		/// A point is inside if the outline winds around it a number of times other than zero.
+		NonZero = 1,
+	}
+}
+
+wire_enum! {
+	/// What a stroke ends in, at the ends of a subpath that is not closed and of each dash.
+	pub enum LineCap {
+		/// The stroke ends where its outline does.
+		Butt = 0,
+		/// The stroke goes on past the end for half its width.
+		Square = 1,
+		/// The stroke ends in a half circle as wide as it is.
+		Round = 2,
+	}
+}
+
+wire_enum! {
+	/// What a stroke draws on the outside of a corner of its outline.
+	pub enum LineJoin {
+		/// Its edges go on until they meet, unless they meet further from the corner than the
+		/// miter limit times half the width: the corner is then beveled.
+		Miter = 0,
+		/// A circle as wide as the stroke.
+		Round = 1,
+		/// A line across from the end of one edge to the start of the next.
+		Bevel = 2,
+	}
+}
+
+wire_enum! {
+	pub(crate) enum SegmentTag {
+		MoveTo = 0,
+		LineTo = 1,
+		QuadTo = 2,
+		CubicTo = 3,
+		Close = 4,
+	}
+}
+
+wire_enum! {
+	pub(crate) enum PaintTag {
+		Solid = 0,
+		LinearGradient = 1,
+	}
+}
+
+wire_struct! {
+	/// How an outline is stroked, apart from its dashes. Lengths are in dp.
+	Stroke {
+		width: f32,
+		cap: LineCap,
+		join: LineJoin,
+		/// How far a miter can reach from its corner, in halves of the width.
+		miter_limit: f32,
+		/// The fraction of the outline's length, over all of its subpaths, that the stroke starts
+		/// at.
+		trim_start: f32,
+		/// The fraction of the outline's length that the stroke ends at.
+		trim_end: f32,
+	}
+}
+
+wire_struct! {
+	/// A gradient along the line from the start to the end, in dp. A point has the color of where
+	/// it is along that line, mixed in sRGB, and the color of the nearer end past either end.
+	LinearGradient {
+		start_x: f32,
+		start_y: f32,
+		start_color: Rgba,
+		end_x: f32,
+		end_y: f32,
+		end_color: Rgba,
+	}
+}
+
+wire_struct! {
+	/// A rectangle that what is drawn is clipped to, in dp.
+	ClipRect {
+		x: f32,
+		y: f32,
+		width: f32,
+		height: f32,
+	}
+}
+
+wire_struct! {
+	/// A change of the coordinates that what is drawn is in: a point is scaled about the origin,
+	/// then rotated about it, then moved by the translation.
+	Transform {
+		/// In dp.
+		translate_x: f32,
+		/// In dp.
+		translate_y: f32,
+		/// In degrees, clockwise.
+		rotation: f32,
+		scale_x: f32,
+		scale_y: f32,
+	}
+}
+
+/// What an outline is painted with.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Paint {
+	Solid(Rgba),
+	LinearGradient(LinearGradient),
+}
+
+/// A part of an outline, from the point the part before it ends at. Points are in dp.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Segment {
+	/// Starts a subpath at the point.
+	MoveTo {
+		x: f32,
+		y: f32,
+	},
+	LineTo {
+		x: f32,
+		y: f32,
+	},
+	/// A quadratic Bézier curve to the point.
+	QuadTo {
+		control_x: f32,
+		control_y: f32,
+		x: f32,
+		y: f32,
+	},
+	/// A cubic Bézier curve to the point.
+	CubicTo {
+		control_a_x: f32,
+		control_a_y: f32,
+		control_b_x: f32,
+		control_b_y: f32,
+		x: f32,
+		y: f32,
+	},
+	/// A line back to where the subpath started, which ends it.
+	Close,
+}
+
+/// A command of a display list.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Command<'list> {
+	/// Fills the outline.
+	Fill {
+		rule: FillRule,
+		paint: Paint,
+		segments: Segments<'list>,
+	},
+	/// Strokes the outline, solid or in dashes: lengths in dp that are drawn and left out in
+	/// turn, starting with one that is drawn, and over again.
+	Stroke {
+		stroke: Stroke,
+		dashes: Floats<'list>,
+		paint: Paint,
+		segments: Segments<'list>,
+	},
+	/// Clips what is drawn up to the matching [`End`](Self::End) to the rectangle, in the
+	/// coordinates it is in.
+	Clip(ClipRect),
+	/// Draws what is up to the matching [`End`](Self::End) in other coordinates.
+	Transform(Transform),
+	/// Ends the innermost clip or transform.
+	End,
+}
+
+/// What a canvas draws, as commands in the order they are drawn, in the coordinates of a canvas
+/// of the size the list was recorded for: dp from its top left corner. A host that lays the
+/// canvas out at another size scales the list to it.
+///
+/// Two lists match when their commands are of the same variants, with the same rules, caps,
+/// joins, kinds of paint, numbers of dashes and variants of segments: each number and each color
+/// of one is then where a number or a color of the other is.
+#[derive(Clone, Copy, PartialEq)]
+pub struct DisplayList<'list> {
+	width: f32,
+	height: f32,
+	count: u32,
+	/// Each command as it is on the wire, one after another.
+	encoded: &'list [u8],
+}
+
+impl<'list> DisplayList<'list> {
+	/// A list of no commands, for a canvas of no size.
+	pub const NONE: Self = Self {
+		width: 0.,
+		height: 0.,
+		count: 0,
+		encoded: &[],
+	};
+
+	/// The width of the canvas the list was recorded for, in dp.
+	#[must_use]
+	pub fn width(&self) -> f32 {
+		self.width
+	}
+
+	/// The height of the canvas the list was recorded for, in dp.
+	#[must_use]
+	pub fn height(&self) -> f32 {
+		self.height
+	}
+
+	/// The commands, in the order they are drawn.
+	#[expect(
+		clippy::missing_panics_doc,
+		reason = "a list is checked when it is read or written, so reading it again cannot fail"
+	)]
+	pub fn commands(&self) -> impl ExactSizeIterator<Item = Command<'list>> {
+		let mut reader = Reader::new(self.encoded);
+		(0..self.count).map(move |_| {
+			Command::read(&mut reader)
+				.expect("each command was checked when it was read or written")
+		})
+	}
+}
+
+impl Debug for DisplayList<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("DisplayList")
+			.field("width", &self.width)
+			.field("height", &self.height)
+			.field("commands", &self.commands().collect::<Vec<_>>())
+			.finish()
+	}
+}
+
+impl<'list> Value<'list> for DisplayList<'list> {
+	fn write(&self, out: &mut Vec<u8>) {
+		self.width.write(out);
+		self.height.write(out);
+		self.count.write(out);
+		let len = u32::try_from(self.encoded.len()).expect("a display list is shorter than 4 GiB");
+		len.write(out);
+		out.extend_from_slice(self.encoded);
+	}
+
+	fn read(reader: &mut Reader<'list>) -> Result<Self, DecodeError> {
+		let width = reader.f32()?;
+		let height = reader.f32()?;
+		let count = reader.u32()?;
+		let len = reader.u32()?;
+		let start = reader.position();
+		let encoded = reader.take_items(len, 1)?;
+		let malformed = |offset| DecodeError {
+			offset,
+			kind: DecodeErrorKind::Malformed {
+				type_name: "DisplayList",
+			},
+		};
+		let mut commands = Reader::new(encoded);
+		let mut open = 0_u32;
+		for _ in 0..count {
+			let offset = start + commands.position();
+			let command = Command::read(&mut commands).map_err(|error| DecodeError {
+				offset: start + error.offset,
+				..error
+			})?;
+			match command {
+				Command::Clip(_) | Command::Transform(_) => open += 1,
+				Command::End => open = open.checked_sub(1).ok_or(malformed(offset))?,
+				Command::Fill { .. } | Command::Stroke { .. } => {}
+			}
+		}
+		if open != 0 || !commands.is_at_end() {
+			return Err(malformed(start));
+		}
+		Ok(Self {
+			width,
+			height,
+			count,
+			encoded,
+		})
+	}
+}
+
+/// A display list as an engine records it, which is as it sends it.
+#[derive(Clone, Default, PartialEq)]
+pub struct DisplayListBuf {
+	width: f32,
+	height: f32,
+	count: u32,
+	encoded: Vec<u8>,
+	/// How many clips and transforms are not ended yet.
+	open: u32,
+}
+
+impl DisplayListBuf {
+	/// A list of no commands yet, for a canvas `width` by `height` dp.
+	#[must_use]
+	pub fn new(width: f32, height: f32) -> Self {
+		Self {
+			width,
+			height,
+			..Self::default()
+		}
+	}
+
+	/// Adds a command that fills the outline `segments`.
+	pub fn fill(&mut self, rule: FillRule, paint: Paint, segments: &[Segment]) {
+		CommandTag::Fill.write(&mut self.encoded);
+		rule.write(&mut self.encoded);
+		paint.write(&mut self.encoded);
+		write_segments(segments, &mut self.encoded);
+		self.count += 1;
+	}
+
+	/// Adds a command that strokes the outline `segments`, with `dashes` as
+	/// [`Command::Stroke`] has them.
+	pub fn stroke(&mut self, stroke: &Stroke, dashes: &[f32], paint: Paint, segments: &[Segment]) {
+		CommandTag::Stroke.write(&mut self.encoded);
+		stroke.write(&mut self.encoded);
+		count(dashes).write(&mut self.encoded);
+		for dash in dashes {
+			dash.write(&mut self.encoded);
+		}
+		paint.write(&mut self.encoded);
+		write_segments(segments, &mut self.encoded);
+		self.count += 1;
+	}
+
+	/// Adds a command that clips what is drawn to `rect` until [`end`](Self::end).
+	pub fn clip(&mut self, rect: &ClipRect) {
+		CommandTag::Clip.write(&mut self.encoded);
+		rect.write(&mut self.encoded);
+		self.count += 1;
+		self.open += 1;
+	}
+
+	/// Adds a command that draws what is added until [`end`](Self::end) in other coordinates.
+	pub fn transform(&mut self, transform: &Transform) {
+		CommandTag::Transform.write(&mut self.encoded);
+		transform.write(&mut self.encoded);
+		self.count += 1;
+		self.open += 1;
+	}
+
+	/// Adds the command that ends the innermost clip or transform.
+	///
+	/// # Panics
+	///
+	/// Panics if every clip and transform is ended.
+	pub fn end(&mut self) {
+		self.open = self
+			.open
+			.checked_sub(1)
+			.expect("a list ends only a clip or a transform that it has");
+		CommandTag::End.write(&mut self.encoded);
+		self.count += 1;
+	}
+
+	/// The list as a prop takes it.
+	///
+	/// # Panics
+	///
+	/// Panics if a clip or a transform is not ended.
+	#[must_use]
+	pub fn as_list(&self) -> DisplayList<'_> {
+		assert_eq!(
+			self.open, 0,
+			"a list is sent with each clip and transform ended"
+		);
+		DisplayList {
+			width: self.width,
+			height: self.height,
+			count: self.count,
+			encoded: &self.encoded,
+		}
+	}
+}
+
+impl Debug for DisplayListBuf {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		Debug::fmt(&self.as_list(), f)
+	}
+}
+
+/// Lengths in dp, as they are on the wire.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Floats<'list> {
+	count: u32,
+	encoded: &'list [u8],
+}
+
+impl Floats<'_> {
+	/// The lengths, in order.
+	pub fn iter(&self) -> impl ExactSizeIterator<Item = f32> {
+		self.encoded.chunks_exact(4).map(|bytes| {
+			f32::from_le_bytes(
+				bytes
+					.try_into()
+					.expect("`chunks_exact(4)` gives four bytes"),
+			)
+		})
+	}
+}
+
+impl Debug for Floats<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_list().entries(self.iter()).finish()
+	}
+}
+
+impl<'list> Value<'list> for Floats<'list> {
+	fn write(&self, out: &mut Vec<u8>) {
+		self.count.write(out);
+		out.extend_from_slice(self.encoded);
+	}
+
+	fn read(reader: &mut Reader<'list>) -> Result<Self, DecodeError> {
+		let count = reader.u32()?;
+		let encoded = reader.take_items(count, 4)?;
+		Ok(Self { count, encoded })
+	}
+}
+
+/// The segments of an outline, as they are on the wire.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Segments<'list> {
+	count: u32,
+	encoded: &'list [u8],
+}
+
+impl Segments<'_> {
+	/// The segments, in order.
+	#[expect(
+		clippy::missing_panics_doc,
+		reason = "segments are checked when they are read or written, so reading them again cannot fail"
+	)]
+	pub fn iter(&self) -> impl ExactSizeIterator<Item = Segment> {
+		let mut reader = Reader::new(self.encoded);
+		(0..self.count).map(move |_| {
+			Segment::read(&mut reader)
+				.expect("each segment was checked when it was read or written")
+		})
+	}
+}
+
+impl Debug for Segments<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_list().entries(self.iter()).finish()
+	}
+}
+
+impl<'list> Value<'list> for Segments<'list> {
+	fn write(&self, out: &mut Vec<u8>) {
+		self.count.write(out);
+		out.extend_from_slice(self.encoded);
+	}
+
+	fn read(reader: &mut Reader<'list>) -> Result<Self, DecodeError> {
+		let count = reader.u32()?;
+		let start = reader.position();
+		for _ in 0..count {
+			Segment::read(reader)?;
+		}
+		Ok(Self {
+			count,
+			encoded: reader.since(start),
+		})
+	}
+}
+
+fn write_segments(segments: &[Segment], out: &mut Vec<u8>) {
+	count(segments).write(out);
+	for segment in segments {
+		segment.write(out);
+	}
+}
+
+fn count<T>(items: &[T]) -> u32 {
+	u32::try_from(items.len()).expect("a display list has fewer than 2^32 of anything")
+}
+
+impl<'list> Value<'list> for Command<'list> {
+	fn write(&self, out: &mut Vec<u8>) {
+		match self {
+			Self::Fill {
+				rule,
+				paint,
+				segments,
+			} => {
+				CommandTag::Fill.write(out);
+				rule.write(out);
+				paint.write(out);
+				segments.write(out);
+			}
+			Self::Stroke {
+				stroke,
+				dashes,
+				paint,
+				segments,
+			} => {
+				CommandTag::Stroke.write(out);
+				stroke.write(out);
+				dashes.write(out);
+				paint.write(out);
+				segments.write(out);
+			}
+			Self::Clip(rect) => {
+				CommandTag::Clip.write(out);
+				rect.write(out);
+			}
+			Self::Transform(transform) => {
+				CommandTag::Transform.write(out);
+				transform.write(out);
+			}
+			Self::End => CommandTag::End.write(out),
+		}
+	}
+
+	fn read(reader: &mut Reader<'list>) -> Result<Self, DecodeError> {
+		Ok(match CommandTag::read(reader)? {
+			CommandTag::Fill => Self::Fill {
+				rule: Value::read(reader)?,
+				paint: Value::read(reader)?,
+				segments: Value::read(reader)?,
+			},
+			CommandTag::Stroke => Self::Stroke {
+				stroke: Value::read(reader)?,
+				dashes: Value::read(reader)?,
+				paint: Value::read(reader)?,
+				segments: Value::read(reader)?,
+			},
+			CommandTag::Clip => Self::Clip(Value::read(reader)?),
+			CommandTag::Transform => Self::Transform(Value::read(reader)?),
+			CommandTag::End => Self::End,
+		})
+	}
+}
+
+impl Value<'_> for Paint {
+	fn write(&self, out: &mut Vec<u8>) {
+		match self {
+			Self::Solid(color) => {
+				PaintTag::Solid.write(out);
+				color.write(out);
+			}
+			Self::LinearGradient(gradient) => {
+				PaintTag::LinearGradient.write(out);
+				gradient.write(out);
+			}
+		}
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		Ok(match PaintTag::read(reader)? {
+			PaintTag::Solid => Self::Solid(Value::read(reader)?),
+			PaintTag::LinearGradient => Self::LinearGradient(Value::read(reader)?),
+		})
+	}
+}
+
+impl Value<'_> for Segment {
+	fn write(&self, out: &mut Vec<u8>) {
+		let (tag, numbers): (_, &[f32]) = match *self {
+			Self::MoveTo { x, y } => (SegmentTag::MoveTo, &[x, y]),
+			Self::LineTo { x, y } => (SegmentTag::LineTo, &[x, y]),
+			Self::QuadTo {
+				control_x,
+				control_y,
+				x,
+				y,
+			} => (SegmentTag::QuadTo, &[control_x, control_y, x, y]),
+			Self::CubicTo {
+				control_a_x,
+				control_a_y,
+				control_b_x,
+				control_b_y,
+				x,
+				y,
+			} => (SegmentTag::CubicTo, &[
+				control_a_x,
+				control_a_y,
+				control_b_x,
+				control_b_y,
+				x,
+				y,
+			]),
+			Self::Close => (SegmentTag::Close, &[]),
+		};
+		tag.write(out);
+		for number in numbers {
+			number.write(out);
+		}
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		Ok(match SegmentTag::read(reader)? {
+			SegmentTag::MoveTo => Self::MoveTo {
+				x: reader.f32()?,
+				y: reader.f32()?,
+			},
+			SegmentTag::LineTo => Self::LineTo {
+				x: reader.f32()?,
+				y: reader.f32()?,
+			},
+			SegmentTag::QuadTo => Self::QuadTo {
+				control_x: reader.f32()?,
+				control_y: reader.f32()?,
+				x: reader.f32()?,
+				y: reader.f32()?,
+			},
+			SegmentTag::CubicTo => Self::CubicTo {
+				control_a_x: reader.f32()?,
+				control_a_y: reader.f32()?,
+				control_b_x: reader.f32()?,
+				control_b_y: reader.f32()?,
+				x: reader.f32()?,
+				y: reader.f32()?,
+			},
+			SegmentTag::Close => Self::Close,
+		})
+	}
+}

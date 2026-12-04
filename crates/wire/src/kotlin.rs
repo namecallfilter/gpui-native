@@ -12,6 +12,10 @@ use crate::accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, Value
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
+use crate::display_list::{
+	ClipRect, CommandTag, FillRule, LineCap, LineJoin, LinearGradient, PaintTag, SegmentTag,
+	Stroke, Transform,
+};
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::{InlineImage, TextRun};
@@ -46,6 +50,12 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("Toggled", Toggled::VARIANTS),
 	("LiveRegion", LiveRegion::VARIANTS),
 	("AccessibilityAction", AccessibilityAction::VARIANTS),
+	("DrawCommand", CommandTag::VARIANTS),
+	("FillRule", FillRule::VARIANTS),
+	("LineCap", LineCap::VARIANTS),
+	("LineJoin", LineJoin::VARIANTS),
+	("Paint", PaintTag::VARIANTS),
+	("PathSegment", SegmentTag::VARIANTS),
 ];
 
 /// How a value of one wire type crosses into Kotlin.
@@ -82,6 +92,8 @@ enum Kind {
 	BoxShadows,
 	/// The `ValueRange` class that [`generate`] writes.
 	ValueRange,
+	/// The `DisplayList` class that [`display_list`] writes.
+	DisplayList,
 }
 
 impl Shape {
@@ -135,7 +147,7 @@ impl One {
 			"bool" => Kind::Bool,
 			"Display" | "FlexDirection" | "FlexWrap" | "AlignItems" | "AlignContent"
 			| "Position" | "PointerEvents" | "ListAlignment" | "TextAlign" | "ObjectFit"
-			| "Role" | "Toggled" | "LiveRegion" => Kind::Code,
+			| "Role" | "Toggled" | "LiveRegion" | "LineCap" | "LineJoin" => Kind::Code,
 			"u32" => Kind::Count,
 			"f32" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -144,6 +156,7 @@ impl One {
 			"InlineImage<'text>" => Kind::InlineImage,
 			"BoxShadows<'text>" => Kind::BoxShadows,
 			"ValueRange" => Kind::ValueRange,
+			"DisplayList<'text>" => Kind::DisplayList,
 			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
 		};
 		Self {
@@ -162,6 +175,7 @@ impl One {
 			Kind::InlineImage => "InlineImage",
 			Kind::BoxShadows => "List<BoxShadow>",
 			Kind::ValueRange => "ValueRange",
+			Kind::DisplayList => "DisplayList",
 		};
 		let optional = if self.optional { "?" } else { "" };
 		format!("{kind}{optional}")
@@ -179,6 +193,7 @@ impl One {
 			Kind::InlineImage => "readInlineImage(buffer)",
 			Kind::BoxShadows => "readBoxShadows(buffer)",
 			Kind::ValueRange => "readValueRange(buffer)",
+			Kind::DisplayList => "readDisplayList(buffer)",
 		};
 		if self.optional {
 			format!("if (buffer.get().toInt() != 0) {value} else null")
@@ -217,6 +232,13 @@ impl One {
 			}
 			Kind::InlineImage => panic!("write the Kotlin for an inline image that is a default"),
 			Kind::ValueRange => panic!("write the Kotlin for a range that is a default"),
+			Kind::DisplayList => {
+				assert_eq!(
+					bytes, [0; 16],
+					"write the Kotlin for a list that is not empty"
+				);
+				"DisplayList.NONE".to_owned()
+			}
 		}
 	}
 }
@@ -249,6 +271,7 @@ fn generate() -> String {
 	}
 	kotlin.push_str(&text_runs());
 	kotlin.push_str(&box_shadows());
+	kotlin.push_str(&display_list());
 	kotlin.push_str(&class(
 		"ValueRange",
 		&["A value from [min] to [max], as a slider or a progress indicator has one."],
@@ -298,6 +321,55 @@ fn box_shadows() -> String {
 	)
 }
 
+/// The Kotlin class that a display list is read into, which keeps its commands as they are on the
+/// wire, and the function that reads one, with the classes and functions that read the parts of a
+/// command that are structs.
+fn display_list() -> String {
+	let stroke = class(
+		"Stroke",
+		&["How an outline is stroked, apart from its dashes, with its lengths in dp."],
+		Stroke::FIELDS,
+	);
+	let gradient = class(
+		"LinearGradient",
+		&[
+			"A gradient from the start to the end, in dp, with the color of the nearer end past them.",
+		],
+		LinearGradient::FIELDS,
+	);
+	let clip = class(
+		"ClipRect",
+		&["A rectangle that what is drawn is clipped to, in dp."],
+		ClipRect::FIELDS,
+	);
+	let transform = class(
+		"Transform",
+		&[
+			"A change of coordinates: a point is scaled, then rotated [rotation] degrees clockwise, then",
+			"translated by dp.",
+		],
+		Transform::FIELDS,
+	);
+	let list = "\n\t/**\n\
+	 \t * What a canvas draws: [count] commands, as the wire encodes them in [commands], recorded for a\n\
+	 \t * canvas [width] by [height] dp.\n\
+	 \t */\n\
+	 \tclass DisplayList(val width: Float, val height: Float, val count: Int, val commands: ByteArray) {\n\
+	 \t\tcompanion object {\n\
+	 \t\t\tval NONE = DisplayList(0f, 0f, 0, ByteArray(0))\n\
+	 \t\t}\n\
+	 \t}\n\n\
+	 \tprivate fun readDisplayList(buffer: ByteBuffer): DisplayList {\n\
+	 \t\tval width = buffer.getFloat()\n\
+	 \t\tval height = buffer.getFloat()\n\
+	 \t\tval count = buffer.getInt()\n\
+	 \t\tval commands = ByteArray(buffer.getInt())\n\
+	 \t\tbuffer.get(commands)\n\
+	 \t\treturn DisplayList(width, height, count, commands)\n\
+	 \t}\n";
+	format!("{list}{stroke}{gradient}{clip}{transform}")
+}
+
 /// The Kotlin class `name` of a struct with `fields`, documented with the lines of `doc`, and the
 /// function that reads one.
 fn class(name: &str, doc: &[&str], fields: &[(&str, &str)]) -> String {
@@ -320,7 +392,7 @@ fn class(name: &str, doc: &[&str], fields: &[(&str, &str)]) -> String {
 		 \tclass {name}(\n\
 		 {properties}\
 		 \t)\n\n\
-		 \tprivate fun read{name}(buffer: ByteBuffer) =\n\
+		 \tinternal fun read{name}(buffer: ByteBuffer) =\n\
 		 \t\t{name}(\n\
 		 {reads}\
 		 \t\t)\n",

@@ -52,6 +52,9 @@ wire_enum! {
 		/// A view that the app's own code on the host makes, with the factory it registered
 		/// under the node's `NativeViewName`. It has no children.
 		NativeView = 8,
+		/// A canvas, which the host draws from the node's `DisplayList`, scaled to the size it
+		/// lays the node out at. It has no children.
+		Canvas = 30,
 	}
 }
 
@@ -65,7 +68,8 @@ impl NodeKind {
 			| Self::List
 			| Self::Image
 			| Self::Svg
-			| Self::NativeView => false,
+			| Self::NativeView
+			| Self::Canvas => false,
 			Self::ScrollX | Self::ScrollY => true,
 		}
 	}
