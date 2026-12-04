@@ -5,8 +5,8 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
 use crate::text_runs::TextRuns;
 use crate::value::{
-	DefiniteLength, Display, FlexDirection, Length, ListAlignment, ObjectFit, PointerEvents, Rgba,
-	TextAlign, Value,
+	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, Length,
+	ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign, Value,
 };
 
 /// Declares every prop once: its name, its id on the wire, the type of its value and its default.
@@ -141,6 +141,38 @@ props! {
 	Grayscale = 33 => bool = false,
 	/// The text of the SVG document that a host renders in an SVG node. An empty one is no SVG.
 	SvgDocument = 34 => &'text str = "",
+	MarginTop = 40 => Length = Length::Dp(0.),
+	MarginRight = 41 => Length = Length::Dp(0.),
+	MarginBottom = 42 => Length = Length::Dp(0.),
+	MarginLeft = 43 => Length = Length::Dp(0.),
+	/// The room between the children of a flex node that are side by side.
+	ColumnGap = 44 => DefiniteLength = DefiniteLength::Dp(0.),
+	/// The room between the children of a flex node that are one above the other.
+	RowGap = 45 => DefiniteLength = DefiniteLength::Dp(0.),
+	/// `None` is `Stretch`.
+	AlignItems = 46 => Option<AlignItems> = None,
+	/// `None` is the parent's `AlignItems`.
+	AlignSelf = 47 => Option<AlignItems> = None,
+	/// How the lines of a flex node that wraps share the room across them. `None` is `Stretch`.
+	AlignContent = 48 => Option<AlignContent> = None,
+	/// How the children of a flex node share the room along each line. `None` is `FlexStart`.
+	JustifyContent = 49 => Option<AlignContent> = None,
+	FlexWrap = 50 => FlexWrap = FlexWrap::NoWrap,
+	/// How long a child of a flex node is along the main axis before it grows or shrinks.
+	FlexBasis = 51 => Length = Length::Auto,
+	MinWidth = 52 => Length = Length::Auto,
+	MinHeight = 53 => Length = Length::Auto,
+	MaxWidth = 54 => Length = Length::Auto,
+	MaxHeight = 55 => Length = Length::Auto,
+	/// The width over the height that a node keeps along an axis whose length is auto.
+	AspectRatio = 56 => Option<f32> = None,
+	Position = 57 => Position = Position::Relative,
+	/// How far a node is moved from where it is laid out, or how far a node that is positioned
+	/// `Absolute` is from the edge of its parent's padding box.
+	InsetTop = 58 => Length = Length::Auto,
+	InsetRight = 59 => Length = Length::Auto,
+	InsetBottom = 60 => Length = Length::Auto,
+	InsetLeft = 61 => Length = Length::Auto,
 }
 
 pub(crate) const END: u16 = 0;

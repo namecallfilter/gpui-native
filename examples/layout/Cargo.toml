@@ -1,0 +1,21 @@
+[package]
+name = "layout"
+version = "0.0.0"
+description = "Boxes that a gpui-native app places with margins, gaps, alignment, size limits and positions."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-layout.workspace = true
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

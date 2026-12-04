@@ -71,11 +71,20 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | --- | --- |
 | `display` | |
 | `flex_direction` | |
+| `flex_wrap` | |
 | `flex_grow` | |
 | `flex_shrink` | |
+| `flex_basis` | |
+| `align_items`, `align_self` | `Baseline` lines up the bottom edges of the children, as in GPUI: a text gives the layout no baseline. |
+| `align_content`, `justify_content` | `align_content` also places the children of a block element, where GPUI leaves them at its top. |
+| `gap` | |
 | `overflow` | Only `Scroll`, as [Scrolling](#different) says. Whatever it is, an element shows nothing outside its bounds: Android clips a view's children to it. |
 | `size.width`, `size.height` | |
+| `min_size`, `max_size` | |
+| `aspect_ratio` | |
 | `padding` | |
+| `margin` | The root and an item of a list are laid out inside their margins, and an item of a list takes its top and bottom margins in the list, where GPUI lays both out at their origin and leaves an item's margins out of its height. A host view that takes its size from what it shows leaves the root's margins out of it, so they cut the root. |
+| `position`, `inset` | An element positioned `Absolute` is placed against the padding box of its parent, whatever the parent's position, as in GPUI. Inside an element that scrolls it is placed against the element's box before it scrolls, scrolls with the children, and what the element scrolls reaches as far as it does. An element positioned `Relative` is moved by its insets, and so are the root and an item of a list, which GPUI keeps at their origin. |
 | `background` | A solid color. A gradient or a pattern is shown as no fill. |
 | `text.color`, `text.font_size` | |
 | `text.font_weight` | The nearest weight that Android has for the family. Before Android 9 that is normal or bold. |
@@ -91,9 +100,9 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 
 Of the style given to `active`, only `background` is shown.
 
-Everything else in `Style` and `TextStyle` is ignored for now, including margins, gaps, alignment, borders,
-corner radii, shadows, opacity, position, min and max sizes, the width of a scrollbar, font features and
-font fallbacks.
+Everything else in `Style` and `TextStyle` is ignored for now, including borders, which take no room in the
+layout either, corner radii, shadows, opacity, visibility, the width of a scrollbar, font features and font
+fallbacks.
 
 ## Different
 
@@ -171,10 +180,10 @@ font fallbacks.
   what it reads counts as that view's render. Until the views of an item come, the list shows a blank in its
   place, as tall as the items it shows are on average, and 48 dp before it has shown any. When the views
   come, the first item in sight that had its views stays where it is. Every item is laid
-  out on its own, as wide as the list unless its style gives it a width, and as tall as what it shows, so the
-  items need not be one height, where GPUI gives every item the height of the first. The list takes its size
-  from its style and none from its items, so a list that is given no height shows nothing. A list has at most
-  `i32::MAX` items. Padding on the list has no effect. Of the listeners
+  out on its own, as wide as the list less its margins unless its style gives it a width, and as tall as what
+  it shows, so the items need not be one height, where GPUI gives every item the height of the first. The
+  list takes its size from its style and none from its items, so a list that is given no height shows
+  nothing. A list has at most `i32::MAX` items. Padding on the list has no effect. Of the listeners
   that an id lets the list itself take, the one for clicks runs only for a click on an item that has a click
   listener, and an active style of the list never shows. A list that is rendered with another number of items
   gains or loses its last ones. A new Activity shows the list where the last one had it scrolled to. The

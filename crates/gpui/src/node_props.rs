@@ -6,9 +6,10 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 use crate::color::BackgroundTag;
 use crate::native::InlineImage;
 use crate::{
-	AbsoluteLength, DefiniteLength, Display, Fill, FlexDirection, FontStyle, Hsla, ImageSource,
-	ImageStyle, Length, ObjectFit, Pixels, Rgba, SharedString, Style, StyledText, TextAlign,
-	TextRun, TextStyle, WhiteSpace, px, transparent_black,
+	AbsoluteLength, AlignContent, AlignItems, DefiniteLength, Display, Fill, FlexDirection,
+	FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels, Position, Rgba,
+	SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, WhiteSpace, px,
+	transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -46,6 +47,28 @@ struct StyleProps {
 	padding_left: wire::DefiniteLength,
 	background: wire::Rgba,
 	pressed_background: Option<wire::Rgba>,
+	margin_top: wire::Length,
+	margin_right: wire::Length,
+	margin_bottom: wire::Length,
+	margin_left: wire::Length,
+	column_gap: wire::DefiniteLength,
+	row_gap: wire::DefiniteLength,
+	align_items: Option<wire::AlignItems>,
+	align_self: Option<wire::AlignItems>,
+	align_content: Option<wire::AlignContent>,
+	justify_content: Option<wire::AlignContent>,
+	flex_wrap: wire::FlexWrap,
+	flex_basis: wire::Length,
+	min_width: wire::Length,
+	min_height: wire::Length,
+	max_width: wire::Length,
+	max_height: wire::Length,
+	aspect_ratio: Option<f32>,
+	position: wire::Position,
+	inset_top: wire::Length,
+	inset_right: wire::Length,
+	inset_bottom: wire::Length,
+	inset_left: wire::Length,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -166,7 +189,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 34] {
+	fn props(&self) -> [Prop<'_>; 56] {
 		let Self {
 			style,
 			text,
@@ -211,6 +234,28 @@ impl NodeProps {
 			Prop::ObjectFit(image.object_fit),
 			Prop::Grayscale(image.grayscale),
 			Prop::SvgDocument(svg),
+			Prop::MarginTop(style.margin_top),
+			Prop::MarginRight(style.margin_right),
+			Prop::MarginBottom(style.margin_bottom),
+			Prop::MarginLeft(style.margin_left),
+			Prop::ColumnGap(style.column_gap),
+			Prop::RowGap(style.row_gap),
+			Prop::AlignItems(style.align_items),
+			Prop::AlignSelf(style.align_self),
+			Prop::AlignContent(style.align_content),
+			Prop::JustifyContent(style.justify_content),
+			Prop::FlexWrap(style.flex_wrap),
+			Prop::FlexBasis(style.flex_basis),
+			Prop::MinWidth(style.min_width),
+			Prop::MinHeight(style.min_height),
+			Prop::MaxWidth(style.max_width),
+			Prop::MaxHeight(style.max_height),
+			Prop::AspectRatio(style.aspect_ratio),
+			Prop::Position(style.position),
+			Prop::InsetTop(style.inset_top),
+			Prop::InsetRight(style.inset_right),
+			Prop::InsetBottom(style.inset_bottom),
+			Prop::InsetLeft(style.inset_left),
 		]
 	}
 }
@@ -262,6 +307,35 @@ impl StyleProps {
 			padding_left: definite_length(style.padding.left),
 			background,
 			pressed_background,
+			margin_top: length(style.margin.top),
+			margin_right: length(style.margin.right),
+			margin_bottom: length(style.margin.bottom),
+			margin_left: length(style.margin.left),
+			column_gap: definite_length(style.gap.width),
+			row_gap: definite_length(style.gap.height),
+			align_items: style.align_items.map(align_items),
+			align_self: style.align_self.map(align_items),
+			align_content: style.align_content.map(align_content),
+			justify_content: style.justify_content.map(align_content),
+			flex_wrap: match style.flex_wrap {
+				FlexWrap::NoWrap => wire::FlexWrap::NoWrap,
+				FlexWrap::Wrap => wire::FlexWrap::Wrap,
+				FlexWrap::WrapReverse => wire::FlexWrap::WrapReverse,
+			},
+			flex_basis: length(style.flex_basis),
+			min_width: length(style.min_size.width),
+			min_height: length(style.min_size.height),
+			max_width: length(style.max_size.width),
+			max_height: length(style.max_size.height),
+			aspect_ratio: style.aspect_ratio,
+			position: match style.position {
+				Position::Relative => wire::Position::Relative,
+				Position::Absolute => wire::Position::Absolute,
+			},
+			inset_top: length(style.inset.top),
+			inset_right: length(style.inset.right),
+			inset_bottom: length(style.inset.bottom),
+			inset_left: length(style.inset.left),
 		}
 	}
 }
@@ -401,6 +475,32 @@ fn definite_length(length: DefiniteLength) -> wire::DefiniteLength {
 	match length {
 		DefiniteLength::Absolute(length) => wire::DefiniteLength::Dp(dp(length)),
 		DefiniteLength::Fraction(fraction) => wire::DefiniteLength::Fraction(fraction),
+	}
+}
+
+fn align_items(align: AlignItems) -> wire::AlignItems {
+	match align {
+		AlignItems::Start => wire::AlignItems::Start,
+		AlignItems::End => wire::AlignItems::End,
+		AlignItems::FlexStart => wire::AlignItems::FlexStart,
+		AlignItems::FlexEnd => wire::AlignItems::FlexEnd,
+		AlignItems::Center => wire::AlignItems::Center,
+		AlignItems::Baseline => wire::AlignItems::Baseline,
+		AlignItems::Stretch => wire::AlignItems::Stretch,
+	}
+}
+
+fn align_content(align: AlignContent) -> wire::AlignContent {
+	match align {
+		AlignContent::Start => wire::AlignContent::Start,
+		AlignContent::End => wire::AlignContent::End,
+		AlignContent::FlexStart => wire::AlignContent::FlexStart,
+		AlignContent::FlexEnd => wire::AlignContent::FlexEnd,
+		AlignContent::Center => wire::AlignContent::Center,
+		AlignContent::Stretch => wire::AlignContent::Stretch,
+		AlignContent::SpaceBetween => wire::AlignContent::SpaceBetween,
+		AlignContent::SpaceEvenly => wire::AlignContent::SpaceEvenly,
+		AlignContent::SpaceAround => wire::AlignContent::SpaceAround,
 	}
 }
 

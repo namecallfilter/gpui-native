@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 14
+	const val VERSION = 15
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -66,6 +66,28 @@ internal object Wire {
 		const val OBJECT_FIT = 32
 		const val GRAYSCALE = 33
 		const val SVG_DOCUMENT = 34
+		const val MARGIN_TOP = 40
+		const val MARGIN_RIGHT = 41
+		const val MARGIN_BOTTOM = 42
+		const val MARGIN_LEFT = 43
+		const val COLUMN_GAP = 44
+		const val ROW_GAP = 45
+		const val ALIGN_ITEMS = 46
+		const val ALIGN_SELF = 47
+		const val ALIGN_CONTENT = 48
+		const val JUSTIFY_CONTENT = 49
+		const val FLEX_WRAP = 50
+		const val FLEX_BASIS = 51
+		const val MIN_WIDTH = 52
+		const val MIN_HEIGHT = 53
+		const val MAX_WIDTH = 54
+		const val MAX_HEIGHT = 55
+		const val ASPECT_RATIO = 56
+		const val POSITION = 57
+		const val INSET_TOP = 58
+		const val INSET_RIGHT = 59
+		const val INSET_BOTTOM = 60
+		const val INSET_LEFT = 61
 	}
 
 	object LengthTag {
@@ -85,6 +107,39 @@ internal object Wire {
 		const val COLUMN = 1
 		const val ROW_REVERSE = 2
 		const val COLUMN_REVERSE = 3
+	}
+
+	object FlexWrap {
+		const val NO_WRAP = 0
+		const val WRAP = 1
+		const val WRAP_REVERSE = 2
+	}
+
+	object AlignItems {
+		const val START = 0
+		const val END = 1
+		const val FLEX_START = 2
+		const val FLEX_END = 3
+		const val CENTER = 4
+		const val BASELINE = 5
+		const val STRETCH = 6
+	}
+
+	object AlignContent {
+		const val START = 0
+		const val END = 1
+		const val FLEX_START = 2
+		const val FLEX_END = 3
+		const val CENTER = 4
+		const val STRETCH = 5
+		const val SPACE_BETWEEN = 6
+		const val SPACE_EVENLY = 7
+		const val SPACE_AROUND = 8
+	}
+
+	object Position {
+		const val RELATIVE = 0
+		const val ABSOLUTE = 1
 	}
 
 	object PointerEvents {
@@ -215,6 +270,28 @@ internal object Wire {
 		abstract fun objectFit(value: Int)
 		abstract fun grayscale(value: Boolean)
 		abstract fun svgDocument(value: String)
+		abstract fun marginTop(tag: Int, value: Float)
+		abstract fun marginRight(tag: Int, value: Float)
+		abstract fun marginBottom(tag: Int, value: Float)
+		abstract fun marginLeft(tag: Int, value: Float)
+		abstract fun columnGap(tag: Int, value: Float)
+		abstract fun rowGap(tag: Int, value: Float)
+		abstract fun alignItems(value: Int?)
+		abstract fun alignSelf(value: Int?)
+		abstract fun alignContent(value: Int?)
+		abstract fun justifyContent(value: Int?)
+		abstract fun flexWrap(value: Int)
+		abstract fun flexBasis(tag: Int, value: Float)
+		abstract fun minWidth(tag: Int, value: Float)
+		abstract fun minHeight(tag: Int, value: Float)
+		abstract fun maxWidth(tag: Int, value: Float)
+		abstract fun maxHeight(tag: Int, value: Float)
+		abstract fun aspectRatio(value: Float?)
+		abstract fun position(value: Int)
+		abstract fun insetTop(tag: Int, value: Float)
+		abstract fun insetRight(tag: Int, value: Float)
+		abstract fun insetBottom(tag: Int, value: Float)
+		abstract fun insetLeft(tag: Int, value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -253,6 +330,28 @@ internal object Wire {
 				PropId.OBJECT_FIT -> objectFit(buffer.get().toInt())
 				PropId.GRAYSCALE -> grayscale(buffer.get().toInt() != 0)
 				PropId.SVG_DOCUMENT -> svgDocument(readString(buffer))
+				PropId.MARGIN_TOP -> readLength(buffer) { tag, value -> marginTop(tag, value) }
+				PropId.MARGIN_RIGHT -> readLength(buffer) { tag, value -> marginRight(tag, value) }
+				PropId.MARGIN_BOTTOM -> readLength(buffer) { tag, value -> marginBottom(tag, value) }
+				PropId.MARGIN_LEFT -> readLength(buffer) { tag, value -> marginLeft(tag, value) }
+				PropId.COLUMN_GAP -> readLength(buffer) { tag, value -> columnGap(tag, value) }
+				PropId.ROW_GAP -> readLength(buffer) { tag, value -> rowGap(tag, value) }
+				PropId.ALIGN_ITEMS -> alignItems(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
+				PropId.ALIGN_SELF -> alignSelf(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
+				PropId.ALIGN_CONTENT -> alignContent(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
+				PropId.JUSTIFY_CONTENT -> justifyContent(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
+				PropId.FLEX_WRAP -> flexWrap(buffer.get().toInt())
+				PropId.FLEX_BASIS -> readLength(buffer) { tag, value -> flexBasis(tag, value) }
+				PropId.MIN_WIDTH -> readLength(buffer) { tag, value -> minWidth(tag, value) }
+				PropId.MIN_HEIGHT -> readLength(buffer) { tag, value -> minHeight(tag, value) }
+				PropId.MAX_WIDTH -> readLength(buffer) { tag, value -> maxWidth(tag, value) }
+				PropId.MAX_HEIGHT -> readLength(buffer) { tag, value -> maxHeight(tag, value) }
+				PropId.ASPECT_RATIO -> aspectRatio(if (buffer.get().toInt() != 0) buffer.getFloat() else null)
+				PropId.POSITION -> position(buffer.get().toInt())
+				PropId.INSET_TOP -> readLength(buffer) { tag, value -> insetTop(tag, value) }
+				PropId.INSET_RIGHT -> readLength(buffer) { tag, value -> insetRight(tag, value) }
+				PropId.INSET_BOTTOM -> readLength(buffer) { tag, value -> insetBottom(tag, value) }
+				PropId.INSET_LEFT -> readLength(buffer) { tag, value -> insetLeft(tag, value) }
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -294,6 +393,28 @@ internal object Wire {
 				PropId.OBJECT_FIT -> objectFit(1)
 				PropId.GRAYSCALE -> grayscale(false)
 				PropId.SVG_DOCUMENT -> svgDocument("")
+				PropId.MARGIN_TOP -> marginTop(1, 0.0f)
+				PropId.MARGIN_RIGHT -> marginRight(1, 0.0f)
+				PropId.MARGIN_BOTTOM -> marginBottom(1, 0.0f)
+				PropId.MARGIN_LEFT -> marginLeft(1, 0.0f)
+				PropId.COLUMN_GAP -> columnGap(1, 0.0f)
+				PropId.ROW_GAP -> rowGap(1, 0.0f)
+				PropId.ALIGN_ITEMS -> alignItems(null)
+				PropId.ALIGN_SELF -> alignSelf(null)
+				PropId.ALIGN_CONTENT -> alignContent(null)
+				PropId.JUSTIFY_CONTENT -> justifyContent(null)
+				PropId.FLEX_WRAP -> flexWrap(0)
+				PropId.FLEX_BASIS -> flexBasis(0, 0f)
+				PropId.MIN_WIDTH -> minWidth(0, 0f)
+				PropId.MIN_HEIGHT -> minHeight(0, 0f)
+				PropId.MAX_WIDTH -> maxWidth(0, 0f)
+				PropId.MAX_HEIGHT -> maxHeight(0, 0f)
+				PropId.ASPECT_RATIO -> aspectRatio(null)
+				PropId.POSITION -> position(0)
+				PropId.INSET_TOP -> insetTop(0, 0f)
+				PropId.INSET_RIGHT -> insetRight(0, 0f)
+				PropId.INSET_BOTTOM -> insetBottom(0, 0f)
+				PropId.INSET_LEFT -> insetLeft(0, 0f)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -334,6 +455,28 @@ internal object Wire {
 			objectFit(1)
 			grayscale(false)
 			svgDocument("")
+			marginTop(1, 0.0f)
+			marginRight(1, 0.0f)
+			marginBottom(1, 0.0f)
+			marginLeft(1, 0.0f)
+			columnGap(1, 0.0f)
+			rowGap(1, 0.0f)
+			alignItems(null)
+			alignSelf(null)
+			alignContent(null)
+			justifyContent(null)
+			flexWrap(0)
+			flexBasis(0, 0f)
+			minWidth(0, 0f)
+			minHeight(0, 0f)
+			maxWidth(0, 0f)
+			maxHeight(0, 0f)
+			aspectRatio(null)
+			position(0)
+			insetTop(0, 0f)
+			insetRight(0, 0f)
+			insetBottom(0, 0f)
+			insetLeft(0, 0f)
 		}
 	}
 

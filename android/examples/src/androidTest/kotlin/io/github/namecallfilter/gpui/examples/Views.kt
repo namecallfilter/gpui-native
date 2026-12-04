@@ -17,6 +17,18 @@ internal data class Size(val width: Int, val height: Int, val density: Float) {
 	fun isDp(width: Int, height: Int): Boolean = abs(this.width - width * density) <= 1 && abs(this.height - height * density) <= 1
 }
 
+/** Where a view is in its parent and how large it is, in pixels, and how many pixels the view's screen has to the dp. */
+internal data class Frame(val x: Int, val y: Int, val width: Int, val height: Int, val density: Float) {
+	constructor(view: View) : this(view.left, view.top, view.width, view.height, view.resources.displayMetrics.density)
+
+	/**
+	 * Whether this is [x] and [y] dp from the top left of its parent and [width] by [height] dp, to the pixel
+	 * that a frame is rounded to.
+	 */
+	fun isDp(x: Int, y: Int, width: Int, height: Int): Boolean =
+		listOf(this.x to x, this.y to y, this.width to width, this.height to height).all { (pixels, dp) -> abs(pixels - dp * density) <= 1 }
+}
+
 /** What a view draws. */
 internal class Drawn(view: View) {
 	private val density = view.resources.displayMetrics.density

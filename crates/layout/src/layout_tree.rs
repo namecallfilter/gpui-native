@@ -1,7 +1,7 @@
 use std::mem;
 
 use gpui_native_wire::{Batch, NodeId, NodeIds, NodeKind, Op, PropChange, PropId, Props, Rows};
-use taffy::{AvailableSpace, Dimension, ExpandedDimension, Overflow, Style, TaffyTree};
+use taffy::{AvailableSpace, Dimension, Display, ExpandedDimension, Overflow, Style, TaffyTree};
 
 use crate::apply_error::ApplyError;
 use crate::geometry::{Constraint, Frame, Size};
@@ -254,8 +254,13 @@ impl LayoutTree {
 	}
 
 	/// Lays out `row`, a node that shows a row of a list, and the nodes inside it, in a space
-	/// `width` pixels wide: the row is that wide unless its style gives it a width, and as tall as
-	/// its content. `measure` is called as for [`compute`](Self::compute).
+	/// `width` pixels wide: the row and its margins are that wide unless its style gives it a
+	/// width, and the row is as tall as its content. `measure` is called as for
+	/// [`compute`](Self::compute).
+	///
+	/// The row's frame is inside its top and left margins, moved by its insets. Returns the height
+	/// that the row takes in the list, in whole pixels: that of its frame and of its top and
+	/// bottom margins, and none if that is less than none or the row is not displayed.
 	///
 	/// # Panics
 	///
@@ -263,7 +268,7 @@ impl LayoutTree {
 	pub fn compute_row(
 		&mut self, row: NodeId, width: f32,
 		measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
-	) {
+	) -> f32 {
 		assert!(
 			matches!(self.nodes.live(row).place, Place::RowOf(_)),
 			"a host lays out on its own only a node that shows a row"
@@ -273,6 +278,19 @@ impl LayoutTree {
 			height: AvailableSpace::MaxContent,
 		};
 		self.lay_out(row, available, measure);
+		let node = self.nodes.live(row);
+		let style = self
+			.taffy
+			.style(node.taffy)
+			.expect("a live node has a taffy node");
+		// taffy resolves the margins of a root that is not displayed.
+		if style.display == Display::None {
+			return 0.;
+		}
+		let layout = self.layout(node);
+		(layout.margin.top + layout.size.height + layout.margin.bottom)
+			.round()
+			.max(0.)
 	}
 
 	/// The frame of every node that was last laid out: by [`compute`](Self::compute), the root
