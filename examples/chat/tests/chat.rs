@@ -1,5 +1,5 @@
 //! The example's log is aligned to its bottom, and its buttons bring older messages before the
-//! rest, send one after them and start the log over.
+//! rest, send one after them, start the log over and go back to the last message.
 
 use chat::{OLDER, START};
 use gpui::native::{NodeId, TestApp};
@@ -11,9 +11,12 @@ const OLDER_BUTTON: NodeId = NodeId(4);
 const SEND_BUTTON: NodeId = NodeId(6);
 const RESET_BUTTON: NodeId = NodeId(10);
 const LIST: NodeId = NodeId(12);
+/// The button that the log has while it is away from its last message.
+const LATEST_BUTTON: NodeId = NodeId(13);
 
 /// What the batches submitted since the last call did: the texts they set, the end they aligned
-/// the list to, the splices of the list and how many rows they gave the host.
+/// the list to, the splices of the list, how many rows they gave the host and where they scrolled
+/// the list to.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {
@@ -40,6 +43,7 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 				Op::ListRows { start, rows, .. } => {
 					changes.push(format!("{} rows from {start}", rows.len()));
 				}
+				Op::ListScrollTo { row, .. } => changes.push(format!("scrolled to row {row}")),
 				_ => {}
 			}
 		}
@@ -93,8 +97,32 @@ fn the_log_starts_over_with_the_messages_it_started_with() {
 	assert_eq!(changes(&mut app), [
 		format!("{START} messages"),
 		format!("{} rows out and {START} in at 0", START + OLDER),
+		format!("scrolled to row {START}"),
 	]);
 
 	app.list_range(LIST, 3, 0..1);
 	assert_eq!(changes(&mut app), ["Message 0", "1 rows from 0"]);
+}
+
+#[test]
+fn a_log_that_is_away_from_its_last_message_has_a_button_that_goes_back_to_it() {
+	let mut app = TestApp::new();
+	app.update(chat::open).expect("the app has no window yet");
+	app.take_batches();
+
+	app.list_scroll(LIST, 1, 9_000..9_012, 4.);
+	assert_eq!(changes(&mut app), ["Latest"]);
+	app.list_scroll(LIST, 1, 8_000..8_012, 4.);
+	assert_eq!(changes(&mut app), [""; 0], "the log has the button already");
+
+	app.click(LATEST_BUTTON);
+	assert_eq!(changes(&mut app), [format!("scrolled to row {START}")]);
+
+	app.list_at_start(LIST, 2, 9_988..10_000);
+	app.list_scroll(LIST, 2, 9_000..9_012, 4.);
+	assert_eq!(
+		changes(&mut app),
+		["Latest"],
+		"the button went when the log was at its last message"
+	);
 }

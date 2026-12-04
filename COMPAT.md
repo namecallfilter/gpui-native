@@ -18,8 +18,9 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `SharedString`, `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
   `Stateful`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
   `StatefulInteractiveElement::on_click`, `active`, `overflow_scroll`, `overflow_x_scroll`,
-  `overflow_y_scroll` and `track_scroll`. `uniform_list`, `list`, `ListAlignment` and `ListState` with `new`,
-  `reset`, `item_count` and `splice` have GPUI's signatures, and what they do is under
+  `overflow_y_scroll` and `track_scroll`. `uniform_list`, `list`, `ListAlignment`, `ListOffset`,
+  `ListScrollEvent` and `ListState` with `new`, `reset`, `item_count`, `splice`, `set_scroll_handler`,
+  `logical_scroll_top` and `scroll_to` have GPUI's signatures, and what they do is under
   [Different](#different).
 - **Input types:** `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `MouseButton`, `NavigationDirection`
   and `Modifiers`.
@@ -147,28 +148,44 @@ weight.
   for those and for every other item whose views the host still has: whenever the host asks for other items,
   and each time the view that renders the list is rendered. It is not called when the list is first shown, and
   what it reads counts as that view's render. Until the views of an item come, the list shows a blank in its
-  place, as tall as the items it shows are on average, and 48 dp before it has shown any. Every item is laid
+  place, as tall as the items it shows are on average, and 48 dp before it has shown any. When the views
+  come, the first item in sight that had its views stays where it is. Every item is laid
   out on its own, as wide as the list unless its style gives it a width, and as tall as what it shows, so the
   items need not be one height, where GPUI gives every item the height of the first. The list takes its size
   from its style and none from its items, so a list that is given no height shows nothing. A list has at most
   `i32::MAX` items. Padding on the list has no effect. Of the listeners
   that an id lets the list itself take, the one for clicks runs only for a click on an item that has a click
   listener, and an active style of the list never shows. A list that is rendered with another number of items
-  gains or loses its last ones. A new Activity shows the list from its top. The function panics if it does not
-  return an element for each item it is asked for.
+  gains or loses its last ones. A new Activity shows the list where the last one had it scrolled to. The
+  function panics if it does not return an element for each item it is asked for.
 
   `list` takes its items from a `ListState`, and its function renders one item. A `splice` takes the views of
   the items it replaces and leaves those of the items around it. The view that renders the list is rendered
   again at the end of the turn that spliced the state, whether or not it was notified. New items that come
   among the ones the host asked for, or right after them, get their views with the splice and show no blank,
   up to as many as the host asked for. A list keeps the items in sight where they are as others come and go
-  before them. `ListAlignment::Bottom` starts the list at its last item and puts items that do not fill the
-  list at its bottom, and a list that is scrolled to its bottom stays there as items come after the last. A
-  new Activity shows such a list from its bottom. The `overdraw` of a state has no effect. A state says
-  nothing of where the list is scrolled to, and each list that shows it is scrolled on its own. A list is
-  told apart from the elements beside it by its state: it keeps its place and the views of its items as
-  those elements come and go, and a list that is given another state is another list, which starts with no
-  views. `splice` panics if the list has no such items to replace.
+  before them, unless it is at its start: its top, or its bottom for `ListAlignment::Bottom`, which also puts
+  items that do not fill the list at its bottom. A list at its start stays there, so items that come before
+  the first one of a list at its top, or after the last one of a list at its bottom, come in sight. `reset`
+  brings the list back to its start. The `overdraw` of a state has no effect. A list is told apart from the
+  elements beside it by its state: it keeps its place and the views of its items as those elements come and
+  go, and a list that is given another state is another list, which starts with no views. `splice` panics if
+  the list has no such items to replace.
+
+  Android scrolls the list, so what a state says of where the list is comes from the host.
+  `logical_scroll_top` is the first item in sight and how far the list is scrolled into it when the host
+  last told, or what `scroll_to` asked for since, moved by each splice since as GPUI moves it. Of a list at
+  its start it is the first item, or the number of items for a list at its bottom. `scroll_to` is run by
+  the host with the next update of the screen, and an offset at an item that the list does not have is the
+  end of the list. The host keeps the list there until it has the views of that item, and what it told of
+  where the list was before is dropped. The scroll handler is called each time the app comes to hear from the host where the list
+  is or which items are in sight, which is after a scroll and after anything else that moves the items, such
+  as a splice. It can splice the state and set another handler. Its event's `count` is the number of items
+  that the list has, and `is_scrolled` is false whenever the list is at its start, where GPUI keeps it true
+  for a list at its top that has been scrolled. A list that is laid out with no height is taken to be
+  scrolled, and is at its start when it has a height again. A list that starts to show a state is scrolled
+  to where the state is. Of lists that show one state, each is scrolled where the state is asked to scroll to, and the
+  state says where the one that the host told of last is.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
@@ -230,9 +247,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Lists: `UniformList`'s `track_scroll`, `with_sizing_behavior`, `with_horizontal_sizing_behavior`,
   `with_width_from_item`, `with_decoration` and `y_flipped`, and with them `UniformListScrollHandle`,
   `ScrollStrategy`, `UniformListDecoration`, `ListSizingBehavior` and `ListHorizontalSizingBehavior`.
-  `List::with_sizing_behavior`, and `ListState`'s `measure_all`, `splice_focusable`, `set_scroll_handler`,
-  `logical_scroll_top`, `scroll_by`, `scroll_to`, `scroll_to_reveal_item`, `bounds_for_item`,
-  `viewport_bounds` and scrollbar methods, and with them `ListOffset`, `ListScrollEvent` and
+  `List::with_sizing_behavior`, and `ListState`'s `measure_all`, `splice_focusable`, `scroll_by`,
+  `scroll_to_reveal_item`, `bounds_for_item`, `viewport_bounds` and scrollbar methods, and with them
   `ListMeasuringBehavior`.
 - Layout: grid.
 - Animation, the text system, assets, menus, the clipboard and the other platform services.

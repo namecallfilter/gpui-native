@@ -1,19 +1,36 @@
 use std::ops::Range;
 
-use gpui_native_wire::{BatchWriter, NodeId, Rows};
+use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, Rows};
 
 use crate::element::{RowCount, Splice, row_count};
-use crate::elements::Splices;
+use crate::elements::{ScrollRequest, ScrollTop, Shown};
+use crate::{ListScrollEvent, ListState, Pixels};
+
+/// Where a host has a list, as of `version`: at its start if `at_start`, and otherwise scrolled
+/// until the top of the first of the rows `in_sight` is `offset` above its own.
+#[derive(Debug)]
+pub(crate) struct ListScrolled {
+	pub(crate) version: u32,
+	pub(crate) in_sight: Range<u32>,
+	pub(crate) offset: Pixels,
+	pub(crate) at_start: bool,
+}
 
 /// What the tree keeps of a node that is a list.
 #[derive(Debug, Default)]
 pub(super) struct List {
-	/// Counts the batches that spliced the list. A host that asks for rows says which of them
-	/// its list is as of.
+	/// Counts the batches that spliced the list and the times it was asked to scroll. A host
+	/// that tells of the list says which of them its list is as of.
 	version: u32,
-	/// The splices of the last of those batches, in the order the host runs them. A host that
-	/// has yet to apply that batch tells of the list as it was before them.
+	/// The splices of the last batch that had any, in the order the host runs them, and the
+	/// version that the list had before them. A host whose list is as of that version has yet to
+	/// apply that batch, and tells of the list as it was before those splices.
 	spliced: Vec<Splice>,
+	unspliced: u32,
+	/// Whether the list was asked to scroll and no host has said where that left it. A host
+	/// says nothing of where a list is until it has scrolled it as asked, so one whose list is
+	/// as of another version then says where the list was before it was asked.
+	asked: bool,
 	/// How many rows the list has.
 	count: u32,
 	/// The rows that the host wants: those it last asked for, as each splice since
@@ -22,9 +39,12 @@ pub(super) struct List {
 	/// The nodes of the rows that the host has one for, which are inside the list's node as
 	/// children are inside theirs.
 	pub(super) rows: Rows,
-	/// The splices of the state that the list shows, if it shows one, that are yet to be made of
-	/// the list.
-	splices: Option<Splices>,
+	/// Where the host last said the list is scrolled to, or was asked to scroll it to since, as
+	/// each splice since [left](ScrollTop::after) it, which is where a host that attaches later
+	/// is told to scroll it. `None` for a list at its start.
+	scroll_top: Option<ScrollTop>,
+	/// The state that the list shows, if it shows one.
+	shown: Option<Shown>,
 }
 
 impl List {
@@ -38,12 +58,8 @@ impl List {
 	///
 	/// Panics if the list has fewer rows than the host asks for, which is a bug in the host.
 	pub(super) fn want(&mut self, version: u32, wanted: Range<u32>) -> bool {
-		let wanted = if version == self.version {
-			wanted
-		} else {
-			let spliced = self.spliced.iter();
-			spliced.fold(wanted, |wanted, &splice| wanted_after(&wanted, splice))
-		};
+		let spliced = self.unapplied(version).iter();
+		let wanted = spliced.fold(wanted, |wanted, &splice| wanted_after(&wanted, splice));
 		assert!(
 			wanted.end <= self.count,
 			"the host asked for rows {wanted:?} of a list that has {} rows",
@@ -54,10 +70,60 @@ impl List {
 		changed
 	}
 
+	/// Records where the host has the list. Returns the state that the list shows, if it shows
+	/// one, and what the state's scroll handler is told.
+	///
+	/// Of a list that the last batch splices, a host that has yet to apply that batch is taken
+	/// to be where those splices [leave](ScrollTop::after) it, with as many rows in sight. Where
+	/// a host has a list that it has yet to scroll as it was asked is not recorded: it says
+	/// where the list is once it has.
+	///
+	/// # Panics
+	///
+	/// Panics if the list has fewer rows than the host has in sight, which is a bug in the host.
+	pub(super) fn scrolled(
+		&mut self, scrolled: ListScrolled,
+	) -> Option<(&ListState, ListScrollEvent)> {
+		let ListScrolled {
+			version,
+			in_sight,
+			offset,
+			at_start,
+		} = scrolled;
+		if version != self.version && self.asked {
+			return None;
+		}
+		self.asked = false;
+		let first = ScrollTop {
+			row: in_sight.start,
+			offset,
+		};
+		let spliced = self.unapplied(version).iter();
+		let first = spliced.fold(first, |first, &splice| first.after(splice));
+		assert!(
+			first.row <= self.count,
+			"the host has the row {} in sight of a list that has {} rows",
+			first.row,
+			self.count
+		);
+		self.scroll_top = (!at_start).then_some(first);
+		let shown = self.shown.as_ref()?;
+		let event = shown.scrolled(first, at_start, in_sight.len())?;
+		Some((shown.state(), event))
+	}
+
+	/// The splices that a host whose list is as of `version` has yet to run.
+	fn unapplied(&self, version: u32) -> &[Splice] {
+		if version == self.unspliced {
+			&self.spliced
+		} else {
+			&[]
+		}
+	}
+
 	/// Whether the state that the list shows was spliced since the list was.
 	pub(super) fn has_splices(&self) -> bool {
-		let splices = self.splices.as_ref();
-		splices.is_some_and(|splices| !splices.is_empty())
+		self.shown.as_ref().is_some_and(Shown::has_splices)
 	}
 
 	/// Gives the list `id` the rows that `rows` says it has: writes the op of each splice that
@@ -78,15 +144,16 @@ impl List {
 				Vec::from_iter(replaces_rows(&last_rows).then_some(last_rows))
 			}
 			RowCount::Tracked(state) => {
-				let mut splices = if let Some(splices) = &self.splices {
-					splices.take()
+				let mut splices = if let Some(shown) = &self.shown {
+					shown.take_splices()
 				} else {
-					self.splices = Some(state.splices());
-					vec![Splice {
+					let all_rows = Splice {
 						start: 0,
 						removed: self.count,
 						inserted: state.row_count(),
-					}]
+					};
+					self.shown = Some(state.shown());
+					vec![all_rows]
 				};
 				splices.retain(replaces_rows);
 				splices
@@ -95,6 +162,7 @@ impl List {
 		if splices.is_empty() {
 			return;
 		}
+		self.unspliced = self.version;
 		self.version = self.version.wrapping_add(1);
 		for &splice in &splices {
 			let Splice {
@@ -104,18 +172,62 @@ impl List {
 			} = splice;
 			self.count = self.count - gone + inserted;
 			self.wanted = wanted_after(&self.wanted, splice);
+			self.scroll_top = self.scroll_top.map(|top| top.after(splice));
 			removed.extend(self.rows.splice(start, gone, inserted));
 			writer.list_splice(id, self.version, start, gone, inserted);
 		}
 		self.spliced = splices;
+		// A host that has yet to scroll the list as it was asked does not reckon where the
+		// splices leave what it was asked for.
+		if self.asked && !self.has_scroll_request() {
+			self.ask_to_scroll(id, writer);
+		}
 	}
 
-	/// Writes the op that gives a host which has none of the list its rows, under the list's new
-	/// id. That host has a node for no row, and asks for the rows it shows.
+	/// Whether the state that the list shows was asked to scroll to somewhere that the host has
+	/// not been sent.
+	pub(super) fn has_scroll_request(&self) -> bool {
+		self.shown.as_ref().is_some_and(Shown::has_scroll_request)
+	}
+
+	/// Writes the op that scrolls the list `id` to where the state it shows was asked to scroll
+	/// to, if it was.
+	pub(super) fn take_scroll_request(&mut self, id: NodeId, writer: &mut BatchWriter) {
+		let request = self.shown.as_ref().and_then(Shown::take_scroll_request);
+		self.scroll_top = match request {
+			Some(ScrollRequest::Start) => None,
+			Some(ScrollRequest::To(top)) => Some(top),
+			None => return,
+		};
+		self.ask_to_scroll(id, writer);
+	}
+
+	/// Writes the op that scrolls the list `id` to where it is taken to be.
+	fn ask_to_scroll(&mut self, id: NodeId, writer: &mut BatchWriter) {
+		let shown = self.shown.as_ref();
+		let start = match shown.map(|shown| shown.state().alignment()) {
+			Some(ListAlignment::Bottom) => self.count,
+			Some(ListAlignment::Top) | None => 0,
+		};
+		let top = self.scroll_top.unwrap_or(ScrollTop {
+			row: start,
+			offset: Pixels::ZERO,
+		});
+		self.version = self.version.wrapping_add(1);
+		self.asked = true;
+		writer.list_scroll_to(id, self.version, top.row, top.offset.into());
+	}
+
+	/// Writes the ops that give a host which has none of the list its rows, under the list's new
+	/// id, and scroll it to where the last host had it. That host has a node for no row, and asks
+	/// for the rows it shows.
 	pub(super) fn snapshot(&mut self, id: NodeId, writer: &mut BatchWriter) {
 		self.wanted = 0..0;
 		self.rows = Rows::default();
 		writer.list_splice(id, self.version, 0, 0, self.count);
+		if self.scroll_top.is_some() {
+			self.ask_to_scroll(id, writer);
+		}
 	}
 }
 

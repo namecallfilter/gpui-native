@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use async_task::Runnable;
 
 use crate::native::attachment::Attachment;
-use crate::native::{Host, HostEvent};
+use crate::native::{AttachmentId, Host, HostEvent};
+use crate::tree::ListScrolled;
 use crate::{App, ForegroundExecutor, point, px};
 
 /// How long a host that draws 60 frames a second waits for its next frame.
@@ -117,13 +118,10 @@ impl Engine {
 				x,
 				y,
 			} => {
-				if let Some(current) = &self.attachment
-					&& current.id() == attachment
-				{
-					let scrolled = point(px(x), px(y));
-					let mut app = self.app.borrow_mut();
+				let scrolled = point(px(x), px(y));
+				self.told_by(attachment, |app| {
 					app.host_told(|tree| tree.scrolled(node, scrolled));
-				}
+				});
 			}
 			HostEvent::ListRange {
 				attachment,
@@ -131,28 +129,45 @@ impl Engine {
 				version,
 				start,
 				end,
+			} => self.told_by(attachment, |app| {
+				app.host_told(|tree| tree.list_range(node, version, start..end));
+			}),
+			HostEvent::ListScroll {
+				attachment,
+				node,
+				version,
+				first,
+				end,
+				offset,
+				at_start,
 			} => {
-				if let Some(current) = &self.attachment
-					&& current.id() == attachment
-				{
-					let mut app = self.app.borrow_mut();
-					app.host_told(|tree| tree.list_range(node, version, start..end));
-				}
+				let scrolled = ListScrolled {
+					version,
+					in_sight: first..end,
+					offset: px(offset),
+					at_start,
+				};
+				self.told_by(attachment, |app| app.list_scrolled(node, scrolled));
 			}
 			HostEvent::RowReleased {
 				attachment,
 				node,
 				row,
-			} => {
-				if let Some(current) = &self.attachment
-					&& current.id() == attachment
-				{
-					let mut app = self.app.borrow_mut();
-					app.host_told(|tree| tree.row_released(node, row));
-				}
-			}
+			} => self.told_by(attachment, |app| {
+				app.host_told(|tree| tree.row_released(node, row));
+			}),
 		}
 		self.finish_turn();
+	}
+
+	/// Has `record` record in the app what the host `attachment` told of its views, unless
+	/// another host is the one attached by now.
+	fn told_by(&self, attachment: AttachmentId, record: impl FnOnce(&mut App)) {
+		if let Some(current) = &self.attachment
+			&& current.id() == attachment
+		{
+			record(&mut self.app.borrow_mut());
+		}
 	}
 
 	/// Flushes the effects, renders the window if anything invalidated it, sends the host the

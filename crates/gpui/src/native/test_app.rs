@@ -180,6 +180,45 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the list `node`, which the host has as it is after the splice that gave it
+	/// `version`, has the rows `in_sight` in sight with the top of the first of them `offset` dp
+	/// above the top of the list, and is away from its start.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn list_scroll(&mut self, node: NodeId, version: u32, in_sight: Range<u32>, offset: f32) {
+		self.send_list_scroll(node, version, in_sight, offset, false);
+	}
+
+	/// Reports that the list `node`, which the host has as it is after the splice that gave it
+	/// `version`, is at its start with the rows `in_sight` in sight.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn list_at_start(&mut self, node: NodeId, version: u32, in_sight: Range<u32>) {
+		self.send_list_scroll(node, version, in_sight, 0., true);
+	}
+
+	fn send_list_scroll(
+		&mut self, node: NodeId, version: u32, in_sight: Range<u32>, offset: f32, at_start: bool,
+	) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a list is scrolled by the host that is attached");
+		self.send(HostEvent::ListScroll {
+			attachment: attached.id,
+			node,
+			version,
+			first: in_sight.start,
+			end: in_sight.end,
+			offset,
+			at_start,
+		});
+	}
+
 	/// Lets go of `row`, a node that the host was given for a row of the list `node`.
 	///
 	/// # Panics
@@ -296,6 +335,7 @@ impl TestApp {
 			| HostEvent::Pointer { .. }
 			| HostEvent::Scroll { .. }
 			| HostEvent::ListRange { .. }
+			| HostEvent::ListScroll { .. }
 			| HostEvent::RowReleased { .. } => {}
 		}
 		self.engine.handle(event);

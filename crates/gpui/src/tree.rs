@@ -6,14 +6,15 @@ use std::{iter, mem};
 use collections::{FxHashSet, HashMap};
 use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, NodeKind, PointerEvents, Rows};
 use list::List;
+pub(crate) use list::ListScrolled;
 use refineable::Refineable;
 
-use crate::element::{ElementKind, NodeElement, RenderRows, RowCount};
+use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::node_props::NodeProps;
 use crate::{
-	AnyElement, AnyView, App, ElementId, EntityId, Interactivity, Pixels, Point, ScrollHandle,
-	Style, TextStyle, Window,
+	AnyElement, AnyView, App, ElementId, EntityId, Interactivity, ListScrollEvent, ListState,
+	Pixels, Point, ScrollHandle, Style, TextStyle, Window,
 };
 
 /// The node tree as the host has it after the last batch.
@@ -240,6 +241,23 @@ impl Tree {
 		}
 	}
 
+	/// Records where the host has the list `node`. Returns the state that the list shows, if it
+	/// shows one, and what the state's scroll handler is told.
+	///
+	/// A host tells of the list as it has it, which is without the last batch until it applies
+	/// it. The node can be gone.
+	///
+	/// # Panics
+	///
+	/// Panics if the list has fewer rows than the host has in sight, which is a bug in the host.
+	pub(crate) fn list_scrolled(
+		&mut self, node: NodeId, scrolled: ListScrolled,
+	) -> Option<(&ListState, ListScrollEvent)> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
+		list.scrolled(scrolled)
+	}
+
 	/// Records that the host has let go of `row`, a node that showed a row of the list `node`,
 	/// and takes that node out of the tree. Returns the view that gave the list its element: its
 	/// render gives the host a node for the row again if the host has asked for the row since.
@@ -284,18 +302,30 @@ impl Tree {
 		}
 	}
 
-	/// Whether a handle was asked for an offset that the host has not been sent.
+	/// Whether a handle was asked for an offset, or the state of a list to scroll to somewhere,
+	/// that the host has not been sent.
 	pub(crate) fn has_scroll_requests(&self) -> bool {
+		let mut lists = self.nodes.lists.iter();
 		self.scroll_handles()
 			.any(|(_, handle)| handle.has_request())
+			|| lists.any(|&id| self.nodes.get(id).list().has_scroll_request())
 	}
 
-	/// Writes the op that scrolls a node for each offset that a handle was asked for. A host that
-	/// attaches before this one says where that left the node is asked for the same.
+	/// Writes the op that scrolls a node for each offset that a handle was asked for, and a list
+	/// for where its state was asked to scroll to. A host that attaches before this one says
+	/// where that left the node is asked for the same.
 	pub(crate) fn take_scroll_requests(&mut self, writer: &mut BatchWriter) {
 		let Nodes {
-			slots, scrolling, ..
+			slots,
+			scrolling,
+			lists,
+			..
 		} = &mut self.nodes;
+		for &id in &*lists {
+			let node = slots[slot_index(id)].as_mut();
+			let node = node.expect("a list is in the tree");
+			node.list_mut().take_scroll_request(id, writer);
+		}
 		for &id in &*scrolling {
 			let node = slots[slot_index(id)].as_mut();
 			let scroll = node.and_then(|node| node.scroll.as_mut());
@@ -933,8 +963,4 @@ fn flipped(offset: Point<Pixels>) -> Point<Pixels> {
 
 fn slot_index(id: NodeId) -> usize {
 	index(id.0)
-}
-
-fn index(number: u32) -> usize {
-	usize::try_from(number).expect("a `u32` fits in `usize` on every supported target")
 }

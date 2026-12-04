@@ -99,6 +99,7 @@ impl LayoutTree {
 	/// - `ListSplice` and `ListRows` name a list, and rows that the list has. A node that showed a
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
+	/// - `ListScrollTo` names a list, and a row that the list has or the one after its last.
 	///
 	/// And at the end of the batch every node is the root, has a parent or shows a row, apart
 	/// from the nodes that the host [let go of](Self::release_row).
@@ -137,6 +138,11 @@ impl LayoutTree {
 					..
 				} => self.list_splice(node, start, removed, inserted)?,
 				Op::ListRows { node, start, rows } => self.list_rows(node, start, rows)?,
+				Op::ListScrollTo { node, row, .. } => {
+					if row > self.nodes.list_mut(node)?.count {
+						return Err(ApplyError::RowsOutOfRange { node });
+					}
+				}
 			}
 		}
 		for node in self.displaced.drain(..) {

@@ -246,6 +246,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					val start = buffer.getInt()
 					for (offset in 0 until buffer.getInt()) list.giveRow(start + offset, nodes[buffer.getInt()]!!)
 				}
+				Wire.OpCode.LIST_SCROLL_TO -> {
+					val version = buffer.getInt()
+					val row = buffer.getInt()
+					(nodes[node] as ListView).scrollTo(version, row, buffer.getFloat())
+				}
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}

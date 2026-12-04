@@ -151,6 +151,10 @@ pub(crate) fn row_count(items: usize) -> u32 {
 	rows.cast_unsigned()
 }
 
+pub(crate) fn index(number: u32) -> usize {
+	usize::try_from(number).expect("a `u32` fits in `usize` on every supported target")
+}
+
 impl NodeElement {
 	/// A div that scrolls both ways is shown by a node that scrolls up and down, because no
 	/// Android view scrolls both ways.

@@ -6,7 +6,7 @@ use gpui_native_wire::{
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JObject};
-use jni::sys::{jfloat, jint};
+use jni::sys::{jboolean, jfloat, jint};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread;
@@ -210,6 +210,28 @@ pub fn native_list_range<'local>(
 			version: version.cast_unsigned(),
 			start: start.cast_unsigned(),
 			end: end.cast_unsigned(),
+		});
+	});
+}
+
+/// Tells the app that the list `node`, which the host has as it is after the splice that gave it
+/// `version`, has the rows from `first` up to `end` in sight with the top of the row `first`
+/// `offset` dp above the top of the list, and whether the list is at its start.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_list_scroll<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, version: jint, first: jint,
+	end: jint, offset: jfloat, at_start: jboolean,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::ListScroll {
+			attachment,
+			node: NodeId(node.cast_unsigned()),
+			version: version.cast_unsigned(),
+			first: first.cast_unsigned(),
+			end: end.cast_unsigned(),
+			offset,
+			at_start,
 		});
 	});
 }

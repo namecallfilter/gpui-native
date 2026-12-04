@@ -98,17 +98,33 @@ class ListTest {
 		}
 	}
 
+	@Test
+	fun aNewActivityShowsTheListWhereItWasScrolledTo() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			scenario.onActivity { list(it).scrollBy(0, 20_050) }
+			val before = shown(scenario) { it.rows.first().text != "Row 0" }.rows
+
+			scenario.recreate()
+
+			val after = texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.size > 2 }.rows
+			assertEquals(before, after)
+		}
+	}
+
 	/** The rows among the texts of the screen, which come after what was clicked and the button's label. */
 	private val List<Text>.rows: List<Text> get() = drop(2)
 
 	/**
-	 * The texts in sight with the list long. The app keeps its state from one activity to the next,
-	 * so the list is as long as the test before left it.
+	 * The texts in sight with the list long and at its first row. The app keeps its state from one
+	 * activity to the next, so the list is as long as the test before left it, and where that test
+	 * scrolled it to.
 	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		val start = texts(scenario) { it.size >= 2 }
 		if (start[1].text != "Show 5 rows") tap(start[1])
-		return shown(scenario) { it[1].text == "Show 5 rows" }
+		scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
+		return shown(scenario) { it[1].text == "Show 5 rows" && it.rows.first().text == "Row 0" }
 	}
 
 	/**

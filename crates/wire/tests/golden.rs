@@ -14,7 +14,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	8, 0, 0, 0,
+	9, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -72,7 +72,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 8, "these bytes are version 8");
+	assert_eq!(WIRE_VERSION, 9, "these bytes are version 9");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -232,6 +232,23 @@ fn list_rows_is_its_code_the_node_the_first_row_and_the_nodes() {
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"ListRows { node: NodeId(9), start: 258, rows: [NodeId(4), NodeId(6)] }"
+	]);
+}
+
+#[test]
+fn list_scroll_to_is_its_code_the_node_the_version_the_row_and_a_float() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.list_scroll_to(NodeId(9), 7, 0x0102, -2.);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		10, 9, 0, 0, 0,
+		7, 0, 0, 0,
+		2, 1, 0, 0,
+		0x00, 0x00, 0x00, 0xc0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"ListScrollTo { node: NodeId(9), version: 7, row: 258, offset: -2.0 }"
 	]);
 }
 

@@ -91,6 +91,14 @@ impl BatchWriter {
 		self.nodes(rows);
 	}
 
+	pub fn list_scroll_to(&mut self, node: NodeId, version: u32, row: u32, offset: f32) {
+		self.op(OpCode::ListScrollTo, node);
+		for field in [version, row] {
+			self.bytes.extend_from_slice(&field.to_le_bytes());
+		}
+		offset.write(&mut self.bytes);
+	}
+
 	#[must_use]
 	pub fn finish(self) -> Vec<u8> {
 		self.bytes

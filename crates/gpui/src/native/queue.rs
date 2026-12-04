@@ -131,6 +131,8 @@ enum State {
 	Scroll(AttachmentId, NodeId),
 	/// Which rows of a list the host wants.
 	ListRange(AttachmentId, NodeId),
+	/// Where a list is scrolled to.
+	ListScroll(AttachmentId, NodeId),
 }
 
 impl State {
@@ -146,6 +148,9 @@ impl State {
 			Message::Host(HostEvent::ListRange {
 				attachment, node, ..
 			}) => Some(Self::ListRange(attachment, node)),
+			Message::Host(HostEvent::ListScroll {
+				attachment, node, ..
+			}) => Some(Self::ListScroll(attachment, node)),
 			Message::Host(_) | Message::Task(_) | Message::HostGone => None,
 		}
 	}

@@ -90,7 +90,7 @@ fn a_node_that_shows_no_row_is_not_laid_out_as_one() {
 fn a_batch_that_would_break_a_list_is_refused() {
 	let node = NodeId;
 	let out_of_range = ApplyError::RowsOutOfRange { node: node(0) };
-	let cases: [(Write, ApplyError); 12] = [
+	let cases: [(Write, ApplyError); 14] = [
 		(
 			|writer| writer.list_rows(NodeId(1), 0, &[]),
 			ApplyError::NotAList {
@@ -132,6 +132,17 @@ fn a_batch_that_would_break_a_list_is_refused() {
 			out_of_range,
 		),
 		(
+			|writer| writer.list_scroll_to(NodeId(1), 1, 0, 0.),
+			ApplyError::NotAList {
+				node: node(1),
+				kind: NodeKind::Container,
+			},
+		),
+		(
+			|writer| writer.list_scroll_to(NodeId(0), 1, 11, 0.),
+			out_of_range,
+		),
+		(
 			|writer| writer.list_rows(NodeId(0), 6, &[NodeId(1)]),
 			ApplyError::ChildHasParent {
 				parent: node(0),
@@ -161,6 +172,15 @@ fn a_batch_that_would_break_a_list_is_refused() {
 	for (write, error) in cases {
 		assert_eq!(try_apply(&mut list(10, 4), write), Err(error));
 	}
+}
+
+#[test]
+fn a_list_is_scrolled_to_any_of_its_rows_and_to_its_end() {
+	apply(&mut list(10, 4), |writer| {
+		writer.list_scroll_to(NodeId(0), 1, 0, 5.);
+		writer.list_scroll_to(NodeId(0), 2, 9, 0.);
+		writer.list_scroll_to(NodeId(0), 3, 10, 0.);
+	});
 }
 
 #[test]
