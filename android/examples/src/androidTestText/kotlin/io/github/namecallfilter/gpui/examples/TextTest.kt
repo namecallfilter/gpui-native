@@ -161,7 +161,7 @@ class TextTest {
 	@Test
 	fun anItalicRunIsDrawnWithOtherLettersThanTheSameTextUpright() {
 		val (upright, italic) = read { views ->
-			val width = views[NARROW_LETTERS].width
+			val width = minOf(views[NARROW_LETTERS].width, views[ITALIC_RUN_IN_MONOSPACE].width)
 			Ink(views[NARROW_LETTERS]).drawn(width) to Ink(views[ITALIC_RUN_IN_MONOSPACE]).drawn(width)
 		}
 		assertNotEquals(upright, italic)
