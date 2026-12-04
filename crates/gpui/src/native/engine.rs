@@ -10,7 +10,7 @@ use crate::event_targets::EventTargets;
 use crate::native::attachment::Attachment;
 use crate::native::{AttachmentId, BatchSeq, Host, HostEvent, NodeId, TextReport};
 use crate::tree::ListScrolled;
-use crate::{App, AssetSource, ForegroundExecutor, point, px};
+use crate::{App, AssetSource, Bounds, ForegroundExecutor, point, px, size};
 
 /// How long a host that draws 60 frames a second waits for its next frame.
 const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
@@ -107,6 +107,20 @@ impl Engine {
 			} => self.on_views(attachment, seq, |app, shown| {
 				app.range_action(node, action, shown);
 			}),
+			HostEvent::Layout {
+				attachment,
+				seq,
+				node,
+				x,
+				y,
+				width,
+				height,
+			} => {
+				let bounds = Bounds::new(point(px(x), px(y)), size(px(width), px(height)));
+				self.on_views(attachment, seq, |app, shown| {
+					app.laid_out(node, bounds, shown);
+				});
+			}
 			HostEvent::Pointer {
 				attachment,
 				seq,

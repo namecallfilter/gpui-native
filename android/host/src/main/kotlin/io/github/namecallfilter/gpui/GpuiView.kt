@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.PointF
 import android.os.Trace
+import android.util.SparseArray
 import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -13,7 +14,6 @@ import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.roundToInt
 
 /**
  * Shows the app of the library given to [load], with an Android view for every node the app
@@ -61,6 +61,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Each node's x, y, width and height in pixels, at four times the node's id. */
 	private var frames = FloatArray(0)
 
+	/** The frame the app was last told of, of each node whose frame it asks for, or NaNs before the first. */
+	private val reportedFrames = SparseArray<FloatArray>()
+
 	private val props = Props()
 
 	override fun onAttachedToWindow() {
@@ -93,6 +96,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.nativeDetach()
 		removeAllViews()
 		nodes.clear()
+		reportedFrames.clear()
 		root = null
 	}
 
@@ -363,6 +367,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this)
 			Wire.NodeKind.SVG -> SvgNodeView(context, node)
 			Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
+			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
@@ -382,13 +387,24 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 
-	/** Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] for each text and text input node they have to measure. */
+	/**
+	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] for each text, native view or text input node they
+	 * have to measure, with a `View.MeasureSpec` mode and a length in pixels for each axis. Returns the width and the height
+	 * in pixels as two floats in a long. A text is measured in its width, and is not broken without one.
+	 */
 	@Suppress("unused")
-	private fun measureText(node: Int, maxWidth: Float): Long =
+	private fun measureNode(node: Int, widthMode: Int, width: Float, heightMode: Int, height: Float): Long =
 		when (val view = nodes[node]) {
-			is TextInputView -> view.measure(maxWidth)
-			else -> (view as TextNodeView).measure(maxWidth)
+			is TextNodeView -> view.measure(if (widthMode == MeasureSpec.UNSPECIFIED) Float.POSITIVE_INFINITY else width)
+			is NativeSlotView -> view.measure(widthMode, width, heightMode, height)
+			is TextInputView -> view.measure(if (widthMode == MeasureSpec.UNSPECIFIED) Float.POSITIVE_INFINITY else width)
+			else -> throw IllegalArgumentException("node $node is not measured")
 		}
+
+	/** Has the next layout measure the native view node [node] again: what its view shows has changed. */
+	internal fun measureAgain(node: Int) {
+		if (attachment != null) Bridge.nativeMeasureAgain(node)
+	}
 
 	/**
 	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] with the size in pixels of what each
@@ -401,10 +417,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		content.contentHeight = height.toInt()
 	}
 
-	/** Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] with the padding in pixels of each text input. */
+	/**
+	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] with how far in from each edge of its frame, in
+	 * pixels, the view of each native view or text input node shows what it holds.
+	 */
 	@Suppress("unused")
-	private fun inputPadding(node: Int, left: Float, top: Float, right: Float, bottom: Float) {
-		(nodes[node] as TextInputView).padding(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())
+	private fun insets(node: Int, left: Float, top: Float, right: Float, bottom: Float) {
+		when (val view = nodes[node]) {
+			is NativeSlotView -> view.inset(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+			else -> (view as TextInputView).inset(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+		}
 	}
 
 	/**
@@ -475,12 +497,24 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			is ScrollNode -> layoutScroll(view, x, y, width, height)
 			is ListView -> view.layoutRows(x, y, width, height)
 			is TextInputView -> view.place(x, y, width, height)
+			is NativeSlotView -> view.place(x, y, width, height)
 			else -> view.layout(x, y, x + width, y + height)
 		}
+		reportedFrames[node]?.let { reportFrame(node, it) }
 		if (view is ParentView) {
 			val content = view.content
 			for (index in 0 until content.childCount) place(content.getChildAt(index))
 		}
+	}
+
+	/** Tells the app the frame of [node] if it is not [reported], the one the app was last told of. */
+	private fun reportFrame(node: Int, reported: FloatArray) {
+		val at = 4 * node
+		if (frames[at] == reported[0] && frames[at + 1] == reported[1] && frames[at + 2] == reported[2] && frames[at + 3] == reported[3]) return
+		frames.copyInto(reported, 0, at, at + 4)
+		val density = resources.displayMetrics.density
+		val (x, y, width, height) = reported
+		Bridge.nativeLaidOut(applied, node, x / density, y / density, width / density, height / density)
 	}
 
 	private fun available(measureSpec: Int): Float =
@@ -733,6 +767,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun adjustable(value: Boolean) = described { it.adjustable = value }
 
+		override fun reportsLayout(value: Boolean) {
+			if (value) reportedFrames.put(node, FloatArray(4) { Float.NaN }) else reportedFrames.remove(node)
+		}
+
 		override fun liveRegion(value: Int) {
 			view.accessibilityLiveRegion = when (value) {
 				Wire.LiveRegion.POLITE -> ACCESSIBILITY_LIVE_REGION_POLITE
@@ -787,6 +825,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? SvgNodeView)?.document(value)
 		}
 
+		override fun nativeViewName(value: String) {
+			(view as? NativeSlotView)?.name(value)
+		}
+
 		// A view that is not focusable is left as Android makes it: one that is clickable can take
 		// focus from a keyboard, and one that scrolls is focusable so that a keyboard can scroll it.
 		override fun focusable(value: Boolean) {
@@ -812,6 +854,32 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	companion object {
 		private const val NO_NODE = -1
+
+		/** The factories of native views, by the name each is registered as. They belong to the main thread. */
+		private val nativeViews = HashMap<String, (Context) -> View>()
+
+		/**
+		 * Registers [factory] as the one that makes the view of each `native_view(name)` element the app shows,
+		 * replacing a factory registered as [name] before. Register factories on the main thread before a view shows
+		 * the app, such as in `Application.onCreate`.
+		 *
+		 * The host calls [factory] with the `Context` of the view that shows the app, which is its Activity's, each
+		 * time it makes the view of such an element: when the element is first shown, again for each new Activity,
+		 * and for a row of a list that comes back after the list let go of it. The view belongs to the host from then
+		 * on, so what the app keeps across views, such as a video player, it keeps outside of them.
+		 */
+		fun registerNativeView(name: String, factory: (Context) -> View) {
+			nativeViews[name] = factory
+		}
+
+		/** A view that the factory registered as [name] makes for [context]. */
+		internal fun nativeView(name: String, context: Context): View {
+			val factory = checkNotNull(nativeViews[name]) {
+				"the app shows a native view named \"$name\" and no factory is registered as \"$name\": register one " +
+					"with GpuiView.registerNativeView before the app shows it"
+			}
+			return factory(context)
+		}
 
 		/**
 		 * Loads the app's library, `lib<name>.so`. The app starts when the first view is attached to

@@ -32,6 +32,7 @@ internal object Wire {
 		const val IMAGE = 5
 		const val SVG = 6
 		const val TEXT_INPUT = 7
+		const val NATIVE_VIEW = 8
 	}
 
 	object PropId {
@@ -107,6 +108,7 @@ internal object Wire {
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
 		const val BOTTOM_LEFT_RADIUS = 203
+		const val NATIVE_VIEW_NAME = 500
 		const val ACCESSIBILITY_LABEL = 600
 		const val ACCESSIBILITY_ROLE = 601
 		const val CHECKED = 602
@@ -116,6 +118,7 @@ internal object Wire {
 		const val VALUE_RANGE = 606
 		const val ADJUSTABLE = 607
 		const val LIVE_REGION = 608
+		const val REPORTS_LAYOUT = 609
 	}
 
 	object LengthTag {
@@ -418,6 +421,7 @@ internal object Wire {
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
 		abstract fun bottomLeftRadius(value: Float)
+		abstract fun nativeViewName(value: String)
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
 		abstract fun checked(value: Int?)
@@ -427,6 +431,7 @@ internal object Wire {
 		abstract fun valueRange(value: ValueRange?)
 		abstract fun adjustable(value: Boolean)
 		abstract fun liveRegion(value: Int)
+		abstract fun reportsLayout(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -503,6 +508,7 @@ internal object Wire {
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(buffer.getFloat())
+				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
@@ -512,6 +518,7 @@ internal object Wire {
 				PropId.VALUE_RANGE -> valueRange(if (buffer.get().toInt() != 0) readValueRange(buffer) else null)
 				PropId.ADJUSTABLE -> adjustable(buffer.get().toInt() != 0)
 				PropId.LIVE_REGION -> liveRegion(buffer.get().toInt())
+				PropId.REPORTS_LAYOUT -> reportsLayout(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -591,6 +598,7 @@ internal object Wire {
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(0.0f)
+				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
 				PropId.CHECKED -> checked(null)
@@ -600,6 +608,7 @@ internal object Wire {
 				PropId.VALUE_RANGE -> valueRange(null)
 				PropId.ADJUSTABLE -> adjustable(false)
 				PropId.LIVE_REGION -> liveRegion(0)
+				PropId.REPORTS_LAYOUT -> reportsLayout(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -678,6 +687,7 @@ internal object Wire {
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
 			bottomLeftRadius(0.0f)
+			nativeViewName("")
 			accessibilityLabel("")
 			accessibilityRole(null)
 			checked(null)
@@ -687,6 +697,7 @@ internal object Wire {
 			valueRange(null)
 			adjustable(false)
 			liveRegion(0)
+			reportsLayout(false)
 		}
 	}
 

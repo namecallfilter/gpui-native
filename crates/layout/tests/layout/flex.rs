@@ -228,7 +228,7 @@ fn a_text_is_measured_in_its_largest_size_and_kept_to_its_smallest() {
 		 size, which is more than it measures"
 	);
 	assert!(
-		widths.contains(&Constraint::AtMost(100.)),
+		widths.contains(&Constraint::Exactly(100.)),
 		"the text is measured in its largest width: {widths:?}"
 	);
 

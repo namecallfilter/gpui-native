@@ -60,5 +60,5 @@ mod layout_tree;
 mod style;
 
 pub use apply_error::ApplyError;
-pub use geometry::{Constraint, Edges, Frame, Size};
+pub use geometry::{Constraint, Frame, Insets, Size};
 pub use layout_tree::LayoutTree;

@@ -17,7 +17,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The view of a text input: Android's own editor, with no background of its own, inside the padding
+ * The view of a text input: Android's own editor, with no background of its own, inside the insets
  * that [GpuiView] gives it once the nodes are laid out.
  */
 internal class TextInputView(context: Context, override val node: Int, private val host: GpuiView) :
@@ -40,8 +40,8 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	private var password = false
 	private var horizontalGravity = Gravity.START
 
-	/** The node's padding, in pixels. */
-	private val nodePadding = Rect()
+	/** How far in from each edge the node's padding and border reach, in pixels. */
+	private val insets = Rect()
 
 	/** How much higher than the font each line is, in pixels. */
 	private var leading = 0
@@ -194,16 +194,16 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		if (!focused) keyboardWanted = false
 	}
 
-	/** Shows the text inside the node's padding, in pixels. */
-	fun padding(left: Int, top: Int, right: Int, bottom: Int) {
-		nodePadding.set(left, top, right, bottom)
+	/** Shows the text [left], [top], [right] and [bottom] pixels in from its edges. */
+	fun inset(left: Int, top: Int, right: Int, bottom: Int) {
+		insets.set(left, top, right, bottom)
 		paddingChanged()
 	}
 
 	/** The width and height of the text and the hint inside the node's padding, as two floats in a long, in [maxWidth] pixels. */
 	fun measure(maxWidth: Float): Long {
-		val horizontal = nodePadding.left + nodePadding.right
-		val vertical = nodePadding.top + nodePadding.bottom
+		val horizontal = insets.left + insets.right
+		val vertical = insets.top + insets.bottom
 		val widthSpec = if (maxWidth.isFinite()) {
 			MeasureSpec.makeMeasureSpec(floor(maxWidth).toInt() + horizontal, MeasureSpec.AT_MOST)
 		} else {
@@ -265,6 +265,6 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 	private fun paddingChanged() {
 		val above = leading / 2
-		setPadding(nodePadding.left, nodePadding.top + above, nodePadding.right, nodePadding.bottom + leading - above)
+		setPadding(insets.left, insets.top + above, insets.right, insets.bottom + leading - above)
 	}
 }

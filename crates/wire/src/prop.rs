@@ -204,6 +204,9 @@ props! {
 	TopRightRadius = 201 => f32 = 0.,
 	BottomRightRadius = 202 => f32 = 0.,
 	BottomLeftRadius = 203 => f32 = 0.,
+	/// The name that the app's own code on the host registered the factory of a native view
+	/// node's view under. An empty one is no view.
+	NativeViewName = 500 => &'text str = "",
 	/// What an accessibility service reads for the node in place of what is in it. An empty one is
 	/// none, and the service reads what is in the node.
 	AccessibilityLabel = 600 => &'text str = "",
@@ -222,6 +225,9 @@ props! {
 	/// which the host reports and does not do itself.
 	Adjustable = 607 => bool = false,
 	LiveRegion = 608 => LiveRegion = LiveRegion::Off,
+	/// Whether the host reports the node's frame once it lays the node out, and again whenever
+	/// that changes.
+	ReportsLayout = 609 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

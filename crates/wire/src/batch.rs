@@ -7,6 +7,9 @@ use crate::value::wire_enum;
 
 /// Version of the batch format and of the codes the host sends with its events. A host and a
 /// library built with different versions cannot talk.
+///
+/// It changes at a release, and not with each change to the format. Between releases it does not
+/// tell two formats apart, so a host and a library are built from the same commit.
 pub const WIRE_VERSION: u32 = 18;
 
 /// Names one node of the tree. The host keeps its nodes in an array indexed by this.
@@ -50,6 +53,9 @@ wire_enum! {
 		/// gives it its text, and the host counts the user's edits of it: each one adds one to
 		/// the text's revision.
 		TextInput = 7,
+		/// A view that the app's own code on the host makes, with the factory it registered
+		/// under the node's `NativeViewName`. It has no children.
+		NativeView = 8,
 	}
 }
 
@@ -63,7 +69,8 @@ impl NodeKind {
 			| Self::List
 			| Self::Image
 			| Self::Svg
-			| Self::TextInput => false,
+			| Self::TextInput
+			| Self::NativeView => false,
 			Self::ScrollX | Self::ScrollY => true,
 		}
 	}

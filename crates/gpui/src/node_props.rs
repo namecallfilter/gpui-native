@@ -21,6 +21,10 @@ const REM_SIZE: Pixels = px(16.);
 /// A node of any kind has every prop, as it does on the host: the ones its element does not set
 /// stay at their defaults.
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is the value of a wire prop that is a bool"
+)]
 pub(crate) struct NodeProps {
 	style: StyleProps,
 	text: TextProps,
@@ -33,10 +37,14 @@ pub(crate) struct NodeProps {
 	/// an SVG and on one that shows none.
 	svg: SharedString,
 	input: InputProps,
+	/// The name of the factory that makes the view of a native view node, which is empty on a node
+	/// of another kind.
+	native_view: SharedString,
 	accessibility: Accessibility,
 	/// Whether the host offers accessibility services to set the node's range and to move it a
 	/// step.
 	adjustable: bool,
+	reports_layout: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -150,8 +158,10 @@ impl NodeProps {
 			focusable: self.focusable,
 			svg: self.svg.clone(),
 			input: self.input.clone(),
+			native_view: self.native_view.clone(),
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
+			reports_layout: self.reports_layout,
 		}
 	}
 
@@ -174,6 +184,12 @@ impl NodeProps {
 	) -> Self {
 		self.accessibility = accessibility;
 		self.adjustable = adjustable;
+		self
+	}
+
+	/// These props for a node whose frame the host reports if `reports_layout`.
+	pub(crate) fn with_reports_layout(mut self, reports_layout: bool) -> Self {
+		self.reports_layout = reports_layout;
 		self
 	}
 
@@ -212,6 +228,12 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a native view node whose view the factory registered as `name` makes.
+	pub(crate) fn with_native_view(mut self, name: SharedString) -> Self {
+		self.native_view = name;
+		self
+	}
+
 	pub(crate) fn clickable(&self) -> bool {
 		self.clickable
 	}
@@ -228,8 +250,10 @@ impl NodeProps {
 			focusable: self.focusable,
 			svg: self.svg.clone(),
 			input: self.input.clone(),
+			native_view: self.native_view.clone(),
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
+			reports_layout: self.reports_layout,
 		}
 	}
 
@@ -250,7 +274,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 81] {
+	fn props(&self) -> [Prop<'_>; 83] {
 		let Self {
 			style,
 			text,
@@ -261,8 +285,10 @@ impl NodeProps {
 			focusable,
 			svg,
 			input,
+			native_view,
 			accessibility,
 			adjustable,
+			reports_layout,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -337,6 +363,7 @@ impl NodeProps {
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
 			Prop::BottomLeftRadius(style.bottom_left_radius),
+			Prop::NativeViewName(native_view),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
 			Prop::Checked(accessibility.checked),
@@ -346,6 +373,7 @@ impl NodeProps {
 			Prop::ValueRange(accessibility.range),
 			Prop::Adjustable(*adjustable),
 			Prop::LiveRegion(accessibility.live_region),
+			Prop::ReportsLayout(*reports_layout),
 		]
 	}
 }
@@ -372,8 +400,10 @@ impl Default for NodeProps {
 				input_type: wire::InputType::Text,
 				ime_action: wire::ImeAction::Done,
 			},
+			native_view: SharedString::default(),
 			accessibility: Accessibility::default(),
 			adjustable: false,
+			reports_layout: false,
 		}
 	}
 }

@@ -1,5 +1,5 @@
-//! Pins the byte format. A change that fails here changes what an already-built host reads, so it
-//! needs a new `WIRE_VERSION`.
+//! Pins the byte format. A change that fails here changes what an already-built host reads, so the
+//! next release needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter,
@@ -406,6 +406,25 @@ fn runs_cut_short_are_rejected() {
 }
 
 #[test]
+fn a_native_view_is_kind_8_and_its_name_is_prop_500() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.create(NodeId(3), NodeKind::NativeView);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::NativeViewName("v"))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		1, 3, 0, 0, 0, 8,
+		3, 3, 0, 0, 0,
+		0xf4, 0x01, 1, 0, 0, 0, b'v',
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"Create { node: NodeId(3), kind: NativeView }",
+		"SetProps { node: NodeId(3), props: [Set(NativeViewName(\"v\"))] }",
+	]);
+}
+
+#[test]
 fn a_click_source_is_one_of_three_codes() {
 	assert_eq!(ClickSource::from_code(0), Some(ClickSource::Touch));
 	assert_eq!(ClickSource::from_code(1), Some(ClickSource::Keyboard));
@@ -451,6 +470,19 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 		0x00, 0x00, 0x00, 0x3f,               // at 0.5
 		0x5f, 0x02, 1,                        // Adjustable = true
 		0x60, 0x02, 2,                        // LiveRegion = Assertive
+		0, 0,
+	]);
+}
+
+#[test]
+fn the_layout_report_prop_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::ReportsLayout(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x61, 0x02, 1, // ReportsLayout = true
 		0, 0,
 	]);
 }

@@ -183,7 +183,7 @@ scrollbar, font features and font fallbacks.
   names the keyboard's action key: `Next` and `Previous` also move focus, `Done` also hides the keyboard,
   and the others keep it. An input is as wide as its text or its hint unless its style gives it a width,
   and its lines are as high as its line height, unless that is less than its font needs, with its text
-  inside its padding. Of its text style, its color, size, weight, style, family, line height and
+  inside its padding and border. Of its text style, its color, size, weight, style, family, line height and
   alignment are used. It draws no background of its own. It tracks its state's focus handle unless it is
   given another. The keyboard shows when the app focuses an input, and hides when the app moves focus
   to an element that is not one or blurs. A new Activity shows each input with its state's text, and
@@ -219,6 +219,17 @@ scrollbar, font features and font fallbacks.
   and tells nothing of its role or its state. A list takes only a label and a live region: Android's list tells services of itself. A range action, like
   a click, reaches the listeners of the views the host had when it was made: those of the element alone, from
   the first added, until one stops the propagation.
+- **Layout:** the host lays elements out after the render, so an element knows its bounds only if it asks.
+  `gpui::native::MeasuredElement` gives every interactive element `on_layout`, whose listener the host's
+  report of the element's frame reaches once it has laid the element out, and again whenever the frame
+  changes: a `Bounds<Pixels>` whose origin is where the element is in the element it is in, before that one
+  scrolls it. For the root of a list's row it is where the root is in its row. Only the element's own
+  listeners run, from the first added, until one stops the propagation. A render that a listener causes is
+  shown a frame after the one it was laid out from. An app that is behind is not told of a frame of an
+  element when the host's next report, with nothing between them, is of that element too. As with a click,
+  the listeners are those of the views the host had. The report is of the element's node, so an element with
+  no id that takes over the node of a sibling, as the other branch of an `if` does, is told of a frame only
+  once that changes. GPUI gives every element its bounds on each frame.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the
@@ -349,6 +360,35 @@ scrollbar, font features and font fallbacks.
     not shown.
   - An SVG is cut to its element, where GPUI paints one that is taller than its element past the element's
     bounds unless the element hides what overflows it.
+- **Native views**, which GPUI lacks, are made by the app's own Android code: `gpui::native::native_view(name)`
+  shows the view that the factory registered as `name` makes, as a video player is shown.
+  - The app registers a factory with `GpuiView.registerNativeView(name) { context -> view }` on the main
+    thread before a view shows the app, as in `Application.onCreate`. A factory registered as a name that has
+    one replaces it for the views made after. The host fails with an error that names a name with no factory,
+    and shows no view for an empty name.
+  - The host calls the factory with the Activity's `Context` when it makes the element's view: when the
+    element is first shown, again in each new Activity, and for a row of a list that comes back after the list
+    let go of it. A row that the list keeps while it is out of sight keeps its view, which leaves the window
+    and comes back to it. An element given another name gets the view of that name's factory. The view
+    belongs to the host from then on, so what the app keeps across views, such as the player of a video, it
+    keeps outside of them, and a view takes it when it is attached to a window, as `examples/video` does.
+    The app's Rust code has no channel to the view: what it shows is for the app's Android code to say.
+  - The element is a leaf of the layout, as large as its style makes it, and the view is shown inside its
+    padding and its border. Where its style and its parent leave its width or its height open, the layout
+    asks the view how large it is with `View.measure`, in the room inside the padding and the border:
+    `EXACTLY` the length that the layout has decided on an axis, `AT_MOST` the room there is on an open one,
+    and `UNSPECIFIED` where the layout asks how long the view is with nothing around it. That length is the
+    smallest the view can be, so a flex container does not shrink it below that.
+    A view whose width and height the layout has both decided is not asked, but a flex container can still
+    ask one that its style sizes how small it can be, as it does any element's content, and keeps the style's
+    size. The view is asked again when it asks for a layout, as a `TextView` does when its text changes, but
+    not for one that it asks for while it is being measured, which the layout of the same pass answers.
+  - The box is drawn around and over the view as for any element. Opacity and the cut of rounded corners
+    are not promised for what the view draws on a surface of its own, as a `SurfaceView` draws a video:
+    before Android 14 a `SurfaceView` ignores an opacity between 0 and 1.
+  - The element's mouse listeners are told of the touches on it as on any element, but the view is given
+    each touch first, as in any Android view group, so the element is clicked only by a touch that the view
+    does not take.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the

@@ -1,0 +1,68 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.app.Application
+import android.content.Context
+import android.graphics.Color
+import android.view.View
+import android.widget.TextView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.ui.PlayerView
+import io.github.namecallfilter.gpui.GpuiView
+
+/**
+ * Plays the example's video for as long as the app runs, and registers the factories of the views
+ * that the app's `native_view` elements show: a "player" that shows the video while it is in a
+ * window, and a "caption".
+ */
+class VideoApp : Application() {
+	private lateinit var player: ExoPlayer
+
+	override fun onCreate() {
+		super.onCreate()
+		// The hardware decoders of the Android 17 emulator fail on their first input: the emulator's
+		// policy denies their process the app's queue to them.
+		val renderers = DefaultRenderersFactory(this).setMediaCodecSelector { mimeType, secure, tunneling ->
+			MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling).sortedBy { it.hardwareAccelerated }
+		}
+		player = ExoPlayer.Builder(this, renderers).build().apply {
+			setMediaItem(MediaItem.fromUri("asset:///quadrants.mp4"))
+			repeatMode = Player.REPEAT_MODE_ONE
+			playWhenReady = true
+			prepare()
+		}
+		GpuiView.registerNativeView("player", ::playerView)
+		GpuiView.registerNativeView("caption", ::caption)
+	}
+
+	private fun playerView(context: Context): PlayerView {
+		val view = PlayerView(context)
+		view.useController = false
+		view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+			override fun onViewAttachedToWindow(attached: View) {
+				view.player = player
+			}
+
+			override fun onViewDetachedFromWindow(detached: View) {
+				view.player = null
+			}
+		})
+		return view
+	}
+
+	companion object {
+		/** What the caption says. */
+		const val CAPTION = "Made by the app's Android code"
+
+		/** Makes the view of a `native_view("caption")` element. */
+		fun caption(context: Context): TextView {
+			val view = TextView(context)
+			view.text = CAPTION
+			view.setTextColor(Color.WHITE)
+			return view
+		}
+	}
+}

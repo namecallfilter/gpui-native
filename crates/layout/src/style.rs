@@ -76,7 +76,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TextRuns(_)
 		| Prop::Hint(_)
 		| Prop::MultiLine(_)
-		| Prop::InputType(_) => return Effect::Content,
+		| Prop::InputType(_)
+		| Prop::NativeViewName(_) => return Effect::Content,
 		Prop::ImageSource(_) => return Effect::Image,
 		Prop::Background(_)
 		| Prop::TextColor(_)
@@ -108,7 +109,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Disabled(_)
 		| Prop::ValueRange(_)
 		| Prop::Adjustable(_)
-		| Prop::LiveRegion(_) => return Effect::None,
+		| Prop::LiveRegion(_)
+		| Prop::ReportsLayout(_) => return Effect::None,
 	}
 	Effect::Style
 }

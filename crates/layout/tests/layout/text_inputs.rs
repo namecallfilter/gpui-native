@@ -1,7 +1,7 @@
 //! A text input is measured by the host, as a text is, again after its text changes, and has no
 //! children.
 
-use gpui_native_layout::{ApplyError, Edges, LayoutTree};
+use gpui_native_layout::{ApplyError, Insets, LayoutTree};
 use gpui_native_wire::{DefiniteLength, InputType, Length, NodeId, NodeKind, Prop};
 
 use crate::support::{LINE, SCREEN, apply, children, frames, set, text, try_apply};
@@ -35,8 +35,8 @@ fn a_text_input_is_measured_inside_its_padding_which_the_host_is_told_of() {
 		[0., 0., 100., 2. * LINE + 24.],
 		"10 characters take 2 lines of the 80 pixels inside the padding"
 	);
-	let paddings: Vec<_> = tree.text_input_paddings().collect();
-	assert_eq!(paddings, [(NodeId(1), Edges {
+	let insets: Vec<_> = tree.insets().collect();
+	assert_eq!(insets, [(NodeId(1), Insets {
 		top: 10.,
 		right: 12.,
 		bottom: 14.,
@@ -59,7 +59,7 @@ fn a_text_input_is_measured_again_once_its_text_is_set_or_edited() {
 		"20 characters take 3 lines of 80 pixels"
 	);
 
-	tree.text_edited(NodeId(1));
+	tree.measure_again(NodeId(1));
 	tree.compute(SCREEN, text(30.));
 	assert_eq!(frames(&tree)[1][3], 4. * LINE + 24.);
 }

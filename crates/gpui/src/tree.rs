@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::{iter, mem};
 
 use collections::{FxHashSet, HashMap};
-use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, NodeKind, PointerEvents, Rows};
+use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, NodeKind, Rows};
 use list::List;
 pub(crate) use list::ListScrolled;
 use refineable::Refineable;
@@ -623,6 +623,14 @@ impl Commit<'_> {
 				};
 				self.interactive(existing, kind, interactivity, shown, inherited, inside)
 			}
+			NodeElement::NativeView {
+				interactivity,
+				name,
+			} => {
+				let shown = |props: NodeProps, _: &TextStyle| props.with_native_view(name);
+				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
+				self.interactive(existing, kind, interactivity, shown, inherited, inside)
+			}
 		}
 	}
 
@@ -666,17 +674,14 @@ impl Commit<'_> {
 			.with_accessibility(
 				accessibility.map_or_else(Accessibility::default, |given| *given),
 				adjustable,
-			);
+			)
+			.with_reports_layout(!listeners.layout.is_empty());
 		let clickable = props.clickable();
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
 			scroll.track(tracked_scroll_handle);
 		}
-		if clickable
-			|| pointer_events != PointerEvents::None
-			|| tracked_focus_handle.is_some()
-			|| adjustable
-		{
+		if clickable || tracked_focus_handle.is_some() || !listeners.is_empty() {
 			let target = EventTarget {
 				listeners,
 				clickable,
