@@ -1,8 +1,8 @@
 // Adapted from gpui 0.2.2, `src/gpui.rs` and `src/app.rs`: `AppContext`, `EventEmitter`, `Effect`
 // and how each one is applied, the callback aliases, `App::observe`, `subscribe`,
-// `observe_release`, `defer`, `notify`, `release_dropped_entities`, `stop_propagation` and
-// `propagate`, and the signature of `App::open_window`. The window, the dispatch of a click and
-// the number of effects a turn runs are written for this engine.
+// `observe_release`, `defer`, `notify`, `release_dropped_entities`, `foreground_executor`,
+// `stop_propagation` and `propagate`, and the signature of `App::open_window`. The window, the
+// dispatch of a click and the number of effects a turn runs are written for this engine.
 
 mod context;
 mod entity_map;
@@ -23,7 +23,9 @@ use crate::click_targets::ClickTargets;
 use crate::native::Base;
 use crate::subscription::SubscriberSet;
 use crate::window::{Presentation, Rendered};
-use crate::{ClickEvent, Render, Subscription, Window, WindowHandle, WindowOptions};
+use crate::{
+	ClickEvent, ForegroundExecutor, Render, Subscription, Window, WindowHandle, WindowOptions,
+};
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
 /// keep causing effects cannot keep the app from the host's events.
@@ -78,6 +80,7 @@ pub trait EventEmitter<E: Any>: 'static {}
 /// assert_send::<gpui::App>();
 /// ```
 pub struct App {
+	foreground_executor: ForegroundExecutor,
 	entities: EntityMap,
 	window: WindowSlot,
 	/// It is here and not in the window so that a `notify` reaches it while the window is with an
@@ -127,8 +130,9 @@ enum WindowSlot {
 }
 
 impl App {
-	pub(crate) fn new_app() -> Self {
+	pub(crate) fn new_app(foreground_executor: ForegroundExecutor) -> Self {
 		Self {
+			foreground_executor,
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
 			render_state: RenderState::UpToDate,
@@ -297,6 +301,14 @@ impl App {
 			self.pending_effects
 				.push_back(Effect::Notify { emitter: entity_id });
 		}
+	}
+
+	/// Obtains a reference to the executor, which can be used to spawn futures.
+	///
+	/// Each time a future it spawned can make progress, it is polled in a turn of its own.
+	#[must_use]
+	pub fn foreground_executor(&self) -> &ForegroundExecutor {
+		&self.foreground_executor
 	}
 
 	/// Event handlers propagate events by default. Call this method to stop dispatching to

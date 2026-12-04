@@ -1,16 +1,14 @@
 // The name and the signatures of `new` and `run` are GPUI 0.2.2's, from `src/app.rs`.
 
-use std::sync::mpsc::{Receiver, TryRecvError};
-
 use crate::App;
-use crate::native::{Engine, HostEvent, connection};
+use crate::native::{Engine, EventQueue, Message, connection};
 
 /// A reference to a GPUI application, typically constructed in the `main` function of your app.
 /// You won't interact with this type much outside of initial configuration and startup.
 #[derive(Debug)]
 pub struct Application {
 	engine: Engine,
-	events: Receiver<HostEvent>,
+	queue: EventQueue,
 }
 
 impl Application {
@@ -30,8 +28,8 @@ impl Application {
 			"`Application::new` needs a host connected to this thread, and takes the connection",
 		);
 		Self {
-			engine: Engine::new(connection.host),
-			events: connection.events,
+			engine: Engine::new(connection.host, connection.queue.executor()),
+			queue: connection.queue,
 		}
 	}
 
@@ -40,26 +38,26 @@ impl Application {
 	///
 	/// This runs the app's turns on the calling thread until the host is gone, which on Android
 	/// is the life of the process.
-	pub fn run<F>(self, on_finish_launching: F)
+	pub fn run<F>(mut self, on_finish_launching: F)
 	where
 		F: 'static + FnOnce(&mut App),
 	{
-		let Self { mut engine, events } = self;
-		engine.turn(on_finish_launching);
+		self.engine.turn(on_finish_launching);
 		loop {
-			let event = if engine.has_pending_effects() {
-				match events.try_recv() {
-					Err(TryRecvError::Empty) => {
-						engine.turn(|_| {});
-						continue;
-					}
-					event => event.ok(),
-				}
+			let message = if self.engine.has_pending_effects() {
+				let Some(message) = self.queue.try_recv() else {
+					self.engine.turn(|_| {});
+					continue;
+				};
+				message
 			} else {
-				events.recv().ok()
+				self.queue.recv()
 			};
-			let Some(event) = event else { break };
-			engine.handle(event);
+			match message {
+				Message::Host(event) => self.engine.handle(event),
+				Message::Task(task) => self.engine.run_task(task),
+				Message::HostGone => break,
+			}
 		}
 	}
 }

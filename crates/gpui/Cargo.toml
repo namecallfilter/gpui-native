@@ -33,8 +33,13 @@ required-features = ["test-support"]
 name = "effects"
 required-features = ["test-support"]
 
+[[test]]
+name = "executor"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
+async-task.workspace = true
 collections.workspace = true
 derive_more = { workspace = true, features = ["add", "add_assign", "deref", "deref_mut", "from_str", "mul", "mul_assign", "not"] }
 gpui-native-layout = { workspace = true, optional = true }
@@ -46,6 +51,10 @@ refineable.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 slotmap.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+futures-channel.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger.workspace = true

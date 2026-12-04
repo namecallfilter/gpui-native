@@ -1,4 +1,3 @@
-use std::sync::mpsc::{self, Sender};
 use std::{panic, process, thread};
 
 use android_logger::Config;
@@ -6,7 +5,7 @@ use jni::objects::{Global, JClass};
 use jni::{JValue, JavaVM, jni_sig, jni_str};
 use log::LevelFilter;
 
-use crate::native::{self, Host, HostEvent};
+use crate::native::{self, EventSender, Host};
 
 // SAFETY: `android_entry!` is what defines this symbol, as a safe function of this signature.
 unsafe extern "Rust" {
@@ -33,8 +32,8 @@ impl Host for Bridge {
 	}
 }
 
-/// Starts the app thread and returns its event queue. `class` is the Kotlin `Bridge`.
-pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> Sender<HostEvent> {
+/// Starts the app thread and returns the sender of its queue. `class` is the Kotlin `Bridge`.
+pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> EventSender {
 	android_logger::init_once(
 		Config::default()
 			.with_max_level(LevelFilter::Info)
@@ -45,11 +44,11 @@ pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> Sender<HostEv
 		process::abort();
 	}));
 
-	let (sender, events) = mpsc::channel();
+	let (sender, queue) = native::event_queue();
 	thread::Builder::new()
 		.name("gpui-app".to_owned())
 		.spawn(move || {
-			native::connect(Bridge { vm, class }, events);
+			native::connect(Bridge { vm, class }, queue);
 			gpui_native_android_main();
 			panic!("the function given to `android_entry!` returned without running an app");
 		})

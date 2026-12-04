@@ -26,6 +26,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `Context::observe`, `observe_self`, `subscribe`, `subscribe_self`, `emit`, `on_release` and
   `observe_release`, `EventEmitter` and `Subscription`.
 - **Events:** `App::stop_propagation` and `propagate`.
+- **Tasks:** `App::foreground_executor`, `ForegroundExecutor::spawn`, and `Task` with `ready`, `detach` and
+  `detach_and_log_err`. A task that is dropped is cancelled.
 - **Windows:** `App::open_window` and `WindowHandle`.
 
 ## Accepted, with no effect yet
@@ -99,7 +101,9 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Observation: `Global` and `observe_global`, `observe_new`, `on_drop`, `processor`, the quit and restart
   callbacks, and the variants that are given the window (`observe_in`, `subscribe_in`, `defer_in` and the
   like).
-- Async: `spawn`, `Task`, the executors and `AsyncApp`.
+- Async: the `spawn` methods of `App` and the contexts, `AsyncApp` and the other async contexts,
+  `BackgroundExecutor`, timers and `TaskLabel`. A future spawned on the foreground executor therefore cannot
+  reach the app or its entities.
 - Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update`,
   `update_in` and `read_with`.
 - Elements: `img`, `svg`, `canvas`, `list`, `uniform_list`, `anchored`, `deferred`, `StyledText` and

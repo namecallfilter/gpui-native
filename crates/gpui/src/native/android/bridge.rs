@@ -1,5 +1,4 @@
 use std::cell::RefCell;
-use std::sync::mpsc::Sender;
 
 use gpui_native_layout::{Constraint, LayoutTree, Size};
 use gpui_native_wire::{AttachmentId, Batch, BatchSeq, NodeId, WIRE_VERSION};
@@ -8,8 +7,8 @@ use jni::objects::{JByteArray, JClass, JFloatArray, JObject};
 use jni::sys::{jfloat, jint};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
-use crate::native::HostEvent;
 use crate::native::android::app_thread;
+use crate::native::{EventSender, HostEvent};
 
 thread_local! {
 	// Android calls every native here on the main thread.
@@ -24,7 +23,7 @@ thread_local! {
 
 struct MainThread {
 	/// The app thread's queue, once the first attachment has started the thread.
-	events: Option<Sender<HostEvent>>,
+	events: Option<EventSender>,
 	/// How many attachments there have been. The last one's id is this number.
 	attachments: u32,
 	attached: Option<Attached>,
