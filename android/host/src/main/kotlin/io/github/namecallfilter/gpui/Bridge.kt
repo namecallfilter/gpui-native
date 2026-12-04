@@ -72,8 +72,8 @@ internal object Bridge {
 	external fun nativeLayout(width: Float, height: Float, host: GpuiView, frames: FloatArray)
 
 	/**
-	 * Lays out [row], a node that shows a row of a list, and the nodes in it, [width] pixels wide and
-	 * as tall as what the row shows. The host is told of the layout as [nativeLayout] tells it.
+	 * Lays out [row], a node that shows a row of a list, and the nodes in it, in a space [width] pixels
+	 * wide and as tall as what the row shows. The host is told of the layout as [nativeLayout] tells it.
 	 */
 	@JvmStatic
 	external fun nativeLayoutRow(row: Int, width: Float, host: GpuiView, frames: FloatArray)

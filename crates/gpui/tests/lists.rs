@@ -229,33 +229,55 @@ fn a_list_that_gets_another_number_of_rows_gains_or_loses_its_last() {
 }
 
 #[test]
-fn rows_that_the_host_asked_for_before_it_ran_a_splice_are_not_rendered() {
+fn of_the_rows_that_the_host_asked_for_before_it_ran_a_splice_those_before_the_splice_are_rendered()
+{
 	let mut app = TestApp::new();
 	let feed = open(&mut app, 100, texts);
-
-	app.list_range(LIST, 0, 0..3);
-	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
-
 	app.list_range(LIST, 1, 0..3);
 	app.hold_acknowledgements();
 	change(&mut app, &feed, |feed| feed.rows = 50);
 	app.take_batches();
 	asked_for(&mut app, &feed);
 
-	app.list_range(LIST, 1, 60..63);
+	app.list_range(LIST, 1, 48..53);
 	app.send(HostEvent::Applied {
 		attachment: AttachmentId(1),
 		seq: BatchSeq(3),
 	});
-	assert_eq!(
-		asked_for(&mut app, &feed),
-		NO_ROWS,
-		"the list has no rows 60 to 62 since the splice"
-	);
-	assert_eq!(batches(&mut app), NO_BATCHES);
 
-	app.list_range(LIST, 2, 40..41);
-	assert_eq!(asked_for(&mut app, &feed), ["0..3", "40..41"]);
+	assert_eq!(asked_for(&mut app, &feed), ["0..3", "48..50"]);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(5), kind: Text }",
+		"SetProps { node: NodeId(5), props: [Set(Text(\"row 48\"))] }",
+		"Create { node: NodeId(6), kind: Text }",
+		"SetProps { node: NodeId(6), props: [Set(Text(\"row 49\"))] }",
+		"ListRows { node: NodeId(1), start: 48, rows: [NodeId(5), NodeId(6)] }",
+	]]);
+}
+
+#[test]
+fn a_list_that_gains_rows_while_the_host_applies_each_batch_is_given_the_rows_it_asks_for() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.hold_acknowledgements();
+	change(&mut app, &feed, |feed| feed.rows = 101);
+	app.take_batches();
+
+	app.list_range(LIST, 1, 0..2);
+	change(&mut app, &feed, |feed| feed.rows = 102);
+	app.send(HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(2),
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"ListSplice { node: NodeId(1), version: 3, start: 101, removed: 0, inserted: 1 }",
+		"Create { node: NodeId(2), kind: Text }",
+		"SetProps { node: NodeId(2), props: [Set(Text(\"row 0\"))] }",
+		"Create { node: NodeId(3), kind: Text }",
+		"SetProps { node: NodeId(3), props: [Set(Text(\"row 1\"))] }",
+		"ListRows { node: NodeId(1), start: 0, rows: [NodeId(2), NodeId(3)] }",
+	]]);
 }
 
 #[test]
@@ -370,6 +392,43 @@ fn a_list_in_a_row_is_given_its_rows_by_the_view_that_shows_the_list_around_it()
 		"Create { node: NodeId(3), kind: Text }",
 		"SetProps { node: NodeId(3), props: [Set(Text(\"cell\"))] }",
 		"ListRows { node: NodeId(2), start: 1, rows: [NodeId(3)] }",
+	]]);
+}
+
+#[test]
+fn a_row_of_a_list_in_a_row_that_the_host_let_go_of_is_let_go_of_too() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, |_, rows, _| {
+		let inner = |row| {
+			uniform_list(("inner", row), 3, |rows, _, _| {
+				rows.map(|_| "cell").collect()
+			})
+		};
+		rows.map(|row| inner(row).into_any_element()).collect()
+	});
+	app.list_range(LIST, 1, 0..1);
+	app.list_range(NodeId(2), 1, 0..2);
+	app.hold_acknowledgements();
+	app.list_range(NodeId(2), 1, 0..3);
+	app.take_batches();
+	asked_for(&mut app, &feed);
+
+	// The host lets go of the row before it runs the batch that gives the list in it a third
+	// row, which it then has no use for.
+	app.list_range(LIST, 1, 0..0);
+	app.release_row(LIST, NodeId(2));
+	app.release_row(NodeId(2), NodeId(5));
+	app.send(HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(4),
+	});
+
+	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
+	assert_eq!(batches(&mut app), [[
+		"Delete { node: NodeId(2) }",
+		"Delete { node: NodeId(5) }",
+		"Delete { node: NodeId(3) }",
+		"Delete { node: NodeId(4) }",
 	]]);
 }
 
@@ -497,6 +556,13 @@ fn a_list_that_renders_another_number_of_rows_than_it_is_asked_for_panics() {
 	open(&mut app, 100, |_, _, _| Vec::new());
 
 	app.list_range(LIST, 1, 0..3);
+}
+
+#[test]
+#[should_panic(expected = "a list has at most `i32::MAX` rows")]
+fn a_list_of_more_rows_than_a_host_can_count_panics() {
+	let mut app = TestApp::new();
+	open(&mut app, 1 << 31, texts);
 }
 
 struct ChannelHost(Sender<Vec<u8>>);

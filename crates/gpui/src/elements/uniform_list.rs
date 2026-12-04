@@ -17,17 +17,18 @@ use crate::{
 /// it returns becomes the views of one item. Until an item's views arrive the list shows a blank
 /// in its place, as tall as its items are on average.
 ///
-/// Every item is laid out on its own, as wide as the list and as tall as its content, so items of
-/// different heights are shown as they are. The list itself takes the size its style gives it and
-/// none from its items.
+/// Every item is laid out on its own, as wide as the list unless its style gives it a width, and
+/// as tall as its content, so items of different heights are shown as they are. The list itself
+/// takes the size its style gives it and none from its items.
 ///
 /// `f` is called again for every item the host has views for each time the view that renders the
 /// list is rendered, and that view is rendered whenever the host asks for other items.
 ///
 /// # Panics
 ///
-/// When the list is rendered, panics if `f` does not return an element for each item of the range
-/// it is given.
+/// When the list is rendered, panics if `item_count` is more than `i32::MAX`, the most items an
+/// Android list has, or if `f` does not return an element for each item of the range it is given.
+#[must_use]
 pub fn uniform_list<R>(
 	id: impl Into<ElementId>, item_count: usize,
 	f: impl 'static + Fn(Range<usize>, &mut Window, &mut App) -> Vec<R>,

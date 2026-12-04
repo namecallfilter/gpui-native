@@ -339,7 +339,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		root?.let { place(nodes[it]!!) }
 	}
 
-	/** Lays out [row], a node that shows a row of a list, [width] pixels wide, and returns its height. */
+	/** Lays out [row], a node that shows a row of a list, in a space [width] pixels wide, and returns its height. */
 	internal fun layoutRow(row: Int, width: Int): Int {
 		traced("gpui:layout") { Bridge.nativeLayoutRow(row, width.toFloat(), this, frames) }
 		return frames[4 * row + 3].toInt()

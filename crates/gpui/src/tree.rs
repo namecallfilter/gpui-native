@@ -83,9 +83,12 @@ struct List {
 	/// Counts the splices of the list. A host that asks for rows says which splice its list is
 	/// as of.
 	version: u32,
+	/// The row that the last splice started at. A host that has yet to run that splice has the
+	/// rows before it at the indices they have here.
+	spliced_from: u32,
 	/// How many rows the list has.
 	count: u32,
-	/// The rows that the host last asked for, which is none since the list was last spliced.
+	/// The rows that the host last asked for and that no splice has reached since.
 	wanted: Range<u32>,
 	/// The nodes of the rows that the host has one for, which are inside the list's node as
 	/// children are inside theirs.
@@ -225,7 +228,7 @@ impl Tree {
 		let scroll = slot.and_then(Option::as_mut)?.scroll.as_mut()?;
 		scroll.offset = flipped(scrolled);
 		let moved = scroll.handle.as_ref()?.observe(scroll.offset);
-		moved.then(|| self.rendered_by(node))
+		if moved { self.rendered_by(node) } else { None }
 	}
 
 	/// Records that the host wants the rows `wanted` of the list `node`, which it has as of
@@ -233,8 +236,9 @@ impl Tree {
 	/// returns the view that gave the list its element, whose render gives the host the rows.
 	///
 	/// A host tells of the list as it has it, which is without the last batch until it applies
-	/// it. The node can be gone. If the list was spliced, its rows are at other indices than the
-	/// host says, and the host asks again once it has spliced its own.
+	/// it. The node can be gone. A list that the last batch splices has only the rows before
+	/// that splice where the host says, and those of them that the host asked for are the rows
+	/// it still wants once it has run the splice.
 	///
 	/// # Panics
 	///
@@ -244,16 +248,21 @@ impl Tree {
 	) -> Option<EntityId> {
 		let slot = self.nodes.slots.get_mut(slot_index(node));
 		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
-		if list.version != version || list.wanted == wanted {
-			return None;
-		}
+		let wanted = if version == list.version {
+			wanted
+		} else {
+			rows_before(&wanted, list.spliced_from)
+		};
 		assert!(
 			wanted.end <= list.count,
 			"the host asked for rows {wanted:?} of a list that has {} rows",
 			list.count
 		);
+		if list.wanted == wanted {
+			return None;
+		}
 		list.wanted = wanted;
-		Some(self.rendered_by(node))
+		self.rendered_by(node)
 	}
 
 	/// Records that the host has let go of `row`, a node that showed a row of the list `node`,
@@ -269,21 +278,24 @@ impl Tree {
 		let list = slot.and_then(Option::as_mut)?.list.as_mut()?;
 		list.rows.remove(row)?;
 		self.removed.push(row);
-		Some(self.rendered_by(node))
+		self.rendered_by(node)
 	}
 
 	/// The view whose render gave `target` its element: the innermost of the views that have
 	/// the place of `target` or, if none has, of the nearest node around it that one has.
-	fn rendered_by(&self, target: NodeId) -> EntityId {
+	///
+	/// Returns `None` if `target` is in a row that the host let go of, which no view renders:
+	/// the next update deletes it.
+	fn rendered_by(&self, target: NodeId) -> Option<EntityId> {
 		let root = self.root.expect("a tree that has a node has a root");
 		let mut inside = vec![(root, None)];
 		loop {
-			let (id, around) = inside.pop().expect("a node of the tree is under its root");
+			let (id, around) = inside.pop()?;
 			let node = self.nodes.get(id);
 			let innermost = node.views.first().map(|shown| shown.view.entity_id());
 			let view = innermost.or(around);
 			if id == target {
-				return view.expect("the root view has the place of the root");
+				return Some(view.expect("the root view has the place of the root"));
 			}
 			inside.extend(node.inside().map(|inside| (inside, view)));
 		}
@@ -568,7 +580,9 @@ impl Commit<'_> {
 	fn reconcile_rows(
 		&mut self, id: NodeId, count: usize, mut render: RenderRows, inherited: Inherited<'_>,
 	) {
-		let count = u32::try_from(count).expect("a list has fewer than 2^32 rows");
+		// A host counts the rows of a list in an `i32`.
+		let count = i32::try_from(count).expect("a list has at most `i32::MAX` rows");
+		let count = count.cast_unsigned();
 		let list = self.nodes.get_mut(id).list_mut();
 		if count != list.count {
 			// The element says only how many rows it has, so the rows it gains or loses are its
@@ -576,8 +590,9 @@ impl Commit<'_> {
 			let kept = count.min(list.count);
 			let (removed, inserted) = (list.count - kept, count - kept);
 			list.version = list.version.wrapping_add(1);
+			list.spliced_from = kept;
 			list.count = count;
-			list.wanted = 0..0;
+			list.wanted = rows_before(&list.wanted, kept);
 			self.removed
 				.extend(list.rows.splice(kept, removed, inserted));
 			self.writer
@@ -585,10 +600,10 @@ impl Commit<'_> {
 		}
 		// Nothing reads the rows of the list while they are rendered: what is placed is in them.
 		let before = mem::take(&mut list.rows);
-		let wanted = list.wanted.clone();
+		let Range { start, end } = list.wanted;
 		let unasked = before.iter().map(|(row, _)| row);
-		let unasked = unasked.filter(|row| !wanted.contains(row));
-		let mut shown: Vec<u32> = unasked.chain(wanted.clone()).collect();
+		let unasked = unasked.filter(|row| !(start..end).contains(row));
+		let mut shown: Vec<u32> = unasked.chain(start..end).collect();
 		shown.sort_unstable();
 
 		let mut rows = Rows::default();
@@ -788,6 +803,7 @@ impl Renumber<'_> {
 		}
 		if let Some(list) = &mut node.list {
 			// The host has a node for no row, and asks for the rows it shows.
+			list.spliced_from = 0;
 			list.wanted = 0..0;
 			list.rows = Rows::default();
 			self.writer
@@ -937,6 +953,12 @@ fn scroll_to(writer: &mut BatchWriter, node: NodeId, offset: Point<Pixels>) {
 /// keeps a zero positive.
 fn flipped(offset: Point<Pixels>) -> Point<Pixels> {
 	Point::default() - offset
+}
+
+/// The rows of `rows` that come before `row`.
+fn rows_before(rows: &Range<u32>, row: u32) -> Range<u32> {
+	let end = rows.end.min(row);
+	rows.start.min(end)..end
 }
 
 fn slot_index(id: NodeId) -> usize {

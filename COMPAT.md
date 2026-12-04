@@ -145,9 +145,10 @@ weight.
   and each time the view that renders the list is rendered. It is not called when the list is first shown, and
   what it reads counts as that view's render. Until the views of an item come, the list shows a blank in its
   place, as tall as the items it shows are on average, and 48 dp before it has shown any. Every item is laid
-  out on its own, as wide as the list and as tall as what it shows, so the items need not be one height, where
-  GPUI gives every item the height of the first. The list takes its size from its style and none from its
-  items, so a list that is given no height shows nothing. Padding on the list has no effect. Of the listeners
+  out on its own, as wide as the list unless its style gives it a width, and as tall as what it shows, so the
+  items need not be one height, where GPUI gives every item the height of the first. The list takes its size
+  from its style and none from its items, so a list that is given no height shows nothing. A list has at most
+  `i32::MAX` items. Padding on the list has no effect. Of the listeners
   that an id lets the list itself take, the one for clicks runs only for a click on an item that has a click
   listener, and an active style of the list never shows. A list that is rendered with another number of items
   gains or loses its last ones. A new Activity shows the list from its top. The function panics if it does not

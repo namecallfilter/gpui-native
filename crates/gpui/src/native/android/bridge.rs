@@ -263,9 +263,9 @@ pub fn native_layout<'local>(
 	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
-/// Lays out `row`, a node that shows a row of a list, and the nodes in it, `width` pixels wide
-/// and as tall as what the row shows. The host is told of the layout as [`native_layout`] tells
-/// it.
+/// Lays out `row`, a node that shows a row of a list, and the nodes in it, in a space `width`
+/// pixels wide and as tall as what the row shows. The host is told of the layout as
+/// [`native_layout`] tells it.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout_row<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, row: jint, width: jfloat,

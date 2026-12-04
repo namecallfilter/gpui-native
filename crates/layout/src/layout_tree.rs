@@ -112,6 +112,7 @@ impl LayoutTree {
 	///
 	/// May panic if an earlier call failed.
 	pub fn apply(&mut self, batch: &Batch<'_>) -> Result<(), ApplyError> {
+		self.laid_out.clear();
 		for op in batch.ops() {
 			match op {
 				Op::Create { node, kind } => self.create(node, kind)?,
@@ -193,8 +194,9 @@ impl LayoutTree {
 		self.lay_out(root, available, measure);
 	}
 
-	/// Lays out `row`, a node that shows a row of a list, and the nodes inside it, `width` pixels
-	/// wide and as tall as its content. `measure` is called as for [`compute`](Self::compute).
+	/// Lays out `row`, a node that shows a row of a list, and the nodes inside it, in a space
+	/// `width` pixels wide: the row is that wide unless its style gives it a width, and as tall as
+	/// its content. `measure` is called as for [`compute`](Self::compute).
 	///
 	/// # Panics
 	///
@@ -216,7 +218,8 @@ impl LayoutTree {
 
 	/// The frame of every node that was last laid out: by [`compute`](Self::compute), the root
 	/// and the nodes inside it, and by [`compute_row`](Self::compute_row), the node of the row and
-	/// those inside it. A node comes after the node it is a child of.
+	/// those inside it. A node comes after the node it is a child of. A batch that is applied
+	/// leaves no node laid out.
 	///
 	/// A node inside a `Display::None` subtree has an empty frame.
 	///

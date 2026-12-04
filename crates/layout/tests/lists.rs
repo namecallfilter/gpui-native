@@ -1,0 +1,248 @@
+//! A list is laid out without its rows, and each row on its own.
+
+mod support;
+
+use gpui_native_layout::{ApplyError, LayoutTree};
+use gpui_native_wire::{Length, NodeId, NodeKind, Prop};
+use support::{
+	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
+	two_children,
+};
+
+/// A list of `count` rows that fills the screen, as the root. Nodes 1 and 2 are containers, and
+/// show the rows at `first` and after it.
+fn list(count: u32, first: u32) -> LayoutTree {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::List);
+		set(writer, 0, [
+			Prop::Width(Length::Fraction(1.)),
+			Prop::Height(Length::Fraction(1.)),
+		]);
+		writer.set_root(NodeId(0));
+		writer.list_splice(NodeId(0), 1, 0, 0, count);
+		writer.create(NodeId(1), NodeKind::Container);
+		writer.create(NodeId(2), NodeKind::Container);
+		writer.list_rows(NodeId(0), first, &[NodeId(1), NodeId(2)]);
+	});
+	tree
+}
+
+#[test]
+fn a_list_is_laid_out_without_its_rows_and_a_row_at_the_width_it_is_given() {
+	let mut tree = list(100, 40);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(3), NodeKind::Text);
+		children(writer, 1, [3]);
+	});
+
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		frames(&tree),
+		[[0., 0., 400., 800.]],
+		"the list has the size its style gives it, and its rows are not laid out with it"
+	);
+
+	tree.compute_row(NodeId(1), 300., text(45.));
+	assert_eq!(
+		frames(&tree),
+		[[0., 0., 300., 2. * LINE], [0., 0., 300., 2. * LINE]],
+		"the row is as wide as it was asked to be and as tall as its text, which takes two lines"
+	);
+
+	tree.compute_row(NodeId(2), 300., no_text);
+	assert_eq!(
+		frames(&tree),
+		[[0., 0., 300., 0.]],
+		"each row is laid out on its own"
+	);
+}
+
+#[test]
+fn what_a_node_in_a_row_scrolls_is_told_with_the_row() {
+	let mut tree = list(100, 0);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(3), NodeKind::ScrollX);
+		writer.create(NodeId(4), NodeKind::Container);
+		set(writer, 4, [
+			Prop::Width(Length::Dp(900.)),
+			Prop::Height(Length::Dp(30.)),
+		]);
+		children(writer, 3, [4]);
+		children(writer, 1, [3]);
+	});
+
+	tree.compute(SCREEN, no_text);
+	assert_eq!(content_sizes(&tree), [], "no node of the list scrolls");
+
+	tree.compute_row(NodeId(1), 400., no_text);
+	assert_eq!(content_sizes(&tree), [(NodeId(3), [900., 30.])]);
+}
+
+#[test]
+#[should_panic(expected = "a host lays out on its own only a node that shows a row")]
+fn a_node_that_shows_no_row_is_not_laid_out_as_one() {
+	let mut tree = two_children();
+	tree.compute_row(NodeId(1), 300., no_text);
+}
+
+#[test]
+fn a_batch_that_would_break_a_list_is_refused() {
+	let node = NodeId;
+	let out_of_range = ApplyError::RowsOutOfRange { node: node(0) };
+	let cases: [(Write, ApplyError); 12] = [
+		(
+			|writer| writer.list_rows(NodeId(1), 0, &[]),
+			ApplyError::NotAList {
+				node: node(1),
+				kind: NodeKind::Container,
+			},
+		),
+		(
+			|writer| writer.list_splice(NodeId(1), 2, 0, 0, 1),
+			ApplyError::NotAList {
+				node: node(1),
+				kind: NodeKind::Container,
+			},
+		),
+		(
+			|writer| children(writer, 0, []),
+			ApplyError::NotAContainer {
+				node: node(0),
+				kind: NodeKind::List,
+			},
+		),
+		(
+			|writer| writer.list_splice(NodeId(0), 2, 9, 2, 0),
+			out_of_range,
+		),
+		(
+			|writer| writer.list_splice(NodeId(0), 2, u32::MAX, 2, 0),
+			out_of_range,
+		),
+		(
+			|writer| writer.list_splice(NodeId(0), 2, 0, 0, u32::MAX),
+			out_of_range,
+		),
+		(
+			|writer| {
+				writer.create(NodeId(3), NodeKind::Container);
+				writer.list_rows(NodeId(0), 10, &[NodeId(3)]);
+			},
+			out_of_range,
+		),
+		(
+			|writer| writer.list_rows(NodeId(0), 6, &[NodeId(1)]),
+			ApplyError::ChildHasParent {
+				parent: node(0),
+				child: node(1),
+			},
+		),
+		(
+			|writer| writer.list_rows(NodeId(0), 6, &[NodeId(0)]),
+			ApplyError::Cycle {
+				parent: node(0),
+				child: node(0),
+			},
+		),
+		(
+			|writer| writer.list_rows(NodeId(0), 6, &[NodeId(9)]),
+			ApplyError::Missing { node: node(9) },
+		),
+		(
+			|writer| writer.delete(NodeId(1)),
+			ApplyError::DeletedInUse { node: node(1) },
+		),
+		(
+			|writer| writer.set_root(NodeId(1)),
+			ApplyError::RootHasParent { node: node(1) },
+		),
+	];
+	for (write, error) in cases {
+		assert_eq!(try_apply(&mut list(10, 4), write), Err(error));
+	}
+}
+
+#[test]
+fn a_node_whose_row_goes_is_deleted_in_the_same_batch() {
+	let let_go: [(Write, u32); 4] = [
+		(|writer| writer.list_splice(NodeId(0), 2, 4, 1, 0), 1),
+		(|writer| writer.list_splice(NodeId(0), 2, 0, 10, 3), 1),
+		(
+			|writer| {
+				writer.create(NodeId(3), NodeKind::Container);
+				writer.list_rows(NodeId(0), 5, &[NodeId(3)]);
+			},
+			2,
+		),
+		(
+			|writer| {
+				writer.create(NodeId(3), NodeKind::Container);
+				writer.set_root(NodeId(3));
+				writer.delete(NodeId(0));
+			},
+			1,
+		),
+	];
+	for (write, node) in let_go {
+		assert_eq!(
+			try_apply(&mut list(10, 4), write),
+			Err(ApplyError::Detached { node: NodeId(node) })
+		);
+	}
+
+	let mut tree = list(10, 4);
+	apply(&mut tree, |writer| {
+		writer.list_splice(NodeId(0), 2, 4, 1, 0);
+		writer.delete(NodeId(1));
+	});
+	tree.compute_row(NodeId(2), 300., no_text);
+}
+
+#[test]
+fn a_splice_moves_the_rows_after_it() {
+	let mut tree = list(10, 4);
+	apply(&mut tree, |writer| {
+		writer.list_splice(NodeId(0), 2, 0, 0, 3);
+		writer.create(NodeId(3), NodeKind::Container);
+		writer.list_rows(NodeId(0), 4, &[NodeId(3)]);
+	});
+	for row in 1..=3 {
+		tree.compute_row(NodeId(row), 300., no_text);
+	}
+
+	assert_eq!(
+		try_apply(&mut tree, |writer| {
+			writer.create(NodeId(4), NodeKind::Container);
+			writer.list_rows(NodeId(0), 7, &[NodeId(4)]);
+		}),
+		Err(ApplyError::Detached { node: NodeId(1) }),
+		"node 1 shows the row that is now at 7, and the list now has 13 rows"
+	);
+}
+
+#[test]
+fn a_node_that_the_host_let_go_of_shows_no_row_until_it_is_given_one_again() {
+	let mut tree = list(10, 4);
+	tree.release_row(NodeId(0), NodeId(1));
+
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(3), NodeKind::Container);
+		writer.list_rows(NodeId(0), 4, &[NodeId(3)]);
+	});
+	apply(&mut tree, |writer| {
+		writer.list_rows(NodeId(0), 9, &[NodeId(1)]);
+	});
+	tree.compute_row(NodeId(1), 300., no_text);
+
+	tree.release_row(NodeId(0), NodeId(1));
+	apply(&mut tree, |writer| writer.delete(NodeId(1)));
+}
+
+#[test]
+#[should_panic(expected = "a host lets go of a row it was given")]
+fn a_host_lets_go_of_a_row_once() {
+	let mut tree = list(10, 4);
+	tree.release_row(NodeId(0), NodeId(1));
+	tree.release_row(NodeId(0), NodeId(1));
+}

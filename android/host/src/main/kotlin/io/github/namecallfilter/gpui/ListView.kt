@@ -28,12 +28,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	/** The view of the node of each row that has one, by the index of the row. */
 	private var rows = SparseArray<View>()
 
-	/** The rows last asked for, which are none since the list was last spliced. */
+	/** The rows last asked for, apart from those that a splice has reached since. */
 	private var wantedStart = 0
 	private var wantedEnd = 0
-
-	/** The [version] of the list when it last asked for rows. */
-	private var askedAt = 0
 
 	/** The height of the blank that was last shown for a row without a node, or would be. */
 	private var blank = (BLANK_HEIGHT_DP * resources.displayMetrics.density).toInt()
@@ -61,9 +58,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			val view = slot.itemView as RowView
 			val row = view.getChildAt(0) ?: return
 			view.removeAllViews()
-			// The view of a row that a splice took out of the list is no longer among the rows.
 			val index = rows.indexOfValue(row)
-			if (index >= 0 && !wants(rows.keyAt(index))) {
+			if (!wants(rows.keyAt(index))) {
 				rows.removeAt(index)
 				release(row)
 			}
@@ -85,13 +81,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/**
 	 * Runs a `ListSplice` op: [removed] rows from [start] on go, with the nodes that showed them, and
-	 * [inserted] rows without a node take their place.
+	 * [inserted] rows without a node take their place. Of the rows the list asked for, it still
+	 * wants those before [start], which is what the app makes of them too.
 	 */
 	fun splice(version: Int, start: Int, removed: Int, inserted: Int) {
 		this.version = version
 		count += inserted - removed
-		wantedStart = 0
-		wantedEnd = 0
+		wantedEnd = min(wantedEnd, start)
+		wantedStart = min(wantedStart, wantedEnd)
 		val kept = SparseArray<View>(rows.size())
 		for (index in 0 until rows.size()) {
 			val row = rows.keyAt(index)
@@ -99,6 +96,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 				kept.append(row, rows.valueAt(index))
 			} else if (row >= start + removed) {
 				kept.append(row - removed + inserted, rows.valueAt(index))
+			} else {
+				detach(rows.valueAt(index))
 			}
 		}
 		rows = kept
@@ -112,10 +111,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * the list has kept.
 	 */
 	fun giveRow(index: Int, row: View) {
-		if (rows[index] == null && !wants(index)) {
+		val had = rows[index]
+		if (had == null && !wants(index)) {
 			release(row)
 			return
 		}
+		had?.let(::detach)
 		rows.put(index, row)
 		slots.notifyItemChanged(index)
 	}
@@ -170,12 +171,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			val last = rowLayout.findLastVisibleItemPosition()
 			val around = last - first + 1
 			start = max(first - around, 0)
-			end = min(last + 1 + around, count)
+			end = last + 1 + min(around, count - last - 1)
 		}
-		if (start == wantedStart && end == wantedEnd && version == askedAt) return
+		if (start == wantedStart && end == wantedEnd) return
 		wantedStart = start
 		wantedEnd = end
-		askedAt = version
+		// The app is told which rows the list wants before it is told of the nodes the list lets
+		// go of: it gives another node to a row that it still takes the list to want.
+		Bridge.nativeListRange(node, version, start, end)
 		for (index in rows.size() - 1 downTo 0) {
 			val row = rows.valueAt(index)
 			if (!wants(rows.keyAt(index)) && row.parent == null) {
@@ -183,12 +186,20 @@ internal class ListView(context: Context, override val node: Int, private val ho
 				release(row)
 			}
 		}
-		Bridge.nativeListRange(node, version, start, end)
 	}
 
 	private fun wants(index: Int): Boolean = index >= wantedStart && index < wantedEnd
 
 	private fun release(row: View) = Bridge.nativeRowReleased(node, (row as NodeView).node)
+
+	/**
+	 * Takes [row], which no longer shows a row of the list, out of the slot that shows it. The slot
+	 * is bound again only when the list is next laid out, and until then a touch would reach a view
+	 * whose node the app may have deleted.
+	 */
+	private fun detach(row: View) {
+		(row.parent as ViewGroup?)?.removeView(row)
+	}
 
 	private class Slot(view: RowView) : ViewHolder(view)
 
