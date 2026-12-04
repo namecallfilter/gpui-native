@@ -14,7 +14,7 @@ use crate::{
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
 /// sp.
-const REM_SIZE: Pixels = px(16.);
+pub(crate) const REM_SIZE: Pixels = px(16.);
 
 /// The value of every wire prop of one node.
 ///
@@ -45,6 +45,11 @@ pub(crate) struct NodeProps {
 	/// step.
 	adjustable: bool,
 	reports_layout: bool,
+	/// What the host draws on a canvas node, which is no commands on a node of another kind and
+	/// on a canvas whose size is not known yet.
+	display_list: wire::DisplayListBuf,
+	/// Where the node's back listeners come in the order that the window's were given in.
+	back_handler: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -163,6 +168,8 @@ impl NodeProps {
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
 			reports_layout: self.reports_layout,
+			display_list: self.display_list.clone(),
+			back_handler: self.back_handler,
 		}
 	}
 
@@ -192,6 +199,23 @@ impl NodeProps {
 	pub(crate) fn with_reports_layout(mut self, reports_layout: bool) -> Self {
 		self.reports_layout = reports_layout;
 		self
+	}
+
+	/// These props for a canvas node that draws `list`.
+	pub(crate) fn with_display_list(mut self, list: wire::DisplayListBuf) -> Self {
+		self.display_list = list;
+		self
+	}
+
+	/// These props for a node whose back listeners come at `back_handler` in the order that the
+	/// window's were given in, if it has any.
+	pub(crate) fn with_back_handler(mut self, back_handler: Option<u32>) -> Self {
+		self.back_handler = back_handler;
+		self
+	}
+
+	pub(crate) fn back_handler(&self) -> Option<u32> {
+		self.back_handler
 	}
 
 	/// These props for an image node that shows the image at `source` as `style` has it.
@@ -255,6 +279,8 @@ impl NodeProps {
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
 			reports_layout: self.reports_layout,
+			display_list: self.display_list.clone(),
+			back_handler: self.back_handler,
 		}
 	}
 
@@ -279,7 +305,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 84] {
+	fn props(&self) -> [Prop<'_>; 86] {
 		let Self {
 			style,
 			text,
@@ -294,6 +320,8 @@ impl NodeProps {
 			accessibility,
 			adjustable,
 			reports_layout,
+			display_list,
+			back_handler,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -365,6 +393,7 @@ impl NodeProps {
 			Prop::MultiLine(input.multi_line),
 			Prop::InputType(input.input_type),
 			Prop::ImeAction(input.ime_action),
+			Prop::BackHandler(*back_handler),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -380,6 +409,7 @@ impl NodeProps {
 			Prop::Adjustable(*adjustable),
 			Prop::LiveRegion(accessibility.live_region),
 			Prop::ReportsLayout(*reports_layout),
+			Prop::DisplayList(display_list.as_list()),
 		]
 	}
 }
@@ -410,6 +440,8 @@ impl Default for NodeProps {
 			accessibility: Accessibility::default(),
 			adjustable: false,
 			reports_layout: false,
+			display_list: wire::DisplayListBuf::default(),
+			back_handler: None,
 		}
 	}
 }
@@ -669,7 +701,7 @@ fn dp(length: AbsoluteLength) -> f32 {
 	length.to_pixels(REM_SIZE).into()
 }
 
-fn rgba(color: Hsla) -> wire::Rgba {
+pub(crate) fn rgba(color: Hsla) -> wire::Rgba {
 	let Rgba { r, g, b, a } = color.into();
 	wire::Rgba(u32::from_be_bytes([r, g, b, a].map(channel)))
 }

@@ -36,6 +36,13 @@ internal object Bridge {
 	external fun nativeClick(seq: Int, node: Int, source: Int)
 
 	/**
+	 * Tells the app that the host took back for [node] when batch [seq] was the last applied, at the
+	 * end of a predictive back gesture if [gesture].
+	 */
+	@JvmStatic
+	external fun nativeBack(seq: Int, node: Int, gesture: Boolean)
+
+	/**
 	 * Tells the app that an accessibility service asked for [action], a [Wire.AccessibilityAction], on
 	 * the range of the view of [node] when batch [seq] was the last applied. [value] is the value to
 	 * set, which is read only for a set.
@@ -66,6 +73,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeScroll(node: Int, x: Float, y: Float)
 
+	/** Tells the app that the view of the canvas [node] is laid out [width] by [height] dp. */
+	@JvmStatic
+	external fun nativeCanvasSize(node: Int, width: Float, height: Float)
+
 	/**
 	 * Tells the app that the host wants a node for each of the rows from [start] up to [end] of the
 	 * list [node], which it has as it is after the `ListSplice` op that gave it [version].
@@ -87,6 +98,10 @@ internal object Bridge {
 	 */
 	@JvmStatic
 	external fun nativeFocusChanged(seq: Int, node: Int)
+
+	/** Tells the app that the Activity that shows the host was resumed, or paused if not [resumed]. */
+	@JvmStatic
+	external fun nativeActivityResumed(resumed: Boolean)
 
 	/** Tells the app that the host's window gained input focus, or lost it if not [active]. */
 	@JvmStatic

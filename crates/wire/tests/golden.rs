@@ -3,10 +3,11 @@
 
 use gpui_native_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter,
-	BoxShadow, BoxShadowsBuf, ClickSource, DecodeError, DecodeErrorKind, DefiniteLength, Display,
-	FlexWrap, Header, InlineImage, Length, LiveRegion, NodeId, NodeKind, Op, PointerPhase,
-	Position, Prop, PropChange, PropId, Rgba, Role, Rows, TextRun, TextRunsBuf, Toggled,
-	ValueRange, WIRE_VERSION,
+	BoxShadow, BoxShadowsBuf, ClickSource, ClipRect, Command, DecodeError, DecodeErrorKind,
+	DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap, Header, InlineImage, Length,
+	LineCap, LineJoin, LinearGradient, LiveRegion, NodeId, NodeKind, Op, Paint, PointerPhase,
+	Position, Prop, PropChange, PropId, Rgba, Role, Rows, Segment, Stroke, TextRun, TextRunsBuf,
+	Toggled, Transform, ValueRange, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -302,6 +303,174 @@ fn shadows_cut_short_are_rejected() {
 }
 
 #[test]
+fn a_display_list_is_its_size_its_number_of_commands_their_length_and_each_command() {
+	let mut list = DisplayListBuf::new(100., 50.);
+	list.clip(&ClipRect {
+		x: 0.,
+		y: 0.,
+		width: 10.,
+		height: 10.,
+	});
+	list.fill(FillRule::EvenOdd, Paint::Solid(Rgba(0xff00_00ff)), &[
+		Segment::MoveTo { x: 0., y: 0. },
+		Segment::LineTo { x: 10., y: 0. },
+		Segment::Close,
+	]);
+	list.end();
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::DisplayList(
+		list.as_list(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x62, 0x02,
+		0x00, 0x00, 0xc8, 0x42,             // 100.0 wide
+		0x00, 0x00, 0x48, 0x42,             // 50.0 high
+		3, 0, 0, 0,                         // three commands
+		48, 0, 0, 0,                        // in 48 bytes
+		2,                                  // clip
+		0, 0, 0, 0, 0, 0, 0, 0,
+		0x00, 0x00, 0x20, 0x41,
+		0x00, 0x00, 0x20, 0x41,
+		0,                                  // fill
+		0,                                  // even-odd
+		0, 0xff, 0x00, 0x00, 0xff,          // in solid red
+		3, 0, 0, 0,                         // three segments
+		0, 0, 0, 0, 0, 0, 0, 0, 0,          // move to 0, 0
+		1, 0x00, 0x00, 0x20, 0x41, 0, 0, 0, 0, // line to 10, 0
+		4,                                  // close
+		4,                                  // end
+		0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { mut props, .. }) = batch.ops().next() else {
+		panic!("the batch sets a display list");
+	};
+	let Some(PropChange::Set(Prop::DisplayList(read))) = props.next() else {
+		panic!("the op sets the display list");
+	};
+	assert_eq!(read, list.as_list());
+}
+
+#[test]
+fn each_number_and_color_of_a_command_is_read_back() {
+	let stroke = Stroke {
+		width: 2.,
+		cap: LineCap::Round,
+		join: LineJoin::Bevel,
+		miter_limit: 4.,
+		trim_start: 0.25,
+		trim_end: 0.75,
+	};
+	let gradient = Paint::LinearGradient(LinearGradient {
+		start_x: 1.,
+		start_y: 2.,
+		start_color: Rgba(0x1122_33ff),
+		end_x: 3.,
+		end_y: 4.,
+		end_color: Rgba(0x4455_66ff),
+	});
+	let transform = Transform {
+		translate_x: 5.,
+		translate_y: 6.,
+		rotation: 45.,
+		scale_x: 2.,
+		scale_y: 0.5,
+	};
+	let segments = [
+		Segment::MoveTo { x: 1., y: 1. },
+		Segment::QuadTo {
+			control_x: 2.,
+			control_y: 3.,
+			x: 4.,
+			y: 5.,
+		},
+		Segment::CubicTo {
+			control_a_x: 6.,
+			control_a_y: 7.,
+			control_b_x: 8.,
+			control_b_y: 9.,
+			x: 10.,
+			y: 11.,
+		},
+	];
+	let mut list = DisplayListBuf::new(20., 30.);
+	list.transform(&transform);
+	list.stroke(&stroke, &[3., 1.], gradient, &segments);
+	list.end();
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(0), [PropChange::Set(Prop::DisplayList(
+		list.as_list(),
+	))]);
+	let bytes = writer.finish();
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { mut props, .. }) = batch.ops().next() else {
+		panic!("the batch sets a display list");
+	};
+	let Some(PropChange::Set(Prop::DisplayList(read))) = props.next() else {
+		panic!("the op sets the display list");
+	};
+	assert_eq!((read.width(), read.height()), (20., 30.));
+	let commands: Vec<Command<'_>> = read.commands().collect();
+	let [
+		Command::Transform(read_transform),
+		Command::Stroke {
+			stroke: read_stroke,
+			dashes,
+			paint,
+			segments: read_segments,
+		},
+		Command::End,
+	] = commands.as_slice()
+	else {
+		panic!("the list is a stroke in a transform, and not {commands:?}");
+	};
+	assert_eq!(*read_transform, transform);
+	assert_eq!(*read_stroke, stroke);
+	assert_eq!(dashes.iter().collect::<Vec<_>>(), [3., 1.]);
+	assert_eq!(*paint, gradient);
+	assert_eq!(read_segments.iter().collect::<Vec<_>>(), segments);
+}
+
+#[test]
+fn a_display_list_that_ends_what_it_did_not_start_or_leaves_something_open_is_rejected() {
+	#[rustfmt::skip]
+	let ends_nothing = [
+		3, 0, 0, 0, 0, 0x62, 0x02,
+		0, 0, 0, 0, 0, 0, 0, 0,
+		1, 0, 0, 0,
+		1, 0, 0, 0,
+		4,
+	];
+	assert_eq!(parse_error(HEADER_BYTES, &ends_nothing), DecodeError {
+		offset: 12 + 23,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "DisplayList",
+		},
+	});
+
+	#[rustfmt::skip]
+	let leaves_a_clip_open = [
+		3, 0, 0, 0, 0, 0x62, 0x02,
+		0, 0, 0, 0, 0, 0, 0, 0,
+		1, 0, 0, 0,
+		17, 0, 0, 0,
+		2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	];
+	assert_eq!(
+		parse_error(HEADER_BYTES, &leaves_a_clip_open),
+		DecodeError {
+			offset: 12 + 23,
+			kind: DecodeErrorKind::Malformed {
+				type_name: "DisplayList",
+			},
+		}
+	);
+}
+
+#[test]
 fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 	let written = [
 		TextRun {
@@ -540,6 +709,15 @@ fn blur_is_its_code_and_the_node() {
 	let bytes = writer.finish();
 	assert_eq!(bytes[HEADER_BYTES.len()..], [11, 9, 0, 0, 0]);
 	assert_eq!(debug_ops(&bytes), ["Blur { node: NodeId(9) }"]);
+}
+
+#[test]
+fn finish_activity_is_its_code_and_the_node() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.finish_activity(NodeId(9));
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [13, 9, 0, 0, 0]);
+	assert_eq!(debug_ops(&bytes), ["FinishActivity { node: NodeId(9) }"]);
 }
 
 #[test]

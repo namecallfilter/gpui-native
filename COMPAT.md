@@ -116,8 +116,8 @@ features and font fallbacks.
 
 ## Different
 
-- **Rendering:** an element becomes an Android view and not painted quads. There is no `paint`, no `Scene`
-  and no custom drawing.
+- **Rendering:** an element becomes an Android view and not painted quads. There is no `paint` and no
+  `Scene`, and the only custom drawing is a `canvas`'s.
 - **`Element` is sealed.** Its only method is `into_any`, and app code cannot implement it. `AnyElement` has
   no methods. Compose with `RenderOnce` and views instead of writing an element.
 - **One window.** The host Activity is the window, so `open_window` returns an error once the app has one,
@@ -232,6 +232,27 @@ features and font fallbacks.
   the listeners are those of the views the host had. The report is of the element's node, so an element with
   no id that takes over the node of a sibling, as the other branch of an `if` does, is told of a frame only
   once that changes. GPUI gives every element its bounds on each frame.
+- **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
+  which makes it a back handler. Back goes to the handler that was given its first back listener last, of
+  those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it
+  keeps a listener, also when the Activity is created again. An element with no id that takes over the node of
+  a sibling, as the other branch of an `if` does, takes over its place too. A row of a list that is out of
+  sight counts as shown while the list is. Only the handler's own listeners run, from the first added,
+  until one stops the propagation, with a `BackEvent` whose `gesture` says whether back came at the end of a
+  predictive back gesture or at once, as from a key or a button. Before Android 14, which shows an app no
+  gesture's progress, it is always at once. As with a click, the listeners are those of the views the host
+  had. While no handler is shown, Android handles back as it would without the app, which leaves the
+  Activity. From Android 13 on the host takes back from its window only while a handler is shown, which needs
+  `android:enableOnBackInvokedCallback="true"` in the manifest. Before that the Activity hears of back in
+  `onBackPressed`, and one that shows the host's view calls `GpuiView.onBackPressed` there, as `GpuiActivity`
+  does. `gpui::native::WindowExt::finish_activity` finishes the Activity at the end of the turn, unless the
+  Activity is gone before its host is sent the batch that finishes it.
+- **The Activity's lifecycle**, which GPUI lacks: `gpui::native::WindowExt::is_activity_resumed` says whether an
+  Activity shows the window and is resumed, from its `onResume` to its `onPause`, and
+  `gpui::native::ContextExt::observe_activity_resumption` registers a callback for when that changes. The
+  window is paused while no Activity shows it. The host's view hears of the resumes and pauses of the Activity it
+  is made in from when it is made, so one made while that Activity is resumed takes it to be paused until it is
+  next resumed. A view that asks while it renders is not rendered again when the answer changes.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the
@@ -391,6 +412,35 @@ features and font fallbacks.
   - The element's mouse listeners are told of the touches on it as on any element, but the view is given
     each touch first, as in any Android view group, so the element is clicked only by a touch that the view
     does not take.
+- **Canvases:** a `canvas` draws with `Window::paint_path` and `with_content_mask` in its closures, and what
+  they draw is sent to the host, which draws it again whenever it shows the canvas. Painting outside of a
+  canvas's closures panics.
+  - The closures run as the canvas is rendered, not on each frame, and only once its size is known. A canvas
+    whose style gives it an absolute width and height is drawn in the render that adds it. Any other is blank
+    until the host lays it out and reports its size, which renders the view or the list row it is in again,
+    a frame or more later. When the host lays a canvas out at another size than it was drawn at, it scales
+    the drawing to that size and reports the size once, and the render that follows draws the canvas at it.
+    A canvas whose style changes its absolute size is drawn at that size again.
+  - The bounds the closures are given start at zero: a canvas draws in pixels from its own top left
+    corner, where GPUI's are in the window's. A content mask is in those pixels too, and inside a transform
+    in that transform's.
+  - `PathBuilder` keeps the segments it is given, and the host draws them with an Android `Path`, where GPUI
+    tessellates them with lyon. There is no tolerance. `FillOptions` and `StrokeOptions` are this crate's:
+    a fill has a rule, even-odd unless it is given another as with lyon, and a stroke has a width, one cap
+    for both ends, a join of `Miter`, `Round` or `Bevel` and a miter limit. `FillRule`, `LineCap` and
+    `LineJoin` are exported from `gpui`. `build` fails with a `PathError` for a number that is infinite or
+    not a number, a stroke narrower than nothing or a miter limit under 1, where GPUI's fails with lyon's
+    errors.
+  - An arc is four cubic Béziers, whatever it turns through, so that two paths built from the same calls
+    have the same segments. A dash array with a negative length or lengths that add up to nothing is solid,
+    where GPUI loops forever on the second.
+  - A linear gradient spans the bounds of the path, as in GPUI, with a stroke's bounds those of its path
+    widened by half its width, where GPUI's are those of its tessellation. It is mixed in sRGB whatever color
+    space it was given. A pattern paints nothing.
+  - What GPUI lacks, under `gpui::native`: `TransformedDrawing::with_transform` draws a group in coordinates
+    that are scaled, rotated and translated, and `StrokeTrim::trim` shows only part of a stroke. Every number
+    and color a canvas draws with is in what it sends the host, and two canvases that draw with the same
+    calls send the same commands.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the
@@ -453,8 +503,11 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   and `BackgroundExecutor`'s `block`, `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`,
   `spawn_labeled` with `TaskLabel`, and the methods that tests use to run tasks and move time by hand.
 - Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update_in`.
-- Elements: `canvas`, `anchored`, `deferred` and `InteractiveText`, `StyledText::layout` with
+- Elements: `anchored`, `deferred` and `InteractiveText`, `StyledText::layout` with
   `TextLayout`, and `Svg::with_transformation` with `Transformation`.
+- Drawing: `PathBuilder::transform` with lyon's `Transform`, `relative_arc_to`, `build_path` and the
+  conversions from lyon's types, `Path::new`, `scale` and the methods that build a `Path` by hand,
+  `ContentMask::scale` and `intersect`, and `Window`'s other paint methods.
 - Images: `ImageSource`'s `Render`, `Image` and `Custom` variants and what converts into them,
   `StyledImage::with_loading` and `with_fallback`, `Img::image_cache` and `extensions`, and
   `StatefulInteractiveElement` for an `img` with no id.

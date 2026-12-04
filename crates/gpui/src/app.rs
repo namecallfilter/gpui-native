@@ -29,7 +29,7 @@ use gpui_native_wire::{ClickSource, Header, NodeId, PointerPhase};
 
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
-use crate::native::{Base, RangeAction, TextReport};
+use crate::native::{BackEvent, Base, RangeAction, TextReport};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
@@ -187,6 +187,9 @@ pub struct App {
 	/// Whether the host's window has input focus. It is here as well as in the window so that a
 	/// window opened later starts with it.
 	window_active: bool,
+	/// Whether the Activity that shows the window is resumed. It is here as well as in the window
+	/// so that a window opened later starts with it.
+	activity_resumed: bool,
 	/// It is here and not in the window so that a `notify` reaches it while the window is with an
 	/// event listener.
 	pub(crate) render_state: RenderState,
@@ -262,6 +265,7 @@ impl App {
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
 			window_active: false,
+			activity_resumed: false,
 			render_state: RenderState::UpToDate,
 			tracked_entities: FxHashSet::default(),
 			notified: FxHashSet::default(),
@@ -303,6 +307,7 @@ impl App {
 		// gets the error above.
 		self.window = WindowSlot::Leased;
 		let mut window = Window::new(self.window_active);
+		window.activity_resumed = self.activity_resumed;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
 		window.set_root(root_view.into());
@@ -742,6 +747,26 @@ impl App {
 		.expect("a host lays views out only once the app has opened its window");
 	}
 
+	/// Runs the back listeners of `node`, which the host took back for as `event` says, from the
+	/// first added to the last, until one of them stops the propagation.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for back there, which is a bug in the host: it reports
+	/// back only on the nodes it was told have back listeners.
+	pub(crate) fn back(&mut self, node: NodeId, event: BackEvent, shown: Option<&EventTargets>) {
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listeners = shown.unwrap_or(rendered).backed(node);
+			dispatch(listeners.back.iter(), &event, window, cx);
+		})
+		.expect("a host takes back only once the app has opened its window");
+	}
+
 	/// Runs the mouse listeners that the pointer reaches as it goes through `phase` at
 	/// `position`: it is the mouse, with the left button down.
 	///
@@ -838,6 +863,15 @@ impl App {
 	pub(crate) fn window_activated(&mut self, active: bool) {
 		self.window_active = active;
 		self.with_presentation(|presentation, cx| presentation.window_mut().set_active(active, cx));
+	}
+
+	/// Records whether the Activity that shows the window is resumed, and tells the window's
+	/// resumption observers if that changed.
+	pub(crate) fn activity_resumed(&mut self, resumed: bool) {
+		self.activity_resumed = resumed;
+		self.with_presentation(|presentation, cx| {
+			presentation.window_mut().set_activity_resumed(resumed, cx);
+		});
 	}
 
 	/// Records where the host has the list `node`, and tells the scroll handler of the state that

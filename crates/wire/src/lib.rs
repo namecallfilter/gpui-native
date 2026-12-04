@@ -31,7 +31,7 @@
 //! option      = 0:u8 | 1:u8 value
 //! ```
 //!
-//! `Delete`, `SetRoot`, `Focus` and `Blur` have no body. Each prop has one value type, so a value carries
+//! `Delete`, `SetRoot`, `Focus`, `Blur` and `FinishActivity` have no body. Each prop has one value type, so a value carries
 //! no tag, and one default ([`PropId::default_value`]), which a new node has for every prop.
 //!
 //! What the host tells the engine does not cross as bytes and is not defined here, apart from the
@@ -71,6 +71,7 @@ mod batch_writer;
 mod box_shadows;
 mod click_source;
 mod decode_error;
+mod display_list;
 #[cfg(test)]
 mod kotlin;
 mod pointer_phase;
@@ -88,6 +89,10 @@ pub use batch_writer::BatchWriter;
 pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
+pub use display_list::{
+	ClipRect, Command, DisplayList, DisplayListBuf, FillRule, Floats, LineCap, LineJoin,
+	LinearGradient, Paint, Segment, Segments, Stroke, Transform,
+};
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use rows::Rows;
