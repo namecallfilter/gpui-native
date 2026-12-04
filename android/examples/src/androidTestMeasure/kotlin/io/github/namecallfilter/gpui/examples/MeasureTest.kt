@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.os.SystemClock
 import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,11 +26,41 @@ class MeasureTest {
 	fun theBoxSaysItsNewFrameOnceTheSidebarIsWidened() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val narrow = narrow(scenario)
-			tap(texts(scenario) { texts -> texts.any { it.text == WIDE } }.first { it.text == WIDE })
+			tap(scenario, WIDE)
 			val wide = said(scenario) { it.x > 150 }
 			assertEquals(narrow.x + 100f, wide.x, TOLERANCE)
 			assertEquals(narrow.width - 100f, wide.width, TOLERANCE)
 			assertIsFrameOfView(scenario, wide)
+		}
+	}
+
+	@Test
+	fun theBoxIsToldOfAFrameOnlyWhenItChanges() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			narrow(scenario)
+			val told = told(scenario)
+			// The count the box says is laid out again, and the box is placed in the frame it was in.
+			SystemClock.sleep(500)
+			assertEquals(told, told(scenario))
+
+			tap(scenario, WIDE)
+			said(scenario) { it.x > 150 }
+			assertEquals(told + 1, told(scenario))
+		}
+	}
+
+	@Test
+	fun aBoxThatStopsMeasuringItselfSaysTheFrameItWasLastToldOf() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val narrow = narrow(scenario)
+			tap(scenario, STOP)
+			texts(scenario) { texts -> texts.any { it.text == MEASURE } }
+			tap(scenario, WIDE)
+			texts(scenario, ::laidOut) { onActivity(scenario) { Frame(element(it, narrow.text)) }.let { it.x / it.density > 150 } }
+			assertEquals(narrow, said(scenario) { true })
+
+			tap(scenario, MEASURE)
+			assertIsFrameOfView(scenario, said(scenario) { it.x > 150 })
 		}
 	}
 
@@ -52,10 +83,29 @@ class MeasureTest {
 	/** What an element says: the frame it was last told of, in dp. */
 	private data class Said(val text: String, val x: Float, val y: Float, val width: Float, val height: Float)
 
-	/** Narrows the sidebar, which the app keeps from one test's activity to the next, and returns what the box says then. */
+	/**
+	 * Has the box measure itself and narrows the sidebar, which the app keeps from one test's activity to the next,
+	 * and returns what the box says then.
+	 */
 	private fun narrow(scenario: ActivityScenario<GpuiActivity>): Said {
-		tap(texts(scenario) { texts -> texts.any { it.text == NARROW } }.first { it.text == NARROW })
+		val measuring = texts(scenario) { texts -> texts.any { it.text == STOP || it.text == MEASURE } }
+		if (measuring.any { it.text == MEASURE }) {
+			tap(scenario, MEASURE)
+			texts(scenario) { texts -> texts.any { it.text == STOP } }
+		}
+		tap(scenario, NARROW)
 		return said(scenario) { it.x < 150 }
+	}
+
+	/** Taps the text [label] once it is shown. */
+	private fun tap(scenario: ActivityScenario<GpuiActivity>, label: String) {
+		tap(texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label })
+	}
+
+	/** How many frames the app says the box was told of. */
+	private fun told(scenario: ActivityScenario<GpuiActivity>): Int {
+		val texts = texts(scenario, ::laidOut) { texts -> texts.any { TOLD.matches(it.text) } }
+		return texts.firstNotNullOf { TOLD.matchEntire(it.text) }.groupValues[1].toInt()
 	}
 
 	/** What the box says once it says a frame that [ready] accepts and the app's views are laid out. */
@@ -88,6 +138,9 @@ class MeasureTest {
 	private companion object {
 		const val NARROW = "Narrow sidebar"
 		const val WIDE = "Wide sidebar"
+		const val STOP = "Stop measuring"
+		const val MEASURE = "Measure the box"
+		val TOLD = Regex("""Frames the box was told of: (\d+)""")
 		const val ROWS = 3
 		val FRAME = Regex("""([\d.]+) by ([\d.]+) dp at ([\d.]+), ([\d.]+)""")
 

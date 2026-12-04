@@ -25,7 +25,7 @@ move it, `examples/decoration` is boxes with borders, rounded corners, shadows a
 a service can set, `examples/video` is a video that the app's own Android code plays in a Media3
 `PlayerView` that it makes for a native view, at a size that the app changes, `examples/measure` is a box
 and the rows of a list that say the frames they are laid out in, with buttons that widen and narrow a
-sidebar beside the box, `examples/visibility` is a box that a button hides and shows again,
+sidebar beside the box and that stop and start its measuring, `examples/visibility` is a box that a button hides and shows again,
 `examples/input` is a message that the keyboard sends, a password and notes of several lines,
 `examples/back` is pages that back closes, the last opened first, and a guard that asks before back
 leaves the app, `examples/canvas` is canvases that draw paths: one of a fixed size, one as wide as a

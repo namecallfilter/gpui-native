@@ -1,8 +1,10 @@
 //! A box that says the frame the host lays it out in, beside a sidebar that the buttons below it
-//! make narrow or wide, and a list whose rows each say theirs.
+//! make narrow or wide, a button that stops and starts the box's measuring of itself, a count of
+//! the frames the box has been told of, and a list whose rows each say theirs.
 //!
 //! Each learns its frame from `on_layout`, so it says nothing of it until the host has laid it
-//! out, and says a new one a frame after that changes.
+//! out, and says a new one a frame after that changes. While the box does not measure itself, it
+//! says the frame it was last told of.
 
 use std::ops::Range;
 
@@ -28,7 +30,10 @@ gpui::native::android_entry!(main);
 #[derive(Debug)]
 pub struct Measure {
 	wide: bool,
+	measuring: bool,
 	frame: Option<Bounds<Pixels>>,
+	/// How many frames the box has been told of.
+	told: usize,
 	rows: [Option<Bounds<Pixels>>; ROWS],
 }
 
@@ -36,6 +41,7 @@ impl Render for Measure {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let measured = cx.listener(|measure: &mut Self, frame: &Bounds<Pixels>, _, cx| {
 			measure.frame = Some(*frame);
+			measure.told += 1;
 			cx.notify();
 		});
 		let rows = cx.processor(|measure: &mut Self, rows: Range<usize>, _, cx| {
@@ -61,7 +67,9 @@ impl Render for Measure {
 							.min_w(px(0.))
 							.bg(rgb(0x3b_6ea5))
 							.text_color(white())
-							.on_layout(measured)
+							.when(self.measuring, |measured_box| {
+								measured_box.on_layout(measured)
+							})
 							.child(said(self.frame)),
 					),
 			)
@@ -77,6 +85,21 @@ impl Render for Measure {
 					cx.notify();
 				},
 			)))
+			.child(
+				button(
+					"measuring",
+					if self.measuring {
+						"Stop measuring"
+					} else {
+						"Measure the box"
+					},
+				)
+				.on_click(cx.listener(|measure: &mut Self, _, _, cx| {
+					measure.measuring = !measure.measuring;
+					cx.notify();
+				})),
+			)
+			.child(format!("Frames the box was told of: {}", self.told))
 			.child(uniform_list("rows", ROWS, rows).flex_grow())
 	}
 }
@@ -132,7 +155,9 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Measure>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|_| Measure {
 			wide: false,
+			measuring: true,
 			frame: None,
+			told: 0,
 			rows: [None; ROWS],
 		})
 	})
