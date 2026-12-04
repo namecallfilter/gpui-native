@@ -141,7 +141,7 @@ impl Text {
 			as_wide_as_it_is()
 				.when(self.restyled, |text| text.font_weight(FontWeight::BOLD))
 				.child(PANGRAM),
-			div()
+			as_wide_as_it_is()
 				.when(self.restyled, |text| text.line_height(px(40.)))
 				.child("Higher"),
 			div()
