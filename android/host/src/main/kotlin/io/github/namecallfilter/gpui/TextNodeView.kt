@@ -170,9 +170,9 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 
 	/** The layout of the text in a node [width] pixels wide. Text that is not cut to that width is as wide as it is. */
 	private fun layoutFor(width: Int): StaticLayout {
-		val width = if (wrap || ellipsis) width else max(width, unbroken())
-		return layout?.takeIf { it.width == width }
-			?: StaticLayout.Builder.obtain(content, 0, content.length, paint, width)
+		val lineWidth = if (wrap || ellipsis) width else max(width, unbroken())
+		return layout?.takeIf { it.width == lineWidth }
+			?: StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
 				.setAlignment(alignment)
 				.setIncludePad(false)
 				.setMaxLines(maxLines)

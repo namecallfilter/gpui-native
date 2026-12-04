@@ -4,7 +4,7 @@ use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange, TextAlign};
 
 // The root is node 0, and each text is in an element of its own: the one of the button, the
-// sixteen that keep their style and the two that the button gives another.
+// sixteen that keep their style and the three that the button gives another.
 const RESTYLE_BUTTON: NodeId = NodeId(1);
 
 /// The one batch submitted since the last call.
@@ -34,7 +34,7 @@ fn each_text_is_sent_the_style_it_is_given() {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 19, "the screen has nineteen texts");
+	assert_eq!(texts.len(), 20, "the screen has twenty texts");
 	assert_eq!(texts[1], []);
 	assert_eq!(texts[2], [Prop::FontWeight(700.)]);
 	assert_eq!(texts[3], [Prop::FontItalic(true)]);
@@ -55,10 +55,11 @@ fn each_text_is_sent_the_style_it_is_given() {
 	assert_eq!(texts[16], [Prop::Strikethrough(true)]);
 	assert_eq!(texts[17], []);
 	assert_eq!(texts[18], []);
+	assert_eq!(texts[19], []);
 }
 
 #[test]
-fn the_button_gives_two_texts_another_style_and_takes_it_back() {
+fn the_button_gives_three_texts_another_style_and_takes_it_back() {
 	let mut app = TestApp::new();
 	app.update(text::open).expect("the app has no window yet");
 	app.take_batches();
@@ -71,10 +72,12 @@ fn the_button_gives_two_texts_another_style_and_takes_it_back() {
 
 	assert_eq!(restyle(), [
 		"SetProps { node: NodeId(36), props: [Set(FontWeight(700.0))] }",
-		"SetProps { node: NodeId(38), props: [Set(LineHeight(2.5)), Set(TextAlign(Center))] }",
+		"SetProps { node: NodeId(38), props: [Set(LineHeight(2.5))] }",
+		"SetProps { node: NodeId(40), props: [Set(TextAlign(Center)), Set(Underline(true))] }",
 	]);
 	assert_eq!(restyle(), [
 		"SetProps { node: NodeId(36), props: [Reset(FontWeight)] }",
-		"SetProps { node: NodeId(38), props: [Reset(LineHeight), Reset(TextAlign)] }",
+		"SetProps { node: NodeId(38), props: [Reset(LineHeight)] }",
+		"SetProps { node: NodeId(40), props: [Reset(TextAlign), Reset(Underline)] }",
 	]);
 }

@@ -89,6 +89,17 @@ class TextTest {
 	}
 
 	@Test
+	fun theLettersOfALineUnderAnotherAreInItsMiddle() {
+		val (above, below) = read { views ->
+			val line = views[REGULAR].height
+			val ink = Ink(views[NOWRAP_LINES])
+			val letters = ink.rows(0 until ink.width, line until 2 * line)
+			letters.first - line to 2 * line - 1 - letters.last
+		}
+		assertInTheMiddle(above, below)
+	}
+
+	@Test
 	fun truncatedTextIsOneLineThatEndsInAnEllipsis() {
 		val (line, height, ellipsis) = read { views ->
 			val text = views[TRUNCATED]
@@ -139,20 +150,28 @@ class TextTest {
 			texts(scenario, { views(it)[HIGH_WHEN_RESTYLED].let { text -> text.height == lineHeight(text, 16f, 2.5f) } }) { true }
 			val restyled = onActivity(scenario) { activity ->
 				val views = views(activity)
-				val high = Ink(views[HIGH_WHEN_RESTYLED])
-				Restyled(views[BOLD].width, views[BOLD_WHEN_RESTYLED].width, high.sides(), high.aboveAndBelow())
+				val centered = Ink(views[CENTERED_WHEN_RESTYLED])
+				Restyled(
+					views[BOLD].width,
+					views[BOLD_WHEN_RESTYLED].width,
+					Ink(views[HIGH_WHEN_RESTYLED]).aboveAndBelow(),
+					centered.sides(),
+					centered.ruled(),
+				)
 			}
 			assertEquals(restyled.bold, restyled.boldWhenRestyled)
-			assertCentered(restyled.sides)
 			assertInTheMiddle(restyled.aboveAndBelow.first, restyled.aboveAndBelow.second)
+			assertCentered(restyled.sides)
+			assertTrue("the text that is centered is underlined too", restyled.ruled.isNotEmpty())
 		}
 	}
 
 	private class Restyled(
 		val bold: Int,
 		val boldWhenRestyled: Int,
-		val sides: Pair<Int, Int>,
 		val aboveAndBelow: Pair<Int, Int>,
+		val sides: Pair<Int, Int>,
+		val ruled: List<Int>,
 	)
 
 	private fun assertCentered(sides: Pair<Int, Int>) {
@@ -246,15 +265,18 @@ class TextTest {
 			return dot.last - dot.first < rows.count() / 6
 		}
 
-		/** The rows that are ink nearly all the way from the first column with ink to the last. */
+		/**
+		 * The rows that are drawn on all the way from the first column with ink to the last. A line
+		 * a pixel thick that is between two rows is faint in both.
+		 */
 		fun ruled(): List<Int> {
 			val inked = columns(0 until width, 0 until height)
-			return (0 until height).filter { row -> inked.count { at(it, row) } >= inked.count() * 9 / 10 }
+			return (0 until height).filter { row -> inked.all { Color.alpha(pixels[row * width + it]) >= 32 } }
 		}
 	}
 
 	private companion object {
-		const val TEXTS = 19
+		const val TEXTS = 20
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -275,6 +297,7 @@ class TextTest {
 		const val STRUCK = 16
 		const val BOLD_WHEN_RESTYLED = 17
 		const val HIGH_WHEN_RESTYLED = 18
+		const val CENTERED_WHEN_RESTYLED = 19
 
 		/** More pixels than a letter leaves between its ink and the edge of the space it takes. */
 		const val SIDE_BEARING = 8

@@ -76,8 +76,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.line_height` | |
 | `text.text_align` | `Left` is the side a paragraph starts from and `Right` the side it ends at, so they are the other way around for text that is read right to left. |
 | `text.white_space` | |
-| `text.text_overflow` | The ellipsis is Android's, whatever string `Truncate` is given. |
-| `text.line_clamp` | |
+| `text.text_overflow` | Text that has one and no `line_clamp` is one line, cut at the width of its element. GPUI cuts it there only when all of it is wider than that, so there text with line breaks of its own keeps them. The ellipsis is Android's, whatever string `Truncate` is given. |
+| `text.line_clamp` | No more lines than that are shown, counting the lines the text has of its own, where GPUI counts only the lines that wrapping makes and puts the rest of the text on the last. Text that is not wrapped is clamped too, and with an ellipsis it is one line. |
 | `text.underline`, `text.strikethrough` | Whether the text has one. Android draws it in the color of the text and as thick as the font says, and never wavy. |
 
 Of the style given to `active`, only `background` is shown.

@@ -1,4 +1,5 @@
-//! Text in each of the styles an app can give it, and two texts that a button gives another style.
+//! Text in each of the styles an app can give it, and three texts that a button gives another
+//! style.
 
 use gpui::prelude::*;
 use gpui::{
@@ -6,13 +7,15 @@ use gpui::{
 	relative, rgb, white,
 };
 
-/// More words than fit on two lines of a phone.
-const LONG: &str = "Sphinx of black quartz, judge my vow, and then judge it again for as long as \
-                    it takes to fill more lines than this text is given on any screen.";
+/// More words than fit on two lines of a phone. Each ends in a letter that is as high as the
+/// line's other letters or higher, which the dots of an ellipsis are not.
+const LONG: &str = "Each bold child held each kind old lord and told all which wild cold wind had \
+                    chilled each hill and filled each field with dark and dread until all had fled \
+                    and hid and each would hold still and look";
 
 /// A line of more words than fit across a phone, and a short one.
-const TWO_LINES: &str = "Sphinx of black quartz, judge my vow, and then judge it again for as \
-                         long as it takes to fill this line.\nEnd";
+const TWO_LINES: &str = "Each bold child held each kind old lord and told all which wild cold \
+                         wind had chilled each hill\nEnd";
 
 fn main() {
 	Application::new().run(|cx| {
@@ -89,10 +92,13 @@ impl Render for Text {
 			)
 			.child(
 				div()
-					.when(self.restyled, |text| {
-						text.line_height(px(40.)).text_center()
-					})
-					.child("Changing"),
+					.when(self.restyled, |text| text.line_height(px(40.)))
+					.child("Higher"),
+			)
+			.child(
+				div()
+					.when(self.restyled, |text| text.text_center().underline())
+					.child("Centered"),
 			)
 	}
 }
