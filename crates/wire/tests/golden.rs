@@ -1,5 +1,5 @@
-//! Pins the byte format. A change that fails here changes what an already-built host reads, so it
-//! needs a new `WIRE_VERSION`.
+//! Pins the byte format. A change that fails here changes what an already-built host reads, so the
+//! next release needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter,

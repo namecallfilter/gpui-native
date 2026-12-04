@@ -7,6 +7,9 @@ use crate::value::wire_enum;
 
 /// Version of the batch format and of the codes the host sends with its events. A host and a
 /// library built with different versions cannot talk.
+///
+/// It changes at a release, and not with each change to the format: until one is published, a host
+/// and a library are always built together.
 pub const WIRE_VERSION: u32 = 18;
 
 /// Names one node of the tree. The host keeps its nodes in an array indexed by this.

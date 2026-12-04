@@ -437,8 +437,8 @@ fn the_checked_in_kotlin_constants_match_the_tables() {
 	let checked_in = fs::read_to_string(PATH).unwrap();
 	assert!(
 		checked_in == generated,
-		"Wire.kt is out of date with the wire tables. If the change is meant, give it a new \
-		 `WIRE_VERSION` when a built host could read it, and rerun this test with \
-		 GPUI_NATIVE_BLESS=1.\n\nExpected:\n{generated}"
+		"Wire.kt is out of date with the wire tables. If the change is meant, rerun this test with \
+		 GPUI_NATIVE_BLESS=1, and leave `WIRE_VERSION` as it is: it changes at a release.\n\n\
+		 Expected:\n{generated}"
 	);
 }
