@@ -8,6 +8,8 @@ plugins {
 android {
 	namespace = "io.github.namecallfilter.gpui.examples"
 	compileSdk = 37
+	// The plugin strips the libraries only with an NDK it is told of. `cargo ndk` reads the same variable.
+	System.getenv("ANDROID_NDK_HOME")?.let { ndkPath = it }
 
 	defaultConfig {
 		minSdk = 26
@@ -46,13 +48,16 @@ dependencies {
 	"videoImplementation"("androidx.media3:media3-ui:1.11.1")
 }
 
-/** Builds a package's Rust library for each ABI with `cargo ndk`, which finds the NDK itself. */
+/** Builds a package's Rust library for each of `abis` with `cargo ndk`, which finds the NDK itself. */
 abstract class CargoNdk : DefaultTask() {
 	@get:Input
 	abstract val cargoPackage: Property<String>
 
 	@get:Input
 	abstract val release: Property<Boolean>
+
+	@get:Input
+	abstract val abis: ListProperty<String>
 
 	@get:Internal
 	abstract val workspace: DirectoryProperty
@@ -69,7 +74,7 @@ abstract class CargoNdk : DefaultTask() {
 		exec.exec {
 			workingDir = workspace.get().asFile
 			commandLine(
-				listOf("cargo", "ndk", "-t", "arm64-v8a", "-t", "x86_64", "-o", jniLibs.get().asFile.path) +
+				listOf("cargo", "ndk") + abis.get().flatMap { listOf("-t", it) } + listOf("-o", jniLibs.get().asFile.path) +
 					listOf("build", "-p", cargoPackage.get()) + profile,
 			)
 		}
@@ -81,6 +86,7 @@ androidComponents {
 		val cargo = tasks.register<CargoNdk>("cargo${variant.name.replaceFirstChar(Char::uppercase)}") {
 			cargoPackage = variant.flavorName
 			release = variant.buildType == "release"
+			abis = providers.gradleProperty("abis").orElse("arm64-v8a,x86_64").map { it.split(',') }
 			workspace = rootDir.resolve("..")
 			// Cargo decides what is out of date.
 			outputs.upToDateWhen { false }
