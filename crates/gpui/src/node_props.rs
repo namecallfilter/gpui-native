@@ -6,7 +6,7 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 use crate::color::BackgroundTag;
 use crate::native::{Accessibility, InlineImage, TextInput};
 use crate::{
-	AbsoluteLength, AlignContent, AlignItems, BoxShadow, DefiniteLength, Display, Fill,
+	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display, Fill,
 	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
 	Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, Visibility,
 	WhiteSpace, px, transparent_black,
@@ -750,14 +750,19 @@ fn channel(value: f32) -> u8 {
 	step
 }
 
+fn background(fill: Option<&Fill>) -> wire::Rgba {
+	fill.map_or(rgba(transparent_black()), |Fill::Color(background)| {
+		solid(background)
+	})
+}
+
 /// Only a solid color has a wire value. A gradient or a pattern is sent as no fill, which is the
 /// same on the wire as a transparent one.
-fn background(fill: Option<&Fill>) -> wire::Rgba {
-	match fill {
-		Some(Fill::Color(background)) if background.tag == BackgroundTag::Solid => {
-			rgba(background.solid)
-		}
-		Some(Fill::Color(_)) | None => rgba(transparent_black()),
+pub(crate) fn solid(background: &Background) -> wire::Rgba {
+	if background.tag == BackgroundTag::Solid {
+		rgba(background.solid)
+	} else {
+		rgba(transparent_black())
 	}
 }
 

@@ -271,6 +271,7 @@ internal object Wire {
 		const val CLIP = 2
 		const val TRANSFORM = 3
 		const val END = 4
+		const val QUAD = 5
 	}
 
 	object FillRule {
@@ -477,6 +478,45 @@ internal object Wire {
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
+		)
+
+	/**
+	 * A rectangle with rounded corners and a border, in dp, drawn as a node's box is, with its
+	 * colors as `0xRRGGBBAA`.
+	 */
+	class Quad(
+		val x: Float,
+		val y: Float,
+		val width: Float,
+		val height: Float,
+		val topLeftRadius: Float,
+		val topRightRadius: Float,
+		val bottomRightRadius: Float,
+		val bottomLeftRadius: Float,
+		val background: Int,
+		val borderTopWidth: Float,
+		val borderRightWidth: Float,
+		val borderBottomWidth: Float,
+		val borderLeftWidth: Float,
+		val borderColor: Int,
+	)
+
+	internal fun readQuad(buffer: ByteBuffer) =
+		Quad(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getInt(),
 		)
 
 	/**

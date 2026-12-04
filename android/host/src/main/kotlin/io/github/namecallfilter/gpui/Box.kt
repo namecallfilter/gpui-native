@@ -28,7 +28,8 @@ import kotlin.math.roundToInt
  * cut to the corners, the border is drawn over it, and the shadows under the view, past its
  * bounds, where Android cuts what a view draws.
  *
- * [drawFill] and [drawBorder] draw the box at any size, from the canvas's origin.
+ * [drawFill] and [drawBorder] draw the box at any size, from the canvas's origin, in the canvas's units. A canvas
+ * node draws each of its quads with them, from a box that is no view's background.
  */
 internal class Box : Drawable() {
 	/** As `0xAARRGGBB`. */

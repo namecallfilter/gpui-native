@@ -9,10 +9,13 @@ use crate::element::PaintCanvas;
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
 use crate::native::{Base, Environment, Transform, TransformedDrawing};
-use crate::node_props::REM_SIZE;
+use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
-use crate::{AnyView, App, Background, Bounds, FocusHandle, Path, Pixels, Point, Size};
+use crate::{
+	AnyView, App, Background, BorderStyle, Bounds, Corners, Edges, FocusHandle, Hsla, Path, Pixels,
+	Point, Size, transparent_black,
+};
 
 /// The variables that can be configured when creating a new window.
 ///
@@ -135,6 +138,48 @@ impl Window {
 	#[must_use]
 	pub fn is_window_active(&self) -> bool {
 		self.focus.is_active()
+	}
+
+	/// Paint one quad in the canvas whose closures are running, over what they painted before it,
+	/// as a div's box is painted: its background fills it to its corners, and its border is drawn
+	/// over that, inside its edges. See [`fill`], [`outline`] and [`quad`] to construct it.
+	///
+	/// Its corners are no rounder than half its shorter side, as a div's are, where GPUI lets
+	/// them reach past its bounds. As with a div, a dashed border is drawn solid, and a gradient
+	/// or a pattern fills nothing.
+	///
+	/// # Panics
+	///
+	/// Panics outside of a canvas's closures.
+	#[expect(
+		clippy::needless_pass_by_value,
+		reason = "GPUI's signature, which takes the quad"
+	)]
+	pub fn paint_quad(&mut self, quad: PaintQuad) {
+		let PaintQuad {
+			bounds,
+			corner_radii,
+			background,
+			border_widths,
+			border_color,
+			border_style: _,
+		} = quad;
+		self.drawing().quad(&wire::Quad {
+			x: bounds.origin.x.into(),
+			y: bounds.origin.y.into(),
+			width: bounds.size.width.into(),
+			height: bounds.size.height.into(),
+			top_left_radius: corner_radii.top_left.into(),
+			top_right_radius: corner_radii.top_right.into(),
+			bottom_right_radius: corner_radii.bottom_right.into(),
+			bottom_left_radius: corner_radii.bottom_left.into(),
+			background: solid(&background),
+			border_top_width: border_widths.top.into(),
+			border_right_width: border_widths.right.into(),
+			border_bottom_width: border_widths.bottom.into(),
+			border_left_width: border_widths.left.into(),
+			border_color: rgba(border_color),
+		});
 	}
 
 	/// The size of the host's view, which is what the root view fills.
@@ -307,6 +352,104 @@ impl TransformedDrawing for Window {
 		let result = f(self);
 		self.drawing().end();
 		result
+	}
+}
+
+/// A rectangle to be rendered in a canvas at the given position and size.
+/// Passed as an argument to [`Window::paint_quad`].
+#[derive(Clone, Debug)]
+pub struct PaintQuad {
+	/// The bounds of the quad in the canvas.
+	pub bounds: Bounds<Pixels>,
+	/// The radii of the quad's corners.
+	pub corner_radii: Corners<Pixels>,
+	/// The background color of the quad.
+	pub background: Background,
+	/// The widths of the quad's borders.
+	pub border_widths: Edges<Pixels>,
+	/// The color of the quad's borders.
+	pub border_color: Hsla,
+	/// The style of the quad's borders.
+	pub border_style: BorderStyle,
+}
+
+impl PaintQuad {
+	/// Sets the corner radii of the quad.
+	#[must_use]
+	pub fn corner_radii(self, corner_radii: impl Into<Corners<Pixels>>) -> Self {
+		PaintQuad {
+			corner_radii: corner_radii.into(),
+			..self
+		}
+	}
+
+	/// Sets the border widths of the quad.
+	#[must_use]
+	pub fn border_widths(self, border_widths: impl Into<Edges<Pixels>>) -> Self {
+		PaintQuad {
+			border_widths: border_widths.into(),
+			..self
+		}
+	}
+
+	/// Sets the border color of the quad.
+	#[must_use]
+	pub fn border_color(self, border_color: impl Into<Hsla>) -> Self {
+		PaintQuad {
+			border_color: border_color.into(),
+			..self
+		}
+	}
+
+	/// Sets the background color of the quad.
+	#[must_use]
+	pub fn background(self, background: impl Into<Background>) -> Self {
+		PaintQuad {
+			background: background.into(),
+			..self
+		}
+	}
+}
+
+/// Creates a quad with the given parameters.
+pub fn quad(
+	bounds: Bounds<Pixels>, corner_radii: impl Into<Corners<Pixels>>,
+	background: impl Into<Background>, border_widths: impl Into<Edges<Pixels>>,
+	border_color: impl Into<Hsla>, border_style: BorderStyle,
+) -> PaintQuad {
+	PaintQuad {
+		bounds,
+		corner_radii: corner_radii.into(),
+		background: background.into(),
+		border_widths: border_widths.into(),
+		border_color: border_color.into(),
+		border_style,
+	}
+}
+
+/// Creates a filled quad with the given bounds and background color.
+pub fn fill(bounds: impl Into<Bounds<Pixels>>, background: impl Into<Background>) -> PaintQuad {
+	PaintQuad {
+		bounds: bounds.into(),
+		corner_radii: (0.).into(),
+		background: background.into(),
+		border_widths: (0.).into(),
+		border_color: transparent_black(),
+		border_style: BorderStyle::default(),
+	}
+}
+
+/// Creates a rectangle outline with the given bounds, border color, and a 1px border width.
+pub fn outline(
+	bounds: impl Into<Bounds<Pixels>>, border_color: impl Into<Hsla>, border_style: BorderStyle,
+) -> PaintQuad {
+	PaintQuad {
+		bounds: bounds.into(),
+		corner_radii: (0.).into(),
+		background: transparent_black().into(),
+		border_widths: (1.).into(),
+		border_color: border_color.into(),
+		border_style,
 	}
 }
 
