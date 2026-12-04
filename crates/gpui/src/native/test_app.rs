@@ -12,7 +12,7 @@ use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeI
 
 use crate::executor::send_task;
 use crate::native::{Engine, Host, HostEvent};
-use crate::{App, ForegroundExecutor};
+use crate::{App, AssetSource, ForegroundExecutor};
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
 const STALLED: Duration = Duration::from_secs(60);
@@ -58,11 +58,21 @@ impl TestApp {
 	/// applied as soon as the turn that submitted it ends.
 	#[must_use]
 	pub fn new() -> Self {
+		Self::with_assets(())
+	}
+
+	/// Creates an app as [`TestApp::new`] does, whose assets are those of `asset_source`.
+	#[must_use]
+	pub fn with_assets(asset_source: impl AssetSource) -> Self {
 		let (sender, submitted) = mpsc::channel();
 		let (task_sender, tasks) = mpsc::channel();
 		let executor = ForegroundExecutor::new(move |task| send_task(&task_sender, task));
 		let mut app = Self {
-			engine: Engine::new(Box::new(ChannelHost(sender)), executor, Arc::new(())),
+			engine: Engine::new(
+				Box::new(ChannelHost(sender)),
+				executor,
+				Arc::new(asset_source),
+			),
 			submitted,
 			tasks,
 			batches: Vec::new(),

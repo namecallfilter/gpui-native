@@ -25,6 +25,9 @@ pub(crate) struct NodeProps {
 	pointer_events: wire::PointerEvents,
 	list_alignment: wire::ListAlignment,
 	image: ImageProps,
+	/// The text of the SVG document that the host renders, which is empty on a node that is not
+	/// an SVG and on one that shows none.
+	svg: SharedString,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -94,6 +97,7 @@ impl NodeProps {
 			pointer_events,
 			list_alignment: self.list_alignment,
 			image: self.image.clone(),
+			svg: self.svg.clone(),
 		}
 	}
 
@@ -119,6 +123,13 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for an SVG node that renders `document` in `color`.
+	pub(crate) fn with_svg(mut self, document: SharedString, color: Hsla) -> Self {
+		self.svg = document;
+		self.text.color = rgba(color);
+		self
+	}
+
 	pub(crate) fn clickable(&self) -> bool {
 		self.clickable
 	}
@@ -132,6 +143,7 @@ impl NodeProps {
 			pointer_events: self.pointer_events,
 			list_alignment: self.list_alignment,
 			image: self.image.clone(),
+			svg: self.svg.clone(),
 		}
 	}
 
@@ -152,7 +164,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 33] {
+	fn props(&self) -> [Prop<'_>; 34] {
 		let Self {
 			style,
 			text,
@@ -160,6 +172,7 @@ impl NodeProps {
 			pointer_events,
 			list_alignment,
 			image,
+			svg,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -195,6 +208,7 @@ impl NodeProps {
 			Prop::ImageSource(&image.source),
 			Prop::ObjectFit(image.object_fit),
 			Prop::Grayscale(image.grayscale),
+			Prop::SvgDocument(svg),
 		]
 	}
 }
@@ -213,6 +227,7 @@ impl Default for NodeProps {
 				object_fit: wire::ObjectFit::Contain,
 				grayscale: false,
 			},
+			svg: SharedString::default(),
 		}
 	}
 }

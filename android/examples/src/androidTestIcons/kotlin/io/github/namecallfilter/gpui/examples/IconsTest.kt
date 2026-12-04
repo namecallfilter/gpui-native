@@ -1,0 +1,117 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.graphics.Color
+import android.graphics.Rect
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class IconsTest {
+	@Test
+	fun anIconIsAsWideAsItsElementInTheMiddleOfItInItsColor() {
+		val (inASquare, wide) = read { icons -> Drawn(icons[IN_A_SQUARE]) to Drawn(icons[WIDE]) }
+		assertEquals(
+			"the icon is 40 by 20 dp, in the middle of the square, and its left half is covered",
+			listOf(CLEAR, Color.RED, CLEAR, CLEAR),
+			inASquare.at(5 to 5, 5 to 20, 30 to 20, 5 to 35),
+		)
+		assertEquals(
+			"the icon is as large as its element",
+			listOf(Color.RED, Color.RED, CLEAR),
+			wide.at(5 to 2, 35 to 37, 45 to 20),
+		)
+	}
+
+	@Test
+	fun anIconTallerThanItsElementIsCutToIt() {
+		val (icon, around) = read { icons -> Drawn(icons[TALL]) to Drawn(icons[TALL].parent as View) }
+		assertEquals("the icon covers its element", listOf(Color.RED, Color.RED), icon.at(20 to 0, 20 to 39))
+		assertEquals(
+			"the element is in 4 dp of room, where nothing is drawn",
+			listOf(CLEAR, Color.RED, CLEAR),
+			around.at(24 to 2, 24 to 24, 24 to 46),
+		)
+	}
+
+	@Test
+	fun anIconWithNoColorOfItsOwnOrNoAssetShowsNothing() {
+		val drawn = read { icons -> listOf(NO_COLOR, MISSING).map { Drawn(icons[it]).at(5 to 20, 30 to 20) } }
+		assertEquals(listOf(listOf(CLEAR, CLEAR), listOf(CLEAR, CLEAR)), drawn)
+	}
+
+	@Test
+	fun anIconThatAClickGivesAnotherColorAndWidthIsDrawnAgainInThem() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			// The app keeps its state from the activities of earlier tests.
+			val before = texts(scenario, ::laidOut) { true }.single().text.removePrefix("Clicked ").toInt()
+
+			tap(icon(scenario, CLICKED))
+			assertShowsClicks(scenario, before + 1)
+
+			tap(icon(scenario, CLICKED))
+			assertShowsClicks(scenario, before + 2)
+		}
+	}
+
+	/** Checks that the clicked icon is as [clicks] clicks leave it: red in a square, or blue and twice as wide. */
+	private fun assertShowsClicks(scenario: ActivityScenario<GpuiActivity>, clicks: Int) {
+		texts(scenario, ::laidOut) { it.single().text == "Clicked $clicks" }
+		val (size, drawn) = onActivity(scenario) { activity -> icons(activity)[CLICKED].let { Size(it) to Drawn(it) } }
+		if (clicks % 2 == 0) {
+			assertTrue("the icon is ${size.width} by ${size.height} pixels", size.isDp(40, 40))
+			assertEquals(listOf(CLEAR, Color.RED, CLEAR), drawn.at(5 to 5, 5 to 20, 30 to 20))
+		} else {
+			assertTrue("the icon is ${size.width} by ${size.height} pixels", size.isDp(80, 40))
+			assertEquals(listOf(Color.BLUE, Color.BLUE, CLEAR), drawn.at(5 to 2, 35 to 37, 45 to 20))
+		}
+	}
+
+	/** What [read] makes of the views of the app's icons, left to right and top to bottom, once they are laid out. */
+	private fun <T> read(read: (List<View>) -> T): T =
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::laidOut) { true }
+			onActivity(scenario) { read(icons(it)) }
+		}
+
+	/** Where the icon at [index] is on the screen, as something to touch. */
+	private fun icon(scenario: ActivityScenario<GpuiActivity>, index: Int): Text =
+		onActivity(scenario) { activity -> Text("", Rect().also { icons(activity)[index].getGlobalVisibleRect(it) }) }
+
+	private fun laidOut(activity: GpuiActivity): Boolean =
+		icons(activity).size == ICONS && !activity.findViewById<View>(android.R.id.content).isLayoutRequested
+
+	/** The views with no children and no text, which in this app are its icons. */
+	private fun icons(activity: GpuiActivity): List<View> {
+		val icons = ArrayList<View>()
+		collect(activity.findViewById(android.R.id.content), icons)
+		return icons
+	}
+
+	private fun collect(view: View, icons: MutableList<View>) {
+		if (view is ViewGroup) {
+			for (index in 0 until view.childCount) collect(view.getChildAt(index), icons)
+		} else if (view.createAccessibilityNodeInfo().text == null) {
+			icons.add(view)
+		}
+	}
+
+	private companion object {
+		// The icons of the app, left to right and top to bottom.
+		const val IN_A_SQUARE = 0
+		const val WIDE = 1
+		const val TALL = 2
+		const val NO_COLOR = 3
+		const val MISSING = 4
+		const val CLICKED = 5
+		const val ICONS = 6
+
+		const val CLEAR = 0
+	}
+}

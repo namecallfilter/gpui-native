@@ -559,6 +559,23 @@ impl Commit<'_> {
 				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
 				self.interactive(existing, kind, interactivity, shown, inherited, inside)
 			}
+			NodeElement::Svg {
+				interactivity,
+				path,
+			} => {
+				let text = interactivity.base_style.text.as_ref();
+				let color = text.and_then(|text| text.color);
+				let painted = path.zip(color).and_then(|(path, color)| {
+					let document = self.cx.svg_document(path)?;
+					Some((document, color))
+				});
+				let shown = |props: NodeProps| match painted {
+					Some((document, color)) => props.with_svg(document, color),
+					None => props,
+				};
+				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
+				self.interactive(existing, kind, interactivity, shown, inherited, inside)
+			}
 		}
 	}
 

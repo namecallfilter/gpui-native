@@ -5,12 +5,13 @@ use gpui_native_wire::{
 	AttachmentId, Batch, BatchSeq, ClickSource, NodeId, PointerPhase, WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
-use jni::objects::{JByteArray, JClass, JFloatArray, JObject};
+use jni::objects::{JByteArray, JClass, JFloatArray, JObject, JString};
 use jni::sys::{jboolean, jfloat, jint};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread;
 use crate::native::{EventSender, HostEvent};
+use crate::svg_renderer;
 
 thread_local! {
 	// Android calls every native here on the main thread.
@@ -267,6 +268,26 @@ pub fn native_image_size<'local>(
 		let size = Size { width, height };
 		main.attached().tree.set_image_size(node, size)
 	})
+}
+
+/// Returns how much of each pixel the SVG `document` covers once it is scaled until it is `width`
+/// pixels wide, one byte a pixel, row by row from the top. The number of rows follows from the
+/// SVG's proportions. Returns null, and logs why, if the document cannot be shown at that width.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_svg_mask<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, document: JString<'local>, width: jint,
+) -> JByteArray<'local> {
+	env.with_env_no_catch(|env| -> Result<JByteArray<'local>> {
+		let document = document.try_to_string(env)?;
+		match svg_renderer::mask(&document, width.cast_unsigned()) {
+			Ok(mask) => env.byte_array_from_slice(&mask),
+			Err(error) => {
+				log::error!("failed to render an SVG {width} pixels wide: {error:?}");
+				Ok(JByteArray::default())
+			}
+		}
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Lays the tree out in `width` by `height` pixels, either of which is NaN for an unbounded axis,

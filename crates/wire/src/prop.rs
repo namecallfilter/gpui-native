@@ -139,6 +139,8 @@ props! {
 	ObjectFit = 32 => ObjectFit = ObjectFit::Contain,
 	/// Whether an image is drawn in shades of gray.
 	Grayscale = 33 => bool = false,
+	/// The text of the SVG document that a host renders in an SVG node. An empty one is no SVG.
+	SvgDocument = 34 => &'text str = "",
 }
 
 pub(crate) const END: u16 = 0;

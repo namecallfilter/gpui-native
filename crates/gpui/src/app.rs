@@ -31,12 +31,13 @@ use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
 use crate::native::Base;
 use crate::subscription::SubscriberSet;
+use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
 use crate::window::{Presentation, Rendered};
 use crate::{
 	AssetSource, BackgroundExecutor, ClickEvent, ForegroundExecutor, Global, Modifiers,
-	MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Subscription,
-	Task, Window, WindowHandle, WindowOptions,
+	MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, SharedString,
+	Subscription, Task, Window, WindowHandle, WindowOptions,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -180,6 +181,7 @@ pub struct App {
 	background_executor: BackgroundExecutor,
 	foreground_executor: ForegroundExecutor,
 	asset_source: Arc<dyn AssetSource>,
+	svg_renderer: SvgRenderer,
 	entities: EntityMap,
 	window: WindowSlot,
 	/// It is here and not in the window so that a `notify` reaches it while the window is with an
@@ -252,6 +254,7 @@ impl App {
 			this,
 			background_executor: BackgroundExecutor::new(),
 			foreground_executor,
+			svg_renderer: SvgRenderer::new(Arc::clone(&asset_source)),
 			asset_source,
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
@@ -419,6 +422,11 @@ impl App {
 	#[must_use]
 	pub fn asset_source(&self) -> &Arc<dyn AssetSource> {
 		&self.asset_source
+	}
+
+	/// Returns the text of the SVG asset at `path`, as [`SvgRenderer::document`] says.
+	pub(crate) fn svg_document(&mut self, path: SharedString) -> Option<SharedString> {
+		self.svg_renderer.document(path)
 	}
 
 	/// Tell GPUI that an entity has changed and observers of it should be notified.

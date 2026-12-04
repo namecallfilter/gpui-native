@@ -3,6 +3,7 @@
 mod images;
 mod lists;
 mod support;
+mod svgs;
 
 use gpui_native_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_native_wire::{

@@ -1,0 +1,48 @@
+//! The example builds against the crate the way an app does, and its icons reach the host.
+
+use gpui::native::TestApp;
+use gpui_native_wire::{Batch, NodeKind, Op, Prop, PropChange};
+
+#[test]
+fn each_icon_with_a_color_and_an_asset_is_sent_its_document() {
+	let mut app = TestApp::with_assets(icons::Icons);
+	app.update(icons::open).expect("the app has no window yet");
+
+	let batches = app.take_batches();
+	let [bytes] = batches.as_slice() else {
+		panic!("expected one batch, got {}", batches.len());
+	};
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let mut icons = Vec::new();
+	for op in batch.ops() {
+		match op {
+			Op::Create {
+				node,
+				kind: NodeKind::Svg,
+			} => icons.push((node, None)),
+			Op::SetProps { node, props } => {
+				let Some((_, document)) = icons.iter_mut().find(|(icon, _)| *icon == node) else {
+					continue;
+				};
+				for change in props {
+					if let PropChange::Set(Prop::SvgDocument(sent)) = change {
+						*document = Some(sent);
+					}
+				}
+			}
+			_ => {}
+		}
+	}
+	let documents: Vec<Option<&str>> = icons.into_iter().map(|(_, document)| document).collect();
+
+	let half = include_str!("../assets/icons/half.svg");
+	let tall = include_str!("../assets/icons/tall.svg");
+	assert_eq!(documents, [
+		Some(half),
+		Some(half),
+		Some(tall),
+		None,
+		None,
+		Some(half)
+	]);
+}

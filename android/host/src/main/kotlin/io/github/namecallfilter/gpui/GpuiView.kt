@@ -287,6 +287,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node)
 			Wire.NodeKind.LIST -> ListView(context, node, this)
 			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this)
+			Wire.NodeKind.SVG -> SvgNodeView(context, node)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
@@ -428,7 +429,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun textColor(rgba: Int) {
-			(view as? TextNodeView)?.color(argb(rgba))
+			when (val view = view) {
+				is TextNodeView -> view.color(argb(rgba))
+				is SvgNodeView -> view.color(argb(rgba))
+			}
 		}
 
 		override fun textSize(value: Float) {
@@ -513,6 +517,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun grayscale(value: Boolean) {
 			(view as? ImageNodeView)?.grayscale(value)
+		}
+
+		override fun svgDocument(value: String) {
+			(view as? SvgNodeView)?.document(value)
 		}
 	}
 

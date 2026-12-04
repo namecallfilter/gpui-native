@@ -64,7 +64,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Strikethrough(_)
 		| Prop::TextBackground(_)
 		| Prop::ObjectFit(_)
-		| Prop::Grayscale(_) => return Effect::None,
+		| Prop::Grayscale(_)
+		| Prop::SvgDocument(_) => return Effect::None,
 	}
 	Effect::Style
 }
