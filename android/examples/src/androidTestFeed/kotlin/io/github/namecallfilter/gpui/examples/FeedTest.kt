@@ -96,11 +96,10 @@ class FeedTest {
 	/**
 	 * The texts in sight with the feed at its top. The app keeps its state from one activity to the
 	 * next, so the feed has the posts that the test before left it, and is where that test scrolled
-	 * it to. The feed is scrolled to its top once it shows the posts it was left at: until then the
-	 * host puts it back where the app says it is.
+	 * it to.
 	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		shown(scenario) { true }
+		texts(scenario) { it.size >= 3 }
 		scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
 		return texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested && !list(it).canScrollVertically(-1) }) {
 			it.size > 3
