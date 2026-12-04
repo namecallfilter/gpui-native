@@ -2,8 +2,8 @@ use std::mem;
 
 use gpui_native_wire::{Batch, NodeId, NodeIds, NodeKind, Op, PropChange, PropId, Props, Rows};
 use taffy::{
-	AvailableSpace, Dimension, Display, ExpandedDimension, MaybeResolve, Overflow, SizingMode,
-	Style, TaffyTree,
+	AvailableSpace, Dimension, Display, ExpandedDimension, ExpandedLengthPercentage,
+	LengthPercentage, MaybeResolve, Overflow, Rect, SizingMode, Style, TaffyTree,
 };
 
 use crate::apply_error::ApplyError;
@@ -20,6 +20,8 @@ pub struct LayoutTree {
 	nodes: Nodes,
 	root: Option<NodeId>,
 	density: f32,
+	/// How far the system bars and the display cutout cover the host's view at each edge.
+	safe_area: Insets,
 	/// The style of a new node: every prop at its wire default.
 	default_style: Style,
 	/// The nodes the batch being applied created or took out of their place. Each must have a
@@ -46,6 +48,9 @@ struct Node {
 	list: Option<List>,
 	/// Present on an image.
 	image: Option<Image>,
+	/// The padding that the props give a node that is padded by the safe area. Its style has the
+	/// safe area added to it.
+	own_padding: Option<Rect<LengthPercentage>>,
 }
 
 /// Where a node is.
@@ -90,6 +95,7 @@ impl LayoutTree {
 			nodes: Nodes(Vec::new()),
 			root: None,
 			density,
+			safe_area: Insets::default(),
 			default_style,
 			displaced: Vec::new(),
 			taffy_children: Vec::new(),
@@ -226,6 +232,35 @@ impl LayoutTree {
 			.set_style(node.taffy, style)
 			.expect("a live node has a taffy node");
 		true
+	}
+
+	/// Records how far the system bars and the display cutout cover the host's view at each
+	/// edge, in pixels, which the nodes that are padded by the safe area add to their padding.
+	///
+	/// Returns whether that pads a node differently, which is when the tree is to be laid out
+	/// again.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn set_safe_area(&mut self, safe_area: Insets) -> bool {
+		if safe_area == self.safe_area {
+			return false;
+		}
+		self.safe_area = safe_area;
+		let mut padded_anew = false;
+		for node in self.nodes.0.iter().flatten() {
+			if let Some(own) = node.own_padding {
+				let style = self.taffy.style(node.taffy);
+				let mut style = style.expect("a live node has a taffy node").clone();
+				style.padding = padded(own, safe_area);
+				self.taffy
+					.set_style(node.taffy, style)
+					.expect("a live node has a taffy node");
+				padded_anew = true;
+			}
+		}
+		padded_anew
 	}
 
 	/// Records that what the node `node` shows has changed size, so that the next layout measures
@@ -493,6 +528,7 @@ impl LayoutTree {
 				styled: self.default_style.size,
 				loaded: None,
 			}),
+			own_padding: None,
 		});
 		self.displaced.push(id);
 		Ok(())
@@ -530,6 +566,10 @@ impl LayoutTree {
 		if let Some(image) = &node.image {
 			style.size = image.styled;
 		}
+		if let Some(own) = node.own_padding {
+			style.padding = own;
+		}
+		let mut pads_safe_area = node.own_padding.is_some();
 		let (mut style_changed, mut content_changed) = (false, false);
 		for change in props {
 			let prop = match change {
@@ -546,11 +586,19 @@ impl LayoutTree {
 						style_changed = true;
 					}
 				}
+				Effect::SafeArea(pads) => {
+					pads_safe_area = pads;
+					style_changed = true;
+				}
 			}
 		}
 		if let Some(image) = &mut node.image {
 			image.styled = style.size;
 			style.size = image.size();
+		}
+		node.own_padding = pads_safe_area.then_some(style.padding);
+		if let Some(own) = node.own_padding {
+			style.padding = padded(own, self.safe_area);
 		}
 		if style_changed {
 			self.taffy.set_style(taffy, style)
@@ -776,5 +824,22 @@ fn constraint(space: AvailableSpace, decided: bool) -> Constraint {
 		AvailableSpace::Definite(length) => Constraint::AtMost(length.max(0.)),
 		AvailableSpace::MinContent => Constraint::MinContent,
 		AvailableSpace::MaxContent => Constraint::MaxContent,
+	}
+}
+
+/// `own` padding with `safe_area` added at each edge. A fraction of the parent's width cannot be
+/// added to, so an edge padded by such a fraction is padded by the safe area alone where that
+/// covers it.
+fn padded(own: Rect<LengthPercentage>, safe_area: Insets) -> Rect<LengthPercentage> {
+	let side = |own: LengthPercentage, inset: f32| match own.expand() {
+		ExpandedLengthPercentage::Length(length) => LengthPercentage::length(length + inset),
+		_ if inset <= 0. => own,
+		_ => LengthPercentage::length(inset),
+	};
+	Rect {
+		top: side(own.top, safe_area.top),
+		right: side(own.right, safe_area.right),
+		bottom: side(own.bottom, safe_area.bottom),
+		left: side(own.left, safe_area.left),
 	}
 }

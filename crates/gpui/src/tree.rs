@@ -629,6 +629,7 @@ impl Commit<'_> {
 			tracked_scroll_handle,
 			tracked_focus_handle,
 			accessibility,
+			safe_area_padding,
 		} = interactivity;
 		let mut inherited = inherited;
 		let mut refined_text_style;
@@ -653,7 +654,8 @@ impl Commit<'_> {
 				accessibility.map_or_else(Accessibility::default, |given| *given),
 				adjustable,
 			)
-			.with_reports_layout(!listeners.layout.is_empty());
+			.with_reports_layout(!listeners.layout.is_empty())
+			.with_safe_area_padding(safe_area_padding);
 		let clickable = props.clickable();
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {

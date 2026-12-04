@@ -14,7 +14,7 @@ use crate::{
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
 /// sp.
-const REM_SIZE: Pixels = px(16.);
+pub(crate) const REM_SIZE: Pixels = px(16.);
 
 /// The value of every wire prop of one node.
 ///
@@ -44,6 +44,7 @@ pub(crate) struct NodeProps {
 	/// step.
 	adjustable: bool,
 	reports_layout: bool,
+	safe_area_padding: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -152,6 +153,7 @@ impl NodeProps {
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
 			reports_layout: self.reports_layout,
+			safe_area_padding: self.safe_area_padding,
 		}
 	}
 
@@ -180,6 +182,12 @@ impl NodeProps {
 	/// These props for a node whose frame the host reports if `reports_layout`.
 	pub(crate) fn with_reports_layout(mut self, reports_layout: bool) -> Self {
 		self.reports_layout = reports_layout;
+		self
+	}
+
+	/// These props for a node that the host pads by the safe area if `safe_area_padding`.
+	pub(crate) fn with_safe_area_padding(mut self, safe_area_padding: bool) -> Self {
+		self.safe_area_padding = safe_area_padding;
 		self
 	}
 
@@ -231,6 +239,7 @@ impl NodeProps {
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
 			reports_layout: self.reports_layout,
+			safe_area_padding: self.safe_area_padding,
 		}
 	}
 
@@ -251,7 +260,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 79] {
+	fn props(&self) -> [Prop<'_>; 80] {
 		let Self {
 			style,
 			text,
@@ -265,6 +274,7 @@ impl NodeProps {
 			accessibility,
 			adjustable,
 			reports_layout,
+			safe_area_padding,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -335,6 +345,7 @@ impl NodeProps {
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
 			Prop::BottomLeftRadius(style.bottom_left_radius),
+			Prop::SafeAreaPadding(*safe_area_padding),
 			Prop::NativeViewName(native_view),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
@@ -370,6 +381,7 @@ impl Default for NodeProps {
 			accessibility: Accessibility::default(),
 			adjustable: false,
 			reports_layout: false,
+			safe_area_padding: false,
 		}
 	}
 }

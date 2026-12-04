@@ -488,6 +488,19 @@ fn the_layout_report_prop_has_the_pinned_bytes() {
 }
 
 #[test]
+fn the_safe_area_padding_prop_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::SafeAreaPadding(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		204, 0, 1, // SafeAreaPadding = true
+		0, 0,
+	]);
+}
+
+#[test]
 fn an_accessibility_action_is_one_of_three_codes() {
 	assert_eq!(
 		AccessibilityAction::from_code(0),

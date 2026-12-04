@@ -11,7 +11,7 @@ use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeId, PointerPhase};
 
 use crate::executor::send_task;
-use crate::native::{Engine, Host, HostEvent, RangeAction};
+use crate::native::{Engine, Environment, Host, HostEvent, RangeAction};
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, Pixels};
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -54,8 +54,9 @@ impl Host for ChannelHost {
 }
 
 impl TestApp {
-	/// Creates an app with a host attached as [`AttachmentId`] 1, which reports every batch
-	/// applied as soon as the turn that submitted it ends.
+	/// Creates an app with a host attached as [`AttachmentId`] 1 in the default
+	/// [`Environment`], which reports every batch applied as soon as the turn that submitted it
+	/// ends.
 	#[must_use]
 	pub fn new() -> Self {
 		Self::with_assets(())
@@ -81,6 +82,7 @@ impl TestApp {
 		};
 		app.send(HostEvent::Attached {
 			attachment: AttachmentId(1),
+			environment: Environment::default(),
 		});
 		app
 	}
@@ -325,6 +327,22 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the host's view or the screen it is on changed to `environment`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn environment_changed(&mut self, environment: Environment) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the view of the host that is attached changed");
+		self.send(HostEvent::Environment {
+			attachment: attached.id,
+			environment,
+		});
+	}
+
 	/// Stops the host reporting batches applied. From here on the test reports them itself, with
 	/// [`send`](Self::send).
 	pub fn hold_acknowledgements(&mut self) {
@@ -395,10 +413,13 @@ impl TestApp {
 	/// Runs the turn that `event` starts, and keeps up with what it tells of the attached host.
 	fn deliver(&mut self, event: HostEvent) {
 		match event {
-			HostEvent::Attached { attachment } => {
+			HostEvent::Attached {
+				attachment,
+				environment,
+			} => {
 				self.attached = Some(Attached {
 					id: attachment,
-					tree: LayoutTree::new(1.),
+					tree: LayoutTree::new(environment.scale_factor),
 					last_seq: None,
 					outstanding: None,
 					applied: BatchSeq(0),
@@ -426,7 +447,8 @@ impl TestApp {
 			| HostEvent::ListScroll { .. }
 			| HostEvent::RowReleased { .. }
 			| HostEvent::FocusChanged { .. }
-			| HostEvent::WindowActive { .. } => {}
+			| HostEvent::WindowActive { .. }
+			| HostEvent::Environment { .. } => {}
 		}
 		self.engine.handle(event);
 	}

@@ -35,8 +35,8 @@ pub struct Div {
 
 /// The interactivity state of an element: what identifies it between renders, its style, the
 /// style it has while it is pressed, its event listeners, the handle that tracks how far it is
-/// scrolled, the handle that tracks whether it has focus, and what it tells accessibility
-/// services.
+/// scrolled, the handle that tracks whether it has focus, what it tells accessibility services,
+/// and whether it is padded by the safe area.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -46,6 +46,7 @@ pub struct Interactivity {
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
 	pub(crate) accessibility: Option<Box<Accessibility>>,
+	pub(crate) safe_area_padding: bool,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't

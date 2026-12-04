@@ -99,8 +99,9 @@ impl EventQueue {
 
 	/// `message`, unless it reports a [`State`] that other reports of the same state follow at
 	/// once: then the last of them. An app that is behind is told where the pointer or a
-	/// scrolled node is, which rows of a list are wanted and the frame a node is laid out in, and
-	/// not each place, row or frame that has been. No other message is ever skipped.
+	/// scrolled node is, which rows of a list are wanted, the frame a node is laid out in and the
+	/// host's environment, and not each place, row, frame or environment that has been. No other
+	/// message is ever skipped.
 	fn latest(&mut self, mut message: Message) -> Message {
 		while let Some(state) = State::reported_by(&message) {
 			match self.messages.try_recv() {
@@ -135,6 +136,8 @@ enum State {
 	ListScroll(AttachmentId, NodeId),
 	/// The frame a node is laid out in.
 	Layout(AttachmentId, NodeId),
+	/// What the host's view is and the screen it is on.
+	Environment(AttachmentId),
 }
 
 impl State {
@@ -156,6 +159,9 @@ impl State {
 			Message::Host(HostEvent::Layout {
 				attachment, node, ..
 			}) => Some(Self::Layout(attachment, node)),
+			Message::Host(HostEvent::Environment { attachment, .. }) => {
+				Some(Self::Environment(attachment))
+			}
 			Message::Host(_) | Message::Task(_) | Message::HostGone => None,
 		}
 	}

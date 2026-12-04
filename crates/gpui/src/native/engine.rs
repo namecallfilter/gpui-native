@@ -74,10 +74,19 @@ impl Engine {
 	pub(crate) fn handle(&mut self, event: HostEvent) {
 		let _timer = TurnTimer::start();
 		match event {
-			HostEvent::Attached { attachment } => {
+			HostEvent::Attached {
+				attachment,
+				environment,
+			} => {
 				self.attachment = Some(Attachment::new(attachment));
-				self.app.borrow_mut().window_activated(false);
+				let mut app = self.app.borrow_mut();
+				app.window_activated(false);
+				app.environment_changed(environment);
 			}
+			HostEvent::Environment {
+				attachment,
+				environment,
+			} => self.told_by(attachment, |app| app.environment_changed(environment)),
 			HostEvent::Detached { attachment } => {
 				let detached = self
 					.attachment

@@ -9,7 +9,7 @@ use std::mem;
 use std::rc::Rc;
 
 use batches::batches;
-use gpui::native::{AttachmentId, BatchSeq, HostEvent, NodeId, PointerPhase, TestApp};
+use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, NodeId, PointerPhase, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, AnyView, App, ClickEvent, Div, Empty, Entity, MouseButton, MouseDownEvent,
@@ -506,6 +506,7 @@ fn a_host_that_attaches_later_is_sent_the_views_as_they_are_and_none_is_rendered
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		environment: Environment::default(),
 	});
 
 	assert_eq!(logged(&log), [""; 0]);

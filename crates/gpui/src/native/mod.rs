@@ -1,6 +1,6 @@
 //! What this engine has that GPUI does not: the boundary to the host that owns the native views,
 //! images in text, what elements tell accessibility services, views that the app makes itself,
-//! and the frames the host lays elements out in.
+//! the frames the host lays elements out in, and what covers the host's view.
 
 mod accessibility;
 #[cfg(target_os = "android")]
@@ -9,6 +9,7 @@ mod android_entry;
 mod attachment;
 pub(crate) mod connection;
 mod engine;
+mod environment;
 mod host;
 mod host_event;
 mod inline_image;
@@ -22,6 +23,7 @@ pub use accessibility::{Accessibility, AccessibleElement, RangeAction};
 pub(crate) use attachment::Base;
 pub use connection::connect;
 pub(crate) use engine::Engine;
+pub use environment::{Environment, SafeAreaElement, WindowExt};
 pub use gpui_native_wire::{
 	AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase, Role, Toggled,
 };
