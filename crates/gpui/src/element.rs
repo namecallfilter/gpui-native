@@ -12,7 +12,8 @@ use gpui_native_wire::NodeKind;
 
 use crate::util::FluentBuilder;
 use crate::{
-	AnyView, App, Context, ElementId, Interactivity, ListState, Overflow, StyledText, Window,
+	AnyView, App, Context, ElementId, ImageSource, ImageStyle, Interactivity, ListState, Overflow,
+	StyledText, Window,
 };
 
 pub(crate) mod seal {
@@ -120,6 +121,11 @@ pub(crate) enum NodeElement {
 		rows: RowCount,
 		render: RenderRows,
 	},
+	Img {
+		interactivity: Interactivity,
+		source: ImageSource,
+		style: ImageStyle,
+	},
 }
 
 /// How many rows a list has.
@@ -172,14 +178,15 @@ impl NodeElement {
 			}
 			Self::Text(_) => NodeKind::Text,
 			Self::List { .. } => NodeKind::List,
+			Self::Img { .. } => NodeKind::Image,
 		}
 	}
 
 	pub(crate) fn id(&self) -> Option<&ElementId> {
 		match self {
-			Self::Div { interactivity, .. } | Self::List { interactivity, .. } => {
-				interactivity.element_id.as_ref()
-			}
+			Self::Div { interactivity, .. }
+			| Self::List { interactivity, .. }
+			| Self::Img { interactivity, .. } => interactivity.element_id.as_ref(),
 			Self::Text(_) => None,
 		}
 	}

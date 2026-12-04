@@ -70,6 +70,13 @@ internal object Bridge {
 	external fun nativeRowReleased(node: Int, row: Int)
 
 	/**
+	 * Tells the layout that the view of the image node [node] shows an image [width] by [height] of
+	 * its own pixels, and returns whether the nodes are to be laid out again for it.
+	 */
+	@JvmStatic
+	external fun nativeImageSize(node: Int, width: Float, height: Float): Boolean
+
+	/**
 	 * Lays the nodes out in [width] by [height] pixels, either of which is NaN for an unbounded axis,
 	 * apart from the nodes that show the rows of a list. The x, y, width and height of each node that
 	 * is laid out are written to [frames] at four times the node's id. Text is measured with

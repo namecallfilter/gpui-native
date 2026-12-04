@@ -1,7 +1,7 @@
 mod list;
 
 use std::ops::Range;
-use std::{iter, mem};
+use std::{convert, iter, mem};
 
 use collections::{FxHashSet, HashMap};
 use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, NodeKind, PointerEvents, Rows};
@@ -522,8 +522,14 @@ impl Commit<'_> {
 				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
 					commit.reconcile_children(id, children, inherited);
 				};
-				let alignment = ListAlignment::Top;
-				self.interactive(existing, kind, interactivity, alignment, inherited, inside)
+				self.interactive(
+					existing,
+					kind,
+					interactivity,
+					convert::identity,
+					inherited,
+					inside,
+				)
 			}
 			NodeElement::Text(text) => {
 				let props = self.default_props.with_text(text, inherited.text_style);
@@ -538,20 +544,30 @@ impl Commit<'_> {
 					RowCount::Fixed(_) => ListAlignment::Top,
 					RowCount::Tracked(state) => state.alignment(),
 				};
+				let aligned = |props: NodeProps| props.with_list_alignment(alignment);
 				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
 					commit.reconcile_rows(id, rows, render, inherited);
 				};
-				self.interactive(existing, kind, interactivity, alignment, inherited, inside)
+				self.interactive(existing, kind, interactivity, aligned, inherited, inside)
+			}
+			NodeElement::Img {
+				interactivity,
+				source,
+				style,
+			} => {
+				let shown = |props: NodeProps| props.with_image(source, &style);
+				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
+				self.interactive(existing, kind, interactivity, shown, inherited, inside)
 			}
 		}
 	}
 
-	/// Gives `existing`, or a new node of `kind`, what `interactivity` decides of a node and the
-	/// end `list_alignment` that a list lays its rows out from, and then has `inside` place what
+	/// Gives `existing`, or a new node of `kind`, what `interactivity` decides of a node and what
+	/// `of_kind` adds to those props for an element of that kind, and then has `inside` place what
 	/// the element holds in that node. Returns the node.
 	fn interactive(
 		&mut self, existing: Option<NodeId>, kind: NodeKind, interactivity: Interactivity,
-		list_alignment: ListAlignment, inherited: Inherited<'_>,
+		of_kind: impl FnOnce(NodeProps) -> NodeProps, inherited: Inherited<'_>,
 		inside: impl FnOnce(&mut Self, NodeId, Inherited<'_>),
 	) -> NodeId {
 		let Interactivity {
@@ -577,7 +593,7 @@ impl Commit<'_> {
 			!listeners.click.is_empty(),
 			pointer_events,
 		);
-		let props = props.with_list_alignment(list_alignment);
+		let props = of_kind(props);
 		let clickable = props.clickable();
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {

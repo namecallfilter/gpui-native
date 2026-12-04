@@ -7,7 +7,7 @@ use crate::value::wire_enum;
 
 /// Version of the batch format and of the codes the host sends with its events. A host and a
 /// library built with different versions cannot talk.
-pub const WIRE_VERSION: u32 = 11;
+pub const WIRE_VERSION: u32 = 12;
 
 /// Names one node of the tree. The host keeps its nodes in an array indexed by this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -41,6 +41,8 @@ wire_enum! {
 		/// A list of rows that scrolls up and down. It has no children: the host asks for the
 		/// rows it shows, and is given a node for each.
 		List = 4,
+		/// An image, which the host loads from the node's `ImageSource`. It has no children.
+		Image = 5,
 	}
 }
 
@@ -49,7 +51,7 @@ impl NodeKind {
 	#[must_use]
 	pub fn scrolls(self) -> bool {
 		match self {
-			Self::Container | Self::Text | Self::List => false,
+			Self::Container | Self::Text | Self::List | Self::Image => false,
 			Self::ScrollX | Self::ScrollY => true,
 		}
 	}

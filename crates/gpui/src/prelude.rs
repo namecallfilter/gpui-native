@@ -7,5 +7,5 @@
 pub use crate::util::FluentBuilder;
 pub use crate::{
 	AppContext as _, BorrowAppContext, Context, Element, InteractiveElement, IntoElement,
-	ParentElement, Refineable, Render, RenderOnce, StatefulInteractiveElement, Styled,
+	ParentElement, Refineable, Render, RenderOnce, StatefulInteractiveElement, Styled, StyledImage,
 };

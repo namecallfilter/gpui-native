@@ -77,6 +77,10 @@ required-features = ["test-support"]
 name = "text"
 required-features = ["test-support"]
 
+[[test]]
+name = "images"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 async-task.workspace = true
@@ -85,6 +89,7 @@ derive_more = { workspace = true, features = ["add", "add_assign", "deref", "der
 gpui-native-layout = { workspace = true, optional = true }
 gpui-native-wire.workspace = true
 gpui_macros.workspace = true
+http.workspace = true
 log.workspace = true
 parking_lot.workspace = true
 refineable.workspace = true

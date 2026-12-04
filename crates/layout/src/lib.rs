@@ -4,7 +4,7 @@
 //! [`LayoutTree`], which mirrors the node tree, and computes the tree inside the platform's own
 //! layout pass, so a resize or a keyboard change is laid out without waiting for the app thread.
 //! Nodes whose size depends on their content, such as text, are measured by the host through a
-//! callback.
+//! callback, and the host says how large the image of an image node is once it has loaded it.
 //!
 //! [`LayoutTree::apply`] is also where a batch is checked: it rejects any batch that does not
 //! leave a single well-formed tree, before the host touches a view.

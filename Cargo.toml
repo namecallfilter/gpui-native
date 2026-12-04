@@ -17,6 +17,7 @@ futures-channel = "0.3.34"
 gpui-native-layout = { path = "crates/layout", version = "0.0.0" }
 gpui-native-wire = { path = "crates/wire", version = "0.0.0" }
 gpui_macros = { package = "gpui-macros", version = "0.2.2" }
+http = "1.6.0"
 jni = "0.22.4"
 log = "0.4.35"
 parking_lot = "0.13.0"

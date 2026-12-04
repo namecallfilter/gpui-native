@@ -264,7 +264,7 @@ impl IntoElement for Div {
 /// A wrapper around an element, produced after assigning an `ElementId`.
 #[derive(Debug)]
 pub struct Stateful<E> {
-	element: E,
+	pub(crate) element: E,
 }
 
 impl<E: Styled> Styled for Stateful<E> {

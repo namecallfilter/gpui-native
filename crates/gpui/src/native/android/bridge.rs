@@ -255,6 +255,19 @@ pub fn native_row_released<'local>(
 	});
 }
 
+/// Records that the view of the image node `node` shows an image `width` by `height` of its own
+/// pixels, and returns whether the host is to lay its views out again for it.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_image_size<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, width: jfloat, height: jfloat,
+) -> jboolean {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let node = NodeId(node.cast_unsigned());
+		let size = Size { width, height };
+		main.attached().tree.set_image_size(node, size)
+	})
+}
+
 /// Lays the tree out in `width` by `height` pixels, either of which is NaN for an unbounded axis,
 /// and writes the x, y, width and height of each node it lays out to `frames` at four times the
 /// node's id. The nodes that show the rows of a list are not laid out.
