@@ -1,0 +1,163 @@
+package io.github.namecallfilter.gpui
+
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import android.view.accessibility.AccessibilityNodeInfo.RangeInfo
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.ImageView
+import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.SeekBar
+import android.widget.Switch
+
+/**
+ * What the view of a node tells accessibility services of itself, as the node's props say, beside
+ * what Android tells of the view. A list takes only the label: it tells services of itself.
+ */
+internal class NodeAccessibility(private val gpui: GpuiView) : View.AccessibilityDelegate() {
+	var clickable = false
+	var label = ""
+	var role: Int? = null
+	var checked: Int? = null
+	var selected = false
+	var expanded: Boolean? = null
+	var disabled = false
+	var range: Wire.ValueRange? = null
+	var adjustable = false
+
+	/** Whether this tells services nothing that Android does not tell of a view. */
+	val isEmpty: Boolean get() = !describes && !clickable && !adjustable
+
+	private val describes: Boolean
+		get() = label.isNotEmpty() || role != null || checked != null || selected || expanded != null || disabled ||
+			range != null
+
+	/** Makes [view] tell services what this says, and tells them that it changed. */
+	fun applyTo(view: View) {
+		val description = label.ifEmpty { null }
+		val relabelled = view.contentDescription?.toString() != description
+		// Android tells services of a new content description.
+		if (relabelled) view.contentDescription = description
+		if (view is ListView) return
+		// A view that Android would leave out of what it tells services is told of if it describes
+		// itself, as one with a content description is.
+		view.importantForAccessibility =
+			if (describes) View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+		// A screen reader would otherwise stop at the texts in a view that is neither clickable nor
+		// labelled, and not tell what the view is.
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) view.isScreenReaderFocusable = describes
+		view.accessibilityDelegate = if (isEmpty) null else this
+		if (!relabelled) notifyAccessibilityChange(view, AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED)
+	}
+
+	override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+		super.onInitializeAccessibilityNodeInfo(host, info)
+		when (role) {
+			Wire.Role.BUTTON -> info.className = Button::class.java.name
+			Wire.Role.CHECKBOX -> info.className = CheckBox::class.java.name
+			Wire.Role.SWITCH -> info.className = Switch::class.java.name
+			Wire.Role.RADIO_BUTTON -> info.className = RadioButton::class.java.name
+			Wire.Role.SLIDER -> info.className = SeekBar::class.java.name
+			Wire.Role.PROGRESS_INDICATOR -> info.className = ProgressBar::class.java.name
+			Wire.Role.IMAGE -> info.className = ImageView::class.java.name
+			Wire.Role.HEADING -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.isHeading = true
+		}
+		checked?.let { checked ->
+			info.isCheckable = true
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+				info.checked = when (checked) {
+					Wire.Toggled.TRUE -> AccessibilityNodeInfo.CHECKED_STATE_TRUE
+					Wire.Toggled.MIXED -> AccessibilityNodeInfo.CHECKED_STATE_PARTIAL
+					else -> AccessibilityNodeInfo.CHECKED_STATE_FALSE
+				}
+			} else {
+				@Suppress("DEPRECATION") // Its replacement, which can be in part, came in API 36.
+				info.isChecked = checked == Wire.Toggled.TRUE
+			}
+		}
+		if (selected) info.isSelected = true
+		expanded?.let { expanded ->
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+				info.expandedState =
+					if (expanded) AccessibilityNodeInfo.EXPANDED_STATE_FULL else AccessibilityNodeInfo.EXPANDED_STATE_COLLAPSED
+			}
+			if (clickable) info.addAction(if (expanded) AccessibilityAction.ACTION_COLLAPSE else AccessibilityAction.ACTION_EXPAND)
+		}
+		if (disabled) info.isEnabled = false
+		range?.let { range ->
+			info.rangeInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+				RangeInfo(RangeInfo.RANGE_TYPE_FLOAT, range.min, range.max, range.value)
+			} else {
+				@Suppress("DEPRECATION") // Its replacement, a constructor, came in API 30.
+				RangeInfo.obtain(RangeInfo.RANGE_TYPE_FLOAT, range.min, range.max, range.value)
+			}
+			if (adjustable) {
+				// What Android's seek bar offers, in place of what a view that scrolls would.
+				info.removeAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
+				info.removeAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
+				info.addAction(AccessibilityAction.ACTION_SET_PROGRESS)
+				if (range.value < range.max) info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
+				if (range.value > range.min) info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
+			}
+		}
+	}
+
+	override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+		val node = (host as NodeView).node
+		val range = range
+		if (adjustable && range != null) {
+			when (action) {
+				AccessibilityAction.ACTION_SET_PROGRESS.id -> {
+					// A value that is missing or not a float is read as NaN.
+					val value = args?.getFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, Float.NaN)
+					if (value == null || value.isNaN()) return false
+					gpui.rangeAction(node, Wire.AccessibilityAction.SET_VALUE, value.coerceIn(range.min, range.max))
+					return true
+				}
+				// A view that scrolls is not scrolled by these: they are steps of its range.
+				AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> {
+					if (range.value >= range.max) return false
+					gpui.rangeAction(node, Wire.AccessibilityAction.INCREMENT, 0f)
+					return true
+				}
+				AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> {
+					if (range.value <= range.min) return false
+					gpui.rangeAction(node, Wire.AccessibilityAction.DECREMENT, 0f)
+					return true
+				}
+			}
+		}
+		val expanded = expanded
+		if (clickable && expanded != null) {
+			when (action) {
+				AccessibilityNodeInfo.ACTION_EXPAND -> return !expanded && gpui.accessibilityAction { host.performClick() }
+				AccessibilityNodeInfo.ACTION_COLLAPSE -> return expanded && gpui.accessibilityAction { host.performClick() }
+			}
+		}
+		return gpui.accessibilityAction { super.performAccessibilityAction(host, action, args) }
+	}
+}
+
+/**
+ * Tells accessibility services that what [view] tells them of itself changed in the way
+ * [changeType], an `AccessibilityEvent.CONTENT_CHANGE_TYPE_`, says, as Android's own views do with
+ * a method that it keeps to itself: a view that is a live region tells of the change itself, and
+ * any other has the views around it do so.
+ */
+internal fun notifyAccessibilityChange(view: View, changeType: Int) {
+	if (!view.context.getSystemService(AccessibilityManager::class.java).isEnabled) return
+	if (view.accessibilityLiveRegion == View.ACCESSIBILITY_LIVE_REGION_NONE) {
+		view.parent?.notifySubtreeAccessibilityStateChanged(view, view, changeType)
+	} else {
+		@Suppress("DEPRECATION") // Its replacement, a constructor, came in API 30.
+		val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+		event.contentChangeTypes = changeType
+		view.sendAccessibilityEventUnchecked(event)
+	}
+}

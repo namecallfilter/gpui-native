@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 17
+	const val VERSION = 18
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -101,6 +101,15 @@ internal object Wire {
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
 		const val BOTTOM_LEFT_RADIUS = 203
+		const val ACCESSIBILITY_LABEL = 600
+		const val ACCESSIBILITY_ROLE = 601
+		const val CHECKED = 602
+		const val SELECTED = 603
+		const val EXPANDED = 604
+		const val DISABLED = 605
+		const val VALUE_RANGE = 606
+		const val ADJUSTABLE = 607
+		const val LIVE_REGION = 608
 	}
 
 	object LengthTag {
@@ -193,6 +202,35 @@ internal object Wire {
 		const val CANCEL = 3
 	}
 
+	object Role {
+		const val BUTTON = 0
+		const val CHECKBOX = 1
+		const val SWITCH = 2
+		const val RADIO_BUTTON = 3
+		const val SLIDER = 4
+		const val PROGRESS_INDICATOR = 5
+		const val IMAGE = 6
+		const val HEADING = 7
+	}
+
+	object Toggled {
+		const val FALSE = 0
+		const val TRUE = 1
+		const val MIXED = 2
+	}
+
+	object LiveRegion {
+		const val OFF = 0
+		const val POLITE = 1
+		const val ASSERTIVE = 2
+	}
+
+	object AccessibilityAction {
+		const val SET_VALUE = 0
+		const val INCREMENT = 1
+		const val DECREMENT = 2
+	}
+
 	/**
 	 * A part of a text that is drawn in another style than the text's own, or as an image
 	 * in its place, from [start] to [end] in UTF-16 code units. A field that is null leaves
@@ -268,6 +306,22 @@ internal object Wire {
 		List(buffer.getInt()) { readBoxShadow(buffer) }
 
 	/**
+	 * A value from [min] to [max], as a slider or a progress indicator has one.
+	 */
+	class ValueRange(
+		val min: Float,
+		val max: Float,
+		val value: Float,
+	)
+
+	private fun readValueRange(buffer: ByteBuffer) =
+		ValueRange(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	/**
 	 * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 for an
 	 * automatic one. A color is its `0xRRGGBBAA` bits, or null where a prop can have none.
 	 */
@@ -340,6 +394,15 @@ internal object Wire {
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
 		abstract fun bottomLeftRadius(value: Float)
+		abstract fun accessibilityLabel(value: String)
+		abstract fun accessibilityRole(value: Int?)
+		abstract fun checked(value: Int?)
+		abstract fun selected(value: Boolean)
+		abstract fun expanded(value: Boolean?)
+		abstract fun disabled(value: Boolean)
+		abstract fun valueRange(value: ValueRange?)
+		abstract fun adjustable(value: Boolean)
+		abstract fun liveRegion(value: Int)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -412,6 +475,15 @@ internal object Wire {
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(buffer.getFloat())
+				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
+				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
+				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
+				PropId.SELECTED -> selected(buffer.get().toInt() != 0)
+				PropId.EXPANDED -> expanded(if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null)
+				PropId.DISABLED -> disabled(buffer.get().toInt() != 0)
+				PropId.VALUE_RANGE -> valueRange(if (buffer.get().toInt() != 0) readValueRange(buffer) else null)
+				PropId.ADJUSTABLE -> adjustable(buffer.get().toInt() != 0)
+				PropId.LIVE_REGION -> liveRegion(buffer.get().toInt())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -487,6 +559,15 @@ internal object Wire {
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(0.0f)
+				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
+				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
+				PropId.CHECKED -> checked(null)
+				PropId.SELECTED -> selected(false)
+				PropId.EXPANDED -> expanded(null)
+				PropId.DISABLED -> disabled(false)
+				PropId.VALUE_RANGE -> valueRange(null)
+				PropId.ADJUSTABLE -> adjustable(false)
+				PropId.LIVE_REGION -> liveRegion(0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -561,6 +642,15 @@ internal object Wire {
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
 			bottomLeftRadius(0.0f)
+			accessibilityLabel("")
+			accessibilityRole(null)
+			checked(null)
+			selected(false)
+			expanded(null)
+			disabled(false)
+			valueRange(null)
+			adjustable(false)
+			liveRegion(0)
 		}
 	}
 
