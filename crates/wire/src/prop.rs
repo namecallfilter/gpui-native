@@ -205,6 +205,16 @@ props! {
 	/// given in, if it has one. While a node that is not hidden and is in no hidden node has one,
 	/// the host takes back from the system and reports it on the one of those last in that order.
 	BackHandler = 75 => Option<u32> = None,
+	/// The color of a text input's cursor and of the handles that select its text, from Android
+	/// 10 on. None is the theme's.
+	CursorColor = 76 => Option<Rgba> = None,
+	/// The color behind the text that is selected in a text input. None is the theme's.
+	SelectionColor = 77 => Option<Rgba> = None,
+	/// Whether a text input's text can be selected and copied but not edited, though the app can
+	/// set it. The on-screen keyboard does not show for it.
+	ReadOnly = 78 => bool = false,
+	/// Whether a text input takes no touch, no focus and no edit.
+	InputDisabled = 79 => bool = false,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

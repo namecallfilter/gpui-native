@@ -2,6 +2,9 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
+import android.os.Build
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -12,6 +15,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.TextView
+import androidx.annotation.RequiresApi
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -37,8 +42,24 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	private var family = ""
 	private var lineScale = 0f
 	private var multiLine = false
-	private var password = false
+
+	/** The type of input of the input's kind, to which [inputTypeChanged] adds the rest. */
+	private var kindType = InputType.TYPE_CLASS_TEXT
+	private var readOnly = false
 	private var horizontalGravity = Gravity.START
+
+	/** The type that the view was last given, which it does not say while it is read only. */
+	private var givenType = inputType
+
+	/** Whether Enter starts a line, which it does only in an input of text of several lines. */
+	private val startsLines: Boolean
+		get() = multiLine && kindType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT
+
+	/** The theme's color behind selected text. */
+	private val themeHighlight = highlightColor
+
+	/** The theme's cursor and selection handles, from Android 10 on, where a view can be given others. */
+	private val themeCursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Cursor(this) else null
 
 	/** How far in from each edge the node's padding and border reach, in pixels. */
 	private val insets = Rect()
@@ -75,7 +96,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 						action != EditorInfo.IME_ACTION_DONE
 				}
 				// The Enter key in an input of several lines, which starts a line.
-				multiLine -> false
+				startsLines -> false
 				// The Enter key in an input of one line does what the action key does. The listener is
 				// asked again when it comes up if it takes the key when it goes down.
 				else -> {
@@ -149,12 +170,37 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	fun inputType(value: Int) {
-		password = when (value) {
-			Wire.InputType.TEXT -> false
-			Wire.InputType.PASSWORD -> true
+		kindType = when (value) {
+			Wire.InputType.TEXT -> InputType.TYPE_CLASS_TEXT
+			Wire.InputType.PASSWORD -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+			Wire.InputType.EMAIL -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+			Wire.InputType.NUMBER -> InputType.TYPE_CLASS_NUMBER
+			Wire.InputType.PHONE -> InputType.TYPE_CLASS_PHONE
+			Wire.InputType.URI -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
 			else -> throw IllegalArgumentException("unknown input type $value")
 		}
 		inputTypeChanged()
+		gravityChanged()
+	}
+
+	fun readOnly(value: Boolean) {
+		readOnly = value
+		inputTypeChanged()
+		// Android leaves the keyboard of a view that it stops editing.
+		if (value && isFocused) context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+	}
+
+	/** Takes no touch, focus or edit if [value]. Android takes focus from a view that it disables. */
+	fun disabled(value: Boolean) {
+		isEnabled = !value
+	}
+
+	fun selectionColor(argb: Int?) {
+		highlightColor = argb ?: themeHighlight
+	}
+
+	fun cursorColor(argb: Int?) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) themeCursor!!.give(this, argb)
 	}
 
 	fun imeAction(value: Int) {
@@ -222,14 +268,57 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	private fun inputTypeChanged() {
-		var type = InputType.TYPE_CLASS_TEXT
-		if (multiLine) type = type or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-		if (password) type = type or InputType.TYPE_TEXT_VARIATION_PASSWORD
-		if (type == inputType) return
-		// Android sets the text again as it is to show it as the new type, and gives an input of
-		// passwords a monospace font.
-		setting { inputType = type }
+		val type = if (startsLines) kindType or InputType.TYPE_TEXT_FLAG_MULTI_LINE else kindType
+		if (type == givenType && readOnly == (keyListener == null)) return
+		val start = selectionStart
+		val end = selectionEnd
+		// Android sets the text again as it is to show it as the new type, which moves the cursor to
+		// its start, and gives an input of passwords a monospace font. It tells that the text was a
+		// password from the type it had, which is none while it is read only. A view with no key
+		// listener is a text that is not edited, which can still be selected once it is selectable.
+		// The input keeps that once it is no longer read only: making the view not selectable would
+		// also make it not focusable.
+		setting {
+			if (keyListener == null) inputType = givenType
+			inputType = type
+			if (readOnly) {
+				keyListener = null
+				setTextIsSelectable(true)
+			}
+		}
+		setSelection(start, end)
+		givenType = type
 		fontChanged()
+	}
+
+	/**
+	 * The cursor and the selection handles that a view was made with, from Android 10 on. Android
+	 * draws the first cursor that a view is given, so the view is given one that shows another.
+	 */
+	@RequiresApi(Build.VERSION_CODES.Q)
+	private class Cursor(view: TextView) {
+		private val cursor = view.textCursorDrawable
+		private val shownCursor = cursor?.let { InsetDrawable(it, 0) }
+		private val handle = view.textSelectHandle
+		private val left = view.textSelectHandleLeft
+		private val right = view.textSelectHandleRight
+
+		init {
+			view.textCursorDrawable = shownCursor
+		}
+
+		/** Gives [view] these drawables in [argb], or as they are if it is null. */
+		fun give(view: TextView, argb: Int?) {
+			shownCursor?.drawable = cursor?.inColor(view, argb)
+			handle?.let { view.setTextSelectHandle(it.inColor(view, argb)) }
+			left?.let { view.setTextSelectHandleLeft(it.inColor(view, argb)) }
+			right?.let { view.setTextSelectHandleRight(it.inColor(view, argb)) }
+		}
+
+		private fun Drawable.inColor(view: TextView, argb: Int?): Drawable {
+			if (argb == null) return this
+			return constantState!!.newDrawable(view.resources).mutate().apply { setTint(argb) }
+		}
 	}
 
 	private inline fun setting(change: () -> Unit) {
@@ -242,7 +331,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	private fun gravityChanged() {
-		gravity = horizontalGravity or if (multiLine) Gravity.TOP else Gravity.CENTER_VERTICAL
+		gravity = horizontalGravity or if (startsLines) Gravity.TOP else Gravity.CENTER_VERTICAL
 	}
 
 	private fun fontChanged() {
