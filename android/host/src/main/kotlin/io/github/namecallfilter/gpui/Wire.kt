@@ -99,6 +99,7 @@ internal object Wire {
 		const val BORDER_COLOR = 66
 		const val OPACITY = 67
 		const val BOX_SHADOWS = 68
+		const val HIDDEN = 69
 		const val FOCUSABLE = 70
 		const val HINT = 71
 		const val MULTI_LINE = 72
@@ -412,6 +413,7 @@ internal object Wire {
 		abstract fun borderColor(rgba: Int)
 		abstract fun opacity(value: Float)
 		abstract fun boxShadows(value: List<BoxShadow>)
+		abstract fun hidden(value: Boolean)
 		abstract fun focusable(value: Boolean)
 		abstract fun hint(value: String)
 		abstract fun multiLine(value: Boolean)
@@ -499,6 +501,7 @@ internal object Wire {
 				PropId.BORDER_COLOR -> borderColor(buffer.getInt())
 				PropId.OPACITY -> opacity(buffer.getFloat())
 				PropId.BOX_SHADOWS -> boxShadows(readBoxShadows(buffer))
+				PropId.HIDDEN -> hidden(buffer.get().toInt() != 0)
 				PropId.FOCUSABLE -> focusable(buffer.get().toInt() != 0)
 				PropId.HINT -> hint(readString(buffer))
 				PropId.MULTI_LINE -> multiLine(buffer.get().toInt() != 0)
@@ -589,6 +592,7 @@ internal object Wire {
 				PropId.BORDER_COLOR -> borderColor(0)
 				PropId.OPACITY -> opacity(1.0f)
 				PropId.BOX_SHADOWS -> boxShadows(emptyList())
+				PropId.HIDDEN -> hidden(false)
 				PropId.FOCUSABLE -> focusable(false)
 				PropId.HINT -> hint("")
 				PropId.MULTI_LINE -> multiLine(false)
@@ -678,6 +682,7 @@ internal object Wire {
 			borderColor(0)
 			opacity(1.0f)
 			boxShadows(emptyList())
+			hidden(false)
 			focusable(false)
 			hint("")
 			multiLine(false)
