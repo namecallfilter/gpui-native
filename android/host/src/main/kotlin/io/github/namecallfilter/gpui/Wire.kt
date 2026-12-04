@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 16
+	const val VERSION = 17
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -20,6 +20,7 @@ internal object Wire {
 		const val LIST_ROWS = 9
 		const val LIST_SCROLL_TO = 10
 		const val BLUR = 11
+		const val SET_TEXT = 12
 	}
 
 	object NodeKind {
@@ -30,6 +31,7 @@ internal object Wire {
 		const val LIST = 4
 		const val IMAGE = 5
 		const val SVG = 6
+		const val TEXT_INPUT = 7
 	}
 
 	object PropId {
@@ -90,6 +92,10 @@ internal object Wire {
 		const val INSET_BOTTOM = 60
 		const val INSET_LEFT = 61
 		const val FOCUSABLE = 70
+		const val HINT = 71
+		const val MULTI_LINE = 72
+		const val INPUT_TYPE = 73
+		const val IME_ACTION = 74
 	}
 
 	object LengthTag {
@@ -167,6 +173,20 @@ internal object Wire {
 		const val COVER = 2
 		const val SCALE_DOWN = 3
 		const val NONE = 4
+	}
+
+	object InputType {
+		const val TEXT = 0
+		const val PASSWORD = 1
+	}
+
+	object ImeAction {
+		const val DONE = 0
+		const val GO = 1
+		const val NEXT = 2
+		const val PREVIOUS = 3
+		const val SEARCH = 4
+		const val SEND = 5
 	}
 
 	object ClickSource {
@@ -295,6 +315,10 @@ internal object Wire {
 		abstract fun insetBottom(tag: Int, value: Float)
 		abstract fun insetLeft(tag: Int, value: Float)
 		abstract fun focusable(value: Boolean)
+		abstract fun hint(value: String)
+		abstract fun multiLine(value: Boolean)
+		abstract fun inputType(value: Int)
+		abstract fun imeAction(value: Int)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -356,6 +380,10 @@ internal object Wire {
 				PropId.INSET_BOTTOM -> readLength(buffer) { tag, value -> insetBottom(tag, value) }
 				PropId.INSET_LEFT -> readLength(buffer) { tag, value -> insetLeft(tag, value) }
 				PropId.FOCUSABLE -> focusable(buffer.get().toInt() != 0)
+				PropId.HINT -> hint(readString(buffer))
+				PropId.MULTI_LINE -> multiLine(buffer.get().toInt() != 0)
+				PropId.INPUT_TYPE -> inputType(buffer.get().toInt())
+				PropId.IME_ACTION -> imeAction(buffer.get().toInt())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -420,6 +448,10 @@ internal object Wire {
 				PropId.INSET_BOTTOM -> insetBottom(0, 0f)
 				PropId.INSET_LEFT -> insetLeft(0, 0f)
 				PropId.FOCUSABLE -> focusable(false)
+				PropId.HINT -> hint("")
+				PropId.MULTI_LINE -> multiLine(false)
+				PropId.INPUT_TYPE -> inputType(0)
+				PropId.IME_ACTION -> imeAction(0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -483,10 +515,14 @@ internal object Wire {
 			insetBottom(0, 0f)
 			insetLeft(0, 0f)
 			focusable(false)
+			hint("")
+			multiLine(false)
+			inputType(0)
+			imeAction(0)
 		}
 	}
 
-	private fun readString(buffer: ByteBuffer): String {
+	internal fun readString(buffer: ByteBuffer): String {
 		val bytes = ByteArray(buffer.getInt())
 		buffer.get(bytes)
 		return String(bytes, Charsets.UTF_8)

@@ -283,6 +283,57 @@ pub fn native_row_released<'local>(
 	});
 }
 
+/// Measures the text input `node` again at the next layout, and tells the app that the user edited
+/// its text to `text`, whose revision is `revision`, when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_text_changed<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, revision: jint,
+	text: JString<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let text = text.try_to_string(env)?;
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let node = NodeId(node.cast_unsigned());
+			let attached = main.attached();
+			attached.tree.text_edited(node);
+			let attachment = attached.id;
+			main.send(HostEvent::TextChanged {
+				attachment,
+				seq: BatchSeq(seq.cast_unsigned()),
+				node,
+				revision: revision.cast_unsigned(),
+				text,
+			});
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Tells the app that the user submitted `text`, whose revision is `revision`, in the text input
+/// `node` when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_submit<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, revision: jint,
+	text: JString<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let text = text.try_to_string(env)?;
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attachment = main.attached().id;
+			main.send(HostEvent::Submit {
+				attachment,
+				seq: BatchSeq(seq.cast_unsigned()),
+				node: NodeId(node.cast_unsigned()),
+				revision: revision.cast_unsigned(),
+				text,
+			});
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
 /// Records that the view of the image node `node` shows an image `width` by `height` of its own
 /// pixels, and returns whether that changes the node's size, so that the host is to lay its views
 /// out again.
@@ -321,9 +372,10 @@ pub fn native_svg_mask<'local>(
 /// and writes the x, y, width and height of each node it lays out to `frames` at four times the
 /// node's id. The nodes that show the rows of a list are not laid out.
 ///
-/// Text is measured by `host.measureText(node, maxWidth)`, which packs the width and the height
-/// it returns as two floats in a long. Each node that scrolls is given the size of what it has
-/// to show with `host.scrollContent(node, width, height)`.
+/// Text and text inputs are measured by `host.measureText(node, maxWidth)`, which packs the width
+/// and the height it returns as two floats in a long. Each node that scrolls is given the size of
+/// what it has to show with `host.scrollContent(node, width, height)`, and each text input its
+/// padding with `host.inputPadding(node, left, top, right, bottom)`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
@@ -372,8 +424,9 @@ pub fn native_layout_row<'local>(
 }
 
 impl Attached {
-	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, and
-	/// the size of what each of those that scroll has to show to `host.scrollContent`.
+	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, the
+	/// size of what each of those that scroll has to show to `host.scrollContent`, and the
+	/// padding of each text input to `host.inputPadding`.
 	fn report(
 		&mut self, env: &mut Env<'_>, host: &JObject<'_>, frames: &JFloatArray<'_>,
 	) -> Result<()> {
@@ -393,6 +446,15 @@ impl Attached {
 				JValue::Int(node.0.cast_signed()),
 				JValue::Float(size.width),
 				JValue::Float(size.height),
+			])?;
+		}
+		for (node, padding) in self.tree.text_input_paddings() {
+			env.call_method(host, jni_str!("inputPadding"), jni_sig!("(IFFFF)V"), &[
+				JValue::Int(node.0.cast_signed()),
+				JValue::Float(padding.left),
+				JValue::Float(padding.top),
+				JValue::Float(padding.right),
+				JValue::Float(padding.bottom),
 			])?;
 		}
 		Ok(())

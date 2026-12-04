@@ -1,7 +1,7 @@
 mod list;
 
 use std::ops::Range;
-use std::{convert, iter, mem};
+use std::{iter, mem};
 
 use collections::{FxHashSet, HashMap};
 use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, NodeKind, PointerEvents, Rows};
@@ -11,6 +11,7 @@ use refineable::Refineable;
 
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
+use crate::native::InputNode;
 use crate::node_props::NodeProps;
 use crate::{
 	AnyElement, AnyView, App, ElementId, EntityId, FocusHandle, Interactivity, ListScrollEvent,
@@ -60,6 +61,8 @@ struct Node {
 	scroll: Option<Scroll>,
 	/// Present on a list.
 	list: Option<List>,
+	/// Present on a text input once it shows a state.
+	input: Option<InputNode>,
 }
 
 /// A view as it was last rendered.
@@ -153,6 +156,8 @@ struct Renumber<'snapshot> {
 	event_targets: &'snapshot mut EventTargets,
 	default_props: &'snapshot NodeProps,
 	writer: &'snapshot mut BatchWriter,
+	/// For the states that the text inputs show.
+	cx: &'snapshot App,
 }
 
 impl Tree {
@@ -286,6 +291,13 @@ impl Tree {
 		self.rendered_by(node)
 	}
 
+	/// The text input `node`, unless it is gone or shows no state. A host tells of the nodes it
+	/// has, which are without the last batch until it applies it.
+	pub(crate) fn text_input(&self, node: NodeId) -> Option<&InputNode> {
+		let slot = self.nodes.slots.get(slot_index(node));
+		slot.and_then(Option::as_ref)?.input.as_ref()
+	}
+
 	/// The views that gave their elements to the lists whose states were spliced since those
 	/// views were rendered. A render of each makes the splices of its list.
 	pub(crate) fn views_of_spliced_lists(&self) -> impl Iterator<Item = EntityId> {
@@ -361,7 +373,7 @@ impl Tree {
 	/// Writes the ops that build the tree on a host that has none of it. They are the ops a
 	/// first update to this tree would have written: the nodes are renumbered from 0 in that
 	/// order, so the new host's ids are as dense as a first host's.
-	pub(crate) fn snapshot(&mut self, writer: &mut BatchWriter) {
+	pub(crate) fn snapshot(&mut self, writer: &mut BatchWriter, cx: &App) {
 		let Some(root) = self.root else {
 			return;
 		};
@@ -373,6 +385,7 @@ impl Tree {
 			event_targets: &mut self.event_targets,
 			default_props: &self.default_props,
 			writer: &mut *writer,
+			cx,
 		};
 		let root = renumber.subtree(root, None);
 		self.root = Some(root);
@@ -543,14 +556,8 @@ impl Commit<'_> {
 				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
 					commit.reconcile_children(id, children, inherited);
 				};
-				self.interactive(
-					existing,
-					kind,
-					interactivity,
-					convert::identity,
-					inherited,
-					inside,
-				)
+				let unchanged = |props, _: &TextStyle| props;
+				self.interactive(existing, kind, interactivity, unchanged, inherited, inside)
 			}
 			NodeElement::Text(text) => {
 				let props = self.default_props.with_text(text, inherited.text_style);
@@ -565,7 +572,8 @@ impl Commit<'_> {
 					RowCount::Fixed(_) => ListAlignment::Top,
 					RowCount::Tracked(state) => state.alignment(),
 				};
-				let aligned = |props: NodeProps| props.with_list_alignment(alignment);
+				let aligned =
+					|props: NodeProps, _: &TextStyle| props.with_list_alignment(alignment);
 				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
 					commit.reconcile_rows(id, rows, render, inherited);
 				};
@@ -576,7 +584,7 @@ impl Commit<'_> {
 				source,
 				style,
 			} => {
-				let shown = |props: NodeProps| props.with_image(&source, &style);
+				let shown = |props: NodeProps, _: &TextStyle| props.with_image(&source, &style);
 				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
 				self.interactive(existing, kind, interactivity, shown, inherited, inside)
 			}
@@ -590,22 +598,37 @@ impl Commit<'_> {
 					let document = self.cx.svg_document(path)?;
 					Some((document, color))
 				});
-				let shown = |props: NodeProps| match painted {
+				let shown = |props: NodeProps, _: &TextStyle| match painted {
 					Some((document, color)) => props.with_svg(document, color),
 					None => props,
 				};
 				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
 				self.interactive(existing, kind, interactivity, shown, inherited, inside)
 			}
+			NodeElement::TextInput(mut input) => {
+				let mut interactivity = mem::take(&mut input.interactivity);
+				let state = &input.state;
+				interactivity
+					.tracked_focus_handle
+					.get_or_insert_with(|| state.read(self.cx).focus_handle().clone());
+				let shown =
+					|props: NodeProps, style: &TextStyle| props.with_text_input(&input, style);
+				let inside = |commit: &mut Self, id, _: Inherited<'_>| {
+					let node = &mut commit.nodes.get_mut(id).input;
+					InputNode::reconcile(node, id, &input.state, commit.writer, commit.cx);
+				};
+				self.interactive(existing, kind, interactivity, shown, inherited, inside)
+			}
 		}
 	}
 
 	/// Gives `existing`, or a new node of `kind`, what `interactivity` decides of a node and what
-	/// `of_kind` adds to those props for an element of that kind, and then has `inside` place what
-	/// the element holds in that node. Returns the node.
+	/// `of_kind` adds to those props for an element of that kind, given the text style the
+	/// element has, and then has `inside` place what the element holds in that node. Returns the
+	/// node.
 	fn interactive(
 		&mut self, existing: Option<NodeId>, kind: NodeKind, interactivity: Interactivity,
-		of_kind: impl FnOnce(NodeProps) -> NodeProps, inherited: Inherited<'_>,
+		of_kind: impl FnOnce(NodeProps, &TextStyle) -> NodeProps, inherited: Inherited<'_>,
 		inside: impl FnOnce(&mut Self, NodeId, Inherited<'_>),
 	) -> NodeId {
 		let Interactivity {
@@ -632,7 +655,8 @@ impl Commit<'_> {
 			!listeners.click.is_empty(),
 			pointer_events,
 		);
-		let props = of_kind(props).with_focusable(tracked_focus_handle.is_some());
+		let props =
+			of_kind(props, inherited.text_style).with_focusable(tracked_focus_handle.is_some());
 		let clickable = props.clickable();
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
@@ -731,6 +755,7 @@ impl Commit<'_> {
 			views: Vec::new(),
 			scroll: kind.scrolls().then(Scroll::default),
 			list: (kind == NodeKind::List).then(List::default),
+			input: None,
 		});
 		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;
@@ -864,6 +889,9 @@ impl Renumber<'_> {
 		}
 		if let Some(list) = &mut node.list {
 			list.snapshot(new_id, self.writer);
+		}
+		if let Some(input) = &mut node.input {
+			input.snapshot(new_id, self.writer, self.cx);
 		}
 		for child in &mut node.children {
 			*child = self.subtree(*child, event_target);

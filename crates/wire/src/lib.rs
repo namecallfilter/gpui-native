@@ -19,6 +19,7 @@
 //! ListSplice  = version:u32 start:u32 removed:u32 inserted:u32
 //! ListRows    = start:u32 count:u32 row:u32*
 //! ListScrollTo = version:u32 row:u32 offset:f32
+//! SetText     = base:u32 forced:bool text:string
 //! string      = len:u32 utf8:u8*
 //! runs        = count:u32 run*
 //! run         = start:u32 end:u32 option*   one option for each other field of a `TextRun`
@@ -85,6 +86,6 @@ pub use prop::{Prop, PropChange, PropId, Props};
 pub use rows::Rows;
 pub use text_runs::{InlineImage, TextRun, TextRuns, TextRunsBuf};
 pub use value::{
-	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, Length,
-	ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign,
+	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, ImeAction,
+	InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign,
 };

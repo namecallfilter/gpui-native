@@ -1,0 +1,276 @@
+//! A text the user edits. GPUI has no such element, because desktop apps paint their own: here the
+//! host's own editor shows it.
+
+use gpui_native_wire::{BatchSeq, BatchWriter, NodeId};
+pub use gpui_native_wire::{ImeAction, InputType};
+
+use crate::element::seal::Sealed;
+use crate::element::{ElementKind, NodeElement};
+use crate::{
+	AnyElement, App, Context, Element, Entity, EventEmitter, FocusHandle, InteractiveElement,
+	Interactivity, IntoElement, SharedString, StyleRefinement, Styled,
+};
+
+/// The text of a [`text_input`], which the user and the app both change.
+///
+/// The host counts the user's edits of the text, and tells the app of each with the text it
+/// leaves and that count, the text's revision. A text the app sets is based on the revision it
+/// last heard of, and the host keeps what the user has typed since instead, so that clearing the
+/// input after a submit cannot erase what the user typed in the meantime. A text that the app
+/// [replaces](Self::replace_text) replaces what the user has typed all the same.
+///
+/// The app hears of the text when the host has it, so a view that shows it is rendered again
+/// once the user has typed. A view whose render reads the state is rendered again when it
+/// changes.
+#[derive(Debug)]
+pub struct TextInputState {
+	text: SharedString,
+	/// The revision of the host's text that `text` is, or that the app's own `text` replaces.
+	revision: u32,
+	/// How many times the app has set the text.
+	sets: u64,
+	/// What `sets` was once the app last [replaced](Self::replace_text) the text, or 0.
+	forced_at: u64,
+	focus_handle: FocusHandle,
+}
+
+/// What a [`TextInputState`] emits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TextInputEvent {
+	/// The user changed the text.
+	Changed,
+	/// The user submitted `text`, which the input had then: with the action key of the on-screen
+	/// keyboard, or with the Enter key in an input of one line. The app does not hear of a
+	/// submit of a text it had already set or replaced by then.
+	Submit { text: SharedString },
+}
+
+impl EventEmitter<TextInputEvent> for TextInputState {}
+
+impl TextInputState {
+	/// A state with no text, as `cx.new(TextInputState::new)` makes it.
+	pub fn new(cx: &mut Context<Self>) -> Self {
+		Self {
+			text: SharedString::default(),
+			revision: 0,
+			sets: 0,
+			forced_at: 0,
+			focus_handle: cx.focus_handle(),
+		}
+	}
+
+	/// The text, as the host last said it is or the app set it since.
+	#[must_use]
+	pub fn text(&self) -> &SharedString {
+		&self.text
+	}
+
+	/// Sets the text, unless the user has typed in the input since the app last heard of its
+	/// text: the input keeps what the user typed, and the state has it again once the host says
+	/// so. The text is the state's at once, and the input's at the end of the turn.
+	///
+	/// It moves the cursor to the end of the text, and ends what the keyboard is composing, if
+	/// the text is not what the input has.
+	pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+		self.text = text.into();
+		self.sets += 1;
+		cx.notify();
+	}
+
+	/// Sets the text as [`set_text`](Self::set_text) does, but whatever the user has typed in the
+	/// input. The app does not hear of what the user typed before the input has this text.
+	pub fn replace_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+		self.set_text(text, cx);
+		self.forced_at = self.sets;
+	}
+
+	/// The handle that the input of this state tracks, unless its element is given another.
+	#[must_use]
+	pub fn focus_handle(&self) -> &FocusHandle {
+		&self.focus_handle
+	}
+}
+
+/// A text the user edits, in the host's own editor.
+///
+/// Its text and its revisions are its [`TextInputState`]'s. It is one line long unless it is
+/// [`multi_line`](Self::multi_line), and as wide as its text or its hint unless its style gives
+/// it a width. Its text is in its inherited text style, inside its padding, and it draws no
+/// background of its own. It tracks the state's focus handle unless it is given another, and the
+/// on-screen keyboard shows when the app focuses it.
+#[derive(Debug)]
+pub struct TextInput {
+	pub(crate) interactivity: Interactivity,
+	pub(crate) state: Entity<TextInputState>,
+	pub(crate) hint: SharedString,
+	pub(crate) multi_line: bool,
+	pub(crate) input_type: InputType,
+	pub(crate) ime_action: ImeAction,
+}
+
+/// A text input that shows the text of `state`.
+#[must_use]
+pub fn text_input(state: &Entity<TextInputState>) -> TextInput {
+	TextInput {
+		interactivity: Interactivity::default(),
+		state: state.clone(),
+		hint: SharedString::default(),
+		multi_line: false,
+		input_type: InputType::Text,
+		ime_action: ImeAction::Done,
+	}
+}
+
+impl TextInput {
+	/// What the input shows while it has no text.
+	#[must_use]
+	pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
+		self.hint = hint.into();
+		self
+	}
+
+	/// Gives the input as many lines as its text needs, each started by the Enter key, which
+	/// then submits nothing.
+	#[must_use]
+	pub fn multi_line(mut self) -> Self {
+		self.multi_line = true;
+		self
+	}
+
+	/// What is typed in the input, which is [`InputType::Text`] unless this says otherwise.
+	#[must_use]
+	pub fn input_type(mut self, input_type: InputType) -> Self {
+		self.input_type = input_type;
+		self
+	}
+
+	/// The action key of the on-screen keyboard for an input of one line, which is
+	/// [`ImeAction::Done`] unless this says otherwise.
+	#[must_use]
+	pub fn ime_action(mut self, action: ImeAction) -> Self {
+		self.ime_action = action;
+		self
+	}
+}
+
+impl Styled for TextInput {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.interactivity.base_style
+	}
+}
+
+impl InteractiveElement for TextInput {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
+
+impl Sealed for TextInput {}
+
+impl Element for TextInput {
+	fn into_any(self) -> AnyElement {
+		AnyElement(ElementKind::Node(NodeElement::TextInput(Box::new(self))))
+	}
+}
+
+impl IntoElement for TextInput {
+	type Element = Self;
+
+	fn into_element(self) -> Self::Element {
+		self
+	}
+}
+
+/// What a host tells of the text of a text input, when `seq` was the last batch it had applied.
+#[derive(Debug)]
+pub(crate) struct TextReport {
+	pub(crate) seq: BatchSeq,
+	/// The revision of `text`.
+	pub(crate) revision: u32,
+	pub(crate) text: String,
+	pub(crate) submitted: bool,
+}
+
+/// What the tree keeps of a node that is a text input.
+#[derive(Debug)]
+pub(crate) struct InputNode {
+	state: Entity<TextInputState>,
+	/// The state's `sets` as of the last text the node was given.
+	given: u64,
+	/// The batch that gave the node its last text, and the revision that text was based on.
+	set_in: BatchSeq,
+	base: u32,
+	/// The batch that gave the node the last text that replaced whatever the user had typed.
+	forced_in: BatchSeq,
+}
+
+impl InputNode {
+	/// Gives `node`, the record of the text input `id` that shows `state`, the text that `writer`
+	/// gives the node. A node that showed no state or another one is given the state's text
+	/// whatever it has, and one that showed this state the text that the app set since.
+	pub(crate) fn reconcile(
+		node: &mut Option<Self>, id: NodeId, state: &Entity<TextInputState>,
+		writer: &mut BatchWriter, cx: &App,
+	) {
+		let shown = state.read(cx);
+		match node {
+			Some(node) if node.state == *state => {
+				if node.given != shown.sets {
+					node.give(id, shown, shown.forced_at > node.given, writer);
+				}
+			}
+			_ => {
+				let new = node.insert(Self {
+					state: state.clone(),
+					given: 0,
+					set_in: BatchSeq(0),
+					base: 0,
+					forced_in: BatchSeq(0),
+				});
+				new.give(id, shown, true, writer);
+			}
+		}
+	}
+
+	/// Gives the node `id`, a new node on a host that has none of the tree, the state's text.
+	pub(crate) fn snapshot(&mut self, id: NodeId, writer: &mut BatchWriter, cx: &App) {
+		self.give(id, self.state.read(cx), true, writer);
+	}
+
+	fn give(&mut self, id: NodeId, state: &TextInputState, forced: bool, writer: &mut BatchWriter) {
+		let seq = writer.header().seq;
+		writer.set_text(id, state.revision, forced, &state.text);
+		self.given = state.sets;
+		self.set_in = seq;
+		self.base = state.revision;
+		if forced {
+			self.forced_in = seq;
+		}
+	}
+
+	/// Records what the host told of the node's text, unless it tells of a text that the app
+	/// set or replaced since: the text the host had then, before it had the app's, or one the app
+	/// had heard of when it set its own.
+	pub(crate) fn reported(&self, report: TextReport, cx: &mut App) {
+		self.state.update(cx, |state, cx| {
+			let unsent = state.sets != self.given;
+			let replaced = state.forced_at > self.given
+				|| report.seq < self.forced_in
+				|| unsent && report.revision <= state.revision
+				|| report.seq < self.set_in && report.revision <= self.base;
+			if replaced {
+				return;
+			}
+			let text = SharedString::from(report.text);
+			if report.submitted {
+				cx.emit(TextInputEvent::Submit { text });
+			} else {
+				state.text = text;
+				state.revision = report.revision;
+				cx.emit(TextInputEvent::Changed);
+				cx.notify();
+			}
+		});
+	}
+}

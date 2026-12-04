@@ -1,0 +1,559 @@
+//! A text input shows its state's text. The user's edits reach the state, the app's sets reach the
+//! host, and neither erases what the other did after it last heard of the text, unless the app
+//! replaces the text.
+
+mod batches;
+
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+use std::time::Duration;
+
+use batches::batches;
+use gpui::native::{
+	self, AttachmentId, BatchSeq, Host, HostEvent, ImeAction, InputType, NodeId, PointerPhase,
+	TestApp, TextInput, TextInputEvent, TextInputState, text_input,
+};
+use gpui::prelude::*;
+use gpui::{
+	Application, Entity, FocusHandle, MouseButton, SharedString, Subscription, Window,
+	WindowOptions, div, red,
+};
+
+const INPUT: NodeId = NodeId(1);
+const STATUS: NodeId = NodeId(2);
+const BUTTON: NodeId = NodeId(3);
+
+type Act = fn(&mut Chat, &mut Window, &mut Context<Chat>);
+
+/// What the chat does with a text the user submits, once it has taken it.
+#[derive(Clone, Copy)]
+enum OnSubmit {
+	Keep,
+	Clear,
+	Replace,
+}
+
+/// A text input of `state`, which `input` builds, the text that is node 2 and shows the state's
+/// text, and a button that does `act`.
+struct Chat {
+	state: Entity<TextInputState>,
+	input: fn(&Chat) -> TextInput,
+	on_submit: OnSubmit,
+	other: FocusHandle,
+	act: Act,
+	/// What the state emitted.
+	heard: Vec<String>,
+	_subscription: Subscription,
+}
+
+impl Render for Chat {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let text = self.state.read(cx).text().clone();
+		let button = div()
+			.id("button")
+			.on_click(cx.listener(|chat, _, window, cx| (chat.act)(chat, window, cx)));
+		div().child((self.input)(self)).child(text).child(button)
+	}
+}
+
+fn input(chat: &Chat) -> TextInput {
+	text_input(&chat.state)
+}
+
+fn open(app: &mut TestApp, input: fn(&Chat) -> TextInput) -> Entity<Chat> {
+	app.update(|cx| {
+		let state = cx.new(TextInputState::new);
+		let chat = cx.new(|cx: &mut Context<Chat>| {
+			let subscription = cx.subscribe(&state, |chat, state, event, cx| match event {
+				TextInputEvent::Changed => chat.heard.push("changed".to_owned()),
+				TextInputEvent::Submit { text } => {
+					chat.heard.push(format!("submitted {text}"));
+					state.update(cx, |state, cx| match chat.on_submit {
+						OnSubmit::Keep => {}
+						OnSubmit::Clear => state.set_text("", cx),
+						OnSubmit::Replace => state.replace_text("", cx),
+					});
+				}
+				_ => {}
+			});
+			Chat {
+				state,
+				input,
+				on_submit: OnSubmit::Keep,
+				other: cx.focus_handle(),
+				act: |_, _, _| {},
+				heard: Vec::new(),
+				_subscription: subscription,
+			}
+		});
+		let root = chat.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		chat
+	})
+}
+
+fn set_text(app: &mut TestApp, chat: &Entity<Chat>, text: &'static str) {
+	app.update(|cx| {
+		let state = chat.read(cx).state.clone();
+		state.update(cx, |state, cx| state.set_text(text, cx));
+	});
+}
+
+fn replace_text(app: &mut TestApp, chat: &Entity<Chat>, text: &'static str) {
+	app.update(|cx| {
+		let state = chat.read(cx).state.clone();
+		state.update(cx, |state, cx| state.replace_text(text, cx));
+	});
+}
+
+/// Clicks the button, which does `act`.
+fn act(app: &mut TestApp, chat: &Entity<Chat>, act: Act) {
+	app.update(|cx| chat.update(cx, |chat, _| chat.act = act));
+	app.click(BUTTON);
+}
+
+fn on_submit(app: &mut TestApp, chat: &Entity<Chat>, on_submit: OnSubmit) {
+	app.update(|cx| chat.update(cx, |chat, _| chat.on_submit = on_submit));
+}
+
+fn text(app: &mut TestApp, chat: &Entity<Chat>) -> SharedString {
+	app.update(|cx| chat.read(cx).state.read(cx).text().clone())
+}
+
+fn heard(app: &mut TestApp, chat: &Entity<Chat>) -> Vec<String> {
+	app.update(|cx| chat.update(cx, |chat, _| std::mem::take(&mut chat.heard)))
+}
+
+fn set(node: NodeId, base: u32, forced: bool, text: &str) -> String {
+	format!("SetText {{ node: {node:?}, base: {base}, forced: {forced}, text: {text:?} }}")
+}
+
+fn status(text: &str) -> String {
+	let prop = if text.is_empty() {
+		"Reset(Text)".to_owned()
+	} else {
+		format!("Set(Text({text:?}))")
+	};
+	format!("SetProps {{ node: {STATUS:?}, props: [{prop}] }}")
+}
+
+fn applied(seq: u32) -> HostEvent {
+	HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(seq),
+	}
+}
+
+#[test]
+fn a_new_input_is_given_its_state_s_text_whatever_the_host_has() {
+	let mut app = TestApp::new();
+	open(&mut app, |chat| {
+		text_input(&chat.state)
+			.hint("Message")
+			.multi_line()
+			.input_type(InputType::Password)
+			.ime_action(ImeAction::Send)
+			.text_color(red())
+	});
+	let sent = batches(&mut app);
+	let first = &sent[0];
+	assert!(
+		first.contains(&format!("Create {{ node: {INPUT:?}, kind: TextInput }}")),
+		"{first:?}"
+	);
+	let props = first
+		.iter()
+		.find(|op| op.starts_with(&format!("SetProps {{ node: {INPUT:?}")))
+		.expect("the input has props of its own");
+	for prop in [
+		"Set(TextColor(Rgba(0xff0000ff)))",
+		"Set(Focusable(true))",
+		"Set(Hint(\"Message\"))",
+		"Set(MultiLine(true))",
+		"Set(InputType(Password))",
+		"Set(ImeAction(Send))",
+	] {
+		assert!(props.contains(prop), "{prop} in {props}");
+	}
+	assert!(first.contains(&set(INPUT, 0, true, "")), "{first:?}");
+}
+
+#[test]
+fn the_user_s_edits_reach_the_state_and_the_views_that_read_it() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.take_batches();
+
+	app.edit_text(INPUT, 1, "h");
+	app.edit_text(INPUT, 2, "hi");
+	assert_eq!(text(&mut app, &chat), "hi");
+	assert_eq!(heard(&mut app, &chat), ["changed", "changed"]);
+	assert_eq!(
+		batches(&mut app),
+		[[status("h")], [status("hi")]],
+		"the host has the text, so it is not given it again"
+	);
+}
+
+#[test]
+fn a_text_the_app_sets_is_based_on_the_last_revision_it_heard_of() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 2, "hi");
+	app.take_batches();
+
+	set_text(&mut app, &chat, "hello");
+	assert_eq!(text(&mut app, &chat), "hello");
+	assert_eq!(batches(&mut app), [[
+		set(INPUT, 2, false, "hello"),
+		status("hello")
+	]]);
+}
+
+#[test]
+fn clearing_the_input_after_a_submit_keeps_what_the_user_typed_meanwhile() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	on_submit(&mut app, &chat, OnSubmit::Clear);
+	app.edit_text(INPUT, 2, "hi");
+	app.take_batches();
+	app.hold_acknowledgements();
+
+	app.submit_text(INPUT, 2, "hi");
+	assert_eq!(batches(&mut app), [[set(INPUT, 2, false, ""), status("")]]);
+	app.edit_text(INPUT, 3, "hi!");
+	app.send(applied(3));
+	assert_eq!(
+		text(&mut app, &chat),
+		"hi!",
+		"the host has an edit the clear was not based on, so it keeps the text"
+	);
+	assert_eq!(heard(&mut app, &chat), [
+		"changed",
+		"submitted hi",
+		"changed"
+	]);
+	assert_eq!(batches(&mut app), [[status("hi!")]]);
+}
+
+#[test]
+fn a_submit_of_a_text_the_app_set_since_is_dropped() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	on_submit(&mut app, &chat, OnSubmit::Clear);
+	app.edit_text(INPUT, 2, "hi");
+	app.hold_acknowledgements();
+	heard(&mut app, &chat);
+
+	app.submit_text(INPUT, 2, "hi");
+	app.submit_text(INPUT, 2, "hi");
+	assert_eq!(
+		heard(&mut app, &chat),
+		["submitted hi"],
+		"the second submit came before the host applied the clear"
+	);
+}
+
+#[test]
+fn a_submit_of_a_text_the_app_set_and_has_yet_to_send_is_dropped() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 2, "hi");
+	app.hold_acknowledgements();
+	app.edit_text(INPUT, 3, "hi!");
+	heard(&mut app, &chat);
+
+	set_text(&mut app, &chat, "x");
+	app.submit_text(INPUT, 3, "hi!");
+	assert!(
+		heard(&mut app, &chat).is_empty(),
+		"the host has yet to apply the last batch, so the set waits"
+	);
+}
+
+#[test]
+fn a_submit_of_the_text_the_app_set_is_heard() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 2, "hi");
+	set_text(&mut app, &chat, "hello");
+	heard(&mut app, &chat);
+
+	app.submit_text(INPUT, 2, "hello");
+	assert_eq!(heard(&mut app, &chat), ["submitted hello"]);
+}
+
+#[test]
+fn a_replaced_text_erases_what_the_user_typed_before_the_host_had_it() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	on_submit(&mut app, &chat, OnSubmit::Replace);
+	app.edit_text(INPUT, 2, "hi");
+	app.take_batches();
+	app.hold_acknowledgements();
+
+	app.submit_text(INPUT, 2, "hi");
+	assert_eq!(batches(&mut app), [[set(INPUT, 2, true, ""), status("")]]);
+	app.edit_text(INPUT, 3, "hi!");
+	assert_eq!(text(&mut app, &chat), "");
+	app.send(applied(3));
+	app.edit_text(INPUT, 3, "!");
+	assert_eq!(
+		text(&mut app, &chat),
+		"!",
+		"the host counts from the replace's base again"
+	);
+}
+
+#[test]
+fn an_edit_after_a_replace_the_host_has_yet_to_be_sent_is_dropped() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 2, "hi");
+	app.hold_acknowledgements();
+	set_text(&mut app, &chat, "x");
+	app.take_batches();
+
+	replace_text(&mut app, &chat, "y");
+	assert!(
+		batches(&mut app).is_empty(),
+		"the host has yet to apply the last batch"
+	);
+	app.edit_text(INPUT, 3, "hi!");
+	assert_eq!(text(&mut app, &chat), "y");
+	app.send(applied(3));
+	assert_eq!(batches(&mut app), [[set(INPUT, 2, true, "y"), status("y")]]);
+}
+
+#[test]
+fn a_render_for_another_reason_leaves_the_host_s_text_alone() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 1, "h");
+	app.take_batches();
+
+	app.update(|cx| {
+		chat.update(cx, |chat, cx| {
+			chat.input = |chat| text_input(&chat.state).hint("Message");
+			cx.notify();
+		});
+	});
+	assert_eq!(batches(&mut app), [[format!(
+		"SetProps {{ node: {INPUT:?}, props: [Set(Hint(\"Message\"))] }}"
+	)]]);
+}
+
+#[test]
+fn an_input_given_another_state_has_its_text_whatever_the_user_typed() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 2, "hi");
+	app.take_batches();
+
+	app.update(|cx| {
+		let state = cx.new(TextInputState::new);
+		state.update(cx, |state, cx| state.set_text("other", cx));
+		chat.update(cx, |chat, cx| {
+			chat.state = state;
+			cx.notify();
+		});
+	});
+	assert_eq!(batches(&mut app), [[
+		set(INPUT, 0, true, "other"),
+		status("other")
+	]]);
+}
+
+#[test]
+fn an_input_tracks_its_state_s_focus_handle_unless_given_another() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.take_batches();
+
+	act(&mut app, &chat, |chat, window, cx| {
+		chat.state.read(cx).focus_handle().focus(window);
+	});
+	assert_eq!(batches(&mut app), [[format!(
+		"Focus {{ node: {INPUT:?} }}"
+	)]]);
+
+	app.update(|cx| {
+		chat.update(cx, |chat, cx| {
+			chat.input = |chat| text_input(&chat.state).track_focus(&chat.other);
+			cx.notify();
+		});
+	});
+	app.take_batches();
+	act(&mut app, &chat, |chat, window, _| chat.other.focus(window));
+	assert_eq!(batches(&mut app), [[format!(
+		"Focus {{ node: {INPUT:?} }}"
+	)]]);
+}
+
+#[test]
+fn a_new_host_is_given_the_text_and_has_the_input_focused() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 2, "hi");
+	app.focus_changed(Some(INPUT));
+	app.take_batches();
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+	});
+	let sent = batches(&mut app);
+	let [snapshot] = sent.as_slice() else {
+		panic!("expected one batch, got {sent:?}");
+	};
+	assert!(
+		snapshot.contains(&set(INPUT, 2, true, "hi")),
+		"{snapshot:?}"
+	);
+	assert_eq!(
+		snapshot.last(),
+		Some(&format!("Focus {{ node: {INPUT:?} }}"))
+	);
+
+	app.edit_text(INPUT, 3, "hi!");
+	assert_eq!(text(&mut app, &chat), "hi!");
+}
+
+struct ChannelHost(Sender<Vec<u8>>);
+
+impl Host for ChannelHost {
+	fn submit(&mut self, batch: Vec<u8>) {
+		self.0.send(batch).expect("the test outlives the app");
+	}
+}
+
+/// Two text inputs, nodes 2 and 3, and a pad that is node 1. Each edit the app hears of is logged
+/// with the input's text. A mouse down on the pad waits at the gate, so the test decides what is
+/// on the app's queue when the app comes back to it.
+struct GatedInputs {
+	log: Sender<String>,
+	gate: Receiver<()>,
+	inputs: [Entity<TextInputState>; 2],
+	_subscriptions: Vec<Subscription>,
+}
+
+impl Render for GatedInputs {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let pad = div().on_mouse_down(
+			MouseButton::Left,
+			cx.listener(|inputs, _, _, _| {
+				inputs
+					.log
+					.send("down".to_owned())
+					.expect("the test outlives the app");
+				inputs.gate.recv().expect("the test opens the gate");
+			}),
+		);
+		let [first, second] = &self.inputs;
+		div()
+			.child(pad)
+			.child(text_input(first))
+			.child(text_input(second))
+	}
+}
+
+#[test]
+fn an_app_that_is_behind_is_told_of_the_last_of_the_edits_of_an_input_that_it_missed() {
+	const ATTACHMENT: AttachmentId = AttachmentId(1);
+	const WAIT: Duration = Duration::from_secs(60);
+
+	let (batch_sender, batches) = mpsc::channel();
+	let (log_sender, log) = mpsc::channel();
+	let (gate_sender, gate) = mpsc::channel();
+	let (event_sender, queue) = native::event_queue();
+	let app_thread = thread::spawn(move || {
+		native::connect(ChannelHost(batch_sender), queue);
+		Application::new().run(|cx| {
+			cx.open_window(WindowOptions::default(), |_, cx| {
+				cx.new(|cx: &mut Context<GatedInputs>| {
+					let inputs = [cx.new(TextInputState::new), cx.new(TextInputState::new)];
+					let subscriptions =
+						["first", "second"]
+							.iter()
+							.zip(&inputs)
+							.map(|(name, input)| {
+								cx.subscribe(
+									input,
+									move |inputs: &mut GatedInputs,
+									      input,
+									      _: &TextInputEvent,
+									      cx| {
+										let text = input.read(cx).text();
+										inputs
+											.log
+											.send(format!("{name} {text}"))
+											.expect("the test outlives the app");
+									},
+								)
+							});
+					GatedInputs {
+						log: log_sender,
+						gate,
+						_subscriptions: subscriptions.collect(),
+						inputs,
+					}
+				})
+			})
+			.expect("the app has no window yet");
+		});
+	});
+	let send = |event| {
+		event_sender
+			.send(event)
+			.expect("the app runs until the events end");
+	};
+	let edit = |node, revision, text: &str| {
+		send(HostEvent::TextChanged {
+			attachment: ATTACHMENT,
+			seq: BatchSeq(1),
+			node: NodeId(node),
+			revision,
+			text: text.to_owned(),
+		});
+	};
+	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");
+
+	send(HostEvent::Attached {
+		attachment: ATTACHMENT,
+	});
+	batches
+		.recv_timeout(WAIT)
+		.expect("the app shows its window to the host");
+	send(HostEvent::Applied {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+	});
+
+	send(HostEvent::Pointer {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+		node: Some(NodeId(1)),
+		phase: PointerPhase::Down,
+		x: 0.,
+		y: 0.,
+	});
+	assert_eq!(logged(), "down");
+	edit(2, 1, "a");
+	edit(2, 2, "ab");
+	edit(3, 1, "x");
+	edit(2, 3, "abc");
+	gate_sender.send(()).expect("the app waits at the gate");
+	assert_eq!(logged(), "first ab");
+	assert_eq!(
+		logged(),
+		"second x",
+		"an edit of one input does not stand for an edit of another"
+	);
+	assert_eq!(logged(), "first abc");
+
+	drop(event_sender);
+	app_thread.join().expect("the app does not panic");
+}

@@ -218,7 +218,7 @@ impl Presentation {
 			// as it now is take their place, and this host has no view to touch until it applies
 			// them.
 			writer = BatchWriter::new(writer.finish(), header);
-			tree.snapshot(&mut writer);
+			tree.snapshot(&mut writer, cx);
 			shown = Some(EventTargets::default());
 		}
 		tree.take_scroll_requests(&mut writer);

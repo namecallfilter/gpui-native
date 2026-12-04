@@ -93,7 +93,10 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TextWrap(_)
 		| Prop::TextEllipsis(_)
 		| Prop::LineClamp(_)
-		| Prop::TextRuns(_) => return Effect::Content,
+		| Prop::TextRuns(_)
+		| Prop::Hint(_)
+		| Prop::MultiLine(_)
+		| Prop::InputType(_) => return Effect::Content,
 		Prop::ImageSource(_) => return Effect::Image,
 		Prop::Background(_)
 		| Prop::TextColor(_)
@@ -108,7 +111,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ObjectFit(_)
 		| Prop::Grayscale(_)
 		| Prop::SvgDocument(_)
-		| Prop::Focusable(_) => return Effect::None,
+		| Prop::Focusable(_)
+		| Prop::ImeAction(_) => return Effect::None,
 	}
 	Effect::Style
 }

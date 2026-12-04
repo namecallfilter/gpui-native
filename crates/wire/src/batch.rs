@@ -7,7 +7,7 @@ use crate::value::wire_enum;
 
 /// Version of the batch format and of the codes the host sends with its events. A host and a
 /// library built with different versions cannot talk.
-pub const WIRE_VERSION: u32 = 16;
+pub const WIRE_VERSION: u32 = 17;
 
 /// Names one node of the tree. The host keeps its nodes in an array indexed by this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -46,6 +46,10 @@ wire_enum! {
 		/// An SVG, which the host renders from the node's `SvgDocument` in the node's
 		/// `TextColor`. It has no children.
 		Svg = 6,
+		/// A text that the user edits, which the host measures. It has no children. `SetText`
+		/// gives it its text, and the host counts the user's edits of it: each one adds one to
+		/// the text's revision.
+		TextInput = 7,
 	}
 }
 
@@ -54,7 +58,12 @@ impl NodeKind {
 	#[must_use]
 	pub fn scrolls(self) -> bool {
 		match self {
-			Self::Container | Self::Text | Self::List | Self::Image | Self::Svg => false,
+			Self::Container
+			| Self::Text
+			| Self::List
+			| Self::Image
+			| Self::Svg
+			| Self::TextInput => false,
 			Self::ScrollX | Self::ScrollY => true,
 		}
 	}
@@ -73,6 +82,7 @@ wire_enum! {
 		ListRows = 9,
 		ListScrollTo = 10,
 		Blur = 11,
+		SetText = 12,
 	}
 }
 
@@ -143,6 +153,15 @@ pub enum Op<'batch> {
 		row: u32,
 		offset: f32,
 	},
+	/// Gives the text input the text `text`, unless the text's revision on the host is not
+	/// `base` and the set is not `forced`. The text's revision is `base` once it is set. A
+	/// command, like `Focus`.
+	SetText {
+		node: NodeId,
+		base: u32,
+		forced: bool,
+		text: &'batch str,
+	},
 }
 
 impl<'batch> Op<'batch> {
@@ -190,6 +209,12 @@ impl<'batch> Op<'batch> {
 				version: reader.u32()?,
 				row: reader.u32()?,
 				offset: reader.f32()?,
+			},
+			OpCode::SetText => Self::SetText {
+				node,
+				base: reader.u32()?,
+				forced: bool::read(reader)?,
+				text: reader.str()?,
 			},
 		})
 	}

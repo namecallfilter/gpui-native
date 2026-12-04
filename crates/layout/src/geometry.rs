@@ -5,6 +5,15 @@ pub struct Size<T> {
 	pub height: T,
 }
 
+/// A length at each edge of a box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct Edges<T> {
+	pub top: T,
+	pub right: T,
+	pub bottom: T,
+	pub left: T,
+}
+
 /// The room the content of a measured node has along one axis, in pixels. The node's padding is
 /// already taken off.
 #[derive(Debug, Clone, Copy, PartialEq)]

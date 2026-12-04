@@ -19,8 +19,9 @@ sight, `examples/text` is text in each of the styles that it or a part of it can
 images in the place of parts of it, `examples/images` is images at their own sizes and at the sizes and
 fits that their styles give them, `examples/icons` is SVG icons in the colors and at the sizes that
 their styles give them, `examples/layout` is boxes that margins, gaps, alignment, size limits and
-positions place, and `examples/focus` is fields that say which of them has focus and the buttons that
-move it.
+positions place, `examples/focus` is fields that say which of them has focus and the buttons that
+move it, and `examples/input` is a message that the keyboard sends, a password and notes of several
+lines.
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
 which is the first to link libraries for devices with 16 KB pages.

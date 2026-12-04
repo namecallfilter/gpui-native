@@ -4,7 +4,7 @@ use std::ops::Range;
 use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
-use crate::native::InlineImage;
+use crate::native::{InlineImage, TextInput};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, DefiniteLength, Display, Fill, FlexDirection,
 	FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels, Position, Rgba,
@@ -32,6 +32,7 @@ pub(crate) struct NodeProps {
 	/// The text of the SVG document that the host renders, which is empty on a node that is not
 	/// an SVG and on one that shows none.
 	svg: SharedString,
+	input: InputProps,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -96,6 +97,14 @@ struct TextProps {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+struct InputProps {
+	hint: SharedString,
+	multi_line: bool,
+	input_type: wire::InputType,
+	ime_action: wire::ImeAction,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 struct ImageProps {
 	/// The URI that the host loads the image from, which is empty on a node that is not an
 	/// image and on one whose image the host is given nowhere to load from.
@@ -125,6 +134,7 @@ impl NodeProps {
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
+			input: self.input.clone(),
 		}
 	}
 
@@ -163,6 +173,18 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a text input that `input` describes, whose text is in `style`.
+	pub(crate) fn with_text_input(mut self, input: &TextInput, style: &TextStyle) -> Self {
+		self.text = TextProps::lower(StyledText::new(""), style);
+		self.input = InputProps {
+			hint: input.hint.clone(),
+			multi_line: input.multi_line,
+			input_type: input.input_type,
+			ime_action: input.ime_action,
+		};
+		self
+	}
+
 	pub(crate) fn clickable(&self) -> bool {
 		self.clickable
 	}
@@ -178,6 +200,7 @@ impl NodeProps {
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
+			input: self.input.clone(),
 		}
 	}
 
@@ -198,7 +221,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 57] {
+	fn props(&self) -> [Prop<'_>; 61] {
 		let Self {
 			style,
 			text,
@@ -208,6 +231,7 @@ impl NodeProps {
 			image,
 			focusable,
 			svg,
+			input,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -267,6 +291,10 @@ impl NodeProps {
 			Prop::InsetBottom(style.inset_bottom),
 			Prop::InsetLeft(style.inset_left),
 			Prop::Focusable(*focusable),
+			Prop::Hint(&input.hint),
+			Prop::MultiLine(input.multi_line),
+			Prop::InputType(input.input_type),
+			Prop::ImeAction(input.ime_action),
 		]
 	}
 }
@@ -287,6 +315,12 @@ impl Default for NodeProps {
 			},
 			focusable: false,
 			svg: SharedString::default(),
+			input: InputProps {
+				hint: SharedString::default(),
+				multi_line: false,
+				input_type: wire::InputType::Text,
+				ime_action: wire::ImeAction::Done,
+			},
 		}
 	}
 }

@@ -8,7 +8,7 @@ use async_task::Runnable;
 
 use crate::event_targets::EventTargets;
 use crate::native::attachment::Attachment;
-use crate::native::{AttachmentId, BatchSeq, Host, HostEvent, NodeId};
+use crate::native::{AttachmentId, BatchSeq, Host, HostEvent, NodeId, TextReport};
 use crate::tree::ListScrolled;
 use crate::{App, AssetSource, ForegroundExecutor, point, px};
 
@@ -70,6 +70,10 @@ impl Engine {
 
 	/// Runs the turn that `event` starts. An event from a host that is no longer the one attached
 	/// is dropped.
+	#[expect(
+		clippy::too_many_lines,
+		reason = "one arm for each host event, each of which says what of the event goes where"
+	)]
 	pub(crate) fn handle(&mut self, event: HostEvent) {
 		let _timer = TurnTimer::start();
 		match event {
@@ -163,6 +167,36 @@ impl Engine {
 			} => self.told_by(attachment, |app| {
 				app.host_told(|tree| tree.row_released(node, row));
 			}),
+			HostEvent::TextChanged {
+				attachment,
+				seq,
+				node,
+				revision,
+				text,
+			} => {
+				let report = TextReport {
+					seq,
+					revision,
+					text,
+					submitted: false,
+				};
+				self.told_by(attachment, |app| app.text_reported(node, report));
+			}
+			HostEvent::Submit {
+				attachment,
+				seq,
+				node,
+				revision,
+				text,
+			} => {
+				let report = TextReport {
+					seq,
+					revision,
+					text,
+					submitted: true,
+				};
+				self.told_by(attachment, |app| app.text_reported(node, report));
+			}
 		}
 		self.finish_turn();
 	}

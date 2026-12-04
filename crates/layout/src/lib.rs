@@ -3,8 +3,8 @@
 //! The engine's app thread sends layout props, not positions. A host hands each batch to a
 //! [`LayoutTree`], which mirrors the node tree, and computes the tree inside the platform's own
 //! layout pass, so a resize or a keyboard change is laid out without waiting for the app thread.
-//! Nodes whose size depends on their content, such as text, are measured by the host through a
-//! callback, and the host says how large the image of an image node is once it has loaded it.
+//! Nodes whose size depends on their content, such as text and text inputs, are measured by the
+//! host through a callback, and the host says how large the image of an image node is once it has loaded it.
 //!
 //! [`LayoutTree::apply`] is also where a batch is checked: it rejects any batch that does not
 //! leave a single well-formed tree, before the host touches a view.
@@ -60,5 +60,5 @@ mod layout_tree;
 mod style;
 
 pub use apply_error::ApplyError;
-pub use geometry::{Constraint, Frame, Size};
+pub use geometry::{Constraint, Edges, Frame, Size};
 pub use layout_tree::LayoutTree;

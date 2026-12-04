@@ -4,7 +4,7 @@ use gpui_native_wire::{Batch, NodeId, NodeIds, NodeKind, Op, PropChange, PropId,
 use taffy::{AvailableSpace, Dimension, Display, ExpandedDimension, Overflow, Style, TaffyTree};
 
 use crate::apply_error::ApplyError;
-use crate::geometry::{Constraint, Frame, Size};
+use crate::geometry::{Constraint, Edges, Frame, Size};
 use crate::style::{self, Effect};
 
 /// The layout of one attachment's node tree, in device pixels.
@@ -101,13 +101,13 @@ impl LayoutTree {
 	///
 	/// - An op names a node that exists, and `Create` one that does not. A new id is a freed one
 	///   or the next unused one, so ids stay dense.
-	/// - `SetChildren` is given to a node that is not a text, a list or an image. Each child has no
-	///   parent and shows no row at that moment (the node's old children are let go first), is not
-	///   the root, and is not above the node.
+	/// - `SetChildren` is given to a node that is not a text, a list, an image, an SVG or a text
+	///   input. Each child has no parent and shows no row at that moment (the node's old children
+	///   are let go first), is not the root, and is not above the node.
 	/// - `SetRoot` names a node that has no parent and shows no row.
 	/// - `Delete` names a node that has no parent, shows no row and is not the root. Its children
 	///   and the nodes of its rows are let go, so a host detaches them from the view it drops.
-	/// - `ScrollTo` names a node that scrolls.
+	/// - `ScrollTo` names a node that scrolls, and `SetText` a text input.
 	/// - `ListSplice` and `ListRows` name a list, and rows that the list has. A node that showed a
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
@@ -141,6 +141,15 @@ impl LayoutTree {
 					if !kind.scrolls() {
 						return Err(ApplyError::NotAScroll { node, kind });
 					}
+				}
+				Op::SetText { node, .. } => {
+					let &Node { kind, taffy, .. } = self.nodes.get(node)?;
+					if kind != NodeKind::TextInput {
+						return Err(ApplyError::NotATextInput { node, kind });
+					}
+					self.taffy
+						.mark_dirty(taffy)
+						.expect("a live node has a taffy node");
 				}
 				Op::ListSplice {
 					node,
@@ -225,12 +234,31 @@ impl LayoutTree {
 		true
 	}
 
+	/// Records that the user has edited the text of the text input `node`, which is measured
+	/// again when the tree is next laid out.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` is not a text input, and may panic if an earlier [`apply`](Self::apply)
+	/// failed.
+	pub fn text_edited(&mut self, node: NodeId) {
+		let node = self.nodes.live(node);
+		assert_eq!(
+			node.kind,
+			NodeKind::TextInput,
+			"a host edits the text only of a text input"
+		);
+		self.taffy
+			.mark_dirty(node.taffy)
+			.expect("a live node has a taffy node");
+	}
+
 	/// Lays the tree out in `available` pixels. An axis with `None` is unbounded, and the tree
 	/// takes the size of its content along it. The rows of a list are not laid out with it.
 	///
-	/// `measure` is called for each text node whose layout is out of date, often more than once
-	/// with different constraints. It returns the size of the node's content in pixels, without
-	/// the node's padding.
+	/// `measure` is called for each text and text input node whose layout is out of date, often
+	/// more than once with different constraints. It returns the size of the node's content in
+	/// pixels, without the node's padding.
 	///
 	/// # Panics
 	///
@@ -345,6 +373,29 @@ impl LayoutTree {
 		})
 	}
 
+	/// The padding of each text input that was last laid out, in the order of
+	/// [`frames`](Self::frames). A host shows the text inside it.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn text_input_paddings(&self) -> impl Iterator<Item = (NodeId, Edges<f32>)> {
+		let laid_out = self.laid_out.iter();
+		let inputs = laid_out
+			.map(|&id| (id, self.nodes.live(id)))
+			.filter(|(_, node)| node.kind == NodeKind::TextInput);
+		inputs.map(|(id, node)| {
+			let padding = self.layout(node).padding;
+			let edges = Edges {
+				top: padding.top,
+				right: padding.right,
+				bottom: padding.bottom,
+				left: padding.left,
+			};
+			(id, edges)
+		})
+	}
+
 	/// Lays out `from` and the nodes inside it in `available`, and makes them the nodes that
 	/// were last laid out.
 	fn lay_out(
@@ -407,7 +458,7 @@ impl LayoutTree {
 				self.taffy.new_leaf(style)
 			}
 			// The context marks the node as one the host measures.
-			NodeKind::Text => self.taffy.new_leaf_with_context(style, id),
+			NodeKind::Text | NodeKind::TextInput => self.taffy.new_leaf_with_context(style, id),
 			// A node is no smaller than its children along an axis unless it scrolls them there.
 			NodeKind::ScrollX => {
 				style.overflow.x = Overflow::Scroll;
@@ -510,7 +561,7 @@ impl LayoutTree {
 		let parent = nodes.get_mut(id)?;
 		if matches!(
 			parent.kind,
-			NodeKind::Text | NodeKind::List | NodeKind::Image | NodeKind::Svg
+			NodeKind::Text | NodeKind::List | NodeKind::Image | NodeKind::Svg | NodeKind::TextInput
 		) {
 			return Err(ApplyError::NotAContainer {
 				node: id,

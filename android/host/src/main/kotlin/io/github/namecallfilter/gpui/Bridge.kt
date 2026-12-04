@@ -76,6 +76,20 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeWindowActive(active: Boolean)
 
+	/**
+	 * Measures the text input [node] again at the next layout, and tells the app that the user edited
+	 * its text to [text], whose revision is [revision], when batch [seq] was the last applied.
+	 */
+	@JvmStatic
+	external fun nativeTextChanged(seq: Int, node: Int, revision: Int, text: String)
+
+	/**
+	 * Tells the app that the user submitted [text], whose revision is [revision], in the text input
+	 * [node] when batch [seq] was the last applied.
+	 */
+	@JvmStatic
+	external fun nativeSubmit(seq: Int, node: Int, revision: Int, text: String)
+
 	/** Lets go of [row], a node that the host was given for a row of the list [node], and tells the app. */
 	@JvmStatic
 	external fun nativeRowReleased(node: Int, row: Int)
@@ -99,9 +113,9 @@ internal object Bridge {
 	/**
 	 * Lays the nodes out in [width] by [height] pixels, either of which is NaN for an unbounded axis,
 	 * apart from the nodes that show the rows of a list. The x, y, width and height of each node that
-	 * is laid out are written to [frames] at four times the node's id. Text is measured with
-	 * [GpuiView.measureText], and each node that scrolls is given the size of what it shows with
-	 * [GpuiView.scrollContent].
+	 * is laid out are written to [frames] at four times the node's id. Text and text inputs are
+	 * measured with [GpuiView.measureText], each node that scrolls is given the size of what it shows
+	 * with [GpuiView.scrollContent], and each text input its padding with [GpuiView.inputPadding].
 	 */
 	@JvmStatic
 	external fun nativeLayout(width: Float, height: Float, host: GpuiView, frames: FloatArray)
