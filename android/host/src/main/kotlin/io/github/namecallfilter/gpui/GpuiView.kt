@@ -1,10 +1,14 @@
 package io.github.namecallfilter.gpui
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Canvas
 import android.graphics.PointF
+import android.os.Build
 import android.os.Trace
 import android.util.SparseArray
+import android.util.SparseIntArray
 import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -60,6 +64,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The nodes that are hidden, whose views are invisible while they are not gone. */
 	private val hidden = BitSet()
+
+	/** Where each node that has a back handler comes in the order that the app gave them in. */
+	private val backHandlers = SparseIntArray()
+
+	/** The list that each node that shows a row of one is given to. */
+	private val rowLists = SparseArray<ListView>()
+
+	/** What takes back from Android while a back handler is shown, from Android 13 on. */
+	private val backCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(this) else null
 	private var root: Int? = null
 
 	/** Each node's x, y, width and height in pixels, at four times the node's id. */
@@ -101,7 +114,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		removeAllViews()
 		nodes.clear()
 		reportedFrames.clear()
+		backHandlers.clear()
+		rowLists.clear()
 		root = null
+		backCallback?.update(false)
 	}
 
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
@@ -264,6 +280,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.DELETE -> {
 					(nodes[node] as? ParentView)?.content?.removeAllViews()
 					nodes[node] = null
+					backHandlers.delete(node)
+					rowLists.delete(node)
 				}
 				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
 				Wire.OpCode.SET_CHILDREN -> setChildren((nodes[node] as ParentView).content, buffer)
@@ -280,6 +298,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					nodes[node]!!.findFocus()?.clearFocus()
 					commandsFocus = true
 				}
+				Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
 				Wire.OpCode.SCROLL_TO -> {
 					val density = resources.displayMetrics.density
 					val x = buffer.getFloat() * density
@@ -294,7 +313,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.LIST_ROWS -> {
 					val list = nodes[node] as ListView
 					val start = buffer.getInt()
-					for (offset in 0 until buffer.getInt()) list.giveRow(start + offset, nodes[buffer.getInt()]!!)
+					for (offset in 0 until buffer.getInt()) {
+						val row = buffer.getInt()
+						rowLists.put(row, list)
+						list.giveRow(start + offset, nodes[row]!!)
+					}
 				}
 				Wire.OpCode.LIST_SCROLL_TO -> {
 					val version = buffer.getInt()
@@ -322,6 +345,51 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		applied = seq
 		Bridge.nativeApplied(seq)
 		reportFocus(always = commandsFocus)
+		backCallback?.update(backNode() != null)
+	}
+
+	/**
+	 * The node that back goes to: of the nodes whose back handler is shown, the one that the app
+	 * gave its handler last, or null if none is shown.
+	 */
+	private fun backNode(): Int? {
+		var handler: Int? = null
+		var last = 0
+		for (index in 0 until backHandlers.size()) {
+			val node = backHandlers.keyAt(index)
+			val order = backHandlers.valueAt(index)
+			if ((handler == null || Integer.compareUnsigned(order, last) > 0) && isShownHere(nodes[node]!!)) {
+				handler = node
+				last = order
+			}
+		}
+		return handler
+	}
+
+	/**
+	 * Reports back on the node that it goes to, at the end of a predictive back gesture if
+	 * [gesture], and returns whether there was one.
+	 */
+	internal fun back(gesture: Boolean): Boolean {
+		val node = backNode() ?: return false
+		Bridge.nativeBack(applied, node, gesture)
+		return true
+	}
+
+	/**
+	 * Gives back to the app if it shows a back handler, and returns whether it did. Before Android
+	 * 13 an Activity hears of back in `onBackPressed`, and one that shows this view calls this
+	 * there and leaves the app only if it returns false. From Android 13 on this view takes back
+	 * from its window itself while the app shows a back handler, once the Activity's manifest sets
+	 * `android:enableOnBackInvokedCallback="true"`.
+	 */
+	fun onBackPressed(): Boolean = back(gesture = false)
+
+	/** The Activity this view is in, if it is in one. */
+	private fun activity(): Activity? {
+		var context = context
+		while (context !is Activity && context is ContextWrapper) context = context.baseContext
+		return context as? Activity
 	}
 
 	/** Shows the on-screen keyboard if a text input has input focus, and hides it if not. */
@@ -348,12 +416,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	/**
-	 * Whether [view] and each view it is in, up to this one, are visible. Android focuses a view in
-	 * an invisible or gone one when it is asked to, where a node that is hidden or in a hidden one
-	 * takes no focus, and focusing it takes focus from every view as a `Blur` op does.
+	 * Whether [view] and each view it is in, up to this one, are visible, where the view of a row
+	 * that no slot of its list shows is in the list. Android focuses a view in an invisible or gone
+	 * one when it is asked to, where a node that is hidden or in a hidden one takes no focus, and
+	 * focusing it takes focus from every view as a `Blur` op does.
 	 */
-	private fun isShownHere(view: View): Boolean =
-		generateSequence(view) { it.parent as? View }.takeWhile { it !== this }.all { it.visibility == VISIBLE }
+	private fun isShownHere(view: View): Boolean {
+		var shown = view
+		while (shown !== this) {
+			if (shown.visibility != VISIBLE) return false
+			shown = shown.parent as? View ?: rowLists[(shown as NodeView).node] ?: return false
+		}
+		return true
+	}
 
 	/**
 	 * Makes the children of [container] the nodes listed next in [buffer]. A child that stays
@@ -791,6 +866,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun valueRange(value: Wire.ValueRange?) = described { it.range = value }
 
 		override fun adjustable(value: Boolean) = described { it.adjustable = value }
+
+		override fun backHandler(value: Int?) {
+			if (value == null) backHandlers.delete(node) else backHandlers.put(node, value)
+		}
 
 		override fun reportsLayout(value: Boolean) {
 			if (value) reportedFrames.put(node, FloatArray(4) { Float.NaN }) else reportedFrames.remove(node)

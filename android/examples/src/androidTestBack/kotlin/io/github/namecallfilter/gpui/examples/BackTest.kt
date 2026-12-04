@@ -1,0 +1,155 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BackTest {
+	private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+	@Test
+	fun backClosesTheLastPageOpened() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val pages = reset(scenario)
+			scenario.onActivity { click(it, "Open page") }
+			scenario.onActivity { click(it, "Open page") }
+			await(scenario, "Pages: ${pages + 2}")
+
+			back()
+			await(scenario, "Pages: ${pages + 1}", "Last back: page ${pages + 2} at once")
+			back()
+			await(scenario, "Pages: $pages", "Last back: page ${pages + 1} at once")
+		}
+	}
+
+	@Test
+	fun aHiddenPageTakesNoBack() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val pages = reset(scenario)
+			scenario.onActivity { click(it, "Open page") }
+			scenario.onActivity { click(it, "Hidden page") }
+			await(scenario, "Pages: ${pages + 1}", hidden = "Hidden page: open")
+
+			back()
+			await(scenario, "Pages: $pages", "Last back: page ${pages + 1} at once", hidden = "Hidden page: open")
+		}
+	}
+
+	@Test
+	fun withNoHandlerShownBackLeavesTheActivity() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			var pages = reset(scenario)
+			while (pages > 0) {
+				back()
+				pages -= 1
+				await(scenario, "Pages: $pages")
+			}
+			// The list's rows come in a batch of their own once the list is laid out, and only a
+			// later layout puts them in its slots.
+			scenario.onActivity { click(it, "Hidden page") }
+			texts(scenario) { texts -> texts.any { it.text == "Hidden row 1" } }
+
+			back()
+			awaitLeft(scenario)
+		}
+	}
+
+	@Test
+	fun theGuardAsksBeforeItFinishesTheActivity() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val pages = reset(scenario)
+			scenario.onActivity { click(it, "Open page") }
+			scenario.onActivity { click(it, "Guard") }
+			await(scenario, "Pages: ${pages + 1}", guard = "Guard: on")
+
+			back()
+			await(scenario, "Pages: ${pages + 1}", "Last back: guard at once", "Guard: back again leaves")
+			back()
+			awaitState(scenario, Lifecycle.State.DESTROYED)
+		}
+	}
+
+	@Test
+	fun aRecreatedActivityKeepsTheOrderOfTheBackHandlers() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val pages = reset(scenario)
+			scenario.onActivity { click(it, "Open page") }
+			scenario.onActivity { click(it, "Guard") }
+			await(scenario, "Pages: ${pages + 1}", guard = "Guard: on")
+
+			scenario.recreate()
+			await(scenario, "Pages: ${pages + 1}", guard = "Guard: on")
+			back()
+			await(scenario, "Pages: ${pages + 1}", "Last back: guard at once", "Guard: back again leaves")
+		}
+	}
+
+	private fun back() {
+		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+	}
+
+	/**
+	 * Turns the guard off and closes the hidden page if they are not so already, and returns how
+	 * many pages are open once they are. The app keeps its pages, its guard and its hidden page from
+	 * one test's activity to the next.
+	 */
+	private fun reset(scenario: ActivityScenario<GpuiActivity>): Int {
+		val texts = texts(scenario) { it.size >= LINES }
+		if (texts[GUARD].text != "Guard: off") scenario.onActivity { click(it, "Guard") }
+		if (texts[HIDDEN].text != "Hidden page: closed") scenario.onActivity { click(it, "Hidden page") }
+		val lines = texts(scenario) {
+			it.size >= LINES && it[GUARD].text == "Guard: off" && it[HIDDEN].text == "Hidden page: closed"
+		}
+		return lines[PAGES].text.removePrefix("Pages: ").toInt()
+	}
+
+	/** Waits until the app's lines say [pages] and [guard] and [hidden], and [lastBack] if it is not null. */
+	private fun await(
+		scenario: ActivityScenario<GpuiActivity>,
+		pages: String,
+		lastBack: String? = null,
+		guard: String = "Guard: off",
+		hidden: String = "Hidden page: closed",
+	) {
+		texts(scenario) {
+			it.size >= LINES &&
+				it[PAGES].text == pages &&
+				(lastBack == null || it[LAST_BACK].text == lastBack) &&
+				it[GUARD].text == guard &&
+				it[HIDDEN].text == hidden
+		}
+	}
+
+	/** Waits until the activity is no longer in front, as when back leaves the app. */
+	private fun awaitLeft(scenario: ActivityScenario<GpuiActivity>) {
+		await("the activity to leave the front") { !scenario.state.isAtLeast(Lifecycle.State.RESUMED) }
+	}
+
+	private fun awaitState(scenario: ActivityScenario<GpuiActivity>, state: Lifecycle.State) {
+		await("the activity to be $state, where it is ${scenario.state}") { scenario.state == state }
+	}
+
+	private fun await(what: String, done: () -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (!done()) {
+			check(SystemClock.uptimeMillis() < deadline) { "waited ten seconds for $what" }
+			SystemClock.sleep(16)
+		}
+	}
+
+	private companion object {
+		/** The lines at the top of the app, which the texts start with. */
+		const val LINES = 4
+		const val PAGES = 0
+		const val LAST_BACK = 1
+		const val GUARD = 2
+		const val HIDDEN = 3
+	}
+}

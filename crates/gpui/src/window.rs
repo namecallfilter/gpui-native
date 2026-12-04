@@ -1,5 +1,6 @@
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
+use std::mem;
 
 use gpui_native_wire::{BatchWriter, Header, NodeId};
 
@@ -23,6 +24,8 @@ pub struct WindowOptions {}
 pub struct Window {
 	root: Option<AnyView>,
 	focus: WindowFocus,
+	/// Whether the app asked to finish the Activity since the last batch.
+	pub(crate) finishing_activity: bool,
 }
 
 impl Window {
@@ -31,6 +34,7 @@ impl Window {
 		Self {
 			root: None,
 			focus: WindowFocus::new(active),
+			finishing_activity: false,
 		}
 	}
 
@@ -170,7 +174,9 @@ impl Presentation {
 
 	/// Renders the views that are out of date if the window was invalidated or focus changed, and
 	/// returns the batch that takes a host from `base` to what was rendered, scrolls what a
-	/// handle was asked to, and moves focus. Returns `None` if the host already shows all of it.
+	/// handle was asked to, moves focus, and finishes the Activity if the app asked to, unless the
+	/// host has just attached: the Activity that the app asked to finish is then gone. Returns
+	/// `None` if the host already shows all of it.
 	///
 	/// The batch focuses the view of the element that tracks the focused handle when the app
 	/// moved focus, when that element has a view the host has not focused, and when the host has
@@ -191,6 +197,7 @@ impl Presentation {
 			&& cx.render_state == RenderState::UpToDate
 			&& !tree.has_scroll_requests()
 			&& !window.focus.has_request()
+			&& !window.finishing_activity
 		{
 			return None;
 		}
@@ -239,6 +246,9 @@ impl Presentation {
 			}
 			_ => false,
 		};
+		if mem::take(&mut window.finishing_activity) && base == Base::LastBatch {
+			writer.finish_activity(tree.root().expect("a window that was rendered has a root"));
+		}
 		(!writer.is_empty()).then(|| Rendered {
 			batch: writer.finish(),
 			shown,

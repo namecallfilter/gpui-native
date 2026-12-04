@@ -8,7 +8,7 @@ use async_task::Runnable;
 
 use crate::event_targets::EventTargets;
 use crate::native::attachment::Attachment;
-use crate::native::{AttachmentId, BatchSeq, Host, HostEvent, NodeId, TextReport};
+use crate::native::{AttachmentId, BackEvent, BatchSeq, Host, HostEvent, NodeId, TextReport};
 use crate::tree::ListScrolled;
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, point, px, size};
 
@@ -121,6 +121,14 @@ impl Engine {
 					app.laid_out(node, bounds, shown);
 				});
 			}
+			HostEvent::Back {
+				attachment,
+				seq,
+				node,
+				gesture,
+			} => self.on_views(attachment, seq, |app, shown| {
+				app.back(node, BackEvent { gesture }, shown);
+			}),
 			HostEvent::Pointer {
 				attachment,
 				seq,

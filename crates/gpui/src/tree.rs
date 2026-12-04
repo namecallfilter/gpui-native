@@ -11,6 +11,7 @@ use refineable::Refineable;
 
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
+use crate::listeners::Listeners;
 use crate::native::{Accessibility, InputNode};
 use crate::node_props::NodeProps;
 use crate::{
@@ -34,6 +35,8 @@ pub(crate) struct Tree {
 	text_style: TextStyle,
 	/// The nodes that the host reports events on, and the listeners the last update gave them.
 	event_targets: EventTargets,
+	/// How many times an element was given back listeners where its node had none.
+	back_handlers: u32,
 }
 
 #[derive(Debug, Default)]
@@ -99,6 +102,7 @@ struct Commit<'update> {
 	/// taken from.
 	shown: &'update EventTargets,
 	event_targets: &'update mut EventTargets,
+	back_handlers: &'update mut u32,
 	/// For the views and components in the element tree, which are rendered as they are
 	/// reached.
 	window: &'update mut Window,
@@ -173,6 +177,7 @@ impl Tree {
 			default_props: NodeProps::default(),
 			text_style: TextStyle::default(),
 			event_targets: EventTargets::default(),
+			back_handlers: 0,
 		}
 	}
 
@@ -204,6 +209,7 @@ impl Tree {
 			writer: &mut *writer,
 			shown: &self.event_targets,
 			event_targets: &mut event_targets,
+			back_handlers: &mut self.back_handlers,
 			window,
 			cx,
 			focus_changed,
@@ -675,7 +681,8 @@ impl Commit<'_> {
 				accessibility.map_or_else(Accessibility::default, |given| *given),
 				adjustable,
 			)
-			.with_reports_layout(!listeners.layout.is_empty());
+			.with_reports_layout(!listeners.layout.is_empty())
+			.with_back_handler(self.back_handler(existing, &listeners));
 		let clickable = props.clickable();
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
@@ -693,6 +700,22 @@ impl Commit<'_> {
 		}
 		inside(self, id, inherited);
 		id
+	}
+
+	/// Where the back listeners of an element whose node is `existing` come in the order that the
+	/// window's were given in, if it has any: as they came if the node had them, and last if not.
+	fn back_handler(&mut self, existing: Option<NodeId>, listeners: &Listeners) -> Option<u32> {
+		if listeners.back.is_empty() {
+			return None;
+		}
+		let kept = existing.and_then(|id| self.nodes.get(id).props.back_handler());
+		Some(kept.unwrap_or_else(|| {
+			*self.back_handlers = self
+				.back_handlers
+				.checked_add(1)
+				.expect("an app gives fewer than 2^32 elements a back listener");
+			*self.back_handlers
+		}))
 	}
 
 	/// Gives the list `id` the rows that `rows` says it has, and has `render` render each row

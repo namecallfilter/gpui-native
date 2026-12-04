@@ -45,6 +45,8 @@ pub(crate) struct NodeProps {
 	/// step.
 	adjustable: bool,
 	reports_layout: bool,
+	/// Where the node's back listeners come in the order that the window's were given in.
+	back_handler: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -163,6 +165,7 @@ impl NodeProps {
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
 			reports_layout: self.reports_layout,
+			back_handler: self.back_handler,
 		}
 	}
 
@@ -192,6 +195,17 @@ impl NodeProps {
 	pub(crate) fn with_reports_layout(mut self, reports_layout: bool) -> Self {
 		self.reports_layout = reports_layout;
 		self
+	}
+
+	/// These props for a node whose back listeners come at `back_handler` in the order that the
+	/// window's were given in, if it has any.
+	pub(crate) fn with_back_handler(mut self, back_handler: Option<u32>) -> Self {
+		self.back_handler = back_handler;
+		self
+	}
+
+	pub(crate) fn back_handler(&self) -> Option<u32> {
+		self.back_handler
 	}
 
 	/// These props for an image node that shows the image at `source` as `style` has it.
@@ -255,6 +269,7 @@ impl NodeProps {
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
 			reports_layout: self.reports_layout,
+			back_handler: self.back_handler,
 		}
 	}
 
@@ -279,7 +294,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 84] {
+	fn props(&self) -> [Prop<'_>; 85] {
 		let Self {
 			style,
 			text,
@@ -294,6 +309,7 @@ impl NodeProps {
 			accessibility,
 			adjustable,
 			reports_layout,
+			back_handler,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -365,6 +381,7 @@ impl NodeProps {
 			Prop::MultiLine(input.multi_line),
 			Prop::InputType(input.input_type),
 			Prop::ImeAction(input.ime_action),
+			Prop::BackHandler(*back_handler),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -410,6 +427,7 @@ impl Default for NodeProps {
 			accessibility: Accessibility::default(),
 			adjustable: false,
 			reports_layout: false,
+			back_handler: None,
 		}
 	}
 }

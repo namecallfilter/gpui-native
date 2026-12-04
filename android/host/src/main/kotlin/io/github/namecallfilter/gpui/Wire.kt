@@ -21,6 +21,7 @@ internal object Wire {
 		const val LIST_SCROLL_TO = 10
 		const val BLUR = 11
 		const val SET_TEXT = 12
+		const val FINISH_ACTIVITY = 13
 	}
 
 	object NodeKind {
@@ -105,6 +106,7 @@ internal object Wire {
 		const val MULTI_LINE = 72
 		const val INPUT_TYPE = 73
 		const val IME_ACTION = 74
+		const val BACK_HANDLER = 75
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -419,6 +421,7 @@ internal object Wire {
 		abstract fun multiLine(value: Boolean)
 		abstract fun inputType(value: Int)
 		abstract fun imeAction(value: Int)
+		abstract fun backHandler(value: Int?)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -507,6 +510,7 @@ internal object Wire {
 				PropId.MULTI_LINE -> multiLine(buffer.get().toInt() != 0)
 				PropId.INPUT_TYPE -> inputType(buffer.get().toInt())
 				PropId.IME_ACTION -> imeAction(buffer.get().toInt())
+				PropId.BACK_HANDLER -> backHandler(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -598,6 +602,7 @@ internal object Wire {
 				PropId.MULTI_LINE -> multiLine(false)
 				PropId.INPUT_TYPE -> inputType(0)
 				PropId.IME_ACTION -> imeAction(0)
+				PropId.BACK_HANDLER -> backHandler(null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -688,6 +693,7 @@ internal object Wire {
 			multiLine(false)
 			inputType(0)
 			imeAction(0)
+			backHandler(null)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

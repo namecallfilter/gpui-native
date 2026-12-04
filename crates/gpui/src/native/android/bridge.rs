@@ -155,6 +155,23 @@ pub fn native_click<'local>(
 	});
 }
 
+/// Tells the app that the host took back for `node` when `seq` was the last batch applied, at the
+/// end of a predictive back gesture if `gesture`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_back<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, gesture: jboolean,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::Back {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			gesture,
+		});
+	});
+}
+
 /// Tells the app that an accessibility service asked for `action`, the code of an
 /// [`AccessibilityAction`], on the range of the view of `node` when `seq` was the last batch
 /// applied. `value` is the value to set, which is read only for a set.
