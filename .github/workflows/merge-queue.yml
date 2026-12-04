@@ -1,0 +1,32 @@
+name: Merge queue
+
+on:
+  # Runs master's copy of the queue, whatever the pull request holds.
+  pull_request_target:
+    types: [labeled]
+  workflow_dispatch:
+
+# A run takes every ready pull request, so one that waits loses nothing when a newer one replaces it.
+concurrency:
+  group: merge-queue
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  merge:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'ready'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+      - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target x86_64-linux-android
+      - run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
+      - uses: Swatinem/rust-cache@v2
+      - run: bash .github/scripts/merge-queue.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

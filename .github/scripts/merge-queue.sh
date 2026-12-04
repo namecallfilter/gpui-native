@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Merges each pull request labeled `ready`, the one labeled first before the others, once the
+# checks pass on its merge with master. One that conflicts or fails loses the label and is told why.
+set -euo pipefail
+shopt -s inherit_errexit
+
+readonly RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+next_ready() {
+	local ready pr labeled
+	ready=$(gh pr list --label ready --json number --jq '.[].number')
+	for pr in $ready; do
+		labeled=$(gh api "repos/$GITHUB_REPOSITORY/issues/$pr/events" --paginate \
+			--jq '.[] | select(.event == "labeled" and .label.name == "ready") | .created_at' | tail -n 1)
+		echo "$labeled $pr"
+	done | sort | head -n 1 | cut -d ' ' -f 2
+}
+
+eject() {
+	gh pr edit "$1" --remove-label ready
+	gh pr comment "$1" --body "Taken out of the merge queue: $2
+
+Fix it, then label the pull request \`ready\` again. The queue's run: $RUN_URL"
+}
+
+# Sets `merged` when the pull request reaches master.
+process() {
+	local pr=$1 head base tested conflicts log refused
+	if [[ $(gh pr view "$pr" --json isDraft --jq .isDraft) == true ]]; then
+		eject "$pr" "it is still a draft."
+		return
+	fi
+
+	git fetch --quiet origin master "+refs/pull/$pr/head:refs/remotes/pull/$pr"
+	head=$(git rev-parse "refs/remotes/pull/$pr")
+	base=$(git rev-parse --short origin/master)
+	git checkout --quiet --force --detach origin/master
+	if ! git merge --quiet --no-ff --no-edit "$head"; then
+		conflicts=$(git diff --name-only --diff-filter=U)
+		git merge --abort
+		eject "$pr" "it conflicts with master ($base) in:
+
+\`\`\`
+$conflicts
+\`\`\`"
+		return
+	fi
+	tested=$(git rev-parse 'HEAD^{tree}')
+
+	log=$(mktemp)
+	if ! bash .github/scripts/rust-checks.sh 2>&1 | tee "$log"; then
+		eject "$pr" "the checks failed on its merge with master ($base). The end of their output:
+
+\`\`\`
+$(tail -n 60 "$log")
+\`\`\`"
+		return
+	fi
+
+	# Master's ruleset also wants the pull request's own run of the checks to have passed.
+	if ! refused=$(gh pr checks "$pr" --required --watch --interval 15 2>&1) ||
+		! refused=$(gh pr merge "$pr" --merge --match-head-commit "$head" 2>&1); then
+		eject "$pr" "the checks passed on its merge with master ($base), but GitHub did not merge it:
+
+\`\`\`
+$(tail -n 20 <<<"$refused")
+\`\`\`"
+		return
+	fi
+
+	git fetch --quiet origin master
+	if [[ $(git rev-parse 'origin/master^{tree}') != "$tested" ]]; then
+		echo "::error::master is not what was tested for #$pr: something else merged during the run"
+		exit 1
+	fi
+	merged=true
+}
+
+main() {
+	local pr merged=false
+	git config user.name merge-queue
+	git config user.email merge-queue@users.noreply.github.com
+
+	while true; do
+		pr=$(next_ready)
+		[[ -n $pr ]] || break
+		echo "::group::#$pr"
+		process "$pr"
+		echo "::endgroup::"
+	done
+
+	# A merge made with a workflow's token starts no workflow, so master's run is started here.
+	if [[ $merged == true ]]; then
+		gh workflow run ci.yml --ref master
+	fi
+}
+
+# The merges check out other versions of this file, and bash reads a script as it runs it. A
+# function is read whole before it runs.
+main
