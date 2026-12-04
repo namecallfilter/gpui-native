@@ -3,8 +3,8 @@
 
 use gpui_native_wire::{
 	AttachmentId, Batch, BatchSeq, BatchWriter, ClickSource, DecodeError, DecodeErrorKind,
-	DefiniteLength, Display, Header, Length, NodeId, NodeKind, Op, PointerPhase, Prop, PropChange,
-	PropId, Rgba, Rows, TextRun, TextRunsBuf, WIRE_VERSION,
+	DefiniteLength, Display, Header, InlineImage, Length, NodeId, NodeKind, Op, PointerPhase, Prop,
+	PropChange, PropId, Rgba, Rows, TextRun, TextRunsBuf, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -14,7 +14,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	13, 0, 0, 0,
+	14, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -72,7 +72,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 13, "these bytes are version 13");
+	assert_eq!(WIRE_VERSION, 14, "these bytes are version 14");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -205,6 +205,7 @@ fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 		1, 1, 0, 0, 0, b'm',              // FontFamily = "m"
 		0,
 		1, 1,                             // Strikethrough = true
+		0,
 		2, 1, 0, 0, 3, 1, 0, 0,           // from 258 to 259
 		0,
 		1, 0xff, 0x66, 0x55, 0x44,        // TextBackground
@@ -212,6 +213,7 @@ fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 		1, 1,                             // FontItalic = true
 		0,
 		1, 0,                             // Underline = false
+		0,
 		0,
 		0, 0,
 	]);
@@ -227,13 +229,44 @@ fn the_runs_of_a_text_are_their_number_and_then_each_run_field_by_field() {
 }
 
 #[test]
+fn the_image_of_a_run_is_its_source_and_then_its_width_and_height() {
+	let written = TextRun {
+		image: Some(InlineImage {
+			source: "i",
+			width: 2.,
+			height: 0.5,
+		}),
+		..TextRun::new(1, 2)
+	};
+	let mut runs = TextRunsBuf::default();
+	runs.push(&written);
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::TextRuns(runs.as_runs()))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		30, 0, 1, 0, 0, 0,
+		1, 0, 0, 0, 2, 0, 0, 0,           // from 1 to 2
+		0, 0, 0, 0, 0, 0, 0,              // no style
+		1, 1, 0, 0, 0, b'i',              // an image from "i"
+		0x00, 0x00, 0x00, 0x40,           // 2.0 wide
+		0x00, 0x00, 0x00, 0x3f,           // 0.5 high
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [format!(
+		"SetProps {{ node: NodeId(3), props: [Set(TextRuns([{written:?}]))] }}"
+	)]);
+}
+
+#[test]
 fn runs_cut_short_are_rejected() {
 	// Two runs are promised, and the batch ends in the second, whose weight has no value.
 	#[rustfmt::skip]
 	let ops = [
 		3, 0, 0, 0, 0,
 		30, 0, 2, 0, 0, 0,
-		0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 		1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1,
 	];
 	assert_eq!(parse_error(HEADER_BYTES, &ops), DecodeError {

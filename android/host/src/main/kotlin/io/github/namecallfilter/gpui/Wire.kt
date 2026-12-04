@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 13
+	const val VERSION = 14
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -126,9 +126,9 @@ internal object Wire {
 	}
 
 	/**
-	 * A part of a text that is drawn in another style than the text's own, from [start] to [end] in
-	 * UTF-16 code units. A field that is null leaves the run what the text's prop of that name gives
-	 * it.
+	 * A part of a text that is drawn in another style than the text's own, or as an image
+	 * in its place, from [start] to [end] in UTF-16 code units. A field that is null leaves
+	 * the run what the text's prop of that name gives it.
 	 */
 	class TextRun(
 		val start: Int,
@@ -140,22 +140,41 @@ internal object Wire {
 		val fontFamily: String?,
 		val underline: Boolean?,
 		val strikethrough: Boolean?,
+		val image: InlineImage?,
 	)
 
+	private fun readTextRun(buffer: ByteBuffer) =
+		TextRun(
+			buffer.getInt(),
+			buffer.getInt(),
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
+			if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
+			if (buffer.get().toInt() != 0) readString(buffer) else null,
+			if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
+			if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
+			if (buffer.get().toInt() != 0) readInlineImage(buffer) else null,
+		)
+
+	/**
+	 * An image that is drawn in the place of a part of a text, [width] by [height] dp.
+	 */
+	class InlineImage(
+		val source: String,
+		val width: Float,
+		val height: Float,
+	)
+
+	private fun readInlineImage(buffer: ByteBuffer) =
+		InlineImage(
+			readString(buffer),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
 	private fun readTextRuns(buffer: ByteBuffer): List<TextRun> =
-		List(buffer.getInt()) {
-			TextRun(
-				buffer.getInt(),
-				buffer.getInt(),
-				if (buffer.get().toInt() != 0) buffer.getInt() else null,
-				if (buffer.get().toInt() != 0) buffer.getInt() else null,
-				if (buffer.get().toInt() != 0) buffer.getFloat() else null,
-				if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
-				if (buffer.get().toInt() != 0) readString(buffer) else null,
-				if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
-				if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
-			)
-		}
+		List(buffer.getInt()) { readTextRun(buffer) }
 
 	/**
 	 * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 for an

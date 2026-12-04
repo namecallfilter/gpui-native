@@ -131,7 +131,7 @@ props! {
 	/// transparent is nothing.
 	TextBackground = 29 => Rgba = Rgba(0),
 	/// The parts of a text that are drawn in another style than the one its other props give
-	/// it.
+	/// it, or as an image in their place.
 	TextRuns = 30 => TextRuns<'text> = TextRuns::NONE,
 	/// The URI that a host loads the image of an image node from. One that is only a path names
 	/// a file. An empty one is no image.

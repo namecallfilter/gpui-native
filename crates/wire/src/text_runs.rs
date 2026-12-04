@@ -4,26 +4,27 @@ use crate::decode_error::DecodeError;
 use crate::reader::Reader;
 use crate::value::{Rgba, Value};
 
-/// Declares the fields of a run once: the struct, how it is encoded, which is each field in the
-/// order they are declared, and the names and types that the Kotlin host's copy is generated
-/// from.
-macro_rules! run_fields {
-	($($(#[$meta:meta])* $field:ident: $value:ty,)+) => {
-		/// A part of a text that is drawn in another style than the text's own.
-		///
-		/// A field that is `None` leaves the run what the text's prop of that name gives it.
+/// Declares the fields of a struct that crosses the wire once: the struct, how it is encoded,
+/// which is each field in the order they are declared, and the names and types that the Kotlin
+/// host's copy is generated from.
+macro_rules! wire_struct {
+	(
+		$(#[$struct_meta:meta])*
+		$name:ident { $($(#[$meta:meta])* $field:ident: $value:ty,)+ }
+	) => {
+		$(#[$struct_meta])*
 		#[derive(Debug, Clone, Copy, PartialEq)]
-		pub struct TextRun<'text> {
+		pub struct $name<'text> {
 			$($(#[$meta])* pub $field: $value,)+
 		}
 
 		#[cfg(test)]
-		impl TextRun<'_> {
+		impl $name<'_> {
 			pub(crate) const FIELDS: &'static [(&'static str, &'static str)] =
 				&[$((stringify!($field), stringify!($value)),)+];
 		}
 
-		impl<'text> Value<'text> for TextRun<'text> {
+		impl<'text> Value<'text> for $name<'text> {
 			fn write(&self, out: &mut Vec<u8>) {
 				$(self.$field.write(out);)+
 			}
@@ -37,18 +38,40 @@ macro_rules! run_fields {
 	};
 }
 
-run_fields! {
-	/// Where the run starts in the text, in UTF-16 code units.
-	start: u32,
-	/// Where the run ends in the text, in UTF-16 code units.
-	end: u32,
-	text_color: Option<Rgba>,
-	text_background: Option<Rgba>,
-	font_weight: Option<f32>,
-	font_italic: Option<bool>,
-	font_family: Option<&'text str>,
-	underline: Option<bool>,
-	strikethrough: Option<bool>,
+wire_struct! {
+	/// A part of a text that is drawn in another style than the text's own, or as an image in its
+	/// place.
+	///
+	/// A field that is `None` leaves the run what the text's prop of that name gives it.
+	TextRun {
+		/// Where the run starts in the text, in UTF-16 code units.
+		start: u32,
+		/// Where the run ends in the text, in UTF-16 code units.
+		end: u32,
+		text_color: Option<Rgba>,
+		text_background: Option<Rgba>,
+		font_weight: Option<f32>,
+		font_italic: Option<bool>,
+		font_family: Option<&'text str>,
+		underline: Option<bool>,
+		strikethrough: Option<bool>,
+		/// What is drawn in the place of the run's text, which a run with an image does not
+		/// style.
+		image: Option<InlineImage<'text>>,
+	}
+}
+
+wire_struct! {
+	/// An image that is drawn in the place of a part of a text.
+	InlineImage {
+		/// The URI that a host loads the image from, as an image node's `ImageSource`. An empty one
+		/// is no image.
+		source: &'text str,
+		/// In dp.
+		width: f32,
+		/// In dp.
+		height: f32,
+	}
 }
 
 impl TextRun<'_> {
@@ -65,6 +88,7 @@ impl TextRun<'_> {
 			font_family: None,
 			underline: None,
 			strikethrough: None,
+			image: None,
 		}
 	}
 }

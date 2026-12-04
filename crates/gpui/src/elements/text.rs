@@ -5,7 +5,10 @@ use std::ops::Range;
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
+use crate::native::InlineImage;
 use crate::{AnyElement, Element, HighlightStyle, IntoElement, SharedString, TextRun, TextStyle};
+
+type InlineImages = Vec<(Range<usize>, InlineImage)>;
 
 impl Sealed for &'static str {}
 
@@ -57,6 +60,7 @@ pub struct StyledText {
 	text: SharedString,
 	runs: Option<Vec<TextRun>>,
 	delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
+	inline_images: InlineImages,
 }
 
 impl StyledText {
@@ -66,6 +70,7 @@ impl StyledText {
 			text: text.into(),
 			runs: None,
 			delayed_highlights: None,
+			inline_images: Vec::new(),
 		}
 	}
 
@@ -119,6 +124,29 @@ impl StyledText {
 		self
 	}
 
+	/// This text with `images` in the place of their ranges, as
+	/// [`StyledTextExt::with_inline_images`](crate::native::StyledTextExt::with_inline_images)
+	/// says.
+	///
+	/// # Panics
+	///
+	/// Panics if a range is empty, starts before the one before it ends, ends past the text, or
+	/// starts or ends between the bytes of a character.
+	pub(crate) fn with_images(mut self, images: InlineImages) -> Self {
+		let mut ix = 0;
+		for (range, _) in &images {
+			assert!(
+				!range.is_empty()
+					&& self.text.get(ix..range.start).is_some()
+					&& self.text.get(range.clone()).is_some(),
+				"invalid inline image {range:?}"
+			);
+			ix = range.end;
+		}
+		self.inline_images = images;
+		self
+	}
+
 	fn compute_runs(
 		text: &str, default_style: &TextStyle,
 		highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
@@ -162,14 +190,16 @@ impl StyledText {
 		self
 	}
 
-	/// The text, and the runs it has in a place that gives it the style `inherited`: the ones
-	/// it was given, or the ones its highlights make of that style.
-	pub(crate) fn into_runs(self, inherited: &TextStyle) -> (SharedString, Option<Vec<TextRun>>) {
+	/// The text, the runs it has in a place that gives it the style `inherited`, which are the
+	/// ones it was given or the ones its highlights make of that style, and its inline images.
+	pub(crate) fn into_runs(
+		self, inherited: &TextStyle,
+	) -> (SharedString, Option<Vec<TextRun>>, InlineImages) {
 		let runs = self.runs.or_else(|| {
 			let highlights = self.delayed_highlights?;
 			Some(Self::compute_runs(&self.text, inherited, highlights))
 		});
-		(self.text, runs)
+		(self.text, runs, self.inline_images)
 	}
 }
 

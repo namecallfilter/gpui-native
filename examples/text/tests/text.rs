@@ -1,7 +1,8 @@
-//! The example builds against the crate the way an app does, and its styles reach the host.
+//! The example builds against the crate the way an app does, and its styles and images reach the
+//! host.
 
 use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange, Rgba, TextAlign, TextRun};
+use gpui_native_wire::{Batch, InlineImage, Op, Prop, PropChange, Rgba, TextAlign, TextRun};
 
 // The root is node 0, and each text is in an element of its own, which is the node before the
 // text's: the button's, and then those of the other texts in the order they are on the screen.
@@ -14,13 +15,16 @@ fn batch(app: &mut TestApp) -> Vec<u8> {
 	batches.remove(0)
 }
 
-#[test]
-fn each_text_is_sent_the_style_it_is_given() {
+/// The batch that opens the app.
+fn opened() -> Vec<u8> {
 	let mut app = TestApp::new();
 	app.update(text::open).expect("the app has no window yet");
+	batch(&mut app)
+}
 
-	let bytes = batch(&mut app);
-	let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+/// The props that each text in `bytes` is given besides its words, in the order of the texts.
+fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let mut texts = Vec::new();
 	for op in batch.ops() {
 		let Op::SetProps { mut props, .. } = op else {
@@ -34,7 +38,24 @@ fn each_text_is_sent_the_style_it_is_given() {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 33, "the screen has thirty-three texts");
+	assert_eq!(texts.len(), 41, "the screen has forty-one texts");
+	texts
+}
+
+/// The runs that `text` is sent, which are none if it is sent no `TextRuns`.
+fn runs<'text>(text: &[Prop<'text>]) -> Vec<TextRun<'text>> {
+	text.iter()
+		.find_map(|prop| match prop {
+			Prop::TextRuns(sent) => Some(sent.iter().collect()),
+			_ => None,
+		})
+		.unwrap_or_default()
+}
+
+#[test]
+fn each_text_is_sent_the_style_it_is_given() {
+	let bytes = opened();
+	let texts = texts(&bytes);
 	assert_eq!(texts[1], []);
 	assert_eq!(texts[2], [Prop::FontWeight(700.)]);
 	assert_eq!(texts[3], [Prop::FontItalic(true)]);
@@ -99,16 +120,48 @@ fn each_text_is_sent_the_style_it_is_given() {
 		&[],
 		&[],
 	];
-	for (text, expected) in texts[20..].iter().zip(expected) {
-		let sent = text.iter().find_map(|prop| match prop {
-			Prop::TextRuns(sent) => Some(sent.iter().collect::<Vec<_>>()),
-			_ => None,
-		});
-		assert_eq!(sent.unwrap_or_default(), expected);
+	for (text, expected) in texts[20..33].iter().zip(expected) {
+		assert_eq!(runs(text), expected);
 	}
 	assert_eq!(texts[23][0], Prop::FontFamily("monospace"));
 	assert_eq!(texts[25], [Prop::TextBackground(yellow)]);
 	assert_eq!(texts[29][0], Prop::Underline(true));
+}
+
+#[test]
+fn each_image_is_sent_in_the_place_of_its_part_of_the_text() {
+	let bytes = opened();
+	let texts = texts(&bytes);
+
+	let image = |start, end, source, side| TextRun {
+		image: Some(InlineImage {
+			source,
+			width: side,
+			height: side,
+		}),
+		..TextRun::new(start, end)
+	};
+	let red = "file:///android_asset/red.png";
+	let blue = "file:///android_asset/blue.png";
+	let expected: [&[TextRun<'_>]; 8] = [
+		&[image(3, 8, red, 16.)],
+		&[image(3, 8, "", 16.)],
+		&[image(5, 11, blue, 40.)],
+		&[image(96, 102, blue, 40.)],
+		&[image(0, 5, red, 16.), image(102, 107, red, 16.)],
+		&[image(0, 7, "file:///android_asset/green.png", 16.)],
+		&[
+			TextRun {
+				text_color: Some(Rgba(0xff00_00ff)),
+				..TextRun::new(1, 2)
+			},
+			image(2, 8, blue, 16.),
+		],
+		&[image(5, 10, red, 16.)],
+	];
+	for (text, expected) in texts[33..].iter().zip(expected) {
+		assert_eq!(runs(text), expected);
+	}
 }
 
 #[test]
@@ -130,8 +183,13 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(62), props: [Set(Text(\"Sphinx of black quartz\"))] }",
 		"SetProps { node: NodeId(64), props: [Set(TextRuns([TextRun { start: 0, end: 22, text_color: \
 		 None, text_background: None, font_weight: Some(700.0), font_italic: None, font_family: \
-		 None, underline: None, strikethrough: None }]))] }",
+		 None, underline: None, strikethrough: None, image: None }]))] }",
 		"SetProps { node: NodeId(66), props: [Set(TextBackground(Rgba(0xffff00ff)))] }",
+		"SetProps { node: NodeId(82), props: [Set(Text(\"Swapped :green:\")), Set(TextRuns([TextRun \
+		 { start: 8, end: 15, text_color: None, text_background: None, font_weight: None, \
+		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
+		 Some(InlineImage { source: \"file:///android_asset/green.png\", width: 16.0, height: 16.0 \
+		 }) }]))] }",
 	]);
 	assert_eq!(restyle(), [
 		"SetProps { node: NodeId(36), props: [Reset(FontWeight)] }",
@@ -140,5 +198,10 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(62), props: [Set(Text(\"SPHINX OF BLACK QUARTZ\"))] }",
 		"SetProps { node: NodeId(64), props: [Reset(TextRuns)] }",
 		"SetProps { node: NodeId(66), props: [Reset(TextBackground)] }",
+		"SetProps { node: NodeId(82), props: [Set(Text(\"Swap :red:\")), Set(TextRuns([TextRun { \
+		 start: 5, end: 10, text_color: None, text_background: None, font_weight: None, \
+		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
+		 Some(InlineImage { source: \"file:///android_asset/red.png\", width: 16.0, height: 16.0 }) \
+		 }]))] }",
 	]);
 }
