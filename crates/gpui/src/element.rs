@@ -10,7 +10,9 @@ use std::iter;
 use gpui_native_wire::NodeKind;
 
 use crate::util::FluentBuilder;
-use crate::{App, Context, ElementId, Interactivity, SharedString, StyleRefinement, Window};
+use crate::{
+	AnyView, App, Context, ElementId, Interactivity, SharedString, StyleRefinement, Window,
+};
 
 pub(crate) mod seal {
 	/// Restricts implementations of [`Element`](super::Element) to this crate.
@@ -99,6 +101,8 @@ pub(crate) enum ElementKind {
 	/// Stands for the element its function returns, which takes the component's place in the
 	/// tree.
 	Component(RenderComponent),
+	/// Stands for the element the view renders, which takes the view's place in the tree.
+	View(AnyView),
 }
 
 /// An element that is shown by a node of its own.

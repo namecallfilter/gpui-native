@@ -1,4 +1,5 @@
 use std::iter;
+use std::rc::Rc;
 
 use collections::IndexMap;
 use gpui_native_wire::{NodeId, PointerEvents};
@@ -10,7 +11,8 @@ use crate::listeners::Listeners;
 ///
 /// A table is the listeners of one render. The host reports an event on the views it had when
 /// the event happened, so the table of the tree those views show is kept until the host shows the
-/// next one.
+/// next one. A target of a view that a render kept is in the table of that render and in the one
+/// before it, which share it.
 ///
 /// The targets are kept in the order they were inserted, which is the order their views are
 /// painted: an element before those in it and those after it.
@@ -19,7 +21,7 @@ pub(crate) struct EventTargets(IndexMap<NodeId, Entry>);
 
 #[derive(Debug)]
 struct Entry {
-	target: EventTarget,
+	target: Rc<EventTarget>,
 	/// The nearest node around this one that is a target too.
 	parent: Option<NodeId>,
 }
@@ -35,13 +37,21 @@ pub(crate) struct EventTarget {
 impl EventTargets {
 	/// Makes `node` a target inside `parent`, the nearest target around it.
 	pub(crate) fn insert(&mut self, node: NodeId, target: EventTarget, parent: Option<NodeId>) {
+		let target = Rc::new(target);
 		self.0.insert(node, Entry { target, parent });
 	}
 
-	/// Takes `node` out of the table and returns what it was there, if it is a target. The
-	/// targets left are no longer in the order they were inserted.
-	pub(crate) fn remove(&mut self, node: NodeId) -> Option<EventTarget> {
-		self.0.swap_remove(&node).map(|entry| entry.target)
+	/// Makes `node` the target that `source` is in `table`, now inside `parent`, the nearest
+	/// target around it. Returns whether `source` is a target there: if not, nothing is inserted.
+	pub(crate) fn insert_shared(
+		&mut self, node: NodeId, table: &Self, source: NodeId, parent: Option<NodeId>,
+	) -> bool {
+		let Some(entry) = table.0.get(&source) else {
+			return false;
+		};
+		let target = Rc::clone(&entry.target);
+		self.0.insert(node, Entry { target, parent });
+		true
 	}
 
 	/// The listeners a click on `node` reaches, in the order it reaches them: the node's own,

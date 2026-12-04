@@ -181,6 +181,12 @@ pub struct App {
 	/// It is here and not in the window so that a `notify` reaches it while the window is with an
 	/// event listener.
 	pub(crate) render_state: RenderState,
+	/// The entities that the render of a view has read or updated, and that are not released. A
+	/// `notify` of any other entity leaves the window as it is.
+	tracked_entities: FxHashSet<EntityId>,
+	/// Those of `tracked_entities` that notified since the window was last rendered. The next
+	/// render is of the views that read or updated one of them when they were last rendered.
+	pub(crate) notified: FxHashSet<EntityId>,
 	/// Whether the event being dispatched goes on to the listeners of the next element out.
 	propagate_event: bool,
 	pending_effects: VecDeque<Effect>,
@@ -217,7 +223,8 @@ enum Effect {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RenderState {
 	UpToDate,
-	/// The window is rendered again at the end of a turn, once the host is ready for a batch.
+	/// The views that are out of date are rendered again at the end of a turn, once the host is
+	/// ready for a batch.
 	Invalidated,
 	Rendering,
 }
@@ -243,6 +250,8 @@ impl App {
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
 			render_state: RenderState::UpToDate,
+			tracked_entities: FxHashSet::default(),
+			notified: FxHashSet::default(),
 			propagate_event: true,
 			pending_effects: VecDeque::new(),
 			pending_notifications: FxHashSet::default(),
@@ -400,13 +409,24 @@ impl App {
 
 	/// Tell GPUI that an entity has changed and observers of it should be notified.
 	///
-	/// The window is rendered again at the end of the turn. A call made while the window is
-	/// rendering is dropped: no observer is told and no other render follows.
+	/// At the end of the turn the window renders again the views that read or updated the entity
+	/// when they were last rendered, a view's own entity being one it updates. The other views
+	/// keep what they show.
+	///
+	/// A call made while the window is rendering tells no observer and is followed by no other
+	/// render. It reaches only the views that this render has yet to come to, so a view that
+	/// updates a view inside it while rendering shows that view as the update left it.
 	pub fn notify(&mut self, entity_id: EntityId) {
+		let reaches_a_view = self.tracked_entities.contains(&entity_id);
+		if reaches_a_view {
+			self.notified.insert(entity_id);
+		}
 		if self.render_state == RenderState::Rendering {
 			return;
 		}
-		self.render_state = RenderState::Invalidated;
+		if reaches_a_view {
+			self.render_state = RenderState::Invalidated;
+		}
 		if self.pending_notifications.insert(entity_id) {
 			self.pending_effects
 				.push_back(Effect::Notify { emitter: entity_id });
@@ -711,9 +731,9 @@ impl App {
 		.expect("a host has views to touch only once the app has opened its window");
 	}
 
-	/// Renders the window if anything invalidated it, and returns the batch that takes a host
-	/// from `base` to what was rendered. Returns `None` if the host already shows it, or the app
-	/// has not opened its window.
+	/// Renders the views that are out of date if anything invalidated the window, and returns the
+	/// batch that takes a host from `base` to what was rendered. Returns `None` if the host
+	/// already shows it, or the app has not opened its window.
 	pub(crate) fn render(&mut self, header: Header, base: Base) -> Option<Rendered> {
 		self.with_presentation(|presentation, cx| presentation.batch(cx, header, base))
 			.flatten()
@@ -776,6 +796,7 @@ impl App {
 				break;
 			}
 			for (entity_id, mut entity) in dropped {
+				self.tracked_entities.remove(&entity_id);
 				drop(self.observers.remove(entity_id));
 				drop(self.event_listeners.remove(entity_id));
 				for release_callback in self.release_listeners.remove(entity_id) {
@@ -803,6 +824,25 @@ impl App {
 				None
 			}
 		}
+	}
+
+	/// Starts a record of the entities that are read or updated from here on, for the view that
+	/// is about to be rendered. An entity goes to the record that was started last and is not
+	/// yet taken.
+	pub(crate) fn record_accessed_entities(&mut self) {
+		self.entities.record_accessed();
+	}
+
+	/// Ends the record that was started last and returns it. From here on a `notify` of an
+	/// entity in it invalidates the window.
+	///
+	/// # Panics
+	///
+	/// Panics if no record is being kept.
+	pub(crate) fn take_accessed_entities(&mut self) -> FxHashSet<EntityId> {
+		let accessed = self.entities.take_accessed();
+		self.tracked_entities.extend(&accessed);
+		accessed
 	}
 
 	/// Runs `update` on the entity with `&mut App` available beside it.

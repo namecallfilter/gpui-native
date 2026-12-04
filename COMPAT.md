@@ -21,7 +21,9 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Input types:** `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `MouseButton`, `NavigationDirection`
   and `Modifiers`.
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
-  macros.
+  macros. `Entity<V>` and `AnyView` are elements, so a view can be a child anywhere in what another view
+  renders. `AnyView` has `From<Entity<V>>`, `entity_id`, `entity_type`, `downcast`, `Clone` and `Eq`. When a
+  view is rendered again is under [Different](#different).
 - **Entities:** `Entity`, `WeakEntity`, `AnyEntity`, `AnyWeakEntity`, `EntityId`, `AppContext::new`,
   `update_entity` and `read_entity`, and `Context::entity_id`, `entity`, `weak_entity`, `notify` and
   `listener`. `WeakEntity::update` and `read_with` return an error once the entity is released, and
@@ -75,9 +77,21 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   and `WindowOptions` has no fields.
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
   compares each render with the views the host has. A child with an id is matched with the sibling that had
-  it, and the children without one are matched in order with each other. Siblings that share an id keep
-  their views only while they stay in place. `ElementId` has only the `Integer`, `Name` and `NamedInteger`
-  variants and the conversions that build them.
+  it, a child that is a view with the sibling that showed that view, and the children that are neither are
+  matched in order with each other. Siblings that share an id, or show the same view, keep their Android
+  views only while they stay in place. `ElementId` has only the `Integer`, `Name` and `NamedInteger`
+  variants and the conversions that build them: it has no `View` variant, and a view needs no id.
+- **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies,
+  when another entity that its last render read or updated notifies, or when the text style it inherits
+  changes. What its components read counts as its render, and what a view inside it reads does not. Until
+  then it keeps what it shows: `render` is not called, and its Android views, their properties and its
+  listeners stay as they are, also while the views around it and inside it are rendered again. This goes
+  for the root view too. A view that is shown in several places is rendered for each, and a view that is
+  moved anywhere but among its siblings is rendered in its new place. The element a view renders takes the
+  view's place, with no Android view for the view itself, and a view that renders an element of another
+  kind or with another id than before gets a new Android view. GPUI renders every view on each frame unless
+  the app gives it to `AnyView::cached`, which this crate does not have, and a view that GPUI caches is not
+  rendered again for an entity that it only read.
 - **Clicks:** Android decides what a click is and which view it is on: a tap on the innermost element under
   the finger that has a click listener, or an activation of the element that a keyboard has focused or an
   accessibility service names. The engine then runs the listeners from that element out, until one stops the
@@ -117,9 +131,14 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 - **When rendering happens:** only while a host is attached and has applied the last batch it was sent.
   Changes made in between are rendered once, as the window is when the host is ready. A host that attaches
   later is sent the whole window.
-- **Notifying** any entity re-renders the window's root view. GPUI re-renders the views that observe the
-  entity. A `notify` made while the window is rendering is dropped whichever entity it names, where GPUI
-  drops it only for an entity that a view read while rendering.
+- **Notifying** an entity renders again the views that read or updated it when they were last rendered, as
+  said under Views, and no other. A `notify` of an entity that no such view is shown for renders nothing and
+  sends the host nothing. Its observers are told as in GPUI. Reading a global is not recorded, as in GPUI. A
+  `notify` made while the window is rendering tells no observer and is followed by no other render,
+  whichever entity it names, where GPUI drops it only for an entity that a view read while rendering. Here
+  it reaches the views that this render has yet to come to, and no other: a view that updates a view inside
+  it and notifies it while rendering shows that view as the update left it, and a view that the render has
+  passed keeps what it shows.
 - **When effects run:** observers, subscribers and deferred calls run when the code that started the turn
   has returned, which is `Application::run`'s callback or the listeners of one event from the host, and
   before the window is rendered. GPUI runs them at the end of the outermost update, so in `run`'s callback
@@ -143,8 +162,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Input: every method of `InteractiveElement` but `id` and the four mouse listeners, and of
   `StatefulInteractiveElement` but `on_click` and `active`, the methods of `Interactivity`, hover, drag and
   drop, the scroll wheel, the other input events, keystrokes, actions, key bindings and focus.
-- Views as elements: `Entity<V>` is not `IntoElement`, and `AnyView` is not public. Only the root view
-  renders.
+- Views: `AnyView::cached`, because every view is kept as GPUI keeps a cached one, `AnyView::downgrade` with
+  `AnyWeakView`, and `EmptyView`.
 - Observation: `observe_new`, `on_drop`, `processor`, the quit and restart callbacks, and the variants that
   are given the window (`observe_in`, `subscribe_in`, `observe_global_in`, `defer_in` and the like).
 - Globals: `AppContext::read_global` and `App::clear_globals`.

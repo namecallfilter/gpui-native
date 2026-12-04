@@ -3,12 +3,11 @@ use std::marker::PhantomData;
 
 use gpui_native_wire::{BatchWriter, Header};
 
-use crate::App;
 use crate::app::RenderState;
 use crate::event_targets::EventTargets;
 use crate::native::Base;
 use crate::tree::Tree;
-use crate::view::AnyView;
+use crate::{AnyView, App};
 
 /// The variables that can be configured when creating a new window.
 ///
@@ -65,8 +64,9 @@ impl Presentation {
 		(&mut self.window, self.tree.event_targets())
 	}
 
-	/// Renders the root view if the window was invalidated, and returns the batch that takes a
-	/// host from `base` to what was rendered. Returns `None` if the host already shows it.
+	/// Renders the views that are out of date if the window was invalidated, and returns the batch
+	/// that takes a host from `base` to what was rendered. Returns `None` if the host already
+	/// shows it.
 	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
 		let Self { window, tree } = self;
 		if base == Base::LastBatch && cx.render_state == RenderState::UpToDate {
@@ -76,13 +76,13 @@ impl Presentation {
 		let mut shown = EventTargets::default();
 		if cx.render_state == RenderState::Invalidated {
 			cx.render_state = RenderState::Rendering;
-			let render = window
+			// The handle is the element's own, as a view's is that a render puts in its tree.
+			let root = window
 				.root
-				.as_ref()
-				.expect("`open_window` sets the root view before the window can be drawn")
-				.renderer();
-			let element = render(window, cx);
-			shown = tree.update(element, window, cx, &mut writer);
+				.clone()
+				.expect("`open_window` sets the root view before the window can be drawn");
+			shown = tree.update(root, window, cx, &mut writer);
+			cx.notified.clear();
 			cx.render_state = RenderState::UpToDate;
 		}
 		if base == Base::Nothing {

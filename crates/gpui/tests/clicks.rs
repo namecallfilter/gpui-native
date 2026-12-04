@@ -1,12 +1,14 @@
 //! A click runs the listeners of the views the host had when it was made, from the clicked
 //! element out.
 
+mod batches;
+
 use std::mem;
 
+use batches::batches;
 use gpui::native::{AttachmentId, BatchSeq, ClickSource, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div, rgb};
-use gpui_native_wire::Batch;
 
 /// Renders whatever `build` returns and keeps what its listeners log.
 struct Clicks {
@@ -56,15 +58,6 @@ fn show(app: &mut TestApp, clicks: &Entity<Clicks>, build: fn(&mut Context<Click
 /// What the listeners logged since the last call.
 fn logged(app: &mut TestApp, clicks: &Entity<Clicks>) -> Vec<&'static str> {
 	app.update(|cx| clicks.update(cx, |clicks, _| mem::take(&mut clicks.log)))
-}
-
-/// The ops of each batch submitted since the last call.
-fn batches(app: &mut TestApp) -> Vec<Vec<String>> {
-	let ops = |bytes: &Vec<u8>| {
-		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
-		batch.ops().map(|op| format!("{op:?}")).collect()
-	};
-	app.take_batches().iter().map(ops).collect()
 }
 
 fn applied(seq: u32) -> HostEvent {

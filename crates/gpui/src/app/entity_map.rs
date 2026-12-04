@@ -1,6 +1,7 @@
 // Adapted from gpui 0.2.2, `src/app/entity_map.rs`.
 
 use std::any::{Any, TypeId, type_name};
+use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::fmt::{self, Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
@@ -10,6 +11,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize};
 use std::sync::{Arc, Weak};
 use std::{mem, ptr};
 
+use collections::FxHashSet;
 use derive_more::{Deref, DerefMut};
 use parking_lot::{RwLock, RwLockUpgradableReadGuard};
 use slotmap::{KeyData, SecondaryMap, SlotMap, new_key_type};
@@ -43,6 +45,10 @@ impl Display for EntityId {
 
 pub(crate) struct EntityMap {
 	entities: SecondaryMap<EntityId, Box<dyn Any>>,
+	/// One record for each view that is being rendered, the innermost last: the entities read or
+	/// updated since its render began, apart from those in the record of a view inside it.
+	// In a `RefCell` because `read` is given the app by shared reference.
+	accessed_entities: RefCell<Vec<FxHashSet<EntityId>>>,
 	ref_counts: Arc<RwLock<EntityRefCounts>>,
 }
 
@@ -57,6 +63,7 @@ impl EntityMap {
 	pub(crate) fn new() -> Self {
 		Self {
 			entities: SecondaryMap::new(),
+			accessed_entities: RefCell::new(Vec::new()),
 			ref_counts: Arc::new(RwLock::new(EntityRefCounts {
 				counts: SlotMap::with_key(),
 				dropped_entity_ids: Vec::new(),
@@ -83,6 +90,9 @@ impl EntityMap {
 	/// Panics if the entity is already leased, or was reserved and has no value yet.
 	#[track_caller]
 	pub(crate) fn lease<T: 'static>(&mut self, entity_id: EntityId) -> Box<T> {
+		if let Some(accessed) = self.accessed_entities.get_mut().last_mut() {
+			accessed.insert(entity_id);
+		}
 		self.entities
 			.remove(entity_id)
 			.unwrap_or_else(|| double_lease_panic::<T>("update"))
@@ -97,10 +107,31 @@ impl EntityMap {
 	#[track_caller]
 	pub(crate) fn read<T: 'static>(&self, entity: &Entity<T>) -> &T {
 		self.assert_valid_context(entity);
+		if let Some(accessed) = self.accessed_entities.borrow_mut().last_mut() {
+			accessed.insert(entity.entity_id);
+		}
 		self.entities
 			.get(entity.entity_id)
 			.and_then(|entity| entity.downcast_ref())
 			.unwrap_or_else(|| double_lease_panic::<T>("read"))
+	}
+
+	/// Starts a record of the entities that are read or updated from here on. An entity goes to
+	/// the record that was started last and is not yet taken.
+	pub(crate) fn record_accessed(&mut self) {
+		self.accessed_entities.get_mut().push(FxHashSet::default());
+	}
+
+	/// Ends the record that was started last and returns it.
+	///
+	/// # Panics
+	///
+	/// Panics if no record is being kept.
+	pub(crate) fn take_accessed(&mut self) -> FxHashSet<EntityId> {
+		self.accessed_entities
+			.get_mut()
+			.pop()
+			.expect("a record is taken once, by the code that started it")
 	}
 
 	pub(crate) fn weak<T: 'static>(&self, entity_id: EntityId) -> WeakEntity<T> {

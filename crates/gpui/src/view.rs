@@ -1,19 +1,57 @@
-use crate::{AnyElement, AnyEntity, App, Entity, EntityId, IntoElement, Render, Window};
+// `AnyView`'s name, conversions and public methods are adapted from gpui 0.2.2, `src/view.rs`. How a
+// view is rendered and kept is written for this engine.
 
-/// A dynamically-typed handle to a view, which can be rendered without knowing its type.
-#[derive(Debug)]
-pub(crate) struct AnyView {
+use std::any::TypeId;
+
+use crate::element::ElementKind;
+use crate::element::seal::Sealed;
+use crate::{AnyElement, AnyEntity, App, Element, Entity, EntityId, IntoElement, Render, Window};
+
+/// A dynamically-typed handle to a view, which can be downcast to a [Entity] for a specific type.
+///
+/// As an element it shows what the view renders, which takes the view's place in the tree. A
+/// view that keeps its place is rendered again only when its entity notifies, when an entity
+/// that its last render read or updated notifies, or when the text style it inherits changes.
+/// Until then it keeps what it shows, and the views around it are rendered without it. GPUI
+/// renders a view on every frame unless it is given to `AnyView::cached`, which this type does
+/// not have.
+#[derive(Clone, Debug)]
+pub struct AnyView {
 	entity: AnyEntity,
 	render: fn(EntityId, &mut Window, &mut App) -> AnyElement,
 }
 
 impl AnyView {
-	/// Returns the function that renders this view.
+	/// Convert this to a [Entity] of a specific type.
 	///
-	/// It does not borrow the view, so it can be passed the window that owns the view.
-	pub(crate) fn renderer(&self) -> impl FnOnce(&mut Window, &mut App) -> AnyElement + use<> {
-		let (render, entity_id) = (self.render, self.entity.entity_id());
-		move |window, cx| render(entity_id, window, cx)
+	/// # Errors
+	///
+	/// If this handle does not contain a view of the specified type, returns itself in an `Err`
+	/// variant.
+	pub fn downcast<T: 'static>(self) -> Result<Entity<T>, Self> {
+		let Self { entity, render } = self;
+		entity.downcast().map_err(|entity| Self { entity, render })
+	}
+
+	/// Gets the [`TypeId`] of the underlying view.
+	#[must_use]
+	pub fn entity_type(&self) -> TypeId {
+		self.entity.entity_type()
+	}
+
+	/// Gets the entity id of this handle.
+	#[must_use]
+	pub fn entity_id(&self) -> EntityId {
+		self.entity.entity_id()
+	}
+
+	/// Calls the view's [`Render::render`].
+	///
+	/// # Panics
+	///
+	/// Panics if the view is already being updated.
+	pub(crate) fn render(&self, window: &mut Window, cx: &mut App) -> AnyElement {
+		(self.render)(self.entity_id(), window, cx)
 	}
 }
 
@@ -23,6 +61,46 @@ impl<V: Render> From<Entity<V>> for AnyView {
 			entity: entity.into_any(),
 			render: render_view::<V>,
 		}
+	}
+}
+
+impl PartialEq for AnyView {
+	fn eq(&self, other: &Self) -> bool {
+		self.entity == other.entity
+	}
+}
+
+impl Eq for AnyView {}
+
+impl Sealed for AnyView {}
+
+impl Element for AnyView {
+	fn into_any(self) -> AnyElement {
+		AnyElement(ElementKind::View(self))
+	}
+}
+
+impl IntoElement for AnyView {
+	type Element = Self;
+
+	fn into_element(self) -> Self::Element {
+		self
+	}
+}
+
+impl<V: Render> Sealed for Entity<V> {}
+
+impl<V: Render> Element for Entity<V> {
+	fn into_any(self) -> AnyElement {
+		AnyView::from(self).into_any()
+	}
+}
+
+impl<V: Render> IntoElement for Entity<V> {
+	type Element = Self;
+
+	fn into_element(self) -> Self::Element {
+		self
 	}
 }
 
