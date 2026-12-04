@@ -3,7 +3,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use async_task::Runnable;
 use gpui_native_layout::LayoutTree;
-use gpui_native_wire::{AttachmentId, Batch, BatchSeq, Header, NodeId};
+use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeId};
 
 use crate::executor::send_task;
 use crate::native::{Engine, Host, HostEvent};
@@ -93,8 +93,8 @@ impl TestApp {
 		self.run_until_parked();
 	}
 
-	/// Clicks the view of `node` as the host has it, which is as the last batch reported applied
-	/// left it.
+	/// Clicks the view of `node` by touch, as the host has it, which is as the last batch
+	/// reported applied left it.
 	///
 	/// # Panics
 	///
@@ -108,6 +108,7 @@ impl TestApp {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
+			source: ClickSource::Touch,
 		});
 	}
 

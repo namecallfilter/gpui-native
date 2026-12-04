@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 3
+	const val VERSION = 4
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -57,6 +57,12 @@ internal object Wire {
 		const val COLUMN = 1
 		const val ROW_REVERSE = 2
 		const val COLUMN_REVERSE = 3
+	}
+
+	object ClickSource {
+		const val TOUCH = 0
+		const val KEYBOARD = 1
+		const val ACCESSIBILITY = 2
 	}
 
 	/**

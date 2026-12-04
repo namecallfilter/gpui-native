@@ -19,7 +19,7 @@ use collections::{FxHashMap, FxHashSet};
 pub use context::Context;
 use entity_map::EntityMap;
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
-use gpui_native_wire::{Header, NodeId};
+use gpui_native_wire::{ClickSource, Header, NodeId};
 
 use crate::click_targets::ClickTargets;
 use crate::native::Base;
@@ -509,9 +509,9 @@ impl App {
 		self.propagate_event = true;
 	}
 
-	/// Runs the listeners a click on `node` reaches: the node's own, then those of each element
-	/// around it that has any, from the nearest out, until one of them stops the click's
-	/// propagation.
+	/// Runs the listeners a click on `node` by `source` reaches: the node's own, then those of
+	/// each element around it that has any, from the nearest out, until one of them stops the
+	/// click's propagation.
 	///
 	/// `shown` is the click targets of what the host shows, or `None` if it shows the window as it
 	/// was last rendered.
@@ -520,8 +520,10 @@ impl App {
 	///
 	/// Panics if `node` is not clickable there, which is a bug in the host: it reports
 	/// clicks only on the nodes it was told are clickable.
-	pub(crate) fn click(&mut self, node: NodeId, shown: Option<&ClickTargets>) {
-		let event = ClickEvent::default();
+	pub(crate) fn click(
+		&mut self, node: NodeId, source: ClickSource, shown: Option<&ClickTargets>,
+	) {
+		let event = ClickEvent { source };
 		self.propagate_event = true;
 		self.with_presentation(|presentation, cx| {
 			let (window, rendered) = presentation.window_and_click_targets();

@@ -5,8 +5,9 @@ use crate::prop::Props;
 use crate::reader::Reader;
 use crate::value::wire_enum;
 
-/// Version of the batch format. A host and a library built with different versions cannot talk.
-pub const WIRE_VERSION: u32 = 3;
+/// Version of the batch format and of the codes the host sends with its events. A host and a
+/// library built with different versions cannot talk.
+pub const WIRE_VERSION: u32 = 4;
 
 /// Names one node of the tree. The host keeps its nodes in an array indexed by this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

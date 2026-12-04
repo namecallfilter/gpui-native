@@ -1,7 +1,9 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.os.Bundle
 import android.view.Choreographer
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -27,6 +29,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The batch that came due while a touch was settling. */
 	private var held: ByteArray? = null
+
+	/** The [Wire.ClickSource] of a click that a view reports now. */
+	private var clickSource = Wire.ClickSource.TOUCH
+
+	private val accessibilityClicks = object : AccessibilityDelegate() {
+		override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
+			clicking(Wire.ClickSource.ACCESSIBILITY) { super.performAccessibilityAction(host, action, args) }
+	}
 
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
@@ -86,6 +96,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 		}
 		return handled
+	}
+
+	// A view clicks itself while it is given the key or the accessibility action that makes the
+	// click, and posts the click that a touch makes.
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+		clicking(Wire.ClickSource.KEYBOARD) { super.dispatchKeyEvent(event) }
+
+	/** Runs [dispatch], in which [source] makes the clicks. */
+	private inline fun clicking(source: Int, dispatch: () -> Boolean): Boolean {
+		val before = clickSource
+		clickSource = source
+		try {
+			return dispatch()
+		} finally {
+			clickSource = before
+		}
 	}
 
 	private fun apply(batch: ByteArray) {
@@ -252,10 +278,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun clickable(value: Boolean) {
 			if (value) {
 				val node = node
-				view.setOnClickListener { Bridge.nativeClick(applied, node) }
+				view.setOnClickListener { Bridge.nativeClick(applied, node, clickSource) }
+				view.accessibilityDelegate = accessibilityClicks
 			} else if (view.isClickable) {
 				view.setOnClickListener(null)
 				view.isClickable = false
+				view.accessibilityDelegate = null
 			}
 		}
 

@@ -1,4 +1,4 @@
-//! The example's buttons change the count the host is shown.
+//! The example's buttons change the count the host is shown, and it is shown what clicked them.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -31,11 +31,20 @@ fn the_buttons_add_one_to_the_count_and_reset_it() {
 	let mut app = TestApp::new();
 	app.update(counter::open)
 		.expect("the app has no window yet");
-	assert_eq!(texts(&mut app), ["Count: 0", "Add one", "Reset"]);
+	assert_eq!(texts(&mut app), [
+		"Count: 0",
+		"Add one",
+		"Reset",
+		"Last click: none"
+	]);
 
 	app.click(ADD_ONE);
 	app.click(ADD_ONE);
-	assert_eq!(texts(&mut app), ["Count: 1", "Count: 2"]);
+	assert_eq!(texts(&mut app), [
+		"Count: 1",
+		"Last click: touch",
+		"Count: 2"
+	]);
 
 	app.click(RESET);
 	assert_eq!(texts(&mut app), ["Count: 0"]);

@@ -1,9 +1,11 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -61,13 +63,37 @@ class CounterTest {
 		}
 	}
 
+	@Test
+	fun aClickIsShownAsMadeByATouchAKeyboardOrAnAccessibilityService() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, addOne) = startingFromZero(scenario)
+
+			scenario.onActivity { click(it, "Add one") }
+			showing(scenario, 1, "accessibility")
+
+			// The first key gives the focus to the first button, and the second clicks it.
+			val keyboard = InstrumentationRegistry.getInstrumentation()
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+			showing(scenario, 2, "keyboard")
+
+			tap(addOne)
+			showing(scenario, 3, "touch")
+		}
+	}
+
 	/** Resets the count, which the app keeps from one test's activity to the next. */
 	private fun startingFromZero(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		tap(texts(scenario) { it.size == 3 }[2])
+		tap(texts(scenario) { it.size == 4 }[2])
 		return showing(scenario, 0)
 	}
 
-	/** The count, "Add one" and "Reset", once the count on screen is [count]. */
-	private fun showing(scenario: ActivityScenario<GpuiActivity>, count: Int): List<Text> =
-		texts(scenario) { it.map(Text::text) == listOf("Count: $count", "Add one", "Reset") }
+	/**
+	 * The count, "Add one", "Reset" and what made the last click, once the count on screen is
+	 * [count] and the last click was made by [source].
+	 */
+	private fun showing(scenario: ActivityScenario<GpuiActivity>, count: Int, source: String = "touch"): List<Text> =
+		texts(scenario) {
+			it.map(Text::text) == listOf("Count: $count", "Add one", "Reset", "Last click: $source")
+		}
 }
