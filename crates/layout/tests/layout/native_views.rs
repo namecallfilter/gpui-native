@@ -116,7 +116,11 @@ fn a_native_view_at_the_root_is_measured_exactly_along_the_axis_its_style_decide
 		writer.set_root(NodeId(0));
 	});
 	tree.compute(SCREEN, wide);
-	assert_eq!(frames(&tree)[0], [0., 0., 200., 100.]);
+	assert_eq!(
+		frames(&tree)[0],
+		[0., 0., 200., 100.],
+		"the view is as high as it measures at exactly the 200 pixels its style gives it"
+	);
 }
 
 #[test]
@@ -291,5 +295,18 @@ fn a_native_view_does_not_scroll() {
 		writer.set_root(NodeId(0));
 	});
 	tree.compute(SCREEN, wide);
-	assert_eq!(content_sizes(&tree), []);
+	assert_eq!(
+		content_sizes(&tree),
+		[],
+		"a native view has nothing to scroll"
+	);
+
+	let refused = try_apply(&mut tree, |writer| writer.scroll_to(NodeId(0), 0., 10.));
+	assert_eq!(
+		refused,
+		Err(ApplyError::NotAScroll {
+			node: NodeId(0),
+			kind: NodeKind::NativeView
+		})
+	);
 }
