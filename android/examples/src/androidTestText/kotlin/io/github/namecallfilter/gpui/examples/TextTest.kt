@@ -9,6 +9,8 @@ import android.text.TextPaint
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.widget.ScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,6 +21,8 @@ import coil3.request.ImageResult
 import coil3.request.allowHardware
 import io.github.namecallfilter.gpui.GpuiActivity
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -399,6 +403,83 @@ class TextTest {
 	}
 
 	@Test
+	fun anImageThatIsLoadedWhileItsTextIsOnTheScreenIsShownThere() {
+		Gate.close()
+		try {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				texts(scenario, ::laidOut) { true }
+				try {
+					drawnInSight(scenario, IMAGE_IN_LINE)
+					Gate.open()
+					val (x, y) = onActivity(scenario) { activity ->
+						val view = views(activity)[IMAGE_IN_LINE]
+						val density = view.resources.displayMetrics.density
+						(advance(view, "Hi ") / density).roundToInt() + 8 to (view.height / density / 2).roundToInt()
+					}
+					awaitShown(scenario, Color.RED, x, y) { views(it)[IMAGE_IN_LINE] }
+				} finally {
+					scenario.onActivity { activity -> scrollView(views(activity)[IMAGE_IN_LINE]).scrollTo(0, 0) }
+				}
+			}
+		} finally {
+			Gate.open()
+		}
+	}
+
+	@Test
+	fun aTextThatIsGivenAnImageOutOfItsWindowLoadsItOnlyOnceItIsBack() {
+		Gate.close()
+		try {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				val restyle = texts(scenario, ::laidOut) { true }[RESTYLE]
+				val (text, parent) = onActivity(scenario) { activity -> views(activity)[SWAPPED].let { it to it.parent as ViewGroup } }
+				scenario.onActivity { parent.removeView(text) }
+				Gate.started.clear()
+
+				tap(restyle)
+
+				texts(scenario, { text.createAccessibilityNodeInfo().text.toString() == "Swapped :green:" && !it.findViewById<View>(android.R.id.content).isLayoutRequested }) { true }
+				assertEquals("nothing is loaded while the text is out of its window", listOf<Any>(), Gate.started)
+				scenario.onActivity { parent.addView(text) }
+				texts(scenario, { Gate.started.isNotEmpty() && laidOut(it) }) { true }
+				assertEquals("the image is loaded once the text is back in its window", listOf<Any>(GREEN), Gate.started)
+				Gate.open()
+
+				tap(restyle)
+
+				texts(scenario, { views(it)[SWAPPED].createAccessibilityNodeInfo().text.toString() == "Swap :red:" && laidOut(it) }) { true }
+			}
+		} finally {
+			Gate.open()
+		}
+	}
+
+	@Test
+	fun eachImageOfATextIsDrawnAsLargeAsFitsInItsOwnSize() {
+		val (red, blue, widths) = read(::imagesDrawn) { views ->
+			val view = views[TWO_IMAGES]
+			val ink = Ink(view)
+			Triple(ink.box(Color.RED)!!, ink.box(Color.BLUE)!!, advance(view, " and ") to view.width)
+		}
+		val (between, width) = widths
+		assertSquare(16, red)
+		assertSquare(16, blue)
+		assertEquals("the first image is at the start of the text", 0, red.left)
+		assertNear("the second image is in the middle of its 32 dp after the words", dp(16) + between + dp(8), blue.left)
+		assertNear("the text is as wide as its words and the sizes of its images", dp(16) + between + dp(32), width)
+	}
+
+	@Test
+	fun anImageOfNoSizeTakesNoRoomAndDrawsNothing() {
+		val (width, words, image) = read(::imagesDrawn) { views ->
+			val view = views[NO_ROOM]
+			Triple(view.width, advance(view, "No  room"), Ink(view).box(Color.RED))
+		}
+		assertNear("the text is as wide as its words", words, width)
+		assertNull(image)
+	}
+
+	@Test
 	fun aTextThatIsGivenAnotherImageStopsLoadingTheOneItHadAndDrawsTheOther() {
 		Gate.close()
 		try {
@@ -536,6 +617,22 @@ class TextTest {
 	private fun dp(value: Int): Int =
 		(value * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density).roundToInt()
 
+	/** Scrolls the text at [index] into sight, and waits until the window has drawn it there. */
+	private fun drawnInSight(scenario: ActivityScenario<GpuiActivity>, index: Int) {
+		val drawn = CountDownLatch(1)
+		val listener = ViewTreeObserver.OnDrawListener { drawn.countDown() }
+		scenario.onActivity { activity ->
+			activity.window.decorView.viewTreeObserver.addOnDrawListener(listener)
+			val text = views(activity)[index]
+			text.requestRectangleOnScreen(Rect(0, 0, text.width, text.height), true)
+		}
+		assertTrue("the window draws the text", drawn.await(5, TimeUnit.SECONDS))
+		// A listener cannot be removed while it is called, and once this runs the window has drawn.
+		scenario.onActivity { activity -> activity.window.decorView.viewTreeObserver.removeOnDrawListener(listener) }
+	}
+
+	private fun scrollView(view: View): ScrollView = generateSequence(view.parent) { it.parent }.filterIsInstance<ScrollView>().first()
+
 	/** The views of the app's texts, top to bottom, in sight or not. */
 	private fun views(activity: GpuiActivity): List<View> {
 		val texts = ArrayList<View>()
@@ -633,7 +730,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 41
+		const val TEXTS = 43
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -675,7 +772,9 @@ class TextTest {
 		const val CUT = 37
 		const val CENTERED_IMAGE = 38
 		const val RUN_OVER_IMAGE = 39
-		const val SWAPPED = 40
+		const val TWO_IMAGES = 40
+		const val NO_ROOM = 41
+		const val SWAPPED = 42
 
 		/** The color of the image of each text with one that the button does not change. */
 		val IMAGES = mapOf(
@@ -685,9 +784,11 @@ class TextTest {
 			CUT to Color.RED,
 			CENTERED_IMAGE to Color.GREEN,
 			RUN_OVER_IMAGE to Color.BLUE,
+			TWO_IMAGES to Color.BLUE,
 		)
 
 		const val RED = "file:///android_asset/red.png"
+		const val GREEN = "file:///android_asset/green.png"
 
 		/** More pixels than a letter leaves between its ink and the edge of the space it takes. */
 		const val SIDE_BEARING = 8
@@ -703,10 +804,12 @@ class TextTest {
 		}
 	}
 
-	/** Holds each image that is loaded while it is closed, and records the loads that are cancelled meanwhile. */
+	/** Holds each image that is loaded while it is closed, and records the loads that start and those that are cancelled while it holds them. */
 	private object Gate : Interceptor {
 		@Volatile
 		private var opened = CompletableDeferred(Unit)
+
+		val started: MutableList<Any> = CopyOnWriteArrayList()
 
 		val cancelled: MutableList<Any> = CopyOnWriteArrayList()
 
@@ -719,6 +822,7 @@ class TextTest {
 		}
 
 		override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+			started.add(chain.request.data)
 			try {
 				opened.await()
 			} catch (cancellation: CancellationException) {
