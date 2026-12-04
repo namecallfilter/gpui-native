@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.os.Bundle
+import android.os.Trace
 import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -77,7 +78,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
 	internal fun submit(batch: ByteArray) {
 		Choreographer.getInstance().postFrameCallback {
-			if (settlingTouches == 0) apply(batch) else held = batch
+			if (settlingTouches == 0) traced("gpui:apply") { apply(batch) } else held = batch
 		}
 	}
 
@@ -97,7 +98,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				val batch = held
 				if (settlingTouches == 0 && batch != null) {
 					held = null
-					apply(batch)
+					traced("gpui:apply") { apply(batch) }
 				}
 			}
 		}
@@ -176,6 +177,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			return dispatch()
 		} finally {
 			clickSource = before
+		}
+	}
+
+	/** Runs [block] as the section [name] of the system trace. */
+	private inline fun traced(name: String, block: () -> Unit) {
+		Trace.beginSection(name)
+		try {
+			block()
+		} finally {
+			Trace.endSection()
 		}
 	}
 
@@ -263,7 +274,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		var height = 0f
 		val root = root
 		if (root != null) {
-			Bridge.nativeLayout(available(widthMeasureSpec), available(heightMeasureSpec), this, frames)
+			traced("gpui:layout") {
+				Bridge.nativeLayout(available(widthMeasureSpec), available(heightMeasureSpec), this, frames)
+			}
 			width = frames[4 * root + 2]
 			height = frames[4 * root + 3]
 		}
