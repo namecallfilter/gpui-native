@@ -14,7 +14,7 @@ use derive_more::{Deref, DerefMut};
 use parking_lot::{RwLock, RwLockUpgradableReadGuard};
 use slotmap::{KeyData, SecondaryMap, SlotMap, new_key_type};
 
-use crate::{App, AppContext, Context};
+use crate::{App, AppContext, Context, Flatten};
 
 new_key_type! {
 	/// A unique identifier for a entity across the application.
@@ -540,6 +540,62 @@ impl<T: 'static> WeakEntity<T> {
 			any_entity: self.any_entity.upgrade()?,
 			entity_type: self.entity_type,
 		})
+	}
+
+	/// Updates the entity referenced by this handle with the given function if
+	/// the referenced entity still exists. Returns an error if the entity has
+	/// been released.
+	///
+	/// # Errors
+	///
+	/// Fails if the entity has been released, or `cx` is a context that can outlive the app and
+	/// the app is gone.
+	///
+	/// # Panics
+	///
+	/// Panics if the entity is already being updated, and where `cx` is an
+	/// [`AsyncApp`](crate::AsyncApp), as [`AsyncApp::update`](crate::AsyncApp::update) does.
+	pub fn update<C, R>(
+		&self, cx: &mut C, update: impl FnOnce(&mut T, &mut Context<T>) -> R,
+	) -> anyhow::Result<R>
+	where
+		C: AppContext,
+		anyhow::Result<C::Result<R>>: Flatten<R>,
+	{
+		use anyhow::Context as _;
+
+		Flatten::flatten(
+			self.upgrade()
+				.context("entity released")
+				.map(|this| cx.update_entity(&this, update)),
+		)
+	}
+
+	/// Reads the entity referenced by this handle with the given function if
+	/// the referenced entity still exists. Returns an error if the entity has
+	/// been released.
+	///
+	/// # Errors
+	///
+	/// Fails if the entity has been released, or `cx` is a context that can outlive the app and
+	/// the app is gone.
+	///
+	/// # Panics
+	///
+	/// Panics if the entity is being updated, and where `cx` is an
+	/// [`AsyncApp`](crate::AsyncApp), if the app is being updated.
+	pub fn read_with<C, R>(&self, cx: &C, read: impl FnOnce(&T, &App) -> R) -> anyhow::Result<R>
+	where
+		C: AppContext,
+		anyhow::Result<C::Result<R>>: Flatten<R>,
+	{
+		use anyhow::Context as _;
+
+		Flatten::flatten(
+			self.upgrade()
+				.context("entity released")
+				.map(|this| cx.read_entity(&this, read)),
+		)
 	}
 
 	/// Create a new weak entity that can never be upgraded.

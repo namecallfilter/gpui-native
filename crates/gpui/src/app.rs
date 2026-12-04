@@ -1,20 +1,24 @@
 // Adapted from gpui 0.2.2, `src/gpui.rs` and `src/app.rs`: `AppContext`, `BorrowAppContext`,
-// `EventEmitter`, `Effect` and how each one is applied, the callback aliases, `App::observe`,
-// `subscribe`, `observe_release`, `defer`, `notify`, the globals, `release_dropped_entities`,
-// `foreground_executor`, `stop_propagation` and `propagate`, and the signature of
-// `App::open_window`. The window, the dispatch of a click and the number of effects a turn runs
-// are written for this engine.
+// `Flatten`, `EventEmitter`, `Effect` and how each one is applied, the callback aliases,
+// `App::observe`, `subscribe`, `observe_release`, `defer`, `notify`, the globals,
+// `release_dropped_entities`, `foreground_executor`, `background_executor`, `to_async`, `spawn`,
+// `stop_propagation` and `propagate`, and the signature of `App::open_window`. The window, the
+// dispatch of a click and the number of effects a turn runs are written for this engine.
 
+mod async_context;
 mod context;
 mod entity_map;
 
 use std::any::{Any, TypeId, type_name};
 use std::borrow::BorrowMut;
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fmt::{self, Debug, Formatter};
 use std::mem;
+use std::rc::Weak;
 
 use anyhow::bail;
+pub use async_context::AsyncApp;
 use collections::{FxHashMap, FxHashSet};
 pub use context::Context;
 use entity_map::EntityMap;
@@ -27,8 +31,9 @@ use crate::native::Base;
 use crate::subscription::SubscriberSet;
 use crate::window::{Presentation, Rendered};
 use crate::{
-	ClickEvent, ForegroundExecutor, Global, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
-	MouseUpEvent, Pixels, Point, Render, Subscription, Window, WindowHandle, WindowOptions,
+	BackgroundExecutor, ClickEvent, ForegroundExecutor, Global, Modifiers, MouseButton,
+	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Subscription, Task,
+	Window, WindowHandle, WindowOptions,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -68,6 +73,33 @@ pub trait AppContext {
 	) -> Self::Result<R>
 	where
 		T: 'static;
+
+	/// Spawn a future on a background thread.
+	fn background_spawn<R>(&self, future: impl Future<Output = R> + Send + 'static) -> Task<R>
+	where
+		R: Send + 'static;
+}
+
+/// A flatten equivalent for anyhow `Result`s.
+pub trait Flatten<T> {
+	/// Convert this type into a simple `Result<T>`.
+	///
+	/// # Errors
+	///
+	/// Returns the error of the outer result, or else of the inner one.
+	fn flatten(self) -> anyhow::Result<T>;
+}
+
+impl<T> Flatten<T> for anyhow::Result<anyhow::Result<T>> {
+	fn flatten(self) -> anyhow::Result<T> {
+		self?
+	}
+}
+
+impl<T> Flatten<T> for anyhow::Result<T> {
+	fn flatten(self) -> anyhow::Result<T> {
+		self
+	}
 }
 
 /// A trait for tying together the types of a GPUI entity and the events it can
@@ -139,6 +171,10 @@ where
 /// assert_send::<gpui::App>();
 /// ```
 pub struct App {
+	/// The cell the engine keeps this app in, for the futures that reach it through an
+	/// [`AsyncApp`].
+	this: Weak<RefCell<App>>,
+	background_executor: BackgroundExecutor,
 	foreground_executor: ForegroundExecutor,
 	entities: EntityMap,
 	window: WindowSlot,
@@ -196,8 +232,13 @@ enum WindowSlot {
 }
 
 impl App {
-	pub(crate) fn new_app(foreground_executor: ForegroundExecutor) -> Self {
+	/// `this` is the cell that the caller puts the app in.
+	pub(crate) fn new_app(
+		this: Weak<RefCell<App>>, foreground_executor: ForegroundExecutor,
+	) -> Self {
 		Self {
+			this,
+			background_executor: BackgroundExecutor::new(),
 			foreground_executor,
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
@@ -495,6 +536,57 @@ impl App {
 		&self.foreground_executor
 	}
 
+	/// Obtains a reference to the executor, which can be used to spawn futures.
+	#[must_use]
+	pub fn background_executor(&self) -> &BackgroundExecutor {
+		&self.background_executor
+	}
+
+	/// Creates an `AsyncApp`, which can be cloned and has a static lifetime
+	/// so it can be held across `await` points.
+	#[must_use]
+	pub fn to_async(&self) -> AsyncApp {
+		AsyncApp {
+			app: Weak::clone(&self.this),
+			background_executor: self.background_executor.clone(),
+			foreground_executor: self.foreground_executor.clone(),
+		}
+	}
+
+	/// Spawns the future returned by the given function on the app thread. The closure will be
+	/// invoked with [`AsyncApp`], which allows the application state to be accessed across await
+	/// points.
+	///
+	/// Each time the future can make progress, it is polled in a turn of its own. What it changes
+	/// through its `AsyncApp` is rendered when that turn ends, which is when the future next
+	/// waits or returns.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use gpui::{App, AppContext, Entity};
+	///
+	/// fn load(count: Entity<u32>, cx: &App) {
+	/// 	cx.spawn(async move |cx| {
+	/// 		let loaded = cx.background_spawn(async { 7 }).await;
+	/// 		count.update(cx, |count, cx| {
+	/// 			*count = loaded;
+	/// 			cx.notify();
+	/// 		})
+	/// 	})
+	/// 	.detach_and_log_err(cx);
+	/// }
+	/// ```
+	pub fn spawn<AsyncFn, R>(&self, f: AsyncFn) -> Task<R>
+	where
+		AsyncFn: AsyncFnOnce(&mut AsyncApp) -> R + 'static,
+		R: 'static,
+	{
+		let mut cx = self.to_async();
+		self.foreground_executor
+			.spawn(async move { f(&mut cx).await })
+	}
+
 	/// Event handlers propagate events by default. Call this method to stop dispatching to
 	/// event handlers higher in the tree. This is the opposite of [`Self::propagate`].
 	///
@@ -754,6 +846,13 @@ impl AppContext for App {
 		&self, handle: &Entity<T>, read: impl FnOnce(&T, &App) -> R,
 	) -> R {
 		read(self.entities.read(handle), self)
+	}
+
+	fn background_spawn<R>(&self, future: impl Future<Output = R> + Send + 'static) -> Task<R>
+	where
+		R: Send + 'static,
+	{
+		self.background_executor.spawn(future)
 	}
 }
 

@@ -1,5 +1,8 @@
 use std::mem;
+use std::pin::Pin;
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::task::{Context, Poll, Waker};
+use std::time::Duration;
 
 use async_task::Runnable;
 use gpui_native_layout::LayoutTree;
@@ -8,6 +11,9 @@ use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeI
 use crate::executor::send_task;
 use crate::native::{Engine, Host, HostEvent};
 use crate::{App, ForegroundExecutor};
+
+/// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
+const STALLED: Duration = Duration::from_secs(60);
 
 /// A headless app for tests: its host shows nothing and keeps each batch for the test to read.
 ///
@@ -172,6 +178,32 @@ impl TestApp {
 			} else {
 				break;
 			}
+		}
+	}
+
+	/// Spawns `future` on the foreground executor and runs turns until it returns its value.
+	///
+	/// Whenever nothing is left that starts a turn, this waits for another thread to wake a task
+	/// of the foreground executor, as a task of the background executor or a timer does when it
+	/// finishes.
+	///
+	/// # Panics
+	///
+	/// Panics if the future is not done and no thread wakes a task for a minute, and as
+	/// [`send`](Self::send) does on a batch that the engine should not have submitted.
+	pub fn block_on<R: 'static>(&mut self, future: impl Future<Output = R> + 'static) -> R {
+		let mut task = self.update(|cx| cx.foreground_executor().spawn(future));
+		loop {
+			let mut cx = Context::from_waker(Waker::noop());
+			if let Poll::Ready(output) = Pin::new(&mut task).poll(&mut cx) {
+				return output;
+			}
+			let woken = self
+				.tasks
+				.recv_timeout(STALLED)
+				.expect("the future waits for something that happens within a minute");
+			self.engine.run_task(woken);
+			self.run_until_parked();
 		}
 	}
 

@@ -1,19 +1,158 @@
-// `ForegroundExecutor` and `Task` have the names, signatures and doc comments of gpui 0.2.2's, from
-// `src/executor.rs`. How a task reaches the app thread is written for this engine.
+// `BackgroundExecutor`, `ForegroundExecutor` and `Task` have the names, signatures and doc comments
+// of gpui 0.2.2's, from `src/executor.rs`. How a task reaches the app thread, the thread pool and
+// the timers are written for this engine.
 
+use std::collections::BTreeMap;
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
-use std::mem;
+use std::num::NonZero;
 use std::panic::Location;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::task::{Context, Poll};
+use std::time::{Duration, Instant};
+use std::{mem, thread};
 
 use async_task::Runnable;
+use parking_lot::Mutex;
 
 use crate::App;
+
+/// A pointer to the executor that is currently running,
+/// for spawning background tasks.
+///
+/// The executor is a pool with one thread for each core the process may use, or a single thread
+/// if their number is unknown, and one more thread that keeps the timers. An app has one pool.
+/// Its threads end once the app, every clone of this pointer and every task and timer of the
+/// executor are gone.
+#[derive(Clone, Debug)]
+pub struct BackgroundExecutor {
+	/// To the pool's threads: the tasks that can make progress.
+	ready: Sender<Runnable>,
+	/// To the timer thread.
+	started_timers: Sender<Timer>,
+}
+
+struct Timer {
+	due: Instant,
+	/// Finishes the timer's task when it is run.
+	runnable: Runnable,
+}
+
+impl BackgroundExecutor {
+	pub(crate) fn new() -> Self {
+		let (ready, tasks) = mpsc::channel();
+		let tasks = Arc::new(Mutex::new(tasks));
+		for _ in 0..thread::available_parallelism().map_or(1, NonZero::get) {
+			let tasks = Arc::clone(&tasks);
+			start_thread("gpui-background", move || run_tasks(&tasks));
+		}
+		let (started_timers, timers) = mpsc::channel();
+		start_thread("gpui-timers", move || run_timers(&timers));
+		Self {
+			ready,
+			started_timers,
+		}
+	}
+
+	/// Enqueues the given future to be run to completion on a background thread.
+	///
+	/// # Panics
+	///
+	/// Panics if every thread of the pool has ended. A thread ends when a task panics on it, in a
+	/// process that a panic does not abort.
+	pub fn spawn<R>(&self, future: impl Future<Output = R> + Send + 'static) -> Task<R>
+	where
+		R: Send + 'static,
+	{
+		let ready = self.ready.clone();
+		let (runnable, task) = async_task::spawn(future, move |runnable| {
+			ready
+				.send(runnable)
+				.expect("a thread of the pool is left, as no task has panicked on every one");
+		});
+		runnable.schedule();
+		Task(TaskState::Spawned(task))
+	}
+
+	/// Returns a task that will complete after the given duration.
+	/// Depending on other concurrent tasks the elapsed duration may be longer
+	/// than requested.
+	///
+	/// The task can be awaited on either executor, and on any other.
+	///
+	/// # Panics
+	///
+	/// Panics if the time that is `duration` from now is later than an [`Instant`] can hold, or
+	/// if a panic that did not abort the process has ended the timer thread.
+	pub fn timer(&self, duration: Duration) -> Task<()> {
+		if duration.is_zero() {
+			return Task::ready(());
+		}
+		let due = Instant::now()
+			.checked_add(duration)
+			.expect("a timer is due at a time that an `Instant` can hold");
+		let started_timers = self.started_timers.clone();
+		let (runnable, task) = async_task::spawn(async {}, move |runnable| {
+			started_timers.send(Timer { due, runnable }).expect(
+				"the timer thread runs until every sender is gone, as nothing panics on it",
+			);
+		});
+		runnable.schedule();
+		Task(TaskState::Spawned(task))
+	}
+}
+
+fn start_thread(name: &str, run: impl FnOnce() + Send + 'static) {
+	thread::Builder::new()
+		.name(name.to_owned())
+		.spawn(run)
+		.expect("the process can start the threads of an executor");
+}
+
+/// Runs the tasks that are ready, one at a time, until every sender of `ready` is gone.
+fn run_tasks(ready: &Mutex<Receiver<Runnable>>) {
+	loop {
+		// The lock is released before the task runs, so that another thread of the pool takes
+		// the next one meanwhile.
+		let next = ready.lock().recv();
+		let Ok(task) = next else {
+			return;
+		};
+		task.run();
+	}
+}
+
+/// Runs each timer of `started` when it is due, until every sender of `started` is gone.
+fn run_timers(started: &Receiver<Timer>) {
+	// Keyed by when the timer is due, and then by how many were started before it, which tells
+	// two timers of the same instant apart.
+	let mut waiting: BTreeMap<(Instant, u64), Runnable> = BTreeMap::new();
+	let mut started_count = 0;
+	loop {
+		let now = Instant::now();
+		while let Some(first) = waiting.first_entry()
+			&& first.key().0 <= now
+		{
+			first.remove().run();
+		}
+		let next = match waiting.first_key_value() {
+			Some((&(due, _), _)) => started.recv_timeout(due.duration_since(now)),
+			None => started.recv().map_err(RecvTimeoutError::from),
+		};
+		match next {
+			Ok(Timer { due, runnable }) => {
+				waiting.insert((due, started_count), runnable);
+				started_count += 1;
+			}
+			Err(RecvTimeoutError::Timeout) => {}
+			// A timer that waits holds a sender, so none does.
+			Err(RecvTimeoutError::Disconnected) => return,
+		}
+	}
+}
 
 /// A pointer to the executor that is currently running, for spawning tasks on the app thread.
 ///
