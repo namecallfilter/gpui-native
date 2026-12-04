@@ -219,6 +219,9 @@ props! {
 	/// which the host reports and does not do itself.
 	Adjustable = 607 => bool = false,
 	LiveRegion = 608 => LiveRegion = LiveRegion::Off,
+	/// Whether the host reports the node's frame once it lays the node out, and again whenever
+	/// that changes.
+	ReportsLayout = 609 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

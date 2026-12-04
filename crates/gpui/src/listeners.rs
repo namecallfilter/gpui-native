@@ -3,7 +3,9 @@ use std::fmt::{self, Debug, Formatter};
 use gpui_native_wire::PointerEvents;
 
 use crate::native::RangeAction;
-use crate::{App, ClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Window};
+use crate::{
+	App, Bounds, ClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Window,
+};
 
 /// A callback that an element was given for its events of type `E`.
 pub(crate) struct ElementListener<E>(Box<ListenerFn<E>>);
@@ -36,9 +38,30 @@ pub(crate) struct Listeners {
 	/// Those for a mouse that comes up when it is not over the element.
 	pub(crate) mouse_up_out: Vec<ElementListener<MouseUpEvent>>,
 	pub(crate) range_action: Vec<ElementListener<RangeAction>>,
+	pub(crate) layout: Vec<ElementListener<Bounds<Pixels>>>,
 }
 
 impl Listeners {
+	/// Whether the element has no listener of any event.
+	pub(crate) fn is_empty(&self) -> bool {
+		let Self {
+			click,
+			mouse_down,
+			mouse_move,
+			mouse_up,
+			mouse_up_out,
+			range_action,
+			layout,
+		} = self;
+		click.is_empty()
+			&& mouse_down.is_empty()
+			&& mouse_move.is_empty()
+			&& mouse_up.is_empty()
+			&& mouse_up_out.is_empty()
+			&& range_action.is_empty()
+			&& layout.is_empty()
+	}
+
 	/// The events of a pointer over the element's view that these listeners are for.
 	pub(crate) fn pointer_events(&self) -> PointerEvents {
 		if !self.mouse_move.is_empty() {

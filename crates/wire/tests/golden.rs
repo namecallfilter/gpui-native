@@ -1,5 +1,5 @@
-//! Pins the byte format. A change that fails here changes what an already-built host reads, so it
-//! needs a new `WIRE_VERSION`.
+//! Pins the byte format. A change that fails here changes what an already-built host reads, so the
+//! next release needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter,
@@ -472,6 +472,19 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 		0x00, 0x00, 0x00, 0x3f,               // at 0.5
 		0x5f, 0x02, 1,                        // Adjustable = true
 		0x60, 0x02, 2,                        // LiveRegion = Assertive
+		0, 0,
+	]);
+}
+
+#[test]
+fn the_layout_report_prop_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::ReportsLayout(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x61, 0x02, 1, // ReportsLayout = true
 		0, 0,
 	]);
 }
