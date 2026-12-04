@@ -7,7 +7,7 @@ use crate::value::wire_enum;
 
 /// Version of the batch format and of the codes the host sends with its events. A host and a
 /// library built with different versions cannot talk.
-pub const WIRE_VERSION: u32 = 8;
+pub const WIRE_VERSION: u32 = 9;
 
 /// Names one node of the tree. The host keeps its nodes in an array indexed by this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -66,6 +66,7 @@ wire_enum! {
 		ScrollTo = 7,
 		ListSplice = 8,
 		ListRows = 9,
+		ListScrollTo = 10,
 	}
 }
 
@@ -120,6 +121,16 @@ pub enum Op<'batch> {
 		start: u32,
 		rows: NodeIds<'batch>,
 	},
+	/// Scrolls the list until the top of the row `row` is `offset` dp above the top of the list,
+	/// or as far that way as the rows go, and makes `version` the list's version. A `row` that is
+	/// the number of rows the list has stands for its end. A command, which the host runs as it
+	/// lays the batch out, and again as it lays out the node of that row if it had none.
+	ListScrollTo {
+		node: NodeId,
+		version: u32,
+		row: u32,
+		offset: f32,
+	},
 }
 
 impl<'batch> Op<'batch> {
@@ -160,6 +171,12 @@ impl<'batch> Op<'batch> {
 				node,
 				start: reader.u32()?,
 				rows: NodeIds::read(reader)?,
+			},
+			OpCode::ListScrollTo => Self::ListScrollTo {
+				node,
+				version: reader.u32()?,
+				row: reader.u32()?,
+				offset: reader.f32()?,
 			},
 		})
 	}

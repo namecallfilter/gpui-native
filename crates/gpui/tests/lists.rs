@@ -555,6 +555,34 @@ fn a_host_that_attaches_later_is_told_of_the_list_and_asks_for_its_rows() {
 }
 
 #[test]
+fn a_host_that_attaches_later_is_told_to_scroll_the_list_to_where_it_was() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.list_scroll(LIST, 1, 40..52, 12.5);
+	change(&mut app, &feed, |feed| feed.rows = 30);
+	app.take_batches();
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+	});
+	assert_eq!(
+		batches(&mut app),
+		[[
+			"Create { node: NodeId(0), kind: Container }",
+			"Create { node: NodeId(1), kind: List }",
+			"ListSplice { node: NodeId(1), version: 2, start: 0, removed: 0, inserted: 30 }",
+			"ListScrollTo { node: NodeId(1), version: 3, row: 30, offset: 0.0 }",
+			"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+			"SetRoot { node: NodeId(0) }",
+		]],
+		"the list lost the row it was at, and is at the end of the rows it has left"
+	);
+}
+
+#[test]
 #[should_panic(expected = "one element for each item it is asked for")]
 fn a_list_that_renders_another_number_of_rows_than_it_is_asked_for_panics() {
 	let mut app = TestApp::new();

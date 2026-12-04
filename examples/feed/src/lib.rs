@@ -1,0 +1,107 @@
+//! A gpui-native app that shows a feed: a few hundred posts with the newest at the top, a button
+//! that brings a new one and a button that hides the one at the top of those in sight.
+
+use gpui::prelude::*;
+use gpui::{
+	AnyElement, App, Application, ClickEvent, ListAlignment, ListState, Result, Window,
+	WindowHandle, WindowOptions, div, list, px, rgb, white,
+};
+
+/// How many posts the feed starts with.
+pub const START: usize = 300;
+
+fn main() {
+	Application::new().run(|cx| {
+		open(cx).expect("the app has no window yet");
+	});
+}
+
+gpui::native::android_entry!(main);
+
+/// The app's one screen.
+#[derive(Debug)]
+pub struct Feed {
+	/// The number of each post, newest first.
+	posts: Vec<usize>,
+	/// How many posts the feed has been given.
+	brought: usize,
+	list: ListState,
+}
+
+impl Feed {
+	fn new() -> Self {
+		Self {
+			posts: (0..START).rev().collect(),
+			brought: START,
+			list: ListState::new(START, ListAlignment::Top, px(0.)),
+		}
+	}
+
+	fn bring_new(&mut self) {
+		self.posts.insert(0, self.brought);
+		self.brought += 1;
+		self.list.splice(0..0, 1);
+	}
+
+	fn hide_top(&mut self) {
+		let top = self.list.logical_scroll_top().item_ix;
+		if top < self.posts.len() {
+			self.posts.remove(top);
+			self.list.splice(top..top + 1, 0);
+		}
+	}
+
+	/// The post that is the feed's item `item`. Every third post is a tall one.
+	fn post(&self, item: usize) -> AnyElement {
+		let number = self.posts[item];
+		div()
+			.px_4()
+			.py_2()
+			.when(number.is_multiple_of(3), Styled::py_6)
+			.child(format!("Post {number}"))
+			.into_any_element()
+	}
+}
+
+fn button(
+	label: &'static str, on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+	div()
+		.id(label)
+		.p_3()
+		.bg(rgb(0x58_65f2))
+		.active(|style| style.bg(rgb(0x47_52c4)))
+		.on_click(on_click)
+		.child(label)
+}
+
+impl Render for Feed {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let posts = cx.processor(|feed: &mut Self, item, _, _| feed.post(item));
+		div()
+			.flex()
+			.flex_col()
+			.size_full()
+			.bg(rgb(0x1e_1f22))
+			.text_color(white())
+			.child(div().p_4().child(format!("{} posts", self.posts.len())))
+			.child(
+				div()
+					.flex()
+					.px_4()
+					.pb_4()
+					.child(button("New", cx.listener(|feed, _, _, _| feed.bring_new())))
+					.child(button("Hide", cx.listener(|feed, _, _, _| feed.hide_top()))),
+			)
+			.child(list(self.list.clone(), posts).flex_grow())
+	}
+}
+
+/// Opens the app's window, with the feed as it starts.
+///
+/// # Errors
+///
+/// Returns an error if the app already has a window.
+pub fn open(cx: &mut App) -> Result<WindowHandle<Feed>> {
+	cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Feed::new()))
+}

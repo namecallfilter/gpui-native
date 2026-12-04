@@ -18,6 +18,7 @@
 //! ScrollTo    = x:f32 y:f32
 //! ListSplice  = version:u32 start:u32 removed:u32 inserted:u32
 //! ListRows    = start:u32 count:u32 row:u32*
+//! ListScrollTo = version:u32 row:u32 offset:f32
 //! string      = len:u32 utf8:u8*
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value

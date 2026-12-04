@@ -21,7 +21,7 @@ android {
 	// `examples/`.
 	flavorDimensions += "example"
 	productFlavors {
-		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "chat")) {
+		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "chat", "feed")) {
 			create(example) {
 				applicationId = "io.github.namecallfilter.gpui.$example"
 				manifestPlaceholders["library"] = example

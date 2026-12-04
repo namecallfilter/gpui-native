@@ -54,8 +54,8 @@ pub enum HostEvent {
 		y: f32,
 	},
 	/// The host wants a node for each of the rows from `start` up to `end` of the list `node`,
-	/// as the list is after the `ListSplice` op that gave it `version`, or 0 if it has run none
-	/// on the list. They are the rows it shows and some around them.
+	/// as the list is after the `ListSplice` or `ListScrollTo` op that gave it `version`, or 0
+	/// if it has run none on the list. They are the rows it shows and some around them.
 	///
 	/// A host reports it when those rows change. A `ListSplice` op leaves a host wanting those of
 	/// them that come before the op's `start` and, if `start` is among them or right after them,
@@ -69,6 +69,27 @@ pub enum HostEvent {
 		version: u32,
 		start: u32,
 		end: u32,
+	},
+	/// The list `node`, as it is after the `ListSplice` or `ListScrollTo` op that gave it
+	/// `version`, or 0 if the host has run none on it, has the rows from `first` up to `end` in
+	/// sight, and the top of the row `first` is `offset` dp above the top of the list.
+	/// `at_start` says that the list is at its start: its first row is at its top or, if the
+	/// list is aligned to its bottom, its last row is at its bottom. A list that has no rows is
+	/// at its start.
+	///
+	/// A host reports it when any of that changes, but not of a list that it has yet to scroll
+	/// to where a `ListScrollTo` op said. The app takes a report of a list as it was before
+	/// splices the host has yet to run for where those splices leave the list, and drops one of
+	/// a list as it was before a `ListScrollTo` op the host has yet to run. The app is not told
+	/// of a report that another for the same list follows before it has handled the first.
+	ListScroll {
+		attachment: AttachmentId,
+		node: NodeId,
+		version: u32,
+		first: u32,
+		end: u32,
+		offset: f32,
+		at_start: bool,
 	},
 	/// The host has let go of `row`, a node it was given for a row of the list `node`: it wants
 	/// no node for that row and none of its views shows the node. The app deletes the node. A

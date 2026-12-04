@@ -87,6 +87,51 @@ class ChatTest {
 	}
 
 	@Test
+	fun aLogThatIsAwayFromItsLastMessageGoesBackToIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			scenario.onActivity { list(it).scrollBy(0, -30) }
+			val latest = shown(scenario) { texts -> texts.any { it.text == "Latest" } }.first { it.text == "Latest" }
+			scenario.onActivity { list(it).scrollBy(0, -5_000) }
+			shown(scenario) { it.rows.last().text != start.rows.last().text }
+
+			// The log is still going the way it was flung when it is asked to go back.
+			fling(start.rows.first(), start.rows.last())
+			tap(latest)
+
+			val back = shown(scenario) { texts -> texts.none { it.text == "Latest" } && atRest(scenario) }.rows
+			assertEquals("Message ${START - 1}", back.last().text)
+			assertInOrder(back)
+			assertAtItsEnd(scenario)
+		}
+	}
+
+	@Test
+	fun aNewActivityShowsTheLogWhereItWasScrolledTo() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			scenario.onActivity { list(it).scrollBy(0, -5_050) }
+			texts(scenario) { atRest(scenario) }
+			shown(scenario) { it.rows.last().text != "Message ${START - 1}" }
+			// All but a little of the highest message in sight goes above the top of the log, which is
+			// more of it than a blank is high. The log then goes a little way on and less of it back,
+			// which leaves it with the messages in sight that it had on the way.
+			scenario.onActivity { activity ->
+				val log = list(activity)
+				log.scrollBy(0, slots(activity).maxBy { it.height }.bottom - 20)
+				log.scrollBy(0, 5)
+				log.scrollBy(0, -2)
+			}
+			val reading = shown(scenario) { it.rows.last().text != "Message ${START - 1}" }.rows
+
+			scenario.recreate()
+
+			val after = texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.rows.isNotEmpty() }.rows
+			assertEquals(reading, after)
+		}
+	}
+
+	@Test
 	fun aNewActivityShowsTheLogFromItsLastMessage() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			started(scenario)
@@ -102,8 +147,9 @@ class ChatTest {
 	/** How many messages the screen says the log has. */
 	private val List<Text>.count: Int get() = this[0].text.removeSuffix(" messages").toInt()
 
-	/** The messages among the texts of the screen, which come after the count and the four buttons. */
-	private val List<Text>.rows: List<Text> get() = drop(5)
+	/** The messages among the texts of the screen. */
+	private val List<Text>.rows: List<Text>
+		get() = filter { it.text.startsWith("Message ") || it.text.startsWith("Earlier message ") }
 
 	private val Text.number: Int get() = text.removePrefix("Message ").toInt()
 
@@ -127,8 +173,11 @@ class ChatTest {
 	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		tap(texts(scenario) { it.size >= 5 }[RESET])
-		return shown(scenario) {
-			it.count == START && it[STREAM].text == "Stream" && it.rows.last().text == "Message ${START - 1}"
+		return shown(scenario) { texts ->
+			texts.count == START &&
+				texts[STREAM].text == "Stream" &&
+				texts.rows.last().text == "Message ${START - 1}" &&
+				texts.none { it.text == "Latest" }
 		}
 	}
 
@@ -137,7 +186,7 @@ class ChatTest {
 	 * is shown and none a blank.
 	 */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
-		texts(scenario, ::rowsShown) { it.size > 5 && ready(it) }
+		texts(scenario, ::rowsShown) { it.rows.isNotEmpty() && ready(it) }
 
 	private companion object {
 		/** How many messages the log starts with. */

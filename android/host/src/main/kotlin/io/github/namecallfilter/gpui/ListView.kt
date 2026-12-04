@@ -8,11 +8,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * The view of a list. Android scrolls it and decides which rows it shows. It asks the app for a
  * node for each of those rows and some around them, shows a blank for a row until its node comes,
- * and tells the app of each node it lets go of.
+ * and tells the app of each node it lets go of and of where it is scrolled to.
  *
  * It keeps the node of a row for as long as it wants the row or shows the node's view.
  */
@@ -21,7 +22,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 
-	/** What the last `ListSplice` op gave the list. */
+	/** What the last `ListSplice` or `ListScrollTo` op gave the list. */
 	private var version = 0
 	private var count = 0
 
@@ -32,13 +33,44 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var wantedStart = 0
 	private var wantedEnd = 0
 
-	/** Whether the list was last laid out with the bottom of its last row in sight, or with no rows. */
-	private var atEnd = true
+	/**
+	 * Whether the list was last laid out at its start: with its first row at its top or, if it is
+	 * aligned to its bottom, its last row at its bottom, or with no rows.
+	 */
+	private var atStart = true
+
+	/**
+	 * What the app was last told of where the list is: as of which version, the rows in sight, and
+	 * how far in pixels the top of the first of them is above the top of the list.
+	 */
+	private var toldVersion = 0
+	private var toldFirst = 0
+	private var toldEnd = 0
+	private var toldOffset = 0
+	private var toldAtStart = true
+
+	/**
+	 * Where the last `ListScrollTo` op asked for, until the list is laid out there with the node of
+	 * that row: a blank is not as high as the row, so the list is not where it was asked to be until
+	 * the node has come. The app asks again in the batch of a splice that comes before then.
+	 */
+	private var asked: Asked? = null
 
 	/** The height of the blank that was last shown for a row without a node, or would be. */
 	private var blank = (BLANK_HEIGHT_DP * resources.displayMetrics.density).toInt()
 
-	private val rowLayout = LinearLayoutManager(context)
+	private val rowLayout = object : LinearLayoutManager(context) {
+		override fun onLayoutChildren(recycler: Recycler, state: State) {
+			place()
+			super.onLayoutChildren(recycler, state)
+		}
+
+		override fun onLayoutCompleted(state: State) {
+			super.onLayoutCompleted(state)
+			val row = min(asked?.row ?: return, count - 1)
+			if (row < 0 || rows[row] != null) asked = null
+		}
+	}
 
 	private val slots = object : Adapter<Slot>() {
 		override fun getItemCount(): Int = count
@@ -83,8 +115,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	/**
-	 * Lays the rows out from the end that [alignment], a `Wire.ListAlignment`, names. A list that is
-	 * aligned to its bottom starts at its last row and, while it is there, stays there as rows come.
+	 * Lays the rows out from the end that [alignment], a `Wire.ListAlignment`, names. A list starts
+	 * at its first row, or at its last if it is aligned to its bottom.
 	 */
 	fun align(alignment: Int) {
 		rowLayout.stackFromEnd = alignment == Wire.ListAlignment.BOTTOM
@@ -97,7 +129,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * Of the rows the list asked for, it still wants those before [start]. If the splice starts among
 	 * them or right after them, it wants as many of the new rows as it wanted rows too, and the app
 	 * gives it their nodes in the batch of the splice. The app makes the same of what the list asked
-	 * for: `wanted_after` in the engine's `tree.rs`.
+	 * for: `wanted_after` in the engine's `tree/list.rs`.
 	 */
 	fun splice(version: Int, start: Int, removed: Int, inserted: Int) {
 		this.version = version
@@ -119,9 +151,52 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		rows = kept
 		slots.notifyItemRangeRemoved(start, removed)
 		slots.notifyItemRangeInserted(start, inserted)
-		// `LinearLayoutManager` keeps the rows in sight where they are, so a row that comes after
-		// the last comes below the list's bottom edge.
-		if (rowLayout.stackFromEnd && atEnd && count > 0) scrollToPosition(count - 1)
+	}
+
+	/**
+	 * Runs a `ListScrollTo` op, which gives the list [version]: the list is laid out from here on
+	 * with the top of [row] [offset] dp above its own, or as near that as its rows go, and at its end
+	 * if [row] is the number of its rows, until it has been with the node of that row.
+	 */
+	fun scrollTo(version: Int, row: Int, offset: Float) {
+		this.version = version
+		stopScroll()
+		asked = Asked(row, (offset * resources.displayMetrics.density).roundToInt())
+	}
+
+	/**
+	 * Says where the list is laid out next: where it was asked to be or, if it has been there, where
+	 * it is. A list at its start stays there, so a row that comes before its first, or after its last
+	 * if it is aligned to its bottom, comes in sight. Any other list keeps where it is the first row
+	 * in sight that shows its node, or the first in sight if none does: a blank that gets its node,
+	 * and the height of it, then moves no row that was shown. `LinearLayoutManager` on its own keeps
+	 * the first row in sight where it is, or the last if it lays its rows out from the end, blank or
+	 * not.
+	 */
+	private fun place() {
+		asked?.let {
+			if (it.row < count) {
+				rowLayout.scrollToPositionWithOffset(it.row, -it.offset)
+			} else if (count > 0) {
+				rowLayout.scrollToPosition(count - 1)
+			}
+			return
+		}
+		if (atStart) {
+			if (count > 0) rowLayout.scrollToPosition(if (rowLayout.stackFromEnd) count - 1 else 0)
+			return
+		}
+		var held: View? = null
+		for (index in 0 until rowLayout.childCount) {
+			val slot = rowLayout.getChildAt(index) as RowView
+			if (slot.bottom <= 0 || slot.top >= height) continue
+			if (slot.childCount > 0) {
+				held = slot
+				break
+			}
+			held = held ?: slot
+		}
+		held?.let { rowLayout.scrollToPositionWithOffset(rowLayout.getPosition(it), it.top) }
 	}
 
 	/**
@@ -178,32 +253,28 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override fun onScrolled(dx: Int, dy: Int) = rowsMoved()
 
 	private fun rowsMoved() {
-		val last = rowLayout.findViewByPosition(count - 1)
-		atEnd = if (last == null) count == 0 else last.bottom <= height
-		askForRows()
+		val top = rowLayout.findFirstVisibleItemPosition()
+		val first = if (top == NO_POSITION) 0 else top
+		val end = if (top == NO_POSITION) 0 else rowLayout.findLastVisibleItemPosition() + 1
+		askForRows(first, end)
+		tellOfScroll(first, end)
 	}
 
 	/**
-	 * Asks the app for the rows that the list shows and as many again on either side, if those are
-	 * other rows than it last asked for, and lets go of the nodes of the other rows that no view
-	 * shows.
+	 * Asks the app for the rows from [first] up to [end], which the list shows, and as many again on
+	 * either side, if those are other rows than it last asked for, and lets go of the nodes of the
+	 * other rows that no view shows.
 	 */
-	private fun askForRows() {
-		var start = 0
-		var end = 0
-		val first = rowLayout.findFirstVisibleItemPosition()
-		if (first != NO_POSITION) {
-			val last = rowLayout.findLastVisibleItemPosition()
-			val around = last - first + 1
-			start = max(first - around, 0)
-			end = last + 1 + min(around, count - last - 1)
-		}
-		if (start == wantedStart && end == wantedEnd) return
+	private fun askForRows(first: Int, end: Int) {
+		val around = end - first
+		val start = max(first - around, 0)
+		val past = min(end + around, count)
+		if (start == wantedStart && past == wantedEnd) return
 		wantedStart = start
-		wantedEnd = end
+		wantedEnd = past
 		// The app is told which rows the list wants before it is told of the nodes the list lets
 		// go of: it gives another node to a row that it still takes the list to want.
-		Bridge.nativeListRange(node, version, start, end)
+		Bridge.nativeListRange(node, version, start, past)
 		for (index in rows.size() - 1 downTo 0) {
 			val row = rows.valueAt(index)
 			if (!wants(rows.keyAt(index)) && row.parent == null) {
@@ -211,6 +282,33 @@ internal class ListView(context: Context, override val node: Int, private val ho
 				release(row)
 			}
 		}
+	}
+
+	/**
+	 * Tells the app that the list shows the rows from [first] up to [end], how far it is scrolled
+	 * into the first of them and whether it is at its start, if any of that is other than it was
+	 * last told or the list has been spliced or asked to scroll since: the app only reckons where
+	 * a splice leaves the list, and takes the list to be where it asked for. A list that is yet to be
+	 * there tells nothing.
+	 */
+	private fun tellOfScroll(first: Int, end: Int) {
+		val edge = rowLayout.findViewByPosition(if (rowLayout.stackFromEnd) count - 1 else 0)
+		atStart = when {
+			edge == null -> count == 0
+			rowLayout.stackFromEnd -> edge.bottom <= height
+			else -> edge.top >= 0
+		}
+		if (asked != null) return
+		val offset = rowLayout.findViewByPosition(first)?.let { -it.top } ?: 0
+		if (version == toldVersion && first == toldFirst && end == toldEnd && offset == toldOffset && atStart == toldAtStart) {
+			return
+		}
+		toldVersion = version
+		toldFirst = first
+		toldEnd = end
+		toldOffset = offset
+		toldAtStart = atStart
+		Bridge.nativeListScroll(node, version, first, end, offset / resources.displayMetrics.density, atStart)
 	}
 
 	private fun wants(index: Int): Boolean = index >= wantedStart && index < wantedEnd
@@ -227,6 +325,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	private class Slot(view: RowView) : ViewHolder(view)
+
+	/** A row, and how far in pixels the top of it is to be above the top of the list. */
+	private class Asked(val row: Int, val offset: Int)
 
 	private companion object {
 		const val BLANK_HEIGHT_DP = 48

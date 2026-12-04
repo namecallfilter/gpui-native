@@ -39,7 +39,8 @@ are kept.
 `crates/gpui/src/elements/text.rs`, `crates/gpui/src/elements/uniform_list.rs`,
 `crates/gpui/src/elements/list.rs` and `window.rs` are written for this engine.
 They take their module and item names, their public signatures and some doc comments from the upstream files
-of the same names. `crates/gpui/src/application.rs` is also ours, and takes `Application`'s name and the
+of the same names, and `list.rs` moves where a list is scrolled to on a splice as upstream's
+`ListState::splice` does. `crates/gpui/src/application.rs` is also ours, and takes `Application`'s name and the
 signatures of `new` and `run` from upstream's `src/app.rs`.
 
 The `Styled` helper methods and the `IntoElement` and `Render` derives come from upstream's `gpui-macros`

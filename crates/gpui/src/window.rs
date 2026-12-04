@@ -1,12 +1,12 @@
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 
-use gpui_native_wire::{BatchWriter, Header};
+use gpui_native_wire::{BatchWriter, Header, NodeId};
 
 use crate::app::RenderState;
 use crate::event_targets::EventTargets;
 use crate::native::Base;
-use crate::tree::Tree;
+use crate::tree::{ListScrolled, Tree};
 use crate::{AnyView, App};
 
 /// The variables that can be configured when creating a new window.
@@ -68,6 +68,15 @@ impl Presentation {
 	/// The tree, for what a host tells of its views to be recorded in.
 	pub(crate) fn tree_mut(&mut self) -> &mut Tree {
 		&mut self.tree
+	}
+
+	/// Records in the tree where the host has the list `node`, and tells the scroll handler of
+	/// the state that the list shows.
+	pub(crate) fn list_scrolled(&mut self, cx: &mut App, node: NodeId, scrolled: ListScrolled) {
+		let Self { window, tree } = self;
+		if let Some((state, event)) = tree.list_scrolled(node, scrolled) {
+			state.scrolled(&event, window, cx);
+		}
 	}
 
 	/// Renders the views that are out of date if the window was invalidated, and returns the batch

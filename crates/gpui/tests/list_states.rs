@@ -8,7 +8,7 @@ use std::mem;
 use batches::batches;
 use gpui::native::{AttachmentId, BatchSeq, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
-use gpui::{Entity, ListAlignment, ListState, Window, WindowOptions, div, list, px};
+use gpui::{Entity, ListAlignment, ListOffset, ListState, Window, WindowOptions, div, list, px};
 
 /// The list of every [`Log`].
 const LIST: NodeId = NodeId(1);
@@ -312,6 +312,25 @@ fn lists_that_show_one_state_are_each_told_of_its_splices() {
 }
 
 #[test]
+fn lists_that_show_one_state_are_each_scrolled_to_where_it_is_asked_to_scroll_to() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	let log = open(&mut app, &state);
+	change(&mut app, &log, |log| log.above = Some(state.clone()));
+	app.take_batches();
+
+	let scroll_top = ListOffset {
+		item_ix: 40,
+		offset_in_item: px(0.),
+	};
+	app.update(|_| state.scroll_to(scroll_top));
+	assert_eq!(batches(&mut app), [[
+		"ListScrollTo { node: NodeId(1), version: 2, row: 40, offset: 0.0 }",
+		"ListScrollTo { node: NodeId(2), version: 2, row: 40, offset: 0.0 }",
+	]]);
+}
+
+#[test]
 fn a_state_that_is_reset_replaces_every_item() {
 	let mut app = TestApp::new();
 	let state = ListState::new(100, ListAlignment::Top, px(0.));
@@ -323,6 +342,7 @@ fn a_state_that_is_reset_replaces_every_item() {
 	assert_eq!(state.item_count(), 5);
 	assert_eq!(batches(&mut app), [[
 		"ListSplice { node: NodeId(1), version: 2, start: 0, removed: 100, inserted: 5 }",
+		"ListScrollTo { node: NodeId(1), version: 3, row: 0, offset: 0.0 }",
 	]]);
 }
 

@@ -57,6 +57,14 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeListRange(node: Int, version: Int, start: Int, end: Int)
 
+	/**
+	 * Tells the app that the list [node], which the host has as it is after the `ListSplice` op that
+	 * gave it [version], has the rows from [first] up to [end] in sight with the top of the row
+	 * [first] [offset] dp above the top of the list, and whether the list is at its start.
+	 */
+	@JvmStatic
+	external fun nativeListScroll(node: Int, version: Int, first: Int, end: Int, offset: Float, atStart: Boolean)
+
 	/** Lets go of [row], a node that the host was given for a row of the list [node], and tells the app. */
 	@JvmStatic
 	external fun nativeRowReleased(node: Int, row: Int)

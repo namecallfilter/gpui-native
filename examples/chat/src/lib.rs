@@ -1,13 +1,14 @@
 //! A gpui-native app that shows a chat log: ten thousand messages that start at the last one,
-//! and buttons that bring older messages, send one, have one come every few milliseconds, and
-//! start the log over.
+//! and buttons that bring older messages, send one, have one come every few milliseconds, start
+//! the log over and, while the log is away from its last message, go back to it.
 
 use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Application, ClickEvent, Div, ListAlignment, ListState, Result, Stateful,
-	Task, Window, WindowHandle, WindowOptions, div, list, px, rgb, white,
+	AnyElement, App, Application, ClickEvent, Div, ListAlignment, ListOffset, ListScrollEvent,
+	ListState, Result, Stateful, Task, Window, WindowHandle, WindowOptions, div, list, px, rgb,
+	white,
 };
 
 /// How many messages the log starts with.
@@ -33,9 +34,29 @@ pub struct Chat {
 	older: usize,
 	/// Sends a message every [`EVERY`] while the log has it.
 	stream: Option<Task<()>>,
+	/// Whether the log is away from its last message.
+	reading_older: bool,
 }
 
 impl Chat {
+	fn new(cx: &mut Context<Self>) -> Self {
+		let messages = ListState::new(START, ListAlignment::Bottom, px(0.));
+		messages.set_scroll_handler(cx.listener(
+			|chat: &mut Self, event: &ListScrollEvent, _, cx| {
+				if chat.reading_older != event.is_scrolled {
+					chat.reading_older = event.is_scrolled;
+					cx.notify();
+				}
+			},
+		));
+		Self {
+			messages,
+			older: 0,
+			stream: None,
+			reading_older: false,
+		}
+	}
+
 	fn bring_older(&mut self, cx: &mut Context<Self>) {
 		self.messages.splice(0..0, OLDER);
 		self.older += OLDER;
@@ -61,6 +82,13 @@ impl Chat {
 			}));
 		}
 		cx.notify();
+	}
+
+	fn show_latest(&self) {
+		self.messages.scroll_to(ListOffset {
+			item_ix: self.messages.item_count(),
+			offset_in_item: px(0.),
+		});
 	}
 
 	fn start_over(&mut self, cx: &mut Context<Self>) {
@@ -133,7 +161,10 @@ impl Render for Chat {
 					.child(button(
 						"Reset",
 						cx.listener(|chat, _, _, cx| chat.start_over(cx)),
-					)),
+					))
+					.children(self.reading_older.then(|| {
+						button("Latest", cx.listener(|chat, _, _, _| chat.show_latest()))
+					})),
 			)
 			.child(list(self.messages.clone(), messages).flex_grow())
 	}
@@ -145,11 +176,5 @@ impl Render for Chat {
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Chat>> {
-	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Chat {
-			messages: ListState::new(START, ListAlignment::Bottom, px(0.)),
-			older: 0,
-			stream: None,
-		})
-	})
+	cx.open_window(WindowOptions::default(), |_, cx| cx.new(Chat::new))
 }

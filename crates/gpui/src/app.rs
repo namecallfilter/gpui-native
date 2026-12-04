@@ -29,7 +29,7 @@ use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
 use crate::native::Base;
 use crate::subscription::SubscriberSet;
-use crate::tree::Tree;
+use crate::tree::{ListScrolled, Tree};
 use crate::window::{Presentation, Rendered};
 use crate::{
 	BackgroundExecutor, ClickEvent, ForegroundExecutor, Global, Modifiers, MouseButton,
@@ -742,6 +742,13 @@ impl App {
 		if let Some(view) = view {
 			self.notify(view);
 		}
+	}
+
+	/// Records where the host has the list `node`, and tells the scroll handler of the state that
+	/// the list shows.
+	pub(crate) fn list_scrolled(&mut self, node: NodeId, scrolled: ListScrolled) {
+		self.with_presentation(|presentation, cx| presentation.list_scrolled(cx, node, scrolled))
+			.expect("a host has views to tell of only once the app has opened its window");
 	}
 
 	/// Renders the views that are out of date if anything invalidated the window, and returns the

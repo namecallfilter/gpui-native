@@ -1,5 +1,7 @@
-// `list`, `List`, `ListState` and `ListAlignment` take their names, their signatures and parts of
-// their doc comments from gpui 0.2.2, `src/elements/list.rs`. The rest is written for this engine.
+// `list`, `List`, `ListState`, `ListAlignment`, `ListOffset` and `ListScrollEvent` take their
+// names, their signatures and parts of their doc comments from gpui 0.2.2, `src/elements/list.rs`,
+// and `ScrollTop::after` does what `ListState::splice` does there to where a list is scrolled to.
+// The rest is written for this engine.
 
 use std::cell::RefCell;
 use std::fmt::{self, Debug, Formatter};
@@ -11,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use gpui_native_wire as wire;
 
 use crate::element::seal::Sealed;
-use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, Splice, row_count};
+use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, Splice, index, row_count};
 use crate::{
 	AnyElement, App, Element, ElementId, Interactivity, IntoElement, Pixels, StyleRefinement,
 	Styled, Window,
@@ -29,7 +31,8 @@ use crate::{
 ///
 /// A list is told apart from the elements beside it by its state: it stays where it is scrolled
 /// to and keeps the views of its items as those elements come and go, and a list that is given
-/// another state is another list, which starts with no views.
+/// another state is another list, which starts with no views. A list that starts to show a state
+/// is scrolled to where the state [says](ListState::logical_scroll_top) it is.
 #[must_use]
 pub fn list(
 	state: ListState,
@@ -85,8 +88,8 @@ impl IntoElement for List {
 
 /// The list state that views must hold on behalf of the list element.
 ///
-/// It says how many items the list has and where items come and go. Android scrolls the list, so
-/// the state does not say where the list is scrolled to.
+/// It says how many items the list has and where items come and go. Android scrolls the list and
+/// tells the app where to, so what the state says of that is what the host last told.
 #[derive(Clone)]
 pub struct ListState(Rc<RefCell<StateInner>>);
 
@@ -101,24 +104,121 @@ struct StateInner {
 	id: u64,
 	item_count: usize,
 	alignment: ListAlignment,
-	/// What each list that shows this state keeps of its splices. Nothing is kept for a state
-	/// that no list shows: a list that starts to show one takes all of its items as new.
-	logs: Vec<Weak<RefCell<Vec<Splice>>>>,
+	/// Where the host last said a list that shows this state is scrolled to, as each splice
+	/// since [left](ScrollTop::after) it. `None` for a list at its start.
+	scroll_top: Option<ScrollTop>,
+	scroll_handler: Option<ScrollHandler>,
+	/// What each list that shows this state has yet to make of what was asked of the state.
+	/// Nothing is kept for a state that no list shows: a list that starts to show one takes all
+	/// of its items as new, and is scrolled to where the state is.
+	lists: Vec<Weak<RefCell<Changes>>>,
+}
+
+type ScrollHandler = Box<dyn FnMut(&ListScrollEvent, &mut Window, &mut App)>;
+
+/// What a list has yet to make of what was asked of the state it shows.
+#[derive(Debug, Default)]
+struct Changes {
+	/// Oldest first.
+	splices: Vec<Splice>,
+	/// Where the list was last asked to scroll to, as each splice since left that.
+	scroll: Option<ScrollRequest>,
+}
+
+/// Where a list is asked to scroll to.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum ScrollRequest {
+	/// Its top, or its bottom if it is [aligned](ListAlignment::Bottom) there.
+	Start,
+	To(ScrollTop),
+}
+
+impl StateInner {
+	/// Has `change` change what each list that shows this state has yet to make of it.
+	fn each_list(&mut self, change: impl Fn(&mut Changes)) {
+		self.lists.retain(|changes| {
+			let shown = changes.upgrade();
+			if let Some(changes) = &shown {
+				change(&mut changes.borrow_mut());
+			}
+			shown.is_some()
+		});
+	}
 }
 
 /// The id of the next state.
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
 /// Whether the list is scrolling from top to bottom or bottom to top.
+///
+/// A list starts at the end it is aligned to. While it is there it stays there, so items that
+/// come before the first one of a list at its top, or after the last one of a list at its bottom,
+/// come in sight. A list that is scrolled away from there keeps the items it shows where they
+/// are.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ListAlignment {
 	/// The list is scrolling from top to bottom, like most lists.
 	Top,
 	/// The list is scrolling from bottom to top, like a chat log.
-	///
-	/// It starts at its last item. While it is scrolled to its bottom it stays there as items
-	/// come after the last one, and otherwise it keeps the items it shows where they are.
 	Bottom,
+}
+
+/// A scroll event that has been converted to be in terms of the list's items.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListScrollEvent {
+	/// The range of items currently visible in the list, after applying the scroll event.
+	pub visible_range: Range<usize>,
+
+	/// The number of items that the list has.
+	pub count: usize,
+
+	/// Whether the list has been scrolled: it is away from its start, which is its top, or its
+	/// bottom if it is [aligned](ListAlignment::Bottom) there.
+	pub is_scrolled: bool,
+}
+
+/// An offset into the list's items, in terms of the item index and the number
+/// of pixels off the top left of the item.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ListOffset {
+	/// The index of an item in the list.
+	pub item_ix: usize,
+	/// The number of pixels to offset from the item index.
+	pub offset_in_item: Pixels,
+}
+
+/// Where a list is scrolled to, when it is away from its start: the top of the row `row` is
+/// `offset` above the top of the list.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ScrollTop {
+	pub(crate) row: u32,
+	pub(crate) offset: Pixels,
+}
+
+impl ScrollTop {
+	/// Where a list that was scrolled to here is once `splice` is made of it: at the top of the
+	/// first row that takes the place of this one if the splice removes it, and otherwise where
+	/// it was in this row, which is another row by number if the splice comes before it.
+	pub(crate) fn after(self, splice: Splice) -> Self {
+		let Splice {
+			start,
+			removed,
+			inserted,
+		} = splice;
+		if self.row < start {
+			self
+		} else if self.row - start < removed {
+			Self {
+				row: start,
+				offset: Pixels::ZERO,
+			}
+		} else {
+			Self {
+				row: self.row - removed + inserted,
+				..self
+			}
+		}
+	}
 }
 
 impl ListState {
@@ -136,7 +236,9 @@ impl ListState {
 			id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
 			item_count: 0,
 			alignment,
-			logs: Vec::new(),
+			scroll_top: None,
+			scroll_handler: None,
+			lists: Vec::new(),
 		})));
 		state.splice(0..0, item_count);
 		state
@@ -144,7 +246,7 @@ impl ListState {
 
 	/// Reset this instantiation of the list state.
 	///
-	/// Every item is replaced, so the list shows the new ones from its start: its top, or its
+	/// Every item is replaced, and the list shows the new ones from its start: its top, or its
 	/// bottom if it is [aligned](ListAlignment::Bottom) there.
 	///
 	/// # Panics
@@ -152,6 +254,9 @@ impl ListState {
 	/// Panics if `element_count` is more than `i32::MAX`.
 	pub fn reset(&self, element_count: usize) {
 		self.splice(0..self.item_count(), element_count);
+		let mut state = self.0.borrow_mut();
+		state.scroll_top = None;
+		state.each_list(|changes| changes.scroll = Some(ScrollRequest::Start));
 	}
 
 	/// The number of items in this list.
@@ -187,13 +292,69 @@ impl ListState {
 			removed: row_count(old_range.len()),
 			inserted: row_count(count),
 		};
-		state.logs.retain(|log| {
-			let shown = log.upgrade();
-			if let Some(log) = &shown {
-				log.borrow_mut().push(splice);
+		state.scroll_top = state.scroll_top.map(|top| top.after(splice));
+		state.each_list(|changes| {
+			changes.splices.push(splice);
+			if let Some(ScrollRequest::To(top)) = &mut changes.scroll {
+				*top = top.after(splice);
 			}
-			shown.is_some()
 		});
+	}
+
+	/// Set a handler that will be called when the list is scrolled.
+	///
+	/// The host scrolls the list and tells the app of it. The handler is called each time the
+	/// app comes to hear where a list that shows this state is, or which of its items are in
+	/// sight: after a scroll, and after anything else that moves the items, such as a splice. Of
+	/// several such changes that the app hears of at once, the handler is told only the last.
+	pub fn set_scroll_handler(
+		&self, handler: impl FnMut(&ListScrollEvent, &mut Window, &mut App) + 'static,
+	) {
+		self.0.borrow_mut().scroll_handler = Some(Box::new(handler));
+	}
+
+	/// Scroll the list to the given offset.
+	///
+	/// The host scrolls each list that shows this state with the next update of the screen,
+	/// until the top of the item is that far above the top of the list or as near that as the
+	/// items go. An offset at an item that the list does not have is the end of the list.
+	pub fn scroll_to(&self, scroll_top: ListOffset) {
+		let mut state = self.0.borrow_mut();
+		let top = if scroll_top.item_ix < state.item_count {
+			ScrollTop {
+				row: row_count(scroll_top.item_ix),
+				offset: scroll_top.offset_in_item,
+			}
+		} else {
+			ScrollTop {
+				row: row_count(state.item_count),
+				offset: Pixels::ZERO,
+			}
+		};
+		state.scroll_top = Some(top);
+		state.each_list(|changes| changes.scroll = Some(ScrollRequest::To(top)));
+	}
+
+	/// Get the current scroll offset, in terms of the list's items.
+	///
+	/// This is where the host last said a list that shows this state is scrolled to, or where
+	/// the list was asked to [scroll to](Self::scroll_to) since, as each splice since has left
+	/// it. The offset of a list at its start is its first item, or the number of its items if it
+	/// is [aligned](ListAlignment::Bottom) to its bottom.
+	#[must_use]
+	pub fn logical_scroll_top(&self) -> ListOffset {
+		let state = self.0.borrow();
+		match (state.scroll_top, state.alignment) {
+			(Some(top), _) => ListOffset {
+				item_ix: index(top.row),
+				offset_in_item: top.offset,
+			},
+			(None, ListAlignment::Top) => ListOffset::default(),
+			(None, ListAlignment::Bottom) => ListOffset {
+				item_ix: state.item_count,
+				offset_in_item: Pixels::ZERO,
+			},
+		}
 	}
 
 	/// What a list is told apart from the elements beside it by.
@@ -212,25 +373,90 @@ impl ListState {
 		row_count(self.0.borrow().item_count)
 	}
 
-	/// Keeps the splices of this state from here on for a list that starts to show it.
-	pub(crate) fn splices(&self) -> Splices {
-		let splices = Splices::default();
-		self.0.borrow_mut().logs.push(Rc::downgrade(&splices.0));
-		splices
+	/// Keeps what is asked of this state from here on for a list that starts to show it, which
+	/// is asked to scroll to where the state is unless that is its start.
+	pub(crate) fn shown(self) -> Shown {
+		let mut state = self.0.borrow_mut();
+		let changes = Rc::new(RefCell::new(Changes {
+			splices: Vec::new(),
+			scroll: state.scroll_top.map(ScrollRequest::To),
+		}));
+		state.lists.push(Rc::downgrade(&changes));
+		drop(state);
+		Shown {
+			state: self,
+			changes,
+		}
+	}
+
+	/// Tells the scroll handler, if there is one, of `event`.
+	pub(crate) fn scrolled(&self, event: &ListScrollEvent, window: &mut Window, cx: &mut App) {
+		// The handler is out of the state while it runs, because it can read the state and
+		// splice it. Nothing else calls a handler meanwhile: the app handles one event of the
+		// host at a time.
+		let handler = self.0.borrow_mut().scroll_handler.take();
+		if let Some(mut handler) = handler {
+			handler(event, window, cx);
+			// A handler that the first one set while it ran takes its place.
+			self.0.borrow_mut().scroll_handler.get_or_insert(handler);
+		}
 	}
 }
 
-/// The splices of a state that a list which shows it has yet to make, oldest first. The list
-/// keeps them, and the state keeps none once the list is gone.
-#[derive(Debug, Default)]
-pub(crate) struct Splices(Rc<RefCell<Vec<Splice>>>);
+/// What a list keeps of the state it shows: the state, and what the list has yet to make of what
+/// was asked of it. The state keeps none of that once the list is gone.
+#[derive(Debug)]
+pub(crate) struct Shown {
+	state: ListState,
+	changes: Rc<RefCell<Changes>>,
+}
 
-impl Splices {
-	pub(crate) fn is_empty(&self) -> bool {
-		self.0.borrow().is_empty()
+impl Shown {
+	pub(crate) fn state(&self) -> &ListState {
+		&self.state
 	}
 
-	pub(crate) fn take(&self) -> Vec<Splice> {
-		mem::take(&mut *self.0.borrow_mut())
+	pub(crate) fn has_splices(&self) -> bool {
+		!self.changes.borrow().splices.is_empty()
+	}
+
+	/// The splices that the list has yet to make, oldest first.
+	pub(crate) fn take_splices(&self) -> Vec<Splice> {
+		mem::take(&mut self.changes.borrow_mut().splices)
+	}
+
+	pub(crate) fn has_scroll_request(&self) -> bool {
+		self.changes.borrow().scroll.is_some()
+	}
+
+	/// Where the list was last asked to scroll to and has yet to be, as the splices that it has
+	/// made leave that.
+	pub(crate) fn take_scroll_request(&self) -> Option<ScrollRequest> {
+		self.changes.borrow_mut().scroll.take()
+	}
+
+	/// Records in the state that the host has the list at `first`, or at its start if
+	/// `at_start`, with `in_sight` rows in sight, as the splices that the list has yet to make
+	/// leave that. Returns what the state's scroll handler is told.
+	///
+	/// Returns `None`, and records nothing, for a list that has yet to be asked to scroll to
+	/// where the state was: the host says where the list is once it has scrolled it there.
+	pub(crate) fn scrolled(
+		&self, first: ScrollTop, at_start: bool, in_sight: usize,
+	) -> Option<ListScrollEvent> {
+		let changes = self.changes.borrow();
+		if changes.scroll.is_some() {
+			return None;
+		}
+		let splices = changes.splices.iter();
+		let first = splices.fold(first, |first, &splice| first.after(splice));
+		let mut state = self.state.0.borrow_mut();
+		state.scroll_top = (!at_start).then_some(first);
+		let start = index(first.row);
+		Some(ListScrollEvent {
+			visible_range: start..state.item_count.min(start + in_sight),
+			count: state.item_count,
+			is_scrolled: !at_start,
+		})
 	}
 }

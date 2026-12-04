@@ -231,14 +231,14 @@ wire_enum! {
 }
 
 wire_enum! {
-	/// Which end of a list its rows are laid out from.
+	/// Which end of a list its rows are laid out from, which is where the list starts. A list
+	/// that is at its start stays there when rows come before it or after it.
 	pub enum ListAlignment {
 		/// The rows are laid out from the top of the list down, and the list starts at its first
 		/// row.
 		Top = 0,
 		/// The rows are laid out from the bottom of the list up, and the list starts at its last
-		/// row. A list that is scrolled to its bottom stays there when rows come after the last
-		/// one.
+		/// row.
 		Bottom = 1,
 	}
 }
