@@ -182,3 +182,38 @@ fn a_listener_finishes_the_activity_at_the_end_of_the_turn() {
 	app.back(NodeId(0), false);
 	assert_eq!(batches(&mut app), [["FinishActivity { node: NodeId(0) }"]]);
 }
+
+/// The root finishes the Activity on back, and node 1 is a page in it.
+fn leaving(_: &mut Context<Pages>) -> AnyElement {
+	div()
+		.on_back(|_, window, _| window.finish_activity())
+		.child(div())
+		.into_any_element()
+}
+
+#[test]
+fn a_finish_that_the_host_has_yet_to_be_sent_does_not_reach_the_next_host() {
+	let mut app = TestApp::new();
+	let pages = open(&mut app, leaving);
+	app.hold_acknowledgements();
+	show(&mut app, &pages, |_| {
+		div()
+			.on_back(|_, window, _| window.finish_activity())
+			.into_any_element()
+	});
+	app.take_batches();
+
+	app.back(NodeId(0), false);
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+	});
+	let finishes: Vec<String> = batches(&mut app)
+		.concat()
+		.into_iter()
+		.filter(|op| op.starts_with("FinishActivity"))
+		.collect();
+	assert_eq!(finishes, Vec::<String>::new());
+}

@@ -174,7 +174,8 @@ impl Presentation {
 
 	/// Renders the views that are out of date if the window was invalidated or focus changed, and
 	/// returns the batch that takes a host from `base` to what was rendered, scrolls what a
-	/// handle was asked to, moves focus, and finishes the Activity if the app asked to. Returns
+	/// handle was asked to, moves focus, and finishes the Activity if the app asked to, unless the
+	/// host has just attached: the Activity that the app asked to finish is then gone. Returns
 	/// `None` if the host already shows all of it.
 	///
 	/// The batch focuses the view of the element that tracks the focused handle when the app
@@ -245,7 +246,7 @@ impl Presentation {
 			}
 			_ => false,
 		};
-		if mem::take(&mut window.finishing_activity) {
+		if mem::take(&mut window.finishing_activity) && base == Base::LastBatch {
 			writer.finish_activity(tree.root().expect("a window that was rendered has a root"));
 		}
 		(!writer.is_empty()).then(|| Rendered {

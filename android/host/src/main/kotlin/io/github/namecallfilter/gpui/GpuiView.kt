@@ -68,6 +68,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Where each node that has a back handler comes in the order that the app gave them in. */
 	private val backHandlers = SparseIntArray()
 
+	/** The list that each node that shows a row of one is given to. */
+	private val rowLists = SparseArray<ListView>()
+
 	/** What takes back from Android while a back handler is shown, from Android 13 on. */
 	private val backCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(this) else null
 	private var root: Int? = null
@@ -112,6 +115,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		nodes.clear()
 		reportedFrames.clear()
 		backHandlers.clear()
+		rowLists.clear()
 		root = null
 		backCallback?.update(false)
 	}
@@ -277,6 +281,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					(nodes[node] as? ParentView)?.content?.removeAllViews()
 					nodes[node] = null
 					backHandlers.delete(node)
+					rowLists.delete(node)
 				}
 				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
 				Wire.OpCode.SET_CHILDREN -> setChildren((nodes[node] as ParentView).content, buffer)
@@ -308,7 +313,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.LIST_ROWS -> {
 					val list = nodes[node] as ListView
 					val start = buffer.getInt()
-					for (offset in 0 until buffer.getInt()) list.giveRow(start + offset, nodes[buffer.getInt()]!!)
+					for (offset in 0 until buffer.getInt()) {
+						val row = buffer.getInt()
+						rowLists.put(row, list)
+						list.giveRow(start + offset, nodes[row]!!)
+					}
 				}
 				Wire.OpCode.LIST_SCROLL_TO -> {
 					val version = buffer.getInt()
@@ -407,12 +416,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	/**
-	 * Whether [view] and each view it is in, up to this one, are visible. Android focuses a view in
-	 * an invisible or gone one when it is asked to, where a node that is hidden or in a hidden one
-	 * takes no focus, and focusing it takes focus from every view as a `Blur` op does.
+	 * Whether [view] and each view it is in, up to this one, are visible, where the view of a row
+	 * that no slot of its list shows is in the list. Android focuses a view in an invisible or gone
+	 * one when it is asked to, where a node that is hidden or in a hidden one takes no focus, and
+	 * focusing it takes focus from every view as a `Blur` op does.
 	 */
-	private fun isShownHere(view: View): Boolean =
-		generateSequence(view) { it.parent as? View }.takeWhile { it !== this }.all { it.visibility == VISIBLE }
+	private fun isShownHere(view: View): Boolean {
+		var shown = view
+		while (shown !== this) {
+			if (shown.visibility != VISIBLE) return false
+			shown = shown.parent as? View ?: rowLists[(shown as NodeView).node] ?: return false
+		}
+		return true
+	}
 
 	/**
 	 * Makes the children of [container] the nodes listed next in [buffer]. A child that stays

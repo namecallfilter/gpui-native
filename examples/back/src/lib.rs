@@ -1,18 +1,20 @@
 //! Pages that a button opens one above the other and back closes, the last opened first. A guard,
 //! which a button turns on, takes back once it is on, though it is around the pages, and asks
 //! before it leaves the app: the first back says so, and the next finishes the Activity. A page that
-//! a button opens hidden takes no back. With no page open and the guard off, back leaves the app as
-//! Android has it.
+//! a button opens hidden takes no back, and nor do the rows of the list in it. With no page open
+//! and the guard off, back leaves the app as Android has it.
 //!
 //! The lines at the top say how many pages are open, what took the last back and how, and what the
 //! guard and the hidden page are. Each button shows its label, by which the example's tests find
 //! it.
 
+use std::ops::Range;
+
 use gpui::native::{BackEvent, BackHandlingElement, WindowExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Result, SharedString, Stateful, Window, WindowHandle,
-	WindowOptions, black, div, px, rgb, white,
+	WindowOptions, black, div, px, rgb, uniform_list, white,
 };
 
 fn main() {
@@ -118,9 +120,31 @@ impl Render for Pages {
 					pages.last_back = "hidden page".into();
 					cx.notify();
 				});
-				root.child(div().invisible().child("Hidden").on_back(took))
+				let rows = cx.processor(|_, rows, _, cx| hidden_rows(rows, cx));
+				root.child(
+					div()
+						.invisible()
+						.child("Hidden")
+						.child(uniform_list("hidden rows", 2, rows).h(px(96.)))
+						.on_back(took),
+				)
 			})
 	}
+}
+
+/// The rows of the hidden page's list, each of which says that it took back.
+fn hidden_rows(rows: Range<usize>, cx: &mut Context<Pages>) -> Vec<Stateful<Div>> {
+	let row = |row: usize| {
+		let took = cx.listener(move |pages: &mut Pages, _: &BackEvent, _, cx| {
+			pages.last_back = format!("hidden row {row}").into();
+			cx.notify();
+		});
+		div()
+			.id(("hidden row", row))
+			.child(format!("Hidden row {row}"))
+			.on_back(took)
+	};
+	rows.map(row).collect()
 }
 
 fn how(event: BackEvent) -> &'static str {

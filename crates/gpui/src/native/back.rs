@@ -50,7 +50,8 @@ pub trait BackHandlingElement: InteractiveElement {
 	/// 			return page;
 	/// 		}
 	/// 		page.on_back(cx.listener(|pages: &mut Self, _, _, cx| {
-	/// 			pages.open -= 1;
+	/// 			// Back reaches the listener again until the host applies the batch that removes it.
+	/// 			pages.open = pages.open.saturating_sub(1);
 	/// 			cx.notify();
 	/// 		}))
 	/// 	}
@@ -71,7 +72,8 @@ impl<E: InteractiveElement> BackHandlingElement for E {}
 /// What this engine adds to [`Window`]: the Activity that shows it.
 pub trait WindowExt: Sealed {
 	/// Finishes the Activity that shows the window at the end of the turn, as Android's back
-	/// does when the app takes none.
+	/// does when the app takes none. If that Activity is gone before its host is sent the batch
+	/// that finishes it, no Activity is finished.
 	///
 	/// The app goes on, and a new Activity, such as one the launcher starts, shows the window as
 	/// it is then.

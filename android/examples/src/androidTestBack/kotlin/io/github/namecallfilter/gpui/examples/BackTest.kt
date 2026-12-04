@@ -43,7 +43,7 @@ class BackTest {
 	}
 
 	@Test
-	fun withNoHandlerBackLeavesTheActivity() {
+	fun withNoHandlerShownBackLeavesTheActivity() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			var pages = reset(scenario)
 			while (pages > 0) {
@@ -51,6 +51,10 @@ class BackTest {
 				pages -= 1
 				await(scenario, "Pages: $pages")
 			}
+			// The list's rows come in a batch of their own once the list is laid out, and only a
+			// later layout puts them in its slots.
+			scenario.onActivity { click(it, "Hidden page") }
+			texts(scenario) { texts -> texts.any { it.text == "Hidden row 1" } }
 
 			back()
 			awaitLeft(scenario)

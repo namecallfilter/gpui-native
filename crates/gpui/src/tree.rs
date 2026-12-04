@@ -710,7 +710,10 @@ impl Commit<'_> {
 		}
 		let kept = existing.and_then(|id| self.nodes.get(id).props.back_handler());
 		Some(kept.unwrap_or_else(|| {
-			*self.back_handlers += 1;
+			*self.back_handlers = self
+				.back_handlers
+				.checked_add(1)
+				.expect("an app gives fewer than 2^32 elements a back listener");
 			*self.back_handlers
 		}))
 	}
