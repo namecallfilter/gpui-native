@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.text.Layout
 import android.text.SpannableString
@@ -15,9 +16,14 @@ import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
+import android.text.style.ReplacementSpan
 import android.util.TypedValue
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import coil3.SingletonImageLoader
+import coil3.asDrawable
+import coil3.request.Disposable
+import coil3.request.ImageRequest
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -33,10 +39,14 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 
 	/**
 	 * The text with [lines] and its background over all of it and its style over each of its
-	 * runs. It is made when it is next measured or drawn: a batch sets the text and then its runs,
-	 * which may be past the end of the text they are not of.
+	 * runs, or an image in the place of each run that has one. It is made when it is next measured
+	 * or drawn: a batch sets the text and then its runs, which may be past the end of the text they
+	 * are not of.
 	 */
 	private var content: SpannableString? = null
+
+	/** The images in [content], which load while this view is in a window. */
+	private var images = emptyList<InlineImage>()
 	private var weight = 400f
 	private var italic = false
 	private var family = ""
@@ -57,13 +67,15 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	private val maxLines: Int get() = if (ellipsis && (!wrap || lineClamp == null)) 1 else lineClamp ?: Int.MAX_VALUE
 
 	/**
-	 * Makes each line [linePixels] high, with half of what that is more than the height of the font
-	 * above the font and the rest under it, as CSS has it. A layout does not ask this of a last
-	 * line that is empty, which is why the height of the text is not taken from its layout.
+	 * Makes each line as high as [lineHeight] says, with half of what that is more than the height
+	 * of the font above the font and the rest under it, as CSS has it. A layout does not ask this
+	 * of a last line that is empty, which is why the height of the text is not taken from its
+	 * layout.
 	 */
-	private val lines = LineHeightSpan { _, _, _, _, _, metrics ->
-		metrics.ascent -= (linePixels - (metrics.descent - metrics.ascent)) / 2
-		metrics.descent = metrics.ascent + linePixels
+	private val lines = LineHeightSpan { text, start, end, _, _, metrics ->
+		val height = heightOfLine(text as Spanned, start, end)
+		metrics.ascent -= (height - (metrics.descent - metrics.ascent)) / 2
+		metrics.descent = metrics.ascent + height
 		metrics.top = metrics.ascent
 		metrics.bottom = metrics.descent
 	}
@@ -155,14 +167,31 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	/** The width and height of the text broken to fit [maxWidth] pixels, as two floats in a long. */
 	fun measure(maxWidth: Float): Long {
 		val width = if (wrap || ellipsis) min(unbroken(), floor(maxWidth).toInt()) else unbroken()
-		val height = min(layoutFor(width).lineCount, maxLines) * linePixels
+		val layout = layoutFor(width)
+		val content = content()
+		val height = (0 until min(layout.lineCount, maxLines)).sumOf { heightOfLine(content, layout.getLineStart(it), layout.getLineEnd(it)) }
 		return (width.toFloat().toRawBits().toLong() shl 32) or (height.toFloat().toRawBits().toLong() and 0xFFFF_FFFF)
 	}
+
+	/** The height of the line from [start] to [end] of [content]: [linePixels], or that of the highest image on it if that is more. */
+	private fun heightOfLine(content: Spanned, start: Int, end: Int): Int =
+		content.getSpans(start, end, InlineImage::class.java).fold(linePixels) { height, image -> max(height, image.height) }
 
 	override fun onDraw(canvas: Canvas) {
 		layoutFor(width).draw(canvas)
 	}
 
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		for (image in images) image.load()
+	}
+
+	override fun onDetachedFromWindow() {
+		for (image in images) image.cancel()
+		super.onDetachedFromWindow()
+	}
+
+	// The text that an image takes the place of is what is read in its place.
 	override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
 		super.onInitializeAccessibilityNodeInfo(info)
 		info.text = text
@@ -207,6 +236,8 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	}
 
 	private fun textChanged() {
+		for (image in images) image.cancel()
+		images = emptyList()
 		content = null
 		contentChanged()
 	}
@@ -217,12 +248,31 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		invalidate()
 	}
 
-	private fun content(): SpannableString = content ?: SpannableString(text).also { spanned ->
-		spanned.setSpan(lines, 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+	private fun content(): SpannableString = content ?: run {
+		// An image takes the place of its run as one character, which a layout neither breaks nor
+		// cuts in two, where a span over several characters can be split across lines and drawn
+		// once on each.
+		val shown = StringBuilder(text)
+		for (run in runs.asReversed()) if (run.image != null) shown.replace(run.start, run.end, OBJECT_REPLACEMENT)
+		val spanned = SpannableString(shown)
+		spanned.setSpan(lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		// A layout draws the background of its paint only behind text that a span styles.
-		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-		for (run in runs) spanned.setSpan(span(run), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+		val images = ArrayList<InlineImage>()
+		var taken = 0
+		for (run in runs) {
+			val start = run.start - taken
+			val image = run.image?.let { InlineImage(it) }
+			if (image != null) {
+				images.add(image)
+				taken += run.end - run.start - OBJECT_REPLACEMENT.length
+			}
+			spanned.setSpan(image ?: span(run), start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		}
+		this.images = images
+		if (isAttachedToWindow) for (image in images) image.load()
 		content = spanned
+		spanned
 	}
 
 	private fun unbroken(): Int = unbroken ?: ceil(Layout.getDesiredWidth(content(), paint)).toInt().also { unbroken = it }
@@ -230,13 +280,70 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	/** The layout of the text in a node [width] pixels wide. Text that is not cut to that width is as wide as it is. */
 	private fun layoutFor(width: Int): StaticLayout {
 		val lineWidth = if (wrap || ellipsis) width else max(width, unbroken())
+		val content = content()
 		return layout?.takeIf { it.width == lineWidth }
-			?: StaticLayout.Builder.obtain(content(), 0, text.length, paint, lineWidth)
+			?: StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
 				.setAlignment(alignment)
 				.setMaxLines(maxLines)
 				.setEllipsize(if (ellipsis) TextUtils.TruncateAt.END else null)
 				.build()
 				.also { layout = it }
+	}
+
+	/**
+	 * Draws [image] in the place of its run once it is loaded, and nothing until then: as large as
+	 * fits in its size, keeping its ratio, with its middle at the middle of its line.
+	 */
+	private inner class InlineImage(private val image: Wire.InlineImage) : ReplacementSpan() {
+		private val width = pixels(image.width)
+		val height = pixels(image.height)
+		private var drawable: Drawable? = null
+		private var loading: Disposable? = null
+
+		/** Starts loading the image unless it is loaded or has nothing to load. */
+		fun load() {
+			// Coil cannot load an image to a size with no area.
+			if (drawable != null || image.source.isEmpty() || width <= 0 || height <= 0) return
+			val request = ImageRequest.Builder(context)
+				.data(image.source)
+				.size(width, height)
+				.target(onSuccess = { result ->
+					drawable = result.asDrawable(resources)
+					invalidate()
+				})
+				.build()
+			loading = SingletonImageLoader.get(context).enqueue(request)
+		}
+
+		fun cancel() {
+			loading?.dispose()
+			loading = null
+		}
+
+		override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int =
+			if (hidden(text, start)) 0 else width
+
+		override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+			if (hidden(text, start)) return
+			val image = drawable ?: return
+			val scale = min(width.toFloat() / image.intrinsicWidth, height.toFloat() / image.intrinsicHeight)
+			val drawnWidth = (image.intrinsicWidth * scale).roundToInt()
+			val drawnHeight = (image.intrinsicHeight * scale).roundToInt()
+			val left = x.roundToInt() + (width - drawnWidth) / 2
+			val above = (top + bottom - drawnHeight) / 2
+			image.setBounds(left, above, left + drawnWidth, above + drawnHeight)
+			image.draw(canvas)
+		}
+	}
+
+	private fun pixels(dp: Float): Int = (dp * resources.displayMetrics.density).roundToInt()
+
+	// Before Android 10 a line measures and draws a replacement span that its ellipsis hides, in
+	// the text that the ellipsis has replaced its character in.
+	private fun hidden(text: CharSequence?, start: Int): Boolean = text != null && text[start] != OBJECT_REPLACEMENT[0]
+
+	private companion object {
+		const val OBJECT_REPLACEMENT = "\uFFFC"
 	}
 }
 

@@ -22,6 +22,7 @@
 //! string      = len:u32 utf8:u8*
 //! runs        = count:u32 run*
 //! run         = start:u32 end:u32 option*   one option for each other field of a `TextRun`
+//! image       = source:string width:f32 height:f32   the value of a run's `image`
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
 //! ```
@@ -82,7 +83,7 @@ pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use rows::Rows;
-pub use text_runs::{TextRun, TextRuns, TextRunsBuf};
+pub use text_runs::{InlineImage, TextRun, TextRuns, TextRunsBuf};
 pub use value::{
 	DefiniteLength, Display, FlexDirection, Length, ListAlignment, ObjectFit, PointerEvents, Rgba,
 	TextAlign,

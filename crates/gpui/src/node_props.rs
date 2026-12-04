@@ -1,8 +1,10 @@
 use std::iter;
+use std::ops::Range;
 
 use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
+use crate::native::InlineImage;
 use crate::{
 	AbsoluteLength, DefiniteLength, Display, Fill, FlexDirection, FontStyle, Hsla, ImageSource,
 	ImageStyle, Length, ObjectFit, Pixels, Rgba, SharedString, Style, StyledText, TextAlign,
@@ -266,7 +268,7 @@ impl StyleProps {
 
 impl TextProps {
 	fn lower(text: StyledText, style: &TextStyle) -> Self {
-		let (text, runs) = text.into_runs(style);
+		let (text, runs, images) = text.into_runs(style);
 		let size = dp(style.font_size);
 		let mut props = Self {
 			text,
@@ -296,28 +298,36 @@ impl TextProps {
 			background: text_background(style.background_color),
 			runs: wire::TextRunsBuf::default(),
 		};
-		if let Some(runs) = runs {
-			props.runs = props.lower_runs(&runs);
-		}
+		let own = [style.to_run(props.text.len())];
+		props.runs = props.lower_runs(runs.as_deref().unwrap_or(&own), &images);
 		props
 	}
 
-	/// Those of `runs`, which are as long as the text together, that have text and are not in
-	/// the text's own style, each with what it has of another.
-	fn lower_runs(&self, runs: &[TextRun]) -> wire::TextRunsBuf {
+	/// The parts of `runs`, which are as long as the text together, that are not in the text's
+	/// own style, each with what it has of another, and `images` in the place of the parts of the
+	/// text they take. A part of a run that an image takes is not sent.
+	fn lower_runs(
+		&self, runs: &[TextRun], images: &[(Range<usize>, InlineImage)],
+	) -> wire::TextRunsBuf {
 		let mut lowered = wire::TextRunsBuf::default();
-		let mut rest = self.text.as_str();
+		// A host counts a text in UTF-16 code units. The offsets are asked for in order.
+		let mut counted = (0, 0);
+		let mut units = |byte: usize| {
+			let (from, units) = &mut counted;
+			let counting = self.text.get(*from..byte).expect(
+				"a `StyledText` checks its runs, its highlights and its inline images against its text",
+			);
+			*units += u32::try_from(counting.encode_utf16().count())
+				.expect("a text on the wire is shorter than 4 GiB");
+			*from = byte;
+			*units
+		};
+		let mut images = images.iter().peekable();
 		let mut start = 0;
 		for run in runs {
-			let (run_text, after) = rest
-				.split_at_checked(run.len)
-				.expect("a `StyledText` checks its runs and its highlights against its text");
-			// A host counts a text in UTF-16 code units.
-			let len = u32::try_from(run_text.encode_utf16().count())
-				.expect("a text on the wire is shorter than 4 GiB");
-			let end = start + len;
-			let own = wire::TextRun::new(start, end);
-			let lowered_run = wire::TextRun {
+			let end = start + run.len;
+			let unstyled = wire::TextRun::new(0, 0);
+			let style = wire::TextRun {
 				text_color: other_than(&self.color, rgba(run.color)),
 				text_background: other_than(
 					&self.background,
@@ -328,12 +338,42 @@ impl TextProps {
 				font_family: other_than(&self.family.as_str(), run.font.family.as_str()),
 				underline: other_than(&self.underline, run.underline.is_some()),
 				strikethrough: other_than(&self.strikethrough, run.strikethrough.is_some()),
-				..own
+				..unstyled
 			};
-			if len > 0 && lowered_run != own {
-				lowered.push(&lowered_run);
+			let mut from = start;
+			while from < end {
+				match images.peek() {
+					Some((range, image)) if range.start <= from => {
+						if range.start == from {
+							let source = image.source.location();
+							lowered.push(&wire::TextRun {
+								image: Some(wire::InlineImage {
+									source: &source,
+									width: image.size.width.into(),
+									height: image.size.height.into(),
+								}),
+								..wire::TextRun::new(units(range.start), units(range.end))
+							});
+						}
+						if range.end > end {
+							break;
+						}
+						from = range.end;
+						images.next();
+					}
+					next => {
+						let to = next.map_or(end, |(range, _)| range.start.min(end));
+						if style != unstyled {
+							lowered.push(&wire::TextRun {
+								start: units(from),
+								end: units(to),
+								..style
+							});
+						}
+						from = to;
+					}
+				}
 			}
-			rest = after;
 			start = end;
 		}
 		lowered

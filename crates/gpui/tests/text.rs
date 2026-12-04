@@ -1,16 +1,18 @@
-//! The text style a text resolves to reaches the host as the props of its node, and the runs of a
-//! styled text as what each has of another style.
+//! The text style a text resolves to reaches the host as the props of its node, the runs of a
+//! styled text as what each has of another style, and its inline images as runs that have them.
 
 mod batches;
 mod support;
 
-use gpui::native::TestApp;
+use std::path::Path;
+
+use gpui::native::{InlineImage, StyledTextExt, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, FontStyle, FontWeight, HighlightStyle, StrikethroughStyle, StyledText, TextStyle,
-	UnderlineStyle, div, font, green, px, red, relative, rems,
+	UnderlineStyle, div, font, green, px, red, relative, rems, size,
 };
-use gpui_native_wire::{Batch, Op, Prop, PropChange, Rgba, TextRun};
+use gpui_native_wire::{self as wire, Batch, Op, Prop, PropChange, Rgba, TextRun};
 
 const RED: Rgba = Rgba(0xff00_00ff);
 const GREEN: Rgba = Rgba(0x0080_00ff);
@@ -431,4 +433,158 @@ fn a_run_with_no_text_is_not_sent() {
 			}]);
 		},
 	);
+}
+
+const WAVE: &str = "https://example.com/wave.png";
+
+/// The image from [`WAVE`], 20 pixels wide and 16 high.
+fn wave() -> InlineImage {
+	InlineImage::new(WAVE, size(px(20.), px(16.)))
+}
+
+/// A run with the image from [`WAVE`] from `start` to `end`.
+fn waving(start: u32, end: u32) -> TextRun<'static> {
+	TextRun {
+		image: Some(wire::InlineImage {
+			source: WAVE,
+			width: 20.,
+			height: 16.,
+		}),
+		..TextRun::new(start, end)
+	}
+}
+
+#[test]
+fn an_inline_image_is_sent_as_a_run_with_where_it_loads_from_and_its_size() {
+	check_runs(
+		|| {
+			StyledText::new("hi :wave: there")
+				.with_inline_images([(3..9, wave())])
+				.into_any_element()
+		},
+		|runs| assert_eq!(runs, [waving(3, 9)]),
+	);
+}
+
+#[test]
+fn an_inline_image_is_sent_where_it_is_in_utf16() {
+	check_runs(
+		|| {
+			// Two bytes that are one code unit, and four that are two.
+			StyledText::new("\u{e9}\u{1f600}:wave:")
+				.with_inline_images([(2..6, wave()), (6..12, wave())])
+				.into_any_element()
+		},
+		|runs| assert_eq!(runs, [waving(1, 3), waving(3, 9)]),
+	);
+}
+
+#[test]
+fn a_run_over_a_part_of_an_inline_image_styles_only_the_text_around_it() {
+	check_runs(
+		|| {
+			let highlights = [
+				(1..4, HighlightStyle::from(FontWeight::BOLD)),
+				(6..10, HighlightStyle::from(FontStyle::Italic)),
+			];
+			StyledText::new("ab:wave:cd")
+				.with_highlights(highlights)
+				.with_inline_images([(2..8, wave())])
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					font_weight: Some(700.),
+					..TextRun::new(1, 2)
+				},
+				waving(2, 8),
+				TextRun {
+					font_italic: Some(true),
+					..TextRun::new(8, 10)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_run_over_all_of_an_inline_image_styles_the_text_on_either_side_of_it() {
+	check_runs(
+		|| {
+			let runs = vec![gpui::TextRun {
+				color: red(),
+				..TextStyle::default().to_run(10)
+			}];
+			StyledText::new("ab:wave:cd")
+				.with_runs(runs)
+				.with_inline_images([(2..8, wave())])
+				.into_any_element()
+		},
+		|runs| {
+			let red = |start, end| TextRun {
+				text_color: Some(RED),
+				..TextRun::new(start, end)
+			};
+			assert_eq!(runs, [red(0, 2), waving(2, 8), red(8, 10)]);
+		},
+	);
+}
+
+#[test]
+fn an_inline_image_at_a_path_that_is_not_absolute_is_sent_no_source() {
+	check_runs(
+		|| {
+			let nowhere = InlineImage::new(Path::new("wave.png"), size(px(20.), px(16.)));
+			StyledText::new(":wave:")
+				.with_inline_images([(0..6, nowhere)])
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [TextRun {
+				image: Some(wire::InlineImage {
+					source: "",
+					width: 20.,
+					height: 16.,
+				}),
+				..TextRun::new(0, 6)
+			}]);
+		},
+	);
+}
+
+#[test]
+#[should_panic(expected = "invalid inline image 1..1")]
+fn an_inline_image_with_no_text_is_refused() {
+	let _ = StyledText::new("text").with_inline_images([(1..1, wave())]);
+}
+
+#[test]
+#[should_panic(expected = "invalid inline image size")]
+fn an_inline_image_that_is_not_a_number_of_pixels_wide_is_refused() {
+	let _ = InlineImage::new(WAVE, size(px(f32::NAN), px(16.)));
+}
+
+#[test]
+#[should_panic(expected = "invalid inline image size")]
+fn an_inline_image_of_a_negative_height_is_refused() {
+	let _ = InlineImage::new(WAVE, size(px(20.), px(-1.)));
+}
+
+#[test]
+#[should_panic(expected = "invalid inline image 2..4")]
+fn inline_images_that_overlap_are_refused() {
+	let _ = StyledText::new("text").with_inline_images([(0..3, wave()), (2..4, wave())]);
+}
+
+#[test]
+#[should_panic(expected = "invalid inline image 2..5")]
+fn an_inline_image_that_ends_past_its_text_is_refused() {
+	let _ = StyledText::new("text").with_inline_images([(2..5, wave())]);
+}
+
+#[test]
+#[should_panic(expected = "invalid inline image 0..1")]
+fn an_inline_image_that_ends_inside_a_character_is_refused() {
+	let _ = StyledText::new("\u{e9}").with_inline_images([(0..1, wave())]);
 }

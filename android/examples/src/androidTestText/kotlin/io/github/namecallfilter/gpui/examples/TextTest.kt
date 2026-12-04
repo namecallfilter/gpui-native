@@ -3,18 +3,31 @@ package io.github.namecallfilter.gpui.examples
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.text.TextPaint
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.intercept.Interceptor
+import coil3.request.ImageResult
+import coil3.request.allowHardware
 import io.github.namecallfilter.gpui.GpuiActivity
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -264,6 +277,199 @@ class TextTest {
 		}
 	}
 
+	@Test
+	fun anImageIsDrawnInThePlaceOfItsPartOfTheTextAtItsSizeInTheMiddleOfItsLine() {
+		val (image, size, pens) = read(::imagesDrawn) { views ->
+			val view = views[IMAGE_IN_LINE]
+			Triple(Ink(view).box(Color.RED)!!, view.height to lineHeight(view, 16f, 1.618034f), Triple(advance(view, "Hi "), advance(view, " there"), view.width))
+		}
+		val (height, line) = size
+		val (before, after, width) = pens
+		assertSquare(16, image)
+		assertNear("the image starts where its part of the text did", before, image.left)
+		assertNear("the text is as wide as its words and the image", before + image.width() + after, width)
+		assertEquals("the line is as high as a line of the text", line, height)
+		assertNear("the middle of the image is the middle of the line", height / 2f, image.exactCenterY())
+	}
+
+	@Test
+	fun anImageWithNothingToLoadKeepsItsRoomAndDrawsNothing() {
+		val (widths, image) = read(::imagesDrawn) { views ->
+			(views[IMAGE_IN_LINE].width to views[NOWHERE].width) to Ink(views[NOWHERE]).box(Color.RED)
+		}
+		assertEquals(widths.first, widths.second)
+		assertNull(image)
+	}
+
+	@Test
+	fun aLineIsAsHighAsTheHighestImageOnItWithItsLettersInItsMiddle() {
+		val (height, image, letters) = read(::imagesDrawn) { views ->
+			val ink = Ink(views[TALL_IMAGE])
+			val image = ink.box(Color.BLUE)!!
+			Triple(ink.height, image, ink.rows(0 until image.left, 0 until ink.height))
+		}
+		assertSquare(40, image)
+		assertEquals(dp(40), height)
+		assertEquals(0, image.top)
+		assertInTheMiddle(letters.first, height - 1 - letters.last)
+	}
+
+	@Test
+	fun aTextWithAnImageIsBrokenIntoLinesThatAreEachAsHighAsWhatIsOnThem() {
+		val (height, line, image) = read(::imagesDrawn) { views ->
+			val view = views[WRAPPED]
+			Triple(view.height, lineHeight(view, 16f, 1.618034f), Ink(view).box(Color.BLUE)!!)
+		}
+		val linesOfWords = (height - dp(40)) / line
+		assertTrue("the text is $height pixels high, in lines of $line and a line of ${dp(40)}", linesOfWords >= 1)
+		assertEquals("the text is $height pixels high", linesOfWords * line + dp(40), height)
+		assertSquare(40, image)
+		assertEquals("the image is on the last line", height, image.bottom)
+	}
+
+	@Test
+	fun anImageThatAnEllipsisCutsOffIsNotDrawn() {
+		val (height, image, ellipsis) = read(::imagesDrawn) { views ->
+			val ink = Ink(views[CUT])
+			Triple(ink.height to lineHeight(views[CUT], 16f, 1.618034f), ink.box(Color.RED)!!, ink.endsInAnEllipsis(0 until ink.height))
+		}
+		assertEquals("the text is one line", height.second, height.first)
+		assertSquare(16, image)
+		assertEquals("only the image at the start of the line is drawn", 0, image.left)
+		assertTrue("the line ends in an ellipsis", ellipsis)
+	}
+
+	@Test
+	fun aTextThatIsOnlyAnImageIsAlignedAsTextIs() {
+		val (width, image) = read(::imagesDrawn) { views -> views[CENTERED_IMAGE].width to Ink(views[CENTERED_IMAGE]).box(Color.GREEN)!! }
+		assertSquare(16, image)
+		assertNear("the image is in the middle of the line", width / 2f, image.exactCenterX())
+	}
+
+	@Test
+	fun aRunOverAPartOfAnImageStylesOnlyTheTextAroundIt() {
+		val (image, size, letters) = read(::imagesDrawn) { views ->
+			val view = views[RUN_OVER_IMAGE]
+			val ink = Ink(view)
+			val image = ink.box(Color.BLUE)!!
+			val before = ink.columns(0 until image.left, 0 until ink.height)
+			val after = ink.columns(image.right until ink.width, 0 until ink.height)
+			Triple(
+				image,
+				view.width to advance(view, "ab") + advance(view, "cd"),
+				listOf(ink.color(before.first), ink.color(before.last), ink.color(after.first)),
+			)
+		}
+		assertSquare(16, image)
+		assertNear("the text is as wide as its letters and one image", size.second + image.width(), size.first)
+		val (a, b, c) = letters
+		assertTrue("the letter that the run covers is red", Color.red(b) > 200 && Color.green(b) < 50)
+		assertTrue("the letters that it does not are black", Color.red(a) < 50 && Color.red(c) < 50)
+	}
+
+	@Test
+	fun theTextOfAnImageIsReadInItsPlace() {
+		val spoken = read(::laidOut) { views -> listOf(IMAGE_IN_LINE, RUN_OVER_IMAGE).map { views[it].createAccessibilityNodeInfo().text.toString() } }
+		assertEquals(listOf("Hi :red: there", "ab:blue:cd"), spoken)
+	}
+
+	@Test
+	fun nothingIsDrawnInThePlaceOfAnImageUntilItIsLoaded() {
+		Gate.close()
+		try {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				texts(scenario, ::laidOut) { true }
+				val (before, size) = onActivity(scenario) { activity ->
+					val view = views(activity)[IMAGE_IN_LINE]
+					val ink = Ink(view)
+					val start = advance(view, "Hi ").roundToInt()
+					ink.blank(start until start + dp(16)) to (view.width to view.height)
+				}
+				assertTrue("nothing is drawn where the image is to be", before)
+
+				Gate.open()
+
+				texts(scenario, ::imagesDrawn) { true }
+				val after = onActivity(scenario) { activity -> views(activity)[IMAGE_IN_LINE].let { it.width to it.height } }
+				assertEquals("loading the image does not change the size of the text", size, after)
+			}
+		} finally {
+			Gate.open()
+		}
+	}
+
+	@Test
+	fun aTextThatIsGivenAnotherImageStopsLoadingTheOneItHadAndDrawsTheOther() {
+		Gate.close()
+		try {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				val restyle = texts(scenario, ::laidOut) { true }[RESTYLE]
+				Gate.cancelled.clear()
+
+				tap(restyle)
+
+				texts(scenario, { Gate.cancelled.isNotEmpty() && views(it)[SWAPPED].createAccessibilityNodeInfo().text.toString() == "Swapped :green:" }) { true }
+				assertEquals("the load of the image the text had is cancelled", listOf<Any>(RED), Gate.cancelled)
+				Gate.open()
+				texts(scenario, { imagesDrawn(it) && Ink(views(it)[SWAPPED]).box(Color.GREEN) != null }) { true }
+				assertNull(onActivity(scenario) { Ink(views(it)[SWAPPED]).box(Color.RED) })
+
+				tap(restyle)
+
+				texts(scenario, { Ink(views(it)[SWAPPED]).box(Color.RED) != null }) { true }
+				assertNull(onActivity(scenario) { Ink(views(it)[SWAPPED]).box(Color.GREEN) })
+			}
+		} finally {
+			Gate.open()
+		}
+	}
+
+	@Test
+	fun anImageThatLeavesItsWindowStopsLoadingAndLoadsWhenItComesBack() {
+		Gate.close()
+		try {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				texts(scenario, ::laidOut) { true }
+				Gate.cancelled.clear()
+
+				scenario.onActivity { activity ->
+					val text = views(activity)[IMAGE_IN_LINE]
+					val parent = text.parent as ViewGroup
+					parent.removeView(text)
+					parent.addView(text)
+				}
+
+				texts(scenario, { Gate.cancelled.isNotEmpty() && laidOut(it) }) { true }
+				assertEquals("the load of the image is cancelled when it leaves", listOf<Any>(RED), Gate.cancelled)
+				Gate.open()
+				texts(scenario, ::imagesDrawn) { true }
+			}
+		} finally {
+			Gate.open()
+		}
+	}
+
+	@Test
+	fun anImageKeepsItsSizeWhenTheFontScaleOfTheSystemChanges() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::imagesDrawn) { true }
+			try {
+				fontScale(scenario, 1.3f)
+				texts(scenario, ::imagesDrawn) { true }
+				val (image, heights) = onActivity(scenario) { activity ->
+					val views = views(activity)
+					val text = views[IMAGE_IN_LINE]
+					Ink(text).box(Color.RED)!! to Triple(text.height, lineHeight(text, 16f, 1.618034f), views[TALL_IMAGE].height)
+				}
+				assertSquare(16, image)
+				assertEquals("a line of the text is as high as the font makes it", heights.second, heights.first)
+				assertEquals("a line with the tall image is as high as it", dp(40), heights.third)
+			} finally {
+				fontScale(scenario, 1f)
+			}
+		}
+	}
+
 	/** Sets the font scale of the system, and waits for the app to show its texts at that scale. */
 	private fun fontScale(scenario: ActivityScenario<GpuiActivity>, scale: Float) {
 		InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("settings put system font_scale $scale").close()
@@ -294,10 +500,19 @@ class TextTest {
 		assertTrue("$above pixels are above the letters and $below below them", abs(above - below) < (above + below) / 4)
 	}
 
-	/** What [read] makes of the views of the app's texts, top to bottom, once they are laid out. */
-	private fun <T> read(read: (List<View>) -> T): T =
+	private fun assertSquare(side: Int, image: Rect) {
+		assertEquals("the image $image is $side dp square", dp(side) to dp(side), image.width() to image.height())
+	}
+
+	/** Asserts that [actual] is [expected] to the pixel or two that a pen rounds to. */
+	private fun assertNear(message: String, expected: Float, actual: Number) {
+		assertTrue("$message: $actual pixels, not $expected", abs(expected - actual.toFloat()) <= 2)
+	}
+
+	/** What [read] makes of the views of the app's texts, top to bottom, once [settled] says they are ready. */
+	private fun <T> read(settled: (GpuiActivity) -> Boolean = ::laidOut, read: (List<View>) -> T): T =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario, ::laidOut) { true }
+			texts(scenario, settled) { true }
 			onActivity(scenario) { read(views(it)) }
 		}
 
@@ -305,6 +520,21 @@ class TextTest {
 		val views = views(activity)
 		return views.size == TEXTS && views.all { it.isLaidOut }
 	}
+
+	/** Whether the texts are laid out and each image of the texts that the button does not change is drawn. */
+	private fun imagesDrawn(activity: GpuiActivity): Boolean =
+		laidOut(activity) && IMAGES.all { (index, color) -> Ink(views(activity)[index]).box(color) != null }
+
+	/** How far [text] in the style of the app's texts moves the pen along a line of [view]. */
+	private fun advance(view: View, text: String): Float {
+		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, view.resources.displayMetrics)
+		return paint.measureText(text)
+	}
+
+	/** How many pixels [value] dp are, as the host rounds them. */
+	private fun dp(value: Int): Int =
+		(value * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density).roundToInt()
 
 	/** The views of the app's texts, top to bottom, in sight or not. */
 	private fun views(activity: GpuiActivity): List<View> {
@@ -343,6 +573,16 @@ class TextTest {
 
 		/** The color of the highest pixel with ink in [column]. */
 		fun color(column: Int): Int = pixel(column, (0 until height).first { at(column, it) })
+
+		/** The smallest rectangle around the pixels that are [color], or null if none are. */
+		fun box(color: Int): Rect? {
+			val columns = (0 until width).filter { column -> (0 until height).any { pixel(column, it) == color } }
+			val rows = (0 until height).filter { row -> (0 until width).any { pixel(it, row) == color } }
+			return if (columns.isEmpty()) null else Rect(columns.first(), rows.first(), columns.last() + 1, rows.last() + 1)
+		}
+
+		/** Whether none of [columns] has ink. */
+		fun blank(columns: IntRange): Boolean = columns.none { column -> (0 until height).any { at(column, it) } }
 
 		/** The first and the last of [columns] that have ink in [rows]. */
 		fun columns(columns: IntRange, rows: IntRange): IntRange {
@@ -393,7 +633,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 33
+		const val TEXTS = 41
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -428,8 +668,64 @@ class TextTest {
 		const val BOLD_WITH_OTHER_WORDS_WHEN_RESTYLED = 30
 		const val BOLD_RUN_WHEN_RESTYLED = 31
 		const val MARKED_WHEN_RESTYLED = 32
+		const val IMAGE_IN_LINE = 33
+		const val NOWHERE = 34
+		const val TALL_IMAGE = 35
+		const val WRAPPED = 36
+		const val CUT = 37
+		const val CENTERED_IMAGE = 38
+		const val RUN_OVER_IMAGE = 39
+		const val SWAPPED = 40
+
+		/** The color of the image of each text with one that the button does not change. */
+		val IMAGES = mapOf(
+			IMAGE_IN_LINE to Color.RED,
+			TALL_IMAGE to Color.BLUE,
+			WRAPPED to Color.BLUE,
+			CUT to Color.RED,
+			CENTERED_IMAGE to Color.GREEN,
+			RUN_OVER_IMAGE to Color.BLUE,
+		)
+
+		const val RED = "file:///android_asset/red.png"
 
 		/** More pixels than a letter leaves between its ink and the edge of the space it takes. */
 		const val SIDE_BEARING = 8
+
+		// A view cannot be drawn to a bitmap, which is how these tests read what it draws, while it
+		// shows a bitmap that only the graphics hardware holds.
+		@BeforeClass
+		@JvmStatic
+		fun loadImagesThroughTheGate() {
+			SingletonImageLoader.setSafe { context ->
+				ImageLoader.Builder(context).allowHardware(false).components { add(Gate) }.build()
+			}
+		}
+	}
+
+	/** Holds each image that is loaded while it is closed, and records the loads that are cancelled meanwhile. */
+	private object Gate : Interceptor {
+		@Volatile
+		private var opened = CompletableDeferred(Unit)
+
+		val cancelled: MutableList<Any> = CopyOnWriteArrayList()
+
+		fun close() {
+			opened = CompletableDeferred()
+		}
+
+		fun open() {
+			opened.complete(Unit)
+		}
+
+		override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+			try {
+				opened.await()
+			} catch (cancellation: CancellationException) {
+				cancelled.add(chain.request.data)
+				throw cancellation
+			}
+			return chain.proceed()
+		}
 	}
 }

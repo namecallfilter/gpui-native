@@ -1,0 +1,80 @@
+use std::ops::Range;
+
+use crate::element::seal::Sealed;
+use crate::{ImageSource, Pixels, Size, StyledText};
+
+/// An image that a text shows in the place of a part of it, as a chat app shows an emote.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InlineImage {
+	pub(crate) source: ImageSource,
+	pub(crate) size: Size<Pixels>,
+}
+
+impl InlineImage {
+	/// An image that is loaded from `source`, as [`img`](crate::img) loads one, and takes `size`
+	/// on its line.
+	///
+	/// # Panics
+	///
+	/// Panics if a side of `size` is negative or not finite.
+	#[must_use]
+	pub fn new(source: impl Into<ImageSource>, size: Size<Pixels>) -> Self {
+		let drawable = |side: Pixels| f32::from(side).is_finite() && side >= Pixels::ZERO;
+		assert!(
+			drawable(size.width) && drawable(size.height),
+			"invalid inline image size {size:?}"
+		);
+		Self {
+			source: source.into(),
+			size,
+		}
+	}
+}
+
+/// What this engine adds to [`StyledText`].
+///
+/// # Examples
+///
+/// ```
+/// use gpui::native::{InlineImage, StyledTextExt};
+/// use gpui::{SharedUri, StyledText, px, size};
+///
+/// let wave = InlineImage::new(
+/// 	SharedUri::from("file:///android_asset/wave.png"),
+/// 	size(px(20.), px(20.)),
+/// );
+/// let line = StyledText::new("Hello :wave:").with_inline_images([(6..12, wave)]);
+/// ```
+pub trait StyledTextExt: Sealed {
+	/// Shows each of `images` in the place of the range of bytes of the text that it comes with.
+	/// The ranges are in the order they are in the text, and no two of them overlap.
+	///
+	/// An image takes the place of all of its range as one piece, which a line neither breaks nor
+	/// cuts with its ellipsis. A run or a highlight that covers a part of the range styles only the
+	/// text around it: the image is drawn with no color, background, underline or strikethrough.
+	/// The text of the range is what an accessibility service reads in the image's place.
+	///
+	/// The image is as wide and as high on its line as its size, in pixels that do not follow the
+	/// system font scale. It is drawn as large as fits in that size, keeping its ratio, with its
+	/// middle at the middle of the line. A line is as high as the highest image on it where that
+	/// is higher than its line height, and its text stays in its middle. The text is laid out
+	/// before any image is loaded, so loading one changes nothing but what is drawn: nothing is
+	/// drawn in an image's place until its image is loaded, and nothing if it cannot be.
+	///
+	/// # Panics
+	///
+	/// Panics if a range is empty, starts before the one before it ends, ends past the text, or
+	/// starts or ends between the bytes of a character.
+	#[must_use]
+	fn with_inline_images(
+		self, images: impl IntoIterator<Item = (Range<usize>, InlineImage)>,
+	) -> Self;
+}
+
+impl StyledTextExt for StyledText {
+	fn with_inline_images(
+		self, images: impl IntoIterator<Item = (Range<usize>, InlineImage)>,
+	) -> Self {
+		self.with_images(images.into_iter().collect())
+	}
+}

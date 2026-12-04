@@ -17,7 +17,8 @@ use crate::{
 };
 
 pub(crate) mod seal {
-	/// Restricts implementations of [`Element`](super::Element) to this crate.
+	/// Restricts implementations of [`Element`](super::Element) and of
+	/// [`StyledTextExt`](crate::native::StyledTextExt) to this crate.
 	pub trait Sealed {}
 }
 

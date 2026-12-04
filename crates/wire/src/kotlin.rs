@@ -12,7 +12,7 @@ use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::click_source::ClickSource;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
-use crate::text_runs::TextRun;
+use crate::text_runs::{InlineImage, TextRun};
 use crate::value::{
 	Display, FlexDirection, LengthTag, ListAlignment, ObjectFit, PointerEvents, TextAlign,
 };
@@ -63,8 +63,10 @@ enum Kind {
 	/// The color's `0xRRGGBBAA` bits, passed as an `Int`.
 	Rgba,
 	Text,
-	/// A list of the `TextRun` class that [`text_run`] writes.
+	/// A list of the `TextRun` class that [`text_runs`] writes.
 	TextRuns,
+	/// The `InlineImage` class that [`text_runs`] writes.
+	InlineImage,
 }
 
 impl Shape {
@@ -123,6 +125,7 @@ impl One {
 			"Rgba" => Kind::Rgba,
 			"&'text str" => Kind::Text,
 			"TextRuns<'text>" => Kind::TextRuns,
+			"InlineImage<'text>" => Kind::InlineImage,
 			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
 		};
 		Self {
@@ -138,6 +141,7 @@ impl One {
 			Kind::Float => "Float",
 			Kind::Text => "String",
 			Kind::TextRuns => "List<TextRun>",
+			Kind::InlineImage => "InlineImage",
 		};
 		let optional = if self.optional { "?" } else { "" };
 		format!("{kind}{optional}")
@@ -152,6 +156,7 @@ impl One {
 			Kind::Float => "buffer.getFloat()",
 			Kind::Text => "readString(buffer)",
 			Kind::TextRuns => "readTextRuns(buffer)",
+			Kind::InlineImage => "readInlineImage(buffer)",
 		};
 		if self.optional {
 			format!("if (buffer.get().toInt() != 0) {value} else null")
@@ -185,6 +190,7 @@ impl One {
 				assert_eq!(bytes, [0; 4], "write the Kotlin for a list that has runs");
 				"emptyList()".to_owned()
 			}
+			Kind::InlineImage => panic!("write the Kotlin for an inline image that is a default"),
 		}
 	}
 }
@@ -215,44 +221,63 @@ fn generate() -> String {
 		}
 		kotlin.push_str("\t}\n");
 	}
-	kotlin.push_str(&text_run());
+	kotlin.push_str(&text_runs());
 	kotlin.push_str(&prop_reader());
 	kotlin.push_str("}\n");
 	kotlin
 }
 
-/// The Kotlin class that a run of a text is read into, and the function that reads the runs of a
-/// text.
-fn text_run() -> String {
-	let mut fields = Vec::new();
+/// The Kotlin classes that a run of a text and its image are read into, and the function that
+/// reads the runs of a text.
+fn text_runs() -> String {
+	let run = class(
+		"TextRun",
+		&[
+			"A part of a text that is drawn in another style than the text's own, or as an image",
+			"in its place, from [start] to [end] in UTF-16 code units. A field that is null leaves",
+			"the run what the text's prop of that name gives it.",
+		],
+		TextRun::FIELDS,
+	);
+	let image = class(
+		"InlineImage",
+		&["An image that is drawn in the place of a part of a text, [width] by [height] dp."],
+		InlineImage::FIELDS,
+	);
+	format!(
+		"{run}{image}\n\
+		 \tprivate fun readTextRuns(buffer: ByteBuffer): List<TextRun> =\n\
+		 \t\tList(buffer.getInt()) {{ readTextRun(buffer) }}\n"
+	)
+}
+
+/// The Kotlin class `name` of a struct with `fields`, documented with the lines of `doc`, and the
+/// function that reads one.
+fn class(name: &str, doc: &[&str], fields: &[(&str, &str)]) -> String {
+	let doc = doc.join("\n\t * ");
+	let mut properties = Vec::new();
 	let mut reads = Vec::new();
-	for (field, value_type) in TextRun::FIELDS {
+	for (field, value_type) in fields {
 		let one = One::of(value_type);
-		fields.push(format!(
+		properties.push(format!(
 			"\t\tval {}: {},\n",
 			lower_camel_case(field),
 			one.kotlin_type()
 		));
-		reads.push(format!("\t\t\t\t{},\n", one.read()));
+		reads.push(format!("\t\t\t{},\n", one.read()));
 	}
 	format!(
 		"\n\t/**\n\
-		 \t * A part of a text that is drawn in another style than the text's own, from [start] to \
-		 [end] in\n\
-		 \t * UTF-16 code units. A field that is null leaves the run what the text's prop of that \
-		 name gives\n\
-		 \t * it.\n\
+		 \t * {doc}\n\
 		 \t */\n\
-		 \tclass TextRun(\n\
-		 {fields}\
+		 \tclass {name}(\n\
+		 {properties}\
 		 \t)\n\n\
-		 \tprivate fun readTextRuns(buffer: ByteBuffer): List<TextRun> =\n\
-		 \t\tList(buffer.getInt()) {{\n\
-		 \t\t\tTextRun(\n\
+		 \tprivate fun read{name}(buffer: ByteBuffer) =\n\
+		 \t\t{name}(\n\
 		 {reads}\
-		 \t\t\t)\n\
-		 \t\t}}\n",
-		fields = fields.concat(),
+		 \t\t)\n",
+		properties = properties.concat(),
 		reads = reads.concat(),
 	)
 }

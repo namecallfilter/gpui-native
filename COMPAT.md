@@ -221,6 +221,16 @@ font fallbacks.
   `with_highlights` panics if its highlights overlap, are out of order or end past the text or inside a
   character, in every build: GPUI checks only that each starts and ends between characters, and only in a
   debug build.
+- **Inline images**, which GPUI lacks, are given to a `StyledText` with
+  `gpui::native::StyledTextExt::with_inline_images`, as a chat app shows emotes. Each image takes the place
+  of its range of the text as one piece, which a line neither breaks nor cuts with its ellipsis, and the text
+  of the range is what an accessibility service reads in its place. It is as wide and as high as its size in
+  `px`, which does not follow the font scale, and is drawn as large as fits in that size, keeping its ratio,
+  with its middle at the middle of its line. A line is as high as the highest image on it, also one that its
+  ellipsis hides, with its letters in its middle. A run or a highlight styles only the text around an image:
+  an image has no color, background, underline or strikethrough. The host loads an image with Coil, as it
+  loads an `img`'s, from the sources that `img` shows, while the text is in a window. Nothing is drawn in an
+  image's place until it is loaded, and the text is laid out before, so loading it changes nothing else.
 - **Images:** an `img` is an Android `ImageView`, and the host loads its image with
   [Coil](https://coil-kt.github.io/coil/).
   - A URI is one of the schemes `http`, `https`, `file`, `content`, `data` and, with the number of a resource,

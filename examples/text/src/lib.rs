@@ -1,13 +1,16 @@
-//! Text in each of the styles an app can give it or a part of it, and texts that a button gives
-//! another style, other words or other parts.
+//! Text in each of the styles an app can give it or a part of it, texts with images in the place
+//! of parts of them, and texts that a button gives another style, other words, other parts or
+//! other images.
 
 use std::ops::Range;
+use std::path::Path;
 
+use gpui::native::{InlineImage, StyledTextExt};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, FontStyle, FontWeight, HighlightStyle, Result, StrikethroughStyle,
-	StyledText, TextStyle, UnderlineStyle, Window, WindowHandle, WindowOptions, div, font, px, red,
-	relative, rgb, white, yellow,
+	App, Application, Div, FontStyle, FontWeight, HighlightStyle, Result, SharedUri,
+	StrikethroughStyle, StyledText, TextStyle, UnderlineStyle, Window, WindowHandle, WindowOptions,
+	div, font, px, red, relative, rgb, size, white, yellow,
 };
 
 const PANGRAM: &str = "Sphinx of black quartz";
@@ -21,6 +24,19 @@ const LONG: &str = "Each bold child held each kind old lord and told all which w
 /// A line of more words than fit across a phone, and a short one.
 const TWO_LINES: &str = "Each bold child held each kind old lord and told all which wild cold \
                          wind had chilled each hill\nEnd";
+
+/// More words than fit on a line of a phone, and an image after them.
+const WRAPPED: &str = "Each bold child held each kind old lord and told all which wild cold wind \
+                       had chilled each hill :blue:";
+
+/// An image, more words than fit on a line of a phone, and another image.
+const CUT: &str = ":red: Each bold child held each kind old lord and told all which wild cold wind \
+                   had chilled each hill :red:";
+
+// Square images of one color each.
+const RED: &str = "file:///android_asset/red.png";
+const GREEN: &str = "file:///android_asset/green.png";
+const BLUE: &str = "file:///android_asset/blue.png";
 
 fn main() {
 	Application::new().run(|cx| {
@@ -61,6 +77,8 @@ impl Render for Text {
 			.children(self.restyled_styles())
 			.children(runs())
 			.children(self.restyled_runs())
+			.children(inline_images())
+			.child(self.restyled_images())
 	}
 }
 
@@ -150,6 +168,16 @@ impl Text {
 		]
 	}
 
+	/// A text that the button gives other words and another image.
+	fn restyled_images(&self) -> Div {
+		let text = if self.restyled {
+			with_images("Swapped :green:", [(8..15, image(GREEN, 16.))])
+		} else {
+			with_images("Swap :red:", [(5..10, image(RED, 16.))])
+		};
+		as_wide_as_it_is().child(text)
+	}
+
 	/// A bold text that the button gives other words, a text that it makes bold, and a text that
 	/// it gives a background.
 	fn restyled_runs(&self) -> [Div; 3] {
@@ -167,6 +195,42 @@ impl Text {
 				.child("Marked"),
 		]
 	}
+}
+
+/// A text for each way that an image can be in the place of a part of a text.
+fn inline_images() -> [Div; 7] {
+	let nowhere = InlineImage::new(Path::new("red.png"), size(px(16.), px(16.)));
+	[
+		as_wide_as_it_is().child(with_images("Hi :red: there", [(3..8, image(RED, 16.))])),
+		as_wide_as_it_is().child(with_images("Hi :red: there", [(3..8, nowhere)])),
+		as_wide_as_it_is().child(with_images("Tall :blue: line", [(5..11, image(BLUE, 40.))])),
+		div().child(with_images(WRAPPED, [(
+			WRAPPED.len() - 6..WRAPPED.len(),
+			image(BLUE, 40.),
+		)])),
+		div().truncate().child(with_images(CUT, [
+			(0..5, image(RED, 16.)),
+			(CUT.len() - 5..CUT.len(), image(RED, 16.)),
+		])),
+		div()
+			.text_center()
+			.child(with_images(":green:", [(0..7, image(GREEN, 16.))])),
+		as_wide_as_it_is().child(
+			highlighted("ab:blue:cd", 1..5, red()).with_inline_images([(2..8, image(BLUE, 16.))]),
+		),
+	]
+}
+
+/// `text` with each of `images` in the place of the bytes in its range.
+fn with_images<const N: usize>(
+	text: &'static str, images: [(Range<usize>, InlineImage); N],
+) -> StyledText {
+	StyledText::new(text).with_inline_images(images)
+}
+
+/// The image at `uri`, a square `side` pixels high.
+fn image(uri: &'static str, side: f32) -> InlineImage {
+	InlineImage::new(SharedUri::from(uri), size(px(side), px(side)))
 }
 
 /// `text` with `highlight` over the bytes in `range`.
