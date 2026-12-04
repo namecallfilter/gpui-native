@@ -6,12 +6,12 @@ use gpui_native_wire::{
 	WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
-use jni::objects::{JByteArray, JClass, JFloatArray, JObject, JString};
+use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JObject, JString};
 use jni::sys::{jboolean, jfloat, jint};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread;
-use crate::native::{Environment, EventSender, HostEvent, RangeAction};
+use crate::native::{Environment, EventSender, HostEvent, RangeAction, SystemPalette};
 use crate::{Edges, WindowAppearance, px, svg_renderer};
 
 thread_local! {
@@ -73,10 +73,11 @@ struct Screen {
 	/// How far up from the bottom of the view the keyboard covers it.
 	keyboard: jfloat,
 	dark: bool,
+	palette: Option<Box<SystemPalette>>,
 }
 
 impl Screen {
-	fn environment(&self) -> Environment {
+	fn environment(self) -> Environment {
 		let dp = |pixels: f32| px(pixels / self.density);
 		Environment {
 			viewport_size: crate::size(dp(self.width), dp(self.height)),
@@ -94,8 +95,20 @@ impl Screen {
 			} else {
 				WindowAppearance::Light
 			},
+			system_palette: self.palette,
 		}
 	}
+}
+
+/// The system palette whose colors `colors` holds, as the host's `systemPalette` reads them, if
+/// the host has one.
+fn system_palette(env: &Env<'_>, colors: &JIntArray<'_>) -> Result<Option<Box<SystemPalette>>> {
+	if colors.is_null() {
+		return Ok(None);
+	}
+	let mut argb = vec![0; colors.len(env)?];
+	colors.get_region(env, 0, &mut argb)?;
+	Ok(Some(Box::new(SystemPalette::from_argb(&argb))))
 }
 
 /// Attaches a host whose view and screen are as [`native_environment`] takes them, and returns
@@ -104,23 +117,24 @@ impl Screen {
 pub fn native_attach<'local>(
 	mut env: EnvUnowned<'local>, class: JClass<'local>, width: jfloat, height: jfloat,
 	density: jfloat, font_scale: jfloat, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
-	keyboard: jfloat, dark: jboolean,
+	keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
 ) -> jint {
-	let screen = Screen {
-		width,
-		height,
-		density,
-		font_scale,
-		safe_area: Insets {
-			top,
-			right,
-			bottom,
-			left,
-		},
-		keyboard,
-		dark,
-	};
 	env.with_env_no_catch(|env| -> Result<jint> {
+		let screen = Screen {
+			width,
+			height,
+			density,
+			font_scale,
+			safe_area: Insets {
+				top,
+				right,
+				bottom,
+				left,
+			},
+			keyboard,
+			dark,
+			palette: system_palette(env, &palette)?,
+		};
 		MAIN_THREAD.with_borrow_mut(|main| {
 			if main.events.is_none() {
 				let bridge = env.new_global_ref(&class)?;
@@ -400,39 +414,45 @@ pub fn native_focus_changed<'local>(
 /// that the host draws text `font_scale` times its size, that the system bars and the display
 /// cutout cover the view `top`, `right`, `bottom` and `left` pixels in from its edges and the
 /// keyboard `keyboard` pixels up from its bottom, and whether the system is in dark mode.
+/// `palette` is the colors of the system's palette, as the host's `systemPalette` reads them, or
+/// null where it has none.
 ///
 /// Returns whether that pads a node differently, which is when the host lays its views out again.
 /// A host whose density or font scale changes attaches again instead.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_environment<'local>(
-	_env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
 	density: jfloat, font_scale: jfloat, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
-	keyboard: jfloat, dark: jboolean,
+	keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
 ) -> jboolean {
-	let screen = Screen {
-		width,
-		height,
-		density,
-		font_scale,
-		safe_area: Insets {
-			top,
-			right,
-			bottom,
-			left,
-		},
-		keyboard,
-		dark,
-	};
-	MAIN_THREAD.with_borrow_mut(|main| {
-		let attached = main.attached();
-		let padded_anew = attached.tree.set_safe_area(screen.safe_area);
-		let attachment = attached.id;
-		main.send(HostEvent::Environment {
-			attachment,
-			environment: screen.environment(),
-		});
-		padded_anew
+	env.with_env_no_catch(|env| -> Result<jboolean> {
+		let screen = Screen {
+			width,
+			height,
+			density,
+			font_scale,
+			safe_area: Insets {
+				top,
+				right,
+				bottom,
+				left,
+			},
+			keyboard,
+			dark,
+			palette: system_palette(env, &palette)?,
+		};
+		Ok(MAIN_THREAD.with_borrow_mut(|main| {
+			let attached = main.attached();
+			let padded_anew = attached.tree.set_safe_area(screen.safe_area);
+			let attachment = attached.id;
+			main.send(HostEvent::Environment {
+				attachment,
+				environment: screen.environment(),
+			});
+			padded_anew
+		}))
 	})
+	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Tells the app that the Activity that shows the host was resumed, or paused if not `resumed`.
