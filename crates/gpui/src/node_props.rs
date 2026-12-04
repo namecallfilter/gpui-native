@@ -68,9 +68,9 @@ struct TextProps {
 
 #[derive(Debug, Clone, PartialEq)]
 struct ImageProps {
-	/// `None` on a node that is not an image, and on one whose image the host is given nowhere
-	/// to load from.
-	source: Option<ImageSource>,
+	/// The URI that the host loads the image from, which is empty on a node that is not an
+	/// image and on one whose image the host is given nowhere to load from.
+	source: SharedString,
 	object_fit: wire::ObjectFit,
 	grayscale: bool,
 }
@@ -104,9 +104,9 @@ impl NodeProps {
 	}
 
 	/// These props for an image node that shows the image at `source` as `style` has it.
-	pub(crate) fn with_image(mut self, source: ImageSource, style: &ImageStyle) -> Self {
+	pub(crate) fn with_image(mut self, source: &ImageSource, style: &ImageStyle) -> Self {
 		self.image = ImageProps {
-			source: (!source.location().is_empty()).then_some(source),
+			source: source.location(),
 			object_fit: match style.object_fit {
 				ObjectFit::Fill => wire::ObjectFit::Fill,
 				ObjectFit::Contain => wire::ObjectFit::Contain,
@@ -161,7 +161,6 @@ impl NodeProps {
 			list_alignment,
 			image,
 		} = self;
-		let image_source = image.source.as_ref();
 		[
 			Prop::Display(style.display),
 			Prop::FlexDirection(style.flex_direction),
@@ -193,7 +192,7 @@ impl NodeProps {
 			Prop::Strikethrough(text.strikethrough),
 			Prop::TextBackground(text.background),
 			Prop::TextRuns(text.runs.as_runs()),
-			Prop::ImageSource(image_source.map_or("", ImageSource::location)),
+			Prop::ImageSource(&image.source),
 			Prop::ObjectFit(image.object_fit),
 			Prop::Grayscale(image.grayscale),
 		]
@@ -210,7 +209,7 @@ impl Default for NodeProps {
 			pointer_events: wire::PointerEvents::None,
 			list_alignment: wire::ListAlignment::Top,
 			image: ImageProps {
-				source: None,
+				source: SharedString::default(),
 				object_fit: wire::ObjectFit::Contain,
 				grayscale: false,
 			},

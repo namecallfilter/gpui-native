@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use http::Uri;
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
@@ -21,15 +22,33 @@ pub enum ImageSource {
 }
 
 impl ImageSource {
-	/// What the host loads the image from: the URI or the path of its resource. It is empty,
-	/// which is no image, for a resource that is embedded and for a path that is not UTF-8.
-	pub(crate) fn location(&self) -> &str {
+	/// The URI that the host loads the image from: that of the resource, or a `file` URI for its
+	/// path. It is empty, which is no image, for a resource that is embedded and for a path that
+	/// is not absolute or not UTF-8.
+	pub(crate) fn location(&self) -> SharedString {
 		match self {
-			Self::Resource(Resource::Uri(uri)) => uri,
-			Self::Resource(Resource::Path(path)) => path.to_str().unwrap_or(""),
-			Self::Resource(Resource::Embedded(_)) => "",
+			Self::Resource(Resource::Uri(uri)) => SharedString::clone(uri),
+			Self::Resource(Resource::Path(path)) => match path.to_str() {
+				Some(path) if path.starts_with('/') => file_uri(path),
+				_ => SharedString::default(),
+			},
+			Self::Resource(Resource::Embedded(_)) => SharedString::default(),
 		}
 	}
+}
+
+/// The bytes that the path of a `file` URI has as they are: those that RFC 3986 leaves
+/// unreserved, and the slashes between the path's parts.
+const AS_THEY_ARE: &AsciiSet = &NON_ALPHANUMERIC
+	.remove(b'-')
+	.remove(b'.')
+	.remove(b'_')
+	.remove(b'~')
+	.remove(b'/');
+
+fn file_uri(path: &str) -> SharedString {
+	let path = percent_encoding::utf8_percent_encode(path, AS_THEY_ARE);
+	format!("file://{path}").into()
 }
 
 fn is_uri(uri: &str) -> bool {
@@ -46,7 +65,7 @@ impl From<SharedUri> for ImageSource {
 
 impl<'a> From<&'a str> for ImageSource {
 	fn from(s: &'a str) -> Self {
-		s.to_owned().into()
+		SharedString::new(s).into()
 	}
 }
 
@@ -151,10 +170,12 @@ pub struct Img {
 /// Create a new image element.
 ///
 /// A host loads an image from a URI, which on Android is one of the schemes `http`, `https`,
-/// `file`, `content`, `android.resource` and `data`, or from the absolute path of a file. A
-/// string is a URI if it has a scheme and a host, is a path that starts with a slash, or has no
-/// slash in it, which makes it a host. Any other string names an embedded resource: give a URI
-/// with no host, such as `file:///android_asset/cat.png`, as a [`SharedUri`].
+/// `file`, `content`, `android.resource` and `data` or a path that names a file, or from the
+/// absolute path of a file. A string is a URI if it parses as one, as in GPUI: one with a scheme
+/// and a host, a path that starts with a slash, or a host alone, such as `cat.png`. Any other
+/// string, which includes one with a space or another character that a URI cannot have, names an
+/// embedded resource. Give a URI with no host, such as `file:///android_asset/cat.png`, as a
+/// [`SharedUri`], and the path of a file as a [`Path`].
 #[must_use]
 pub fn img(source: impl Into<ImageSource>) -> Img {
 	Img {

@@ -52,7 +52,7 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 		"http://127.0.0.1:8317/flag.png"
 	)]);
 	assert_eq!(images[6], [Prop::ImageSource(
-		"/data/data/io.github.namecallfilter.gpui.images/files/flag #1.png"
+		"file:///data/data/io.github.namecallfilter.gpui.images/files/flag%20%231.png"
 	)]);
 	assert_eq!(images[7], [
 		Prop::Width(Length::Dp(40.)),

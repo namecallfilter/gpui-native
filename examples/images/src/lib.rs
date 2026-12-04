@@ -26,7 +26,7 @@ const MISSING: &str = "file:///android_asset/missing.png";
 const SERVED: &str = "http://127.0.0.1:8317/flag.png";
 
 /// A file of the example's app, which has none unless the example's device test saves the flag
-/// as it. A URI would end at the `#`.
+/// as it. A string with a space in it is not a URI, so this is given as a path.
 const SAVED: &str = "/data/data/io.github.namecallfilter.gpui.images/files/flag #1.png";
 
 /// Not a URI, so the name of an embedded resource, which is not shown.

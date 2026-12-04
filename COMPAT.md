@@ -225,7 +225,7 @@ font fallbacks.
   [Coil](https://coil-kt.github.io/coil/).
   - A URI is one of the schemes `http`, `https`, `file`, `content`, `data` and, with the number of a resource,
     `android.resource`, and a URI that is only a path names a file, where GPUI gives every URI to its HTTP
-    client. A path is the absolute path of a file. An embedded resource, which is what a string that is not a
+    client. A path is the absolute path of a file, and any other path is not shown. An embedded resource, which is what a string that is not a
     URI names, is not shown yet, and neither is a path that is not UTF-8.
   - The formats are the ones Android decodes, which do not include SVG, and an animated image shows its first
     frame.

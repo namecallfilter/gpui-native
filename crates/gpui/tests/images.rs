@@ -102,12 +102,35 @@ fn each_way_to_fit_an_image_is_sent_as_itself() {
 }
 
 #[test]
-fn an_image_at_a_path_is_sent_the_path() {
-	let ops = shown(|| img(PathBuf::from("/data/cat.png")).into_any_element());
+fn an_image_at_a_path_is_sent_it_as_a_file_uri() {
+	let ops = shown(|| img(PathBuf::from("/data/my cat #1.png")).into_any_element());
 	assert_eq!(
 		ops[1],
-		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"/data/cat.png\"))] }"
+		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"file:///data/my%20cat%20%231.png\"))] }"
 	);
+}
+
+#[test]
+fn an_image_at_a_path_that_is_not_absolute_is_sent_no_source() {
+	let ops = shown(|| img(Path::new("cat.png")).into_any_element());
+	assert_eq!(ops, [
+		"Create { node: NodeId(0), kind: Image }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
+fn an_image_whose_source_is_given_another_way_that_the_host_loads_alike_is_sent_nothing() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		img(SharedUri::from("file:///data/cat.png")).into_any_element()
+	});
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		img(Path::new("/data/cat.png")).into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app), Vec::<Vec<String>>::new());
 }
 
 #[test]
@@ -120,7 +143,7 @@ fn an_embedded_image_is_sent_no_source() {
 }
 
 #[test]
-fn a_string_is_a_uri_if_it_has_a_scheme_and_a_host_or_starts_with_a_slash_or_has_none() {
+fn a_string_is_a_uri_if_it_parses_as_one() {
 	let uri = |uri: &'static str| ImageSource::Resource(Resource::Uri(SharedUri::from(uri)));
 	let embedded = |path: &'static str| ImageSource::Resource(Resource::Embedded(path.into()));
 	let cases = [
@@ -131,6 +154,7 @@ fn a_string_is_a_uri_if_it_has_a_scheme_and_a_host_or_starts_with_a_slash_or_has
 		("/data/cat.png", uri("/data/cat.png")),
 		("cat.png", uri("cat.png")),
 		("images/cat.png", embedded("images/cat.png")),
+		("/data/my cat.png", embedded("/data/my cat.png")),
 		(
 			"file:///android_asset/cat.png",
 			embedded("file:///android_asset/cat.png"),

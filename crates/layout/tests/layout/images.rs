@@ -201,4 +201,16 @@ fn an_image_that_has_no_size_gives_its_node_none() {
 		"the node had the height of the image before"
 	);
 	assert_eq!(size(&mut tree), [60., 200.]);
+
+	tree.set_image_size(NodeId(1), IMAGE);
+	let no_height = Size {
+		width: 40.,
+		height: 0.,
+	};
+	tree.set_image_size(NodeId(1), no_height);
+	assert_eq!(
+		size(&mut tree),
+		[60., 200.],
+		"an image with no height has no size"
+	);
 }

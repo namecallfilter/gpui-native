@@ -555,7 +555,7 @@ impl Commit<'_> {
 				source,
 				style,
 			} => {
-				let shown = |props: NodeProps| props.with_image(source, &style);
+				let shown = |props: NodeProps| props.with_image(&source, &style);
 				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
 				self.interactive(existing, kind, interactivity, shown, inherited, inside)
 			}
