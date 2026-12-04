@@ -5,7 +5,8 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 use crate::color::BackgroundTag;
 use crate::{
 	AbsoluteLength, DefiniteLength, Display, Fill, FlexDirection, FontStyle, Hsla, Length, Pixels,
-	Rgba, SharedString, Style, TextAlign, TextStyle, WhiteSpace, px, transparent_black,
+	Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, WhiteSpace, px,
+	transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -60,6 +61,8 @@ struct TextProps {
 	line_clamp: Option<u32>,
 	underline: bool,
 	strikethrough: bool,
+	background: wire::Rgba,
+	runs: wire::TextRunsBuf,
 }
 
 impl NodeProps {
@@ -94,7 +97,7 @@ impl NodeProps {
 	}
 
 	/// These props with the ones a text node's content and resolved `style` decide replaced.
-	pub(crate) fn with_text(&self, text: SharedString, style: &TextStyle) -> Self {
+	pub(crate) fn with_text(&self, text: StyledText, style: &TextStyle) -> Self {
 		Self {
 			style: self.style,
 			text: TextProps::lower(text, style),
@@ -121,7 +124,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 28] {
+	fn props(&self) -> [Prop<'_>; 30] {
 		let Self {
 			style,
 			text,
@@ -158,6 +161,8 @@ impl NodeProps {
 			Prop::LineClamp(text.line_clamp),
 			Prop::Underline(text.underline),
 			Prop::Strikethrough(text.strikethrough),
+			Prop::TextBackground(text.background),
+			Prop::TextRuns(text.runs.as_runs()),
 		]
 	}
 }
@@ -167,7 +172,7 @@ impl Default for NodeProps {
 	fn default() -> Self {
 		Self {
 			style: StyleProps::lower(&Style::default(), None),
-			text: TextProps::lower(SharedString::default(), &TextStyle::default()),
+			text: TextProps::lower(StyledText::new(""), &TextStyle::default()),
 			clickable: false,
 			pointer_events: wire::PointerEvents::None,
 			list_alignment: wire::ListAlignment::Top,
@@ -208,9 +213,10 @@ impl StyleProps {
 }
 
 impl TextProps {
-	fn lower(text: SharedString, style: &TextStyle) -> Self {
+	fn lower(text: StyledText, style: &TextStyle) -> Self {
+		let (text, runs) = text.into_runs(style);
 		let size = dp(style.font_size);
-		Self {
+		let mut props = Self {
 			text,
 			color: rgba(style.color),
 			size,
@@ -235,8 +241,61 @@ impl TextProps {
 				.map(|lines| i32::try_from(lines).unwrap_or(i32::MAX).cast_unsigned()),
 			underline: style.underline.is_some(),
 			strikethrough: style.strikethrough.is_some(),
+			background: text_background(style.background_color),
+			runs: wire::TextRunsBuf::default(),
+		};
+		if let Some(runs) = runs {
+			props.runs = props.lower_runs(&runs);
 		}
+		props
 	}
+
+	/// Those of `runs`, which are as long as the text together, that have text and are not in
+	/// the text's own style, each with what it has of another.
+	fn lower_runs(&self, runs: &[TextRun]) -> wire::TextRunsBuf {
+		let mut lowered = wire::TextRunsBuf::default();
+		let mut rest = self.text.as_str();
+		let mut start = 0;
+		for run in runs {
+			let (run_text, after) = rest
+				.split_at_checked(run.len)
+				.expect("a run ends in its text, and not between the bytes of a character");
+			// A host counts a text in UTF-16 code units.
+			let len = u32::try_from(run_text.encode_utf16().count())
+				.expect("a text on the wire is shorter than 4 GiB");
+			let end = start + len;
+			let own = wire::TextRun::new(start, end);
+			let lowered_run = wire::TextRun {
+				text_color: other_than(&self.color, rgba(run.color)),
+				text_background: other_than(
+					&self.background,
+					text_background(run.background_color),
+				),
+				font_weight: other_than(&self.weight, run.font.weight.0),
+				font_italic: other_than(&self.italic, run.font.style != FontStyle::Normal),
+				font_family: other_than(&self.family.as_str(), run.font.family.as_str()),
+				underline: other_than(&self.underline, run.underline.is_some()),
+				strikethrough: other_than(&self.strikethrough, run.strikethrough.is_some()),
+				..own
+			};
+			if len > 0 && lowered_run != own {
+				lowered.push(&lowered_run);
+			}
+			rest = after;
+			start = end;
+		}
+		lowered
+	}
+}
+
+/// `of_run` if it is not what the text has, and `None` if it is, which leaves the run to the
+/// text's own.
+fn other_than<T: PartialEq>(own: &T, of_run: T) -> Option<T> {
+	(of_run != *own).then_some(of_run)
+}
+
+fn text_background(color: Option<Hsla>) -> wire::Rgba {
+	rgba(color.unwrap_or_else(transparent_black))
 }
 
 fn length(length: Length) -> wire::Length {

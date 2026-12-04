@@ -1,0 +1,152 @@
+use std::fmt::{self, Debug, Formatter};
+
+use crate::decode_error::DecodeError;
+use crate::reader::Reader;
+use crate::value::{Rgba, Value};
+
+/// Declares the fields of a run once: the struct, how it is encoded, which is each field in the
+/// order they are declared, and the names and types that the Kotlin host's copy is generated
+/// from.
+macro_rules! run_fields {
+	($($(#[$meta:meta])* $field:ident: $value:ty,)+) => {
+		/// A part of a text that is drawn in another style than the text's own.
+		///
+		/// A field that is `None` leaves the run what the text's prop of that name gives it.
+		#[derive(Debug, Clone, Copy, PartialEq)]
+		pub struct TextRun<'text> {
+			$($(#[$meta])* pub $field: $value,)+
+		}
+
+		#[cfg(test)]
+		impl TextRun<'_> {
+			pub(crate) const FIELDS: &'static [(&'static str, &'static str)] =
+				&[$((stringify!($field), stringify!($value)),)+];
+		}
+
+		impl<'text> Value<'text> for TextRun<'text> {
+			fn write(&self, out: &mut Vec<u8>) {
+				$(self.$field.write(out);)+
+			}
+
+			fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+				Ok(Self {
+					$($field: Value::read(reader)?,)+
+				})
+			}
+		}
+	};
+}
+
+run_fields! {
+	/// Where the run starts in the text, in UTF-16 code units.
+	start: u32,
+	/// Where the run ends in the text, in UTF-16 code units.
+	end: u32,
+	text_color: Option<Rgba>,
+	text_background: Option<Rgba>,
+	font_weight: Option<f32>,
+	font_italic: Option<bool>,
+	font_family: Option<&'text str>,
+	underline: Option<bool>,
+	strikethrough: Option<bool>,
+}
+
+impl TextRun<'_> {
+	/// A run from `start` to `end` that is drawn in the text's own style.
+	#[must_use]
+	pub fn new(start: u32, end: u32) -> Self {
+		Self {
+			start,
+			end,
+			text_color: None,
+			text_background: None,
+			font_weight: None,
+			font_italic: None,
+			font_family: None,
+			underline: None,
+			strikethrough: None,
+		}
+	}
+}
+
+/// The runs of a text, in the order they are in it. No two of them cover the same part of it.
+#[derive(Clone, Copy, PartialEq)]
+pub struct TextRuns<'text> {
+	count: u32,
+	/// Each run as it is on the wire, one after another.
+	encoded: &'text [u8],
+}
+
+impl<'text> TextRuns<'text> {
+	/// No runs, which leaves all of a text in its own style.
+	pub const NONE: Self = Self {
+		count: 0,
+		encoded: &[],
+	};
+
+	/// The runs, first run first.
+	#[expect(
+		clippy::missing_panics_doc,
+		reason = "runs are checked when they are read or written, so reading them again cannot fail"
+	)]
+	pub fn iter(&self) -> impl ExactSizeIterator<Item = TextRun<'text>> {
+		let mut reader = Reader::new(self.encoded);
+		(0..self.count).map(move |_| {
+			TextRun::read(&mut reader).expect("each run was checked when it was read or written")
+		})
+	}
+}
+
+impl Debug for TextRuns<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_list().entries(self.iter()).finish()
+	}
+}
+
+impl<'text> Value<'text> for TextRuns<'text> {
+	fn write(&self, out: &mut Vec<u8>) {
+		self.count.write(out);
+		out.extend_from_slice(self.encoded);
+	}
+
+	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+		let count = reader.u32()?;
+		let start = reader.position();
+		for _ in 0..count {
+			TextRun::read(reader)?;
+		}
+		Ok(Self {
+			count,
+			encoded: reader.since(start),
+		})
+	}
+}
+
+/// The runs of a text as an engine keeps them, which is as it sends them.
+#[derive(Clone, Default, PartialEq)]
+pub struct TextRunsBuf {
+	count: u32,
+	encoded: Vec<u8>,
+}
+
+impl TextRunsBuf {
+	/// Adds a run after the ones the text has.
+	pub fn push(&mut self, run: &TextRun<'_>) {
+		run.write(&mut self.encoded);
+		self.count += 1;
+	}
+
+	#[must_use]
+	pub fn as_runs(&self) -> TextRuns<'_> {
+		TextRuns {
+			count: self.count,
+			encoded: &self.encoded,
+		}
+	}
+}
+
+impl Debug for TextRunsBuf {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		Debug::fmt(&self.as_runs(), f)
+	}
+}

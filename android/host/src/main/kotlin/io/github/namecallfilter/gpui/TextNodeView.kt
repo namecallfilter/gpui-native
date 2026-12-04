@@ -11,7 +11,9 @@ import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import android.text.style.CharacterStyle
 import android.text.style.LineHeightSpan
+import android.text.style.MetricAffectingSpan
 import android.util.TypedValue
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
@@ -24,9 +26,16 @@ import kotlin.math.roundToInt
 internal class TextNodeView(context: Context, override val node: Int) : View(context), NodeView {
 	private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
-	/** The text, with [lines] over all of it. */
-	private var content = SpannableString("")
-	private var weight = 400
+	private var text = ""
+	private var runs = emptyList<Wire.TextRun>()
+
+	/**
+	 * The text with [lines] over all of it and its style over each of its runs. It is made when
+	 * it is next measured or drawn: a batch sets the text and then its runs, which may be past the
+	 * end of the text they are not of.
+	 */
+	private var content: SpannableString? = null
+	private var weight = 400f
 	private var italic = false
 	private var family = ""
 	private var lineHeight = 0f
@@ -62,13 +71,22 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	}
 
 	fun text(value: String) {
-		content = SpannableString(value)
-		content.setSpan(lines, 0, value.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-		contentChanged()
+		text = value
+		textChanged()
+	}
+
+	fun runs(value: List<Wire.TextRun>) {
+		runs = value
+		textChanged()
 	}
 
 	fun color(argb: Int) {
 		paint.color = argb
+		invalidate()
+	}
+
+	fun background(argb: Int) {
+		paint.bgColor = argb
 		invalidate()
 	}
 
@@ -78,7 +96,7 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	}
 
 	fun weight(value: Float) {
-		weight = value.toInt().coerceIn(1, 1000)
+		weight = value
 		fontChanged()
 	}
 
@@ -145,18 +163,49 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 
 	override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
 		super.onInitializeAccessibilityNodeInfo(info)
-		info.text = content.toString()
+		info.text = text
 	}
 
-	private fun fontChanged() {
+	/**
+	 * What draws [run] with what it has of another style than the text's own. Android shapes the
+	 * letters on each side of a change of font apart, so that only a run in another font is one.
+	 */
+	private fun style(run: Wire.TextRun): CharacterStyle =
+		if (run.fontFamily != null || run.fontWeight != null || run.fontItalic != null) RunFont(run) else RunPaint(run)
+
+	private class RunPaint(private val run: Wire.TextRun) : CharacterStyle() {
+		override fun updateDrawState(paint: TextPaint) = paint(run, paint)
+	}
+
+	private inner class RunFont(private val run: Wire.TextRun) : MetricAffectingSpan() {
+		override fun updateMeasureState(paint: TextPaint) {
+			paint.typeface = typeface(run.fontFamily ?: family, run.fontWeight ?: weight, run.fontItalic ?: italic)
+		}
+
+		override fun updateDrawState(paint: TextPaint) {
+			updateMeasureState(paint)
+			paint(run, paint)
+		}
+	}
+
+	private fun typeface(family: String, weight: Float, italic: Boolean): Typeface {
 		val regular = Typeface.create(family, Typeface.NORMAL)
-		paint.typeface = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-			Typeface.create(regular, weight, italic)
+		return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+			Typeface.create(regular, weight.toInt().coerceIn(1, 1000), italic)
 		} else {
 			// Before API 28 a typeface can be asked for as bold or not, and in no other weight.
 			val bold = if (weight >= 600) Typeface.BOLD else Typeface.NORMAL
 			Typeface.create(regular, bold or if (italic) Typeface.ITALIC else Typeface.NORMAL)
 		}
+	}
+
+	private fun fontChanged() {
+		paint.typeface = typeface(family, weight, italic)
+		contentChanged()
+	}
+
+	private fun textChanged() {
+		content = null
 		contentChanged()
 	}
 
@@ -166,13 +215,19 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		invalidate()
 	}
 
-	private fun unbroken(): Int = unbroken ?: ceil(Layout.getDesiredWidth(content, paint)).toInt().also { unbroken = it }
+	private fun content(): SpannableString = content ?: SpannableString(text).also { spanned ->
+		spanned.setSpan(lines, 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+		for (run in runs) spanned.setSpan(style(run), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		content = spanned
+	}
+
+	private fun unbroken(): Int = unbroken ?: ceil(Layout.getDesiredWidth(content(), paint)).toInt().also { unbroken = it }
 
 	/** The layout of the text in a node [width] pixels wide. Text that is not cut to that width is as wide as it is. */
 	private fun layoutFor(width: Int): StaticLayout {
 		val lineWidth = if (wrap || ellipsis) width else max(width, unbroken())
 		return layout?.takeIf { it.width == lineWidth }
-			?: StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
+			?: StaticLayout.Builder.obtain(content(), 0, text.length, paint, lineWidth)
 				.setAlignment(alignment)
 				.setIncludePad(false)
 				.setMaxLines(maxLines)
@@ -180,4 +235,12 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 				.build()
 				.also { layout = it }
 	}
+}
+
+/** Gives [paint] what [run] has of another color and of other lines than the text's own. */
+private fun paint(run: Wire.TextRun, paint: TextPaint) {
+	run.textColor?.let { paint.color = argb(it) }
+	run.textBackground?.let { paint.bgColor = argb(it) }
+	run.underline?.let { paint.isUnderlineText = it }
+	run.strikethrough?.let { paint.isStrikeThruText = it }
 }

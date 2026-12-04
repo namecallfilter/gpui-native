@@ -12,6 +12,7 @@ use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::click_source::ClickSource;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
+use crate::text_runs::TextRun;
 use crate::value::{Display, FlexDirection, LengthTag, ListAlignment, PointerEvents, TextAlign};
 
 const PATH: &str = concat!(
@@ -36,91 +37,141 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 /// How a value of one wire type crosses into Kotlin.
 #[derive(Clone, Copy)]
 enum Shape {
+	/// A `LengthTag` and a number, which is 0 for an automatic length.
+	Length,
+	One(One),
+}
+
+/// A wire type that is one Kotlin value, or one that is `null` where the wire type is an option.
+#[derive(Clone, Copy)]
+struct One {
+	kind: Kind,
+	optional: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
 	Bool,
 	/// A one-byte code, passed as an `Int`.
 	Code,
+	/// A `u32`, passed as an `Int`.
+	Count,
 	Float,
-	/// A `LengthTag` and a number, which is 0 for an automatic length.
-	Length,
 	/// The color's `0xRRGGBBAA` bits, passed as an `Int`.
 	Rgba,
-	/// An [`Rgba`](Self::Rgba), or `null`.
-	OptionalRgba,
-	/// A `u32`, passed as an `Int`, or `null`.
-	OptionalCount,
 	Text,
+	/// A list of the `TextRun` class that [`text_runs`] writes.
+	TextRuns,
 }
 
 impl Shape {
 	fn of(value_type: &str) -> Self {
 		match value_type {
-			"bool" => Self::Bool,
-			"Display" | "FlexDirection" | "PointerEvents" | "ListAlignment" | "TextAlign" => {
-				Self::Code
-			}
-			"f32" => Self::Float,
 			"Length" | "DefiniteLength" => Self::Length,
-			"Rgba" => Self::Rgba,
-			"Option<Rgba>" => Self::OptionalRgba,
-			"Option<u32>" => Self::OptionalCount,
-			"&'text str" => Self::Text,
-			other => panic!("teach `Shape` how Kotlin takes a `{other}`"),
+			one => Self::One(One::of(one)),
 		}
 	}
 
-	fn parameters(self) -> &'static str {
+	fn parameters(self) -> String {
 		match self {
-			Self::Bool => "value: Boolean",
-			Self::Code => "value: Int",
-			Self::Float => "value: Float",
-			Self::Length => "tag: Int, value: Float",
-			Self::Rgba => "rgba: Int",
-			Self::OptionalRgba => "rgba: Int?",
-			Self::OptionalCount => "value: Int?",
-			Self::Text => "value: String",
+			Self::Length => "tag: Int, value: Float".to_owned(),
+			Self::One(one) => {
+				let name = match one.kind {
+					Kind::Rgba => "rgba",
+					_ => "value",
+				};
+				format!("{name}: {}", one.kotlin_type())
+			}
 		}
 	}
 
 	/// The Kotlin statement that reads a value from `buffer` and passes it to `method`.
 	fn read(self, method: &str) -> String {
 		match self {
-			Self::Bool => format!("{method}(buffer.get().toInt() != 0)"),
-			Self::Code => format!("{method}(buffer.get().toInt())"),
-			Self::Float => format!("{method}(buffer.getFloat())"),
 			Self::Length => format!("readLength(buffer) {{ tag, value -> {method}(tag, value) }}"),
-			Self::Rgba => format!("{method}(buffer.getInt())"),
-			Self::OptionalRgba | Self::OptionalCount => {
-				format!("{method}(if (buffer.get().toInt() != 0) buffer.getInt() else null)")
-			}
-			Self::Text => format!("{method}(readString(buffer))"),
+			Self::One(one) => format!("{method}({})", one.read()),
 		}
 	}
 
 	/// The Kotlin arguments for the value encoded in `bytes`.
 	fn arguments(self, bytes: &[u8]) -> String {
-		let float = |bytes: &[u8]| {
-			let bytes = bytes.try_into().expect("a float is four bytes");
-			format!("{:?}f", f32::from_le_bytes(bytes))
-		};
 		match self {
-			Self::Bool => (bytes[0] != 0).to_string(),
-			Self::Code => bytes[0].to_string(),
-			Self::Float => float(bytes),
 			Self::Length => match bytes {
 				[tag] => format!("{tag}, 0f"),
 				[tag, number @ ..] => format!("{tag}, {}", float(number)),
 				[] => panic!("a length starts with its tag"),
 			},
-			Self::Rgba => {
-				let bits = u32::from_le_bytes(bytes.try_into().expect("a color is four bytes"));
+			Self::One(one) => one.argument(bytes),
+		}
+	}
+}
+
+impl One {
+	fn of(value_type: &str) -> Self {
+		let inner = value_type
+			.strip_prefix("Option<")
+			.and_then(|rest| rest.strip_suffix('>'));
+		let kind = match inner.unwrap_or(value_type) {
+			"bool" => Kind::Bool,
+			"Display" | "FlexDirection" | "PointerEvents" | "ListAlignment" | "TextAlign" => {
+				Kind::Code
+			}
+			"u32" => Kind::Count,
+			"f32" => Kind::Float,
+			"Rgba" => Kind::Rgba,
+			"&'text str" => Kind::Text,
+			"TextRuns<'text>" => Kind::TextRuns,
+			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
+		};
+		Self {
+			kind,
+			optional: inner.is_some(),
+		}
+	}
+
+	fn kotlin_type(self) -> String {
+		let kind = match self.kind {
+			Kind::Bool => "Boolean",
+			Kind::Code | Kind::Count | Kind::Rgba => "Int",
+			Kind::Float => "Float",
+			Kind::Text => "String",
+			Kind::TextRuns => "List<TextRun>",
+		};
+		let optional = if self.optional { "?" } else { "" };
+		format!("{kind}{optional}")
+	}
+
+	/// The Kotlin expression that reads a value from `buffer`.
+	fn read(self) -> String {
+		let value = match self.kind {
+			Kind::Bool => "buffer.get().toInt() != 0",
+			Kind::Code => "buffer.get().toInt()",
+			Kind::Count | Kind::Rgba => "buffer.getInt()",
+			Kind::Float => "buffer.getFloat()",
+			Kind::Text => "readString(buffer)",
+			Kind::TextRuns => "readTextRuns(buffer)",
+		};
+		if self.optional {
+			format!("if (buffer.get().toInt() != 0) {value} else null")
+		} else {
+			value.to_owned()
+		}
+	}
+
+	/// The Kotlin expression for the value encoded in `bytes`.
+	fn argument(self, bytes: &[u8]) -> String {
+		let ((false, bytes) | (true, [1, bytes @ ..])) = (self.optional, bytes) else {
+			return "null".to_owned();
+		};
+		match self.kind {
+			Kind::Bool => (bytes[0] != 0).to_string(),
+			Kind::Code => bytes[0].to_string(),
+			Kind::Count | Kind::Rgba => {
+				let bits = u32::from_le_bytes(bytes.try_into().expect("it is four bytes"));
 				bits.cast_signed().to_string()
 			}
-			Self::OptionalRgba | Self::OptionalCount => match bytes {
-				[0] => "null".to_owned(),
-				[_, bits @ ..] => Self::Rgba.arguments(bits),
-				[] => panic!("an option starts with whether it has a value"),
-			},
-			Self::Text => {
+			Kind::Float => float(bytes),
+			Kind::Text => {
 				let text = str::from_utf8(&bytes[4..]).expect("the encoder writes UTF-8");
 				assert!(
 					!text.contains(['$', '\\', '"']),
@@ -128,8 +179,17 @@ impl Shape {
 				);
 				format!("\"{text}\"")
 			}
+			Kind::TextRuns => {
+				assert_eq!(bytes, [0; 4], "write the Kotlin for a list that has runs");
+				"emptyList()".to_owned()
+			}
 		}
 	}
+}
+
+fn float(bytes: &[u8]) -> String {
+	let bytes = bytes.try_into().expect("a float is four bytes");
+	format!("{:?}f", f32::from_le_bytes(bytes))
 }
 
 fn generate() -> String {
@@ -153,9 +213,46 @@ fn generate() -> String {
 		}
 		kotlin.push_str("\t}\n");
 	}
+	kotlin.push_str(&text_run());
 	kotlin.push_str(&prop_reader());
 	kotlin.push_str("}\n");
 	kotlin
+}
+
+/// The Kotlin class that a run of a text is read into, and the function that reads the runs of a
+/// text.
+fn text_run() -> String {
+	let mut fields = Vec::new();
+	let mut reads = Vec::new();
+	for (field, value_type) in TextRun::FIELDS {
+		let one = One::of(value_type);
+		fields.push(format!(
+			"\t\tval {}: {},\n",
+			lower_camel_case(field),
+			one.kotlin_type()
+		));
+		reads.push(format!("\t\t\t\t{},\n", one.read()));
+	}
+	format!(
+		"\n\t/**\n\
+		 \t * A part of a text that is drawn in another style than the text's own, from [start] to \
+		 [end] in\n\
+		 \t * UTF-16 code units. A field that is null leaves the run what the text's prop of that \
+		 name gives\n\
+		 \t * it.\n\
+		 \t */\n\
+		 \tclass TextRun(\n\
+		 {fields}\
+		 \t)\n\n\
+		 \tprivate fun readTextRuns(buffer: ByteBuffer): List<TextRun> =\n\
+		 \t\tList(buffer.getInt()) {{\n\
+		 \t\t\tTextRun(\n\
+		 {reads}\
+		 \t\t\t)\n\
+		 \t\t}}\n",
+		fields = fields.concat(),
+		reads = reads.concat(),
+	)
 }
 
 /// The Kotlin class a host extends to be given each prop's value with its own type. A prop the
@@ -234,10 +331,16 @@ fn prop_reader() -> String {
 	)
 }
 
-fn lower_camel_case(camel_case: &str) -> String {
-	let mut name = camel_case.to_owned();
-	name[..1].make_ascii_lowercase();
-	name
+/// The name in `camelCase` of what is named in `CamelCase` or in `snake_case`.
+fn lower_camel_case(name: &str) -> String {
+	let mut words = name.split('_');
+	let mut camel_case = words.next().expect("a split has a first part").to_owned();
+	camel_case[..1].make_ascii_lowercase();
+	for word in words {
+		camel_case.push_str(&word[..1].to_ascii_uppercase());
+		camel_case.push_str(&word[1..]);
+	}
+	camel_case
 }
 
 fn screaming_snake_case(camel_case: &str) -> String {

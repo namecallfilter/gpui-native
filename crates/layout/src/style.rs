@@ -48,7 +48,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::LineHeight(_)
 		| Prop::TextWrap(_)
 		| Prop::TextEllipsis(_)
-		| Prop::LineClamp(_) => return Effect::Content,
+		| Prop::LineClamp(_)
+		| Prop::TextRuns(_) => return Effect::Content,
 		Prop::Background(_)
 		| Prop::TextColor(_)
 		| Prop::Clickable(_)
@@ -57,7 +58,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ListAlignment(_)
 		| Prop::TextAlign(_)
 		| Prop::Underline(_)
-		| Prop::Strikethrough(_) => return Effect::None,
+		| Prop::Strikethrough(_)
+		| Prop::TextBackground(_) => return Effect::None,
 	}
 	Effect::Style
 }

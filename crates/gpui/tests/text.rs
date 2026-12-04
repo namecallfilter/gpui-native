@@ -1,11 +1,43 @@
-//! The text style a text resolves to reaches the host as the props of its node.
+//! The text style a text resolves to reaches the host as the props of its node, and the runs of a
+//! styled text as what each has of another style.
 
 mod batches;
 mod support;
 
 use gpui::native::TestApp;
 use gpui::prelude::*;
-use gpui::{AnyElement, FontWeight, div, px, relative, rems};
+use gpui::{
+	AnyElement, FontStyle, FontWeight, HighlightStyle, StrikethroughStyle, StyledText, TextStyle,
+	UnderlineStyle, div, font, green, px, red, relative, rems,
+};
+use gpui_native_wire::{Batch, Op, Prop, PropChange, Rgba, TextRun};
+
+const RED: Rgba = Rgba(0xff00_00ff);
+const GREEN: Rgba = Rgba(0x0080_00ff);
+
+/// Has `check` look at the runs that the one text of `build`'s tree is created with.
+fn check_runs(build: fn() -> AnyElement, check: impl FnOnce(&[TextRun<'_>])) {
+	let mut app = TestApp::new();
+	support::open(&mut app, build);
+	let batches = app.take_batches();
+	let ops = batches.iter().flat_map(|bytes| {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		batch.ops()
+	});
+	let mut runs = Vec::new();
+	for op in ops {
+		let Op::SetProps { props, .. } = op else {
+			continue;
+		};
+		for change in props {
+			if let PropChange::Set(Prop::TextRuns(sent)) = change {
+				assert!(runs.is_empty(), "the tree has one text with runs");
+				runs.extend(sent.iter());
+			}
+		}
+	}
+	check(&runs);
+}
 
 /// The props that the one text of `build`'s tree is created with.
 fn text_props(build: fn() -> AnyElement) -> String {
@@ -133,4 +165,264 @@ fn a_text_whose_style_changes_is_sent_what_changed() {
 	assert_eq!(batches::batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Set(FontWeight(700.0)), Reset(FontItalic)] }"
 	]]);
+}
+
+#[test]
+fn text_with_a_background_is_sent_it() {
+	let props = text_props(|| div().text_bg(red()).child("marked").into_any_element());
+	assert_eq!(
+		props,
+		"SetProps { node: NodeId(1), props: [Set(Text(\"marked\")), \
+		 Set(TextBackground(Rgba(0xff0000ff)))] }"
+	);
+}
+
+#[test]
+fn a_run_is_sent_with_what_it_has_of_another_style_than_its_text() {
+	check_runs(
+		|| {
+			let own = TextStyle::default();
+			let runs = vec![
+				own.to_run(4),
+				gpui::TextRun {
+					font: font("monospace").bold().italic(),
+					..own.to_run(5)
+				},
+				gpui::TextRun {
+					color: red(),
+					background_color: Some(green()),
+					underline: Some(UnderlineStyle::default()),
+					strikethrough: Some(StrikethroughStyle::default()),
+					..own.to_run(3)
+				},
+			];
+			StyledText::new("own code red")
+				.with_runs(runs)
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					font_weight: Some(700.),
+					font_italic: Some(true),
+					font_family: Some("monospace"),
+					..TextRun::new(4, 9)
+				},
+				TextRun {
+					text_color: Some(RED),
+					text_background: Some(GREEN),
+					underline: Some(true),
+					strikethrough: Some(true),
+					..TextRun::new(9, 12)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_run_is_compared_with_the_style_its_text_inherits() {
+	check_runs(
+		|| {
+			let plain = TextStyle::default();
+			let runs = vec![plain.to_run(5), gpui::TextRun {
+				color: red(),
+				font: font("sans-serif").bold(),
+				underline: Some(UnderlineStyle::default()),
+				..plain.to_run(5)
+			}];
+			div()
+				.text_color(red())
+				.font_weight(FontWeight::BOLD)
+				.underline()
+				.text_bg(green())
+				.child(StyledText::new("plain same").with_runs(runs))
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					text_color: Some(Rgba(0x0000_00ff)),
+					text_background: Some(Rgba(0)),
+					font_weight: Some(400.),
+					underline: Some(false),
+					..TextRun::new(0, 5)
+				},
+				TextRun {
+					text_background: Some(Rgba(0)),
+					..TextRun::new(5, 10)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_highlight_is_a_run_of_the_style_its_text_inherits_with_the_highlight_over_it() {
+	check_runs(
+		|| {
+			let highlights = [
+				(0..4, HighlightStyle {
+					font_weight: Some(FontWeight::BOLD),
+					font_style: Some(FontStyle::Italic),
+					..HighlightStyle::default()
+				}),
+				(9..12, HighlightStyle {
+					color: Some(green()),
+					font_weight: Some(FontWeight::NORMAL),
+					..HighlightStyle::default()
+				}),
+			];
+			div()
+				.text_color(red())
+				.font_weight(FontWeight::BOLD)
+				.child(StyledText::new("bold and not").with_highlights(highlights))
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					font_italic: Some(true),
+					..TextRun::new(0, 4)
+				},
+				TextRun {
+					text_color: Some(GREEN),
+					font_weight: Some(400.),
+					..TextRun::new(9, 12)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn highlights_over_a_default_style_are_runs_of_that_style() {
+	check_runs(
+		|| {
+			let default_style = TextStyle {
+				color: red(),
+				..TextStyle::default()
+			};
+			let highlights = [(4..8, HighlightStyle::from(FontWeight::BOLD))];
+			StyledText::new("red bold")
+				.with_default_highlights(&default_style, highlights)
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					text_color: Some(RED),
+					..TextRun::new(0, 4)
+				},
+				TextRun {
+					text_color: Some(RED),
+					font_weight: Some(700.),
+					..TextRun::new(4, 8)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_run_is_sent_where_it_is_in_utf16() {
+	check_runs(
+		|| {
+			// Two bytes that are one code unit, four that are two, and one that is one.
+			let highlights = [
+				(2..6, HighlightStyle::from(FontWeight::BOLD)),
+				(6..7, HighlightStyle::from(FontStyle::Italic)),
+			];
+			StyledText::new("\u{e9}\u{1f600}b")
+				.with_highlights(highlights)
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [
+				TextRun {
+					font_weight: Some(700.),
+					..TextRun::new(1, 3)
+				},
+				TextRun {
+					font_italic: Some(true),
+					..TextRun::new(3, 4)
+				},
+			]);
+		},
+	);
+}
+
+#[test]
+fn a_styled_text_with_no_runs_is_sent_as_a_string_is() {
+	let props = text_props(|| StyledText::new("plain").into_any_element());
+	assert_eq!(
+		props,
+		"SetProps { node: NodeId(0), props: [Set(Text(\"plain\"))] }"
+	);
+}
+
+#[test]
+fn the_runs_of_a_text_are_sent_again_only_when_they_are_others() {
+	let bold = || {
+		StyledText::new("bold")
+			.with_highlights([(0..4, HighlightStyle::from(FontWeight::BOLD))])
+			.into_any_element()
+	};
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, bold);
+	app.take_batches();
+
+	support::show(&mut app, &screen, bold);
+	assert_eq!(batches::batches(&mut app), [[""; 0]; 0]);
+
+	support::show(&mut app, &screen, || {
+		StyledText::new("bold").into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Reset(TextRuns)] }"
+	]]);
+}
+
+#[test]
+#[should_panic(expected = "invalid text run")]
+fn runs_that_are_not_as_long_as_their_text_are_refused() {
+	let _ = StyledText::new("text").with_runs(vec![TextStyle::default().to_run(3)]);
+}
+
+#[test]
+#[should_panic(expected = "a run ends in its text")]
+fn highlights_that_overlap_are_refused() {
+	check_runs(
+		|| {
+			let highlights = [
+				(0..3, HighlightStyle::from(FontWeight::BOLD)),
+				(2..4, HighlightStyle::from(FontStyle::Italic)),
+			];
+			StyledText::new("text")
+				.with_highlights(highlights)
+				.into_any_element()
+		},
+		|_| {},
+	);
+}
+
+#[test]
+fn a_run_with_no_text_is_not_sent() {
+	check_runs(
+		|| {
+			let highlights = [
+				(2..2, HighlightStyle::from(FontWeight::BOLD)),
+				(2..4, HighlightStyle::from(FontStyle::Italic)),
+			];
+			StyledText::new("text")
+				.with_highlights(highlights)
+				.into_any_element()
+		},
+		|runs| {
+			assert_eq!(runs, [TextRun {
+				font_italic: Some(true),
+				..TextRun::new(2, 4)
+			}]);
+		},
+	);
 }
