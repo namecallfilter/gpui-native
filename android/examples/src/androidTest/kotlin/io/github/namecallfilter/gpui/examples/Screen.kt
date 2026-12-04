@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -29,8 +30,16 @@ internal fun texts(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>)
 			texts to activity.hasWindowFocus()
 		}
 		if (focused && ready(texts) && texts.none { it.bounds.isEmpty }) return texts
-		check(SystemClock.uptimeMillis() < deadline) { "the app showed $texts" }
+		check(SystemClock.uptimeMillis() < deadline) { "the app showed $texts, and the window manager has ${focus()}" }
 		SystemClock.sleep(16)
+	}
+}
+
+/** The window manager's line about which window has focus. */
+private fun focus(): String {
+	val dump = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("dumpsys window")
+	return ParcelFileDescriptor.AutoCloseInputStream(dump).bufferedReader().useLines { lines ->
+		lines.first { "mCurrentFocus" in it }.trim()
 	}
 }
 
