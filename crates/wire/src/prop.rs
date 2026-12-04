@@ -185,6 +185,8 @@ props! {
 	Opacity = 67 => f32 = 1.,
 	/// The shadows that a node's box casts, which are drawn under it and may reach past it.
 	BoxShadows = 68 => BoxShadows<'text> = BoxShadows::NONE,
+	/// Whether the node can take input focus, which a node of the kind cannot take otherwise.
+	Focusable = 70 => bool = false,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

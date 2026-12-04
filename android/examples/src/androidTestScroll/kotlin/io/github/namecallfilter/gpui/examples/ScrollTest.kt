@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.SystemClock
 import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -71,6 +72,25 @@ class ScrollTest {
 			tap(start.named("To the top"))
 			val atTheTop = saying(scenario, 0)
 			assertEquals(start.named("Row 1"), atTheTop.named("Row 1"))
+		}
+	}
+
+	@Test
+	fun aKeyboardCanFocusTheRowsAndScrollThem() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			val keyboard = InstrumentationRegistry.getInstrumentation()
+			// The first key leaves touch mode, where only a view that a touch can focus takes focus.
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			scenario.onActivity { activity ->
+				val rows = find(activity.findViewById(android.R.id.content), ScrollView::class.java)!!
+				assertTrue("the rows take focus", rows.requestFocus())
+			}
+			// Alt and down scroll a `ScrollView` to its end.
+			val now = SystemClock.uptimeMillis()
+			keyboard.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 0, KeyEvent.META_ALT_ON))
+			keyboard.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN, 0, KeyEvent.META_ALT_ON))
+			saying(scenario, rows(scenario).end)
 		}
 	}
 

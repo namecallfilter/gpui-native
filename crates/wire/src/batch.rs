@@ -7,7 +7,7 @@ use crate::value::wire_enum;
 
 /// Version of the batch format and of the codes the host sends with its events. A host and a
 /// library built with different versions cannot talk.
-pub const WIRE_VERSION: u32 = 16;
+pub const WIRE_VERSION: u32 = 17;
 
 /// Names one node of the tree. The host keeps its nodes in an array indexed by this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -72,6 +72,7 @@ wire_enum! {
 		ListSplice = 8,
 		ListRows = 9,
 		ListScrollTo = 10,
+		Blur = 11,
 	}
 }
 
@@ -100,6 +101,11 @@ pub enum Op<'batch> {
 	},
 	/// Moves input focus to the node. A command: it runs once and is not part of the tree's state.
 	Focus {
+		node: NodeId,
+	},
+	/// Takes input focus from the node and the nodes in it, so that none of them has it. A
+	/// command, like `Focus`.
+	Blur {
 		node: NodeId,
 	},
 	/// Scrolls the node until its children are `x` dp left and `y` dp up of where they start, or
@@ -161,6 +167,7 @@ impl<'batch> Op<'batch> {
 			},
 			OpCode::SetRoot => Self::SetRoot { node },
 			OpCode::Focus => Self::Focus { node },
+			OpCode::Blur => Self::Blur { node },
 			OpCode::ScrollTo => Self::ScrollTo {
 				node,
 				x: reader.f32()?,

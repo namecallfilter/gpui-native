@@ -6,8 +6,9 @@ use std::time::{Duration, Instant};
 
 use async_task::Runnable;
 
+use crate::event_targets::EventTargets;
 use crate::native::attachment::Attachment;
-use crate::native::{AttachmentId, Host, HostEvent};
+use crate::native::{AttachmentId, BatchSeq, Host, HostEvent, NodeId};
 use crate::tree::ListScrolled;
 use crate::{App, AssetSource, ForegroundExecutor, point, px};
 
@@ -74,10 +75,15 @@ impl Engine {
 		match event {
 			HostEvent::Attached { attachment } => {
 				self.attachment = Some(Attachment::new(attachment));
+				self.app.borrow_mut().window_activated(false);
 			}
 			HostEvent::Detached { attachment } => {
-				self.attachment
+				let detached = self
+					.attachment
 					.take_if(|current| current.id() == attachment);
+				if detached.is_some() {
+					self.app.borrow_mut().window_activated(false);
+				}
 			}
 			HostEvent::Applied { attachment, seq } => {
 				if let Some(current) = &mut self.attachment
@@ -91,15 +97,7 @@ impl Engine {
 				seq,
 				node,
 				source,
-			} => {
-				if let Some(current) = &self.attachment
-					&& current.id() == attachment
-				{
-					self.app
-						.borrow_mut()
-						.click(node, source, current.shown(seq));
-				}
-			}
+			} => self.on_views(attachment, seq, |app, shown| app.click(node, source, shown)),
 			HostEvent::Pointer {
 				attachment,
 				seq,
@@ -108,14 +106,10 @@ impl Engine {
 				x,
 				y,
 			} => {
-				if let Some(current) = &self.attachment
-					&& current.id() == attachment
-				{
-					let position = point(px(x), px(y));
-					self.app
-						.borrow_mut()
-						.pointer(node, phase, position, current.shown(seq));
-				}
+				let position = point(px(x), px(y));
+				self.on_views(attachment, seq, |app, shown| {
+					app.pointer(node, phase, position, shown);
+				});
 			}
 			HostEvent::Scroll {
 				attachment,
@@ -154,6 +148,14 @@ impl Engine {
 				};
 				self.told_by(attachment, |app| app.list_scrolled(node, scrolled));
 			}
+			HostEvent::FocusChanged {
+				attachment,
+				seq,
+				node,
+			} => self.focus_changed(attachment, seq, node),
+			HostEvent::WindowActive { attachment, active } => {
+				self.told_by(attachment, |app| app.window_activated(active));
+			}
 			HostEvent::RowReleased {
 				attachment,
 				node,
@@ -163,6 +165,32 @@ impl Engine {
 			}),
 		}
 		self.finish_turn();
+	}
+
+	/// Has `handle` handle an event on the views that the host `attachment` showed when `seq` was
+	/// the last batch it applied, unless another host is the one attached by now. `handle` is
+	/// given the event targets of those views, or `None` if they are the window's.
+	fn on_views(
+		&self, attachment: AttachmentId, seq: BatchSeq,
+		handle: impl FnOnce(&mut App, Option<&EventTargets>),
+	) {
+		if let Some(current) = &self.attachment
+			&& current.id() == attachment
+		{
+			handle(&mut self.app.borrow_mut(), current.shown(seq));
+		}
+	}
+
+	/// Records that the host `attachment` has input focus on the view of `node`, or on none, unless
+	/// another host is the one attached by now or the host was sent a batch after `seq` that moves
+	/// focus.
+	fn focus_changed(&self, attachment: AttachmentId, seq: BatchSeq, node: Option<NodeId>) {
+		if let Some(current) = &self.attachment
+			&& current.id() == attachment
+			&& !current.moved_focus_after(seq)
+		{
+			self.app.borrow_mut().focus_moved_on_host(node);
+		}
 	}
 
 	/// Has `record` record in the app what the host `attachment` told of its views, unless
@@ -189,7 +217,7 @@ impl Engine {
 			&& let Some(rendered) = app.render(header, base)
 		{
 			self.host.submit(rendered.batch);
-			attachment.sent(rendered.shown);
+			attachment.sent(rendered.shown, rendered.moves_focus);
 		}
 		app.release_dropped_entities();
 	}

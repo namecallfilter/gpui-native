@@ -237,6 +237,33 @@ pub fn native_list_scroll<'local>(
 	});
 }
 
+/// Tells the app that input focus moved to the view of `node`, or to none of the host's views if
+/// it is -1, when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_focus_changed<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::FocusChanged {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: (node != -1).then(|| NodeId(node.cast_unsigned())),
+		});
+	});
+}
+
+/// Tells the app that the host's window gained input focus, or lost it if not `active`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_window_active<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, active: jboolean,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::WindowActive { attachment, active });
+	});
+}
+
 /// Lets go of `row`, a node that the host was given for a row of the list `node`, and tells the
 /// app.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]

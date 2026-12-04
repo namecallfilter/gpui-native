@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -47,6 +48,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			clicking(Wire.ClickSource.ACCESSIBILITY) { super.performAccessibilityAction(host, action, args) }
 	}
 
+	/** The node whose view the app was last told has input focus, or [NO_NODE] for none. */
+	private var reportedFocus = NO_NODE
+
+	/** Whether a batch is being applied, which reports where focus is once it is done. */
+	private var applying = false
+
+	private val focusMoves = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
+		if (attachment != null && !applying) reportFocus(always = false)
+	}
+
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
 	private var root: Int? = null
@@ -61,12 +72,21 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.host?.detach()
 		Bridge.host = this
 		applied = 0
+		reportedFocus = NO_NODE
 		attachment = Bridge.nativeAttach(resources.displayMetrics.density)
+		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
+		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 	}
 
 	override fun onDetachedFromWindow() {
+		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
 		detach()
 		super.onDetachedFromWindow()
+	}
+
+	override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+		super.onWindowFocusChanged(hasWindowFocus)
+		if (attachment != null) Bridge.nativeWindowActive(hasWindowFocus)
 	}
 
 	/** Drops every node's view. The app builds them again for its next host. */
@@ -215,6 +235,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		// After this the ops need no checking.
 		Bridge.nativeApply(batch)
+		// While the views change, Android would move focus to another of them when the focused one
+		// goes or a `Blur` op clears it, so none of them can take focus until a `Focus` op runs.
+		applying = true
+		val focusability = descendantFocusability
+		descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+		var focus = NO_NODE
+		var commandsFocus = false
 		while (buffer.hasRemaining()) {
 			val op = buffer.get().toInt()
 			val node = buffer.getInt()
@@ -231,7 +258,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					addView(nodes[node])
 					root = node
 				}
-				Wire.OpCode.FOCUS -> nodes[node]!!.requestFocus()
+				Wire.OpCode.FOCUS -> {
+					focus = node
+					commandsFocus = true
+				}
+				Wire.OpCode.BLUR -> {
+					nodes[node]!!.findFocus()?.clearFocus()
+					commandsFocus = true
+				}
 				Wire.OpCode.SCROLL_TO -> {
 					val density = resources.displayMetrics.density
 					val x = buffer.getFloat() * density
@@ -256,10 +290,27 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
+		descendantFocusability = focusability
+		if (focus != NO_NODE) nodes[focus]!!.requestFocus()
+		applying = false
 		if (frames.size < 4 * nodes.size) frames = FloatArray(8 * nodes.size)
 		requestLayout()
 		applied = seq
 		Bridge.nativeApplied(seq)
+		reportFocus(always = commandsFocus)
+	}
+
+	/**
+	 * Tells the app which node's view has input focus if that is not the one it was last told of, or
+	 * [always].
+	 */
+	private fun reportFocus(always: Boolean) {
+		var view: View? = findFocus()
+		while (view != null && view !is NodeView) view = view.parent as? View
+		val node = (view as? NodeView)?.node ?: NO_NODE
+		if (!always && node == reportedFocus) return
+		reportedFocus = node
+		Bridge.nativeFocusChanged(applied, node)
 	}
 
 	/**
@@ -622,6 +673,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun svgDocument(value: String) {
 			(view as? SvgNodeView)?.document(value)
+		}
+
+		// A view that is not focusable is left as Android makes it: one that is clickable can take
+		// focus from a keyboard, and one that scrolls is focusable so that a keyboard can scroll it.
+		override fun focusable(value: Boolean) {
+			view.focusable = if (value || view is ScrollNode || view is ListView) FOCUSABLE else FOCUSABLE_AUTO
 		}
 	}
 

@@ -27,6 +27,11 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   [Different](#different).
 - **Input types:** `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `MouseButton`, `NavigationDirection`
   and `Modifiers`.
+- **Focus:** `App::focus_handle`, `FocusHandle` with `focus`, `is_focused`, `contains_focused`,
+  `within_focused`, `contains` and `downgrade`, `WeakFocusHandle` with `upgrade`,
+  `InteractiveElement::track_focus`, `Window::focused`, `focus`, `blur` and `is_window_active`, and
+  `Context::on_focus`, `on_blur` and `observe_window_activation` have GPUI's signatures, and what they do is
+  under [Different](#different).
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
   macros. `Entity<V>` and `AnyView` are elements, so a view can be a child anywhere in what another view
   renders. `AnyView` has `From<Entity<V>>`, `entity_id`, `entity_type`, `downcast`, `Clone` and `Eq`. When a
@@ -124,7 +129,8 @@ scrollbar, font features and font fallbacks.
   has only the `Integer`, `Name` and `NamedInteger` variants and the conversions that build them: it has no
   `View` variant, and a view needs no id.
 - **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies, when
-  another entity that its last render read or updated notifies, or when the text style it inherits changes.
+  another entity that its last render read or updated notifies, when the text style it inherits changes, or
+  when focus or the window's activation changes and its last render asked about them.
   What its components read counts as its render, and what a view inside it reads does not. Until then it keeps
   what it shows: `render` is not called, and its Android views, their properties and its listeners stay as
   they are, also while the views around it and inside it are rendered again. This goes for the root view too.
@@ -146,6 +152,22 @@ scrollbar, font features and font fallbacks.
   the host, and its listeners take over at once. A listener that `cx.listener` made does nothing once its
   entity is released, so a click on a view that the app has dropped but the host still shows goes on to the
   listeners around it.
+- **Focus:** an element that tracks a handle has a view that Android can focus, and Android decides where
+  focus is. A handle that the app focuses is focused at once, and the host focuses the element's view at the
+  end of the turn. In touch mode Android focuses only a view that a touch can focus, which no element's is
+  yet, so there it refuses, and the app then has nothing focused. With a keyboard in use it moves focus among
+  the views of the elements that track a handle, are clickable or scroll, and the app is told which handle
+  has focus: none while the element that has it tracks none. Focusing a handle that no element tracks at the
+  end of the turn takes focus from every view, as `blur` does. When the focused element is removed, nothing
+  has focus. When the element that tracks the focused handle gets a new view, such as when the Activity is
+  created again, that view is focused, even if the user has just moved focus and the app has yet to hear of
+  it. What the host says of focus before it has applied the batch that moves focus where the app last moved
+  it is dropped. A released handle is not focused. Which element contains which is as the window was last
+  rendered. The window is active while the Activity's window has input focus, which it does not while a
+  dialog has it, and not while no host is attached. `on_focus` and `on_blur` are called after the other
+  effects of the turn in which focus moved, so a move that is undone in that turn calls neither. GPUI calls
+  them when it next draws the window. As in GPUI, nothing is focused for them while the window is not
+  active.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the
@@ -317,10 +339,15 @@ scrollbar, font features and font fallbacks.
 
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
-- Input: every method of `InteractiveElement` but `id` and the four mouse listeners, and of
+- Input: every method of `InteractiveElement` but `id`, `track_focus` and the four mouse listeners, and of
   `StatefulInteractiveElement` but `on_click`, `active`, `track_scroll` and the three that make it scroll,
   the methods of `Interactivity`, hover, drag and drop, the scroll wheel, the other input events,
-  keystrokes, actions, key bindings and focus.
+  keystrokes, actions and key bindings.
+- Focus: tab order (`tab_index`, `tab_stop` and `tab_group`, and `Window::focus_next` and `focus_prev`),
+  focus styles (`InteractiveElement::focus` and `in_focus`), `StatefulInteractiveElement::focusable`,
+  `FocusHandle::dispatch_action`, `FocusId`, the `Focusable` and `ManagedView` traits,
+  `Window::disable_focus`, `Context::focus_view` and `focus_self`, and `on_focus_in`, `on_focus_out` and
+  `on_focus_lost` with `FocusOutEvent`.
 - Scrolling: `ScrollHandle`'s `max_offset`, `bounds`, `bounds_for_item`, `top_item`, `bottom_item`,
   `scroll_to_item`, `scroll_to_top_of_item`, `logical_scroll_top`, `logical_scroll_bottom` and
   `children_count`, `ScrollAnchor` and `anchor_scroll`.
@@ -348,5 +375,5 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Assets: the `Asset` trait with `App::fetch_asset` and `remove_asset` and `Window::use_asset` and
   `get_asset`, `ImageId`, `RenderImage` and the image caches.
 - Animation, the text system, menus, the clipboard and the other platform services.
-- `Window`'s methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
+- `Window`'s other methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
   `VisualContext` and the `gpui::test` macro.

@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 16
+	const val VERSION = 17
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -19,6 +19,7 @@ internal object Wire {
 		const val LIST_SPLICE = 8
 		const val LIST_ROWS = 9
 		const val LIST_SCROLL_TO = 10
+		const val BLUR = 11
 	}
 
 	object NodeKind {
@@ -95,6 +96,7 @@ internal object Wire {
 		const val BORDER_COLOR = 66
 		const val OPACITY = 67
 		const val BOX_SHADOWS = 68
+		const val FOCUSABLE = 70
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -333,6 +335,7 @@ internal object Wire {
 		abstract fun borderColor(rgba: Int)
 		abstract fun opacity(value: Float)
 		abstract fun boxShadows(value: List<BoxShadow>)
+		abstract fun focusable(value: Boolean)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -404,6 +407,7 @@ internal object Wire {
 				PropId.BORDER_COLOR -> borderColor(buffer.getInt())
 				PropId.OPACITY -> opacity(buffer.getFloat())
 				PropId.BOX_SHADOWS -> boxShadows(readBoxShadows(buffer))
+				PropId.FOCUSABLE -> focusable(buffer.get().toInt() != 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -478,6 +482,7 @@ internal object Wire {
 				PropId.BORDER_COLOR -> borderColor(0)
 				PropId.OPACITY -> opacity(1.0f)
 				PropId.BOX_SHADOWS -> boxShadows(emptyList())
+				PropId.FOCUSABLE -> focusable(false)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -551,6 +556,7 @@ internal object Wire {
 			borderColor(0)
 			opacity(1.0f)
 			boxShadows(emptyList())
+			focusable(false)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

@@ -28,6 +28,7 @@ pub(crate) struct NodeProps {
 	pointer_events: wire::PointerEvents,
 	list_alignment: wire::ListAlignment,
 	image: ImageProps,
+	focusable: bool,
 	/// The text of the SVG document that the host renders, which is empty on a node that is not
 	/// an SVG and on one that shows none.
 	svg: SharedString,
@@ -133,6 +134,7 @@ impl NodeProps {
 			pointer_events,
 			list_alignment: self.list_alignment,
 			image: self.image.clone(),
+			focusable: self.focusable,
 			svg: self.svg.clone(),
 		}
 	}
@@ -140,6 +142,12 @@ impl NodeProps {
 	/// These props for a list that lays its rows out from the end `alignment`.
 	pub(crate) fn with_list_alignment(mut self, alignment: wire::ListAlignment) -> Self {
 		self.list_alignment = alignment;
+		self
+	}
+
+	/// These props for a node that can take input focus if `focusable`.
+	pub(crate) fn with_focusable(mut self, focusable: bool) -> Self {
+		self.focusable = focusable;
 		self
 	}
 
@@ -179,6 +187,7 @@ impl NodeProps {
 			pointer_events: self.pointer_events,
 			list_alignment: self.list_alignment,
 			image: self.image.clone(),
+			focusable: self.focusable,
 			svg: self.svg.clone(),
 		}
 	}
@@ -200,7 +209,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 67] {
+	fn props(&self) -> [Prop<'_>; 68] {
 		let Self {
 			style,
 			text,
@@ -208,6 +217,7 @@ impl NodeProps {
 			pointer_events,
 			list_alignment,
 			image,
+			focusable,
 			svg,
 		} = self;
 		[
@@ -274,6 +284,7 @@ impl NodeProps {
 			Prop::BorderColor(style.border_color),
 			Prop::Opacity(style.opacity),
 			Prop::BoxShadows(style.box_shadows.as_shadows()),
+			Prop::Focusable(*focusable),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -296,6 +307,7 @@ impl Default for NodeProps {
 				object_fit: wire::ObjectFit::Contain,
 				grayscale: false,
 			},
+			focusable: false,
 			svg: SharedString::default(),
 		}
 	}
