@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 12
+	const val VERSION = 13
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -28,6 +28,7 @@ internal object Wire {
 		const val SCROLL_Y = 3
 		const val LIST = 4
 		const val IMAGE = 5
+		const val SVG = 6
 	}
 
 	object PropId {
@@ -64,6 +65,7 @@ internal object Wire {
 		const val IMAGE_SOURCE = 31
 		const val OBJECT_FIT = 32
 		const val GRAYSCALE = 33
+		const val SVG_DOCUMENT = 34
 	}
 
 	object LengthTag {
@@ -193,6 +195,7 @@ internal object Wire {
 		abstract fun imageSource(value: String)
 		abstract fun objectFit(value: Int)
 		abstract fun grayscale(value: Boolean)
+		abstract fun svgDocument(value: String)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -230,6 +233,7 @@ internal object Wire {
 				PropId.IMAGE_SOURCE -> imageSource(readString(buffer))
 				PropId.OBJECT_FIT -> objectFit(buffer.get().toInt())
 				PropId.GRAYSCALE -> grayscale(buffer.get().toInt() != 0)
+				PropId.SVG_DOCUMENT -> svgDocument(readString(buffer))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -270,6 +274,7 @@ internal object Wire {
 				PropId.IMAGE_SOURCE -> imageSource("")
 				PropId.OBJECT_FIT -> objectFit(1)
 				PropId.GRAYSCALE -> grayscale(false)
+				PropId.SVG_DOCUMENT -> svgDocument("")
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -309,6 +314,7 @@ internal object Wire {
 			imageSource("")
 			objectFit(1)
 			grayscale(false)
+			svgDocument("")
 		}
 	}
 

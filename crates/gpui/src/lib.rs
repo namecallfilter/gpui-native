@@ -32,6 +32,7 @@ mod shared_uri;
 mod style;
 mod styled;
 mod subscription;
+mod svg_renderer;
 mod text_system;
 mod tree;
 pub mod util;

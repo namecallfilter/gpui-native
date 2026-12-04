@@ -21,7 +21,7 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `StatefulInteractiveElement::on_click`, `active`, `overflow_scroll`, `overflow_x_scroll`,
   `overflow_y_scroll` and `track_scroll`. `img` with `ImageSource`, `Resource`, `SharedUri`, `ObjectFit` and
   `StyledImage`'s `grayscale` and `object_fit` has GPUI's signatures, and what it shows is under
-  [Different](#different). `uniform_list`, `list`, `ListAlignment`, `ListOffset`,
+  [Different](#different), as is what `svg` with `path` shows. `uniform_list`, `list`, `ListAlignment`, `ListOffset`,
   `ListScrollEvent` and `ListState` with `new`, `reset`, `item_count`, `splice`, `set_scroll_handler`,
   `logical_scroll_top` and `scroll_to` have GPUI's signatures, and what they do is under
   [Different](#different).
@@ -60,8 +60,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   does is under [Different](#different).
 - **Windows:** `App::open_window` and `WindowHandle`.
 - **Assets:** `AssetSource` with `load` and `list`, `Application::with_assets` and `App::asset_source`. An
-  app that is given no source has `()`, which has no assets. The engine asks the source for nothing yet: an
-  app reads its assets from `App::asset_source`.
+  app that is given no source has `()`, which has no assets. The engine asks the source only for the SVGs
+  that `svg` elements show.
 
 ## Accepted, with no effect yet
 
@@ -241,6 +241,16 @@ font fallbacks.
   - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
     which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches.
   - The host's manifest asks for the `INTERNET` permission, which an app that uses the host then has.
+- **SVGs:** an `svg` shows an asset of the app's `AssetSource` in its own text color, as in GPUI, scaled to
+  the element's width and in the element's middle.
+  - The app thread keeps each asset it has loaded, by path, and asks again for one that it could not load
+    each time the element is rendered, as GPUI asks each time it paints the element. The host renders an SVG
+    on the main thread at the element's width in pixels, where GPUI renders it at twice that and scales it
+    down.
+  - Text in an SVG is not drawn, and an asset that is not UTF-8 text, which a compressed `.svgz` is not, is
+    not shown.
+  - An SVG is cut to its element, where GPUI paints one that is taller than its element past the element's
+    bounds unless the element hides what overflows it.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the
@@ -298,8 +308,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   and `BackgroundExecutor`'s `block`, `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`,
   `spawn_labeled` with `TaskLabel`, and the methods that tests use to run tasks and move time by hand.
 - Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update_in`.
-- Elements: `svg`, `canvas`, `anchored`, `deferred` and `InteractiveText`, and `StyledText::layout`
-  with `TextLayout`.
+- Elements: `canvas`, `anchored`, `deferred` and `InteractiveText`, `StyledText::layout` with
+  `TextLayout`, and `Svg::with_transformation` with `Transformation`.
 - Images: `ImageSource`'s `Render`, `Image` and `Custom` variants and what converts into them,
   `StyledImage::with_loading` and `with_fallback`, `Img::image_cache` and `extensions`, and
   `StatefulInteractiveElement` for an `img` with no id.
