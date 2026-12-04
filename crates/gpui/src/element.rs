@@ -132,6 +132,25 @@ pub(crate) enum RowCount {
 	Tracked(ListState),
 }
 
+/// Rows replaced by other rows: `removed` rows from the row `start` on by `inserted` new ones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Splice {
+	pub(crate) start: u32,
+	pub(crate) removed: u32,
+	pub(crate) inserted: u32,
+}
+
+/// How many rows a list of `items` items has.
+///
+/// # Panics
+///
+/// Panics if that is more than `i32::MAX`.
+pub(crate) fn row_count(items: usize) -> u32 {
+	// A host counts the rows of a list in an `i32`.
+	let rows = i32::try_from(items).expect("a list has at most `i32::MAX` rows");
+	rows.cast_unsigned()
+}
+
 impl NodeElement {
 	/// A div that scrolls both ways is shown by a node that scrolls up and down, because no
 	/// Android view scrolls both ways.

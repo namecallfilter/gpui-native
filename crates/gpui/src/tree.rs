@@ -5,8 +5,8 @@ use collections::{FxHashSet, HashMap};
 use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, NodeKind, PointerEvents, Rows};
 use refineable::Refineable;
 
-use crate::element::{ElementKind, NodeElement, RenderRows, RowCount};
-use crate::elements::{Splice, Splices, row_count};
+use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, Splice, row_count};
+use crate::elements::Splices;
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::node_props::NodeProps;
 use crate::{
@@ -607,28 +607,33 @@ impl Commit<'_> {
 		&mut self, id: NodeId, rows: RowCount, mut render: RenderRows, inherited: Inherited<'_>,
 	) {
 		let list = self.nodes.get_mut(id).list_mut();
+		let replaces_rows = |splice: &Splice| splice.removed != 0 || splice.inserted != 0;
 		let splices = match rows {
 			RowCount::Fixed(count) => {
 				let count = row_count(count);
 				let kept = count.min(list.count);
-				vec![Splice {
+				let last_rows = Splice {
 					start: kept,
 					removed: list.count - kept,
 					inserted: count - kept,
-				}]
+				};
+				Vec::from_iter(replaces_rows(&last_rows).then_some(last_rows))
 			}
 			RowCount::Tracked(state) => {
-				let since_rendered = state.take_splices(&mut list.splices);
-				let every_row = Splice {
-					start: 0,
-					removed: list.count,
-					inserted: state.row_count(),
+				let mut splices = if let Some(splices) = &list.splices {
+					splices.take()
+				} else {
+					list.splices = Some(state.splices());
+					vec![Splice {
+						start: 0,
+						removed: list.count,
+						inserted: state.row_count(),
+					}]
 				};
-				since_rendered.unwrap_or_else(|| vec![every_row])
+				splices.retain(replaces_rows);
+				splices
 			}
 		};
-		let replaces_rows = |splice: &Splice| splice.removed != 0 || splice.inserted != 0;
-		let splices: Vec<Splice> = splices.into_iter().filter(replaces_rows).collect();
 		if !splices.is_empty() {
 			list.version = list.version.wrapping_add(1);
 			for &splice in &splices {

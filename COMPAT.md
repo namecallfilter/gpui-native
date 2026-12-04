@@ -165,9 +165,10 @@ weight.
   before them. `ListAlignment::Bottom` starts the list at its last item and puts items that do not fill the
   list at its bottom, and a list that is scrolled to its bottom stays there as items come after the last. A
   new Activity shows such a list from its bottom. The `overdraw` of a state has no effect. A state says
-  nothing of where the list is scrolled to, and is given to one list at a time: a list that is given a state
-  another list had shows it from the start, and so does that other list if it is rendered with it again.
-  `splice` panics if the list has no such items to replace.
+  nothing of where the list is scrolled to, and each list that shows it is scrolled on its own. A list is
+  told apart from the elements beside it by its state: it keeps its place and the views of its items as
+  those elements come and go, and a list that is given another state is another list, which starts with no
+  views. `splice` panics if the list has no such items to replace.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.

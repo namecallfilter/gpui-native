@@ -6,13 +6,15 @@ use std::fmt::{self, Debug, Formatter};
 use std::mem;
 use std::ops::Range;
 use std::rc::{Rc, Weak};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use gpui_native_wire as wire;
 
 use crate::element::seal::Sealed;
-use crate::element::{ElementKind, NodeElement, RenderRows, RowCount};
+use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, Splice, row_count};
 use crate::{
-	AnyElement, App, Element, Interactivity, IntoElement, Pixels, StyleRefinement, Styled, Window,
+	AnyElement, App, Element, ElementId, Interactivity, IntoElement, Pixels, StyleRefinement,
+	Styled, Window,
 };
 
 /// Construct a new list element.
@@ -25,8 +27,9 @@ use crate::{
 /// The view that renders the list is rendered again at the end of a turn that
 /// [spliced](ListState::splice) its state, whether or not it was notified.
 ///
-/// A state is given to one list at a time. A list that is given a state another list had shows
-/// it from the start, with views for none of its items.
+/// A list is told apart from the elements beside it by its state: it stays where it is scrolled
+/// to and keeps the views of its items as those elements come and go, and a list that is given
+/// another state is another list, which starts with no views.
 #[must_use]
 pub fn list(
 	state: ListState,
@@ -35,10 +38,14 @@ pub fn list(
 	let render_items = move |range: Range<usize>, window: &mut Window, cx: &mut App| {
 		range.map(|item| render_item(item, window, cx)).collect()
 	};
+	let interactivity = Interactivity {
+		element_id: Some(state.element_id()),
+		..Interactivity::default()
+	};
 	List {
 		state,
 		render_items: RenderRows::new(render_items),
-		interactivity: Interactivity::default(),
+		interactivity,
 	}
 }
 
@@ -90,12 +97,17 @@ impl Debug for ListState {
 }
 
 struct StateInner {
+	/// Tells this state apart from every other.
+	id: u64,
 	item_count: usize,
 	alignment: ListAlignment,
-	/// The splices that the list showing this state has yet to make. Nothing is kept for a state
+	/// What each list that shows this state keeps of its splices. Nothing is kept for a state
 	/// that no list shows: a list that starts to show one takes all of its items as new.
-	splices: Weak<RefCell<Vec<Splice>>>,
+	logs: Vec<Weak<RefCell<Vec<Splice>>>>,
 }
+
+/// The id of the next state.
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
 /// Whether the list is scrolling from top to bottom or bottom to top.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -121,9 +133,10 @@ impl ListState {
 	#[must_use]
 	pub fn new(item_count: usize, alignment: ListAlignment, _overdraw: Pixels) -> Self {
 		let state = Self(Rc::new(RefCell::new(StateInner {
+			id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
 			item_count: 0,
 			alignment,
-			splices: Weak::new(),
+			logs: Vec::new(),
 		})));
 		state.splice(0..0, item_count);
 		state
@@ -165,20 +178,27 @@ impl ListState {
 			"a list of {} items has no items {old_range:?} to replace",
 			state.item_count
 		);
-		let item_count = state.item_count - old_range.len() + count;
-		assert!(
-			i32::try_from(item_count).is_ok(),
-			"a list has at most `i32::MAX` items, and this one would have {item_count}"
-		);
-		state.item_count = item_count;
+		let kept = state.item_count - old_range.len();
+		let item_count = kept.checked_add(count);
+		let item_count = item_count.filter(|&items| i32::try_from(items).is_ok());
+		state.item_count = item_count.expect("a list has at most `i32::MAX` items");
 		let splice = Splice {
 			start: row_count(old_range.start),
 			removed: row_count(old_range.len()),
 			inserted: row_count(count),
 		};
-		if let Some(splices) = state.splices.upgrade() {
-			splices.borrow_mut().push(splice);
-		}
+		state.logs.retain(|log| {
+			let shown = log.upgrade();
+			if let Some(log) = &shown {
+				log.borrow_mut().push(splice);
+			}
+			shown.is_some()
+		});
+	}
+
+	/// What a list is told apart from the elements beside it by.
+	fn element_id(&self) -> ElementId {
+		ElementId::NamedInteger("gpui::ListState".into(), self.0.borrow().id)
 	}
 
 	pub(crate) fn alignment(&self) -> wire::ListAlignment {
@@ -192,32 +212,16 @@ impl ListState {
 		row_count(self.0.borrow().item_count)
 	}
 
-	/// Takes the splices of this state that the list which keeps `splices` has yet to make, oldest
-	/// first. Returns `None` if that list did not show this state until now: it then shows every
-	/// item of the state as a new one, and `splices` is given the state's splices from here on.
-	pub(crate) fn take_splices(&self, splices: &mut Option<Splices>) -> Option<Vec<Splice>> {
-		let mut state = self.0.borrow_mut();
-		if let Some(splices) = splices
-			&& state.splices.as_ptr() == Rc::as_ptr(&splices.0)
-		{
-			return Some(mem::take(&mut *splices.0.borrow_mut()));
-		}
-		let shown_from_here = Splices::default();
-		state.splices = Rc::downgrade(&shown_from_here.0);
-		*splices = Some(shown_from_here);
-		None
+	/// Keeps the splices of this state from here on for a list that starts to show it.
+	pub(crate) fn splices(&self) -> Splices {
+		let splices = Splices::default();
+		self.0.borrow_mut().logs.push(Rc::downgrade(&splices.0));
+		splices
 	}
 }
 
-/// Rows replaced by other rows: `removed` rows from the row `start` on by `inserted` new ones.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Splice {
-	pub(crate) start: u32,
-	pub(crate) removed: u32,
-	pub(crate) inserted: u32,
-}
-
-/// The splices of a state that the list which shows it has yet to make, which that list keeps.
+/// The splices of a state that a list which shows it has yet to make, oldest first. The list
+/// keeps them, and the state keeps none once the list is gone.
 #[derive(Debug, Default)]
 pub(crate) struct Splices(Rc<RefCell<Vec<Splice>>>);
 
@@ -225,15 +229,8 @@ impl Splices {
 	pub(crate) fn is_empty(&self) -> bool {
 		self.0.borrow().is_empty()
 	}
-}
 
-/// How many rows a list of `items` items has.
-///
-/// # Panics
-///
-/// Panics if that is more than `i32::MAX`.
-pub(crate) fn row_count(items: usize) -> u32 {
-	// A host counts the rows of a list in an `i32`.
-	let rows = i32::try_from(items).expect("a list has at most `i32::MAX` rows");
-	rows.cast_unsigned()
+	pub(crate) fn take(&self) -> Vec<Splice> {
+		mem::take(&mut *self.0.borrow_mut())
+	}
 }

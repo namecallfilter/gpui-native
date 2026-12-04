@@ -16,12 +16,13 @@ const LIST: NodeId = NodeId(1);
 /// What was submitted when no batch was.
 const NO_BATCHES: [[&str; 0]; 0] = [];
 
-/// Shows a list of its state that is node 1 unless it is hidden, then a list of the state
-/// `beside` if it has one, and keeps the items that the first list was asked to render.
+/// Shows a list of the state `above` if it has one, then a list of its state unless it is hidden,
+/// and keeps the items that this second list was asked to render. The second list is node 1 if
+/// it was shown first.
 struct Log {
+	above: Option<ListState>,
 	hidden: bool,
 	state: ListState,
-	beside: Option<ListState>,
 	asked_for: Vec<usize>,
 }
 
@@ -31,12 +32,12 @@ impl Render for Log {
 			log.asked_for.push(item);
 			format!("item {item}").into_any_element()
 		});
-		let first = list(self.state.clone(), render_item);
-		let beside = self.beside.clone();
-		let beside = beside.map(|state| list(state, |_, _, _| "beside".into_any_element()));
+		let log = list(self.state.clone(), render_item);
+		let above = self.above.clone();
+		let above = above.map(|state| list(state, |_, _, _| "above".into_any_element()));
 		div()
-			.children((!self.hidden).then_some(first))
-			.children(beside)
+			.children(above)
+			.children((!self.hidden).then_some(log))
 	}
 }
 
@@ -44,9 +45,9 @@ impl Render for Log {
 fn open(app: &mut TestApp, state: &ListState) -> Entity<Log> {
 	app.update(|cx| {
 		let log = cx.new(|_| Log {
+			above: None,
 			hidden: false,
 			state: state.clone(),
-			beside: None,
 			asked_for: Vec::new(),
 		});
 		let root = log.clone();
@@ -170,11 +171,11 @@ fn the_rows_asked_for_before_the_host_ran_a_batch_are_those_that_its_splices_lea
 	app.hold_acknowledgements();
 	app.update(|_| {
 		state.splice(2..3, 1);
-		state.splice(3..3, 2);
+		state.splice(1..1, 5);
 	});
 	app.take_batches();
 
-	app.list_range(LIST, 1, 0..4);
+	app.list_range(LIST, 1, 0..6);
 	app.send(HostEvent::Applied {
 		attachment: AttachmentId(1),
 		seq: BatchSeq(2),
@@ -182,8 +183,8 @@ fn the_rows_asked_for_before_the_host_ran_a_batch_are_those_that_its_splices_lea
 
 	assert_eq!(
 		asked_for(&mut app, &log),
-		[0, 1, 2, 3, 4],
-		"the first splice leaves the rows before it and the one it inserts, and the second the 		 two it inserts after those"
+		[0, 1, 2, 3],
+		"the first splice leaves three rows, and the second one row and three that it inserts"
 	);
 }
 
@@ -243,7 +244,7 @@ fn a_state_that_was_spliced_while_no_list_showed_it_is_shown_as_it_is() {
 }
 
 #[test]
-fn a_list_that_is_given_another_state_shows_that_one_from_the_start() {
+fn a_list_that_is_given_another_state_is_another_list() {
 	let mut app = TestApp::new();
 	let state = ListState::new(100, ListAlignment::Top, px(0.));
 	let log = open(&mut app, &state);
@@ -253,10 +254,10 @@ fn a_list_that_is_given_another_state_shows_that_one_from_the_start() {
 	let other = ListState::new(7, ListAlignment::Top, px(0.));
 	change(&mut app, &log, |log| log.state = other.clone());
 	assert_eq!(batches(&mut app), [[
-		"ListSplice { node: NodeId(1), version: 2, start: 0, removed: 100, inserted: 7 }",
-		"Create { node: NodeId(3), kind: Text }",
-		"SetProps { node: NodeId(3), props: [Set(Text(\"item 0\"))] }",
-		"ListRows { node: NodeId(1), start: 0, rows: [NodeId(3)] }",
+		"Create { node: NodeId(3), kind: List }",
+		"ListSplice { node: NodeId(3), version: 1, start: 0, removed: 0, inserted: 7 }",
+		"SetChildren { node: NodeId(0), children: [NodeId(3)] }",
+		"Delete { node: NodeId(1) }",
 		"Delete { node: NodeId(2) }",
 	]]);
 
@@ -265,24 +266,48 @@ fn a_list_that_is_given_another_state_shows_that_one_from_the_start() {
 		other.splice(7..7, 1);
 	});
 	assert_eq!(batches(&mut app), [[
-		"ListSplice { node: NodeId(1), version: 3, start: 7, removed: 0, inserted: 1 }",
+		"ListSplice { node: NodeId(3), version: 2, start: 7, removed: 0, inserted: 1 }",
 	]]);
 }
 
 #[test]
-fn a_list_that_is_given_the_state_of_another_list_shows_it_from_the_start_and_so_does_that_list() {
+fn a_list_keeps_its_node_and_its_rows_when_another_list_comes_before_it() {
 	let mut app = TestApp::new();
 	let state = ListState::new(100, ListAlignment::Top, px(0.));
-	let other = ListState::new(7, ListAlignment::Top, px(0.));
 	let log = open(&mut app, &state);
-	change(&mut app, &log, |log| log.beside = Some(other.clone()));
+	app.list_range(LIST, 1, 50..51);
 	app.take_batches();
 
-	change(&mut app, &log, |log| log.state = other.clone());
+	let other = ListState::new(3, ListAlignment::Top, px(0.));
+	change(&mut app, &log, |log| log.above = Some(other.clone()));
 
 	assert_eq!(batches(&mut app), [[
-		"ListSplice { node: NodeId(1), version: 2, start: 0, removed: 100, inserted: 7 }",
-		"ListSplice { node: NodeId(2), version: 2, start: 0, removed: 7, inserted: 7 }",
+		"Create { node: NodeId(3), kind: List }",
+		"ListSplice { node: NodeId(3), version: 1, start: 0, removed: 0, inserted: 3 }",
+		"SetChildren { node: NodeId(0), children: [NodeId(3), NodeId(1)] }",
+	]]);
+}
+
+#[test]
+fn lists_that_show_one_state_are_each_told_of_its_splices() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	let log = open(&mut app, &state);
+	change(&mut app, &log, |log| log.above = Some(state.clone()));
+	app.take_batches();
+
+	app.update(|_| state.splice(0..1, 0));
+	assert_eq!(batches(&mut app), [[
+		"ListSplice { node: NodeId(1), version: 2, start: 0, removed: 1, inserted: 0 }",
+		"ListSplice { node: NodeId(2), version: 2, start: 0, removed: 1, inserted: 0 }",
+	]]);
+
+	// The two lists have one key, so the first of them has the node that the only list had.
+	app.list_range(LIST, 2, 80..81);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(3), kind: Text }",
+		"SetProps { node: NodeId(3), props: [Set(Text(\"above\"))] }",
+		"ListRows { node: NodeId(1), start: 80, rows: [NodeId(3)] }",
 	]]);
 }
 
@@ -306,6 +331,13 @@ fn a_state_that_is_reset_replaces_every_item() {
 fn a_splice_of_items_that_the_list_does_not_have_panics() {
 	let state = ListState::new(3, ListAlignment::Top, px(0.));
 	state.splice(2..4, 1);
+}
+
+#[test]
+#[should_panic(expected = "a list has at most `i32::MAX` items")]
+fn a_state_of_more_items_than_a_number_can_count_panics() {
+	let state = ListState::new(1, ListAlignment::Top, px(0.));
+	state.splice(1..1, usize::MAX);
 }
 
 #[test]
