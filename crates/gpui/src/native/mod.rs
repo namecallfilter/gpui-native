@@ -1,8 +1,8 @@
 //! What this engine has that GPUI does not: the boundary to the host that owns the native views,
 //! images in text, what elements tell accessibility services, views that the app makes itself,
 //! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
-//! transformed groups and with trimmed strokes, the Activity that shows the window, and what covers
-//! the host's view.
+//! transformed groups and with trimmed strokes, the Activity that shows the window, what covers
+//! the host's view, and Android's ripple.
 
 mod accessibility;
 mod activity;
@@ -21,6 +21,7 @@ mod inline_image;
 mod measured_element;
 mod native_view;
 mod queue;
+mod ripple;
 #[cfg(feature = "test-support")]
 mod test_app;
 mod text_input;
@@ -44,6 +45,7 @@ pub use measured_element::MeasuredElement;
 pub use native_view::{NativeView, native_view};
 pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, event_queue};
+pub use ripple::RippleElement;
 #[cfg(feature = "test-support")]
 pub use test_app::TestApp;
 pub use text_input::{ImeAction, InputType, TextInput, TextInputEvent, TextInputState, text_input};

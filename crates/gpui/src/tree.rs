@@ -690,6 +690,7 @@ impl Commit<'_> {
 			element_id,
 			base_style,
 			active_style,
+			ripple,
 			listeners,
 			tracked_scroll_handle,
 			tracked_focus_handle,
@@ -709,6 +710,7 @@ impl Commit<'_> {
 		let props = self.default_props.with_container(
 			&style,
 			pressed_style.as_ref(),
+			ripple,
 			!listeners.click.is_empty(),
 			pointer_events,
 		);

@@ -114,6 +114,7 @@ internal object Wire {
 		const val BOTTOM_LEFT_RADIUS = 203
 		const val SAFE_AREA_PADDING = 204
 		const val NATIVE_VIEW_NAME = 500
+		const val RIPPLE = 501
 		const val ACCESSIBILITY_LABEL = 600
 		const val ACCESSIBILITY_ROLE = 601
 		const val CHECKED = 602
@@ -571,6 +572,7 @@ internal object Wire {
 		abstract fun bottomLeftRadius(value: Float)
 		abstract fun safeAreaPadding(value: Boolean)
 		abstract fun nativeViewName(value: String)
+		abstract fun ripple(rgba: Int?)
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
 		abstract fun checked(value: Int?)
@@ -662,6 +664,7 @@ internal object Wire {
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(buffer.getFloat())
 				PropId.SAFE_AREA_PADDING -> safeAreaPadding(buffer.get().toInt() != 0)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
+				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
@@ -756,6 +759,7 @@ internal object Wire {
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(0.0f)
 				PropId.SAFE_AREA_PADDING -> safeAreaPadding(false)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
+				PropId.RIPPLE -> ripple(null)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
 				PropId.CHECKED -> checked(null)
@@ -849,6 +853,7 @@ internal object Wire {
 			bottomLeftRadius(0.0f)
 			safeAreaPadding(false)
 			nativeViewName("")
+			ripple(null)
 			accessibilityLabel("")
 			accessibilityRole(null)
 			checked(null)

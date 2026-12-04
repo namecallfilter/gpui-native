@@ -218,6 +218,9 @@ props! {
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",
+	/// The color of the ripple that Android draws over what the node's view shows while it is
+	/// pressed, within the node's corners, if it draws one.
+	Ripple = 501 => Option<Rgba> = None,
 	/// What an accessibility service reads for the node in place of what is in it. An empty one is
 	/// none, and the service reads what is in the node.
 	AccessibilityLabel = 600 => &'text str = "",
