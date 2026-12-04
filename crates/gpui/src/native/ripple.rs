@@ -7,6 +7,7 @@ pub trait RippleElement: InteractiveElement {
 	///
 	/// The element is pressed as [`active`](crate::StatefulInteractiveElement::active) says, and
 	/// like an element with an active style, one with a ripple is pressed without click listeners.
+	/// A touch does not press an element that scrolls.
 	#[must_use]
 	fn ripple(mut self, color: impl Into<Hsla>) -> Self {
 		self.interactivity().ripple = Some(color.into());

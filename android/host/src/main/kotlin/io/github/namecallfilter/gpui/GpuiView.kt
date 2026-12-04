@@ -862,7 +862,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun pressedBackground(rgba: Int?) = box { it.pressedColor = rgba?.let { argb(it) } }
 
-		// The mask bounds the ripple to the view, which its outline or [drawBox] cuts to its corners.
+		// A ripple with no mask is an unbounded one, a circle about the touch. Only the mask's alpha
+		// counts. The view's outline or drawBox cuts the ripple to its corners.
 		override fun ripple(rgba: Int?) {
 			view.foreground = rgba?.let { RippleDrawable(ColorStateList.valueOf(argb(it)), null, ColorDrawable(Color.WHITE)) }
 		}

@@ -269,7 +269,7 @@ features and font fallbacks.
 - **Ripples**, which GPUI lacks: `gpui::native::RippleElement` gives every interactive element `ripple`,
   which has Android draw its ripple in the given color over the element while it is pressed, within the
   element's corners. Like an element with an active style, one with a ripple is pressed with no click
-  listener.
+  listener. A touch does not press an element that scrolls.
 - **The Activity's lifecycle**, which GPUI lacks: `gpui::native::WindowExt::is_activity_resumed` says whether an
   Activity shows the window and is resumed, from its `onResume` to its `onPause`, and
   `gpui::native::ContextExt::observe_activity_resumption` registers a callback for when that changes. The

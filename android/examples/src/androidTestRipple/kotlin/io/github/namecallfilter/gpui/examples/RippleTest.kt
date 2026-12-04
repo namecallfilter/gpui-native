@@ -9,7 +9,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,7 +17,7 @@ import org.junit.runner.RunWith
  * Reads the screen while a finger holds each box down, since a view draws its ripple only while it
  * is pressed. Each box is 160 by 80 dp. Where a box has a corner of 40 dp, the dp at 14, 14 from
  * its top left is inside the corner, and the dp at 6, 6 is outside it, where what is behind the box
- * shows.
+ * shows. The ripple is black at half, so it darkens what it is over.
  */
 @RunWith(AndroidJUnit4::class)
 class RippleTest {
@@ -26,7 +25,7 @@ class RippleTest {
 	fun aRippleShowsInsideTheRoundedCornersOfItsBoxAndNotOutsideThem() {
 		show { scenario ->
 			whilePressed(scenario, "Round") { shown ->
-				assertNotEquals(BLUE, shown.at(14, 14))
+				assertDarkened(BLUE, shown.at(14, 14))
 				assertEquals(Color.WHITE, shown.at(6, 6))
 			}
 		}
@@ -36,9 +35,9 @@ class RippleTest {
 	fun aRippleShowsInsideCornersOfMoreThanOneRadius() {
 		show { scenario ->
 			whilePressed(scenario, "Corner") { shown ->
-				assertNotEquals(BLUE, shown.at(14, 14))
+				assertDarkened(BLUE, shown.at(14, 14))
 				assertEquals(Color.WHITE, shown.at(6, 6))
-				assertNotEquals(BLUE, shown.at(157, 77))
+				assertDarkened(BLUE, shown.at(157, 77))
 			}
 		}
 	}
@@ -47,9 +46,7 @@ class RippleTest {
 	fun aRippleShowsOverTheActiveBackground() {
 		show { scenario ->
 			whilePressed(scenario, "Active") { shown ->
-				val color = shown.at(14, 14)
-				assertNotEquals(GREEN, color)
-				assertTrue("#${Integer.toHexString(color)} is not a shade of green", Color.green(color) > maxOf(Color.red(color), Color.blue(color)))
+				assertDarkened(GREEN, shown.at(14, 14))
 				assertEquals(Color.WHITE, shown.at(6, 6))
 			}
 		}
@@ -59,7 +56,7 @@ class RippleTest {
 	fun aRippleShowsInABoxThatScrolls() {
 		show { scenario ->
 			whilePressed(scenario, "Scrolled") { shown ->
-				assertNotEquals(BLUE, shown.at(14, 14))
+				assertDarkened(BLUE, shown.at(14, 14))
 				assertEquals(GRAY, shown.at(6, 6))
 			}
 		}
@@ -96,6 +93,12 @@ class RippleTest {
 		} finally {
 			touch(text, MotionEvent.ACTION_UP, down)
 		}
+	}
+
+	/** Asserts that [color] is [base] darkened. */
+	private fun assertDarkened(base: Int, color: Int) {
+		val darker = (0 until 24 step 8).all { (color shr it and 0xff) <= (base shr it and 0xff) }
+		assertTrue("#${Integer.toHexString(color)} is not #${Integer.toHexString(base)} darkened", color != base && darker)
 	}
 
 	/** What the screen shows of the box labelled [label]. */
