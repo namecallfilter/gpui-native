@@ -145,7 +145,7 @@ class VideoTest {
 			val slot = video.parent as View
 			val density = video.resources.displayMetrics.density
 			val inset = frame * density
-			abs(slot.width - LARGE * density) <= 1 &&
+			abs(slot.width - LARGE * density) <= 1 && abs(slot.height - slot.width * 9 / 16f) <= 1 &&
 				abs(video.left - inset) <= 1 && abs(video.top - inset) <= 1 &&
 				abs(slot.width - video.right - inset) <= 1 && abs(slot.height - video.bottom - inset) <= 1
 		}
@@ -183,7 +183,7 @@ class VideoTest {
 	/**
 	 * Shows the app with the video large, neither a poster nor framed, once its buttons have been laid
 	 * out and the window shown, to [check]. The app outlives each test's activities, so it can start
-	 * otherwise.
+	 * in another state.
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

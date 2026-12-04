@@ -57,10 +57,10 @@ impl Render for Video {
 			.p(px(16.))
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
-			// The frame is the video's background showing through its padding. The video is in a
-			// block, which does not measure a view whose size it decides, and has its background
-			// framed or not, as a measure or a first background would lay its view out again, and
-			// the device tests check that the frame alone does.
+			// The frame is the video's background showing through its padding. The device tests check
+			// that a change of padding alone lays the video's view out again, so nothing else may: the
+			// video is in a block, which does not measure a view whose size its style decides, and always
+			// has its background, as a view's first background asks for a layout.
 			.child(div().child(video.p(frame).bg(white())))
 			.child(
 				div()
