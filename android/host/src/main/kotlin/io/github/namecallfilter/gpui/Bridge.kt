@@ -71,7 +71,8 @@ internal object Bridge {
 
 	/**
 	 * Tells the layout that the view of the image node [node] shows an image [width] by [height] of
-	 * its own pixels, and returns whether the nodes are to be laid out again for it.
+	 * its own pixels, and returns whether that changes the node's size, so that the nodes are to be
+	 * laid out again.
 	 */
 	@JvmStatic
 	external fun nativeImageSize(node: Int, width: Float, height: Float): Boolean

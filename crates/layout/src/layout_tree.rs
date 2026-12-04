@@ -192,8 +192,8 @@ impl LayoutTree {
 	/// other that is auto keeps the image's ratio to that length. The node loses the size when a
 	/// batch gives it an `ImageSource`, set or reset: the host has not loaded that image yet.
 	///
-	/// Returns whether the node had another size or none, which is when the tree is to be laid
-	/// out again.
+	/// Returns whether that gives the node's style another width or height, which is when the tree
+	/// is to be laid out again.
 	///
 	/// # Panics
 	///
@@ -207,13 +207,15 @@ impl LayoutTree {
 			width: size.width * self.density,
 			height: size.height * self.density,
 		});
-		if image.loaded == loaded {
+		let before = image.size();
+		image.loaded = loaded;
+		let size = image.size();
+		if size == before {
 			return false;
 		}
-		image.loaded = loaded;
 		let style = self.taffy.style(node.taffy);
 		let mut style = style.expect("a live node has a taffy node").clone();
-		style.size = image.size();
+		style.size = size;
 		self.taffy
 			.set_style(node.taffy, style)
 			.expect("a live node has a taffy node");

@@ -82,7 +82,10 @@ fn an_image_with_one_length_keeps_its_ratio() {
 #[test]
 fn an_image_with_a_width_and_a_height_has_them() {
 	let mut tree = image([Prop::Width(Length::Dp(10.)), Prop::Height(Length::Dp(30.))]);
-	tree.set_image_size(NodeId(1), IMAGE);
+	assert!(
+		!tree.set_image_size(NodeId(1), IMAGE),
+		"the image gives the node no size, so the tree is not laid out again for it"
+	);
 	assert_eq!(size(&mut tree), [20., 60.]);
 }
 
@@ -132,7 +135,7 @@ fn an_image_node_that_is_given_a_source_has_no_image_until_the_host_has_loaded_t
 		);
 		assert!(
 			tree.set_image_size(NodeId(1), IMAGE),
-			"the node has no image, so one of the size it had before is another size"
+			"the node has no image, so one of the size it had before gives it another size"
 		);
 	}
 }

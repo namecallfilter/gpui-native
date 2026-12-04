@@ -25,6 +25,10 @@ internal class ImageNodeView(context: Context, override val node: Int, private v
 		scaleType = ScaleType.MATRIX
 	}
 
+	// An image view asks for a layout whenever it is given an image of another size than the one it
+	// had. Whether an image changes the layout is for the layout to say: see [GpuiView.imageLoaded].
+	override fun requestLayout() = Unit
+
 	/** Shows the image at [value], a URI or the path of a file, once it is loaded, and nothing until then. */
 	fun source(value: String) {
 		load(value.ifEmpty { null }) {

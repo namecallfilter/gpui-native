@@ -321,7 +321,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		content.contentHeight = height.toInt()
 	}
 
-	/** Lays the nodes out again if the image node [node] is another size for an image of [width] by [height] pixels. */
+	/** Lays the nodes out again if an image of [width] by [height] pixels changes the size of the image node [node]. */
 	internal fun imageLoaded(node: Int, width: Int, height: Int) {
 		if (Bridge.nativeImageSize(node, width.toFloat(), height.toFloat())) requestLayout()
 	}

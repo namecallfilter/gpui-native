@@ -256,7 +256,8 @@ pub fn native_row_released<'local>(
 }
 
 /// Records that the view of the image node `node` shows an image `width` by `height` of its own
-/// pixels, and returns whether the host is to lay its views out again for it.
+/// pixels, and returns whether that changes the node's size, so that the host is to lay its views
+/// out again.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_image_size<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, width: jfloat, height: jfloat,
