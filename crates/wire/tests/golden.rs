@@ -16,7 +16,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	18, 0, 0, 0,
+	19, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -74,7 +74,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 18, "these bytes are version 18");
+	assert_eq!(WIRE_VERSION, 19, "these bytes are version 19");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -451,6 +451,19 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 		0x00, 0x00, 0x00, 0x3f,               // at 0.5
 		0x5f, 0x02, 1,                        // Adjustable = true
 		0x60, 0x02, 2,                        // LiveRegion = Assertive
+		0, 0,
+	]);
+}
+
+#[test]
+fn the_layout_report_prop_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::ReportsLayout(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x61, 0x02, 1, // ReportsLayout = true
 		0, 0,
 	]);
 }

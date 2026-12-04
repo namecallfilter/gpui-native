@@ -12,7 +12,7 @@ use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeI
 
 use crate::executor::send_task;
 use crate::native::{Engine, Host, HostEvent, RangeAction};
-use crate::{App, AssetSource, ForegroundExecutor};
+use crate::{App, AssetSource, Bounds, ForegroundExecutor, Pixels};
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
 const STALLED: Duration = Duration::from_secs(60);
@@ -146,6 +146,28 @@ impl TestApp {
 			seq: attached.applied,
 			node,
 			action,
+		});
+	}
+
+	/// Reports the view of `node`, as the host has it, laid out in `bounds`, in dp from the top
+	/// left of the node it is in. The host has it as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no listener for its frame in that batch.
+	pub fn laid_out(&mut self, node: NodeId, bounds: Bounds<Pixels>) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a frame is of a view of the host that is attached");
+		self.send(HostEvent::Layout {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			x: bounds.origin.x.into(),
+			y: bounds.origin.y.into(),
+			width: bounds.size.width.into(),
+			height: bounds.size.height.into(),
 		});
 	}
 
@@ -397,6 +419,7 @@ impl TestApp {
 			}
 			HostEvent::Click { .. }
 			| HostEvent::AccessibilityAction { .. }
+			| HostEvent::Layout { .. }
 			| HostEvent::Pointer { .. }
 			| HostEvent::Scroll { .. }
 			| HostEvent::ListRange { .. }

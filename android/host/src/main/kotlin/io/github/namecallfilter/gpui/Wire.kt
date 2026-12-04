@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 18
+	const val VERSION = 19
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -110,6 +110,7 @@ internal object Wire {
 		const val VALUE_RANGE = 606
 		const val ADJUSTABLE = 607
 		const val LIVE_REGION = 608
+		const val REPORTS_LAYOUT = 609
 	}
 
 	object LengthTag {
@@ -403,6 +404,7 @@ internal object Wire {
 		abstract fun valueRange(value: ValueRange?)
 		abstract fun adjustable(value: Boolean)
 		abstract fun liveRegion(value: Int)
+		abstract fun reportsLayout(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -484,6 +486,7 @@ internal object Wire {
 				PropId.VALUE_RANGE -> valueRange(if (buffer.get().toInt() != 0) readValueRange(buffer) else null)
 				PropId.ADJUSTABLE -> adjustable(buffer.get().toInt() != 0)
 				PropId.LIVE_REGION -> liveRegion(buffer.get().toInt())
+				PropId.REPORTS_LAYOUT -> reportsLayout(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -568,6 +571,7 @@ internal object Wire {
 				PropId.VALUE_RANGE -> valueRange(null)
 				PropId.ADJUSTABLE -> adjustable(false)
 				PropId.LIVE_REGION -> liveRegion(0)
+				PropId.REPORTS_LAYOUT -> reportsLayout(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -651,6 +655,7 @@ internal object Wire {
 			valueRange(null)
 			adjustable(false)
 			liveRegion(0)
+			reportsLayout(false)
 		}
 	}
 
