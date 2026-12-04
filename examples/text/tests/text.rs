@@ -38,7 +38,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 41, "the screen has forty-one texts");
+	assert_eq!(texts.len(), 43, "the screen has forty-three texts");
 	texts
 }
 
@@ -133,17 +133,18 @@ fn each_image_is_sent_in_the_place_of_its_part_of_the_text() {
 	let bytes = opened();
 	let texts = texts(&bytes);
 
-	let image = |start, end, source, side| TextRun {
+	let sized = |start, end, source, width, height| TextRun {
 		image: Some(InlineImage {
 			source,
-			width: side,
-			height: side,
+			width,
+			height,
 		}),
 		..TextRun::new(start, end)
 	};
+	let image = |start, end, source, side| sized(start, end, source, side, side);
 	let red = "file:///android_asset/red.png";
 	let blue = "file:///android_asset/blue.png";
-	let expected: [&[TextRun<'_>]; 8] = [
+	let expected: [&[TextRun<'_>]; 10] = [
 		&[image(3, 8, red, 16.)],
 		&[image(3, 8, "", 16.)],
 		&[image(5, 11, blue, 40.)],
@@ -157,6 +158,8 @@ fn each_image_is_sent_in_the_place_of_its_part_of_the_text() {
 			},
 			image(2, 8, blue, 16.),
 		],
+		&[image(0, 5, red, 16.), sized(10, 16, blue, 32., 16.)],
+		&[sized(3, 8, red, 0., 0.)],
 		&[image(5, 10, red, 16.)],
 	];
 	for (text, expected) in texts[33..].iter().zip(expected) {
@@ -185,7 +188,7 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		 None, text_background: None, font_weight: Some(700.0), font_italic: None, font_family: \
 		 None, underline: None, strikethrough: None, image: None }]))] }",
 		"SetProps { node: NodeId(66), props: [Set(TextBackground(Rgba(0xffff00ff)))] }",
-		"SetProps { node: NodeId(82), props: [Set(Text(\"Swapped :green:\")), Set(TextRuns([TextRun \
+		"SetProps { node: NodeId(86), props: [Set(Text(\"Swapped :green:\")), Set(TextRuns([TextRun \
 		 { start: 8, end: 15, text_color: None, text_background: None, font_weight: None, \
 		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
 		 Some(InlineImage { source: \"file:///android_asset/green.png\", width: 16.0, height: 16.0 \
@@ -198,7 +201,7 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(62), props: [Set(Text(\"SPHINX OF BLACK QUARTZ\"))] }",
 		"SetProps { node: NodeId(64), props: [Reset(TextRuns)] }",
 		"SetProps { node: NodeId(66), props: [Reset(TextBackground)] }",
-		"SetProps { node: NodeId(82), props: [Set(Text(\"Swap :red:\")), Set(TextRuns([TextRun { \
+		"SetProps { node: NodeId(86), props: [Set(Text(\"Swap :red:\")), Set(TextRuns([TextRun { \
 		 start: 5, end: 10, text_color: None, text_background: None, font_weight: None, \
 		 font_italic: None, font_family: None, underline: None, strikethrough: None, image: \
 		 Some(InlineImage { source: \"file:///android_asset/red.png\", width: 16.0, height: 16.0 }) \

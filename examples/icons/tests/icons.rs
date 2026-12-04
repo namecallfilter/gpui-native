@@ -37,12 +37,16 @@ fn each_icon_with_a_color_and_an_asset_is_sent_its_document() {
 
 	let half = include_str!("../assets/icons/half.svg");
 	let tall = include_str!("../assets/icons/tall.svg");
+	let not_an_svg = include_str!("../assets/icons/not-an-svg.txt");
 	assert_eq!(documents, [
 		Some(half),
 		Some(half),
 		Some(tall),
 		None,
 		None,
+		Some(not_an_svg),
+		Some(half),
+		Some(half),
 		Some(half)
 	]);
 }
