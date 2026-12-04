@@ -174,7 +174,6 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		return layout?.takeIf { it.width == lineWidth }
 			?: StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
 				.setAlignment(alignment)
-				.setIncludePad(false)
 				.setMaxLines(maxLines)
 				.setEllipsize(if (ellipsis) TextUtils.TruncateAt.END else null)
 				.build()
