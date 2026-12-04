@@ -273,6 +273,28 @@ fn a_submit_of_a_text_the_app_set_and_has_yet_to_send_is_dropped() {
 }
 
 #[test]
+fn an_edit_after_a_set_the_app_has_yet_to_send_takes_its_place() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 2, "hi");
+	app.hold_acknowledgements();
+	app.edit_text(INPUT, 3, "hi!");
+	set_text(&mut app, &chat, "x");
+	heard(&mut app, &chat);
+	app.take_batches();
+
+	app.edit_text(INPUT, 4, "hi!!");
+	app.submit_text(INPUT, 4, "hi!!");
+	assert_eq!(heard(&mut app, &chat), ["changed", "submitted hi!!"]);
+	app.send(applied(3));
+	assert_eq!(
+		batches(&mut app),
+		[[status("hi!!")]],
+		"the host has the user's text, which it would keep over the set"
+	);
+}
+
+#[test]
 fn a_submit_of_the_text_the_app_set_is_heard() {
 	let mut app = TestApp::new();
 	let chat = open(&mut app, input);

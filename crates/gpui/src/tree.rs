@@ -297,9 +297,9 @@ impl Tree {
 
 	/// The text input `node`, unless it is gone or shows no state. A host tells of the nodes it
 	/// has, which are without the last batch until it applies it.
-	pub(crate) fn text_input(&self, node: NodeId) -> Option<&InputNode> {
-		let slot = self.nodes.slots.get(slot_index(node));
-		slot.and_then(Option::as_ref)?.input.as_ref()
+	pub(crate) fn text_input(&mut self, node: NodeId) -> Option<&mut InputNode> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		slot.and_then(Option::as_mut)?.input.as_mut()
 	}
 
 	/// The views that gave their elements to the lists whose states were spliced since those

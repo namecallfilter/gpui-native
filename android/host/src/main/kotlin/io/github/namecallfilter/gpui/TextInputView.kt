@@ -75,11 +75,11 @@ internal class TextInputView(context: Context, override val node: Int, private v
 						action != EditorInfo.IME_ACTION_DONE
 				}
 				// The Enter key in an input of several lines, which starts a line.
-				action == EditorInfo.IME_NULL -> false
+				multiLine -> false
 				// The Enter key in an input of one line does what the action key does. The listener is
 				// asked again when it comes up if it takes the key when it goes down.
 				else -> {
-					if (event.action == KeyEvent.ACTION_DOWN) onEditorAction(action)
+					if (event.action == KeyEvent.ACTION_DOWN) onEditorAction(imeOptions and EditorInfo.IME_MASK_ACTION)
 					true
 				}
 			}

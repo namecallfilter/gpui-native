@@ -68,13 +68,15 @@ class InputTest {
 	fun eachLineOfAnInputIsAsHighAsALineOfTextAndTheTextIsInsideThePadding() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
+			type(scenario, MESSAGE, LONG)
 			type(scenario, NOTES, "a")
 			pressEnter(scenario, NOTES)
 			type(scenario, NOTES, "b")
 			val padding = onActivity(scenario) { (8 * it.resources.displayMetrics.density).roundToInt() }
 			texts(scenario, { inputs(it).size == INPUTS && inputs(it).all { input -> input.paddingLeft == padding } }) { texts ->
-				val line = texts[0].bounds.height()
+				val line = texts[1].bounds.height()
 				texts.size == TEXTS &&
+					texts[0].text == "Message: $LONG" &&
 					texts[3].text == "Notes: 2 lines" &&
 					texts[4].bounds.height() == line + 2 * padding &&
 					texts[6].bounds.height() == 2 * line + 2 * padding
@@ -226,6 +228,9 @@ class InputTest {
 
 		/** The lines of status of an app that is as it starts. */
 		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines")
+
+		/** A message wider than the screen, which an input of one line does not wrap. */
+		const val LONG = "A message that is much too long to fit on one line of the narrowest of screens"
 
 		/** The lines of status, the inputs, which show their text or their hint, and the buttons. */
 		const val TEXTS = 9

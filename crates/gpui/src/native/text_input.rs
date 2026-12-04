@@ -17,7 +17,8 @@ use crate::{
 /// leaves and that count, the text's revision. A text the app sets is based on the revision it
 /// last heard of, and the host keeps what the user has typed since instead, so that clearing the
 /// input after a submit cannot erase what the user typed in the meantime. A text that the app
-/// [replaces](Self::replace_text) replaces what the user has typed all the same.
+/// [replaces](Self::replace_text) replaces what the user has typed all the same. The host counts
+/// the edits of each input apart, so a state is the text of one input at a time.
 ///
 /// The app hears of the text when the host has it, so a view that shows it is rendered again
 /// once the user has typed. A view whose render reads the state is rendered again when it
@@ -196,7 +197,8 @@ pub(crate) struct TextReport {
 #[derive(Debug)]
 pub(crate) struct InputNode {
 	state: Entity<TextInputState>,
-	/// The state's `sets` as of the last text the node was given.
+	/// The state's `sets` as of the last text the node was given, or of the last edit of the
+	/// user's that the state took in place of a text it had yet to give.
 	given: u64,
 	/// The batch that gave the node its last text, and the revision that text was based on.
 	set_in: BatchSeq,
@@ -217,7 +219,8 @@ impl InputNode {
 		match node {
 			Some(node) if node.state == *state => {
 				if node.given != shown.sets {
-					node.give(id, shown, shown.forced_at > node.given, writer);
+					let forced = shown.forced_at > node.given;
+					node.give(id, shown, forced, writer);
 				}
 			}
 			_ => {
@@ -228,14 +231,14 @@ impl InputNode {
 					base: 0,
 					forced_in: BatchSeq(0),
 				});
-				new.give(id, shown, true, writer);
+				new.give(id, shown, /* forced= */ true, writer);
 			}
 		}
 	}
 
 	/// Gives the node `id`, a new node on a host that has none of the tree, the state's text.
 	pub(crate) fn snapshot(&mut self, id: NodeId, writer: &mut BatchWriter, cx: &App) {
-		self.give(id, self.state.read(cx), true, writer);
+		self.give(id, self.state.read(cx), /* forced= */ true, writer);
 	}
 
 	fn give(&mut self, id: NodeId, state: &TextInputState, forced: bool, writer: &mut BatchWriter) {
@@ -252,7 +255,7 @@ impl InputNode {
 	/// Records what the host told of the node's text, unless it tells of a text that the app
 	/// set or replaced since: the text the host had then, before it had the app's, or one the app
 	/// had heard of when it set its own.
-	pub(crate) fn reported(&self, report: TextReport, cx: &mut App) {
+	pub(crate) fn reported(&mut self, report: TextReport, cx: &mut App) {
 		self.state.update(cx, |state, cx| {
 			let unsent = state.sets != self.given;
 			let replaced = state.forced_at > self.given
@@ -268,6 +271,8 @@ impl InputNode {
 			} else {
 				state.text = text;
 				state.revision = report.revision;
+				// The host would keep this edit over a text the app set before it heard of it.
+				self.given = state.sets;
 				cx.emit(TextInputEvent::Changed);
 				cx.notify();
 			}
