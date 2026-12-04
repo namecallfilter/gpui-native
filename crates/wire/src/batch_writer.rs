@@ -6,6 +6,7 @@ use crate::value::Value;
 #[derive(Debug, Clone)]
 pub struct BatchWriter {
 	bytes: Vec<u8>,
+	header: Header,
 	header_len: usize,
 }
 
@@ -20,7 +21,13 @@ impl BatchWriter {
 		Self {
 			header_len: bytes.len(),
 			bytes,
+			header,
 		}
+	}
+
+	#[must_use]
+	pub fn header(&self) -> Header {
+		self.header
 	}
 
 	/// Whether no op has been written, so the batch would change nothing on the host.
@@ -71,6 +78,10 @@ impl BatchWriter {
 		self.op(OpCode::Blur, node);
 	}
 
+	pub fn finish_activity(&mut self, node: NodeId) {
+		self.op(OpCode::FinishActivity, node);
+	}
+
 	pub fn scroll_to(&mut self, node: NodeId, x: f32, y: f32) {
 		self.op(OpCode::ScrollTo, node);
 		x.write(&mut self.bytes);
@@ -101,6 +112,16 @@ impl BatchWriter {
 			self.bytes.extend_from_slice(&field.to_le_bytes());
 		}
 		offset.write(&mut self.bytes);
+	}
+
+	/// # Panics
+	///
+	/// Panics if `text` is 4 GiB or longer.
+	pub fn set_text(&mut self, node: NodeId, base: u32, forced: bool, text: &str) {
+		self.op(OpCode::SetText, node);
+		base.write(&mut self.bytes);
+		forced.write(&mut self.bytes);
+		text.write(&mut self.bytes);
 	}
 
 	#[must_use]

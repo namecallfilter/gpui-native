@@ -171,6 +171,25 @@ impl TestApp {
 		});
 	}
 
+	/// Takes back for `node`, as the host has it, which is as the last batch reported applied left
+	/// it, at the end of a predictive back gesture if `gesture`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no listener for back in that batch.
+	pub fn back(&mut self, node: NodeId, gesture: bool) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("back is taken for a view of the host that is attached");
+		self.send(HostEvent::Back {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			gesture,
+		});
+	}
+
 	/// Takes the pointer through `phase` at (`x`, `y`) over the view of `node` as the host has
 	/// it, which is as the last batch reported applied left it. `None` is a pointer over no node
 	/// that has a listener for that phase.
@@ -343,6 +362,46 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the user edited the text of the text input `node`, as the host has it, which
+	/// is as the last batch reported applied left it, to `text` of `revision`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn edit_text(&mut self, node: NodeId, revision: u32, text: &str) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the user edits a view of the host that is attached");
+		self.send(HostEvent::TextChanged {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			revision,
+			text: text.to_owned(),
+		});
+	}
+
+	/// Reports that the user submitted `text` of `revision` in the text input `node`, as the host
+	/// has it, which is as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn submit_text(&mut self, node: NodeId, revision: u32, text: &str) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the user submits in a view of the host that is attached");
+		self.send(HostEvent::Submit {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			revision,
+			text: text.to_owned(),
+		});
+	}
+
 	/// Stops the host reporting batches applied. From here on the test reports them itself, with
 	/// [`send`](Self::send).
 	pub fn hold_acknowledgements(&mut self) {
@@ -438,6 +497,7 @@ impl TestApp {
 			HostEvent::Click { .. }
 			| HostEvent::AccessibilityAction { .. }
 			| HostEvent::Layout { .. }
+			| HostEvent::Back { .. }
 			| HostEvent::Pointer { .. }
 			| HostEvent::Scroll { .. }
 			| HostEvent::CanvasSize { .. }
@@ -445,7 +505,9 @@ impl TestApp {
 			| HostEvent::ListScroll { .. }
 			| HostEvent::RowReleased { .. }
 			| HostEvent::FocusChanged { .. }
-			| HostEvent::WindowActive { .. } => {}
+			| HostEvent::WindowActive { .. }
+			| HostEvent::TextChanged { .. }
+			| HostEvent::Submit { .. } => {}
 		}
 		self.engine.handle(event);
 	}

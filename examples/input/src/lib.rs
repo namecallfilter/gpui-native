@@ -1,0 +1,128 @@
+//! A gpui-native app with text inputs: a message that the keyboard's send key sends and clears, a
+//! password, notes of several lines, a button that focuses the message and one that starts over,
+//! whatever the user has typed.
+
+use gpui::native::{ImeAction, InputType, TextInputEvent, TextInputState, text_input};
+use gpui::prelude::*;
+use gpui::{
+	App, Application, ClickEvent, Div, Entity, Result, Stateful, Subscription, Window,
+	WindowHandle, WindowOptions, div, rgb, white,
+};
+
+fn main() {
+	Application::new().run(|cx| {
+		open(cx).expect("the app has no window yet");
+	});
+}
+
+gpui::native::android_entry!(main);
+
+/// The app's one screen.
+pub struct Form {
+	message: Entity<TextInputState>,
+	password: Entity<TextInputState>,
+	notes: Entity<TextInputState>,
+	/// The messages sent, oldest first.
+	sent: Vec<String>,
+	_subscription: Subscription,
+}
+
+impl Render for Form {
+	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let message = self.message.read(cx).text();
+		let password = self.password.read(cx).text().chars().count();
+		let notes = self.notes.read(cx).text().lines().count();
+		let focus_message = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
+			form.message.read(cx).focus_handle().focus(window);
+		});
+		let start_over = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
+			for input in [&form.message, &form.password, &form.notes] {
+				input.update(cx, |input, cx| input.replace_text("", cx));
+			}
+			form.sent.clear();
+			window.blur();
+			cx.notify();
+		});
+		div()
+			.flex()
+			.flex_col()
+			.size_full()
+			.p_4()
+			.bg(rgb(0x1e_1f22))
+			.text_color(white())
+			.child(format!("Message: {message}"))
+			.child(format!("Sent: {}", self.sent.join(", ")))
+			.child(format!("Password: {password} characters"))
+			.child(format!("Notes: {notes} lines"))
+			.child(
+				text_input(&self.message)
+					.hint("Message")
+					.ime_action(ImeAction::Send)
+					.mt_4()
+					.p_2()
+					.bg(rgb(0x2b_2d31)),
+			)
+			.child(
+				text_input(&self.password)
+					.hint("Password")
+					.input_type(InputType::Password)
+					.mt_2()
+					.p_2()
+					.bg(rgb(0x2b_2d31)),
+			)
+			.child(
+				text_input(&self.notes)
+					.hint("Notes")
+					.multi_line()
+					.mt_2()
+					.p_2()
+					.bg(rgb(0x2b_2d31)),
+			)
+			.child(
+				button("focus-message", "Focus message")
+					.mt_4()
+					.on_click(focus_message),
+			)
+			.child(
+				button("start-over", "Start over")
+					.mt_2()
+					.on_click(start_over),
+			)
+	}
+}
+
+fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
+	div()
+		.id(id)
+		.p_4()
+		.bg(rgb(0x3b_3d44))
+		.active(|style| style.bg(rgb(0x47_52c4)))
+		.child(label)
+}
+
+/// Opens the app's window, with every input empty.
+///
+/// # Errors
+///
+/// Returns an error if the app already has a window.
+pub fn open(cx: &mut App) -> Result<WindowHandle<Form>> {
+	cx.open_window(WindowOptions::default(), |_, cx| {
+		cx.new(|cx: &mut Context<Form>| {
+			let message = cx.new(TextInputState::new);
+			let subscription = cx.subscribe(&message, |form, message, event, cx| {
+				if let TextInputEvent::Submit { text } = event {
+					form.sent.push(text.to_string());
+					message.update(cx, |message, cx| message.set_text("", cx));
+					cx.notify();
+				}
+			});
+			Form {
+				message,
+				password: cx.new(TextInputState::new),
+				notes: cx.new(TextInputState::new),
+				sent: Vec::new(),
+				_subscription: subscription,
+			}
+		})
+	})
+}

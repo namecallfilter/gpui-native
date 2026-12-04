@@ -20,8 +20,8 @@ use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::{InlineImage, TextRun};
 use crate::value::{
-	AlignContent, AlignItems, Display, FlexDirection, FlexWrap, LengthTag, ListAlignment,
-	ObjectFit, PointerEvents, Position, TextAlign,
+	AlignContent, AlignItems, Display, FlexDirection, FlexWrap, ImeAction, InputType, LengthTag,
+	ListAlignment, ObjectFit, PointerEvents, Position, TextAlign,
 };
 
 const PATH: &str = concat!(
@@ -44,6 +44,8 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("ListAlignment", ListAlignment::VARIANTS),
 	("TextAlign", TextAlign::VARIANTS),
 	("ObjectFit", ObjectFit::VARIANTS),
+	("InputType", InputType::VARIANTS),
+	("ImeAction", ImeAction::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
 	("PointerPhase", PointerPhase::VARIANTS),
 	("Role", Role::VARIANTS),
@@ -147,7 +149,8 @@ impl One {
 			"bool" => Kind::Bool,
 			"Display" | "FlexDirection" | "FlexWrap" | "AlignItems" | "AlignContent"
 			| "Position" | "PointerEvents" | "ListAlignment" | "TextAlign" | "ObjectFit"
-			| "Role" | "Toggled" | "LiveRegion" | "LineCap" | "LineJoin" => Kind::Code,
+			| "InputType" | "ImeAction" | "Role" | "Toggled" | "LiveRegion" | "LineCap"
+			| "LineJoin" => Kind::Code,
 			"u32" => Kind::Count,
 			"f32" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -461,7 +464,7 @@ fn prop_reader() -> String {
 		 {reset_all}\
 		 \t\t}}\n\
 		 \t}}\n\n\
-		 \tprivate fun readString(buffer: ByteBuffer): String {{\n\
+		 \tinternal fun readString(buffer: ByteBuffer): String {{\n\
 		 \t\tval bytes = ByteArray(buffer.getInt())\n\
 		 \t\tbuffer.get(bytes)\n\
 		 \t\treturn String(bytes, Charsets.UTF_8)\n\

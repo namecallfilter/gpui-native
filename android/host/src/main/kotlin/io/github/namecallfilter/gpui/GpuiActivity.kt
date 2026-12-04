@@ -13,6 +13,8 @@ import android.widget.FrameLayout
  * ```
  */
 open class GpuiActivity : Activity() {
+	private lateinit var view: GpuiView
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		val metaData = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA).metaData
@@ -25,8 +27,14 @@ open class GpuiActivity : Activity() {
 		// where they are.
 		val content = FrameLayout(this)
 		content.fitsSystemWindows = true
-		content.addView(GpuiView(this))
+		view = GpuiView(this)
+		content.addView(view)
 		setContentView(content)
+	}
+
+	@Deprecated("Android 13 and later tell callbacks of back, which GpuiView registers itself.")
+	override fun onBackPressed() {
+		if (!view.onBackPressed()) super.onBackPressed()
 	}
 
 	private companion object {

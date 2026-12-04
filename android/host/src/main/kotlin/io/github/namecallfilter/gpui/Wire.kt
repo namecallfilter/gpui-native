@@ -20,6 +20,8 @@ internal object Wire {
 		const val LIST_ROWS = 9
 		const val LIST_SCROLL_TO = 10
 		const val BLUR = 11
+		const val SET_TEXT = 12
+		const val FINISH_ACTIVITY = 13
 	}
 
 	object NodeKind {
@@ -30,6 +32,7 @@ internal object Wire {
 		const val LIST = 4
 		const val IMAGE = 5
 		const val SVG = 6
+		const val TEXT_INPUT = 7
 		const val NATIVE_VIEW = 8
 		const val CANVAS = 30
 	}
@@ -98,7 +101,13 @@ internal object Wire {
 		const val BORDER_COLOR = 66
 		const val OPACITY = 67
 		const val BOX_SHADOWS = 68
+		const val HIDDEN = 69
 		const val FOCUSABLE = 70
+		const val HINT = 71
+		const val MULTI_LINE = 72
+		const val INPUT_TYPE = 73
+		const val IME_ACTION = 74
+		const val BACK_HANDLER = 75
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -192,6 +201,20 @@ internal object Wire {
 		const val COVER = 2
 		const val SCALE_DOWN = 3
 		const val NONE = 4
+	}
+
+	object InputType {
+		const val TEXT = 0
+		const val PASSWORD = 1
+	}
+
+	object ImeAction {
+		const val DONE = 0
+		const val GO = 1
+		const val NEXT = 2
+		const val PREVIOUS = 3
+		const val SEARCH = 4
+		const val SEND = 5
 	}
 
 	object ClickSource {
@@ -534,7 +557,13 @@ internal object Wire {
 		abstract fun borderColor(rgba: Int)
 		abstract fun opacity(value: Float)
 		abstract fun boxShadows(value: List<BoxShadow>)
+		abstract fun hidden(value: Boolean)
 		abstract fun focusable(value: Boolean)
+		abstract fun hint(value: String)
+		abstract fun multiLine(value: Boolean)
+		abstract fun inputType(value: Int)
+		abstract fun imeAction(value: Int)
+		abstract fun backHandler(value: Int?)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -618,7 +647,13 @@ internal object Wire {
 				PropId.BORDER_COLOR -> borderColor(buffer.getInt())
 				PropId.OPACITY -> opacity(buffer.getFloat())
 				PropId.BOX_SHADOWS -> boxShadows(readBoxShadows(buffer))
+				PropId.HIDDEN -> hidden(buffer.get().toInt() != 0)
 				PropId.FOCUSABLE -> focusable(buffer.get().toInt() != 0)
+				PropId.HINT -> hint(readString(buffer))
+				PropId.MULTI_LINE -> multiLine(buffer.get().toInt() != 0)
+				PropId.INPUT_TYPE -> inputType(buffer.get().toInt())
+				PropId.IME_ACTION -> imeAction(buffer.get().toInt())
+				PropId.BACK_HANDLER -> backHandler(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -705,7 +740,13 @@ internal object Wire {
 				PropId.BORDER_COLOR -> borderColor(0)
 				PropId.OPACITY -> opacity(1.0f)
 				PropId.BOX_SHADOWS -> boxShadows(emptyList())
+				PropId.HIDDEN -> hidden(false)
 				PropId.FOCUSABLE -> focusable(false)
+				PropId.HINT -> hint("")
+				PropId.MULTI_LINE -> multiLine(false)
+				PropId.INPUT_TYPE -> inputType(0)
+				PropId.IME_ACTION -> imeAction(0)
+				PropId.BACK_HANDLER -> backHandler(null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -791,7 +832,13 @@ internal object Wire {
 			borderColor(0)
 			opacity(1.0f)
 			boxShadows(emptyList())
+			hidden(false)
 			focusable(false)
+			hint("")
+			multiLine(false)
+			inputType(0)
+			imeAction(0)
+			backHandler(null)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
@@ -811,7 +858,7 @@ internal object Wire {
 		}
 	}
 
-	private fun readString(buffer: ByteBuffer): String {
+	internal fun readString(buffer: ByteBuffer): String {
 		val bytes = ByteArray(buffer.getInt())
 		buffer.get(bytes)
 		return String(bytes, Charsets.UTF_8)
