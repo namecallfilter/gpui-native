@@ -1,9 +1,14 @@
 // Adapted from gpui 0.2.2, `src/util.rs`.
 
+//! What GPUI takes from its `util` crate and hands to an app, and the [`FluentBuilder`] of the
+//! [prelude](crate::prelude).
+
 #![expect(
 	clippy::pedantic,
 	reason = "vendored from GPUI; kept close to upstream"
 )]
+
+pub use crate::deferred::Deferred;
 
 /// A helper trait for building complex objects with imperative conditionals in a fluent style.
 pub trait FluentBuilder {
