@@ -43,7 +43,7 @@ pub enum HostEvent {
 	///
 	/// A host reports the frame of a node whose `ReportsLayout` prop is set once it lays the
 	/// node out, and again whenever the frame changes. The app is not told of a report that
-	/// another for the same node follows before it has handled the first.
+	/// another for the same node follows at once, before it has handled the first.
 	Layout {
 		attachment: AttachmentId,
 		seq: BatchSeq,

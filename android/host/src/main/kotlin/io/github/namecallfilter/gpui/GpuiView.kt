@@ -95,6 +95,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.nativeDetach()
 		removeAllViews()
 		nodes.clear()
+		reportedFrames.clear()
 		root = null
 	}
 
@@ -449,7 +450,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Tells the app the frame of [node] if it is not [reported], the one the app was last told of. */
 	private fun reportFrame(node: Int, reported: FloatArray) {
 		val at = 4 * node
-		if ((0..3).all { frames[at + it] == reported[it] }) return
+		if (frames[at] == reported[0] && frames[at + 1] == reported[1] && frames[at + 2] == reported[2] && frames[at + 3] == reported[3]) return
 		frames.copyInto(reported, 0, at, at + 4)
 		val density = resources.displayMetrics.density
 		val (x, y, width, height) = reported
@@ -687,7 +688,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun adjustable(value: Boolean) = described { it.adjustable = value }
 
 		override fun reportsLayout(value: Boolean) {
-			if (value) reportedFrames[node] = FloatArray(4) { Float.NaN } else reportedFrames.remove(node)
+			if (value) reportedFrames.put(node, FloatArray(4) { Float.NaN }) else reportedFrames.remove(node)
 		}
 
 		override fun liveRegion(value: Int) {

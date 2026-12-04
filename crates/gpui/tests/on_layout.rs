@@ -3,6 +3,7 @@
 
 mod batches;
 
+use std::ops::Range;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 use std::{mem, thread};
@@ -14,7 +15,7 @@ use gpui::native::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Bounds, Entity, MouseButton, Pixels, Window, WindowOptions,
-	bounds, div, point, px, size,
+	bounds, div, point, px, size, uniform_list,
 };
 
 /// Renders whatever `build` returns and keeps what its listeners log.
@@ -212,6 +213,37 @@ fn a_frame_of_a_view_that_an_outstanding_batch_deletes_still_reaches_its_listene
 		"first at 0, 0 is 1 by 2",
 		"second at 0, 0 is 1 by 2"
 	]);
+}
+
+#[test]
+fn a_frame_of_a_rows_root_reaches_the_listener_of_that_row() {
+	let mut app = TestApp::new();
+	let measured = open(&mut app, |_, cx| {
+		let rows = cx.processor(|_: &mut Measured, rows: Range<usize>, _, cx| {
+			let row = |row| {
+				let measured = cx.listener(
+					move |measured: &mut Measured, bounds: &Bounds<Pixels>, _, _| {
+						let width = f32::from(bounds.size.width);
+						measured.log.push(format!("row {row} is {width} wide"));
+					},
+				);
+				div().on_layout(measured).into_any_element()
+			};
+			rows.map(row).collect::<Vec<_>>()
+		});
+		uniform_list("rows", 3, rows).into_any_element()
+	});
+	app.list_range(NodeId(0), 1, 0..2);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(ReportsLayout(true))] }",
+		"Create { node: NodeId(2), kind: Container }",
+		"SetProps { node: NodeId(2), props: [Set(ReportsLayout(true))] }",
+		"ListRows { node: NodeId(0), start: 0, rows: [NodeId(1), NodeId(2)] }",
+	]]);
+
+	app.laid_out(NodeId(2), frame(16., 0., 300., 40.));
+	assert_eq!(logged(&mut app, &measured), ["row 1 is 300 wide"]);
 }
 
 #[test]

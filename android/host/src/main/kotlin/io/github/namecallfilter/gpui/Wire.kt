@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 19
+	const val VERSION = 18
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 

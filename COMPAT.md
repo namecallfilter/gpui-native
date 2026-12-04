@@ -205,8 +205,11 @@ scrollbar, font features and font fallbacks.
   changes: a `Bounds<Pixels>` whose origin is where the element is in the element it is in, before that one
   scrolls it. For the root of a list's row it is where the root is in its row. Only the element's own
   listeners run, from the first added, until one stops the propagation. A render that a listener causes is
-  shown a frame after the one it was laid out from. An app that is behind is told of the latest frame of each
-  element and not of the ones before it. As with a click, the listeners are those of the views the host had.
+  shown a frame after the one it was laid out from. An app that is behind is not told of a frame of an
+  element when the host's next report, with nothing between them, is of that element too. As with a click,
+  the listeners are those of the views the host had. The report is of the element's node, so an element with
+  no id that takes over the node of a sibling, as the other branch of an `if` does, is told of a frame only
+  once that changes. GPUI gives every element its bounds on each frame.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the

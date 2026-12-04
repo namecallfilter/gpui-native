@@ -1,15 +1,20 @@
 //! A box that says the frame the host lays it out in, beside a sidebar that the buttons below it
-//! make narrow or wide.
+//! make narrow or wide, and a list whose rows each say theirs.
 //!
-//! The box learns its frame from `on_layout`, so it says nothing of it until the host has laid it
-//! out, and says the new one a frame after the sidebar changes.
+//! Each learns its frame from `on_layout`, so it says nothing of it until the host has laid it
+//! out, and says a new one a frame after that changes.
+
+use std::ops::Range;
 
 use gpui::native::MeasuredElement;
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, Div, Pixels, Result, Stateful, Window, WindowHandle, WindowOptions,
-	div, px, rgb, white,
+	AnyElement, App, Application, Bounds, Div, Pixels, Result, Stateful, Window, WindowHandle,
+	WindowOptions, div, px, rgb, uniform_list, white,
 };
+
+/// How many rows the list has.
+const ROWS: usize = 3;
 
 fn main() {
 	Application::new().run(|cx| {
@@ -24,6 +29,7 @@ gpui::native::android_entry!(main);
 pub struct Measure {
 	wide: bool,
 	frame: Option<Bounds<Pixels>>,
+	rows: [Option<Bounds<Pixels>>; ROWS],
 }
 
 impl Render for Measure {
@@ -32,18 +38,9 @@ impl Render for Measure {
 			measure.frame = Some(*frame);
 			cx.notify();
 		});
-		let said = self.frame.map_or_else(
-			|| "Not laid out yet".to_owned(),
-			|Bounds { origin, size }| {
-				format!(
-					"{:.1} by {:.1} dp at {:.1}, {:.1}",
-					f32::from(size.width),
-					f32::from(size.height),
-					f32::from(origin.x),
-					f32::from(origin.y)
-				)
-			},
-		);
+		let rows = cx.processor(|measure: &mut Self, rows: Range<usize>, _, cx| {
+			rows.map(|row| measure.row(row, cx)).collect::<Vec<_>>()
+		});
 		let sidebar = if self.wide { 200. } else { 100. };
 		div()
 			.flex()
@@ -65,7 +62,7 @@ impl Render for Measure {
 							.bg(rgb(0x3b_6ea5))
 							.text_color(white())
 							.on_layout(measured)
-							.child(said),
+							.child(said(self.frame)),
 					),
 			)
 			.child(button("narrow", "Narrow sidebar").on_click(cx.listener(
@@ -80,7 +77,41 @@ impl Render for Measure {
 					cx.notify();
 				},
 			)))
+			.child(uniform_list("rows", ROWS, rows).flex_grow())
 	}
+}
+
+impl Measure {
+	/// The list's row `row`, which is inset from the sides of the list.
+	fn row(&self, row: usize, cx: &mut Context<Self>) -> AnyElement {
+		let measured = cx.listener(move |measure: &mut Self, frame: &Bounds<Pixels>, _, cx| {
+			measure.rows[row] = Some(*frame);
+			cx.notify();
+		});
+		div()
+			.mx(px(16.))
+			.p(px(8.))
+			.bg(rgb(0xdd_dddd))
+			.on_layout(measured)
+			.child(format!("Row {row}: {}", said(self.rows[row])))
+			.into_any_element()
+	}
+}
+
+/// What an element that was last told of `frame` says.
+fn said(frame: Option<Bounds<Pixels>>) -> String {
+	frame.map_or_else(
+		|| "Not laid out yet".to_owned(),
+		|Bounds { origin, size }| {
+			format!(
+				"{:.1} by {:.1} dp at {:.1}, {:.1}",
+				f32::from(size.width),
+				f32::from(size.height),
+				f32::from(origin.x),
+				f32::from(origin.y)
+			)
+		},
+	)
 }
 
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
@@ -92,7 +123,7 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 		.child(label)
 }
 
-/// Opens the app's window, with a narrow sidebar and the box not laid out yet.
+/// Opens the app's window, with a narrow sidebar and nothing laid out yet.
 ///
 /// # Errors
 ///
@@ -102,6 +133,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Measure>> {
 		cx.new(|_| Measure {
 			wide: false,
 			frame: None,
+			rows: [None; ROWS],
 		})
 	})
 }

@@ -17,7 +17,7 @@ class MeasureTest {
 			assertEquals(108f, said.x, TOLERANCE)
 			assertEquals(0f, said.y, TOLERANCE)
 			assertEquals(80f, said.height, TOLERANCE)
-			assertIsFrameOfBox(scenario, said)
+			assertIsFrameOfView(scenario, said)
 		}
 	}
 
@@ -29,11 +29,27 @@ class MeasureTest {
 			val wide = said(scenario) { it.x > 150 }
 			assertEquals(narrow.x + 100f, wide.x, TOLERANCE)
 			assertEquals(narrow.width - 100f, wide.width, TOLERANCE)
-			assertIsFrameOfBox(scenario, wide)
+			assertIsFrameOfView(scenario, wide)
 		}
 	}
 
-	/** What the box says: the frame it was last told of, in dp. */
+	@Test
+	fun eachRowSaysTheFrameItIsLaidOutInWithinItsRow() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			var rows = emptyList<Said>()
+			texts(scenario, ::laidOut) { texts ->
+				rows = texts.filter { it.text.startsWith("Row") }.mapNotNull { parse(it.text) }
+				rows.size == ROWS
+			}
+			for (row in rows) {
+				assertEquals("x of ${row.text}", 16f, row.x, TOLERANCE)
+				assertEquals("y of ${row.text}", 0f, row.y, TOLERANCE)
+				assertIsFrameOfView(scenario, row)
+			}
+		}
+	}
+
+	/** What an element says: the frame it was last told of, in dp. */
 	private data class Said(val text: String, val x: Float, val y: Float, val width: Float, val height: Float)
 
 	/** Narrows the sidebar, which the app keeps from one test's activity to the next, and returns what the box says then. */
@@ -46,19 +62,19 @@ class MeasureTest {
 	private fun said(scenario: ActivityScenario<GpuiActivity>, ready: (Said) -> Boolean): Said {
 		var said: Said? = null
 		texts(scenario, ::laidOut) { texts ->
-			said = texts.firstNotNullOfOrNull { parse(it.text) }?.takeIf(ready)
+			said = texts.filterNot { it.text.startsWith("Row") }.firstNotNullOfOrNull { parse(it.text) }?.takeIf(ready)
 			said != null
 		}
 		return said!!
 	}
 
 	private fun parse(text: String): Said? {
-		val (width, height, x, y) = FRAME.matchEntire(text)?.destructured ?: return null
+		val (width, height, x, y) = FRAME.find(text)?.destructured ?: return null
 		return Said(text, x.toFloat(), y.toFloat(), width.toFloat(), height.toFloat())
 	}
 
-	/** Checks that [said] is the frame that the box's view is laid out in. */
-	private fun assertIsFrameOfBox(scenario: ActivityScenario<GpuiActivity>, said: Said) {
+	/** Checks that [said] is the frame that the view of the element that says it is laid out in. */
+	private fun assertIsFrameOfView(scenario: ActivityScenario<GpuiActivity>, said: Said) {
 		val frame = onActivity(scenario) { Frame(element(it, said.text)) }
 		val density = frame.density
 		assertEquals("x of $frame", frame.x / density, said.x, TOLERANCE)
@@ -72,9 +88,10 @@ class MeasureTest {
 	private companion object {
 		const val NARROW = "Narrow sidebar"
 		const val WIDE = "Wide sidebar"
+		const val ROWS = 3
 		val FRAME = Regex("""([\d.]+) by ([\d.]+) dp at ([\d.]+), ([\d.]+)""")
 
-		/** The views are placed at whole pixels and the box says a tenth of a dp, so a frame is within half a dp of what is said. */
+		/** The views are placed at whole pixels and the frames are said to a tenth of a dp, so a frame is within half a dp of what is said. */
 		const val TOLERANCE = 0.5f
 	}
 }

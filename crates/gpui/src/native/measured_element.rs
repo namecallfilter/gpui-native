@@ -15,6 +15,11 @@ pub trait MeasuredElement: InteractiveElement {
 	/// A render that what the listener changes causes follows the one that the element was laid
 	/// out from, so what depends on the frame is shown a frame later.
 	///
+	/// The host reports the frame of the element's node, and an element with no id takes over
+	/// the node of the sibling of its kind that had its place, as the other branch of an `if`
+	/// does. Its listener is then told of a frame only once that changes, so an element that
+	/// needs its own frame from its first render has an id of its own.
+	///
 	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
 	/// this callback.
 	///
