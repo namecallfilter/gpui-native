@@ -51,6 +51,9 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   leave the app thread. Its methods that reach the app panic when they are called from inside a callback
   that was given the app, apart from a read made inside a read.
 - **Windows:** `App::open_window` and `WindowHandle`.
+- **Assets:** `AssetSource` with `load` and `list`, `Application::with_assets` and `App::asset_source`. An
+  app that is given no source has `()`, which has no assets. The engine asks the source for nothing yet: an
+  app reads its assets from `App::asset_source`.
 
 ## Accepted, with no effect yet
 
@@ -190,7 +193,7 @@ weight.
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
-- **Entry point:** `Application::new` and `run` have GPUI's signatures. `new` takes the host that
+- **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the
   host is gone. `Application`'s other methods are absent. On Android the app has no `main`: the function it
   gives to `gpui::native::android_entry!` is run on the app thread, and makes the `Application` there. The
@@ -251,6 +254,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   `scroll_to_reveal_item`, `bounds_for_item`, `viewport_bounds` and scrollbar methods, and with them
   `ListMeasuringBehavior`.
 - Layout: grid.
-- Animation, the text system, assets, menus, the clipboard and the other platform services.
+- Assets: the `Asset` trait with `App::fetch_asset` and `remove_asset` and `Window::use_asset` and
+  `get_asset`, `Resource`, `ImageId`, `RenderImage` and the image caches.
+- Animation, the text system, menus, the clipboard and the other platform services.
 - `Window`'s methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
   `VisualContext` and the `gpui::test` macro.
