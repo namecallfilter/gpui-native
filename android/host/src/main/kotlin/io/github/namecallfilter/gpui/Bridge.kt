@@ -95,6 +95,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeFocusChanged(seq: Int, node: Int)
 
+	/** Tells the app that the Activity that shows the host was resumed, or paused if not [resumed]. */
+	@JvmStatic
+	external fun nativeActivityResumed(resumed: Boolean)
+
 	/** Tells the app that the host's window gained input focus, or lost it if not [active]. */
 	@JvmStatic
 	external fun nativeWindowActive(active: Boolean)

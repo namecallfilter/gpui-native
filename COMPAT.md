@@ -247,6 +247,12 @@ features and font fallbacks.
   `onBackPressed`, and one that shows the host's view calls `GpuiView.onBackPressed` there, as `GpuiActivity`
   does. `gpui::native::WindowExt::finish_activity` finishes the Activity at the end of the turn, unless the
   Activity is gone before its host is sent the batch that finishes it.
+- **The Activity's lifecycle**, which GPUI lacks: `gpui::native::WindowExt::is_activity_resumed` says whether an
+  Activity shows the window and is resumed, from its `onResume` to its `onPause`, and
+  `gpui::native::ContextExt::observe_activity_resumption` registers a callback for when that changes. The
+  window is paused while no Activity shows it. The host's view hears of its Activity's resumes and pauses from
+  when it is made, so one made while its Activity is resumed takes it to be paused until it is next resumed. A
+  view that asks while it renders is not rendered again when the answer changes.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the
