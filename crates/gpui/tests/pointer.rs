@@ -8,7 +8,9 @@ use std::time::Duration;
 use std::{mem, thread};
 
 use batches::batches;
-use gpui::native::{self, AttachmentId, BatchSeq, Host, HostEvent, NodeId, PointerPhase, TestApp};
+use gpui::native::{
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, TestApp,
+};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Entity, MouseButton, MouseDownEvent, MouseMoveEvent,
@@ -475,6 +477,7 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_moves_it_missed_and_of_every
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		environment: Environment::default(),
 	});
 	batches
 		.recv_timeout(WAIT)

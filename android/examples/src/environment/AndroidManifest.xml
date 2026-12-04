@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<application>
+		<!-- Shows the app under the system bars, for the tests that measure what covers its view. -->
+		<activity
+			android:name="io.github.namecallfilter.gpui.examples.EdgeToEdgeActivity"
+			android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|keyboard|keyboardHidden|navigation"
+			android:exported="false"
+			android:windowSoftInputMode="adjustResize" />
+	</application>
+</manifest>

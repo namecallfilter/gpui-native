@@ -13,9 +13,20 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeWireVersion(): Int
 
-	/** Attaches a host whose screen has [density] pixels to the dp, and returns the attachment's id. */
+	/** Attaches a host whose view and screen are as [nativeEnvironment] takes them, and returns the attachment's id. */
 	@JvmStatic
-	external fun nativeAttach(density: Float): Int
+	external fun nativeAttach(
+		width: Float,
+		height: Float,
+		density: Float,
+		fontScale: Float,
+		top: Float,
+		right: Float,
+		bottom: Float,
+		left: Float,
+		keyboard: Float,
+		dark: Boolean,
+	): Int
 
 	@JvmStatic
 	external fun nativeDetach()
@@ -98,6 +109,28 @@ internal object Bridge {
 	 */
 	@JvmStatic
 	external fun nativeFocusChanged(seq: Int, node: Int)
+
+	/**
+	 * Tells the app that the host's view is [width] by [height] pixels at [density] pixels to the dp, that the host
+	 * draws text [fontScale] times its size, that the system bars and the display cutout cover the view [top],
+	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, and
+	 * whether the system is [dark]. A host whose density or font scale changes attaches again instead.
+	 *
+	 * Returns whether that pads a node differently, which the host's next [nativeLayout] does.
+	 */
+	@JvmStatic
+	external fun nativeEnvironment(
+		width: Float,
+		height: Float,
+		density: Float,
+		fontScale: Float,
+		top: Float,
+		right: Float,
+		bottom: Float,
+		left: Float,
+		keyboard: Float,
+		dark: Boolean,
+	): Boolean
 
 	/** Tells the app that the Activity that shows the host was resumed, or paused if not [resumed]. */
 	@JvmStatic

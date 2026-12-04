@@ -74,10 +74,10 @@ fn the_video_is_as_wide_as_the_app_says_at_its_ratio_and_the_caption_as_large_as
 		views: HashMap::new(),
 	};
 
-	assert_eq!(host.frame(&mut app, "player"), [16., 16., LARGE, 180.]);
+	assert_eq!(host.frame(&mut app, "player"), [16., 16., LARGE, 135.]);
 	assert_eq!(
 		host.frame(&mut app, "caption"),
-		[16., 272., 136., 36.],
+		[16., 227., 136., 36.],
 		"the caption is 16 dp under the button, which is its 20 dp label and 12 dp around it, and \n		 is what it measures and 8 dp around it"
 	);
 

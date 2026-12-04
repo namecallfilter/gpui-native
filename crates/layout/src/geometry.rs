@@ -28,7 +28,9 @@ pub struct Frame {
 	pub height: f32,
 }
 
-/// How far in from each edge of a node's frame its view shows what is in it, in whole pixels.
+/// How far in from each edge of a rectangle, in whole pixels: from a node's frame to where its
+/// view shows what is in it, or from the edges of the host's view to where the system bars and the
+/// display cutout end.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Insets {
 	pub top: f32,

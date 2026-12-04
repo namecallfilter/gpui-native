@@ -23,8 +23,8 @@ open class GpuiActivity : Activity() {
 		}
 		GpuiView.load(library)
 
-		// From Android 15 an activity is drawn behind the system bars, and the app is not told
-		// where they are.
+		// From Android 15 an activity is drawn behind the system bars. The view is kept clear of
+		// them here, and of the keyboard by the manifest's `adjustResize`.
 		val content = FrameLayout(this)
 		content.fitsSystemWindows = true
 		view = GpuiView(this)

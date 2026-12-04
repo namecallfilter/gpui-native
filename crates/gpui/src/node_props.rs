@@ -6,7 +6,7 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 use crate::color::BackgroundTag;
 use crate::native::{Accessibility, InlineImage, TextInput};
 use crate::{
-	AbsoluteLength, AlignContent, AlignItems, BoxShadow, DefiniteLength, Display, Fill,
+	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display, Fill,
 	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
 	Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, Visibility,
 	WhiteSpace, px, transparent_black,
@@ -50,6 +50,7 @@ pub(crate) struct NodeProps {
 	display_list: wire::DisplayListBuf,
 	/// Where the node's back listeners come in the order that the window's were given in.
 	back_handler: Option<u32>,
+	safe_area_padding: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -174,6 +175,7 @@ impl NodeProps {
 			reports_layout: self.reports_layout,
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
+			safe_area_padding: self.safe_area_padding,
 		}
 	}
 
@@ -220,6 +222,12 @@ impl NodeProps {
 
 	pub(crate) fn back_handler(&self) -> Option<u32> {
 		self.back_handler
+	}
+
+	/// These props for a node that the host pads by the safe area if `safe_area_padding`.
+	pub(crate) fn with_safe_area_padding(mut self, safe_area_padding: bool) -> Self {
+		self.safe_area_padding = safe_area_padding;
+		self
 	}
 
 	/// These props for an image node that shows the image at `source` as `style` has it.
@@ -289,6 +297,7 @@ impl NodeProps {
 			reports_layout: self.reports_layout,
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
+			safe_area_padding: self.safe_area_padding,
 		}
 	}
 
@@ -313,7 +322,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 90] {
+	fn props(&self) -> [Prop<'_>; 91] {
 		let Self {
 			style,
 			text,
@@ -330,6 +339,7 @@ impl NodeProps {
 			reports_layout,
 			display_list,
 			back_handler,
+			safe_area_padding,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -410,6 +420,7 @@ impl NodeProps {
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
 			Prop::BottomLeftRadius(style.bottom_left_radius),
+			Prop::SafeAreaPadding(*safe_area_padding),
 			Prop::NativeViewName(native_view),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
@@ -458,6 +469,7 @@ impl Default for NodeProps {
 			reports_layout: false,
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
+			safe_area_padding: false,
 		}
 	}
 }
@@ -734,14 +746,19 @@ fn channel(value: f32) -> u8 {
 	step
 }
 
+fn background(fill: Option<&Fill>) -> wire::Rgba {
+	fill.map_or(rgba(transparent_black()), |Fill::Color(background)| {
+		solid(background)
+	})
+}
+
 /// Only a solid color has a wire value. A gradient or a pattern is sent as no fill, which is the
 /// same on the wire as a transparent one.
-fn background(fill: Option<&Fill>) -> wire::Rgba {
-	match fill {
-		Some(Fill::Color(background)) if background.tag == BackgroundTag::Solid => {
-			rgba(background.solid)
-		}
-		Some(Fill::Color(_)) | None => rgba(transparent_black()),
+pub(crate) fn solid(background: &Background) -> wire::Rgba {
+	if background.tag == BackgroundTag::Solid {
+		rgba(background.solid)
+	} else {
+		rgba(transparent_black())
 	}
 }
 

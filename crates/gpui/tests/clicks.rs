@@ -6,7 +6,7 @@ mod batches;
 use std::mem;
 
 use batches::batches;
-use gpui::native::{AttachmentId, BatchSeq, ClickSource, HostEvent, NodeId, TestApp};
+use gpui::native::{AttachmentId, BatchSeq, ClickSource, Environment, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div, rgb};
 
@@ -226,6 +226,7 @@ fn a_click_from_a_host_that_is_no_longer_attached_is_dropped() {
 	let clicks = open(&mut app, remove_alice);
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		environment: Environment::default(),
 	});
 
 	app.send(HostEvent::Click {
@@ -316,6 +317,7 @@ fn a_click_passes_the_elements_that_have_no_listener_on_its_way_out() {
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		environment: Environment::default(),
 	});
 	app.click(NodeId(3));
 	assert_eq!(
@@ -361,6 +363,7 @@ fn a_new_host_clicks_the_nodes_by_the_ids_its_first_batch_gave_them() {
 
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		environment: Environment::default(),
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",

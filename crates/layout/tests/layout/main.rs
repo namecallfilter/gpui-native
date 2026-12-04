@@ -5,6 +5,7 @@ mod flex;
 mod images;
 mod lists;
 mod native_views;
+mod safe_area;
 mod support;
 mod svgs;
 mod text_inputs;

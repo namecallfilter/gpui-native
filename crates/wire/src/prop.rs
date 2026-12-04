@@ -222,6 +222,9 @@ props! {
 	TopRightRadius = 201 => f32 = 0.,
 	BottomRightRadius = 202 => f32 = 0.,
 	BottomLeftRadius = 203 => f32 = 0.,
+	/// Whether the node is padded by the safe area: at each edge, how far the system bars and the
+	/// display cutout cover the host's view is added to the node's padding.
+	SafeAreaPadding = 204 => bool = false,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",
