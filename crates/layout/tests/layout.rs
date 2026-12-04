@@ -5,7 +5,7 @@ mod support;
 use gpui_native_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_native_wire::{
 	DefiniteLength, Display, FlexDirection, Length, NodeId, NodeKind, Prop, PropChange, PropId,
-	Rgba, TextAlign,
+	Rgba, TextAlign, TextRun, TextRunsBuf,
 };
 use support::{
 	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
@@ -400,6 +400,7 @@ fn text_is_measured_again_only_when_what_it_measures_changed() {
 			Prop::TextAlign(TextAlign::Center),
 			Prop::Underline(true),
 			Prop::Strikethrough(true),
+			Prop::TextBackground(Rgba(0xff00_00ff)),
 		]);
 	});
 	assert_eq!(
@@ -414,7 +415,13 @@ fn text_is_measured_again_only_when_what_it_measures_changed() {
 	assert!(count(&mut tree, 12.) > 0, "other text has another size");
 	assert_eq!(frame(&tree, 1).height, LINE);
 
+	let mut runs = TextRunsBuf::default();
+	runs.push(&TextRun {
+		font_weight: Some(700.),
+		..TextRun::new(0, 5)
+	});
 	let sized_by = [
+		Prop::TextRuns(runs.as_runs()),
 		Prop::TextSize(32.),
 		Prop::FontWeight(700.),
 		Prop::FontItalic(true),

@@ -3,6 +3,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
+use crate::text_runs::TextRuns;
 use crate::value::{
 	DefiniteLength, Display, FlexDirection, Length, ListAlignment, PointerEvents, Rgba, TextAlign,
 	Value,
@@ -126,6 +127,12 @@ props! {
 	LineClamp = 26 => Option<u32> = None,
 	Underline = 27 => bool = false,
 	Strikethrough = 28 => bool = false,
+	/// What is drawn behind a text, over the height of its lines. A color that is fully
+	/// transparent is nothing.
+	TextBackground = 29 => Rgba = Rgba(0),
+	/// The parts of a text that are drawn in another style than the one its other props give
+	/// it.
+	TextRuns = 30 => TextRuns<'text> = TextRuns::NONE,
 }
 
 pub(crate) const END: u16 = 0;

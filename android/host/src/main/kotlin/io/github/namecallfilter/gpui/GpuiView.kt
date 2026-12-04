@@ -468,6 +468,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? TextNodeView)?.strikethrough(value)
 		}
 
+		override fun textBackground(rgba: Int) {
+			(view as? TextNodeView)?.background(argb(rgba))
+		}
+
+		override fun textRuns(value: List<Wire.TextRun>) {
+			(view as? TextNodeView)?.runs(value)
+		}
+
 		override fun clickable(value: Boolean) {
 			if (value) {
 				val node = node
@@ -487,8 +495,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun listAlignment(value: Int) {
 			(view as? ListView)?.align(value)
 		}
-
-		private fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)
 	}
 
 	companion object {
@@ -509,3 +515,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 }
+
+/** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */
+internal fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)

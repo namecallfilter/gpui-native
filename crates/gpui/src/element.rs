@@ -12,7 +12,7 @@ use gpui_native_wire::NodeKind;
 
 use crate::util::FluentBuilder;
 use crate::{
-	AnyView, App, Context, ElementId, Interactivity, ListState, Overflow, SharedString, Window,
+	AnyView, App, Context, ElementId, Interactivity, ListState, Overflow, StyledText, Window,
 };
 
 pub(crate) mod seal {
@@ -113,7 +113,7 @@ pub(crate) enum NodeElement {
 		interactivity: Interactivity,
 		children: Vec<AnyElement>,
 	},
-	Text(SharedString),
+	Text(StyledText),
 	/// A list of rows. `render` renders those of them that the host asks for.
 	List {
 		interactivity: Interactivity,

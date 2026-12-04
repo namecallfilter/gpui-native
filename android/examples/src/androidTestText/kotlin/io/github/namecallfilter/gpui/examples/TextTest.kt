@@ -141,7 +141,67 @@ class TextTest {
 	}
 
 	@Test
-	fun textsThatAreGivenAnotherStyleAreLaidOutAndDrawnAgain() {
+	fun aRunIsMeasuredInItsOwnFont() {
+		val widths = read { views -> views.map { it.width } }
+		assertEquals(widths[BOLD], widths[BOLD_RUN])
+		assertEquals(widths[NARROW_LETTERS], widths[MONOSPACE_RUN])
+		// Half of its letters are as wide as those of the monospace family, and the others are narrower.
+		assertTrue(
+			"a text that is half monospace is ${widths[HALF_MONOSPACE]} wide, and all monospace ${widths[MONOSPACE_RUN]}",
+			widths[HALF_MONOSPACE] > widths[MONOSPACE_RUN] / 2 && widths[HALF_MONOSPACE] < widths[MONOSPACE_RUN],
+		)
+		// A line of italic letters of the monospace family measures a pixel or two wider than one of its upright ones.
+		assertTrue(
+			"italic letters in monospace text are ${widths[ITALIC_RUN_IN_MONOSPACE]} wide, and upright ones ${widths[NARROW_LETTERS]}",
+			abs(widths[ITALIC_RUN_IN_MONOSPACE] - widths[NARROW_LETTERS]) <= SIDE_BEARING,
+		)
+	}
+
+	@Test
+	fun anItalicRunIsDrawnWithOtherLettersThanTheSameTextUpright() {
+		val (upright, italic) = read { views ->
+			val width = views[NARROW_LETTERS].width
+			Ink(views[NARROW_LETTERS]).drawn(width) to Ink(views[ITALIC_RUN_IN_MONOSPACE]).drawn(width)
+		}
+		assertNotEquals(upright, italic)
+	}
+
+	@Test
+	fun aRunIsDrawnInItsOwnColor() {
+		val (first, last) = read { views ->
+			val ink = Ink(views[RED_RUN])
+			val letters = ink.columns(0 until ink.width, 0 until ink.height)
+			ink.color(letters.first) to ink.color(letters.last)
+		}
+		assertTrue("the first letter is red", Color.red(first) > 200 && Color.green(first) < 50)
+		assertTrue("the last letter is black", Color.red(last) < 50)
+	}
+
+	@Test
+	fun aBackgroundIsBehindTheTextOrTheRunThatHasOne() {
+		val (text, run) = read { views ->
+			val run = Ink(views[MARKED_RUN])
+			val behind = run.columns(0 until run.width, 0..0)
+			Ink(views[MARKED]).pixel(0, 0) to (behind.first to run.pixel((behind.first + behind.last) / 2, 0))
+		}
+		assertYellow(text)
+		assertTrue("the background starts with the run, ${run.first} pixels into the text", run.first > 0)
+		assertYellow(run.second)
+	}
+
+	@Test
+	fun aRunHasTheLinesItIsGivenAndNotThoseOfItsText() {
+		val (underline, strikethrough, neither) = read { views ->
+			Triple(Ink(views[UNDERLINED_RUN]).ruled(), Ink(views[STRUCK_RUN]).ruled(), Ink(views[NOT_UNDERLINED_RUN]).ruled())
+		}
+		val rows = "the underline is on the rows $underline and the strikethrough on $strikethrough"
+		assertTrue(rows, underline.isNotEmpty() && strikethrough.isNotEmpty())
+		assertTrue(rows, underline.first() > strikethrough.last())
+		assertEquals("a run that is not underlined in underlined text has no line", emptyList<Int>(), neither)
+	}
+
+	@Test
+	fun textsThatAreGivenAnotherStyleAndThenTheirOwnAreLaidOutAndDrawnAgain() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val restyle = texts(scenario, ::laidOut) { true }[RESTYLE]
 
@@ -153,29 +213,53 @@ class TextTest {
 				val centered = Ink(views[CENTERED_WHEN_RESTYLED])
 				Restyled(
 					views[BOLD].width,
-					views[BOLD_WHEN_RESTYLED].width,
+					listOf(BOLD_WHEN_RESTYLED, BOLD_WITH_OTHER_WORDS_WHEN_RESTYLED, BOLD_RUN_WHEN_RESTYLED).map { views[it].width },
 					Ink(views[HIGH_WHEN_RESTYLED]).aboveAndBelow(),
 					centered.sides(),
 					centered.ruled(),
+					Ink(views[MARKED_WHEN_RESTYLED]).pixel(0, 0),
 				)
 			}
-			assertEquals(restyled.bold, restyled.boldWhenRestyled)
+			for (width in restyled.boldWhenRestyled) assertEquals(restyled.bold, width)
 			assertInTheMiddle(restyled.aboveAndBelow.first, restyled.aboveAndBelow.second)
 			assertCentered(restyled.sides)
 			assertTrue("the text that is centered is underlined too", restyled.ruled.isNotEmpty())
+			assertYellow(restyled.background)
+
+			tap(restyle)
+
+			texts(scenario, { views(it)[HIGH_WHEN_RESTYLED].let { text -> text.height == lineHeight(text, 16f, 1.618034f) } }) { true }
+			val (regular, asTheyWere, background) = onActivity(scenario) { activity ->
+				val views = views(activity)
+				Triple(
+					views[REGULAR].width,
+					listOf(BOLD_WHEN_RESTYLED, BOLD_RUN_WHEN_RESTYLED).map { views[it].width },
+					Ink(views[MARKED_WHEN_RESTYLED]).pixel(0, 0),
+				)
+			}
+			for (width in asTheyWere) assertEquals(regular, width)
+			assertEquals("the text that was marked has no background", 0, background)
 		}
 	}
 
 	private class Restyled(
 		val bold: Int,
-		val boldWhenRestyled: Int,
+		val boldWhenRestyled: List<Int>,
 		val aboveAndBelow: Pair<Int, Int>,
 		val sides: Pair<Int, Int>,
 		val ruled: List<Int>,
+		val background: Int,
 	)
 
 	private fun assertCentered(sides: Pair<Int, Int>) {
 		assertTrue("centered text has $sides pixels to its sides", abs(sides.first - sides.second) <= SIDE_BEARING)
+	}
+
+	private fun assertYellow(color: Int) {
+		assertTrue(
+			"${Integer.toHexString(color)} is yellow",
+			Color.alpha(color) == 255 && Color.red(color) > 200 && Color.green(color) > 200 && Color.blue(color) < 50,
+		)
 	}
 
 	private fun assertInTheMiddle(above: Int, below: Int) {
@@ -225,7 +309,12 @@ class TextTest {
 			bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
 		}
 
-		private fun at(column: Int, row: Int): Boolean = Color.alpha(pixels[row * width + column]) >= 128
+		fun pixel(column: Int, row: Int): Int = pixels[row * width + column]
+
+		private fun at(column: Int, row: Int): Boolean = Color.alpha(pixel(column, row)) >= 128
+
+		/** The color of the highest pixel with ink in [column]. */
+		fun color(column: Int): Int = pixel(column, (0 until height).first { at(column, it) })
 
 		/** The first and the last of [columns] that have ink in [rows]. */
 		fun columns(columns: IntRange, rows: IntRange): IntRange {
@@ -271,12 +360,12 @@ class TextTest {
 		 */
 		fun ruled(): List<Int> {
 			val inked = columns(0 until width, 0 until height)
-			return (0 until height).filter { row -> inked.all { Color.alpha(pixels[row * width + it]) >= 32 } }
+			return (0 until height).filter { row -> inked.all { Color.alpha(pixel(it, row)) >= 32 } }
 		}
 	}
 
 	private companion object {
-		const val TEXTS = 20
+		const val TEXTS = 33
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -298,6 +387,19 @@ class TextTest {
 		const val BOLD_WHEN_RESTYLED = 17
 		const val HIGH_WHEN_RESTYLED = 18
 		const val CENTERED_WHEN_RESTYLED = 19
+		const val BOLD_RUN = 20
+		const val HALF_MONOSPACE = 21
+		const val MONOSPACE_RUN = 22
+		const val ITALIC_RUN_IN_MONOSPACE = 23
+		const val RED_RUN = 24
+		const val MARKED = 25
+		const val MARKED_RUN = 26
+		const val UNDERLINED_RUN = 27
+		const val STRUCK_RUN = 28
+		const val NOT_UNDERLINED_RUN = 29
+		const val BOLD_WITH_OTHER_WORDS_WHEN_RESTYLED = 30
+		const val BOLD_RUN_WHEN_RESTYLED = 31
+		const val MARKED_WHEN_RESTYLED = 32
 
 		/** More pixels than a letter leaves between its ink and the edge of the space it takes. */
 		const val SIDE_BEARING = 8

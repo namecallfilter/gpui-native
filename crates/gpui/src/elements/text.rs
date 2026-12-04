@@ -1,6 +1,11 @@
+// `StyledText` is adapted from gpui 0.2.2, `src/elements/text.rs`. The rest is written for this
+// engine.
+
+use std::ops::Range;
+
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
-use crate::{AnyElement, Element, IntoElement, SharedString};
+use crate::{AnyElement, Element, HighlightStyle, IntoElement, SharedString, TextRun, TextStyle};
 
 impl Sealed for &'static str {}
 
@@ -30,11 +35,153 @@ impl Sealed for SharedString {}
 
 impl Element for SharedString {
 	fn into_any(self) -> AnyElement {
-		AnyElement(ElementKind::Node(NodeElement::Text(self)))
+		StyledText::new(self).into_any()
 	}
 }
 
 impl IntoElement for SharedString {
+	type Element = Self;
+
+	fn into_element(self) -> Self::Element {
+		self
+	}
+}
+
+/// Renders text with runs of different styles.
+///
+/// Callers are responsible for setting the correct style for each run.
+/// For text with a uniform style, you can usually avoid calling this constructor
+/// and just pass text directly.
+#[derive(Debug, Clone)]
+pub struct StyledText {
+	text: SharedString,
+	runs: Option<Vec<TextRun>>,
+	delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
+}
+
+impl StyledText {
+	/// Construct a new styled text element from the given string.
+	pub fn new(text: impl Into<SharedString>) -> Self {
+		Self {
+			text: text.into(),
+			runs: None,
+			delayed_highlights: None,
+		}
+	}
+
+	/// Gives the text the style `default_style`, with each of the `highlights` over the range of
+	/// bytes it comes with. The ranges are in the order they are in the text, and no two of them
+	/// overlap.
+	///
+	/// # Panics
+	///
+	/// Panics if a range starts before the one before it ends, ends past the text, or starts or
+	/// ends between the bytes of a character.
+	#[must_use]
+	pub fn with_default_highlights(
+		self, default_style: &TextStyle,
+		highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
+	) -> Self {
+		debug_assert!(
+			self.delayed_highlights.is_none(),
+			"Can't use `with_default_highlights` and `with_highlights`"
+		);
+		let runs = Self::compute_runs(&self.text, default_style, highlights);
+		self.with_runs(runs)
+	}
+
+	/// Gives the text the style it inherits, with each of the `highlights` over the range of
+	/// bytes it comes with. The ranges are in the order they are in the text, and no two of them
+	/// overlap.
+	///
+	/// # Panics
+	///
+	/// Panics if a range starts before the one before it ends, ends past the text, or starts or
+	/// ends between the bytes of a character.
+	#[must_use]
+	pub fn with_highlights(
+		mut self, highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
+	) -> Self {
+		debug_assert!(
+			self.runs.is_none(),
+			"Can't use `with_highlights` and `with_default_highlights`"
+		);
+		let highlights: Vec<_> = highlights.into_iter().collect();
+		let mut ix = 0;
+		for (range, _) in &highlights {
+			assert!(
+				self.text.get(ix..range.start).is_some() && self.text.get(range.clone()).is_some(),
+				"invalid highlight {range:?}"
+			);
+			ix = range.end;
+		}
+		self.delayed_highlights = Some(highlights);
+		self
+	}
+
+	fn compute_runs(
+		text: &str, default_style: &TextStyle,
+		highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
+	) -> Vec<TextRun> {
+		let mut runs = Vec::new();
+		let mut ix = 0;
+		for (range, highlight) in highlights {
+			if ix < range.start {
+				debug_assert!(text.is_char_boundary(range.start));
+				runs.push(default_style.clone().to_run(range.start - ix));
+			}
+			debug_assert!(text.is_char_boundary(range.end));
+			runs.push(
+				default_style
+					.clone()
+					.highlight(highlight)
+					.to_run(range.len()),
+			);
+			ix = range.end;
+		}
+		if ix < text.len() {
+			runs.push(default_style.to_run(text.len() - ix));
+		}
+		runs
+	}
+
+	/// Set the text runs for this piece of text.
+	///
+	/// # Panics
+	///
+	/// Panics if the runs are not as long as the text together, or if one ends between the
+	/// bytes of a character.
+	#[must_use]
+	pub fn with_runs(mut self, runs: Vec<TextRun>) -> Self {
+		let mut text = self.text.as_str();
+		for run in &runs {
+			text = text.get(run.len..).expect("invalid text run");
+		}
+		assert!(text.is_empty(), "invalid text run");
+		self.runs = Some(runs);
+		self
+	}
+
+	/// The text, and the runs it has in a place that gives it the style `inherited`: the ones
+	/// it was given, or the ones its highlights make of that style.
+	pub(crate) fn into_runs(self, inherited: &TextStyle) -> (SharedString, Option<Vec<TextRun>>) {
+		let runs = self.runs.or_else(|| {
+			let highlights = self.delayed_highlights?;
+			Some(Self::compute_runs(&self.text, inherited, highlights))
+		});
+		(self.text, runs)
+	}
+}
+
+impl Sealed for StyledText {}
+
+impl Element for StyledText {
+	fn into_any(self) -> AnyElement {
+		AnyElement(ElementKind::Node(NodeElement::Text(self)))
+	}
+}
+
+impl IntoElement for StyledText {
 	type Element = Self;
 
 	fn into_element(self) -> Self::Element {

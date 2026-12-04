@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 10
+	const val VERSION = 11
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -58,6 +58,8 @@ internal object Wire {
 		const val LINE_CLAMP = 26
 		const val UNDERLINE = 27
 		const val STRIKETHROUGH = 28
+		const val TEXT_BACKGROUND = 29
+		const val TEXT_RUNS = 30
 	}
 
 	object LengthTag {
@@ -110,6 +112,38 @@ internal object Wire {
 	}
 
 	/**
+	 * A part of a text that is drawn in another style than the text's own, from [start] to [end] in
+	 * UTF-16 code units. A field that is null leaves the run what the text's prop of that name gives
+	 * it.
+	 */
+	class TextRun(
+		val start: Int,
+		val end: Int,
+		val textColor: Int?,
+		val textBackground: Int?,
+		val fontWeight: Float?,
+		val fontItalic: Boolean?,
+		val fontFamily: String?,
+		val underline: Boolean?,
+		val strikethrough: Boolean?,
+	)
+
+	private fun readTextRuns(buffer: ByteBuffer): List<TextRun> =
+		List(buffer.getInt()) {
+			TextRun(
+				buffer.getInt(),
+				buffer.getInt(),
+				if (buffer.get().toInt() != 0) buffer.getInt() else null,
+				if (buffer.get().toInt() != 0) buffer.getInt() else null,
+				if (buffer.get().toInt() != 0) buffer.getFloat() else null,
+				if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
+				if (buffer.get().toInt() != 0) readString(buffer) else null,
+				if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
+				if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null,
+			)
+		}
+
+	/**
 	 * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 for an
 	 * automatic one. A color is its `0xRRGGBBAA` bits, or null where a prop can have none.
 	 */
@@ -142,6 +176,8 @@ internal object Wire {
 		abstract fun lineClamp(value: Int?)
 		abstract fun underline(value: Boolean)
 		abstract fun strikethrough(value: Boolean)
+		abstract fun textBackground(rgba: Int)
+		abstract fun textRuns(value: List<TextRun>)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -174,6 +210,8 @@ internal object Wire {
 				PropId.LINE_CLAMP -> lineClamp(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.UNDERLINE -> underline(buffer.get().toInt() != 0)
 				PropId.STRIKETHROUGH -> strikethrough(buffer.get().toInt() != 0)
+				PropId.TEXT_BACKGROUND -> textBackground(buffer.getInt())
+				PropId.TEXT_RUNS -> textRuns(readTextRuns(buffer))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -209,6 +247,8 @@ internal object Wire {
 				PropId.LINE_CLAMP -> lineClamp(null)
 				PropId.UNDERLINE -> underline(false)
 				PropId.STRIKETHROUGH -> strikethrough(false)
+				PropId.TEXT_BACKGROUND -> textBackground(0)
+				PropId.TEXT_RUNS -> textRuns(emptyList())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -243,6 +283,8 @@ internal object Wire {
 			lineClamp(null)
 			underline(false)
 			strikethrough(false)
+			textBackground(0)
+			textRuns(emptyList())
 		}
 	}
 

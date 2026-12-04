@@ -20,6 +20,8 @@
 //! ListRows    = start:u32 count:u32 row:u32*
 //! ListScrollTo = version:u32 row:u32 offset:f32
 //! string      = len:u32 utf8:u8*
+//! runs        = count:u32 run*
+//! run         = start:u32 end:u32 option*   one option for each other field of a `TextRun`
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
 //! ```
@@ -68,6 +70,7 @@ mod pointer_phase;
 mod prop;
 mod reader;
 mod rows;
+mod text_runs;
 mod value;
 
 pub use batch::{
@@ -79,6 +82,7 @@ pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use rows::Rows;
+pub use text_runs::{TextRun, TextRuns, TextRunsBuf};
 pub use value::{
 	DefiniteLength, Display, FlexDirection, Length, ListAlignment, PointerEvents, Rgba, TextAlign,
 };

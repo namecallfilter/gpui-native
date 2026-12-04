@@ -15,7 +15,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   and the font value types.
 - **Styling:** `Styled` and every helper method on it, apart from the grid and debug ones.
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
-  `SharedString`, `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
+  `SharedString`, `StyledText` with `new`, `with_runs`, `with_highlights` and `with_default_highlights`,
+  `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
   `Stateful`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
   `StatefulInteractiveElement::on_click`, `active`, `overflow_scroll`, `overflow_x_scroll`,
   `overflow_y_scroll` and `track_scroll`. `uniform_list`, `list`, `ListAlignment`, `ListOffset`,
@@ -84,12 +85,13 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.text_overflow` | Text that has one and no `line_clamp` is one line, cut at the width of its element. GPUI cuts it there only when all of it is wider than that, so there text with line breaks of its own keeps them. The ellipsis is Android's, whatever string `Truncate` is given. |
 | `text.line_clamp` | No more lines than that are shown, counting the lines the text has of its own, where GPUI counts only the lines that wrapping makes and puts the rest of the text on the last. Text that is not wrapped is clamped too, and with an ellipsis it is one line. |
 | `text.underline`, `text.strikethrough` | Whether the text has one. Android draws it in the color of the text and as thick as the font says, and never wavy. |
+| `text.background_color` | |
 
 Of the style given to `active`, only `background` is shown.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including margins, gaps, alignment, borders,
-corner radii, shadows, opacity, position, min and max sizes, the width of a scrollbar, font features, font
-fallbacks and the background of text.
+corner radii, shadows, opacity, position, min and max sizes, the width of a scrollbar, font features and
+font fallbacks.
 
 ## Different
 
@@ -209,6 +211,14 @@ fallbacks and the background of text.
 - **Line height:** a line height in pixels or rems is kept as a multiple of the font size, so it grows with
   the text under the system font scale, which Android does not apply evenly to every size. It is rounded
   to a device pixel and not to a `px`.
+- **Styled text:** a run or a highlight of a `StyledText` gives its part of the text a color, a background,
+  a weight, a style, a family, an underline and a strikethrough, each with the limits the table above
+  gives it for a whole text. Its font features and fallbacks are ignored. A part with another weight, style
+  or family than its text is shaped apart from the letters around it, and a part that differs from its text
+  in anything else is shaped with them, so a color can change inside a word of joined letters.
+  `with_highlights` panics if its highlights overlap, are out of order or end past the text or inside a
+  character, in every build: GPUI checks only that each starts and ends between characters, and only in a
+  debug build.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the
@@ -266,7 +276,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   and `BackgroundExecutor`'s `block`, `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`,
   `spawn_labeled` with `TaskLabel`, and the methods that tests use to run tasks and move time by hand.
 - Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update_in`.
-- Elements: `img`, `svg`, `canvas`, `anchored`, `deferred`, `StyledText` and `InteractiveText`.
+- Elements: `img`, `svg`, `canvas`, `anchored`, `deferred` and `InteractiveText`, and `StyledText::layout`
+  with `TextLayout`.
 - Lists: `UniformList`'s `track_scroll`, `with_sizing_behavior`, `with_horizontal_sizing_behavior`,
   `with_width_from_item`, `with_decoration` and `y_flipped`, and with them `UniformListScrollHandle`,
   `ScrollStrategy`, `UniformListDecoration`, `ListSizingBehavior` and `ListHorizontalSizingBehavior`.
