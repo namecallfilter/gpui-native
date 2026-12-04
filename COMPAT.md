@@ -198,8 +198,9 @@ font fallbacks.
   last told, or what `scroll_to` asked for since, moved by each splice since as GPUI moves it. Of a list at
   its start it is the first item, or the number of items for a list at its bottom. `scroll_to` is run by
   the host with the next update of the screen, and an offset at an item that the list does not have is the
-  end of the list. The host keeps the list there until it has the views of that item, and what it told of
-  where the list was before is dropped. The scroll handler is called each time the app comes to hear from the host where the list
+  end of the list. The host keeps the list there until it has the views of that item or the list is
+  scrolled, and what it told of where the list was before is dropped. The scroll handler is called each
+  time the app comes to hear from the host where the list
   is or which items are in sight, which is after a scroll and after anything else that moves the items, such
   as a splice. It can splice the state and set another handler. Its event's `count` is the number of items
   that the list has, and `is_scrolled` is false whenever the list is at its start, where GPUI keeps it true

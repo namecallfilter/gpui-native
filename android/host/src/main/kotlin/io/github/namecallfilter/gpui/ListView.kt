@@ -294,7 +294,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * into the first of them and whether it is at its start, if any of that is other than it was
 	 * last told or the list has been spliced or asked to scroll since: the app only reckons where
 	 * a splice leaves the list, and takes the list to be where it asked for. A list that is yet to be
-	 * there tells nothing.
+	 * there, and has not been scrolled since it was asked, tells nothing.
 	 */
 	private fun tellOfScroll(first: Int, end: Int) {
 		val edge = rowLayout.findViewByPosition(if (rowLayout.stackFromEnd) count - 1 else 0)
