@@ -65,6 +65,10 @@ required-features = ["test-support"]
 name = "lists"
 required-features = ["test-support"]
 
+[[test]]
+name = "list_states"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 async-task.workspace = true

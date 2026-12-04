@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 7
+	const val VERSION = 8
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -46,6 +46,7 @@ internal object Wire {
 		const val PRESSED_BACKGROUND = 15
 		const val POINTER_EVENTS = 16
 		const val FLEX_SHRINK = 17
+		const val LIST_ALIGNMENT = 18
 	}
 
 	object LengthTag {
@@ -71,6 +72,11 @@ internal object Wire {
 		const val NONE = 0
 		const val EDGES = 1
 		const val ALL = 2
+	}
+
+	object ListAlignment {
+		const val TOP = 0
+		const val BOTTOM = 1
 	}
 
 	object ClickSource {
@@ -108,6 +114,7 @@ internal object Wire {
 		abstract fun pressedBackground(rgba: Int?)
 		abstract fun pointerEvents(value: Int)
 		abstract fun flexShrink(value: Float)
+		abstract fun listAlignment(value: Int)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -129,6 +136,7 @@ internal object Wire {
 				PropId.PRESSED_BACKGROUND -> pressedBackground(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.POINTER_EVENTS -> pointerEvents(buffer.get().toInt())
 				PropId.FLEX_SHRINK -> flexShrink(buffer.getFloat())
+				PropId.LIST_ALIGNMENT -> listAlignment(buffer.get().toInt())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -153,6 +161,7 @@ internal object Wire {
 				PropId.PRESSED_BACKGROUND -> pressedBackground(null)
 				PropId.POINTER_EVENTS -> pointerEvents(0)
 				PropId.FLEX_SHRINK -> flexShrink(1.0f)
+				PropId.LIST_ALIGNMENT -> listAlignment(0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -176,6 +185,7 @@ internal object Wire {
 			pressedBackground(null)
 			pointerEvents(0)
 			flexShrink(1.0f)
+			listAlignment(0)
 		}
 	}
 

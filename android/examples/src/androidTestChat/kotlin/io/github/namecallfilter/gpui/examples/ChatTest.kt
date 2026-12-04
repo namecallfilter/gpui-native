@@ -1,0 +1,151 @@
+package io.github.namecallfilter.gpui.examples
+
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ChatTest {
+	@Test
+	fun theLogStartsAtItsLastMessageAndHasViewsForFewOfItsMessages() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val rows = started(scenario).rows
+
+			assertInOrder(rows)
+			assertAtItsEnd(scenario)
+			val slots = onActivity(scenario) { list(it).childCount }
+			assertTrue("the log has $slots views for its ten thousand messages", slots < 100)
+		}
+	}
+
+	@Test
+	fun olderMessagesComeAboveTheFirstAndTheOnesInSightStayWhereTheyAre() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			scenario.onActivity { list(it).scrollBy(0, -5_000) }
+			val reading = shown(scenario) { it.rows.last().text != "Message ${START - 1}" && atRest(scenario) }.rows
+
+			tap(start[OLDER])
+
+			val after = shown(scenario) { it.count == START + BROUGHT && atRest(scenario) }.rows
+			assertEquals(reading, after)
+
+			scenario.onActivity { list(it).scrollBy(0, 1_000) }
+			val below = shown(scenario) { it.rows.first().number > reading.first().number }.rows
+			assertInOrder(below)
+
+			scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
+			val oldest = shown(scenario) { it.rows.first().text.startsWith("Earlier") }.rows
+			assertEquals((BROUGHT downTo BROUGHT - 2).map { "Earlier message $it" }, oldest.take(3).map { it.text })
+		}
+	}
+
+	@Test
+	fun aLogAtItsLastMessageStaysThereAsMessagesCome() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+
+			tap(start[STREAM])
+			texts(scenario) {
+				assertEquals("the last message that came is the last in sight", "Message ${it.count - 1}", it.rows.last().text)
+				it.count >= START + 40
+			}
+			tap(start[STREAM])
+
+			val rows = shown(scenario) { it[STREAM].text == "Stream" && atRest(scenario) }
+			assertEquals("Message ${rows.count - 1}", rows.rows.last().text)
+			assertInOrder(rows.rows)
+			assertAtItsEnd(scenario)
+		}
+	}
+
+	@Test
+	fun aLogThatIsFlungWhileMessagesComeStaysWhereItWasFlungTo() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			tap(start[STREAM])
+			texts(scenario) { it.count > START }
+
+			fling(start.rows.first(), start.rows.last())
+
+			texts(scenario) { atRest(scenario) }
+			val flung = shown(scenario) { true }
+			val last = flung.rows.last().number
+			assertTrue("the log was flung to message $last", last < START - start.rows.size)
+			assertInOrder(flung.rows)
+
+			val later = shown(scenario) { it.count >= flung.count + 10 }
+			assertEquals(flung.rows, later.rows)
+			tap(start[STREAM])
+		}
+	}
+
+	@Test
+	fun aNewActivityShowsTheLogFromItsLastMessage() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+
+			scenario.recreate()
+
+			val rows = shown(scenario) { it.rows.last().text == "Message ${START - 1}" }.rows
+			assertInOrder(rows)
+			assertAtItsEnd(scenario)
+		}
+	}
+
+	/** How many messages the screen says the log has. */
+	private val List<Text>.count: Int get() = this[0].text.removeSuffix(" messages").toInt()
+
+	/** The messages among the texts of the screen, which come after the count and the four buttons. */
+	private val List<Text>.rows: List<Text> get() = drop(5)
+
+	private val Text.number: Int get() = text.removePrefix("Message ").toInt()
+
+	private fun assertInOrder(rows: List<Text>) {
+		val first = rows.first().number
+		assertEquals(rows.indices.map { "Message ${first + it}" }, rows.map { it.text })
+		rows.zipWithNext { above, below ->
+			assertTrue("${below.text} is under ${above.text}", above.bounds.bottom <= below.bounds.top)
+		}
+	}
+
+	private fun assertAtItsEnd(scenario: ActivityScenario<GpuiActivity>) {
+		val (bottom, height) = onActivity(scenario) { slots(it).last().bottom to list(it).height }
+		assertEquals("the last message ends where the log does", height, bottom)
+	}
+
+	/**
+	 * The texts in sight with the log as it starts: at the last of the messages it starts with, and
+	 * none coming. The app keeps its state from one activity to the next, so the log is as the test
+	 * before left it until it is reset.
+	 */
+	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
+		tap(texts(scenario) { it.size >= 5 }[RESET])
+		return shown(scenario) {
+			it.count == START && it[STREAM].text == "Stream" && it.rows.last().text == "Message ${START - 1}"
+		}
+	}
+
+	/**
+	 * The texts in sight once [ready] accepts them and the log has messages in sight, each of which
+	 * is shown and none a blank.
+	 */
+	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
+		texts(scenario, ::rowsShown) { it.size > 5 && ready(it) }
+
+	private companion object {
+		/** How many messages the log starts with. */
+		const val START = 10_000
+
+		/** How many older messages the log is given at a time. */
+		const val BROUGHT = 50
+
+		const val OLDER = 1
+		const val STREAM = 3
+		const val RESET = 4
+	}
+}

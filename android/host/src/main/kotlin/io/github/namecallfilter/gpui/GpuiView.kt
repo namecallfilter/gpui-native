@@ -439,6 +439,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? InteractiveView)?.pointerEvents = value
 		}
 
+		override fun listAlignment(value: Int) {
+			(view as? ListView)?.align(value)
+		}
+
 		private fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)
 	}
 

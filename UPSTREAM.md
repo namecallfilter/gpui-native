@@ -36,8 +36,8 @@ are kept.
 | `crates/gpui/src/util.rs` | `gpui` 0.2.2, `src/util.rs` | Only `FluentBuilder` is kept. |
 | `crates/gpui/src/view.rs` | `gpui` 0.2.2, `src/view.rs` | Only `AnyView` with `From<Entity<V>>`, `downcast`, `entity_type`, `entity_id`, `Clone`, `PartialEq` and `Eq`, and the `IntoElement` impls of `AnyView` and `Entity<V>`, are upstream's. Removed `AnyView::cached` and its style, `AnyView::downgrade`, `AnyWeakView` and `EmptyView`. The function an `AnyView` renders with is given the entity's id, not the `AnyView`. The `Element` impls only wrap the view: `tree.rs`, which is written for this engine, renders it, and keeps what it shows until an entity its render read or updated notifies or the text style it inherits changes. Upstream renders a view on every frame unless it is cached. |
 
-`crates/gpui/src/elements/text.rs`, `crates/gpui/src/elements/uniform_list.rs` and `window.rs` are written
-for this engine.
+`crates/gpui/src/elements/text.rs`, `crates/gpui/src/elements/uniform_list.rs`,
+`crates/gpui/src/elements/list.rs` and `window.rs` are written for this engine.
 They take their module and item names, their public signatures and some doc comments from the upstream files
 of the same names. `crates/gpui/src/application.rs` is also ours, and takes `Application`'s name and the
 signatures of `new` and `run` from upstream's `src/app.rs`.

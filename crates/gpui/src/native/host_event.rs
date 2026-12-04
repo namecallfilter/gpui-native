@@ -58,10 +58,11 @@ pub enum HostEvent {
 	/// on the list. They are the rows it shows and some around them.
 	///
 	/// A host reports it when those rows change. A `ListSplice` op leaves a host wanting those of
-	/// them that come before the op's `start`, which it does not report. Of a report of a list as
-	/// it was before a splice the host has yet to run, the app likewise keeps the rows before
-	/// that splice. The app is not told of a report that another for the same list follows
-	/// before it has handled the first.
+	/// them that come before the op's `start` and, if `start` is among them or right after them,
+	/// as many of the rows that the op inserts as it wanted rows, which it does not report. The
+	/// app makes the same of a report of a list as it was before splices the host has yet to
+	/// run. The app is not told of a report that another for the same list follows before it has
+	/// handled the first.
 	ListRange {
 		attachment: AttachmentId,
 		node: NodeId,

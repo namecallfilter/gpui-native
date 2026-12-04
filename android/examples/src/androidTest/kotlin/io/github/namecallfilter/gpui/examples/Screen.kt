@@ -21,16 +21,23 @@ internal data class Text(val text: String, val bounds: Rect)
  * The texts on screen, top to bottom, once [ready] accepts them, each has been laid out and the
  * window has focus. A window is laid out before it is shown, and until it is shown a touch at one
  * of its texts goes to the window behind it. A text that is scrolled out of sight is not on screen.
+ *
+ * [settled] is asked of the activity as it is when the texts are read, where what [ready] reads
+ * of the activity can have changed since.
  */
-internal fun texts(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> {
+internal fun texts(
+	scenario: ActivityScenario<GpuiActivity>,
+	settled: (GpuiActivity) -> Boolean = { true },
+	ready: (List<Text>) -> Boolean,
+): List<Text> {
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (true) {
-		val (texts, focused) = onActivity(scenario) { activity ->
+		val (texts, shown) = onActivity(scenario) { activity ->
 			val texts = ArrayList<Text>()
 			collect(activity.findViewById(android.R.id.content), texts)
-			texts to activity.hasWindowFocus()
+			texts to (activity.hasWindowFocus() && settled(activity))
 		}
-		if (focused && ready(texts) && texts.none { it.bounds.isEmpty }) return texts
+		if (shown && ready(texts) && texts.none { it.bounds.isEmpty }) return texts
 		check(SystemClock.uptimeMillis() < deadline) { "the app showed $texts, and the window manager has ${focus()}" }
 		SystemClock.sleep(16)
 	}

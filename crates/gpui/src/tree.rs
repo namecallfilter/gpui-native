@@ -2,10 +2,11 @@ use std::ops::Range;
 use std::{iter, mem};
 
 use collections::{FxHashSet, HashMap};
-use gpui_native_wire::{BatchWriter, NodeId, NodeKind, PointerEvents, Rows};
+use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, NodeKind, PointerEvents, Rows};
 use refineable::Refineable;
 
-use crate::element::{ElementKind, NodeElement, RenderRows};
+use crate::element::{ElementKind, NodeElement, RenderRows, RowCount};
+use crate::elements::{Splice, Splices, row_count};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::node_props::NodeProps;
 use crate::{
@@ -38,6 +39,8 @@ struct Nodes {
 	free: Vec<NodeId>,
 	/// The nodes that scroll.
 	scrolling: Vec<NodeId>,
+	/// The nodes that are lists.
+	lists: Vec<NodeId>,
 }
 
 #[derive(Debug)]
@@ -80,19 +83,23 @@ struct Scroll {
 /// What the tree keeps of a node that is a list.
 #[derive(Debug, Default)]
 struct List {
-	/// Counts the splices of the list. A host that asks for rows says which splice its list is
-	/// as of.
+	/// Counts the batches that spliced the list. A host that asks for rows says which of them
+	/// its list is as of.
 	version: u32,
-	/// The row that the last splice started at. A host that has yet to run that splice has the
-	/// rows before it at the indices they have here.
-	spliced_from: u32,
+	/// The splices of the last of those batches, in the order the host runs them. A host that
+	/// has yet to apply that batch tells of the list as it was before them.
+	spliced: Vec<Splice>,
 	/// How many rows the list has.
 	count: u32,
-	/// The rows that the host last asked for and that no splice has reached since.
+	/// The rows that the host wants: those it last asked for, as each splice since
+	/// [left](wanted_after) them.
 	wanted: Range<u32>,
 	/// The nodes of the rows that the host has one for, which are inside the list's node as
 	/// children are inside theirs.
 	rows: Rows,
+	/// The splices of the state that the list shows, if it shows one, that are yet to be made of
+	/// the list.
+	splices: Option<Splices>,
 }
 
 /// One update's borrows of the tree and of the batch it writes.
@@ -236,9 +243,8 @@ impl Tree {
 	/// returns the view that gave the list its element, whose render gives the host the rows.
 	///
 	/// A host tells of the list as it has it, which is without the last batch until it applies
-	/// it. The node can be gone. A list that the last batch splices has only the rows before
-	/// that splice where the host says, and those of them that the host asked for are the rows
-	/// it still wants once it has run the splice.
+	/// it. The node can be gone. Of a list that the last batch splices, the host wants the rows
+	/// that those splices [leave](wanted_after) of the ones it asks for.
 	///
 	/// # Panics
 	///
@@ -251,7 +257,8 @@ impl Tree {
 		let wanted = if version == list.version {
 			wanted
 		} else {
-			rows_before(&wanted, list.spliced_from)
+			let spliced = list.spliced.iter();
+			spliced.fold(wanted, |wanted, &splice| wanted_after(&wanted, splice))
 		};
 		assert!(
 			wanted.end <= list.count,
@@ -279,6 +286,17 @@ impl Tree {
 		list.rows.remove(row)?;
 		self.removed.push(row);
 		self.rendered_by(node)
+	}
+
+	/// The views that gave their elements to the lists whose states were spliced since those
+	/// views were rendered. A render of each makes the splices of its list.
+	pub(crate) fn views_of_spliced_lists(&self) -> impl Iterator<Item = EntityId> {
+		let is_spliced = |&&id: &&NodeId| {
+			let splices = self.nodes.get(id).list().splices.as_ref();
+			splices.is_some_and(|splices| !splices.is_empty())
+		};
+		let spliced = self.nodes.lists.iter().filter(is_spliced);
+		spliced.filter_map(|&id| self.rendered_by(id))
 	}
 
 	/// The view whose render gave `target` its element: the innermost of the views that have
@@ -509,7 +527,8 @@ impl Commit<'_> {
 				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
 					commit.reconcile_children(id, children, inherited);
 				};
-				self.interactive(existing, kind, interactivity, inherited, inside)
+				let alignment = ListAlignment::Top;
+				self.interactive(existing, kind, interactivity, alignment, inherited, inside)
 			}
 			NodeElement::Text(text) => {
 				let props = self.default_props.with_text(text, inherited.text_style);
@@ -517,22 +536,28 @@ impl Commit<'_> {
 			}
 			NodeElement::List {
 				interactivity,
-				count,
+				rows,
 				render,
 			} => {
-				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
-					commit.reconcile_rows(id, count, render, inherited);
+				let alignment = match &rows {
+					RowCount::Fixed(_) => ListAlignment::Top,
+					RowCount::Tracked(state) => state.alignment(),
 				};
-				self.interactive(existing, kind, interactivity, inherited, inside)
+				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
+					commit.reconcile_rows(id, rows, render, inherited);
+				};
+				self.interactive(existing, kind, interactivity, alignment, inherited, inside)
 			}
 		}
 	}
 
-	/// Gives `existing`, or a new node of `kind`, what `interactivity` decides of a node, and
-	/// then has `inside` place what the element holds in that node. Returns the node.
+	/// Gives `existing`, or a new node of `kind`, what `interactivity` decides of a node and the
+	/// end `list_alignment` that a list lays its rows out from, and then has `inside` place what
+	/// the element holds in that node. Returns the node.
 	fn interactive(
 		&mut self, existing: Option<NodeId>, kind: NodeKind, interactivity: Interactivity,
-		inherited: Inherited<'_>, inside: impl FnOnce(&mut Self, NodeId, Inherited<'_>),
+		list_alignment: ListAlignment, inherited: Inherited<'_>,
+		inside: impl FnOnce(&mut Self, NodeId, Inherited<'_>),
 	) -> NodeId {
 		let Interactivity {
 			element_id,
@@ -557,6 +582,7 @@ impl Commit<'_> {
 			!listeners.click.is_empty(),
 			pointer_events,
 		);
+		let props = props.with_list_alignment(list_alignment);
 		let clickable = props.clickable();
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
@@ -575,28 +601,50 @@ impl Commit<'_> {
 		id
 	}
 
-	/// Makes the list `id` one of `count` rows, and has `render` render each row that the host
-	/// has a node for or has asked for.
+	/// Gives the list `id` the rows that `rows` says it has, and has `render` render each row
+	/// that the host has a node for or has asked for.
 	fn reconcile_rows(
-		&mut self, id: NodeId, count: usize, mut render: RenderRows, inherited: Inherited<'_>,
+		&mut self, id: NodeId, rows: RowCount, mut render: RenderRows, inherited: Inherited<'_>,
 	) {
-		// A host counts the rows of a list in an `i32`.
-		let count = i32::try_from(count).expect("a list has at most `i32::MAX` rows");
-		let count = count.cast_unsigned();
 		let list = self.nodes.get_mut(id).list_mut();
-		if count != list.count {
-			// The element says only how many rows it has, so the rows it gains or loses are its
-			// last.
-			let kept = count.min(list.count);
-			let (removed, inserted) = (list.count - kept, count - kept);
+		let splices = match rows {
+			RowCount::Fixed(count) => {
+				let count = row_count(count);
+				let kept = count.min(list.count);
+				vec![Splice {
+					start: kept,
+					removed: list.count - kept,
+					inserted: count - kept,
+				}]
+			}
+			RowCount::Tracked(state) => {
+				let since_rendered = state.take_splices(&mut list.splices);
+				let every_row = Splice {
+					start: 0,
+					removed: list.count,
+					inserted: state.row_count(),
+				};
+				since_rendered.unwrap_or_else(|| vec![every_row])
+			}
+		};
+		let replaces_rows = |splice: &Splice| splice.removed != 0 || splice.inserted != 0;
+		let splices: Vec<Splice> = splices.into_iter().filter(replaces_rows).collect();
+		if !splices.is_empty() {
 			list.version = list.version.wrapping_add(1);
-			list.spliced_from = kept;
-			list.count = count;
-			list.wanted = rows_before(&list.wanted, kept);
-			self.removed
-				.extend(list.rows.splice(kept, removed, inserted));
-			self.writer
-				.list_splice(id, list.version, kept, removed, inserted);
+			for &splice in &splices {
+				let Splice {
+					start,
+					removed,
+					inserted,
+				} = splice;
+				list.count = list.count - removed + inserted;
+				list.wanted = wanted_after(&list.wanted, splice);
+				self.removed
+					.extend(list.rows.splice(start, removed, inserted));
+				self.writer
+					.list_splice(id, list.version, start, removed, inserted);
+			}
+			list.spliced = splices;
 		}
 		// Nothing reads the rows of the list while they are rendered: what is placed is in them.
 		let before = mem::take(&mut list.rows);
@@ -803,7 +851,6 @@ impl Renumber<'_> {
 		}
 		if let Some(list) = &mut node.list {
 			// The host has a node for no row, and asks for the rows it shows.
-			list.spliced_from = 0;
 			list.wanted = 0..0;
 			list.rows = Rows::default();
 			self.writer
@@ -909,6 +956,9 @@ impl Nodes {
 		if node.scroll.is_some() {
 			self.scrolling.push(id);
 		}
+		if node.list.is_some() {
+			self.lists.push(id);
+		}
 		self.slots[slot_index(id)] = Some(node);
 	}
 
@@ -936,6 +986,9 @@ impl Nodes {
 			if node.scroll.is_some() {
 				self.scrolling.retain(|&scrolling| scrolling != id);
 			}
+			if node.list.is_some() {
+				self.lists.retain(|&list| list != id);
+			}
 			removed.extend(node.inside());
 		}
 		self.free.append(removed);
@@ -955,10 +1008,23 @@ fn flipped(offset: Point<Pixels>) -> Point<Pixels> {
 	Point::default() - offset
 }
 
-/// The rows of `rows` that come before `row`.
-fn rows_before(rows: &Range<u32>, row: u32) -> Range<u32> {
-	let end = rows.end.min(row);
-	rows.start.min(end)..end
+/// The rows that a host which wanted the rows `wanted` wants once it has run `splice`: those
+/// that come before the splice and, if the splice starts among them or right after them, as many
+/// of the rows it inserts as there were wanted rows. A list that shows the rows around a splice
+/// then has the nodes of the new ones in the batch that splices it, and shows no blank for them.
+///
+/// `ListView.splice` in the Android host makes the same of the rows it wants.
+fn wanted_after(wanted: &Range<u32>, splice: Splice) -> Range<u32> {
+	let Splice {
+		start, inserted, ..
+	} = splice;
+	let new = if (wanted.start..=wanted.end).contains(&start) {
+		inserted.min(wanted.end - wanted.start)
+	} else {
+		0
+	};
+	let end = wanted.end.min(start) + new;
+	wanted.start.min(end)..end
 }
 
 fn slot_index(id: NodeId) -> usize {

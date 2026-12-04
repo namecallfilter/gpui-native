@@ -2,7 +2,9 @@ use std::fmt::{self, Debug, Formatter};
 
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
-use crate::value::{DefiniteLength, Display, FlexDirection, Length, PointerEvents, Rgba, Value};
+use crate::value::{
+	DefiniteLength, Display, FlexDirection, Length, ListAlignment, PointerEvents, Rgba, Value,
+};
 
 /// Declares every prop once: its name, its id on the wire, the type of its value and its default.
 macro_rules! props {
@@ -101,6 +103,8 @@ props! {
 	/// Which events of a pointer over the node's view the host reports as on the node.
 	PointerEvents = 16 => PointerEvents = PointerEvents::None,
 	FlexShrink = 17 => f32 = 1.,
+	/// Which end a list lays its rows out from. Only a list reads it.
+	ListAlignment = 18 => ListAlignment = ListAlignment::Top,
 }
 
 pub(crate) const END: u16 = 0;

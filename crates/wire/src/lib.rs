@@ -78,4 +78,6 @@ pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use rows::Rows;
-pub use value::{DefiniteLength, Display, FlexDirection, Length, PointerEvents, Rgba};
+pub use value::{
+	DefiniteLength, Display, FlexDirection, Length, ListAlignment, PointerEvents, Rgba,
+};

@@ -11,7 +11,9 @@ use std::ops::Range;
 use gpui_native_wire::NodeKind;
 
 use crate::util::FluentBuilder;
-use crate::{AnyView, App, Context, ElementId, Interactivity, Overflow, SharedString, Window};
+use crate::{
+	AnyView, App, Context, ElementId, Interactivity, ListState, Overflow, SharedString, Window,
+};
 
 pub(crate) mod seal {
 	/// Restricts implementations of [`Element`](super::Element) to this crate.
@@ -112,12 +114,22 @@ pub(crate) enum NodeElement {
 		children: Vec<AnyElement>,
 	},
 	Text(SharedString),
-	/// A list of `count` rows. `render` renders those of them that the host asks for.
+	/// A list of rows. `render` renders those of them that the host asks for.
 	List {
 		interactivity: Interactivity,
-		count: usize,
+		rows: RowCount,
 		render: RenderRows,
 	},
+}
+
+/// How many rows a list has.
+#[derive(Debug)]
+pub(crate) enum RowCount {
+	/// As many as the element says. The rows it gains or loses when it says another number are
+	/// its last.
+	Fixed(usize),
+	/// As many as the state has, which says where rows come and go.
+	Tracked(ListState),
 }
 
 impl NodeElement {

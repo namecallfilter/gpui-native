@@ -220,11 +220,16 @@ fn a_list_that_gets_another_number_of_rows_gains_or_loses_its_last() {
 	change(&mut app, &feed, |feed| feed.rows = 5);
 	assert_eq!(
 		asked_for(&mut app, &feed),
-		["0..2"],
-		"the host has not asked for the rows that the list gained"
+		["0..4"],
+		"the host wanted the two rows before the ones that the list gained"
 	);
 	assert_eq!(batches(&mut app), [[
 		"ListSplice { node: NodeId(1), version: 3, start: 2, removed: 0, inserted: 3 }",
+		"Create { node: NodeId(4), kind: Text }",
+		"SetProps { node: NodeId(4), props: [Set(Text(\"row 2\"))] }",
+		"Create { node: NodeId(5), kind: Text }",
+		"SetProps { node: NodeId(5), props: [Set(Text(\"row 3\"))] }",
+		"ListRows { node: NodeId(1), start: 2, rows: [NodeId(4), NodeId(5)] }",
 	]]);
 }
 

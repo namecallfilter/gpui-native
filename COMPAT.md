@@ -18,7 +18,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `SharedString`, `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
   `Stateful`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
   `StatefulInteractiveElement::on_click`, `active`, `overflow_scroll`, `overflow_x_scroll`,
-  `overflow_y_scroll` and `track_scroll`. `uniform_list` has GPUI's signature, and what it does is under
+  `overflow_y_scroll` and `track_scroll`. `uniform_list`, `list`, `ListAlignment` and `ListState` with `new`,
+  `reset`, `item_count` and `splice` have GPUI's signatures, and what they do is under
   [Different](#different).
 - **Input types:** `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `MouseButton`, `NavigationDirection`
   and `Modifiers`.
@@ -139,7 +140,9 @@ weight.
   changes the offset of a handle notifies the view that gave the handle to its element, as GPUI does, and the
   app is not told of the others. A new Activity is scrolled to where
   the last one was. `ScrollHandle` has `new`, `offset`, `set_offset` and `scroll_to_bottom` only.
-- **Lists:** `uniform_list` is an Android `RecyclerView`, which scrolls and flings it without the app. The
+- **Lists:** `uniform_list` and `list` are each an Android `RecyclerView`, which scrolls and flings it
+  without the app. What follows is said of `uniform_list` and holds for `list` too, apart from what is said
+  of `list` after it. The
   host asks for the items in sight and as many again before and after them, and the list's function is called
   for those and for every other item whose views the host still has: whenever the host asks for other items,
   and each time the view that renders the list is rendered. It is not called when the list is first shown, and
@@ -153,6 +156,18 @@ weight.
   listener, and an active style of the list never shows. A list that is rendered with another number of items
   gains or loses its last ones. A new Activity shows the list from its top. The function panics if it does not
   return an element for each item it is asked for.
+
+  `list` takes its items from a `ListState`, and its function renders one item. A `splice` takes the views of
+  the items it replaces and leaves those of the items around it. The view that renders the list is rendered
+  again at the end of the turn that spliced the state, whether or not it was notified. New items that come
+  among the ones the host asked for, or right after them, get their views with the splice and show no blank,
+  up to as many as the host asked for. A list keeps the items in sight where they are as others come and go
+  before them. `ListAlignment::Bottom` starts the list at its last item and puts items that do not fill the
+  list at its bottom, and a list that is scrolled to its bottom stays there as items come after the last. A
+  new Activity shows such a list from its bottom. The `overdraw` of a state has no effect. A state says
+  nothing of where the list is scrolled to, and is given to one list at a time: a list that is given a state
+  another list had shows it from the start, and so does that other list if it is rendered with it again.
+  `splice` panics if the list has no such items to replace.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
@@ -210,10 +225,14 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`, `spawn_labeled` with `TaskLabel`, and
   the methods that tests use to run tasks and move time by hand.
 - Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update_in`.
-- Elements: `img`, `svg`, `canvas`, `list`, `anchored`, `deferred`, `StyledText` and `InteractiveText`.
+- Elements: `img`, `svg`, `canvas`, `anchored`, `deferred`, `StyledText` and `InteractiveText`.
 - Lists: `UniformList`'s `track_scroll`, `with_sizing_behavior`, `with_horizontal_sizing_behavior`,
   `with_width_from_item`, `with_decoration` and `y_flipped`, and with them `UniformListScrollHandle`,
   `ScrollStrategy`, `UniformListDecoration`, `ListSizingBehavior` and `ListHorizontalSizingBehavior`.
+  `List::with_sizing_behavior`, and `ListState`'s `measure_all`, `splice_focusable`, `set_scroll_handler`,
+  `logical_scroll_top`, `scroll_by`, `scroll_to`, `scroll_to_reveal_item`, `bounds_for_item`,
+  `viewport_bounds` and scrollbar methods, and with them `ListOffset`, `ListScrollEvent` and
+  `ListMeasuringBehavior`.
 - Layout: grid.
 - Animation, the text system, assets, menus, the clipboard and the other platform services.
 - `Window`'s methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,

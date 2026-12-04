@@ -12,7 +12,7 @@ use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::click_source::ClickSource;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
-use crate::value::{Display, FlexDirection, LengthTag, PointerEvents};
+use crate::value::{Display, FlexDirection, LengthTag, ListAlignment, PointerEvents};
 
 const PATH: &str = concat!(
 	env!("CARGO_MANIFEST_DIR"),
@@ -27,6 +27,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("Display", Display::VARIANTS),
 	("FlexDirection", FlexDirection::VARIANTS),
 	("PointerEvents", PointerEvents::VARIANTS),
+	("ListAlignment", ListAlignment::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
 	("PointerPhase", PointerPhase::VARIANTS),
 ];
@@ -51,7 +52,7 @@ impl Shape {
 	fn of(value_type: &str) -> Self {
 		match value_type {
 			"bool" => Self::Bool,
-			"Display" | "FlexDirection" | "PointerEvents" => Self::Code,
+			"Display" | "FlexDirection" | "PointerEvents" | "ListAlignment" => Self::Code,
 			"f32" => Self::Float,
 			"Length" | "DefiniteLength" => Self::Length,
 			"Rgba" => Self::Rgba,
