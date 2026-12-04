@@ -475,6 +475,19 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 }
 
 #[test]
+fn the_layout_report_prop_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::ReportsLayout(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x61, 0x02, 1, // ReportsLayout = true
+		0, 0,
+	]);
+}
+
+#[test]
 fn an_accessibility_action_is_one_of_three_codes() {
 	assert_eq!(
 		AccessibilityAction::from_code(0),

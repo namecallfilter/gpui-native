@@ -90,6 +90,21 @@ impl EventTargets {
 			.listeners
 	}
 
+	/// The listeners of `node`, whose frame the host reported.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for its frame. A host reports the frame only of the nodes
+	/// it was told to, so that is a bug in the host.
+	pub(crate) fn laid_out(&self, node: NodeId) -> &Listeners {
+		let entry = self.0.get(&node);
+		let reports = entry.filter(|entry| !entry.target.listeners.layout.is_empty());
+		&reports
+			.expect("the host reported the frame of a node that had no listener for it then")
+			.target
+			.listeners
+	}
+
 	/// The listeners an event of a pointer over `node` reaches, in the order it reaches them:
 	/// the node's own, then those of each target around it, from the nearest out. A pointer over
 	/// no target reaches none.

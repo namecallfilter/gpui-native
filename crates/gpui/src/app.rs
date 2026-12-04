@@ -35,7 +35,7 @@ use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
 use crate::window::{Presentation, Rendered};
 use crate::{
-	AssetSource, BackgroundExecutor, ClickEvent, FocusHandle, ForegroundExecutor, Global,
+	AssetSource, BackgroundExecutor, Bounds, ClickEvent, FocusHandle, ForegroundExecutor, Global,
 	Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render,
 	SharedString, Subscription, Task, Window, WindowHandle, WindowOptions,
 };
@@ -718,6 +718,28 @@ impl App {
 			dispatch(listeners.range_action.iter(), &action, window, cx);
 		})
 		.expect("a host has views to adjust only once the app has opened its window");
+	}
+
+	/// Runs the layout listeners of `node`, which the host laid out in `bounds`, from the first
+	/// added to the last, until one of them stops the propagation.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for its frame there, which is a bug in the host: it
+	/// reports the frames only of the nodes it was told to.
+	pub(crate) fn laid_out(
+		&mut self, node: NodeId, bounds: Bounds<Pixels>, shown: Option<&EventTargets>,
+	) {
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listeners = shown.unwrap_or(rendered).laid_out(node);
+			dispatch(listeners.layout.iter(), &bounds, window, cx);
+		})
+		.expect("a host lays views out only once the app has opened its window");
 	}
 
 	/// Runs the mouse listeners that the pointer reaches as it goes through `phase` at
