@@ -602,6 +602,14 @@ impl Commit<'_> {
 				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
 				self.interactive(existing, kind, interactivity, shown, inherited, inside)
 			}
+			NodeElement::NativeView {
+				interactivity,
+				name,
+			} => {
+				let shown = |props: NodeProps| props.with_native_view(name);
+				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
+				self.interactive(existing, kind, interactivity, shown, inherited, inside)
+			}
 		}
 	}
 

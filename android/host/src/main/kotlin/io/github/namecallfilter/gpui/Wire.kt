@@ -30,6 +30,7 @@ internal object Wire {
 		const val LIST = 4
 		const val IMAGE = 5
 		const val SVG = 6
+		const val NATIVE_VIEW = 8
 	}
 
 	object PropId {
@@ -101,6 +102,7 @@ internal object Wire {
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
 		const val BOTTOM_LEFT_RADIUS = 203
+		const val NATIVE_VIEW_NAME = 500
 		const val ACCESSIBILITY_LABEL = 600
 		const val ACCESSIBILITY_ROLE = 601
 		const val CHECKED = 602
@@ -394,6 +396,7 @@ internal object Wire {
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
 		abstract fun bottomLeftRadius(value: Float)
+		abstract fun nativeViewName(value: String)
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
 		abstract fun checked(value: Int?)
@@ -475,6 +478,7 @@ internal object Wire {
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(buffer.getFloat())
+				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
@@ -559,6 +563,7 @@ internal object Wire {
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(0.0f)
+				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
 				PropId.CHECKED -> checked(null)
@@ -642,6 +647,7 @@ internal object Wire {
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
 			bottomLeftRadius(0.0f)
+			nativeViewName("")
 			accessibilityLabel("")
 			accessibilityRole(null)
 			checked(null)

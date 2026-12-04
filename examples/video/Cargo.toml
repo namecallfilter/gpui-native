@@ -1,0 +1,21 @@
+[package]
+name = "video"
+version = "0.0.0"
+description = "A video that the app's own Android code plays in a view it makes, at a size that the gpui-native app changes."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-layout.workspace = true
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

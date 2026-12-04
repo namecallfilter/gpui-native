@@ -344,6 +344,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.LIST -> ListView(context, node, this)
 			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this)
 			Wire.NodeKind.SVG -> SvgNodeView(context, node)
+			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
@@ -363,9 +364,23 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 
-	/** Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] for each text node they have to measure. */
+	/**
+	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] for each text or native view node they have to
+	 * measure, with a `View.MeasureSpec` mode and a length in pixels for each axis. Returns the width and the height
+	 * in pixels as two floats in a long. A text is measured in its width, and is not broken without one.
+	 */
 	@Suppress("unused")
-	private fun measureText(node: Int, maxWidth: Float): Long = (nodes[node] as TextNodeView).measure(maxWidth)
+	private fun measureNode(node: Int, widthMode: Int, width: Float, heightMode: Int, height: Float): Long =
+		when (val view = nodes[node]) {
+			is TextNodeView -> view.measure(if (widthMode == MeasureSpec.UNSPECIFIED) Float.POSITIVE_INFINITY else width)
+			is NativeSlotView -> view.measure(widthMode, width, heightMode, height)
+			else -> throw IllegalArgumentException("node $node is not measured")
+		}
+
+	/** Has the next layout measure the native view node [node] again: what its view shows has changed. */
+	internal fun measureAgain(node: Int) {
+		if (attachment != null) Bridge.nativeMeasureAgain(node)
+	}
 
 	/**
 	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] with the size in pixels of what each
@@ -376,6 +391,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val content = (nodes[node] as ScrollNode).content
 		content.contentWidth = width.toInt()
 		content.contentHeight = height.toInt()
+	}
+
+	/**
+	 * Called by [Bridge.nativeLayout] and [Bridge.nativeLayoutRow] with how far in from each edge of its frame, in
+	 * pixels, the view of each native view node shows the view it holds.
+	 */
+	@Suppress("unused")
+	private fun nativeViewInsets(node: Int, left: Float, top: Float, right: Float, bottom: Float) {
+		(nodes[node] as NativeSlotView).inset(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
 	}
 
 	/** Lays the nodes out again if an image of [width] by [height] pixels changes the size of the image node [node]. */
@@ -433,6 +457,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		when (view) {
 			is ScrollNode -> layoutScroll(view, x, y, width, height)
 			is ListView -> view.layoutRows(x, y, width, height)
+			is NativeSlotView -> view.place(x, y, width, height)
 			else -> view.layout(x, y, x + width, y + height)
 		}
 		if (view is ParentView) {
@@ -725,6 +750,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? SvgNodeView)?.document(value)
 		}
 
+		override fun nativeViewName(value: String) {
+			(view as? NativeSlotView)?.name(value)
+		}
+
 		// A view that is not focusable is left as Android makes it: one that is clickable can take
 		// focus from a keyboard, and one that scrolls is focusable so that a keyboard can scroll it.
 		override fun focusable(value: Boolean) {
@@ -734,6 +763,32 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	companion object {
 		private const val NO_NODE = -1
+
+		/** The factories of native views, by the name each is registered as. They belong to the main thread. */
+		private val nativeViews = HashMap<String, (Context) -> View>()
+
+		/**
+		 * Registers [factory] as the one that makes the view of each `native_view(name)` element the app shows,
+		 * replacing a factory registered as [name] before. Register factories on the main thread before a view shows
+		 * the app, such as in `Application.onCreate`.
+		 *
+		 * The host calls [factory] with the `Context` of the view that shows the app, which is its Activity's, each
+		 * time it makes the view of such an element: when the element is first shown, again for each new Activity,
+		 * and for a row of a list that comes back after the list let go of it. The view belongs to the host from then
+		 * on, so what the app keeps across views, such as a video player, it keeps outside of them.
+		 */
+		fun registerNativeView(name: String, factory: (Context) -> View) {
+			nativeViews[name] = factory
+		}
+
+		/** A view that the factory registered as [name] makes for [context]. */
+		internal fun nativeView(name: String, context: Context): View {
+			val factory = checkNotNull(nativeViews[name]) {
+				"the app shows a native view named \"$name\" and no factory is registered as \"$name\": register one " +
+					"with GpuiView.registerNativeView before the app shows it"
+			}
+			return factory(context)
+		}
 
 		/**
 		 * Loads the app's library, `lib<name>.so`. The app starts when the first view is attached to

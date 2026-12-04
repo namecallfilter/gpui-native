@@ -46,6 +46,9 @@ wire_enum! {
 		/// An SVG, which the host renders from the node's `SvgDocument` in the node's
 		/// `TextColor`. It has no children.
 		Svg = 6,
+		/// A view that the app's own code on the host makes, with the factory it registered
+		/// under the node's `NativeViewName`. It has no children.
+		NativeView = 8,
 	}
 }
 
@@ -54,7 +57,12 @@ impl NodeKind {
 	#[must_use]
 	pub fn scrolls(self) -> bool {
 		match self {
-			Self::Container | Self::Text | Self::List | Self::Image | Self::Svg => false,
+			Self::Container
+			| Self::Text
+			| Self::List
+			| Self::Image
+			| Self::Svg
+			| Self::NativeView => false,
 			Self::ScrollX | Self::ScrollY => true,
 		}
 	}
