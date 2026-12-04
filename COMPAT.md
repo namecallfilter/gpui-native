@@ -25,6 +25,12 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Observation:** `App::observe`, `subscribe`, `observe_release`, `defer` and `notify`,
   `Context::observe`, `observe_self`, `subscribe`, `subscribe_self`, `emit`, `on_release` and
   `observe_release`, `EventEmitter` and `Subscription`.
+- **Globals:** `Global`, `ReadGlobal`, `UpdateGlobal`, `App::global`, `try_global`, `global_mut`,
+  `default_global`, `set_global`, `has_global`, `remove_global` and `observe_global`,
+  `Context::observe_global`, and `BorrowAppContext` with `set_global`, `update_global` and
+  `update_default_global`. Changing a global tells its observers and does not render the window: a view that
+  shows a global observes it and notifies. A global that is being updated is out of the app until the
+  update returns, and reading it there panics.
 - **Events:** `App::stop_propagation` and `propagate`.
 - **Tasks:** `App::foreground_executor`, `ForegroundExecutor::spawn`, and `Task` with `ready`, `detach` and
   `detach_and_log_err`. A task that is dropped is cancelled.
@@ -107,9 +113,9 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   the methods of `Interactivity`, the other `on_*` listeners, actions, key bindings and focus.
 - Views as elements: `Entity<V>` is not `IntoElement`, and `AnyView` is not public. Only the root view
   renders.
-- Observation: `Global` and `observe_global`, `observe_new`, `on_drop`, `processor`, the quit and restart
-  callbacks, and the variants that are given the window (`observe_in`, `subscribe_in`, `defer_in` and the
-  like).
+- Observation: `observe_new`, `on_drop`, `processor`, the quit and restart callbacks, and the variants that
+  are given the window (`observe_in`, `subscribe_in`, `observe_global_in`, `defer_in` and the like).
+- Globals: `AppContext::read_global` and `App::clear_globals`.
 - Async: the `spawn` methods of `App` and the contexts, `AsyncApp` and the other async contexts,
   `BackgroundExecutor`, timers and `TaskLabel`. A future spawned on the foreground executor therefore cannot
   reach the app or its entities.
