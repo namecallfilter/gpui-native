@@ -1,0 +1,300 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ScrollTest {
+	@Test
+	fun aDragScrollsTheRowsAndTheAppSaysHowFar() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val from = start.named("Row 6")
+			val to = start.named("Row 2")
+
+			val down = drag(from, to)
+			val scrolled = rows(scenario).scrolled
+			assertTrue("the rows moved with the finger", scrolled > 0)
+			val shown = saying(scenario, scrolled)
+			assertEquals(from.bounds.top - scrolled, shown.named("Row 6").bounds.top)
+			touch(to, MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	@Test
+	fun aDragScrollsTheChipsSideways() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val before = chipsScrolled(scenario)
+			val from = start.named("Chip 3")
+			val to = start.named("Chip 1")
+
+			val down = drag(from, to)
+			val moved = chipsScrolled(scenario) - before
+			assertTrue("the chips moved with the finger", moved > 0)
+			val shown = texts(scenario) { true }
+			assertEquals(from.bounds.left - moved, shown.named("Chip 3").bounds.left)
+			assertEquals("the rows stay where they are", start.named("Row 1"), shown.named("Row 1"))
+			touch(to, MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	@Test
+	fun theButtonsScrollTheRowsToTheirEndAndBackToTheirTop() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+
+			tap(start.named("To the end"))
+			val end = rows(scenario).end
+			val atTheEnd = saying(scenario, end)
+			assertEquals(end, rows(scenario).scrolled)
+			assertTrue("the last row is in sight", atTheEnd.any { it.text == "Row 30" })
+
+			tap(start.named("To the top"))
+			val atTheTop = saying(scenario, 0)
+			assertEquals(start.named("Row 1"), atTheTop.named("Row 1"))
+		}
+	}
+
+	@Test
+	fun anOffsetPastTheEndOfTheRowsIsTheirEnd() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			tap(start.named("To the end"))
+			val end = rows(scenario).end
+			val last = saying(scenario, end).named("Row 30")
+
+			tap(start.named("Past the end"))
+			// The rows do not move. The app has made the click once it shows the touch after it.
+			tap(last)
+			texts(scenario) { it[1].text == "Down on row 30" }
+			saying(scenario, end)
+		}
+	}
+
+	@Test
+	fun rowsThatChangeSizeScrollToTheirNewEnd() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val short = rows(scenario).end
+
+			tap(start.named("Resize the rows"))
+			texts(scenario) { rows(scenario).end > short }
+			tap(start.named("To the end"))
+			val tall = rows(scenario).end
+			assertTrue("the last row is in sight", saying(scenario, tall).any { it.text == "Row 30" })
+
+			tap(start.named("Resize the rows"))
+			texts(scenario) { rows(scenario).end == short }
+			assertTrue("the last row is in sight", saying(scenario, short).any { it.text == "Row 30" })
+		}
+	}
+
+	@Test
+	fun aFingerThatStartsToScrollTheRowsIsShownLiftingOutsideOfThem() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val row = start.named("Row 4")
+			val down = SystemClock.uptimeMillis()
+
+			touch(row, MotionEvent.ACTION_DOWN, down)
+			texts(scenario) { it[1].text == "Down on row 4" }
+
+			touch(start.named("Row 1"), MotionEvent.ACTION_MOVE, down)
+			texts(scenario) { it[1].text == "Up outside the rows" }
+			assertTrue("the rows took the touch to scroll", rows(scenario).scrolled > 0)
+			touch(start.named("Row 1"), MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	@Test
+	fun aFingerOnRowsThatAreScrolledIsOnTheRowUnderIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			tap(start.named("To the end"))
+			val last = saying(scenario, rows(scenario).end).named("Row 30")
+			val down = SystemClock.uptimeMillis()
+
+			touch(last, MotionEvent.ACTION_DOWN, down)
+			texts(scenario) { it[1].text == "Down on row 30" }
+			touch(last, MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	@Test
+	fun aNewActivityIsScrolledToWhereTheOldOneWas() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			// The app is told of an offset in dp, and at most densities this one is not a whole
+			// number of them.
+			val chips = 57
+			scenario.onActivity { activity ->
+				find(activity.findViewById(android.R.id.content), HorizontalScrollView::class.java)!!.scrollTo(chips, 0)
+			}
+			tap(start.named("To the end"))
+			val end = rows(scenario).end
+			val before = saying(scenario, end)
+
+			scenario.recreate()
+			assertEquals(before, saying(scenario, end))
+			assertEquals(end, rows(scenario).scrolled)
+			assertEquals(chips, chipsScrolled(scenario))
+		}
+	}
+
+	@Test
+	fun anOffsetThatTheAppAsksForStopsAFling() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			val clicked = CountDownLatch(1)
+			var flungTo = 0
+
+			scenario.onActivity { activity ->
+				val rows = find(activity.findViewById(android.R.id.content), ScrollView::class.java)!!
+				rows.fling(4000)
+				// A test that reads the activity waits for what moves in it to come to rest, so the
+				// click is made from here.
+				rows.postDelayed({
+					flungTo = rows.scrollY
+					click(activity, "To the top")
+					clicked.countDown()
+				}, 100)
+			}
+			assertTrue("the click was made", clicked.await(10, TimeUnit.SECONDS))
+			assertTrue("the rows were being flung", flungTo > 0)
+			saying(scenario, 0)
+			SystemClock.sleep(500)
+			assertEquals("the fling does not carry the rows on", 0, rows(scenario).scrolled)
+			assertEquals("Scrolled 0", texts(scenario) { true }[0].text)
+		}
+	}
+
+	@Test
+	fun aTouchRightAfterTheAppScrollsTheRowsIsOnTheRowUnderIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			tap(start.named("Row 2"))
+			texts(scenario) { it[1].text == "Down on row 2" }
+			val touched = CountDownLatch(1)
+			// A scroll view that was scrolled less than a quarter of a second ago is scrolled another
+			// way, and the rows may just have been taken to their top.
+			SystemClock.sleep(300)
+
+			scenario.onActivity { activity ->
+				val rows = find(activity.findViewById(android.R.id.content), ScrollView::class.java)!!
+				rows.viewTreeObserver.addOnScrollChangedListener(object : ViewTreeObserver.OnScrollChangedListener {
+					override fun onScrollChanged() {
+						if (rows.scrollY == 0) return
+						rows.viewTreeObserver.removeOnScrollChangedListener(this)
+						// A test that reads the activity gives the rows time to come to rest, so the
+						// touch is made from here.
+						rows.post {
+							val content = rows.getChildAt(0) as ViewGroup
+							val last = content.getChildAt(content.childCount - 1)
+							val at = IntArray(2).also(last::getLocationInWindow)
+							val now = SystemClock.uptimeMillis()
+							for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+								val x = at[0] + last.width / 2f
+								val event = MotionEvent.obtain(now, now, action, x, at[1] + last.height / 2f, 0)
+								event.source = InputDevice.SOURCE_TOUCHSCREEN
+								activity.dispatchTouchEvent(event)
+								event.recycle()
+							}
+							touched.countDown()
+						}
+					}
+				})
+				click(activity, "To the end")
+			}
+			assertTrue("the touch was made", touched.await(10, TimeUnit.SECONDS))
+			texts(scenario) { it[1].text != "Down on row 2" }
+			SystemClock.sleep(500)
+			assertEquals("the rows did not take the touch", "Down on row 30", texts(scenario) { true }[1].text)
+		}
+	}
+
+	/** How far the rows are scrolled and how far they go, in pixels. */
+	private data class Rows(val scrolled: Int, val end: Int)
+
+	private fun rows(scenario: ActivityScenario<GpuiActivity>): Rows = onActivity(scenario) { activity ->
+		val rows = find(activity.findViewById(android.R.id.content), ScrollView::class.java)!!
+		Rows(rows.scrollY, rows.getChildAt(0).height - rows.height)
+	}
+
+	/**
+	 * The texts in sight with the rows at their top and the chips at their start. The app keeps its
+	 * state from one activity to the next, so both start where the test before left them.
+	 */
+	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
+		val shown = texts(scenario) { it.size > 4 }
+		scenario.onActivity { activity ->
+			find(activity.findViewById(android.R.id.content), HorizontalScrollView::class.java)!!.scrollTo(0, 0)
+		}
+		// Rows that are at their top do not show when the app's answer to the tap has come, and it
+		// would come while the test scrolls them.
+		if (rows(scenario).scrolled > 0) tap(shown.named("To the top"))
+		return saying(scenario, 0)
+	}
+
+	/**
+	 * The texts in sight once the app says that the rows are scrolled by [scrolled] pixels, which it
+	 * says in dp, and the rows are.
+	 */
+	private fun saying(scenario: ActivityScenario<GpuiActivity>, scrolled: Int): List<Text> {
+		val density = onActivity(scenario) { it.resources.displayMetrics.density }
+		return texts(scenario) { texts ->
+			val said = texts.firstOrNull()?.text?.removePrefix("Scrolled ")?.toIntOrNull() ?: return@texts false
+			abs(said - scrolled / density) <= 1 && rows(scenario).scrolled == scrolled
+		}
+	}
+
+	private fun List<Text>.named(text: String): Text = first { it.text == text }
+
+	/** The first view of [type] in or under [view], top to bottom. */
+	private fun <V : View> find(view: View, type: Class<V>): V? {
+		if (type.isInstance(view)) return type.cast(view)
+		if (view !is ViewGroup) return null
+		return (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), type) }
+	}
+
+	private fun chipsScrolled(scenario: ActivityScenario<GpuiActivity>): Int = onActivity(scenario) { activity ->
+		find(activity.findViewById(android.R.id.content), HorizontalScrollView::class.java)!!.scrollX
+	}
+
+	/**
+	 * Puts a finger down in the middle of [from] and moves it to the middle of [to], where it stays
+	 * down. Returns when it went down.
+	 */
+	private fun drag(from: Text, to: Text): Long {
+		val steps = 8
+		val down = SystemClock.uptimeMillis()
+		touch(from, MotionEvent.ACTION_DOWN, down)
+		for (step in 1..steps) {
+			SystemClock.sleep(8)
+			val x = from.bounds.exactCenterX() + (to.bounds.exactCenterX() - from.bounds.exactCenterX()) * step / steps
+			val y = from.bounds.exactCenterY() + (to.bounds.exactCenterY() - from.bounds.exactCenterY()) * step / steps
+			val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x, y, 0)
+			event.source = InputDevice.SOURCE_TOUCHSCREEN
+			InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+			event.recycle()
+		}
+		return down
+	}
+}

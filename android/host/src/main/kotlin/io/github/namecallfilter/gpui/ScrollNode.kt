@@ -1,0 +1,95 @@
+package io.github.namecallfilter.gpui
+
+import android.content.Context
+import android.graphics.PointF
+import android.view.View
+import android.view.View.MeasureSpec
+import android.view.ViewGroup
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
+import kotlin.math.min
+
+/** The view of a node that scrolls its children. Android scrolls it, and the app is told how far. */
+internal interface ScrollNode : ParentView {
+	override val content: ScrollContent
+
+	/** Where a `ScrollTo` op asked for, in pixels, until the view has been laid out and taken there. */
+	var target: PointF?
+
+	/** What `ScrollView` and `HorizontalScrollView` both have. */
+	fun smoothScrollBy(dx: Int, dy: Int)
+}
+
+/** What a node that scrolls shows: the views of its children, in the size the layout gives them. */
+internal class ScrollContent(context: Context) : ViewGroup(context) {
+	var contentWidth = 0
+	var contentHeight = 0
+
+	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+		setMeasuredDimension(contentWidth, contentHeight)
+
+	// `GpuiView` places every node's view, at any depth.
+	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
+}
+
+internal class ScrollYView(context: Context, override val node: Int) : ScrollView(context), ScrollNode {
+	override var pointerEvents = Wire.PointerEvents.NONE
+	override val content = ScrollContent(context).also { addView(it) }
+	override var target: PointF? = null
+
+	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
+		super.onScrollChanged(left, top, oldLeft, oldTop)
+		reportScroll(this)
+	}
+}
+
+internal class ScrollXView(context: Context, override val node: Int) : HorizontalScrollView(context), ScrollNode {
+	override var pointerEvents = Wire.PointerEvents.NONE
+	override val content = ScrollContent(context).also { addView(it) }
+	override var target: PointF? = null
+
+	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
+		super.onScrollChanged(left, top, oldLeft, oldTop)
+		reportScroll(this)
+	}
+}
+
+/**
+ * Gives [view] its frame, and takes it to where a `ScrollTo` op asked for.
+ *
+ * A scroll view measures and places its content itself, and holds its offset within the content's
+ * new size, only when it is measured and laid out as Android does it.
+ */
+internal fun <V> layoutScroll(view: V, left: Int, top: Int, width: Int, height: Int) where V : View, V : ScrollNode {
+	view.forceLayout()
+	view.content.forceLayout()
+	view.measure(
+		MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+		MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
+	)
+	view.layout(left, top, left + width, top + height)
+
+	val target = view.target ?: return
+	view.target = null
+	val x = view.scrollX
+	val y = view.scrollY
+	// A scroll view holds an offset within its content with a sum that overflows for one that is
+	// as far as an `Int` goes.
+	view.scrollTo(
+		min(Math.round(target.x), view.content.contentWidth),
+		min(Math.round(target.y), view.content.contentHeight),
+	)
+	// A fling that is under way would scroll on from where it was. A smooth scroll of no distance
+	// takes its place, and a second one within a quarter of a second ends the first, which would
+	// have the view take the next touch as a drag. `fling(0)` stops a fling too, but a
+	// `HorizontalScrollView` then takes the focus.
+	view.smoothScrollBy(0, 0)
+	view.smoothScrollBy(0, 0)
+	// The app is told where the op left the view, and a view tells of itself only when it moves.
+	if (view.scrollX == x && view.scrollY == y) reportScroll(view)
+}
+
+private fun <V> reportScroll(view: V) where V : View, V : ScrollNode {
+	val density = view.resources.displayMetrics.density
+	Bridge.nativeScroll(view.node, view.scrollX / density, view.scrollY / density)
+}

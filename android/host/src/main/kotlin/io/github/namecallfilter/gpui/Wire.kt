@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 5
+	const val VERSION = 6
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -15,11 +15,14 @@ internal object Wire {
 		const val SET_CHILDREN = 4
 		const val SET_ROOT = 5
 		const val FOCUS = 6
+		const val SCROLL_TO = 7
 	}
 
 	object NodeKind {
 		const val CONTAINER = 0
 		const val TEXT = 1
+		const val SCROLL_X = 2
+		const val SCROLL_Y = 3
 	}
 
 	object PropId {
@@ -39,6 +42,7 @@ internal object Wire {
 		const val CLICKABLE = 14
 		const val PRESSED_BACKGROUND = 15
 		const val POINTER_EVENTS = 16
+		const val FLEX_SHRINK = 17
 	}
 
 	object LengthTag {
@@ -100,6 +104,7 @@ internal object Wire {
 		abstract fun clickable(value: Boolean)
 		abstract fun pressedBackground(rgba: Int?)
 		abstract fun pointerEvents(value: Int)
+		abstract fun flexShrink(value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -120,6 +125,7 @@ internal object Wire {
 				PropId.CLICKABLE -> clickable(buffer.get().toInt() != 0)
 				PropId.PRESSED_BACKGROUND -> pressedBackground(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.POINTER_EVENTS -> pointerEvents(buffer.get().toInt())
+				PropId.FLEX_SHRINK -> flexShrink(buffer.getFloat())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -143,6 +149,7 @@ internal object Wire {
 				PropId.CLICKABLE -> clickable(false)
 				PropId.PRESSED_BACKGROUND -> pressedBackground(null)
 				PropId.POINTER_EVENTS -> pointerEvents(0)
+				PropId.FLEX_SHRINK -> flexShrink(1.0f)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -165,6 +172,7 @@ internal object Wire {
 			clickable(false)
 			pressedBackground(null)
 			pointerEvents(0)
+			flexShrink(1.0f)
 		}
 	}
 

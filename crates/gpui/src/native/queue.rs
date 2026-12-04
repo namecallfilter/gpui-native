@@ -1,7 +1,7 @@
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use async_task::Runnable;
-use gpui_native_wire::PointerPhase;
+use gpui_native_wire::{AttachmentId, NodeId, PointerPhase};
 use thiserror::Error;
 
 use crate::ForegroundExecutor;
@@ -43,7 +43,7 @@ pub struct EventSender {
 impl EventSender {
 	/// Puts `event` on the queue. The app thread handles the queue's events in the order they
 	/// were sent, each in a turn of its own. It skips a move of the pointer that is followed at
-	/// once by another.
+	/// once by another, and a scroll of a node that is followed at once by another of that node.
 	///
 	/// # Errors
 	///
@@ -75,7 +75,7 @@ pub struct EventQueue {
 	// ends are: a `Receiver` drops the messages it holds when it is dropped.
 	messages: Receiver<Message>,
 	sender: Sender<Message>,
-	/// The message that was taken to see whether it is a move of the pointer.
+	/// The message that was taken to see whether it replaces the one before it.
 	next: Option<Message>,
 }
 
@@ -87,22 +87,22 @@ impl EventQueue {
 				.recv()
 				.expect("the queue holds a sender of its own, so it is never disconnected")
 		});
-		self.latest_move(message)
+		self.latest(message)
 	}
 
 	/// The next message, if one is waiting.
 	pub(crate) fn try_recv(&mut self) -> Option<Message> {
 		let message = self.next.take().or_else(|| self.messages.try_recv().ok())?;
-		Some(self.latest_move(message))
+		Some(self.latest(message))
 	}
 
-	/// `message`, unless it is a move of the pointer that other moves follow at once: then the
-	/// last of them. An app that is behind is told where the pointer is, and not each place it
-	/// has been. Nothing but a move is ever skipped.
-	fn latest_move(&mut self, mut message: Message) -> Message {
-		while is_pointer_move(&message) {
+	/// `message`, unless it reports a [`State`] that other reports of the same state follow at
+	/// once: then the last of them. An app that is behind is told where the pointer or a
+	/// scrolled node is, and not each place it has been. No other message is ever skipped.
+	fn latest(&mut self, mut message: Message) -> Message {
+		while let Some(state) = State::reported_by(&message) {
 			match self.messages.try_recv() {
-				Ok(next) if is_pointer_move(&next) => message = next,
+				Ok(next) if State::reported_by(&next) == Some(state) => message = next,
 				Ok(next) => {
 					self.next = Some(next);
 					break;
@@ -120,12 +120,26 @@ impl EventQueue {
 	}
 }
 
-fn is_pointer_move(message: &Message) -> bool {
-	matches!(
-		message,
-		Message::Host(HostEvent::Pointer {
-			phase: PointerPhase::Move,
-			..
-		})
-	)
+/// Something of the host's whose latest value is all the app needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum State {
+	/// Where the pointer is while it is down.
+	Pointer,
+	/// How far a node is scrolled.
+	Scroll(AttachmentId, NodeId),
+}
+
+impl State {
+	fn reported_by(message: &Message) -> Option<Self> {
+		match *message {
+			Message::Host(HostEvent::Pointer {
+				phase: PointerPhase::Move,
+				..
+			}) => Some(Self::Pointer),
+			Message::Host(HostEvent::Scroll {
+				attachment, node, ..
+			}) => Some(Self::Scroll(attachment, node)),
+			Message::Host(_) | Message::Task(_) | Message::HostGone => None,
+		}
+	}
 }

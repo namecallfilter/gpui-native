@@ -14,7 +14,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	5, 0, 0, 0,
+	6, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -72,7 +72,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 5, "these bytes are version 5");
+	assert_eq!(WIRE_VERSION, 6, "these bytes are version 6");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -186,6 +186,19 @@ fn a_batch_can_hold_only_a_command() {
 	let bytes = writer.finish();
 	assert_eq!(bytes[HEADER_BYTES.len()..], [6, 9, 0, 0, 0]);
 	assert_eq!(debug_ops(&bytes), ["Focus { node: NodeId(9) }"]);
+}
+
+#[test]
+fn scroll_to_is_its_code_the_node_and_two_floats() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.scroll_to(NodeId(9), 1., -2.);
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		7, 9, 0, 0, 0, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0xc0
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"ScrollTo { node: NodeId(9), x: 1.0, y: -2.0 }"
+	]);
 }
 
 #[test]

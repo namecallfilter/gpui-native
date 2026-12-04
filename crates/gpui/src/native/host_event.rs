@@ -43,4 +43,14 @@ pub enum HostEvent {
 		/// In dp from the top of the host's view.
 		y: f32,
 	},
+	/// The view of `node`, which scrolls, has its children `x` dp left and `y` dp up of where
+	/// they start. A host reports it when that changes, and when it has run a `ScrollTo` op
+	/// whether or not that changed it. The app is not told of a report that another for the same
+	/// node follows before it has handled the first.
+	Scroll {
+		attachment: AttachmentId,
+		node: NodeId,
+		x: f32,
+		y: f32,
+	},
 }

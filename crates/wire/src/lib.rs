@@ -15,6 +15,7 @@
 //! entry       = id:u16 value              sets the prop
 //!             | (id | 0x8000):u16         resets the prop to its default
 //! SetChildren = count:u32 child:u32*
+//! ScrollTo    = x:f32 y:f32
 //! string      = len:u32 utf8:u8*
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value

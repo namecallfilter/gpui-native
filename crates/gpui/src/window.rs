@@ -1,13 +1,13 @@
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 
-use gpui_native_wire::{BatchWriter, Header};
+use gpui_native_wire::{BatchWriter, Header, NodeId};
 
 use crate::app::RenderState;
 use crate::event_targets::EventTargets;
 use crate::native::Base;
 use crate::tree::Tree;
-use crate::{AnyView, App};
+use crate::{AnyView, App, EntityId, Pixels, Point};
 
 /// The variables that can be configured when creating a new window.
 ///
@@ -47,8 +47,9 @@ pub(crate) struct Presentation {
 #[derive(Debug)]
 pub(crate) struct Rendered {
 	pub(crate) batch: Vec<u8>,
-	/// The event targets of what the host shows until it applies `batch`.
-	pub(crate) shown: EventTargets,
+	/// The event targets of what the host shows until it applies `batch`, or `None` if they are
+	/// the window's: the batch changes no node.
+	pub(crate) shown: Option<EventTargets>,
 }
 
 impl Presentation {
@@ -64,16 +65,25 @@ impl Presentation {
 		(&mut self.window, self.tree.event_targets())
 	}
 
+	/// Records that the host has `node` scrolled by `scrolled`. If that moves a handle, returns
+	/// the view that gave the node its element.
+	pub(crate) fn scrolled(&mut self, node: NodeId, scrolled: Point<Pixels>) -> Option<EntityId> {
+		self.tree.scrolled(node, scrolled)
+	}
+
 	/// Renders the views that are out of date if the window was invalidated, and returns the batch
-	/// that takes a host from `base` to what was rendered. Returns `None` if the host already
-	/// shows it.
+	/// that takes a host from `base` to what was rendered and scrolls what a handle was asked to.
+	/// Returns `None` if the host already shows all of it.
 	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
 		let Self { window, tree } = self;
-		if base == Base::LastBatch && cx.render_state == RenderState::UpToDate {
+		if base == Base::LastBatch
+			&& cx.render_state == RenderState::UpToDate
+			&& !tree.has_scroll_requests()
+		{
 			return None;
 		}
 		let mut writer = BatchWriter::new(Vec::new(), header);
-		let mut shown = EventTargets::default();
+		let mut shown = None;
 		if cx.render_state == RenderState::Invalidated {
 			cx.render_state = RenderState::Rendering;
 			// The handle is the element's own, as a view's is that a render puts in its tree.
@@ -81,7 +91,7 @@ impl Presentation {
 				.root
 				.clone()
 				.expect("`open_window` sets the root view before the window can be drawn");
-			shown = tree.update(root, window, cx, &mut writer);
+			shown = Some(tree.update(root, window, cx, &mut writer));
 			cx.notified.clear();
 			cx.render_state = RenderState::UpToDate;
 		}
@@ -91,8 +101,9 @@ impl Presentation {
 			// them.
 			writer = BatchWriter::new(writer.finish(), header);
 			tree.snapshot(&mut writer);
-			shown = EventTargets::default();
+			shown = Some(EventTargets::default());
 		}
+		tree.take_scroll_requests(&mut writer);
 		(!writer.is_empty()).then(|| Rendered {
 			batch: writer.finish(),
 			shown,

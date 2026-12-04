@@ -13,7 +13,7 @@ use gpui::native::{AttachmentId, BatchSeq, HostEvent, NodeId, PointerPhase, Test
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, AnyView, App, ClickEvent, Div, Empty, Entity, MouseButton, MouseDownEvent,
-	Stateful, Window, WindowOptions, div, rgb,
+	ScrollHandle, Stateful, Window, WindowOptions, div, point, px, rgb,
 };
 
 /// The names of the views that rendered and of the listeners that ran, in that order.
@@ -704,6 +704,31 @@ fn a_view_of_another_app_is_not_shown() {
 	});
 
 	open(&mut app, &log, &root);
+}
+
+#[test]
+fn a_scroll_that_moves_a_handle_renders_again_the_view_that_gave_it_to_its_element() {
+	let mut app = TestApp::new();
+	let log = Log::default();
+	let handle = ScrollHandle::new();
+	let root = app.update(|cx| {
+		let tracking = handle.clone();
+		let list = view(cx, "list", &log, move |_| {
+			let list = div().id("list").overflow_y_scroll();
+			div().child(list.track_scroll(&tracking)).into_any_element()
+		});
+		view(cx, "root", &log, move |_| page("title", &[&list]))
+	});
+	open(&mut app, &log, &root);
+
+	app.scroll(NodeId(3), 0., 120.);
+
+	assert_eq!(handle.offset(), point(px(0.), px(-120.)));
+	assert_eq!(
+		logged(&log),
+		["list"],
+		"the element that scrolls is inside another element of the view"
+	);
 }
 
 #[test]

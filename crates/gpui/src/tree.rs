@@ -8,7 +8,8 @@ use crate::element::{ElementKind, NodeElement};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::node_props::NodeProps;
 use crate::{
-	AnyElement, AnyView, App, ElementId, EntityId, Interactivity, Style, TextStyle, Window,
+	AnyElement, AnyView, App, ElementId, EntityId, Interactivity, Pixels, Point, ScrollHandle,
+	Style, TextStyle, Window,
 };
 
 /// The node tree as the host has it after the last batch.
@@ -29,11 +30,13 @@ pub(crate) struct Tree {
 	event_targets: EventTargets,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 struct Nodes {
 	/// Indexed by [`NodeId`], as the host's registry is.
 	slots: Vec<Option<Node>>,
 	free: Vec<NodeId>,
+	/// The nodes that scroll.
+	scrolling: Vec<NodeId>,
 }
 
 #[derive(Debug)]
@@ -46,6 +49,8 @@ struct Node {
 	/// The views whose place in the tree the node has, from the innermost out: the node shows
 	/// the element the first rendered, and each view after it rendered the one before.
 	views: Vec<RenderedView>,
+	/// Present on a node that scrolls.
+	scroll: Option<Scroll>,
 }
 
 /// A view as it was last rendered.
@@ -57,6 +62,16 @@ struct RenderedView {
 	/// The entities that rendering the view read or updated, its own among them. The view is
 	/// rendered again when one of them notifies.
 	accessed_entities: FxHashSet<EntityId>,
+}
+
+/// What the tree keeps of a node that scrolls.
+#[derive(Debug, Default)]
+struct Scroll {
+	/// The offset the host last reported, or was asked for since, which is where a host that
+	/// attaches later is told to scroll the node.
+	offset: Point<Pixels>,
+	/// The handle that the node's element was given to track it.
+	handle: Option<ScrollHandle>,
 }
 
 /// One update's borrows of the tree and of the batch it writes.
@@ -90,6 +105,10 @@ enum Lowered {
 }
 
 /// What a place in the tree is to show.
+#[expect(
+	clippy::large_enum_variant,
+	reason = "a `Content` is on the stack for one call, and a box would allocate for each element"
+)]
 enum Content<'update> {
 	/// An element, and the text style it inherits.
 	Element(Lowered, &'update TextStyle),
@@ -125,10 +144,7 @@ struct Renumber<'snapshot> {
 impl Tree {
 	pub(crate) fn new() -> Self {
 		Self {
-			nodes: Nodes {
-				slots: Vec::new(),
-				free: Vec::new(),
-			},
+			nodes: Nodes::default(),
 			removed: Vec::new(),
 			root: None,
 			default_props: NodeProps::default(),
@@ -180,6 +196,69 @@ impl Tree {
 		&self.event_targets
 	}
 
+	/// Records that the host has `node` scrolled by `scrolled`: its children are that far left
+	/// and up of where they start. If that moves a handle, returns the view that gave the node
+	/// its element, which can show what depends on the handle's offset.
+	///
+	/// The node can be gone: a host reports on the views it has, which are without the last batch
+	/// until it applies it.
+	pub(crate) fn scrolled(&mut self, node: NodeId, scrolled: Point<Pixels>) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let scroll = slot.and_then(Option::as_mut)?.scroll.as_mut()?;
+		scroll.offset = flipped(scrolled);
+		let moved = scroll.handle.as_ref()?.observe(scroll.offset);
+		moved.then(|| self.rendered_by(node))
+	}
+
+	/// The view whose render gave `target` its element: the innermost of the views that have
+	/// the place of `target` or, if none has, of the nearest node around it that one has.
+	fn rendered_by(&self, target: NodeId) -> EntityId {
+		let root = self.root.expect("a tree that has a node has a root");
+		let mut inside = vec![(root, None)];
+		loop {
+			let (id, around) = inside.pop().expect("a node of the tree is under its root");
+			let node = self.nodes.get(id);
+			let innermost = node.views.first().map(|shown| shown.view.entity_id());
+			let view = innermost.or(around);
+			if id == target {
+				return view.expect("the root view has the place of the root");
+			}
+			inside.extend(node.children.iter().map(|&child| (child, view)));
+		}
+	}
+
+	/// Whether a handle was asked for an offset that the host has not been sent.
+	pub(crate) fn has_scroll_requests(&self) -> bool {
+		self.scroll_handles()
+			.any(|(_, handle)| handle.has_request())
+	}
+
+	/// Writes the op that scrolls a node for each offset that a handle was asked for. A host that
+	/// attaches before this one says where that left the node is asked for the same.
+	pub(crate) fn take_scroll_requests(&mut self, writer: &mut BatchWriter) {
+		let Nodes {
+			slots, scrolling, ..
+		} = &mut self.nodes;
+		for &id in &*scrolling {
+			let node = slots[slot_index(id)].as_mut();
+			let scroll = node.and_then(|node| node.scroll.as_mut());
+			let scroll = scroll.expect("a node that scrolls is in the tree and has its scroll");
+			let handle = scroll.handle.as_ref();
+			if let Some(offset) = handle.and_then(ScrollHandle::take_request) {
+				scroll.offset = offset;
+				scroll_to(writer, id, offset);
+			}
+		}
+	}
+
+	fn scroll_handles(&self) -> impl Iterator<Item = (NodeId, &ScrollHandle)> {
+		let handle = |&id: &NodeId| {
+			let scroll = self.nodes.get(id).scroll.as_ref();
+			Some((id, scroll?.handle.as_ref()?))
+		};
+		self.nodes.scrolling.iter().filter_map(handle)
+	}
+
 	/// Writes the ops that build the tree on a host that has none of it. They are the ops a
 	/// first update to this tree would have written: the nodes are renumbered from 0 in that
 	/// order, so the new host's ids are as dense as a first host's.
@@ -187,8 +266,7 @@ impl Tree {
 		let Some(root) = self.root else {
 			return;
 		};
-		let numbered_before = mem::take(&mut self.nodes.slots);
-		self.nodes.free.clear();
+		let numbered_before = mem::take(&mut self.nodes).slots;
 		let mut renumber = Renumber {
 			numbered_before,
 			event_targets_before: mem::take(&mut self.event_targets),
@@ -336,25 +414,27 @@ impl Commit<'_> {
 	fn reconcile(
 		&mut self, existing: Option<NodeId>, element: NodeElement, inherited: Inherited<'_>,
 	) -> NodeId {
+		let kind = element.kind();
 		match element {
 			NodeElement::Div {
 				interactivity,
-				style,
 				children,
 			} => {
 				let Interactivity {
 					element_id,
+					base_style,
 					active_style,
 					listeners,
+					tracked_scroll_handle,
 				} = interactivity;
 				let mut inherited = inherited;
 				let mut refined_text_style;
-				if let Some(refinement) = &style.text {
+				if let Some(refinement) = &base_style.text {
 					refined_text_style = inherited.text_style.clone();
 					refined_text_style.refine(refinement);
 					inherited.text_style = &refined_text_style;
 				}
-				let style = Style::default().refined(*style);
+				let style = Style::default().refined(*base_style);
 				let pressed_style = active_style.map(|active| style.clone().refined(*active));
 				let pointer_events = listeners.pointer_events();
 				let props = self.default_props.with_container(
@@ -364,7 +444,10 @@ impl Commit<'_> {
 					pointer_events,
 				);
 				let clickable = props.clickable();
-				let id = self.node(existing, NodeKind::Container, element_id, props);
+				let id = self.node(existing, kind, element_id, props);
+				if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
+					scroll.track(tracked_scroll_handle);
+				}
 				if clickable || pointer_events != PointerEvents::None {
 					let target = EventTarget {
 						listeners,
@@ -379,7 +462,7 @@ impl Commit<'_> {
 			}
 			NodeElement::Text(text) => {
 				let props = self.default_props.with_text(text, inherited.text_style);
-				self.node(existing, NodeKind::Text, None, props)
+				self.node(existing, kind, None, props)
 			}
 		}
 	}
@@ -405,6 +488,7 @@ impl Commit<'_> {
 			props,
 			children: Vec::new(),
 			views: Vec::new(),
+			scroll: kind.scrolls().then(Scroll::default),
 		});
 		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;
@@ -531,14 +615,35 @@ impl Renumber<'_> {
 		if is_target {
 			event_target = Some(new_id);
 		}
+		if let Some(scroll) = &node.scroll
+			&& scroll.offset != Point::default()
+		{
+			scroll_to(self.writer, new_id, scroll.offset);
+		}
 		for child in &mut node.children {
 			*child = self.subtree(*child, event_target);
 		}
 		if !node.children.is_empty() {
 			self.writer.set_children(new_id, &node.children);
 		}
-		self.nodes.slots[slot_index(new_id)] = Some(node);
+		self.nodes.fill(new_id, node);
 		new_id
+	}
+}
+
+impl Scroll {
+	/// Makes `handle` the one that tracks the node. A handle that did not track it before
+	/// brings the node to its own offset.
+	fn track(&mut self, handle: Option<ScrollHandle>) {
+		if let Some(handle) = &handle
+			&& !self
+				.handle
+				.as_ref()
+				.is_some_and(|tracking| tracking.is(handle))
+		{
+			handle.track(self.offset);
+		}
+		self.handle = handle;
 	}
 }
 
@@ -582,14 +687,17 @@ impl Nodes {
 	}
 
 	fn insert(&mut self, node: Node) -> NodeId {
-		if let Some(id) = self.free.pop() {
-			self.slots[slot_index(id)] = Some(node);
-			id
-		} else {
-			let id = self.insert_slot();
-			self.slots[slot_index(id)] = Some(node);
-			id
+		let id = self.free.pop().unwrap_or_else(|| self.insert_slot());
+		self.fill(id, node);
+		id
+	}
+
+	/// Puts `node` in the empty slot `id`.
+	fn fill(&mut self, id: NodeId, node: Node) {
+		if node.scroll.is_some() {
+			self.scrolling.push(id);
 		}
+		self.slots[slot_index(id)] = Some(node);
 	}
 
 	/// Adds an empty slot at the end and returns its id.
@@ -613,10 +721,26 @@ impl Nodes {
 				.take()
 				.expect("a node is removed once, by the one parent that held it");
 			writer.delete(id);
+			if node.scroll.is_some() {
+				self.scrolling.retain(|&scrolling| scrolling != id);
+			}
 			removed.extend(node.children);
 		}
 		self.free.append(removed);
 	}
+}
+
+/// Writes the op that scrolls `node` to `offset`.
+fn scroll_to(writer: &mut BatchWriter, node: NodeId, offset: Point<Pixels>) {
+	let scrolled = flipped(offset);
+	writer.scroll_to(node, scrolled.x.into(), scrolled.y.into());
+}
+
+/// Translates between an offset as GPUI has it, which grows more negative as the content moves
+/// up and left, and how far the host has the node scrolled, which grows. Subtracting from zero
+/// keeps a zero positive.
+fn flipped(offset: Point<Pixels>) -> Point<Pixels> {
+	Point::default() - offset
 }
 
 fn slot_index(id: NodeId) -> usize {

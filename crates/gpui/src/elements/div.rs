@@ -1,12 +1,17 @@
-// `Interactivity`, `InteractiveElement`, `StatefulInteractiveElement` and `Stateful` are adapted from
-// gpui 0.2.2, `src/elements/div.rs`. The rest is written for this engine.
+// `Interactivity`, `InteractiveElement`, `StatefulInteractiveElement`, `Stateful` and `ScrollHandle`
+// are adapted from gpui 0.2.2, `src/elements/div.rs`. The rest is written for this engine.
+
+use std::cell::RefCell;
+use std::mem;
+use std::rc::Rc;
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
 use crate::{
 	AnyElement, App, ClickEvent, Element, ElementId, IntoElement, MouseButton, MouseDownEvent,
-	MouseMoveEvent, MouseUpEvent, ParentElement, StyleRefinement, Styled, Window,
+	MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point, StyleRefinement, Styled,
+	Window, point, px,
 };
 
 /// Construct a new [`Div`] element.
@@ -14,7 +19,6 @@ use crate::{
 pub fn div() -> Div {
 	Div {
 		interactivity: Interactivity::default(),
-		style: Box::default(),
 		children: Vec::new(),
 	}
 }
@@ -25,17 +29,19 @@ pub fn div() -> Div {
 #[derive(Debug)]
 pub struct Div {
 	interactivity: Interactivity,
-	style: Box<StyleRefinement>,
 	children: Vec<AnyElement>,
 }
 
-/// The interactivity state of an element: what identifies it between renders, its event
-/// listeners, and the style it has while it is pressed.
+/// The interactivity state of an element: what identifies it between renders, its style, the
+/// style it has while it is pressed, its event listeners, and the handle that tracks how far it
+/// is scrolled.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
+	pub(crate) base_style: Box<StyleRefinement>,
 	pub(crate) active_style: Option<Box<StyleRefinement>>,
 	pub(crate) listeners: Listeners,
+	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't
@@ -174,11 +180,53 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 			.push(ElementListener::new(listener));
 		self
 	}
+
+	/// Set the overflow x and y to scroll.
+	///
+	/// An element that scrolls both ways scrolls up and down only: see
+	/// [`overflow_y_scroll`](Self::overflow_y_scroll).
+	#[must_use]
+	fn overflow_scroll(mut self) -> Self {
+		self.interactivity().base_style.overflow.x = Some(Overflow::Scroll);
+		self.interactivity().base_style.overflow.y = Some(Overflow::Scroll);
+		self
+	}
+
+	/// Set the overflow x to scroll.
+	///
+	/// The element becomes an Android view that scrolls sideways. Its children do not make it
+	/// wider, and are scrolled by what they and its padding are wider than it.
+	#[must_use]
+	fn overflow_x_scroll(mut self) -> Self {
+		self.interactivity().base_style.overflow.x = Some(Overflow::Scroll);
+		self
+	}
+
+	/// Set the overflow y to scroll.
+	///
+	/// The element becomes an Android view that scrolls up and down. Its children do not make it
+	/// taller, and are scrolled by what they and its padding are taller than it. Android scrolls
+	/// it, flings it and shows it stretched at its ends without the app taking part. An element
+	/// that turns scrolling on or off gets a new view, and its children new views with it.
+	#[must_use]
+	fn overflow_y_scroll(mut self) -> Self {
+		self.interactivity().base_style.overflow.y = Some(Overflow::Scroll);
+		self
+	}
+
+	/// Track the scroll state of this element with the given handle.
+	///
+	/// The window is rendered again when the host scrolls an element that a handle tracks.
+	#[must_use]
+	fn track_scroll(mut self, scroll_handle: &ScrollHandle) -> Self {
+		self.interactivity().tracked_scroll_handle = Some(scroll_handle.clone());
+		self
+	}
 }
 
 impl Styled for Div {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.style
+		&mut self.interactivity.base_style
 	}
 }
 
@@ -200,7 +248,6 @@ impl Element for Div {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::Div {
 			interactivity: self.interactivity,
-			style: self.style,
 			children: self.children,
 		}))
 	}
@@ -258,5 +305,91 @@ impl<E: Element> IntoElement for Stateful<E> {
 
 	fn into_element(self) -> Self::Element {
 		self
+	}
+}
+
+#[derive(Debug, Default)]
+struct ScrollHandleState {
+	/// Where the element is scrolled to as far as the app knows: where the host last reported
+	/// it, or where the app has set it since.
+	offset: Point<Pixels>,
+	/// The offset the app asked for that the host has not been sent.
+	requested: Option<Point<Pixels>>,
+}
+
+/// A handle to the scrollable aspects of an element.
+/// Used for accessing scroll state, like the current scroll offset,
+/// and for mutating the scroll state, like scrolling to a specific offset.
+///
+/// Android scrolls the element's view, and the handle follows it. What the handle asks for
+/// reaches the view at the end of the turn, whether or not the window is rendered, or when the
+/// element is first shown.
+///
+/// A handle holds the offset of one element. An element that is given a handle another element
+/// had is scrolled to where that one was.
+#[derive(Clone, Debug, Default)]
+pub struct ScrollHandle(Rc<RefCell<ScrollHandleState>>);
+
+impl ScrollHandle {
+	/// Construct a new scroll handle.
+	#[must_use]
+	pub fn new() -> Self {
+		Self::default()
+	}
+
+	/// Get the current scroll offset.
+	///
+	/// This is the offset the host last reported, or the one given to
+	/// [`set_offset`](Self::set_offset) since, which the host may not reach: it stops at the ends
+	/// of what the element scrolls, and then reports where it stopped.
+	#[must_use]
+	pub fn offset(&self) -> Point<Pixels> {
+		self.0.borrow().offset
+	}
+
+	/// Scrolls to the bottom.
+	///
+	/// [`offset`](Self::offset) changes when the host reports that it has.
+	pub fn scroll_to_bottom(&self) {
+		let mut state = self.0.borrow_mut();
+		state.requested = Some(point(state.offset.x, px(f32::NEG_INFINITY)));
+	}
+
+	/// Set the offset explicitly. The offset is the distance from the top left of the
+	/// parent container to the top left of the first child.
+	/// As you scroll further down the offset becomes more negative.
+	pub fn set_offset(&self, position: Point<Pixels>) {
+		let mut state = self.0.borrow_mut();
+		state.offset = position;
+		state.requested = Some(position);
+	}
+
+	/// Whether the two handles are of the same element.
+	pub(crate) fn is(&self, other: &Self) -> bool {
+		Rc::ptr_eq(&self.0, &other.0)
+	}
+
+	/// Asks for the handle's offset if a view that is scrolled to `shown` is not there, which is
+	/// how a view that the handle starts to track is brought to where the handle is.
+	pub(crate) fn track(&self, shown: Point<Pixels>) {
+		let ScrollHandleState { offset, requested } = &mut *self.0.borrow_mut();
+		if *offset != shown {
+			requested.get_or_insert(*offset);
+		}
+	}
+
+	pub(crate) fn has_request(&self) -> bool {
+		self.0.borrow().requested.is_some()
+	}
+
+	/// Takes the offset the app asked for, to send it to the host.
+	pub(crate) fn take_request(&self) -> Option<Point<Pixels>> {
+		self.0.borrow_mut().requested.take()
+	}
+
+	/// Records where the host says the element is scrolled to, and returns whether that is
+	/// another offset than the handle had.
+	pub(crate) fn observe(&self, offset: Point<Pixels>) -> bool {
+		mem::replace(&mut self.0.borrow_mut().offset, offset) != offset
 	}
 }

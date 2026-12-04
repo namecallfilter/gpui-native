@@ -44,9 +44,17 @@ internal object Bridge {
 	external fun nativePointer(seq: Int, node: Int, phase: Int, x: Float, y: Float)
 
 	/**
+	 * Tells the app that the view of [node], which scrolls, has its children [x] dp left and [y] dp up
+	 * of where they start.
+	 */
+	@JvmStatic
+	external fun nativeScroll(node: Int, x: Float, y: Float)
+
+	/**
 	 * Lays the nodes out in [width] by [height] pixels, either of which is NaN for an unbounded axis.
 	 * Each node's x, y, width and height are written to [frames] at four times the node's id. Text is
-	 * measured with [GpuiView.measureText].
+	 * measured with [GpuiView.measureText], and each node that scrolls is given the size of what it
+	 * shows with [GpuiView.scrollContent].
 	 */
 	@JvmStatic
 	external fun nativeLayout(width: Float, height: Float, host: GpuiView, frames: FloatArray)

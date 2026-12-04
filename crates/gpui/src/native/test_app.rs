@@ -140,6 +140,25 @@ impl TestApp {
 		});
 	}
 
+	/// Reports the view of `node`, which scrolls, scrolled until its children are `x` dp left and
+	/// `y` dp up of where they start.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn scroll(&mut self, node: NodeId, x: f32, y: f32) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a scroll is of a view of the host that is attached");
+		self.send(HostEvent::Scroll {
+			attachment: attached.id,
+			node,
+			x,
+			y,
+		});
+	}
+
 	/// Stops the host reporting batches applied. From here on the test reports them itself, with
 	/// [`send`](Self::send).
 	pub fn hold_acknowledgements(&mut self) {
@@ -232,7 +251,7 @@ impl TestApp {
 					attached.applied = reported.unwrap_or(attached.applied);
 				}
 			}
-			HostEvent::Click { .. } | HostEvent::Pointer { .. } => {}
+			HostEvent::Click { .. } | HostEvent::Pointer { .. } | HostEvent::Scroll { .. } => {}
 		}
 		self.engine.handle(event);
 	}
