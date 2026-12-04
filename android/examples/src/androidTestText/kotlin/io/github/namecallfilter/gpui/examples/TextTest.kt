@@ -217,21 +217,28 @@ class TextTest {
 					Ink(views[HIGH_WHEN_RESTYLED]).aboveAndBelow(),
 					centered.sides(),
 					centered.ruled(),
+					Ink(views[MARKED_WHEN_RESTYLED]).pixel(0, 0),
 				)
 			}
 			for (width in restyled.boldWhenRestyled) assertEquals(restyled.bold, width)
 			assertInTheMiddle(restyled.aboveAndBelow.first, restyled.aboveAndBelow.second)
 			assertCentered(restyled.sides)
 			assertTrue("the text that is centered is underlined too", restyled.ruled.isNotEmpty())
+			assertYellow(restyled.background)
 
 			tap(restyle)
 
 			texts(scenario, { views(it)[HIGH_WHEN_RESTYLED].let { text -> text.height == lineHeight(text, 16f, 1.618034f) } }) { true }
-			val (regular, asTheyWere) = onActivity(scenario) { activity ->
+			val (regular, asTheyWere, background) = onActivity(scenario) { activity ->
 				val views = views(activity)
-				views[REGULAR].width to listOf(BOLD_WHEN_RESTYLED, BOLD_RUN_WHEN_RESTYLED).map { views[it].width }
+				Triple(
+					views[REGULAR].width,
+					listOf(BOLD_WHEN_RESTYLED, BOLD_RUN_WHEN_RESTYLED).map { views[it].width },
+					Ink(views[MARKED_WHEN_RESTYLED]).pixel(0, 0),
+				)
 			}
 			for (width in asTheyWere) assertEquals(regular, width)
+			assertEquals("the text that was marked has no background", 0, background)
 		}
 	}
 
@@ -241,6 +248,7 @@ class TextTest {
 		val aboveAndBelow: Pair<Int, Int>,
 		val sides: Pair<Int, Int>,
 		val ruled: List<Int>,
+		val background: Int,
 	)
 
 	private fun assertCentered(sides: Pair<Int, Int>) {
@@ -357,7 +365,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 32
+		const val TEXTS = 33
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -391,6 +399,7 @@ class TextTest {
 		const val NOT_UNDERLINED_RUN = 29
 		const val BOLD_WITH_OTHER_WORDS_WHEN_RESTYLED = 30
 		const val BOLD_RUN_WHEN_RESTYLED = 31
+		const val MARKED_WHEN_RESTYLED = 32
 
 		/** More pixels than a letter leaves between its ink and the edge of the space it takes. */
 		const val SIDE_BEARING = 8

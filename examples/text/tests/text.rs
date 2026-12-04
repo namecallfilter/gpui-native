@@ -34,7 +34,7 @@ fn each_text_is_sent_the_style_it_is_given() {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 32, "the screen has thirty-two texts");
+	assert_eq!(texts.len(), 33, "the screen has thirty-three texts");
 	assert_eq!(texts[1], []);
 	assert_eq!(texts[2], [Prop::FontWeight(700.)]);
 	assert_eq!(texts[3], [Prop::FontItalic(true)]);
@@ -66,7 +66,7 @@ fn each_text_is_sent_the_style_it_is_given() {
 		font_family: Some("monospace"),
 		..TextRun::new(start, end)
 	};
-	let expected: [&[TextRun<'_>]; 12] = [
+	let expected: [&[TextRun<'_>]; 13] = [
 		&[bold(0, 22)],
 		&[monospace(0, 4)],
 		&[monospace(0, 8)],
@@ -96,6 +96,7 @@ fn each_text_is_sent_the_style_it_is_given() {
 			..TextRun::new(0, 14)
 		}],
 		&[bold(0, 22)],
+		&[],
 		&[],
 	];
 	for (text, expected) in texts[20..].iter().zip(expected) {
@@ -130,6 +131,7 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(64), props: [Set(TextRuns([TextRun { start: 0, end: 22, text_color: \
 		 None, text_background: None, font_weight: Some(700.0), font_italic: None, font_family: \
 		 None, underline: None, strikethrough: None }]))] }",
+		"SetProps { node: NodeId(66), props: [Set(TextBackground(Rgba(0xffff00ff)))] }",
 	]);
 	assert_eq!(restyle(), [
 		"SetProps { node: NodeId(36), props: [Reset(FontWeight)] }",
@@ -137,5 +139,6 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(40), props: [Reset(TextAlign), Reset(Underline)] }",
 		"SetProps { node: NodeId(62), props: [Set(Text(\"SPHINX OF BLACK QUARTZ\"))] }",
 		"SetProps { node: NodeId(64), props: [Reset(TextRuns)] }",
+		"SetProps { node: NodeId(66), props: [Reset(TextBackground)] }",
 	]);
 }

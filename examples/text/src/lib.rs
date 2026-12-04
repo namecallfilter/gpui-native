@@ -150,8 +150,9 @@ impl Text {
 		]
 	}
 
-	/// A bold text that the button gives other words, and a text that it makes bold.
-	fn restyled_runs(&self) -> [Div; 2] {
+	/// A bold text that the button gives other words, a text that it makes bold, and a text that
+	/// it gives a background.
+	fn restyled_runs(&self) -> [Div; 3] {
 		let words = if self.restyled {
 			PANGRAM
 		} else {
@@ -161,6 +162,9 @@ impl Text {
 		[
 			as_wide_as_it_is().child(highlighted(words, 0..words.len(), FontWeight::BOLD)),
 			as_wide_as_it_is().child(highlighted(PANGRAM, 0..bold, FontWeight::BOLD)),
+			div()
+				.when(self.restyled, |text| text.text_bg(yellow()))
+				.child("Marked"),
 		]
 	}
 }
