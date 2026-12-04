@@ -26,14 +26,15 @@ class ScrollTest {
 	fun aDragScrollsTheRowsAndTheAppSaysHowFar() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val start = started(scenario)
-			val from = start.named("Row 6")
-			val to = start.named("Row 2")
+			val inSight = start.filter { it.text.startsWith("Row ") }
+			val from = inSight.last()
+			val to = inSight.first()
 
 			val down = drag(from, to)
 			val scrolled = rows(scenario).scrolled
 			assertTrue("the rows moved with the finger", scrolled > 0)
 			val shown = saying(scenario, scrolled)
-			assertEquals(from.bounds.top - scrolled, shown.named("Row 6").bounds.top)
+			assertEquals(from.bounds.top - scrolled, shown.named(from.text).bounds.top)
 			touch(to, MotionEvent.ACTION_UP, down)
 		}
 	}
