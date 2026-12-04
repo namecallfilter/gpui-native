@@ -1,7 +1,7 @@
 use std::mem;
 
 use gpui_native_wire::{Batch, Children, NodeId, NodeKind, Op, PropChange, PropId, Props};
-use taffy::{AvailableSpace, Style, TaffyTree};
+use taffy::{AvailableSpace, Overflow, Style, TaffyTree};
 
 use crate::apply_error::ApplyError;
 use crate::geometry::{Constraint, Frame, Size};
@@ -64,11 +64,13 @@ impl LayoutTree {
 	///
 	/// - An op names a node that exists, and `Create` one that does not. A new id is a freed one
 	///   or the next unused one, so ids stay dense.
-	/// - `SetChildren` is given to a container. Each child has no parent at that moment (the
-	///   node's old children are let go first), is not the root, and is not above the node.
+	/// - `SetChildren` is given to a node that is not a text. Each child has no parent at that
+	///   moment (the node's old children are let go first), is not the root, and is not above the
+	///   node.
 	/// - `SetRoot` names a node with no parent.
 	/// - `Delete` names a node that has no parent and is not the root. Its children are let go,
 	///   so a host detaches them from the view it drops.
+	/// - `ScrollTo` names a node that scrolls.
 	///
 	/// And at the end of the batch every node is the root or has a parent.
 	///
@@ -90,6 +92,12 @@ impl LayoutTree {
 				Op::SetRoot { node } => self.set_root(node)?,
 				Op::Focus { node } => {
 					self.nodes.get(node)?;
+				}
+				Op::ScrollTo { node, .. } => {
+					let kind = self.nodes.get(node)?.kind;
+					if !kind.scrolls() {
+						return Err(ApplyError::NotAScroll { node, kind });
+					}
 				}
 			}
 		}
@@ -158,21 +166,48 @@ impl LayoutTree {
 	///
 	/// May panic if an earlier [`apply`](Self::apply) failed.
 	pub fn frames(&self) -> impl Iterator<Item = (NodeId, Frame)> {
-		let frame = |(index, node): (usize, &Option<Node>)| {
-			let layout = self
-				.taffy
-				.layout(node.as_ref()?.taffy)
-				.expect("a live node has a taffy node");
-			let id = u32::try_from(index).expect("slots are indexed by `NodeId`, a `u32`");
+		self.nodes.iter().map(|(id, node)| {
+			let layout = self.layout(node);
 			let frame = Frame {
 				x: layout.location.x,
 				y: layout.location.y,
 				width: layout.size.width,
 				height: layout.size.height,
 			};
-			Some((NodeId(id), frame))
-		};
-		self.nodes.0.iter().enumerate().filter_map(frame)
+			(id, frame)
+		})
+	}
+
+	/// The size of what each node that scrolls has to show, as of the last
+	/// [`compute`](Self::compute), in id order: from the node's top left corner to the far edges
+	/// of its children, and its padding past them. The node scrolls by what that is larger than
+	/// its frame.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn content_sizes(&self) -> impl Iterator<Item = (NodeId, Size<f32>)> {
+		let scrolling = self.nodes.iter().filter(|(_, node)| node.kind.scrolls());
+		scrolling.map(|(id, node)| {
+			let (mut right, mut bottom) = (0_f32, 0_f32);
+			for &child in &node.children {
+				let child = self.layout(self.nodes.live(child));
+				right = right.max(child.location.x + child.size.width);
+				bottom = bottom.max(child.location.y + child.size.height);
+			}
+			let padding = self.layout(node).padding;
+			let size = Size {
+				width: right + padding.right,
+				height: bottom + padding.bottom,
+			};
+			(id, size)
+		})
+	}
+
+	fn layout(&self, node: &Node) -> &taffy::Layout {
+		self.taffy
+			.layout(node.taffy)
+			.expect("a live node has a taffy node")
 	}
 
 	fn create(&mut self, id: NodeId, kind: NodeKind) -> Result<(), ApplyError> {
@@ -187,11 +222,20 @@ impl LayoutTree {
 		if slots[index].is_some() {
 			return Err(ApplyError::Exists { node: id });
 		}
-		let style = self.default_style.clone();
+		let mut style = self.default_style.clone();
 		let taffy = match kind {
 			NodeKind::Container => self.taffy.new_leaf(style),
 			// The context marks the node as one the host measures.
 			NodeKind::Text => self.taffy.new_leaf_with_context(style, id),
+			// A node is no smaller than its children along an axis unless it scrolls them there.
+			NodeKind::ScrollX => {
+				style.overflow.x = Overflow::Scroll;
+				self.taffy.new_leaf(style)
+			}
+			NodeKind::ScrollY => {
+				style.overflow.y = Overflow::Scroll;
+				self.taffy.new_leaf(style)
+			}
 		};
 		slots[index] = Some(Node {
 			kind,
@@ -261,7 +305,7 @@ impl LayoutTree {
 			..
 		} = self;
 		let parent = nodes.get_mut(id)?;
-		if parent.kind != NodeKind::Container {
+		if parent.kind == NodeKind::Text {
 			return Err(ApplyError::NotAContainer {
 				node: id,
 				kind: parent.kind,
@@ -315,6 +359,15 @@ impl LayoutTree {
 }
 
 impl Nodes {
+	/// Every node, in id order.
+	fn iter(&self) -> impl Iterator<Item = (NodeId, &Node)> {
+		let slots = self.0.iter().enumerate();
+		slots.filter_map(|(index, node)| {
+			let id = u32::try_from(index).expect("slots are indexed by `NodeId`, a `u32`");
+			Some((NodeId(id), node.as_ref()?))
+		})
+	}
+
 	fn slot(&self, id: NodeId) -> Option<&Node> {
 		self.0.get(slot_index(id))?.as_ref()
 	}

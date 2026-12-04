@@ -10,7 +10,7 @@ use std::iter;
 use gpui_native_wire::NodeKind;
 
 use crate::util::FluentBuilder;
-use crate::{App, Context, ElementId, Interactivity, SharedString, StyleRefinement, Window};
+use crate::{App, Context, ElementId, Interactivity, Overflow, SharedString, Window};
 
 pub(crate) mod seal {
 	/// Restricts implementations of [`Element`](super::Element) to this crate.
@@ -106,16 +106,26 @@ pub(crate) enum ElementKind {
 pub(crate) enum NodeElement {
 	Div {
 		interactivity: Interactivity,
-		style: Box<StyleRefinement>,
 		children: Vec<AnyElement>,
 	},
 	Text(SharedString),
 }
 
 impl NodeElement {
+	/// A div that scrolls both ways is shown by a node that scrolls up and down, because no
+	/// Android view scrolls both ways.
 	pub(crate) fn kind(&self) -> NodeKind {
 		match self {
-			Self::Div { .. } => NodeKind::Container,
+			Self::Div { interactivity, .. } => {
+				let overflow = &interactivity.base_style.overflow;
+				if overflow.y == Some(Overflow::Scroll) {
+					NodeKind::ScrollY
+				} else if overflow.x == Some(Overflow::Scroll) {
+					NodeKind::ScrollX
+				} else {
+					NodeKind::Container
+				}
+			}
 			Self::Text(_) => NodeKind::Text,
 		}
 	}
@@ -210,7 +220,6 @@ impl Element for Empty {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::Div {
 			interactivity: Interactivity::default(),
-			style: Box::default(),
 			children: Vec::new(),
 		}))
 	}

@@ -196,6 +196,20 @@ fn a_new_node_sends_only_props_that_differ_from_the_default_style() {
 }
 
 #[test]
+fn an_element_that_does_not_shrink_is_a_node_that_does_not() {
+	let mut app = TestApp::new();
+	open(&mut app, Screen {
+		build: || div().flex_shrink_0().into_any_element(),
+	});
+
+	assert_eq!(ops(&mut app), [
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(FlexShrink(0.0))] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
 fn a_style_change_sends_the_changed_props_and_resets_the_ones_back_at_default() {
 	let mut app = TestApp::new();
 	let screen = open_screen(&mut app, || {

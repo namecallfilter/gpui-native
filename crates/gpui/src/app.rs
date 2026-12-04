@@ -711,6 +711,18 @@ impl App {
 		.expect("a host has views to touch only once the app has opened its window");
 	}
 
+	/// Records that the host has `node` scrolled by `scrolled`: its children are that far left
+	/// and up of where they start. The window is rendered again if that moves a handle, because
+	/// what it shows can depend on the handle's offset.
+	pub(crate) fn scrolled(&mut self, node: NodeId, scrolled: Point<Pixels>) {
+		let moved_a_handle = self
+			.with_presentation(|presentation, _| presentation.scrolled(node, scrolled))
+			.expect("a host has views to scroll only once the app has opened its window");
+		if moved_a_handle {
+			self.render_state = RenderState::Invalidated;
+		}
+	}
+
 	/// Renders the window if anything invalidated it, and returns the batch that takes a host
 	/// from `base` to what was rendered. Returns `None` if the host already shows it, or the app
 	/// has not opened its window.

@@ -20,7 +20,7 @@ internal data class Text(val text: String, val bounds: Rect)
 /**
  * The texts on screen, top to bottom, once [ready] accepts them, each has been laid out and the
  * window has focus. A window is laid out before it is shown, and until it is shown a touch at one
- * of its texts goes to the window behind it.
+ * of its texts goes to the window behind it. A text that is scrolled out of sight is not on screen.
  */
 internal fun texts(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> {
 	val deadline = SystemClock.uptimeMillis() + 10_000
@@ -51,8 +51,8 @@ private fun collect(view: View, texts: MutableList<Text>) {
 	}
 	val text = view.createAccessibilityNodeInfo().text ?: return
 	val bounds = Rect()
-	view.getGlobalVisibleRect(bounds)
-	texts.add(Text(text.toString(), bounds))
+	val inSight = view.getGlobalVisibleRect(bounds)
+	if (inSight || !view.isLaidOut) texts.add(Text(text.toString(), bounds))
 }
 
 internal fun <T> onActivity(scenario: ActivityScenario<GpuiActivity>, read: (GpuiActivity) -> T): T {

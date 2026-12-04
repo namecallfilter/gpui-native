@@ -17,6 +17,8 @@ pub enum ApplyError {
 	Missing { node: NodeId },
 	#[error("{node:?} is given children, but it is a {kind:?}")]
 	NotAContainer { node: NodeId, kind: NodeKind },
+	#[error("{node:?} is scrolled, but it is a {kind:?}")]
+	NotAScroll { node: NodeId, kind: NodeKind },
 	/// The child is still in another child list, or is named twice in this one.
 	#[error("{child:?} is made a child of {parent:?}, but it already has a parent")]
 	ChildHasParent { parent: NodeId, child: NodeId },

@@ -100,6 +100,7 @@ props! {
 	PressedBackground = 15 => Option<Rgba> = None,
 	/// Which events of a pointer over the node's view the host reports as on the node.
 	PointerEvents = 16 => PointerEvents = PointerEvents::None,
+	FlexShrink = 17 => f32 = 1.,
 }
 
 pub(crate) const END: u16 = 0;

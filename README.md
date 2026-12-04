@@ -10,8 +10,8 @@ from it today.
 ## Running the examples
 
 `examples/hello` is one screen of text, `examples/counter` is a count with the buttons that change it,
-`examples/queue` is a list with the buttons that add to it and take from it, and `examples/touch` is a pad
-that says what the finger on it does.
+`examples/queue` is a list with the buttons that add to it and take from it, `examples/touch` is a pad
+that says what the finger on it does, and `examples/scroll` is rows that scroll and say how far.
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
 which is the first to link libraries for devices with 16 KB pages.

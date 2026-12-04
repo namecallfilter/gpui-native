@@ -74,6 +74,12 @@ fn frames(tree: &LayoutTree) -> Vec<[f32; 4]> {
 		.collect()
 }
 
+fn content_sizes(tree: &LayoutTree) -> Vec<(NodeId, [f32; 2])> {
+	tree.content_sizes()
+		.map(|(node, size)| (node, [size.width, size.height]))
+		.collect()
+}
+
 /// A container with the two containers 1 and 2 as its children.
 fn two_children() -> LayoutTree {
 	let mut tree = LayoutTree::new(1.);
@@ -186,6 +192,163 @@ fn a_flex_row_shares_what_its_padding_leaves_in_pixels_of_the_density() {
 		]],
 		"a dp is two pixels, and the child that grows takes the rest of the row"
 	);
+}
+
+#[test]
+fn a_node_that_scrolls_fits_its_parent_and_its_children_keep_their_size() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		set(writer, 0, [
+			Prop::Display(Display::Flex),
+			Prop::FlexDirection(FlexDirection::Column),
+			Prop::Width(Length::Fraction(1.)),
+			Prop::Height(Length::Fraction(1.)),
+		]);
+		writer.create(NodeId(1), NodeKind::Container);
+		set(writer, 1, [
+			Prop::Height(Length::Dp(100.)),
+			Prop::FlexShrink(0.),
+		]);
+		writer.create(NodeId(2), NodeKind::ScrollY);
+		set(writer, 2, [Prop::FlexGrow(1.)]);
+		for row in 3..6 {
+			writer.create(NodeId(row), NodeKind::Container);
+			set(writer, row, [Prop::Height(Length::Dp(400.))]);
+		}
+		children(writer, 2, [3, 4, 5]);
+		children(writer, 0, [1, 2]);
+		writer.set_root(NodeId(0));
+	});
+
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		frames(&tree)[2..],
+		[
+			[0., 100., 400., 700.],
+			[0., 0., 400., 400.],
+			[0., 400., 400., 400.],
+			[0., 800., 400., 400.]
+		],
+		"the node takes what the header leaves of the screen, and its rows run past its end"
+	);
+	assert_eq!(content_sizes(&tree), [(NodeId(2), [400., 1200.])]);
+}
+
+#[test]
+fn a_node_that_scrolls_sideways_fits_its_parent_and_what_it_scrolls_is_as_tall_as_its_tallest_child()
+ {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		set(writer, 0, [
+			Prop::Display(Display::Flex),
+			Prop::FlexDirection(FlexDirection::Row),
+			Prop::Width(Length::Fraction(1.)),
+			Prop::Height(Length::Fraction(1.)),
+		]);
+		writer.create(NodeId(1), NodeKind::Container);
+		set(writer, 1, [
+			Prop::Width(Length::Dp(100.)),
+			Prop::FlexShrink(0.),
+		]);
+		writer.create(NodeId(2), NodeKind::ScrollX);
+		set(writer, 2, [
+			Prop::Display(Display::Flex),
+			Prop::FlexDirection(FlexDirection::Row),
+			Prop::FlexGrow(1.),
+		]);
+		for (chip, height) in [(3, 50.), (4, 20.), (5, 20.)] {
+			writer.create(NodeId(chip), NodeKind::Container);
+			set(writer, chip, [
+				Prop::Width(Length::Dp(400.)),
+				Prop::Height(Length::Dp(height)),
+				Prop::FlexShrink(0.),
+			]);
+		}
+		children(writer, 2, [3, 4, 5]);
+		children(writer, 0, [1, 2]);
+		writer.set_root(NodeId(0));
+	});
+
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		frames(&tree)[2..],
+		[
+			[100., 0., 300., 800.],
+			[0., 0., 400., 50.],
+			[400., 0., 400., 20.],
+			[800., 0., 400., 20.]
+		],
+		"the node takes what the header leaves of the screen, and its chips run past its end"
+	);
+	assert_eq!(content_sizes(&tree), [(NodeId(2), [1200., 50.])]);
+}
+
+#[test]
+fn what_a_node_scrolls_ends_with_its_padding() {
+	let mut tree = LayoutTree::new(2.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::ScrollY);
+		set(writer, 0, [
+			Prop::Height(Length::Dp(100.)),
+			Prop::PaddingTop(DefiniteLength::Dp(10.)),
+			Prop::PaddingRight(DefiniteLength::Dp(20.)),
+			Prop::PaddingBottom(DefiniteLength::Dp(30.)),
+			Prop::PaddingLeft(DefiniteLength::Dp(40.)),
+		]);
+		writer.create(NodeId(1), NodeKind::Container);
+		set(writer, 1, [Prop::Height(Length::Dp(500.))]);
+		children(writer, 0, [1]);
+		writer.set_root(NodeId(0));
+	});
+
+	tree.compute(SCREEN, no_text);
+	assert_eq!(frame(&tree, 1), Frame {
+		x: 80.,
+		y: 20.,
+		width: 280.,
+		height: 1000.
+	});
+	assert_eq!(
+		content_sizes(&tree),
+		[(NodeId(0), [400., 1080.])],
+		"the padding after the child is scrolled into view as the child is"
+	);
+}
+
+#[test]
+fn only_a_child_that_does_not_shrink_runs_past_the_end_of_a_flex_node_that_scrolls() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::ScrollX);
+		set(writer, 0, [
+			Prop::Display(Display::Flex),
+			Prop::Width(Length::Fraction(1.)),
+		]);
+		for child in 1..4 {
+			writer.create(NodeId(child), NodeKind::Container);
+			set(writer, child, [Prop::Width(Length::Dp(300.))]);
+		}
+		children(writer, 0, [1, 2, 3]);
+		writer.set_root(NodeId(0));
+	});
+
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		content_sizes(&tree),
+		[(NodeId(0), [400., 0.])],
+		"children that can shrink share the row, as they do in CSS"
+	);
+
+	apply(&mut tree, |writer| {
+		for child in 1..4 {
+			set(writer, child, [Prop::FlexShrink(0.)]);
+		}
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(content_sizes(&tree), [(NodeId(0), [900., 0.])]);
+	assert_eq!(frame(&tree, 0).width, 400.);
 }
 
 #[test]
@@ -426,7 +589,7 @@ fn an_empty_tree_has_no_frames() {
 #[test]
 fn a_batch_that_would_break_the_tree_is_refused() {
 	let node = NodeId;
-	let cases: [(Write, ApplyError); 13] = [
+	let cases: [(Write, ApplyError); 14] = [
 		(
 			|writer| writer.create(NodeId(1), NodeKind::Text),
 			ApplyError::Exists { node: node(1) },
@@ -452,6 +615,13 @@ fn a_batch_that_would_break_the_tree_is_refused() {
 			ApplyError::NotAContainer {
 				node: node(3),
 				kind: NodeKind::Text,
+			},
+		),
+		(
+			|writer| writer.scroll_to(NodeId(1), 0., 10.),
+			ApplyError::NotAScroll {
+				node: node(1),
+				kind: NodeKind::Container,
 			},
 		),
 		(
