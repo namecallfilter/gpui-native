@@ -1,12 +1,16 @@
 use std::cell::RefCell;
 use std::fmt::{self, Debug, Formatter};
 use std::rc::{Rc, Weak};
+use std::time::{Duration, Instant};
 
 use async_task::Runnable;
 
 use crate::native::attachment::Attachment;
 use crate::native::{Host, HostEvent};
 use crate::{App, ForegroundExecutor, point, px};
+
+/// How long a host that draws 60 frames a second waits for its next frame.
+const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
 
 /// An [`App`] and its [`Host`], driven one turn at a time.
 ///
@@ -36,6 +40,7 @@ impl Engine {
 	/// rendered if anything invalidated it, and the host is sent one batch if that render changed
 	/// the tree and the host is ready for it.
 	pub(crate) fn turn<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
+		let _timer = TurnTimer::start();
 		let result = f(&mut self.app.borrow_mut());
 		self.finish_turn();
 		result
@@ -46,6 +51,7 @@ impl Engine {
 	/// The app is not borrowed while the task runs, which is what lets the task's future borrow
 	/// it through an [`AsyncApp`](crate::AsyncApp).
 	pub(crate) fn run_task(&mut self, task: Runnable) {
+		let _timer = TurnTimer::start();
 		task.run();
 		self.finish_turn();
 	}
@@ -58,6 +64,7 @@ impl Engine {
 	/// Runs the turn that `event` starts. An event from a host that is no longer the one attached
 	/// is dropped.
 	pub(crate) fn handle(&mut self, event: HostEvent) {
+		let _timer = TurnTimer::start();
 		match event {
 			HostEvent::Attached { attachment } => {
 				self.attachment = Some(Attachment::new(attachment));
@@ -134,5 +141,28 @@ impl Debug for Engine {
 			.field("app", &self.app)
 			.field("attachment", &self.attachment)
 			.finish_non_exhaustive()
+	}
+}
+
+/// Times a turn, from when it is started to when it is dropped. A debug build warns of one that
+/// took longer than a frame: the host's events wait that long for the app.
+struct TurnTimer {
+	started: Instant,
+}
+
+impl TurnTimer {
+	fn start() -> Self {
+		Self {
+			started: Instant::now(),
+		}
+	}
+}
+
+impl Drop for TurnTimer {
+	fn drop(&mut self) {
+		let elapsed = self.started.elapsed();
+		if cfg!(debug_assertions) && elapsed > FRAME {
+			log::warn!("a turn took {elapsed:?}, which is longer than a frame");
+		}
 	}
 }
