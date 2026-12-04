@@ -50,4 +50,11 @@ jobs:
           api-level: 35
           arch: x86_64
           working-directory: android
-          script: ./gradlew :examples:connectedAndroidTest
+          # The emulator can be slow enough that System UI or the launcher stops responding, and the
+          # dialog that says so takes the window focus that the tests wait for. With error dialogs
+          # hidden, Android kills such an app instead of asking, and the broadcast does the same to
+          # one whose dialog is already up.
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+            ./gradlew :examples:connectedAndroidTest
