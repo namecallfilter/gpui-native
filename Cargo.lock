@@ -966,6 +966,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "visibility"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-layout",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "walkdir"
 version = "2.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

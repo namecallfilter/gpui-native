@@ -97,6 +97,7 @@ internal object Wire {
 		const val BORDER_COLOR = 66
 		const val OPACITY = 67
 		const val BOX_SHADOWS = 68
+		const val HIDDEN = 69
 		const val FOCUSABLE = 70
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
@@ -392,6 +393,7 @@ internal object Wire {
 		abstract fun borderColor(rgba: Int)
 		abstract fun opacity(value: Float)
 		abstract fun boxShadows(value: List<BoxShadow>)
+		abstract fun hidden(value: Boolean)
 		abstract fun focusable(value: Boolean)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
@@ -475,6 +477,7 @@ internal object Wire {
 				PropId.BORDER_COLOR -> borderColor(buffer.getInt())
 				PropId.OPACITY -> opacity(buffer.getFloat())
 				PropId.BOX_SHADOWS -> boxShadows(readBoxShadows(buffer))
+				PropId.HIDDEN -> hidden(buffer.get().toInt() != 0)
 				PropId.FOCUSABLE -> focusable(buffer.get().toInt() != 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
@@ -561,6 +564,7 @@ internal object Wire {
 				PropId.BORDER_COLOR -> borderColor(0)
 				PropId.OPACITY -> opacity(1.0f)
 				PropId.BOX_SHADOWS -> boxShadows(emptyList())
+				PropId.HIDDEN -> hidden(false)
 				PropId.FOCUSABLE -> focusable(false)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
@@ -646,6 +650,7 @@ internal object Wire {
 			borderColor(0)
 			opacity(1.0f)
 			boxShadows(emptyList())
+			hidden(false)
 			focusable(false)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)

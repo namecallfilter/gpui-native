@@ -8,8 +8,8 @@ use crate::native::{Accessibility, InlineImage};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, BoxShadow, DefiniteLength, Display, Fill,
 	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
-	Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, WhiteSpace, px,
-	transparent_black,
+	Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, Visibility,
+	WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -89,6 +89,7 @@ struct StyleProps {
 	border_color: wire::Rgba,
 	opacity: f32,
 	box_shadows: wire::BoxShadowsBuf,
+	hidden: bool,
 	top_left_radius: f32,
 	top_right_radius: f32,
 	bottom_right_radius: f32,
@@ -251,7 +252,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 79] {
+	fn props(&self) -> [Prop<'_>; 80] {
 		let Self {
 			style,
 			text,
@@ -330,6 +331,7 @@ impl NodeProps {
 			Prop::BorderColor(style.border_color),
 			Prop::Opacity(style.opacity),
 			Prop::BoxShadows(style.box_shadows.as_shadows()),
+			Prop::Hidden(style.hidden),
 			Prop::Focusable(*focusable),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
@@ -438,6 +440,7 @@ impl StyleProps {
 			border_color: rgba(style.border_color.unwrap_or_else(transparent_black)),
 			opacity: style.opacity.map_or(1., |opacity| opacity.clamp(0., 1.)),
 			box_shadows: box_shadows(&style.box_shadow),
+			hidden: style.visibility == Visibility::Hidden,
 			top_left_radius: dp(style.corner_radii.top_left),
 			top_right_radius: dp(style.corner_radii.top_right),
 			bottom_right_radius: dp(style.corner_radii.bottom_right),

@@ -96,6 +96,7 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `corner_radii` | A radius larger than half the shorter side of the element is drawn as that half, as in GPUI. The corners cut what is in the element, which GPUI paints past them, and an image or an SVG is cut to the corners of its element, where GPUI rounds the corners of the image as it is fitted. |
 | `box_shadow` | Drawn by the host under the element, in their order, each the element's box with its corners moved by its offset and grown by its spread, and blurred with a standard deviation of its blur radius, as in GPUI. A shadow is cut where the element's parent ends and by the parent's corners, as anything in the parent is, and an item's shadow in a list where the room that the item takes ends. |
 | `opacity` | The element and what is in it are faded as one picture, where GPUI fades each thing it paints, so where they overlap, what is under shows through each. Its shadows are faded on their own, and show through it, as in GPUI. An opacity past 0 or 1 is that end. |
+| `visibility` | An invisible element keeps its place in the layout, and it and what is in it are not drawn, take no touch and are not seen by accessibility services, as with Android's `View.INVISIBLE`. They take no focus either: making the element invisible takes focus from what in it has it, and focusing a handle that something in it tracks takes focus from every view, as `blur` does, where GPUI focuses the handle. |
 | `text.color`, `text.font_size` | |
 | `text.font_weight` | The nearest weight that Android has for the family. Before Android 9 that is normal or bold. |
 | `text.font_style` | `Oblique` is drawn as `Italic`. |
@@ -110,8 +111,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 
 Of the style given to `active`, only `background` is shown.
 
-Everything else in `Style` and `TextStyle` is ignored for now, including visibility, the width of a
-scrollbar, font features and font fallbacks.
+Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
+features and font fallbacks.
 
 ## Different
 
@@ -158,8 +159,9 @@ scrollbar, font features and font fallbacks.
   yet, so there it refuses, and the app then has nothing focused. With a keyboard in use it moves focus among
   the views of the elements that track a handle, are clickable or scroll, and the app is told which handle
   has focus: none while the element that has it tracks none. Focusing a handle that no element tracks at the
-  end of the turn takes focus from every view, as `blur` does. When the focused element is removed, nothing
-  has focus. When the element that tracks the focused handle gets a new view, such as when the Activity is
+  end of the turn, or that one tracks in an element with `display: none`, takes focus from every view, as
+  `blur` does. When the focused element is removed, nothing has focus.
+  When the element that tracks the focused handle gets a new view, such as when the Activity is
   created again, that view is focused, even if the user has just moved focus and the app has yet to hear of
   it. What the host says of focus before it has applied the batch that moves focus where the app last moved
   it is dropped. A released handle is not focused. Which element contains which is as the window was last
