@@ -8,6 +8,7 @@ pub(crate) mod connection;
 mod engine;
 mod host;
 mod host_event;
+mod queue;
 #[cfg(feature = "test-support")]
 mod test_app;
 
@@ -17,6 +18,8 @@ pub(crate) use engine::Engine;
 pub use gpui_native_wire::{AttachmentId, BatchSeq, NodeId};
 pub use host::Host;
 pub use host_event::HostEvent;
+pub(crate) use queue::Message;
+pub use queue::{AppGone, EventQueue, EventSender, event_queue};
 #[cfg(feature = "test-support")]
 pub use test_app::TestApp;
 

@@ -1,7 +1,6 @@
 use std::cell::RefCell;
-use std::sync::mpsc::Receiver;
 
-use crate::native::{Host, HostEvent};
+use crate::native::{EventQueue, Host};
 
 thread_local! {
 	// GPUI's `Application::new()` takes no arguments, so the host cannot be passed to it.
@@ -10,17 +9,18 @@ thread_local! {
 
 pub(crate) struct Connection {
 	pub(crate) host: Box<dyn Host>,
-	pub(crate) events: Receiver<HostEvent>,
+	pub(crate) queue: EventQueue,
 }
 
 /// Makes the calling thread the app thread of `host`: the next [`Application`] created on it
-/// sends its batches to `host` and takes its events from `events`.
+/// sends its batches to `host` and takes its events from `queue`, which [`event_queue`] makes.
 ///
-/// [`Application::run`] returns when every sender of `events` is dropped. Connecting again before
-/// an `Application` is created drops the host connected before.
+/// [`Application::run`] returns when the queue's sender is dropped. Connecting again before an
+/// `Application` is created drops the host connected before.
 ///
 /// [`Application`]: crate::Application
 /// [`Application::run`]: crate::Application::run
+/// [`event_queue`]: crate::native::event_queue
 ///
 /// # Examples
 ///
@@ -49,9 +49,9 @@ pub(crate) struct Connection {
 /// }
 ///
 /// let (batch_sender, batches) = mpsc::channel();
-/// let (event_sender, events) = mpsc::channel();
+/// let (event_sender, queue) = native::event_queue();
 /// let app_thread = thread::spawn(move || {
-/// 	native::connect(Batches(batch_sender), events);
+/// 	native::connect(Batches(batch_sender), queue);
 /// 	Application::new().run(|cx| {
 /// 		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Hello))
 /// 			.expect("the app has no window yet");
@@ -70,10 +70,10 @@ pub(crate) struct Connection {
 /// app_thread.join().expect("the app does not panic");
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-pub fn connect(host: impl Host + 'static, events: Receiver<HostEvent>) {
+pub fn connect(host: impl Host + 'static, queue: EventQueue) {
 	let connection = Connection {
 		host: Box::new(host),
-		events,
+		queue,
 	};
 	CONNECTION.with_borrow_mut(|slot| *slot = Some(connection));
 }

@@ -491,10 +491,10 @@ fn a_render_can_cause_the_next_thousands_of_times_in_one_update() {
 #[test]
 fn an_effect_made_while_rendering_runs_without_another_event_from_the_host() {
 	let (batch_sender, _batches) = mpsc::channel();
-	let (event_sender, events) = mpsc::channel();
+	let (event_sender, queue) = native::event_queue();
 	let (ran_sender, ran) = mpsc::channel();
 	let app_thread = thread::spawn(move || {
-		native::connect(ChannelHost(batch_sender), events);
+		native::connect(ChannelHost(batch_sender), queue);
 		Application::new().run(|cx| open_deferring(cx, ran_sender));
 	});
 
@@ -586,9 +586,9 @@ fn effects_that_cause_effects_without_end_leave_room_for_the_hosts_events() {
 	const ROOT: NodeId = NodeId(0);
 
 	let (batch_sender, batches) = mpsc::channel();
-	let (event_sender, events) = mpsc::channel();
+	let (event_sender, queue) = native::event_queue();
 	let app_thread = thread::spawn(move || {
-		native::connect(ChannelHost(batch_sender), events);
+		native::connect(ChannelHost(batch_sender), queue);
 		Application::new().run(|cx| {
 			let root = cx.new(|_| Feed {
 				fed: 0,

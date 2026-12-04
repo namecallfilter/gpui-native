@@ -1,11 +1,13 @@
 use std::mem;
 use std::sync::mpsc::{self, Receiver, Sender};
 
+use async_task::Runnable;
 use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{AttachmentId, Batch, BatchSeq, Header, NodeId};
 
-use crate::App;
+use crate::executor::send_task;
 use crate::native::{Engine, Host, HostEvent};
+use crate::{App, ForegroundExecutor};
 
 /// A headless app for tests: its host shows nothing and keeps each batch for the test to read.
 ///
@@ -15,6 +17,8 @@ use crate::native::{Engine, Host, HostEvent};
 pub struct TestApp {
 	engine: Engine,
 	submitted: Receiver<Vec<u8>>,
+	/// The tasks of the foreground executor that can make progress.
+	tasks: Receiver<Runnable>,
 	batches: Vec<Vec<u8>>,
 	attached: Option<Attached>,
 	acknowledges: bool,
@@ -47,9 +51,12 @@ impl TestApp {
 	#[must_use]
 	pub fn new() -> Self {
 		let (sender, submitted) = mpsc::channel();
+		let (task_sender, tasks) = mpsc::channel();
+		let executor = ForegroundExecutor::new(move |task| send_task(&task_sender, task));
 		let mut app = Self {
-			engine: Engine::new(Box::new(ChannelHost(sender))),
+			engine: Engine::new(Box::new(ChannelHost(sender)), executor),
 			submitted,
+			tasks,
 			batches: Vec::new(),
 			attached: None,
 			acknowledges: true,
@@ -64,10 +71,11 @@ impl TestApp {
 	/// rendered if anything invalidated it and the host is sent what changed.
 	///
 	/// Effects that the turn leaves are flushed in further turns, as they are when no host event
-	/// is waiting, so this does not return while effects keep causing effects.
+	/// is waiting, and so are the tasks of the foreground executor that can make progress run.
+	/// This does not return while effects keep causing effects or tasks keep waking tasks.
 	pub fn update<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
 		let result = self.engine.turn(f);
-		self.receive();
+		self.run_until_parked();
 		result
 	}
 
@@ -82,7 +90,7 @@ impl TestApp {
 	/// the attached host, or is sent while that host still has one to report.
 	pub fn send(&mut self, event: HostEvent) {
 		self.deliver(event);
-		self.receive();
+		self.run_until_parked();
 	}
 
 	/// Clicks the view of `node` as the host has it, which is as the last batch reported applied
@@ -114,6 +122,36 @@ impl TestApp {
 		mem::take(&mut self.batches)
 	}
 
+	/// Runs turns until nothing is left that starts one: no batch for the host to report applied,
+	/// no pending effect, and no task of the foreground executor that can make progress.
+	///
+	/// [`update`](Self::update) and [`send`](Self::send) end with this. A test calls it after
+	/// something outside the app, such as another thread, woke a task.
+	///
+	/// # Panics
+	///
+	/// Panics as [`send`](Self::send) does on a batch that the engine should not have submitted.
+	pub fn run_until_parked(&mut self) {
+		loop {
+			if let Ok(batch) = self.submitted.try_recv() {
+				let header = self.check(&batch);
+				self.batches.push(batch);
+				if self.acknowledges {
+					self.deliver(HostEvent::Applied {
+						attachment: header.attachment,
+						seq: header.seq,
+					});
+				}
+			} else if let Ok(task) = self.tasks.try_recv() {
+				self.engine.run_task(task);
+			} else if self.engine.has_pending_effects() {
+				self.engine.turn(|_| {});
+			} else {
+				break;
+			}
+		}
+	}
+
 	/// Runs the turn that `event` starts, and keeps up with what it tells of the attached host.
 	fn deliver(&mut self, event: HostEvent) {
 		match event {
@@ -142,27 +180,6 @@ impl TestApp {
 			HostEvent::Click { .. } => {}
 		}
 		self.engine.handle(event);
-	}
-
-	/// Checks and keeps what the last turn submitted and reports it applied if the host does that
-	/// itself, then runs a turn for the effects still pending, until neither is left.
-	fn receive(&mut self) {
-		loop {
-			if let Ok(batch) = self.submitted.try_recv() {
-				let header = self.check(&batch);
-				self.batches.push(batch);
-				if self.acknowledges {
-					self.deliver(HostEvent::Applied {
-						attachment: header.attachment,
-						seq: header.seq,
-					});
-				}
-			} else if self.engine.has_pending_effects() {
-				self.engine.turn(|_| {});
-			} else {
-				break;
-			}
-		}
 	}
 
 	fn check(&mut self, batch: &[u8]) -> Header {

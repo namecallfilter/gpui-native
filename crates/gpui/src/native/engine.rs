@@ -1,8 +1,10 @@
 use std::fmt::{self, Debug, Formatter};
 
-use crate::App;
+use async_task::Runnable;
+
 use crate::native::attachment::Attachment;
 use crate::native::{Host, HostEvent};
+use crate::{App, ForegroundExecutor};
 
 /// An [`App`] and its [`Host`], driven one turn at a time.
 ///
@@ -16,9 +18,10 @@ pub(crate) struct Engine {
 }
 
 impl Engine {
-	pub(crate) fn new(host: Box<dyn Host>) -> Self {
+	/// `executor` gives its tasks to whoever calls [`run_task`](Self::run_task) with them.
+	pub(crate) fn new(host: Box<dyn Host>, executor: ForegroundExecutor) -> Self {
 		Self {
-			app: App::new_app(),
+			app: App::new_app(executor),
 			host,
 			attachment: None,
 		}
@@ -31,6 +34,12 @@ impl Engine {
 		let result = f(&mut self.app);
 		self.finish_turn();
 		result
+	}
+
+	/// Runs the turn in which `task`, a task of the app's foreground executor, makes progress.
+	pub(crate) fn run_task(&mut self, task: Runnable) {
+		task.run();
+		self.finish_turn();
 	}
 
 	/// Whether the last turn left effects, which are flushed by the next turn whatever starts it.
