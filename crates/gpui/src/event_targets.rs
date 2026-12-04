@@ -82,12 +82,8 @@ impl EventTargets {
 	/// Panics if `node` has no listener for one. A host reports a range action only on the nodes
 	/// it was told are adjustable, so that is a bug in the host.
 	pub(crate) fn adjusted(&self, node: NodeId) -> &Listeners {
-		let entry = self.0.get(&node);
-		let adjustable = entry.filter(|entry| !entry.target.listeners.range_action.is_empty());
-		&adjustable
+		self.listeners_with(node, |listeners| !listeners.range_action.is_empty())
 			.expect("the host reported a range action on a node that was not adjustable then")
-			.target
-			.listeners
 	}
 
 	/// The listeners of `node`, whose frame the host reported.
@@ -97,12 +93,19 @@ impl EventTargets {
 	/// Panics if `node` has no listener for its frame. A host reports the frame only of the nodes
 	/// it was told to, so that is a bug in the host.
 	pub(crate) fn laid_out(&self, node: NodeId) -> &Listeners {
-		let entry = self.0.get(&node);
-		let reports = entry.filter(|entry| !entry.target.listeners.layout.is_empty());
-		&reports
+		self.listeners_with(node, |listeners| !listeners.layout.is_empty())
 			.expect("the host reported the frame of a node that had no listener for it then")
-			.target
-			.listeners
+	}
+
+	/// The listeners of `node`, which the host reported back on.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for back. A host reports back only on the nodes it was
+	/// told have back listeners, so that is a bug in the host.
+	pub(crate) fn backed(&self, node: NodeId) -> &Listeners {
+		self.listeners_with(node, |listeners| !listeners.back.is_empty())
+			.expect("the host reported back on a node that had no listener for it then")
 	}
 
 	/// The listeners an event of a pointer over `node` reaches, in the order it reaches them:
@@ -175,6 +178,12 @@ impl EventTargets {
 			nearest.insert(id, at);
 		}
 		focusables
+	}
+
+	/// The listeners of `node`, if it is a target and `wanted` accepts them.
+	fn listeners_with(&self, node: NodeId, wanted: fn(&Listeners) -> bool) -> Option<&Listeners> {
+		let listeners = &self.0.get(&node)?.target.listeners;
+		wanted(listeners).then_some(listeners)
 	}
 
 	fn path(&self, node: Option<NodeId>) -> impl Iterator<Item = &Listeners> {

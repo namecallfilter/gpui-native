@@ -20,6 +20,7 @@ internal object Wire {
 		const val LIST_ROWS = 9
 		const val LIST_SCROLL_TO = 10
 		const val BLUR = 11
+		const val FINISH_ACTIVITY = 13
 	}
 
 	object NodeKind {
@@ -99,6 +100,7 @@ internal object Wire {
 		const val BOX_SHADOWS = 68
 		const val HIDDEN = 69
 		const val FOCUSABLE = 70
+		const val BACK_HANDLER = 75
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -395,6 +397,7 @@ internal object Wire {
 		abstract fun boxShadows(value: List<BoxShadow>)
 		abstract fun hidden(value: Boolean)
 		abstract fun focusable(value: Boolean)
+		abstract fun backHandler(value: Int?)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -479,6 +482,7 @@ internal object Wire {
 				PropId.BOX_SHADOWS -> boxShadows(readBoxShadows(buffer))
 				PropId.HIDDEN -> hidden(buffer.get().toInt() != 0)
 				PropId.FOCUSABLE -> focusable(buffer.get().toInt() != 0)
+				PropId.BACK_HANDLER -> backHandler(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -566,6 +570,7 @@ internal object Wire {
 				PropId.BOX_SHADOWS -> boxShadows(emptyList())
 				PropId.HIDDEN -> hidden(false)
 				PropId.FOCUSABLE -> focusable(false)
+				PropId.BACK_HANDLER -> backHandler(null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -652,6 +657,7 @@ internal object Wire {
 			boxShadows(emptyList())
 			hidden(false)
 			focusable(false)
+			backHandler(null)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

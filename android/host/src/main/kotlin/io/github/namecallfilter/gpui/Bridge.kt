@@ -36,6 +36,13 @@ internal object Bridge {
 	external fun nativeClick(seq: Int, node: Int, source: Int)
 
 	/**
+	 * Tells the app that the host took back for [node] when batch [seq] was the last applied, at the
+	 * end of a predictive back gesture if [gesture].
+	 */
+	@JvmStatic
+	external fun nativeBack(seq: Int, node: Int, gesture: Boolean)
+
+	/**
 	 * Tells the app that an accessibility service asked for [action], a [Wire.AccessibilityAction], on
 	 * the range of the view of [node] when batch [seq] was the last applied. [value] is the value to
 	 * set, which is read only for a set.

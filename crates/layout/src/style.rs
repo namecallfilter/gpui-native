@@ -94,6 +94,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::BoxShadows(_)
 		| Prop::Hidden(_)
 		| Prop::Focusable(_)
+		| Prop::BackHandler(_)
 		| Prop::TopLeftRadius(_)
 		| Prop::TopRightRadius(_)
 		| Prop::BottomRightRadius(_)

@@ -84,6 +84,7 @@ wire_enum! {
 		ListRows = 9,
 		ListScrollTo = 10,
 		Blur = 11,
+		FinishActivity = 13,
 	}
 }
 
@@ -117,6 +118,11 @@ pub enum Op<'batch> {
 	/// Takes input focus from the node and the nodes in it, so that none of them has it. A
 	/// command, like `Focus`.
 	Blur {
+		node: NodeId,
+	},
+	/// Finishes the Activity that shows the tree whose root is the node, as Android's back does
+	/// when no back handler takes it. A command, like `Focus`.
+	FinishActivity {
 		node: NodeId,
 	},
 	/// Scrolls the node until its children are `x` dp left and `y` dp up of where they start, or
@@ -179,6 +185,7 @@ impl<'batch> Op<'batch> {
 			OpCode::SetRoot => Self::SetRoot { node },
 			OpCode::Focus => Self::Focus { node },
 			OpCode::Blur => Self::Blur { node },
+			OpCode::FinishActivity => Self::FinishActivity { node },
 			OpCode::ScrollTo => Self::ScrollTo {
 				node,
 				x: reader.f32()?,

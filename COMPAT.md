@@ -212,6 +212,18 @@ features and font fallbacks.
   the listeners are those of the views the host had. The report is of the element's node, so an element with
   no id that takes over the node of a sibling, as the other branch of an `if` does, is told of a frame only
   once that changes. GPUI gives every element its bounds on each frame.
+- **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
+  which makes it a back handler. Back goes to the handler that was given its first back listener last, of
+  those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it
+  keeps a listener, also when the Activity is created again. Only its own listeners run, from the first added,
+  until one stops the propagation, with a `BackEvent` whose `gesture` says whether back came at the end of a
+  predictive back gesture or at once, as from a key or a button. Before Android 14, which shows an app no
+  gesture's progress, it is always at once. As with a click, the listeners are those of the views the host
+  had. While no handler is shown, Android handles back as it would without the app, which leaves the
+  Activity. From Android 13 on the host takes back from its window only while a handler is shown, which needs
+  `android:enableOnBackInvokedCallback="true"` in the manifest. Before that the Activity hears of back in
+  `onBackPressed`, and one that shows the host's view calls `GpuiView.onBackPressed` there, as `GpuiActivity`
+  does. `gpui::native::WindowExt::finish_activity` finishes the Activity at the end of the turn.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the

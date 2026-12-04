@@ -191,6 +191,10 @@ props! {
 	Hidden = 69 => bool = false,
 	/// Whether the node can take input focus, which a node of the kind cannot take otherwise.
 	Focusable = 70 => bool = false,
+	/// Where the node's back handler comes in the order that the window's back handlers were
+	/// given in, if it has one. While a node that is not hidden and is in no hidden node has one,
+	/// the host takes back from the system and reports it on the one of those last in that order.
+	BackHandler = 75 => Option<u32> = None,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

@@ -29,7 +29,7 @@ use gpui_native_wire::{ClickSource, Header, NodeId, PointerPhase};
 
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
-use crate::native::{Base, RangeAction};
+use crate::native::{BackEvent, Base, RangeAction};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
@@ -740,6 +740,26 @@ impl App {
 			dispatch(listeners.layout.iter(), &bounds, window, cx);
 		})
 		.expect("a host lays views out only once the app has opened its window");
+	}
+
+	/// Runs the back listeners of `node`, which the host took back for as `event` says, from the
+	/// first added to the last, until one of them stops the propagation.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for back there, which is a bug in the host: it reports
+	/// back only on the nodes it was told have back listeners.
+	pub(crate) fn back(&mut self, node: NodeId, event: BackEvent, shown: Option<&EventTargets>) {
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listeners = shown.unwrap_or(rendered).backed(node);
+			dispatch(listeners.back.iter(), &event, window, cx);
+		})
+		.expect("a host takes back only once the app has opened its window");
 	}
 
 	/// Runs the mouse listeners that the pointer reaches as it goes through `phase` at

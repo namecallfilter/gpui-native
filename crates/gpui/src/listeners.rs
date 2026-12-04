@@ -2,7 +2,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use gpui_native_wire::PointerEvents;
 
-use crate::native::RangeAction;
+use crate::native::{BackEvent, RangeAction};
 use crate::{
 	App, Bounds, ClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Window,
 };
@@ -39,6 +39,7 @@ pub(crate) struct Listeners {
 	pub(crate) mouse_up_out: Vec<ElementListener<MouseUpEvent>>,
 	pub(crate) range_action: Vec<ElementListener<RangeAction>>,
 	pub(crate) layout: Vec<ElementListener<Bounds<Pixels>>>,
+	pub(crate) back: Vec<ElementListener<BackEvent>>,
 }
 
 impl Listeners {
@@ -52,6 +53,7 @@ impl Listeners {
 			mouse_up_out,
 			range_action,
 			layout,
+			back,
 		} = self;
 		click.is_empty()
 			&& mouse_down.is_empty()
@@ -60,6 +62,7 @@ impl Listeners {
 			&& mouse_up_out.is_empty()
 			&& range_action.is_empty()
 			&& layout.is_empty()
+			&& back.is_empty()
 	}
 
 	/// The events of a pointer over the element's view that these listeners are for.
