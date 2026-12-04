@@ -1,0 +1,90 @@
+//! The example builds against the crate the way an app does, and the layout tree gives its video
+//! the size that the app's state says and its caption the size that the caption measures, where
+//! the example's device tests find them.
+
+use std::collections::HashMap;
+
+use gpui::native::{NodeId, TestApp};
+use gpui_native_layout::{Frame, LayoutTree, Size};
+use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use video::{LARGE, SMALL};
+
+/// The host's layout of the app, and the node of each native view by the name of its factory.
+struct Host {
+	tree: LayoutTree,
+	views: HashMap<String, NodeId>,
+}
+
+impl Host {
+	/// Takes the batches that `app` submitted since the last call, lays the nodes out on a screen
+	/// 400 dp wide, where text and native views each measure 120 by 20 dp, and returns the frame
+	/// of the native view whose factory is `name`.
+	fn frame(&mut self, app: &mut TestApp, name: &str) -> [f32; 4] {
+		for bytes in app.take_batches() {
+			let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+			self.tree
+				.apply(&batch)
+				.expect("the engine sends a well-formed tree");
+			for op in batch.ops() {
+				let Op::SetProps { node, props } = op else {
+					continue;
+				};
+				for change in props {
+					if let PropChange::Set(Prop::NativeViewName(name)) = change {
+						self.views.insert(name.to_owned(), node);
+					}
+				}
+			}
+		}
+		let screen = Size {
+			width: Some(400.),
+			height: Some(800.),
+		};
+		self.tree.compute(screen, |_, _| Size {
+			width: 120.,
+			height: 20.,
+		});
+		let node = self.views[name];
+		let (
+			_,
+			Frame {
+				x,
+				y,
+				width,
+				height,
+			},
+		) = self
+			.tree
+			.frames()
+			.find(|&(laid_out, _)| laid_out == node)
+			.expect("each native view is laid out");
+		[x, y, width, height]
+	}
+}
+
+#[test]
+fn the_video_is_as_wide_as_the_app_says_at_its_ratio_and_the_caption_as_large_as_it_measures() {
+	// The root is node 0, the video node 1 and the button node 2.
+	const BUTTON: NodeId = NodeId(2);
+
+	let mut app = TestApp::new();
+	app.update(video::open).expect("the app has no window yet");
+	let mut host = Host {
+		tree: LayoutTree::new(1.),
+		views: HashMap::new(),
+	};
+
+	assert_eq!(host.frame(&mut app, "player"), [16., 16., LARGE, 180.]);
+	assert_eq!(
+		host.frame(&mut app, "caption"),
+		[16., 272., 120., 20.],
+		"the caption is 16 dp under the button, which is its 20 dp label and 12 dp around it"
+	);
+
+	app.click(BUTTON);
+	assert_eq!(
+		host.frame(&mut app, "player"),
+		[16., 16., SMALL, 113.],
+		"112.5 dp is rounded to the pixel"
+	);
+}
