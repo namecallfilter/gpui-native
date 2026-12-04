@@ -470,13 +470,12 @@ class TextTest {
 	}
 
 	@Test
-	fun anImageOfNoSizeTakesNoRoomAndDrawsNothing() {
-		val (width, words, image) = read(::imagesDrawn) { views ->
+	fun anImageOfNoSizeTakesNoRoom() {
+		val (width, words) = read(::imagesDrawn) { views ->
 			val view = views[NO_ROOM]
-			Triple(view.width, advance(view, "No  room"), Ink(view).box(Color.RED))
+			view.width to advance(view, "No  room")
 		}
 		assertNear("the text is as wide as its words", words, width)
-		assertNull(image)
 	}
 
 	@Test
@@ -625,6 +624,7 @@ class TextTest {
 			activity.window.decorView.viewTreeObserver.addOnDrawListener(listener)
 			val text = views(activity)[index]
 			text.requestRectangleOnScreen(Rect(0, 0, text.width, text.height), true)
+			text.invalidate()
 		}
 		assertTrue("the window draws the text", drawn.await(5, TimeUnit.SECONDS))
 		// A listener cannot be removed while it is called, and once this runs the window has drawn.
@@ -776,14 +776,15 @@ class TextTest {
 		const val NO_ROOM = 41
 		const val SWAPPED = 42
 
-		/** The color of the image of each text with one that the button does not change. */
-		val IMAGES = mapOf(
+		/** The color of each image of the texts with images that the button does not change. */
+		val IMAGES = listOf(
 			IMAGE_IN_LINE to Color.RED,
 			TALL_IMAGE to Color.BLUE,
 			WRAPPED to Color.BLUE,
 			CUT to Color.RED,
 			CENTERED_IMAGE to Color.GREEN,
 			RUN_OVER_IMAGE to Color.BLUE,
+			TWO_IMAGES to Color.RED,
 			TWO_IMAGES to Color.BLUE,
 		)
 

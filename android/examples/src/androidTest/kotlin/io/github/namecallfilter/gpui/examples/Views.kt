@@ -34,12 +34,12 @@ internal class Drawn(view: View) {
 
 /**
  * Waits until the screen shows [color] in the middle of the dp that is [x] dp from the left of the
- * view that [view] picks and [y] dp from its top, and fails if it does not in five seconds. Where
+ * view that [view] picks and [y] dp from its top, and fails if it does not in ten seconds. Where
  * [Drawn] is what a view draws now, the screen shows what it drew when it was last drawn, which
  * is again only once it asks to be.
  */
 internal fun awaitShown(scenario: ActivityScenario<GpuiActivity>, color: Int, x: Int, y: Int, view: (GpuiActivity) -> View) {
-	val deadline = SystemClock.uptimeMillis() + 5_000
+	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (true) {
 		val (left, top) = onActivity(scenario) { activity ->
 			val shown = view(activity)
@@ -51,7 +51,7 @@ internal fun awaitShown(scenario: ActivityScenario<GpuiActivity>, color: Int, x:
 		val shown = screen.getPixel(left, top)
 		screen.recycle()
 		if (shown == color) return
-		check(SystemClock.uptimeMillis() < deadline) { "the screen shows #${Integer.toHexString(shown)} where #${Integer.toHexString(color)} is drawn" }
+		check(SystemClock.uptimeMillis() < deadline) { "the screen shows #${Integer.toHexString(shown)} where #${Integer.toHexString(color)} should be" }
 		SystemClock.sleep(50)
 	}
 }

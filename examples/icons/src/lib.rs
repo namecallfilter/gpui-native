@@ -52,9 +52,9 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The app's one screen: a row of icons, then an icon that a click gives the other asset, one that
-/// it gives the other color, one that it turns from red to blue and twice as wide, and back, and
-/// how many clicks they have had.
+/// The app's one screen: a row of icons, then three icons that a click on the last of them changes,
+/// and how many clicks it has had. The first gets the other asset, the second the other color, and
+/// the last turns from red to blue and twice as wide, and back.
 #[derive(Debug)]
 pub struct Screen {
 	clicks: u32,
