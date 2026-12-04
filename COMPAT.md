@@ -22,6 +22,9 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Entities:** `Entity`, `WeakEntity`, `AnyEntity`, `AnyWeakEntity`, `EntityId`, `AppContext::new`,
   `update_entity` and `read_entity`, and `Context::entity_id`, `entity`, `weak_entity`, `notify` and
   `listener`.
+- **Observation:** `App::observe`, `subscribe`, `observe_release`, `defer` and `notify`,
+  `Context::observe`, `observe_self`, `subscribe`, `subscribe_self`, `emit`, `on_release` and
+  `observe_release`, `EventEmitter` and `Subscription`.
 - **Events:** `App::stop_propagation` and `propagate`.
 - **Windows:** `App::open_window` and `WindowHandle`.
 
@@ -75,7 +78,15 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   Changes made in between are rendered once, as the window is when the host is ready. A host that attaches
   later is sent the whole window.
 - **Notifying** any entity re-renders the window's root view. GPUI re-renders the views that observe the
-  entity.
+  entity. A `notify` made while the window is rendering is dropped whichever entity it names, where GPUI
+  drops it only for an entity that a view read while rendering.
+- **When effects run:** observers, subscribers and deferred calls run when the code that started the turn
+  has returned, which is `Application::run`'s callback or the listeners of one event from the host, and
+  before the window is rendered. GPUI runs them at the end of the outermost update, so in `run`'s callback
+  it runs them after each call that updates an entity, and this crate once after the callback. A turn runs
+  at most 100,000 effects and leaves the rest to the next turns. Before they run the window is rendered, and
+  the listeners of an event the host sent meanwhile run first, so effects that cause each other without end
+  keep the app busy but do not stop it responding.
 
 ## Absent
 
@@ -85,7 +96,9 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   the methods of `Interactivity`, the other `on_*` listeners, actions, key bindings and focus.
 - Views as elements: `Entity<V>` is not `IntoElement`, and `AnyView` is not public. Only the root view
   renders.
-- Observation: `observe`, `subscribe`, `EventEmitter`, `Global` and the release and drop callbacks.
+- Observation: `Global` and `observe_global`, `observe_new`, `on_drop`, `processor`, the quit and restart
+  callbacks, and the variants that are given the window (`observe_in`, `subscribe_in`, `defer_in` and the
+  like).
 - Async: `spawn`, `Task`, the executors and `AsyncApp`.
 - Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update`,
   `update_in` and `read_with`.

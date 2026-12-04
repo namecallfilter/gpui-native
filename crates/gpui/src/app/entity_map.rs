@@ -121,33 +121,23 @@ impl EntityMap {
 		);
 	}
 
-	/// Drops every entity whose last handle is gone, and the entities those drops release in
-	/// turn.
-	pub(crate) fn release_dropped(&mut self) {
-		loop {
-			let dropped = {
-				let mut ref_counts = self.ref_counts.write();
-				let dropped = mem::take(&mut ref_counts.dropped_entity_ids);
-				for &entity_id in &dropped {
-					let count = ref_counts.counts.remove(entity_id);
-					debug_assert_eq!(
-						count.map(AtomicUsize::into_inner),
-						Some(0),
-						"dropped an entity that was referenced"
-					);
-				}
-				dropped
-			};
-			if dropped.is_empty() {
-				break;
-			}
-			// The lock is released by now: dropping an entity drops the handles it holds, and
-			// each of those takes the lock.
-			for entity_id in dropped {
+	/// Takes the entities whose last handle is gone out of the map.
+	pub(crate) fn take_dropped(&mut self) -> Vec<(EntityId, Box<dyn Any>)> {
+		let mut ref_counts = self.ref_counts.write();
+		let dropped_entity_ids = mem::take(&mut ref_counts.dropped_entity_ids);
+		dropped_entity_ids
+			.into_iter()
+			.filter_map(|entity_id| {
+				let count = ref_counts.counts.remove(entity_id);
+				debug_assert_eq!(
+					count.map(AtomicUsize::into_inner),
+					Some(0),
+					"dropped an entity that was referenced"
+				);
 				// An entity that was reserved may never have been given a value.
-				self.entities.remove(entity_id);
-			}
-		}
+				Some((entity_id, self.entities.remove(entity_id)?))
+			})
+			.collect()
 	}
 }
 

@@ -1,10 +1,12 @@
 // Adapted from gpui 0.2.2, `src/app/context.rs`.
 
+use std::any::TypeId;
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 
-use crate::{App, AppContext, Entity, EntityId, WeakEntity, Window};
+use super::Effect;
+use crate::{App, AppContext, Entity, EntityId, EventEmitter, Subscription, WeakEntity, Window};
 
 /// The app context, with specialized behavior for the given entity.
 pub struct Context<'app, T> {
@@ -60,12 +62,112 @@ impl<'app, T: 'static> Context<'app, T> {
 		self.app.entities.weak(self.entity_id)
 	}
 
+	/// Arranges for the given function to be called whenever [`Context::notify`] is
+	/// called with the given entity.
+	pub fn observe<W>(
+		&mut self, entity: &Entity<W>,
+		mut on_notify: impl FnMut(&mut T, Entity<W>, &mut Context<T>) + 'static,
+	) -> Subscription
+	where
+		W: 'static,
+	{
+		let this = self.weak_entity();
+		self.app.observe_internal(entity, move |e, cx| {
+			if let Some(this) = this.upgrade() {
+				this.update(cx, |this, cx| on_notify(this, e, cx));
+				true
+			} else {
+				false
+			}
+		})
+	}
+
+	/// Observe changes to ourselves.
+	pub fn observe_self(
+		&mut self, mut on_event: impl FnMut(&mut T, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let this = self.entity();
+		self.app.observe(&this, move |this, cx| {
+			this.update(cx, |this, cx| on_event(this, cx));
+		})
+	}
+
+	/// Subscribe to an event type from another entity.
+	pub fn subscribe<T2, Evt>(
+		&mut self, entity: &Entity<T2>,
+		mut on_event: impl FnMut(&mut T, Entity<T2>, &Evt, &mut Context<T>) + 'static,
+	) -> Subscription
+	where
+		T2: 'static + EventEmitter<Evt>,
+		Evt: 'static,
+	{
+		let this = self.weak_entity();
+		self.app.subscribe_internal(entity, move |e, event, cx| {
+			if let Some(this) = this.upgrade() {
+				this.update(cx, |this, cx| on_event(this, e, event, cx));
+				true
+			} else {
+				false
+			}
+		})
+	}
+
+	/// Subscribe to an event type from ourself.
+	pub fn subscribe_self<Evt>(
+		&mut self, mut on_event: impl FnMut(&mut T, &Evt, &mut Context<T>) + 'static,
+	) -> Subscription
+	where
+		T: EventEmitter<Evt>,
+		Evt: 'static,
+	{
+		let this = self.entity();
+		self.app.subscribe(&this, move |this, evt, cx| {
+			this.update(cx, |this, cx| on_event(this, evt, cx));
+		})
+	}
+
+	/// Register a callback to be invoked when GPUI releases this entity.
+	pub fn on_release(&self, on_release: impl FnOnce(&mut T, &mut App) + 'static) -> Subscription {
+		self.app.new_release_listener(self.entity_id, on_release)
+	}
+
+	/// Register a callback to be run on the release of another entity.
+	pub fn observe_release<T2>(
+		&self, entity: &Entity<T2>,
+		on_release: impl FnOnce(&mut T, &mut T2, &mut Context<T>) + 'static,
+	) -> Subscription
+	where
+		T2: 'static,
+	{
+		let this = self.weak_entity();
+		self.app
+			.new_release_listener(entity.entity_id(), move |entity, cx| {
+				if let Some(this) = this.upgrade() {
+					this.update(cx, |this, cx| on_release(this, entity, cx));
+				}
+			})
+	}
+
 	/// Tell GPUI that this entity has changed and observers of it should be notified.
 	///
-	/// The window is rendered again at the end of the turn. As in GPUI, a call made while the
-	/// window is rendering does not schedule another render.
+	/// The window is rendered again at the end of the turn. A call made while the window is
+	/// rendering is dropped: no observer is told and no other render follows.
 	pub fn notify(&mut self) {
-		self.app.invalidate_window();
+		self.app.notify(self.entity_id);
+	}
+
+	/// Emit an event of the specified type, which can be handled by other entities that have
+	/// subscribed via `subscribe` methods on their respective contexts.
+	pub fn emit<Evt>(&mut self, event: Evt)
+	where
+		T: EventEmitter<Evt>,
+		Evt: 'static,
+	{
+		self.app.pending_effects.push_back(Effect::Emit {
+			emitter: self.entity_id,
+			event_type: TypeId::of::<Evt>(),
+			event: Box::new(event),
+		});
 	}
 
 	/// Convenience method for accessing view state in an event callback.
