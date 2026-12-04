@@ -81,6 +81,17 @@ pub enum HostEvent {
 		x: f32,
 		y: f32,
 	},
+	/// The host lays the view of the canvas `node` out `width` by `height` dp, which is not the
+	/// size of the display list it was last given for the node. A host reports it once it lays
+	/// the node out at a size more than a pixel off that one and off the size it last reported
+	/// for that list. The app is not told of a report that another for the same node follows
+	/// before it has handled the first.
+	CanvasSize {
+		attachment: AttachmentId,
+		node: NodeId,
+		width: f32,
+		height: f32,
+	},
 	/// The host wants a node for each of the rows from `start` up to `end` of the list `node`,
 	/// as the list is after the `ListSplice` or `ListScrollTo` op that gave it `version`, or 0
 	/// if it has run none on the list. They are the rows it shows and some around them.

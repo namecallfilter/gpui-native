@@ -1,0 +1,296 @@
+//! A canvas reaches the host as the display list its closures draw, at the size its style gives it
+//! or, failing that, the size the host lays it out at.
+
+mod batches;
+mod support;
+
+use std::ops::Range;
+
+use batches::batches;
+use gpui::native::{NodeId, StrokeTrim, TestApp, Transform, TransformedDrawing};
+use gpui::prelude::*;
+use gpui::{
+	AnyElement, Bounds, ContentMask, LineCap, LineJoin, Path, PathBuilder, PathStyle, Pixels,
+	StrokeOptions, Window, bounds, canvas, div, linear_color_stop, linear_gradient, point, px, rgb,
+	size, uniform_list,
+};
+use gpui_native_wire::{
+	Batch, ClipRect, DisplayListBuf, FillRule, LinearGradient, Op, Paint, Prop, PropChange, Rgba,
+	Segment, Stroke,
+};
+
+const RED: Paint = Paint::Solid(Rgba(0xff00_00ff));
+
+/// A canvas that fills its bounds red, sized by `size`.
+fn red(size: fn(gpui::Canvas<()>) -> gpui::Canvas<()>) -> AnyElement {
+	let painted = canvas(
+		|_, _, _| (),
+		|bounds, (), window, _| window.paint_path(rectangle(bounds), rgb(0xff_0000)),
+	);
+	size(painted).into_any_element()
+}
+
+/// A path that fills `bounds`.
+fn rectangle(bounds: Bounds<Pixels>) -> Path<Pixels> {
+	let mut builder = PathBuilder::fill();
+	builder.add_polygon(
+		&[
+			bounds.origin,
+			bounds.top_right(),
+			bounds.bottom_right(),
+			bounds.bottom_left(),
+		],
+		true,
+	);
+	builder.build().expect("a rectangle's corners are finite")
+}
+
+/// The list of a canvas `width` by `height` that [`red`] fills.
+fn filled(width: f32, height: f32) -> String {
+	let mut list = DisplayListBuf::new(width, height);
+	list.fill(FillRule::EvenOdd, RED, &[
+		Segment::MoveTo { x: 0., y: 0. },
+		Segment::LineTo { x: width, y: 0. },
+		Segment::LineTo {
+			x: width,
+			y: height,
+		},
+		Segment::LineTo { x: 0., y: height },
+		Segment::Close,
+	]);
+	format!("{list:?}")
+}
+
+/// The display lists that the batches submitted since the last call set, with their nodes.
+fn drawn(app: &mut TestApp) -> Vec<(NodeId, String)> {
+	let mut drawn = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			let Op::SetProps { node, props } = op else {
+				continue;
+			};
+			for change in props {
+				if let PropChange::Set(Prop::DisplayList(list)) = change {
+					drawn.push((node, format!("{list:?}")));
+				}
+			}
+		}
+	}
+	drawn
+}
+
+/// Opens a window that shows `build`'s tree, and returns the display lists that the batch that
+/// creates it sets.
+fn opened(app: &mut TestApp, build: fn() -> AnyElement) -> Vec<(NodeId, String)> {
+	support::open(app, build);
+	drawn(app)
+}
+
+#[test]
+fn a_canvas_with_an_absolute_size_is_drawn_in_the_render_that_adds_it() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || red(|canvas| canvas.w(px(40.)).h(px(30.))));
+	assert_eq!(lists, [(NodeId(0), filled(40., 30.))]);
+}
+
+#[test]
+fn a_canvas_sized_by_layout_is_blank_until_the_host_reports_its_size() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		div()
+			.w(px(100.))
+			.h(px(50.))
+			.child(red(Styled::size_full))
+			.into_any_element()
+	});
+	assert_eq!(lists, []);
+
+	let canvas = NodeId(1);
+	app.canvas_size(canvas, 100., 50.);
+	assert_eq!(drawn(&mut app), [(canvas, filled(100., 50.))]);
+
+	app.canvas_size(canvas, 100., 50.);
+	assert_eq!(batches(&mut app), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn a_canvas_laid_out_at_another_size_is_drawn_at_it_until_its_style_changes_size() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || red(|canvas| canvas.w(px(40.)).h(px(30.))));
+	app.take_batches();
+	let canvas = NodeId(0);
+
+	app.canvas_size(canvas, 40., 30.);
+	assert_eq!(batches(&mut app), Vec::<Vec<String>>::new());
+
+	app.canvas_size(canvas, 20., 30.);
+	assert_eq!(drawn(&mut app), [(canvas, filled(20., 30.))]);
+
+	// A render for another reason keeps the size the host laid the canvas out at.
+	support::show(&mut app, &screen, || {
+		red(|canvas| canvas.w(px(40.)).h(px(30.)).opacity(0.5))
+	});
+	assert_eq!(drawn(&mut app), []);
+
+	support::show(&mut app, &screen, || {
+		red(|canvas| canvas.w(px(60.)).h(px(30.)).opacity(0.5))
+	});
+	assert_eq!(drawn(&mut app), [(canvas, filled(60., 30.))]);
+}
+
+#[test]
+fn a_report_on_a_canvas_that_is_gone_is_dropped() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div().child(red(Styled::size_full)).into_any_element()
+	});
+	app.take_batches();
+	support::show(&mut app, &screen, || div().into_any_element());
+	app.take_batches();
+
+	app.canvas_size(NodeId(1), 10., 10.);
+	assert_eq!(batches(&mut app), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn a_canvas_in_a_row_is_drawn_once_the_host_reports_its_size() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		let rows = |rows: Range<usize>, _: &mut Window, _: &mut gpui::App| {
+			let row = |_| red(Styled::size_full);
+			rows.map(row).collect::<Vec<_>>()
+		};
+		uniform_list("rows", 1, rows).into_any_element()
+	});
+	app.take_batches();
+	app.list_range(NodeId(0), 1, 0..1);
+	app.take_batches();
+
+	app.canvas_size(NodeId(1), 300., 40.);
+	assert_eq!(drawn(&mut app), [(NodeId(1), filled(300., 40.))]);
+}
+
+#[test]
+fn clips_transforms_and_the_strokes_in_them_are_drawn_in_order() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|_, (), window, _| {
+				let mask = ContentMask {
+					bounds: bounds(point(px(1.), px(2.)), size(px(3.), px(4.))),
+				};
+				window.with_content_mask(Some(mask), |window| {
+					let transform = Transform {
+						translation: point(px(5.), px(6.)),
+						rotation: 90.,
+						scale: size(2., 3.),
+					};
+					window.with_transform(transform, |window| {
+						let options = StrokeOptions::default()
+							.with_line_width(2.)
+							.with_line_cap(LineCap::Round)
+							.with_line_join(LineJoin::Bevel);
+						let mut builder = PathBuilder::stroke(px(2.))
+							.with_style(PathStyle::Stroke(options))
+							.dash_array(&[px(4.)])
+							.trim(0.25, 1.5);
+						builder.move_to(point(px(0.), px(0.)));
+						builder.line_to(point(px(10.), px(0.)));
+						window.paint_path(builder.build().unwrap(), rgb(0xff_0000));
+					});
+				});
+			},
+		);
+		painted.w(px(10.)).h(px(10.)).into_any_element()
+	});
+
+	let mut list = DisplayListBuf::new(10., 10.);
+	list.clip(&ClipRect {
+		x: 1.,
+		y: 2.,
+		width: 3.,
+		height: 4.,
+	});
+	list.transform(&gpui_native_wire::Transform {
+		translate_x: 5.,
+		translate_y: 6.,
+		rotation: 90.,
+		scale_x: 2.,
+		scale_y: 3.,
+	});
+	let stroke = Stroke {
+		width: 2.,
+		cap: LineCap::Round,
+		join: LineJoin::Bevel,
+		miter_limit: 4.,
+		trim_start: 0.25,
+		trim_end: 1.,
+	};
+	list.stroke(&stroke, &[4., 4.], RED, &[
+		Segment::MoveTo { x: 0., y: 0. },
+		Segment::LineTo { x: 10., y: 0. },
+	]);
+	list.end();
+	list.end();
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn a_gradient_spans_the_bounds_of_the_path_it_paints_between_its_stops() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|_, (), window, _| {
+				let path = rectangle(bounds(point(px(10.), px(0.)), size(px(40.), px(20.))));
+				let gradient = linear_gradient(
+					90.,
+					linear_color_stop(rgb(0xff_0000), 0.25),
+					linear_color_stop(rgb(0x00_00ff), 0.75),
+				);
+				window.paint_path(path, gradient);
+			},
+		);
+		painted.w(px(60.)).h(px(20.)).into_any_element()
+	});
+
+	let gradient = Paint::LinearGradient(LinearGradient {
+		start_x: 20.,
+		start_y: 10.,
+		start_color: Rgba(0xff00_00ff),
+		end_x: 40.,
+		end_y: 10.,
+		end_color: Rgba(0x0000_ffff),
+	});
+	let mut list = DisplayListBuf::new(60., 20.);
+	list.fill(FillRule::EvenOdd, gradient, &[
+		Segment::MoveTo { x: 10., y: 0. },
+		Segment::LineTo { x: 50., y: 0. },
+		Segment::LineTo { x: 50., y: 20. },
+		Segment::LineTo { x: 10., y: 20. },
+		Segment::Close,
+	]);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+#[should_panic(expected = "a window draws only in a canvas's closures")]
+fn painting_outside_of_a_canvas_panics() {
+	struct Painter;
+
+	impl Render for Painter {
+		fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+			let path = rectangle(bounds(point(px(0.), px(0.)), size(px(1.), px(1.))));
+			window.paint_path(path, rgb(0xff_0000));
+			div()
+		}
+	}
+
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		cx.open_window(gpui::WindowOptions::default(), |_, cx| cx.new(|_| Painter))
+			.unwrap();
+	});
+}

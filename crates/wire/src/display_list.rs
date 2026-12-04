@@ -407,13 +407,8 @@ pub struct Floats<'list> {
 impl Floats<'_> {
 	/// The lengths, in order.
 	pub fn iter(&self) -> impl ExactSizeIterator<Item = f32> {
-		self.encoded.chunks_exact(4).map(|bytes| {
-			f32::from_le_bytes(
-				bytes
-					.try_into()
-					.expect("`chunks_exact(4)` gives four bytes"),
-			)
-		})
+		let (lengths, _) = self.encoded.as_chunks();
+		lengths.iter().map(|&bytes| f32::from_le_bytes(bytes))
 	}
 }
 
