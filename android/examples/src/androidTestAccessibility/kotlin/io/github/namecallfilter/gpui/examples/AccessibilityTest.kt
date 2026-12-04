@@ -20,6 +20,7 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -37,6 +38,53 @@ class AccessibilityTest {
 			scenario.onActivity { click(it, "Remember me") }
 			shown(scenario, "Status: Remember me on")
 			assertTrue(isChecked(onActivity(scenario) { element(it, "Remember me").createAccessibilityNodeInfo() }))
+		}
+	}
+
+	@Test
+	fun turningTheLastNotificationOffTellsServicesThatTheCheckboxForAllOfThemChanged() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startNotificationsOn(scenario)
+			scenario.onActivity { click(it, "Email") }
+			shown(scenario, "Status: Email off")
+			servicesOn(scenario)
+			// Android tells services of a change up to a tenth of a second late, so this waits until it
+			// has told them of the last one.
+			automation.waitForIdle(500, 5_000)
+
+			// Android itself tells services that a view changed when its frame or its background does,
+			// and those of Notifications do not change: it goes from checked in part to unchecked.
+			automation.executeAndWaitForEvent(
+				{ scenario.onActivity { click(it, "Push") } },
+				{ event ->
+					val source = event.source
+					event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+						source != null &&
+						(shows(source, "Notifications") || told(source, "Notifications") != null)
+				},
+				5_000,
+			)
+		}
+	}
+
+	@Test
+	fun theNotificationsTellWhetherAllSomeOrNoneOfThemAreOn() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startNotificationsOn(scenario)
+			scenario.onActivity { click(it, "Email") }
+			shown(scenario, "Status: Email off")
+			val some = onActivity(scenario) { element(it, "Notifications").createAccessibilityNodeInfo() }
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+				assertEquals(AccessibilityNodeInfo.CHECKED_STATE_PARTIAL, some.checked)
+			} else {
+				assertFalse(isChecked(some))
+			}
+
+			scenario.onActivity { click(it, "Notifications") }
+			shown(scenario, "Status: Notifications on")
+			assertTrue(isChecked(onActivity(scenario) { element(it, "Notifications").createAccessibilityNodeInfo() }))
+			assertTrue(isChecked(onActivity(scenario) { element(it, "Email").createAccessibilityNodeInfo() }))
 		}
 	}
 
@@ -123,6 +171,8 @@ class AccessibilityTest {
 			val delete = onActivity(scenario) { element(it, "Delete account").createAccessibilityNodeInfo() }
 			assertEquals(Button::class.java.name, delete.className)
 			assertFalse(delete.isEnabled)
+			// It cannot be clicked, so a service is not offered to expand it.
+			assertFalse(AccessibilityAction.ACTION_EXPAND in delete.actionList)
 			assertEquals(listOf(true, false), onActivity(scenario) { units(it) })
 
 			scenario.onActivity { click(it, "Imperial") }
@@ -178,6 +228,14 @@ class AccessibilityTest {
 		shown(scenario, "Status: Remember me off")
 	}
 
+	/** Turns every notification on, by a click on the checkbox for all of them unless they are. */
+	private fun startNotificationsOn(scenario: ActivityScenario<GpuiActivity>) {
+		shown(scenario, "Settings")
+		if (isChecked(onActivity(scenario) { element(it, "Notifications").createAccessibilityNodeInfo() })) return
+		scenario.onActivity { click(it, "Notifications") }
+		shown(scenario, "Status: Notifications on")
+	}
+
 	private fun startAtHalf(scenario: ActivityScenario<GpuiActivity>) {
 		shown(scenario, "Settings")
 		assertTrue(onActivity(scenario) { setVolume(it, 50f) })
@@ -206,6 +264,23 @@ class AccessibilityTest {
 			SystemClock.sleep(16)
 		}
 	}
+
+	/**
+	 * The node under [node] that a service is told is the parent of the element whose only child is
+	 * the text [label], and the index of that element in it.
+	 */
+	private fun told(node: AccessibilityNodeInfo, label: String): Pair<AccessibilityNodeInfo, Int>? {
+		for (index in 0 until node.childCount) {
+			val child = node.getChild(index) ?: continue
+			if (shows(child, label)) return node to index
+			told(child, label)?.let { return it }
+		}
+		return null
+	}
+
+	/** Whether [node] is the element whose only child is the text [label]. */
+	private fun shows(node: AccessibilityNodeInfo, label: String): Boolean =
+		node.childCount == 1 && node.getChild(0)?.text?.toString() == label
 
 	/** The view of the slider, which is labelled rather than given a text of its own. */
 	private fun volume(activity: GpuiActivity): View =
