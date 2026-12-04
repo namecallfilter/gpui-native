@@ -224,6 +224,13 @@ impl Commit<'_> {
 	fn place(
 		&mut self, existing: Option<NodeId>, content: Content<'_>, event_target: Option<NodeId>,
 	) -> NodeId {
+		if let (Some(id), Content::Kept) = (existing, &content) {
+			let mut views = self.nodes.get(id).views.iter();
+			if views.all(|view| self.cx.notified.is_disjoint(&view.accessed_entities)) {
+				self.keep(id, event_target);
+				return id;
+			}
+		}
 		// Nothing reads the views of a node while it is placed: its parent passes over the nodes
 		// it has reused, and what is placed inside the node reads those of the nodes in it.
 		let shown = existing.map(|id| mem::take(&mut self.nodes.get_mut(id).views));
