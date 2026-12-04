@@ -11,7 +11,9 @@ use std::thread;
 use std::time::Duration;
 
 use batches::batches;
-use gpui::native::{self, AttachmentId, BatchSeq, Host, HostEvent, NodeId, PointerPhase, TestApp};
+use gpui::native::{
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, TestApp,
+};
 use gpui::prelude::*;
 use gpui::{
 	Application, Entity, ListAlignment, ListOffset, ListScrollEvent, ListState, MouseButton,
@@ -67,6 +69,7 @@ fn attach_another(app: &mut TestApp, attached: u32) {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(attached + 1),
+		environment: Environment::default(),
 	});
 }
 
@@ -341,6 +344,7 @@ fn a_host_that_attaches_later_is_told_to_scroll_the_list_to_where_it_was() {
 	app.update(|_| state.splice(0..0, 5));
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		environment: Environment::default(),
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
@@ -687,6 +691,7 @@ fn an_app_that_is_behind_is_told_only_of_where_the_host_last_had_the_list() {
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		environment: Environment::default(),
 	});
 	batches
 		.recv_timeout(WAIT)

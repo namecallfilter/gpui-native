@@ -100,8 +100,9 @@ impl EventQueue {
 	/// `message`, unless it reports a [`State`] that other reports of the same state follow at
 	/// once: then the last of them. An app that is behind is told where the pointer or a
 	/// scrolled node is, which rows of a list are wanted, what a text input has, the frame a node
-	/// is laid out in and the size a canvas is laid out at, and not each place, row, text, frame or
-	/// size that has been. No other message is ever skipped.
+	/// is laid out in, the size a canvas is laid out at and the host's environment, and not each
+	/// place, row, text, frame, size or environment that has been. No other message is ever
+	/// skipped.
 	fn latest(&mut self, mut message: Message) -> Message {
 		while let Some(state) = State::reported_by(&message) {
 			match self.messages.try_recv() {
@@ -140,6 +141,8 @@ enum State {
 	Layout(AttachmentId, NodeId),
 	/// The size a canvas is laid out at.
 	CanvasSize(AttachmentId, NodeId),
+	/// What the host's view is and the screen it is on.
+	Environment(AttachmentId),
 }
 
 impl State {
@@ -167,6 +170,9 @@ impl State {
 			Message::Host(HostEvent::CanvasSize {
 				attachment, node, ..
 			}) => Some(Self::CanvasSize(attachment, node)),
+			Message::Host(HostEvent::Environment { attachment, .. }) => {
+				Some(Self::Environment(attachment))
+			}
 			Message::Host(_) | Message::Task(_) | Message::HostGone => None,
 		}
 	}

@@ -9,7 +9,9 @@ use std::time::Duration;
 use std::{mem, thread};
 
 use batches::batches;
-use gpui::native::{self, AttachmentId, BatchSeq, Host, HostEvent, NodeId, PointerPhase, TestApp};
+use gpui::native::{
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, TestApp,
+};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, Application, Entity, MouseButton, Window, WindowOptions, div, uniform_list,
@@ -535,6 +537,7 @@ fn a_host_that_attaches_later_is_told_of_the_list_and_asks_for_its_rows() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		environment: Environment::default(),
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
@@ -567,6 +570,7 @@ fn a_host_that_attaches_later_is_told_to_scroll_the_list_to_where_it_was() {
 	});
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
+		environment: Environment::default(),
 	});
 	assert_eq!(
 		batches(&mut app),
@@ -676,6 +680,7 @@ fn an_app_that_is_behind_is_told_of_the_last_rows_that_the_host_asked_for() {
 
 	send(HostEvent::Attached {
 		attachment: ATTACHMENT,
+		environment: Environment::default(),
 	});
 	batches
 		.recv_timeout(WAIT)

@@ -1,0 +1,322 @@
+//! What the host tells of its view and its screen reaches the window, and renders every view again.
+
+mod batches;
+mod support;
+
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::Duration;
+use std::{mem, thread};
+
+use batches::batches;
+use gpui::native::{
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
+	SafeAreaElement, TestApp, WindowExt,
+};
+use gpui::prelude::*;
+use gpui::{
+	AnyView, Application, Edges, Entity, MouseButton, Subscription, Window, WindowAppearance,
+	WindowOptions, div, px, size,
+};
+
+const TEXT: NodeId = NodeId(1);
+/// What [`Screen`] shows in [`phone`].
+const ON_THE_PHONE: &str =
+	"400px by 800px at 2.5 with text at 1.3, Dark, 24px/0px/48px/0px with the keyboard at 300px";
+
+/// A phone in portrait, in dark mode, drawn under its system bars with the keyboard up.
+fn phone() -> Environment {
+	Environment {
+		viewport_size: size(px(400.), px(800.)),
+		scale_factor: 2.5,
+		font_scale: 1.3,
+		safe_area: Edges {
+			top: px(24.),
+			right: px(0.),
+			bottom: px(48.),
+			left: px(0.),
+		},
+		keyboard_inset: px(300.),
+		appearance: WindowAppearance::Dark,
+	}
+}
+
+/// Shows what the window says of its environment, and holds a view that shows nothing of it.
+struct Screen {
+	inner: AnyView,
+	renders: usize,
+	appearances: Vec<WindowAppearance>,
+	_appearance: Subscription,
+}
+
+impl Render for Screen {
+	fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+		self.renders += 1;
+		let viewport = window.viewport_size();
+		let safe_area = window.safe_area_insets();
+		let text = format!(
+			"{} by {} at {} with text at {}, {:?}, {}/{}/{}/{} with the keyboard at {}",
+			viewport.width,
+			viewport.height,
+			window.scale_factor(),
+			window.font_scale(),
+			window.appearance(),
+			safe_area.top,
+			safe_area.right,
+			safe_area.bottom,
+			safe_area.left,
+			window.keyboard_inset(),
+		);
+		div().child(text).child(self.inner.clone())
+	}
+}
+
+struct Inner {
+	renders: usize,
+}
+
+impl Render for Inner {
+	fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+		self.renders += 1;
+		div()
+	}
+}
+
+fn open(app: &mut TestApp) -> (Entity<Screen>, Entity<Inner>) {
+	app.update(|cx| {
+		let inner = cx.new(|_| Inner { renders: 0 });
+		let mut screen = None;
+		cx.open_window(WindowOptions::default(), |window, cx| {
+			let entity = cx.new(|cx: &mut Context<Screen>| {
+				let appearance = cx.observe_window_appearance(window, |screen, window, _| {
+					screen.appearances.push(window.appearance());
+				});
+				Screen {
+					inner: inner.clone().into(),
+					renders: 0,
+					appearances: Vec::new(),
+					_appearance: appearance,
+				}
+			});
+			screen = Some(entity.clone());
+			entity
+		})
+		.expect("the app has no window yet");
+		(screen.expect("`open_window` builds the root view"), inner)
+	})
+}
+
+fn text(text: &str) -> String {
+	format!("SetProps {{ node: {TEXT:?}, props: [Set(Text({text:?}))] }}")
+}
+
+fn renders(app: &mut TestApp, screen: &Entity<Screen>, inner: &Entity<Inner>) -> [usize; 2] {
+	app.update(|cx| [screen.read(cx).renders, inner.read(cx).renders])
+}
+
+fn appearances(app: &mut TestApp, screen: &Entity<Screen>) -> Vec<WindowAppearance> {
+	app.update(|cx| screen.update(cx, |screen, _| mem::take(&mut screen.appearances)))
+}
+
+#[test]
+fn a_window_opened_after_the_host_told_of_its_environment_starts_in_it() {
+	let mut app = TestApp::new();
+	app.environment_changed(phone());
+	open(&mut app);
+	let shown = batches(&mut app).concat();
+	let text = format!("Set(Text({ON_THE_PHONE:?}))");
+	assert!(
+		shown.iter().any(|op| op.contains(&text)),
+		"the first render reads the environment: {shown:#?}"
+	);
+}
+
+#[test]
+fn a_host_tells_of_its_environment_as_it_attaches_and_a_host_that_is_gone_tells_nothing() {
+	let mut app = TestApp::new();
+	let (screen, _) = open(&mut app);
+	app.take_batches();
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: phone(),
+	});
+	let shown = batches(&mut app).concat();
+	let text = format!("Set(Text({ON_THE_PHONE:?}))");
+	assert!(
+		shown.iter().any(|op| op.contains(&text)),
+		"the new host is shown its environment: {shown:#?}"
+	);
+	assert_eq!(appearances(&mut app, &screen), [WindowAppearance::Dark]);
+
+	app.send(HostEvent::Environment {
+		attachment: AttachmentId(1),
+		environment: Environment::default(),
+	});
+	assert_eq!(batches(&mut app), Vec::<Vec<String>>::new());
+	assert_eq!(appearances(&mut app, &screen), []);
+}
+
+#[test]
+fn a_new_environment_renders_every_view_again_and_the_same_one_renders_nothing() {
+	let mut app = TestApp::new();
+	let (screen, inner) = open(&mut app);
+	app.take_batches();
+	assert_eq!(renders(&mut app, &screen, &inner), [1, 1]);
+
+	app.environment_changed(phone());
+	assert_eq!(batches(&mut app), [[text(ON_THE_PHONE)]]);
+	assert_eq!(
+		renders(&mut app, &screen, &inner),
+		[2, 2],
+		"a view that reads nothing of the environment is rendered again too"
+	);
+
+	app.environment_changed(phone());
+	assert_eq!(renders(&mut app, &screen, &inner), [2, 2]);
+	assert_eq!(batches(&mut app), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn appearance_observers_hear_only_of_a_change_of_appearance() {
+	let mut app = TestApp::new();
+	let (screen, _) = open(&mut app);
+
+	app.environment_changed(Environment {
+		font_scale: 2.,
+		..Environment::default()
+	});
+	assert_eq!(appearances(&mut app, &screen), []);
+
+	app.environment_changed(Environment {
+		appearance: WindowAppearance::Dark,
+		..Environment::default()
+	});
+	assert_eq!(appearances(&mut app, &screen), [WindowAppearance::Dark]);
+
+	app.environment_changed(Environment::default());
+	assert_eq!(appearances(&mut app, &screen), [WindowAppearance::Light]);
+}
+
+#[test]
+fn an_element_padded_by_the_safe_area_tells_the_host_so() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div().child(div().safe_area_padding()).into_any_element()
+	});
+	assert!(
+		batches(&mut app).concat().contains(
+			&"SetProps { node: NodeId(1), props: [Set(SafeAreaPadding(true))] }".to_owned()
+		),
+		"the host pads the element itself"
+	);
+
+	support::show(&mut app, &screen, || div().child(div()).into_any_element());
+	assert_eq!(batches(&mut app).concat(), [
+		"SetProps { node: NodeId(1), props: [Reset(SafeAreaPadding)] }"
+	]);
+}
+
+struct ChannelHost(Sender<Vec<u8>>);
+
+impl Host for ChannelHost {
+	fn submit(&mut self, batch: Vec<u8>) {
+		self.0.send(batch).expect("the test outlives the app");
+	}
+}
+
+/// A pad that logs how wide the host's view is at each render. A mouse down on it waits at the
+/// gate, so the test decides what is on the app's queue when the app comes back to it.
+struct Gated {
+	log: Sender<String>,
+	gate: Receiver<()>,
+}
+
+impl Render for Gated {
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		self.log
+			.send(format!("rendered at {}", window.viewport_size().width))
+			.expect("the test outlives the app");
+		div().on_mouse_down(
+			MouseButton::Left,
+			cx.listener(|gated, _, _, _| {
+				gated
+					.log
+					.send("down".to_owned())
+					.expect("the test outlives the app");
+				gated.gate.recv().expect("the test opens the gate");
+			}),
+		)
+	}
+}
+
+#[test]
+fn an_app_that_is_behind_is_told_of_the_last_environment_that_it_missed() {
+	const ATTACHMENT: AttachmentId = AttachmentId(1);
+	const WAIT: Duration = Duration::from_secs(60);
+
+	let (batch_sender, batches) = mpsc::channel();
+	let (log_sender, log) = mpsc::channel();
+	let (gate_sender, gate) = mpsc::channel();
+	let (event_sender, queue) = native::event_queue();
+	let app_thread = thread::spawn(move || {
+		native::connect(ChannelHost(batch_sender), queue);
+		Application::new().run(|cx| {
+			cx.open_window(WindowOptions::default(), |_, cx| {
+				cx.new(|_| Gated {
+					log: log_sender,
+					gate,
+				})
+			})
+			.expect("the app has no window yet");
+		});
+	});
+	let send = |event| {
+		event_sender
+			.send(event)
+			.expect("the app runs until the events end");
+	};
+	let width = |width| HostEvent::Environment {
+		attachment: ATTACHMENT,
+		environment: Environment {
+			viewport_size: size(px(width), px(10.)),
+			..Environment::default()
+		},
+	};
+	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");
+
+	send(HostEvent::Attached {
+		attachment: ATTACHMENT,
+		environment: Environment::default(),
+	});
+	assert_eq!(logged(), "rendered at 0px");
+	batches
+		.recv_timeout(WAIT)
+		.expect("the app shows its window to the host");
+	send(HostEvent::Applied {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+	});
+	send(HostEvent::Pointer {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+		node: Some(NodeId(0)),
+		phase: PointerPhase::Down,
+		x: 0.,
+		y: 0.,
+	});
+	assert_eq!(logged(), "down");
+	send(width(1.));
+	send(width(2.));
+	gate_sender.send(()).expect("the app waits at the gate");
+	assert_eq!(logged(), "rendered at 2px");
+
+	drop(event_sender);
+	app_thread.join().expect("the app does not panic");
+	assert!(
+		log.try_recv().is_err(),
+		"the app renders once for the environments it missed"
+	);
+}
