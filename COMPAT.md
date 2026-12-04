@@ -67,12 +67,21 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `padding` | |
 | `background` | A solid color. A gradient or a pattern is shown as no fill. |
 | `text.color`, `text.font_size` | |
+| `text.font_weight` | The nearest weight that Android has for the family. Before Android 9 that is normal or bold. |
+| `text.font_style` | `Oblique` is drawn as `Italic`. |
+| `text.font_family` | A family the device has, such as `sans-serif`, `serif` or `monospace`. Any other is drawn in the device's default family. |
+| `text.line_height` | |
+| `text.text_align` | `Left` is the side a paragraph starts from and `Right` the side it ends at, so they are the other way around for text that is read right to left. |
+| `text.white_space` | |
+| `text.text_overflow` | The ellipsis is Android's, whatever string `Truncate` is given. |
+| `text.line_clamp` | |
+| `text.underline`, `text.strikethrough` | Whether the text has one. Android draws it in the color of the text and as thick as the font says, and never wavy. |
 
 Of the style given to `active`, only `background` is shown.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including margins, gaps, alignment, borders,
-corner radii, shadows, opacity, position, min and max sizes, the width of a scrollbar, font family and font
-weight.
+corner radii, shadows, opacity, position, min and max sizes, the width of a scrollbar, font features, font
+fallbacks and the background of text.
 
 ## Different
 
@@ -189,6 +198,9 @@ weight.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
+- **Line height:** a line height in pixels or rems is kept as a multiple of the font size, so it grows with
+  the text under the system font scale, which Android does not apply evenly to every size. It is rounded
+  to a device pixel and not to a `px`.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** `Application::new` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the

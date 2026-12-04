@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 9
+	const val VERSION = 10
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -48,6 +48,16 @@ internal object Wire {
 		const val POINTER_EVENTS = 16
 		const val FLEX_SHRINK = 17
 		const val LIST_ALIGNMENT = 18
+		const val FONT_WEIGHT = 19
+		const val FONT_ITALIC = 20
+		const val FONT_FAMILY = 21
+		const val LINE_HEIGHT = 22
+		const val TEXT_ALIGN = 23
+		const val TEXT_WRAP = 24
+		const val TEXT_ELLIPSIS = 25
+		const val LINE_CLAMP = 26
+		const val UNDERLINE = 27
+		const val STRIKETHROUGH = 28
 	}
 
 	object LengthTag {
@@ -78,6 +88,12 @@ internal object Wire {
 	object ListAlignment {
 		const val TOP = 0
 		const val BOTTOM = 1
+	}
+
+	object TextAlign {
+		const val START = 0
+		const val CENTER = 1
+		const val END = 2
 	}
 
 	object ClickSource {
@@ -116,6 +132,16 @@ internal object Wire {
 		abstract fun pointerEvents(value: Int)
 		abstract fun flexShrink(value: Float)
 		abstract fun listAlignment(value: Int)
+		abstract fun fontWeight(value: Float)
+		abstract fun fontItalic(value: Boolean)
+		abstract fun fontFamily(value: String)
+		abstract fun lineHeight(value: Float)
+		abstract fun textAlign(value: Int)
+		abstract fun textWrap(value: Boolean)
+		abstract fun textEllipsis(value: Boolean)
+		abstract fun lineClamp(value: Int?)
+		abstract fun underline(value: Boolean)
+		abstract fun strikethrough(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -138,6 +164,16 @@ internal object Wire {
 				PropId.POINTER_EVENTS -> pointerEvents(buffer.get().toInt())
 				PropId.FLEX_SHRINK -> flexShrink(buffer.getFloat())
 				PropId.LIST_ALIGNMENT -> listAlignment(buffer.get().toInt())
+				PropId.FONT_WEIGHT -> fontWeight(buffer.getFloat())
+				PropId.FONT_ITALIC -> fontItalic(buffer.get().toInt() != 0)
+				PropId.FONT_FAMILY -> fontFamily(readString(buffer))
+				PropId.LINE_HEIGHT -> lineHeight(buffer.getFloat())
+				PropId.TEXT_ALIGN -> textAlign(buffer.get().toInt())
+				PropId.TEXT_WRAP -> textWrap(buffer.get().toInt() != 0)
+				PropId.TEXT_ELLIPSIS -> textEllipsis(buffer.get().toInt() != 0)
+				PropId.LINE_CLAMP -> lineClamp(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.UNDERLINE -> underline(buffer.get().toInt() != 0)
+				PropId.STRIKETHROUGH -> strikethrough(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -163,6 +199,16 @@ internal object Wire {
 				PropId.POINTER_EVENTS -> pointerEvents(0)
 				PropId.FLEX_SHRINK -> flexShrink(1.0f)
 				PropId.LIST_ALIGNMENT -> listAlignment(0)
+				PropId.FONT_WEIGHT -> fontWeight(400.0f)
+				PropId.FONT_ITALIC -> fontItalic(false)
+				PropId.FONT_FAMILY -> fontFamily("sans-serif")
+				PropId.LINE_HEIGHT -> lineHeight(1.618034f)
+				PropId.TEXT_ALIGN -> textAlign(0)
+				PropId.TEXT_WRAP -> textWrap(true)
+				PropId.TEXT_ELLIPSIS -> textEllipsis(false)
+				PropId.LINE_CLAMP -> lineClamp(null)
+				PropId.UNDERLINE -> underline(false)
+				PropId.STRIKETHROUGH -> strikethrough(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -187,6 +233,16 @@ internal object Wire {
 			pointerEvents(0)
 			flexShrink(1.0f)
 			listAlignment(0)
+			fontWeight(400.0f)
+			fontItalic(false)
+			fontFamily("sans-serif")
+			lineHeight(1.618034f)
+			textAlign(0)
+			textWrap(true)
+			textEllipsis(false)
+			lineClamp(null)
+			underline(false)
+			strikethrough(false)
 		}
 	}
 

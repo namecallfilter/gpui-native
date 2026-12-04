@@ -14,7 +14,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	9, 0, 0, 0,
+	10, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -72,7 +72,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 9, "these bytes are version 9");
+	assert_eq!(WIRE_VERSION, 10, "these bytes are version 10");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -150,6 +150,22 @@ fn an_option_is_a_bool_and_then_its_value_if_it_has_one() {
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Set(PressedBackground(Some(Rgba(0x112233ff))))] }",
 		"SetProps { node: NodeId(4), props: [Set(PressedBackground(None))] }",
+	]);
+}
+
+#[test]
+fn a_number_of_lines_is_four_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::LineClamp(Some(0x0102)))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		26, 0, 1, 2, 1, 0, 0,
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(LineClamp(Some(258)))] }"
 	]);
 }
 
@@ -335,7 +351,7 @@ fn another_wire_version_is_rejected() {
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 9] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 10] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
@@ -346,6 +362,7 @@ fn unknown_codes_are_rejected_where_they_occur() {
 		(&[3, 0, 0, 0, 0, 14, 0, 2], 19, unknown("bool", 2)),
 		(&[3, 0, 0, 0, 0, 16, 0, 3], 19, unknown("PointerEvents", 3)),
 		(&[3, 0, 0, 0, 0, 18, 0, 2], 19, unknown("ListAlignment", 2)),
+		(&[3, 0, 0, 0, 0, 23, 0, 3], 19, unknown("TextAlign", 3)),
 	];
 	for (ops, offset, kind) in cases {
 		assert_eq!(parse_error(HEADER_BYTES, ops), DecodeError { offset, kind });

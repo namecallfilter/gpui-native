@@ -4,8 +4,8 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
 use crate::{
-	AbsoluteLength, DefiniteLength, Display, Fill, FlexDirection, Hsla, Length, Pixels, Rgba,
-	SharedString, Style, TextStyle, px, transparent_black,
+	AbsoluteLength, DefiniteLength, Display, Fill, FlexDirection, FontStyle, Hsla, Length, Pixels,
+	Rgba, SharedString, Style, TextAlign, TextStyle, WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -42,10 +42,24 @@ struct StyleProps {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is the value of a wire prop that is a bool"
+)]
 struct TextProps {
 	text: SharedString,
 	color: wire::Rgba,
 	size: f32,
+	weight: f32,
+	italic: bool,
+	family: SharedString,
+	line_height: f32,
+	align: wire::TextAlign,
+	wrap: bool,
+	ellipsis: bool,
+	line_clamp: Option<u32>,
+	underline: bool,
+	strikethrough: bool,
 }
 
 impl NodeProps {
@@ -107,7 +121,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 18] {
+	fn props(&self) -> [Prop<'_>; 28] {
 		let Self {
 			style,
 			text,
@@ -134,6 +148,16 @@ impl NodeProps {
 			Prop::PointerEvents(*pointer_events),
 			Prop::FlexShrink(style.flex_shrink),
 			Prop::ListAlignment(*list_alignment),
+			Prop::FontWeight(text.weight),
+			Prop::FontItalic(text.italic),
+			Prop::FontFamily(&text.family),
+			Prop::LineHeight(text.line_height),
+			Prop::TextAlign(text.align),
+			Prop::TextWrap(text.wrap),
+			Prop::TextEllipsis(text.ellipsis),
+			Prop::LineClamp(text.line_clamp),
+			Prop::Underline(text.underline),
+			Prop::Strikethrough(text.strikethrough),
 		]
 	}
 }
@@ -185,10 +209,32 @@ impl StyleProps {
 
 impl TextProps {
 	fn lower(text: SharedString, style: &TextStyle) -> Self {
+		let size = dp(style.font_size);
 		Self {
 			text,
 			color: rgba(style.color),
-			size: dp(style.font_size),
+			size,
+			weight: style.font_weight.0,
+			italic: style.font_style != FontStyle::Normal,
+			family: style.font_family.clone(),
+			line_height: match style.line_height {
+				DefiniteLength::Fraction(fraction) => fraction,
+				DefiniteLength::Absolute(_) if size == 0. => 0.,
+				DefiniteLength::Absolute(height) => dp(height) / size,
+			},
+			align: match style.text_align {
+				TextAlign::Left => wire::TextAlign::Start,
+				TextAlign::Center => wire::TextAlign::Center,
+				TextAlign::Right => wire::TextAlign::End,
+			},
+			wrap: style.white_space == WhiteSpace::Normal,
+			ellipsis: style.text_overflow.is_some(),
+			// A host counts lines in a signed integer.
+			line_clamp: style
+				.line_clamp
+				.map(|lines| i32::try_from(lines).unwrap_or(i32::MAX).cast_unsigned()),
+			underline: style.underline.is_some(),
+			strikethrough: style.strikethrough.is_some(),
 		}
 	}
 }

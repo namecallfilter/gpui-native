@@ -13,9 +13,9 @@ from it today.
 `examples/queue` is a list with the buttons that add to it and take from it, `examples/touch` is a pad
 that says what the finger on it does, `examples/scroll` is rows that scroll and say how far,
 `examples/list` is a list of ten thousand rows, `examples/chat` is a log of ten thousand messages that
-starts at its last, gets more at either end and goes back to its last from wherever it is scrolled to, and
+starts at its last, gets more at either end and goes back to its last from wherever it is scrolled to,
 `examples/feed` is a feed of posts that gets new ones at its top and hides the one at the top of those in
-sight.
+sight, and `examples/text` is text in each of the styles it can be given.
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
 which is the first to link libraries for devices with 16 KB pages.

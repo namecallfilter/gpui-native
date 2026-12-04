@@ -12,7 +12,7 @@ use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::click_source::ClickSource;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
-use crate::value::{Display, FlexDirection, LengthTag, ListAlignment, PointerEvents};
+use crate::value::{Display, FlexDirection, LengthTag, ListAlignment, PointerEvents, TextAlign};
 
 const PATH: &str = concat!(
 	env!("CARGO_MANIFEST_DIR"),
@@ -28,6 +28,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("FlexDirection", FlexDirection::VARIANTS),
 	("PointerEvents", PointerEvents::VARIANTS),
 	("ListAlignment", ListAlignment::VARIANTS),
+	("TextAlign", TextAlign::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
 	("PointerPhase", PointerPhase::VARIANTS),
 ];
@@ -45,6 +46,8 @@ enum Shape {
 	Rgba,
 	/// An [`Rgba`](Self::Rgba), or `null`.
 	OptionalRgba,
+	/// A `u32`, passed as an `Int`, or `null`.
+	OptionalCount,
 	Text,
 }
 
@@ -52,11 +55,14 @@ impl Shape {
 	fn of(value_type: &str) -> Self {
 		match value_type {
 			"bool" => Self::Bool,
-			"Display" | "FlexDirection" | "PointerEvents" | "ListAlignment" => Self::Code,
+			"Display" | "FlexDirection" | "PointerEvents" | "ListAlignment" | "TextAlign" => {
+				Self::Code
+			}
 			"f32" => Self::Float,
 			"Length" | "DefiniteLength" => Self::Length,
 			"Rgba" => Self::Rgba,
 			"Option<Rgba>" => Self::OptionalRgba,
+			"Option<u32>" => Self::OptionalCount,
 			"&'text str" => Self::Text,
 			other => panic!("teach `Shape` how Kotlin takes a `{other}`"),
 		}
@@ -70,6 +76,7 @@ impl Shape {
 			Self::Length => "tag: Int, value: Float",
 			Self::Rgba => "rgba: Int",
 			Self::OptionalRgba => "rgba: Int?",
+			Self::OptionalCount => "value: Int?",
 			Self::Text => "value: String",
 		}
 	}
@@ -82,7 +89,7 @@ impl Shape {
 			Self::Float => format!("{method}(buffer.getFloat())"),
 			Self::Length => format!("readLength(buffer) {{ tag, value -> {method}(tag, value) }}"),
 			Self::Rgba => format!("{method}(buffer.getInt())"),
-			Self::OptionalRgba => {
+			Self::OptionalRgba | Self::OptionalCount => {
 				format!("{method}(if (buffer.get().toInt() != 0) buffer.getInt() else null)")
 			}
 			Self::Text => format!("{method}(readString(buffer))"),
@@ -108,9 +115,9 @@ impl Shape {
 				let bits = u32::from_le_bytes(bytes.try_into().expect("a color is four bytes"));
 				bits.cast_signed().to_string()
 			}
-			Self::OptionalRgba => match bytes {
+			Self::OptionalRgba | Self::OptionalCount => match bytes {
 				[0] => "null".to_owned(),
-				[_, color @ ..] => Self::Rgba.arguments(color),
+				[_, bits @ ..] => Self::Rgba.arguments(bits),
 				[] => panic!("an option starts with whether it has a value"),
 			},
 			Self::Text => {

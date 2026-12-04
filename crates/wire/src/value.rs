@@ -97,6 +97,16 @@ impl Value<'_> for f32 {
 	}
 }
 
+impl Value<'_> for u32 {
+	fn write(&self, out: &mut Vec<u8>) {
+		out.extend_from_slice(&self.to_le_bytes());
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		reader.u32()
+	}
+}
+
 impl<'text> Value<'text> for &'text str {
 	fn write(&self, out: &mut Vec<u8>) {
 		let len = u32::try_from(self.len()).expect("a string on the wire is shorter than 4 GiB");
@@ -240,6 +250,17 @@ wire_enum! {
 		/// The rows are laid out from the bottom of the list up, and the list starts at its last
 		/// row.
 		Bottom = 1,
+	}
+}
+
+wire_enum! {
+	/// Which side of its node the lines of a text are drawn against.
+	pub enum TextAlign {
+		/// The side its paragraph starts from: the left of text that is read left to right.
+		Start = 0,
+		Center = 1,
+		/// The side its paragraph ends at.
+		End = 2,
 	}
 }
 

@@ -5,7 +5,7 @@ mod support;
 use gpui_native_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_native_wire::{
 	DefiniteLength, Display, FlexDirection, Length, NodeId, NodeKind, Prop, PropChange, PropId,
-	Rgba,
+	Rgba, TextAlign,
 };
 use support::{
 	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
@@ -395,9 +395,18 @@ fn text_is_measured_again_only_when_what_it_measures_changed() {
 
 	apply(&mut tree, |writer| {
 		set(writer, 0, [Prop::Background(Rgba(0xff00_00ff))]);
-		set(writer, 1, [Prop::TextColor(Rgba(0xff00_00ff))]);
+		set(writer, 1, [
+			Prop::TextColor(Rgba(0xff00_00ff)),
+			Prop::TextAlign(TextAlign::Center),
+			Prop::Underline(true),
+			Prop::Strikethrough(true),
+		]);
 	});
-	assert_eq!(count(&mut tree, 5.), 0, "colors do not change a size");
+	assert_eq!(
+		count(&mut tree, 5.),
+		0,
+		"how text is drawn does not change its size"
+	);
 
 	apply(&mut tree, |writer| {
 		set(writer, 1, [Prop::Text("hello, world")]);
@@ -405,10 +414,23 @@ fn text_is_measured_again_only_when_what_it_measures_changed() {
 	assert!(count(&mut tree, 12.) > 0, "other text has another size");
 	assert_eq!(frame(&tree, 1).height, LINE);
 
-	apply(&mut tree, |writer| {
-		set(writer, 1, [Prop::TextSize(32.)]);
-	});
-	assert!(count(&mut tree, 12.) > 0, "so does text of another size");
+	let sized_by = [
+		Prop::TextSize(32.),
+		Prop::FontWeight(700.),
+		Prop::FontItalic(true),
+		Prop::FontFamily("monospace"),
+		Prop::LineHeight(2.),
+		Prop::TextWrap(false),
+		Prop::TextEllipsis(true),
+		Prop::LineClamp(Some(2)),
+	];
+	for prop in sized_by {
+		apply(&mut tree, |writer| set(writer, 1, [prop]));
+		assert!(
+			count(&mut tree, 12.) > 0,
+			"text has another size once {prop:?} is set"
+		);
+	}
 }
 
 #[test]

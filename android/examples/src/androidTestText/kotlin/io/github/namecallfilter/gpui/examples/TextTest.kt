@@ -1,0 +1,282 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.util.TypedValue
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class TextTest {
+	@Test
+	fun boldTextIsWiderThanTheSameTextInTheRegularWeight() {
+		val (regular, bold) = read { views -> views[REGULAR].width to views[BOLD].width }
+		assertTrue("the bold text is $bold wide and the regular $regular", bold > regular)
+	}
+
+	@Test
+	fun italicTextIsDrawnWithOtherLettersThanTheSameTextUpright() {
+		val (upright, italic) = read { views ->
+			val width = views[REGULAR].width
+			Ink(views[REGULAR]).drawn(width) to Ink(views[ITALIC]).drawn(width)
+		}
+		assertNotEquals(upright, italic)
+	}
+
+	@Test
+	fun theLettersOfAMonospaceFamilyAreOneWidth() {
+		val (narrow, wide) = read { views -> views[NARROW_LETTERS].width to views[WIDE_LETTERS].width }
+		assertEquals(wide, narrow)
+	}
+
+	@Test
+	fun aLineIsAsHighAsItsStyleSays() {
+		val heights = read { views ->
+			listOf(
+				lineHeight(views[REGULAR], 16f, 1.618034f) to views[REGULAR].height,
+				lineHeight(views[FORTY_HIGH], 16f, 2.5f) to views[FORTY_HIGH].height,
+				lineHeight(views[TWICE_ITS_SIZE], 20f, 2f) to views[TWICE_ITS_SIZE].height,
+			)
+		}
+		for ((expected, height) in heights) assertEquals(expected, height)
+	}
+
+	@Test
+	fun theLettersOfALineHigherThanItsFontAreInItsMiddle() {
+		val (above, below) = read { views -> Ink(views[FORTY_HIGH]).aboveAndBelow() }
+		assertInTheMiddle(above, below)
+	}
+
+	@Test
+	fun textIsDrawnAgainstTheSideItIsAlignedTo() {
+		val (center, right) = read { views -> Ink(views[CENTER]).sides() to Ink(views[RIGHT]).sides() }
+		assertCentered(center)
+		assertTrue("text aligned right has $right pixels to its sides", right.second <= SIDE_BEARING && right.first > right.second)
+	}
+
+	@Test
+	fun textThatIsNotWrappedIsOneLineHoweverLongItIs() {
+		val (line, screen, text) = read { views ->
+			Triple(views[REGULAR].height, views[ITALIC].width, views[NOWRAP].width to views[NOWRAP].height)
+		}
+		assertEquals(line, text.second)
+		assertTrue("the text is ${text.first} wide on a screen that leaves it $screen", text.first > screen)
+	}
+
+	@Test
+	fun textThatIsNotWrappedKeepsItsOwnLinesInAnElementNarrowerThanThey() {
+		val (line, height, second) = read { views ->
+			val line = views[REGULAR].height
+			val ink = Ink(views[NOWRAP_LINES])
+			Triple(line, ink.height, ink.columns(0 until ink.width, line until 2 * line).last to ink.width)
+		}
+		assertEquals(2 * line, height)
+		assertTrue(
+			"the second line is one short word, and its ink ends at ${second.first} of ${second.second} pixels",
+			second.first < second.second / 2,
+		)
+	}
+
+	@Test
+	fun truncatedTextIsOneLineThatEndsInAnEllipsis() {
+		val (line, height, ellipsis) = read { views ->
+			val text = views[TRUNCATED]
+			Triple(views[REGULAR].height, text.height, Ink(text).endsInAnEllipsis(0 until text.height))
+		}
+		assertEquals(line, height)
+		assertTrue("the line ends in an ellipsis", ellipsis)
+	}
+
+	@Test
+	fun clampedTextHasNoMoreLinesThanItIsClampedTo() {
+		val (line, clamped, withEllipsis) = read { views ->
+			Triple(views[REGULAR].height, views[CLAMPED].height, views[CLAMPED_WITH_ELLIPSIS].height)
+		}
+		assertEquals(2 * line, clamped)
+		assertEquals(2 * line, withEllipsis)
+	}
+
+	@Test
+	fun theLastLineOfClampedTextEndsInAnEllipsisIfTheTextHasOne() {
+		val (without, with) = read { views ->
+			val line = views[REGULAR].height
+			Ink(views[CLAMPED]).endsInAnEllipsis(line until 2 * line) to
+				Ink(views[CLAMPED_WITH_ELLIPSIS]).endsInAnEllipsis(line until 2 * line)
+		}
+		assertTrue("text with no ellipsis is cut where its lines run out", !without)
+		assertTrue("the second line ends in an ellipsis", with)
+	}
+
+	@Test
+	fun anUnderlineIsDrawnUnderTheLettersAndAStrikethroughThroughThem() {
+		val (plain, underline, strikethrough) = read { views ->
+			Triple(Ink(views[CENTER]).ruled(), Ink(views[UNDERLINED]).ruled(), Ink(views[STRUCK]).ruled())
+		}
+		assertEquals("text with neither has no line across it", emptyList<Int>(), plain)
+		val rows = "the underline is on the rows $underline and the strikethrough on $strikethrough"
+		assertTrue(rows, underline.isNotEmpty() && strikethrough.isNotEmpty())
+		assertTrue(rows, underline.first() > strikethrough.last())
+	}
+
+	@Test
+	fun textsThatAreGivenAnotherStyleAreLaidOutAndDrawnAgain() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val restyle = texts(scenario, ::laidOut) { true }[RESTYLE]
+
+			tap(restyle)
+
+			texts(scenario, { views(it)[HIGH_WHEN_RESTYLED].let { text -> text.height == lineHeight(text, 16f, 2.5f) } }) { true }
+			val restyled = onActivity(scenario) { activity ->
+				val views = views(activity)
+				val high = Ink(views[HIGH_WHEN_RESTYLED])
+				Restyled(views[BOLD].width, views[BOLD_WHEN_RESTYLED].width, high.sides(), high.aboveAndBelow())
+			}
+			assertEquals(restyled.bold, restyled.boldWhenRestyled)
+			assertCentered(restyled.sides)
+			assertInTheMiddle(restyled.aboveAndBelow.first, restyled.aboveAndBelow.second)
+		}
+	}
+
+	private class Restyled(
+		val bold: Int,
+		val boldWhenRestyled: Int,
+		val sides: Pair<Int, Int>,
+		val aboveAndBelow: Pair<Int, Int>,
+	)
+
+	private fun assertCentered(sides: Pair<Int, Int>) {
+		assertTrue("centered text has $sides pixels to its sides", abs(sides.first - sides.second) <= SIDE_BEARING)
+	}
+
+	private fun assertInTheMiddle(above: Int, below: Int) {
+		assertTrue("$above pixels are above the letters and $below below them", abs(above - below) < (above + below) / 4)
+	}
+
+	/** What [read] makes of the views of the app's texts, top to bottom, once they are laid out. */
+	private fun <T> read(read: (List<View>) -> T): T =
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::laidOut) { true }
+			onActivity(scenario) { read(views(it)) }
+		}
+
+	private fun laidOut(activity: GpuiActivity): Boolean {
+		val views = views(activity)
+		return views.size == TEXTS && views.all { it.isLaidOut }
+	}
+
+	/** The views of the app's texts, top to bottom, in sight or not. */
+	private fun views(activity: GpuiActivity): List<View> {
+		val texts = ArrayList<View>()
+		collect(activity.findViewById(android.R.id.content), texts)
+		return texts
+	}
+
+	private fun collect(view: View, texts: MutableList<View>) {
+		if (view is ViewGroup) {
+			for (index in 0 until view.childCount) collect(view.getChildAt(index), texts)
+		} else {
+			texts.add(view)
+		}
+	}
+
+	/** The height in pixels of a line of [text] whose font is [size] sp and whose lines are [multiple] times that. */
+	private fun lineHeight(text: View, size: Float, multiple: Float): Int =
+		(multiple * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, text.resources.displayMetrics)).roundToInt()
+
+	/** Which of its pixels a view draws on. */
+	private class Ink(view: View) {
+		val width = view.width
+		val height = view.height
+		private val pixels = IntArray(width * height)
+
+		init {
+			val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+			view.draw(Canvas(bitmap))
+			bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+		}
+
+		private fun at(column: Int, row: Int): Boolean = Color.alpha(pixels[row * width + column]) >= 128
+
+		/** The first and the last of [columns] that have ink in [rows]. */
+		fun columns(columns: IntRange, rows: IntRange): IntRange {
+			val inked = columns.filter { column -> rows.any { at(column, it) } }
+			return inked.first()..inked.last()
+		}
+
+		/** The first and the last of [rows] that have ink in [columns]. */
+		fun rows(columns: IntRange, rows: IntRange): IntRange {
+			val inked = rows.filter { row -> columns.any { at(it, row) } }
+			return inked.first()..inked.last()
+		}
+
+		/** How many pixels are left of the ink and how many are right of it. */
+		fun sides(): Pair<Int, Int> {
+			val inked = columns(0 until width, 0 until height)
+			return inked.first to width - 1 - inked.last
+		}
+
+		/** How many pixels are above the ink and how many are under it. */
+		fun aboveAndBelow(): Pair<Int, Int> {
+			val inked = rows(0 until width, 0 until height)
+			return inked.first to height - 1 - inked.last
+		}
+
+		/** The ink of the first [columns] columns, a row to a line. */
+		fun drawn(columns: Int): String =
+			(0 until height).joinToString("\n") { row -> (0 until columns).joinToString("") { if (at(it, row)) "#" else "." } }
+
+		/**
+		 * Whether the line in [rows] ends in the last dot of an ellipsis, which is ink that is a
+		 * small part of the line high. The last letter of a line that is only cut is higher.
+		 */
+		fun endsInAnEllipsis(rows: IntRange): Boolean {
+			val end = columns(0 until width, rows).last
+			val dot = rows((end - 2)..end, rows)
+			return dot.last - dot.first < rows.count() / 6
+		}
+
+		/** The rows that are ink nearly all the way from the first column with ink to the last. */
+		fun ruled(): List<Int> {
+			val inked = columns(0 until width, 0 until height)
+			return (0 until height).filter { row -> inked.count { at(it, row) } >= inked.count() * 9 / 10 }
+		}
+	}
+
+	private companion object {
+		const val TEXTS = 19
+
+		const val RESTYLE = 0
+		const val REGULAR = 1
+		const val BOLD = 2
+		const val ITALIC = 3
+		const val NARROW_LETTERS = 4
+		const val WIDE_LETTERS = 5
+		const val FORTY_HIGH = 6
+		const val TWICE_ITS_SIZE = 7
+		const val CENTER = 8
+		const val RIGHT = 9
+		const val NOWRAP = 10
+		const val NOWRAP_LINES = 11
+		const val TRUNCATED = 12
+		const val CLAMPED = 13
+		const val CLAMPED_WITH_ELLIPSIS = 14
+		const val UNDERLINED = 15
+		const val STRUCK = 16
+		const val BOLD_WHEN_RESTYLED = 17
+		const val HIGH_WHEN_RESTYLED = 18
+
+		/** More pixels than a letter leaves between its ink and the edge of the space it takes. */
+		const val SIDE_BEARING = 8
+	}
+}

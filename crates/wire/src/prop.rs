@@ -1,9 +1,11 @@
+use std::f32::consts::GOLDEN_RATIO;
 use std::fmt::{self, Debug, Formatter};
 
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
 use crate::value::{
-	DefiniteLength, Display, FlexDirection, Length, ListAlignment, PointerEvents, Rgba, Value,
+	DefiniteLength, Display, FlexDirection, Length, ListAlignment, PointerEvents, Rgba, TextAlign,
+	Value,
 };
 
 /// Declares every prop once: its name, its id on the wire, the type of its value and its default.
@@ -105,6 +107,25 @@ props! {
 	FlexShrink = 17 => f32 = 1.,
 	/// Which end a list lays its rows out from. Only a list reads it.
 	ListAlignment = 18 => ListAlignment = ListAlignment::Top,
+	/// As in CSS, where 400 is normal and 700 is bold.
+	FontWeight = 19 => f32 = 400.,
+	FontItalic = 20 => bool = false,
+	/// The name of a font family. A host draws a family it does not have in its default one.
+	FontFamily = 21 => &'text str = "sans-serif",
+	/// The height of each line of a text, as a multiple of its `TextSize`.
+	LineHeight = 22 => f32 = GOLDEN_RATIO,
+	TextAlign = 23 => TextAlign = TextAlign::Start,
+	/// Whether a text is broken into lines that fit the width of its node. A text that is not
+	/// has a line for each of its own.
+	TextWrap = 24 => bool = true,
+	/// Whether a text is cut short where it would pass the width of its node, and ends in an
+	/// ellipsis where it is cut. Such a text has one line, unless it is broken into lines and
+	/// `LineClamp` gives it more.
+	TextEllipsis = 25 => bool = false,
+	/// How many lines of a text are shown, if not all of them.
+	LineClamp = 26 => Option<u32> = None,
+	Underline = 27 => bool = false,
+	Strikethrough = 28 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;
