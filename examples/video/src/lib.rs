@@ -1,8 +1,11 @@
 //! A video that the app's own Android code plays in a view that it makes, [`LARGE`] dp wide at the
-//! video's ratio or [`SMALL`] dp wide, which a click on the button under it changes, and under that
-//! a caption that the app's Android code also makes, as large as it measures inside its padding.
+//! video's ratio or [`SMALL`] dp wide, with buttons under it: one changes its width, one shows a
+//! poster in its place, as wide as the video and as high as the poster's view measures, and one
+//! frames it with [`FRAME`] dp of padding inside the room it takes. Under them is a caption that the
+//! app's Android code also makes, as large as it measures inside its padding.
 //!
-//! The example's Android code registers the factories of the views named "player" and "caption".
+//! The example's Android code registers the factories of the views named "player", "poster" and
+//! "caption".
 
 use gpui::native::native_view;
 use gpui::prelude::*;
@@ -22,26 +25,28 @@ gpui::native::android_entry!(main);
 pub const LARGE: f32 = 320.;
 /// The width of the video while it is small, in dp.
 pub const SMALL: f32 = 200.;
+/// The padding that frames the video, in dp.
+pub const FRAME: f32 = 8.;
 
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Video {
 	large: bool,
+	poster: bool,
+	framed: bool,
 }
 
 impl Render for Video {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let resize = cx.listener(|video: &mut Self, _: &ClickEvent, _, cx| {
-			video.large = !video.large;
-			cx.notify();
-		});
-		let (width, label) = if self.large {
-			(LARGE, "Shrink")
+		let width = px(if self.large { LARGE } else { SMALL });
+		let video = if self.poster {
+			native_view("poster").w(width)
 		} else {
-			(SMALL, "Grow")
+			let mut player = native_view("player").w(width);
+			player.style().aspect_ratio = Some(16. / 9.);
+			player
 		};
-		let mut player = native_view("player").w(px(width));
-		player.style().aspect_ratio = Some(16. / 9.);
+		let frame = px(if self.framed { FRAME } else { 0. });
 		div()
 			.flex()
 			.flex_col()
@@ -51,26 +56,72 @@ impl Render for Video {
 			.p(px(16.))
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
-			.child(player)
+			// The frame is the video's background showing through its padding. The video is in a
+			// block, which does not measure a view whose size it decides, and has its background
+			// framed or not, as a measure or a first background would lay its view out again, and
+			// the device tests check that the frame alone does.
+			.child(div().child(video.p(frame).bg(white())))
 			.child(
 				div()
-					.id("resize")
-					.p(px(12.))
-					.bg(rgb(0x58_65f2))
-					.child(label)
-					.on_click(resize),
+					.flex()
+					.gap_x(px(16.))
+					.child(button(
+						cx,
+						"resize",
+						if self.large { "Shrink" } else { "Grow" },
+						|video| &mut video.large,
+					))
+					.child(button(
+						cx,
+						"poster",
+						if self.poster { "Video" } else { "Poster" },
+						|video| &mut video.poster,
+					))
+					.child(button(
+						cx,
+						"frame",
+						if self.framed { "Unframe" } else { "Frame" },
+						|video| &mut video.framed,
+					)),
 			)
-			.child(native_view("caption").p(px(8.)).bg(rgb(0x2b_2d31)))
+			.child(
+				native_view("caption")
+					.px(px(16.))
+					.py(px(8.))
+					.bg(rgb(0x2b_2d31)),
+			)
 	}
 }
 
-/// Opens the app's window, with the video large.
+/// A button labelled `label` that turns over the setting that `setting` picks.
+fn button(
+	cx: &mut Context<Video>, id: &'static str, label: &'static str,
+	setting: fn(&mut Video) -> &mut bool,
+) -> impl IntoElement {
+	let toggle = cx.listener(move |video: &mut Video, _: &ClickEvent, _, cx| {
+		let setting = setting(video);
+		*setting = !*setting;
+		cx.notify();
+	});
+	div()
+		.id(id)
+		.p(px(12.))
+		.bg(rgb(0x58_65f2))
+		.child(label)
+		.on_click(toggle)
+}
+
+/// Opens the app's window, with the video large and neither a poster nor framed.
 ///
 /// # Errors
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Video>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Video { large: true })
+		cx.new(|_| Video {
+			large: true,
+			poster: false,
+			framed: false,
+		})
 	})
 }

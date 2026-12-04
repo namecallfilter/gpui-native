@@ -34,9 +34,9 @@ class VideoTest {
 	@Test
 	fun aChangeInTheAppsStateResizesTheViewAndTheVideoFillsIt() {
 		show { scenario ->
-			resize(scenario, "Shrink", "Grow")
+			toggle(scenario, "Shrink", "Grow")
 			showsTheVideo(scenario, SMALL)
-			resize(scenario, "Grow", "Shrink")
+			toggle(scenario, "Grow", "Shrink")
 			showsTheVideo(scenario, LARGE)
 		}
 	}
@@ -110,6 +110,64 @@ class VideoTest {
 		}
 	}
 
+	@Test
+	fun aViewThatAnotherFactoryMakesTakesTheVideosPlaceAndIsAsHighAsItMeasuresAtTheWidthTheAppGivesIt() {
+		show { scenario ->
+			toggle(scenario, "Poster", "Video")
+
+			await(scenario) { activity ->
+				val content = activity.findViewById<View>(android.R.id.content)
+				val poster = findIn(content) { it.contentDescription == VideoApp.POSTER } ?: return@await false
+				val density = poster.resources.displayMetrics.density
+				findIn(content) { it is PlayerView } == null &&
+					abs(poster.width - LARGE * density) <= 1 && abs(poster.height - poster.width * 9 / 16f) <= 1
+			}
+
+			toggle(scenario, "Video", "Poster")
+			showsTheVideo(scenario, LARGE)
+		}
+	}
+
+	@Test
+	fun aFrameThatTheAppPutsAroundTheVideoTakesItsRoomFromTheVideosView() {
+		show { scenario ->
+			toggle(scenario, "Frame", "Unframe")
+			awaitFramedBy(scenario, FRAME)
+			toggle(scenario, "Unframe", "Frame")
+			showsTheVideo(scenario, LARGE)
+		}
+	}
+
+	/** Waits until the video's view is [frame] dp in from each edge of the video's frame, which is [LARGE] dp wide. */
+	private fun awaitFramedBy(scenario: ActivityScenario<GpuiActivity>, frame: Int) {
+		await(scenario) { activity ->
+			val video = player(activity)
+			val slot = video.parent as View
+			val density = video.resources.displayMetrics.density
+			val inset = frame * density
+			abs(slot.width - LARGE * density) <= 1 &&
+				abs(video.left - inset) <= 1 && abs(video.top - inset) <= 1 &&
+				abs(slot.width - video.right - inset) <= 1 && abs(slot.height - video.bottom - inset) <= 1
+		}
+	}
+
+	@Test
+	fun aViewThatTheAppChangesAfterItsHostHasGoneLeavesTheNextHostToShowTheApp() {
+		show { scenario ->
+			onActivity(scenario) { activity ->
+				val caption = caption(activity)
+				val host = host(activity)
+				(host.parent as ViewGroup).removeView(host)
+				caption.text = "${VideoApp.CAPTION}, which the app changed"
+			}
+
+			scenario.recreate()
+
+			shown(scenario, "Shrink")
+			awaitAsLargeAsItMeasures(scenario)
+		}
+	}
+
 	/** A caption that asks for a layout each time it is measured, as some of Android's own views do. */
 	private class AskingCaption(context: Context) : TextView(context) {
 		init {
@@ -123,18 +181,21 @@ class VideoTest {
 	}
 
 	/**
-	 * Shows the app with the video large, once its button has been laid out and the window shown, to
-	 * [check]. The app outlives each test's activities, so it can start with the video small.
+	 * Shows the app with the video large, neither a poster nor framed, once its buttons have been laid
+	 * out and the window shown, to [check]. The app outlives each test's activities, so it can start
+	 * otherwise.
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			if (shown(scenario, "Shrink", "Grow") == "Grow") resize(scenario, "Grow", "Shrink")
+			for ((label, otherwise) in listOf("Shrink" to "Grow", "Poster" to "Video", "Frame" to "Unframe")) {
+				if (shown(scenario, label, otherwise) == otherwise) toggle(scenario, otherwise, label)
+			}
 			check(scenario)
 		}
 	}
 
 	/**
-	 * Waits until the window is shown with the button laid out in it labelled one of [labels], and
+	 * Waits until the window is shown with a button laid out in it labelled one of [labels], and
 	 * returns that label. The texts of the player's controls, which it never shows, are never laid
 	 * out, so [texts] would wait forever.
 	 */
@@ -146,7 +207,7 @@ class VideoTest {
 	}
 
 	/** Clicks the button labelled [label], and waits until it is labelled [then]. */
-	private fun resize(scenario: ActivityScenario<GpuiActivity>, label: String, then: String) {
+	private fun toggle(scenario: ActivityScenario<GpuiActivity>, label: String, then: String) {
 		onActivity(scenario) { click(it, label) }
 		shown(scenario, then)
 	}
@@ -180,10 +241,13 @@ class VideoTest {
 			val unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
 			measured.measure(unspecified, unspecified)
 			val slot = caption.parent as View
-			val padding = (CAPTION_PADDING * caption.resources.displayMetrics.density).roundToInt()
-			caption.left == padding && caption.top == padding &&
+			val density = caption.resources.displayMetrics.density
+			val across = (CAPTION_PADDING_ACROSS * density).roundToInt()
+			val down = (CAPTION_PADDING_DOWN * density).roundToInt()
+			caption.left == across && caption.top == down &&
 				caption.width == measured.measuredWidth && caption.height == measured.measuredHeight &&
-				slot.width == caption.width + 2 * padding && slot.height == caption.height + 2 * padding
+				caption.measuredWidth == caption.width && caption.measuredHeight == caption.height &&
+				slot.width == caption.width + 2 * across && slot.height == caption.height + 2 * down
 		}
 	}
 
@@ -226,8 +290,12 @@ class VideoTest {
 		/** How far a color of the video can be from what is drawn of it once it is encoded and decoded. */
 		const val ENCODED = 40
 
-		/** The padding of the caption in dp, as the app gives it. */
-		const val CAPTION_PADDING = 8
+		/** The padding of the caption in dp to each side of it and above and below it, as the app gives it. */
+		const val CAPTION_PADDING_ACROSS = 16
+		const val CAPTION_PADDING_DOWN = 8
+
+		/** The padding that frames the video in dp, as the app's `FRAME` says. */
+		const val FRAME = 8
 
 		/** The colors of the video's quadrants, top left, top right, bottom left and bottom right. */
 		val RED = 0xffff0000.toInt()
