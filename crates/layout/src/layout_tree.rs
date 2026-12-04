@@ -142,7 +142,7 @@ impl LayoutTree {
 				Op::SetProps { node, props } => self.set_props(node, props)?,
 				Op::SetChildren { node, children } => self.set_children(node, children)?,
 				Op::SetRoot { node } => self.set_root(node)?,
-				Op::Focus { node } | Op::Blur { node } => {
+				Op::Focus { node } | Op::Blur { node } | Op::FinishActivity { node } => {
 					self.nodes.get(node)?;
 				}
 				Op::ScrollTo { node, .. } => {
@@ -512,9 +512,11 @@ impl LayoutTree {
 		let mut style = self.default_style.clone();
 		let taffy = match kind {
 			// A list has no children: its rows are laid out on their own.
-			NodeKind::Container | NodeKind::List | NodeKind::Image | NodeKind::Svg => {
-				self.taffy.new_leaf(style)
-			}
+			NodeKind::Container
+			| NodeKind::List
+			| NodeKind::Image
+			| NodeKind::Svg
+			| NodeKind::Canvas => self.taffy.new_leaf(style),
 			// The context marks the node as one the host measures.
 			NodeKind::Text | NodeKind::NativeView | NodeKind::TextInput => {
 				self.taffy.new_leaf_with_context(style, id)

@@ -1,0 +1,58 @@
+use crate::element::seal::Sealed;
+use crate::{Edges, Pixels, Window};
+
+/// What this engine adds to [`Window`]: the Activity that shows it, what covers the host's view,
+/// and how large the system draws text.
+///
+/// The host measures what covers its view against the view itself. The view of the host's
+/// `GpuiActivity` is kept clear of the system bars, the display cutout and the keyboard, so there
+/// they are 0. An app that puts the view in its own activity and draws it under the system bars
+/// gets how far they reach over it.
+pub trait WindowExt: Sealed {
+	/// Finishes the Activity that shows the window at the end of the turn, as Android's back
+	/// does when the app takes none. If that Activity is gone before its host is sent the batch
+	/// that finishes it, no Activity is finished.
+	///
+	/// The app goes on, and a new Activity, such as one the launcher starts, shows the window as
+	/// it is then.
+	fn finish_activity(&mut self);
+
+	/// How far the system bars and the display cutout cover the host's view at each edge. A
+	/// container that has [`safe_area_padding`](super::SafeAreaElement::safe_area_padding) is
+	/// padded by them without waiting for a render.
+	///
+	/// Every view is rendered again when they change.
+	fn safe_area_insets(&self) -> Edges<Pixels>;
+
+	/// How far up from the bottom of the host's view the keyboard covers it, which is 0 while the
+	/// keyboard is hidden.
+	///
+	/// Every view is rendered again when it changes.
+	fn keyboard_inset(&self) -> Pixels;
+
+	/// How many times its size the host draws text, as the user set in the system's settings.
+	/// Text sizes follow it, and sizes in pixels and rems do not.
+	///
+	/// Every view is rendered again when it changes.
+	fn font_scale(&self) -> f32;
+}
+
+impl Sealed for Window {}
+
+impl WindowExt for Window {
+	fn finish_activity(&mut self) {
+		self.finishing_activity = true;
+	}
+
+	fn safe_area_insets(&self) -> Edges<Pixels> {
+		self.environment().safe_area
+	}
+
+	fn keyboard_inset(&self) -> Pixels {
+		self.environment().keyboard_inset
+	}
+
+	fn font_scale(&self) -> f32 {
+		self.environment().font_scale
+	}
+}

@@ -26,6 +26,10 @@ pub enum DecodeErrorKind {
 		code: u16,
 	},
 	InvalidUtf8,
+	/// A value of `type_name` whose parts do not fit together.
+	Malformed {
+		type_name: &'static str,
+	},
 }
 
 impl Display for DecodeError {
@@ -43,6 +47,9 @@ impl Display for DecodeError {
 				write!(f, "unknown {type_name} code {code} at byte {offset}")
 			}
 			DecodeErrorKind::InvalidUtf8 => write!(f, "string at byte {offset} is not UTF-8"),
+			DecodeErrorKind::Malformed { type_name } => {
+				write!(f, "{type_name} at byte {offset} does not fit together")
+			}
 		}
 	}
 }

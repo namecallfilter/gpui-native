@@ -62,6 +62,16 @@ pub enum HostEvent {
 		width: f32,
 		height: f32,
 	},
+	/// The host took back for `node` when `seq` was the last batch the host had applied, or 0 if
+	/// it had applied none: of the nodes whose `BackHandler` prop is set and that are not hidden
+	/// or in a hidden node, the one last in the order that prop gives. `gesture` says that back
+	/// ends a predictive back gesture that Android showed the progress of.
+	Back {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		gesture: bool,
+	},
 	/// The pointer went through `phase` when `seq` was the last batch the host had applied, or 0
 	/// if it had applied none. The pointer is the first finger of a touch, and the app is told
 	/// of no other.
@@ -89,6 +99,17 @@ pub enum HostEvent {
 		node: NodeId,
 		x: f32,
 		y: f32,
+	},
+	/// The host lays the view of the canvas `node` out `width` by `height` dp, which is not the
+	/// size of the display list it was last given for the node. A host reports it once it lays
+	/// the node out at a size a pixel or more off that one and off the size it last reported
+	/// for that list. The app is not told of a report that another for the same node follows
+	/// before it has handled the first.
+	CanvasSize {
+		attachment: AttachmentId,
+		node: NodeId,
+		width: f32,
+		height: f32,
 	},
 	/// The host wants a node for each of the rows from `start` up to `end` of the list `node`,
 	/// as the list is after the `ListSplice` or `ListScrollTo` op that gave it `version`, or 0
