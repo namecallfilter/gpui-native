@@ -113,11 +113,14 @@ fn an_image_at_a_path_is_sent_the_path() {
 #[test]
 fn an_embedded_image_is_sent_no_source() {
 	let ops = shown(|| img("images/cat.png").into_any_element());
-	assert_eq!(ops[1], "SetProps { node: NodeId(0), props: [] }");
+	assert_eq!(ops, [
+		"Create { node: NodeId(0), kind: Image }",
+		"SetRoot { node: NodeId(0) }",
+	]);
 }
 
 #[test]
-fn a_string_is_a_uri_if_it_has_a_scheme_and_a_host_or_starts_with_a_slash() {
+fn a_string_is_a_uri_if_it_has_a_scheme_and_a_host_or_starts_with_a_slash_or_has_none() {
 	let uri = |uri: &'static str| ImageSource::Resource(Resource::Uri(SharedUri::from(uri)));
 	let embedded = |path: &'static str| ImageSource::Resource(Resource::Embedded(path.into()));
 	let cases = [
@@ -126,6 +129,7 @@ fn a_string_is_a_uri_if_it_has_a_scheme_and_a_host_or_starts_with_a_slash() {
 			uri("https://example.com/cat.png"),
 		),
 		("/data/cat.png", uri("/data/cat.png")),
+		("cat.png", uri("cat.png")),
 		("images/cat.png", embedded("images/cat.png")),
 		(
 			"file:///android_asset/cat.png",

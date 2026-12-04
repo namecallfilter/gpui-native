@@ -185,3 +185,20 @@ fn only_an_image_node_is_given_the_size_of_an_image() {
 	let mut tree = image([]);
 	tree.set_image_size(NodeId(0), IMAGE);
 }
+
+#[test]
+fn an_image_that_has_no_size_gives_its_node_none() {
+	let mut tree = image([Prop::Width(Length::Dp(30.))]);
+	tree.set_image_size(NodeId(1), IMAGE);
+	assert_eq!(size(&mut tree), [60., 30.]);
+
+	let no_size = Size {
+		width: -1.,
+		height: -1.,
+	};
+	assert!(
+		tree.set_image_size(NodeId(1), no_size),
+		"the node had the height of the image before"
+	);
+	assert_eq!(size(&mut tree), [60., 200.]);
+}

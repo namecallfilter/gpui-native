@@ -68,7 +68,8 @@ struct TextProps {
 
 #[derive(Debug, Clone, PartialEq)]
 struct ImageProps {
-	/// `None` on a node that is not an image.
+	/// `None` on a node that is not an image, and on one whose image the host is given nowhere
+	/// to load from.
 	source: Option<ImageSource>,
 	object_fit: wire::ObjectFit,
 	grayscale: bool,
@@ -105,7 +106,7 @@ impl NodeProps {
 	/// These props for an image node that shows the image at `source` as `style` has it.
 	pub(crate) fn with_image(mut self, source: ImageSource, style: &ImageStyle) -> Self {
 		self.image = ImageProps {
-			source: Some(source),
+			source: (!source.location().is_empty()).then_some(source),
 			object_fit: match style.object_fit {
 				ObjectFit::Fill => wire::ObjectFit::Fill,
 				ObjectFit::Contain => wire::ObjectFit::Contain,

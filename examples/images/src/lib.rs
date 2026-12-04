@@ -5,6 +5,7 @@
 //! as GPUI has it, because it has no host, so each is given as a [`SharedUri`].
 
 use std::ops::Range;
+use std::path::Path;
 
 use gpui::prelude::*;
 use gpui::{
@@ -24,6 +25,13 @@ const MISSING: &str = "file:///android_asset/missing.png";
 /// Nothing serves this unless the example's device test does, which serves the flag.
 const SERVED: &str = "http://127.0.0.1:8317/flag.png";
 
+/// A file of the example's app, which has none unless the example's device test saves the flag
+/// as it. A URI would end at the `#`.
+const SAVED: &str = "/data/data/io.github.namecallfilter.gpui.images/files/flag #1.png";
+
+/// Not a URI, so the name of an embedded resource, which is not shown.
+const NOTHING: &str = "images/nothing.png";
+
 fn main() {
 	Application::new().run(|cx| {
 		open(cx).expect("the app has no window yet");
@@ -32,26 +40,31 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The app's one screen: rows of images, then an image that a click gives another source and a
-/// square that shows the same image, an image that every other finger that goes down on it shows
-/// in gray and covering its element, and a list of images.
+/// The app's one screen: rows of images, then an image and a square that show the same image,
+/// which a click on the square replaces with another and every third click with none, an image
+/// that every other finger that goes down on it shows in gray and covering its element, and a
+/// list of images.
 #[derive(Debug)]
 pub struct Images {
-	flipped: bool,
+	clicks: u32,
 	presses: u32,
 }
 
 impl Render for Images {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let flip = cx.listener(|images: &mut Self, _, _, cx| {
-			images.flipped = !images.flipped;
+		let click = cx.listener(|images: &mut Self, _, _, cx| {
+			images.clicks += 1;
 			cx.notify();
 		});
 		let press = cx.listener(|images: &mut Self, _, _, cx| {
 			images.presses += 1;
 			cx.notify();
 		});
-		let flipped = || asset(if self.flipped { TALL } else { FLAG });
+		let clicked = || match self.clicks % 3 {
+			0 => asset(FLAG),
+			1 => asset(TALL),
+			_ => img(NOTHING),
+		};
 		let pressed_twice = self.presses.is_multiple_of(2);
 		let pressed = asset(FLAG)
 			.size(px(40.))
@@ -74,8 +87,12 @@ impl Render for Images {
 			.child(
 				div()
 					.flex()
-					.child(div().p_1().child(flipped().id("flip").on_click(flip)))
-					.child(div().p_1().child(flipped().size(px(40.))))
+					.child(div().p_1().child(clicked()))
+					.child(
+						div()
+							.p_1()
+							.child(clicked().size(px(40.)).id("click").on_click(click)),
+					)
 					.child(
 						div()
 							.p_1()
@@ -88,8 +105,8 @@ impl Render for Images {
 }
 
 /// The flag at the size it has, at the sizes that a width or a height gives it, and in gray; an
-/// image that is missing; and the image that the device test serves.
-fn sizes() -> [Img; 6] {
+/// image that is missing; and the image that the device test serves and the one that it saves.
+fn sizes() -> [Img; 7] {
 	[
 		asset(FLAG),
 		asset(FLAG).w(px(80.)),
@@ -97,6 +114,7 @@ fn sizes() -> [Img; 6] {
 		asset(FLAG).grayscale(true),
 		asset(MISSING),
 		img(SERVED),
+		img(Path::new(SAVED)),
 	]
 }
 
@@ -143,7 +161,7 @@ fn asset(uri: &'static str) -> Img {
 pub fn open(cx: &mut App) -> Result<WindowHandle<Images>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|_| Images {
-			flipped: false,
+			clicks: 0,
 			presses: 0,
 		})
 	})

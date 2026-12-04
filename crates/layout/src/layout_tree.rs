@@ -192,6 +192,9 @@ impl LayoutTree {
 	/// other that is auto keeps the image's ratio to that length. The node loses the size when a
 	/// batch gives it an `ImageSource`, set or reset: the host has not loaded that image yet.
 	///
+	/// An image with no size of its own, like a color, gives the node none. A host has such an
+	/// image as one whose width or height is not positive.
+	///
 	/// Returns whether that gives the node's style another width or height, which is when the tree
 	/// is to be laid out again.
 	///
@@ -203,7 +206,7 @@ impl LayoutTree {
 		let node = self.nodes.live_mut(node);
 		let image = node.image.as_mut();
 		let image = image.expect("a host loads an image only for an image node");
-		let loaded = Some(Size {
+		let loaded = (size.width > 0. && size.height > 0.).then_some(Size {
 			width: size.width * self.density,
 			height: size.height * self.density,
 		});

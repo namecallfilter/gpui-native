@@ -265,8 +265,8 @@ wire_enum! {
 }
 
 wire_enum! {
-	/// How an image is fitted to its node when the two are not one size, as `object-fit` does
-	/// in CSS.
+	/// How an image is fitted to its node when the two are not one size. An image that does not
+	/// fill its node is in the middle of it, unless it is fitted as `None`.
 	pub enum ObjectFit {
 		/// The image is stretched to the size of the node.
 		Fill = 0,
@@ -276,9 +276,11 @@ wire_enum! {
 		/// The image is as small as covers the node with its proportions kept, and what is
 		/// outside the node is cut off.
 		Cover = 2,
-		/// As `Contain` for an image that is larger than the node, and as `None` for any other.
+		/// As `Contain` for an image that is larger than the node, and the image at its own
+		/// size for any other.
 		ScaleDown = 3,
-		/// The image is its own size, and what is outside the node is cut off.
+		/// The image is its own size from the top left corner of the node, and what is outside
+		/// the node is cut off.
 		None = 4,
 	}
 }

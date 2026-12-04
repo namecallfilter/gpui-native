@@ -133,8 +133,8 @@ props! {
 	/// The parts of a text that are drawn in another style than the one its other props give
 	/// it.
 	TextRuns = 30 => TextRuns<'text> = TextRuns::NONE,
-	/// Where a host loads the image of an image node from: a URI, or the path of a file. An
-	/// empty one is no image.
+	/// Where a host loads the image of an image node from: a URI, or the path of a file, which
+	/// starts with a slash. An empty one is no image.
 	ImageSource = 31 => &'text str = "",
 	ObjectFit = 32 => ObjectFit = ObjectFit::Contain,
 	/// Whether an image is drawn in shades of gray.

@@ -6,7 +6,9 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
+import coil3.dispose
 import coil3.load
+import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 
@@ -29,10 +31,16 @@ internal class ImageNodeView(context: Context, override val node: Int, private v
 	// had. Whether an image changes the layout is for the layout to say: see [GpuiView.imageLoaded].
 	override fun requestLayout() = Unit
 
-	/** Shows the image at [value], a URI or the path of a file, once it is loaded, and nothing until then. */
+	/** Shows the image at [value], a URI or the path of a file, once it is loaded, and nothing until then. An empty [value] is no image. */
 	fun source(value: String) {
-		load(value.ifEmpty { null }) {
-			listener(onSuccess = { _, result -> host.imageLoaded(node, result.image.width, result.image.height) })
+		if (value.isEmpty()) {
+			// Coil keeps the image a view was last told to load, and loads it again when the view
+			// comes back to a window, until the view is told this.
+			dispose()
+			setImageDrawable(null)
+		} else {
+			// Coil reads a string as a URI, which ends at the first `?` or `#` of a path.
+			load(if (value.startsWith('/')) File(value) else value)
 		}
 	}
 
@@ -48,6 +56,7 @@ internal class ImageNodeView(context: Context, override val node: Int, private v
 	override fun setImageDrawable(drawable: Drawable?) {
 		super.setImageDrawable(drawable)
 		place()
+		if (drawable != null) host.imageLoaded(node, drawable.intrinsicWidth, drawable.intrinsicHeight)
 	}
 
 	override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {

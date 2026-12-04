@@ -12,8 +12,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.request.ErrorResult
 import coil3.request.allowHardware
+import coil3.result
 import io.github.namecallfilter.gpui.GpuiActivity
+import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.SocketException
@@ -52,6 +55,13 @@ class ImagesTest {
 		val (drawable, size) = read { images -> images[MISSING].drawable to Size(images[MISSING]) }
 		assertNull(drawable)
 		assertDp(0, 0, size)
+	}
+
+	@Test
+	fun anImageAtAPathIsLoadedFromTheFileThere() {
+		val (size, red) = read { images -> Size(images[SAVED]) to Drawn(images[SAVED]).at(5, 10) }
+		assertDp(40, 20, size)
+		assertEquals(Color.RED, red)
 	}
 
 	@Test
@@ -132,28 +142,41 @@ class ImagesTest {
 	}
 
 	@Test
-	fun anImageThatIsClickedShowsAnotherImageAtTheSizeOfThatOne() {
+	fun imagesThatAClickGivesAnotherImageShowItAtItsSizeAndNoneWhenTheyAreGivenNone() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::loaded) { true }
 
-			tap(image(scenario, FLIPS))
+			tap(image(scenario, CLICKED_IN_A_SQUARE))
 
-			texts(scenario, { loaded(it) && Size(images(it)[FLIPS]).isDp(20, 40) }) { true }
-			assertEquals(Color.GREEN, onActivity(scenario) { Drawn(images(it)[FLIPS]).at(10, 20) })
+			texts(scenario, { loaded(it) && Size(images(it)[CLICKED]).isDp(20, 40) }) { true }
+			assertEquals(Color.GREEN, onActivity(scenario) { Drawn(images(it)[CLICKED]).at(10, 20) })
 			assertEquals(
 				"the square shows the image as high as it is, in its middle",
 				listOf(Color.GREEN, CLEAR),
-				onActivity(scenario) { Drawn(images(it)[FLIPS_IN_A_SQUARE]).at(20 to 2, 5 to 20) },
+				onActivity(scenario) { Drawn(images(it)[CLICKED_IN_A_SQUARE]).at(20 to 2, 5 to 20) },
 			)
 
-			tap(image(scenario, FLIPS))
+			tap(image(scenario, CLICKED_IN_A_SQUARE))
 
-			texts(scenario, { loaded(it) && Size(images(it)[FLIPS]).isDp(40, 20) }) { true }
-			assertEquals(Color.RED, onActivity(scenario) { Drawn(images(it)[FLIPS]).at(5, 10) })
+			texts(scenario, { laidOut(it) && Size(images(it)[CLICKED]).isDp(0, 0) }) { true }
+			val shown = onActivity(scenario) { activity ->
+				val square = images(activity)[CLICKED_IN_A_SQUARE]
+				val parent = square.parent as ViewGroup
+				parent.removeView(square)
+				parent.addView(square)
+				listOf(CLICKED, CLICKED_IN_A_SQUARE).map { images(activity)[it].drawable }
+			}
+			assertEquals("neither shows an image, nor does the one that left its window and came back", listOf(null, null), shown)
+			texts(scenario, ::laidOut) { true }
+
+			tap(image(scenario, CLICKED_IN_A_SQUARE))
+
+			texts(scenario, { loaded(it) && Size(images(it)[CLICKED]).isDp(40, 20) }) { true }
+			assertEquals(Color.RED, onActivity(scenario) { Drawn(images(it)[CLICKED]).at(5, 10) })
 			assertEquals(
 				"the square shows the flag as wide as it is, in its middle",
 				listOf(CLEAR, Color.RED),
-				onActivity(scenario) { Drawn(images(it)[FLIPS_IN_A_SQUARE]).at(20 to 2, 5 to 20) },
+				onActivity(scenario) { Drawn(images(it)[CLICKED_IN_A_SQUARE]).at(20 to 2, 5 to 20) },
 			)
 		}
 	}
@@ -199,12 +222,11 @@ class ImagesTest {
 	private fun image(scenario: ActivityScenario<GpuiActivity>, index: Int): Text =
 		onActivity(scenario) { activity -> Text("", Rect().also { images(activity)[index].getGlobalVisibleRect(it) }) }
 
-	/** Whether every image is shown that the app has, apart from the one nothing serves, and the views are laid out for them. */
-	private fun loaded(activity: GpuiActivity): Boolean {
-		val images = images(activity)
-		val shown = images.withIndex().all { (index, image) -> image.drawable != null || index == MISSING || index == SERVED }
-		return images.size == IMAGES && shown && !activity.findViewById<View>(android.R.id.content).isLayoutRequested
-	}
+	/** Whether every image is shown or could not be loaded, and the views are laid out for them. */
+	private fun loaded(activity: GpuiActivity): Boolean = laidOut(activity) && images(activity).all { it.drawable != null || it.result is ErrorResult }
+
+	private fun laidOut(activity: GpuiActivity): Boolean =
+		images(activity).size == IMAGES && !activity.findViewById<View>(android.R.id.content).isLayoutRequested
 
 	private fun images(activity: GpuiActivity): List<ImageView> {
 		val images = ArrayList<ImageView>()
@@ -261,19 +283,20 @@ class ImagesTest {
 		const val GRAY = 3
 		const val MISSING = 4
 		const val SERVED = 5
-		const val FILLS = 6
-		const val CONTAINED = 7
-		const val COVERS = 8
-		const val AS_IT_IS = 9
-		const val SCALED_DOWN = 10
-		const val NOT_SCALED_UP = 11
-		const val CONTAINED_BY_A_LARGER_ELEMENT = 12
-		const val FLIPS = 13
-		const val FLIPS_IN_A_SQUARE = 14
-		const val PRESSED = 15
-		const val FIRST_ROW = 16
-		const val SECOND_ROW = 17
-		const val IMAGES = 18
+		const val SAVED = 6
+		const val FILLS = 7
+		const val CONTAINED = 8
+		const val COVERS = 9
+		const val AS_IT_IS = 10
+		const val SCALED_DOWN = 11
+		const val NOT_SCALED_UP = 12
+		const val CONTAINED_BY_A_LARGER_ELEMENT = 13
+		const val CLICKED = 14
+		const val CLICKED_IN_A_SQUARE = 15
+		const val PRESSED = 16
+		const val FIRST_ROW = 17
+		const val SECOND_ROW = 18
+		const val IMAGES = 19
 
 		const val CLEAR = 0
 
@@ -283,6 +306,13 @@ class ImagesTest {
 		@JvmStatic
 		fun keepImagesInMemory() {
 			SingletonImageLoader.setSafe { context -> ImageLoader.Builder(context).allowHardware(false).build() }
+		}
+
+		@BeforeClass
+		@JvmStatic
+		fun saveTheFlagAsAFile() {
+			val context = InstrumentationRegistry.getInstrumentation().targetContext
+			context.assets.open("flag.png").use { flag -> File(context.filesDir, "flag #1.png").outputStream().use { flag.copyTo(it) } }
 		}
 	}
 }

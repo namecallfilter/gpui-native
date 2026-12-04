@@ -1,7 +1,6 @@
 // Adapted from gpui 0.2.2, `src/elements/img.rs`.
 
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 use std::sync::Arc;
 
 use http::Uri;
@@ -34,6 +33,8 @@ impl ImageSource {
 }
 
 fn is_uri(uri: &str) -> bool {
+	use std::str::FromStr;
+
 	Uri::from_str(uri).is_ok()
 }
 
@@ -45,27 +46,23 @@ impl From<SharedUri> for ImageSource {
 
 impl<'a> From<&'a str> for ImageSource {
 	fn from(s: &'a str) -> Self {
-		if is_uri(s) {
-			Self::Resource(Resource::Uri(s.to_owned().into()))
-		} else {
-			Self::Resource(Resource::Embedded(s.to_owned().into()))
-		}
+		s.to_owned().into()
 	}
 }
 
 impl From<String> for ImageSource {
 	fn from(s: String) -> Self {
-		if is_uri(&s) {
-			Self::Resource(Resource::Uri(s.into()))
-		} else {
-			Self::Resource(Resource::Embedded(s.into()))
-		}
+		SharedString::from(s).into()
 	}
 }
 
 impl From<SharedString> for ImageSource {
 	fn from(s: SharedString) -> Self {
-		s.as_ref().into()
+		if is_uri(&s) {
+			Self::Resource(Resource::Uri(s.into()))
+		} else {
+			Self::Resource(Resource::Embedded(s))
+		}
 	}
 }
 
@@ -154,10 +151,10 @@ pub struct Img {
 /// Create a new image element.
 ///
 /// A host loads an image from a URI, which on Android is one of the schemes `http`, `https`,
-/// `file`, `content`, `android.resource` and `data`, or from a path in the file system. A string
-/// is a URI if it has a scheme and a host, or is a path that starts with a slash, and names an
-/// embedded resource otherwise: give a URI with no host, such as
-/// `file:///android_asset/cat.png`, as a [`SharedUri`].
+/// `file`, `content`, `android.resource` and `data`, or from the absolute path of a file. A
+/// string is a URI if it has a scheme and a host, is a path that starts with a slash, or has no
+/// slash in it, which makes it a host. Any other string names an embedded resource: give a URI
+/// with no host, such as `file:///android_asset/cat.png`, as a [`SharedUri`].
 #[must_use]
 pub fn img(source: impl Into<ImageSource>) -> Img {
 	Img {

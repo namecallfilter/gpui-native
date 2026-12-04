@@ -39,8 +39,8 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 	}
 	assert_eq!(
 		images.len(),
-		16,
-		"the screen has sixteen images outside its list"
+		17,
+		"the screen has seventeen images outside its list"
 	);
 	assert_eq!(images[0], [Prop::ImageSource(FLAG)]);
 	assert_eq!(images[1], [
@@ -51,38 +51,46 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 	assert_eq!(images[5], [Prop::ImageSource(
 		"http://127.0.0.1:8317/flag.png"
 	)]);
-	assert_eq!(images[6], [
+	assert_eq!(images[6], [Prop::ImageSource(
+		"/data/data/io.github.namecallfilter.gpui.images/files/flag #1.png"
+	)]);
+	assert_eq!(images[7], [
 		Prop::Width(Length::Dp(40.)),
 		Prop::Height(Length::Dp(40.)),
 		Prop::ImageSource(FLAG),
 		Prop::ObjectFit(ObjectFit::Fill),
 	]);
-	assert_eq!(images[13], [Prop::Clickable(true), Prop::ImageSource(FLAG)]);
-	assert_eq!(images[14], [
+	assert_eq!(images[14], [Prop::ImageSource(FLAG)]);
+	assert_eq!(images[15], [
 		Prop::Width(Length::Dp(40.)),
 		Prop::Height(Length::Dp(40.)),
+		Prop::Clickable(true),
 		Prop::ImageSource(FLAG),
 	]);
-	assert_eq!(images[15], [
+	assert_eq!(images[16], [
 		Prop::Width(Length::Dp(40.)),
 		Prop::Height(Length::Dp(40.)),
 		Prop::PointerEvents(PointerEvents::Edges),
 		Prop::ImageSource(FLAG),
 	]);
 
-	let flip: NodeId = nodes[13];
-	let square: NodeId = nodes[14];
-	app.click(flip);
-	let bytes = self::batch(&mut app);
-	let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
-	let ops: Vec<String> = batch.ops().map(|op| format!("{op:?}")).collect();
-	let shows_the_tall_image = |node: NodeId| {
-		format!(
-			"SetProps {{ node: {node:?}, props: [Set(ImageSource(\"file:///android_asset/tall.png\"))] }}"
-		)
+	let (image, square): (NodeId, NodeId) = (nodes[14], nodes[15]);
+	let mut clicked = || {
+		app.click(square);
+		let bytes = self::batch(&mut app);
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		batch.ops().map(|op| format!("{op:?}")).collect::<Vec<_>>()
 	};
-	assert_eq!(ops, [
-		shows_the_tall_image(flip),
-		shows_the_tall_image(square)
-	]);
+	let both = |source: &str| {
+		[image, square].map(|node| format!("SetProps {{ node: {node:?}, props: [{source}] }}"))
+	};
+	assert_eq!(
+		clicked(),
+		both("Set(ImageSource(\"file:///android_asset/tall.png\"))")
+	);
+	assert_eq!(clicked(), both("Reset(ImageSource)"));
+	assert_eq!(
+		clicked(),
+		both("Set(ImageSource(\"file:///android_asset/flag.png\"))")
+	);
 }
