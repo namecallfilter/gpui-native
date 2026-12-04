@@ -22,21 +22,8 @@ pub(crate) enum Effect {
 /// Lengths in dp become pixels at `density` pixels to the dp.
 pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 	match prop {
-		Prop::Display(display) => {
-			style.display = match display {
-				wire::Display::Block => Display::Block,
-				wire::Display::Flex => Display::Flex,
-				wire::Display::None => Display::None,
-			};
-		}
-		Prop::FlexDirection(direction) => {
-			style.flex_direction = match direction {
-				wire::FlexDirection::Row => FlexDirection::Row,
-				wire::FlexDirection::Column => FlexDirection::Column,
-				wire::FlexDirection::RowReverse => FlexDirection::RowReverse,
-				wire::FlexDirection::ColumnReverse => FlexDirection::ColumnReverse,
-			};
-		}
+		Prop::Display(kind) => style.display = display(kind),
+		Prop::FlexDirection(direction) => style.flex_direction = flex_direction(direction),
 		Prop::FlexGrow(grow) => style.flex_grow = grow,
 		Prop::FlexShrink(shrink) => style.flex_shrink = shrink,
 		Prop::Width(width) => style.size.width = dimension(width, density),
@@ -61,29 +48,22 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::JustifyContent(justify) => {
 			style.justify_content = justify.map_or(AlignContent::NORMAL, align_content);
 		}
-		Prop::FlexWrap(wrap) => {
-			style.flex_wrap = match wrap {
-				wire::FlexWrap::NoWrap => FlexWrap::NoWrap,
-				wire::FlexWrap::Wrap => FlexWrap::Wrap,
-				wire::FlexWrap::WrapReverse => FlexWrap::WrapReverse,
-			};
-		}
+		Prop::FlexWrap(wrap) => style.flex_wrap = flex_wrap(wrap),
 		Prop::FlexBasis(basis) => style.flex_basis = dimension(basis, density),
 		Prop::MinWidth(width) => style.min_size.width = length_percentage_auto(width, density),
 		Prop::MinHeight(height) => style.min_size.height = length_percentage_auto(height, density),
 		Prop::MaxWidth(width) => style.max_size.width = length_percentage_auto(width, density),
 		Prop::MaxHeight(height) => style.max_size.height = length_percentage_auto(height, density),
 		Prop::AspectRatio(ratio) => style.aspect_ratio = ratio,
-		Prop::Position(position) => {
-			style.position = match position {
-				wire::Position::Relative => Position::Relative,
-				wire::Position::Absolute => Position::Absolute,
-			};
-		}
+		Prop::Position(kind) => style.position = position(kind),
 		Prop::InsetTop(inset) => style.inset.top = length_percentage_auto(inset, density),
 		Prop::InsetRight(inset) => style.inset.right = length_percentage_auto(inset, density),
 		Prop::InsetBottom(inset) => style.inset.bottom = length_percentage_auto(inset, density),
 		Prop::InsetLeft(inset) => style.inset.left = length_percentage_auto(inset, density),
+		Prop::BorderTopWidth(width) => style.border.top = pixels(width, density),
+		Prop::BorderRightWidth(width) => style.border.right = pixels(width, density),
+		Prop::BorderBottomWidth(width) => style.border.bottom = pixels(width, density),
+		Prop::BorderLeftWidth(width) => style.border.left = pixels(width, density),
 		Prop::Text(_)
 		| Prop::TextSize(_)
 		| Prop::FontWeight(_)
@@ -108,9 +88,48 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ObjectFit(_)
 		| Prop::Grayscale(_)
 		| Prop::SvgDocument(_)
-		| Prop::Focusable(_) => return Effect::None,
+		| Prop::BorderColor(_)
+		| Prop::Opacity(_)
+		| Prop::BoxShadows(_)
+		| Prop::Focusable(_)
+		| Prop::TopLeftRadius(_)
+		| Prop::TopRightRadius(_)
+		| Prop::BottomRightRadius(_)
+		| Prop::BottomLeftRadius(_) => return Effect::None,
 	}
 	Effect::Style
+}
+
+fn display(display: wire::Display) -> Display {
+	match display {
+		wire::Display::Block => Display::Block,
+		wire::Display::Flex => Display::Flex,
+		wire::Display::None => Display::None,
+	}
+}
+
+fn flex_direction(direction: wire::FlexDirection) -> FlexDirection {
+	match direction {
+		wire::FlexDirection::Row => FlexDirection::Row,
+		wire::FlexDirection::Column => FlexDirection::Column,
+		wire::FlexDirection::RowReverse => FlexDirection::RowReverse,
+		wire::FlexDirection::ColumnReverse => FlexDirection::ColumnReverse,
+	}
+}
+
+fn flex_wrap(wrap: wire::FlexWrap) -> FlexWrap {
+	match wrap {
+		wire::FlexWrap::NoWrap => FlexWrap::NoWrap,
+		wire::FlexWrap::Wrap => FlexWrap::Wrap,
+		wire::FlexWrap::WrapReverse => FlexWrap::WrapReverse,
+	}
+}
+
+fn position(position: wire::Position) -> Position {
+	match position {
+		wire::Position::Relative => Position::Relative,
+		wire::Position::Absolute => Position::Absolute,
+	}
 }
 
 fn dimension(length: Length, density: f32) -> Dimension {
@@ -127,9 +146,13 @@ fn length_percentage_auto(length: Length, density: f32) -> LengthPercentageAuto 
 
 fn length_percentage(length: DefiniteLength, density: f32) -> LengthPercentage {
 	match length {
-		DefiniteLength::Dp(dp) => LengthPercentage::length(dp * density),
+		DefiniteLength::Dp(dp) => pixels(dp, density),
 		DefiniteLength::Fraction(fraction) => LengthPercentage::percent(fraction),
 	}
+}
+
+fn pixels(dp: f32, density: f32) -> LengthPercentage {
+	LengthPercentage::length(dp * density)
 }
 
 fn align_items(align: wire::AlignItems) -> AlignItems {

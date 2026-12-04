@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
@@ -25,6 +26,8 @@ internal class ImageNodeView(context: Context, override val node: Int, private v
 		// Coil loads an image at the size it has for a view that places it with a matrix.
 		scaleType = ScaleType.MATRIX
 	}
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	// An image view asks for a layout whenever it is given an image of another size than the one it
 	// had. Whether an image changes the layout is for the layout to say: see [GpuiView.imageLoaded].

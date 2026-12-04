@@ -1,0 +1,165 @@
+//! Boxes that their styles decorate: a box with a rounded border, a border over what reaches under
+//! it, a round box and a box with one round corner that cut what is in them, and, in a gray area,
+//! boxes with a shadow under them, a shadow grown past its box, a blurred shadow, a shadow that the
+//! area cuts, and a box and its shadow faded to half, which a click fades and shows in turn, and
+//! last a box with a shadow past the end of what scrolls it.
+//!
+//! Each box shows its label, by which the example's tests find it.
+
+use gpui::prelude::*;
+use gpui::{
+	App, Application, BoxShadow, ClickEvent, Div, Result, Window, WindowHandle, WindowOptions,
+	black, div, point, px, rgb, white,
+};
+
+fn main() {
+	Application::new().run(|cx| {
+		open(cx).expect("the app has no window yet");
+	});
+}
+
+gpui::native::android_entry!(main);
+
+/// The color of the gray area and of the box with a border.
+const GRAY: u32 = 0xdd_dddd;
+const BLUE: u32 = 0x3b_6ea5;
+const RED: u32 = 0xc0_3030;
+const GREEN: u32 = 0x30_a050;
+
+/// The app's one screen.
+#[derive(Debug)]
+pub struct Boxes {
+	faded: bool,
+}
+
+impl Render for Boxes {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let fade = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
+			boxes.faded = !boxes.faded;
+			cx.notify();
+		});
+		let (label, opacity) = if self.faded {
+			("Faded", 0.5)
+		} else {
+			("Solid", 1.)
+		};
+		div()
+			.flex()
+			.flex_col()
+			.gap_y(px(16.))
+			.size_full()
+			.p(px(16.))
+			.bg(white())
+			.text_xs()
+			.child(
+				labelled("Border")
+					.w(px(100.))
+					.h(px(60.))
+					.border(px(4.))
+					.border_color(rgb(BLUE))
+					.rounded(px(6.))
+					.bg(rgb(GRAY)),
+			)
+			.child(
+				labelled("Over")
+					.w(px(100.))
+					.h(px(40.))
+					.border(px(6.))
+					.border_color(rgb(RED))
+					.child(
+						div()
+							.absolute()
+							.top(px(-10.))
+							.right(px(-10.))
+							.bottom(px(-10.))
+							.left(px(-10.))
+							.bg(rgb(GREEN)),
+					),
+			)
+			.child(
+				div()
+					.flex()
+					.gap_x(px(16.))
+					.child(filled("Round").rounded_full())
+					.child(filled("Corner").rounded_tl(px(30.))),
+			)
+			.child(
+				div()
+					.relative()
+					.w(px(300.))
+					.h(px(100.))
+					.bg(rgb(GRAY))
+					.child(shadowed("Sharp", 10., 10., shadow(0., 8., 0., 0.)))
+					.child(shadowed("Spread", 70., 10., shadow(0., 0., 0., 4.)))
+					.child(shadowed("Blurred", 130., 10., shadow(0., 0., 4., 0.)))
+					.child(shadowed("Cut", 190., 60., shadow(0., 20., 0., 0.)).h(px(30.)))
+					.child(
+						shadowed(label, 240., 10., shadow(0., 44., 0., 0.))
+							.id("fade")
+							.bg(black())
+							.opacity(opacity)
+							.on_click(fade),
+					),
+			)
+			.child(
+				div()
+					.id("scroll")
+					.overflow_y_scroll()
+					.w(px(300.))
+					.h(px(60.))
+					.bg(rgb(GRAY))
+					.child(
+						labelled("Scrolled")
+							.size(px(40.))
+							.bg(white())
+							.shadow(vec![shadow(0., 8., 0., 0.)]),
+					),
+			)
+	}
+}
+
+/// A box with the text `label` in it.
+fn labelled(label: &'static str) -> Div {
+	div().child(label)
+}
+
+/// An 80 dp square with the text `label` in it, filled by a green box that reaches its edges.
+fn filled(label: &'static str) -> Div {
+	labelled(label)
+		.relative()
+		.size(px(80.))
+		.child(div().absolute().inset_0().bg(rgb(GREEN)))
+}
+
+/// A white box 40 dp square with the text `label` in it, `left` and `top` dp from the top left of
+/// its parent, that casts `shadow`.
+fn shadowed(label: &'static str, left: f32, top: f32, shadow: BoxShadow) -> Div {
+	labelled(label)
+		.absolute()
+		.left(px(left))
+		.top(px(top))
+		.size(px(40.))
+		.bg(white())
+		.shadow(vec![shadow])
+}
+
+/// A black shadow `x` and `y` dp from its box, blurred by `blur` and grown by `spread` dp.
+fn shadow(x: f32, y: f32, blur: f32, spread: f32) -> BoxShadow {
+	BoxShadow {
+		color: black(),
+		offset: point(px(x), px(y)),
+		blur_radius: px(blur),
+		spread_radius: px(spread),
+	}
+}
+
+/// Opens the app's window, with the box that a click fades faded.
+///
+/// # Errors
+///
+/// Returns an error if the app already has a window.
+pub fn open(cx: &mut App) -> Result<WindowHandle<Boxes>> {
+	cx.open_window(WindowOptions::default(), |_, cx| {
+		cx.new(|_| Boxes { faded: true })
+	})
+}

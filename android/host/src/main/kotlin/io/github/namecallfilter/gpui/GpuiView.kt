@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.PointF
 import android.os.Bundle
 import android.os.Trace
@@ -403,6 +404,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		root?.let { place(nodes[it]!!) }
 	}
 
+	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+		drawShadows(canvas, child)
+		return super.drawChild(canvas, child, drawingTime)
+	}
+
 	/**
 	 * Lays out [row], a node that shows a row of a list, in a space [width] pixels wide, and returns the
 	 * height that it and its margins take.
@@ -509,16 +515,66 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun insetLeft(tag: Int, value: Float) = Unit
 
-		override fun background(rgba: Int) = fill { it.color = argb(rgba) }
+		override fun background(rgba: Int) = box { it.color = argb(rgba) }
 
-		override fun pressedBackground(rgba: Int?) = fill { it.pressedColor = rgba?.let { argb(it) } }
+		override fun pressedBackground(rgba: Int?) = box { it.pressedColor = rgba?.let { argb(it) } }
 
-		/** Changes the fill of the node's view, which has none while there is nothing to draw. */
-		private inline fun fill(change: (Fill) -> Unit) {
-			val fill = view.background as Fill? ?: Fill()
-			change(fill)
-			view.background = fill.takeUnless { it.isClear }
+		override fun borderTopWidth(value: Float) = box { it.setBorderWidth(Box.TOP, pixels(value)) }
+
+		override fun borderRightWidth(value: Float) = box { it.setBorderWidth(Box.RIGHT, pixels(value)) }
+
+		override fun borderBottomWidth(value: Float) = box { it.setBorderWidth(Box.BOTTOM, pixels(value)) }
+
+		override fun borderLeftWidth(value: Float) = box { it.setBorderWidth(Box.LEFT, pixels(value)) }
+
+		override fun borderColor(rgba: Int) = box { it.borderColor = argb(rgba) }
+
+		override fun topLeftRadius(value: Float) = box { it.setRadius(Box.TOP_LEFT, pixels(value)) }
+
+		override fun topRightRadius(value: Float) = box { it.setRadius(Box.TOP_RIGHT, pixels(value)) }
+
+		override fun bottomRightRadius(value: Float) = box { it.setRadius(Box.BOTTOM_RIGHT, pixels(value)) }
+
+		override fun bottomLeftRadius(value: Float) = box { it.setRadius(Box.BOTTOM_LEFT, pixels(value)) }
+
+		override fun boxShadows(value: List<Wire.BoxShadow>) = box { box ->
+			box.shadows = value.map { Shadow(argb(it.color), pixels(it.offsetX), pixels(it.offsetY), pixels(it.blur), pixels(it.spread)) }
 		}
+
+		override fun opacity(value: Float) {
+			view.alpha = value
+			// The view's parent draws its shadows, as faded as the view is.
+			(view.parent as? View)?.invalidate()
+		}
+
+		/** A box with nothing in it, for the next view that needs one. */
+		private var spare = Box()
+
+		/**
+		 * Changes the box of the node's view. A view has no box while there is nothing in it: a view
+		 * group that has no background is not asked to draw itself.
+		 */
+		private inline fun box(change: (Box) -> Unit) {
+			val view = view
+			val box = view.background as Box? ?: spare
+			val hadShadows = box.shadows.isNotEmpty()
+			change(box)
+			if (box.isEmpty) {
+				if (box !== spare) {
+					view.background = null
+					spare = box
+				}
+			} else if (box === spare) {
+				view.background = box
+				spare = Box()
+			}
+			if (view.clipToOutline != box.roundsOutline) view.clipToOutline = box.roundsOutline
+			view.invalidateOutline()
+			// The view's parent draws its shadows.
+			if (hadShadows || box.shadows.isNotEmpty()) (view.parent as? View)?.invalidate()
+		}
+
+		private fun pixels(dp: Float): Float = dp * resources.displayMetrics.density
 
 		override fun text(value: String) {
 			(view as? TextNodeView)?.text(value)

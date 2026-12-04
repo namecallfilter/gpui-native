@@ -1,0 +1,111 @@
+//! The border, the corners, the shadows and the opacity of an element reach the host as the props
+//! of its node.
+
+mod batches;
+mod support;
+
+use gpui::native::TestApp;
+use gpui::prelude::*;
+use gpui::{AnyElement, BoxShadow, div, hsla, point, px, rems, rgb};
+
+/// The `SetProps` of each node of `build`'s tree when it is first shown.
+fn set_props(build: fn() -> AnyElement) -> Vec<String> {
+	let mut app = TestApp::new();
+	support::open(&mut app, build);
+	let ops = batches::batches(&mut app).concat();
+	ops.into_iter()
+		.filter(|op| op.starts_with("SetProps"))
+		.collect()
+}
+
+#[test]
+fn an_element_sends_its_border_its_corners_and_its_opacity() {
+	let props = set_props(|| {
+		div()
+			.border_t_1()
+			.border_r(px(2.))
+			.border_b(rems(0.25))
+			.border_color(rgb(0x11_2233))
+			.rounded_tl(px(4.))
+			.rounded_br(rems(0.5))
+			.opacity(0.5)
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(0), props: [Set(BorderTopWidth(1.0)), Set(BorderRightWidth(2.0)), \
+		 Set(BorderBottomWidth(4.0)), Set(BorderColor(Rgba(0x112233ff))), Set(Opacity(0.5)), \
+		 Set(TopLeftRadius(4.0)), Set(BottomRightRadius(8.0))] }"
+	]);
+}
+
+#[test]
+fn an_element_sends_its_shadows_in_the_order_it_gives_them() {
+	let props = set_props(|| {
+		div()
+			.map(|mut element| {
+				element.style().box_shadow = Some(vec![
+					BoxShadow {
+						color: hsla(0., 0., 0., 0.5),
+						offset: point(px(1.), px(2.)),
+						blur_radius: px(3.),
+						spread_radius: px(-1.),
+					},
+					BoxShadow {
+						color: hsla(0., 0., 1., 1.),
+						offset: point(px(0.), px(-4.)),
+						blur_radius: px(0.),
+						spread_radius: px(2.),
+					},
+				]);
+				element
+			})
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(0), props: [Set(BoxShadows([BoxShadow { color: \
+		 Rgba(0x00000080), offset_x: 1.0, offset_y: 2.0, blur: 3.0, spread: -1.0 }, BoxShadow { \
+		 color: Rgba(0xffffffff), offset_x: 0.0, offset_y: -4.0, blur: 0.0, spread: 2.0 }]))] }"
+	]);
+}
+
+#[test]
+fn an_opacity_past_either_end_is_sent_as_that_end() {
+	let props = set_props(|| {
+		div()
+			.child(div().opacity(1.5))
+			.child(div().opacity(-0.5))
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(2), props: [Set(Opacity(0.0))] }"
+	]);
+}
+
+#[test]
+fn an_element_back_at_the_default_box_resets_its_decoration() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.border_2()
+			.border_color(rgb(0x11_2233))
+			.rounded_md()
+			.shadow_sm()
+			.opacity(0.)
+			.into_any_element()
+	});
+	batches::batches(&mut app);
+
+	support::show(&mut app, &screen, || {
+		div()
+			.border_0()
+			.rounded_none()
+			.shadow_none()
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(0), props: [Reset(BorderTopWidth), Reset(BorderRightWidth), \
+		 Reset(BorderBottomWidth), Reset(BorderLeftWidth), Reset(BorderColor), Reset(Opacity), \
+		 Reset(BoxShadows), Reset(TopLeftRadius), Reset(TopRightRadius), \
+		 Reset(BottomRightRadius), Reset(BottomLeftRadius)] }"
+	]);
+}

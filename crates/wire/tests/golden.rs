@@ -2,10 +2,10 @@
 //! needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
-	AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter, ClickSource, DecodeError,
-	DecodeErrorKind, DefiniteLength, Display, FlexWrap, Header, InlineImage, Length, NodeId,
-	NodeKind, Op, PointerPhase, Position, Prop, PropChange, PropId, Rgba, Rows, TextRun,
-	TextRunsBuf, WIRE_VERSION,
+	AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter, BoxShadow, BoxShadowsBuf,
+	ClickSource, DecodeError, DecodeErrorKind, DefiniteLength, Display, FlexWrap, Header,
+	InlineImage, Length, NodeId, NodeKind, Op, PointerPhase, Position, Prop, PropChange, PropId,
+	Rgba, Rows, TextRun, TextRunsBuf, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -15,7 +15,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	16, 0, 0, 0,
+	17, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -73,7 +73,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 16, "these bytes are version 16");
+	assert_eq!(WIRE_VERSION, 17, "these bytes are version 17");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -203,6 +203,99 @@ fn the_box_and_flex_props_have_the_pinned_bytes() {
 		59, 0, 1, 0x00, 0x00, 0x00, 0xc0,   // InsetRight = Dp(-2.0)
 		0, 0,
 	]);
+}
+
+#[test]
+fn the_border_corner_and_opacity_props_have_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[
+			Prop::BorderTopWidth(1.0),
+			Prop::BorderLeftWidth(2.0),
+			Prop::BorderColor(Rgba(0x1122_33ff)),
+			Prop::Opacity(0.5),
+			Prop::TopLeftRadius(4.0),
+			Prop::BottomLeftRadius(8.0),
+		]
+		.map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		62, 0, 0x00, 0x00, 0x80, 0x3f,      // BorderTopWidth = 1.0
+		65, 0, 0x00, 0x00, 0x00, 0x40,      // BorderLeftWidth = 2.0
+		66, 0, 0xff, 0x33, 0x22, 0x11,      // BorderColor
+		67, 0, 0x00, 0x00, 0x00, 0x3f,      // Opacity = 0.5
+		200, 0, 0x00, 0x00, 0x80, 0x40,     // TopLeftRadius = 4.0
+		203, 0, 0x00, 0x00, 0x00, 0x41,     // BottomLeftRadius = 8.0
+		0, 0,
+	]);
+}
+
+#[test]
+fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
+	let written = [
+		BoxShadow {
+			color: Rgba(0x1122_33ff),
+			offset_x: 1.0,
+			offset_y: 2.0,
+			blur: 4.0,
+			spread: -1.0,
+		},
+		BoxShadow {
+			color: Rgba(0x0000_0080),
+			offset_x: 0.0,
+			offset_y: 0.5,
+			blur: 0.0,
+			spread: 8.0,
+		},
+	];
+	let mut shadows = BoxShadowsBuf::default();
+	for shadow in &written {
+		shadows.push(shadow);
+	}
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::BoxShadows(
+		shadows.as_shadows(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		68, 0, 2, 0, 0, 0,
+		0xff, 0x33, 0x22, 0x11,             // color
+		0x00, 0x00, 0x80, 0x3f,             // 1.0 right
+		0x00, 0x00, 0x00, 0x40,             // 2.0 down
+		0x00, 0x00, 0x80, 0x40,             // blurred by 4.0
+		0x00, 0x00, 0x80, 0xbf,             // spread by -1.0
+		0x80, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x3f,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x41,
+		0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { mut props, .. }) = batch.ops().next() else {
+		panic!("the batch sets the shadows of a box");
+	};
+	let Some(PropChange::Set(Prop::BoxShadows(read))) = props.next() else {
+		panic!("the op sets the shadows");
+	};
+	assert_eq!(read, shadows.as_shadows());
+	assert_eq!(read.iter().collect::<Vec<_>>(), written);
+}
+
+#[test]
+fn shadows_cut_short_are_rejected() {
+	// Two shadows are promised, and the batch ends in the first, after its color.
+	let ops = [3, 0, 0, 0, 0, 68, 0, 2, 0, 0, 0, 1, 2, 3, 4];
+	assert_eq!(parse_error(HEADER_BYTES, &ops), DecodeError {
+		offset: 12 + ops.len(),
+		kind: DecodeErrorKind::Truncated,
+	});
 }
 
 #[test]

@@ -2,48 +2,14 @@ use std::fmt::{self, Debug, Formatter};
 
 use crate::decode_error::DecodeError;
 use crate::reader::Reader;
-use crate::value::{Rgba, Value};
-
-/// Declares the fields of a struct that crosses the wire once: the struct, how it is encoded,
-/// which is each field in the order they are declared, and the names and types that the Kotlin
-/// host's copy is generated from.
-macro_rules! wire_struct {
-	(
-		$(#[$struct_meta:meta])*
-		$name:ident { $($(#[$meta:meta])* $field:ident: $value:ty,)+ }
-	) => {
-		$(#[$struct_meta])*
-		#[derive(Debug, Clone, Copy, PartialEq)]
-		pub struct $name<'text> {
-			$($(#[$meta])* pub $field: $value,)+
-		}
-
-		#[cfg(test)]
-		impl $name<'_> {
-			pub(crate) const FIELDS: &'static [(&'static str, &'static str)] =
-				&[$((stringify!($field), stringify!($value)),)+];
-		}
-
-		impl<'text> Value<'text> for $name<'text> {
-			fn write(&self, out: &mut Vec<u8>) {
-				$(self.$field.write(out);)+
-			}
-
-			fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
-				Ok(Self {
-					$($field: Value::read(reader)?,)+
-				})
-			}
-		}
-	};
-}
+use crate::value::{Rgba, Value, wire_struct};
 
 wire_struct! {
 	/// A part of a text that is drawn in another style than the text's own, or as an image in its
 	/// place.
 	///
 	/// A field that is `None` leaves the run what the text's prop of that name gives it.
-	TextRun {
+	TextRun<'text> {
 		/// Where the run starts in the text, in UTF-16 code units.
 		start: u32,
 		/// Where the run ends in the text, in UTF-16 code units.
@@ -63,7 +29,7 @@ wire_struct! {
 
 wire_struct! {
 	/// An image that is drawn in the place of a part of a text.
-	InlineImage {
+	InlineImage<'text> {
 		/// The URI that a host loads the image from, as an image node's `ImageSource`. An empty one
 		/// is no image.
 		source: &'text str,
