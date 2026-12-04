@@ -1,0 +1,21 @@
+[package]
+name = "lifecycle"
+version = "0.0.0"
+description = "A gpui-native app whose scroll offsets, list, input text and focus a new Activity gets back, and which says when its Activity is resumed and paused."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-layout.workspace = true
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

@@ -501,6 +501,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
+name = "lifecycle"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-layout",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "list"
 version = "0.0.0"
 dependencies = [

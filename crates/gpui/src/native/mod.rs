@@ -1,9 +1,10 @@
 //! What this engine has that GPUI does not: the boundary to the host that owns the native views,
 //! images in text, what elements tell accessibility services, views that the app makes itself,
-//! the frames the host lays elements out in, text inputs, the system's back, and canvas drawing in
-//! transformed groups and with trimmed strokes.
+//! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
+//! transformed groups and with trimmed strokes, and the Activity that shows the window.
 
 mod accessibility;
+mod activity;
 #[cfg(target_os = "android")]
 mod android;
 mod android_entry;
@@ -23,8 +24,9 @@ mod test_app;
 mod text_input;
 
 pub use accessibility::{Accessibility, AccessibleElement, RangeAction};
+pub use activity::{ContextExt, WindowExt};
 pub(crate) use attachment::Base;
-pub use back::{BackEvent, BackHandlingElement, WindowExt};
+pub use back::{BackEvent, BackHandlingElement};
 pub use connection::connect;
 pub use drawing::{StrokeTrim, Transform, TransformedDrawing};
 pub(crate) use engine::Engine;

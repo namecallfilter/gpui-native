@@ -161,6 +161,12 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		active: bool,
 	},
+	/// The Activity that shows the host was resumed. A host reports it when that happens, and once
+	/// it attaches if its Activity is resumed then. Until then, and once the host detaches, the
+	/// app's window is paused.
+	Resumed { attachment: AttachmentId },
+	/// The Activity that shows the host was paused.
+	Paused { attachment: AttachmentId },
 	/// The host has let go of `row`, a node it was given for a row of the list `node`: it wants
 	/// no node for that row and none of its views shows the node. The app deletes the node. A
 	/// host reports it once for each node it lets go of, unless a `ListSplice` op took the
