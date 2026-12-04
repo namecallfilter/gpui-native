@@ -1,19 +1,21 @@
-// Adapted from gpui 0.2.2, `src/gpui.rs` and `src/app.rs`: `AppContext`, `EventEmitter`, `Effect`
-// and how each one is applied, the callback aliases, `App::observe`, `subscribe`,
-// `observe_release`, `defer`, `notify`, `release_dropped_entities`, `foreground_executor`,
-// `stop_propagation` and `propagate`, and the signature of `App::open_window`. The window, the
-// dispatch of a click and the number of effects a turn runs are written for this engine.
+// Adapted from gpui 0.2.2, `src/gpui.rs` and `src/app.rs`: `AppContext`, `BorrowAppContext`,
+// `EventEmitter`, `Effect` and how each one is applied, the callback aliases, `App::observe`,
+// `subscribe`, `observe_release`, `defer`, `notify`, the globals, `release_dropped_entities`,
+// `foreground_executor`, `stop_propagation` and `propagate`, and the signature of
+// `App::open_window`. The window, the dispatch of a click and the number of effects a turn runs
+// are written for this engine.
 
 mod context;
 mod entity_map;
 
-use std::any::{Any, TypeId};
+use std::any::{Any, TypeId, type_name};
+use std::borrow::BorrowMut;
 use std::collections::VecDeque;
 use std::fmt::{self, Debug, Formatter};
 use std::mem;
 
 use anyhow::bail;
-use collections::FxHashSet;
+use collections::{FxHashMap, FxHashSet};
 pub use context::Context;
 use entity_map::EntityMap;
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
@@ -24,7 +26,8 @@ use crate::native::Base;
 use crate::subscription::SubscriberSet;
 use crate::window::{Presentation, Rendered};
 use crate::{
-	ClickEvent, ForegroundExecutor, Render, Subscription, Window, WindowHandle, WindowOptions,
+	ClickEvent, ForegroundExecutor, Global, Render, Subscription, Window, WindowHandle,
+	WindowOptions,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -70,6 +73,61 @@ pub trait AppContext {
 /// emit.
 pub trait EventEmitter<E: Any>: 'static {}
 
+/// A helper trait for auto-implementing certain methods on contexts that
+/// can be used interchangeably.
+pub trait BorrowAppContext {
+	/// Set a global value on the context.
+	fn set_global<T: Global>(&mut self, global: T);
+
+	/// Updates the global state of the given type.
+	///
+	/// The global is out of the app while `f` runs, so `f` finds no global of that type there.
+	///
+	/// # Panics
+	///
+	/// Panics if a global for that type has not been assigned, or is already being updated.
+	fn update_global<G, R>(&mut self, f: impl FnOnce(&mut G, &mut Self) -> R) -> R
+	where
+		G: Global;
+
+	/// Updates the global state of the given type, creating a default if it didn't exist before.
+	fn update_default_global<G, R>(&mut self, f: impl FnOnce(&mut G, &mut Self) -> R) -> R
+	where
+		G: Global + Default;
+}
+
+impl<C> BorrowAppContext for C
+where
+	C: BorrowMut<App>,
+{
+	fn set_global<G: Global>(&mut self, global: G) {
+		self.borrow_mut().set_global(global);
+	}
+
+	#[track_caller]
+	fn update_global<G, R>(&mut self, f: impl FnOnce(&mut G, &mut Self) -> R) -> R
+	where
+		G: Global,
+	{
+		// `f` needs `&mut G` and `&mut Self` at once, so the global leaves the app while it runs.
+		// Meanwhile the app has no global of that type: `global`, `global_mut`, `remove_global`
+		// and `update_global` panic with a message that names it, `try_global` returns `None`,
+		// and a value that `f` assigns is replaced by the one it was given.
+		let mut global: Box<G> = self.borrow_mut().lease_global();
+		let result = f(&mut global, self);
+		self.borrow_mut().end_global_lease(global);
+		result
+	}
+
+	fn update_default_global<G, R>(&mut self, f: impl FnOnce(&mut G, &mut Self) -> R) -> R
+	where
+		G: Global + Default,
+	{
+		self.borrow_mut().default_global::<G>();
+		self.update_global(f)
+	}
+}
+
 /// Contains the state of the full application, and passed as a reference to a variety of
 /// callbacks.
 ///
@@ -94,6 +152,10 @@ pub struct App {
 	observers: SubscriberSet<EntityId, Handler>,
 	event_listeners: SubscriberSet<EntityId, (TypeId, Listener)>,
 	release_listeners: SubscriberSet<EntityId, ReleaseListener>,
+	globals_by_type: FxHashMap<TypeId, Box<dyn Any>>,
+	/// The types of the globals that have a `NotifyGlobalObservers` effect pending.
+	pending_global_notifications: FxHashSet<TypeId>,
+	global_observers: SubscriberSet<TypeId, Handler>,
 }
 
 /// What a turn does once its handlers have returned and no entity is being updated.
@@ -105,6 +167,9 @@ enum Effect {
 		emitter: EntityId,
 		event_type: TypeId,
 		event: Box<dyn Any>,
+	},
+	NotifyGlobalObservers {
+		global_type: TypeId,
 	},
 	Defer {
 		callback: Box<dyn FnOnce(&mut App) + 'static>,
@@ -142,6 +207,9 @@ impl App {
 			observers: SubscriberSet::new(),
 			event_listeners: SubscriberSet::new(),
 			release_listeners: SubscriberSet::new(),
+			globals_by_type: FxHashMap::default(),
+			pending_global_notifications: FxHashSet::default(),
+			global_observers: SubscriberSet::new(),
 		}
 	}
 
@@ -303,6 +371,121 @@ impl App {
 		}
 	}
 
+	/// Check whether a global of the given type has been assigned.
+	#[must_use]
+	pub fn has_global<G: Global>(&self) -> bool {
+		self.globals_by_type.contains_key(&TypeId::of::<G>())
+	}
+
+	/// Access the global of the given type.
+	///
+	/// # Panics
+	///
+	/// Panics if a global for that type has not been assigned.
+	#[must_use]
+	#[track_caller]
+	pub fn global<G: Global>(&self) -> &G {
+		self.try_global()
+			.unwrap_or_else(|| panic!("no state of type {} exists", type_name::<G>()))
+	}
+
+	/// Access the global of the given type if a value has been assigned.
+	#[must_use]
+	pub fn try_global<G: Global>(&self) -> Option<&G> {
+		self.globals_by_type.get(&TypeId::of::<G>())?.downcast_ref()
+	}
+
+	/// Access the global of the given type mutably. Its observers are told, whether or not the
+	/// caller changes it.
+	///
+	/// # Panics
+	///
+	/// Panics if a global for that type has not been assigned.
+	#[track_caller]
+	pub fn global_mut<G: Global>(&mut self) -> &mut G {
+		let global_type = TypeId::of::<G>();
+		self.notify_global_observers(global_type);
+		self.globals_by_type
+			.get_mut(&global_type)
+			.and_then(|global| global.downcast_mut())
+			.unwrap_or_else(|| panic!("no state of type {} exists", type_name::<G>()))
+	}
+
+	/// Access the global of the given type mutably. A default value is assigned if a global of
+	/// this type has not yet been assigned. Its observers are told, whether or not the caller
+	/// changes it.
+	pub fn default_global<G: Global + Default>(&mut self) -> &mut G {
+		if !self.has_global::<G>() {
+			self.set_global(G::default());
+		}
+		self.global_mut()
+	}
+
+	/// Sets the value of the global of the given type.
+	pub fn set_global<G: Global>(&mut self, global: G) {
+		let global_type = TypeId::of::<G>();
+		self.notify_global_observers(global_type);
+		self.globals_by_type.insert(global_type, Box::new(global));
+	}
+
+	/// Remove the global of the given type from the app context. Its observers are told.
+	///
+	/// # Panics
+	///
+	/// Panics if a global for that type has not been assigned.
+	#[track_caller]
+	pub fn remove_global<G: Global>(&mut self) -> G {
+		self.notify_global_observers(TypeId::of::<G>());
+		*self
+			.take_global()
+			.unwrap_or_else(|| panic!("no global added for {}", type_name::<G>()))
+	}
+
+	/// Register a callback to be invoked when a global of the given type is updated.
+	pub fn observe_global<G: Global>(
+		&mut self, mut f: impl FnMut(&mut Self) + 'static,
+	) -> Subscription {
+		let (subscription, activate) = self.global_observers.insert(
+			TypeId::of::<G>(),
+			Box::new(move |cx| {
+				f(cx);
+				true
+			}),
+		);
+		self.defer(move |_| activate());
+		subscription
+	}
+
+	/// Move the global of the given type to the stack.
+	#[track_caller]
+	fn lease_global<G: Global>(&mut self) -> Box<G> {
+		self.take_global()
+			.unwrap_or_else(|| panic!("no global registered of type {}", type_name::<G>()))
+	}
+
+	/// Restore the global of the given type after it is moved to the stack.
+	fn end_global_lease<G: Global>(&mut self, global: Box<G>) {
+		let global_type = TypeId::of::<G>();
+		self.notify_global_observers(global_type);
+		self.globals_by_type.insert(global_type, global);
+	}
+
+	fn take_global<G: Global>(&mut self) -> Option<Box<G>> {
+		let global = self.globals_by_type.remove(&TypeId::of::<G>())?;
+		Some(
+			global
+				.downcast()
+				.expect("a global is stored under the id of its own type"),
+		)
+	}
+
+	fn notify_global_observers(&mut self, global_type: TypeId) {
+		if self.pending_global_notifications.insert(global_type) {
+			self.pending_effects
+				.push_back(Effect::NotifyGlobalObservers { global_type });
+		}
+	}
+
 	/// Obtains a reference to the executor, which can be used to spawn futures.
 	///
 	/// Each time a future it spawned can make progress, it is polled in a turn of its own.
@@ -391,6 +574,12 @@ impl App {
 								true
 							}
 						});
+				}
+				Effect::NotifyGlobalObservers { global_type } => {
+					self.pending_global_notifications.remove(&global_type);
+					self.global_observers
+						.clone()
+						.retain(global_type, |handler| handler(self));
 				}
 				Effect::Defer { callback } => callback(self),
 			}

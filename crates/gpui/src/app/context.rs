@@ -1,6 +1,7 @@
 // Adapted from gpui 0.2.2, `src/app/context.rs`.
 
 use std::any::TypeId;
+use std::borrow::{Borrow, BorrowMut};
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
@@ -148,6 +149,26 @@ impl<'app, T: 'static> Context<'app, T> {
 			})
 	}
 
+	/// Register a callback to be invoked for updates to the given global.
+	pub fn observe_global<G: 'static>(
+		&mut self, mut f: impl FnMut(&mut T, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let this = self.weak_entity();
+		let (subscription, activate) = self.app.global_observers.insert(
+			TypeId::of::<G>(),
+			Box::new(move |cx| {
+				if let Some(this) = this.upgrade() {
+					this.update(cx, |this, cx| f(this, cx));
+					true
+				} else {
+					false
+				}
+			}),
+		);
+		self.defer(move |_| activate());
+		subscription
+	}
+
 	/// Tell GPUI that this entity has changed and observers of it should be notified.
 	///
 	/// The window is rendered again at the end of the turn. A call made while the window is
@@ -206,6 +227,18 @@ impl<T> AppContext for Context<'_, T> {
 		&self, handle: &Entity<U>, read: impl FnOnce(&U, &App) -> R,
 	) -> R {
 		self.app.read_entity(handle, read)
+	}
+}
+
+impl<T> Borrow<App> for Context<'_, T> {
+	fn borrow(&self) -> &App {
+		self.app
+	}
+}
+
+impl<T> BorrowMut<App> for Context<'_, T> {
+	fn borrow_mut(&mut self) -> &mut App {
+		self.app
 	}
 }
 

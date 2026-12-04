@@ -37,6 +37,10 @@ required-features = ["test-support"]
 name = "executor"
 required-features = ["test-support"]
 
+[[test]]
+name = "globals"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 async-task.workspace = true
