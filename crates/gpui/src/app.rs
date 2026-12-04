@@ -1,9 +1,10 @@
 // Adapted from gpui 0.2.2, `src/gpui.rs` and `src/app.rs`: `AppContext`, `BorrowAppContext`,
 // `Flatten`, `EventEmitter`, `Effect` and how each one is applied, the callback aliases,
 // `App::observe`, `subscribe`, `observe_release`, `defer`, `notify`, the globals,
-// `release_dropped_entities`, `foreground_executor`, `background_executor`, `to_async`, `spawn`,
-// `stop_propagation` and `propagate`, and the signature of `App::open_window`. The window, the
-// dispatch of a click and the number of effects a turn runs are written for this engine.
+// `release_dropped_entities`, `foreground_executor`, `background_executor`, `asset_source`,
+// `to_async`, `spawn`, `stop_propagation` and `propagate`, and the signature of
+// `App::open_window`. The window, the dispatch of a click and the number of effects a turn runs
+// are written for this engine.
 
 mod async_context;
 mod context;
@@ -16,6 +17,7 @@ use std::collections::VecDeque;
 use std::fmt::{self, Debug, Formatter};
 use std::mem;
 use std::rc::Weak;
+use std::sync::Arc;
 
 use anyhow::bail;
 pub use async_context::AsyncApp;
@@ -32,9 +34,9 @@ use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::window::{Presentation, Rendered};
 use crate::{
-	BackgroundExecutor, ClickEvent, ForegroundExecutor, Global, Modifiers, MouseButton,
-	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Subscription, Task,
-	Window, WindowHandle, WindowOptions,
+	AssetSource, BackgroundExecutor, ClickEvent, ForegroundExecutor, Global, Modifiers,
+	MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Subscription,
+	Task, Window, WindowHandle, WindowOptions,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -177,6 +179,7 @@ pub struct App {
 	this: Weak<RefCell<App>>,
 	background_executor: BackgroundExecutor,
 	foreground_executor: ForegroundExecutor,
+	asset_source: Arc<dyn AssetSource>,
 	entities: EntityMap,
 	window: WindowSlot,
 	/// It is here and not in the window so that a `notify` reaches it while the window is with an
@@ -243,11 +246,13 @@ impl App {
 	/// `this` is the cell that the caller puts the app in.
 	pub(crate) fn new_app(
 		this: Weak<RefCell<App>>, foreground_executor: ForegroundExecutor,
+		asset_source: Arc<dyn AssetSource>,
 	) -> Self {
 		Self {
 			this,
 			background_executor: BackgroundExecutor::new(),
 			foreground_executor,
+			asset_source,
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
 			render_state: RenderState::UpToDate,
@@ -406,6 +411,14 @@ impl App {
 		self.pending_effects.push_back(Effect::Defer {
 			callback: Box::new(f),
 		});
+	}
+
+	/// Accessor for the application's asset source, which is the one given to
+	/// [`Application::with_assets`](crate::Application::with_assets), or `()`, which has no
+	/// assets.
+	#[must_use]
+	pub fn asset_source(&self) -> &Arc<dyn AssetSource> {
+		&self.asset_source
 	}
 
 	/// Tell GPUI that an entity has changed and observers of it should be notified.
