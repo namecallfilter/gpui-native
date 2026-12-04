@@ -19,6 +19,7 @@ import kotlin.math.min
 internal class ImageNodeView(context: Context, override val node: Int, private val host: GpuiView) :
 	ImageView(context), InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
 
 	private var fit = Wire.ObjectFit.CONTAIN
 

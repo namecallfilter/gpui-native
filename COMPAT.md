@@ -168,6 +168,34 @@ scrollbar, font features and font fallbacks.
   effects of the turn in which focus moved, so a move that is undone in that turn calls neither. GPUI calls
   them when it next draws the window. As in GPUI, nothing is focused for them while the window is not
   active.
+- **Accessibility:** GPUI tells accessibility services nothing of an element. Here
+  `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
+  role, whether it is checked, selected, expanded or disabled, a range with its value, and a live region, and
+  `on_range_action`, which a service's set or step of that range reaches. A click that a service makes is a
+  click whose `source` is `ClickSource::Accessibility`. On Android each is what the element's view tells in its
+  `AccessibilityNodeInfo`:
+  - The label is the view's content description, which a service reads in place of the text in the element.
+  - A role is the class name of the widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`,
+    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one from API 28 on. Before that it is
+    told as nothing more than its text.
+  - Checked makes the node checkable, and checked or not. From API 36 on, one that is checked in part is told
+    so. Before that it is told as not checked.
+  - Selected is the node's `isSelected`. Disabled makes it not enabled, though its listeners still run for
+    what a service asks of it.
+  - Expanded gives a clickable element the action that collapses it or the one that expands it, either of
+    which is a click. From API 36 on the node's expanded state is told too.
+  - A range is a `RangeInfo` of floats. With a range listener the node offers `ACTION_SET_PROGRESS`, and
+    scrolling forward while the value is below its end and backward while it is above its start, as Android's
+    seek bar does. These reach the listeners as `RangeAction::Set`, with the value clamped to the range, and as
+    `Increment` and `Decrement`, whose step the app decides. A service that sets a value that is not a number
+    is refused.
+  - A live region is the view's polite or assertive live region. A change of a text in it, of its label or of
+    its state is told to services, as Android's own views tell them.
+
+  An element that describes itself is important for accessibility, and Android decides for one that does not.
+  A list takes only a label and a live region: Android's list tells services of itself. A range action, like
+  a click, reaches the listeners of the views the host had when it was made: those of the element alone, from
+  the first added, until one stops the propagation.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the

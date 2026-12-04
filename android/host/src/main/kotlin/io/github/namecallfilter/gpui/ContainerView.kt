@@ -14,6 +14,9 @@ internal interface NodeView {
 internal interface InteractiveView : NodeView {
 	/** The [Wire.PointerEvents] of the pointer over this view that the app is told of as on [node]. */
 	var pointerEvents: Int
+
+	/** What this view tells accessibility services of itself, while it tells them anything or is clickable. */
+	var accessibility: NodeAccessibility?
 }
 
 /** The view of a node that can have children. */
@@ -24,6 +27,7 @@ internal interface ParentView : InteractiveView {
 
 internal class ContainerView(context: Context, override val node: Int) : ViewGroup(context), ParentView {
 	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
 	override val content: ViewGroup get() = this
 
 	// `GpuiView.place` places every node's view, at any depth.
