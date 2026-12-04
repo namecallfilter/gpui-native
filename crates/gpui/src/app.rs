@@ -447,6 +447,13 @@ impl App {
 		}
 	}
 
+	/// Puts every view that the window shows out of date, so that the end of the turn renders
+	/// them all again. No observer is told.
+	pub fn refresh_windows(&mut self) {
+		self.notified.extend(&self.tracked_entities);
+		self.render_state = RenderState::Invalidated;
+	}
+
 	/// Check whether a global of the given type has been assigned.
 	#[must_use]
 	pub fn has_global<G: Global>(&self) -> bool {

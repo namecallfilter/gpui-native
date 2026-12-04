@@ -46,10 +46,15 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `BackgroundExecutor::spawn` and `timer`, `AppContext::background_spawn`, and `Task` with `ready`, `detach`
   and `detach_and_log_err`. A task that is dropped is cancelled.
 - **Async contexts:** `App::spawn` and `to_async`, `Context::spawn`, and `AsyncApp` with `update`, `spawn`,
-  `background_executor`, `foreground_executor` and `background_spawn`, and with `AppContext`'s `new`,
-  `update_entity` and `read_entity`, which return a `Result` there: an error once the app is gone. It cannot
-  leave the app thread. Its methods that reach the app panic when they are called from inside a callback
-  that was given the app, apart from a read made inside a read.
+  `subscribe`, `on_drop`, `refresh`, `background_executor`, `foreground_executor` and `background_spawn`,
+  with `has_global`, `read_global`, `try_read_global`, `try_read_default_global` and `update_global` for the
+  globals, and with `AppContext`'s `new`, `update_entity` and `read_entity`, which return a `Result` there:
+  an error once the app is gone. It cannot leave the app thread. Its methods that reach the app panic when
+  they are called from inside a callback that was given the app, apart from a read made inside a read:
+  `read_entity`, `has_global`, `read_global` and `try_read_global` are the reads. So does dropping what
+  `on_drop` returned. That is the `Deferred` that GPUI takes from `gpui_util`, which is
+  `gpui::util::Deferred` here: at the root of GPUI that name is the `deferred` element's. What `refresh`
+  does is under [Different](#different).
 - **Windows:** `App::open_window` and `WindowHandle`.
 - **Assets:** `AssetSource` with `load` and `list`, `Application::with_assets` and `App::asset_source`. An
   app that is given no source has `()`, which has no assets. The engine asks the source for nothing yet: an
@@ -230,8 +235,12 @@ fallbacks and the background of text.
   keep the app busy but do not stop it responding.
 - **What a future changes:** a future of the foreground executor is polled in a turn of its own, and what
   it changes through its `AsyncApp` is flushed and rendered when that turn ends, which is when the future
-  next waits or returns. GPUI flushes the effects each time `AsyncApp::update` or an entity update made with
-  an `AsyncApp` returns, so there an observer has run by the next line of the future, and here it has not.
+  next waits or returns. GPUI flushes the effects each time `AsyncApp::update` or `update_global`, or an
+  entity update made with an `AsyncApp`, returns, so there an observer has run by the next line of the
+  future, and here it has not.
+- **Refreshing:** `App::refresh_windows` and `AsyncApp::refresh` put every view that the window shows out
+  of date, so the end of the turn renders them all again and sends the host what that changed. GPUI draws
+  every window again. `Window::refresh` is absent.
 - **The background executor** is a pool of threads that the app owns: one for each core the process may use,
   and one more that keeps the timers. It has no dispatcher of the platform under it and no test double, so
   a timer always takes real time. `timer` panics on a duration that reaches past what an `Instant` holds. A
@@ -250,13 +259,12 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   `children_count`, `ScrollAnchor` and `anchor_scroll`.
 - Views: `AnyView::cached`, because every view is kept as GPUI keeps a cached one, `AnyView::downgrade` with
   `AnyWeakView`, and `EmptyView`.
-- Observation: `observe_new`, `on_drop`, the quit and restart callbacks, and the variants that
+- Observation: `observe_new`, `Context::on_drop`, the quit and restart callbacks, and the variants that
   are given the window (`observe_in`, `subscribe_in`, `observe_global_in`, `defer_in` and the like).
 - Globals: `AppContext::read_global` and `App::clear_globals`.
-- Async: `AsyncWindowContext`, `spawn_in` and whatever else is given the window, `AsyncApp`'s `refresh`,
-  `subscribe`, `open_window`, `on_drop` and methods for globals, and `BackgroundExecutor`'s `block`,
-  `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`, `spawn_labeled` with `TaskLabel`, and
-  the methods that tests use to run tasks and move time by hand.
+- Async: `AsyncWindowContext`, `spawn_in` and whatever else is given the window, `AsyncApp::open_window`,
+  and `BackgroundExecutor`'s `block`, `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`,
+  `spawn_labeled` with `TaskLabel`, and the methods that tests use to run tasks and move time by hand.
 - Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update_in`.
 - Elements: `img`, `svg`, `canvas`, `anchored`, `deferred`, `StyledText` and `InteractiveText`.
 - Lists: `UniformList`'s `track_scroll`, `with_sizing_behavior`, `with_horizontal_sizing_behavior`,

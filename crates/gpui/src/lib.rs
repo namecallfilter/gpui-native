@@ -11,6 +11,7 @@ mod application;
 mod arc_cow;
 mod assets;
 mod color;
+mod deferred;
 mod element;
 mod element_id;
 mod elements;
@@ -31,7 +32,7 @@ mod styled;
 mod subscription;
 mod text_system;
 mod tree;
-mod util;
+pub mod util;
 mod view;
 mod window;
 
