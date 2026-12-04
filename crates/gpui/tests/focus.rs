@@ -9,7 +9,7 @@ use std::mem;
 use batches::batches;
 use gpui::native::{AttachmentId, BatchSeq, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, Entity, FocusHandle, Subscription, Window, WindowOptions, div};
+use gpui::{AnyElement, AnyView, Entity, FocusHandle, Subscription, Window, WindowOptions, div};
 
 const ROOT: NodeId = NodeId(0);
 const BUTTON: NodeId = NodeId(1);
@@ -24,6 +24,7 @@ struct Form {
 	a: FocusHandle,
 	b: FocusHandle,
 	c: Option<FocusHandle>,
+	inner: Option<AnyView>,
 	fields: fn(&Form, &Window) -> Vec<AnyElement>,
 	act: Act,
 	renders: usize,
@@ -39,6 +40,14 @@ impl Render for Form {
 			.id("button")
 			.on_click(cx.listener(|form, _, window, cx| (form.act)(form, window, cx)));
 		div().child(button).children((self.fields)(self, window))
+	}
+}
+
+struct Inner;
+
+impl Render for Inner {
+	fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+		div()
 	}
 }
 
@@ -104,6 +113,7 @@ fn open(app: &mut TestApp, fields: fn(&Form, &Window) -> Vec<AnyElement>) -> Ent
 					a,
 					b,
 					c: None,
+					inner: None,
 					fields,
 					act: |_, _, _| {},
 					renders: 0,
@@ -196,6 +206,37 @@ fn a_view_that_did_not_ask_about_focus_is_not_rendered_again_when_it_moves() {
 
 	act(&mut app, &form, focus_a);
 	assert_eq!(batches(&mut app), [[focus(A)]]);
+	assert_eq!(renders(&mut app, &form), before);
+}
+
+#[test]
+fn a_view_that_asked_about_focus_before_a_view_inside_it_rendered_is_rendered_again_when_it_moves()
+{
+	let mut app = TestApp::new();
+	let form = open(&mut app, |form, window| {
+		let mut elements = status(form, window);
+		elements.extend(form.inner.clone().map(IntoElement::into_any_element));
+		elements
+	});
+	act(&mut app, &form, |form, _, cx| {
+		form.inner = Some(cx.new(|_| Inner).into());
+		cx.notify();
+	});
+	app.take_batches();
+
+	act(&mut app, &form, focus_a);
+	assert_eq!(batches(&mut app), [[status_text("a inactive"), focus(A)]]);
+}
+
+#[test]
+fn blurring_a_window_with_nothing_focused_renders_nothing_again() {
+	let mut app = TestApp::new();
+	let form = open(&mut app, status);
+	app.take_batches();
+	let before = renders(&mut app, &form);
+
+	act(&mut app, &form, |_, window, _| window.blur());
+	assert_eq!(batches(&mut app), [[format!("Blur {{ node: {ROOT:?} }}")]]);
 	assert_eq!(renders(&mut app, &form), before);
 }
 
@@ -529,4 +570,40 @@ fn a_new_host_is_not_told_to_focus_anything_when_nothing_has_focus() {
 			.all(|op| !op.starts_with("Focus") && !op.starts_with("Blur")),
 		"{sent:?}"
 	);
+}
+
+#[test]
+fn a_new_host_has_nothing_focused_when_no_element_tracks_the_focused_handle() {
+	let mut app = TestApp::new();
+	let form = open(&mut app, status);
+	act(&mut app, &form, focus_a);
+	app.take_batches();
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	show(&mut app, &form, |form, window| {
+		let mut elements = status(form, window);
+		elements.remove(0);
+		elements
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+	});
+	app.window_active(true);
+	let sent = batches(&mut app);
+	assert!(
+		sent.iter()
+			.flatten()
+			.all(|op| !op.starts_with("Focus") && !op.starts_with("Blur")),
+		"{sent:?}"
+	);
+	let [.., last] = sent.as_slice() else {
+		panic!("expected batches, got none");
+	};
+	assert!(
+		matches!(last.as_slice(), [op] if op.ends_with("Set(Text(\"none active\"))] }")),
+		"{sent:?}"
+	);
+	assert_eq!(heard(&mut app, &form), ["activated"]);
 }

@@ -58,8 +58,8 @@ pub(crate) struct WindowFocus {
 	/// Whether what a render can ask of focus may have another answer since the window was last
 	/// rendered.
 	changed: bool,
-	// A `Cell` because the queries are given the window by shared reference, as in GPUI.
-	/// Whether the view being rendered asked about focus.
+	/// Whether the view being rendered asked about focus. A `Cell` because the queries are given
+	/// the window by shared reference, as in GPUI.
 	read: Cell<bool>,
 	/// The elements that tracked a handle when the window was last rendered, each before those
 	/// inside it.
@@ -109,7 +109,7 @@ impl FocusHandle {
 		let focus = window.focus_state();
 		focus
 			.focused()
-			.is_some_and(|focused| focus.contains(&self.downgrade(), &focused))
+			.is_some_and(|focused| focus.contains(&self.downgrade(), focused))
 	}
 
 	/// Obtains whether the element associated with this handle is contained within the focused
@@ -122,7 +122,7 @@ impl FocusHandle {
 		let focus = window.focus_state();
 		focus
 			.focused()
-			.is_some_and(|focused| focus.contains(&focused, &self.downgrade()))
+			.is_some_and(|focused| focus.contains(focused, &self.downgrade()))
 	}
 
 	/// Obtains whether this handle contains the given handle in the most recently rendered frame.
@@ -215,10 +215,9 @@ impl WindowFocus {
 		self.focused.as_ref() == Some(handle)
 	}
 
-	/// The handle that has focus, unless it was released.
-	pub(crate) fn focused(&self) -> Option<WeakFocusHandle> {
+	pub(crate) fn focused(&self) -> Option<&WeakFocusHandle> {
 		self.read.set(true);
-		self.focused.clone()
+		self.focused.as_ref()
 	}
 
 	/// Whether `ancestor` is `descendant`, or was tracked by an element around the one that
@@ -264,9 +263,8 @@ impl WindowFocus {
 
 	/// Takes focus from whatever has it.
 	pub(crate) fn blur(&mut self) {
-		self.focused = None;
+		self.changed |= self.focused.take().is_some();
 		self.requested = true;
-		self.changed = true;
 	}
 
 	/// Records that the host has input focus on the element that tracks `handle`, or on none that
@@ -290,6 +288,11 @@ impl WindowFocus {
 	/// The handle that is focused, without recording a read.
 	pub(crate) fn target(&self) -> Option<&WeakFocusHandle> {
 		self.focused.as_ref()
+	}
+
+	/// Whether the app moved focus since the last batch was written.
+	pub(crate) fn has_request(&self) -> bool {
+		self.requested
 	}
 
 	/// Whether the app moved focus since the last call, and the host has yet to be told.
@@ -322,10 +325,11 @@ impl WindowFocus {
 
 	/// How focus moved since the listeners were last told, if it did. They are told of it now.
 	pub(crate) fn take_event(&mut self) -> Option<FocusEvent> {
-		let current = self.focused.clone().filter(|_| self.active);
-		if current == self.told {
+		let current = self.focused.as_ref().filter(|_| self.active);
+		if current == self.told.as_ref() {
 			return None;
 		}
+		let current = current.cloned();
 		let previous = mem::replace(&mut self.told, current.clone());
 		Some(FocusEvent { previous, current })
 	}

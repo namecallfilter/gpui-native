@@ -237,6 +237,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		// While the views change, Android would move focus to another of them when the focused one
 		// goes or a `Blur` op clears it, so none of them can take focus until a `Focus` op runs.
 		applying = true
+		val focusability = descendantFocusability
 		descendantFocusability = FOCUS_BLOCK_DESCENDANTS
 		var focus = NO_NODE
 		var commandsFocus = false
@@ -288,7 +289,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
-		descendantFocusability = FOCUS_BEFORE_DESCENDANTS
+		descendantFocusability = focusability
 		if (focus != NO_NODE) nodes[focus]!!.requestFocus()
 		applying = false
 		if (frames.size < 4 * nodes.size) frames = FloatArray(8 * nodes.size)
@@ -619,9 +620,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		// A view that is not focusable is left as Android makes it: one that is clickable can take
-		// focus from a keyboard.
+		// focus from a keyboard, and one that scrolls is focusable so that a keyboard can scroll it.
 		override fun focusable(value: Boolean) {
-			view.focusable = if (value) FOCUSABLE else FOCUSABLE_AUTO
+			view.focusable = if (value || view is ScrollNode || view is ListView) FOCUSABLE else FOCUSABLE_AUTO
 		}
 	}
 

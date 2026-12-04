@@ -175,7 +175,8 @@ impl Presentation {
 	/// The batch focuses the view of the element that tracks the focused handle when the app
 	/// moved focus, when that element has a view the host has not focused, and when the host has
 	/// no views yet. When the app moved focus to a handle that no element tracks, or blurred the
-	/// window, the batch takes focus from every view.
+	/// window, the batch takes focus from every view. A host with no views yet has none focused
+	/// until a batch focuses one, so when no element tracks the focused handle, nothing has focus.
 	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
 		let Self { window, tree } = self;
 		for view in tree.views_of_spliced_lists() {
@@ -189,6 +190,7 @@ impl Presentation {
 		if base == Base::LastBatch
 			&& cx.render_state == RenderState::UpToDate
 			&& !tree.has_scroll_requests()
+			&& !window.focus.has_request()
 		{
 			return None;
 		}
@@ -230,6 +232,10 @@ impl Presentation {
 			None if requested => {
 				writer.blur(tree.root().expect("a window that was rendered has a root"));
 				true
+			}
+			None if base == Base::Nothing => {
+				window.focus.moved_on_host(None);
+				false
 			}
 			_ => false,
 		};

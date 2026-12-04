@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.app.AlertDialog
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -59,7 +60,6 @@ class FocusTest {
 			// the view that has it lets go of it. The app's blur leaves no view focused.
 			scenario.onActivity { click(it, "Clear focus") }
 			focused(scenario, null, status = "none")
-			check(onActivity(scenario) { it.currentFocus } == null) { "a view has focus" }
 		}
 	}
 
@@ -124,15 +124,17 @@ class FocusTest {
 	}
 
 	/**
-	 * Waits until the view of the element labelled [view] has input focus, or no field's does if it
-	 * is null, and the screen says that [status] is focused.
+	 * Waits until the view of the element labelled [view] has input focus, or no view does if it is
+	 * null, and the screen says that [status] is focused.
 	 */
 	private fun focused(scenario: ActivityScenario<GpuiActivity>, view: String?, status: String? = view) {
-		val hasFocus = { activity: GpuiActivity ->
-			val fields = FIELDS.filter { element(activity, it).isFocused }
-			if (view == null) fields.isEmpty() else element(activity, view).isFocused
-		}
-		texts(scenario, hasFocus) { it.size == TEXTS && it[0].text == "Focused: $status" }
+		texts(scenario, { focusedLabel(it) == view }) { it.size == TEXTS && it[0].text == "Focused: $status" }
+	}
+
+	/** The label of the element whose view has input focus, or null if no view has it. */
+	private fun focusedLabel(activity: GpuiActivity): String? {
+		val focused = activity.currentFocus as? ViewGroup ?: return null
+		return focused.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
 	}
 
 	/** How many times the window has lost focus, as [texts] say. */
@@ -140,8 +142,6 @@ class FocusTest {
 		Regex("""lost focus (\d+) times""").find(texts[1].text)!!.groupValues[1].toInt()
 
 	private companion object {
-		val FIELDS = listOf("Name", "Email", "Notes")
-
 		/** The three lines of the app's status, the fields and the buttons. */
 		const val TEXTS = 8
 	}

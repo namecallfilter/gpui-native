@@ -152,17 +152,18 @@ fallbacks.
   focus is. A handle that the app focuses is focused at once, and the host focuses the element's view at the
   end of the turn. In touch mode Android focuses only a view that a touch can focus, which no element's is
   yet, so there it refuses, and the app then has nothing focused. With a keyboard in use it moves focus among
-  the views of the elements that track a handle or are clickable, and the app is told which handle has focus:
-  none while the element that has it tracks none. Focusing a handle that no element tracks at the end of the
-  turn takes focus from every view, as `blur` does. When the focused element is removed, the app has what
-  Android focuses next, which in touch mode is nothing. When the element that tracks the focused handle gets
-  a new view, such as when the Activity is created again, that view is focused. What the host says of focus
-  before it has applied the batch that moves focus where the app last moved it is dropped. A released handle
-  is not focused. Which element contains which is as the window was last rendered. The window is active
-  while the Activity's window has input focus, which it does not while a dialog has it, and not while no
-  host is attached. `on_focus` and `on_blur` are called after the other effects of the turn in which focus
-  moved, so a move that is undone in that turn calls neither. GPUI calls them when it next draws the window.
-  As in GPUI, nothing is focused for them while the window is not active.
+  the views of the elements that track a handle, are clickable or scroll, and the app is told which handle
+  has focus: none while the element that has it tracks none. Focusing a handle that no element tracks at the
+  end of the turn takes focus from every view, as `blur` does. When the focused element is removed, nothing
+  has focus. When the element that tracks the focused handle gets a new view, such as when the Activity is
+  created again, that view is focused, even if the user has just moved focus and the app has yet to hear of
+  it. What the host says of focus before it has applied the batch that moves focus where the app last moved
+  it is dropped. A released handle is not focused. Which element contains which is as the window was last
+  rendered. The window is active while the Activity's window has input focus, which it does not while a
+  dialog has it, and not while no host is attached. `on_focus` and `on_blur` are called after the other
+  effects of the turn in which focus moved, so a move that is undone in that turn calls neither. GPUI calls
+  them when it next draws the window. As in GPUI, nothing is focused for them while the window is not
+  active.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the
