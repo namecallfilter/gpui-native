@@ -23,6 +23,8 @@
 //! runs        = count:u32 run*
 //! run         = start:u32 end:u32 option*   one option for each other field of a `TextRun`
 //! image       = source:string width:f32 height:f32   the value of a run's `image`
+//! shadows     = count:u32 shadow*
+//! shadow      = color:u32 x:f32 y:f32 blur:f32 spread:f32
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
 //! ```
@@ -63,6 +65,7 @@
 
 mod batch;
 mod batch_writer;
+mod box_shadows;
 mod click_source;
 mod decode_error;
 #[cfg(test)]
@@ -78,6 +81,7 @@ pub use batch::{
 	AttachmentId, Batch, BatchSeq, Header, NodeId, NodeIds, NodeKind, Op, Ops, WIRE_VERSION,
 };
 pub use batch_writer::BatchWriter;
+pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use pointer_phase::PointerPhase;

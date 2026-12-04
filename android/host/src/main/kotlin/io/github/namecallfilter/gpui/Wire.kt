@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 15
+	const val VERSION = 16
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -88,6 +88,17 @@ internal object Wire {
 		const val INSET_RIGHT = 59
 		const val INSET_BOTTOM = 60
 		const val INSET_LEFT = 61
+		const val BORDER_TOP_WIDTH = 62
+		const val BORDER_RIGHT_WIDTH = 63
+		const val BORDER_BOTTOM_WIDTH = 64
+		const val BORDER_LEFT_WIDTH = 65
+		const val BORDER_COLOR = 66
+		const val OPACITY = 67
+		const val BOX_SHADOWS = 68
+		const val TOP_LEFT_RADIUS = 200
+		const val TOP_RIGHT_RADIUS = 201
+		const val BOTTOM_RIGHT_RADIUS = 202
+		const val BOTTOM_LEFT_RADIUS = 203
 	}
 
 	object LengthTag {
@@ -232,6 +243,29 @@ internal object Wire {
 		List(buffer.getInt()) { readTextRun(buffer) }
 
 	/**
+	 * A shadow of a box, in the color [color], with its lengths in dp.
+	 */
+	class BoxShadow(
+		val color: Int,
+		val offsetX: Float,
+		val offsetY: Float,
+		val blur: Float,
+		val spread: Float,
+	)
+
+	private fun readBoxShadow(buffer: ByteBuffer) =
+		BoxShadow(
+			buffer.getInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	private fun readBoxShadows(buffer: ByteBuffer): List<BoxShadow> =
+		List(buffer.getInt()) { readBoxShadow(buffer) }
+
+	/**
 	 * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 for an
 	 * automatic one. A color is its `0xRRGGBBAA` bits, or null where a prop can have none.
 	 */
@@ -292,6 +326,17 @@ internal object Wire {
 		abstract fun insetRight(tag: Int, value: Float)
 		abstract fun insetBottom(tag: Int, value: Float)
 		abstract fun insetLeft(tag: Int, value: Float)
+		abstract fun borderTopWidth(value: Float)
+		abstract fun borderRightWidth(value: Float)
+		abstract fun borderBottomWidth(value: Float)
+		abstract fun borderLeftWidth(value: Float)
+		abstract fun borderColor(rgba: Int)
+		abstract fun opacity(value: Float)
+		abstract fun boxShadows(value: List<BoxShadow>)
+		abstract fun topLeftRadius(value: Float)
+		abstract fun topRightRadius(value: Float)
+		abstract fun bottomRightRadius(value: Float)
+		abstract fun bottomLeftRadius(value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -352,6 +397,17 @@ internal object Wire {
 				PropId.INSET_RIGHT -> readLength(buffer) { tag, value -> insetRight(tag, value) }
 				PropId.INSET_BOTTOM -> readLength(buffer) { tag, value -> insetBottom(tag, value) }
 				PropId.INSET_LEFT -> readLength(buffer) { tag, value -> insetLeft(tag, value) }
+				PropId.BORDER_TOP_WIDTH -> borderTopWidth(buffer.getFloat())
+				PropId.BORDER_RIGHT_WIDTH -> borderRightWidth(buffer.getFloat())
+				PropId.BORDER_BOTTOM_WIDTH -> borderBottomWidth(buffer.getFloat())
+				PropId.BORDER_LEFT_WIDTH -> borderLeftWidth(buffer.getFloat())
+				PropId.BORDER_COLOR -> borderColor(buffer.getInt())
+				PropId.OPACITY -> opacity(buffer.getFloat())
+				PropId.BOX_SHADOWS -> boxShadows(readBoxShadows(buffer))
+				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
+				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
+				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
+				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(buffer.getFloat())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -415,6 +471,17 @@ internal object Wire {
 				PropId.INSET_RIGHT -> insetRight(0, 0f)
 				PropId.INSET_BOTTOM -> insetBottom(0, 0f)
 				PropId.INSET_LEFT -> insetLeft(0, 0f)
+				PropId.BORDER_TOP_WIDTH -> borderTopWidth(0.0f)
+				PropId.BORDER_RIGHT_WIDTH -> borderRightWidth(0.0f)
+				PropId.BORDER_BOTTOM_WIDTH -> borderBottomWidth(0.0f)
+				PropId.BORDER_LEFT_WIDTH -> borderLeftWidth(0.0f)
+				PropId.BORDER_COLOR -> borderColor(0)
+				PropId.OPACITY -> opacity(1.0f)
+				PropId.BOX_SHADOWS -> boxShadows(emptyList())
+				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
+				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
+				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
+				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(0.0f)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -477,6 +544,17 @@ internal object Wire {
 			insetRight(0, 0f)
 			insetBottom(0, 0f)
 			insetLeft(0, 0f)
+			borderTopWidth(0.0f)
+			borderRightWidth(0.0f)
+			borderBottomWidth(0.0f)
+			borderLeftWidth(0.0f)
+			borderColor(0)
+			opacity(1.0f)
+			boxShadows(emptyList())
+			topLeftRadius(0.0f)
+			topRightRadius(0.0f)
+			bottomRightRadius(0.0f)
+			bottomLeftRadius(0.0f)
 		}
 	}
 

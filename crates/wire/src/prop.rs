@@ -1,6 +1,7 @@
 use std::f32::consts::GOLDEN_RATIO;
 use std::fmt::{self, Debug, Formatter};
 
+use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
 use crate::text_runs::TextRuns;
@@ -173,6 +174,24 @@ props! {
 	InsetRight = 59 => Length = Length::Auto,
 	InsetBottom = 60 => Length = Length::Auto,
 	InsetLeft = 61 => Length = Length::Auto,
+	/// The width of the border along the top edge of a node's box, in dp. A border takes room in
+	/// layout as padding does, and is drawn over what the node shows.
+	BorderTopWidth = 62 => f32 = 0.,
+	BorderRightWidth = 63 => f32 = 0.,
+	BorderBottomWidth = 64 => f32 = 0.,
+	BorderLeftWidth = 65 => f32 = 0.,
+	BorderColor = 66 => Rgba = Rgba(0),
+	/// How opaque a node and what is inside it are drawn, as one picture, from 0 to 1.
+	Opacity = 67 => f32 = 1.,
+	/// The shadows that a node's box casts, which are drawn under it and may reach past it.
+	BoxShadows = 68 => BoxShadows<'text> = BoxShadows::NONE,
+	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
+	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
+	/// or height is drawn as that half.
+	TopLeftRadius = 200 => f32 = 0.,
+	TopRightRadius = 201 => f32 = 0.,
+	BottomRightRadius = 202 => f32 = 0.,
+	BottomLeftRadius = 203 => f32 = 0.,
 }
 
 pub(crate) const END: u16 = 0;

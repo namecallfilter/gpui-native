@@ -84,6 +84,10 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::InsetRight(inset) => style.inset.right = length_percentage_auto(inset, density),
 		Prop::InsetBottom(inset) => style.inset.bottom = length_percentage_auto(inset, density),
 		Prop::InsetLeft(inset) => style.inset.left = length_percentage_auto(inset, density),
+		Prop::BorderTopWidth(width) => style.border.top = pixels(width, density),
+		Prop::BorderRightWidth(width) => style.border.right = pixels(width, density),
+		Prop::BorderBottomWidth(width) => style.border.bottom = pixels(width, density),
+		Prop::BorderLeftWidth(width) => style.border.left = pixels(width, density),
 		Prop::Text(_)
 		| Prop::TextSize(_)
 		| Prop::FontWeight(_)
@@ -107,7 +111,14 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TextBackground(_)
 		| Prop::ObjectFit(_)
 		| Prop::Grayscale(_)
-		| Prop::SvgDocument(_) => return Effect::None,
+		| Prop::SvgDocument(_)
+		| Prop::BorderColor(_)
+		| Prop::Opacity(_)
+		| Prop::BoxShadows(_)
+		| Prop::TopLeftRadius(_)
+		| Prop::TopRightRadius(_)
+		| Prop::BottomRightRadius(_)
+		| Prop::BottomLeftRadius(_) => return Effect::None,
 	}
 	Effect::Style
 }
@@ -126,9 +137,13 @@ fn length_percentage_auto(length: Length, density: f32) -> LengthPercentageAuto 
 
 fn length_percentage(length: DefiniteLength, density: f32) -> LengthPercentage {
 	match length {
-		DefiniteLength::Dp(dp) => LengthPercentage::length(dp * density),
+		DefiniteLength::Dp(dp) => pixels(dp, density),
 		DefiniteLength::Fraction(fraction) => LengthPercentage::percent(fraction),
 	}
+}
+
+fn pixels(dp: f32, density: f32) -> LengthPercentage {
+	LengthPercentage::length(dp * density)
 }
 
 fn align_items(align: wire::AlignItems) -> AlignItems {
