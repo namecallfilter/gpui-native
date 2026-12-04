@@ -104,58 +104,64 @@ impl Render for Fields {
 			.child(format!("Kind: {kind:?}, {edits}, {touches}, {colors}"))
 			.child(focus)
 			.child(code)
-			.child(button("kind", "Kind").mt_4().on_click(cx.listener(
-				|fields: &mut Self, _: &ClickEvent, _, cx| {
-					fields.settings.kind = (fields.settings.kind + 1) % KINDS.len();
-					cx.notify();
-				},
-			)))
-			.child(button("read-only", "Read only").on_click(cx.listener(
-				|fields: &mut Self, _: &ClickEvent, _, cx| {
-					fields.settings.read_only = !fields.settings.read_only;
-					cx.notify();
-				},
-			)))
-			.child(button("disabled", "Disabled").on_click(cx.listener(
-				|fields: &mut Self, _: &ClickEvent, _, cx| {
-					fields.settings.disabled = !fields.settings.disabled;
-					cx.notify();
-				},
-			)))
-			.child(button("colors", "Colors").on_click(cx.listener(
-				|fields: &mut Self, _: &ClickEvent, _, cx| {
-					fields.settings.colored = !fields.settings.colored;
-					cx.notify();
-				},
-			)))
-			.child(button("set-code", "Set code").on_click(cx.listener(
-				|fields: &mut Self, _: &ClickEvent, _, cx| {
-					fields
-						.code
-						.update(cx, |code, cx| code.replace_text("12345", cx));
-				},
-			)))
-			.child(button("start-over", "Start over").on_click(cx.listener(
-				|fields: &mut Self, _: &ClickEvent, window, cx| {
-					fields.code.update(cx, |code, cx| code.replace_text("", cx));
-					fields.settings = START;
-					window.blur();
-					cx.notify();
-				},
-			)))
-			.child(button("focus", "Focus").on_click(cx.listener(
-				|fields: &mut Self, _: &ClickEvent, window, cx| {
-					fields.code.read(cx).focus_handle().focus(window);
-				},
-			)))
+			.child(
+				div()
+					.flex()
+					.flex_wrap()
+					.gap_2()
+					.mt_4()
+					.child(button("kind", "Kind").on_click(cx.listener(
+						|fields: &mut Self, _: &ClickEvent, _, cx| {
+							fields.settings.kind = (fields.settings.kind + 1) % KINDS.len();
+							cx.notify();
+						},
+					)))
+					.child(button("read-only", "Read only").on_click(cx.listener(
+						|fields: &mut Self, _: &ClickEvent, _, cx| {
+							fields.settings.read_only = !fields.settings.read_only;
+							cx.notify();
+						},
+					)))
+					.child(button("disabled", "Disabled").on_click(cx.listener(
+						|fields: &mut Self, _: &ClickEvent, _, cx| {
+							fields.settings.disabled = !fields.settings.disabled;
+							cx.notify();
+						},
+					)))
+					.child(button("colors", "Colors").on_click(cx.listener(
+						|fields: &mut Self, _: &ClickEvent, _, cx| {
+							fields.settings.colored = !fields.settings.colored;
+							cx.notify();
+						},
+					)))
+					.child(button("set-code", "Set code").on_click(cx.listener(
+						|fields: &mut Self, _: &ClickEvent, _, cx| {
+							fields
+								.code
+								.update(cx, |code, cx| code.replace_text("12345", cx));
+						},
+					)))
+					.child(button("start-over", "Start over").on_click(cx.listener(
+						|fields: &mut Self, _: &ClickEvent, window, cx| {
+							fields.code.update(cx, |code, cx| code.replace_text("", cx));
+							fields.settings = START;
+							window.blur();
+							cx.notify();
+						},
+					)))
+					.child(button("focus", "Focus").on_click(cx.listener(
+						|fields: &mut Self, _: &ClickEvent, window, cx| {
+							fields.code.read(cx).focus_handle().focus(window);
+						},
+					))),
+			)
 	}
 }
 
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 	div()
 		.id(id)
-		.mt_2()
-		.p_4()
+		.p_3()
 		.bg(rgb(0x3b_3d44))
 		.active(|style| style.bg(rgb(0x47_52c4)))
 		.child(label)
