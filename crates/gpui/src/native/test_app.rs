@@ -1,6 +1,7 @@
 use std::mem;
 use std::ops::Range;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
@@ -61,7 +62,7 @@ impl TestApp {
 		let (task_sender, tasks) = mpsc::channel();
 		let executor = ForegroundExecutor::new(move |task| send_task(&task_sender, task));
 		let mut app = Self {
-			engine: Engine::new(Box::new(ChannelHost(sender)), executor),
+			engine: Engine::new(Box::new(ChannelHost(sender)), executor, Arc::new(())),
 			submitted,
 			tasks,
 			batches: Vec::new(),

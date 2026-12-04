@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::fmt::{self, Debug, Formatter};
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use async_task::Runnable;
@@ -8,7 +9,7 @@ use async_task::Runnable;
 use crate::native::attachment::Attachment;
 use crate::native::{AttachmentId, Host, HostEvent};
 use crate::tree::ListScrolled;
-use crate::{App, ForegroundExecutor, point, px};
+use crate::{App, AssetSource, ForegroundExecutor, point, px};
 
 /// How long a host that draws 60 frames a second waits for its next frame.
 const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
@@ -29,9 +30,13 @@ pub(crate) struct Engine {
 
 impl Engine {
 	/// `executor` gives its tasks to whoever calls [`run_task`](Self::run_task) with them.
-	pub(crate) fn new(host: Box<dyn Host>, executor: ForegroundExecutor) -> Self {
+	pub(crate) fn new(
+		host: Box<dyn Host>, executor: ForegroundExecutor, asset_source: Arc<dyn AssetSource>,
+	) -> Self {
 		Self {
-			app: Rc::new_cyclic(|this| RefCell::new(App::new_app(Weak::clone(this), executor))),
+			app: Rc::new_cyclic(|this| {
+				RefCell::new(App::new_app(Weak::clone(this), executor, asset_source))
+			}),
 			host,
 			attachment: None,
 		}
