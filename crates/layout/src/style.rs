@@ -96,7 +96,16 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TopLeftRadius(_)
 		| Prop::TopRightRadius(_)
 		| Prop::BottomRightRadius(_)
-		| Prop::BottomLeftRadius(_) => return Effect::None,
+		| Prop::BottomLeftRadius(_)
+		| Prop::AccessibilityLabel(_)
+		| Prop::AccessibilityRole(_)
+		| Prop::Checked(_)
+		| Prop::Selected(_)
+		| Prop::Expanded(_)
+		| Prop::Disabled(_)
+		| Prop::ValueRange(_)
+		| Prop::Adjustable(_)
+		| Prop::LiveRegion(_) => return Effect::None,
 	}
 	Effect::Style
 }

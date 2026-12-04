@@ -11,6 +11,7 @@ use refineable::Refineable;
 
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
+use crate::native::Accessibility;
 use crate::node_props::NodeProps;
 use crate::{
 	AnyElement, AnyView, App, ElementId, EntityId, FocusHandle, Interactivity, ListScrollEvent,
@@ -113,6 +114,10 @@ struct Inherited<'update> {
 }
 
 /// An element that no component stands for.
+#[expect(
+	clippy::large_enum_variant,
+	reason = "a `Lowered` is on the stack for one call, and nearly every one is a node"
+)]
 enum Lowered {
 	Node(NodeElement),
 	View(AnyView),
@@ -615,6 +620,7 @@ impl Commit<'_> {
 			listeners,
 			tracked_scroll_handle,
 			tracked_focus_handle,
+			accessibility,
 		} = interactivity;
 		let mut inherited = inherited;
 		let mut refined_text_style;
@@ -632,13 +638,23 @@ impl Commit<'_> {
 			!listeners.click.is_empty(),
 			pointer_events,
 		);
-		let props = of_kind(props).with_focusable(tracked_focus_handle.is_some());
+		let adjustable = !listeners.range_action.is_empty();
+		let props = of_kind(props)
+			.with_focusable(tracked_focus_handle.is_some())
+			.with_accessibility(
+				accessibility.map_or_else(Accessibility::default, |given| *given),
+				adjustable,
+			);
 		let clickable = props.clickable();
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
 			scroll.track(tracked_scroll_handle);
 		}
-		if clickable || pointer_events != PointerEvents::None || tracked_focus_handle.is_some() {
+		if clickable
+			|| pointer_events != PointerEvents::None
+			|| tracked_focus_handle.is_some()
+			|| adjustable
+		{
 			let target = EventTarget {
 				listeners,
 				clickable,

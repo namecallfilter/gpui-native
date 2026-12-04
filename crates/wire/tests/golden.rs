@@ -2,10 +2,11 @@
 //! needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
-	AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter, BoxShadow, BoxShadowsBuf,
-	ClickSource, DecodeError, DecodeErrorKind, DefiniteLength, Display, FlexWrap, Header,
-	InlineImage, Length, NodeId, NodeKind, Op, PointerPhase, Position, Prop, PropChange, PropId,
-	Rgba, Rows, TextRun, TextRunsBuf, WIRE_VERSION,
+	AccessibilityAction, AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter,
+	BoxShadow, BoxShadowsBuf, ClickSource, DecodeError, DecodeErrorKind, DefiniteLength, Display,
+	FlexWrap, Header, InlineImage, Length, LiveRegion, NodeId, NodeKind, Op, PointerPhase,
+	Position, Prop, PropChange, PropId, Rgba, Role, Rows, TextRun, TextRunsBuf, Toggled,
+	ValueRange, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -415,6 +416,65 @@ fn a_click_source_is_one_of_three_codes() {
 }
 
 #[test]
+fn the_accessibility_props_have_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[
+			Prop::AccessibilityLabel("Go"),
+			Prop::AccessibilityRole(Some(Role::Slider)),
+			Prop::Checked(Some(Toggled::Mixed)),
+			Prop::Selected(true),
+			Prop::Expanded(Some(false)),
+			Prop::Disabled(true),
+			Prop::ValueRange(Some(ValueRange {
+				min: 0.,
+				max: 2.,
+				value: 0.5,
+			})),
+			Prop::Adjustable(true),
+			Prop::LiveRegion(LiveRegion::Assertive),
+		]
+		.map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x58, 0x02, 2, 0, 0, 0, b'G', b'o',   // AccessibilityLabel = "Go"
+		0x59, 0x02, 1, 4,                     // AccessibilityRole = Some(Slider)
+		0x5a, 0x02, 1, 2,                     // Checked = Some(Mixed)
+		0x5b, 0x02, 1,                        // Selected = true
+		0x5c, 0x02, 1, 0,                     // Expanded = Some(false)
+		0x5d, 0x02, 1,                        // Disabled = true
+		0x5e, 0x02, 1,                        // ValueRange = Some
+		0x00, 0x00, 0x00, 0x00,               // from 0.0
+		0x00, 0x00, 0x00, 0x40,               // to 2.0
+		0x00, 0x00, 0x00, 0x3f,               // at 0.5
+		0x5f, 0x02, 1,                        // Adjustable = true
+		0x60, 0x02, 2,                        // LiveRegion = Assertive
+		0, 0,
+	]);
+}
+
+#[test]
+fn an_accessibility_action_is_one_of_three_codes() {
+	assert_eq!(
+		AccessibilityAction::from_code(0),
+		Some(AccessibilityAction::SetValue)
+	);
+	assert_eq!(
+		AccessibilityAction::from_code(1),
+		Some(AccessibilityAction::Increment)
+	);
+	assert_eq!(
+		AccessibilityAction::from_code(2),
+		Some(AccessibilityAction::Decrement)
+	);
+	assert_eq!(AccessibilityAction::from_code(3), None);
+}
+
+#[test]
 fn a_pointer_phase_is_one_of_four_codes() {
 	assert_eq!(PointerPhase::from_code(0), Some(PointerPhase::Down));
 	assert_eq!(PointerPhase::from_code(1), Some(PointerPhase::Move));
@@ -597,7 +657,7 @@ fn another_wire_version_is_rejected() {
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 14] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 17] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
@@ -617,6 +677,17 @@ fn unknown_codes_are_rejected_where_they_occur() {
 			unknown("AlignContent", 9),
 		),
 		(&[3, 0, 0, 0, 0, 57, 0, 2], 19, unknown("Position", 2)),
+		(&[3, 0, 0, 0, 0, 0x59, 0x02, 1, 8], 20, unknown("Role", 8)),
+		(
+			&[3, 0, 0, 0, 0, 0x5a, 0x02, 1, 3],
+			20,
+			unknown("Toggled", 3),
+		),
+		(
+			&[3, 0, 0, 0, 0, 0x60, 0x02, 3],
+			19,
+			unknown("LiveRegion", 3),
+		),
 	];
 	for (ops, offset, kind) in cases {
 		assert_eq!(parse_error(HEADER_BYTES, ops), DecodeError { offset, kind });

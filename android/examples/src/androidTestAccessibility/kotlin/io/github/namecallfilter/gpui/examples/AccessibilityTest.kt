@@ -1,0 +1,247 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import android.view.accessibility.AccessibilityNodeInfo.RangeInfo
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.SeekBar
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class AccessibilityTest {
+	@Test
+	fun theCheckboxTellsItsStateAndAServicesClickChecksIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startUnchecked(scenario)
+			val unchecked = onActivity(scenario) { element(it, "Remember me").createAccessibilityNodeInfo() }
+			assertEquals(CheckBox::class.java.name, unchecked.className)
+			assertTrue(unchecked.isCheckable)
+			assertFalse(isChecked(unchecked))
+
+			scenario.onActivity { click(it, "Remember me") }
+			shown(scenario, "Status: Remember me on")
+			assertTrue(isChecked(onActivity(scenario) { element(it, "Remember me").createAccessibilityNodeInfo() }))
+		}
+	}
+
+	@Test
+	fun theSliderTellsItsRangeAndAServiceSetsItsValueInTheApp() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startAtHalf(scenario)
+			val slider = onActivity(scenario) { volume(it).createAccessibilityNodeInfo() }
+			assertEquals(SeekBar::class.java.name, slider.className)
+			assertRange(50f, slider)
+			assertTrue(AccessibilityAction.ACTION_SET_PROGRESS in slider.actionList)
+
+			assertTrue(onActivity(scenario) { setVolume(it, 72.4f) })
+			// The app rounds what it is given.
+			shown(scenario, "Volume: 72")
+			assertRange(72f, onActivity(scenario) { volume(it).createAccessibilityNodeInfo() })
+		}
+	}
+
+	@Test
+	fun aServiceStepsTheSliderAndIsOfferedNoStepPastItsEnd() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startAtHalf(scenario)
+			assertTrue(onActivity(scenario) { volume(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null) })
+			shown(scenario, "Volume: 55")
+			repeat(2) {
+				assertTrue(onActivity(scenario) { volume(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null) })
+			}
+			shown(scenario, "Volume: 45")
+
+			// What is not a value is refused.
+			assertFalse(onActivity(scenario) { setVolume(it, Float.NaN) })
+			val set = AccessibilityAction.ACTION_SET_PROGRESS.id
+			assertFalse(onActivity(scenario) { volume(it).performAccessibilityAction(set, null) })
+			val notAFloat = Bundle()
+			notAFloat.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 80)
+			assertFalse(onActivity(scenario) { volume(it).performAccessibilityAction(set, notAFloat) })
+
+			// A value past the end is set as the end.
+			assertTrue(onActivity(scenario) { setVolume(it, 250f) })
+			shown(scenario, "Volume: 100")
+			val atEnd = onActivity(scenario) { volume(it).createAccessibilityNodeInfo() }
+			assertFalse(AccessibilityAction.ACTION_SCROLL_FORWARD in atEnd.actionList)
+			assertTrue(AccessibilityAction.ACTION_SCROLL_BACKWARD in atEnd.actionList)
+			assertFalse(onActivity(scenario) { volume(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null) })
+		}
+	}
+
+	@Test
+	fun theSectionTellsWhetherItIsExpandedAndAServiceExpandsIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startCollapsed(scenario)
+			val collapsed = onActivity(scenario) { element(it, "Advanced").createAccessibilityNodeInfo() }
+			assertTrue(AccessibilityAction.ACTION_EXPAND in collapsed.actionList)
+			assertFalse(AccessibilityAction.ACTION_COLLAPSE in collapsed.actionList)
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+				assertEquals(AccessibilityNodeInfo.EXPANDED_STATE_COLLAPSED, collapsed.expandedState)
+			}
+			assertFalse(onActivity(scenario) { element(it, "Advanced").performAccessibilityAction(AccessibilityNodeInfo.ACTION_COLLAPSE, null) })
+
+			assertTrue(onActivity(scenario) { element(it, "Advanced").performAccessibilityAction(AccessibilityNodeInfo.ACTION_EXPAND, null) })
+			shown(scenario, "Developer options")
+			val expanded = onActivity(scenario) { element(it, "Advanced").createAccessibilityNodeInfo() }
+			assertTrue(AccessibilityAction.ACTION_COLLAPSE in expanded.actionList)
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+				assertEquals(AccessibilityNodeInfo.EXPANDED_STATE_FULL, expanded.expandedState)
+			}
+			assertFalse(onActivity(scenario) { element(it, "Advanced").performAccessibilityAction(AccessibilityNodeInfo.ACTION_EXPAND, null) })
+		}
+	}
+
+	@Test
+	fun theHeadingTheDisabledButtonAndTheChosenUnitTellWhatTheyAre() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startMetric(scenario)
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+				val heading = onActivity(scenario) { element(it, "Settings").createAccessibilityNodeInfo() }
+				assertTrue(heading.isHeading)
+				// A screen reader stops at the heading and the button, which are neither clickable nor
+				// labelled, and not only at their texts.
+				assertTrue(heading.isScreenReaderFocusable)
+				assertTrue(onActivity(scenario) { element(it, "Delete account").createAccessibilityNodeInfo() }.isScreenReaderFocusable)
+			}
+			val delete = onActivity(scenario) { element(it, "Delete account").createAccessibilityNodeInfo() }
+			assertEquals(Button::class.java.name, delete.className)
+			assertFalse(delete.isEnabled)
+			assertEquals(listOf(true, false), onActivity(scenario) { units(it) })
+
+			scenario.onActivity { click(it, "Imperial") }
+			shown(scenario, "Status: Units Imperial")
+			assertEquals(listOf(false, true), onActivity(scenario) { units(it) })
+			// A unit that is no longer chosen tells nothing of itself, and Android decides again whether it
+			// is told of.
+			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, onActivity(scenario) { element(it, "Metric").importantForAccessibility })
+			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, onActivity(scenario) { element(it, "Imperial").importantForAccessibility })
+		}
+	}
+
+	@Test
+	fun theStatusLineIsALiveRegionThatTellsServicesWhenItsTextChanges() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startUnchecked(scenario)
+			val status = onActivity(scenario) { element(it, "Status: Remember me off") }
+			assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, onActivity(scenario) { status.accessibilityLiveRegion })
+			servicesOn(scenario)
+
+			val event = automation.executeAndWaitForEvent(
+				{ scenario.onActivity { click(it, "Remember me") } },
+				{ event ->
+					val source = event.source
+					event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+						source != null &&
+						source.childCount == 1 &&
+						source.getChild(0)?.text?.toString() == "Status: Remember me on"
+				},
+				5_000,
+			)
+			assertTrue(event.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE != 0)
+		}
+	}
+
+	/** Waits until the app shows [text]. */
+	private fun shown(scenario: ActivityScenario<GpuiActivity>, text: String) {
+		texts(scenario) { texts -> texts.any { it.text == text } }
+	}
+
+	// The app's state outlasts an activity, so each test starts by putting what it reads in a known
+	// state, as a service would.
+
+	/** Leaves Remember me unchecked, by the clicks that the status line then tells of. */
+	private fun startUnchecked(scenario: ActivityScenario<GpuiActivity>) {
+		shown(scenario, "Settings")
+		if (!isChecked(onActivity(scenario) { element(it, "Remember me").createAccessibilityNodeInfo() })) {
+			scenario.onActivity { click(it, "Remember me") }
+			shown(scenario, "Status: Remember me on")
+		}
+		scenario.onActivity { click(it, "Remember me") }
+		shown(scenario, "Status: Remember me off")
+	}
+
+	private fun startAtHalf(scenario: ActivityScenario<GpuiActivity>) {
+		shown(scenario, "Settings")
+		assertTrue(onActivity(scenario) { setVolume(it, 50f) })
+		shown(scenario, "Volume: 50")
+	}
+
+	private fun startCollapsed(scenario: ActivityScenario<GpuiActivity>) {
+		shown(scenario, "Settings")
+		val advanced = onActivity(scenario) { element(it, "Advanced").createAccessibilityNodeInfo() }
+		if (AccessibilityAction.ACTION_COLLAPSE !in advanced.actionList) return
+		assertTrue(onActivity(scenario) { element(it, "Advanced").performAccessibilityAction(AccessibilityNodeInfo.ACTION_COLLAPSE, null) })
+		texts(scenario) { texts -> texts.none { it.text == "Developer options" } }
+	}
+
+	private fun startMetric(scenario: ActivityScenario<GpuiActivity>) {
+		shown(scenario, "Settings")
+		scenario.onActivity { click(it, "Metric") }
+		shown(scenario, "Status: Units Metric")
+	}
+
+	/** Waits until the app's process hears that an accessibility service is on, as the tests' own is. */
+	private fun servicesOn(scenario: ActivityScenario<GpuiActivity>) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (!onActivity(scenario) { it.getSystemService(AccessibilityManager::class.java).isEnabled }) {
+			check(SystemClock.uptimeMillis() < deadline) { "the app never heard that a service is on" }
+			SystemClock.sleep(16)
+		}
+	}
+
+	/** The view of the slider, which is labelled rather than given a text of its own. */
+	private fun volume(activity: GpuiActivity): View =
+		checkNotNull(labelled(activity.findViewById(android.R.id.content), "Volume")) { "nothing is labelled Volume" }
+
+	private fun labelled(view: View, label: String): View? {
+		if (view.contentDescription?.toString() == label) return view
+		if (view !is ViewGroup) return null
+		return (0 until view.childCount).firstNotNullOfOrNull { labelled(view.getChildAt(it), label) }
+	}
+
+	/** Has a service set the volume to [value], and returns whether the slider took the action. */
+	private fun setVolume(activity: GpuiActivity, value: Float): Boolean {
+		val arguments = Bundle()
+		arguments.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, value)
+		return volume(activity).performAccessibilityAction(AccessibilityAction.ACTION_SET_PROGRESS.id, arguments)
+	}
+
+	/** Whether each of the metric and the imperial units is told as the one chosen. */
+	private fun units(activity: GpuiActivity): List<Boolean> =
+		listOf("Metric", "Imperial").map { element(activity, it).createAccessibilityNodeInfo().isSelected }
+
+	private fun assertRange(value: Float, info: AccessibilityNodeInfo) {
+		val range = checkNotNull(info.rangeInfo) { "the slider tells no range" }
+		assertEquals(RangeInfo.RANGE_TYPE_FLOAT, range.type)
+		assertEquals(0f, range.min)
+		assertEquals(100f, range.max)
+		assertEquals(value, range.current)
+	}
+
+	/** Whether [info] is checked, as Android tells it from API 36 on, and before. */
+	private fun isChecked(info: AccessibilityNodeInfo): Boolean =
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+			info.checked == AccessibilityNodeInfo.CHECKED_STATE_TRUE
+		} else {
+			@Suppress("DEPRECATION")
+			info.isChecked
+		}
+}

@@ -40,6 +40,7 @@ internal class ScrollContent(context: Context) : ViewGroup(context) {
 
 internal class ScrollYView(context: Context, override val node: Int) : ScrollView(context), ScrollNode {
 	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
 	override val content = ScrollContent(context).also { addView(it) }
 	override var target: PointF? = null
 
@@ -59,6 +60,7 @@ internal class ScrollYView(context: Context, override val node: Int) : ScrollVie
 
 internal class ScrollXView(context: Context, override val node: Int) : HorizontalScrollView(context), ScrollNode {
 	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
 	override val content = ScrollContent(context).also { addView(it) }
 	override var target: PointF? = null
 

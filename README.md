@@ -21,7 +21,8 @@ fits that their styles give them, `examples/icons` is SVG icons in the colors an
 their styles give them, `examples/layout` is boxes that margins, gaps, alignment, size limits and
 positions place, `examples/focus` is fields that say which of them has focus and the buttons that
 move it, `examples/decoration` is boxes with borders, rounded corners, shadows and opacity, and
-`examples/visibility` is a box that a button hides and shows again.
+`examples/accessibility` is settings that tell accessibility services what they are, with a slider that
+a service can set, and `examples/visibility` is a box that a button hides and shows again.
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
 which is the first to link libraries for devices with 16 KB pages.
