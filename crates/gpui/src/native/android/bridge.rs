@@ -185,6 +185,27 @@ pub fn native_accessibility_action<'local>(
 	});
 }
 
+/// Tells the app that the view of `node` is laid out `width` by `height` dp, `x` dp right and
+/// `y` dp down of the top left of the node it is in, when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_laid_out<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, x: jfloat, y: jfloat,
+	width: jfloat, height: jfloat,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::Layout {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			x,
+			y,
+			width,
+			height,
+		});
+	});
+}
+
 /// Tells the app that the pointer went through `phase`, the code of a [`PointerPhase`], at
 /// (`x`, `y`) dp in the host's view when `seq` was the last batch applied. `node` is the node
 /// the phase is reported on, or -1 for none.

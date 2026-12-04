@@ -21,6 +21,10 @@ const REM_SIZE: Pixels = px(16.);
 /// A node of any kind has every prop, as it does on the host: the ones its element does not set
 /// stay at their defaults.
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is the value of a wire prop that is a bool"
+)]
 pub(crate) struct NodeProps {
 	style: StyleProps,
 	text: TextProps,
@@ -39,6 +43,7 @@ pub(crate) struct NodeProps {
 	/// Whether the host offers accessibility services to set the node's range and to move it a
 	/// step.
 	adjustable: bool,
+	reports_layout: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -146,6 +151,7 @@ impl NodeProps {
 			native_view: self.native_view.clone(),
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
+			reports_layout: self.reports_layout,
 		}
 	}
 
@@ -168,6 +174,12 @@ impl NodeProps {
 	) -> Self {
 		self.accessibility = accessibility;
 		self.adjustable = adjustable;
+		self
+	}
+
+	/// These props for a node whose frame the host reports if `reports_layout`.
+	pub(crate) fn with_reports_layout(mut self, reports_layout: bool) -> Self {
+		self.reports_layout = reports_layout;
 		self
 	}
 
@@ -218,6 +230,7 @@ impl NodeProps {
 			native_view: self.native_view.clone(),
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
+			reports_layout: self.reports_layout,
 		}
 	}
 
@@ -238,7 +251,7 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 78] {
+	fn props(&self) -> [Prop<'_>; 79] {
 		let Self {
 			style,
 			text,
@@ -251,6 +264,7 @@ impl NodeProps {
 			native_view,
 			accessibility,
 			adjustable,
+			reports_layout,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -331,6 +345,7 @@ impl NodeProps {
 			Prop::ValueRange(accessibility.range),
 			Prop::Adjustable(*adjustable),
 			Prop::LiveRegion(accessibility.live_region),
+			Prop::ReportsLayout(*reports_layout),
 		]
 	}
 }
@@ -354,6 +369,7 @@ impl Default for NodeProps {
 			native_view: SharedString::default(),
 			accessibility: Accessibility::default(),
 			adjustable: false,
+			reports_layout: false,
 		}
 	}
 }

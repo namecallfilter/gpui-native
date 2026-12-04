@@ -37,6 +37,22 @@ pub enum HostEvent {
 		node: NodeId,
 		action: RangeAction,
 	},
+	/// The host laid the view of `node` out `width` by `height` dp, `x` dp right and `y` dp down
+	/// of the top left of the node it is in, before that node scrolls it, when `seq` was the last
+	/// batch the host had applied, or 0 if it had applied none.
+	///
+	/// A host reports the frame of a node whose `ReportsLayout` prop is set once it lays the
+	/// node out, and again whenever the frame changes. The app is not told of a report that
+	/// another for the same node follows at once, before it has handled the first.
+	Layout {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		x: f32,
+		y: f32,
+		width: f32,
+		height: f32,
+	},
 	/// The pointer went through `phase` when `seq` was the last batch the host had applied, or 0
 	/// if it had applied none. The pointer is the first finger of a touch, and the app is told
 	/// of no other.
