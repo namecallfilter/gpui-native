@@ -19,15 +19,16 @@ use collections::{FxHashMap, FxHashSet};
 pub use context::Context;
 use entity_map::EntityMap;
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
-use gpui_native_wire::{ClickSource, Header, NodeId};
+use gpui_native_wire::{ClickSource, Header, NodeId, PointerPhase};
 
-use crate::click_targets::ClickTargets;
+use crate::event_targets::EventTargets;
+use crate::listeners::ElementListener;
 use crate::native::Base;
 use crate::subscription::SubscriberSet;
 use crate::window::{Presentation, Rendered};
 use crate::{
-	ClickEvent, ForegroundExecutor, Global, Render, Subscription, Window, WindowHandle,
-	WindowOptions,
+	ClickEvent, ForegroundExecutor, Global, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+	MouseUpEvent, Pixels, Point, Render, Subscription, Window, WindowHandle, WindowOptions,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -513,7 +514,7 @@ impl App {
 	/// each element around it that has any, from the nearest out, until one of them stops the
 	/// click's propagation.
 	///
-	/// `shown` is the click targets of what the host shows, or `None` if it shows the window as it
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
 	/// was last rendered.
 	///
 	/// # Panics
@@ -521,14 +522,14 @@ impl App {
 	/// Panics if `node` is not clickable there, which is a bug in the host: it reports
 	/// clicks only on the nodes it was told are clickable.
 	pub(crate) fn click(
-		&mut self, node: NodeId, source: ClickSource, shown: Option<&ClickTargets>,
+		&mut self, node: NodeId, source: ClickSource, shown: Option<&EventTargets>,
 	) {
 		let event = ClickEvent { source };
 		self.propagate_event = true;
 		self.with_presentation(|presentation, cx| {
-			let (window, rendered) = presentation.window_and_click_targets();
-			for listeners in shown.unwrap_or(rendered).path(node) {
-				for listener in listeners {
+			let (window, rendered) = presentation.window_and_event_targets();
+			for listeners in shown.unwrap_or(rendered).click_path(node) {
+				for listener in &listeners.click {
 					listener.call(&event, window, cx);
 				}
 				if !cx.propagate_event {
@@ -537,6 +538,79 @@ impl App {
 			}
 		})
 		.expect("a host has views to click only once the app has opened its window");
+	}
+
+	/// Runs the mouse listeners that the pointer reaches as it goes through `phase` at
+	/// `position`: it is the mouse, with the left button down.
+	///
+	/// `node` is the innermost node under the pointer that the host reports that phase on, if
+	/// there is one. Going down and moving reach its listeners and then those of each element
+	/// around it that has any, from the nearest out, and those of one element from the last added
+	/// to the first. Coming up reaches the listeners for a mouse up outside of every element the
+	/// pointer is not over, in the order the elements are painted, and then those of the elements
+	/// it is over. A cancelled pointer comes up over no element, whatever `node` is. A listener
+	/// that stops the propagation is the last to run.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for the mouse there, which is a bug in the host: it
+	/// reports a pointer only on the nodes it was told to.
+	pub(crate) fn pointer(
+		&mut self, node: Option<NodeId>, phase: PointerPhase, position: Point<Pixels>,
+		shown: Option<&EventTargets>,
+	) {
+		let button = MouseButton::Left;
+		let modifiers = Modifiers::none();
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let targets = shown.unwrap_or(rendered);
+			match phase {
+				PointerPhase::Down => {
+					let event = MouseDownEvent {
+						button,
+						position,
+						modifiers,
+						click_count: 1,
+						first_mouse: false,
+					};
+					let reached = targets
+						.pointer_path(node)
+						.flat_map(|listeners| listeners.mouse_down.iter().rev());
+					dispatch(reached, &event, window, cx);
+				}
+				PointerPhase::Move => {
+					let event = MouseMoveEvent {
+						position,
+						pressed_button: Some(button),
+						modifiers,
+					};
+					let reached = targets
+						.pointer_path(node)
+						.flat_map(|listeners| listeners.mouse_move.iter().rev());
+					dispatch(reached, &event, window, cx);
+				}
+				PointerPhase::Up | PointerPhase::Cancel => {
+					let event = MouseUpEvent {
+						button,
+						position,
+						modifiers,
+						click_count: 1,
+					};
+					let over = node.filter(|_| phase == PointerPhase::Up);
+					let under = targets.pointer_path(over);
+					let outside = targets.outside(over);
+					let reached = outside
+						.flat_map(|listeners| &listeners.mouse_up_out)
+						.chain(under.flat_map(|listeners| listeners.mouse_up.iter().rev()));
+					dispatch(reached, &event, window, cx);
+				}
+			}
+		})
+		.expect("a host has views to touch only once the app has opened its window");
 	}
 
 	/// Renders the window if anything invalidated it, and returns the batch that takes a host
@@ -686,5 +760,18 @@ impl AppContext for App {
 impl Debug for App {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		f.debug_struct("App").finish_non_exhaustive()
+	}
+}
+
+/// Calls each listener in turn, until one stops the event's propagation.
+fn dispatch<'listeners, E: 'listeners>(
+	reached: impl Iterator<Item = &'listeners ElementListener<E>>, event: &E, window: &mut Window,
+	cx: &mut App,
+) {
+	for listener in reached {
+		listener.call(event, window, cx);
+		if !cx.propagate_event {
+			break;
+		}
 	}
 }

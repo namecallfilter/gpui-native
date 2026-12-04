@@ -1,7 +1,9 @@
 use std::cell::RefCell;
 
 use gpui_native_layout::{Constraint, LayoutTree, Size};
-use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, NodeId, WIRE_VERSION};
+use gpui_native_wire::{
+	AttachmentId, Batch, BatchSeq, ClickSource, NodeId, PointerPhase, WIRE_VERSION,
+};
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JObject};
 use jni::sys::{jfloat, jint};
@@ -147,6 +149,31 @@ pub fn native_click<'local>(
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: NodeId(node.cast_unsigned()),
 			source,
+		});
+	});
+}
+
+/// Tells the app that the pointer went through `phase`, the code of a [`PointerPhase`], at
+/// (`x`, `y`) dp in the host's view when `seq` was the last batch applied. `node` is the node
+/// the phase is reported on, or -1 for none.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_pointer<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, phase: jint,
+	x: jfloat, y: jfloat,
+) {
+	let phase = u8::try_from(phase)
+		.ok()
+		.and_then(PointerPhase::from_code)
+		.expect("the host has the pointer phases of the wire version it checked when it loaded");
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::Pointer {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: (node != -1).then(|| NodeId(node.cast_unsigned())),
+			phase,
+			x,
+			y,
 		});
 	});
 }

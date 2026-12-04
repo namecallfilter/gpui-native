@@ -41,6 +41,10 @@ required-features = ["test-support"]
 name = "globals"
 required-features = ["test-support"]
 
+[[test]]
+name = "pointer"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 async-task.workspace = true

@@ -16,7 +16,10 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Styling:** `Styled` and every helper method on it, apart from the grid and debug ones.
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
   `SharedString`, `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
-  `Stateful`, and `StatefulInteractiveElement::on_click` and `active`.
+  `Stateful`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
+  `StatefulInteractiveElement::on_click` and `active`.
+- **Input types:** `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `MouseButton`, `NavigationDirection`
+  and `Modifiers`.
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
   macros.
 - **Entities:** `Entity`, `WeakEntity`, `AnyEntity`, `AnyWeakEntity`, `EntityId`, `AppContext::new`,
@@ -77,6 +80,18 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
   as in GPUI. A click runs the listeners of the views the host had when it was made, which are those of the
   render before while the host has not applied the latest batch. A render that changes no view is not sent to
   the host, and its listeners take over at once.
+- **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
+  while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
+  another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the
+  top left of the host's view. It goes to the innermost element under the finger that has a mouse listener,
+  and then out through the elements around that one, until one stops the propagation. Where elements overlap,
+  only the topmost is under the finger, and GPUI tells every element whose bounds hold the mouse. A move is
+  reported only while the finger is on an element with a move listener or inside one, and an app that is
+  behind is told of the latest move and not of the ones before it. A touch that Android gives to something
+  else, such as a list that starts to scroll, is a mouse up outside of every element. Stopping the
+  propagation of a mouse event does not keep a click from any element, because Android makes the click. As
+  with a click, the listeners are those of the views the host had. The host's view takes every touch that
+  starts on it while it shows the app.
 - **Active styles:** an element is active while Android has its view pressed, and the host shows the
   active style by itself, without a render. The press ends when the finger leaves the element, and starts
   a little later when the app's view is inside something that scrolls. A finger on an element inside this
@@ -110,9 +125,9 @@ corner radii, shadows, opacity, overflow, position, min and max sizes, font fami
 
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
-- Input: every method of `InteractiveElement` but `id` and of `StatefulInteractiveElement` but `on_click` and
-  `active`,
-  the methods of `Interactivity`, the other `on_*` listeners, actions, key bindings and focus.
+- Input: every method of `InteractiveElement` but `id` and the four mouse listeners, and of
+  `StatefulInteractiveElement` but `on_click` and `active`, the methods of `Interactivity`, hover, drag and
+  drop, the scroll wheel, the other input events, keystrokes, actions, key bindings and focus.
 - Views as elements: `Entity<V>` is not `IntoElement`, and `AnyView` is not public. Only the root view
   renders.
 - Observation: `observe_new`, `on_drop`, `processor`, the quit and restart callbacks, and the variants that

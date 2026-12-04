@@ -36,6 +36,14 @@ internal object Bridge {
 	external fun nativeClick(seq: Int, node: Int, source: Int)
 
 	/**
+	 * Tells the app that the pointer went through [phase], a [Wire.PointerPhase], at ([x], [y]) dp in
+	 * the host's view when batch [seq] was the last applied. [node] is the node the phase is
+	 * reported on, or -1 for none.
+	 */
+	@JvmStatic
+	external fun nativePointer(seq: Int, node: Int, phase: Int, x: Float, y: Float)
+
+	/**
 	 * Lays the nodes out in [width] by [height] pixels, either of which is NaN for an unbounded axis.
 	 * Each node's x, y, width and height are written to [frames] at four times the node's id. Text is
 	 * measured with [GpuiView.measureText].

@@ -2,7 +2,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
-use crate::value::{DefiniteLength, Display, FlexDirection, Length, Rgba, Value};
+use crate::value::{DefiniteLength, Display, FlexDirection, Length, PointerEvents, Rgba, Value};
 
 /// Declares every prop once: its name, its id on the wire, the type of its value and its default.
 macro_rules! props {
@@ -98,6 +98,8 @@ props! {
 	Clickable = 14 => bool = false,
 	/// What replaces `Background` while the node's view is pressed, if anything does.
 	PressedBackground = 15 => Option<Rgba> = None,
+	/// Which events of a pointer over the node's view the host reports as on the node.
+	PointerEvents = 16 => PointerEvents = PointerEvents::None,
 }
 
 pub(crate) const END: u16 = 0;

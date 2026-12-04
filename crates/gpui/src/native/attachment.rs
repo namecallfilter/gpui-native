@@ -1,6 +1,6 @@
 use gpui_native_wire::{AttachmentId, BatchSeq, Header};
 
-use crate::click_targets::ClickTargets;
+use crate::event_targets::EventTargets;
 
 const FIRST: BatchSeq = BatchSeq(1);
 
@@ -16,8 +16,8 @@ pub(crate) struct Attachment {
 #[derive(Debug)]
 struct Outstanding {
 	seq: BatchSeq,
-	/// The click targets of what the host shows until it applies the batch.
-	shown: ClickTargets,
+	/// The event targets of what the host shows until it applies the batch.
+	shown: EventTargets,
 }
 
 /// What a host has of the tree when a batch reaches it.
@@ -61,8 +61,8 @@ impl Attachment {
 	}
 
 	/// Records that the batch [`next_batch`](Self::next_batch) described was submitted, and that
-	/// until the host applies it a click is on one of `shown`.
-	pub(crate) fn sent(&mut self, shown: ClickTargets) {
+	/// until the host applies it an event is on one of `shown`.
+	pub(crate) fn sent(&mut self, shown: EventTargets) {
 		self.outstanding = Some(Outstanding {
 			seq: self.next_seq,
 			shown,
@@ -85,21 +85,21 @@ impl Attachment {
 		self.outstanding = None;
 	}
 
-	/// The click targets of what the host shows, for a click made when `seq` was the last batch
-	/// the host had applied. Returns `None` if the host shows the window as it was last rendered,
-	/// whose click targets the window has.
+	/// The event targets of what the host shows, for an event that happened when `seq` was the
+	/// last batch the host had applied. Returns `None` if the host shows the window as it was last
+	/// rendered, whose event targets the window has.
 	///
 	/// # Panics
 	///
 	/// Panics if `seq` is not the last batch the host reported applied, which is a bug in the
-	/// host: it reports clicks and applied batches in the order they happen.
-	pub(crate) fn shown(&self, seq: BatchSeq) -> Option<&ClickTargets> {
+	/// host: it reports events and applied batches in the order they happen.
+	pub(crate) fn shown(&self, seq: BatchSeq) -> Option<&EventTargets> {
 		let sent = self.next_seq.0 - FIRST.0;
 		let applied = sent - u32::from(self.outstanding.is_some());
 		assert_eq!(
 			seq,
 			BatchSeq(applied),
-			"the host reported a click on a batch that is not the last it applied"
+			"the host reported an event on a batch that is not the last it applied"
 		);
 		self.outstanding
 			.as_ref()

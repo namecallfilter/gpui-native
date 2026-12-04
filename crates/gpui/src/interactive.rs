@@ -1,7 +1,48 @@
-// `ClickEvent`'s name, `is_keyboard` and what its default is are GPUI 0.2.2's, from
-// `src/interactive.rs`.
+// Adapted from gpui 0.2.2, `src/interactive.rs`: the mouse events, `MouseButton`,
+// `NavigationDirection`, and `ClickEvent`'s name, `is_keyboard` and what its default is.
 
 use gpui_native_wire::ClickSource;
+
+use crate::{Modifiers, Pixels, Point};
+
+/// A mouse down event from the platform.
+///
+/// The mouse is the first finger of a touch, which presses the left button.
+#[derive(Clone, Debug, Default)]
+pub struct MouseDownEvent {
+	/// Which mouse button was pressed.
+	pub button: MouseButton,
+
+	/// The position of the mouse on the window.
+	pub position: Point<Pixels>,
+
+	/// The modifiers that were held down when the mouse was pressed.
+	pub modifiers: Modifiers,
+
+	/// The number of times the button has been clicked.
+	pub click_count: usize,
+
+	/// Whether this is the first, focusing click.
+	pub first_mouse: bool,
+}
+
+/// A mouse up event from the platform.
+///
+/// The mouse is the first finger of a touch, which releases the left button when it lifts.
+#[derive(Clone, Debug, Default)]
+pub struct MouseUpEvent {
+	/// Which mouse button was released.
+	pub button: MouseButton,
+
+	/// The position of the mouse on the window.
+	pub position: Point<Pixels>,
+
+	/// The modifiers that were held down when the mouse was released.
+	pub modifiers: Modifiers,
+
+	/// The number of times the button has been clicked.
+	pub click_count: usize,
+}
 
 /// A click event, generated when an element is tapped, or is activated from a keyboard or by an
 /// accessibility service.
@@ -34,5 +75,70 @@ impl Default for ClickEvent {
 		Self {
 			source: ClickSource::Keyboard,
 		}
+	}
+}
+
+/// An enum representing the mouse button that was pressed.
+#[derive(Hash, PartialEq, Eq, Copy, Clone, Debug, Default)]
+pub enum MouseButton {
+	/// The left mouse button.
+	#[default]
+	Left,
+
+	/// The right mouse button.
+	Right,
+
+	/// The middle mouse button.
+	Middle,
+
+	/// A navigation button, such as back or forward.
+	Navigate(NavigationDirection),
+}
+
+impl MouseButton {
+	/// Get all the mouse buttons in a list.
+	#[must_use]
+	pub fn all() -> Vec<Self> {
+		vec![
+			MouseButton::Left,
+			MouseButton::Right,
+			MouseButton::Middle,
+			MouseButton::Navigate(NavigationDirection::Back),
+			MouseButton::Navigate(NavigationDirection::Forward),
+		]
+	}
+}
+
+/// A navigation direction, such as back or forward.
+#[derive(Hash, PartialEq, Eq, Copy, Clone, Debug, Default)]
+pub enum NavigationDirection {
+	/// The back button.
+	#[default]
+	Back,
+
+	/// The forward button.
+	Forward,
+}
+
+/// A mouse move event from the platform.
+///
+/// The mouse is the first finger of a touch, so it moves only while the left button is pressed.
+#[derive(Clone, Debug, Default)]
+pub struct MouseMoveEvent {
+	/// The position of the mouse on the window.
+	pub position: Point<Pixels>,
+
+	/// The mouse button that was pressed, if any.
+	pub pressed_button: Option<MouseButton>,
+
+	/// The modifiers that were held down when the mouse was moved.
+	pub modifiers: Modifiers,
+}
+
+impl MouseMoveEvent {
+	/// Returns true if the left mouse button is currently held down.
+	#[must_use]
+	pub fn dragging(&self) -> bool {
+		self.pressed_button == Some(MouseButton::Left)
 	}
 }

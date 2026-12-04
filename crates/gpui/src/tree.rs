@@ -1,11 +1,11 @@
 use std::{iter, mem};
 
 use collections::HashMap;
-use gpui_native_wire::{BatchWriter, NodeId, NodeKind};
+use gpui_native_wire::{BatchWriter, NodeId, NodeKind, PointerEvents};
 use refineable::Refineable;
 
-use crate::click_targets::ClickTargets;
 use crate::element::{ElementKind, NodeElement};
+use crate::event_targets::{EventTarget, EventTargets};
 use crate::node_props::NodeProps;
 use crate::{AnyElement, App, ElementId, Interactivity, Style, TextStyle, Window};
 
@@ -22,8 +22,8 @@ pub(crate) struct Tree {
 	default_props: NodeProps,
 	/// The text style the root inherits.
 	text_style: TextStyle,
-	/// The nodes that the host reports clicks on, and the listeners the last update gave them.
-	click_targets: ClickTargets,
+	/// The nodes that the host reports events on, and the listeners the last update gave them.
+	event_targets: EventTargets,
 }
 
 #[derive(Debug)]
@@ -48,7 +48,7 @@ struct Commit<'update> {
 	removed: &'update mut Vec<NodeId>,
 	default_props: &'update NodeProps,
 	writer: &'update mut BatchWriter,
-	click_targets: &'update mut ClickTargets,
+	event_targets: &'update mut EventTargets,
 	/// For the components in the element tree, which are rendered as they are reached.
 	window: &'update mut Window,
 	cx: &'update mut App,
@@ -58,16 +58,16 @@ struct Commit<'update> {
 #[derive(Clone, Copy)]
 struct Inherited<'update> {
 	text_style: &'update TextStyle,
-	/// The nearest node around the element that the host reports clicks on.
-	click_target: Option<NodeId>,
+	/// The nearest node around the element that the host reports events on.
+	event_target: Option<NodeId>,
 }
 
 /// One snapshot's borrows: the tree as it was numbered, and what is built from it.
 struct Renumber<'snapshot> {
 	numbered_before: Vec<Option<Node>>,
-	click_targets_before: ClickTargets,
+	event_targets_before: EventTargets,
 	nodes: &'snapshot mut Nodes,
-	click_targets: &'snapshot mut ClickTargets,
+	event_targets: &'snapshot mut EventTargets,
 	default_props: &'snapshot NodeProps,
 	writer: &'snapshot mut BatchWriter,
 }
@@ -83,7 +83,7 @@ impl Tree {
 			root: None,
 			default_props: NodeProps::default(),
 			text_style: TextStyle::default(),
-			click_targets: ClickTargets::default(),
+			event_targets: EventTargets::default(),
 		}
 	}
 
@@ -94,18 +94,18 @@ impl Tree {
 	/// none, and each reuses its node if that is of its kind. A node no element reuses is deleted
 	/// with its subtree.
 	///
-	/// Returns the click targets of the tree as it was, which a host shows until it applies those
+	/// Returns the event targets of the tree as it was, which a host shows until it applies those
 	/// ops.
 	pub(crate) fn update(
 		&mut self, root: AnyElement, window: &mut Window, cx: &mut App, writer: &mut BatchWriter,
-	) -> ClickTargets {
-		let mut click_targets = ClickTargets::default();
+	) -> EventTargets {
+		let mut event_targets = EventTargets::default();
 		let mut commit = Commit {
 			nodes: &mut self.nodes,
 			removed: &mut self.removed,
 			default_props: &self.default_props,
 			writer: &mut *writer,
-			click_targets: &mut click_targets,
+			event_targets: &mut event_targets,
 			window,
 			cx,
 		};
@@ -113,7 +113,7 @@ impl Tree {
 		let existing = self.root.filter(|&id| commit.nodes.get(id).shows(&root));
 		let inherited = Inherited {
 			text_style: &self.text_style,
-			click_target: None,
+			event_target: None,
 		};
 		let new_root = commit.reconcile(existing, root, inherited);
 		if self.root != Some(new_root) {
@@ -122,11 +122,11 @@ impl Tree {
 			writer.set_root(new_root);
 		}
 		self.nodes.delete(&mut self.removed, writer);
-		mem::replace(&mut self.click_targets, click_targets)
+		mem::replace(&mut self.event_targets, event_targets)
 	}
 
-	pub(crate) fn click_targets(&self) -> &ClickTargets {
-		&self.click_targets
+	pub(crate) fn event_targets(&self) -> &EventTargets {
+		&self.event_targets
 	}
 
 	/// Writes the ops that build the tree on a host that has none of it. They are the ops a
@@ -140,9 +140,9 @@ impl Tree {
 		self.nodes.free.clear();
 		let mut renumber = Renumber {
 			numbered_before,
-			click_targets_before: mem::take(&mut self.click_targets),
+			event_targets_before: mem::take(&mut self.event_targets),
 			nodes: &mut self.nodes,
-			click_targets: &mut self.click_targets,
+			event_targets: &mut self.event_targets,
 			default_props: &self.default_props,
 			writer: &mut *writer,
 		};
@@ -178,7 +178,7 @@ impl Commit<'_> {
 				let Interactivity {
 					element_id,
 					active_style,
-					click_listeners,
+					listeners,
 				} = interactivity;
 				let mut inherited = inherited;
 				let mut refined_text_style;
@@ -189,17 +189,23 @@ impl Commit<'_> {
 				}
 				let style = Style::default().refined(*style);
 				let pressed_style = active_style.map(|active| style.clone().refined(*active));
+				let pointer_events = listeners.pointer_events();
 				let props = self.default_props.with_container(
 					&style,
 					pressed_style.as_ref(),
-					!click_listeners.is_empty(),
+					!listeners.click.is_empty(),
+					pointer_events,
 				);
 				let clickable = props.clickable();
 				let id = self.node(existing, NodeKind::Container, element_id, props);
-				if clickable {
-					self.click_targets
-						.insert(id, click_listeners, inherited.click_target);
-					inherited.click_target = Some(id);
+				if clickable || pointer_events != PointerEvents::None {
+					let target = EventTarget {
+						listeners,
+						clickable,
+					};
+					self.event_targets
+						.insert(id, target, inherited.event_target);
+					inherited.event_target = Some(id);
 				}
 				self.reconcile_children(id, children, inherited);
 				id
@@ -302,9 +308,9 @@ impl Commit<'_> {
 
 impl Renumber<'_> {
 	/// Moves the subtree at `id` out of the tree as it was numbered, giving each node the next
-	/// id, and writes the ops that create it under its new ids. `click_target` is the new id of
-	/// the nearest node around it that is a click target. Returns the new id of `id`.
-	fn subtree(&mut self, id: NodeId, mut click_target: Option<NodeId>) -> NodeId {
+	/// id, and writes the ops that create it under its new ids. `event_target` is the new id of
+	/// the nearest node around it that is an event target. Returns the new id of `id`.
+	fn subtree(&mut self, id: NodeId, mut event_target: Option<NodeId>) -> NodeId {
 		let mut node = self.numbered_before[slot_index(id)]
 			.take()
 			.expect("a node is in the tree once");
@@ -316,12 +322,12 @@ impl Renumber<'_> {
 				.changes_from(self.default_props, self.default_props);
 			self.writer.set_props(new_id, changes);
 		}
-		if let Some(listeners) = self.click_targets_before.remove(id) {
-			self.click_targets.insert(new_id, listeners, click_target);
-			click_target = Some(new_id);
+		if let Some(target) = self.event_targets_before.remove(id) {
+			self.event_targets.insert(new_id, target, event_target);
+			event_target = Some(new_id);
 		}
 		for child in &mut node.children {
-			*child = self.subtree(*child, click_target);
+			*child = self.subtree(*child, event_target);
 		}
 		if !node.children.is_empty() {
 			self.writer.set_children(new_id, &node.children);

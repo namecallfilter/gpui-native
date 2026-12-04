@@ -21,6 +21,7 @@ pub(crate) struct NodeProps {
 	style: StyleProps,
 	text: TextProps,
 	clickable: bool,
+	pointer_events: wire::PointerEvents,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -47,19 +48,21 @@ struct TextProps {
 
 impl NodeProps {
 	/// These props with the ones a container decides replaced: those of its `style` and of
-	/// `pressed_style`, which is its style while it is pressed if it has another then, and
-	/// whether the host reports clicks on it.
+	/// `pressed_style`, which is its style while it is pressed if it has another then, whether
+	/// the host reports clicks on it, and which of a pointer's events it reports.
 	///
 	/// A container with no click listeners is clickable all the same if it looks different
 	/// pressed, because Android presses only a view that is clickable.
 	pub(crate) fn with_container(
 		&self, style: &Style, pressed_style: Option<&Style>, has_click_listeners: bool,
+		pointer_events: wire::PointerEvents,
 	) -> Self {
 		let style = StyleProps::lower(style, pressed_style);
 		Self {
 			style,
 			text: self.text.clone(),
 			clickable: has_click_listeners || style.pressed_background.is_some(),
+			pointer_events,
 		}
 	}
 
@@ -73,6 +76,7 @@ impl NodeProps {
 			style: self.style,
 			text: TextProps::lower(text, style),
 			clickable: self.clickable,
+			pointer_events: self.pointer_events,
 		}
 	}
 
@@ -93,11 +97,12 @@ impl NodeProps {
 			})
 	}
 
-	fn props(&self) -> [Prop<'_>; 15] {
+	fn props(&self) -> [Prop<'_>; 16] {
 		let Self {
 			style,
 			text,
 			clickable,
+			pointer_events,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -115,6 +120,7 @@ impl NodeProps {
 			Prop::TextSize(text.size),
 			Prop::Clickable(*clickable),
 			Prop::PressedBackground(style.pressed_background),
+			Prop::PointerEvents(*pointer_events),
 		]
 	}
 }
@@ -126,6 +132,7 @@ impl Default for NodeProps {
 			style: StyleProps::lower(&Style::default(), None),
 			text: TextProps::lower(SharedString::default(), &TextStyle::default()),
 			clickable: false,
+			pointer_events: wire::PointerEvents::None,
 		}
 	}
 }

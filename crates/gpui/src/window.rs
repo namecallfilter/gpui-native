@@ -5,7 +5,7 @@ use gpui_native_wire::{BatchWriter, Header};
 
 use crate::App;
 use crate::app::RenderState;
-use crate::click_targets::ClickTargets;
+use crate::event_targets::EventTargets;
 use crate::native::Base;
 use crate::tree::Tree;
 use crate::view::AnyView;
@@ -48,8 +48,8 @@ pub(crate) struct Presentation {
 #[derive(Debug)]
 pub(crate) struct Rendered {
 	pub(crate) batch: Vec<u8>,
-	/// The click targets of what the host shows until it applies `batch`.
-	pub(crate) shown: ClickTargets,
+	/// The event targets of what the host shows until it applies `batch`.
+	pub(crate) shown: EventTargets,
 }
 
 impl Presentation {
@@ -60,9 +60,9 @@ impl Presentation {
 		}
 	}
 
-	/// The window, and the click targets of it as it was last rendered.
-	pub(crate) fn window_and_click_targets(&mut self) -> (&mut Window, &ClickTargets) {
-		(&mut self.window, self.tree.click_targets())
+	/// The window, and the event targets of it as it was last rendered.
+	pub(crate) fn window_and_event_targets(&mut self) -> (&mut Window, &EventTargets) {
+		(&mut self.window, self.tree.event_targets())
 	}
 
 	/// Renders the root view if the window was invalidated, and returns the batch that takes a
@@ -73,7 +73,7 @@ impl Presentation {
 			return None;
 		}
 		let mut writer = BatchWriter::new(Vec::new(), header);
-		let mut shown = ClickTargets::default();
+		let mut shown = EventTargets::default();
 		if cx.render_state == RenderState::Invalidated {
 			cx.render_state = RenderState::Rendering;
 			let render = window
@@ -87,11 +87,11 @@ impl Presentation {
 		}
 		if base == Base::Nothing {
 			// The ops so far change a tree this host does not have. The ops that build the tree
-			// as it now is take their place, and this host has no view to click until it applies
+			// as it now is take their place, and this host has no view to touch until it applies
 			// them.
 			writer = BatchWriter::new(writer.finish(), header);
 			tree.snapshot(&mut writer);
-			shown = ClickTargets::default();
+			shown = EventTargets::default();
 		}
 		(!writer.is_empty()).then(|| Rendered {
 			batch: writer.finish(),

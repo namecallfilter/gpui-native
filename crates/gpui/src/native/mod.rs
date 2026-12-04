@@ -15,7 +15,7 @@ mod test_app;
 pub(crate) use attachment::Base;
 pub use connection::connect;
 pub(crate) use engine::Engine;
-pub use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId};
+pub use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase};
 pub use host::Host;
 pub use host_event::HostEvent;
 pub(crate) use queue::Message;
