@@ -1,5 +1,6 @@
 //! Batches become frames, and a batch that would break the tree is refused.
 
+mod flex;
 mod images;
 mod lists;
 mod support;

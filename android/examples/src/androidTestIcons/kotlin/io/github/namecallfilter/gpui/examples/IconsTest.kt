@@ -41,9 +41,9 @@ class IconsTest {
 	}
 
 	@Test
-	fun anIconWithNoColorOfItsOwnOrNoAssetShowsNothing() {
-		val drawn = read { icons -> listOf(NO_COLOR, MISSING).map { Drawn(icons[it]).at(5 to 20, 30 to 20) } }
-		assertEquals(listOf(listOf(CLEAR, CLEAR), listOf(CLEAR, CLEAR)), drawn)
+	fun anIconWithNoColorOfItsOwnNoAssetOrAnAssetThatIsNotAnSvgShowsNothing() {
+		val drawn = read { icons -> listOf(NO_COLOR, MISSING, NOT_AN_SVG).map { Drawn(icons[it]).at(5 to 20, 30 to 20) } }
+		assertEquals(List(3) { listOf(CLEAR, CLEAR) }, drawn)
 	}
 
 	@Test
@@ -57,6 +57,24 @@ class IconsTest {
 
 			tap(icon(scenario, CLICKED))
 			assertShowsClicks(scenario, before + 2)
+		}
+	}
+
+	@Test
+	fun anIconThatAClickGivesAnotherAssetOrColorShowsItInPlace() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val before = texts(scenario, ::laidOut) { true }.single().text.removePrefix("Clicked ").toInt()
+			for (clicks in before + 1..before + 2) {
+				tap(icon(scenario, CLICKED))
+				texts(scenario, ::laidOut) { it.single().text == "Clicked $clicks" }
+				val swapped = onActivity(scenario) { activity -> Drawn(icons(activity)[SWAPPED]).at(5 to 5, 5 to 20, 30 to 20) }
+				if (clicks % 2 == 0) {
+					assertEquals("the icon shows the half covered asset", listOf(CLEAR, Color.RED, CLEAR), swapped)
+				} else {
+					assertEquals("the icon shows the tall asset, which covers it", listOf(Color.RED, Color.RED, Color.RED), swapped)
+				}
+				awaitShown(scenario, if (clicks % 2 == 0) Color.RED else Color.BLUE, 5, 20) { icons(it)[RECOLORED] }
+			}
 		}
 	}
 
@@ -109,8 +127,11 @@ class IconsTest {
 		const val TALL = 2
 		const val NO_COLOR = 3
 		const val MISSING = 4
-		const val CLICKED = 5
-		const val ICONS = 6
+		const val NOT_AN_SVG = 5
+		const val SWAPPED = 6
+		const val RECOLORED = 7
+		const val CLICKED = 8
+		const val ICONS = 9
 
 		const val CLEAR = 0
 	}

@@ -109,9 +109,10 @@ internal object Bridge {
 	/**
 	 * Lays out [row], a node that shows a row of a list, and the nodes in it, in a space [width] pixels
 	 * wide and as tall as what the row shows. The host is told of the layout as [nativeLayout] tells it.
+	 * Returns the height in pixels that the row and its margins take in the list.
 	 */
 	@JvmStatic
-	external fun nativeLayoutRow(row: Int, width: Float, host: GpuiView, frames: FloatArray)
+	external fun nativeLayoutRow(row: Int, width: Float, host: GpuiView, frames: FloatArray): Float
 
 	/** Called on the app thread with each batch. */
 	@JvmStatic

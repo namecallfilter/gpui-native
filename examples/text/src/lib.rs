@@ -198,8 +198,10 @@ impl Text {
 }
 
 /// A text for each way that an image can be in the place of a part of a text.
-fn inline_images() -> [Div; 7] {
+fn inline_images() -> [Div; 9] {
 	let nowhere = InlineImage::new(Path::new("red.png"), size(px(16.), px(16.)));
+	let wide = InlineImage::new(SharedUri::from(BLUE), size(px(32.), px(16.)));
+	let no_size = InlineImage::new(SharedUri::from(RED), size(px(0.), px(0.)));
 	[
 		as_wide_as_it_is().child(with_images("Hi :red: there", [(3..8, image(RED, 16.))])),
 		as_wide_as_it_is().child(with_images("Hi :red: there", [(3..8, nowhere)])),
@@ -218,6 +220,11 @@ fn inline_images() -> [Div; 7] {
 		as_wide_as_it_is().child(
 			highlighted("ab:blue:cd", 1..5, red()).with_inline_images([(2..8, image(BLUE, 16.))]),
 		),
+		as_wide_as_it_is().child(with_images(":red: and :blue:", [
+			(0..5, image(RED, 16.)),
+			(10..16, wide),
+		])),
+		as_wide_as_it_is().child(with_images("No :red: room", [(3..8, no_size)])),
 	]
 }
 

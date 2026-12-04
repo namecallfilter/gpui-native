@@ -2,9 +2,10 @@
 //! needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
-	AttachmentId, Batch, BatchSeq, BatchWriter, ClickSource, DecodeError, DecodeErrorKind,
-	DefiniteLength, Display, Header, InlineImage, Length, NodeId, NodeKind, Op, PointerPhase, Prop,
-	PropChange, PropId, Rgba, Rows, TextRun, TextRunsBuf, WIRE_VERSION,
+	AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter, ClickSource, DecodeError,
+	DecodeErrorKind, DefiniteLength, Display, FlexWrap, Header, InlineImage, Length, NodeId,
+	NodeKind, Op, PointerPhase, Position, Prop, PropChange, PropId, Rgba, Rows, TextRun,
+	TextRunsBuf, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -14,7 +15,7 @@ const HEADER: Header = Header {
 
 #[rustfmt::skip]
 const HEADER_BYTES: [u8; 12] = [
-	15, 0, 0, 0,
+	16, 0, 0, 0,
 	7, 0, 0, 0,
 	2, 1, 0, 0,
 ];
@@ -72,7 +73,7 @@ fn debug_ops(bytes: &[u8]) -> Vec<String> {
 
 #[test]
 fn first_render_has_the_pinned_bytes() {
-	assert_eq!(WIRE_VERSION, 15, "these bytes are version 15");
+	assert_eq!(WIRE_VERSION, 16, "these bytes are version 16");
 	let bytes = hello();
 	let (header, ops) = bytes.split_at(HEADER_BYTES.len());
 	assert_eq!(header, HEADER_BYTES);
@@ -166,6 +167,41 @@ fn a_number_of_lines_is_four_bytes() {
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Set(LineClamp(Some(258)))] }"
+	]);
+}
+
+#[test]
+fn the_box_and_flex_props_have_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[
+			Prop::MarginLeft(Length::Auto),
+			Prop::RowGap(DefiniteLength::Dp(8.0)),
+			Prop::AlignSelf(Some(AlignItems::Baseline)),
+			Prop::JustifyContent(Some(AlignContent::SpaceEvenly)),
+			Prop::FlexWrap(FlexWrap::WrapReverse),
+			Prop::MaxHeight(Length::Fraction(1.0)),
+			Prop::AspectRatio(Some(2.0)),
+			Prop::Position(Position::Absolute),
+			Prop::InsetRight(Length::Dp(-2.0)),
+		]
+		.map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		43, 0, 0,                           // MarginLeft = Auto
+		45, 0, 1, 0x00, 0x00, 0x00, 0x41,   // RowGap = Dp(8.0)
+		47, 0, 1, 5,                        // AlignSelf = Some(Baseline)
+		49, 0, 1, 7,                        // JustifyContent = Some(SpaceEvenly)
+		50, 0, 2,                           // FlexWrap = WrapReverse
+		55, 0, 2, 0x00, 0x00, 0x80, 0x3f,   // MaxHeight = Fraction(1.0)
+		56, 0, 1, 0x00, 0x00, 0x00, 0x40,   // AspectRatio = Some(2.0)
+		57, 0, 1,                           // Position = Absolute
+		59, 0, 1, 0x00, 0x00, 0x00, 0xc0,   // InsetRight = Dp(-2.0)
+		0, 0,
 	]);
 }
 
@@ -466,7 +502,7 @@ fn another_wire_version_is_rejected() {
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 10] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 14] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
@@ -478,6 +514,14 @@ fn unknown_codes_are_rejected_where_they_occur() {
 		(&[3, 0, 0, 0, 0, 16, 0, 3], 19, unknown("PointerEvents", 3)),
 		(&[3, 0, 0, 0, 0, 18, 0, 2], 19, unknown("ListAlignment", 2)),
 		(&[3, 0, 0, 0, 0, 23, 0, 3], 19, unknown("TextAlign", 3)),
+		(&[3, 0, 0, 0, 0, 44, 0, 0], 19, unknown("DefiniteLength", 0)),
+		(&[3, 0, 0, 0, 0, 46, 0, 1, 7], 20, unknown("AlignItems", 7)),
+		(
+			&[3, 0, 0, 0, 0, 49, 0, 1, 9],
+			20,
+			unknown("AlignContent", 9),
+		),
+		(&[3, 0, 0, 0, 0, 57, 0, 2], 19, unknown("Position", 2)),
 	];
 	for (ops, offset, kind) in cases {
 		assert_eq!(parse_error(HEADER_BYTES, ops), DecodeError { offset, kind });

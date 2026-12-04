@@ -241,6 +241,61 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// Whether a flex node puts its children on more lines when one line is too short for them.
+	pub enum FlexWrap {
+		NoWrap = 0,
+		/// Each line comes after the one before it along the cross axis.
+		Wrap = 1,
+		/// Each line comes before the one before it along the cross axis.
+		WrapReverse = 2,
+	}
+}
+
+wire_enum! {
+	/// Where a node is put across the line of its flex parent, as CSS's `align-items` and
+	/// `align-self` say. `Start` and `End` are the start and the end of the axis, and the flex
+	/// variants those of the flex direction, which are the other way around for a reversed one.
+	pub enum AlignItems {
+		Start = 0,
+		End = 1,
+		FlexStart = 2,
+		FlexEnd = 3,
+		Center = 4,
+		/// Lines up the nodes' first baselines. A node that has none has its bottom edge as one.
+		Baseline = 5,
+		/// The node is as long as its line, unless its own style gives it a length.
+		Stretch = 6,
+	}
+}
+
+wire_enum! {
+	/// How the room along an axis of a flex node is shared among its children or its lines, as
+	/// CSS's `justify-content` and `align-content` say.
+	pub enum AlignContent {
+		Start = 0,
+		End = 1,
+		FlexStart = 2,
+		FlexEnd = 3,
+		Center = 4,
+		/// The lines grow to fill the room.
+		Stretch = 5,
+		SpaceBetween = 6,
+		SpaceEvenly = 7,
+		SpaceAround = 8,
+	}
+}
+
+wire_enum! {
+	/// How a node is placed in its parent.
+	pub enum Position {
+		/// Where its parent lays it out, moved by its insets.
+		Relative = 0,
+		/// Out of its parent's layout, by its insets from the edges of its parent's padding box.
+		Absolute = 1,
+	}
+}
+
+wire_enum! {
 	/// Which end of a list its rows are laid out from, which is where the list starts. A list
 	/// that is at its start stays there when rows come before it or after it.
 	pub enum ListAlignment {

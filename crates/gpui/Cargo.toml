@@ -86,6 +86,10 @@ name = "svgs"
 required-features = ["test-support"]
 
 [[test]]
+name = "flex"
+required-features = ["test-support"]
+
+[[test]]
 name = "focus"
 required-features = ["test-support"]
 

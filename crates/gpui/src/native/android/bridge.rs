@@ -349,24 +349,26 @@ pub fn native_layout<'local>(
 
 /// Lays out `row`, a node that shows a row of a list, and the nodes in it, in a space `width`
 /// pixels wide and as tall as what the row shows. The host is told of the layout as
-/// [`native_layout`] tells it.
+/// [`native_layout`] tells it. Returns the height in pixels that the row and its margins take in
+/// the list.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout_row<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, row: jint, width: jfloat,
 	host: JObject<'local>, frames: JFloatArray<'local>,
-) {
-	env.with_env_no_catch(|env| -> Result<()> {
+) -> jfloat {
+	env.with_env_no_catch(|env| -> Result<jfloat> {
 		MAIN_THREAD.with_borrow_mut(|main| {
 			let attached = main.attached();
 			let row = NodeId(row.cast_unsigned());
-			attached.tree.compute_row(row, width, |node, constraints| {
+			let height = attached.tree.compute_row(row, width, |node, constraints| {
 				measure_text(env, &host, node, constraints.width)
 					.expect("`GpuiView.measureText` does not throw")
 			});
-			attached.report(env, &host, &frames)
+			attached.report(env, &host, &frames)?;
+			Ok(height)
 		})
 	})
-	.resolve::<ThrowRuntimeExAndDefault>();
+	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
 impl Attached {

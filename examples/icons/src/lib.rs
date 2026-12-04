@@ -1,4 +1,4 @@
-//! SVG icons scaled to the widths of their elements, in their colors, and an icon that a touch
+//! SVG icons scaled to the widths of their elements, in their colors, and icons that a touch
 //! changes. The icons are built into the example's library.
 
 use std::borrow::Cow;
@@ -18,10 +18,14 @@ const TALL: &str = "icons/tall.svg";
 /// The example has no such icon.
 const MISSING: &str = "icons/missing.svg";
 
+/// Text that is not an SVG.
+const NOT_AN_SVG: &str = "icons/not-an-svg.txt";
+
 /// The icons of the example, by path.
-const ICONS: [(&str, &str); 2] = [
+const ICONS: [(&str, &str); 3] = [
 	(HALF, include_str!("../assets/icons/half.svg")),
 	(TALL, include_str!("../assets/icons/tall.svg")),
+	(NOT_AN_SVG, include_str!("../assets/icons/not-an-svg.txt")),
 ];
 
 /// The example's assets: its icons.
@@ -48,8 +52,9 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The app's one screen: a row of icons, then an icon that a click turns from red to blue and
-/// twice as wide, and back, and how many clicks it has had.
+/// The app's one screen: a row of icons, then three icons that a click on the last of them changes,
+/// and how many clicks it has had. The first gets the other asset, the second the other color, and
+/// the last turns from red to blue and twice as wide, and back.
 #[derive(Debug)]
 pub struct Screen {
 	clicks: u32,
@@ -61,10 +66,16 @@ impl Render for Screen {
 			screen.clicks += 1;
 			cx.notify();
 		});
-		let clicked = if self.clicks.is_multiple_of(2) {
+		let even = self.clicks.is_multiple_of(2);
+		let clicked = if even {
 			icon(HALF).size(px(40.)).text_color(rgb(0xff_0000))
 		} else {
 			icon(HALF).w(px(80.)).h(px(40.)).text_color(rgb(0x00_00ff))
+		};
+		let (swapped, recolored) = if even {
+			(HALF, rgb(0xff_0000))
+		} else {
+			(TALL, rgb(0x00_00ff))
 		};
 		div()
 			.size_full()
@@ -75,10 +86,15 @@ impl Render for Screen {
 				icon(TALL).size(px(40.)).text_color(rgb(0xff_0000)),
 				icon(HALF).size(px(40.)),
 				icon(MISSING).size(px(40.)).text_color(rgb(0xff_0000)),
+				icon(NOT_AN_SVG).size(px(40.)).text_color(rgb(0xff_0000)),
 			]))
 			.child(
 				div()
 					.flex()
+					.child(row([
+						icon(swapped).size(px(40.)).text_color(rgb(0xff_0000)),
+						icon(HALF).size(px(40.)).text_color(recolored),
+					]))
 					.child(div().p_1().child(clicked.id("click").on_click(click)))
 					.child(div().p_1().child(format!("Clicked {}", self.clicks))),
 			)
