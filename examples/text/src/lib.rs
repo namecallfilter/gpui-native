@@ -149,7 +149,7 @@ impl Text {
 		let words = if self.restyled {
 			PANGRAM
 		} else {
-			"Sphinx of black quarts"
+			"SPHINX OF BLACK QUARTZ"
 		};
 		let bold = if self.restyled { PANGRAM.len() } else { 0 };
 		[

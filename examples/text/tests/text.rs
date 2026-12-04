@@ -144,7 +144,7 @@ fn the_button_gives_texts_another_style_other_words_or_other_runs_and_takes_them
 		"SetProps { node: NodeId(36), props: [Reset(FontWeight)] }",
 		"SetProps { node: NodeId(38), props: [Reset(LineHeight)] }",
 		"SetProps { node: NodeId(40), props: [Reset(TextAlign), Reset(Underline)] }",
-		"SetProps { node: NodeId(62), props: [Set(Text(\"Sphinx of black quarts\"))] }",
+		"SetProps { node: NodeId(62), props: [Set(Text(\"SPHINX OF BLACK QUARTZ\"))] }",
 		"SetProps { node: NodeId(64), props: [Reset(TextRuns)] }",
 	]);
 }
