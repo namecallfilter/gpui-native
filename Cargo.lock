@@ -91,6 +91,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
+name = "canvas"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+]
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -492,6 +499,15 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "lifecycle"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-layout",
+ "gpui-native-wire",
+]
 
 [[package]]
 name = "list"

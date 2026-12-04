@@ -91,6 +91,17 @@ pub enum HostEvent {
 		x: f32,
 		y: f32,
 	},
+	/// The host lays the view of the canvas `node` out `width` by `height` dp, which is not the
+	/// size of the display list it was last given for the node. A host reports it once it lays
+	/// the node out at a size a pixel or more off that one and off the size it last reported
+	/// for that list. The app is not told of a report that another for the same node follows
+	/// before it has handled the first.
+	CanvasSize {
+		attachment: AttachmentId,
+		node: NodeId,
+		width: f32,
+		height: f32,
+	},
 	/// The host wants a node for each of the rows from `start` up to `end` of the list `node`,
 	/// as the list is after the `ListSplice` or `ListScrollTo` op that gave it `version`, or 0
 	/// if it has run none on the list. They are the rows it shows and some around them.
@@ -150,6 +161,12 @@ pub enum HostEvent {
 		attachment: AttachmentId,
 		active: bool,
 	},
+	/// The Activity that shows the host was resumed. A host reports it when that happens, and once
+	/// it attaches if its Activity is resumed then. Until then, and once the host detaches, the
+	/// app's window is paused.
+	Resumed { attachment: AttachmentId },
+	/// The Activity that shows the host was paused.
+	Paused { attachment: AttachmentId },
 	/// The host has let go of `row`, a node it was given for a row of the list `node`: it wants
 	/// no node for that row and none of its views shows the node. The app deletes the node. A
 	/// host reports it once for each node it lets go of, unless a `ListSplice` op took the

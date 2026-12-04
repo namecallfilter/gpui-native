@@ -231,6 +231,24 @@ impl TestApp {
 		});
 	}
 
+	/// Reports the view of the canvas `node` laid out `width` by `height` dp.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn canvas_size(&mut self, node: NodeId, width: f32, height: f32) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a canvas size is of a view of the host that is attached");
+		self.send(HostEvent::CanvasSize {
+			attachment: attached.id,
+			node,
+			width,
+			height,
+		});
+	}
+
 	/// Asks for a node for each of the rows `rows` of the list `node`, which the host has as it
 	/// is after the splice that gave it `version`.
 	///
@@ -325,6 +343,24 @@ impl TestApp {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
+		});
+	}
+
+	/// Reports that the Activity that shows the host was resumed, or paused if not `resumed`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn activity_resumed(&mut self, resumed: bool) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the Activity of the host that is attached is resumed or paused");
+		let attachment = attached.id;
+		self.send(if resumed {
+			HostEvent::Resumed { attachment }
+		} else {
+			HostEvent::Paused { attachment }
 		});
 	}
 
@@ -482,11 +518,14 @@ impl TestApp {
 			| HostEvent::Back { .. }
 			| HostEvent::Pointer { .. }
 			| HostEvent::Scroll { .. }
+			| HostEvent::CanvasSize { .. }
 			| HostEvent::ListRange { .. }
 			| HostEvent::ListScroll { .. }
 			| HostEvent::RowReleased { .. }
 			| HostEvent::FocusChanged { .. }
 			| HostEvent::WindowActive { .. }
+			| HostEvent::Resumed { .. }
+			| HostEvent::Paused { .. }
 			| HostEvent::TextChanged { .. }
 			| HostEvent::Submit { .. } => {}
 		}

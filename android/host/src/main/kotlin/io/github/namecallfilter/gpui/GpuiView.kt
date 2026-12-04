@@ -1,11 +1,13 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Canvas
 import android.graphics.PointF
 import android.os.Build
+import android.os.Bundle
 import android.os.Trace
 import android.util.SparseArray
 import android.util.SparseIntArray
@@ -73,6 +75,36 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** What takes back from Android while a back handler is shown, from Android 13 on. */
 	private val backCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(this) else null
+
+	/**
+	 * Whether the Activity this view is in is resumed. The view hears of the resumes and pauses of
+	 * the Activity it is made in from when it is made, so one made while the Activity is resumed
+	 * takes it to be paused until it is next resumed.
+	 */
+	private var resumed = false
+
+	private val lifecycle = object : Application.ActivityLifecycleCallbacks {
+		override fun onActivityResumed(activity: Activity) = resume(activity, true)
+
+		override fun onActivityPaused(activity: Activity) = resume(activity, false)
+
+		override fun onActivityDestroyed(activity: Activity) {
+			if (activity === activity()) activity.application.unregisterActivityLifecycleCallbacks(this)
+		}
+
+		override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+		override fun onActivityStarted(activity: Activity) = Unit
+
+		override fun onActivityStopped(activity: Activity) = Unit
+
+		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+	}
+
+	init {
+		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
+	}
+
 	private var root: Int? = null
 
 	/** Each node's x, y, width and height in pixels, at four times the node's id. */
@@ -91,6 +123,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		reportedFocus = NO_NODE
 		attachment = Bridge.nativeAttach(resources.displayMetrics.density)
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
+		if (resumed) Bridge.nativeActivityResumed(true)
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 	}
 
@@ -385,6 +418,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 */
 	fun onBackPressed(): Boolean = back(gesture = false)
 
+	/** Records that [activity] was resumed, or paused if not [resumed], if it is the one this view is in. */
+	private fun resume(activity: Activity, resumed: Boolean) {
+		if (activity !== activity()) return
+		this.resumed = resumed
+		if (attachment != null) Bridge.nativeActivityResumed(resumed)
+	}
+
 	/** The Activity this view is in, if it is in one. */
 	private fun activity(): Activity? {
 		var context = context
@@ -459,6 +499,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.SVG -> SvgNodeView(context, node)
 			Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
 			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
+			Wire.NodeKind.CANVAS -> CanvasNodeView(context, node)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
@@ -589,6 +630,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			is ListView -> view.layoutRows(x, y, width, height)
 			is TextInputView -> view.place(x, y, width, height)
 			is NativeSlotView -> view.place(x, y, width, height)
+			is CanvasNodeView -> view.place(x, y, width, height)
 			else -> view.layout(x, y, x + width, y + height)
 		}
 		reportedFrames[node]?.let { reportFrame(node, it) }
@@ -931,6 +973,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun nativeViewName(value: String) {
 			(view as? NativeSlotView)?.name(value)
+		}
+
+		override fun displayList(value: Wire.DisplayList) {
+			(view as? CanvasNodeView)?.list(value)
 		}
 
 		// A view that is not focusable is left as Android makes it: one that is clickable can take

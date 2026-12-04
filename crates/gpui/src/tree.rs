@@ -1,10 +1,12 @@
+mod canvas;
 mod list;
 
 use std::ops::Range;
 use std::{iter, mem};
 
+use canvas::Canvas;
 use collections::{FxHashSet, HashMap};
-use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, NodeKind, Rows};
+use gpui_native_wire::{BatchWriter, DisplayListBuf, ListAlignment, NodeId, NodeKind, Rows};
 use list::List;
 pub(crate) use list::ListScrolled;
 use refineable::Refineable;
@@ -16,7 +18,7 @@ use crate::native::{Accessibility, InputNode};
 use crate::node_props::NodeProps;
 use crate::{
 	AnyElement, AnyView, App, ElementId, EntityId, FocusHandle, Interactivity, ListScrollEvent,
-	ListState, Pixels, Point, ScrollHandle, Style, TextStyle, Window,
+	ListState, Pixels, Point, ScrollHandle, Size, Style, TextStyle, Window,
 };
 
 /// The node tree as the host has it after the last batch.
@@ -64,6 +66,8 @@ struct Node {
 	scroll: Option<Scroll>,
 	/// Present on a list.
 	list: Option<List>,
+	/// Present on a canvas.
+	canvas: Option<Canvas>,
 	/// Present on a text input once it shows a state.
 	input: Option<InputNode>,
 }
@@ -299,6 +303,22 @@ impl Tree {
 		list.rows.remove(row)?;
 		self.removed.push(row);
 		self.rendered_by(node)
+	}
+
+	/// Records that the host laid the canvas `node` out at `size`. If the canvas was drawn at
+	/// another size, returns the view that gave the canvas its element, whose render draws it
+	/// again at that size.
+	///
+	/// The node can be gone: a host reports on the views it has, which are without the last batch
+	/// until it applies it.
+	pub(crate) fn canvas_sized(&mut self, node: NodeId, size: Size<Pixels>) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let canvas = slot.and_then(Option::as_mut)?.canvas.as_mut()?;
+		if canvas.laid_out(size) {
+			self.rendered_by(node)
+		} else {
+			None
+		}
 	}
 
 	/// The text input `node`, unless it is gone or shows no state. A host tells of the nodes it
@@ -637,6 +657,23 @@ impl Commit<'_> {
 				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
 				self.interactive(existing, kind, interactivity, shown, inherited, inside)
 			}
+			NodeElement::Canvas {
+				interactivity,
+				paint,
+			} => {
+				let styled = canvas::styled_size(&interactivity.base_style);
+				let shown = existing.map(|id| self.nodes.get(id).canvas());
+				let size = shown.map_or(styled, |canvas| canvas.size(styled));
+				let list = match size {
+					Some(size) => self.window.record(size, paint, self.cx),
+					None => DisplayListBuf::default(),
+				};
+				let drawn = |props: NodeProps, _: &TextStyle| props.with_display_list(list);
+				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
+				let id = self.interactive(existing, kind, interactivity, drawn, inherited, inside);
+				self.nodes.get_mut(id).canvas_mut().drawn(styled, size);
+				id
+			}
 		}
 	}
 
@@ -797,6 +834,7 @@ impl Commit<'_> {
 			views: Vec::new(),
 			scroll: kind.scrolls().then(Scroll::default),
 			list: (kind == NodeKind::List).then(List::default),
+			canvas: (kind == NodeKind::Canvas).then(Canvas::default),
 			input: None,
 		});
 		self.writer.create(id, kind);
@@ -984,6 +1022,24 @@ impl Node {
 	/// Panics if the node is not a list.
 	fn list_mut(&mut self) -> &mut List {
 		self.list.as_mut().expect("a node of the kind is a list")
+	}
+
+	/// # Panics
+	///
+	/// Panics if the node is not a canvas.
+	fn canvas(&self) -> &Canvas {
+		self.canvas
+			.as_ref()
+			.expect("a node of the kind is a canvas")
+	}
+
+	/// # Panics
+	///
+	/// Panics if the node is not a canvas.
+	fn canvas_mut(&mut self) -> &mut Canvas {
+		self.canvas
+			.as_mut()
+			.expect("a node of the kind is a canvas")
 	}
 
 	/// The view that the node has the place of, or else the id of the element it shows.

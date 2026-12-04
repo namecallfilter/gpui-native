@@ -265,6 +265,22 @@ pub fn native_scroll<'local>(
 	});
 }
 
+/// Tells the app that the view of the canvas `node` is laid out `width` by `height` dp.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_canvas_size<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, width: jfloat, height: jfloat,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::CanvasSize {
+			attachment,
+			node: NodeId(node.cast_unsigned()),
+			width,
+			height,
+		});
+	});
+}
+
 /// Tells the app that the host wants a node for each of the rows from `start` up to `end` of
 /// the list `node`, which it has as it is after the splice that gave it `version`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
@@ -318,6 +334,21 @@ pub fn native_focus_changed<'local>(
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: (node != -1).then(|| NodeId(node.cast_unsigned())),
+		});
+	});
+}
+
+/// Tells the app that the Activity that shows the host was resumed, or paused if not `resumed`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_activity_resumed<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, resumed: jboolean,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(if resumed {
+			HostEvent::Resumed { attachment }
+		} else {
+			HostEvent::Paused { attachment }
 		});
 	});
 }

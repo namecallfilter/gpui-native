@@ -76,14 +76,18 @@ impl Engine {
 		match event {
 			HostEvent::Attached { attachment } => {
 				self.attachment = Some(Attachment::new(attachment));
-				self.app.borrow_mut().window_activated(false);
+				let mut app = self.app.borrow_mut();
+				app.window_activated(false);
+				app.activity_resumed(false);
 			}
 			HostEvent::Detached { attachment } => {
 				let detached = self
 					.attachment
 					.take_if(|current| current.id() == attachment);
 				if detached.is_some() {
-					self.app.borrow_mut().window_activated(false);
+					let mut app = self.app.borrow_mut();
+					app.window_activated(false);
+					app.activity_resumed(false);
 				}
 			}
 			HostEvent::Applied { attachment, seq } => {
@@ -153,6 +157,17 @@ impl Engine {
 					app.host_told(|tree| tree.scrolled(node, scrolled));
 				});
 			}
+			HostEvent::CanvasSize {
+				attachment,
+				node,
+				width,
+				height,
+			} => {
+				let laid_out = size(px(width), px(height));
+				self.told_by(attachment, |app| {
+					app.host_told(|tree| tree.canvas_sized(node, laid_out));
+				});
+			}
 			HostEvent::ListRange {
 				attachment,
 				node,
@@ -186,6 +201,12 @@ impl Engine {
 			} => self.focus_changed(attachment, seq, node),
 			HostEvent::WindowActive { attachment, active } => {
 				self.told_by(attachment, |app| app.window_activated(active));
+			}
+			HostEvent::Resumed { attachment } => {
+				self.told_by(attachment, |app| app.activity_resumed(true));
+			}
+			HostEvent::Paused { attachment } => {
+				self.told_by(attachment, |app| app.activity_resumed(false));
 			}
 			HostEvent::RowReleased {
 				attachment,

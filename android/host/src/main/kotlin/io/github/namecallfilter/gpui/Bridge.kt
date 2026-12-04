@@ -73,6 +73,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeScroll(node: Int, x: Float, y: Float)
 
+	/** Tells the app that the view of the canvas [node] is laid out [width] by [height] dp. */
+	@JvmStatic
+	external fun nativeCanvasSize(node: Int, width: Float, height: Float)
+
 	/**
 	 * Tells the app that the host wants a node for each of the rows from [start] up to [end] of the
 	 * list [node], which it has as it is after the `ListSplice` op that gave it [version].
@@ -94,6 +98,10 @@ internal object Bridge {
 	 */
 	@JvmStatic
 	external fun nativeFocusChanged(seq: Int, node: Int)
+
+	/** Tells the app that the Activity that shows the host was resumed, or paused if not [resumed]. */
+	@JvmStatic
+	external fun nativeActivityResumed(resumed: Boolean)
 
 	/** Tells the app that the host's window gained input focus, or lost it if not [active]. */
 	@JvmStatic
