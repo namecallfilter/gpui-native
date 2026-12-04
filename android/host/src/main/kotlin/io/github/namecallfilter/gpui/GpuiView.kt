@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.PointF
 import android.os.Bundle
 import android.os.Trace
 import android.view.Choreographer
@@ -33,6 +34,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The id of the finger that is the app's pointer, while that finger is down. */
 	private var pointer = MotionEvent.INVALID_POINTER_ID
+
+	/** Where the pointer last was in this view, in pixels. */
+	private val pointerAt = PointF()
 
 	/** The [Wire.ClickSource] of a click that a view reports now. */
 	private var clickSource = Wire.ClickSource.TOUCH
@@ -122,17 +126,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		val index = event.findPointerIndex(pointer)
 		if (index < 0) return
-		val x = event.getX(index)
-		val y = event.getY(index)
+		// Android passes a cancel down to a view without moving it into the view's coordinates, so
+		// the finger is where it last was.
+		if (phase != Wire.PointerPhase.CANCEL) pointerAt.set(event.getX(index), event.getY(index))
 		val lifted = phase == Wire.PointerPhase.UP || phase == Wire.PointerPhase.CANCEL
 		if (lifted) pointer = MotionEvent.INVALID_POINTER_ID
 
 		// The elements that a pointer lifts outside of are told of it, so it is reported wherever
 		// it lifts.
-		val node = pointerTarget(x, y, phase == Wire.PointerPhase.MOVE)
+		val node = pointerTarget(pointerAt.x, pointerAt.y, phase == Wire.PointerPhase.MOVE)
 		if (node == NO_NODE && !lifted) return
 		val density = resources.displayMetrics.density
-		Bridge.nativePointer(applied, node, phase, x / density, y / density)
+		Bridge.nativePointer(applied, node, phase, pointerAt.x / density, pointerAt.y / density)
 	}
 
 	/**
