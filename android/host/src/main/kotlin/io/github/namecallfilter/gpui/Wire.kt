@@ -4,7 +4,7 @@ package io.github.namecallfilter.gpui
 import java.nio.ByteBuffer
 
 internal object Wire {
-	const val VERSION = 15
+	const val VERSION = 16
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
 
@@ -19,6 +19,7 @@ internal object Wire {
 		const val LIST_SPLICE = 8
 		const val LIST_ROWS = 9
 		const val LIST_SCROLL_TO = 10
+		const val BLUR = 11
 	}
 
 	object NodeKind {
@@ -88,6 +89,7 @@ internal object Wire {
 		const val INSET_RIGHT = 59
 		const val INSET_BOTTOM = 60
 		const val INSET_LEFT = 61
+		const val FOCUSABLE = 70
 	}
 
 	object LengthTag {
@@ -292,6 +294,7 @@ internal object Wire {
 		abstract fun insetRight(tag: Int, value: Float)
 		abstract fun insetBottom(tag: Int, value: Float)
 		abstract fun insetLeft(tag: Int, value: Float)
+		abstract fun focusable(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -352,6 +355,7 @@ internal object Wire {
 				PropId.INSET_RIGHT -> readLength(buffer) { tag, value -> insetRight(tag, value) }
 				PropId.INSET_BOTTOM -> readLength(buffer) { tag, value -> insetBottom(tag, value) }
 				PropId.INSET_LEFT -> readLength(buffer) { tag, value -> insetLeft(tag, value) }
+				PropId.FOCUSABLE -> focusable(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -415,6 +419,7 @@ internal object Wire {
 				PropId.INSET_RIGHT -> insetRight(0, 0f)
 				PropId.INSET_BOTTOM -> insetBottom(0, 0f)
 				PropId.INSET_LEFT -> insetLeft(0, 0f)
+				PropId.FOCUSABLE -> focusable(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -477,6 +482,7 @@ internal object Wire {
 			insetRight(0, 0f)
 			insetBottom(0, 0f)
 			insetLeft(0, 0f)
+			focusable(false)
 		}
 	}
 

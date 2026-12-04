@@ -173,6 +173,8 @@ props! {
 	InsetRight = 59 => Length = Length::Auto,
 	InsetBottom = 60 => Length = Length::Auto,
 	InsetLeft = 61 => Length = Length::Auto,
+	/// Whether the node can take input focus, which a node of the kind cannot take otherwise.
+	Focusable = 70 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

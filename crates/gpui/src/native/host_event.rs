@@ -92,6 +92,26 @@ pub enum HostEvent {
 		offset: f32,
 		at_start: bool,
 	},
+	/// Input focus moved to the view of `node`, or to none of the host's views, when `seq` was the
+	/// last batch the host had applied, or 0 if it had applied none. A host reports it when focus
+	/// moves to another view, and after it applies a batch that has a `Focus` or `Blur` op,
+	/// whether or not that moved focus.
+	///
+	/// The app drops a report made before the host applied a batch that moves focus, and one made
+	/// after the app moved focus and before it sent the batch that moves it. A report on a view
+	/// whose node the host has yet to apply a batch to is of what that batch has the node show.
+	FocusChanged {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: Option<NodeId>,
+	},
+	/// The host's window gained input focus, or lost it. A host reports it when that changes,
+	/// and once it attaches if its window has focus then. Until then, and once the host
+	/// detaches, the app's window is not active.
+	WindowActive {
+		attachment: AttachmentId,
+		active: bool,
+	},
 	/// The host has let go of `row`, a node it was given for a row of the list `node`: it wants
 	/// no node for that row and none of its views shows the node. The app deletes the node. A
 	/// host reports it once for each node it lets go of, unless a `ListSplice` op took the

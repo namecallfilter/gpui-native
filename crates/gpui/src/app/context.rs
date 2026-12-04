@@ -7,9 +7,10 @@ use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 
 use super::Effect;
+use crate::focus::FocusEvent;
 use crate::{
-	App, AppContext, AsyncApp, Entity, EntityId, EventEmitter, Subscription, Task, WeakEntity,
-	Window,
+	App, AppContext, AsyncApp, Entity, EntityId, EventEmitter, FocusHandle, Subscription, Task,
+	WeakEntity, Window,
 };
 
 /// The app context, with specialized behavior for the given entity.
@@ -169,6 +170,83 @@ impl<'app, T: 'static> Context<'app, T> {
 			}),
 		);
 		self.defer(move |_| activate());
+		subscription
+	}
+
+	/// Register a callback to be invoked when the window is activated or deactivated.
+	///
+	/// The window is active while the host's window has input focus.
+	pub fn observe_window_activation(
+		&self, window: &mut Window,
+		mut callback: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let view = self.weak_entity();
+		let (subscription, activate) = window.focus_state().activation_observers().insert(
+			(),
+			Box::new(move |window, cx| {
+				view.update(cx, |view, cx| callback(view, window, cx))
+					.is_ok()
+			}),
+		);
+		activate();
+		subscription
+	}
+
+	/// Register a listener to be called when the given focus handle receives focus.
+	/// Returns a subscription and persists until the subscription is dropped.
+	///
+	/// It is called at the end of the turn in which the handle was focused. A window that is not
+	/// active has nothing focused, so the listener is also called when the window is activated
+	/// with the handle focused.
+	pub fn on_focus(
+		&mut self, handle: &FocusHandle, window: &mut Window,
+		mut listener: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let view = self.weak_entity();
+		let handle = handle.downgrade();
+		let (subscription, activate) = window.focus_state().listeners().insert(
+			(),
+			Box::new(move |event: &FocusEvent, window, cx| {
+				view.update(cx, |view, cx| {
+					if event.previous.as_ref() != Some(&handle)
+						&& event.current.as_ref() == Some(&handle)
+					{
+						listener(view, window, cx);
+					}
+				})
+				.is_ok()
+			}),
+		);
+		self.defer(|_| activate());
+		subscription
+	}
+
+	/// Register a listener to be called when the given focus handle loses focus.
+	/// Returns a subscription and persists until the subscription is dropped.
+	///
+	/// It is called at the end of the turn in which the handle lost focus. A window that is not
+	/// active has nothing focused, so the listener is also called when the window is deactivated
+	/// with the handle focused.
+	pub fn on_blur(
+		&mut self, handle: &FocusHandle, window: &mut Window,
+		mut listener: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription {
+		let view = self.weak_entity();
+		let handle = handle.downgrade();
+		let (subscription, activate) = window.focus_state().listeners().insert(
+			(),
+			Box::new(move |event: &FocusEvent, window, cx| {
+				view.update(cx, |view, cx| {
+					if event.previous.as_ref() == Some(&handle)
+						&& event.current.as_ref() != Some(&handle)
+					{
+						listener(view, window, cx);
+					}
+				})
+				.is_ok()
+			}),
+		);
+		self.defer(|_| activate());
 		subscription
 	}
 
