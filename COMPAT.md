@@ -463,8 +463,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Elements: `anchored`, `deferred` and `InteractiveText`, `StyledText::layout` with
   `TextLayout`, and `Svg::with_transformation` with `Transformation`.
 - Drawing: `PathBuilder::transform` with lyon's `Transform`, `relative_arc_to`, `build_path` and the
-  conversions from lyon's types, `Path::new`, `scale` and the methods that build a `Path` by hand, and
-  `Window`'s other paint methods.
+  conversions from lyon's types, `Path::new`, `scale` and the methods that build a `Path` by hand,
+  `ContentMask::scale` and `intersect`, and `Window`'s other paint methods.
 - Images: `ImageSource`'s `Render`, `Image` and `Custom` variants and what converts into them,
   `StyledImage::with_loading` and `with_fallback`, `Img::image_cache` and `extensions`, and
   `StatefulInteractiveElement` for an `img` with no id.

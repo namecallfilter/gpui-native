@@ -16,7 +16,7 @@ import kotlin.math.abs
 
 /**
  * The view of a canvas node. It draws its display list scaled from the size the list was drawn for to its own, and
- * tells the app its size once it is laid out more than a pixel off that one.
+ * tells the app its size once it is laid out a pixel or more off that one.
  */
 internal class CanvasNodeView(context: Context, override val node: Int) : View(context), InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
@@ -47,8 +47,8 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 		val density = resources.displayMetrics.density
 		val w = width.toFloat()
 		val h = height.toFloat()
-		val drawnAt = abs(w - list.width * density) <= 1f && abs(h - list.height * density) <= 1f
-		val reported = abs(w - reportedWidth) <= 1f && abs(h - reportedHeight) <= 1f
+		val drawnAt = abs(w - list.width * density) < 1f && abs(h - list.height * density) < 1f
+		val reported = abs(w - reportedWidth) < 1f && abs(h - reportedHeight) < 1f
 		if (drawnAt || reported) return
 		reportedWidth = w
 		reportedHeight = h

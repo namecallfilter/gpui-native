@@ -10,7 +10,7 @@ pub use gpui_native_wire::{FillRule, LineCap, LineJoin};
 use crate::color::BackgroundTag;
 use crate::native::StrokeTrim;
 use crate::node_props::rgba;
-use crate::{Background, Bounds, Pixels, Point, point, px, size};
+use crate::{Background, Bounds, Pixels, Point, Size, point, px, size};
 
 /// Style of the [`PathBuilder`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -287,7 +287,8 @@ impl PathBuilder {
 	///
 	/// The arc is four cubic Béziers, whatever its numbers, so that two paths built from the
 	/// same calls have the same segments. Radii too small to reach `to` are scaled up until
-	/// they do, and an arc with a radius of zero is a straight line.
+	/// they do, and an arc with a radius of zero, or that ends where it starts, is a straight
+	/// line.
 	#[expect(
 		clippy::fn_params_excessive_bools,
 		reason = "GPUI's signature, whose flags are those of an SVG arc"
@@ -456,8 +457,15 @@ enum Outline {
 
 impl Path<Pixels> {
 	/// Adds the command that paints the path with `background` to `list`. A pattern paints
-	/// nothing.
+	/// nothing, and so does a path that covers nothing: one whose bounds have no area, or a stroke
+	/// with no width, which Android would draw a pixel wide.
 	pub(crate) fn paint(self, background: &Background, list: &mut DisplayListBuf) {
+		let Size { width, height } = self.bounds.size;
+		let no_width =
+			matches!(&self.outline, Outline::Stroke { stroke, .. } if stroke.width <= 0.);
+		if width <= px(0.) || height <= px(0.) || no_width {
+			return;
+		}
 		let Some(paint) = paint(background, &self.bounds) else {
 			return;
 		};
@@ -711,7 +719,7 @@ struct ArcFlags {
 
 impl Arc {
 	/// The arc, or `None` if it is a straight line: one of its radii is zero, or its ends are
-	/// the same point and it is left out, as the SVG specification has it.
+	/// the same point, where the SVG specification leaves the arc out.
 	fn new(
 		from: Point<Pixels>, radii: Point<Pixels>, x_rotation: f32, flags: ArcFlags,
 		to: Point<Pixels>,

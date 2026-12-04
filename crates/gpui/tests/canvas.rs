@@ -276,6 +276,50 @@ fn a_gradient_spans_the_bounds_of_the_path_it_paints_between_its_stops() {
 }
 
 #[test]
+fn a_path_that_covers_nothing_paints_nothing() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|_, (), window, _| {
+				let line = rectangle(bounds(point(px(10.), px(0.)), size(px(0.), px(20.))));
+				let across = linear_gradient(
+					90.,
+					linear_color_stop(rgb(0xff_0000), 0.),
+					linear_color_stop(rgb(0x00_00ff), 1.),
+				);
+				window.paint_path(line, across);
+
+				let mut hairline = PathBuilder::stroke(px(0.));
+				hairline.move_to(point(px(0.), px(0.)));
+				hairline.line_to(point(px(20.), px(20.)));
+				let hairline = hairline.build().expect("a line's ends are finite");
+				window.paint_path(hairline, rgb(0xff_0000));
+			},
+		);
+		painted.w(px(20.)).h(px(20.)).into_any_element()
+	});
+	let blank = DisplayListBuf::new(20., 20.);
+	assert_eq!(lists, [(NodeId(0), format!("{blank:?}"))]);
+}
+
+#[test]
+fn a_window_is_debug_printed_inside_a_clip() {
+	let mut app = TestApp::new();
+	opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|bounds, (), window, _| {
+				window.with_content_mask(Some(ContentMask { bounds }), |window| {
+					assert!(format!("{window:?}").contains("Clip"));
+				});
+			},
+		);
+		painted.w(px(20.)).h(px(20.)).into_any_element()
+	});
+}
+
+#[test]
 #[should_panic(expected = "a window draws only in a canvas's closures")]
 fn painting_outside_of_a_canvas_panics() {
 	struct Painter;

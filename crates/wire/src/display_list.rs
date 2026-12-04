@@ -382,6 +382,10 @@ impl DisplayListBuf {
 			self.open, 0,
 			"a list is sent with each clip and transform ended"
 		);
+		self.list()
+	}
+
+	fn list(&self) -> DisplayList<'_> {
 		DisplayList {
 			width: self.width,
 			height: self.height,
@@ -393,7 +397,7 @@ impl DisplayListBuf {
 
 impl Debug for DisplayListBuf {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		Debug::fmt(&self.as_list(), f)
+		Debug::fmt(&self.list(), f)
 	}
 }
 

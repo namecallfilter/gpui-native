@@ -83,7 +83,7 @@ pub enum HostEvent {
 	},
 	/// The host lays the view of the canvas `node` out `width` by `height` dp, which is not the
 	/// size of the display list it was last given for the node. A host reports it once it lays
-	/// the node out at a size more than a pixel off that one and off the size it last reported
+	/// the node out at a size a pixel or more off that one and off the size it last reported
 	/// for that list. The app is not told of a report that another for the same node follows
 	/// before it has handled the first.
 	CanvasSize {
