@@ -5,10 +5,13 @@ set -euo pipefail
 shopt -s inherit_errexit
 
 readonly RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+merged=false
 
 next_ready() {
 	local ready pr labeled
-	ready=$(gh pr list --label ready --json number --jq '.[].number')
+	# Not `gh pr list --label`, which asks the search index, and that lags behind a label change.
+	ready=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=master&per_page=100" --paginate \
+		--jq '.[] | select(any(.labels[]; .name == "ready")) | .number')
 	for pr in $ready; do
 		labeled=$(gh api "repos/$GITHUB_REPOSITORY/issues/$pr/events" --paginate \
 			--jq '.[] | select(.event == "labeled" and .label.name == "ready") | .created_at' | tail -n 1)
@@ -23,7 +26,6 @@ eject() {
 Fix it, then label the pull request \`ready\` again. The queue's run: $RUN_URL"
 }
 
-# Sets `merged` when the pull request reaches master.
 process() {
 	local pr=$1 head base tested conflicts log refused
 	if [[ $(gh pr view "$pr" --json isDraft --jq .isDraft) == true ]]; then
@@ -67,17 +69,19 @@ $(tail -n 20 <<<"$refused")
 \`\`\`"
 		return
 	fi
+	merged=true
 
 	git fetch --quiet origin master
 	if [[ $(git rev-parse 'origin/master^{tree}') != "$tested" ]]; then
 		echo "::error::master is not what was tested for #$pr: something else merged during the run"
 		exit 1
 	fi
-	merged=true
 }
 
 main() {
-	local pr merged=false
+	local pr
+	# A merge made with a workflow's token starts no workflow, so master's run is started here.
+	trap 'if [[ $merged == true ]]; then gh workflow run ci.yml --ref master; fi' EXIT
 	git config user.name merge-queue
 	git config user.email merge-queue@users.noreply.github.com
 
@@ -88,11 +92,6 @@ main() {
 		process "$pr"
 		echo "::endgroup::"
 	done
-
-	# A merge made with a workflow's token starts no workflow, so master's run is started here.
-	if [[ $merged == true ]]; then
-		gh workflow run ci.yml --ref master
-	fi
 }
 
 # The merges check out other versions of this file, and bash reads a script as it runs it. A

@@ -7,13 +7,17 @@ on:
   workflow_dispatch:
 
 # A run takes every ready pull request, so one that waits loses nothing when a newer one replaces it.
+# A run for another label is skipped, and has a group of its own so that it replaces no waiting run.
 concurrency:
-  group: merge-queue
+  group: merge-queue-${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'ready' }}
 
 permissions:
   contents: write
   pull-requests: write
   actions: write
+  issues: read
+  checks: read
+  statuses: read
 
 jobs:
   merge:
