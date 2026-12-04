@@ -1,7 +1,7 @@
 //! Canvases that draw paths: one of a fixed size, half red and half blue, one as wide as a box
 //! that the buttons below it narrow and widen, gray with a red square in its top right corner,
 //! one that strokes, clips, turns and trims what it draws, and one that paints a green quad with
-//! round corners and a black border.
+//! a round top left corner and a black border.
 //!
 //! The first is drawn in the render that shows it. The second is drawn once the host has laid it
 //! out, and again at each width it is laid out at after that.
@@ -9,9 +9,9 @@
 use gpui::native::{StrokeTrim, Transform, TransformedDrawing};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, ContentMask, Div, LineCap, Path, PathBuilder, PathStyle, Pixels,
-	Result, Stateful, StrokeOptions, Window, WindowHandle, WindowOptions, black, canvas, div, fill,
-	linear_color_stop, linear_gradient, point, px, rgb, size, white,
+	App, Application, Bounds, ContentMask, Corners, Div, Edges, LineCap, Path, PathBuilder,
+	PathStyle, Pixels, Result, Stateful, StrokeOptions, Window, WindowHandle, WindowOptions, black,
+	canvas, div, fill, linear_color_stop, linear_gradient, point, px, rgb, size, white,
 };
 
 /// The side of the square in the corner of the canvas the buttons resize, in dp.
@@ -145,11 +145,20 @@ fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.paint_path(built(ring), rgb(0x00_8800));
 }
 
-/// A green quad over `bounds`, with corners of 12 dp and a black border 4 dp wide.
+/// A green quad 10 dp inside `bounds`, with a top left corner of 12 dp and a black border 8 dp
+/// wide on the left and 2 dp wide on the other sides.
 fn panel(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
-	let quad = fill(bounds, rgb(0x00_aa00))
-		.corner_radii(px(12.))
-		.border_widths(px(4.))
+	let corners = Corners {
+		top_left: px(12.),
+		..Corners::default()
+	};
+	let border = Edges {
+		left: px(8.),
+		..Edges::all(px(2.))
+	};
+	let quad = fill(bounds.inset(px(10.)), rgb(0x00_aa00))
+		.corner_radii(corners)
+		.border_widths(border)
 		.border_color(black());
 	window.paint_quad(quad);
 }

@@ -56,9 +56,13 @@ class CanvasTest {
 			val drawn = waitFor("the quad's canvas laid out") {
 				onActivity(scenario) { activity -> canvases(activity).getOrNull(3)?.takeIf { it.width > 0 }?.let(::Drawn) }
 			}
+			// The quad is 10 dp inside the canvas, round only at its top left, and its border is 8 dp
+			// wide on the left and 2 dp on the other sides.
+			assertEquals("outside the quad", Color.TRANSPARENT, drawn.at(5f, 30f))
 			assertEquals("fill", GREEN, drawn.at(60f, 30f))
-			assertEquals("border", BLACK, drawn.at(2f, 30f))
-			assertEquals("past the round corner", Color.TRANSPARENT, drawn.at(1f, 1f))
+			assertEquals("left border", BLACK, drawn.at(16f, 30f))
+			assertEquals("past the round top left corner", Color.TRANSPARENT, drawn.at(11f, 11f))
+			assertEquals("in the square top right corner", BLACK, drawn.at(109f, 11f))
 		}
 	}
 

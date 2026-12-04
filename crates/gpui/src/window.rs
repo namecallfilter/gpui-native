@@ -247,7 +247,7 @@ impl TransformedDrawing for Window {
 }
 
 /// A rectangle to be rendered in a canvas at the given position and size.
-/// Passed as an argument [`Window::paint_quad`].
+/// Passed as an argument to [`Window::paint_quad`].
 #[derive(Clone, Debug)]
 pub struct PaintQuad {
 	/// The bounds of the quad in the canvas.
