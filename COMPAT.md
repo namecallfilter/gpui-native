@@ -223,21 +223,24 @@ font fallbacks.
   debug build.
 - **Images:** an `img` is an Android `ImageView`, and the host loads its image with
   [Coil](https://coil-kt.github.io/coil/).
-  - A URI is one of the schemes `http`, `https`, `file`, `content`, `android.resource` and `data`, and a URI
-    that is only a path names a file, where GPUI gives every URI to its HTTP client. An embedded resource,
-    which is what a string that is not a URI names, is not shown yet, and neither is a path that is not UTF-8.
+  - A URI is one of the schemes `http`, `https`, `file`, `content`, `data` and, with the number of a resource,
+    `android.resource`, and a URI that is only a path names a file, where GPUI gives every URI to its HTTP
+    client. A path is the absolute path of a file. An embedded resource, which is what a string that is not a
+    URI names, is not shown yet, and neither is a path that is not UTF-8.
   - The formats are the ones Android decodes, which do not include SVG, and an animated image shows its first
     frame.
   - An image is loaded at the size it has, or at the largest size of the same shape that is no more than 4096
     pixels a side, and then that is the size it has. As in GPUI, a pixel of an image is a `px` where the
-    element's style leaves its width or its height auto, and an element with one of the two in pixels keeps the
-    image's ratio. One in rems keeps it too, which GPUI's does not.
+    element's style leaves its width or its height auto, and an element with one of the two in pixels or rems
+    keeps the image's ratio. An image with no size of its own, which a drawable resource can be, gives its
+    element none.
   - Until its image is loaded an element shows nothing and has only the size its style gives it, and it stays
     that way if the image cannot be loaded. `with_loading` and `with_fallback` are absent.
   - An image is cut to its element, where GPUI paints one that covers its element or keeps its own size past
     the element's bounds unless the element hides what overflows it.
   - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
     which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches.
+  - The host's manifest asks for the `INTERNET` permission, which an app that uses the host then has.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the
@@ -298,7 +301,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Elements: `svg`, `canvas`, `anchored`, `deferred` and `InteractiveText`, and `StyledText::layout`
   with `TextLayout`.
 - Images: `ImageSource`'s `Render`, `Image` and `Custom` variants and what converts into them,
-  `StyledImage::with_loading` and `with_fallback`, and `Img::image_cache` and `extensions`.
+  `StyledImage::with_loading` and `with_fallback`, `Img::image_cache` and `extensions`, and
+  `StatefulInteractiveElement` for an `img` with no id.
 - Lists: `UniformList`'s `track_scroll`, `with_sizing_behavior`, `with_horizontal_sizing_behavior`,
   `with_width_from_item`, `with_decoration` and `y_flipped`, and with them `UniformListScrollHandle`,
   `ScrollStrategy`, `UniformListDecoration`, `ListSizingBehavior` and `ListHorizontalSizingBehavior`.
