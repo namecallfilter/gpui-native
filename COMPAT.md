@@ -171,7 +171,9 @@ features and font fallbacks.
   through the renders that skip the view, and it is dropped once a render of the view does not use it or the
   node is removed, even while the view's entity lives on. GPUI keeps it while each frame renders the element.
   As in GPUI, the state notifying renders again the view that was being rendered when it was made, and
-  either method panics when no view is being rendered.
+  either method panics when no view is being rendered. That view observes the state, so a `DrivenValue` kept
+  as the state is observed: the host tells the app of each of its frames and the view renders in each. A
+  value kept inside a state of another type is not.
 - **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies, when
   another entity that its last render read or updated notifies, when the text style it inherits changes, or
   when focus or the window's activation changes and its last render asked about them.
