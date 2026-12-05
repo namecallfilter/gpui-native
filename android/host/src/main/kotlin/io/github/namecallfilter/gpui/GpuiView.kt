@@ -180,13 +180,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		super.onConfigurationChanged(newConfig)
 		val reported = environment ?: return
 		if (attachment == null) return
-		palette = systemPalette(context)
 		val environment = environment()
 		// The layout keeps the density it was attached with, and each text view the size in pixels it was given.
 		if (environment.density != reported.density || environment.fontScale != reported.fontScale) {
 			detach()
 			attach()
 		} else {
+			palette = systemPalette(context)
 			requestLayout()
 		}
 	}

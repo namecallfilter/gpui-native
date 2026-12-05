@@ -193,7 +193,6 @@ fn appearance_observers_hear_only_of_a_change_of_appearance() {
 
 	app.environment_changed(Environment {
 		appearance: WindowAppearance::Dark,
-		system_palette: None,
 		..Environment::default()
 	});
 	assert_eq!(appearances(&mut app, &screen), [WindowAppearance::Dark]);

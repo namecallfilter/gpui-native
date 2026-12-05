@@ -6,6 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -34,11 +35,12 @@ class PaletteTest {
 	 */
 	@Test
 	fun aNewSystemPaletteReachesTheApp() {
+		assumeTrue("Android has a system palette from Android 12 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { it.size == palettes().size }
 			val before = onActivity(scenario) { system(it) }
 			val original = shell("settings get secure $THEME").trim()
-			val seed = if ("FF0000" in original) "0000FF" else "FF0000"
+			val seed = if (original.contains("FF0000", ignoreCase = true)) "0000FF" else "FF0000"
 			try {
 				shell("settings put secure $THEME {\"android.theme.customization.system_palette\":\"$seed\",\"android.theme.customization.theme_style\":\"TONAL_SPOT\"}")
 				awaitPalette(scenario) { it != before }
@@ -51,7 +53,9 @@ class PaletteTest {
 
 	/** Waits until the app shows the system's palette, once [expected] accepts the system's. */
 	private fun awaitPalette(scenario: ActivityScenario<GpuiActivity>, expected: (List<Int>) -> Boolean) {
-		val deadline = SystemClock.uptimeMillis() + 10_000
+		// SystemUI makes the new palette's overlays before Android creates the Activity again, which a slow
+		// emulator takes seconds over.
+		val deadline = SystemClock.uptimeMillis() + 30_000
 		while (true) {
 			val (system, shown) = onActivity(scenario) { system(it) to shown(it) }
 			if (expected(system) && shown == system) return
