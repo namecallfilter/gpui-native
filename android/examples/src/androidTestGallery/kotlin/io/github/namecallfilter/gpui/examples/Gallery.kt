@@ -2,17 +2,30 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import io.github.namecallfilter.gpui.GpuiActivity
 
 /**
- * Chooses the gallery's set named [name] in its row, which makes the set anew. The app outlives the
- * activities of earlier tests, and the set they chose with it, so a test chooses its own set first.
+ * Chooses the gallery's set named [name] in its row, and waits until the views of the set shown before are gone, as
+ * choosing a set makes it anew. The app outlives the activities of earlier tests, and the set they chose with it, so a
+ * test chooses its own set first.
  */
 internal fun choose(scenario: ActivityScenario<GpuiActivity>, name: String) {
 	texts(scenario) { texts -> texts.any { it.text == "Baseline colors" } }
-	scenario.onActivity { click(it, name) }
+	val shown = onActivity(scenario) { activity ->
+		views(activity.findViewById(android.R.id.content)).also { click(activity, name) }
+	}
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (onActivity(scenario) { shown.all(View::isAttachedToWindow) }) {
+		check(SystemClock.uptimeMillis() < deadline) { "choosing $name does not make the set anew" }
+		SystemClock.sleep(50)
+	}
 }
+
+private fun views(view: View): List<View> =
+	listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
 
 /**
  * What each canvas of the chosen set draws, once there are [count] of them, each laid out and drawn over the middle of
