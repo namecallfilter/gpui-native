@@ -24,6 +24,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
+	override var touchTarget = 0f
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 

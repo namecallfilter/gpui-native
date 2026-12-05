@@ -844,6 +844,7 @@ impl Commit<'_> {
 			entrance_style,
 			exit_style,
 			avoids_keyboard,
+			touch_target,
 			bindings,
 			presses,
 		} = interactivity;
@@ -892,6 +893,7 @@ impl Commit<'_> {
 			)
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_safe_area_padding(safe_area_padding)
+			.with_touch_target(touch_target)
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
 			.with_bindings(bindings)

@@ -30,6 +30,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
+	override var touchTarget = 0f
 
 	/** How many times the user has edited the text since the app last set it, plus the revision the app based that on. */
 	private var revision = 0

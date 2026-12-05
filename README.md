@@ -65,10 +65,12 @@ for each frame the host draws and stood still while the app is blocked, `example
 canvases whose drawings the host moves: a bar that it turns from lying and red to standing and
 blue, each cut short at one end, while the app is blocked, and by the transition the bar had in a
 render that takes it away, a star that the bar changes into at once, and a box that buttons widen
-and narrow, whose canvas is drawn again at each width, and `examples/morph` is a ring whose stroke
+and narrow, whose canvas is drawn again at each width, `examples/morph` is a ring whose stroke
 sweeps around it and a shape that morphs from a circle into a square and on into a triangle, each on
 a looping value while the app is blocked, with a star in place of the triangle that the square
-changes into at once where the easing between them is halfway.
+changes into at once where the easing between them is halfway, and `examples/targets` is boxes
+24 dp square that take touches in boxes 48 dp square around them: one with room for its box, two
+whose boxes overlap, one with a bar over part of its box, and one in a parent that cuts its box.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,

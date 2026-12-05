@@ -8,6 +8,7 @@ use std::mem;
 use batches::batches;
 use gpui::native::{
 	AttachmentId, BatchSeq, ClickSource, Environment, HostEvent, NodeId, RippleElement, TestApp,
+	TouchTargetElement,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div, px, rgb, rgba};
@@ -499,6 +500,27 @@ fn a_ripple_is_sent_before_any_press_and_makes_the_element_clickable() {
 	show(&mut app, &clicks, card);
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Reset(Clickable), Reset(Ripple)] }"
+	]]);
+}
+
+#[test]
+fn a_box_for_touches_is_sent_in_dp_and_reset_when_it_is_gone() {
+	fn card_with_a_box_for_touches(_cx: &mut Context<Clicks>) -> AnyElement {
+		let card = div().id("card").bg(rgb(0x58_65f2));
+		div().child(card.touch_target(px(48.))).into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let clicks = open(&mut app, card);
+
+	show(&mut app, &clicks, card_with_a_box_for_touches);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(TouchTarget(48.0))] }"
+	]]);
+
+	show(&mut app, &clicks, card);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(TouchTarget)] }"
 	]]);
 }
 

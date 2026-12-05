@@ -55,6 +55,8 @@ pub(crate) struct NodeProps {
 	/// Where the node's back listeners come in the order that the window's were given in.
 	back_handler: Option<u32>,
 	safe_area_padding: bool,
+	/// The least width and height of the box in which the node's view takes touches, in dp.
+	touch_target: f32,
 	transitions: wire::TransitionsBuf,
 	/// What the node's props that a transition can move show while it is pressed, where that is
 	/// not their own value.
@@ -219,6 +221,7 @@ impl NodeProps {
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
+			touch_target: self.touch_target,
 			transitions: self.transitions.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
@@ -309,6 +312,13 @@ impl NodeProps {
 
 	pub(crate) fn back_handler(&self) -> Option<u32> {
 		self.back_handler
+	}
+
+	/// These props for a node whose view takes touches in a box at least `touch_target` wide and
+	/// tall.
+	pub(crate) fn with_touch_target(mut self, touch_target: Option<Pixels>) -> Self {
+		self.touch_target = touch_target.map_or(0., f32::from);
+		self
 	}
 
 	/// These props for a node that the host pads by the safe area if `safe_area_padding`.
@@ -463,6 +473,7 @@ impl NodeProps {
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
+			touch_target: self.touch_target,
 			transitions: self.transitions.clone(),
 			pressed: self.pressed.clone(),
 			exit: self.exit.clone(),
@@ -500,7 +511,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 107] {
+	fn props(&self) -> [Prop<'_>; 108] {
 		self.props_with_style(&self.style)
 	}
 
@@ -509,7 +520,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 107] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 108] {
 		let Self {
 			style: _,
 			text,
@@ -528,6 +539,7 @@ impl NodeProps {
 			display_list,
 			back_handler,
 			safe_area_padding,
+			touch_target,
 			transitions,
 			pressed,
 			exit,
@@ -627,6 +639,7 @@ impl NodeProps {
 			Prop::Transitions(transitions.as_records()),
 			Prop::Pressed(pressed.as_records()),
 			Prop::Exit(exit.as_records()),
+			Prop::TouchTarget(*touch_target),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -683,6 +696,7 @@ impl Default for NodeProps {
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
 			safe_area_padding: false,
+			touch_target: 0.,
 			transitions: wire::TransitionsBuf::default(),
 			pressed: wire::AnimatedValuesBuf::default(),
 			exit: wire::AnimatedValuesBuf::default(),

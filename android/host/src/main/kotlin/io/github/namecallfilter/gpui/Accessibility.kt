@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui
 
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -58,6 +59,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 
 	override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
 		super.onInitializeAccessibilityNodeInfo(host, info)
+		touchBox(host)?.let { widen(host, info, it) }
 		when (role) {
 			Wire.Role.BUTTON -> info.className = Button::class.java.name
 			Wire.Role.CHECKBOX -> info.className = CheckBox::class.java.name
@@ -142,6 +144,24 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			}
 		}
 		return gpui.accessibilityAction { super.performAccessibilityAction(host, action, args) }
+	}
+
+	/**
+	 * Tells services that [host]'s bounds are its [box] for touches, in its coordinates, cut where its parent ends, as
+	 * Compose tells them a control's box.
+	 */
+	private fun widen(host: View, info: AccessibilityNodeInfo, box: Rect) {
+		val parent = host.parent as? View ?: return
+		val inWindow = IntArray(2)
+		host.getLocationInWindow(inWindow)
+		box.offset(inWindow[0], inWindow[1])
+		val shown = Rect()
+		if (!parent.getGlobalVisibleRect(shown) || !box.intersect(shown)) return
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) info.setBoundsInWindow(box)
+		val onScreen = IntArray(2)
+		host.getLocationOnScreen(onScreen)
+		box.offset(onScreen[0] - inWindow[0], onScreen[1] - inWindow[1])
+		info.setBoundsInScreen(box)
 	}
 }
 

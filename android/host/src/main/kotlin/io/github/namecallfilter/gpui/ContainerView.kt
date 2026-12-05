@@ -17,6 +17,12 @@ internal interface InteractiveView : NodeView {
 
 	/** What this view tells accessibility services of itself, while it tells them anything or is clickable. */
 	var accessibility: NodeAccessibility?
+
+	/**
+	 * The least width and height, in pixels, of the box centered on this view that it takes touches in, which
+	 * [TouchTargets] passes it the touches of where it is larger than the view.
+	 */
+	var touchTarget: Float
 }
 
 /** The view of a node that can have children. */
@@ -28,6 +34,7 @@ internal interface ParentView : InteractiveView {
 internal class ContainerView(context: Context, override val node: Int) : ViewGroup(context), ParentView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
+	override var touchTarget = 0f
 	override val content: ViewGroup get() = this
 
 	// `GpuiView.place` places every node's view, at any depth.

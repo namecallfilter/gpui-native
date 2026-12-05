@@ -263,6 +263,7 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	PassesTouches {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
+	override var touchTarget = 0f
 	override val content = OverlayContent(context).also { addView(it) }
 
 	var modal = false
