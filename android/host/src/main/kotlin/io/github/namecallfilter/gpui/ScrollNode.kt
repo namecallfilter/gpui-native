@@ -65,6 +65,8 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 		// The content is only as large as what is in it, and a shadow past that is cut where this
 		// view ends.
 		clipChildren = false
+		// A drag around this view that lets its content scroll at a bound moves its value as the content scrolls.
+		isNestedScrollingEnabled = true
 	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }

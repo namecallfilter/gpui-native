@@ -45,7 +45,7 @@ pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
 pub use connection::connect;
 pub(crate) use drag::NodeDrag;
-pub use drag::{Drag, DragEnded};
+pub use drag::{Drag, DragBound, DragEnded};
 pub use drawing::{StrokeTrim, Transform, TransformedDrawing};
 pub(crate) use driven_canvas::DrivenPaint;
 pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas};

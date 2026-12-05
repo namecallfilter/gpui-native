@@ -53,4 +53,7 @@ pub enum ApplyError {
 	ValueNotPressLinked { value: ValueId },
 	#[error("`Drag` moves {value:?}, which is not free")]
 	ValueNotFree { value: ValueId },
+	/// The content that a drag lets scroll is inside its node, so the node does not scroll itself.
+	#[error("{node:?} is given a `Drag` that lets its content scroll, but it is a {kind:?}")]
+	ContentBoundOnScroll { node: NodeId, kind: NodeKind },
 }

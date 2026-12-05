@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.util.SparseArray
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.max
@@ -257,6 +258,17 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		super.onLayout(changed, left, top, right, bottom)
 		rowsMoved()
+	}
+
+	override fun onScrollStateChanged(state: Int) {
+		super.onScrollStateChanged(state)
+		when (state) {
+			// `RecyclerView` asks the views around it to let it keep the touch only once it scrolls, so one that cannot
+			// scroll the way the finger moves would leave the touch to a drag around it.
+			SCROLL_STATE_DRAGGING -> parent?.requestDisallowInterceptTouchEvent(true)
+			// `stopScroll` stops a fling without ending the nested scroll that the fling started.
+			SCROLL_STATE_IDLE -> stopNestedScroll(ViewCompat.TYPE_NON_TOUCH)
+		}
 	}
 
 	override fun onScrolled(dx: Int, dy: Int) {

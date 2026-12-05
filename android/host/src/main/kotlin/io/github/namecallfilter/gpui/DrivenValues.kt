@@ -146,6 +146,9 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		return held.number
 	}
 
+	/** Where [value] is now. */
+	fun number(value: Int): Float = values[value]!!.number
+
 	/** Moves [value], which a finger's drag holds, to [number]. */
 	fun drag(value: Int, number: Float) {
 		moveTo(values[value]!!, number)
