@@ -382,6 +382,11 @@ impl NodeProps {
 		self.clickable
 	}
 
+	/// Whether the node is hidden or gone from the layout, and with it what is in it.
+	pub(crate) fn hides(&self) -> bool {
+		self.style.hidden || self.style.display == wire::Display::None
+	}
+
 	/// These props with the ones a text node's content and resolved `style` decide replaced.
 	pub(crate) fn with_text(&self, text: StyledText, style: &TextStyle) -> Self {
 		Self {
