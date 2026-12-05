@@ -48,6 +48,13 @@ internal object Bridge {
 	external fun nativeClick(seq: Int, node: Int, source: Int)
 
 	/**
+	 * Tells the app that a touch went down and came up on the modal overlay [node] and on none of its
+	 * children when batch [seq] was the last applied.
+	 */
+	@JvmStatic
+	external fun nativeOutsideClick(seq: Int, node: Int)
+
+	/**
 	 * Tells the app that the host took back for [node] when batch [seq] was the last applied, at the
 	 * end of a predictive back gesture if [gesture].
 	 */

@@ -334,6 +334,23 @@ features and font fallbacks.
   which has Android draw its ripple in the given color over the element while it is pressed, within the
   element's corners. Like an element with an active style, one with a ripple is pressed with no click
   listener. A touch does not press an element that scrolls.
+- **Overlays**, in place of GPUI's `deferred` and `anchored`: `gpui::native::overlay` is an element whose
+  children are shown in a layer above the window's content, in the order overlays were mounted, the one
+  mounted last on top. It is a child of the element it is declared in and goes with it, inherits its text
+  style, and is shown only while that element is: not while it or an element it is in is hidden, and not in
+  a row of a list that no view shows. Its parent's layout gives it no room: it is laid out on its own, as
+  large as the window whatever its style says, and its style lays its children out there, with
+  `safe_area_padding` and `avoid_keyboard` as on the root. A click inside it does not bubble out of it.
+  - `anchor(side, align)` places what the overlay shows against that side of the element it is declared in,
+    where the element is drawn through scrolls and transforms, kept inside the window, and again in any frame
+    in which that moves. The overlay's own transforms apply after that.
+  - A touch on one of the overlay's children, where the child is drawn, is the overlay's, whether a child
+    takes it or not. A touch on none of them reaches what is beneath, unless the overlay is `modal`.
+  - A `modal` overlay takes every touch, and runs its `on_click_outside` listeners for one that ends on none
+    of its children. Accessibility services and the keys that move focus see only it and what is above it.
+    It takes focus when it is shown, unless an element in it is focused in the same turn, and when it goes
+    gives focus back to what had it, if focus is still in it. Back goes to a handler in the topmost modal
+    overlay before any other.
 - **The Activity's lifecycle**, which GPUI lacks: `gpui::native::WindowExt::is_activity_resumed` says whether an
   Activity shows the window and is resumed, from its `onResume` to its `onPause`, and
   `gpui::native::ContextExt::observe_activity_resumption` registers a callback for when that changes. The
@@ -593,8 +610,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   and `BackgroundExecutor`'s `block`, `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`,
   `spawn_labeled` with `TaskLabel`, and the methods that tests use to run tasks and move time by hand.
 - Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update_in`.
-- Elements: `anchored`, `deferred` and `InteractiveText`, `StyledText::layout` with
-  `TextLayout`, and `Svg::with_transformation` with `Transformation`.
+- Elements: `anchored` and `deferred`, which overlays take the place of, `InteractiveText`,
+  `StyledText::layout` with `TextLayout`, and `Svg::with_transformation` with `Transformation`.
 - Drawing: `PathBuilder::transform` with lyon's `Transform`, `relative_arc_to`, `build_path` and the
   conversions from lyon's types, `Path::new`, `scale` and the methods that build a `Path` by hand,
   `ContentMask::scale` and `intersect`, and `Window`'s other paint methods.

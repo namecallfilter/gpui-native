@@ -1,0 +1,335 @@
+package io.github.namecallfilter.gpui
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityEvent
+import kotlin.math.max
+
+/** A view that takes a touch only where [takes] says, and lets one elsewhere reach what is beneath it. */
+internal interface PassesTouches {
+	/** Whether a touch at ([x], [y]) in this view is this view's. */
+	fun takes(x: Float, y: Float): Boolean
+}
+
+/**
+ * The layer above the content of [gpui] that shows its overlays: the view of each overlay node, while the view of the
+ * node that the overlay is declared in is shown, the one mounted last on top. A touch that none of them takes reaches
+ * the content.
+ *
+ * While a modal overlay is shown, the topmost one and those above it take all input: no touch reaches what is beneath
+ * them, and accessibility services and the keys that move focus see none of it.
+ */
+internal class Overlays(context: Context, private val gpui: GpuiView) :
+	ViewGroup(context),
+	PassesTouches,
+	ViewTreeObserver.OnPreDrawListener {
+	/** The view of every overlay node, shown or not, in the order the app mounted them in. */
+	private val all = ArrayList<OverlayView>()
+
+	/** The topmost modal overlay that is shown. */
+	private var modal: OverlayView? = null
+
+	private val point = FloatArray(2)
+	private val anchor = RectF()
+	private val content = RectF()
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		viewTreeObserver.addOnPreDrawListener(this)
+	}
+
+	override fun onDetachedFromWindow() {
+		viewTreeObserver.removeOnPreDrawListener(this)
+		super.onDetachedFromWindow()
+	}
+
+	// Whether an overlay is shown, and where the view it is placed against is drawn, can change in any frame: a list
+	// gives a row a view as it is laid out, and a transition moves a view as the frame starts.
+	override fun onPreDraw(): Boolean {
+		update()
+		follow()
+		return true
+	}
+
+	// `GpuiView.place` places every overlay.
+	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
+
+	override fun takes(x: Float, y: Float): Boolean {
+		point[0] = x
+		point[1] = y
+		return gpui.childAt(this, point) != null
+	}
+
+	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+		drawShadows(canvas, child)
+		return super.drawChild(canvas, child, drawingTime)
+	}
+
+	/** Puts [overlay] where [order] comes among the overlays, which is where it was mounted. */
+	fun order(overlay: OverlayView, order: Int) {
+		all.remove(overlay)
+		overlay.order = order
+		var index = all.size
+		while (index > 0 && Integer.compareUnsigned(all[index - 1].order, order) > 0) index--
+		all.add(index, overlay)
+		// The next update shows it again where it now comes.
+		if (overlay.parent === this) removeViewInLayout(overlay)
+	}
+
+	/** Forgets [overlay], whose node is deleted. */
+	fun remove(overlay: OverlayView) {
+		all.remove(overlay)
+		overlay.declaredIn = null
+		if (overlay.parent === this) {
+			removeViewInLayout(overlay)
+			invalidate()
+		}
+	}
+
+	fun clear() {
+		all.clear()
+		removeAllViewsInLayout()
+		modal = null
+	}
+
+	/**
+	 * Shows each overlay whose declaring view is shown and hides the others, and finds the topmost modal overlay. An
+	 * overlay in another overlay is mounted after it, so the outer one is shown or hidden first.
+	 */
+	fun update() {
+		var index = 0
+		var changed = false
+		for (overlay in all) {
+			if (isDeclaredInShown(overlay)) {
+				if (overlay.parent !== this) {
+					addViewInLayout(overlay, index, generateDefaultLayoutParams(), true)
+					changed = true
+				}
+				index++
+			} else if (overlay.parent === this) {
+				removeViewInLayout(overlay)
+				changed = true
+			}
+		}
+		if (changed) invalidate()
+		var modal: OverlayView? = null
+		for (child in childCount - 1 downTo 0) {
+			val overlay = getChildAt(child) as OverlayView
+			if (overlay.modal && overlay.visibility == VISIBLE) {
+				modal = overlay
+				break
+			}
+		}
+		if (modal !== this.modal) {
+			this.modal = modal
+			// Services see the content again, or no longer do.
+			gpui.parent?.notifySubtreeAccessibilityStateChanged(gpui, gpui, AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE)
+		}
+	}
+
+	/**
+	 * Whether the view of the node that [overlay] is declared in, and each view it is in up to [gpui], are visible. A
+	 * view of a row that no slot of its list shows is in no view.
+	 */
+	private fun isDeclaredInShown(overlay: OverlayView): Boolean {
+		var view: View = overlay.declaredIn ?: return false
+		while (view !== gpui) {
+			if (view.visibility != VISIBLE) return false
+			view = view.parent as? View ?: return false
+		}
+		return true
+	}
+
+	/** Gives each overlay the frame of its node's last layout, and places those that are anchored. */
+	fun place() {
+		for (overlay in all) gpui.place(overlay)
+		follow()
+	}
+
+	/**
+	 * Moves what each anchored overlay that is shown shows against the side of the view it is declared in that it is
+	 * anchored to, where that view is drawn, kept inside the overlay.
+	 */
+	fun follow() {
+		for (index in 0 until childCount) {
+			val overlay = getChildAt(index) as OverlayView
+			val shown = overlay.content
+			val side = overlay.anchorSide
+			if (side == null || !drawnBounds(overlay.declaredIn!!, anchor) || !childBounds(shown, content)) {
+				shown.translationX = 0f
+				shown.translationY = 0f
+				continue
+			}
+			anchor.offset(-overlay.left.toFloat(), -overlay.top.toFloat())
+			val width = content.width()
+			val height = content.height()
+			val align = overlay.anchorAlign
+			var x = aligned(anchor.left, anchor.right, width, align)
+			var y = aligned(anchor.top, anchor.bottom, height, align)
+			when (side) {
+				Wire.AnchorSide.TOP -> y = anchor.top - height
+				Wire.AnchorSide.RIGHT -> x = anchor.right
+				Wire.AnchorSide.BOTTOM -> y = anchor.bottom
+				else -> x = anchor.left - width
+			}
+			shown.translationX = x.coerceIn(0f, max(overlay.width - width, 0f)) - content.left
+			shown.translationY = y.coerceIn(0f, max(overlay.height - height, 0f)) - content.top
+		}
+	}
+
+	/** Where a length [size] starts that is aligned by [align] along a side that runs from [start] to [end]. */
+	private fun aligned(start: Float, end: Float, size: Float, align: Int): Float = when (align) {
+		Wire.AnchorAlign.START -> start
+		Wire.AnchorAlign.CENTER -> (start + end - size) / 2
+		else -> end - size
+	}
+
+	/**
+	 * Sets [out] to the bounds of [view] where it is drawn in [gpui], through each scroll and transform, and returns
+	 * whether it is in [gpui].
+	 */
+	private fun drawnBounds(view: View, out: RectF): Boolean {
+		out.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
+		var child = view
+		while (child !== gpui) {
+			val matrix = child.matrix
+			if (!matrix.isIdentity) matrix.mapRect(out)
+			val parent = child.parent as? View ?: return false
+			out.offset((child.left - parent.scrollX).toFloat(), (child.top - parent.scrollY).toFloat())
+			child = parent
+		}
+		return true
+	}
+
+	/** Sets [out] to the bounds of the children of [group] that are not gone, and returns whether it has any. */
+	private fun childBounds(group: ViewGroup, out: RectF): Boolean {
+		out.setEmpty()
+		var any = false
+		for (index in 0 until group.childCount) {
+			val child = group.getChildAt(index)
+			if (child.visibility == GONE) continue
+			val left = child.left.toFloat()
+			val top = child.top.toFloat()
+			val right = child.right.toFloat()
+			val bottom = child.bottom.toFloat()
+			if (any) out.union(left, top, right, bottom) else out.set(left, top, right, bottom)
+			any = true
+		}
+		return any
+	}
+
+	/** Whether [view] is in the topmost modal overlay. */
+	fun isInModal(view: View): Boolean {
+		val modal = modal ?: return false
+		var inside: View = view
+		while (inside !== modal) inside = inside.parent as? View ?: return false
+		return true
+	}
+
+	override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
+		val from = outChildren.size
+		super.addChildrenForAccessibility(outChildren)
+		dropBeneathModal(outChildren, from)
+	}
+
+	/**
+	 * Drops from [views], from [from] on, each view that is beneath the topmost modal overlay: in the content, or in an
+	 * overlay below it.
+	 */
+	fun dropBeneathModal(views: ArrayList<View>, from: Int) {
+		val modal = modal ?: return
+		val lowest = indexOfChild(modal)
+		for (index in views.size - 1 downTo from) {
+			var view = views[index]
+			if (view === this) continue
+			while (view.parent !== this) view = view.parent as? View ?: break
+			if (view.parent !== this || indexOfChild(view) < lowest) views.removeAt(index)
+		}
+	}
+}
+
+/**
+ * The view of an overlay node. It is not in the view of the node it is declared in but in [Overlays], and the views of
+ * its children are in its [content], which an anchored overlay moves against the view it is declared in.
+ *
+ * A touch on one of its children, where the child is drawn, is the overlay's, whether a child takes it or not. A touch
+ * on none of them is outside it: a modal overlay takes it and reports a click outside when it ends, and one that is not
+ * modal lets it reach what is beneath.
+ */
+internal class OverlayView(context: Context, override val node: Int, private val gpui: GpuiView) :
+	ViewGroup(context),
+	ParentView,
+	PassesTouches {
+	override var pointerEvents = Wire.PointerEvents.NONE
+	override var accessibility: NodeAccessibility? = null
+	override val content = OverlayContent(context).also { addView(it) }
+
+	var modal = false
+
+	/** The [Wire.AnchorSide] of the view it is declared in that it is placed against, or null if it is not anchored. */
+	var anchorSide: Int? = null
+
+	/** A [Wire.AnchorAlign]. */
+	var anchorAlign = Wire.AnchorAlign.START
+
+	/** Where it comes in the order the app mounted overlays in. */
+	var order = 0
+
+	/** The view of the node it is declared in, once it is in that node's children. */
+	var declaredIn: View? = null
+
+	/** Whether the touch under way went down on none of the children. */
+	private var outside = false
+
+	private val point = FloatArray(2)
+
+	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) =
+		content.layout(0, 0, right - left, bottom - top)
+
+	override fun shouldDelayChildPressedState(): Boolean = false
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	// The app moves focus to a modal overlay as it is shown, and a view takes focus while the window is in touch mode
+	// only if it is focusable in touch mode.
+	override fun setFocusable(focusable: Int) {
+		super.setFocusable(focusable)
+		isFocusableInTouchMode = focusable == FOCUSABLE
+	}
+
+	override fun takes(x: Float, y: Float): Boolean = modal || isOnChild(x, y)
+
+	private fun isOnChild(x: Float, y: Float): Boolean {
+		point[0] = x
+		point[1] = y
+		val content = gpui.childAt(this, point) as? ViewGroup ?: return false
+		return gpui.childAt(content, point) != null
+	}
+
+	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+		if (event.actionMasked == MotionEvent.ACTION_DOWN) outside = !isOnChild(event.x, event.y)
+		if (!outside) {
+			super.dispatchTouchEvent(event)
+			return true
+		}
+		if (modal && event.actionMasked == MotionEvent.ACTION_UP) gpui.outsideClick(node)
+		return modal
+	}
+}
+
+/** What an overlay shows: the views of its children, which `GpuiView.place` places. */
+internal class OverlayContent(context: Context) : ViewGroup(context) {
+	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
+
+	override fun shouldDelayChildPressedState(): Boolean = false
+
+	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+		drawShadows(canvas, child)
+		return super.drawChild(canvas, child, drawingTime)
+	}
+}
