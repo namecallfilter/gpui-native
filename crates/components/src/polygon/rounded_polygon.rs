@@ -23,7 +23,7 @@ use gpui::{Bounds, PathBuilder, Pixels, Point, Size, point};
 use super::corner::{CornerRounding, RoundedCorner};
 use super::cubic::Cubic;
 use super::feature::Feature;
-use super::point::{PointExt, float, radial_to_cartesian};
+use super::point::{PointExt, convex, float, radial_to_cartesian};
 
 /// A polygon whose vertices can be rounded, built from its vertices in order or from the number
 /// of them, evenly spaced around its center.
@@ -137,10 +137,23 @@ impl RoundedPolygon {
 				Cubic::straight_line(end, next_start)
 			})
 			.collect();
+		let convexities = (0..n).map(|i| {
+			convex(
+				vertices[(i + n - 1) % n],
+				vertices[i],
+				vertices[(i + 1) % n],
+			)
+		});
 		let features = corner_cubics
 			.into_iter()
 			.zip(edges)
-			.flat_map(|(corner, edge)| [Feature::Corner(corner), Feature::Edge(vec![edge])])
+			.zip(convexities)
+			.flat_map(|((cubics, edge), convex)| {
+				[
+					Feature::Corner { cubics, convex },
+					Feature::Edge(vec![edge]),
+				]
+			})
 			.collect();
 		let center = center.unwrap_or_else(|| {
 			let sum = vertices
@@ -353,16 +366,7 @@ impl RoundedPolygon {
 	/// Adds the outline to `builder` as a closed shape, with the square from (0, 0) to (1, 1)
 	/// stretched over `bounds`.
 	pub fn add_to(&self, builder: &mut PathBuilder, bounds: Bounds<Pixels>) {
-		let at = |vertex: Point<f32>| {
-			bounds.origin + point(bounds.size.width * vertex.x, bounds.size.height * vertex.y)
-		};
-		for (index, cubic) in self.cubics.iter().enumerate() {
-			if index == 0 {
-				builder.move_to(at(cubic.anchor0));
-			}
-			builder.cubic_bezier_to(at(cubic.anchor1), at(cubic.control0), at(cubic.control1));
-		}
-		builder.close();
+		add_outline(self.cubics.iter().copied(), builder, bounds);
 	}
 
 	/// The union of the boxes that `bounds` gives for each curve of the outline.
@@ -383,4 +387,21 @@ struct SideCut {
 	round: f32,
 	/// Of what their smoothing wants on top of that.
 	smoothing: f32,
+}
+
+/// Adds the outline of `cubics`, each starting where the one before it ends, to `builder` as a
+/// closed shape, with the square from (0, 0) to (1, 1) stretched over `bounds`.
+pub(super) fn add_outline(
+	cubics: impl IntoIterator<Item = Cubic>, builder: &mut PathBuilder, bounds: Bounds<Pixels>,
+) {
+	let at = |vertex: Point<f32>| {
+		bounds.origin + point(bounds.size.width * vertex.x, bounds.size.height * vertex.y)
+	};
+	for (index, cubic) in cubics.into_iter().enumerate() {
+		if index == 0 {
+			builder.move_to(at(cubic.anchor0));
+		}
+		builder.cubic_bezier_to(at(cubic.anchor1), at(cubic.control0), at(cubic.control1));
+	}
+	builder.close();
 }

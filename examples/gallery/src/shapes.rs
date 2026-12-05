@@ -2,7 +2,9 @@
 //! its name.
 
 use gpui::prelude::*;
-use gpui::{AnyView, App, PathBuilder, ReadGlobal, Window, canvas, div, px};
+use gpui::{
+	AnyView, App, Bounds, Canvas, PathBuilder, Pixels, ReadGlobal, Rgba, Window, canvas, div, px,
+};
 use gpui_native_components::{MaterialShape, Theme, TypeStyleExt};
 
 use crate::Section;
@@ -27,23 +29,17 @@ impl Render for Shapes {
 		let color = theme.colors.scheme(window).primary;
 		let cells = MaterialShape::ALL.map(|shape| {
 			let polygon = shape.polygon();
-			let drawing = canvas(
-				|_, _, _| (),
-				move |bounds, (), window, _| {
-					let mut builder = PathBuilder::fill();
-					polygon.add_to(&mut builder, bounds);
-					let path = builder
-						.build()
-						.expect("Material's shapes have finite points");
-					window.paint_path(path, color);
-				},
-			);
 			div()
 				.flex()
 				.flex_col()
 				.items_center()
 				.w(px(88.))
-				.child(drawing.size(px(SIDE)))
+				.child(
+					filled(color, move |builder, bounds| {
+						polygon.add_to(builder, bounds);
+					})
+					.size(px(SIDE)),
+				)
 				.child(
 					div()
 						.w_full()
@@ -54,4 +50,21 @@ impl Render for Shapes {
 		});
 		div().flex().flex_wrap().gap(px(8.)).children(cells)
 	}
+}
+
+/// A canvas that fills in `color` the shape that `add` adds to a path in the canvas's bounds.
+pub(crate) fn filled(
+	color: Rgba, add: impl Fn(&mut PathBuilder, Bounds<Pixels>) + 'static,
+) -> Canvas<()> {
+	canvas(
+		|_, _, _| (),
+		move |bounds, (), window, _| {
+			let mut builder = PathBuilder::fill();
+			add(&mut builder, bounds);
+			let path = builder
+				.build()
+				.expect("Material's shapes have finite points");
+			window.paint_path(path, color);
+		},
+	)
 }
