@@ -47,6 +47,7 @@ fn each_icon_with_a_color_and_an_asset_is_sent_its_document() {
 		Some(not_an_svg),
 		Some(half),
 		Some(half),
-		Some(half)
+		Some(half),
+		Some(tall)
 	]);
 }

@@ -2,6 +2,8 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Point
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.NestedScrollingParent3
@@ -35,11 +37,17 @@ internal interface ParentView : InteractiveView {
 internal class ContainerView(context: Context, override val node: Int, private val drags: Drags) :
 	ViewGroup(context),
 	ParentView,
+	OverflowView,
 	NestedScrollingParent3 {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
 	override val content: ViewGroup get() = this
+	override val overflow = Overflow(this)
+
+	init {
+		clipChildren = false
+	}
 
 	// `GpuiView.place` places every node's view, at any depth.
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
@@ -48,6 +56,11 @@ internal class ContainerView(context: Context, override val node: Int, private v
 	override fun shouldDelayChildPressedState(): Boolean = false
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = drawCut(canvas, overflow) { super.dispatchDraw(it) }
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
 		drawShadows(canvas, child)

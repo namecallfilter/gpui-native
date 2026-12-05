@@ -224,6 +224,20 @@ fn a_click_on_an_icon_button_of_the_icon_buttons_set_says_which_it_was() {
 	assert!(shows(&batch(&mut app), "Clicks: 1, the last on Tonal"));
 }
 
+#[test]
+fn a_click_on_a_fab_of_the_fabs_set_says_which_it_was() {
+	let mut app = TestApp::with_assets(gallery::Icons);
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "FABs"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Clicks: 0"));
+
+	app.click(labelled(&chosen, "Medium FAB"));
+	assert!(shows(&batch(&mut app), "Clicks: 1, the last on Medium FAB"));
+}
+
 /// The batch that choosing the set named `set` submits.
 fn chosen(set: &str) -> Vec<u8> {
 	let mut app = TestApp::new();

@@ -5,6 +5,7 @@ mod card;
 mod chip;
 mod circular_progress_indicator;
 mod divider;
+mod floating_action_button;
 mod icon_button;
 mod linear_progress_indicator;
 mod list_item;

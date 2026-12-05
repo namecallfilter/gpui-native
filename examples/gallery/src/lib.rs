@@ -29,6 +29,7 @@ mod cards;
 mod chips;
 mod colors;
 mod dividers;
+mod fabs;
 mod icon_buttons;
 mod linear_progress;
 mod list_items;
@@ -46,6 +47,7 @@ const SECTIONS: &[Section] = &[
 	morphs::SECTION,
 	buttons::SECTION,
 	icon_buttons::SECTION,
+	fabs::SECTION,
 	progress::SECTION,
 	linear_progress::SECTION,
 	loading::SECTION,

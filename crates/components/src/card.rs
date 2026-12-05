@@ -172,7 +172,7 @@ impl RenderOnce for Card {
 			})
 			.children(self.children);
 		container.style().align_self = Some(AlignSelf::Stretch);
-		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE).child(container)
+		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window).child(container)
 	}
 }
 

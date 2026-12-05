@@ -2,7 +2,9 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Point
 import android.graphics.PointF
+import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
@@ -42,6 +44,13 @@ internal class ScrollContent(context: Context) : ViewGroup(context) {
 	var contentWidth = 0
 	var contentHeight = 0
 
+	init {
+		clipChildren = false
+	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
+
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
 		setMeasuredDimension(contentWidth, contentHeight)
 
@@ -70,10 +79,11 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	val scrollAccessibility: AccessibilityDelegateCompat = checkNotNull(ViewCompat.getAccessibilityDelegate(this))
 
 	init {
-		// The content is only as large as what is in it, and a shadow past that is cut where this
-		// view ends.
 		clipChildren = false
 	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	// Android's `ScrollView` leaves a touch to the views in it while it has nothing to scroll, where `NestedScrollView`
 	// takes any that moves past touch slop.
@@ -81,6 +91,8 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 		(canScrollVertically(-1) || canScrollVertically(1)) && super.onInterceptTouchEvent(ev)
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)
@@ -99,12 +111,15 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	override var placing = false
 
 	init {
-		// The content is only as large as what is in it, and a shadow past that is cut where this
-		// view ends.
 		clipChildren = false
 	}
 
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
+
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)

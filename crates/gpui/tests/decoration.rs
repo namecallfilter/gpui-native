@@ -1,12 +1,12 @@
-//! The border, the corners, the shadows, the elevation and the opacity of an element reach the host
-//! as the props of its node.
+//! The border, the corners, the shadows, the elevation, the opacity and the overflow of an element
+//! reach the host as the props of its node.
 
 mod batches;
 mod support;
 
 use gpui::native::{Animated, StyledExt, TestApp, Timing, TransitionElement};
 use gpui::prelude::*;
-use gpui::{AnyElement, BoxShadow, div, hsla, point, px, rems, rgb};
+use gpui::{AnyElement, BoxShadow, Overflow, div, hsla, point, px, rems, rgb};
 
 /// The `SetProps` of each node of `build`'s tree when it is first shown.
 fn set_props(build: fn() -> AnyElement) -> Vec<String> {
@@ -65,6 +65,25 @@ fn an_element_sends_its_shadows_in_the_order_it_gives_them() {
 		"SetProps { node: NodeId(0), props: [Set(BoxShadows([BoxShadow { color: \
 		 Rgba(0x00000080), offset_x: 1.0, offset_y: 2.0, blur: 3.0, spread: -1.0 }, BoxShadow { \
 		 color: Rgba(0xffffffff), offset_x: 0.0, offset_y: -4.0, blur: 0.0, spread: 2.0 }]))] }"
+	]);
+}
+
+#[test]
+fn an_element_sends_what_it_does_with_what_overflows_it_along_each_axis() {
+	let props = set_props(|| {
+		div()
+			.child(div().overflow_x_hidden())
+			.child(div().overflow_y_hidden())
+			.child(div().map(|mut element| {
+				element.style().overflow.y = Some(Overflow::Clip);
+				element
+			}))
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(1), props: [Set(OverflowX(Hidden))] }",
+		"SetProps { node: NodeId(2), props: [Set(OverflowY(Hidden))] }",
+		"SetProps { node: NodeId(3), props: [Set(OverflowY(Clip))] }",
 	]);
 }
 

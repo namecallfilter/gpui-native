@@ -43,8 +43,8 @@ gpui::native::android_entry!(main);
 
 /// The app's one screen: rows of images, then an image and a square that show the same image,
 /// which a click on the square replaces with another and every third click with none, an image
-/// that every other finger that goes down on it shows in gray and covering its element, and a
-/// list of images.
+/// that every other finger that goes down on it shows in gray and covering its element, the flag
+/// covering an element that hides what overflows it, and a list of images.
 #[derive(Debug)]
 pub struct Images {
 	clicks: u32,
@@ -102,6 +102,10 @@ impl Render for Images {
 					)
 					.child(div().p_1().child(format!("Pressed {}", self.presses))),
 			)
+			.child(row([asset(FLAG)
+				.size(px(40.))
+				.object_fit(ObjectFit::Cover)
+				.overflow_hidden()]))
 			.child(uniform_list("rows", 2, rows).h(px(64.)))
 	}
 }

@@ -13,8 +13,8 @@ use crate::text_runs::TextRuns;
 use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, FlexDirection,
-	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position,
-	Rgba, TextAlign, Value,
+	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, Overflow, PointerEvents,
+	Position, Rgba, TextAlign, Value,
 };
 use crate::value_ids::ValueIds;
 
@@ -288,6 +288,15 @@ props! {
 	/// place among its siblings all the same, and takes touches there. Less than 0 is 0. A host on
 	/// Android draws the shadow from Android 10 on, and only on a canvas that the GPU draws.
 	Elevation = 214 => f32 = 0.,
+	/// What the node does with what is in it past its left and right edges. A node that cuts off
+	/// what is past its edges along either axis cuts it along both, at its bounds, as GPUI's
+	/// content mask does. Where its border has a color, the cut is inset by the border's widths: on
+	/// every edge when both axes cut, and only on the edges of the axis that does not when one
+	/// does, as in GPUI. The cut is a rectangle, and it does not cut the node's own shadow.
+	OverflowX = 215 => Overflow = Overflow::Visible,
+	/// What the node does with what is in it past its top and bottom edges, as
+	/// [`OverflowX`](Self::OverflowX) says.
+	OverflowY = 216 => Overflow = Overflow::Visible,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

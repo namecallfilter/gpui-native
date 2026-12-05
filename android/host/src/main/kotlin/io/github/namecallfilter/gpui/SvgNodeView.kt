@@ -12,10 +12,11 @@ import java.nio.ByteBuffer
  * The view of an SVG node. It draws its document scaled until it is as wide as the view, in the
  * middle of the view, in one color. Its parent cuts it to the view.
  */
-internal class SvgNodeView(context: Context, override val node: Int) : View(context), InteractiveView {
+internal class SvgNodeView(context: Context, override val node: Int) : View(context), InteractiveView, OverflowView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override val overflow = Overflow(this)
 
 	private var document = ""
 
@@ -49,7 +50,7 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 	// The paint's color is drawn where an alpha-only bitmap covers.
 	override fun onDraw(canvas: Canvas) {
 		val mask = mask ?: return
-		canvas.drawBitmap(mask, 0f, ((height - mask.height) / 2).toFloat(), paint)
+		drawCut(canvas, overflow) { it.drawBitmap(mask, 0f, ((height - mask.height) / 2).toFloat(), paint) }
 	}
 
 	private companion object {

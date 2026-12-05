@@ -139,6 +139,14 @@ class ImagesTest {
 	}
 
 	@Test
+	fun anImageThatCoversItsElementIsDrawnPastItUnlessItsElementHidesWhatOverflowsIt() {
+		val (past, cut) = read { images -> listOf(COVERS, COVERS_CUT).map { Drawn(images[it].parent as View) } }
+		// The element is in 4 dp of room, and the flag, twice its size, reaches 20 dp past each side of it.
+		assertEquals("the flag is drawn over the room", listOf(Color.RED, Color.BLUE), past.at(1 to 24, 24 to 24))
+		assertEquals("the room is clear", listOf(CLEAR, Color.BLUE), cut.at(1 to 24, 24 to 24))
+	}
+
+	@Test
 	fun imagesThatAClickGivesAnotherImageShowItAtItsSizeAndNoneWhenTheyAreGivenNone() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::loaded) { true }
@@ -268,9 +276,10 @@ class ImagesTest {
 		const val CLICKED = 14
 		const val CLICKED_IN_A_SQUARE = 15
 		const val PRESSED = 16
-		const val FIRST_ROW = 17
-		const val SECOND_ROW = 18
-		const val IMAGES = 19
+		const val COVERS_CUT = 17
+		const val FIRST_ROW = 18
+		const val SECOND_ROW = 19
+		const val IMAGES = 20
 
 		const val CLEAR = 0
 
