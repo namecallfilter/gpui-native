@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,6 +78,29 @@ class BackTest {
 	}
 
 	@Test
+	fun backGoesToTheRowGivenItsHandlerLastThoughTheListHoldsItOutOfSight() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val pages = reset(scenario)
+			// The app keeps what took the last back from one test's activity to the next, so a page
+			// takes one first.
+			scenario.onActivity { click(it, "Open page") }
+			await(scenario, "Pages: ${pages + 1}")
+			back()
+			await(scenario, "Pages: $pages", "Last back: page ${pages + 1} at once")
+
+			// The list holds rows past those in sight, which it asks the app for with those in sight. A
+			// row scrolled out of sight is not hidden, so back goes to the last of them, whose handler
+			// came last.
+			scenario.onActivity { click(it, "Row list") }
+			texts(scenario) { texts -> texts.any { it.text == "Row 0" } }
+			back()
+			val texts = texts(scenario) { it.size >= LINES && it[LAST_BACK].text.startsWith("Last back: row ") }
+			val row = texts[LAST_BACK].text.removePrefix("Last back: row ").removeSuffix(" at once")
+			assertTrue("back went to row $row, which is in sight", texts.none { it.text == "Row $row" })
+		}
+	}
+
+	@Test
 	fun withNoHandlerShownBackLeavesTheActivity() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			var pages = reset(scenario) + 1
@@ -137,16 +161,20 @@ class BackTest {
 	}
 
 	/**
-	 * Turns the guard off and closes the hidden page if they are not so already, and returns how
-	 * many pages are open once they are. The app keeps its pages, its guard and its hidden page from
-	 * one test's activity to the next.
+	 * Turns the guard off and closes the hidden page and the row list if they are not so already,
+	 * and returns how many pages are open once they are. The app keeps its pages, its guard, its
+	 * hidden page and its row list from one test's activity to the next.
 	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>): Int {
 		val texts = texts(scenario) { it.size >= LINES }
 		if (texts[GUARD].text != "Guard: off") scenario.onActivity { click(it, "Guard") }
 		if (texts[HIDDEN].text != "Hidden page: closed") scenario.onActivity { click(it, "Hidden page") }
+		if (texts[ROW_LIST].text != "Row list: closed") scenario.onActivity { click(it, "Row list") }
 		val lines = texts(scenario) {
-			it.size >= LINES && it[GUARD].text == "Guard: off" && it[HIDDEN].text == "Hidden page: closed"
+			it.size >= LINES &&
+				it[GUARD].text == "Guard: off" &&
+				it[HIDDEN].text == "Hidden page: closed" &&
+				it[ROW_LIST].text == "Row list: closed"
 		}
 		return lines[PAGES].text.removePrefix("Pages: ").toInt()
 	}
@@ -195,11 +223,12 @@ class BackTest {
 
 	private companion object {
 		/** The lines at the top of the app, which the texts start with. */
-		const val LINES = 4
+		const val LINES = 5
 		const val PAGES = 0
 		const val LAST_BACK = 1
 		const val GUARD = 2
 		const val HIDDEN = 3
+		const val ROW_LIST = 4
 
 		/** What `navigation_mode` is with gesture navigation. */
 		const val GESTURAL = "2"
