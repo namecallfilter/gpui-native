@@ -183,7 +183,7 @@ class ShapesTest {
 	}
 
 	@Test
-	fun aShiftMovesTheTilesClipMoveGradientDashesAndQuadWithTheRestOfItsDrawing() {
+	fun aDrawingThatChangesItsClipMoveGradientDashesAndQuadStillMoves() {
 		show { scenario, frames ->
 			val from = awaitFrame(scenario, frames) { it.tile == RED || it.tile == BLUE }.tile
 			val to = if (from == RED) BLUE else RED

@@ -153,7 +153,7 @@ fn ring(bounds: Bounds<Pixels>, swept: f32, window: &mut Window) {
 #[derive(Debug)]
 pub struct Morph {
 	/// Where the ring is in its loop, from 0 to 1.
-	swept: Entity<DrivenValue>,
+	ring: Entity<DrivenValue>,
 	/// Where the shape is between the circle, at 0, and the triangle or the star, at 1.
 	morphed: Entity<DrivenValue>,
 	starred: bool,
@@ -205,7 +205,7 @@ impl Render for Morph {
 			.text_xs()
 			.child(
 				driven_canvas(
-					&self.swept,
+					&self.ring,
 					sweeps,
 					|_, end, _, _| *end.stop,
 					|bounds, swept, window, _| ring(bounds, swept, window),
@@ -244,7 +244,7 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 pub fn open(cx: &mut App) -> Result<WindowHandle<Morph>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|cx| Morph {
-			swept: cx
+			ring: cx
 				.new(|cx| DrivenValue::looping(Duration::from_millis(1500), Repeat::Restart, cx)),
 			morphed: cx.new(|cx| DrivenValue::looping(Duration::from_secs(1), Repeat::Reverse, cx)),
 			starred: false,

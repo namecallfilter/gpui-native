@@ -1899,69 +1899,65 @@ fn drawings_that_no_engine_writes_are_rejected() {
 	let easing = |x1: f32, y1: f32, x2: f32, y2: f32| [x1, y1, x2, y2].map(float).concat();
 	let linear = easing(0.0, 0.0, 1.0, 1.0);
 	let square = list(10.0, 10.0);
-	// An interval from the square to `to` that ends at `end`.
-	let interval = |easing: &[u8], to: &[u8], end: f32| [easing, &square, to, &float(end)].concat();
+	let from_square =
+		|easing: &[u8], to: &[u8], end: f32| [easing, &square, to, &float(end)].concat();
 	let drawings = |start: f32, intervals: &[Vec<u8>]| {
 		let count = u32::try_from(intervals.len() + 1).expect("a test's drawings have few stops");
 		[&count.to_le_bytes()[..], &float(start), &intervals.concat()].concat()
 	};
-	for (drawings, case) in [
+	for (bytes, case) in [
 		(drawings(0.0, &[]), "one stop"),
 		(
-			drawings(f32::NEG_INFINITY, &[interval(&linear, &square, 1.0)]),
+			drawings(f32::NEG_INFINITY, &[from_square(&linear, &square, 1.0)]),
 			"a first stop that is not finite",
 		),
 		(
-			drawings(0.0, &[interval(&linear, &square, f32::INFINITY)]),
+			drawings(0.0, &[from_square(&linear, &square, f32::INFINITY)]),
 			"a stop that is not finite",
 		),
 		(
-			drawings(0.0, &[interval(&linear, &square, 0.0)]),
+			drawings(0.0, &[from_square(&linear, &square, 0.0)]),
 			"two stops at one number",
 		),
 		(
 			drawings(0.0, &[
-				interval(&linear, &square, 2.0),
-				interval(&linear, &square, 1.0),
+				from_square(&linear, &square, 2.0),
+				from_square(&linear, &square, 1.0),
 			]),
 			"a third stop below the second",
 		),
 		(
-			drawings(0.0, &[interval(&linear, &list(20.0, 10.0), 1.0)]),
+			drawings(0.0, &[from_square(&linear, &list(20.0, 10.0), 1.0)]),
 			"lists of two widths",
 		),
 		(
-			drawings(0.0, &[interval(&linear, &list(10.0, 20.0), 1.0)]),
+			drawings(0.0, &[from_square(&linear, &list(10.0, 20.0), 1.0)]),
 			"lists of two heights",
 		),
+	] {
+		assert_eq!(malformed(&bytes), drawings_malformed, "{case}");
+	}
+	for (curve, case) in [
+		(easing(1.5, 0.0, 1.0, 1.0), "first x is past 1"),
+		(easing(-0.5, 0.0, 1.0, 1.0), "first x is below 0"),
+		(easing(0.0, 0.0, 1.5, 1.0), "second x is past 1"),
 		(
-			drawings(0.0, &[interval(&easing(1.5, 0.0, 1.0, 1.0), &square, 1.0)]),
-			"an easing whose first x is past 1",
+			easing(0.0, f32::INFINITY, 1.0, 1.0),
+			"first y is not finite",
 		),
 		(
-			drawings(0.0, &[interval(&easing(0.0, 0.0, 1.5, 1.0), &square, 1.0)]),
-			"an easing whose second x is past 1",
-		),
-		(
-			drawings(0.0, &[interval(
-				&easing(0.0, f32::INFINITY, 1.0, 1.0),
-				&square,
-				1.0,
-			)]),
-			"an easing whose first y is not finite",
-		),
-		(
-			drawings(0.0, &[interval(
-				&easing(0.0, 0.0, 1.0, f32::INFINITY),
-				&square,
-				1.0,
-			)]),
-			"an easing whose second y is not finite",
+			easing(0.0, 0.0, 1.0, f32::INFINITY),
+			"second y is not finite",
 		),
 	] {
-		assert_eq!(malformed(&drawings), drawings_malformed, "{case}");
+		let bytes = drawings(0.0, &[from_square(&curve, &square, 1.0)]);
+		assert_eq!(
+			malformed(&bytes),
+			drawings_malformed,
+			"an easing whose {case}"
+		);
 	}
-	let well_formed = drawings(0.0, &[interval(&linear, &square, 1.0)]);
+	let well_formed = drawings(0.0, &[from_square(&linear, &square, 1.0)]);
 	assert_eq!(
 		Batch::parse(
 			&[

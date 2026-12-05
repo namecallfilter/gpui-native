@@ -234,7 +234,7 @@ fn tile(shifted: bool, bounds: Bounds<Pixels>, window: &mut Window) {
 	let shift = |from: f32, to: f32| if shifted { to } else { from };
 	let color = rgb(if shifted { BLUE } else { RED });
 	let at = |x: f32, y: f32| point(px(x), px(y));
-	let clip = Bounds::new(bounds.origin, size(px(shift(90., 100.)), px(TILE)));
+	let clip = Bounds::new(bounds.origin, size(px(shift(80., 100.)), px(TILE)));
 	window.with_content_mask(Some(ContentMask { bounds: clip }), |window| {
 		let moved = Transform {
 			translation: bounds.origin + at(shift(5., 15.), 0.),
@@ -297,7 +297,8 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 		.child(label)
 }
 
-/// Opens the app's window, with the bar lying in the shape's canvas and the narrow box.
+/// Opens the app's window, with the bar lying in the shape's canvas, the box narrow and short,
+/// and the tile not shifted.
 ///
 /// # Errors
 ///
