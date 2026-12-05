@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityNodeInfo.RangeInfo
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.ScrollView
 import android.widget.SeekBar
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -105,7 +106,7 @@ class AccessibilityTest {
 			assertRange(50f, slider)
 			assertTrue(AccessibilityAction.ACTION_SET_PROGRESS in slider.actionList)
 
-			assertTrue(onActivity(scenario) { setVolume(it, 72.4f) })
+			assertTrue(onActivity(scenario) { setValue(volume(it), 72.4f) })
 			// The app rounds what it is given.
 			shown(scenario, "Volume: 72")
 			assertRange(72f, onActivity(scenario) { volume(it).createAccessibilityNodeInfo() })
@@ -124,7 +125,7 @@ class AccessibilityTest {
 			shown(scenario, "Volume: 45")
 
 			// What is not a value is refused.
-			assertFalse(onActivity(scenario) { setVolume(it, Float.NaN) })
+			assertFalse(onActivity(scenario) { setValue(volume(it), Float.NaN) })
 			val set = AccessibilityAction.ACTION_SET_PROGRESS.id
 			assertFalse(onActivity(scenario) { volume(it).performAccessibilityAction(set, null) })
 			val notAFloat = Bundle()
@@ -132,12 +133,37 @@ class AccessibilityTest {
 			assertFalse(onActivity(scenario) { volume(it).performAccessibilityAction(set, notAFloat) })
 
 			// A value past the end is set as the end.
-			assertTrue(onActivity(scenario) { setVolume(it, 250f) })
+			assertTrue(onActivity(scenario) { setValue(volume(it), 250f) })
 			shown(scenario, "Volume: 100")
 			val atEnd = onActivity(scenario) { volume(it).createAccessibilityNodeInfo() }
 			assertFalse(AccessibilityAction.ACTION_SCROLL_FORWARD in atEnd.actionList)
 			assertTrue(AccessibilityAction.ACTION_SCROLL_BACKWARD in atEnd.actionList)
 			assertFalse(onActivity(scenario) { volume(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null) })
+		}
+	}
+
+	@Test
+	fun aSliderThatScrollsIsOfferedStepsOfItsRangeInPlaceOfScrollsForwardAndBackward() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shown(scenario, "Settings")
+			assertTrue(onActivity(scenario) { setValue(textSize(it), 24f) })
+			shown(scenario, "Status: Text size 24")
+			scenario.onActivity { textSize(it).scrollTo(0, 0) }
+			val atEnd = onActivity(scenario) { textSize(it).createAccessibilityNodeInfo() }
+			assertEquals(SeekBar::class.java.name, atEnd.className)
+			assertEquals(
+				setOf(AccessibilityAction.ACTION_SET_PROGRESS, AccessibilityAction.ACTION_SCROLL_BACKWARD, AccessibilityAction.ACTION_SCROLL_DOWN),
+				moves(atEnd),
+			)
+
+			assertTrue(onActivity(scenario) { setValue(textSize(it), 12f) })
+			shown(scenario, "Status: Text size 12")
+			scenario.onActivity { textSize(it).run { scrollTo(0, getChildAt(0).height) } }
+			val atStart = onActivity(scenario) { textSize(it).createAccessibilityNodeInfo() }
+			assertEquals(
+				setOf(AccessibilityAction.ACTION_SET_PROGRESS, AccessibilityAction.ACTION_SCROLL_FORWARD, AccessibilityAction.ACTION_SCROLL_UP),
+				moves(atStart),
+			)
 		}
 	}
 
@@ -246,7 +272,7 @@ class AccessibilityTest {
 
 	private fun startAtHalf(scenario: ActivityScenario<GpuiActivity>) {
 		shown(scenario, "Settings")
-		assertTrue(onActivity(scenario) { setVolume(it, 50f) })
+		assertTrue(onActivity(scenario) { setValue(volume(it), 50f) })
 		shown(scenario, "Volume: 50")
 	}
 
@@ -291,12 +317,28 @@ class AccessibilityTest {
 		return (0 until view.childCount).firstNotNullOfOrNull { labelled(view.getChildAt(it), label) }
 	}
 
-	/** Has a service set the volume to [value], and returns whether the slider took the action. */
-	private fun setVolume(activity: GpuiActivity, value: Float): Boolean {
+	/** The view of the box of sample text, which scrolls and is a slider of the text's size. */
+	private fun textSize(activity: GpuiActivity): ScrollView =
+		checkNotNull(labelled(activity.findViewById(android.R.id.content), "Text size")) { "nothing is labelled Text size" } as ScrollView
+
+	/** Has a service set the value of [slider] to [value], and returns whether the slider took the action. */
+	private fun setValue(slider: View, value: Float): Boolean {
 		val arguments = Bundle()
 		arguments.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, value)
-		return volume(activity).performAccessibilityAction(AccessibilityAction.ACTION_SET_PROGRESS.id, arguments)
+		return slider.performAccessibilityAction(AccessibilityAction.ACTION_SET_PROGRESS.id, arguments)
 	}
+
+	/** The actions that [info] offers to set its value, step it or scroll it up or down. */
+	private fun moves(info: AccessibilityNodeInfo): Set<AccessibilityAction> =
+		info.actionList.intersect(
+			setOf(
+				AccessibilityAction.ACTION_SET_PROGRESS,
+				AccessibilityAction.ACTION_SCROLL_FORWARD,
+				AccessibilityAction.ACTION_SCROLL_BACKWARD,
+				AccessibilityAction.ACTION_SCROLL_UP,
+				AccessibilityAction.ACTION_SCROLL_DOWN,
+			),
+		)
 
 	/** Whether each of the metric and the imperial units is told as the one chosen. */
 	private fun units(activity: GpuiActivity): List<Boolean> =
