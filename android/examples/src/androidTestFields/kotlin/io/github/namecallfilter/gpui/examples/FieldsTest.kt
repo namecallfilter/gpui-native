@@ -46,8 +46,8 @@ class FieldsTest {
 			status(scenario, "Kind: Text, Read only, Enabled, Colored") { !code(it).onCheckIsTextEditor() && code(it).isTextSelectable }
 			scenario.onActivity {
 				val code = code(it)
-				code.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_3))
-				code.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_3))
+				check(code.requestFocus()) { "the code took no focus" }
+				press(it, KeyEvent.KEYCODE_3)
 				check(code.text.toString() == "12") { "a key edited the code to ${code.text}" }
 			}
 

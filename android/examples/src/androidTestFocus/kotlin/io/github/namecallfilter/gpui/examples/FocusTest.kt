@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class FocusTest {
+	// Tab and the arrows move focus in Android's routing of a key, so they are sent through Android.
 	private val keyboard = InstrumentationRegistry.getInstrumentation()
 
 	@Test
@@ -43,7 +44,7 @@ class FocusTest {
 			// No handle tracks the button, so the app has nothing focused while it has focus.
 			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
 			focused(scenario, "Focus email", status = "none")
-			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+			scenario.onActivity { press(it, KeyEvent.KEYCODE_ENTER) }
 			focused(scenario, "Email")
 		}
 	}

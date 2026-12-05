@@ -226,10 +226,7 @@ class InputTest {
 		}
 	}
 
-	/**
-	 * Types [text] in the input [index] as an on-screen keyboard does. Key events go to the keyboard
-	 * first, which can drop them while it starts up for the input.
-	 */
+	/** Types [text] in the input [index] as an on-screen keyboard does. */
 	private fun type(scenario: ActivityScenario<GpuiActivity>, index: Int, text: String) {
 		scenario.onActivity { type(it, index, text) }
 	}
@@ -241,9 +238,8 @@ class InputTest {
 	/** Presses the Enter key of a keyboard that is plugged in, in the input [index]. */
 	private fun pressEnter(scenario: ActivityScenario<GpuiActivity>, index: Int) {
 		scenario.onActivity {
-			val input = inputs(it)[index]
-			input.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-			input.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+			check(inputs(it)[index].requestFocus()) { "the input $index took no focus" }
+			press(it, KeyEvent.KEYCODE_ENTER)
 		}
 	}
 

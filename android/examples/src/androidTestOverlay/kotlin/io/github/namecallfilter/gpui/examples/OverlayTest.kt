@@ -38,7 +38,8 @@ class OverlayTest {
 			scenario.onActivity { click(it, "Open dialog") }
 			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) && !keyboardShown(activity) }
 			awaitAccessible("services to see only the dialog") { "Close" in it && "Open dialog" !in it && beneath !in it }
-			// The keys go to the dialog, which has focus, and not to the field beneath it.
+			// The keys go to the dialog, which has focus, and not to the field beneath it, not even through
+			// the keyboard app that served the field, which Android gives them to first.
 			instrumentation.sendStringSync("x")
 
 			// A touch that goes down outside the dialog and ends on it is no click outside it.
@@ -74,10 +75,13 @@ class OverlayTest {
 				val insets = field.rootWindowInsets
 				keyboardShown(activity) && at[1] + field.height <= field.rootView.height - insets.getInsets(WindowInsets.Type.ime()).bottom
 			}
-			instrumentation.sendStringSync("Hi")
+			scenario.onActivity { type(it, "Hi") }
 			await(scenario, "${note}Hi")
 
-			// Back goes to the keyboard while it is up.
+			// Back goes to the keyboard while it is up. It is sent through Android, which hands it to
+			// the app's back callbacks. A keyboard app that is hidden before it has shown its window
+			// takes Back as it shows it.
+			until("the keyboard app showed its window", ::keyboardAppShown)
 			scenario.onActivity { activity ->
 				activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(gpuiView(activity).windowToken, 0)
 			}
@@ -149,6 +153,7 @@ class OverlayTest {
 
 			scenario.onActivity { click(it, "Menu") }
 			await(scenario, "Menu: open")
+			// Back is sent through Android, which hands it to the app's back callbacks.
 			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 			await(scenario, "Menu: closed")
 		}
@@ -312,6 +317,9 @@ class OverlayTest {
 	}
 
 	private fun keyboardShown(activity: GpuiActivity): Boolean = gpuiView(activity).rootWindowInsets.isVisible(WindowInsets.Type.ime())
+
+	/** Whether the keyboard app shows its window, as it tells `dumpsys`, which can be after the window's insets show it. */
+	private fun keyboardAppShown(): Boolean = "mWindowVisible=true" in shell("dumpsys input_method")
 
 	private fun gpuiView(activity: GpuiActivity): GpuiView = find(activity.findViewById(android.R.id.content)) { it is GpuiView } as GpuiView
 

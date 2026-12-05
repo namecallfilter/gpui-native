@@ -59,6 +59,7 @@ class ValuesTest {
 				onActivity(scenario) { element(it, "Panel").createAccessibilityNodeInfo().isVisibleToUser },
 			)
 
+			// Back is sent through Android, which hands it to the app's back callbacks.
 			InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 			await(scenario, "back closed the panel") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
 			assertEquals("back went to the panel, not to the Activity", Lifecycle.State.RESUMED, scenario.state)
