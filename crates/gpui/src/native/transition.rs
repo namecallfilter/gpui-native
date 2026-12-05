@@ -158,11 +158,10 @@ impl Timing {
 		})
 	}
 
-	/// The transition of `prop` with this timing, as the wire has it.
-	pub(crate) fn of(self, prop: PropId) -> wire::Transition {
+	/// This timing as the wire has it.
+	pub(crate) fn to_wire(self) -> wire::Timing {
 		match self.0 {
-			TimingOf::Tween { duration, easing } => wire::Transition {
-				prop,
+			TimingOf::Tween { duration, easing } => wire::Timing {
 				kind: TimingKind::Tween,
 				duration: duration.as_secs_f32() * 1000.,
 				x1: easing.x1,
@@ -175,8 +174,7 @@ impl Timing {
 			TimingOf::Spring {
 				stiffness,
 				damping_ratio,
-			} => wire::Transition {
-				prop,
+			} => wire::Timing {
 				kind: TimingKind::Spring,
 				duration: 0.,
 				x1: 0.,

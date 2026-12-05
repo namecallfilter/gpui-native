@@ -20,7 +20,8 @@ use crate::pointer_phase::PointerPhase;
 use crate::pressed::AnimatedProp;
 use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::{InlineImage, TextRun};
-use crate::transition::{TimingKind, Transition};
+use crate::timing::{Timing, TimingKind};
+use crate::transition::Transition;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, FlexDirection, FlexWrap, ImeAction,
 	InputType, LengthTag, ListAlignment, ObjectFit, PointerEvents, Position, TextAlign,
@@ -105,6 +106,8 @@ enum Kind {
 	ScrollValues,
 	/// A list of the `Transition` class that [`transitions`] writes.
 	Transitions,
+	/// The `Timing` class that [`transitions`] writes.
+	Timing,
 	/// The `AnimatedValues` class that [`animated_values`] writes.
 	Pressed,
 	/// A prop's id, passed as an `Int`.
@@ -177,6 +180,7 @@ impl One {
 			"BoxShadows<'text>" => Kind::BoxShadows,
 			"ScrollValues<'text>" => Kind::ScrollValues,
 			"Transitions<'text>" => Kind::Transitions,
+			"Timing" => Kind::Timing,
 			"Pressed<'text>" => Kind::Pressed,
 			"PropId" => Kind::Prop,
 			"ValueRange" => Kind::ValueRange,
@@ -200,6 +204,7 @@ impl One {
 			Kind::BoxShadows => "List<BoxShadow>",
 			Kind::ScrollValues => "IntArray",
 			Kind::Transitions => "List<Transition>",
+			Kind::Timing => "Timing",
 			Kind::Pressed => "AnimatedValues",
 			Kind::ValueRange => "ValueRange",
 			Kind::DisplayList => "DisplayList",
@@ -221,6 +226,7 @@ impl One {
 			Kind::BoxShadows => "readBoxShadows(buffer)",
 			Kind::ScrollValues => "IntArray(buffer.getInt()) { buffer.getInt() }",
 			Kind::Transitions => "readTransitions(buffer)",
+			Kind::Timing => "readTiming(buffer)",
 			Kind::Pressed => "readAnimatedValues(buffer)",
 			Kind::Prop => "buffer.getShort().toInt() and 0xFFFF",
 			Kind::ValueRange => "readValueRange(buffer)",
@@ -277,6 +283,7 @@ impl One {
 			}
 			Kind::InlineImage => panic!("write the Kotlin for an inline image that is a default"),
 			Kind::ValueRange => panic!("write the Kotlin for a range that is a default"),
+			Kind::Timing => panic!("write the Kotlin for a timing that is a default"),
 			Kind::Prop => panic!("write the Kotlin for a prop id that is a default"),
 			Kind::DisplayList => {
 				assert_eq!(
@@ -372,20 +379,25 @@ fn box_shadows() -> String {
 	)
 }
 
-/// The Kotlin class that a transition of a prop is read into, and the function that reads the
-/// transitions of a node.
+/// The Kotlin classes that a timing and a transition of a prop are read into, and the function that
+/// reads the transitions of a node.
 fn transitions() -> String {
-	let transition = class(
-		"Transition",
+	let timing = class(
+		"Timing",
 		&[
-			"How [prop] moves to each new value: a [TimingKind.TWEEN] over [duration] milliseconds along",
-			"the cubic Bézier curve through ([x1], [y1]) and ([x2], [y2]), or a [TimingKind.SPRING] of",
+			"How a number moves to a new one: a [TimingKind.TWEEN] over [duration] milliseconds along the",
+			"cubic Bézier curve through ([x1], [y1]) and ([x2], [y2]), or a [TimingKind.SPRING] of",
 			"[stiffness] and [dampingRatio].",
 		],
+		Timing::FIELDS,
+	);
+	let transition = class(
+		"Transition",
+		&["How [prop] moves to each new value."],
 		Transition::FIELDS,
 	);
 	format!(
-		"{transition}\n\
+		"{timing}{transition}\n\
 		 \tprivate fun readTransitions(buffer: ByteBuffer): List<Transition> =\n\
 		 \t\tList(buffer.getInt()) {{ readTransition(buffer) }}\n"
 	)

@@ -1,0 +1,142 @@
+package io.github.namecallfilter.gpui
+
+import android.animation.ValueAnimator
+import android.view.animation.PathInterpolator
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Channels, numbers that each move on their own, on their way to a target with a timing. A spring's channels come to rest
+ * within [precision] of their target and slower than ten of them a second. Its caller writes where the channels start
+ * into [value] before the first [start].
+ */
+internal class Motion(channels: Int, private val precision: Float) {
+	/** Each channel as it is shown now. */
+	val value = FloatArray(channels)
+
+	/** How fast each channel moves now, per second. */
+	private val velocity = FloatArray(channels)
+
+	/** Where each channel started from, at [startTime], and how fast it moved then. */
+	private val from = FloatArray(channels)
+	private val fromVelocity = FloatArray(channels)
+
+	val target = FloatArray(channels)
+	private var startTime = 0L
+	private lateinit var timing: Wire.Timing
+	private var easing: PathInterpolator? = null
+
+	var done = false
+		private set
+
+	/** Moves from where this is now, at the time [now] in milliseconds, to [target] with [timing]. */
+	fun start(timing: Wire.Timing, target: FloatArray, now: Long) {
+		value.copyInto(from)
+		velocity.copyInto(fromVelocity)
+		target.copyInto(this.target)
+		startTime = now
+		this.timing = timing
+		easing = if (timing.kind == Wire.TimingKind.TWEEN) {
+			PathInterpolator(timing.x1, timing.y1, timing.x2, timing.y2)
+		} else {
+			null
+		}
+		done = false
+	}
+
+	/** Moves to where this is at the time [now], in milliseconds, or to its target while animations are turned off. */
+	fun advance(now: Long) {
+		if (!ValueAnimator.areAnimatorsEnabled()) return finish()
+		val seconds = max(0L, now - startTime) / 1000f
+		val easing = easing
+		if (easing != null) tween(easing, seconds) else spring(seconds)
+	}
+
+	fun finish() {
+		target.copyInto(value)
+		velocity.fill(0f)
+		done = true
+	}
+
+	private fun tween(easing: PathInterpolator, seconds: Float) {
+		val duration = timing.duration / 1000f
+		if (seconds >= duration) return finish()
+		val fraction = seconds / duration
+		val eased = easing.getInterpolation(fraction)
+		val ahead = min(fraction + SLOPE_STEP, 1f)
+		// How fast the eased fraction grows, per second.
+		val slope = (easing.getInterpolation(ahead) - eased) / (ahead - fraction) / duration
+		for (channel in value.indices) {
+			val distance = target[channel] - from[channel]
+			value[channel] = from[channel] + distance * eased
+			velocity[channel] = distance * slope
+		}
+	}
+
+	/** A damped spring of mass 1 that started [from] its target at [fromVelocity], [seconds] ago, solved exactly. */
+	private fun spring(seconds: Float) {
+		val t = seconds.toDouble()
+		val omega = sqrt(timing.stiffness.toDouble())
+		val zeta = timing.dampingRatio.toDouble()
+		var resting = true
+		for (channel in value.indices) {
+			val x0 = (from[channel] - target[channel]).toDouble()
+			val v0 = fromVelocity[channel].toDouble()
+			val x: Double
+			val v: Double
+			when {
+				abs(zeta - 1) < CRITICAL -> {
+					val decay = exp(-omega * t)
+					val rate = v0 + omega * x0
+					x = decay * (x0 + rate * t)
+					v = decay * (v0 - omega * rate * t)
+				}
+				zeta < 1 -> {
+					val decayRate = zeta * omega
+					val damped = omega * sqrt(1 - zeta * zeta)
+					val decay = exp(-decayRate * t)
+					val b = (v0 + decayRate * x0) / damped
+					val cos = cos(damped * t)
+					val sin = sin(damped * t)
+					x = decay * (x0 * cos + b * sin)
+					v = decay * ((b * damped - decayRate * x0) * cos - (x0 * damped + decayRate * b) * sin)
+				}
+				else -> {
+					val root = sqrt(zeta * zeta - 1)
+					val r1 = -omega * (zeta - root)
+					val r2 = -omega * (zeta + root)
+					val c2 = (v0 - r1 * x0) / (r2 - r1)
+					val c1 = x0 - c2
+					val e1 = exp(r1 * t)
+					val e2 = exp(r2 * t)
+					x = c1 * e1 + c2 * e2
+					v = c1 * r1 * e1 + c2 * r2 * e2
+				}
+			}
+			value[channel] = target[channel] + x.toFloat()
+			velocity[channel] = v.toFloat()
+			if (abs(x) >= precision || abs(v) >= precision * 10) resting = false
+		}
+		if (resting) finish()
+	}
+
+	companion object {
+		/** The part of a tween's duration over which its speed is measured. */
+		private const val SLOPE_STEP = 0.001f
+
+		/** How near 1 a damping ratio is taken as 1, where the formulas for the other two kinds divide by nearly 0. */
+		private const val CRITICAL = 0.001
+
+		/**
+		 * Whether [timing] moves anything now. A tween that takes no time does not, and no timing does while the system's
+		 * settings turn animations off.
+		 */
+		fun moves(timing: Wire.Timing): Boolean =
+			!(timing.kind == Wire.TimingKind.TWEEN && timing.duration <= 0f) && ValueAnimator.areAnimatorsEnabled()
+	}
+}

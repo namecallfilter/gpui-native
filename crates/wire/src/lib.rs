@@ -93,6 +93,7 @@ mod records;
 mod rows;
 mod scroll_values;
 mod text_runs;
+mod timing;
 mod transition;
 mod value;
 mod value_source;
@@ -118,7 +119,8 @@ pub use records::{Records, RecordsBuf};
 pub use rows::Rows;
 pub use scroll_values::{ScrollValues, ScrollValuesBuf};
 pub use text_runs::{InlineImage, TextRun, TextRuns, TextRunsBuf};
-pub use transition::{TimingKind, Transition, Transitions, TransitionsBuf};
+pub use timing::{Timing, TimingKind};
+pub use transition::{Transition, Transitions, TransitionsBuf};
 pub use value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, FlexDirection,
 	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position,

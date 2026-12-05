@@ -438,12 +438,11 @@ internal object Wire {
 		List(buffer.getInt()) { readBoxShadow(buffer) }
 
 	/**
-	 * How [prop] moves to each new value: a [TimingKind.TWEEN] over [duration] milliseconds along
-	 * the cubic Bézier curve through ([x1], [y1]) and ([x2], [y2]), or a [TimingKind.SPRING] of
+	 * How a number moves to a new one: a [TimingKind.TWEEN] over [duration] milliseconds along the
+	 * cubic Bézier curve through ([x1], [y1]) and ([x2], [y2]), or a [TimingKind.SPRING] of
 	 * [stiffness] and [dampingRatio].
 	 */
-	class Transition(
-		val prop: Int,
+	class Timing(
 		val kind: Int,
 		val duration: Float,
 		val x1: Float,
@@ -454,9 +453,8 @@ internal object Wire {
 		val dampingRatio: Float,
 	)
 
-	internal fun readTransition(buffer: ByteBuffer) =
-		Transition(
-			buffer.getShort().toInt() and 0xFFFF,
+	internal fun readTiming(buffer: ByteBuffer) =
+		Timing(
 			buffer.get().toInt(),
 			buffer.getFloat(),
 			buffer.getFloat(),
@@ -465,6 +463,20 @@ internal object Wire {
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
+		)
+
+	/**
+	 * How [prop] moves to each new value.
+	 */
+	class Transition(
+		val prop: Int,
+		val timing: Timing,
+	)
+
+	internal fun readTransition(buffer: ByteBuffer) =
+		Transition(
+			buffer.getShort().toInt() and 0xFFFF,
+			readTiming(buffer),
 		)
 
 	private fun readTransitions(buffer: ByteBuffer): List<Transition> =
