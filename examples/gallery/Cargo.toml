@@ -1,0 +1,21 @@
+[package]
+name = "gallery"
+version = "0.0.0"
+description = "Material's theme and components, as gpui-native-components draws them."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+gpui-native-components = { path = "../../crates/components" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true
