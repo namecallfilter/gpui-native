@@ -26,6 +26,7 @@ gpui::native::android_entry!(main);
 
 mod buttons;
 mod cards;
+mod checkboxes;
 mod chips;
 mod colors;
 mod dividers;
@@ -55,6 +56,7 @@ const SECTIONS: &[Section] = &[
 	list_items::SECTION,
 	chips::SECTION,
 	cards::SECTION,
+	checkboxes::SECTION,
 ];
 
 /// The icons that the sets show, by path.

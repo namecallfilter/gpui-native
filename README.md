@@ -65,8 +65,9 @@ linear progress indicators, of each kind from none
 to all of the way, a quarter at a time, and an indeterminate one, loading indicators at none,
 half and all of the way and indeterminate, bare and contained, a divider across a column and
 one down a row, list items of one, two and three lines, selectable, toggleable and disabled,
-each kind of chip, flat and elevated, selected or not and disabled, and filled and outlined
-cards, clicked or not, disabled and of a size that the app gives them,
+each kind of chip, flat and elevated, selected or not and disabled, filled and outlined
+cards, clicked or not, disabled and of a size that the app gives them, and checkboxes, checked
+or not and disabled, and one that a toggleable list item shows,
 under buttons that give the app
 Material's baseline colors or the system's,
 `examples/presence` is a row of cards that rise and

@@ -2,6 +2,7 @@
 
 mod button;
 mod card;
+mod checkbox;
 mod chip;
 mod circular_progress_indicator;
 mod divider;
