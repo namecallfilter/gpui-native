@@ -410,6 +410,7 @@ fn text_is_measured_again_only_when_what_it_measures_changed() {
 	apply(&mut tree, |writer| {
 		set(writer, 0, [Prop::Background(Rgba(0xff00_00ff))]);
 		set(writer, 1, [
+			Prop::Ripple(Some(Rgba(0x0000_0080))),
 			Prop::TextColor(Rgba(0xff00_00ff)),
 			Prop::TextAlign(TextAlign::Center),
 			Prop::Underline(true),
