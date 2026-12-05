@@ -170,7 +170,10 @@ impl LayoutTree {
 				Op::SetProps { node, props } => self.set_props(node, props)?,
 				Op::SetChildren { node, children } => self.set_children(node, children)?,
 				Op::SetRoot { node } => self.set_root(node)?,
-				Op::Focus { node } | Op::Blur { node } | Op::FinishActivity { node } => {
+				Op::Focus { node }
+				| Op::Blur { node }
+				| Op::FinishActivity { node }
+				| Op::Enter { node, .. } => {
 					self.nodes.get(node)?;
 				}
 				Op::ScrollTo { node, .. } => {

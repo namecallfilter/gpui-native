@@ -9,6 +9,7 @@ use std::fmt::Write;
 use std::{env, fs};
 
 use crate::accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
+use crate::animated_prop::AnimatedProp;
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
@@ -17,7 +18,6 @@ use crate::display_list::{
 	Stroke, Transform,
 };
 use crate::pointer_phase::PointerPhase;
-use crate::pressed::AnimatedProp;
 use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::{InlineImage, TextRun};
 use crate::timing::{Timing, TimingKind};
@@ -109,7 +109,7 @@ enum Kind {
 	/// The `Timing` class that [`transitions`] writes.
 	Timing,
 	/// The `AnimatedValues` class that [`animated_values`] writes.
-	Pressed,
+	AnimatedValues,
 	/// A prop's id, passed as an `Int`.
 	Prop,
 	/// The `ValueRange` class that [`generate`] writes.
@@ -181,7 +181,7 @@ impl One {
 			"ScrollValues<'text>" => Kind::ScrollValues,
 			"Transitions<'text>" => Kind::Transitions,
 			"Timing" => Kind::Timing,
-			"Pressed<'text>" => Kind::Pressed,
+			"AnimatedValues<'text>" => Kind::AnimatedValues,
 			"PropId" => Kind::Prop,
 			"ValueRange" => Kind::ValueRange,
 			"DisplayList<'text>" => Kind::DisplayList,
@@ -205,7 +205,7 @@ impl One {
 			Kind::ScrollValues => "IntArray",
 			Kind::Transitions => "List<Transition>",
 			Kind::Timing => "Timing",
-			Kind::Pressed => "AnimatedValues",
+			Kind::AnimatedValues => "AnimatedValues",
 			Kind::ValueRange => "ValueRange",
 			Kind::DisplayList => "DisplayList",
 		};
@@ -227,7 +227,7 @@ impl One {
 			Kind::ScrollValues => "IntArray(buffer.getInt()) { buffer.getInt() }",
 			Kind::Transitions => "readTransitions(buffer)",
 			Kind::Timing => "readTiming(buffer)",
-			Kind::Pressed => "readAnimatedValues(buffer)",
+			Kind::AnimatedValues => "readAnimatedValues(buffer)",
 			Kind::Prop => "buffer.getShort().toInt() and 0xFFFF",
 			Kind::ValueRange => "readValueRange(buffer)",
 			Kind::DisplayList => "readDisplayList(buffer)",
@@ -274,7 +274,7 @@ impl One {
 				);
 				"IntArray(0)".to_owned()
 			}
-			Kind::Pressed => {
+			Kind::AnimatedValues => {
 				assert_eq!(
 					bytes, [0; 4],
 					"write the Kotlin for values that are not none"
@@ -492,7 +492,8 @@ fn class(name: &str, doc: &[&str], fields: &[(&str, &str)]) -> String {
 }
 
 /// The Kotlin class that is given the value of each prop that a transition can move, and the
-/// class and the function that read a list of such values, such as a node's pressed values.
+/// class and the function that read a list of such values, such as a node's pressed values or
+/// where its entrance starts.
 fn animated_values() -> String {
 	let mut methods = Vec::new();
 	let mut skips = Vec::new();
@@ -545,7 +546,7 @@ fn animated_values() -> String {
 		 \t\t\tval NONE = AnimatedValues(0, ByteBuffer.allocate(0))\n\
 		 \t\t}}\n\
 		 \t}}\n\n\
-		 \tprivate fun readAnimatedValues(buffer: ByteBuffer): AnimatedValues {{\n\
+		 \tinternal fun readAnimatedValues(buffer: ByteBuffer): AnimatedValues {{\n\
 		 \t\tval size = buffer.getInt()\n\
 		 \t\tval start = buffer.position()\n\
 		 \t\trepeat(size) {{ SkipAnimated.read(buffer.getShort().toInt() and 0xFFFF, buffer) }}\n\

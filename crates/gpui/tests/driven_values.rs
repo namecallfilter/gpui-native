@@ -239,6 +239,20 @@ fn a_debug_build_panics_on_a_bound_prop_that_the_pressed_style_gives_a_value() {
 }
 
 #[test]
+#[cfg(debug_assertions)]
+#[should_panic = "the element's Opacity is bound to a value, so its entrance starts it from no other"]
+fn a_debug_build_panics_on_a_bound_prop_that_the_entrance_gives_a_value() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.entrance(|style| style.opacity(0.))
+			.bind(value, fade())
+			.into_any_element()
+	});
+}
+
+#[test]
 fn a_later_binding_of_a_prop_replaces_the_one_before() {
 	let mut app = TestApp::new();
 	open(&mut app, 0., |value| {
