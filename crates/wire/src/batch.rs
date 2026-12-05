@@ -194,9 +194,9 @@ pub enum Op<'batch> {
 	},
 	/// Scrolls the list to its start, with its first row at its top or, if it is aligned to its
 	/// bottom, its last row at its bottom, and makes `version` the list's version. The list stays
-	/// at its start, whatever rows come or go, until it is scrolled: unlike a row that
-	/// [`ListScrollTo`](Self::ListScrollTo) asks for, the start does not move with a splice. A
-	/// command, which the host runs as it lays the batch out.
+	/// at its start, whatever rows come or go, until it is scrolled or asked to scroll elsewhere:
+	/// unlike a row that [`ListScrollTo`](Self::ListScrollTo) asks for, the start does not move
+	/// with a splice. A command, which the host runs as it lays the batch out.
 	ListScrollToStart {
 		node: NodeId,
 		version: u32,

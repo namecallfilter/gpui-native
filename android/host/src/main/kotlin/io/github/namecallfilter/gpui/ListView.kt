@@ -44,8 +44,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var wantedEnd = 0
 
 	/**
-	 * Whether the list was last laid out at its start: with its first row at its top or, if it is
-	 * aligned to its bottom, its last row at its bottom, or with no rows.
+	 * Whether the list was last laid out at its start, or is to be laid out there as a
+	 * `ListScrollToStart` op asked: with its first row at its top or, if it is aligned to its bottom,
+	 * its last row at its bottom, or with no rows.
 	 */
 	private var atStart = true
 
@@ -187,7 +188,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/**
 	 * Runs a `ListScrollToStart` op, which gives the list [version]: the list is laid out at its
-	 * start from here on, until it is scrolled.
+	 * start from here on, until it is scrolled or asked to scroll elsewhere.
 	 */
 	fun scrollToStart(version: Int) {
 		this.version = version
