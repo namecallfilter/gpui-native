@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.app.UiAutomation
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
@@ -22,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class OverlayTest {
@@ -56,6 +58,25 @@ class OverlayTest {
 			}
 			assertEquals(name, onActivity(scenario) { field(it, NAME).text.toString() })
 			awaitAccessible("services to see the content again") { "Open dialog" in it }
+		}
+	}
+
+	@Test
+	fun theDialogIsPaddedByTheSafeAreaOfTheWindowItIsTurnedTo() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Open dialog") }
+			await(scenario, "Dialog: open")
+			until(scenario, "the dialog's card is padded by the safe area") { cardPadded(it) }
+			try {
+				instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+				until(scenario, "the dialog's card is padded by the safe area of the turned window") { activity ->
+					gpuiView(activity).let { it.width > it.height } && cardPadded(activity)
+				}
+			} finally {
+				instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+				instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+			}
 		}
 	}
 
@@ -118,6 +139,68 @@ class OverlayTest {
 			await(scenario, "Dialog: open")
 			wheel(scenario)
 			holds(scenario, "the rows did not scroll") { rows(it).scrollY == 0 }
+		}
+	}
+
+	@Test
+	fun aMouseOverTheDialogsScrimHoversNothingBeneathIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			val beneath = line(scenario, "Beneath: ")
+			hover(scenario, beneath, MotionEvent.ACTION_HOVER_ENTER)
+			until(scenario, "the mouse hovered the box beneath") { element(it, beneath).isHovered }
+			hover(scenario, beneath, MotionEvent.ACTION_HOVER_EXIT)
+			until(scenario, "the mouse left the box beneath") { !element(it, beneath).isHovered }
+
+			scenario.onActivity { click(it, "Open dialog") }
+			await(scenario, "Dialog: open")
+			hover(scenario, beneath, MotionEvent.ACTION_HOVER_ENTER)
+			holds(scenario, "the box beneath the scrim is not hovered") { !element(it, beneath).isHovered }
+			hover(scenario, beneath, MotionEvent.ACTION_HOVER_EXIT)
+		}
+	}
+
+	@Test
+	fun theKeysThatMoveFocusMoveItOnlyInTheDialog() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Open dialog") }
+			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) }
+			repeat(4) {
+				instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+				instrumentation.waitForIdleSync()
+				val focused = onActivity(scenario) { activity -> gpuiView(activity).findFocus()?.let { it to inContent(activity, it) } }
+				check(focused != null && !focused.second) { "Tab moved focus to $focused, beneath the dialog" }
+			}
+		}
+	}
+
+	@Test
+	fun theMenuIsUnderItsButtonInEachFrameOfAScrollThatTheRowsAnimate() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Menu") }
+			await(scenario, "Menu: open")
+			until(scenario, "the menu is under its button") { underItsButton(it) }
+
+			// The rows scroll as they are drawn, after the rest of the frame's work, so what a frame drew is read once it is
+			// done.
+			var frames = 0
+			val apart = ArrayList<Int>()
+			scenario.onActivity { activity ->
+				val view = gpuiView(activity)
+				view.viewTreeObserver.addOnPreDrawListener {
+					view.post {
+						frames++
+						if (!underItsButton(activity)) apart.add(frames)
+					}
+					true
+				}
+				rows(activity).smoothScrollBy(0, dp(activity, 40))
+			}
+			until(scenario, "the rows scrolled") { rows(it).scrollY == dp(it, 40) }
+			val (drawn, wrong) = onActivity(scenario) { frames to apart.toList() }
+			assertTrue("the menu was apart from its button in frames $wrong of $drawn", drawn > 2 && wrong.isEmpty())
 		}
 	}
 
@@ -192,6 +275,68 @@ class OverlayTest {
 		}
 	}
 
+	@Test
+	fun theDialogIsAboveTheBoxsOverlayThatWasMountedBeforeIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Box") }
+			texts(scenario) { texts -> texts.any { it.text == BOX_OVERLAY } }
+			scenario.onActivity { click(it, "Open dialog") }
+			await(scenario, "Dialog: open")
+			awaitAccessible("services to see the dialog and not the box's overlay") { "Close" in it && BOX_OVERLAY !in it }
+
+			// The box's overlay is under the scrim, which is outside the dialog.
+			tap(texts(scenario) { true }.first { it.text == BOX_OVERLAY })
+			await(scenario, "Dialog: closed", "Closed by: outside")
+		}
+	}
+
+	@Test
+	fun theListsMenuOpensAgainstEachSideOfWhereItsButtonIsDrawn() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			val placements = HashSet<String>()
+			repeat(PLACEMENTS) {
+				val placement = openListMenu(scenario)
+				until(scenario, "the list's menu is placed $placement against its button") { placedAgainstItsButton(it, placement) }
+				placements.add(placement)
+				scenario.onActivity { click(it, "List menu") }
+				await(scenario, LIST_MENU_CLOSED)
+			}
+			assertEquals(PLACEMENTS, placements.size)
+		}
+	}
+
+	@Test
+	fun theListsMenuFollowsItsRowAndIsShownAndTakesBackOnlyWhileTheRowIs() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			val placement = openListMenu(scenario)
+			until(scenario, "the list's menu is placed against its button") { placedAgainstItsButton(it, placement) }
+
+			// A list moves its rows as it scrolls, with no layout of the rest.
+			val before = onActivity(scenario) { onScreen(element(it, "List menu"))[1] }
+			scenario.onActivity { listView(it).scrollBy(0, dp(it, 8)) }
+			until(scenario, "the list's menu followed its row") { activity ->
+				onScreen(element(activity, "List menu"))[1] < before && placedAgainstItsButton(activity, placement)
+			}
+
+			// The list keeps the row's node while the row is just out of sight, in no view.
+			scenario.onActivity { listView(it).scrollBy(0, dp(it, 96)) }
+			until(scenario, "the list's menu went with its row") { activity ->
+				elementOrNull(activity, "List menu") == null && elementOrNull(activity, "List menu item") == null
+			}
+			// A batch while the row is out of sight gives back to the activity.
+			scenario.onActivity { click(it, "Snackbar") }
+			texts(scenario) { texts -> texts.any { it.text == SNACKBAR } }
+
+			scenario.onActivity { listView(it).scrollBy(0, -dp(it, 104)) }
+			until(scenario, "the list's menu came back with its row") { placedAgainstItsButton(it, placement) }
+			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+			await(scenario, LIST_MENU_CLOSED)
+		}
+	}
+
 	/**
 	 * Closes what is open, hides the box and takes focus from the views. The app keeps what is open and its focus from
 	 * one test's activity to the next.
@@ -205,7 +350,12 @@ class OverlayTest {
 		if ("Menu: open" in shown) scenario.onActivity { click(it, "Menu") }
 		if (SNACKBAR in shown) scenario.onActivity { click(it, "Snackbar") }
 		if (BOX_OVERLAY in shown) scenario.onActivity { click(it, "Box") }
-		await(scenario, "Dialog: closed", "Menu: closed") { activity ->
+		scenario.onActivity { listView(it).scrollBy(0, -listView(it).height * 10) }
+		if (LIST_MENU_CLOSED !in shown) {
+			until(scenario, "the button of the list's menu is in sight") { elementOrNull(it, "List menu") != null }
+			scenario.onActivity { click(it, "List menu") }
+		}
+		await(scenario, "Dialog: closed", "Menu: closed", LIST_MENU_CLOSED) { activity ->
 			elementOrNull(activity, SNACKBAR) == null && elementOrNull(activity, BOX_OVERLAY) == null
 		}
 		scenario.onActivity { rows(it).scrollTo(0, 0) }
@@ -225,6 +375,26 @@ class OverlayTest {
 		until(scenario, "$hint took focus and brought the keyboard up") { activity -> field(activity, hint).isFocused && keyboardShown(activity) }
 	}
 
+	/** Whether the dialog's card is 16 dp from the bottom and the sides of what the system bars and the display cutout leave of the app's view. */
+	private fun cardPadded(activity: GpuiActivity): Boolean {
+		val view = gpuiView(activity)
+		val card = element(activity, "Dialog")
+		val safe = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+		val at = IntArray(2).also(card::getLocationInWindow)
+		val padding = dp(activity, 16)
+		return abs(at[0] - safe.left - padding) <= 1 &&
+			abs(view.width - safe.right - padding - at[0] - card.width) <= 1 &&
+			abs(view.height - safe.bottom - padding - at[1] - card.height) <= 1
+	}
+
+	/** Whether [view] is in the app's content, beneath its overlays. */
+	private fun inContent(activity: GpuiActivity, view: View): Boolean {
+		val content = gpuiView(activity).getChildAt(0)
+		var at: View? = view
+		while (at != null && at !== content) at = at.parent as? View
+		return at === content
+	}
+
 	/** Whether a view that is not a field has focus, as the dialog's own view does once it is shown. */
 	private fun dialogHasFocus(activity: GpuiActivity): Boolean {
 		val focused = gpuiView(activity).findFocus()
@@ -240,23 +410,61 @@ class OverlayTest {
 
 	private fun onScreen(view: View): IntArray = IntArray(2).also { view.getLocationOnScreen(it) }
 
+	/** Opens the list's menu and returns how it is placed, as the line above the list says. */
+	private fun openListMenu(scenario: ActivityScenario<GpuiActivity>): String {
+		scenario.onActivity { click(it, "List menu") }
+		val line = texts(scenario) { texts -> texts.any { it.text.startsWith("List menu: ") && it.text != LIST_MENU_CLOSED } }
+		return line.first { it.text.startsWith("List menu: ") }.text.removePrefix("List menu: ")
+	}
+
+	/** Whether the list's menu is placed against where its button is drawn as [placement] says. */
+	private fun placedAgainstItsButton(activity: GpuiActivity, placement: String): Boolean {
+		val button = drawn(elementOrNull(activity, "List menu") ?: return false)
+		val menu = drawn(elementOrNull(activity, "List menu item") ?: return false)
+		fun near(a: Int, b: Int) = abs(a - b) <= 1
+		return when (placement) {
+			"bottom start" -> near(menu.top, button.bottom) && near(menu.left, button.left)
+			"right center" -> near(menu.left, button.right) && near(menu.centerY(), button.centerY())
+			"top end" -> near(menu.bottom, button.top) && near(menu.right, button.right)
+			"left start" -> near(menu.right, button.left) && near(menu.top, button.top)
+			else -> error("no placement $placement")
+		}
+	}
+
+	/** Where [view] is drawn on the screen, through each transform. */
+	private fun drawn(view: View): Rect = onScreen(view).let { (x, y) -> Rect(x, y, x + view.width, y + view.height) }
+
+	/** The view of the list, which comes after the line that says how its menu is placed. */
+	private fun listView(activity: GpuiActivity): View {
+		val line = checkNotNull(find(activity.findViewById(android.R.id.content)) { it.createAccessibilityNodeInfo().text?.startsWith("List menu: ") == true })
+		val root = line.parent as ViewGroup
+		return root.getChildAt(root.indexOfChild(line) + 1)
+	}
+
+	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
+
+	/** Turns a mouse's wheel a step down over the middle of the rows. */
+	private fun wheel(scenario: ActivityScenario<GpuiActivity>) = mouse(scenario, MotionEvent.ACTION_SCROLL, -1f) { rows(it) }
+
+	/** Moves a mouse's pointer into the middle of the element labelled [label], or out of it, as [action] says. */
+	private fun hover(scenario: ActivityScenario<GpuiActivity>, label: String, action: Int) = mouse(scenario, action, 0f) { element(it, label) }
+
 	/**
-	 * Turns a mouse's wheel a step down over the middle of the rows. Android refuses a mouse's events that a test injects,
-	 * so the event goes to the window's views as Android sends it to them.
+	 * Has a mouse make [action] over the middle of the view that [over] finds, with its wheel turned [scroll] steps up.
+	 * Android refuses a mouse's events that a test injects, so the event goes to the window's views as Android sends it
+	 * to them.
 	 */
-	private fun wheel(scenario: ActivityScenario<GpuiActivity>) {
+	private fun mouse(scenario: ActivityScenario<GpuiActivity>, action: Int, scroll: Float, over: (GpuiActivity) -> View) {
 		scenario.onActivity { activity ->
-			val at = Rect().also { rows(activity).getGlobalVisibleRect(it) }
+			val at = Rect().also { over(activity).getGlobalVisibleRect(it) }
 			val pointer = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
 			val coords = MotionEvent.PointerCoords().apply {
 				x = at.exactCenterX()
 				y = at.exactCenterY()
-				setAxisValue(MotionEvent.AXIS_VSCROLL, -1f)
+				setAxisValue(MotionEvent.AXIS_VSCROLL, scroll)
 			}
 			val now = SystemClock.uptimeMillis()
-			val event = MotionEvent.obtain(
-				now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0,
-			)
+			val event = MotionEvent.obtain(now, now, action, 1, arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
 			activity.window.decorView.dispatchGenericMotionEvent(event)
 			event.recycle()
 		}
@@ -340,5 +548,9 @@ class OverlayTest {
 		const val NOTE = "Note"
 		const val SNACKBAR = "Snackbar message"
 		const val BOX_OVERLAY = "Box overlay"
+		const val LIST_MENU_CLOSED = "List menu: closed"
+
+		/** How many ways the list's menu is placed against its button, in turn. */
+		const val PLACEMENTS = 4
 	}
 }
