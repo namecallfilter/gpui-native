@@ -38,6 +38,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Maven Central answers 429 to a runner that downloads every dependency in every run.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-host-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
       - run: ./gradlew :host:testDebugUnitTest
         working-directory: android
 
@@ -62,6 +69,12 @@ jobs:
           cache-on-failure: true
       - run: cargo install cargo-ndk --locked --version 4.1.2
       - run: echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
       # One release app shows that the engine and the host build for release, for the ABI a phone
       # runs. The examples differ in little else, and packaging each one takes half a minute.
       - run: ./gradlew :examples:assembleVideoRelease -Pabis=arm64-v8a
