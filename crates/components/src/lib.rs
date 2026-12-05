@@ -1,13 +1,53 @@
 //! Material 3 Expressive components for gpui-native apps, which take their style from the app's
 //! [`Theme`].
+//!
+//! # Components
+//!
+//! A component is a type that implements [`RenderOnce`](gpui::RenderOnce). It is made with a
+//! constructor for each of its kinds, as [`Button::filled`] makes a filled button, and changed
+//! with builder methods:
+//! - The constructor takes the element's id and what the component cannot be without. A component
+//!   that shows text takes it there, and one that shows none takes the label that accessibility
+//!   services read.
+//! - `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
+//!   Material fills with any content takes an `impl IntoElement`.
+//! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
+//!   for now, look so, and tell accessibility services so.
+//! - A component that is on or off, or checked, is told its state by the app, and tells the app
+//!   of a change with `on_change`.
+//!
+//! A component reads the theme each time it renders, so a change of the theme, or of the window's
+//! appearance, shows when it next renders. Its sizes, colors, opacities, shapes and timings are
+//! those of the Compose Material 3 component, and so is what it tells accessibility services;
+//! `UPSTREAM.md` says where it differs. A component is pressed as Compose's is, with Android's
+//! ripple in the color of its content.
+//!
+//! ## Style
+//!
+//! A component that can be clicked takes up a box at least 48 dp wide and tall, and takes touches
+//! in all of it, as Compose's `minimumInteractiveComponentSize` has it. What the component draws,
+//! such as a button's container, 40 dp tall, is centered in the box and fills its width.
+//!
+//! The style that the app gives the component through [`Styled`](gpui::Styled) is the box's:
+//! - The box's width and flex, and its place in its parent, size and place what the component
+//!   draws, but for its height: a box made taller leaves what is drawn its own height, centered.
+//! - A margin is outside the box.
+//! - Any other style, such as a background, a border or padding, is the box's and not what the
+//!   component draws, whose colors come from the theme.
+//!
+//! The box is laid out as any element is, so in a parent that stretches its children across it,
+//! as a flex column does unless it is told otherwise, the component is as wide as the parent.
 
+mod button;
 mod color;
 mod motion;
 mod polygon;
 mod shape;
+mod state;
 mod theme;
 mod typography;
 
+pub use button::Button;
 pub use color::ColorScheme;
 pub use motion::MotionScheme;
 pub use polygon::{CornerRounding, MaterialShape, RoundedPolygon, Rounding};

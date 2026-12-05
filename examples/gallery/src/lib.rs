@@ -1,33 +1,60 @@
 //! Material's theme and components, a set at a time: buttons that give the app Material's baseline
 //! colors or the system's, a row with a button for each set, which scrolls sideways, and under it
-//! the set chosen in the row, at first the first.
+//! the set chosen in the row, at first the first. The app's assets are the icons the sets show.
 //!
 //! Each set is a module of its own, whose `SECTION` names it and makes what the gallery shows of it,
 //! and is in `SECTIONS`. Choosing a set makes it anew, even when it is already chosen, so it starts
 //! from its first state, and a device test that chooses its set starts it fresh.
 
+use std::borrow::Cow;
+
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
-	AnyView, App, Application, ElementId, ReadGlobal, Result, Window, WindowHandle, WindowOptions,
-	div, px,
+	AnyView, App, Application, AssetSource, ElementId, ReadGlobal, Result, SharedString, Window,
+	WindowHandle, WindowOptions, div, px,
 };
 use gpui_native_components::{ColorScheme, Colors, Theme, TypeStyleExt};
 
 fn main() {
-	Application::new().run(|cx| {
+	Application::new().with_assets(Icons).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
 
 gpui::native::android_entry!(main);
 
+mod buttons;
 mod colors;
 mod shapes;
 mod type_styles;
 
 /// The sets, in the row's order.
-const SECTIONS: &[Section] = &[colors::SECTION, type_styles::SECTION, shapes::SECTION];
+const SECTIONS: &[Section] = &[
+	colors::SECTION,
+	type_styles::SECTION,
+	shapes::SECTION,
+	buttons::SECTION,
+];
+
+/// The icons that the sets show, by path.
+const ICONS: [(&str, &str); 1] = [("icons/add.svg", include_str!("../assets/icons/add.svg"))];
+
+/// The app's assets: its icons.
+#[derive(Debug)]
+pub struct Icons;
+
+impl AssetSource for Icons {
+	fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+		let icon = ICONS.iter().find(|(icon, _)| *icon == path);
+		Ok(icon.map(|(_, document)| Cow::Borrowed(document.as_bytes())))
+	}
+
+	fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+		let icons = ICONS.iter().filter(|(icon, _)| icon.starts_with(path));
+		Ok(icons.map(|(icon, _)| SharedString::from(*icon)).collect())
+	}
+}
 
 /// A set of components, or of the theme's values.
 struct Section {
