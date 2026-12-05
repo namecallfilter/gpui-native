@@ -5,7 +5,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ScrollView
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -136,10 +136,10 @@ class BarsTest {
 
 	private fun density(activity: GpuiActivity): Float = activity.resources.displayMetrics.density
 
-	private fun page(activity: GpuiActivity): ScrollView = checkNotNull(find(activity.findViewById(android.R.id.content)))
+	private fun page(activity: GpuiActivity): NestedScrollView = checkNotNull(find(activity.findViewById(android.R.id.content)))
 
-	private fun find(view: View): ScrollView? = when (view) {
-		is ScrollView -> view
+	private fun find(view: View): NestedScrollView? = when (view) {
+		is NestedScrollView -> view
 		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
 		else -> null
 	}

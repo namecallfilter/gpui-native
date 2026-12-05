@@ -9,7 +9,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.EdgeEffect
-import android.widget.ScrollView
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.recyclerview.widget.RecyclerView
@@ -298,7 +298,7 @@ class DragTest {
 			val finger = Finger(text(scenario, "Row 2"))
 			repeat(10) { finger.moveBy(0f, -12f * DP) }
 			val scrolled = onActivity(scenario) { activity ->
-				generateSequence(element(activity, "Row 2")) { it.parent as? View }.first { it is ScrollView }.scrollY
+				generateSequence(element(activity, "Row 2")) { it.parent as? View }.first { it is NestedScrollView }.scrollY
 			}
 			assertTrue("the rows scrolled up, by $scrolled", scrolled > 50f * DP)
 			// Further across than the finger has moved up, which a drag would take if the rows had not taken the touch.
@@ -674,6 +674,53 @@ class DragTest {
 	}
 
 	@Test
+	fun theRowsStretchAtTheirTopOnceTheHeaderIsAllTheWayOutAndAtTheirEndOnceItIsHidden() {
+		// Android draws no stretch while animators are off.
+		animations(on = true)
+		show { scenario ->
+			val ends = ends(scenario)
+			val shown = HEADER * DP
+			val pull = Finger(text(scenario, "Row 1"))
+			pull.moveBy(0f, SLOP)
+			pull.moveBy(0f, HEADER * DP + 120f * DP)
+			assertEquals("the header is all the way out", shown, headerShown(scenario), 1.5f)
+			SystemClock.sleep(400)
+			val top = borders(scenario)
+			assertTrue("the rows stretch at their top with the rest of the pull: $top", stretched(top))
+			pull.rest()
+			pull.lift()
+			awaitEnded(scenario, ends + 1, "Header settled on 1 at 1.00")
+
+			scenario.onActivity { rows(it).run { scrollTo(0, getChildAt(0).height) } }
+			val area = bounds(scenario, ::rows)
+			val push = Finger(area.exactCenterX(), area.exactCenterY())
+			push.moveBy(0f, -SLOP)
+			push.moveBy(0f, -HEADER * DP - 120f * DP)
+			assertEquals("a push up hides the header first", 0f, headerShown(scenario))
+			SystemClock.sleep(400)
+			val end = borders(scenario)
+			assertTrue("the rows stretch at their end with the rest of the push: $end", stretched(end))
+			push.rest()
+			push.lift()
+			awaitEnded(scenario, ends + 2, "Header settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aFlingOfTheRowsThatReachesTheirTopPullsTheHeaderOutWithWhatIsLeft() {
+		show { scenario ->
+			val ends = ends(scenario)
+			scenario.onActivity { rows(it).scrollTo(0, (200f * DP).roundToInt()) }
+
+			// The finger moves less than the rows scrolled, so the rows' fling and not the finger takes them to their top.
+			val area = bounds(scenario, ::rows)
+			Finger(area.exactCenterX(), area.exactCenterY()).fling(0f, 24f * DP, 5)
+			awaitEnded(scenario, ends + 1, "Header settled on 1 at 1.00")
+			assertEquals("the rows are at their top", 0, onActivity(scenario) { rows(it).scrollY })
+		}
+	}
+
+	@Test
 	fun aSlowPushUpAcrossTouchSlopHidesTheHeaderAsFarAsTheFingerMovesPastIt() {
 		show { scenario ->
 			val ends = ends(scenario)
@@ -687,7 +734,7 @@ class DragTest {
 			assertEquals(shown, headerShown(scenario))
 
 			// The line is no element's but the rows', so the rows' own touch handling has the touch from the start, and
-			// sends nested pre-scrolls from where the finger came down before it drags.
+			// sends nested pre-scrolls once the finger has moved past touch slop.
 			val push = Finger(text(scenario, "Pull down to refresh"))
 			val steps = 40
 			repeat(steps) { push.moveBy(0f, -DP) }
@@ -823,14 +870,15 @@ class DragTest {
 	private fun listBounds(scenario: ActivityScenario<GpuiActivity>): Rect = bounds(scenario, ::items)
 
 	/** The container that scrolls the rows. */
-	private fun rows(activity: GpuiActivity): ScrollView = checkNotNull(first(activity.findViewById(android.R.id.content), ScrollView::class.java))
+	private fun rows(activity: GpuiActivity): NestedScrollView = checkNotNull(first(activity.findViewById(android.R.id.content), NestedScrollView::class.java))
 
 	/** How far down the rows are drawn to show the header above them, in pixels. */
 	private fun headerShown(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario) { rows(it).translationY }
 
 	/**
 	 * Where on the screen the borders under the rows are drawn, from the top, in a column near the rows' right edge and
-	 * above the closed sheet: the starts of the runs of white no taller than two dp among the rows' gray.
+	 * above the closed sheet: the starts of the runs no taller than two dp among the rows' gray that are nearer white than
+	 * it. A stretch can draw a border one pixel tall across two, neither of them white.
 	 */
 	private fun borders(scenario: ActivityScenario<GpuiActivity>): List<Float> {
 		val (column, top, bottom) = onActivity(scenario) { activity ->
@@ -838,7 +886,7 @@ class DragTest {
 			Triple(area.right - (8f * DP).roundToInt(), area.top, area.bottom - (PEEK * DP).roundToInt())
 		}
 		val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-		val white = (top until bottom).map { screen.getPixel(column, it) == Color.WHITE }
+		val white = (top until bottom).map { 2 * Color.red(screen.getPixel(column, it)) >= ROW_GRAY + 255 }
 		screen.recycle()
 		val borders = ArrayList<Float>()
 		var start = -1
@@ -852,6 +900,13 @@ class DragTest {
 		}
 		return borders
 	}
+
+	/**
+	 * Whether [borders] span more than rows 64 dp tall do, by more than the pixel that each end can be off by. A stretch
+	 * scales the rows by a few hundredths, so it grows each gap by a pixel or two at density 1.
+	 */
+	private fun stretched(borders: List<Float>): Boolean =
+		borders.size >= 2 && borders.last() - borders.first() - (borders.size - 1) * 64f * DP > 2f
 
 	/** Which edges of a list a finger has stretched, by the list's direction for each. */
 	private class Pulls : RecyclerView.EdgeEffectFactory() {
@@ -949,6 +1004,9 @@ class DragTest {
 
 		/** How far down the rows are drawn while the header above them shows, in dp. */
 		const val HEADER = 96f
+
+		/** The red, green and blue of the rows' gray. */
+		const val ROW_GRAY = 0xdd
 
 		/** The first view of type [V] in [view], at any depth. */
 		fun <V : View> first(view: View, type: Class<V>): V? =

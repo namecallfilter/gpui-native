@@ -430,17 +430,9 @@ features and font fallbacks.
   - Only content that scrolls up and down moves a value this way. Android's `HorizontalScrollView` tells
     the views around it nothing of its scrolls, so inside a horizontal drag a scroll container that scrolls
     sideways is left to the drag, which takes the touch first, whether or not the drag has content scroll.
-  - A vertical scroll container in an element whose drag has content scroll shows no stretch at either of
-    its ends. Android's `ScrollView` stretches only while no view around it takes its scrolls, so the end
-    where the value takes the movement is right, and the other loses its stretch too. A list stretches at
-    an end where the value does not take the movement.
-  - A finger that comes down on a vertical scroll container where nothing in it takes a touch scrolls it
-    by the movement past touch slop on the move that takes the finger past it, before the value moves
-    toward its bound. Android's `ScrollView` tells the views around it of that move from where the finger
-    came down, which would count the movement within slop twice, so the value takes no movement before a
-    view has the touch.
-  - A list's fling moves the value on with what the list does not take, and a scroll container's fling
-    does not, as Android's `ScrollView` tells the views around it nothing of its fling's scrolls.
+  - The content stretches at an end only with the movement that the value does not take.
+  - The content's fling moves the value on with what the content does not take, and so do the scrolls
+    that accessibility services and a mouse wheel make, as Android's nested scrolling has them.
 - **Animation frames:** `with_animation` renders the view it is in again for each frame that the host
   draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives
   it, since the frame the animation started at, not the time the render runs at. An animation starts at the
@@ -539,8 +531,9 @@ features and font fallbacks.
   one that is clickable, or has an active style of its own, presses that element only, where GPUI makes both
   active. An element with an active style is clickable to Android even if it has no click listener: a
   click on it runs the listeners of the elements around it.
-- **Scrolling:** an element that scrolls is an Android `ScrollView` or `HorizontalScrollView`. Android
-  scrolls it, flings it and draws its scrollbar and its edges, and the app is told how far it is scrolled
+- **Scrolling:** an element that scrolls up and down is an AndroidX `NestedScrollView`, and one that
+  scrolls sideways an Android `HorizontalScrollView`. Android scrolls it, flings it and draws its
+  scrollbar and its edges, and the app is told how far it is scrolled
   afterwards. An element scrolls one way: one that is asked to scroll both ways scrolls up and down. An
   element that starts or stops scrolling gets a new view, and so does everything in it. What it scrolls ends
   where its children do, plus its padding. `ScrollHandle::offset` is what the host said last, or what the app

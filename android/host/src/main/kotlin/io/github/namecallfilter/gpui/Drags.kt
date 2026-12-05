@@ -6,7 +6,6 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
-import androidx.core.view.ViewCompat
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -35,7 +34,7 @@ internal const val NO_DRAG = -1
  * content's nested scrolls, and the value moves with them, by how far the content scrolls, as [nestedNumber] splits
  * that between the two. The value then follows whichever finger the content follows, which goes on with another finger
  * when the first lifts. A fling of the content that the value is held away from that bound for settles the value instead,
- * and a list's fling moves the value on with what the list does not take, until the fling ends. A finger's drag of the
+ * and the content's fling moves the value on with what the content does not take, until the fling ends. A finger's drag of the
  * value, or another writer that takes it over, moves it in place of the nested scrolls until they end.
  */
 internal class Drags(context: Context, private val host: Host, private val values: DrivenValues) {
@@ -93,13 +92,6 @@ internal class Drags(context: Context, private val host: Host, private val value
 	var taken = false
 		private set
 
-	/**
-	 * Whether a view under the finger took the touch, as a scroll view does once the finger has moved past touch slop.
-	 * Android's `ScrollView` sends nested pre-scrolls before that, each from where the finger came down, so until then
-	 * they move no value.
-	 */
-	private var scrolling = false
-
 	/** The nested scrolls of content in each node's view that the node's drag takes, by node. */
 	private val scrolls = SparseArray<NestedScroll>()
 
@@ -137,7 +129,6 @@ internal class Drags(context: Context, private val host: Host, private val value
 	fun letGo() {
 		if (taken) return
 		end()
-		scrolling = true
 	}
 
 	/** Releases the drags a finger or nested scrolls run with no fling, as the host does before it detaches. */
@@ -238,13 +229,10 @@ internal class Drags(context: Context, private val host: Host, private val value
 	}
 
 	/**
-	 * Moves the value of [node]'s drag with [dy] pixels that content in its view is about to scroll, of [type], as far as
-	 * it moves toward the bound where the content scrolls, and adds the pixels it takes to [consumed].
+	 * Moves the value of [node]'s drag with [dy] pixels that content in its view is about to scroll, of either type, as
+	 * far as it moves toward the bound where the content scrolls, and adds the pixels it takes to [consumed].
 	 */
-	fun preScrollNested(node: Int, dy: Int, consumed: IntArray, type: Int) {
-		if (type == ViewCompat.TYPE_TOUCH && !scrolling) return
-		moveNested(node, dy, consumed, true)
-	}
+	fun preScrollNested(node: Int, dy: Int, consumed: IntArray) = moveNested(node, dy, consumed, true)
 
 	/**
 	 * Moves the value of [node]'s drag with [dy] pixels that content in its view did not scroll, of either type, and adds
@@ -339,7 +327,6 @@ internal class Drags(context: Context, private val host: Host, private val value
 		vertical = null
 		tapping = false
 		taken = false
-		scrolling = false
 		velocity?.recycle()
 		velocity = null
 	}
