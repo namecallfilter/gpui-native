@@ -1,14 +1,18 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.EdgeEffect
 import android.widget.ScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
@@ -441,6 +445,277 @@ class DragTest {
 		}
 	}
 
+	@Test
+	fun aFingerOnTheListScrollsItOnceTheSheetIsOpenAndScrollsItBackBeforeItClosesTheSheet() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, -SLOP)
+			val start = listScrolled(scenario)
+			finger.moveBy(0f, -40f * DP)
+			assertEquals("the list scrolls in the open sheet", start + 40f * DP, listScrolled(scenario), 1.5f)
+			assertEquals("and the sheet stays open", 0f, sheetY(scenario))
+
+			finger.moveBy(0f, 70f * DP)
+			assertEquals("a move down scrolls the list back to its top first", 0f, listScrolled(scenario))
+			val closed = 30f * DP - start
+			assertEquals("and closes the sheet with the rest", closed, sheetY(scenario), 1.5f)
+
+			finger.moveBy(0f, -50f * DP)
+			assertEquals("a move up opens the sheet first", 0f, sheetY(scenario))
+			assertEquals("and scrolls the list with the rest", 50f * DP - closed, listScrolled(scenario), 1.5f)
+			finger.rest()
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun aFingerOnTheListThatFlingsTheSheetAwayFromOpenSettlesItAndDoesNotFlingTheList() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, 120f * DP)
+			assertTrue("the sheet closes as the finger moves down", sheetY(scenario) > 100f * DP)
+			finger.fling(0f, -16f * DP, 3)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+			assertEquals("the list did not fling", 0f, listScrolled(scenario))
+		}
+	}
+
+	@Test
+	fun aFlingThatScrollsTheListBackToItsTopClosesTheSheetWithWhatIsLeft() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val scroll = Finger(text(scenario, "Item 2"))
+			scroll.moveBy(0f, -SLOP)
+			repeat(10) { scroll.moveBy(0f, -30f * DP) }
+			scroll.rest()
+			scroll.lift()
+			val scrolled = listScrolled(scenario)
+			assertTrue("the list scrolled, by $scrolled", scrolled > 250f * DP)
+			assertEquals("and the sheet is open", 0f, sheetY(scenario))
+
+			// The finger moves less than the list scrolled, so the list's fling and not the finger takes it to its top.
+			val fling = Finger(listBounds(scenario).exactCenterX(), listBounds(scenario).exactCenterY())
+			fling.fling(0f, 40f * DP, 5)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
+			assertEquals("the list is at its top", 0f, listScrolled(scenario))
+		}
+	}
+
+	@Test
+	fun aListWhoseFlingIsStoppedLetsItsNextTouchSettleTheSheet() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val list = listBounds(scenario)
+			val stopped = onActivity(scenario) { stopsItsFling(items(it)) }
+			Finger(list.exactCenterX(), list.exactCenterY()).fling(0f, -20f * DP, 5)
+			until(scenario, "the list's fling is stopped while it goes on") { stopped[0] }
+
+			// The touch scrolls the list back to its top first.
+			val finger = Finger(list.exactCenterX(), list.exactCenterY())
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, listScrolled(scenario) + 60f * DP)
+			assertTrue("the touch closes the sheet", sheetY(scenario) > 50f * DP)
+			finger.rest()
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun aFingerOnTheSheetsHandleMovesItWhileItsListFlingsAndAfter() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val list = listBounds(scenario)
+			val handle = text(scenario, "Sheet")
+			val flingEnded = onActivity(scenario) { flingEnd(items(it)) }
+			// A fling that lasts long enough for a finger to come down while it goes on, on an emulator that is slow to
+			// deliver touches while the list flings.
+			Finger(list.exactCenterX(), list.exactCenterY()).fling(0f, -80f * DP, 5)
+
+			// Reading the screen waits for the main thread to have nothing to do, which it has only once the fling ends,
+			// so the finger takes the sheet before anything reads it.
+			val finger = Finger(handle)
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, 60f * DP)
+			val moved = SystemClock.uptimeMillis()
+			assertEquals("the sheet follows the finger", 60f * DP, sheetY(scenario), 1.5f)
+			until(scenario, "the list's fling ends") { flingEnded[0] != 0L }
+			assertTrue("the list flung while the finger moved the sheet", flingEnded[0] > moved)
+			finger.moveBy(0f, 20f * DP)
+			assertEquals("and goes on following it once the fling ends", 80f * DP, sheetY(scenario), 1.5f)
+			finger.rest()
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun theListAndSoTheSheetFollowTheLastFingerToComeDownOnIt() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val list = listBounds(scenario)
+			val down = SystemClock.uptimeMillis()
+			val first = Point(list.exactCenterX(), list.top + 16f * DP)
+			val other = Point(list.exactCenterX(), list.top + 64f * DP)
+			send(MotionEvent.ACTION_DOWN, down, 0 to first)
+			first.y += SLOP + 40f * DP
+			send(MotionEvent.ACTION_MOVE, down, 0 to first)
+			val held = sheetY(scenario)
+			assertTrue("the first finger closes the sheet, to $held", held > 30f * DP)
+
+			send(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to first, 1 to other)
+			other.y += 30f * DP
+			send(MotionEvent.ACTION_MOVE, down, 0 to first, 1 to other)
+			assertEquals("the second finger moves the sheet", held + 30f * DP, sheetY(scenario), 1.5f)
+			first.y += 20f * DP
+			send(MotionEvent.ACTION_MOVE, down, 0 to first, 1 to other)
+			assertEquals("and the first no longer does", held + 30f * DP, sheetY(scenario), 1.5f)
+
+			send(second(MotionEvent.ACTION_POINTER_UP), down, 0 to first, 1 to other)
+			first.y += 20f * DP
+			send(MotionEvent.ACTION_MOVE, down, 0 to first)
+			assertEquals("once the second lifts, the first moves it again", held + 50f * DP, sheetY(scenario), 1.5f)
+			send(MotionEvent.ACTION_UP, down, 0 to first)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun theListShowsNoStretchAtItsTopWhereTheSheetTakesTheMove() {
+		show { scenario ->
+			open(scenario)
+			val pulls = onActivity(scenario) { activity -> Pulls().also { items(activity).edgeEffectFactory = it } }
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, 60f * DP)
+			assertTrue("the sheet closes", sheetY(scenario) > 50f * DP)
+			assertTrue("and the list does not stretch at its top", !pulls.pulled[RecyclerView.EdgeEffectFactory.DIRECTION_TOP])
+			finger.rest()
+			finger.lift()
+		}
+	}
+
+	@Test
+	fun aListThatFitsTakesTheTouchAndStretchesAtItsEndWhileTheSheetIsOpen() {
+		show { scenario ->
+			few(scenario)
+			open(scenario)
+			val ends = ends(scenario)
+			val pulls = onActivity(scenario) { activity -> Pulls().also { items(activity).edgeEffectFactory = it } }
+			val up = Finger(text(scenario, "Item 1"))
+			up.moveBy(0f, -SLOP)
+			up.moveBy(0f, -40f * DP)
+			assertEquals("the list takes the touch", RecyclerView.SCROLL_STATE_DRAGGING, onActivity(scenario) { items(it).scrollState })
+			assertTrue("and stretches at its end", pulls.pulled[RecyclerView.EdgeEffectFactory.DIRECTION_BOTTOM])
+			assertEquals("where the open sheet does not take the move", 0f, sheetY(scenario))
+			up.moveBy(120f * DP, 0f)
+			assertEquals("and keeps the touch as the finger moves sideways", 0f, onActivity(scenario) { element(it, "Item 1").translationX })
+			up.lift()
+
+			val down = Finger(text(scenario, "Item 1"))
+			down.moveBy(0f, SLOP)
+			val start = sheetY(scenario)
+			down.moveBy(0f, 60f * DP)
+			assertEquals("a move down closes the sheet", start + 60f * DP, sheetY(scenario), 1.5f)
+			down.rest()
+			down.lift()
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun anItemSwipesSidewaysInTheSheetsList() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(SLOP, 0f)
+			finger.moveBy(100f * DP, 0f)
+			assertEquals("the item moves with the finger", 100f * DP, onActivity(scenario) { element(it, "Item 1").translationX }, 0.5f)
+			assertEquals("and the sheet stays open", 0f, sheetY(scenario))
+			assertEquals("and the list in place", 0f, listScrolled(scenario))
+			finger.rest()
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Item 1 settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aPullDownAtTheRowsTopShowsTheHeaderWithTheRowsUnstretchedAndAPushUpHidesItBeforeTheyScroll() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Row 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, 48f * DP)
+			assertEquals("the rows move down with the finger", 48f * DP, headerShown(scenario), 1.5f)
+			SystemClock.sleep(400)
+			val borders = borders(scenario)
+			assertTrue("the rows show borders: $borders", borders.size >= 4)
+			val gaps = borders.zipWithNext { above, below -> below - above }
+			assertTrue("the rows are drawn 64 dp apart, unstretched: $gaps", gaps.all { abs(it - 64f * DP) <= 1.5f })
+
+			finger.moveBy(0f, -60f * DP)
+			assertEquals("a push up hides the header first", 0f, headerShown(scenario))
+			assertEquals("and scrolls the rows with the rest", 12f * DP, onActivity(scenario) { rows(it).scrollY.toFloat() }, 1.5f)
+			finger.rest()
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Header settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aSlowPushUpAcrossTouchSlopHidesTheHeaderAsFarAsTheFingerMovesPastIt() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val pull = Finger(text(scenario, "Row 1"))
+			pull.moveBy(0f, SLOP)
+			pull.moveBy(0f, 70f * DP)
+			pull.rest()
+			pull.lift()
+			awaitEnded(scenario, ends + 1, "Header settled on 1 at 1.00")
+			val shown = onActivity(scenario) { HEADER * it.resources.displayMetrics.density }
+			assertEquals(shown, headerShown(scenario))
+
+			// The line is no element's but the rows', so the rows' own touch handling has the touch from the start, and
+			// sends nested pre-scrolls from where the finger came down before it drags.
+			val push = Finger(text(scenario, "Pull down to refresh"))
+			val steps = 40
+			repeat(steps) { push.moveBy(0f, -DP) }
+			val past = steps * DP - onActivity(scenario) { ViewConfiguration.get(it).scaledTouchSlop }
+			assertEquals("the header hides as far as the finger moved past touch slop", shown - past, headerShown(scenario), 2f * DP)
+			push.rest()
+			push.lift()
+			awaitEnded(scenario, ends + 2, "Header settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun rowsThatFitLeaveTheTouchToTheHeadersDrag() {
+		show { scenario ->
+			few(scenario)
+			val ends = ends(scenario)
+			val refreshes = line(scenario, "Refreshes: ").removePrefix("Refreshes: ").toInt()
+			val finger = Finger(text(scenario, "Row 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, 60f * DP)
+			assertEquals("the header's drag moves the rows down with the finger", 60f * DP, headerShown(scenario), 1.5f)
+			finger.rest()
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Header settled on 1 at 1.00")
+			texts(scenario) { texts -> texts.any { it.text == "Refreshes: ${refreshes + 1}" } }
+		}
+	}
+
 	/** Shows the app's screen, reset, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -500,6 +775,99 @@ class DragTest {
 		val fill = volume(activity)
 		val track = IntArray(2).also { (fill.parent as View).getLocationOnScreen(it) }
 		return track[0] + fill.width + fill.translationX
+	}
+
+	/** Leaves three rows and one item with "Few", which fit, and waits until they do. */
+	private fun few(scenario: ActivityScenario<GpuiActivity>) {
+		onActivity(scenario) { click(it, "Few") }
+		texts(scenario) { texts -> texts.none { it.text == "Row 4" } }
+		until(scenario, "the sheet's list has one item") { items(it).adapter?.itemCount == 1 }
+	}
+
+	/**
+	 * Has [list] stop its next fling just after it starts, as a `ListScrollTo` does, and returns whether it has stopped
+	 * one that went on, in its one element.
+	 */
+	private fun stopsItsFling(list: RecyclerView): BooleanArray = BooleanArray(1).also { stopped ->
+		list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+			override fun onScrollStateChanged(view: RecyclerView, state: Int) {
+				if (state != RecyclerView.SCROLL_STATE_SETTLING || stopped[0]) return
+				view.post {
+					stopped[0] = view.scrollState == RecyclerView.SCROLL_STATE_SETTLING
+					view.stopScroll()
+				}
+			}
+		})
+	}
+
+	/** Returns when [list]'s next fling ends, in its one element, as the uptime then, or 0 until it does. */
+	private fun flingEnd(list: RecyclerView): LongArray = LongArray(1).also { ended ->
+		list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+			var flung = false
+
+			override fun onScrollStateChanged(view: RecyclerView, state: Int) {
+				if (state == RecyclerView.SCROLL_STATE_SETTLING) flung = true
+				if (state == RecyclerView.SCROLL_STATE_IDLE && flung && ended[0] == 0L) ended[0] = SystemClock.uptimeMillis()
+			}
+		})
+	}
+
+	/** The sheet's list. */
+	private fun items(activity: GpuiActivity): RecyclerView = checkNotNull(first(activity.findViewById(android.R.id.content), RecyclerView::class.java))
+
+	/** How far the sheet's list is scrolled from its top, in pixels. */
+	private fun listScrolled(scenario: ActivityScenario<GpuiActivity>): Float =
+		onActivity(scenario) { items(it).computeVerticalScrollOffset().toFloat() }
+
+	/** Where the sheet's list is on the screen. */
+	private fun listBounds(scenario: ActivityScenario<GpuiActivity>): Rect = bounds(scenario, ::items)
+
+	/** The container that scrolls the rows. */
+	private fun rows(activity: GpuiActivity): ScrollView = checkNotNull(first(activity.findViewById(android.R.id.content), ScrollView::class.java))
+
+	/** How far down the rows are drawn to show the header above them, in pixels. */
+	private fun headerShown(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario) { rows(it).translationY }
+
+	/**
+	 * Where on the screen the borders under the rows are drawn, from the top, in a column near the rows' right edge and
+	 * above the closed sheet: the starts of the runs of white no taller than two dp among the rows' gray.
+	 */
+	private fun borders(scenario: ActivityScenario<GpuiActivity>): List<Float> {
+		val (column, top, bottom) = onActivity(scenario) { activity ->
+			val area = Rect().also { (rows(activity).parent as View).getGlobalVisibleRect(it) }
+			Triple(area.right - (8f * DP).roundToInt(), area.top, area.bottom - (PEEK * DP).roundToInt())
+		}
+		val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+		val white = (top until bottom).map { screen.getPixel(column, it) == Color.WHITE }
+		screen.recycle()
+		val borders = ArrayList<Float>()
+		var start = -1
+		for ((index, isWhite) in white.withIndex()) {
+			if (isWhite && start < 0) start = index
+			if (!isWhite && start >= 0) {
+				// A run of white that a gray row comes before and after is a border.
+				if (start > 0 && index - start <= 2f * DP) borders += (top + start).toFloat()
+				start = -1
+			}
+		}
+		return borders
+	}
+
+	/** Which edges of a list a finger has stretched, by the list's direction for each. */
+	private class Pulls : RecyclerView.EdgeEffectFactory() {
+		val pulled = BooleanArray(4)
+
+		override fun createEdgeEffect(view: RecyclerView, direction: Int): EdgeEffect = object : EdgeEffect(view.context) {
+			override fun onPull(deltaDistance: Float, displacement: Float) {
+				if (deltaDistance != 0f) pulled[direction] = true
+				super.onPull(deltaDistance, displacement)
+			}
+
+			override fun onPullDistance(deltaDistance: Float, displacement: Float): Float {
+				if (deltaDistance != 0f) pulled[direction] = true
+				return super.onPullDistance(deltaDistance, displacement)
+			}
+		}
 	}
 
 	/** Turns animations [on] or off, and waits until this process sees it. */
@@ -575,6 +943,17 @@ class DragTest {
 
 		/** How far down the sheet is drawn while it is closed, in dp. */
 		const val CLOSED = 256f
+
+		/** How much of the sheet shows while it is closed, in dp. */
+		const val PEEK = 64f
+
+		/** How far down the rows are drawn while the header above them shows, in dp. */
+		const val HEADER = 96f
+
+		/** The first view of type [V] in [view], at any depth. */
+		fun <V : View> first(view: View, type: Class<V>): V? =
+			if (type.isInstance(view)) type.cast(view)
+			else (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { first(group.getChildAt(it), type) } }
 
 		/**
 		 * Sends the event of a touch that went down at [downTime] in which a finger does [action] now, as [event] makes

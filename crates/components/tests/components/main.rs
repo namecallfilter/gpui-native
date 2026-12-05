@@ -1,7 +1,12 @@
 //! The theme and the components that take their style from it, through the headless host.
 
 mod button;
+mod chip;
 mod circular_progress_indicator;
+mod divider;
 mod icon_button;
+mod linear_progress_indicator;
+mod list_item;
+mod loading_indicator;
 mod support;
 mod theme;

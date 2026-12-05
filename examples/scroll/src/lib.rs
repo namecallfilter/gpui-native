@@ -1,6 +1,6 @@
 //! A gpui-native app that scrolls: chips that scroll sideways, rows that scroll up and down, how
-//! far the rows are scrolled, and the buttons that scroll them to their ends and past them and
-//! that make them taller.
+//! far the rows are scrolled, which chip or row a finger last went down on, and the buttons that
+//! scroll the rows to their ends and past them and that make them taller.
 
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
@@ -26,7 +26,7 @@ gpui::native::android_entry!(main);
 #[derive(Debug)]
 pub struct Scroll {
 	rows: ScrollHandle,
-	/// What the finger did last on the rows.
+	/// What the finger did last on the chips or the rows.
 	last: SharedString,
 	tall: bool,
 }
@@ -49,10 +49,15 @@ impl Render for Scroll {
 		});
 		let tall = self.tall;
 		let chip = |chip| {
+			let down = cx.listener(move |scroll: &mut Self, _, _, cx| {
+				scroll.last = format!("Down on chip {chip}").into();
+				cx.notify();
+			});
 			div()
 				.flex_shrink_0()
 				.w(px(120.))
 				.p_4()
+				.on_mouse_down(MouseButton::Left, down)
 				.child(format!("Chip {chip}"))
 		};
 		let row = |row| {

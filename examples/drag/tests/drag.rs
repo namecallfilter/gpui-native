@@ -24,8 +24,15 @@ fn the_sheet_opens_upward_and_a_row_swiped_off_to_one_side_is_dismissed() {
 		shown.iter().any(|op| op.contains(
 			"Drag { kind: Movement, axis: Vertical, value: ValueId(0), min: 0.0, max: 1.0, \
 			 travel_unit: Dp, travel: -256.0, snap_points: [0.0, 1.0]"
-		)),
-		"moving up raises the sheet's value: {shown:#?}"
+		) && op.contains("scrolls_content_at: End")),
+		"moving up raises the sheet's value, and its list scrolls once it is open: {shown:#?}"
+	);
+	assert!(
+		shown
+			.iter()
+			.any(|op| op.contains("travel: 96.0, snap_points: [0.0, 1.0]")
+				&& op.contains("scrolls_content_at: Start")),
+		"the rows scroll while their header is hidden: {shown:#?}"
 	);
 
 	app.drag_ended(ROW_1, DragEnded::Settled {

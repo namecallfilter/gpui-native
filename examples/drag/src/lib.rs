@@ -9,23 +9,35 @@
 //! where the finger leaves it. A finger on the slider moves it and not the note, as the innermost
 //! drag along an axis takes the touch, and one that moves up or down on either moves the sheet.
 //!
+//! The sheet's list of items scrolls once the sheet is open: a finger on the list opens the sheet
+//! before it scrolls the list, and scrolls the list back to its top before it closes the sheet.
+//! Each item swipes sideways and springs back. In the same way, the rows have a header above them
+//! that a pull down at their top shows, and a push up hides before the rows scroll. The header
+//! settles shown or hidden, and the app counts each time it settles shown as a refresh. Both drags
+//! are declared on an element around the content that scrolls, as one that scrolls cannot have
+//! it.
+//!
 //! A row that settles off to either side is dismissed, and a tap on a row clicks it, where a swipe
 //! does not. The volume slider puts the volume where the finger is along it, as a tap does too,
 //! and settles it on the nearest tenth, and the app is told the volume as the finger moves it.
 //!
-//! Lines say how many times the app has rendered, how the last drag ended, and which row was last
-//! clicked. "Open" and "Close" set the sheet's value, which stops a drag of it, "Reset" closes the
-//! sheet, puts the sliders back and brings back every row, scrolled to the first, and "Block"
-//! blocks the app thread for three seconds.
+//! Lines say how many times the app has rendered, how the last drag ended, which row was last
+//! clicked, and how many refreshes there have been. "Open" and "Close" set the sheet's value,
+//! which stops a drag of it, "Reset" closes the sheet, hides the header, puts the sliders back and
+//! brings back every row and item, scrolled to the first, "Few" leaves three rows and one item,
+//! which fit, and "Block" blocks the app thread for three seconds.
 
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{Bound, Drag, DragEnded, DrivenElement, DrivenValue, SafeAreaElement};
+use gpui::native::{
+	Bound, Drag, DragBound, DragEnded, DrivenElement, DrivenValue, SafeAreaElement,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Div, Entity, Result, ScrollHandle, Stateful, Window, WindowHandle,
-	WindowOptions, black, div, point, px, relative, rgb, transparent_black, white,
+	App, Application, Axis, Div, Entity, ListAlignment, ListState, Result, ScrollHandle, Stateful,
+	Window, WindowHandle, WindowOptions, black, div, list, point, px, relative, rgb,
+	transparent_black, white,
 };
 
 fn main() {
@@ -49,6 +61,14 @@ const PEEK: f32 = 64.;
 /// How many rows the list starts with.
 const ROWS: usize = 20;
 
+/// How many items the sheet's list has, and how tall it is and each item in it, in dp.
+const ITEMS: usize = 100;
+const ITEMS_HEIGHT: f32 = 120.;
+const ITEM: f32 = 48.;
+
+/// How tall the header above the rows is, in dp, which is as far as a pull moves it.
+const HEADER: f32 = 96.;
+
 /// The snap points of a row's drag that dismiss it.
 const SWIPED_LEFT: usize = 0;
 const SWIPED_RIGHT: usize = 2;
@@ -66,6 +86,14 @@ pub struct Screen {
 	volume: Entity<DrivenValue>,
 	rows: Vec<Row>,
 	scroll: ScrollHandle,
+	/// How far the header above the rows is shown, from 0 for hidden to 1 for shown.
+	header: Entity<DrivenValue>,
+	refreshes: u32,
+	/// How far each item of the sheet's list is swiped, from -1 for out to the left to 1 for out
+	/// to the right.
+	items: Vec<Entity<DrivenValue>>,
+	/// The sheet's list, which shows the first of the items.
+	item_list: ListState,
 	renders: u32,
 	/// How many drags have ended, and what the last one moved and how it ended.
 	ends: u32,
@@ -99,6 +127,24 @@ impl Screen {
 			.detach();
 		}
 		let rows = Self::new_rows(cx);
+		let header = cx.new(|cx| DrivenValue::free(0., cx));
+		cx.subscribe(&header, |screen: &mut Self, _, ended, cx| {
+			if let DragEnded::Settled { snap: Some(1), .. } = ended {
+				screen.refreshes += 1;
+			}
+			screen.ended("Header".to_owned(), *ended, cx);
+		})
+		.detach();
+		let items = (1..=ITEMS)
+			.map(|number| {
+				let swiped = cx.new(|cx| DrivenValue::free(0., cx));
+				cx.subscribe(&swiped, move |screen: &mut Self, _, ended, cx| {
+					screen.ended(format!("Item {number}"), *ended, cx);
+				})
+				.detach();
+				swiped
+			})
+			.collect();
 		Self {
 			sheet,
 			note,
@@ -106,6 +152,10 @@ impl Screen {
 			volume,
 			rows,
 			scroll: ScrollHandle::new(),
+			header,
+			refreshes: 0,
+			items,
+			item_list: ListState::new(ITEMS, ListAlignment::Top, px(0.)),
 			renders: 0,
 			ends: 0,
 			ended: None,
@@ -134,13 +184,20 @@ impl Screen {
 			.collect()
 	}
 
-	/// Closes the sheet, puts the note and the sliders back, and brings back every row, scrolled to
-	/// the first.
+	/// Closes the sheet, hides the header, puts the note and the sliders back, and brings back every
+	/// row and item, scrolled to the first.
 	fn reset(&mut self, cx: &mut Context<Self>) {
-		for value in [&self.sheet, &self.note, &self.level, &self.volume] {
+		for value in [
+			&self.sheet,
+			&self.note,
+			&self.level,
+			&self.volume,
+			&self.header,
+		] {
 			value.update(cx, |value, cx| value.set(0., cx));
 		}
 		self.rows = Self::new_rows(cx);
+		self.item_list.reset(ITEMS);
 		self.scroll.set_offset(point(px(0.), px(0.)));
 		self.clicked = None;
 		cx.notify();
@@ -178,7 +235,15 @@ impl Screen {
 		}
 	}
 
-	fn rows(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+	/// Leaves three rows and one item, which fit in the rows and in the sheet's list.
+	fn few(&mut self, cx: &mut Context<Self>) {
+		self.rows.truncate(3);
+		self.item_list.reset(1);
+		cx.notify();
+	}
+
+	/// The rows, under the header that a pull down at their top shows.
+	fn rows(&self, cx: &mut Context<Self>) -> Div {
 		let rows = self.rows.iter().map(|row| {
 			let number = row.number;
 			div()
@@ -206,12 +271,71 @@ impl Screen {
 					cx.notify();
 				}))
 		});
-		div()
+		let scroll = div()
 			.id("rows")
 			.size_full()
 			.overflow_y_scroll()
 			.track_scroll(&self.scroll)
+			.child(
+				div()
+					.h(px(48.))
+					.px(px(16.))
+					.flex()
+					.items_center()
+					.child("Pull down to refresh"),
+			)
 			.children(rows)
+			.bind(
+				&self.header,
+				Bound::translate_y([(0., px(0.)), (1., px(HEADER))]),
+			);
+		let header = div()
+			.absolute()
+			.top_0()
+			.left_0()
+			.w_full()
+			.h(px(HEADER))
+			.flex()
+			.items_center()
+			.justify_center()
+			.child("Header");
+		div()
+			.relative()
+			.size_full()
+			.child(header)
+			.child(scroll)
+			.drag(
+				Drag::new(Axis::Vertical, &self.header)
+					.travel(px(HEADER))
+					.snap_points([0., 1.])
+					.scrolls_content_at(DragBound::Start),
+			)
+	}
+
+	/// The item at `index` in the sheet's list.
+	fn item(&self, index: usize) -> Stateful<Div> {
+		let swiped = &self.items[index];
+		div()
+			.id(("item", index))
+			.w_full()
+			.h(px(ITEM))
+			.px(px(16.))
+			.flex()
+			.items_center()
+			.bg(white())
+			.border_b_1()
+			.border_color(rgb(GRAY))
+			.child(format!("Item {}", index + 1))
+			.bind(
+				swiped,
+				Bound::translate_x([(-1., relative(-1.)), (1., relative(1.))]),
+			)
+			.drag(
+				Drag::new(Axis::Horizontal, swiped)
+					.bounds(-1.0..=1.)
+					.travel(relative(2.))
+					.snap_points([0.]),
+			)
 	}
 
 	/// A line that says the volume, which reading it here has the app told of as it changes, and the
@@ -244,7 +368,7 @@ impl Screen {
 			.child(track)
 	}
 
-	fn sheet(&self) -> Div {
+	fn sheet(&self, cx: &mut Context<Self>) -> Div {
 		let level = div()
 			.w(px(200.))
 			.h(px(32.))
@@ -280,6 +404,8 @@ impl Screen {
 					.travel(relative(2.))
 					.snap_points([0.]),
 			);
+		let item =
+			cx.processor(|screen: &mut Self, index, _, _| screen.item(index).into_any_element());
 		let closed = SHEET - PEEK;
 		div()
 			.absolute()
@@ -287,6 +413,8 @@ impl Screen {
 			.left_0()
 			.w_full()
 			.h(px(SHEET))
+			.flex()
+			.flex_col()
 			.bg(rgb(BLUE))
 			.child(
 				div()
@@ -297,6 +425,7 @@ impl Screen {
 					.text_color(white())
 					.child("Sheet"),
 			)
+			.child(list(self.item_list.clone(), item).h(px(ITEMS_HEIGHT)))
 			.child(note)
 			.bind(
 				&self.sheet,
@@ -305,7 +434,8 @@ impl Screen {
 			.drag(
 				Drag::new(Axis::Vertical, &self.sheet)
 					.travel(px(-closed))
-					.snap_points([0., 1.]),
+					.snap_points([0., 1.])
+					.scrolls_content_at(DragBound::End),
 			)
 	}
 }
@@ -327,6 +457,7 @@ impl Render for Screen {
 			None => "Clicked: nothing".to_owned(),
 			Some(number) => format!("Clicked: Row {number}"),
 		};
+		let refreshes = format!("Refreshes: {}", self.refreshes);
 		div()
 			.flex()
 			.flex_col()
@@ -343,6 +474,7 @@ impl Render for Screen {
 					.child(format!("Renders: {}", self.renders))
 					.child(self.ended_line())
 					.child(clicked)
+					.child(refreshes)
 					.child(
 						div()
 							.flex()
@@ -363,6 +495,9 @@ impl Render for Screen {
 							)))
 							.child(button("Reset").on_click(
 								cx.listener(|screen: &mut Self, _, _, cx| screen.reset(cx)),
+							))
+							.child(button("Few").on_click(
+								cx.listener(|screen: &mut Self, _, _, cx| screen.few(cx)),
 							)),
 					)
 					.child(self.volume(cx)),
@@ -374,7 +509,7 @@ impl Render for Screen {
 					.min_h(px(0.))
 					.child(self.rows(cx))
 					.child(scrim)
-					.child(self.sheet()),
+					.child(self.sheet(cx)),
 			)
 	}
 }

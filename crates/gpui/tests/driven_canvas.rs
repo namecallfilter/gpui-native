@@ -10,8 +10,8 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Canvas, Entity, Path, PathBuilder, Pixels, Window, WindowOptions, div, point, px,
-	rgb,
+	AnyElement, App, Canvas, Entity, Path, PathBuilder, Pixels, Window, WindowOptions, div, point,
+	px, rgb,
 };
 use gpui_native_wire::{
 	DisplayListBuf, DrawingsBuf, Easing, FillRule, Interval, Paint, Rgba, Segment,
@@ -100,6 +100,11 @@ fn sent() -> String {
 		to: bar(30., 20.).as_list(),
 		end: 3.,
 	});
+	bound(&drawings)
+}
+
+/// The binding of a canvas's drawing to the value 0 as `drawings`.
+fn bound(drawings: &DrawingsBuf) -> String {
 	format!("Bind(Binding {{ value: ValueId(0), mapping: Drawings({drawings:?}) }})")
 }
 
@@ -121,23 +126,44 @@ fn a_canvas_bound_to_a_value_binds_each_end_of_each_interval_drawn_beside_its_ne
 }
 
 #[test]
-fn a_canvas_bound_to_a_value_and_sized_by_layout_is_bound_once_the_host_reports_its_size() {
+fn a_canvas_bound_to_a_value_and_sized_by_layout_follows_it_blank_until_the_host_reports_its_size()
+{
 	let mut app = TestApp::new();
 	open(&mut app, |value| {
 		let bars = bars(value).size_full();
 		div().w(px(40.)).h(px(30.)).child(bars).into_any_element()
 	});
+	let blank = DisplayListBuf::default();
+	let blank = DrawingsBuf::new(0., Interval {
+		easing: Easing {
+			x1: 0.,
+			y1: 0.,
+			x2: 1.,
+			y2: 1.,
+		},
+		from: blank.as_list(),
+		to: blank.as_list(),
+		end: 1.,
+	});
 	let created = batches(&mut app).concat();
-	assert!(
-		!created.iter().any(|op| op.contains("Value")),
-		"{created:?}"
-	);
+	for op in [
+		"CreateValue { value: ValueId(0), number: 0.0, source: Free }".to_owned(),
+		format!(
+			"SetProps {{ node: NodeId(1), props: [Set(Width(Fraction(1.0))), Set(Height(Fraction(1.0))), {}] }}",
+			bound(&blank)
+		),
+	] {
+		assert!(created.contains(&op), "{op} is not in {created:?}");
+	}
+	app.update(App::refresh_windows);
+	let rendered = batches(&mut app).concat();
+	assert!(rendered.is_empty(), "{rendered:?}");
 
 	app.canvas_size(NodeId(1), 40., 30.);
-	assert_eq!(batches(&mut app).concat(), [
-		"CreateValue { value: ValueId(0), number: 0.0, source: Free }".to_owned(),
-		format!("SetProps {{ node: NodeId(1), props: [{}] }}", sent()),
-	]);
+	assert_eq!(batches(&mut app).concat(), [format!(
+		"SetProps {{ node: NodeId(1), props: [{}] }}",
+		sent()
+	)]);
 }
 
 #[test]

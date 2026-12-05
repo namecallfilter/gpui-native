@@ -1,9 +1,9 @@
 //! Boxes that the host moves to each new place and look over time, with no frame from the app: a box
-//! that a tween moves across its stage by four times its width as it turns from red to blue, a box
-//! that a spring moves across its stage, overshooting, as it fades in, and a box that a tween turns
-//! blue and grows while it is pressed, and a box whose background a tween fades out and back in its
-//! own color. One button moves the first two boxes and takes the last one's background away or
-//! gives it back, and another does so and then blocks the app's thread for two seconds. Two more change, a while after they are
+//! that a tween moves across its stage by four times its width, slowly at first, as it turns from
+//! red to blue, a box that a spring moves across its stage, overshooting, as it fades in, and a box
+//! that a tween turns blue and grows while it is pressed, and a box whose background a tween fades
+//! out and back in its own color. One button moves the first two boxes and takes the last one's
+//! background away or gives it back, and another does so and then blocks the app's thread for two seconds. Two more change, a while after they are
 //! clicked, the pressed box's own color, from green to orange and back, and its color while it is
 //! pressed, from blue to purple and back, so that a test can hold the box as they do. Lines say
 //! where the boxes are going, how many times the app has woken from being blocked, and what the two
@@ -103,7 +103,7 @@ impl Render for Transitions {
 			.when(moved, |tweened| tweened.translate_x(relative(MOVED / SIZE)))
 			.transition(
 				Animated::Translate,
-				Timing::tween(TWEEN, CubicBezier::LINEAR),
+				Timing::tween(TWEEN, CubicBezier::EASE_IN),
 			)
 			.transition(
 				Animated::Background,

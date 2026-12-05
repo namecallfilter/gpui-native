@@ -74,4 +74,21 @@ class DragsTest {
 		assertEquals(0f, valueVelocity(-400f, 200f, 0f, 1f, 0f), 0f)
 		assertEquals("one flung back from a bound moves", -2f, valueVelocity(-400f, 200f, 0f, 1f, 1f), 0f)
 	}
+
+	@Test
+	fun beforeContentScrollsAValueMovesOnlyTowardTheBoundWhereTheContentScrollsAndUpToIt() {
+		assertEquals(0.75f, nestedNumber(0.5f, 0.25f, 0f, 1f, 1f, first = true), 0f)
+		assertEquals("up to the bound", 1f, nestedNumber(0.5f, 0.75f, 0f, 1f, 1f, first = true), 0f)
+		assertEquals("toward a bound at the start", 0f, nestedNumber(0.5f, -0.75f, 0f, 1f, 0f, first = true), 0f)
+		assertEquals("not away from it", 0.5f, nestedNumber(0.5f, -0.25f, 0f, 1f, 1f, first = true), 0f)
+		assertEquals("not at it", 1f, nestedNumber(1f, 0.25f, 0f, 1f, 1f, first = true), 0f)
+		assertEquals("onto the bound exactly", 100f, nestedNumber(99.7f, 0.31f, 0f, 100f, 100f, first = true), 0f)
+	}
+
+	@Test
+	fun afterContentScrollsAValueMovesEitherWayWithinItsBounds() {
+		assertEquals(0.25f, nestedNumber(0.5f, -0.25f, 0f, 1f, 1f, first = false), 0f)
+		assertEquals("up to the other bound", 0f, nestedNumber(0.5f, -0.75f, 0f, 1f, 1f, first = false), 0f)
+		assertEquals("not past the bound where the content scrolls", 1f, nestedNumber(1f, 0.25f, 0f, 1f, 1f, first = false), 0f)
+	}
 }

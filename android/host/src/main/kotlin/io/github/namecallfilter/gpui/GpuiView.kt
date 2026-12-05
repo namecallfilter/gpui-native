@@ -1080,7 +1080,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	private fun create(node: Int, kind: Int) {
 		val view = when (kind) {
-			Wire.NodeKind.CONTAINER -> ContainerView(context, node)
+			Wire.NodeKind.CONTAINER -> ContainerView(context, node, drags)
 			Wire.NodeKind.TEXT -> TextNodeView(context, node)
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)

@@ -25,8 +25,13 @@ fn main() {
 gpui::native::android_entry!(main);
 
 mod buttons;
+mod chips;
 mod colors;
+mod dividers;
 mod icon_buttons;
+mod linear_progress;
+mod list_items;
+mod loading;
 mod morphs;
 mod progress;
 mod shapes;
@@ -41,6 +46,11 @@ const SECTIONS: &[Section] = &[
 	buttons::SECTION,
 	icon_buttons::SECTION,
 	progress::SECTION,
+	linear_progress::SECTION,
+	loading::SECTION,
+	dividers::SECTION,
+	list_items::SECTION,
+	chips::SECTION,
 ];
 
 /// The icons that the sets show, by path.

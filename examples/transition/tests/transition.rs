@@ -25,7 +25,8 @@ fn the_boxes_move_with_their_transitions_and_the_app_sends_only_where_they_go() 
 		.expect("the app has no window yet");
 	let shown = ops(&mut app);
 	for transition in [
-		"Transition { prop: TranslateX, timing: Timing { kind: Tween, duration: 1000.0",
+		"Transition { prop: TranslateX, timing: Timing { kind: Tween, duration: 1000.0, x1: 0.42, y1: \
+		 0.0, x2: 1.0, y2: 1.0,",
 		"Transition { prop: Background, timing: Timing { kind: Tween, duration: 1000.0",
 		"Transition { prop: Opacity, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: \
 		 0.0, x2: 0.0, y2: 0.0, stiffness: 16.0, damping_ratio: 0.4 } }",

@@ -72,6 +72,8 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 
 	init {
 		clipChildren = false
+		// A drag around this view that lets its content scroll at a bound moves its value as the content scrolls.
+		isNestedScrollingEnabled = true
 	}
 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =

@@ -753,12 +753,12 @@ impl Commit<'_> {
 		let size = shown.map_or(styled, |canvas| canvas.size(styled));
 		let list = match (size, paint) {
 			(Some(size), PaintCanvas::Once(paint)) => self.window.record(size, paint, self.cx),
-			(Some(size), PaintCanvas::Driven(paint)) => {
+			(None, PaintCanvas::Once(_)) => DisplayListBuf::default(),
+			(size, PaintCanvas::Driven(paint)) => {
 				let binding = paint.bind(size, self.window, self.cx);
 				interactivity.bindings.push(binding);
 				DisplayListBuf::default()
 			}
-			(None, _) => DisplayListBuf::default(),
 		};
 		let drawn = |props: NodeProps, _: &TextStyle| props.with_display_list(list);
 		let inside = |_: &mut Self, _, _: Inherited<'_>| {};
@@ -884,7 +884,7 @@ impl Commit<'_> {
 			.with_avoids_keyboard(avoids_keyboard)
 			.with_bindings(bindings)
 			.with_presses(NamedValues::pressed(presses, self.cx))
-			.with_drag(drag.map(|drag| drag.lower(self.cx)))
+			.with_drag(drag.map(|drag| drag.lower(kind, self.cx)))
 			.with_back_handler(self.back_handler(existing, &listeners))
 			.with_exit(exit_style.as_ref());
 		let clickable = props.clickable();
