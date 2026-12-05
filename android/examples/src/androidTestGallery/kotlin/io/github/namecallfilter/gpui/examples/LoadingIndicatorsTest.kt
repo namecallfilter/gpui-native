@@ -7,7 +7,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.PI
@@ -18,7 +20,8 @@ import kotlin.math.sin
 /**
  * Looks at the canvases of the gallery's loading indicators, each 48 dp square: in a row, determinate ones at none, half
  * and all of the way and an indeterminate one, and in a row under them the same, contained. Each fills its shape over
- * its middle, a determinate one turned back half a turn at all of the way. An indeterminate one's canvas morphs, in a
+ * its middle. A determinate one is a circle at none of the way and a soft burst, whose dents dip inside a ring 14 dp from
+ * the middle, at all of the way, where it is turned back half a turn. An indeterminate one's canvas morphs, in a
  * view that turns it a quarter turn with each morph, in one that turns it steadily. A contained one is on a circle.
  */
 @RunWith(AndroidJUnit4::class)
@@ -41,6 +44,10 @@ class LoadingIndicatorsTest {
 			PROGRESSES.zip(turns).forEach { (progress, turned) ->
 				assertEquals("the turn at $progress", -180 * progress, turned, 0.01f)
 			}
+			val circle = indicators.first().ring()
+			val burst = indicators[PROGRESSES.size - 1].ring()
+			assertTrue("the circle at none of the way covers the ring only at $circle", circle.all { it })
+			assertFalse("the soft burst at all of the way covers all of the ring", burst.all { it })
 			val (bare, contained) = roots
 			assertEquals("past the shape of a bare indicator", Color.TRANSPARENT, bare.at(MIDDLE, 1))
 			val container = contained.at(MIDDLE, 1)
@@ -71,12 +78,15 @@ class LoadingIndicatorsTest {
 					}
 					steps.add(step)
 					turns.add(turn)
-					shapes.add(RING.map { (x, y) -> Color.alpha(drawn.at(x, y)) == 0xff })
+					shapes.add(drawn.ring())
 					SystemClock.sleep(50)
 				}
 			}
 		}
 	}
+
+	/** Whether the shape covers each point of [RING]. */
+	private fun Drawn.ring(): List<Boolean> = RING.map { (x, y) -> Color.alpha(at(x, y)) == 0xff }
 
 	private companion object {
 		val PROGRESSES = listOf(0f, 0.5f, 1f)
