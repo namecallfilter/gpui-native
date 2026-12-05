@@ -8,6 +8,7 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
 use crate::reader::Reader;
 use crate::text_runs::TextRuns;
+use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, ImeAction,
 	InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign, Value,
@@ -243,6 +244,11 @@ props! {
 	/// How far a node is turned about its center, in degrees clockwise. A node is scaled, then
 	/// turned, then moved by its translation.
 	Rotation = 209 => f32 = 0.,
+	/// How the node's props move to each new value that a later batch gives them. A prop that has
+	/// no transition takes its new value at once, as every prop does while the system's settings
+	/// turn animations off. A change that the node is given in the same batch as its transitions
+	/// is not moved by them.
+	Transitions = 210 => Transitions<'text> = Transitions::NONE,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",
@@ -286,6 +292,24 @@ pub enum PropChange<'text> {
 	Reset(PropId),
 	/// Has a driven value give the prop its value from here on.
 	Bind(Binding<'text>),
+}
+
+impl Value<'_> for PropId {
+	fn write(&self, out: &mut Vec<u8>) {
+		out.extend_from_slice(&self.code().to_le_bytes());
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		let offset = reader.position();
+		let code = reader.u16()?;
+		Self::from_code(code).ok_or(DecodeError {
+			offset,
+			kind: DecodeErrorKind::UnknownCode {
+				type_name: "PropId",
+				code,
+			},
+		})
+	}
 }
 
 impl<'text> PropChange<'text> {

@@ -84,8 +84,10 @@ mod kotlin;
 mod pointer_phase;
 mod prop;
 mod reader;
+mod records;
 mod rows;
 mod text_runs;
+mod transition;
 mod value;
 
 pub use accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
@@ -104,8 +106,10 @@ pub use display_list::{
 };
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
+pub use records::{Records, RecordsBuf};
 pub use rows::Rows;
 pub use text_runs::{InlineImage, TextRun, TextRuns, TextRunsBuf};
+pub use transition::{TimingKind, Transition, Transitions, TransitionsBuf};
 pub use value::{
 	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, ImeAction,
 	InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign,

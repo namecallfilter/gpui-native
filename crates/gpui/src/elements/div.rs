@@ -8,7 +8,7 @@ use std::rc::Rc;
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
-use crate::native::{Accessibility, ElementBinding};
+use crate::native::{Accessibility, Animated, ElementBinding, Timing};
 use crate::{
 	AnyElement, App, ClickEvent, Element, ElementId, FocusHandle, Hsla, IntoElement, MouseButton,
 	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point,
@@ -37,7 +37,7 @@ pub struct Div {
 /// style it has while it is pressed, the color of the ripple drawn over it then, its event
 /// listeners, the handle that tracks how far it is scrolled, the handle that tracks whether it has
 /// focus, what it tells accessibility services, whether it is padded by the safe area or avoids the
-/// keyboard, and the props that follow driven values.
+/// keyboard, the transitions of its props, and the props that follow driven values.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -49,6 +49,7 @@ pub struct Interactivity {
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
 	pub(crate) accessibility: Option<Box<Accessibility>>,
 	pub(crate) safe_area_padding: bool,
+	pub(crate) transitions: Vec<(Animated, Timing)>,
 	pub(crate) avoids_keyboard: bool,
 	pub(crate) bindings: Vec<ElementBinding>,
 }

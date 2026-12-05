@@ -709,12 +709,13 @@ impl Commit<'_> {
 			tracked_focus_handle,
 			accessibility,
 			safe_area_padding,
+			transitions,
 			avoids_keyboard,
 			bindings,
 		} = interactivity;
-		let bindings = bindings
-			.into_iter()
-			.map(|binding| binding.lower(&base_style, active_style.as_deref(), self.cx));
+		let bindings = bindings.into_iter().map(|binding| {
+			binding.lower(&base_style, active_style.as_deref(), &transitions, self.cx)
+		});
 		let bindings = bindings.collect();
 		let mut inherited = inherited;
 		let mut refined_text_style;
@@ -742,6 +743,7 @@ impl Commit<'_> {
 			)
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_safe_area_padding(safe_area_padding)
+			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
 			.with_bindings(bindings)
 			.with_back_handler(self.back_handler(existing, &listeners));

@@ -7,7 +7,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::native::{
-	AttachmentId, Bound, DrivenElement, DrivenValue, Environment, HostEvent, TestApp, ValueId,
+	Animated, AttachmentId, Bound, DrivenElement, DrivenValue, Environment, HostEvent, TestApp,
+	Timing, TransitionElement, ValueId,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Subscription, Window, WindowOptions, div, px};
@@ -407,4 +408,17 @@ fn a_binding_without_stops_is_refused_where_it_is_built() {
 #[should_panic = "each stop's number is finite and above the one before"]
 fn a_binding_whose_stops_are_out_of_order_is_refused_where_it_is_built() {
 	let _ = Bound::scale_x([(1., 1.), (0., 0.5)]);
+}
+
+#[test]
+#[should_panic = "the element's ScaleY is bound to a value, so no transition moves it"]
+fn a_debug_build_panics_on_a_bound_prop_that_a_transition_moves() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.transition(Animated::Scale, Timing::spring(16., 0.4))
+			.bind(value, Bound::scale_y([(0., 1.)]))
+			.into_any_element()
+	});
 }

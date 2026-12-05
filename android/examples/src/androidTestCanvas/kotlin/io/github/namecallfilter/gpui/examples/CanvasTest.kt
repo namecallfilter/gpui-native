@@ -16,6 +16,7 @@ import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,19 +52,34 @@ class CanvasTest {
 	}
 
 	@Test
-	fun aQuadIsDrawnAsANodesBoxIs() {
+	fun aQuadIsDrawnAsANodesBoxIsAtTheWidthItsCanvasIsHeldTo() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val drawn = waitFor("the quad's canvas laid out") {
-				onActivity(scenario) { activity -> canvases(activity).getOrNull(3)?.takeIf { it.width > 0 }?.let(::Drawn) }
+			assertQuad(scenario)
+			// Each layout styles the quad's canvas at a width of its own, wider than the one it is held to. The app
+			// keeps the layout an earlier test chose, so this goes through the layouts until the style has changed
+			// twice: the second change is drawn at the width the canvas is held to only if the canvas tells the app
+			// that width again.
+			for ((button, width) in listOf("Narrow" to 100f, "Wide" to 200f, "Narrow" to 100f)) {
+				resize(scenario, button, width)
+				assertQuad(scenario)
 			}
-			// The quad is 10 dp inside the canvas, round only at its top left, and its border is 8 dp
-			// wide on the left and 2 dp on the other sides.
-			assertEquals("outside the quad", Color.TRANSPARENT, drawn.at(5f, 30f))
-			assertEquals("fill", GREEN, drawn.at(60f, 30f))
-			assertEquals("left border", BLACK, drawn.at(16f, 30f))
-			assertEquals("past the round top left corner", Color.TRANSPARENT, drawn.at(11f, 11f))
-			assertEquals("in the square top right corner", BLACK, drawn.at(109f, 11f))
 		}
+	}
+
+	/** Asserts what the quad's canvas draws once it is drawn at the 120 dp it is held to. */
+	private fun assertQuad(scenario: ActivityScenario<GpuiActivity>) {
+		val drawn = waitFor("the quad drawn at the width of its canvas") {
+			onActivity(scenario) { activity -> canvases(activity).getOrNull(3)?.takeIf { it.width > 0 }?.let(::Drawn) }
+				// A quad drawn for the wider canvas that the style asks for, and scaled to this one, reaches past 110 dp.
+				?.takeIf { it.at(111f, 30f) == Color.TRANSPARENT }
+		}
+		// The quad is 10 dp inside the canvas, round only at its top left, and its border is 8 dp
+		// wide on the left and 2 dp on the other sides.
+		assertEquals("outside the quad", Color.TRANSPARENT, drawn.at(5f, 30f))
+		assertEquals("fill", GREEN, drawn.at(60f, 30f))
+		assertEquals("left border", BLACK, drawn.at(16f, 30f))
+		assertEquals("past the round top left corner", Color.TRANSPARENT, drawn.at(11f, 11f))
+		assertEquals("in the square top right corner", BLACK, drawn.at(109f, 11f))
 	}
 
 	/** Taps [button], and waits until the canvas in the box is [width] dp wide and drawn at that width. */
@@ -77,6 +93,37 @@ class CanvasTest {
 					it.at(width - SQUARE / 2, SQUARE / 2) == RED &&
 					it.at(width - SQUARE * 3 / 2, SQUARE / 2) == GRAY
 			}
+		}
+		val corner = (width - SQUARE * 3 / 2).toInt()
+		awaitShown(scenario, GRAY, corner, (SQUARE / 2).toInt(), tolerance = 8) { canvases(it)[1] }
+	}
+
+	@Test
+	fun theShowcaseCutsTurnsScalesDashesAndTrimsWhatItDrawsAndFillsByBothRules() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val drawn = waitFor("the showcase laid out") {
+				onActivity(scenario) { activity -> canvases(activity).getOrNull(2)?.takeIf { it.width > 0 }?.let(::Drawn) }
+			}
+			// Each point is worked out from what the example draws in its 160 by 100 dp.
+			assertEquals("in the disc, above the band it is cut to", Color.TRANSPARENT, drawn.at(80f, 13f))
+			assertEquals("in the hole that the even-odd rule leaves", Color.TRANSPARENT, drawn.at(80f, 50f))
+			assertTrue("at the gradient's orange start", drawn.at(44f, 50f).let { Color.red(it) > Color.blue(it) })
+			assertTrue("at the gradient's purple end", drawn.at(116f, 50f).let { Color.blue(it) > Color.red(it) })
+			assertTrue("on the first dash of the square", isDark(drawn.at(74.1f, 17.7f)))
+			assertFalse("in the second gap of the square", isDark(drawn.at(90.3f, 27.1f)))
+			assertEquals("past the end of the trimmed ring", Color.TRANSPARENT, drawn.at(148.5f, 11.5f))
+			val cap = drawn.at(152f, 18.5f)
+			assertTrue("on the round cap at the ring's start", Color.alpha(cap) > 0x80 && Color.green(cap) > Color.red(cap))
+			val second = drawn.at(131.5f, 11.5f)
+			assertTrue(
+				"on the ring's second half, which the trim reaches into",
+				Color.alpha(second) > 0x80 && Color.green(second) > Color.red(second),
+			)
+			assertEquals("in the middle of the star, which the non-zero rule fills", GOLD, drawn.at(140f, 75f))
+			assertTrue("in the miter of the outline at the star's first tip", isDark(drawn.at(140f, 55f)))
+			// The disc's edge crosses pixels in part, and an antialiased fill covers each as far as it does.
+			val edge = (0 until 10).flatMap { x -> (0 until 8).map { y -> drawn.at(41.5f + x * 0.2f, 62f + y * 0.4f) } }
+			assertTrue("on the disc's edge", edge.any { Color.alpha(it) in 0x20..0xe0 })
 		}
 	}
 
@@ -100,6 +147,7 @@ class CanvasTest {
 		const val GRAY = 0xffdddddd.toInt()
 		const val GREEN = 0xff00aa00.toInt()
 		const val BLACK = 0xff000000.toInt()
+		const val GOLD = 0xffffcc00.toInt()
 		const val SQUARE = 20f
 
 		/**
@@ -119,6 +167,10 @@ class CanvasTest {
 				},
 			)
 		}
+
+		/** Whether [color] is about the showcase's dark gray. */
+		fun isDark(color: Int): Boolean =
+			Color.alpha(color) > 0xc0 && Color.red(color) < 0x60 && Color.green(color) < 0x60 && Color.blue(color) < 0x60
 
 		/** The views of the canvas nodes of [activity], in the order the app shows them. */
 		fun canvases(activity: Activity): List<View> {

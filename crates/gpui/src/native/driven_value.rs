@@ -3,6 +3,7 @@
 
 use gpui_native_wire::{self as wire, Binding, MappingBuf, PropChange, StopsBuf, ValueId};
 
+use super::{Animated, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
 use crate::{
 	AbsoluteLength, App, Context, Corner, DefiniteLength, Entity, Hsla, InteractiveElement,
@@ -312,14 +313,16 @@ pub(crate) struct NodeBinding {
 }
 
 impl ElementBinding {
-	/// The binding of a node that shows an element whose style is `style`, and `pressed` while it
-	/// is pressed.
+	/// The binding of a node that shows an element whose style is `style`, `pressed` while it is
+	/// pressed, and whose props move as `transitions` say.
 	///
 	/// # Panics
 	///
-	/// Panics in a debug build if either style gives the prop a value of its own.
+	/// Panics in a debug build if either style gives the prop a value of its own, or a transition
+	/// moves it.
 	pub(crate) fn lower(
-		self, style: &StyleRefinement, pressed: Option<&StyleRefinement>, cx: &App,
+		self, style: &StyleRefinement, pressed: Option<&StyleRefinement>,
+		transitions: &[(Animated, Timing)], cx: &App,
 	) -> NodeBinding {
 		let prop = self.bound.prop;
 		debug_assert!(
@@ -330,11 +333,18 @@ impl ElementBinding {
 			!pressed.is_some_and(|pressed| prop.is_set_in(pressed)),
 			"the element's {prop:?} is bound to a value, so it has no other value while pressed"
 		);
-		NodeBinding {
+		let binding = NodeBinding {
 			id: cx.read_untracked(&self.value).id(),
 			value: self.value,
 			mapping: self.bound.mapping,
-		}
+		};
+		debug_assert!(
+			!transitions
+				.iter()
+				.any(|(animated, _)| animated.props().contains(&binding.prop())),
+			"the element's {prop:?} is bound to a value, so no transition moves it"
+		);
+		binding
 	}
 }
 

@@ -244,6 +244,27 @@ fn a_listener_that_stops_the_propagation_is_the_last_to_run() {
 }
 
 #[test]
+fn a_range_action_after_one_that_stopped_its_propagation_reaches_every_listener() {
+	let mut app = TestApp::new();
+	let adjusted = open(&mut app, |cx| {
+		let stop = cx.listener(|adjusted: &mut Adjusted, _: &RangeAction, _, cx| {
+			adjusted.log.push("stop");
+			cx.stop_propagation();
+		});
+		let slider = div()
+			.on_range_action(log("first", cx))
+			.on_range_action(log("second", cx));
+		div()
+			.child(div().on_range_action(stop))
+			.child(slider)
+			.into_any_element()
+	});
+	app.range_action(NodeId(1), RangeAction::Increment);
+	app.range_action(NodeId(2), RangeAction::Increment);
+	assert_eq!(logged(&mut app, &adjusted), ["stop", "first", "second"]);
+}
+
+#[test]
 fn a_range_action_on_a_view_that_an_outstanding_batch_deletes_still_reaches_its_listeners() {
 	let mut app = TestApp::new();
 	let adjusted = open(&mut app, nested);

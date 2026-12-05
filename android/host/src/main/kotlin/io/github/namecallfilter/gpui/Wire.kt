@@ -132,6 +132,7 @@ internal object Wire {
 		const val SCALE_X = 207
 		const val SCALE_Y = 208
 		const val ROTATION = 209
+		const val TRANSITIONS = 210
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val ACCESSIBILITY_LABEL = 600
@@ -323,6 +324,11 @@ internal object Wire {
 		const val CLOSE = 4
 	}
 
+	object TimingKind {
+		const val TWEEN = 0
+		const val SPRING = 1
+	}
+
 	/**
 	 * A part of a text that is drawn in another style than the text's own, or as an image
 	 * in its place, from [start] to [end] in UTF-16 code units. A field that is null leaves
@@ -396,6 +402,39 @@ internal object Wire {
 
 	private fun readBoxShadows(buffer: ByteBuffer): List<BoxShadow> =
 		List(buffer.getInt()) { readBoxShadow(buffer) }
+
+	/**
+	 * How [prop] moves to each new value: a [TimingKind.TWEEN] over [duration] milliseconds along
+	 * the cubic Bézier curve through ([x1], [y1]) and ([x2], [y2]), or a [TimingKind.SPRING] of
+	 * [stiffness] and [dampingRatio].
+	 */
+	class Transition(
+		val prop: Int,
+		val kind: Int,
+		val duration: Float,
+		val x1: Float,
+		val y1: Float,
+		val x2: Float,
+		val y2: Float,
+		val stiffness: Float,
+		val dampingRatio: Float,
+	)
+
+	internal fun readTransition(buffer: ByteBuffer) =
+		Transition(
+			buffer.getShort().toInt() and 0xFFFF,
+			buffer.get().toInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	private fun readTransitions(buffer: ByteBuffer): List<Transition> =
+		List(buffer.getInt()) { readTransition(buffer) }
 
 	/**
 	 * What a canvas draws: [count] commands, as the wire encodes them in [commands], recorded for a
@@ -644,6 +683,7 @@ internal object Wire {
 		abstract fun scaleX(value: Float)
 		abstract fun scaleY(value: Float)
 		abstract fun rotation(value: Float)
+		abstract fun transitions(value: List<Transition>)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun accessibilityLabel(value: String)
@@ -746,6 +786,7 @@ internal object Wire {
 				PropId.SCALE_X -> scaleX(buffer.getFloat())
 				PropId.SCALE_Y -> scaleY(buffer.getFloat())
 				PropId.ROTATION -> rotation(buffer.getFloat())
+				PropId.TRANSITIONS -> transitions(readTransitions(buffer))
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
@@ -851,6 +892,7 @@ internal object Wire {
 				PropId.SCALE_X -> scaleX(1.0f)
 				PropId.SCALE_Y -> scaleY(1.0f)
 				PropId.ROTATION -> rotation(0.0f)
+				PropId.TRANSITIONS -> transitions(emptyList())
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
@@ -955,6 +997,7 @@ internal object Wire {
 			scaleX(1.0f)
 			scaleY(1.0f)
 			rotation(0.0f)
+			transitions(emptyList())
 			nativeViewName("")
 			ripple(null)
 			accessibilityLabel("")

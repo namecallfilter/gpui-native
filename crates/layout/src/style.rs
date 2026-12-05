@@ -120,6 +120,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ScaleX(_)
 		| Prop::ScaleY(_)
 		| Prop::Rotation(_)
+		| Prop::Transitions(_)
 		| Prop::AccessibilityLabel(_)
 		| Prop::AccessibilityRole(_)
 		| Prop::Checked(_)

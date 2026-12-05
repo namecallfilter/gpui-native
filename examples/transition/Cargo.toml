@@ -1,0 +1,20 @@
+[package]
+name = "transition"
+version = "0.0.0"
+description = "Boxes that a gpui-native app's host moves to each new place and look over time, while the app is busy."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

@@ -274,6 +274,19 @@ features and font fallbacks.
   that `on_layout` reports stay where they were. A touch goes to where the element is drawn, for clicks and
   for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
   is put in a parent that covers where it goes.
+- **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element
+  `transition`, which has the host move one of the ways it is drawn, an `Animated`, to each new value over
+  time: its opacity, its translation, its scale, its rotation, its background, its border color or its corner
+  radii. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
+  of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
+  app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
+  where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
+  stay from 0 to 1 and a radius stays at 0 or more. A color moves through its alpha and its red, green and
+  blue each times its alpha. The values an element is created with apply at once, as does each change while
+  the system's animations are off and a translation that changes from a length to a fraction or back,
+  unless one of them is 0. A change in the same render as a change of the element's transitions is moved
+  by the transitions it had before. Of the transitions given for one of the ways it is drawn, the last one
+  counts. Layout, the pressed style, and an element's coming and going are not moved.
 - **Driven values**, which GPUI lacks: a `gpui::native::DrivenValue` is a number that lives on the host and
   moves props there on the frame it changes, without a render and whether or not the app thread is free.
   `DrivenValue::free(number, cx)` makes one that the app moves with `set`, which reaches the host at the end
@@ -281,10 +294,10 @@ features and font fallbacks.
   `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
   or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
-  value is at that number. Colors between stops are mixed as transitions mix them, as premultiplied
-  channels. A binding without stops, or with a stop's number not above the one before, panics where it is
-  made. One value can drive props of several elements, and a later binding of the same prop of an element
-  replaces the earlier one.
+  value is at that number. A color between stops is mixed as a transition moves one, through its alpha and
+  its red, green and blue each times its alpha. A binding without stops, or with a stop's number not above
+  the one before, panics where it is made. One value can drive props of several elements, and a later
+  binding of the same prop of an element replaces the earlier one.
   - A bound prop gets its value from the binding alone. An element that also gives it a value in its style,
     in its active style, or through a transition, entrance or exit panics in a debug build when it is
     rendered.

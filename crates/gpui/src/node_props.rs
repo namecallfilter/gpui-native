@@ -4,7 +4,7 @@ use std::ops::Range;
 use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
-use crate::native::{Accessibility, InlineImage, NodeBinding, TextInput};
+use crate::native::{Accessibility, Animated, InlineImage, NodeBinding, TextInput, Timing};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display, Fill,
 	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
@@ -52,6 +52,7 @@ pub(crate) struct NodeProps {
 	/// Where the node's back listeners come in the order that the window's were given in.
 	back_handler: Option<u32>,
 	safe_area_padding: bool,
+	transitions: wire::TransitionsBuf,
 	avoids_keyboard: bool,
 	/// The props that follow a driven value, each once. A bound prop has the value the binding
 	/// gives it, and not the one the fields above give it.
@@ -197,6 +198,7 @@ impl NodeProps {
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
+			transitions: self.transitions.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
 		}
@@ -250,6 +252,26 @@ impl NodeProps {
 	/// These props for a node that the host pads by the safe area if `safe_area_padding`.
 	pub(crate) fn with_safe_area_padding(mut self, safe_area_padding: bool) -> Self {
 		self.safe_area_padding = safe_area_padding;
+		self
+	}
+
+	/// These props for a node whose props move to each new value as `transitions` say, a later
+	/// one for a prop replacing an earlier one.
+	pub(crate) fn with_transitions(mut self, transitions: &[(Animated, Timing)]) -> Self {
+		let mut given: Vec<(Animated, Timing)> = Vec::new();
+		for &(animated, timing) in transitions {
+			match given.iter_mut().find(|(earlier, _)| *earlier == animated) {
+				Some(earlier) => earlier.1 = timing,
+				None => given.push((animated, timing)),
+			}
+		}
+		given.sort_by_key(|&(animated, _)| animated);
+		self.transitions = wire::TransitionsBuf::default();
+		for (animated, timing) in given {
+			for &prop in animated.props() {
+				self.transitions.push(&timing.of(prop));
+			}
+		}
 		self
 	}
 
@@ -339,6 +361,7 @@ impl NodeProps {
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
+			transitions: self.transitions.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
 		}
@@ -374,7 +397,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 98] {
+	fn props(&self) -> [Prop<'_>; 99] {
 		let Self {
 			style,
 			text,
@@ -393,6 +416,7 @@ impl NodeProps {
 			display_list,
 			back_handler,
 			safe_area_padding,
+			transitions,
 			avoids_keyboard,
 			bindings: _,
 		} = self;
@@ -459,7 +483,7 @@ impl NodeProps {
 			Prop::BorderLeftWidth(style.border_left_width),
 			Prop::BorderColor(style.border_color),
 			Prop::Opacity(style.opacity),
-			Prop::BoxShadows(style.box_shadows.as_shadows()),
+			Prop::BoxShadows(style.box_shadows.as_records()),
 			Prop::Hidden(style.hidden),
 			Prop::Focusable(*focusable),
 			Prop::Hint(&input.hint),
@@ -482,6 +506,7 @@ impl NodeProps {
 			Prop::ScaleX(style.scale_x),
 			Prop::ScaleY(style.scale_y),
 			Prop::Rotation(style.rotation),
+			Prop::Transitions(transitions.as_records()),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::AccessibilityLabel(&accessibility.label),
@@ -533,6 +558,7 @@ impl Default for NodeProps {
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
 			safe_area_padding: false,
+			transitions: wire::TransitionsBuf::default(),
 			avoids_keyboard: false,
 			bindings: Vec::new(),
 		}
