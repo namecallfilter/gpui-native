@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AnimationUtils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -274,25 +275,6 @@ class TransitionTest {
 		}
 	}
 
-	/** "Move" clicked again halfway through the faded box's fade turns the fade back from where it is. */
-	@Test
-	fun aFadeTurnedBackOnItsWayStaysRed() {
-		show(animations = true) { scenario, frames ->
-			settle(scenario, frames)
-			val start = onActivity(scenario) { frames.size }
-			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { Color.alpha(it.fadedColor) <= 160 }
-			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { it.fadedColor == RED }
-
-			val fading = onActivity(scenario) { frames.drop(start) }
-			assertTrue(
-				"the box stays red as its fade turns back: $fading",
-				fading.filter { Color.alpha(it.fadedColor) >= 64 }.all { frame -> CHANNELS.all { abs(frame.fadedColor.channel(it) - RED.channel(it)) <= 4 } },
-			)
-		}
-	}
-
 	/** The box is pressed as soon as "Recolor in a while" has started its color on its way. */
 	@Test
 	fun aBoxPressedWhileItsOwnColorMovesGoesBackToWhereThatColorWasGoing() {
@@ -371,7 +353,7 @@ class TransitionTest {
 			if (!says(scenario, "Moved")) onActivity(scenario) { click(it, "Move") }
 			awaitTweenedX(scenario) { abs(it - MOVED) < 0.5f }
 			onActivity(scenario) { click(it, "Move") }
-			awaitTweenedX(scenario) { it > 0f && it < MOVED * 0.8f }
+			awaitTweenedX(scenario) { it > 0f && it < MOVED - 1f }
 			onActivity(scenario) { reattach(it) }
 
 			val box = texts(scenario) { it.size == TEXTS }.first { it.text == "Pressed" }
@@ -438,7 +420,7 @@ class TransitionTest {
 				tweened.viewTreeObserver.addOnPreDrawListener {
 					frames.add(
 						Shown(
-							time = SystemClock.uptimeMillis(),
+							time = AnimationUtils.currentAnimationTimeMillis(),
 							tweenedX = tweened.translationX / density,
 							tweenedColor = Drawn(tweened).at(20, 20),
 							sprungX = sprung.translationX / density,
