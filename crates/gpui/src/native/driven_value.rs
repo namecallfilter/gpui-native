@@ -10,7 +10,7 @@ use gpui_native_wire::{
 	ValueIdsBuf, ValueSource,
 };
 
-use super::{Animated, Timing};
+use super::{Animated, Drag, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
 use crate::{
 	AbsoluteLength, App, Axis, Context, Corner, DefiniteLength, Entity, Hsla, InteractiveElement,
@@ -387,7 +387,7 @@ impl Drop for DrivenValue {
 	}
 }
 
-fn wire_axis(axis: Axis) -> wire::Axis {
+pub(super) fn wire_axis(axis: Axis) -> wire::Axis {
 	match axis {
 		Axis::Horizontal => wire::Axis::Horizontal,
 		Axis::Vertical => wire::Axis::Vertical,
@@ -667,6 +667,23 @@ pub trait DrivenElement: InteractiveElement {
 		if !presses.contains(value) {
 			presses.push(value.clone());
 		}
+		self
+	}
+
+	/// Has the host move a value with the finger as `drag` says, whether or not the app thread
+	/// is free. A later drag replaces this one. Of the elements under a finger, the innermost
+	/// whose drag is along the axis the finger moves further along takes the touch, once the
+	/// finger has moved past touch slop. A view in the element that scrolls along the drag's axis
+	/// does not scroll, as the drag takes the touch first, and one that scrolls across it keeps a
+	/// touch it took.
+	///
+	/// # Panics
+	///
+	/// Panics when the element renders if the drag's value is not [free](DrivenValue::free), or
+	/// one of its snap points is outside its bounds.
+	#[must_use]
+	fn drag(mut self, drag: Drag) -> Self {
+		self.interactivity().drag = Some(drag);
 		self
 	}
 }

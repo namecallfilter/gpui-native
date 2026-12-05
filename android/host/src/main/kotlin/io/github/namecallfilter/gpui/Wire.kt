@@ -143,6 +143,7 @@ internal object Wire {
 		const val AVOID_KEYBOARD = 80
 		const val SCROLL_VALUES = 81
 		const val PRESS_VALUES = 82
+		const val DRAG = 83
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -369,6 +370,11 @@ internal object Wire {
 	object TimingKind {
 		const val TWEEN = 0
 		const val SPRING = 1
+	}
+
+	object TravelUnit {
+		const val DP = 0
+		const val OWN_SIZE = 1
 	}
 
 	/**
@@ -679,6 +685,33 @@ internal object Wire {
 			buffer.getFloat(),
 		)
 
+	/**
+	 * A drag that a node declares, which moves the value [value] from [min] to [max] as the finger
+	 * moves [travel] [TravelUnit]s along [axis], and settles it on one of [snapPoints] with [settle].
+	 */
+	class Drag(
+		val axis: Int,
+		val value: Int,
+		val min: Float,
+		val max: Float,
+		val travelUnit: Int,
+		val travel: Float,
+		val snapPoints: FloatArray,
+		val settle: Timing,
+	)
+
+	internal fun readDrag(buffer: ByteBuffer) =
+		Drag(
+			buffer.get().toInt(),
+			buffer.getInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.get().toInt(),
+			buffer.getFloat(),
+			FloatArray(buffer.getInt()) { buffer.getFloat() },
+			readTiming(buffer),
+		)
+
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */
 	abstract class AnimatedPropReader {
 		abstract fun width(tag: Int, value: Float)
@@ -872,6 +905,7 @@ internal object Wire {
 		abstract fun avoidKeyboard(value: Boolean)
 		abstract fun scrollValues(value: IntArray)
 		abstract fun pressValues(value: IntArray)
+		abstract fun drag(value: Drag?)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -984,6 +1018,7 @@ internal object Wire {
 				PropId.AVOID_KEYBOARD -> avoidKeyboard(buffer.get().toInt() != 0)
 				PropId.SCROLL_VALUES -> scrollValues(IntArray(buffer.getInt()) { buffer.getInt() })
 				PropId.PRESS_VALUES -> pressValues(IntArray(buffer.getInt()) { buffer.getInt() })
+				PropId.DRAG -> drag(if (buffer.get().toInt() != 0) readDrag(buffer) else null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1099,6 +1134,7 @@ internal object Wire {
 				PropId.AVOID_KEYBOARD -> avoidKeyboard(false)
 				PropId.SCROLL_VALUES -> scrollValues(IntArray(0))
 				PropId.PRESS_VALUES -> pressValues(IntArray(0))
+				PropId.DRAG -> drag(null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1213,6 +1249,7 @@ internal object Wire {
 			avoidKeyboard(false)
 			scrollValues(IntArray(0))
 			pressValues(IntArray(0))
+			drag(null)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

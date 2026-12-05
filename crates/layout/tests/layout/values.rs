@@ -1,7 +1,7 @@
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{
-	Axis, BatchWriter, Binding, MappingBuf, NodeId, Prop, PropChange, PropId, StopsBuf, Timing,
-	TimingKind, ValueId, ValueIdsBuf, ValueSource,
+	Axis, BatchWriter, Binding, Drag, MappingBuf, NodeId, Prop, PropChange, PropId, SnapPointsBuf,
+	StopsBuf, Timing, TimingKind, TravelUnit, ValueId, ValueIdsBuf, ValueSource,
 };
 
 use crate::support::{apply, set, try_apply, two_children};
@@ -244,5 +244,54 @@ fn a_node_presses_only_press_linked_values_and_its_scrolls_move_none() {
 	assert_eq!(
 		try_apply(&mut press_linked(), |writer| link(writer, 2, &[2])),
 		Err(ApplyError::ValueNotScrollLinked { value: ValueId(2) })
+	);
+}
+
+/// Has `node` drag `value`.
+fn drag(writer: &mut BatchWriter, node: u32, value: u32) {
+	let snap_points = SnapPointsBuf::default();
+	set(writer, node, [Prop::Drag(Some(Drag {
+		axis: Axis::Vertical,
+		value: ValueId(value),
+		min: 0.,
+		max: 1.,
+		travel_unit: TravelUnit::OwnSize,
+		travel: 1.,
+		snap_points: snap_points.as_records(),
+		settle: spring(),
+	}))]);
+}
+
+/// The tree of [`bound`] with node 2 dragging value 1, and node 1's opacity no longer bound to it.
+fn dragged() -> LayoutTree {
+	let mut tree = bound();
+	apply(&mut tree, |writer| {
+		drag(writer, 2, 1);
+		writer.set_props(NodeId(1), [PropChange::Reset(PropId::Opacity)]);
+	});
+	tree
+}
+
+#[test]
+fn a_value_that_a_node_drags_is_deleted_once_no_node_drags_it() {
+	assert_eq!(
+		try_apply(&mut dragged(), |writer| writer.delete_value(ValueId(1))),
+		Err(ApplyError::ValueDeletedInUse { value: ValueId(1) })
+	);
+	apply(&mut dragged(), |writer| {
+		set(writer, 2, [Prop::Drag(None)]);
+		writer.delete_value(ValueId(1));
+	});
+}
+
+#[test]
+fn a_node_drags_only_a_free_value() {
+	assert_eq!(
+		try_apply(&mut scroll_linked(), |writer| drag(writer, 1, 2)),
+		Err(ApplyError::ValueNotFree { value: ValueId(2) })
+	);
+	assert_eq!(
+		try_apply(&mut bound(), |writer| drag(writer, 2, 2)),
+		Err(ApplyError::ValueMissing { value: ValueId(2) })
 	);
 }

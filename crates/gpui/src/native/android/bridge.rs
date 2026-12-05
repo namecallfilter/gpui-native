@@ -12,7 +12,9 @@ use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread;
-use crate::native::{Environment, EventSender, HostEvent, RangeAction, Settled, SystemPalette};
+use crate::native::{
+	DragEnded, Environment, EventSender, HostEvent, RangeAction, Settled, SystemPalette,
+};
 use crate::{Edges, WindowAppearance, px, svg_renderer};
 
 thread_local! {
@@ -464,6 +466,32 @@ pub fn native_value_settled<'local>(
 			value: ValueId(value.cast_unsigned()),
 			token: token.cast_unsigned(),
 			settled,
+		});
+	});
+}
+
+/// Tells the app that a drag of the driven value `value` ended when `seq` was the last batch
+/// applied: at `number`, on the snap point at `snap` if it is not -1, or cancelled there.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_drag_ended<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, value: jint, cancelled: jboolean,
+	snap: jint, number: jfloat,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		let ended = if cancelled {
+			DragEnded::Cancelled(number)
+		} else {
+			DragEnded::Settled {
+				snap: usize::try_from(snap).ok(),
+				number,
+			}
+		};
+		main.send(HostEvent::DragEnded {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			value: ValueId(value.cast_unsigned()),
+			ended,
 		});
 	});
 }

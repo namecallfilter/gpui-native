@@ -18,6 +18,7 @@ use crate::display_list::{
 	ClipRect, CommandTag, FillRule, LineCap, LineJoin, LinearGradient, PaintTag, Quad, SegmentTag,
 	Stroke, Transform,
 };
+use crate::drag::{Drag, TravelUnit};
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::{InlineImage, TextRun};
@@ -69,6 +70,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("Paint", PaintTag::VARIANTS),
 	("PathSegment", SegmentTag::VARIANTS),
 	("TimingKind", TimingKind::VARIANTS),
+	("TravelUnit", TravelUnit::VARIANTS),
 ];
 
 /// How a value of one wire type crosses into Kotlin.
@@ -117,6 +119,10 @@ enum Kind {
 	ValueRange,
 	/// The `DisplayList` class that [`display_list`] writes.
 	DisplayList,
+	/// Numbers, as a `FloatArray`.
+	Floats,
+	/// The `Drag` class that [`generate`] writes.
+	Drag,
 }
 
 impl Shape {
@@ -171,8 +177,8 @@ impl One {
 			"Display" | "FlexDirection" | "FlexWrap" | "AlignItems" | "AlignContent"
 			| "Position" | "PointerEvents" | "ListAlignment" | "TextAlign" | "ObjectFit"
 			| "InputType" | "ImeAction" | "Role" | "Toggled" | "LiveRegion" | "LineCap"
-			| "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" => Kind::Code,
-			"u32" => Kind::Count,
+			| "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" | "Axis" | "TravelUnit" => Kind::Code,
+			"u32" | "ValueId" => Kind::Count,
 			"f32" => Kind::Float,
 			"Rgba" => Kind::Rgba,
 			"&'text str" => Kind::Text,
@@ -186,6 +192,8 @@ impl One {
 			"PropId" => Kind::Prop,
 			"ValueRange" => Kind::ValueRange,
 			"DisplayList<'text>" => Kind::DisplayList,
+			"SnapPoints<'text>" => Kind::Floats,
+			"Drag<'text>" => Kind::Drag,
 			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
 		};
 		Self {
@@ -209,6 +217,8 @@ impl One {
 			Kind::AnimatedValues => "AnimatedValues",
 			Kind::ValueRange => "ValueRange",
 			Kind::DisplayList => "DisplayList",
+			Kind::Floats => "FloatArray",
+			Kind::Drag => "Drag",
 		};
 		let optional = if self.optional { "?" } else { "" };
 		format!("{kind}{optional}")
@@ -232,6 +242,8 @@ impl One {
 			Kind::Prop => "buffer.getShort().toInt() and 0xFFFF",
 			Kind::ValueRange => "readValueRange(buffer)",
 			Kind::DisplayList => "readDisplayList(buffer)",
+			Kind::Floats => "FloatArray(buffer.getInt()) { buffer.getFloat() }",
+			Kind::Drag => "readDrag(buffer)",
 		};
 		if self.optional {
 			format!("if (buffer.get().toInt() != 0) {value} else null")
@@ -275,6 +287,13 @@ impl One {
 				);
 				"IntArray(0)".to_owned()
 			}
+			Kind::Floats => {
+				assert_eq!(
+					bytes, [0; 4],
+					"write the Kotlin for a list that is not empty"
+				);
+				"FloatArray(0)".to_owned()
+			}
 			Kind::AnimatedValues => {
 				assert_eq!(
 					bytes, [0; 4],
@@ -286,6 +305,7 @@ impl One {
 			Kind::ValueRange => panic!("write the Kotlin for a range that is a default"),
 			Kind::Timing => panic!("write the Kotlin for a timing that is a default"),
 			Kind::Prop => panic!("write the Kotlin for a prop id that is a default"),
+			Kind::Drag => panic!("write the Kotlin for a drag that is a default"),
 			Kind::DisplayList => {
 				assert_eq!(
 					bytes, [0; 16],
@@ -343,6 +363,14 @@ fn generate() -> String {
 		"ValueRange",
 		&["A value from [min] to [max], as a slider or a progress indicator has one."],
 		ValueRange::FIELDS,
+	));
+	kotlin.push_str(&class(
+		"Drag",
+		&[
+			"A drag that a node declares, which moves the value [value] from [min] to [max] as the finger",
+			"moves [travel] [TravelUnit]s along [axis], and settles it on one of [snapPoints] with [settle].",
+		],
+		Drag::FIELDS,
 	));
 	kotlin.push_str(&animated_values());
 	kotlin.push_str(&prop_reader());

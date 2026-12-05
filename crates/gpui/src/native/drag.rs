@@ -1,0 +1,215 @@
+//! Drags that the host runs, which GPUI leaves to the app's mouse listeners on a desktop, where the
+//! app thread draws every frame.
+
+use std::ops::RangeInclusive;
+
+use gpui_native_wire::{self as wire, SnapPointsBuf, TravelUnit, ValueSource};
+
+use super::driven_value::wire_axis;
+use super::{DrivenValue, Timing};
+use crate::node_props::definite_length;
+use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, relative};
+
+/// A drag that an element declares with [`DrivenElement::drag`](super::DrivenElement::drag). Once
+/// a touch that comes down on the element moves past Android's touch slop, further along the
+/// drag's axis than across it, the host takes the touch from the elements under the finger, which are no longer pressed and
+/// make no click, and moves a [free](DrivenValue::free) value as far as the finger moves, whether
+/// or not the app thread is free. When the finger lifts, the host settles the value on a snap
+/// point, and the value emits [`DragEnded`].
+///
+/// The value follows the finger that started the drag, measured in the window, so an element
+/// that the value moves still moves with the finger one to one. Moving right or down raises the
+/// value, in a right-to-left layout too, unless the travel is negative.
+#[derive(Debug, Clone)]
+#[must_use]
+pub struct Drag {
+	axis: Axis,
+	value: Entity<DrivenValue>,
+	bounds: RangeInclusive<f32>,
+	travel: DefiniteLength,
+	snap_points: Vec<f32>,
+	settle: Timing,
+}
+
+impl Drag {
+	/// A drag along `axis` that moves `value` from 0 to 1 as the finger moves the element's own
+	/// size, with no snap points.
+	pub fn new(axis: Axis, value: &Entity<DrivenValue>) -> Self {
+		Self {
+			axis,
+			value: value.clone(),
+			bounds: 0.0..=1.,
+			travel: relative(1.),
+			snap_points: Vec::new(),
+			settle: Timing::spring(SETTLE_STIFFNESS, SETTLE_DAMPING_RATIO),
+		}
+	}
+
+	/// Keeps the value from `bounds.start()` to `bounds.end()` while the finger moves it.
+	///
+	/// # Panics
+	///
+	/// Panics if the bounds are not finite numbers, or the start is above the end.
+	pub fn bounds(mut self, bounds: RangeInclusive<f32>) -> Self {
+		assert!(
+			bounds.start().is_finite()
+				&& bounds.end().is_finite()
+				&& bounds.start() <= bounds.end(),
+			"a drag's bounds are finite numbers, the start no more than the end"
+		);
+		self.bounds = bounds;
+		self
+	}
+
+	/// Has the finger move `travel` along the axis to take the value from the start of its bounds
+	/// to the end: a length, or a fraction of the element's own size along the axis, as
+	/// `relative(1.)` is all of it. A negative travel has moving left or up raise the value, as a
+	/// sheet that opens upward needs.
+	///
+	/// # Panics
+	///
+	/// Panics if the travel is 0 or not a finite number.
+	pub fn travel(mut self, travel: impl Into<DefiniteLength>) -> Self {
+		let travel = travel.into();
+		let (_, length) = wire_travel(travel);
+		assert!(
+			length.is_finite() && length != 0.,
+			"a drag's travel is a finite length that is not 0"
+		);
+		self.travel = travel;
+		self
+	}
+
+	/// Has the host settle the value, when the finger lifts, on the snap point nearest to where it
+	/// is, or on the next one in the direction of a fling. Without snap points the value stays
+	/// where the finger left it.
+	///
+	/// # Panics
+	///
+	/// Panics if a snap point is not a finite number above the one before.
+	pub fn snap_points(mut self, snap_points: impl IntoIterator<Item = f32>) -> Self {
+		let snap_points: Vec<f32> = snap_points.into_iter().collect();
+		assert!(
+			snap_points.iter().all(|point| point.is_finite())
+				&& snap_points.is_sorted_by(|before, after| before < after),
+			"a drag's snap points are finite numbers, each above the one before"
+		);
+		self.snap_points = snap_points;
+		self
+	}
+
+	/// Has the value move to a snap point with `settle`. A spring, which is the default, starts
+	/// at the speed the finger left the value at.
+	pub fn settle(mut self, settle: Timing) -> Self {
+		self.settle = settle;
+		self
+	}
+
+	/// The drag as a node that shows the element declares it.
+	///
+	/// # Panics
+	///
+	/// Panics if the value is not [free](DrivenValue::free), or a snap point is outside the
+	/// bounds.
+	pub(crate) fn lower(self, cx: &App) -> NodeDrag {
+		let value = cx.read_untracked(&self.value);
+		assert!(
+			value.source() == ValueSource::Free,
+			"an element drags only a value that `DrivenValue::free` made"
+		);
+		assert!(
+			self.snap_points
+				.iter()
+				.all(|point| self.bounds.contains(point)),
+			"a drag's snap points are within its bounds"
+		);
+		let id = value.id();
+		let (travel_unit, travel) = wire_travel(self.travel);
+		let mut snap_points = SnapPointsBuf::default();
+		for point in &self.snap_points {
+			snap_points.push(point);
+		}
+		NodeDrag {
+			axis: wire_axis(self.axis),
+			id,
+			min: *self.bounds.start(),
+			max: *self.bounds.end(),
+			travel_unit,
+			travel,
+			snap_points,
+			settle: self.settle.to_wire(),
+			value: self.value,
+		}
+	}
+}
+
+/// The stiffness of the spring that settles a drag by default, Material's default for a spatial
+/// spring.
+const SETTLE_STIFFNESS: f32 = 700.;
+const SETTLE_DAMPING_RATIO: f32 = 0.9;
+
+fn wire_travel(travel: DefiniteLength) -> (TravelUnit, f32) {
+	match definite_length(travel) {
+		wire::DefiniteLength::Dp(dp) => (TravelUnit::Dp, dp),
+		wire::DefiniteLength::Fraction(fraction) => (TravelUnit::OwnSize, fraction),
+	}
+}
+
+/// A drag as the tree keeps it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct NodeDrag {
+	value: Entity<DrivenValue>,
+	axis: wire::Axis,
+	id: wire::ValueId,
+	min: f32,
+	max: f32,
+	travel_unit: TravelUnit,
+	travel: f32,
+	snap_points: SnapPointsBuf,
+	settle: wire::Timing,
+}
+
+impl NodeDrag {
+	pub(crate) fn value(&self) -> &Entity<DrivenValue> {
+		&self.value
+	}
+
+	/// The value of the node's `Drag` prop.
+	pub(crate) fn wire(&self) -> wire::Drag<'_> {
+		wire::Drag {
+			axis: self.axis,
+			value: self.id,
+			min: self.min,
+			max: self.max,
+			travel_unit: self.travel_unit,
+			travel: self.travel,
+			snap_points: self.snap_points.as_records(),
+			settle: self.settle,
+		}
+	}
+}
+
+/// Where a [`DrivenValue`] that a [`Drag`] moved came to rest, which the value emits once for each
+/// drag. App code hears of it with [`subscribe`](crate::Context::subscribe), on the value and not
+/// on an element, so a drag's end reaches the value even if the element that started it is gone.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DragEnded {
+	/// The value settled at `number`: on the snap point at `snap` in the drag's snap points, or
+	/// where the finger left it if the drag has none.
+	Settled { snap: Option<usize>, number: f32 },
+	/// Something else moved the value before it came to rest, such as a command of the app's or
+	/// another drag, and it was at the number when it did.
+	Cancelled(f32),
+}
+
+impl DragEnded {
+	/// The value's number when the drag ended.
+	#[must_use]
+	pub fn number(self) -> f32 {
+		match self {
+			Self::Settled { number, .. } | Self::Cancelled(number) => number,
+		}
+	}
+}
+
+impl EventEmitter<DragEnded> for DrivenValue {}

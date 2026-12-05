@@ -284,7 +284,20 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun settled(value: Int, token: Int, completed: Boolean, number: Float) =
 			Bridge.nativeValueSettled(value, token, completed, number)
+
+		override fun dragEnded(value: Int, cancelled: Boolean, snap: Int, number: Float) =
+			Bridge.nativeDragEnded(applied, value, cancelled, snap, number)
 	})
+
+	private val drags = Drags(context, object : Drags.Host {
+		override fun forEachNodeAt(x: Float, y: Float, visit: (node: Int, view: View) -> Unit) =
+			forEachViewAt(x, y) { if (it is NodeView) visit(it.node, it) }
+
+		override fun take() {
+			parent?.requestDisallowInterceptTouchEvent(true)
+			cancelPointer()
+		}
+	}, drivenValues)
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
@@ -420,7 +433,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (attachment == null) return
 		attachment = null
 		Bridge.host = null
-		// The app hears where each animation ended before it hears that the host is gone.
+		// The app hears where each drag and animation ended before it hears that the host is gone.
+		drags.finish()
 		drivenValues.finish()
 		Bridge.nativeDetach()
 		// A view is unpressed as it leaves its window, and the props of a node that is gone go nowhere.
@@ -437,6 +451,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		exits.clear()
 		transitions.clear()
 		drivenValues.clear()
+		drags.clear()
 		backHandlers.clear()
 		rowLists.clear()
 		frameWaits = false
@@ -468,6 +483,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	// that starts on it while it shows the app: a touch that no view takes is not seen to its end.
 	private fun dispatch(event: MotionEvent): Boolean {
 		if (root != null) reportPointer(event)
+		drags.watch(event)
 		val handled = super.dispatchTouchEvent(event) || root != null
 		val action = event.actionMasked
 		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
@@ -523,11 +539,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.nativePointer(applied, node, phase, pointerAt.x / density, pointerAt.y / density)
 	}
 
+	// A drag that takes a touch takes it from the views under the finger, which are no longer pressed and make no click.
+	override fun onInterceptTouchEvent(event: MotionEvent) = drags.taken
+
 	// A view asks this of the views around it when it takes a touch for itself, as one that scrolls
-	// does when a finger has moved far enough. The touch is then no longer the app's pointer.
+	// does when a finger has moved far enough. The touch is then no longer the app's pointer, and
+	// no drag takes it.
 	override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
 		super.requestDisallowInterceptTouchEvent(disallowIntercept)
-		if (!disallowIntercept || pointer == MotionEvent.INVALID_POINTER_ID) return
+		if (!disallowIntercept) return
+		drags.letGo()
+		cancelPointer()
+	}
+
+	/** Tells the app that the touch is no longer its pointer, if it is. */
+	private fun cancelPointer() {
+		if (pointer == MotionEvent.INVALID_POINTER_ID) return
 		pointer = MotionEvent.INVALID_POINTER_ID
 		val density = resources.displayMetrics.density
 		Bridge.nativePointer(applied, NO_NODE, Wire.PointerPhase.CANCEL, pointerAt.x / density, pointerAt.y / density)
@@ -540,15 +567,20 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun pointerTarget(x: Float, y: Float, moved: Boolean): Int {
 		val least = if (moved) Wire.PointerEvents.ALL else Wire.PointerEvents.EDGES
 		var node = NO_NODE
+		forEachViewAt(x, y) { if (it is InteractiveView && it.pointerEvents >= least) node = it.node }
+		return node
+	}
+
+	/** Calls [visit] with each view drawn at ([x], [y]) in this view that a touch there goes to, from the outermost in. */
+	private inline fun forEachViewAt(x: Float, y: Float, visit: (View) -> Unit) {
 		pointIn[0] = x
 		pointIn[1] = y
 		var view = childAt(this, pointIn)
 		while (view != null) {
-			if (view is InteractiveView && view.pointerEvents >= least) node = view.node
+			visit(view)
 			if (view !is ViewGroup) break
 			view = childAt(view, pointIn)
 		}
-		return node
 	}
 
 	/** A point that [childAt] moves from a view's coordinates into its child's. */
@@ -923,6 +955,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		nodes[node] = null
 		layoutLengths.remove(node)
 		drivenValues.forget(node)
+		drags.forget(node)
 		backHandlers.delete(node)
 		rowLists.delete(node)
 		exits.remove(node)
@@ -1364,6 +1397,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun avoidKeyboard(value: Boolean) = Unit
 
 		override fun scrollValues(value: IntArray) = drivenValues.link(node, value)
+
+		override fun drag(value: Wire.Drag?) = drags.declare(node, value)
 
 		override fun pressValues(value: IntArray) {
 			val state = pressedState(value.isNotEmpty()) ?: return
