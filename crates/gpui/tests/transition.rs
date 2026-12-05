@@ -131,6 +131,33 @@ fn each_kind_of_transition_moves_the_props_of_its_own() {
 }
 
 #[test]
+fn each_named_easing_reaches_the_host_with_the_control_points_of_css_s() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		let tween = |easing| Timing::tween(Duration::from_millis(300), easing);
+		div()
+			.transition(Animated::Opacity, tween(CubicBezier::EASE))
+			.transition(Animated::Rotation, tween(CubicBezier::EASE_IN))
+			.transition(Animated::Background, tween(CubicBezier::EASE_OUT))
+			.transition(Animated::BorderColor, tween(CubicBezier::EASE_IN_OUT))
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(Transitions([\
+		 Transition { prop: Opacity, timing: Timing { kind: Tween, duration: 300.0, x1: 0.25, \
+		 y1: 0.1, x2: 0.25, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }, \
+		 Transition { prop: Rotation, timing: Timing { kind: Tween, duration: 300.0, x1: 0.42, \
+		 y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }, \
+		 Transition { prop: Background, timing: Timing { kind: Tween, duration: 300.0, x1: 0.0, \
+		 y1: 0.0, x2: 0.58, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }, \
+		 Transition { prop: BorderColor, timing: Timing { kind: Tween, duration: 300.0, x1: 0.42, \
+		 y1: 0.0, x2: 0.58, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }]))] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
 fn an_active_style_sends_what_the_props_a_transition_can_move_show_pressed_where_it_is_new() {
 	fn card(opacity: f32) -> AnyElement {
 		div()
