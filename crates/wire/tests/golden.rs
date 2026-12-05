@@ -1895,47 +1895,78 @@ fn drawings_that_no_engine_writes_are_rejected() {
 		},
 	};
 	let float = |number: f32| number.to_le_bytes();
-	let list = |width: f32| [float(width), float(10.0), [0; 4], [0; 4]].concat();
-	let linear = [float(0.0), float(0.0), float(1.0), float(1.0)].concat();
-	let drawings = |easing: &[u8], to: f32, end: f32| {
-		[
-			&[2, 0, 0, 0][..],
-			&float(0.0),
-			easing,
-			&list(10.0),
-			&list(to),
-			&float(end),
-		]
-		.concat()
+	let list = |width: f32, height: f32| [float(width), float(height), [0; 4], [0; 4]].concat();
+	let easing = |x1: f32, y1: f32, x2: f32, y2: f32| [x1, y1, x2, y2].map(float).concat();
+	let linear = easing(0.0, 0.0, 1.0, 1.0);
+	let square = list(10.0, 10.0);
+	// An interval from the square to `to` that ends at `end`.
+	let interval = |easing: &[u8], to: &[u8], end: f32| [easing, &square, to, &float(end)].concat();
+	let drawings = |start: f32, intervals: &[Vec<u8>]| {
+		let count = u32::try_from(intervals.len() + 1).expect("a test's drawings have few stops");
+		[&count.to_le_bytes()[..], &float(start), &intervals.concat()].concat()
 	};
-	assert_eq!(
-		malformed(&[[1, 0, 0, 0], float(0.0)].concat()),
-		drawings_malformed,
-		"one stop"
-	);
-	assert_eq!(
-		malformed(&drawings(&linear, 10.0, 0.0)),
-		drawings_malformed,
-		"two stops at one number"
-	);
-	assert_eq!(
-		malformed(&drawings(&linear, 20.0, 1.0)),
-		drawings_malformed,
-		"lists of two sizes"
-	);
-	let backwards = [float(0.0), float(0.0), float(1.5), float(1.0)].concat();
-	assert_eq!(
-		malformed(&drawings(&backwards, 10.0, 1.0)),
-		drawings_malformed,
-		"an easing whose x is past 1"
-	);
+	for (drawings, case) in [
+		(drawings(0.0, &[]), "one stop"),
+		(
+			drawings(f32::NEG_INFINITY, &[interval(&linear, &square, 1.0)]),
+			"a first stop that is not finite",
+		),
+		(
+			drawings(0.0, &[interval(&linear, &square, f32::INFINITY)]),
+			"a stop that is not finite",
+		),
+		(
+			drawings(0.0, &[interval(&linear, &square, 0.0)]),
+			"two stops at one number",
+		),
+		(
+			drawings(0.0, &[
+				interval(&linear, &square, 2.0),
+				interval(&linear, &square, 1.0),
+			]),
+			"a third stop below the second",
+		),
+		(
+			drawings(0.0, &[interval(&linear, &list(20.0, 10.0), 1.0)]),
+			"lists of two widths",
+		),
+		(
+			drawings(0.0, &[interval(&linear, &list(10.0, 20.0), 1.0)]),
+			"lists of two heights",
+		),
+		(
+			drawings(0.0, &[interval(&easing(1.5, 0.0, 1.0, 1.0), &square, 1.0)]),
+			"an easing whose first x is past 1",
+		),
+		(
+			drawings(0.0, &[interval(&easing(0.0, 0.0, 1.5, 1.0), &square, 1.0)]),
+			"an easing whose second x is past 1",
+		),
+		(
+			drawings(0.0, &[interval(
+				&easing(0.0, f32::INFINITY, 1.0, 1.0),
+				&square,
+				1.0,
+			)]),
+			"an easing whose first y is not finite",
+		),
+		(
+			drawings(0.0, &[interval(
+				&easing(0.0, 0.0, 1.0, f32::INFINITY),
+				&square,
+				1.0,
+			)]),
+			"an easing whose second y is not finite",
+		),
+	] {
+		assert_eq!(malformed(&drawings), drawings_malformed, "{case}");
+	}
+	let well_formed = drawings(0.0, &[interval(&linear, &square, 1.0)]);
 	assert_eq!(
 		Batch::parse(
 			&[
 				&HEADER_BYTES[..],
-				&set_props(
-					&[&[0x62, 0x42, 7, 0, 0, 0][..], &drawings(&linear, 10.0, 1.0)].concat()
-				)
+				&set_props(&[&[0x62, 0x42, 7, 0, 0, 0][..], &well_formed].concat())
 			]
 			.concat()
 		)
@@ -1960,4 +1991,35 @@ fn drawings_are_built_for_one_size() {
 	let large = DisplayListBuf::new(20.0, 10.0);
 	let mut drawings = DrawingsBuf::new(0.0, interval(&small, &small, 1.0));
 	drawings.push(interval(&small, &large, 2.0));
+}
+
+#[test]
+#[should_panic = "a stop's number is finite"]
+fn drawings_start_at_a_finite_number() {
+	let blank = DisplayListBuf::new(10.0, 10.0);
+	let _ = DrawingsBuf::new(f32::NEG_INFINITY, interval(&blank, &blank, 1.0));
+}
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn the_first_interval_of_drawings_ends_above_their_start() {
+	let blank = DisplayListBuf::new(10.0, 10.0);
+	let _ = DrawingsBuf::new(1.0, interval(&blank, &blank, 0.5));
+}
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn drawings_end_at_a_finite_number() {
+	let blank = DisplayListBuf::new(10.0, 10.0);
+	let _ = DrawingsBuf::new(0.0, interval(&blank, &blank, f32::INFINITY));
+}
+
+#[test]
+#[should_panic = "each x of an easing is from 0 to 1, and each y is finite"]
+fn drawings_are_built_with_easings_that_are_curves() {
+	let blank = DisplayListBuf::new(10.0, 10.0);
+	let _ = DrawingsBuf::new(0.0, Interval {
+		easing: Easing { x1: 1.5, ..LINEAR },
+		..interval(&blank, &blank, 1.0)
+	});
 }
