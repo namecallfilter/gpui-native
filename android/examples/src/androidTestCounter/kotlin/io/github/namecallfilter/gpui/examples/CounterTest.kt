@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -52,6 +53,45 @@ class CounterTest {
 			showing(scenario, 1)
 			scenario.onActivity { dispatchTouch(it, MotionEvent.ACTION_UP, second, addOne) }
 			showing(scenario, 2)
+		}
+	}
+
+	@Test
+	fun tapsMadeWholeBeforeTheLastTapIsDoneAreEachCountedInTurn() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, addOne) = startingFromZero(scenario)
+			val first = SystemClock.uptimeMillis()
+			// The second tap waits whole for the first to be done, and the third finger for the second.
+			scenario.onActivity { activity ->
+				for (down in first..first + 1) {
+					dispatchTouch(activity, MotionEvent.ACTION_DOWN, down, addOne)
+					dispatchTouch(activity, MotionEvent.ACTION_UP, down, addOne)
+				}
+				dispatchTouch(activity, MotionEvent.ACTION_DOWN, first + 2, addOne)
+			}
+			showing(scenario, 2)
+			scenario.onActivity { dispatchTouch(it, MotionEvent.ACTION_UP, first + 2, addOne) }
+			showing(scenario, 3)
+		}
+	}
+
+	@Test
+	fun aViewThatLeavesItsWindowWhileATouchWaitsTakesTheTouchesAfterItComesBack() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, addOne) = startingFromZero(scenario)
+			val first = SystemClock.uptimeMillis()
+			scenario.onActivity { activity ->
+				dispatchTouch(activity, MotionEvent.ACTION_DOWN, first, addOne)
+				dispatchTouch(activity, MotionEvent.ACTION_UP, first, addOne)
+				dispatchTouch(activity, MotionEvent.ACTION_DOWN, first + 1, addOne)
+				val content = activity.findViewById<ViewGroup>(android.R.id.content)
+				val view = content.getChildAt(0)
+				content.removeView(view)
+				content.addView(view)
+			}
+			// Android drops the click that the first tap posted as the view leaves its window.
+			tap(showing(scenario, 0)[1])
+			showing(scenario, 1)
 		}
 	}
 

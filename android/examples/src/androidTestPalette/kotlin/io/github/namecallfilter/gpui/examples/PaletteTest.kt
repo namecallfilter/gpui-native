@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.Build
 import android.os.SystemClock
+import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -24,6 +25,22 @@ class PaletteTest {
 				return
 			}
 			// The palette that the other test puts back can come while this one runs.
+			awaitPalette(scenario) { true }
+		}
+	}
+
+	/** A view attached again keeps its size, so what it is told of its screen as it attaches is all it is told. */
+	@Test
+	fun aViewAttachedAgainGivesTheAppTheSystemPalette() {
+		assumeTrue("Android has a system palette from Android 12 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitPalette(scenario) { true }
+			scenario.onActivity { activity ->
+				val content = activity.findViewById<ViewGroup>(android.R.id.content)
+				val view = content.getChildAt(0)
+				content.removeView(view)
+				content.addView(view)
+			}
 			awaitPalette(scenario) { true }
 		}
 	}

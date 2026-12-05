@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.SystemClock
 import android.text.InputType
@@ -13,8 +14,6 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
-import android.widget.TextView
-import androidx.annotation.RequiresApi
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -145,6 +144,13 @@ class FieldsTest {
 	}
 
 	@Test
+	fun theCodeHasTheAppsLetterSpacing() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			status(scenario) { code(it).letterSpacing == LETTER_SPACING }
+		}
+	}
+
+	@Test
 	fun theCodeHasTheAppsColorsAndTheThemesOnceTheAppGivesItNone() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
@@ -152,7 +158,8 @@ class FieldsTest {
 			focus(scenario)
 			status(scenario) {
 				val code = code(it)
-				code.highlightColor == SELECTION && (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || CURSOR in drawn(code))
+				code.highlightColor == SELECTION &&
+					(Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || CURSOR in drawn(code) && middleColor(code.textSelectHandle!!) == CURSOR)
 			}
 
 			scenario.onActivity { click(it, "Colors") }
@@ -160,7 +167,7 @@ class FieldsTest {
 				val code = code(it)
 				val theme = EditText(it)
 				code.highlightColor == theme.highlightColor &&
-					(Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || themeCursorColor(theme) in drawn(code))
+					(Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || middleColor(theme.textCursorDrawable!!) in drawn(code))
 			}
 		}
 	}
@@ -226,11 +233,10 @@ class FieldsTest {
 		return pixels.toSet()
 	}
 
-	/** The color of the cursor that [view], made with the theme's, draws inside its edges. */
-	@RequiresApi(Build.VERSION_CODES.Q)
-	private fun themeCursorColor(view: TextView): Int {
+	/** The color that [drawable], a view's cursor or selection handle, draws in its middle. */
+	private fun middleColor(drawable: Drawable): Int {
 		val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-		view.textCursorDrawable!!.apply { setBounds(0, 0, 64, 64) }.draw(Canvas(bitmap))
+		drawable.apply { setBounds(0, 0, 64, 64) }.draw(Canvas(bitmap))
 		return bitmap.getPixel(32, 32)
 	}
 
@@ -256,6 +262,9 @@ class FieldsTest {
 		/** The colors of the app's cursor and selection, as `0xAARRGGBB`. */
 		const val CURSOR = 0xff23a55a.toInt()
 		const val SELECTION = 0x665865f2
+
+		/** The space the app puts between the code's letters, in ems. */
+		const val LETTER_SPACING = 0.1f
 
 		/** The lines that say what the app has of the code. */
 		const val STATUS = 3
