@@ -34,6 +34,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: bash .github/scripts/rust-checks.sh
 
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./gradlew :host:testDebugUnitTest
+        working-directory: android
+
   # `gh workflow run ci.yml --ref <branch> -f android=true` runs it for a branch.
   android:
     if: github.event_name == 'schedule' || inputs.android
