@@ -1223,8 +1223,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 */
 		fun enter(from: Wire.AnimatedValues) {
 			from.forEach(reader) {
-				val own = showing(reader.prop)
 				val prop = reader.prop
+				val own = showing(prop)
 				if (prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y) {
 					val translation = translations[node] ?: Translation().also { translations.put(node, it) }
 					translation.measureIn(prop == Wire.PropId.TRANSLATE_X, reader.tag, reader.channels[0])

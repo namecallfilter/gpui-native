@@ -129,8 +129,8 @@ struct Commit<'update> {
 	cx: &'update mut App,
 	/// Whether focus or the window's activation changed since the last update.
 	focus_changed: bool,
-	/// Whether a node created now runs its entrance, which one in a list's row that is given a node
-	/// does not.
+	/// Whether a node created now runs its entrance, which one in a list's row that the list had no
+	/// node for does not.
 	entering: bool,
 }
 
@@ -818,7 +818,9 @@ impl Commit<'_> {
 		}
 		let style = Style::default().refined(*base_style);
 		let pressed_style = active_style.map(|active| style.clone().refined(*active));
-		let entrance_style = entrance_style.map(|entrance| style.clone().refined(*entrance));
+		let entrance_style = entrance_style
+			.filter(|_| existing.is_none() && self.entering)
+			.map(|entrance| style.clone().refined(*entrance));
 		let pointer_events = listeners.pointer_events();
 		let props = self.default_props.with_container(
 			&style,
@@ -845,9 +847,7 @@ impl Commit<'_> {
 			.with_bindings(bindings)
 			.with_back_handler(self.back_handler(existing, &listeners));
 		let clickable = props.clickable();
-		let entrance = entrance_style
-			.filter(|_| existing.is_none() && self.entering)
-			.map(|entrance| props.entrance_values(&entrance));
+		let entrance = entrance_style.map(|entrance| props.entrance_values(&entrance));
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(entrance) = entrance
 			&& entrance.as_records() != AnimatedValues::NONE
@@ -921,7 +921,7 @@ impl Commit<'_> {
 				}
 				let content = Content::Element(element, inherited.text_style);
 				let entering = self.entering;
-				self.entering &= existing.is_some();
+				self.entering &= had.is_some();
 				let node = self.place(existing, content, inherited.event_target);
 				self.entering = entering;
 				rows.set(row, node);

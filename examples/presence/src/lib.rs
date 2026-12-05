@@ -1,10 +1,9 @@
 //! A row of cards, each of which enters as a render adds it, with no frame from the app: it rises
 //! from below where it is laid out by a fraction of its height and fades in, turning from red to its
-//! own blue. "Add" adds a
-//! card after the others, and "Add and block" adds one and then blocks the app's thread for two
-//! seconds. The row holds the five cards added last, and the first card is there from the first
-//! render, which runs no entrance. Lines say how many cards have been added and how many times the
-//! app has woken from being blocked.
+//! own blue. "Add" adds a card after the others, and "Add and block" adds one and then blocks the
+//! app's thread for two seconds. The row holds the five cards added last, and the first card is
+//! there from the first render, which runs no entrance. Lines say how many cards have been added and
+//! how many times the app has woken from being blocked.
 //!
 //! Each card has its label, "Card" and its number, by which the example's tests find it, in a
 //! color that cannot be seen.

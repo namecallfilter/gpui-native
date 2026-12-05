@@ -214,11 +214,12 @@ pub trait TransitionElement: InteractiveElement {
 	/// Have the element, when a render adds it to what the app shows, start from the style that
 	/// `f` gives it and move to its own as its transitions move it: its entrance. Only the props
 	/// that are drawn and not laid out take part: opacity, the transforms, the background and
-	/// border colors, and the corner radii. One that has no transition starts at its own value.
+	/// border colors, and the corner radii. One that has no transition starts at its own value, and
+	/// so does a translation that the entrance gives in another unit than its own, unless one of
+	/// the two is 0.
 	///
 	/// An element has no entrance when it is shown in the window's first render, or again in a new
-	/// Activity, or in a list's row that the list is given a node for, as one does for a row that
-	/// comes into sight.
+	/// Activity, or in a list's row that the list had no node for, as one that comes into sight.
 	#[must_use]
 	fn entrance(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
 		self.interactivity().entrance_style = Some(Box::new(f(StyleRefinement::default())));
