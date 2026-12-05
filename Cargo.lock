@@ -328,6 +328,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-native-components"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+]
+
+[[package]]
 name = "gpui-native-layout"
 version = "0.0.0"
 dependencies = [
