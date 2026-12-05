@@ -90,6 +90,15 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	override fun onInterceptTouchEvent(ev: MotionEvent) =
 		(canScrollVertically(-1) || canScrollVertically(1)) && super.onInterceptTouchEvent(ev)
 
+	// `NestedScrollView` brings its focused view into sight on a size change only if it was in sight at the old height, and
+	// with a smooth scroll. Keyboard avoidance shrinks this view on frame after frame, faster than that scroll, so it
+	// scrolls at once.
+	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+		isSmoothScrollingEnabled = false
+		super.onSizeChanged(w, h, oldw, oldh)
+		isSmoothScrollingEnabled = true
+	}
+
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
@@ -167,7 +176,7 @@ private fun <V> placeScroll(view: V, left: Int, top: Int, width: Int, height: In
 /**
  * Tells the app where [view] is scrolled to, and moves the values that its scrolls move, by [dx] and [dy] pixels unless
  * the host is laying it out: a movement value follows no jump to where a `ScrollTo` op asks, nor a scroll that a change
- * in the content's size makes.
+ * in the view's size or its content's makes.
  */
 private fun <V> scrolled(view: V, host: GpuiView, dx: Int, dy: Int) where V : View, V : ScrollNode {
 	reportScroll(view)
