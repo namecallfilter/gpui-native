@@ -33,7 +33,8 @@ class BarsTest {
 			// The app takes the click, and then sleeps.
 			SystemClock.sleep(300)
 			drag(texts.named("Line 4"), texts.named("Line 3"))
-			val (alpha, scrolled) = onActivity(scenario) { element(it, "Header").alpha to page(it).scrollY / density(it) }
+			val scrolled = rested(scenario)
+			val alpha = onActivity(scenario) { element(it, "Header").alpha }
 			assertTrue("the page is scrolled $scrolled dp, part of the way the header fades over", scrolled > 0f && scrolled < FADE)
 			assertEquals("the header is as faded as the page is scrolled", 1f - scrolled / FADE, alpha, 0.01f)
 			assertEquals("the app thread is blocked, so the app is told of no scroll", line, line(scenario))
@@ -86,12 +87,13 @@ class BarsTest {
 	}
 
 	/**
-	 * Shows the app's screen, with the page at its top, to [check] once the app has been told so: the host tells it of
-	 * the page's offset after the page gets there, and the app's line changes then.
+	 * Shows the app's screen, with the page at its top and the list's messages in sight, to [check] once the app has been
+	 * told so: the host tells it of the page's offset after the page gets there, and the app's line changes then. A new
+	 * host is given the list with no rows, and asks the app for those it shows once it has laid the list out.
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario) { texts -> texts.any { it.text == "Top" } }
+			texts(scenario) { texts -> texts.any { it.text == "Top" } && texts.any { it.text.startsWith("Message ") } }
 			onActivity(scenario) { click(it, "Top") }
 			await(scenario, "the page is at its top") { page(it).scrollY == 0 && element(it, "Header").alpha == 1f }
 			texts(scenario) { texts -> texts.any { it.text.startsWith("Scrolled: 0,") } }
@@ -146,7 +148,8 @@ class BarsTest {
 
 	/**
 	 * Puts a finger down in the middle of [from], moves it to the middle of [to] and lifts it there half a second later,
-	 * by the events' times, so that it flings nothing.
+	 * by the events' times. A scroll view still flings on after the lift, as fast as the moves before it went, however
+	 * long after them the lift comes.
 	 */
 	private fun drag(from: Text, to: Text) {
 		val moves = 10
@@ -168,6 +171,25 @@ class BarsTest {
 		}
 	}
 
+	/** How far the page is scrolled, in dp, once it has not moved for a tenth of a second, as when a fling has ended. */
+	private fun rested(scenario: ActivityScenario<GpuiActivity>): Float {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		var scrolled = Float.NaN
+		var since = 0L
+		while (true) {
+			val now = SystemClock.uptimeMillis()
+			val read = onActivity(scenario) { page(it).scrollY / density(it) }
+			if (read != scrolled) {
+				scrolled = read
+				since = now
+			} else if (now - since >= 100) {
+				return scrolled
+			}
+			check(now < deadline) { "the page never came to rest, where it is scrolled $scrolled dp" }
+			SystemClock.sleep(16)
+		}
+	}
+
 	/** Waits until [shows] accepts the activity, and fails with [what] if it does not in ten seconds. */
 	private fun await(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
@@ -185,6 +207,6 @@ class BarsTest {
 		const val BAR = 40f
 
 		/** How long "Block" sleeps the app thread for, from when the app takes the click, in milliseconds. */
-		const val BLOCK = 2_000L
+		const val BLOCK = 3_000L
 	}
 }
