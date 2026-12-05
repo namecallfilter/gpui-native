@@ -329,7 +329,9 @@ features and font fallbacks.
   left: the handle's `offset` negated. `DrivenValue::scroll_movement(&handle, axis, min..=max, cx)` makes one
   that the host moves by each distance that element scrolls, and keeps from `min` to `max`, and
   `DrivenValue::list_movement(&state, min..=max, cx)` the same for a list that shows the `ListState`.
-  `set` panics on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
+  `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
+  on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
+  panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
   `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
   or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
@@ -362,6 +364,21 @@ features and font fallbacks.
     stands still otherwise. A node that the value hides through `Bound::hidden_at` counts as shown while what
     it is in is shown, so the value can show it again. The host asks for a frame only while a looping value
     runs or it has a number to tell the app of, so a screen where nothing moves takes none.
+  - `set` and `animate_to` are commands, and the later of two takes over from an animation the earlier
+    started. An animation moves from where the value is on the host, and a spring keeps the speed of the
+    animation it takes over from. While Android's settings turn animations off, the value jumps to its
+    target. The task resolves once:
+    - as `Settled::Completed(target)` once the value gets there, which is also what a host that detaches
+      does first to each animation;
+    - as `Settled::Interrupted` at the number where the host stopped the value, once a later command reaches
+      the host;
+    - as `Settled::Interrupted` at `number` once a later command is given before a host was given the
+      animation, which then never moves the value, or once the app drops the value.
+
+    A host is given an animation with the value, so an animation of a value that no host has waits for one.
+    `number` is the animation's target once it completes. While the value moves, the host tells the app of
+    it as of any other change, once a frame while the app observes the value, and the end of the animation
+    is the last it tells of.
   - `number` is the last number the app set or the host told of. The host tells the app of its own changes
     only while the app observes the value: while it has an `observe` of it, or once a view read it in a
     render, until the value is released. The engine keeps every entity a render read, not only those of

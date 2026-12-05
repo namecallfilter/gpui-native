@@ -29,7 +29,7 @@ use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, Valu
 
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
-use crate::native::{BackEvent, Base, Environment, RangeAction, TextReport, ValueIds};
+use crate::native::{BackEvent, Base, Environment, RangeAction, Settled, TextReport, ValueIds};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
@@ -931,6 +931,15 @@ impl App {
 		self.with_presentation(|presentation, cx| {
 			let values = presentation.tree_mut().values_mut();
 			values.changed(value, number, seq, cx);
+		})
+		.expect("a host has values to tell of only once the app has opened its window");
+	}
+
+	/// Records that the animation `token` of the driven value `value` ended as `settled` says.
+	pub(crate) fn value_settled(&mut self, value: ValueId, token: u32, settled: Settled) {
+		self.with_presentation(|presentation, cx| {
+			let values = presentation.tree_mut().values_mut();
+			values.settled(value, token, settled, cx);
 		})
 		.expect("a host has values to tell of only once the app has opened its window");
 	}

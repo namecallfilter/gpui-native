@@ -9,10 +9,13 @@ import java.nio.ByteBuffer
  * The driven values that the app has given this host, and the props of nodes that follow them. A prop that follows a
  * value is drawn from the value's number each time the number changes, with no transition.
  *
- * A frame is asked for only while a looping value runs or the app is to be told of a number: a looping value runs on
- * each frame while the Activity is started and a node bound to it is shown, and the app is told of the numbers the
- * host moves a value to while it observes the value. A scroll-linked value moves as the node whose `ScrollValues`
- * names it scrolls, and stands still while no node names it.
+ * A frame is asked for only while a looping value runs, a value animates, or the app is to be told of a number: a
+ * looping value runs on each frame while the Activity is started and a node bound to it is shown, and the app is told
+ * of the numbers the host moves a value to while it observes the value. A scroll-linked value moves as the node whose
+ * `ScrollValues` names it scrolls, and stands still while no node names it.
+ *
+ * One writer moves a free value at a time: a set or an animation takes over from the animation before it, through
+ * [takeOver], which tells the app where that one stopped.
  */
 internal class DrivenValues(private val host: Host) : Choreographer.FrameCallback {
 	interface Host {
@@ -36,6 +39,9 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 		/** Tells the app that the host moved [value] to [number]. */
 		fun report(value: Int, number: Float)
+
+		/** Tells the app that the animation [token] of [value] stopped at [number], which is its target if [completed]. */
+		fun settled(value: Int, token: Int, completed: Boolean, number: Float)
 	}
 
 	/** Whether the Activity is started. Looping values stand still while it is stopped. */
@@ -83,8 +89,38 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	/** Moves [value] to [number], which the app set it to. */
 	fun set(value: Int, number: Float) {
 		val moved = values[value]!!
+		takeOver(value, moved, AnimationUtils.currentAnimationTimeMillis())
 		moved.told = number
 		move(moved, number)
+	}
+
+	/**
+	 * Moves [value] to [target] with [timing] on the frames from here on, from where it is, and at the speed an animation
+	 * that this takes over from moved it. Tells the app with [token] once it gets there.
+	 */
+	fun animate(value: Int, token: Int, target: Float, timing: Wire.Timing) {
+		val moved = values[value]!!
+		val now = AnimationUtils.currentAnimationTimeMillis()
+		val motion = takeOver(value, moved, now) ?: Motion(1, PRECISION).also { it.value[0] = moved.number }
+		if (!Motion.moves(timing)) {
+			move(moved, target)
+			settle(value, moved, token)
+			return
+		}
+		motion.start(timing, floatArrayOf(target), now)
+		moved.animation = Animation(token, motion)
+		if (!posted) post()
+	}
+
+	/** Brings each animation to its target and tells the app, as the host does before it detaches. */
+	fun finish() {
+		for (index in 0 until values.size()) {
+			val value = values.valueAt(index)
+			val animation = value.animation ?: continue
+			animation.motion.finish()
+			move(value, animation.motion.value[0])
+			settle(values.keyAt(index), value, animation.token)
+		}
 	}
 
 	/** Has the app told, or not, of the numbers the host moves [value] to. */
@@ -175,7 +211,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		if (posted) return
 		for (index in 0 until values.size()) {
 			val value = values.valueAt(index)
-			if (runs(value) || value.untold()) {
+			if (runs(value) || value.animation != null || value.untold()) {
 				post()
 				return
 			}
@@ -197,6 +233,12 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 					loop.stand()
 				}
 			}
+			val animation = value.animation
+			if (animation != null) {
+				animation.motion.advance(now)
+				move(value, animation.motion.value[0])
+				if (animation.motion.done) settle(values.keyAt(index), value, animation.token) else running = true
+			}
 			if (value.untold()) {
 				value.told = value.number
 				host.report(values.keyAt(index), value.number)
@@ -211,6 +253,26 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	}
 
 	private fun runs(value: Value) = value.loop != null && started && value.bindings.any { it.isShown() }
+
+	/**
+	 * Stops the animation that moves [value], whose id is [id], if one does, where it is at [now], and tells the app.
+	 * Returns its motion, which keeps the speed it had. Every writer of a value takes over through here.
+	 */
+	private fun takeOver(id: Int, value: Value, now: Long): Motion? {
+		val animation = value.animation ?: return null
+		value.animation = null
+		animation.motion.advance(now)
+		move(value, animation.motion.value[0])
+		host.settled(id, animation.token, animation.motion.done, value.number)
+		return animation.motion
+	}
+
+	/** Tells the app that the animation [token] of [value], whose id is [id], got to its target, where the value is. */
+	private fun settle(id: Int, value: Value, token: Int) {
+		value.animation = null
+		value.told = value.number
+		host.settled(id, token, true, value.number)
+	}
 
 	/** Moves [value] to [number], and draws each prop that follows it there. */
 	private fun move(value: Value, number: Float) {
@@ -234,9 +296,15 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		/** Whether the app observes the value, so that it is told of each number the host moves the value to. */
 		var observed = false
 
+		/** The animation that moves the value, if one does. */
+		var animation: Animation? = null
+
 		/** Whether the app observes the value and has another number for it. */
 		fun untold() = observed && number != told
 	}
+
+	/** The animation [token] that the app gave a value, which [motion] runs. */
+	private class Animation(val token: Int, val motion: Motion)
 
 	/**
 	 * How the scrolls of a node move a value along [axis]: to how far the node is scrolled if [range] is null, and
@@ -326,6 +394,11 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 	/** Reads each stop's value of a prop. */
 	private val stop = ChannelReader()
+
+	private companion object {
+		/** How close to its target, and how slow, a value that a spring moves is at rest. */
+		const val PRECISION = 0.001f
+	}
 
 	/** Reads the stops of [prop] of [node] from [buffer], where the value at each is in the prop's own encoding. */
 	private fun readStops(node: Int, prop: Int, value: Value, buffer: ByteBuffer): Stops {

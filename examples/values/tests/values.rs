@@ -1,13 +1,15 @@
 //! One value drives the scrim and the panel, and a click on "Half" sends only the value's number,
-//! with no render. The spinner turns on a looping value that the app observes.
+//! with no render. "Slide in" animates the value, and a line says how the animation ended. The
+//! spinner turns on a looping value that the app observes.
 
-use gpui::native::{NodeId, TestApp};
+use gpui::native::{NodeId, Settled, TestApp, ValueId};
 use gpui_native_wire::Batch;
 
 // The root is node 0, the stage, the scrim and the panel follow, each with its label after it, then
 // the line that counts renders, and then the buttons, each with its label after it.
 const PANEL: NodeId = NodeId(4);
 const HALF: NodeId = NodeId(9);
+const SLIDE: NodeId = NodeId(13);
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
@@ -55,4 +57,26 @@ fn the_scrim_and_the_panel_follow_one_value_that_a_click_moves_without_a_render(
 	assert_eq!(ops(&mut app), [
 		"SetValue { value: ValueId(0), number: 0.5 }"
 	]);
+}
+
+#[test]
+fn sliding_in_animates_the_value_and_the_app_says_how_the_animation_ended() {
+	let mut app = TestApp::new();
+	app.update(values::open).expect("the app has no window yet");
+	assert!(ops(&mut app).iter().any(|op| op.contains("\"Slides: 0\"")));
+
+	app.click(SLIDE);
+	assert_eq!(ops(&mut app), [
+		"AnimateValue { value: ValueId(0), token: 1, target: 1.0, timing: Timing { kind: Tween, \
+		 duration: 2000.0, x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }"
+	]);
+
+	app.value_settled(ValueId(0), 1, Settled::Completed(1.));
+	let shown = ops(&mut app);
+	assert!(
+		shown
+			.iter()
+			.any(|op| op.contains("\"Slides: 1, completed at 1.00\"")),
+		"{shown:#?}"
+	);
 }

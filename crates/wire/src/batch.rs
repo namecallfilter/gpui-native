@@ -4,6 +4,7 @@ use crate::animated_prop::AnimatedValues;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::prop::Props;
 use crate::reader::Reader;
+use crate::timing::Timing;
 use crate::value::wire_enum;
 use crate::value_source::ValueSource;
 
@@ -113,6 +114,7 @@ wire_enum! {
 		DeleteValue = 71,
 		SetValue = 72,
 		ObserveValue = 73,
+		AnimateValue = 74,
 	}
 }
 
@@ -242,6 +244,15 @@ pub enum Op<'batch> {
 		value: ValueId,
 		observed: bool,
 	},
+	/// Moves the value to `target` with `timing`. A command, which stops what moved the value
+	/// before. The host tells the engine with `token` once the value is at `target`, or once
+	/// something else moves it first.
+	AnimateValue {
+		value: ValueId,
+		token: u32,
+		target: f32,
+		timing: Timing,
+	},
 }
 
 impl<'batch> Op<'batch> {
@@ -319,6 +330,12 @@ impl<'batch> Op<'batch> {
 			OpCode::ObserveValue => Self::ObserveValue {
 				value: ValueId(id),
 				observed: bool::read(reader)?,
+			},
+			OpCode::AnimateValue => Self::AnimateValue {
+				value: ValueId(id),
+				token: reader.u32()?,
+				target: reader.f32()?,
+				timing: Timing::read(reader)?,
 			},
 		})
 	}

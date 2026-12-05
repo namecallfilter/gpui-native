@@ -13,7 +13,7 @@ use gpui_native_wire::{
 };
 
 use crate::executor::send_task;
-use crate::native::{Engine, Environment, Host, HostEvent, RangeAction};
+use crate::native::{Engine, Environment, Host, HostEvent, RangeAction, Settled};
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, Pixels};
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -441,6 +441,24 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the animation `token` of the driven value `value` ended as `settled` says.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn value_settled(&mut self, value: ValueId, token: u32, settled: Settled) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the host that is attached moves its values");
+		self.send(HostEvent::ValueSettled {
+			attachment: attached.id,
+			value,
+			token,
+			settled,
+		});
+	}
+
 	/// Reports that the user submitted `text` of `revision` in the text input `node`, as the host
 	/// has it, which is as the last batch reported applied left it.
 	///
@@ -590,6 +608,7 @@ impl TestApp {
 			| HostEvent::TextChanged { .. }
 			| HostEvent::Submit { .. }
 			| HostEvent::ValueChanged { .. }
+			| HostEvent::ValueSettled { .. }
 			| HostEvent::Environment { .. } => {}
 		}
 		self.engine.handle(event);
