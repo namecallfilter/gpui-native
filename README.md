@@ -59,8 +59,8 @@ laid out around them, `examples/gallery` is the components crate's Material them
 components, a set at a time chosen in a row of the sets: a swatch of each color role, a line
 in each style of the type scale, each of Material's shapes, three morphs between them, each at five
 steps, each kind of button, with an icon and disabled, and circular progress indicators from none
-to all of the way, a quarter at a time, under buttons that give the app Material's baseline colors
-or the system's,
+to all of the way, a quarter at a time, and an indeterminate one, under buttons that give the app
+Material's baseline colors or the system's,
 `examples/presence` is a row of cards that rise and
 fade in from red to blue as the app adds them and fall and fade out as it drops them, while the app is
 blocked, each with a badge that goes at once as its card leaves, and a note that fades out,

@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
+import android.os.SystemClock
+import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -14,17 +16,19 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 /**
- * Looks at the canvases of the gallery's circular progress indicators, each 40 dp square, at none, a quarter, half,
- * three quarters and all of the way. Each strokes its progress clockwise from its top in one color and its track the
- * rest of the way around in another, with a gap between them at each end of the progress.
+ * Looks at the canvases of the gallery's circular progress indicators, each 40 dp square: determinate ones at none, a
+ * quarter, half, three quarters and all of the way, and an indeterminate one. Each determinate one strokes its
+ * progress clockwise from its top in one color and its track the rest of the way around in another, with a gap
+ * between them at each end of the progress. The indeterminate one strokes from the top of its canvas, which its parent
+ * turns, as much of the way around as it has grown, with no track.
  */
 @RunWith(AndroidJUnit4::class)
 class ProgressIndicatorsTest {
 	@Test
-	fun eachIndicatorStrokesItsProgressClockwiseFromItsTopAndItsTrackApartFromIt() {
+	fun eachDeterminateIndicatorStrokesItsProgressClockwiseFromItsTopAndItsTrackApartFromIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose(scenario, "Progress")
-			val indicators = awaitDrawn(scenario, PROGRESSES.size, ON_EACH)
+			val indicators = awaitIndicators(scenario).take(PROGRESSES.size)
 			val track = indicators.first().on(0.5f)
 			val progress = indicators.last().on(0.5f)
 			assertNotEquals("the track and the progress are one color", track, progress)
@@ -40,6 +44,35 @@ class ProgressIndicatorsTest {
 		}
 	}
 
+	@Test
+	fun theIndeterminateIndicatorTurnsAndGrowsAndShrinksWithNoTrack() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose(scenario, "Progress")
+			val progress = awaitIndicators(scenario)[PROGRESSES.size - 1].on(0.5f)
+			val turns = HashSet<Float>()
+			val halfway = HashSet<Int>()
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (turns.size < 2 || !halfway.containsAll(listOf(progress, Color.TRANSPARENT))) {
+				check(SystemClock.uptimeMillis() < deadline) {
+					"the indicator is turned to $turns degrees and shows ${halfway.map(Integer::toHexString)} halfway around"
+				}
+				val (turned, drawn) = onActivity(scenario) { activity ->
+					val canvas = canvases(activity).last()
+					(canvas.parent as View).rotation to Drawn(canvas)
+				}
+				assertEquals("its start", progress, drawn.on(0f))
+				assertEquals("past the most it grows", Color.TRANSPARENT, drawn.on(0.95f))
+				turns.add(turned)
+				halfway.add(drawn.on(0.5f))
+				SystemClock.sleep(50)
+			}
+		}
+	}
+
+	/** What the canvas of each indicator draws, once each draws the top of its circle. */
+	private fun awaitIndicators(scenario: ActivityScenario<GpuiActivity>): List<Drawn> =
+		awaitDrawn(scenario, PROGRESSES.size + 1, CENTER.toInt(), (CENTER - RADIUS).toInt())
+
 	/** The color in the middle of the stroke [fraction] of the way around the indicator, clockwise from its top. */
 	private fun Drawn.on(fraction: Float): Int {
 		val angle = 2 * PI * fraction
@@ -48,9 +81,6 @@ class ProgressIndicatorsTest {
 
 	private companion object {
 		val PROGRESSES = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
-
-		/** The dp of a canvas, along either side, that the stroke of each indicator covers. */
-		const val ON_EACH = 7
 
 		/** The middle of a canvas, in dp along either side. */
 		const val CENTER = 20.0

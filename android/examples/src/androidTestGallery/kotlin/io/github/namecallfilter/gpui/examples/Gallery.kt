@@ -16,15 +16,15 @@ internal fun choose(scenario: ActivityScenario<GpuiActivity>, name: String) {
 
 /**
  * What each canvas of the chosen set draws, once there are [count] of them, each laid out and drawn over the middle of
- * the dp [middle] dp in from its left and from its top.
+ * the dp [x] dp in from its left and [y] dp in from its top.
  */
-internal fun awaitDrawn(scenario: ActivityScenario<GpuiActivity>, count: Int, middle: Int): List<Drawn> {
+internal fun awaitDrawn(scenario: ActivityScenario<GpuiActivity>, count: Int, x: Int, y: Int = x): List<Drawn> {
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (true) {
 		val drawn = onActivity(scenario) { activity ->
 			canvases(activity).takeIf { it.size == count && it.all { canvas -> canvas.isLaidOut } }?.map(::Drawn)
 		}
-		if (drawn != null && drawn.all { Color.alpha(it.at(middle, middle)) == 0xff }) return drawn
+		if (drawn != null && drawn.all { Color.alpha(it.at(x, y)) == 0xff }) return drawn
 		check(SystemClock.uptimeMillis() < deadline) { "the gallery does not draw its $count canvases" }
 		SystemClock.sleep(50)
 	}
