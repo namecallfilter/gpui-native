@@ -11,9 +11,9 @@ on:
         description: Run the device tests on an emulator
         type: boolean
         default: false
-  # 2 AM EST.
+  # 2:17 AM EST. GitHub delays the runs scheduled for the start of an hour, and drops some.
   schedule:
-    - cron: '0 7 * * *'
+    - cron: '17 7 * * *'
 
 # A run with the device tests has a group of its own, so that a later run without them does not replace
 # it while it waits.
