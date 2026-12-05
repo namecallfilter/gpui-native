@@ -102,8 +102,9 @@ impl RenderOnce for CircularProgressIndicator {
 				|_, _, _| (),
 				move |bounds, (), window, _| {
 					let gap = gap(bounds).min(progress);
-					// Where less than two gaps are left, Compose's track sweeps back from its end
-					// past where the indicator ends, as Android draws an arc of a negative sweep.
+					// Where less than two gaps are left, Compose's track has a negative sweep,
+					// which Android draws back from its start: this track goes over the same part of
+					// the circle.
 					let (start, end) = (progress + gap, 1. - gap);
 					window.paint_path(arc(bounds, start.min(end), start.max(end)), track);
 					window.paint_path(arc(bounds, 0., progress), indicator);
