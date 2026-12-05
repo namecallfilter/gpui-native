@@ -1,4 +1,4 @@
-use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase};
+use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase, ValueId};
 
 use crate::native::{Environment, RangeAction};
 
@@ -212,5 +212,18 @@ pub enum HostEvent {
 		node: NodeId,
 		revision: u32,
 		text: String,
+	},
+	/// The host moved the driven value `value` to `number` when `seq` was the last batch it had
+	/// applied. A host tells of the values that an `ObserveValue` op has it tell of, and not of a
+	/// change that a `SetValue` op makes.
+	///
+	/// The app drops a report made before the host applied a batch that sets the value, and one
+	/// of a value it has dropped. The app is not told of a report that another for the same value
+	/// follows before it has handled the first.
+	ValueChanged {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		value: ValueId,
+		number: f32,
 	},
 }

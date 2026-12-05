@@ -34,6 +34,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			let style = props.map(|change| match change {
 				PropChange::Set(prop) => prop,
 				PropChange::Reset(id) => panic!("a new node has no {id:?} to reset"),
+				PropChange::Bind(binding) => panic!("the example binds no {:?}", binding.prop()),
 			});
 			texts.push(style.collect::<Vec<_>>());
 		}

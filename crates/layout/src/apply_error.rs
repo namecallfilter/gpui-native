@@ -1,4 +1,4 @@
-use gpui_native_wire::{NodeId, NodeKind};
+use gpui_native_wire::{NodeId, NodeKind, ValueId};
 use thiserror::Error;
 
 /// Why a batch does not describe a well-formed tree.
@@ -41,4 +41,11 @@ pub enum ApplyError {
 	DeletedInUse { node: NodeId },
 	#[error("{node:?} is left neither the root, a child nor a row")]
 	Detached { node: NodeId },
+	/// An id is never used for a second value, so each new one is above those before.
+	#[error("{value:?} is created, but a value with that id or a higher one was created before")]
+	ValueReused { value: ValueId },
+	#[error("an op names {value:?}, which does not exist")]
+	ValueMissing { value: ValueId },
+	#[error("{value:?} is deleted while a prop is bound to it")]
+	ValueDeletedInUse { value: ValueId },
 }

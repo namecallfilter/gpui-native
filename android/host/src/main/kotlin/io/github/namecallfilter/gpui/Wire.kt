@@ -7,6 +7,7 @@ internal object Wire {
 	const val VERSION = 18
 	const val PROP_END = 0
 	const val PROP_RESET = 0x8000
+	const val PROP_BIND = 0x4000
 
 	object OpCode {
 		const val CREATE = 1
@@ -22,6 +23,10 @@ internal object Wire {
 		const val BLUR = 11
 		const val SET_TEXT = 12
 		const val FINISH_ACTIVITY = 13
+		const val CREATE_VALUE = 70
+		const val DELETE_VALUE = 71
+		const val SET_VALUE = 72
+		const val OBSERVE_VALUE = 73
 	}
 
 	object NodeKind {
@@ -35,6 +40,10 @@ internal object Wire {
 		const val TEXT_INPUT = 7
 		const val NATIVE_VIEW = 8
 		const val CANVAS = 30
+	}
+
+	object ValueSource {
+		const val FREE = 0
 	}
 
 	object PropId {

@@ -4,7 +4,7 @@ use std::ops::Range;
 use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
-use crate::native::{Accessibility, InlineImage, TextInput};
+use crate::native::{Accessibility, InlineImage, NodeBinding, TextInput};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display, Fill,
 	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
@@ -53,6 +53,16 @@ pub(crate) struct NodeProps {
 	back_handler: Option<u32>,
 	safe_area_padding: bool,
 	avoids_keyboard: bool,
+	/// The props that follow a driven value, each once. A bound prop has the value the binding
+	/// gives it, and not the one the fields above give it.
+	bindings: Vec<NodeBinding>,
+}
+
+/// What gives one wire prop of a node its value.
+#[derive(PartialEq)]
+enum Entry<'props> {
+	Fixed(Prop<'props>),
+	Bound(&'props NodeBinding),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -188,6 +198,7 @@ impl NodeProps {
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
 			avoids_keyboard: self.avoids_keyboard,
+			bindings: self.bindings.clone(),
 		}
 	}
 
@@ -245,6 +256,17 @@ impl NodeProps {
 	/// These props for a node that the host pads by the keyboard if `avoids_keyboard`.
 	pub(crate) fn with_avoids_keyboard(mut self, avoids_keyboard: bool) -> Self {
 		self.avoids_keyboard = avoids_keyboard;
+		self
+	}
+
+	/// The props that follow driven values.
+	pub(crate) fn bindings(&self) -> &[NodeBinding] {
+		&self.bindings
+	}
+
+	/// These props with the props of `bindings` following driven values.
+	pub(crate) fn with_bindings(mut self, bindings: Vec<NodeBinding>) -> Self {
+		self.bindings = bindings;
 		self
 	}
 
@@ -318,6 +340,7 @@ impl NodeProps {
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
 			avoids_keyboard: self.avoids_keyboard,
+			bindings: self.bindings.clone(),
 		}
 	}
 
@@ -326,16 +349,25 @@ impl NodeProps {
 	pub(crate) fn changes_from<'new>(
 		&'new self, old: &Self, default: &Self,
 	) -> impl Iterator<Item = PropChange<'new>> {
-		let others = iter::zip(old.props(), default.props());
-		iter::zip(self.props(), others)
+		let others = iter::zip(old.entries(), default.props());
+		iter::zip(self.entries(), others)
 			.filter(|(new, (old, _))| new != old)
-			.map(|(new, (_, default))| {
-				if new == default {
-					PropChange::Reset(new.id())
-				} else {
-					PropChange::Set(new)
-				}
+			.map(|(new, (_, default))| match new {
+				Entry::Bound(binding) => binding.change(),
+				Entry::Fixed(new) if new == default => PropChange::Reset(new.id()),
+				Entry::Fixed(new) => PropChange::Set(new),
 			})
+	}
+
+	/// What gives each wire prop its value, in prop id order.
+	fn entries(&self) -> impl Iterator<Item = Entry<'_>> {
+		self.props().into_iter().map(|prop| {
+			let id = prop.id();
+			match self.bindings.iter().find(|binding| binding.prop() == id) {
+				Some(binding) => Entry::Bound(binding),
+				None => Entry::Fixed(prop),
+			}
+		})
 	}
 
 	#[expect(
@@ -362,6 +394,7 @@ impl NodeProps {
 			back_handler,
 			safe_area_padding,
 			avoids_keyboard,
+			bindings: _,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -501,6 +534,7 @@ impl Default for NodeProps {
 			back_handler: None,
 			safe_area_padding: false,
 			avoids_keyboard: false,
+			bindings: Vec::new(),
 		}
 	}
 }
@@ -567,7 +601,7 @@ impl StyleProps {
 			border_bottom_width: dp(style.border_widths.bottom),
 			border_left_width: dp(style.border_widths.left),
 			border_color: rgba(style.border_color.unwrap_or_else(transparent_black)),
-			opacity: style.opacity.map_or(1., |opacity| opacity.clamp(0., 1.)),
+			opacity: style.opacity.map_or(1., opacity),
 			box_shadows: box_shadows(&style.box_shadow),
 			hidden: style.visibility == Visibility::Hidden,
 			top_left_radius: dp(style.corner_radii.top_left),
@@ -707,8 +741,13 @@ fn text_background(color: Option<Hsla>) -> wire::Rgba {
 	rgba(color.unwrap_or_else(transparent_black))
 }
 
+/// `opacity`, kept from 0 to 1.
+pub(crate) fn opacity(opacity: f32) -> f32 {
+	opacity.clamp(0., 1.)
+}
+
 /// `scale`, or 0 if it is not a finite number, which an Android view throws on.
-fn finite_scale(scale: f32) -> f32 {
+pub(crate) fn finite_scale(scale: f32) -> f32 {
 	if scale.is_finite() { scale } else { 0. }
 }
 
@@ -719,7 +758,7 @@ fn length(length: Length) -> wire::Length {
 	}
 }
 
-fn definite_length(length: DefiniteLength) -> wire::DefiniteLength {
+pub(crate) fn definite_length(length: DefiniteLength) -> wire::DefiniteLength {
 	match length {
 		DefiniteLength::Absolute(length) => wire::DefiniteLength::Dp(dp(length)),
 		DefiniteLength::Fraction(fraction) => wire::DefiniteLength::Fraction(fraction),
@@ -766,7 +805,7 @@ fn box_shadows(shadows: &[BoxShadow]) -> wire::BoxShadowsBuf {
 	lowered
 }
 
-fn dp(length: AbsoluteLength) -> f32 {
+pub(crate) fn dp(length: AbsoluteLength) -> f32 {
 	length.to_pixels(REM_SIZE).into()
 }
 

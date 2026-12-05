@@ -1,5 +1,6 @@
 mod canvas;
 mod list;
+mod values;
 
 use std::ops::Range;
 use std::{iter, mem};
@@ -10,6 +11,7 @@ use gpui_native_wire::{BatchWriter, DisplayListBuf, ListAlignment, NodeId, NodeK
 use list::List;
 pub(crate) use list::ListScrolled;
 use refineable::Refineable;
+use values::HostValues;
 
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
@@ -39,6 +41,7 @@ pub(crate) struct Tree {
 	event_targets: EventTargets,
 	/// How many times an element was given back listeners where its node had none.
 	back_handlers: u32,
+	values: HostValues,
 }
 
 #[derive(Debug, Default)]
@@ -107,6 +110,7 @@ struct Commit<'update> {
 	shown: &'update EventTargets,
 	event_targets: &'update mut EventTargets,
 	back_handlers: &'update mut u32,
+	values: &'update mut HostValues,
 	/// For the views and components in the element tree, which are rendered as they are
 	/// reached.
 	window: &'update mut Window,
@@ -182,6 +186,7 @@ impl Tree {
 			text_style: TextStyle::default(),
 			event_targets: EventTargets::default(),
 			back_handlers: 0,
+			values: HostValues::default(),
 		}
 	}
 
@@ -214,6 +219,7 @@ impl Tree {
 			shown: &self.event_targets,
 			event_targets: &mut event_targets,
 			back_handlers: &mut self.back_handlers,
+			values: &mut self.values,
 			window,
 			cx,
 			focus_changed,
@@ -234,6 +240,11 @@ impl Tree {
 
 	pub(crate) fn root(&self) -> Option<NodeId> {
 		self.root
+	}
+
+	/// The driven values that the host has.
+	pub(crate) fn values_mut(&mut self) -> &mut HostValues {
+		&mut self.values
 	}
 
 	/// Records that the host has `node` scrolled by `scrolled`: its children are that far left
@@ -402,8 +413,10 @@ impl Tree {
 
 	/// Writes the ops that build the tree on a host that has none of it. They are the ops a
 	/// first update to this tree would have written: the nodes are renumbered from 0 in that
-	/// order, so the new host's ids are as dense as a first host's.
+	/// order, so the new host's ids are as dense as a first host's. Every driven value that the
+	/// last host had and the app has not dropped is created first, at the app's number.
 	pub(crate) fn snapshot(&mut self, writer: &mut BatchWriter, cx: &App) {
+		self.values.snapshot(writer, cx);
 		let Some(root) = self.root else {
 			return;
 		};
@@ -697,7 +710,12 @@ impl Commit<'_> {
 			accessibility,
 			safe_area_padding,
 			avoids_keyboard,
+			bindings,
 		} = interactivity;
+		let bindings = bindings
+			.into_iter()
+			.map(|binding| binding.lower(&base_style, active_style.as_deref(), self.cx));
+		let bindings = bindings.collect();
 		let mut inherited = inherited;
 		let mut refined_text_style;
 		if let Some(refinement) = &base_style.text {
@@ -725,6 +743,7 @@ impl Commit<'_> {
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_safe_area_padding(safe_area_padding)
 			.with_avoids_keyboard(avoids_keyboard)
+			.with_bindings(bindings)
 			.with_back_handler(self.back_handler(existing, &listeners));
 		let clickable = props.clickable();
 		let id = self.node(existing, kind, element_id, props);
@@ -825,6 +844,7 @@ impl Commit<'_> {
 		if let Some(id) = existing {
 			let node = self.nodes.get_mut(id);
 			if node.props != props {
+				self.values.create(props.bindings(), self.writer, self.cx);
 				let changes = props.changes_from(&node.props, self.default_props);
 				self.writer.set_props(id, changes);
 				node.props = props;
@@ -846,6 +866,7 @@ impl Commit<'_> {
 		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;
 		if props != self.default_props {
+			self.values.create(props.bindings(), self.writer, self.cx);
 			let changes = props.changes_from(self.default_props, self.default_props);
 			self.writer.set_props(id, changes);
 		}

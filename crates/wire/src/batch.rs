@@ -16,6 +16,11 @@ pub const WIRE_VERSION: u32 = 18;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct NodeId(pub u32);
 
+/// Names one driven value: a number that lives on the host and moves without the engine. The
+/// engine never uses an id for a second value, and gives each value a higher id than the last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ValueId(pub u32);
+
 /// Names one attachment of a host to the engine. It changes each time the host is recreated, so
 /// messages from a host that is gone can be told apart from the current one's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -95,6 +100,18 @@ wire_enum! {
 		Blur = 11,
 		SetText = 12,
 		FinishActivity = 13,
+		CreateValue = 70,
+		DeleteValue = 71,
+		SetValue = 72,
+		ObserveValue = 73,
+	}
+}
+
+wire_enum! {
+	/// What moves a driven value. It is fixed when the value is created.
+	pub enum ValueSource {
+		/// Only the engine's commands move it.
+		Free = 0,
 	}
 }
 
@@ -179,6 +196,28 @@ pub enum Op<'batch> {
 		forced: bool,
 		text: &'batch str,
 	},
+	/// Creates the value at `number`, moved by `source`. A value is created before a prop is bound
+	/// to it.
+	CreateValue {
+		value: ValueId,
+		number: f32,
+		source: ValueSource,
+	},
+	/// Deletes the value. No prop is bound to it by then.
+	DeleteValue {
+		value: ValueId,
+	},
+	/// Sets the value to `number`. A command, which moves each prop bound to the value at once.
+	SetValue {
+		value: ValueId,
+		number: f32,
+	},
+	/// Has the host tell the engine of each change it makes to the value, if `observed`, and of
+	/// none from here on if not. A value is created unobserved.
+	ObserveValue {
+		value: ValueId,
+		observed: bool,
+	},
 }
 
 impl<'batch> Op<'batch> {
@@ -186,7 +225,8 @@ impl<'batch> Op<'batch> {
 		use crate::value::Value;
 
 		let code = OpCode::read(reader)?;
-		let node = NodeId(reader.u32()?);
+		let id = reader.u32()?;
+		let node = NodeId(id);
 		Ok(match code {
 			OpCode::Create => Self::Create {
 				node,
@@ -233,6 +273,20 @@ impl<'batch> Op<'batch> {
 				base: reader.u32()?,
 				forced: bool::read(reader)?,
 				text: reader.str()?,
+			},
+			OpCode::CreateValue => Self::CreateValue {
+				value: ValueId(id),
+				number: reader.f32()?,
+				source: ValueSource::read(reader)?,
+			},
+			OpCode::DeleteValue => Self::DeleteValue { value: ValueId(id) },
+			OpCode::SetValue => Self::SetValue {
+				value: ValueId(id),
+				number: reader.f32()?,
+			},
+			OpCode::ObserveValue => Self::ObserveValue {
+				value: ValueId(id),
+				observed: bool::read(reader)?,
 			},
 		})
 	}

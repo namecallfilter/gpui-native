@@ -274,6 +274,31 @@ features and font fallbacks.
   that `on_layout` reports stay where they were. A touch goes to where the element is drawn, for clicks and
   for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
   is put in a parent that covers where it goes.
+- **Driven values**, which GPUI lacks: a `gpui::native::DrivenValue` is a number that lives on the host and
+  moves props there on the frame it changes, without a render and whether or not the app thread is free.
+  `DrivenValue::free(number, cx)` makes one that the app moves with `set`, which reaches the host at the end
+  of the turn. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
+  `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
+  or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
+  clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
+  value is at that number. Colors between stops are mixed as transitions mix them, as premultiplied
+  channels. A binding without stops, or with a stop's number not above the one before, panics where it is
+  made. One value can drive props of several elements, and a later binding of the same prop of an element
+  replaces the earlier one.
+  - A bound prop gets its value from the binding alone. An element that also gives it a value in its style,
+    in its active style, or through a transition, entrance or exit panics in a debug build when it is
+    rendered.
+  - An element hidden through a binding is hidden as `invisible` hides one, and the host decides the rest on
+    the frame the value changes, as it does for `invisible`: the element and what is in it take no touch, hold
+    no focus, are not shown to accessibility services, and no back handler in them counts.
+  - The host has a value from the batch that first binds a prop to it until a batch after its last handle is
+    dropped, and a host that attaches later is given every value that is not dropped at the app's number.
+  - `number` is the last number the app set or the host told of. The host tells the app of its own changes
+    only while the app observes the value: while it has an `observe` of it, or once a view read it in a
+    render, until the value is released. The engine keeps every entity a render read, not only those of
+    the last render, so a value read in one render is reported while it moves from then on, and each
+    report is a turn on the app thread. Bind props to a value, and read its number in a render only where
+    the text or the tree changes with it.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it

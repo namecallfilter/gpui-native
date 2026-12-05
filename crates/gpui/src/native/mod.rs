@@ -3,7 +3,7 @@
 //! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
 //! transformed groups and with trimmed strokes, the Activity that shows the window, what covers
 //! the host's view and the system's colors, transforms that move, scale and turn where an element is
-//! drawn, and Android's ripple.
+//! drawn, Android's ripple, and numbers on the host that move props without a render.
 
 mod accessibility;
 mod activity;
@@ -14,6 +14,7 @@ mod attachment;
 mod back;
 pub(crate) mod connection;
 mod drawing;
+mod driven_value;
 mod engine;
 mod environment;
 mod host;
@@ -37,10 +38,12 @@ pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
 pub use connection::connect;
 pub use drawing::{StrokeTrim, Transform, TransformedDrawing};
+pub use driven_value::{Bound, DrivenElement, DrivenValue};
+pub(crate) use driven_value::{ElementBinding, NodeBinding, ValueIds};
 pub(crate) use engine::Engine;
 pub use environment::{Environment, SafeAreaElement};
 pub use gpui_native_wire::{
-	AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase, Role, Toggled,
+	AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase, Role, Toggled, ValueId,
 };
 pub use host::Host;
 pub use host_event::HostEvent;

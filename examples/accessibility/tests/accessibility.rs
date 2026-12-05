@@ -31,7 +31,7 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 						state @ (Prop::Checked(_) | Prop::Selected(_) | Prop::Expanded(_)),
 					) => changes.push(format!("{state:?}")),
 					PropChange::Reset(id) => changes.push(format!("{id:?} reset")),
-					PropChange::Set(_) => {}
+					PropChange::Set(_) | PropChange::Bind(_) => {}
 				}
 			}
 		}
