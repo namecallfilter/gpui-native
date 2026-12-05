@@ -232,7 +232,7 @@ impl Parts {
 			.children(
 				slot(self.trailing.map(Slot::Icon), colors.trailing, opening).map(Div::justify_end),
 			);
-		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE).child(container)
+		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window).child(container)
 	}
 }
 

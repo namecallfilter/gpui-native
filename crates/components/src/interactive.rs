@@ -17,22 +17,43 @@
 //! The box that a component that can be clicked takes up.
 
 use gpui::prelude::*;
-use gpui::{Div, Refineable, StyleRefinement, div, px};
+use gpui::{DefiniteLength, Div, Length, Pixels, Refineable, StyleRefinement, Window, div, px};
 
 /// The least width and height, in dp, of the box that a component that can be clicked takes up
 /// and takes touches in.
 pub(crate) const MINIMUM_INTERACTIVE_SIZE: f32 = 48.;
 
 /// The box that a component that can be clicked takes up, with `style`, the style that the app
-/// gives the component: at least `least_width` dp wide and 48 dp tall, with what the component
-/// draws, its one child, in a row and centered down it, as [the crate's docs](crate) say.
-pub(crate) fn interactive_box(style: &StyleRefinement, least_width: f32) -> Div {
+/// gives the component: at least `least_width` dp wide and 48 dp tall, or the least size that
+/// `style` gives where it is larger, with what the component draws, its one child, in a row and
+/// centered down it, as [the crate's docs](crate) say.
+pub(crate) fn interactive_box(style: &StyleRefinement, least_width: f32, window: &Window) -> Div {
+	let rem_size = window.rem_size();
 	let mut reserved = div();
 	reserved.style().refine(style);
 	reserved
 		.flex()
 		.flex_row()
 		.items_center()
-		.min_w(px(least_width))
-		.min_h(px(MINIMUM_INTERACTIVE_SIZE))
+		.min_w(at_least(style.min_size.width, px(least_width), rem_size))
+		.min_h(at_least(
+			style.min_size.height,
+			px(MINIMUM_INTERACTIVE_SIZE),
+			rem_size,
+		))
+}
+
+/// The least size of the box along an axis where the app's style gives it `app` and the component
+/// needs `component`: the larger of the two, or `app` where it is a fraction of the parent, which
+/// is not known until layout.
+fn at_least(app: Option<Length>, component: Pixels, rem_size: Pixels) -> Length {
+	match app {
+		Some(Length::Definite(DefiniteLength::Absolute(app)))
+			if app.to_pixels(rem_size) > component =>
+		{
+			app.into()
+		}
+		Some(fraction @ Length::Definite(DefiniteLength::Fraction(_))) => fraction,
+		_ => component.into(),
+	}
 }

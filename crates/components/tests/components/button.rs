@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use gpui::native::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{WindowAppearance, px, svg};
+use gpui::{WindowAppearance, div, px, relative, rems, svg};
 use gpui_native_components::Button;
 use gpui_native_wire::{Prop, Rgba};
 
@@ -332,6 +332,26 @@ fn the_box_lays_out_its_container_itself_and_is_never_smaller_than_a_button() {
 		[0., 4., 58., 40.],
 		[19., 10., 20., 20.],
 	]);
+}
+
+#[test]
+fn the_box_is_at_least_the_least_size_that_the_app_s_style_gives_where_it_is_larger() {
+	let laid_out = |build: fn() -> Button| {
+		let mut app = TestApp::new();
+		support::open(&mut app, move || {
+			div().flex().w(px(300.)).child(build()).into_any_element()
+		});
+		frames(&support::batch(&mut app), 30.)
+	};
+	assert_eq!(
+		laid_out(|| Button::text("ok", "OK").min_w(px(100.)).min_h(rems(4.)))[1..3],
+		[[0., 0., 100., 64.], [0., 12., 100., 40.]]
+	);
+	assert_eq!(
+		laid_out(|| Button::text("ok", "OK").min_w(relative(0.5)))[1],
+		[0., 0., 150., 48.],
+		"half of the 300 dp row"
+	);
 }
 
 #[test]
