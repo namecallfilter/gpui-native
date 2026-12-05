@@ -30,9 +30,10 @@ pub(super) struct Modal {
 /// placed every element: an overlay takes focus as the window has it then.
 #[derive(Debug, Default)]
 pub(super) struct FocusMoves {
-	/// The overlays that were shown modal and are gone, are no longer modal or are hidden, with
-	/// their order and the handle focus returns to.
-	giving_back: Vec<(u32, NodeId, Option<WeakFocusHandle>)>,
+	/// The overlays that were shown modal and are gone or are no longer modal, with their order.
+	/// Each keeps its handle until the update ends, which the focus of one above it can go back
+	/// to on its way down.
+	giving_back: Vec<(u32, NodeId, Modal)>,
 }
 
 impl Overlay {
@@ -80,7 +81,7 @@ impl Overlay {
 impl FocusMoves {
 	fn gone(&mut self, order: u32, id: NodeId, modal: Modal) {
 		if modal.shown {
-			self.giving_back.push((order, id, modal.return_to));
+			self.giving_back.push((order, id, modal));
 		}
 	}
 
@@ -88,58 +89,95 @@ impl FocusMoves {
 	/// the modal overlays in the tree under `root`: `before` is the event targets of the tree as
 	/// it was and `after` those of the tree as it is.
 	///
-	/// Focus goes back from the overlays that go or are hidden, from the one mounted last to the
-	/// one mounted first, and then each modal overlay that is shown and was not takes it, from
-	/// the one mounted first to the one mounted last.
+	/// The modal overlays that are shown stack in the order they were mounted: the topmost has
+	/// focus, and each returns it to what had it before it, which for all but the lowest is in
+	/// the one beneath it. One that goes or is hidden leaves the stack, from the one mounted last
+	/// to the one mounted first, and gives focus back if it is the topmost. Then each one that is
+	/// shown and was not joins it, from the one mounted first to the one mounted last, and takes
+	/// focus if it is the topmost.
 	pub(super) fn apply(
 		mut self, nodes: &mut Nodes, root: NodeId, before: &EventTargets, after: &EventTargets,
 		window: &mut Window,
 	) {
-		let mut taking = Vec::new();
+		// The overlays that stay shown, and those that are shown and were not, with their order.
+		let mut stack = Vec::new();
+		let mut showing = Vec::new();
 		for (id, shown) in modal_overlays(nodes, root) {
 			let overlay = nodes.get_mut(id).overlay.as_mut();
 			let overlay = overlay.expect("the node of an overlay keeps its state");
+			let order = overlay.order;
 			let modal = overlay.modal.as_mut();
 			let modal = modal.expect("the overlays found are modal");
-			if shown == modal.shown {
-				continue;
+			match (modal.shown, shown) {
+				(true, true) => stack.push((order, id)),
+				(false, true) => showing.push((order, id)),
+				(true, false) => {
+					let hidden = Modal {
+						handle: modal.handle.clone(),
+						shown: false,
+						return_to: modal.return_to.take(),
+					};
+					self.giving_back.push((order, id, hidden));
+				}
+				(false, false) => {}
 			}
 			modal.shown = shown;
-			if shown {
-				taking.push((overlay.order, id));
-			} else {
-				let return_to = modal.return_to.take();
-				self.giving_back.push((overlay.order, id, return_to));
-			}
 		}
+		stack.sort_unstable();
 
 		self.giving_back
 			.sort_unstable_by_key(|&(order, ..)| Reverse(order));
-		for (_, id, return_to) in self.giving_back {
-			if has_focus_inside(id, before, window) {
-				match return_to.as_ref().and_then(WeakFocusHandle::upgrade) {
-					Some(handle) => window.focus(&handle),
-					None => window.blur(),
+		for (order, id, modal) in self.giving_back {
+			match above(&stack, order) {
+				Some(index) => modal_mut(nodes, stack[index].1).return_to = modal.return_to,
+				None if has_focus_inside(id, before, window) => {
+					match modal.return_to.as_ref().and_then(WeakFocusHandle::upgrade) {
+						Some(handle) => window.focus(&handle),
+						None => window.blur(),
+					}
 				}
+				None => {}
 			}
 		}
 
-		taking.sort_unstable_by_key(|&(order, _)| order);
-		for (_, id) in taking {
-			let overlay = nodes.get_mut(id).overlay.as_mut();
-			let modal = overlay.and_then(|overlay| overlay.modal.as_mut());
-			let modal = modal.expect("an overlay that takes focus is modal until the update ends");
-			let focus = window.focus_state();
-			// The app can focus an element inside the overlay in the turn that shows it, and
-			// the host has the element it had focused until it is told.
-			if has_focus_inside(id, after, window) {
-				modal.return_to = focus.shown().cloned();
+		showing.sort_unstable();
+		for (order, id) in showing {
+			let index = above(&stack, order);
+			if let Some(index) = index {
+				let upper = stack[index].1;
+				let return_to = modal_mut(nodes, upper).return_to.take();
+				let modal = modal_mut(nodes, id);
+				modal.return_to = return_to;
+				let handle = modal.handle.downgrade();
+				modal_mut(nodes, upper).return_to = Some(handle);
 			} else {
-				modal.return_to = focus.target().cloned();
-				window.focus(&modal.handle);
+				let modal = modal_mut(nodes, id);
+				let focus = window.focus_state();
+				// The app can focus an element inside the overlay in the turn that shows it, and
+				// the host has the element it had focused until it is told.
+				if has_focus_inside(id, after, window) {
+					modal.return_to = focus.shown().cloned();
+				} else {
+					modal.return_to = focus.target().cloned();
+					window.focus(&modal.handle);
+				}
 			}
+			stack.insert(index.unwrap_or(stack.len()), (order, id));
 		}
 	}
+}
+
+/// The index in `stack`, which is in mount order, of the overlay just above the one mounted
+/// `order`th, if one is.
+fn above(stack: &[(u32, NodeId)], order: u32) -> Option<usize> {
+	let index = stack.partition_point(|&(other, _)| other < order);
+	(index < stack.len()).then_some(index)
+}
+
+fn modal_mut(nodes: &mut Nodes, id: NodeId) -> &mut Modal {
+	let overlay = nodes.get_mut(id).overlay.as_mut();
+	let modal = overlay.and_then(|overlay| overlay.modal.as_mut());
+	modal.expect("an overlay in the stack is modal until the update ends")
 }
 
 /// Each modal overlay in the tree under `root`, with whether it is shown. The tree is walked only

@@ -358,8 +358,10 @@ features and font fallbacks.
     ends on none of its children. Accessibility services, the keys that move focus, a mouse and
     explore-by-touch see only it and what is above it. It takes focus when it is shown, unless an element in
     it is focused in the same turn, and when it is hidden or goes gives focus back to what had it, if focus
-    is still in it or in an overlay in it. One in a row of a list takes focus with the row, whether a view
-    shows the row or not.
+    is still in it or in an overlay in it. Modal overlays shown at once stack in the order they were
+    mounted, and only the topmost takes focus. Focus that goes back from one goes to the one beneath it,
+    passing over any that went while beneath it. One in a row of a list takes focus with the row, whether a
+    view shows the row or not.
   - Back: "When several handlers are mounted, back goes to the one mounted last. While a modal overlay is
     shown, only the handlers that are not beneath the topmost one count: those inside it and those in
     overlays above it. So a menu opened from a dialog gets back before the dialog does. A handler inside a
