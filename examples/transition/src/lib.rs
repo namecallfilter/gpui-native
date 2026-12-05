@@ -1,8 +1,12 @@
 //! Boxes that the host moves to each new place and look over time, with no frame from the app: a box
-//! that a tween moves across its stage by four times its width as it turns from red to blue, and a
-//! box that a spring moves across its stage, overshooting, as it fades in. One button moves both
-//! boxes, and another moves them and then blocks the app's thread for two seconds. Lines say where
-//! the boxes are going and how many times the app has woken from being blocked.
+//! that a tween moves across its stage by four times its width as it turns from red to blue, a box
+//! that a spring moves across its stage, overshooting, as it fades in, and a box that a tween turns
+//! blue and grows while it is pressed. One button moves the first two boxes, and another moves them
+//! and then blocks the app's thread for two seconds. Two more change, a while after they are
+//! clicked, the pressed box's own color, from green to orange and back, and its color while it is
+//! pressed, from blue to purple and back, so that a test can hold the box as they do. Lines say
+//! where the boxes are going, how many times the app has woken from being blocked, and what the two
+//! changes have done.
 //!
 //! Each box has its label, by which the example's tests find it, in a color that cannot be seen.
 
@@ -28,6 +32,8 @@ const GRAY: u32 = 0xdd_dddd;
 const RED: u32 = 0xc0_3030;
 const BLUE: u32 = 0x3b_6ea5;
 const GREEN: u32 = 0x30_a050;
+const ORANGE: u32 = 0xe0_8020;
+const PURPLE: u32 = 0x80_40c0;
 
 /// How wide and tall each box is, in dp.
 const SIZE: f32 = 40.;
@@ -41,11 +47,22 @@ const TWEEN: Duration = Duration::from_secs(1);
 /// How long the app's thread is blocked for, after it has sent the render that moves the boxes.
 const BLOCKED: Duration = Duration::from_secs(2);
 
+/// How many times its size the pressed box is drawn while it is pressed.
+const PRESSED_SCALE: f32 = 1.25;
+
+/// How long after its button is clicked a change to the pressed box is made, which is longer than
+/// its tween takes.
+const CHANGE_DELAY: Duration = Duration::from_secs(2);
+
 /// The app's one screen.
 #[derive(Debug, Default)]
 pub struct Transitions {
 	moved: bool,
 	woken: u32,
+	/// Whether the pressed box is orange, and not green, while it is not pressed.
+	recolored: bool,
+	/// Whether the pressed box is purple, and not blue, while it is pressed.
+	repressed: bool,
 }
 
 impl Transitions {
@@ -57,6 +74,22 @@ impl Transitions {
 	fn wake(&mut self, cx: &mut Context<Self>) {
 		self.woken += 1;
 		cx.notify();
+	}
+
+	/// Makes `change` once `CHANGE_DELAY` has passed.
+	fn change_later(cx: &mut Context<Self>, change: fn(&mut Self)) {
+		let timers = cx.background_executor().clone();
+		cx.spawn(async move |transitions, cx| {
+			timers.timer(CHANGE_DELAY).await;
+			// Nothing is changed once the window is gone.
+			transitions
+				.update(cx, |transitions, cx| {
+					change(transitions);
+					cx.notify();
+				})
+				.ok();
+		})
+		.detach();
 	}
 }
 
@@ -81,6 +114,16 @@ impl Render for Transitions {
 			.opacity(if moved { 1. } else { 0.5 })
 			.transition(Animated::Translate, bounce)
 			.transition(Animated::Opacity, bounce);
+		let pressed_color = if self.repressed { PURPLE } else { BLUE };
+		let pressed = labelled("Pressed", if self.recolored { ORANGE } else { GREEN })
+			.id("pressed")
+			.size(px(SIZE))
+			.active(move |style| style.bg(rgb(pressed_color)).scale(PRESSED_SCALE))
+			.transition(
+				Animated::Background,
+				Timing::tween(TWEEN, CubicBezier::LINEAR),
+			)
+			.transition(Animated::Scale, Timing::tween(TWEEN, CubicBezier::LINEAR));
 		let block = cx.listener(|transitions: &mut Self, _, _, cx| {
 			transitions.toggle(cx);
 			let timers = cx.background_executor().clone();
@@ -103,15 +146,42 @@ impl Render for Transitions {
 			.text_xs()
 			.child(stage().child(tweened))
 			.child(stage().child(sprung))
-			.child(format!("Moved: {}", if moved { "yes" } else { "no" }))
+			.child(stage().child(pressed))
+			.child(format!("Moved: {}", yes_or_no(moved)))
 			.child(format!("Woken: {}", self.woken))
+			.child(format!("Recolored: {}", yes_or_no(self.recolored)))
+			.child(format!("Repressed: {}", yes_or_no(self.repressed)))
 			.child(div().id("move").child("Move").on_click(cx.listener(
 				|transitions: &mut Self, _, _, cx| {
 					transitions.toggle(cx);
 				},
 			)))
 			.child(div().id("block").child("Move and block").on_click(block))
+			.child(
+				div()
+					.id("recolor")
+					.child("Recolor in a while")
+					.on_click(cx.listener(|_: &mut Self, _, _, cx| {
+						Self::change_later(cx, |transitions| {
+							transitions.recolored = !transitions.recolored;
+						});
+					})),
+			)
+			.child(
+				div()
+					.id("repress")
+					.child("Repress in a while")
+					.on_click(cx.listener(|_: &mut Self, _, _, cx| {
+						Self::change_later(cx, |transitions| {
+							transitions.repressed = !transitions.repressed;
+						});
+					})),
+			)
 	}
+}
+
+fn yes_or_no(value: bool) -> &'static str {
+	if value { "yes" } else { "no" }
 }
 
 /// A gray area 300 dp wide, which a moved box overshooting stays inside.
