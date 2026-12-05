@@ -553,7 +553,7 @@ fn points(segment: Segment) -> [Option<(f32, f32)>; 3] {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::{point, size};
+	use crate::{linear_color_stop, linear_gradient, point, rgb, size};
 
 	fn ends(builder: PathBuilder) -> Vec<(f32, f32)> {
 		let path = builder.build().unwrap();
@@ -626,5 +626,187 @@ mod tests {
 		let mut builder = PathBuilder::fill();
 		builder.move_to(point(px(f32::NAN), px(0.)));
 		assert_eq!(builder.build(), Err(PathError::NotFinite));
+	}
+
+	fn round(number: f32) -> f32 {
+		(number * 1000.).round() / 1000.
+	}
+
+	fn stroke(builder: PathBuilder) -> (wire::Stroke, Vec<f32>) {
+		match builder.build().unwrap().outline {
+			Outline::Stroke { stroke, dashes } => (stroke, dashes),
+			Outline::Fill(_) => panic!("the builder strokes"),
+		}
+	}
+
+	#[test]
+	fn a_stroke_narrower_than_nothing_or_with_a_miter_limit_under_1_fails_the_build() {
+		let built = |options: StrokeOptions| {
+			let mut builder = PathBuilder::fill().with_style(PathStyle::Stroke(options));
+			builder.line_to(point(px(1.), px(0.)));
+			builder.build().map(|_| ())
+		};
+		let options = StrokeOptions::default();
+		assert_eq!(
+			built(options.with_line_width(-1.)),
+			Err(PathError::OutOfRange)
+		);
+		assert_eq!(
+			built(options.with_miter_limit(0.5)),
+			Err(PathError::OutOfRange)
+		);
+		assert_eq!(built(options.with_miter_limit(1.)), Ok(()));
+	}
+
+	#[test]
+	fn a_dash_array_with_a_negative_length_or_no_length_is_solid() {
+		let dashes = |lengths: &[f32]| {
+			let lengths: Vec<Pixels> = lengths.iter().map(|&length| px(length)).collect();
+			let mut builder = PathBuilder::stroke(px(1.)).dash_array(&lengths);
+			builder.line_to(point(px(10.), px(0.)));
+			stroke(builder).1
+		};
+		assert_eq!(dashes(&[5., -1.]), Vec::<f32>::new());
+		assert_eq!(dashes(&[0., 0.]), Vec::<f32>::new());
+		assert_eq!(dashes(&[5., 1.]), [5., 1.]);
+	}
+
+	#[test]
+	fn a_trim_past_either_end_of_the_path_is_cut_to_it() {
+		let mut builder = PathBuilder::stroke(px(1.)).trim(-0.5, 1.5);
+		builder.line_to(point(px(10.), px(0.)));
+		let (trimmed, _) = stroke(builder);
+		assert_eq!((trimmed.trim_start, trimmed.trim_end), (0., 1.));
+	}
+
+	#[test]
+	fn a_segment_with_no_subpath_open_starts_one_where_the_last_ended() {
+		let mut builder = PathBuilder::fill();
+		builder.line_to(point(px(5.), px(0.)));
+		builder.move_to(point(px(1.), px(1.)));
+		builder.line_to(point(px(9.), px(1.)));
+		builder.close();
+		builder.line_to(point(px(9.), px(9.)));
+		assert_eq!(builder.build().unwrap().segments, [
+			Segment::MoveTo { x: 0., y: 0. },
+			Segment::LineTo { x: 5., y: 0. },
+			Segment::MoveTo { x: 1., y: 1. },
+			Segment::LineTo { x: 9., y: 1. },
+			Segment::Close,
+			Segment::MoveTo { x: 1., y: 1. },
+			Segment::LineTo { x: 9., y: 9. },
+		]);
+	}
+
+	#[test]
+	fn a_translation_given_after_a_rotation_moves_the_rotated_path() {
+		let mut builder = PathBuilder::fill();
+		builder.move_to(point(px(1.), px(0.)));
+		builder.rotate(90.);
+		builder.translate(point(px(10.), px(0.)));
+		// (1, 0) turns clockwise to (0, 1) and moves to (10, 1).
+		assert_eq!(ends(builder), [(10., 1.)]);
+	}
+
+	#[test]
+	fn radii_too_small_to_reach_the_end_are_scaled_up_until_they_do() {
+		let mut builder = PathBuilder::fill();
+		builder.move_to(point(px(0.), px(0.)));
+		builder.arc_to(
+			point(px(5.), px(5.)),
+			px(0.),
+			false,
+			true,
+			point(px(20.), px(0.)),
+		);
+		assert_eq!(ends(builder), [
+			(0., 0.),
+			(2.929, -7.071),
+			(10., -10.),
+			(17.071, -7.071),
+			(20., 0.)
+		]);
+	}
+
+	#[test]
+	fn each_of_the_four_arcs_between_two_points_turns_as_its_flags_say() {
+		// Halfway along it, of a circle of radius 10 from (0, 0) to (10, 10).
+		let halfway = |large_arc, sweep| {
+			let mut builder = PathBuilder::fill();
+			builder.move_to(point(px(0.), px(0.)));
+			builder.arc_to(
+				point(px(10.), px(10.)),
+				px(0.),
+				large_arc,
+				sweep,
+				point(px(10.), px(10.)),
+			);
+			ends(builder)[2]
+		};
+		assert_eq!(halfway(false, true), (7.071, 2.929));
+		assert_eq!(halfway(false, false), (2.929, 7.071));
+		assert_eq!(halfway(true, true), (17.071, -7.071));
+		assert_eq!(halfway(true, false), (-7.071, 17.071));
+	}
+
+	#[test]
+	fn each_quarter_of_an_arc_leaves_its_start_along_the_circle() {
+		let mut builder = PathBuilder::fill();
+		builder.move_to(point(px(0.), px(0.)));
+		builder.arc_to(
+			point(px(10.), px(10.)),
+			px(0.),
+			false,
+			true,
+			point(px(20.), px(0.)),
+		);
+		let path = builder.build().unwrap();
+		let Segment::CubicTo {
+			control_a_x,
+			control_a_y,
+			..
+		} = path.segments[1]
+		else {
+			panic!("an arc is cubic Béziers");
+		};
+		// A quarter of a half circle turns 45 degrees, so its handles are 4/3 tan(45/4 degrees)
+		// of the radius long, and the first goes straight up from the left of the circle.
+		assert_eq!((round(control_a_x), round(control_a_y)), (0., -2.652));
+	}
+
+	#[test]
+	fn a_cubic_covers_where_it_bulges_past_its_ends() {
+		let mut builder = PathBuilder::fill();
+		builder.move_to(point(px(0.), px(0.)));
+		builder.cubic_bezier_to(
+			point(px(20.), px(0.)),
+			point(px(0.), px(20.)),
+			point(px(20.), px(20.)),
+		);
+		let path = builder.build().unwrap();
+		assert_eq!(
+			path.bounds,
+			Bounds::new(point(px(0.), px(0.)), size(px(20.), px(15.)))
+		);
+	}
+
+	#[test]
+	fn a_gradient_across_wide_bounds_is_turned_as_they_are_stretched() {
+		let gradient = linear_gradient(
+			45.,
+			linear_color_stop(rgb(0xff_0000), 0.),
+			linear_color_stop(rgb(0x00_00ff), 1.),
+		);
+		let bounds = Bounds::new(point(px(0.), px(0.)), size(px(40.), px(20.)));
+		let Some(wire::Paint::LinearGradient(painted)) = paint(&gradient, &bounds) else {
+			panic!("a linear gradient paints one");
+		};
+		let ends = [
+			painted.start_x,
+			painted.start_y,
+			painted.end_x,
+			painted.end_y,
+		];
+		assert_eq!(ends.map(round), [2.111, 18.944, 37.889, 1.056]);
 	}
 }

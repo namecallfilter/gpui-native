@@ -4,12 +4,12 @@
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-// The root is node 0 and the four lines of text are nodes 1 to 4. The inputs follow, then each
-// button, whose label follows it.
+// The root is node 0 and the four lines of text are nodes 1 to 4. The inputs follow, then the
+// space above the buttons, then each button, whose label follows it.
 const MESSAGE: NodeId = NodeId(5);
 const PASSWORD: NodeId = NodeId(6);
 const NOTES: NodeId = NodeId(7);
-const START_OVER: NodeId = NodeId(10);
+const START_OVER: NodeId = NodeId(11);
 
 /// The texts shown and the texts the inputs are given, with whether each is forced, by the
 /// batches submitted since the last call.

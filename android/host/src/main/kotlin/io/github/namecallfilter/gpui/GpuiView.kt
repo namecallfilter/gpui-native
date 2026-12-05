@@ -24,7 +24,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
 import android.view.inputmethod.InputMethodManager
+import androidx.annotation.RequiresApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.BitSet
@@ -79,12 +81,21 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	// What covers this view is measured against where the view is, which a layout of any view in the window can
 	// move. A node that it pads differently is laid out again before the frame is drawn.
 	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener {
+		if (attachment == null) return@OnGlobalLayoutListener
+		val reported = reportEnvironment()
+		val padded = padKeyboard(keyboardMoving ?: environment!!.keyboard)
 		val root = root
-		if (attachment != null && reportEnvironment() && root != null) {
+		if ((reported || padded) && root != null) {
 			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
 			place(nodes[root]!!)
 		}
 	}
+
+	/** How far up the keyboard covers this view in this frame while it moves, and null while it does not. */
+	private var keyboardMoving: Float? = null
+
+	/** How far up the keyboard covers this view as the nodes that avoid it were last padded. */
+	private var keyboardPadded = 0f
 
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
@@ -131,6 +142,42 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	init {
 		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
+	}
+
+	/**
+	 * Pads the nodes that avoid the keyboard by where it is in each frame while it moves, from Android 11 on. Before
+	 * that, the keyboard is where it ends as soon as it moves.
+	 */
+	@RequiresApi(Build.VERSION_CODES.R)
+	private inner class KeyboardMoves : WindowInsetsAnimation.Callback(DISPATCH_MODE_STOP) {
+		// The view is given the insets that the keyboard ends at before it starts to move.
+		override fun onPrepare(animation: WindowInsetsAnimation) {
+			if (movesKeyboard(animation)) keyboardMoving = keyboardPadded
+		}
+
+		override fun onProgress(insets: WindowInsets, running: List<WindowInsetsAnimation>): WindowInsets {
+			if (running.any(::movesKeyboard)) {
+				val keyboard = fromWindowBottom(insets.getInsets(WindowInsets.Type.ime()).bottom)
+				keyboardMoving = keyboard
+				if (attachment != null && padKeyboard(keyboard)) requestLayout()
+			}
+			return insets
+		}
+
+		override fun onEnd(animation: WindowInsetsAnimation) {
+			if (!movesKeyboard(animation)) return
+			keyboardMoving = null
+			if (attachment != null && padKeyboard(environment().keyboard)) requestLayout()
+		}
+
+		private fun movesKeyboard(animation: WindowInsetsAnimation) = animation.typeMask and WindowInsets.Type.ime() != 0
+	}
+
+	/** Pads the nodes that avoid the keyboard by [keyboard], and returns whether that pads one differently. */
+	private fun padKeyboard(keyboard: Float): Boolean {
+		keyboardPadded = keyboard
+		return Bridge.nativeKeyboard(keyboard)
 	}
 
 	private var root: Int? = null
@@ -175,6 +222,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		palette = systemPalette(context)
 		val environment = environment()
 		this.environment = environment
+		keyboardPadded = environment.keyboard
 		attachment = with(environment) {
 			Bridge.nativeAttach(width, height, density, fontScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray())
 		}
@@ -185,6 +233,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	override fun onDetachedFromWindow() {
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
+		// A view out of its window hears of no end to the keyboard's moves.
+		keyboardMoving = null
 		detach()
 		super.onDetachedFromWindow()
 	}
@@ -272,7 +322,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		fun fromLeft(inset: Int) = (inset - x).coerceIn(0, width).toFloat()
 		fun fromTop(inset: Int) = (inset - y).coerceIn(0, height).toFloat()
 		fun fromRight(inset: Int) = (x + width - (window.width - inset)).coerceIn(0, width).toFloat()
-		fun fromBottom(inset: Int) = (y + height - (window.height - inset)).coerceIn(0, height).toFloat()
 		return Environment(
 			width = width.toFloat(),
 			height = height.toFloat(),
@@ -280,12 +329,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			fontScale = configuration.fontScale,
 			top = fromTop(bars[1]),
 			right = fromRight(bars[2]),
-			bottom = fromBottom(bars[3]),
+			bottom = fromWindowBottom(bars[3]),
 			left = fromLeft(bars[0]),
-			keyboard = fromBottom(keyboard),
+			keyboard = fromWindowBottom(keyboard),
 			dark = dark,
 			palette = palette,
 		)
+	}
+
+	/** How far up from this view's bottom an inset [inset] pixels up from the bottom of its window reaches. */
+	private fun fromWindowBottom(inset: Int): Float {
+		val at = IntArray(2)
+		getLocationInWindow(at)
+		return (at[1] + height - (rootView.height - inset)).coerceIn(0, height).toFloat()
 	}
 
 	/** Drops every node's view. The app builds them again for its next host. */
@@ -930,6 +986,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun bottomLeftRadius(value: Float) = move(Wire.PropId.BOTTOM_LEFT_RADIUS, value)
 
 		override fun safeAreaPadding(value: Boolean) = Unit
+
+		override fun avoidKeyboard(value: Boolean) = Unit
 
 		override fun translateX(tag: Int, value: Float) = translate(Wire.PropId.TRANSLATE_X, tag, value)
 

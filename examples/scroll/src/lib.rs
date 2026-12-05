@@ -2,6 +2,7 @@
 //! far the rows are scrolled, and the buttons that scroll them to their ends and past them and
 //! that make them taller.
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, MouseButton, Result, ScrollHandle, SharedString, Stateful, Window,
@@ -73,6 +74,7 @@ impl Render for Scroll {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
 			.child(div().p_4().child(format!("Scrolled {scrolled:.0}")))

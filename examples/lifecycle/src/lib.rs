@@ -4,7 +4,9 @@
 
 use std::ops::Range;
 
-use gpui::native::{ContextExt, TextInputState, WindowExt, text_input};
+use gpui::native::{
+	ContextExt, KeyboardAvoidingElement, SafeAreaElement, TextInputState, WindowExt, text_input,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Entity, Result, Subscription, Window, WindowHandle, WindowOptions,
@@ -43,6 +45,8 @@ impl Render for Screen {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
+			.avoid_keyboard()
 			.p_4()
 			.bg(white())
 			.text_color(black())

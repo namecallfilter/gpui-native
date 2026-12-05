@@ -19,6 +19,7 @@ mod environment;
 mod host;
 mod host_event;
 mod inline_image;
+mod keyboard;
 mod measured_element;
 mod native_view;
 mod queue;
@@ -45,6 +46,7 @@ pub use gpui_native_wire::{
 pub use host::Host;
 pub use host_event::HostEvent;
 pub use inline_image::{InlineImage, StyledTextExt};
+pub use keyboard::KeyboardAvoidingElement;
 pub use measured_element::MeasuredElement;
 pub use native_view::{NativeView, native_view};
 pub(crate) use queue::Message;

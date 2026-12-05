@@ -50,6 +50,7 @@ pub struct Interactivity {
 	pub(crate) accessibility: Option<Box<Accessibility>>,
 	pub(crate) safe_area_padding: bool,
 	pub(crate) transitions: Vec<(Animated, Timing)>,
+	pub(crate) avoids_keyboard: bool,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't

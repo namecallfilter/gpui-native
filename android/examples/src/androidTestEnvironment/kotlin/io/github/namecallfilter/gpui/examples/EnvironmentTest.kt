@@ -47,16 +47,19 @@ class EnvironmentTest {
 	}
 
 	@Test
-	fun gpuiActivityKeepsItsViewClearOfTheSystemBarsAndTellsTheAppItsSize() {
+	fun gpuiActivityDrawsItsViewUnderTheSystemBarsAndTellsTheAppItsSize() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
+				val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				val density = view.density
 				val configuration = activity.resources.configuration
 				val dark = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-				status.shows("Viewport", view.width / view.density, view.height / view.density) &&
-					status.shows("Scale", view.density) &&
+				view.width == view.rootView.width && view.height == view.rootView.height &&
+					status.shows("Viewport", view.width / density, view.height / density) &&
+					status.shows("Scale", density) &&
 					status.shows("Font scale", configuration.fontScale) &&
-					status.shows("Safe area", 0f, 0f, 0f, 0f) &&
+					status.shows("Safe area", bars.top / density, bars.right / density, bars.bottom / density, bars.left / density) &&
 					status.shows("Keyboard", 0f) &&
 					status.line("Appearance")?.startsWith(if (dark) "Dark," else "Light,") == true
 			}
@@ -64,17 +67,19 @@ class EnvironmentTest {
 	}
 
 	@Test
-	fun gpuiActivityKeepsItsViewClearOfTheKeyboard() {
+	fun gpuiActivityKeepsItsViewItsSizeUnderTheKeyboardAndTellsTheAppHowFarItCoversIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			awaitStatus(scenario) { activity, _ -> gpuiView(activity).height > 0 }
-			val clear = onActivity(scenario) { gpuiView(it).height }
+			val height = onActivity(scenario) { gpuiView(it).height }
 			showKeyboard(scenario)
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
-				keyboardShown(view) && view.height < clear &&
-					status.shows("Viewport", view.width / view.density, view.height / view.density) &&
-					status.shows("Keyboard", 0f)
+				val keyboard = view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				keyboardShown(view) && keyboard > 0 && view.height == height && status.shows("Keyboard", keyboard / view.density)
 			}
+
+			scenario.onActivity { hideKeyboard(it) }
+			awaitStatus(scenario) { activity, status -> !keyboardShown(gpuiView(activity)) && status.shows("Keyboard", 0f) }
 		}
 	}
 
@@ -182,36 +187,42 @@ class EnvironmentTest {
 	@Test
 	fun edgeToEdgeEachFrameIsPaddedByTheSafeAreaItIsDrawnIn() {
 		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
-			awaitStatus(scenario) { activity, _ -> gpuiView(activity).let { it.height > it.width } }
-			// Where the first line is in each frame drawn, and where the safe area and the root's own
-			// padding of 16 dp put it.
-			val frames = ArrayList<Pair<List<Int>, List<Int>>>()
-			val portrait = onActivity(scenario) { activity ->
+			awaitStatus(scenario) { _, status -> status.line("Viewport") != null }
+			// Where the view is in each frame drawn, where its first line is, and where the root's own padding
+			// of 16 dp puts that line inside the safe area: what the system bars cover of the view.
+			val frames = ArrayList<Triple<Int, List<Int>, List<Int>>>()
+			val (top, density) = onActivity(scenario) { activity ->
 				val view = gpuiView(activity)
 				val line = find(view) { it.createAccessibilityNodeInfo().text?.startsWith("Viewport: ") == true }!!
-				fun padded(): List<Int> {
-					val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-					val padding = (16 * view.density).toInt()
-					return listOf(bars.left + padding, bars.top + padding)
-				}
+				val padding = (16 * view.density).toInt()
 				view.viewTreeObserver.addOnPreDrawListener {
-					frames.add(IntArray(2).also(line::getLocationInWindow).toList() to padded())
+					val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+					val (x, y) = IntArray(2).also(view::getLocationInWindow)
+					val padded = listOf(maxOf(bars.left, x) + padding, maxOf(bars.top, y) + padding)
+					frames.add(Triple(y, IntArray(2).also(line::getLocationInWindow).toList(), padded))
 					true
 				}
-				padded()
+				view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).top to view.density
 			}
 
-			automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+			// The view moves down halfway under the bars at the top, which then cover less of it, by more
+			// than a frame can be off by.
+			val margin = top / 2
+			assertTrue("the system bars cover the top of the view: $top", margin > 1)
+			scenario.onActivity { activity ->
+				val view = gpuiView(activity)
+				view.layoutParams = (view.layoutParams as ViewGroup.MarginLayoutParams).apply { topMargin = margin }
+			}
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
 				val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-				view.width > view.height &&
-					status.shows("Safe area", bars.top / view.density, bars.right / view.density, bars.bottom / view.density, bars.left / view.density)
+				view.top == margin &&
+					status.shows("Safe area", (bars.top - margin) / density, bars.right / density, bars.bottom / density, bars.left / density)
 			}
 
 			scenario.onActivity {
-				assertTrue("the safe area moves in the rotation: from $portrait to $frames", frames.last().second != portrait)
-				val wrong = frames.filter { (at, padded) -> at.zip(padded).any { (at, padded) -> abs(at - padded) > 1 } }
+				assertTrue("a frame is drawn with the view moved: $frames", frames.any { (y) -> y == margin })
+				val wrong = frames.filter { (_, at, padded) -> at.zip(padded).any { (at, padded) -> abs(at - padded) > 1 } }
 				assertTrue("no frame is drawn before its root is padded by its safe area: $wrong", wrong.isEmpty())
 			}
 		}
@@ -271,8 +282,13 @@ class EnvironmentTest {
 		tap(texts(scenario) { texts -> texts.any { it.text == HINT } }.first { it.text == HINT })
 	}
 
+	/**
+	 * Takes focus from the text input and hides the keyboard. The app keeps the input's focus, and gives it to the
+	 * next test's activity, whose keyboard it would bring up.
+	 */
 	private fun hideKeyboard(activity: Activity) {
 		val view = gpuiView(activity)
+		view.findFocus()?.clearFocus()
 		activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(view.windowToken, 0)
 	}
 

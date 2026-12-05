@@ -147,6 +147,7 @@ pub fn native_attach<'local>(
 			let id = AttachmentId(main.attachments);
 			let mut tree = LayoutTree::new(density);
 			tree.set_safe_area(screen.safe_area);
+			tree.set_keyboard(screen.keyboard);
 			main.attached = Some(Attached {
 				id,
 				tree,
@@ -453,6 +454,18 @@ pub fn native_environment<'local>(
 		}))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Pads the nodes that avoid the keyboard by `keyboard`, how far up from the bottom of the host's
+/// view the keyboard covers it in this frame. While the keyboard moves, that is not what the app
+/// was told, which is where the keyboard ends.
+///
+/// Returns whether that pads a node differently, which is when the host lays its views out again.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_keyboard<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, keyboard: jfloat,
+) -> jboolean {
+	MAIN_THREAD.with_borrow_mut(|main| main.attached().tree.set_keyboard(keyboard))
 }
 
 /// Tells the app that the Activity that shows the host was resumed, or paused if not `resumed`.

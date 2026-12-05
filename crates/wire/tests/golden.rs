@@ -710,6 +710,19 @@ fn the_safe_area_padding_prop_has_the_pinned_bytes() {
 }
 
 #[test]
+fn the_avoid_keyboard_prop_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::AvoidKeyboard(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		80, 0, 1, // AvoidKeyboard = true
+		0, 0,
+	]);
+}
+
+#[test]
 fn the_transform_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(

@@ -7,9 +7,9 @@ use gpui_native_wire::{Batch, Op, Prop, PropChange};
 // The root is node 0, and the heading is node 1. Each control is in a node of its own, and its
 // label follows it.
 const REMEMBER: NodeId = NodeId(3);
-const VOLUME: NodeId = NodeId(5);
-const IMPERIAL: NodeId = NodeId(11);
-const ADVANCED: NodeId = NodeId(14);
+const VOLUME: NodeId = NodeId(13);
+const IMPERIAL: NodeId = NodeId(19);
+const ADVANCED: NodeId = NodeId(22);
 
 /// The texts and the states set by the batches submitted since the last call, in the order they
 /// were set.

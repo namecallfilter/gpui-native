@@ -53,6 +53,7 @@ pub(crate) struct NodeProps {
 	back_handler: Option<u32>,
 	safe_area_padding: bool,
 	transitions: wire::TransitionsBuf,
+	avoids_keyboard: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -188,6 +189,7 @@ impl NodeProps {
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
 			transitions: self.transitions.clone(),
+			avoids_keyboard: self.avoids_keyboard,
 		}
 	}
 
@@ -262,6 +264,12 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node that the host pads by the keyboard if `avoids_keyboard`.
+	pub(crate) fn with_avoids_keyboard(mut self, avoids_keyboard: bool) -> Self {
+		self.avoids_keyboard = avoids_keyboard;
+		self
+	}
+
 	/// These props for an image node that shows the image at `source` as `style` has it.
 	pub(crate) fn with_image(mut self, source: &ImageSource, style: &ImageStyle) -> Self {
 		self.image = ImageProps {
@@ -332,6 +340,7 @@ impl NodeProps {
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
 			transitions: self.transitions.clone(),
+			avoids_keyboard: self.avoids_keyboard,
 		}
 	}
 
@@ -356,7 +365,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 98] {
+	fn props(&self) -> [Prop<'_>; 99] {
 		let Self {
 			style,
 			text,
@@ -376,6 +385,7 @@ impl NodeProps {
 			back_handler,
 			safe_area_padding,
 			transitions,
+			avoids_keyboard,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -452,6 +462,7 @@ impl NodeProps {
 			Prop::SelectionColor(input.selection_color),
 			Prop::ReadOnly(input.read_only),
 			Prop::InputDisabled(input.disabled),
+			Prop::AvoidKeyboard(*avoids_keyboard),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -515,6 +526,7 @@ impl Default for NodeProps {
 			back_handler: None,
 			safe_area_padding: false,
 			transitions: wire::TransitionsBuf::default(),
+			avoids_keyboard: false,
 		}
 	}
 }
