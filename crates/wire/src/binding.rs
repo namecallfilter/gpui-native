@@ -32,7 +32,8 @@ pub enum MappingBuf {
 }
 
 /// The stops of a binding: numbers of the value, each above the one before, and the value the
-/// prop has at each. There is at least one, and a length's are all in one unit.
+/// prop has at each. There is at least one, and a length's are all in one unit, apart from those
+/// that are 0, which is the same in either.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Stops<'text> {
 	prop: PropId,
@@ -48,7 +49,7 @@ pub struct StopsBuf {
 	count: u32,
 	/// The number of the last stop.
 	last: f32,
-	/// The unit of the first stop's value, if it is a length.
+	/// The unit of the stops' lengths, once one of them is not 0.
 	unit: Option<Discriminant<DefiniteLength>>,
 	encoded: Vec<u8>,
 }
@@ -139,14 +140,11 @@ impl<'text> Stops<'text> {
 		let count = reader.u32()?;
 		let start = reader.position();
 		let mut last = f32::NEG_INFINITY;
-		let mut first_unit = None;
-		for index in 0..count {
+		let mut unit = None;
+		for _ in 0..count {
 			let input = reader.f32()?;
-			let unit = unit(Prop::read_value(prop, reader)?);
-			if index == 0 {
-				first_unit = unit;
-			}
-			if !(input.is_finite() && input > last && unit == first_unit) {
+			let output = Prop::read_value(prop, reader)?;
+			if !(input.is_finite() && input > last && is_in(&mut unit, output)) {
 				return Err(malformed(offset, "Stops"));
 			}
 			last = input;
@@ -183,7 +181,7 @@ impl StopsBuf {
 			prop,
 			count: 0,
 			last: f32::NEG_INFINITY,
-			unit: unit(output),
+			unit: None,
 			encoded: Vec::new(),
 		};
 		stops.push(input, output);
@@ -194,12 +192,12 @@ impl StopsBuf {
 	///
 	/// # Panics
 	///
-	/// Panics if `output` is of another prop than the first stop's, or is a length in another unit,
-	/// or if `input` is not a finite number above the last stop's.
+	/// Panics if `output` is of another prop than the first stop's, or is a length other than 0 in
+	/// another unit than the others, or if `input` is not a finite number above the last stop's.
 	pub fn push(&mut self, input: f32, output: Prop<'_>) {
 		assert_eq!(output.id(), self.prop, "every stop is of one prop");
 		assert!(
-			unit(output) == self.unit,
+			is_in(&mut self.unit, output),
 			"every stop of {:?} is in one unit",
 			self.prop
 		);
@@ -249,12 +247,16 @@ fn takes_stops(prop: PropId) -> bool {
 	)
 }
 
-/// The unit of `prop`'s value, if it is a length.
-fn unit(prop: Prop<'_>) -> Option<Discriminant<DefiniteLength>> {
-	match prop {
-		Prop::TranslateX(length) | Prop::TranslateY(length) => Some(mem::discriminant(&length)),
-		_ => None,
+/// Whether `prop`'s value is in `unit`, which a length other than 0 sets if no stop has yet.
+fn is_in(unit: &mut Option<Discriminant<DefiniteLength>>, prop: Prop<'_>) -> bool {
+	let (Prop::TranslateX(length) | Prop::TranslateY(length)) = prop else {
+		return true;
+	};
+	if let DefiniteLength::Dp(0.0) | DefiniteLength::Fraction(0.0) = length {
+		return true;
 	}
+	let of_length = mem::discriminant(&length);
+	*unit.get_or_insert(of_length) == of_length
 }
 
 fn malformed(offset: usize, type_name: &'static str) -> DecodeError {

@@ -103,8 +103,8 @@ impl ValueIds {
 /// and the prop's value there, linear between them and clamped outside them, or as visibility.
 ///
 /// Each constructor that takes stops panics if there are none, or if a stop's number is not a
-/// finite number above the one before. A translation's stops are in one unit: all lengths, or
-/// all fractions of the element's size.
+/// finite number above the one before, and a translation's if they are in two units: lengths
+/// and fractions of the element's size. A translation of 0 is in either.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Bound {
 	prop: BoundProp,

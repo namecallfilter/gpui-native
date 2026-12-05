@@ -1343,7 +1343,7 @@ fn stops_that_no_engine_writes_are_rejected() {
 	);
 	let translations = [
 		&[206, 0x40, 7, 0, 0, 0, 2, 0, 0, 0][..],
-		&[0, 0, 0, 0, 1, 0, 0, 0, 0],
+		&[0, 0, 0, 0, 1, 0, 0, 0x80, 0x3f],
 		&[0, 0, 0x80, 0x3f, 2, 0, 0, 0x80, 0x3f],
 	]
 	.concat();
@@ -1375,7 +1375,24 @@ fn stops_are_built_in_order() {
 #[should_panic = "every stop of TranslateX is in one unit"]
 fn stops_are_built_in_one_unit() {
 	let mut stops = StopsBuf::new(0.0, Prop::TranslateX(DefiniteLength::Dp(0.0)));
-	stops.push(1.0, Prop::TranslateX(DefiniteLength::Fraction(1.0)));
+	stops.push(1.0, Prop::TranslateX(DefiniteLength::Dp(8.0)));
+	stops.push(2.0, Prop::TranslateX(DefiniteLength::Fraction(1.0)));
+}
+
+#[test]
+fn a_length_of_0_is_a_stop_in_either_unit() {
+	let slide = stops([
+		(0.0, Prop::TranslateY(DefiniteLength::Dp(0.0))),
+		(1.0, Prop::TranslateY(DefiniteLength::Fraction(1.0))),
+		(2.0, Prop::TranslateY(DefiniteLength::Dp(0.0))),
+	]);
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [bind(7, &slide)]);
+	assert_eq!(debug_ops(&writer.finish()), [
+		"SetProps { node: NodeId(3), props: [Bind(Binding { value: ValueId(7), mapping: \
+		 Stops([(0.0, TranslateY(Dp(0.0))), (1.0, TranslateY(Fraction(1.0))), \
+		 (2.0, TranslateY(Dp(0.0)))]) })] }"
+	]);
 }
 
 #[test]
