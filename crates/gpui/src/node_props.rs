@@ -53,6 +53,9 @@ pub(crate) struct NodeProps {
 	back_handler: Option<u32>,
 	safe_area_padding: bool,
 	transitions: wire::TransitionsBuf,
+	/// What the node's props that a transition can move show while it is pressed, where that is
+	/// not their own value.
+	pressed: wire::PressedBuf,
 	avoids_keyboard: bool,
 	/// The props that follow a driven value, each once. A bound prop has the value the binding
 	/// gives it, and not the one the fields above give it.
@@ -79,7 +82,6 @@ struct StyleProps {
 	padding_bottom: wire::DefiniteLength,
 	padding_left: wire::DefiniteLength,
 	background: wire::Rgba,
-	pressed_background: Option<wire::Rgba>,
 	margin_top: wire::Length,
 	margin_right: wire::Length,
 	margin_bottom: wire::Length,
@@ -166,10 +168,10 @@ struct ImageProps {
 }
 
 impl NodeProps {
-	/// These props with the ones a container decides replaced: those of its `style` and of
-	/// `pressed_style`, which is its style while it is pressed if it has another then, the color
-	/// of the `ripple` drawn over it then if one is, whether the host reports clicks on it, and
-	/// which of a pointer's events it reports.
+	/// These props with the ones a container decides replaced: those of its `style`, what its
+	/// props that a transition can move show while it is pressed if it has another style then,
+	/// `pressed_style`, the color of the `ripple` drawn over it then if one is, whether the host
+	/// reports clicks on it, and which of a pointer's events it reports.
 	///
 	/// A container with no click listeners is clickable all the same if it looks different
 	/// pressed, because Android presses only a view that is clickable.
@@ -177,13 +179,11 @@ impl NodeProps {
 		&self, style: &Style, pressed_style: Option<&Style>, ripple: Option<Hsla>,
 		has_click_listeners: bool, pointer_events: wire::PointerEvents,
 	) -> Self {
-		let style = StyleProps::lower(style, pressed_style);
-		Self {
-			clickable: has_click_listeners
-				|| style.pressed_background.is_some()
-				|| ripple.is_some(),
+		let mut props = Self {
+			style: StyleProps::lower(style),
+			clickable: has_click_listeners || ripple.is_some(),
 			ripple: ripple.map(rgba),
-			style,
+			pressed: wire::PressedBuf::default(),
 			text: self.text.clone(),
 			pointer_events,
 			list_alignment: self.list_alignment,
@@ -201,7 +201,24 @@ impl NodeProps {
 			transitions: self.transitions.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
+		};
+		if let Some(pressed_style) = pressed_style {
+			props.pressed = props.pressed_values(&StyleProps::lower(pressed_style));
+			props.clickable |= props.pressed.as_records() != wire::Pressed::NONE;
 		}
+		props
+	}
+
+	/// What these props that a transition can move show while the node has the style `pressed`,
+	/// where that is not their own value.
+	fn pressed_values(&self, pressed: &StyleProps) -> wire::PressedBuf {
+		let mut values = wire::PressedBuf::default();
+		for (own, pressed) in iter::zip(self.props(), self.props_with_style(pressed)) {
+			if let Some(value) = wire::AnimatedProp::new(pressed).filter(|_| own != pressed) {
+				values.push(&value);
+			}
+		}
+		values
 	}
 
 	/// These props for a list that lays its rows out from the end `alignment`.
@@ -362,6 +379,7 @@ impl NodeProps {
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
 			transitions: self.transitions.clone(),
+			pressed: self.pressed.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
 		}
@@ -393,13 +411,18 @@ impl NodeProps {
 		})
 	}
 
+	fn props(&self) -> [Prop<'_>; 99] {
+		self.props_with_style(&self.style)
+	}
+
+	/// These props with the ones of `style` in place of their own.
 	#[expect(
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 99] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 99] {
 		let Self {
-			style,
+			style: _,
 			text,
 			clickable,
 			ripple,
@@ -417,6 +440,7 @@ impl NodeProps {
 			back_handler,
 			safe_area_padding,
 			transitions,
+			pressed,
 			avoids_keyboard,
 			bindings: _,
 		} = self;
@@ -435,7 +459,6 @@ impl NodeProps {
 			Prop::TextColor(text.color),
 			Prop::TextSize(text.size),
 			Prop::Clickable(*clickable),
-			Prop::PressedBackground(style.pressed_background),
 			Prop::PointerEvents(*pointer_events),
 			Prop::FlexShrink(style.flex_shrink),
 			Prop::ListAlignment(*list_alignment),
@@ -507,6 +530,7 @@ impl NodeProps {
 			Prop::ScaleY(style.scale_y),
 			Prop::Rotation(style.rotation),
 			Prop::Transitions(transitions.as_records()),
+			Prop::Pressed(pressed.as_records()),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::AccessibilityLabel(&accessibility.label),
@@ -528,7 +552,7 @@ impl Default for NodeProps {
 	/// The value each prop has on the host until it is set, and again after it is reset.
 	fn default() -> Self {
 		Self {
-			style: StyleProps::lower(&Style::default(), None),
+			style: StyleProps::lower(&Style::default()),
 			text: TextProps::lower(StyledText::new(""), &TextStyle::default()),
 			clickable: false,
 			ripple: None,
@@ -559,6 +583,7 @@ impl Default for NodeProps {
 			back_handler: None,
 			safe_area_padding: false,
 			transitions: wire::TransitionsBuf::default(),
+			pressed: wire::PressedBuf::default(),
 			avoids_keyboard: false,
 			bindings: Vec::new(),
 		}
@@ -566,11 +591,7 @@ impl Default for NodeProps {
 }
 
 impl StyleProps {
-	fn lower(style: &Style, pressed_style: Option<&Style>) -> Self {
-		let background = background(style.background.as_ref());
-		let pressed_background = pressed_style
-			.map(|pressed| self::background(pressed.background.as_ref()))
-			.filter(|&pressed| pressed != background);
+	fn lower(style: &Style) -> Self {
 		Self {
 			display: match style.display {
 				Display::Block => wire::Display::Block,
@@ -591,8 +612,7 @@ impl StyleProps {
 			padding_right: definite_length(style.padding.right),
 			padding_bottom: definite_length(style.padding.bottom),
 			padding_left: definite_length(style.padding.left),
-			background,
-			pressed_background,
+			background: background(style.background.as_ref()),
 			margin_top: length(style.margin.top),
 			margin_right: length(style.margin.right),
 			margin_bottom: length(style.margin.bottom),

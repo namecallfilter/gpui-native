@@ -128,27 +128,22 @@ internal class DrivenValues(private val host: Host) {
 		}
 	}
 
-	/** Reads the stops of [prop] of [node] from [buffer], where the value's channels at each are in the prop's own encoding. */
+	/** Reads each stop's value of a prop. */
+	private val stop = ChannelReader()
+
+	/** Reads the stops of [prop] of [node] from [buffer], where the value at each is in the prop's own encoding. */
 	private fun readStops(node: Int, prop: Int, value: Value, buffer: ByteBuffer): Stops {
 		val count = buffer.getInt()
-		val channels = if (prop == Wire.PropId.BACKGROUND || prop == Wire.PropId.BORDER_COLOR) 4 else 1
+		val channels = channelCount(prop)
 		val inputs = FloatArray(count)
 		val outputs = FloatArray(count * channels)
 		// A translation's stops are in one unit, apart from those at 0, which is the same in either.
 		var tag = Wire.LengthTag.DP
-		val stop = FloatArray(channels)
 		for (index in 0 until count) {
 			inputs[index] = buffer.getFloat()
-			when (prop) {
-				Wire.PropId.BACKGROUND, Wire.PropId.BORDER_COLOR -> channels(argb(buffer.getInt()), stop)
-				Wire.PropId.TRANSLATE_X, Wire.PropId.TRANSLATE_Y -> {
-					val unit = buffer.get().toInt()
-					stop[0] = buffer.getFloat()
-					if (stop[0] != 0f) tag = unit
-				}
-				else -> stop[0] = buffer.getFloat()
-			}
-			stop.copyInto(outputs, index * channels)
+			stop.read(prop, buffer)
+			stop.channels.copyInto(outputs, index * channels)
+			if (stop.channels[0] != 0f) tag = stop.tag
 		}
 		if (prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y) host.translateIn(node, prop, tag)
 		return Stops(node, prop, value, inputs, outputs)

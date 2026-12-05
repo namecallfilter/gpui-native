@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.animation.ValueAnimator
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
@@ -57,8 +58,102 @@ class TransitionTest {
 			val (fromColor, toColor) = colors(from)
 			assertTrue(
 				"the box is drawn in colors between red and blue while the app is blocked: $between",
-				between.any { frame -> CHANNELS.all { frame.tweenedColor.channel(it).isBetween(fromColor.channel(it), toColor.channel(it)) } },
+				between.any { it.tweenedColor.isColorBetween(fromColor, toColor) },
 			)
+		}
+	}
+
+	@Test
+	fun aPressedBoxTurnsToHowItLooksPressedOnFramesWhileTheAppThreadIsBlocked() {
+		show(animations = true) { scenario, frames ->
+			val own = ownColor(says(scenario, "Recolored"))
+			val pressed = pressedColor(says(scenario, "Repressed"))
+			val woken = woken(scenario)
+			val moved = !says(scenario, "Moved")
+			val box = texts(scenario) { true }.first { it.text == "Pressed" }
+			onActivity(scenario) { click(it, "Move and block") }
+			// The app's thread is blocked a moment after the render that the click asks for is sent.
+			awaitFrame(scenario, frames) { it.moved == moved }
+			SystemClock.sleep(300)
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				texts(scenario) { texts -> texts.any { it.text == "Woken: ${woken + 1}" } }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+
+			val blocked = onActivity(scenario) { frames.filter { it.woken == woken && it.time > down } }
+			assertTrue(
+				"the box is drawn on its way to its pressed color while the app is blocked: $blocked",
+				blocked.count { it.pressedColor.isColorBetween(own, pressed) } >= 5,
+			)
+			assertTrue(
+				"the box is drawn growing while the app is blocked: $blocked",
+				blocked.any { it.pressedScale > 1f && it.pressedScale < PRESSED_SCALE },
+			)
+			assertTrue(
+				"the box gets to how it looks pressed while the app is blocked: $blocked",
+				blocked.any { it.pressedColor == pressed && it.pressedScale == PRESSED_SCALE },
+			)
+		}
+	}
+
+	/** "Repress in a while" changes the pressed color after the box has got to the one it had. */
+	@Test
+	fun aChangeToHowAHeldBoxLooksPressedMovesItFromHowItDidToHowItDoes() {
+		show(animations = true) { scenario, frames ->
+			val own = ownColor(says(scenario, "Recolored"))
+			val repressed = says(scenario, "Repressed")
+			val from = pressedColor(repressed)
+			val to = pressedColor(!repressed)
+			val box = texts(scenario) { true }.first { it.text == "Pressed" }
+			onActivity(scenario) { click(it, "Repress in a while") }
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitFrame(scenario, frames) { it.repressed != repressed && it.pressedColor == to }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+			awaitFrame(scenario, frames) { it.pressedColor == own && it.pressedScale == 1f }
+
+			val changed = onActivity(scenario) { frames.filter { it.time > down }.dropWhile { it.repressed == repressed } }
+			val held = changed.take(changed.indexOfFirst { it.pressedColor == to } + 1)
+			assertTrue("the box goes from its old pressed color to its new one: $held", held.all { it.pressedColor.isColorFrom(from, to) })
+			assertTrue("the box is drawn on its way: $held", held.count { it.pressedColor.isColorBetween(from, to) } >= 5)
+			assertTrue("the box stays as big as it is pressed: $held", held.all { it.pressedScale == PRESSED_SCALE })
+		}
+	}
+
+	/** "Recolor in a while" changes the box's own color after the box has got to its pressed color. */
+	@Test
+	fun aChangeToAHeldBoxsOwnColorShowsOnceTheBoxIsLetGo() {
+		show(animations = true) { scenario, frames ->
+			val pressed = pressedColor(says(scenario, "Repressed"))
+			val recolored = says(scenario, "Recolored")
+			val to = ownColor(!recolored)
+			val box = texts(scenario) { true }.first { it.text == "Pressed" }
+			onActivity(scenario) { click(it, "Recolor in a while") }
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			val released: Long
+			try {
+				awaitFrame(scenario, frames) { it.recolored != recolored }
+				// Long enough for a tween to the new color to be seen, if one were started.
+				SystemClock.sleep(TWEEN)
+			} finally {
+				released = SystemClock.uptimeMillis()
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+			awaitFrame(scenario, frames) { it.pressedColor == to && it.pressedScale == 1f }
+
+			val changed = onActivity(scenario) { frames.filter { it.time > down }.dropWhile { it.recolored == recolored } }
+			val held = changed.filter { it.time < released }
+			assertTrue("the box keeps its pressed color while it is held: $held", held.all { it.pressedColor == pressed })
+			val back = changed.filter { it.time > released }
+			assertTrue("the box goes from its pressed color to its new own one: $back", back.all { it.pressedColor.isColorFrom(pressed, to) })
+			assertTrue("the box is drawn on its way: $back", back.count { it.pressedColor.isColorBetween(pressed, to) } >= 5)
 		}
 	}
 
@@ -139,9 +234,33 @@ class TransitionTest {
 		}
 	}
 
+	/** The box is pressed as soon as "Recolor in a while" has started its color on its way. */
+	@Test
+	fun aBoxPressedWhileItsOwnColorMovesGoesBackToWhereThatColorWasGoing() {
+		show(animations = true) { scenario, frames ->
+			val recolored = says(scenario, "Recolored")
+			val to = ownColor(!recolored)
+			val pressed = pressedColor(says(scenario, "Repressed"))
+			val box = texts(scenario) { true }.first { it.text == "Pressed" }
+			onActivity(scenario) { click(it, "Recolor in a while") }
+			awaitFrame(scenario, frames) { it.recolored != recolored }
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitFrame(scenario, frames) { it.pressedColor == pressed }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+
+			val pressedAt = onActivity(scenario) { frames.first { it.time > down }.pressedColor }
+			assertTrue("the box is pressed on its way to its new color: $pressedAt", pressedAt != to)
+			awaitFrame(scenario, frames) { it.pressedColor == to && it.pressedScale == 1f }
+		}
+	}
+
 	/**
 	 * What a frame showed: where each box was drawn, in dp from where it is laid out, and how, whether "Moved" said yes,
-	 * and what "Woken" said.
+	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes.
 	 */
 	private data class Shown(
 		val time: Long,
@@ -149,8 +268,12 @@ class TransitionTest {
 		val tweenedColor: Int,
 		val sprungX: Float,
 		val sprungAlpha: Float,
+		val pressedColor: Int,
+		val pressedScale: Float,
 		val moved: Boolean,
 		val woken: Int,
+		val recolored: Boolean,
+		val repressed: Boolean,
 	)
 
 	/**
@@ -169,9 +292,12 @@ class TransitionTest {
 			onActivity(scenario) { activity ->
 				val tweened = element(activity, "Tweened")
 				val sprung = element(activity, "Sprung")
+				val pressed = element(activity, "Pressed")
 				val content = activity.findViewById<View>(android.R.id.content)
 				val moved = find(content) { it.text()?.startsWith("Moved: ") == true }!!
 				val woken = find(content) { it.text()?.startsWith("Woken: ") == true }!!
+				val recolored = find(content) { it.text()?.startsWith("Recolored: ") == true }!!
+				val repressed = find(content) { it.text()?.startsWith("Repressed: ") == true }!!
 				val density = tweened.resources.displayMetrics.density
 				tweened.viewTreeObserver.addOnPreDrawListener {
 					frames.add(
@@ -181,8 +307,12 @@ class TransitionTest {
 							tweenedColor = Drawn(tweened).at(20, 20),
 							sprungX = sprung.translationX / density,
 							sprungAlpha = sprung.alpha,
+							pressedColor = Drawn(pressed).at(20, 20),
+							pressedScale = pressed.scaleX,
 							moved = moved.text() == "Moved: yes",
 							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
+							recolored = recolored.text() == "Recolored: yes",
+							repressed = repressed.text() == "Repressed: yes",
 						),
 					)
 					true
@@ -220,6 +350,16 @@ class TransitionTest {
 	/** The tweened box's color where it is drawn [from], and where it goes. */
 	private fun colors(from: Float): Pair<Int, Int> = if (from == 0f) RED to BLUE else BLUE to RED
 
+	/** The pressed box's own color, which "Recolor in a while" changes. */
+	private fun ownColor(recolored: Boolean): Int = if (recolored) ORANGE else GREEN
+
+	/** The pressed box's color while it is pressed, which "Repress in a while" changes. */
+	private fun pressedColor(repressed: Boolean): Int = if (repressed) PURPLE else BLUE
+
+	/** Whether the line that starts with [name] says yes. */
+	private fun says(scenario: ActivityScenario<GpuiActivity>, name: String): Boolean =
+		texts(scenario) { true }.any { it.text == "$name: yes" }
+
 	private fun woken(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { true }.first { it.text.startsWith("Woken: ") }.text.removePrefix("Woken: ").toInt()
 
@@ -247,21 +387,37 @@ class TransitionTest {
 
 	private fun Int.channel(shift: Int): Int = (this shr shift) and 0xff
 
+	/** Whether each of this color's red, green and blue is between that of [a] and that of [b]. */
+	private fun Int.isColorBetween(a: Int, b: Int): Boolean = CHANNELS.all { channel(it).isBetween(a.channel(it), b.channel(it)) }
+
+	/** Whether each of this color's red, green and blue is from that of [a] to that of [b]. */
+	private fun Int.isColorFrom(a: Int, b: Int): Boolean =
+		CHANNELS.all { channel(it) in minOf(a.channel(it), b.channel(it))..maxOf(a.channel(it), b.channel(it)) }
+
 	private fun shell(command: String): String {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		return ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
 	}
 
 	private companion object {
-		const val TEXTS = 6
+		const val TEXTS = 11
 
 		/** How far right of where it is laid out "Move" draws each box, in dp. */
 		const val MOVED = 160f
+
+		/** How long a tween takes, in milliseconds. */
+		const val TWEEN = 1000L
+
+		/** How many times its size the pressed box is drawn while it is pressed. */
+		const val PRESSED_SCALE = 1.25f
 
 		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)
 
 		val RED = 0xffc03030.toInt()
 		val BLUE = 0xff3b6ea5.toInt()
+		val GREEN = 0xff30a050.toInt()
+		val ORANGE = 0xffe08020.toInt()
+		val PURPLE = 0xff8040c0.toInt()
 	}
 }

@@ -17,6 +17,7 @@ use crate::display_list::{
 	Stroke, Transform,
 };
 use crate::pointer_phase::PointerPhase;
+use crate::pressed::AnimatedProp;
 use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::{InlineImage, TextRun};
 use crate::transition::{TimingKind, Transition};
@@ -97,6 +98,8 @@ enum Kind {
 	BoxShadows,
 	/// A list of the `Transition` class that [`transitions`] writes.
 	Transitions,
+	/// The `AnimatedValues` class that [`animated_values`] writes.
+	Pressed,
 	/// A prop's id, passed as an `Int`.
 	Prop,
 	/// The `ValueRange` class that [`generate`] writes.
@@ -166,6 +169,7 @@ impl One {
 			"InlineImage<'text>" => Kind::InlineImage,
 			"BoxShadows<'text>" => Kind::BoxShadows,
 			"Transitions<'text>" => Kind::Transitions,
+			"Pressed<'text>" => Kind::Pressed,
 			"PropId" => Kind::Prop,
 			"ValueRange" => Kind::ValueRange,
 			"DisplayList<'text>" => Kind::DisplayList,
@@ -187,6 +191,7 @@ impl One {
 			Kind::InlineImage => "InlineImage",
 			Kind::BoxShadows => "List<BoxShadow>",
 			Kind::Transitions => "List<Transition>",
+			Kind::Pressed => "AnimatedValues",
 			Kind::ValueRange => "ValueRange",
 			Kind::DisplayList => "DisplayList",
 		};
@@ -206,6 +211,7 @@ impl One {
 			Kind::InlineImage => "readInlineImage(buffer)",
 			Kind::BoxShadows => "readBoxShadows(buffer)",
 			Kind::Transitions => "readTransitions(buffer)",
+			Kind::Pressed => "readAnimatedValues(buffer)",
 			Kind::Prop => "buffer.getShort().toInt() and 0xFFFF",
 			Kind::ValueRange => "readValueRange(buffer)",
 			Kind::DisplayList => "readDisplayList(buffer)",
@@ -245,6 +251,13 @@ impl One {
 				);
 				"emptyList()".to_owned()
 			}
+			Kind::Pressed => {
+				assert_eq!(
+					bytes, [0; 4],
+					"write the Kotlin for values that are not none"
+				);
+				"AnimatedValues.NONE".to_owned()
+			}
 			Kind::InlineImage => panic!("write the Kotlin for an inline image that is a default"),
 			Kind::ValueRange => panic!("write the Kotlin for a range that is a default"),
 			Kind::Prop => panic!("write the Kotlin for a prop id that is a default"),
@@ -268,7 +281,8 @@ fn generate() -> String {
 	let mut kotlin = format!(
 		"// Generated from the tables in crates/wire. Do not edit: see crates/wire/src/kotlin.rs.\n\
 		 package io.github.namecallfilter.gpui\n\n\
-		 import java.nio.ByteBuffer\n\n\
+		 import java.nio.ByteBuffer\n\
+		 import java.nio.ByteOrder\n\n\
 		 internal object Wire {{\n\
 		 \tconst val VERSION = {WIRE_VERSION}\n\
 		 \tconst val PROP_END = {}\n\
@@ -296,6 +310,7 @@ fn generate() -> String {
 		&["A value from [min] to [max], as a slider or a progress indicator has one."],
 		ValueRange::FIELDS,
 	));
+	kotlin.push_str(&animated_values());
 	kotlin.push_str(&prop_reader());
 	kotlin.push_str("}\n");
 	kotlin
@@ -443,6 +458,75 @@ fn class(name: &str, doc: &[&str], fields: &[(&str, &str)]) -> String {
 		 {reads}\
 		 \t\t)\n",
 		properties = properties.concat(),
+		reads = reads.concat(),
+	)
+}
+
+/// The Kotlin class that is given the value of each prop that a transition can move, and the
+/// class and the function that read a list of such values, such as a node's pressed values.
+fn animated_values() -> String {
+	let mut methods = Vec::new();
+	let mut skips = Vec::new();
+	let mut reads = Vec::new();
+	for id in AnimatedProp::IDS {
+		let index = PropId::ALL
+			.iter()
+			.position(|prop| prop == id)
+			.expect("every prop is in `ALL`");
+		let shape = Shape::of(PropId::VALUE_TYPES[index]);
+		let (variant, _) = PropId::VARIANTS[index];
+		let method = lower_camel_case(variant);
+		let constant = screaming_snake_case(variant);
+		let parameters = shape.parameters();
+		methods.push(format!("\t\tabstract fun {method}({parameters})\n"));
+		skips.push(format!("\t\toverride fun {method}({parameters}) = Unit\n"));
+		reads.push(format!(
+			"\t\t\t\tPropId.{constant} -> {}\n",
+			shape.read(&method)
+		));
+	}
+	format!(
+		"\n\t/** Is given the value of each prop that a transition can move, as [PropReader] is. */\n\
+		 \tabstract class AnimatedPropReader {{\n\
+		 {methods}\n\
+		 \t\t/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it \
+		 on. */\n\
+		 \t\tfun read(id: Int, buffer: ByteBuffer) {{\n\
+		 \t\t\twhen (id) {{\n\
+		 {reads}\
+		 \t\t\t\telse -> throw IllegalArgumentException(\"prop $id is not one that a transition can \
+		 move\")\n\
+		 \t\t\t}}\n\
+		 \t\t}}\n\
+		 \t}}\n\n\
+		 \tprivate object SkipAnimated : AnimatedPropReader() {{\n\
+		 {skips}\
+		 \t}}\n\n\
+		 \t/** Values of props that a transition can move, [size] of them, each a prop's id and its value. */\n\
+		 \tclass AnimatedValues(val size: Int, private val entries: ByteBuffer) {{\n\
+		 \t\t/** Reads each value in turn into [reader], and then calls [take]. */\n\
+		 \t\tfun forEach(reader: AnimatedPropReader, take: () -> Unit) {{\n\
+		 \t\t\tval buffer = entries.duplicate().order(ByteOrder.LITTLE_ENDIAN)\n\
+		 \t\t\trepeat(size) {{\n\
+		 \t\t\t\treader.read(buffer.getShort().toInt() and 0xFFFF, buffer)\n\
+		 \t\t\t\ttake()\n\
+		 \t\t\t}}\n\
+		 \t\t}}\n\n\
+		 \t\tcompanion object {{\n\
+		 \t\t\tval NONE = AnimatedValues(0, ByteBuffer.allocate(0))\n\
+		 \t\t}}\n\
+		 \t}}\n\n\
+		 \tprivate fun readAnimatedValues(buffer: ByteBuffer): AnimatedValues {{\n\
+		 \t\tval size = buffer.getInt()\n\
+		 \t\tval start = buffer.position()\n\
+		 \t\trepeat(size) {{ SkipAnimated.read(buffer.getShort().toInt() and 0xFFFF, buffer) }}\n\
+		 \t\tval entries = buffer.duplicate()\n\
+		 \t\tentries.position(start)\n\
+		 \t\tentries.limit(buffer.position())\n\
+		 \t\treturn AnimatedValues(size, entries.slice())\n\
+		 \t}}\n",
+		methods = methods.concat(),
+		skips = skips.concat(),
 		reads = reads.concat(),
 	)
 }
