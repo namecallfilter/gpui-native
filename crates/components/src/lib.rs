@@ -87,7 +87,7 @@ pub use chip::{AssistChip, FilterChip, InputChip, SuggestionChip};
 pub use circular_progress_indicator::CircularProgressIndicator;
 pub use color::ColorScheme;
 pub use divider::Divider;
-pub use floating_action_button::FloatingActionButton;
+pub use floating_action_button::{ExtendedFloatingActionButton, FloatingActionButton};
 pub use icon_button::IconButton;
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use list_item::ListItem;

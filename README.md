@@ -59,7 +59,8 @@ laid out around them, `examples/gallery` is the components crate's Material them
 components, a set at a time chosen in a row of the sets: a swatch of each color role, a line
 in each style of the type scale, each of Material's shapes, three morphs between them, each at five
 steps, each kind of button, with an icon and disabled, each kind of icon button, and disabled,
-a FAB of each size, circular and linear progress indicators, of each kind from none
+a FAB and an extended FAB of each size, and an extended FAB whose text wraps, circular and
+linear progress indicators, of each kind from none
 to all of the way, a quarter at a time, and an indeterminate one, loading indicators at none,
 half and all of the way and indeterminate, bare and contained, a divider across a column and
 one down a row, list items of one, two and three lines, selectable, toggleable and disabled,
