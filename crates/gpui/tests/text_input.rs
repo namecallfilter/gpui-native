@@ -11,12 +11,12 @@ use std::{mem, thread};
 use batches::batches;
 use gpui::native::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, ImeAction, InputType, NodeId,
-	PointerPhase, TestApp, TextInput, TextInputEvent, TextInputState, text_input,
+	PointerPhase, StyledExt, TestApp, TextInput, TextInputEvent, TextInputState, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
 	Application, Entity, FocusHandle, MouseButton, SharedString, Subscription, Window,
-	WindowOptions, div, red,
+	WindowOptions, div, red, relative,
 };
 
 const INPUT: NodeId = NodeId(1);
@@ -155,6 +155,7 @@ fn a_new_input_is_given_its_state_s_text_whatever_the_host_has() {
 			.input_type(InputType::Password)
 			.ime_action(ImeAction::Send)
 			.text_color(red())
+			.letter_spacing(relative(0.25))
 	});
 	let sent = batches(&mut app);
 	let first = &sent[0];
@@ -168,6 +169,7 @@ fn a_new_input_is_given_its_state_s_text_whatever_the_host_has() {
 		.expect("the input has props of its own");
 	for prop in [
 		"Set(TextColor(Rgba(0xff0000ff)))",
+		"Set(LetterSpacing(0.25))",
 		"Set(Focusable(true))",
 		"Set(Hint(\"Message\"))",
 		"Set(MultiLine(true))",

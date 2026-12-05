@@ -51,8 +51,8 @@ pub trait StyledExt: Styled {
 	}
 
 	/// Sets the space added between the letters of this element's text: a length, or a fraction
-	/// of the text's size. A length in pixels grows with the text as the system's font scale does,
-	/// as a letter spacing in sp does.
+	/// of the text's size. A length in pixels or rems grows with the text as the system's font scale
+	/// does, as a letter spacing in sp does.
 	///
 	/// This value cascades to its child elements.
 	#[must_use]

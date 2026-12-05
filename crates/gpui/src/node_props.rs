@@ -912,8 +912,8 @@ fn box_shadows(shadows: &[BoxShadow]) -> wire::BoxShadowsBuf {
 	lowered
 }
 
-/// How many times `size`, in dp, `length` is, where a fraction is that many times. Every length is
-/// none of a size of 0.
+/// How many times `size`, in dp, `length` is: a fraction as it is, and an absolute length 0 for a
+/// size of 0.
 fn times_size(length: DefiniteLength, size: f32) -> f32 {
 	match length {
 		DefiniteLength::Fraction(fraction) => fraction,

@@ -240,7 +240,7 @@ class TextTest {
 				)
 			}
 			for (width in restyled.boldWhenRestyled) assertEquals(restyled.bold, width)
-			assertNear("the text is as wide as its letters 2 dp apart", restyled.spaced.first, restyled.spaced.second)
+			assertNear("the text is as wide as its letters an eighth of its size apart", restyled.spaced.first, restyled.spaced.second)
 			assertInTheMiddle(restyled.aboveAndBelow.first, restyled.aboveAndBelow.second)
 			assertCentered(restyled.sides)
 			assertTrue("the text that is centered is underlined too", restyled.ruled.isNotEmpty())
