@@ -1,15 +1,17 @@
 //! A circular progress indicator strokes, with Compose's tokens and the theme's colors, its
 //! progress clockwise from the top of a circle over a track the rest of the way, and tells
-//! accessibility services its label and progress.
+//! accessibility services its label and progress. An indeterminate one turns, grows and shrinks
+//! its stroke with a value that it keeps through renders, and has no track and no progress.
 
 use std::f32::consts::PI;
 
-use gpui::native::{Role, TestApp};
+use gpui::native::{NodeId, Repeat, Role, TestApp};
 use gpui::prelude::*;
-use gpui::px;
+use gpui::{App, div, px};
 use gpui_native_components::CircularProgressIndicator;
 use gpui_native_wire::{
-	Batch, Command, Length, LineCap, NodeKind, Op, Paint, Prop, Rgba, Segment, ValueRange,
+	Batch, Binding, Command, DisplayList, Easing, Length, LineCap, Mapping, NodeKind, Op, Paint,
+	Prop, PropChange, Rgba, Segment, ValueRange, ValueSource,
 };
 
 use crate::support;
@@ -69,6 +71,11 @@ fn strokes(bytes: &[u8]) -> Vec<Stroke> {
 	});
 	let list = lists.next().expect("a node is a canvas");
 	assert!(lists.next().is_none(), "one node is a canvas");
+	drawn(list)
+}
+
+/// The strokes of `list`, each 4 dp wide with round caps.
+fn drawn(list: &DisplayList<'_>) -> Vec<Stroke> {
 	let strokes = list.commands().map(|command| {
 		let Command::Stroke {
 			stroke,
@@ -87,6 +94,21 @@ fn strokes(bytes: &[u8]) -> Vec<Stroke> {
 		}
 	});
 	strokes.collect()
+}
+
+/// The props that `bytes` binds to values, by node.
+fn bindings(bytes: &[u8]) -> Vec<(NodeId, Binding<'_>)> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let mut bindings = Vec::new();
+	for op in batch.ops() {
+		if let Op::SetProps { node, props } = op {
+			bindings.extend(props.filter_map(|change| match change {
+				PropChange::Bind(binding) => Some((node, binding)),
+				_ => None,
+			}));
+		}
+	}
+	bindings
 }
 
 /// How much of the way around a circle `width` dp across a gap of `gap` dp is.
@@ -255,4 +277,138 @@ fn the_app_s_style_sizes_the_indicator_and_its_circle_and_gap_go_by_its_width() 
 		assert_trim((0.5 + gap, 1. - gap), strokes[0].trim);
 		assert_circle(&strokes[0].segments, size.0);
 	}
+}
+
+#[test]
+fn an_indeterminate_indicator_is_told_as_a_progress_indicator_with_no_progress() {
+	let (added, _) = sent(
+		|| CircularProgressIndicator::indeterminate("sync", "Syncing"),
+		(40., 40.),
+	);
+	let props = indicator(&added);
+	assert_sized(&props, 40., 40.);
+	assert!(props.contains(&Prop::AccessibilityLabel("Syncing")));
+	assert!(
+		!props
+			.iter()
+			.any(|prop| matches!(prop, Prop::ValueRange(Some(_)))),
+		"{props:?}"
+	);
+}
+
+#[test]
+fn an_indeterminate_indicator_turns_and_grows_with_a_value_that_loops_every_six_seconds() {
+	let (added, drawn_bytes) = sent(
+		|| CircularProgressIndicator::indeterminate("sync", "Syncing"),
+		(40., 40.),
+	);
+	let created = Batch::parse(&added).expect("the engine writes well-formed batches");
+	let looping = created.ops().filter(|op| {
+		matches!(op, Op::CreateValue {
+			source: ValueSource::Looping {
+				period: 6000.,
+				repeat: Repeat::Restart,
+			},
+			..
+		})
+	});
+	assert_eq!(looping.count(), 1, "one value loops every six seconds");
+
+	// Compose's indicator starts at the right of the circle, and the turn adds Compose's global
+	// rotation, linear over three turns a period, and its quarter turns, each linear over 300 ms.
+	let turns = [
+		(0., 90.),
+		(0.05, 234.),
+		(0.25, 450.),
+		(0.3, 594.),
+		(0.5, 810.),
+		(0.55, 954.),
+		(0.75, 1170.),
+		(0.8, 1314.),
+		(1., 1530.),
+	];
+	let rotations: Vec<Vec<(f32, f32)>> = bindings(&added)
+		.into_iter()
+		.filter_map(|(_, binding)| match binding.mapping {
+			Mapping::Stops(stops) => Some(
+				stops
+					.iter()
+					.map(|(at, prop)| match prop {
+						Prop::Rotation(degrees) => (at, degrees),
+						_ => panic!("the indicator is only turned: {prop:?}"),
+					})
+					.collect(),
+			),
+			_ => None,
+		})
+		.collect();
+	assert_eq!(rotations, [turns.to_vec()]);
+
+	let bound = bindings(&drawn_bytes);
+	let [(_, binding)] = &bound[..] else {
+		panic!("the canvas's drawing is bound: {bound:?}");
+	};
+	let Mapping::Drawings(drawings) = binding.mapping else {
+		panic!("the canvas's drawing is bound: {binding:?}");
+	};
+	assert_eq!(drawings.start(), 0.);
+	let shrinking = Easing {
+		x1: 0.2,
+		y1: 0.,
+		x2: 0.,
+		y2: 1.,
+	};
+	let linear = Easing {
+		x1: 0.,
+		y1: 0.,
+		x2: 1.,
+		y2: 1.,
+	};
+	let intervals: Vec<_> = drawings
+		.intervals()
+		.map(|interval| {
+			let [from] = &drawn(&interval.from)[..] else {
+				panic!("the indicator is one stroke, with no track");
+			};
+			let [to] = &drawn(&interval.to)[..] else {
+				panic!("the indicator is one stroke, with no track");
+			};
+			assert_eq!((from.color, to.color), (PRIMARY, PRIMARY));
+			assert_circle(&from.segments, 40.);
+			(interval.easing, from.trim, to.trim, interval.end)
+		})
+		.collect();
+	assert_eq!(intervals, [
+		(linear, (0., 0.1), (0., 0.87), 0.5),
+		(shrinking, (0., 0.87), (0., 0.1), 1.),
+	]);
+}
+
+#[test]
+fn indeterminate_indicators_with_two_ids_each_keep_a_value_of_their_own_through_renders() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		div()
+			.child(CircularProgressIndicator::indeterminate("sync", "Syncing"))
+			.child(CircularProgressIndicator::indeterminate(
+				"upload",
+				"Uploading",
+			))
+			.into_any_element()
+	});
+	let created = support::ops(&mut app);
+	let values = created.iter().filter(|op| op.starts_with("CreateValue"));
+	assert_eq!(values.count(), 2, "{created:?}");
+	assert!(
+		!created.iter().any(|op| op.starts_with("ObserveValue")),
+		"the app is not told of each frame of the values, which would render it each frame: \
+		 {created:?}"
+	);
+
+	app.update(App::refresh_windows);
+	let rendered = support::ops(&mut app);
+	assert!(
+		!rendered.iter().any(|op| op.contains("Value {")),
+		"the indicators keep their values: {rendered:?}"
+	);
 }

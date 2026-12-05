@@ -1,4 +1,4 @@
-// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ProgressIndicator.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/CircularProgressIndicatorTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ProgressIndicatorTokens.kt`.
+// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ProgressIndicator.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/CircularProgressIndicatorTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ProgressIndicatorTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/MotionTokens.kt`.
 //
 // Copyright 2022 The Android Open Source Project
 //
@@ -17,12 +17,17 @@
 //! Material's circular progress indicator.
 
 use std::f32::consts::PI;
+use std::time::Duration;
 
-use gpui::native::{AccessibleElement, Role, StrokeTrim};
+use gpui::native::{
+	AccessibleElement, Bound, CubicBezier, DrawingStops, DrivenElement, DrivenValue, Repeat, Role,
+	StrokeTrim, driven_canvas,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, ElementId, LineCap, Path, PathBuilder, PathStyle, Pixels, ReadGlobal, Refineable,
-	SharedString, StrokeOptions, StyleRefinement, Window, canvas, div, point, px,
+	App, Bounds, Div, ElementId, Entity, LineCap, Path, PathBuilder, PathStyle, Pixels, ReadGlobal,
+	Refineable, Rgba, SharedString, Stateful, StrokeOptions, StyleRefinement, Window, canvas, div,
+	point, px,
 };
 
 use crate::Theme;
@@ -36,24 +41,53 @@ const STROKE_WIDTH: f32 = 4.;
 /// The space between the ends of the indicator and the ends of its track, in dp.
 const GAP: f32 = 4.;
 
+/// How long an indeterminate indicator takes to turn, grow and shrink before it does so again.
+const PERIOD: Duration = Duration::from_millis(6000);
+
+/// The least of the way around that an indeterminate indicator goes.
+const LEAST_SWEEP: f32 = 0.1;
+
+/// The most of the way around that an indeterminate indicator goes.
+const MOST_SWEEP: f32 = 0.87;
+
+/// How an indeterminate indicator shrinks: `MotionTokens.EasingStandardCubicBezier`.
+const SHRINKING: CubicBezier = CubicBezier::new(0.2, 0., 0., 1.);
+
+/// How far Compose turns its indeterminate indicator, in degrees clockwise, at each stop of its
+/// period: three whole turns over the period, and a quarter turn more in the first 300 ms of each
+/// 1500 ms.
+const TURNS: [(f32, f32); 9] = [
+	(0., 0.),
+	(0.05, 144.),
+	(0.25, 360.),
+	(0.3, 504.),
+	(0.5, 720.),
+	(0.55, 864.),
+	(0.75, 1080.),
+	(0.8, 1224.),
+	(1., 1440.),
+];
+
 /// [Material Design circular progress indicator](https://m3.material.io/components/progress-indicators/overview).
 ///
 /// Progress indicators express an unspecified wait time or display the duration of a process.
 ///
 /// A determinate indicator goes clockwise from the top of a circle for as much of the way around
-/// as the process has come, over a track that goes the rest of the way.
+/// as the process has come, over a track that goes the rest of the way. An indeterminate one turns
+/// around the circle, growing and shrinking as it turns, with no track.
 ///
 /// The indicator is 40 dp across unless the app's style sizes it. It takes no touches, so it has no
 /// box around it, and the style the app gives it is the indicator's own.
 ///
-/// An accessibility service is told it is a progress indicator, and reads its label and its
-/// progress, from 0 to 1.
+/// An accessibility service is told it is a progress indicator and reads its label, and the
+/// progress of a determinate one, from 0 to 1.
 #[derive(Debug, IntoElement)]
 #[must_use]
 pub struct CircularProgressIndicator {
 	id: ElementId,
 	label: SharedString,
-	progress: f32,
+	/// The progress, from 0 to 1, of a determinate indicator. An indeterminate one has none.
+	progress: Option<f32>,
 	style: StyleRefinement,
 }
 
@@ -70,9 +104,22 @@ impl CircularProgressIndicator {
 		} else {
 			progress.clamp(0., 1.)
 		};
+		Self::new(id.into(), label.into(), Some(progress))
+	}
+
+	/// An indeterminate indicator, which turns until it is no longer shown, and whose `label`
+	/// accessibility services read.
+	///
+	/// It keeps its motion with [`Window::use_keyed_state`] by its `id`, so it goes on where it was
+	/// in each render of its view.
+	pub fn indeterminate(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
+		Self::new(id.into(), label.into(), None)
+	}
+
+	fn new(id: ElementId, label: SharedString, progress: Option<f32>) -> Self {
 		Self {
-			id: id.into(),
-			label: label.into(),
+			id,
+			label,
 			progress,
 			style: StyleRefinement::default(),
 		}
@@ -89,30 +136,74 @@ impl RenderOnce for CircularProgressIndicator {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let (indicator, track) = (scheme.primary, scheme.secondary_container);
-		let progress = self.progress;
-		let mut root = div().id(self.id).size(px(DIAMETER));
+		let mut root = div().id(self.id.clone()).size(px(DIAMETER));
 		root.style().refine(&self.style);
-		root.accessibility(|a| {
-			a.role(Role::ProgressIndicator)
-				.label(self.label)
-				.range(0.0..=1.0, progress)
-		})
-		.child(
-			canvas(
-				|_, _, _| (),
-				move |bounds, (), window, _| {
-					let gap = gap(bounds).min(progress);
-					// Where less than two gaps are left, Compose's track has a negative sweep,
-					// which Android draws back from its start: this track goes over the same part of
-					// the circle.
-					let (start, end) = (progress + gap, 1. - gap);
-					window.paint_path(arc(bounds, start.min(end), start.max(end)), track);
-					window.paint_path(arc(bounds, 0., progress), indicator);
-				},
-			)
-			.size_full(),
-		)
+		let root = root.accessibility(|accessibility| {
+			let accessibility = accessibility
+				.role(Role::ProgressIndicator)
+				.label(self.label);
+			match self.progress {
+				Some(progress) => accessibility.range(0.0..=1.0, progress),
+				None => accessibility,
+			}
+		});
+		let Some(progress) = self.progress else {
+			let turning = window.use_keyed_state(self.id, cx, |_, cx| {
+				Turning(cx.new(|cx| DrivenValue::looping(PERIOD, Repeat::Restart, cx)))
+			});
+			return indeterminate(root, &turning.read(cx).0, indicator);
+		};
+		determinate(root, progress, indicator, track)
 	}
+}
+
+/// The value that turns an indeterminate indicator and grows and shrinks it.
+///
+/// It is kept in a state of its own, which never notifies: a state is observed, and while the app
+/// observes a value the host tells it of each frame of the value.
+struct Turning(Entity<DrivenValue>);
+
+/// `root` with a canvas that strokes `progress` of the way around its circle in `indicator`, and
+/// the rest of the way in `track`.
+fn determinate(root: Stateful<Div>, progress: f32, indicator: Rgba, track: Rgba) -> Stateful<Div> {
+	root.child(
+		canvas(
+			|_, _, _| (),
+			move |bounds, (), window, _| {
+				let gap = gap(bounds).min(progress);
+				// Where less than two gaps are left, Compose's track has a negative sweep,
+				// which Android draws back from its start: this track goes over the same part of
+				// the circle.
+				let (start, end) = (progress + gap, 1. - gap);
+				window.paint_path(arc(bounds, start.min(end), start.max(end)), track);
+				window.paint_path(arc(bounds, 0., progress), indicator);
+			},
+		)
+		.size_full(),
+	)
+}
+
+/// `root` with a canvas that strokes in `indicator` as much of the way around its circle as
+/// `turning` has it grown, turned as `turning` has it.
+fn indeterminate(
+	root: Stateful<Div>, turning: &Entity<DrivenValue>, indicator: Rgba,
+) -> Stateful<Div> {
+	let sweeps = DrawingStops::new((0., LEAST_SWEEP), (0.5, MOST_SWEEP), CubicBezier::LINEAR)
+		.then((1., LEAST_SWEEP), SHRINKING);
+	let canvas = driven_canvas(
+		turning,
+		sweeps,
+		|_, end, _, _| *end.stop,
+		move |bounds, sweep, window, _| window.paint_path(arc(bounds, 0., sweep), indicator),
+	);
+	// Compose's indicator starts at the right of the circle, a quarter turn on from the top.
+	let turns = TURNS.map(|(at, degrees)| (at, degrees + 90.));
+	root.child(
+		div()
+			.size_full()
+			.bind(turning, Bound::rotate(turns))
+			.child(canvas.size_full()),
+	)
 }
 
 /// How much of the way around the circle in `bounds` the gap between the indicator and its track

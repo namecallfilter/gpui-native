@@ -2,17 +2,30 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import io.github.namecallfilter.gpui.GpuiActivity
 
 /**
- * Chooses the gallery's set named [name] in its row, which makes the set anew. The app outlives the
- * activities of earlier tests, and the set they chose with it, so a test chooses its own set first.
+ * Chooses the gallery's set named [name] in its row, and waits until the views of the set shown before are gone, as
+ * choosing a set makes it anew. The app outlives the activities of earlier tests, and the set they chose with it, so a
+ * test chooses its own set first.
  */
 internal fun choose(scenario: ActivityScenario<GpuiActivity>, name: String) {
 	texts(scenario) { texts -> texts.any { it.text == "Baseline colors" } }
-	scenario.onActivity { click(it, name) }
+	val shown = onActivity(scenario) { activity ->
+		views(activity.findViewById(android.R.id.content)).also { click(activity, name) }
+	}
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (onActivity(scenario) { shown.all(View::isAttachedToWindow) }) {
+		check(SystemClock.uptimeMillis() < deadline) { "choosing $name does not make the set anew" }
+		SystemClock.sleep(50)
+	}
 }
+
+private fun views(view: View): List<View> =
+	listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
 
 /**
  * Has [show] show a set of the gallery to [check] in the light baseline colors, and then has the app take the system's
@@ -35,15 +48,15 @@ internal fun inBaseline(
 
 /**
  * What each canvas of the chosen set draws, once there are [count] of them, each laid out and drawn over the middle of
- * the dp [middle] dp in from its left and from its top.
+ * the dp [x] dp in from its left and [y] dp in from its top.
  */
-internal fun awaitDrawn(scenario: ActivityScenario<GpuiActivity>, count: Int, middle: Int): List<Drawn> {
+internal fun awaitDrawn(scenario: ActivityScenario<GpuiActivity>, count: Int, x: Int, y: Int = x): List<Drawn> {
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (true) {
 		val drawn = onActivity(scenario) { activity ->
 			canvases(activity).takeIf { it.size == count && it.all { canvas -> canvas.isLaidOut } }?.map(::Drawn)
 		}
-		if (drawn != null && drawn.all { Color.alpha(it.at(middle, middle)) == 0xff }) return drawn
+		if (drawn != null && drawn.all { Color.alpha(it.at(x, y)) == 0xff }) return drawn
 		check(SystemClock.uptimeMillis() < deadline) { "the gallery does not draw its $count canvases" }
 		SystemClock.sleep(50)
 	}
