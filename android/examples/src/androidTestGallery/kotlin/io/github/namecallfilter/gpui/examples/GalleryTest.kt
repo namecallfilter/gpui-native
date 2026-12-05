@@ -44,6 +44,7 @@ class GalleryTest {
 		assumeTrue("Android has a system palette from Android 12 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
 		shell("cmd uimode night no")
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose(scenario, "Colors")
 			awaitRoles(scenario, LIGHT)
 			shell("cmd uimode night yes")
 			awaitRoles(scenario, DARK)
@@ -56,7 +57,7 @@ class GalleryTest {
 	fun theAppsOwnSchemeWinsOverTheSystemPalette() {
 		shell("cmd uimode night no")
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario) { texts -> texts.any { it.text == "Baseline colors" } }
+			choose(scenario, "Colors")
 			// The app outlives the activity, and keeps the theme it is given for the next test.
 			try {
 				scenario.onActivity { click(it, "Baseline colors") }
