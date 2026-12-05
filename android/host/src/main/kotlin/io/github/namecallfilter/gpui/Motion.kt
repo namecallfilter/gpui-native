@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui
 
+import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.view.animation.PathInterpolator
 import kotlin.math.abs
@@ -21,7 +22,7 @@ internal class Motion(
 	channels: Int,
 	private val precision: Float,
 	private val animatorsEnabled: () -> Boolean = ValueAnimator::areAnimatorsEnabled,
-	private val easingOf: (Wire.Timing) -> (Float) -> Float = ::pathEasing,
+	private val easingOf: (Wire.Timing) -> TimeInterpolator = ::pathEasing,
 ) {
 	/** Each channel as it is shown now. */
 	val value = FloatArray(channels)
@@ -36,7 +37,7 @@ internal class Motion(
 	val target = FloatArray(channels)
 	private var startTime = 0L
 	private lateinit var timing: Wire.Timing
-	private var easing: ((Float) -> Float)? = null
+	private var easing: TimeInterpolator? = null
 
 	var done = false
 		private set
@@ -66,14 +67,14 @@ internal class Motion(
 		done = true
 	}
 
-	private fun tween(easing: (Float) -> Float, seconds: Float) {
+	private fun tween(easing: TimeInterpolator, seconds: Float) {
 		val duration = timing.duration / 1000f
 		if (seconds >= duration) return finish()
 		val fraction = seconds / duration
-		val eased = easing(fraction)
+		val eased = easing.getInterpolation(fraction)
 		val ahead = min(fraction + SLOPE_STEP, 1f)
 		// How fast the eased fraction grows, per second.
-		val slope = (easing(ahead) - eased) / (ahead - fraction) / duration
+		val slope = (easing.getInterpolation(ahead) - eased) / (ahead - fraction) / duration
 		for (channel in value.indices) {
 			val distance = target[channel] - from[channel]
 			value[channel] = from[channel] + distance * eased
@@ -145,5 +146,5 @@ internal class Motion(
 }
 
 /** The easing of the tween [timing]: the cubic Bezier curve from (0, 0) to (1, 1) that its two control points shape. */
-private fun pathEasing(timing: Wire.Timing): (Float) -> Float =
-	PathInterpolator(timing.x1, timing.y1, timing.x2, timing.y2)::getInterpolation
+private fun pathEasing(timing: Wire.Timing): TimeInterpolator =
+	PathInterpolator(timing.x1, timing.y1, timing.x2, timing.y2)
