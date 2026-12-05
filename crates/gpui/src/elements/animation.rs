@@ -35,7 +35,7 @@ impl Animation {
 	}
 
 	/// Set the animation to loop when it finishes.
-	/// An animation of no duration has no run to loop, and stands at the end of its first.
+	/// An animation of no duration does not loop: it stands at its end.
 	#[must_use]
 	pub fn repeat(mut self) -> Self {
 		self.oneshot = false;
