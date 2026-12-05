@@ -558,7 +558,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/**
 	 * The topmost child of [parent] that is drawn at [point] in it and takes a touch there, as Android finds the child
 	 * a touch goes to, with [point] moved into the child's coordinates. Where no child is, it is the nearest child
-	 * whose box for touches holds [point], as [TouchTargets] passes the touch to it.
+	 * whose box for touches holds [point], with [point] at the nearest point of the child's bounds, as [TouchTargets]
+	 * passes the touch to it.
 	 */
 	internal fun childAt(parent: ViewGroup, point: FloatArray): View? {
 		val x = point[0]
@@ -584,7 +585,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		point[0] = x
 		point[1] = y
-		return nearest?.takeIf { toChild(parent, it, point) }
+		if (nearest == null || !toChild(parent, nearest, point)) return null
+		point[0] = clamp(point[0], nearest.width)
+		point[1] = clamp(point[1], nearest.height)
+		return nearest
 	}
 
 	/**
@@ -1840,7 +1844,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun touchTarget(value: Float) {
 			val view = view as? InteractiveView ?: return
 			view.touchTarget = pixels(value)
-			(this.view.parent as? ViewGroup)?.let(::delegateTouches)
+			if (value > 0f) (this.view.parent as? ViewGroup)?.let(::delegateTouches)
 		}
 
 		override fun listAlignment(value: Int) {

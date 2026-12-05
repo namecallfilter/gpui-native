@@ -273,11 +273,11 @@ props! {
 	/// their ids free. Only the exit of the outermost node that a batch removes runs, and a native
 	/// view node has none.
 	Exit = 212 => AnimatedValues<'text> = AnimatedValues::NONE,
-	/// The least width and height, in dp, of the box centered on the node in which its view takes
-	/// touches. Where the view is smaller, a touch in the box that is in no sibling's own box goes
-	/// to the view, the nearest view's box winning where those of siblings overlap, and the box is
-	/// what accessibility services are told of. A box is cut where the view's parent ends, as any
-	/// touch is. 0 is the view's own box.
+	/// The least width and height, in dp, of the box centered on the node that its view takes
+	/// touches in. Where the view is smaller, a touch in the box that is in the bounds of none of
+	/// its siblings goes into the view at the nearest point of its bounds, the nearest view winning
+	/// where the boxes of siblings overlap, and the box is what accessibility services are told of.
+	/// A box is cut where the view's parent ends, as any touch is. 0 is the view's own bounds.
 	TouchTarget = 213 => f32 = 0.,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.

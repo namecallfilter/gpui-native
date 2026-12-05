@@ -23,16 +23,19 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TargetsTest {
 	@Test
-	fun aTouchInTheBoxAroundASmallBoxPressesAndClicksItAndTheAppIsToldThePointerWentDownOnIt() {
+	fun aTouchInTheBoxAroundASmallBoxPressesAndClicksItWhereWhatIsInItIsTold() {
 		show { scenario ->
 			val small = bounds(scenario, "Small")
 			val before = count(scenario, "Small")
 			val down = SystemClock.uptimeMillis()
-			touchAt(small.centerX(), small.top - dp(scenario, 6), MotionEvent.ACTION_DOWN, down)
+			// Further out than Android's touch slop, which a touch that moves out of a view's own bounds stays pressed in.
+			touchAt(small.centerX(), small.top - dp(scenario, 10), MotionEvent.ACTION_DOWN, down)
+			touchAt(small.centerX(), small.top - dp(scenario, 11), MotionEvent.ACTION_MOVE, down)
 			assertTrue("the box is pressed, and shows its ripple", onActivity(scenario) { box(it, "Small").isPressed })
-			touchAt(small.centerX(), small.top - dp(scenario, 6), MotionEvent.ACTION_UP, down)
+			touchAt(small.centerX(), small.top - dp(scenario, 11), MotionEvent.ACTION_UP, down)
 			texts(scenario) { texts -> texts.any { it.text == "Small: ${before + 1}" } }
-			texts(scenario) { texts -> texts.any { it.text == "Pressed: Small" } }
+			// The element in the box is told of the pointer, at the nearest point of the box's bounds.
+			texts(scenario) { texts -> texts.any { it.text == "Pressed: Inside" } }
 		}
 	}
 
