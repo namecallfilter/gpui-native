@@ -27,7 +27,7 @@ Fix it, then label the pull request \`ready\` again. The queue's run: $RUN_URL"
 }
 
 process() {
-	local pr=$1 head base tested conflicts log refused
+	local pr=$1 head base tested conflicts log refused branch stacked
 	if [[ $(gh pr view "$pr" --json isDraft --jq .isDraft) == true ]]; then
 		eject "$pr" "it is still a draft."
 		return
@@ -74,6 +74,16 @@ $(tail -n 20 <<<"$refused")
 		return
 	fi
 	merged=true
+
+	# GitHub deletes a merged branch only after a merge that a person made. As GitHub does, move the
+	# pull requests based on the branch to master first: deleting their base would close them.
+	branch=$(gh pr view "$pr" --json headRefName --jq .headRefName)
+	if [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq .object.sha) == "$head" ]]; then
+		for stacked in $(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=$branch" --paginate --jq '.[].number'); do
+			gh pr edit "$stacked" --base master
+		done
+		gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
+	fi
 
 	git fetch --quiet origin master
 	if [[ $(git rev-parse 'origin/master^{tree}') != "$tested" ]]; then
