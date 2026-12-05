@@ -287,6 +287,31 @@ fn the_leading_and_trailing_content_are_beside_the_main_content_and_aligned_as_i
 }
 
 #[test]
+fn the_leading_and_trailing_content_keep_their_width_beside_a_main_content_too_wide_for_it() {
+	// Two boxes 30 dp wide, which wrap to two rows in a parent that leaves them less than 60 dp.
+	let boxes = || {
+		div()
+			.flex()
+			.flex_wrap()
+			.child(div().w(px(30.)).h(px(10.)))
+			.child(div().w(px(30.)).h(px(10.)))
+	};
+	let bytes = shown(move || {
+		div().w(px(400.)).child(
+			ListItem::new("item", "Headline")
+				.leading(boxes())
+				.trailing(boxes()),
+		)
+	});
+	let frames = frames(&bytes, 400.);
+	assert_eq!([frames[3], frames[7], frames[9]], [
+		[16., 23., 72., 10.],
+		[88., 18., 400., 20.],
+		[488., 23., 72., 10.]
+	]);
+}
+
+#[test]
 fn the_app_s_style_places_and_sizes_the_box_and_the_container_fills_its_width() {
 	let frames = laid_out(|| ListItem::new("item", "Headline").w(px(200.)).mt(px(8.)));
 	assert_eq!(frames[..2], [[0., 8., 200., 56.], [0., 0., 200., 56.]]);
