@@ -2,7 +2,7 @@
 //! place, and neither it nor the box in it, which tracks a focus handle, is drawn or takes a touch
 //! or focus. Each click on the first box lays the middle box out in another display, which leaves
 //! it as hidden or shown as it was. Below are how often each box was clicked and whether the handle
-//! has focus.
+//! has focus, and last a box in no display, which the button's showing leaves unshown.
 //!
 //! Each box shows its label, by which the example's tests find it.
 
@@ -101,6 +101,12 @@ impl Render for Boxes {
 				"Middle focused: {focused}, focused {} times",
 				self.focusings
 			))
+			.child(
+				div()
+					.hidden()
+					.when(self.hidden, Styled::invisible)
+					.child("Gone"),
+			)
 	}
 }
 

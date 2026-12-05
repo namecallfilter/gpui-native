@@ -54,10 +54,10 @@ class VisibilityTest {
 	fun accessibilityServicesDoNotSeeAHiddenBox() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			hide(scenario, true)
-			awaitAccessible(shown = listOf("First", "Last"), hidden = "Middle")
+			awaitAccessible(shown = listOf("First", "Last"), hidden = listOf("Middle", "Gone"))
 
 			hide(scenario, false)
-			awaitAccessible(shown = listOf("First", "Middle", "Last"), hidden = null)
+			awaitAccessible(shown = listOf("First", "Middle", "Last"), hidden = listOf("Gone"))
 		}
 	}
 
@@ -120,15 +120,15 @@ class VisibilityTest {
 	}
 
 	/**
-	 * Waits until accessibility services see a text that is each of [shown] and none that is
+	 * Waits until accessibility services see a text that is each of [shown] and none that is in
 	 * [hidden], and fails if they do not in ten seconds.
 	 */
-	private fun awaitAccessible(shown: List<String>, hidden: String?) {
+	private fun awaitAccessible(shown: List<String>, hidden: List<String>) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
 			val seen = HashSet<String>()
 			instrumentation.uiAutomation.rootInActiveWindow?.let { collect(it, seen) }
-			if (seen.containsAll(shown) && hidden !in seen) return
+			if (seen.containsAll(shown) && hidden.none { it in seen }) return
 			check(SystemClock.uptimeMillis() < deadline) { "accessibility services see $seen" }
 			SystemClock.sleep(50)
 		}

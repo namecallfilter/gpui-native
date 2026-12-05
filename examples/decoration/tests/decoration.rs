@@ -63,8 +63,8 @@ fn what_is_in_a_box_is_inside_its_border() {
 
 	assert_eq!(
 		frame(labels["Border"]),
-		[4., 4., 92., 12.],
-		"the label is inside the 4 dp border of its box"
+		[8., 8., 84., 12.],
+		"the label is inside the 8 dp border of its box"
 	);
 	let over = children
 		.iter()

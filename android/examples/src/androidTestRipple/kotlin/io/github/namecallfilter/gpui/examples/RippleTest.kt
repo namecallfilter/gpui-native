@@ -62,6 +62,15 @@ class RippleTest {
 		}
 	}
 
+	@Test
+	fun anActiveStyleColorsABoxWithNoBackgroundWhileItIsPressed() {
+		show { scenario ->
+			whilePressed(scenario, "Pressed") { shown ->
+				assertEquals(GREEN, shown.at(4, 4))
+			}
+		}
+	}
+
 	/** Shows the app's boxes, once each has been laid out and the window shown, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -114,7 +123,7 @@ class RippleTest {
 	}
 
 	private companion object {
-		const val BOXES = 4
+		const val BOXES = 5
 
 		val BLUE = 0xff3b6ea5.toInt()
 		val GREEN = 0xff30a050.toInt()

@@ -1,11 +1,14 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
+import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.roundToInt
 
 /**
  * Reads the screen, since a box's shadows are drawn by its parent, and a view's own drawing, as
@@ -17,9 +20,13 @@ class DecorationTest {
 	fun aBorderIsDrawnInsideTheRoundedCornersOfItsBox() {
 		show { scenario ->
 			awaitShown(scenario, WHITE, 0, 0) { element(it, "Border") }
-			awaitShown(scenario, BLUE, 1, 30) { element(it, "Border") }
+			awaitShown(scenario, BLUE, 50, 1) { element(it, "Border") }
+			awaitShown(scenario, BLUE, 98, 30) { element(it, "Border") }
 			awaitShown(scenario, BLUE, 50, 58) { element(it, "Border") }
+			awaitShown(scenario, BLUE, 1, 30) { element(it, "Border") }
 			awaitShown(scenario, GRAY, 50, 50) { element(it, "Border") }
+			// Inside the border, a corner is rounded by its radius less the border's width.
+			awaitShown(scenario, GRAY, 11, 11) { element(it, "Border") }
 		}
 	}
 
@@ -36,9 +43,13 @@ class DecorationTest {
 	fun roundedCornersCutWhatIsInTheirBox() {
 		show { scenario ->
 			awaitShown(scenario, WHITE, 2, 2) { element(it, "Round") }
+			awaitShown(scenario, WHITE, 77, 2) { element(it, "Round") }
 			awaitShown(scenario, WHITE, 77, 77) { element(it, "Round") }
+			awaitShown(scenario, WHITE, 2, 77) { element(it, "Round") }
 			awaitShown(scenario, GREEN, 40, 60) { element(it, "Round") }
 			awaitShown(scenario, WHITE, 3, 3) { element(it, "Corner") }
+			// A corner is rounded by no more than half of the shorter side of its box.
+			awaitShown(scenario, GREEN, 14, 14) { element(it, "Corner") }
 			awaitShown(scenario, GREEN, 77, 3) { element(it, "Corner") }
 			awaitShown(scenario, GREEN, 3, 77) { element(it, "Corner") }
 		}
@@ -68,6 +79,20 @@ class DecorationTest {
 	}
 
 	@Test
+	fun aShadowIsDrawnUnderABoxWithNothingElseAndGoesWhenTheBoxLosesIt() {
+		show { scenario ->
+			val lifted = texts(scenario) { true }.any { it.text == "Lifted" }
+			if (!lifted) toggle(scenario, "Flat", "Lifted")
+			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Lifted") }
+
+			toggle(scenario, "Lifted", "Flat")
+			awaitShown(scenario, GRAY, 20, 45) { element(it, "Flat") }
+
+			if (lifted) toggle(scenario, "Flat", "Lifted")
+		}
+	}
+
+	@Test
 	fun aShadowIsCutWhereItsBoxsParentEnds() {
 		show { scenario ->
 			awaitShown(scenario, Color.BLACK, 20, 35) { element(it, "Cut") }
@@ -84,18 +109,43 @@ class DecorationTest {
 	}
 
 	@Test
+	fun aBorderStaysOnItsBoxWhileTheBoxScrollsWhatIsInIt() {
+		show { scenario ->
+			val scrolled = onActivity(scenario) { activity ->
+				val scrolling = bordered(activity)
+				scrolling.scrollTo(0, (20 * activity.resources.displayMetrics.density).roundToInt())
+				scrolling.scrollY
+			}
+			assertTrue("the box scrolled $scrolled pixels", scrolled > 0)
+			awaitShown(scenario, BLUE, 150, 1, view = ::bordered)
+			awaitShown(scenario, BLUE, 150, 58, view = ::bordered)
+			awaitShown(scenario, GRAY, 150, 30, view = ::bordered)
+		}
+	}
+
+	@Test
+	fun aListRowTakesUpItsMarginAndCastsItsShadowIntoIt() {
+		show { scenario ->
+			val next = onActivity(scenario) { Frame(element(it, "Next row").parent as View) }
+			assertTrue("the next row's frame in the list is $next", next.isDp(0, 52, 300, 52))
+			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Top row") }
+			awaitShown(scenario, GRAY, 20, 50) { element(it, "Top row") }
+		}
+	}
+
+	@Test
 	fun aFadedBoxIsDrawnWithItsShadowAtHalfAndAClickShowsThemWhole() {
 		show { scenario ->
 			val faded = texts(scenario) { true }.any { it.text == "Faded" }
-			if (!faded) fade(scenario, "Solid")
+			if (!faded) toggle(scenario, "Solid", "Faded")
 			awaitShown(scenario, HALF, 20, 30, ANTIALIASED) { element(it, "Faded") }
 			awaitShown(scenario, HALF, 20, 64, ANTIALIASED) { element(it, "Faded") }
 
-			fade(scenario, "Faded")
+			toggle(scenario, "Faded", "Solid")
 			awaitShown(scenario, Color.BLACK, 20, 30) { element(it, "Solid") }
 			awaitShown(scenario, Color.BLACK, 20, 64) { element(it, "Solid") }
 
-			if (faded) fade(scenario, "Solid")
+			if (faded) toggle(scenario, "Solid", "Faded")
 		}
 	}
 
@@ -107,17 +157,19 @@ class DecorationTest {
 		}
 	}
 
-	/** Clicks the box labelled [label], and waits until it shows the other label. */
-	private fun fade(scenario: ActivityScenario<GpuiActivity>, label: String) {
-		val other = if (label == "Faded") "Solid" else "Faded"
+	/** Clicks the box labelled [label], and waits until it is labelled [other]. */
+	private fun toggle(scenario: ActivityScenario<GpuiActivity>, label: String, other: String) {
 		onActivity(scenario) { click(it, label) }
 		texts(scenario) { texts -> texts.any { it.text == other } }
 	}
 
+	/** The box with a border that scrolls the box labelled "Bordered". */
+	private fun bordered(activity: GpuiActivity): View = element(activity, "Bordered").parent.parent as View
+
 	private fun gray(level: Int): Int = Color.rgb(level, level, level)
 
 	private companion object {
-		const val BOXES = 10
+		const val BOXES = 14
 
 		/** How far a color can be from what is drawn where an edge or a half covers part of a pixel. */
 		const val ANTIALIASED = 2
