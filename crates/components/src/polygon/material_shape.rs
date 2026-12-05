@@ -24,8 +24,7 @@ use super::corner::CornerRounding;
 use super::point::{PointExt, float};
 use super::rounded_polygon::{RoundedPolygon, Rounding};
 
-/// Material Design's predefined shapes, each a [`RoundedPolygon`] that components can take as it
-/// is, or morph from or into.
+/// Material Design's predefined shapes, each a [`RoundedPolygon`] that components can draw.
 ///
 /// See the [shapes](https://developer.android.com/images/reference/androidx/compose/material3/shapes.png).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

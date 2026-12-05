@@ -4,12 +4,12 @@
 mod corner;
 mod cubic;
 mod feature;
-mod material_shapes;
+mod material_shape;
 mod point;
 mod rounded_polygon;
 #[cfg(test)]
 mod tests;
 
 pub use corner::CornerRounding;
-pub use material_shapes::MaterialShape;
+pub use material_shape::MaterialShape;
 pub use rounded_polygon::{RoundedPolygon, Rounding};

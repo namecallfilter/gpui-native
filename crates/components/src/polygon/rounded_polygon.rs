@@ -69,8 +69,7 @@ impl RoundedPolygon {
 			assert_eq!(
 				roundings.len(),
 				n,
-				"perVertexRounding list should be either null or the same size as the number of \
-				 vertices"
+				"Rounding::PerVertex needs one rounding for each vertex"
 			);
 		}
 		let corners: Vec<RoundedCorner> = (0..n)
@@ -222,7 +221,8 @@ impl RoundedPolygon {
 	///
 	/// # Panics
 	///
-	/// Panics if either radius is not over 0, or if `inner_radius` is not under `radius`.
+	/// Panics if `vertices_per_radius` is under 2, if either radius is not over 0, or if
+	/// `inner_radius` is not under `radius`.
 	#[must_use]
 	pub fn star(
 		vertices_per_radius: usize, radius: f32, inner_radius: f32, center: Point<f32>,
@@ -234,7 +234,7 @@ impl RoundedPolygon {
 		);
 		assert!(
 			inner_radius < radius,
-			"innerRadius must be less than radius"
+			"inner_radius must be less than radius"
 		);
 		let count = float(vertices_per_radius);
 		let vertices: Vec<Point<f32>> = (0..vertices_per_radius)

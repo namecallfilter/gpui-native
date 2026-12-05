@@ -65,6 +65,16 @@ fn vertices_constructor_throws_for_two_vertices() {
 }
 
 #[test]
+#[should_panic(expected = "Rounding::PerVertex needs one rounding for each vertex")]
+fn vertices_constructor_throws_for_a_rounding_short_of_the_vertices() {
+	let _ = RoundedPolygon::new(
+		&[P0, P1, P2, P3],
+		Rounding::PerVertex(&[UNROUNDED; 3]),
+		None,
+	);
+}
+
+#[test]
 fn vertices_constructor_test() {
 	let verts = [P0, P1, P2, P3];
 	let min = point(-1., -1.);

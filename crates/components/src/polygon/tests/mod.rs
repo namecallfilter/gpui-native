@@ -5,7 +5,7 @@ mod add_to;
 mod assert;
 mod bounds;
 mod cubic;
-mod material_shapes;
+mod material_shape;
 mod polygon;
 mod rounded_polygon;
 mod shapes;
