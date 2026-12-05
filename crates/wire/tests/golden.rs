@@ -2,13 +2,13 @@
 //! next release needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
-	AccessibilityAction, AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter,
-	BoxShadow, BoxShadowsBuf, ClickSource, ClipRect, Command, DecodeError, DecodeErrorKind,
-	DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap, Header, InlineImage, Length,
-	LineCap, LineJoin, LinearGradient, LiveRegion, NodeId, NodeKind, Op, Paint, PointerPhase,
-	Position, Prop, PropChange, PropId, Quad, Rgba, Role, Rows, Segment, Stroke, TextRun,
-	TextRunsBuf, TimingKind, Toggled, Transform, Transition, TransitionsBuf, ValueRange,
-	WIRE_VERSION,
+	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AttachmentId, Batch, BatchSeq,
+	BatchWriter, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect, Command, DecodeError,
+	DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap, Header,
+	InlineImage, Length, LineCap, LineJoin, LinearGradient, LiveRegion, NodeId, NodeKind, Op,
+	Paint, PointerPhase, Position, PressedBuf, Prop, PropChange, PropId, Quad, Rgba, Role, Rows,
+	Segment, Stroke, TextRun, TextRunsBuf, TimingKind, Toggled, Transform, Transition,
+	TransitionsBuf, ValueRange, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -137,23 +137,23 @@ fn a_bool_is_one_byte() {
 #[test]
 fn an_option_is_a_bool_and_then_its_value_if_it_has_one() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
-	writer.set_props(NodeId(3), [PropChange::Set(Prop::PressedBackground(Some(
-		Rgba(0x1122_33ff),
-	)))]);
-	writer.set_props(NodeId(4), [PropChange::Set(Prop::PressedBackground(None))]);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Ripple(Some(Rgba(
+		0x1122_33ff,
+	))))]);
+	writer.set_props(NodeId(4), [PropChange::Set(Prop::Ripple(None))]);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
-		15, 0, 1, 0xff, 0x33, 0x22, 0x11,
+		0xf5, 0x01, 1, 0xff, 0x33, 0x22, 0x11,
 		0, 0,
 		3, 4, 0, 0, 0,
-		15, 0, 0,
+		0xf5, 0x01, 0,
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
-		"SetProps { node: NodeId(3), props: [Set(PressedBackground(Some(Rgba(0x112233ff))))] }",
-		"SetProps { node: NodeId(4), props: [Set(PressedBackground(None))] }",
+		"SetProps { node: NodeId(3), props: [Set(Ripple(Some(Rgba(0x112233ff))))] }",
+		"SetProps { node: NodeId(4), props: [Set(Ripple(None))] }",
 	]);
 }
 
@@ -819,6 +819,42 @@ fn transitions_are_their_number_and_then_each_prop_and_its_timing() {
 }
 
 #[test]
+fn pressed_values_are_their_number_and_then_each_prop_and_its_value() {
+	let written = [Prop::Background(Rgba(0x1122_3344)), Prop::ScaleX(0.5)]
+		.map(|prop| AnimatedProp::new(prop).expect("a transition can move it"));
+	let mut pressed = PressedBuf::default();
+	for value in &written {
+		pressed.push(value);
+	}
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Pressed(
+		pressed.as_records(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		211, 0, 2, 0, 0, 0,
+		10, 0, 0x44, 0x33, 0x22, 0x11,      // Background
+		207, 0, 0x00, 0x00, 0x00, 0x3f,     // ScaleX = 0.5
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(Pressed([Background(Rgba(0x11223344)), \
+		 ScaleX(0.5)]))] }"
+	]);
+}
+
+#[test]
+fn only_a_prop_that_a_transition_can_move_has_an_animated_value() {
+	assert_eq!(AnimatedProp::new(Prop::Clickable(true)), None);
+	assert_eq!(
+		AnimatedProp::new(Prop::Opacity(0.5)).map(AnimatedProp::prop),
+		Some(Prop::Opacity(0.5))
+	);
+}
+
+#[test]
 fn an_accessibility_action_is_one_of_three_codes() {
 	assert_eq!(
 		AccessibilityAction::from_code(0),
@@ -1044,7 +1080,7 @@ fn another_wire_version_is_rejected() {
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 22] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 25] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
@@ -1087,6 +1123,24 @@ fn unknown_codes_are_rejected_where_they_occur() {
 			&[3, 0, 0, 0, 0, 210, 0, 1, 0, 0, 0, 67, 0, 2],
 			25,
 			unknown("TimingKind", 2),
+		),
+		// A pressed value only sets a prop: it is no reset, and no binding, whose flag is 0x4000.
+		(
+			&[3, 0, 0, 0, 0, 211, 0, 1, 0, 0, 0, 67, 0x80],
+			23,
+			unknown("PropId", 0x8043),
+		),
+		(
+			&[3, 0, 0, 0, 0, 211, 0, 1, 0, 0, 0, 67, 0x40],
+			23,
+			unknown("PropId", 0x4043),
+		),
+		(
+			&[3, 0, 0, 0, 0, 211, 0, 1, 0, 0, 0, 14, 0, 1],
+			23,
+			DecodeErrorKind::Malformed {
+				type_name: "AnimatedProp",
+			},
 		),
 	];
 	for (ops, offset, kind) in cases {

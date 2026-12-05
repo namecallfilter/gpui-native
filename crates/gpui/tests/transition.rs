@@ -6,9 +6,9 @@ mod support;
 
 use std::time::Duration;
 
-use gpui::div;
-use gpui::native::{Animated, CubicBezier, TestApp, Timing, TransitionElement};
+use gpui::native::{Animated, CubicBezier, StyledExt, TestApp, Timing, TransitionElement};
 use gpui::prelude::*;
+use gpui::{AnyElement, div, rgb};
 
 #[test]
 fn an_element_sends_a_transition_for_each_prop_it_moves_and_the_last_one_given_wins() {
@@ -53,6 +53,34 @@ fn an_element_sends_a_transition_for_each_prop_it_moves_and_the_last_one_given_w
 	support::show(&mut app, &screen, || div().into_any_element());
 	assert_eq!(batches::batches(&mut app).concat(), [
 		"SetProps { node: NodeId(0), props: [Reset(Transitions)] }"
+	]);
+}
+
+#[test]
+fn an_active_style_sends_what_the_props_a_transition_can_move_show_pressed_where_it_is_new() {
+	fn card(opacity: f32) -> AnyElement {
+		div()
+			.id("card")
+			.bg(rgb(0x58_65f2))
+			.opacity(opacity)
+			.active(|style| style.bg(rgb(0x58_65f2)).opacity(1.).scale(0.9).p_4())
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || card(0.5));
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(Background(Rgba(0x5865f2ff))), \
+		 Set(Clickable(true)), Set(Opacity(0.5)), \
+		 Set(Pressed([Opacity(1.0), ScaleX(0.9), ScaleY(0.9)]))] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+
+	support::show(&mut app, &screen, || card(1.));
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(0), props: [Reset(Opacity), \
+		 Set(Pressed([ScaleX(0.9), ScaleY(0.9)]))] }"
 	]);
 }
 

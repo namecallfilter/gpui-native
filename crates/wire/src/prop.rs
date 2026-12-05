@@ -5,6 +5,7 @@ use crate::accessibility::{LiveRegion, Role, Toggled, ValueRange};
 use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
+use crate::pressed::Pressed;
 use crate::reader::Reader;
 use crate::text_runs::TextRuns;
 use crate::transition::Transitions;
@@ -76,7 +77,7 @@ macro_rules! props {
 				}
 			}
 
-			fn read_value(id: PropId, reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+			pub(crate) fn read_value(id: PropId, reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
 				match id {
 					$(PropId::$name => Value::read(reader).map(Self::$name),)+
 				}
@@ -105,8 +106,7 @@ props! {
 	TextSize = 13 => f32 = 16.,
 	/// Whether the host reports clicks on the node.
 	Clickable = 14 => bool = false,
-	/// What replaces `Background` while the node's view is pressed, if anything does.
-	PressedBackground = 15 => Option<Rgba> = None,
+	// 15 is retired, and an id is never reused.
 	/// Which events of a pointer over the node's view the host reports as on the node.
 	PointerEvents = 16 => PointerEvents = PointerEvents::None,
 	FlexShrink = 17 => f32 = 1.,
@@ -248,6 +248,12 @@ props! {
 	/// turn animations off. A change that the node is given in the same batch as its transitions
 	/// is not moved by them.
 	Transitions = 210 => Transitions<'text> = Transitions::NONE,
+	/// What the node's props that a transition can move show while the node's view is pressed, in
+	/// place of their own values, which they go back to when it is not. A change to the node's own
+	/// value of a prop while it is pressed shows once it is not. The props of a pressed value move
+	/// to and from it as their transitions say. The node's own values come before these in a
+	/// batch, as their ids are lower.
+	Pressed = 211 => Pressed<'text> = Pressed::NONE,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

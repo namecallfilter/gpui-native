@@ -20,9 +20,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * A node's box: its fill, and another while the node's view is pressed if the node has one, its
- * corners, its border and its shadows, with lengths in pixels. It is the background of the view of
- * a node that has any of them, and the view draws the fill as its background.
+ * A node's box: its fill, its corners, its border and its shadows, with lengths in pixels. It is the
+ * background of the view of a node that has any of them or that hears of the view being pressed,
+ * and the view draws the fill as its background.
  *
  * The view draws the rest with [drawBox] and its parent with [drawShadows]: what the view shows is
  * cut to the corners, the border is drawn over it, and the shadows under the view, past its
@@ -39,12 +39,8 @@ internal class Box : Drawable() {
 			invalidateSelf()
 		}
 
-	/** What replaces [color] while the view is pressed, if anything does. */
-	var pressedColor: Int? = null
-		set(value) {
-			field = value
-			invalidateSelf()
-		}
+	/** Is told on each change of the view's state whether the view is pressed, while it is set. */
+	var onPressed: ((Boolean) -> Unit)? = null
 
 	var borderColor = Color.TRANSPARENT
 		set(value) {
@@ -67,7 +63,7 @@ internal class Box : Drawable() {
 
 	/** Whether the box has every value that a new node's box has, which draws nothing. */
 	val isEmpty: Boolean
-		get() = color == Color.TRANSPARENT && pressedColor == null && borderColor == Color.TRANSPARENT &&
+		get() = color == Color.TRANSPARENT && onPressed == null && borderColor == Color.TRANSPARENT &&
 			shadows.isEmpty() && radii.all { it == 0f } && borderWidths.all { it == 0f }
 
 	/**
@@ -112,13 +108,16 @@ internal class Box : Drawable() {
 	// draws it again when `onStateChange` returns true.
 	override fun isStateful(): Boolean = true
 
-	override fun onStateChange(state: IntArray): Boolean = pressedColor != null
+	override fun onStateChange(state: IntArray): Boolean {
+		onPressed?.invoke(android.R.attr.state_pressed in state)
+		return false
+	}
 
 	override fun draw(canvas: Canvas) = drawFill(canvas, bounds.width().toFloat(), bounds.height().toFloat())
 
-	/** Fills a box [width] by [height] to its corners, in [pressedColor] while the view it is the background of is pressed. */
+	/** Fills a box [width] by [height] to its corners. */
 	fun drawFill(canvas: Canvas, width: Float, height: Float) {
-		paint.color = pressedColor?.takeIf { android.R.attr.state_pressed in state } ?: color
+		paint.color = color
 		if (paint.alpha == 0) return
 		shape(width, height)
 		canvas.drawPath(outline, paint)

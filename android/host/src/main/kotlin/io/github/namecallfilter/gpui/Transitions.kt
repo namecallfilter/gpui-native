@@ -69,6 +69,13 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 		return true
 	}
 
+	/** Reads into [into] the channels that [prop] of [node] is moving to, and returns whether it is moving. */
+	fun target(node: Int, prop: Int, into: FloatArray): Boolean {
+		val motion = moving.firstOrNull { it.node == node && it.prop == prop } ?: return false
+		motion.target.copyInto(into)
+		return true
+	}
+
 	/** Stops moving [prop] of [node], where it is. */
 	fun stop(node: Int, prop: Int) {
 		moving.removeAll { it.node == node && it.prop == prop }
@@ -123,7 +130,7 @@ private class Motion(val node: Int, val prop: Int, channels: Int) {
 	private val from = FloatArray(channels)
 	private val fromVelocity = FloatArray(channels)
 
-	private val target = FloatArray(channels)
+	val target = FloatArray(channels)
 	private var startTime = 0L
 	private lateinit var transition: Wire.Transition
 	private var easing: PathInterpolator? = null
