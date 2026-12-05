@@ -36,8 +36,8 @@ finds where they were, under a line that says when the Activity is resumed and p
 `examples/environment` is what the host tells the app of its view and its screen, which its tests
 also show under the system bars, `examples/fields` is a code in an input that buttons make one of
 an email address, a number, a phone number or a web address, read only, disabled or in the theme's
-colors, and `examples/transform` is boxes drawn moved, turned and grown away from where they are laid
-out.
+colors, `examples/transform` is boxes drawn moved, turned and grown away from where they are laid
+out, and `examples/palette` is the system's tonal palettes, a row of swatches for each.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
