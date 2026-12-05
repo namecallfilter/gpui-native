@@ -420,3 +420,24 @@ wire_enum! {
 		All = 2,
 	}
 }
+
+wire_enum! {
+	/// Which side of the node it is declared in an anchored overlay's content is placed against.
+	pub enum AnchorSide {
+		Top = 0,
+		Right = 1,
+		Bottom = 2,
+		Left = 3,
+	}
+}
+
+wire_enum! {
+	/// How an anchored overlay's content lines up with the node it is declared in, along that
+	/// node's side: by their left edges, their middles or their right edges above or below it,
+	/// and by their top edges, their middles or their bottom edges beside it.
+	pub enum AnchorAlign {
+		Start = 0,
+		Center = 1,
+		End = 2,
+	}
+}

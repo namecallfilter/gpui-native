@@ -114,6 +114,7 @@ pub use rows::Rows;
 pub use text_runs::{InlineImage, TextRun, TextRuns, TextRunsBuf};
 pub use transition::{TimingKind, Transition, Transitions, TransitionsBuf};
 pub use value::{
-	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, ImeAction,
-	InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign,
+	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, FlexDirection,
+	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position,
+	Rgba, TextAlign,
 };

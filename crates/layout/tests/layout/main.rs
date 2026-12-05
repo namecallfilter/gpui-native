@@ -6,6 +6,7 @@ mod images;
 mod keyboard;
 mod lists;
 mod native_views;
+mod overlays;
 mod safe_area;
 mod support;
 mod svgs;

@@ -22,8 +22,8 @@ use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::{InlineImage, TextRun};
 use crate::transition::{TimingKind, Transition};
 use crate::value::{
-	AlignContent, AlignItems, Display, FlexDirection, FlexWrap, ImeAction, InputType, LengthTag,
-	ListAlignment, ObjectFit, PointerEvents, Position, TextAlign,
+	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, FlexDirection, FlexWrap, ImeAction,
+	InputType, LengthTag, ListAlignment, ObjectFit, PointerEvents, Position, TextAlign,
 };
 
 const PATH: &str = concat!(
@@ -44,6 +44,8 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("AlignContent", AlignContent::VARIANTS),
 	("Position", Position::VARIANTS),
 	("PointerEvents", PointerEvents::VARIANTS),
+	("AnchorSide", AnchorSide::VARIANTS),
+	("AnchorAlign", AnchorAlign::VARIANTS),
 	("ListAlignment", ListAlignment::VARIANTS),
 	("TextAlign", TextAlign::VARIANTS),
 	("ObjectFit", ObjectFit::VARIANTS),
@@ -160,7 +162,7 @@ impl One {
 			"Display" | "FlexDirection" | "FlexWrap" | "AlignItems" | "AlignContent"
 			| "Position" | "PointerEvents" | "ListAlignment" | "TextAlign" | "ObjectFit"
 			| "InputType" | "ImeAction" | "Role" | "Toggled" | "LiveRegion" | "LineCap"
-			| "LineJoin" | "TimingKind" => Kind::Code,
+			| "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" => Kind::Code,
 			"u32" => Kind::Count,
 			"f32" => Kind::Float,
 			"Rgba" => Kind::Rgba,
