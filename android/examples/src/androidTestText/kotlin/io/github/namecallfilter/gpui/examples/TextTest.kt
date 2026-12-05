@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Typeface
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.TypedValue
 import android.view.View
@@ -134,6 +136,25 @@ class TextTest {
 		}
 		assertEquals(2 * line, clamped)
 		assertEquals(2 * line, withEllipsis)
+	}
+
+	@Test
+	fun textWithItsLettersSpacedOutIsOneLineAsNarrowAsALayoutKeepsItOnOneLine() {
+		val labels = read { views ->
+			SPACED_LABELS.map { index ->
+				val label = views[index]
+				SpacedLabel(
+					lineHeight(label, 11f, 16f / 11f) to label.height,
+					leastOneLineWidth(label, label.createAccessibilityNodeInfo().text.toString()) to label.width,
+					Ink(label).sides().second,
+				)
+			}
+		}
+		for ((index, label) in labels.withIndex()) {
+			assertEquals("the height of spaced label $index", label.height.first, label.height.second)
+			assertEquals("the width of spaced label $index", label.width.first, label.width.second)
+			assertTrue("spaced label $index has ${label.right} pixels right of its ink, where its last letter is", label.right <= SIDE_BEARING)
+		}
 	}
 
 	@Test
@@ -569,6 +590,24 @@ class TextTest {
 		val spaced: Pair<Float, Int>,
 	)
 
+	private class SpacedLabel(
+		/** How high a line of the label is, and how high the label is. */
+		val height: Pair<Int, Int>,
+		/** The fewest pixels that a layout keeps the label on one line in, and how wide the label is. */
+		val width: Pair<Int, Int>,
+		/** How many pixels are right of the label's ink. */
+		val right: Int,
+	)
+
+	/** The fewest pixels wide that a layout keeps [text], in the style of the spaced labels, on one line in. */
+	private fun leastOneLineWidth(view: View, text: String): Int {
+		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11f, view.resources.displayMetrics)
+		paint.typeface = Typeface.create(Typeface.DEFAULT, 500, false)
+		paint.letterSpacing = 0.5f / 11f
+		return generateSequence(1) { it + 1 }.first { StaticLayout.Builder.obtain(text, 0, text.length, paint, it).build().lineCount == 1 }
+	}
+
 	private fun assertCentered(sides: Pair<Int, Int>) {
 		assertTrue("centered text has $sides pixels to its sides", abs(sides.first - sides.second) <= SIDE_BEARING)
 	}
@@ -738,7 +777,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 44
+		const val TEXTS = 47
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -784,6 +823,12 @@ class TextTest {
 		const val NO_ROOM = 41
 		const val SWAPPED = 42
 		const val SPACED_WHEN_RESTYLED = 43
+
+		/**
+		 * Words in Material's smallest label style, letter spacing and all, two of which are a whole number of pixels
+		 * wide on the emulator and one of which is not.
+		 */
+		val SPACED_LABELS = 44..46
 
 		/** The color of each image of the texts with images that the button does not change. */
 		val IMAGES = listOf(

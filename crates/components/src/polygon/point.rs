@@ -93,3 +93,19 @@ pub(super) fn radial_to_cartesian(radius: f32, angle: f32) -> Point<f32> {
 pub(super) fn float(n: usize) -> f32 {
 	n as f32
 }
+
+/// Angles closer than this, in radians, are taken as the same.
+pub(super) const ANGLE_EPSILON: f32 = 1e-6;
+
+/// Whether the outline from `previous` through `current` to `next` turns from the x axis towards
+/// the y axis at `current`, as it does at each corner of a convex polygon whose vertices go that
+/// way. A turn across a side of no length is not convex.
+pub(super) fn convex(previous: Point<f32>, current: Point<f32>, next: Point<f32>) -> bool {
+	let (before, after) = (current - previous, next - current);
+	before.x * after.y - before.y * after.x > 0.
+}
+
+/// `num` modulo `modulus`, at least 0 and under `modulus`.
+pub(super) fn positive_modulo(num: f32, modulus: f32) -> f32 {
+	(num % modulus + modulus) % modulus
+}
