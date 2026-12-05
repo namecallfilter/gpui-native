@@ -380,11 +380,11 @@ features and font fallbacks.
   and tells of it once it has applied that batch, so a frame waits for the app's thread: while that thread
   is blocked an animation stands still, and the frame after shows it where the time says. While the
   Activity is stopped the host tells of no frame, and it tells of the first one once it is started again.
-  An animation keeps its state by the ids of the elements it is in within its view and its own id, so two
-  animations with one id in elements with other ids each keep their own. One that a render does not show
-  is forgotten, and starts again when a render shows it. `Window::request_animation_frame` takes `&mut
-  self`, where GPUI's takes `&self`, and renders again for the next frame the view that is being rendered,
-  or the window's root view if none is.
+  An animation keeps its state by the ids of the elements it is in and its own id, as in GPUI, so two
+  animations with one id in elements with other ids each keep their own. One that a render does not show,
+  or whose view does not keep its place, is forgotten, and starts again when a render shows it.
+  `Window::request_animation_frame` takes `&mut self`, where GPUI's takes `&self`, and renders again for
+  the next frame the view that is being rendered, or the window's root view if none is.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it

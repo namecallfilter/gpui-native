@@ -4,7 +4,8 @@ use crate::elements::{AnimationState, RenderAnimation};
 use crate::{AnyElement, ElementId, Window};
 
 /// The state of each animation that a view's last render rendered, by the ids of the elements
-/// that it is in within the view, and its own.
+/// that it is in and its own. A view keeps the state only while it keeps its place, and with it
+/// the ids of the elements it is in.
 #[derive(Debug, Default)]
 pub(super) struct ViewAnimations(HashMap<Vec<ElementId>, AnimationState>);
 
@@ -14,16 +15,13 @@ pub(super) struct ViewAnimations(HashMap<Vec<ElementId>, AnimationState>);
 pub(super) struct RenderingAnimations {
 	before: ViewAnimations,
 	now: ViewAnimations,
-	/// How many nodes the view is in, which are not the view's own.
-	pub(super) depth: usize,
 }
 
 impl RenderingAnimations {
-	pub(super) fn new(before: ViewAnimations, depth: usize) -> Self {
+	pub(super) fn new(before: ViewAnimations) -> Self {
 		Self {
 			before,
 			now: ViewAnimations::default(),
-			depth,
 		}
 	}
 
@@ -33,8 +31,8 @@ impl RenderingAnimations {
 		self.now
 	}
 
-	/// Renders `animation`, which is in the elements with ids `ids` within the view, for the last
-	/// frame the host drew, and asks for the next frame for the view unless the animation ended.
+	/// Renders `animation`, which is in the elements with ids `ids`, for the last frame the host
+	/// drew, and asks for the next frame for the view unless the animation ended.
 	pub(super) fn render<'id>(
 		&mut self, animation: RenderAnimation, ids: impl Iterator<Item = &'id ElementId>,
 		window: &mut Window,

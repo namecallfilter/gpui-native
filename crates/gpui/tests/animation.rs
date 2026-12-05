@@ -8,7 +8,7 @@ mod support;
 use std::time::Duration;
 
 use batches::batches;
-use gpui::native::{AttachmentId, Environment, HostEvent, TestApp};
+use gpui::native::{AttachmentId, Environment, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{Animation, AnimationExt, AnyElement, Entity, Window, WindowOptions, div, px};
 
@@ -262,6 +262,39 @@ fn a_host_that_attaches_while_an_animation_runs_is_asked_for_a_frame_and_it_runs
 		"SetProps { node: NodeId(1), props: [Set(Opacity(0.5))] }",
 		ASK
 	]]);
+}
+
+/// A view that asks for a frame when it is clicked, and counts its renders.
+struct Asker {
+	renders: u32,
+}
+
+impl Render for Asker {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		self.renders += 1;
+		div()
+			.id("ask")
+			.on_click(|_, window, _| window.request_animation_frame())
+	}
+}
+
+#[test]
+fn a_frame_asked_for_outside_a_render_renders_the_root_view_again() {
+	let mut app = TestApp::new();
+	let asker = app.update(|cx| {
+		let asker = cx.new(|_| Asker { renders: 0 });
+		let root = asker.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		asker
+	});
+	app.take_batches();
+
+	app.click(NodeId(0));
+	assert_eq!(batches(&mut app), [[ASK]]);
+
+	app.frame(START);
+	assert_eq!(app.update(|cx| asker.read(cx).renders), 2);
 }
 
 /// A view that holds another, and counts its renders.
