@@ -7,7 +7,7 @@ pub use gpui_native_wire::{ImeAction, InputType};
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::{
-	AnyElement, App, Context, Element, Entity, EventEmitter, FocusHandle, InteractiveElement,
+	AnyElement, App, Context, Element, Entity, EventEmitter, FocusHandle, Hsla, InteractiveElement,
 	Interactivity, IntoElement, SharedString, StyleRefinement, Styled,
 };
 
@@ -108,6 +108,10 @@ pub struct TextInput {
 	pub(crate) multi_line: bool,
 	pub(crate) input_type: InputType,
 	pub(crate) ime_action: ImeAction,
+	pub(crate) cursor_color: Option<Hsla>,
+	pub(crate) selection_color: Option<Hsla>,
+	pub(crate) read_only: bool,
+	pub(crate) disabled: bool,
 }
 
 /// A text input that shows the text of `state`.
@@ -120,6 +124,10 @@ pub fn text_input(state: &Entity<TextInputState>) -> TextInput {
 		multi_line: false,
 		input_type: InputType::Text,
 		ime_action: ImeAction::Done,
+		cursor_color: None,
+		selection_color: None,
+		read_only: false,
+		disabled: false,
 	}
 }
 
@@ -132,7 +140,7 @@ impl TextInput {
 	}
 
 	/// Gives the input as many lines as its text needs, each started by the Enter key, which
-	/// then submits nothing.
+	/// then submits nothing. On Android an input of a number or a phone number has one line.
 	#[must_use]
 	pub fn multi_line(mut self) -> Self {
 		self.multi_line = true;
@@ -151,6 +159,38 @@ impl TextInput {
 	#[must_use]
 	pub fn ime_action(mut self, action: ImeAction) -> Self {
 		self.ime_action = action;
+		self
+	}
+
+	/// The color of the input's cursor and of the handles that select its text, which are the
+	/// theme's unless this says otherwise. Before Android 10 they are always the theme's.
+	#[must_use]
+	pub fn cursor_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.cursor_color = Some(color.into());
+		self
+	}
+
+	/// The color behind the text that is selected in the input, which is the theme's unless this
+	/// says otherwise.
+	#[must_use]
+	pub fn selection_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.selection_color = Some(color.into());
+		self
+	}
+
+	/// Lets the user select and copy the input's text but not change it, if `read_only`. The app
+	/// can still set the text, and the on-screen keyboard does not show for the input.
+	#[must_use]
+	pub fn read_only(mut self, read_only: bool) -> Self {
+		self.read_only = read_only;
+		self
+	}
+
+	/// Keeps the input from taking a touch, focus or an edit, if `disabled`. Its looks are the
+	/// app's to change.
+	#[must_use]
+	pub fn disabled(mut self, disabled: bool) -> Self {
+		self.disabled = disabled;
 		self
 	}
 }
