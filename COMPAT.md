@@ -730,6 +730,8 @@ features and font fallbacks.
     made on a number not above the one before. The closures run in each render of the canvas once its size is
     known, twice for each interval: `prepaint` is given an `IntervalEnd`, the stop at that end and its neighbor at
     the other, so a stop between two intervals is drawn once beside each and neighboring intervals need not match.
+    Until its size is known the canvas draws nothing but follows the value all the same, so a looping value runs
+    from the first frame that shows it.
     Within an interval the host moves the canvas from one end's drawing to the other's along the easing when the
     two match, as a transition does, and otherwise shows the first for the first half of the eased interval and the
     second for the rest, as CSS animates a property that does not interpolate. Before the first stop it shows the
