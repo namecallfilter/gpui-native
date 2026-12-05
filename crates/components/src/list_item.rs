@@ -21,7 +21,8 @@ use std::fmt;
 use gpui::native::{AccessibleElement, Animated, RippleElement, Role, TransitionElement};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, ElementId, Hsla, ReadGlobal, StyleRefinement, Window, div, px,
+	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, ReadGlobal, StyleRefinement, Window,
+	div, px,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
@@ -63,13 +64,18 @@ const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 /// - See [`ListItem::toggleable`] for a multi-selection item, analogous to a checkbox.
 ///
 /// Each slot takes any element. Text in a slot is in the slot's color and type style, as
-/// Material has it, and an `svg` is in its own text color, as GPUI's are.
+/// Material has it, and an `svg` is in its own text color, as GPUI's are. A click on an element
+/// in a slot that is itself clicked, such as a checkbox, also clicks the list item, as a click on
+/// a GPUI element does its parents, unless the element's listener calls
+/// [`App::stop_propagation`].
 ///
-/// A list item takes up a box at least 48 dp wide and tall, which is as wide as its parent
-/// unless the app's style sets its width. Its container fills the box's width and is at least
-/// 56, 72 or 88 dp tall for one, two or three lines, and grows with its content. The container's
-/// corners round more while it is pressed or selected. The style the app gives the list item is
-/// the box's, as [the crate's docs](crate) say.
+/// A list item takes up a box at least 48 dp wide and tall, which stretches across a flex column
+/// or a block that it is in unless the app's style sets its width. Its container fills the box's
+/// width and is at least 56, 72 or 88 dp tall for one, two or three lines, and grows with its
+/// content. The leading and trailing content keep their width, and the rest is the main
+/// content's, in which its text wraps. The container's corners round more while it is pressed or
+/// selected. The style the app gives the list item is the box's, as [the crate's docs](crate)
+/// say.
 ///
 /// An accessibility service is told a selectable list item is a radio button, checked when it
 /// is selected, and a toggleable one a checkbox, checked or not, and reads the text in it.
@@ -216,6 +222,7 @@ impl RenderOnce for ListItem {
 			.flex()
 			.flex_col()
 			.flex_1()
+			.min_w(px(0.))
 			.when_some(self.overline, |main, overline| {
 				main.child(slot(colors.supporting, typography.label_small).child(overline))
 			})
@@ -227,6 +234,7 @@ impl RenderOnce for ListItem {
 			.id(self.id)
 			.flex()
 			.flex_grow()
+			.min_w(px(0.))
 			.map(|container| {
 				if three_lines {
 					container.items_start()
@@ -281,7 +289,11 @@ impl RenderOnce for ListItem {
 				)
 			});
 		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE)
-			.when(self.style.size.width.is_none(), Styled::w_full)
+			// Stretched, where a width of 100% would be the parent's width beside the item's margins.
+			.when(self.style.size.width.is_none(), |mut item| {
+				item.style().align_self = Some(AlignSelf::Stretch);
+				item
+			})
 			.child(container)
 	}
 }

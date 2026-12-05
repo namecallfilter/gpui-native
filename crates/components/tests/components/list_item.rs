@@ -286,9 +286,10 @@ fn the_leading_and_trailing_content_are_beside_the_main_content_and_aligned_as_i
 	]);
 }
 
-#[test]
-fn the_leading_and_trailing_content_keep_their_width_beside_a_main_content_too_wide_for_it() {
-	// Two boxes 30 dp wide, which wrap to two rows in a parent that leaves them less than 60 dp.
+/// The frames of the leading content, the main content and the trailing content of a list item in
+/// a parent `width` dp wide, whose texts are 400 dp wide and whose leading and trailing content
+/// are each two boxes 30 dp wide, which wrap to two rows where they are left less than 60 dp.
+fn beside(width: f32) -> [[f32; 4]; 3] {
 	let boxes = || {
 		div()
 			.flex()
@@ -297,61 +298,79 @@ fn the_leading_and_trailing_content_keep_their_width_beside_a_main_content_too_w
 			.child(div().w(px(30.)).h(px(10.)))
 	};
 	let bytes = shown(move || {
-		div().w(px(400.)).child(
+		div().w(px(width)).child(
 			ListItem::new("item", "Headline")
 				.leading(boxes())
 				.trailing(boxes()),
 		)
 	});
 	let frames = frames(&bytes, 400.);
-	assert_eq!([frames[3], frames[7], frames[9]], [
+	[frames[3], frames[7], frames[9]]
+}
+
+#[test]
+fn the_leading_and_trailing_content_keep_their_width_and_the_main_content_takes_the_rest() {
+	// The main content is narrower than its text, which wraps in it.
+	assert_eq!(beside(400.), [
 		[16., 23., 72., 10.],
-		[88., 18., 400., 20.],
-		[488., 23., 72., 10.]
+		[88., 18., 224., 20.],
+		[312., 23., 72., 10.]
 	]);
+	// The leading and trailing content are wider than the container leaves them.
+	assert_eq!(beside(150.), [[16., 23., 72., 10.], [88., 18., 0., 20.], [
+		88., 23., 72., 10.
+	]]);
 }
 
 #[test]
 fn the_app_s_style_places_and_sizes_the_box_and_the_container_fills_its_width() {
 	let frames = laid_out(|| ListItem::new("item", "Headline").w(px(200.)).mt(px(8.)));
 	assert_eq!(frames[..2], [[0., 8., 200., 56.], [0., 0., 200., 56.]]);
+	let frames = laid_out(|| ListItem::new("item", "Headline").mx(px(8.)));
+	assert_eq!(frames[..2], [[8., 0., 384., 56.], [0., 0., 384., 56.]]);
 }
 
 #[test]
 fn a_list_item_s_corners_round_while_it_is_pressed_or_selected() {
-	let nodes = |item: fn() -> ListItem| {
+	// The corners, the ripple, and whether the corners are other ones while pressed.
+	let pressed = |item: fn() -> ListItem| {
 		let bytes = shown(item);
 		let nodes = support::props(&bytes);
 		let (_, props) = container(&nodes);
-		let pressed = props
-			.iter()
-			.any(|prop| matches!(prop, Prop::Pressed(_) | Prop::Ripple(_)));
-		(radii(props), pressed)
+		let ripple = props.iter().find_map(|prop| match prop {
+			Prop::Ripple(color) => *color,
+			_ => None,
+		});
+		let pressed = props.iter().any(|prop| matches!(prop, Prop::Pressed(_)));
+		(radii(props), ripple, pressed)
 	};
 	assert_eq!(
-		nodes(|| ListItem::new("item", "Headline")),
-		(vec![4.; 4], false),
+		pressed(|| ListItem::new("item", "Headline")),
+		(vec![4.; 4], None, false),
 		"a list item that is not clicked is not pressed"
 	);
+	let on_surface = Some(Rgba(0x1d1b_201a));
 	assert_eq!(
-		nodes(|| ListItem::new("item", "Headline").on_click(|_, _, _| {})),
-		(vec![4.; 4], true)
+		pressed(|| ListItem::new("item", "Headline").on_click(|_, _, _| {})),
+		(vec![4.; 4], on_surface, true)
 	);
 	assert_eq!(
-		nodes(|| ListItem::selectable("item", "Headline", false)),
-		(vec![4.; 4], true)
+		pressed(|| ListItem::selectable("item", "Headline", false)),
+		(vec![4.; 4], on_surface, true)
+	);
+	// A selected list item's corners are already those of a pressed one.
+	let on_secondary_container = Some(Rgba(0x1d19_2b1a));
+	assert_eq!(
+		pressed(|| ListItem::selectable("item", "Headline", true)),
+		(vec![16.; 4], on_secondary_container, false)
 	);
 	assert_eq!(
-		nodes(|| ListItem::selectable("item", "Headline", true)),
-		(vec![16.; 4], true)
+		pressed(|| ListItem::toggleable("item", "Headline", true)),
+		(vec![16.; 4], on_secondary_container, false)
 	);
 	assert_eq!(
-		nodes(|| ListItem::toggleable("item", "Headline", true)),
-		(vec![16.; 4], true)
-	);
-	assert_eq!(
-		nodes(|| ListItem::toggleable("item", "Headline", true).disabled(true)),
-		(vec![16.; 4], false)
+		pressed(|| ListItem::toggleable("item", "Headline", true).disabled(true)),
+		(vec![16.; 4], None, false)
 	);
 }
 
@@ -386,8 +405,13 @@ fn a_click_calls_the_app_with_the_state_a_toggleable_list_item_is_to_have() {
 		["click"]
 	);
 	assert_eq!(
-		calls(|calls| ListItem::selectable("item", "Headline", true).on_click(clicked(calls))),
-		["click"]
+		calls(|calls| {
+			ListItem::selectable("item", "Headline", true)
+				.on_click(clicked(Rc::clone(&calls)))
+				.on_change(changed(calls))
+		}),
+		["click"],
+		"a selectable list item has no state of its own to change"
 	);
 	assert_eq!(
 		calls(|calls| ListItem::toggleable("item", "Headline", false).on_change(changed(calls))),
