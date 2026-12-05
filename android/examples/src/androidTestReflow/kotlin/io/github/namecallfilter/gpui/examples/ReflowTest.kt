@@ -136,16 +136,18 @@ class ReflowTest {
 			val down = SystemClock.uptimeMillis()
 			touch(box, MotionEvent.ACTION_DOWN, down)
 			try {
-				awaitFrame(frames) { it.padding.isNear(PRESSED_PADDING) }
+				awaitFrame(frames) { it.padding.isNear(PRESSED_PADDING) && it.top.isNear(PRESSED_TOP) }
 			} finally {
 				touch(box, MotionEvent.ACTION_UP, down)
 			}
-			awaitFrame(frames) { it.padding == 0f }
+			awaitFrame(frames) { it.padding == 0f && it.top == 0f }
 
 			val shown = onMain { frames.drop(start) }
 			val pressed = shown.indexOfFirst { it.padding.isNear(PRESSED_PADDING) }
 			assertTrue("the box is padded more on each frame while it is pressed: ${shown.take(pressed + 1)}", shown.take(pressed + 1).count { it.padding.isBetween(0f, PRESSED_PADDING) } >= 5)
 			assertTrue("the box is padded less on each frame once it is let go: ${shown.drop(pressed)}", shown.drop(pressed).count { it.padding.isBetween(0f, PRESSED_PADDING) } >= 5)
+			assertTrue("the box's top is padded more on each frame while it is pressed: ${shown.take(pressed + 1)}", shown.take(pressed + 1).count { it.top.isBetween(0f, PRESSED_TOP) } >= 5)
+			assertTrue("the box's top is padded less on each frame once it is let go: ${shown.drop(pressed)}", shown.drop(pressed).count { it.top.isBetween(0f, PRESSED_TOP) } >= 5)
 		}
 	}
 
@@ -217,10 +219,18 @@ class ReflowTest {
 
 	/**
 	 * What a frame laid out, in dp: how wide the first box is, how far right of it the box after it is, how far the
-	 * padded box's label is in from its left, how far right of the padded box the box after it is, how tall the box in
-	 * the list's row is, and how wide the overlay's box is.
+	 * padded box's label is in from its left and down from its top, how far right of the padded box the box after it is,
+	 * how tall the box in the list's row is, and how wide the overlay's box is.
 	 */
-	private data class Shown(val width: Float, val margin: Float, val padding: Float, val gap: Float, val rowBox: Float, val overlayBox: Float)
+	private data class Shown(
+		val width: Float,
+		val margin: Float,
+		val padding: Float,
+		val top: Float,
+		val gap: Float,
+		val rowBox: Float,
+		val overlayBox: Float,
+	)
 
 	/**
 	 * Shows the app's boxes, once each has been laid out, the window shown and animations turned on or off as the
@@ -246,6 +256,7 @@ class ReflowTest {
 							width = widened.width / density,
 							margin = (after.left - widened.right) / density,
 							padding = label.left / density,
+							top = label.top / density,
 							gap = (element(activity, "Gap end").left - padded.right) / density,
 							rowBox = (elementOrNull(activity, "Row box")?.height ?: 0) / density,
 							overlayBox = (elementOrNull(activity, "Overlay box")?.width ?: 0) / density,
@@ -319,6 +330,9 @@ class ReflowTest {
 		 */
 		const val PADDING = STAGE / 10
 		const val PRESSED_PADDING = STAGE / 20
+
+		/** The top padding that the padded box has while it is pressed unless it is padded, in dp. */
+		const val PRESSED_TOP = 12f
 
 		/** More than a tween moves a width in a frame, even one drawn late. */
 		const val STEP = 50f

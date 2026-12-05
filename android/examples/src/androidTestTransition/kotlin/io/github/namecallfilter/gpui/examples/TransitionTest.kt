@@ -274,6 +274,25 @@ class TransitionTest {
 		}
 	}
 
+	/** "Move" clicked again halfway through the faded box's fade turns the fade back from where it is. */
+	@Test
+	fun aFadeTurnedBackOnItsWayStaysRed() {
+		show(animations = true) { scenario, frames ->
+			val from = if (says(scenario, "Moved")) Color.TRANSPARENT else RED
+			val start = onActivity(scenario) { frames.size }
+			onActivity(scenario) { click(it, "Move") }
+			awaitFrame(scenario, frames) { Color.alpha(it.fadedColor) in 96..160 }
+			onActivity(scenario) { click(it, "Move") }
+			awaitFrame(scenario, frames) { it.fadedColor == from }
+
+			val fading = onActivity(scenario) { frames.drop(start) }
+			assertTrue(
+				"the box stays red as its fade turns back: $fading",
+				fading.filter { Color.alpha(it.fadedColor) >= 64 }.all { frame -> CHANNELS.all { abs(frame.fadedColor.channel(it) - RED.channel(it)) <= 4 } },
+			)
+		}
+	}
+
 	/** The box is pressed as soon as "Recolor in a while" has started its color on its way. */
 	@Test
 	fun aBoxPressedWhileItsOwnColorMovesGoesBackToWhereThatColorWasGoing() {
