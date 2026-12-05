@@ -77,7 +77,7 @@ fn fading_twice_unevenly() -> AnyElement {
 fn fading_slowly_at_first() -> AnyElement {
 	let animation = Animation::new(SECOND).with_easing(gpui::quadratic);
 	div()
-		.child(dot().with_animation("fade", animation, |dot, delta| dot.opacity(delta)))
+		.child(dot().with_animation("fade", animation, Styled::opacity))
 		.into_any_element()
 }
 
