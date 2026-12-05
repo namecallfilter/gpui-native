@@ -18,7 +18,7 @@ use crate::display_list::{
 	ClipRect, CommandTag, FillRule, LineCap, LineJoin, LinearGradient, PaintTag, Quad, SegmentTag,
 	Stroke, Transform,
 };
-use crate::drag::{Drag, TravelUnit};
+use crate::drag::{Drag, DragKind, TravelUnit};
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::{InlineImage, TextRun};
@@ -71,6 +71,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("PathSegment", SegmentTag::VARIANTS),
 	("TimingKind", TimingKind::VARIANTS),
 	("TravelUnit", TravelUnit::VARIANTS),
+	("DragKind", DragKind::VARIANTS),
 ];
 
 /// How a value of one wire type crosses into Kotlin.
@@ -177,7 +178,8 @@ impl One {
 			"Display" | "FlexDirection" | "FlexWrap" | "AlignItems" | "AlignContent"
 			| "Position" | "PointerEvents" | "ListAlignment" | "TextAlign" | "ObjectFit"
 			| "InputType" | "ImeAction" | "Role" | "Toggled" | "LiveRegion" | "LineCap"
-			| "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" | "Axis" | "TravelUnit" => Kind::Code,
+			| "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" | "Axis" | "TravelUnit"
+			| "DragKind" => Kind::Code,
 			"u32" | "ValueId" => Kind::Count,
 			"f32" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -368,7 +370,8 @@ fn generate() -> String {
 		"Drag",
 		&[
 			"A drag that a node declares, which moves the value [value] from [min] to [max] as the finger",
-			"moves [travel] [TravelUnit]s along [axis], and settles it on one of [snapPoints] with [settle].",
+			"moves [travel] [TravelUnit]s along [axis], by its movement or its position as [kind] says,",
+			"and settles it on one of [snapPoints] with [settle].",
 		],
 		Drag::FIELDS,
 	));

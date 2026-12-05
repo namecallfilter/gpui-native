@@ -6,7 +6,7 @@ import org.junit.Test
 /**
  * A released drag settles on the nearest snap point, or after a fling on the next one the fling moves it toward, at the
  * speed the finger moved it, and of the drags under a finger, the one along the axis the finger moves further along
- * takes the touch.
+ * takes the touch. A drag that follows position puts its value where the finger is along the view.
  */
 class DragsTest {
 	@Test
@@ -58,6 +58,14 @@ class DragsTest {
 	fun aValueMovesAtTheFingersSpeedInItsUnits() {
 		assertEquals(2f, valueVelocity(400f, 200f, 0f, 1f, 0.5f), 0f)
 		assertEquals("a negative travel turns it around", 4f, valueVelocity(-400f, -200f, -1f, 1f, 0.5f), 0f)
+	}
+
+	@Test
+	fun aDragThatFollowsPositionPutsItsValueWhereTheFingerIsAlongTheView() {
+		assertEquals(0.25f, position(50f, 200f, 200f, 0f, 1f), 0f)
+		assertEquals("within other bounds", -0.5f, position(50f, 200f, 200f, -1f, 1f), 0f)
+		assertEquals("from the other edge with a negative travel", 0.75f, position(50f, 200f, -200f, 0f, 1f), 0f)
+		assertEquals("past the end of a travel shorter than the view", 1.5f, position(150f, 200f, 100f, 0f, 1f), 0f)
 	}
 
 	@Test

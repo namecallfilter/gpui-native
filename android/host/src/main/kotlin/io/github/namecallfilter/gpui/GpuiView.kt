@@ -290,8 +290,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	})
 
 	private val drags = Drags(context, object : Drags.Host {
-		override fun forEachNodeAt(x: Float, y: Float, visit: (node: Int, view: View) -> Unit) =
-			forEachViewAt(x, y) { if (it is NodeView) visit(it.node, it) }
+		override fun forEachNodeAt(x: Float, y: Float, visit: (node: Int, view: View, x: Float, y: Float) -> Unit) =
+			forEachViewAt(x, y) { if (it is NodeView) visit(it.node, it, pointIn[0], pointIn[1]) }
 
 		override fun take() {
 			parent?.requestDisallowInterceptTouchEvent(true)

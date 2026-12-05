@@ -10,10 +10,13 @@
 //! drag along an axis takes the touch, and one that moves up or down on either moves the sheet.
 //!
 //! A row that settles off to either side is dismissed, and a tap on a row clicks it, where a swipe
-//! does not. Lines say how many times the app has rendered, how the last drag ended, and which row
-//! was last clicked. "Open" and "Close" set the sheet's value, which stops a drag of it, "Reset"
-//! closes the sheet and brings back every row, scrolled to the first, and "Block" blocks the app
-//! thread for three seconds.
+//! does not. The volume slider puts the volume where the finger is along it, as a tap does too,
+//! and settles it on the nearest tenth, and the app is told the volume as the finger moves it.
+//!
+//! Lines say how many times the app has rendered, how the last drag ended, and which row was last
+//! clicked. "Open" and "Close" set the sheet's value, which stops a drag of it, "Reset" closes the
+//! sheet, puts the sliders back and brings back every row, scrolled to the first, and "Block"
+//! blocks the app thread for three seconds.
 
 use std::thread;
 use std::time::Duration;
@@ -44,7 +47,7 @@ const SHEET: f32 = 320.;
 const PEEK: f32 = 64.;
 
 /// How many rows the list starts with.
-const ROWS: usize = 12;
+const ROWS: usize = 20;
 
 /// The snap points of a row's drag that dismiss it.
 const SWIPED_LEFT: usize = 0;
@@ -59,6 +62,8 @@ pub struct Screen {
 	note: Entity<DrivenValue>,
 	/// Where the level slider is, from 0 to 1.
 	level: Entity<DrivenValue>,
+	/// Where the volume slider is, from 0 to 1.
+	volume: Entity<DrivenValue>,
 	rows: Vec<Row>,
 	scroll: ScrollHandle,
 	renders: u32,
@@ -81,7 +86,13 @@ impl Screen {
 		let sheet = cx.new(|cx| DrivenValue::free(0., cx));
 		let note = cx.new(|cx| DrivenValue::free(0., cx));
 		let level = cx.new(|cx| DrivenValue::free(0., cx));
-		for (value, what) in [(&sheet, "Sheet"), (&note, "Note"), (&level, "Level")] {
+		let volume = cx.new(|cx| DrivenValue::free(0., cx));
+		for (value, what) in [
+			(&sheet, "Sheet"),
+			(&note, "Note"),
+			(&level, "Level"),
+			(&volume, "Volume"),
+		] {
 			cx.subscribe(value, move |screen: &mut Self, _, ended, cx| {
 				screen.ended(what.to_owned(), *ended, cx);
 			})
@@ -92,6 +103,7 @@ impl Screen {
 			sheet,
 			note,
 			level,
+			volume,
 			rows,
 			scroll: ScrollHandle::new(),
 			renders: 0,
@@ -122,10 +134,10 @@ impl Screen {
 			.collect()
 	}
 
-	/// Closes the sheet, puts the note and the level slider back, and brings back every row, scrolled to
+	/// Closes the sheet, puts the note and the sliders back, and brings back every row, scrolled to
 	/// the first.
 	fn reset(&mut self, cx: &mut Context<Self>) {
-		for value in [&self.sheet, &self.note, &self.level] {
+		for value in [&self.sheet, &self.note, &self.level, &self.volume] {
 			value.update(cx, |value, cx| value.set(0., cx));
 		}
 		self.rows = Self::new_rows(cx);
@@ -200,6 +212,36 @@ impl Screen {
 			.overflow_y_scroll()
 			.track_scroll(&self.scroll)
 			.children(rows)
+	}
+
+	/// A line that says the volume, which reading it here has the app told of as it changes, and the
+	/// volume slider.
+	fn volume(&self, cx: &App) -> Div {
+		let track = div()
+			.h(px(32.))
+			.bg(rgb(GRAY))
+			.overflow_hidden()
+			.drag(
+				Drag::position(Axis::Horizontal, &self.volume)
+					.snap_points((0..=10_u8).map(|tenth| f32::from(tenth) / 10.)),
+			)
+			.child(
+				div()
+					.size_full()
+					.bg(rgb(RED))
+					.text_color(transparent_black())
+					.child("Volume")
+					.bind(
+						&self.volume,
+						Bound::translate_x([(0., relative(-1.)), (1., relative(0.))]),
+					),
+			);
+		div()
+			.flex()
+			.flex_col()
+			.gap_y(px(8.))
+			.child(format!("Volume: {:.2}", self.volume.read(cx).number()))
+			.child(track)
 	}
 
 	fn sheet(&self) -> Div {
@@ -322,7 +364,8 @@ impl Render for Screen {
 							.child(button("Reset").on_click(
 								cx.listener(|screen: &mut Self, _, _, cx| screen.reset(cx)),
 							)),
-					),
+					)
+					.child(self.volume(cx)),
 			)
 			.child(
 				div()

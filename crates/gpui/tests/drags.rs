@@ -99,15 +99,15 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 	update(&mut app, &screen, |screen| screen.drag = Some(vertical));
 	assert_eq!(batches(&mut app).concat(), [
 		"CreateValue { value: ValueId(0), number: 0.0, source: Free }",
-		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { axis: Vertical, value: \
-		 ValueId(0), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: 1.0, snap_points: [], \
-		 settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
+		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { kind: Movement, axis: Vertical, \
+		 value: ValueId(0), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: 1.0, snap_points: \
+		 [], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
 		 stiffness: 700.0, damping_ratio: 0.9 } })))] }",
 	]);
 
 	update(&mut app, &screen, |screen| {
 		screen.drag = Some(|value| {
-			Drag::new(Axis::Vertical, value)
+			Drag::position(Axis::Vertical, value)
 				.bounds(-1.0..=1.)
 				.travel(px(-200.))
 				.snap_points([-1., 0., 1.])
@@ -115,10 +115,10 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		});
 	});
 	assert_eq!(batches(&mut app).concat(), [
-		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { axis: Vertical, value: \
-		 ValueId(0), min: -1.0, max: 1.0, travel_unit: Dp, travel: -200.0, snap_points: [-1.0, \
-		 0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, \
-		 y2: 0.0, stiffness: 400.0, damping_ratio: 1.0 } })))] }",
+		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { kind: Position, axis: Vertical, \
+		 value: ValueId(0), min: -1.0, max: 1.0, travel_unit: Dp, travel: -200.0, snap_points: \
+		 [-1.0, 0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: \
+		 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0 } })))] }",
 	]);
 
 	update(&mut app, &screen, |screen| screen.drag = None);
@@ -134,8 +134,8 @@ fn a_drag_that_settles_moves_its_value_and_reaches_it_after_its_row_shows_anothe
 	app.list_range(LIST, 1, 0..1);
 	let ops = batches(&mut app).concat();
 	assert!(
-		ops.iter()
-			.any(|op| op.contains("Set(Drag(Some(Drag { axis: Horizontal, value: ValueId(1)")),
+		ops.iter().any(|op| op
+			.contains("Set(Drag(Some(Drag { kind: Movement, axis: Horizontal, value: ValueId(1)")),
 		"row 0 drags value 1: {ops:?}"
 	);
 
