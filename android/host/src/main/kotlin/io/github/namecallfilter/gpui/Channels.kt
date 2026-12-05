@@ -99,6 +99,27 @@ internal class ChannelReader : Wire.AnimatedPropReader() {
 	}
 }
 
+/** How a length that moves goes to one in another unit, as [unitChange] says. */
+internal enum class UnitChange {
+	/** It keeps its unit: the unit is the same, or the new length is 0, which is a length in every unit. */
+	KEEP,
+
+	/** It is at 0, so it takes the new unit and moves from rest. */
+	TAKE,
+
+	/** It goes to the new length at once: auto is no length, and another length is none in the new unit. */
+	JUMP,
+}
+
+/** How a length drawn as [length] in the unit [tag] goes to [target] in the unit [targetTag]. */
+internal fun unitChange(tag: Int, length: Float, targetTag: Int, target: Float): UnitChange = when {
+	tag == targetTag -> UnitChange.KEEP
+	tag == Wire.LengthTag.AUTO || targetTag == Wire.LengthTag.AUTO -> UnitChange.JUMP
+	target == 0f -> UnitChange.KEEP
+	length == 0f -> UnitChange.TAKE
+	else -> UnitChange.JUMP
+}
+
 /** How many channels a value of [prop], a prop that a transition can move, has. */
 internal fun channelCount(prop: Int): Int = if (prop == Wire.PropId.BACKGROUND || prop == Wire.PropId.BORDER_COLOR) 4 else 1
 

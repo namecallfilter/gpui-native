@@ -8,14 +8,14 @@ use crate::InteractiveElement;
 ///
 /// A prop that goes back to the value it has with no style of its own, as when its style is
 /// removed, moves there like to any other value. A change of a length between dp and a fraction
-/// applies at once unless one of them is 0, which is a length in either.
+/// applies at once, unless it is drawn at 0 or goes to 0, which is a length in either.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum Animated {
 	/// The element's opacity, which stays between 0 and 1 while a spring overshoots.
 	Opacity,
-	/// How far the element is drawn from where it is laid out, along both axes. A change between a
-	/// length and a fraction of the element's size applies at once, unless one of them is 0.
+	/// How far the element is drawn from where it is laid out, along both axes, where a fraction is
+	/// of the element's size.
 	Translate,
 	/// How many times its size the element is drawn, along both axes.
 	Scale,

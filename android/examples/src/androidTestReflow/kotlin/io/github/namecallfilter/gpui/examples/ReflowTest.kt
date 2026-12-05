@@ -104,6 +104,7 @@ class ReflowTest {
 			assertTrue("the padding grows from 0: $padding", padding.all { it.padding < PADDING / 2 })
 			val unpadding = onMain { frames.drop(clicked) }
 			val peak = unpadding.maxOf { it.padding }
+			assertTrue("the padding goes back from where it was: $unpadding", peak < PADDING / 2)
 			val back = unpadding.dropWhile { it.padding < peak }
 			assertTrue(
 				"the padding goes back to 0 on each frame from where it was: $back",
@@ -183,7 +184,10 @@ class ReflowTest {
 
 			val shown = onMain { frames.drop(start) }
 			assertTrue("the box after the first one overlaps it on the way: $shown", shown.any { it.margin < -0.5f })
-			assertTrue("the gap, on the same spring, goes no further than 0: $shown", shown.all { it.gap > -0.5f })
+			assertTrue(
+				"the gap, on the same spring, moves to 0 and no further: $shown",
+				shown.count { it.gap.isBetween(0f, MARGIN) } >= 5 && shown.all { it.gap > -0.5f },
+			)
 		}
 	}
 

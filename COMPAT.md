@@ -289,8 +289,8 @@ features and font fallbacks.
   there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a color to
   transparent, and a radius, a padding, a margin or a gap to 0. The values an element is created with
   apply at once, as does each change while the system's animations are off, a change of a translation, a
-  size, a padding, a margin or a gap from a length to a fraction or back, unless one of them is 0, which is
-  a length in either, and a change of size to or from `auto`. A change in the same render as a change of the element's transitions is moved
+  size, a padding, a margin or a gap from a length to a fraction or back, unless it is drawn at 0 or goes
+  to 0, which is a length in either, and a change to or from `auto`. A change in the same render as a change of the element's transitions is moved
   by the transitions it had before. Of the transitions given for one of the ways it is drawn, the last one
   counts. The element's active style moves the same way as the element is pressed and let go. A change to
   the element's own value while it is pressed shows once it is let go, and a change to its active style

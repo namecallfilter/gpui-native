@@ -10,6 +10,9 @@ internal class LayoutLengths {
 	private val tags = IntArray(COUNT) { if (it < PADDING) Wire.LengthTag.AUTO else Wire.LengthTag.DP }
 	private val lengths = FloatArray(COUNT)
 	private val laidOutTags = tags.copyOf()
+
+	/** The unit of where each prop goes, which a length of 0 is laid out in. */
+	private val targetTags = tags.copyOf()
 	private val laidOutLengths = FloatArray(COUNT)
 
 	/** The unit of [prop] that the view shows. */
@@ -18,19 +21,19 @@ internal class LayoutLengths {
 	/** The length of [prop] that the view shows. */
 	fun length(prop: Int): Float = lengths[index(prop)]
 
+	/** The unit of where [prop] goes, or of where it is if it is not moving. */
+	fun targetTag(prop: Int): Int = targetTags[index(prop)]
+
 	/**
-	 * Has the view show [prop] in the unit [tag] of [target], a length it moves to, and returns whether the change of unit
-	 * is one that applies at once: to or from auto, or between units for a length other than 0. A length of 0 is the same
-	 * in every unit, so [prop] keeps its unit for a target of 0 and takes that of the target from a length of 0.
+	 * Has [prop] go to [target], a length in the unit [tag], which the view shows it in unless it keeps its own unit, and
+	 * returns how it changes unit.
 	 */
-	fun measureIn(prop: Int, tag: Int, target: Float): Boolean {
+	fun measureIn(prop: Int, tag: Int, target: Float): UnitChange {
 		val index = index(prop)
-		val from = tags[index]
-		if (from == tag) return false
-		if (from == Wire.LengthTag.AUTO || tag == Wire.LengthTag.AUTO) return true
-		if (target == 0f) return false
-		tags[index] = tag
-		return lengths[index] != 0f
+		val change = unitChange(tags[index], lengths[index], tag, target)
+		if (change != UnitChange.KEEP) tags[index] = tag
+		targetTags[index] = tag
+		return change
 	}
 
 	/** Records that a batch has given the layout [length] of [prop] in the unit [tag]. */
@@ -50,13 +53,18 @@ internal class LayoutLengths {
 		lengths[index] = if (index in MARGIN until GAP) length else max(length, 0f)
 	}
 
-	/** Gives the layout of [node] what its view shows of [prop], if the layout has another length, and returns whether it did. */
+	/**
+	 * Gives the layout of [node] what its view shows of [prop], if the layout has another length, and returns whether it
+	 * did. A length of 0 is laid out in the unit of where the prop goes: it is a length in every unit, and a size of 0 in
+	 * a fraction of a parent that its children size is none.
+	 */
 	fun layOut(node: Int, prop: Int): Boolean {
 		val index = index(prop)
-		if (laidOutTags[index] == tags[index] && laidOutLengths[index] == lengths[index]) return false
-		laidOutTags[index] = tags[index]
+		val tag = if (lengths[index] == 0f) targetTags[index] else tags[index]
+		if (laidOutTags[index] == tag && laidOutLengths[index] == lengths[index]) return false
+		laidOutTags[index] = tag
 		laidOutLengths[index] = lengths[index]
-		Bridge.nativeShowLayout(node, prop, tags[index], lengths[index])
+		Bridge.nativeShowLayout(node, prop, tag, lengths[index])
 		return true
 	}
 
