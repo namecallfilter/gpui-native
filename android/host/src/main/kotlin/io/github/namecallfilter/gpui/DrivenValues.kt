@@ -11,7 +11,8 @@ import java.nio.ByteBuffer
  *
  * A frame is asked for only while a looping value runs or the app is to be told of a number: a looping value runs on
  * each frame while the Activity is started and a node bound to it is shown, and the app is told of the numbers the
- * host moves a value to while it observes the value.
+ * host moves a value to while it observes the value. A scroll-linked value moves as the node whose `ScrollValues`
+ * names it scrolls, and stands still while no node names it.
  */
 internal class DrivenValues(private val host: Host) : Choreographer.FrameCallback {
 	interface Host {
@@ -29,6 +30,9 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 		/** Whether each view that the view of [node] is in is visible. */
 		fun isInShown(node: Int): Boolean
+
+		/** How far the view of [node] is scrolled along [axis], in dp. */
+		fun scrollOffset(node: Int, axis: Int): Float
 
 		/** Tells the app that the host moved [value] to [number]. */
 		fun report(value: Int, number: Float)
@@ -51,19 +55,27 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	/** The props of each node that follow a value, by node. */
 	private val bound = SparseArray<ArrayList<Binding>>()
 
+	/** The values that each node's scrolls move, by node. */
+	private val linked = SparseArray<Array<Value>>()
+
 	/** Creates [value] at the number and from the source that [buffer] has next. */
 	fun create(value: Int, buffer: ByteBuffer) {
 		val told = buffer.getFloat()
-		val loop = if (buffer.get().toInt() == Wire.ValueSourceKind.LOOPING) {
-			Loop(buffer.getFloat(), buffer.get().toInt())
-		} else {
-			null
+		var loop: Loop? = null
+		var scroll: Scroll? = null
+		when (buffer.get().toInt()) {
+			Wire.ValueSourceKind.LOOPING -> loop = Loop(buffer.getFloat(), buffer.get().toInt())
+			Wire.ValueSourceKind.SCROLL_OFFSET -> scroll = Scroll(buffer.get().toInt(), null)
+			Wire.ValueSourceKind.SCROLL_MOVEMENT -> {
+				val axis = buffer.get().toInt()
+				scroll = Scroll(axis, buffer.getFloat()..buffer.getFloat())
+			}
 		}
 		// A looping value starts at 0, whatever number the app has for it.
-		values.put(value, Value(if (loop == null) told else 0f, told, loop))
+		values.put(value, Value(if (loop == null) told else 0f, told, loop, scroll))
 	}
 
-	/** Forgets [value], which no prop follows any more. */
+	/** Forgets [value], which no prop follows and no node's scrolls move any more. */
 	fun delete(value: Int) {
 		values.remove(value)
 	}
@@ -105,8 +117,46 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		if (bindings.isEmpty()) bound.remove(node)
 	}
 
+	/**
+	 * Has the scrolls of [node] move the values [ids] from now on, and no others. An offset value is moved to where the
+	 * node is scrolled now.
+	 */
+	fun link(node: Int, ids: IntArray) {
+		if (ids.isEmpty()) {
+			linked.remove(node)
+			return
+		}
+		val moved = Array(ids.size) { values[ids[it]]!! }
+		linked.put(node, moved)
+		for (value in moved) {
+			val scroll = value.scroll!!
+			if (scroll.range == null) moveTo(value, host.scrollOffset(node, scroll.axis))
+		}
+	}
+
+	/**
+	 * Moves the values that the scrolls of [node] move, now that it has scrolled: each offset value to where the node is
+	 * scrolled, and each movement value by the distance in dp, [dx] and [dy], that it scrolled, which is none for a
+	 * scroll that the host makes as it lays the node out.
+	 */
+	fun scrolled(node: Int, dx: Float, dy: Float) {
+		val moved = linked[node] ?: return
+		for (value in moved) {
+			val scroll = value.scroll!!
+			val range = scroll.range
+			if (range == null) {
+				moveTo(value, host.scrollOffset(node, scroll.axis))
+			} else {
+				val distance = if (scroll.axis == Wire.Axis.HORIZONTAL) dx else dy
+				moveTo(value, (value.number + distance).coerceIn(range))
+			}
+		}
+		wake()
+	}
+
 	/** Forgets [node], which is gone, and its id free for another. */
 	fun forget(node: Int) {
+		linked.remove(node)
 		val bindings = bound[node] ?: return
 		for (binding in bindings) binding.value.bindings.remove(binding)
 		bound.remove(node)
@@ -115,6 +165,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	fun clear() {
 		values.clear()
 		bound.clear()
+		linked.clear()
 		Choreographer.getInstance().removeFrameCallback(this)
 		posted = false
 	}
@@ -167,8 +218,16 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		for (binding in value.bindings) binding.show(number)
 	}
 
-	/** A value at [number], which the app has as [told], and which [loop] runs if it is looping. */
-	private class Value(var number: Float, var told: Float, val loop: Loop?) {
+	/** Moves [value] to [number] if it is not there. */
+	private fun moveTo(value: Value, number: Float) {
+		if (number != value.number) move(value, number)
+	}
+
+	/**
+	 * A value at [number], which the app has as [told], which [loop] runs if it is looping, and which a node's scrolls
+	 * move as [scroll] says if it is scroll-linked.
+	 */
+	private class Value(var number: Float, var told: Float, val loop: Loop?, val scroll: Scroll?) {
 		/** The props that follow this value. */
 		val bindings = ArrayList<Binding>(1)
 
@@ -178,6 +237,12 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		/** Whether the app observes the value and has another number for it. */
 		fun untold() = observed && number != told
 	}
+
+	/**
+	 * How the scrolls of a node move a value along [axis]: to how far the node is scrolled if [range] is null, and
+	 * otherwise by each distance it scrolls, kept in [range].
+	 */
+	private class Scroll(val axis: Int, val range: ClosedFloatingPointRange<Float>?)
 
 	/** Runs a value from 0 to 1 over [period] milliseconds, and on as [repeat] says. */
 	private class Loop(private val period: Float, private val repeat: Int) {

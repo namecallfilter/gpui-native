@@ -1,0 +1,190 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ScrollView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The header follows how far the page is scrolled, and the tool bar and the list's bar how far the user scrolls the page
+ * and the list, whether or not the app thread is free. The app outlives the activities of earlier tests, so each test
+ * takes the page to its top before it starts, and finds the list where the last one left it.
+ */
+@RunWith(AndroidJUnit4::class)
+class BarsTest {
+	@Test
+	fun theHeaderFollowsThePageWhileTheAppThreadIsBlocked() {
+		show { scenario ->
+			val line = line(scenario)
+			val texts = texts(scenario) { true }
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Block") }
+			// The app takes the click, and then sleeps.
+			SystemClock.sleep(300)
+			drag(texts.named("Line 4"), texts.named("Line 3"))
+			val (alpha, scrolled) = onActivity(scenario) { element(it, "Header").alpha to page(it).scrollY / density(it) }
+			assertTrue("the page is scrolled $scrolled dp, part of the way the header fades over", scrolled > 0f && scrolled < FADE)
+			assertEquals("the header is as faded as the page is scrolled", 1f - scrolled / FADE, alpha, 0.01f)
+			assertEquals("the app thread is blocked, so the app is told of no scroll", line, line(scenario))
+			assertTrue("the drag ended while the app thread was blocked", SystemClock.uptimeMillis() - clicked < BLOCK)
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Scrolled: ${Math.round(scrolled)},") } }
+		}
+	}
+
+	@Test
+	fun theListsBarHidesAndComesBackWhileTheAppThreadIsBlocked() {
+		show { scenario ->
+			val line = line(scenario)
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Block") }
+			SystemClock.sleep(300)
+			scrollListDown(scenario)
+			assertEquals("the app thread is blocked, so the app is told of no scroll", line, line(scenario))
+			scrollListBackUp(scenario)
+			assertTrue("the drags ended while the app thread was blocked", SystemClock.uptimeMillis() - clicked < BLOCK)
+		}
+	}
+
+	@Test
+	fun aMessageThatComesInAboveTheMessagesInSightDoesNotMoveTheListsBar() {
+		show { scenario ->
+			scrollListDown(scenario)
+			addMessage(scenario)
+			assertTrue("the bar is still out", onActivity(scenario) { out(it, "Bar") })
+			scrollListBackUp(scenario)
+			addMessage(scenario)
+			assertEquals("the bar is still in", 0f, onActivity(scenario) { element(it, "Bar").translationY })
+		}
+	}
+
+	@Test
+	fun theToolBarDoesNotFollowAJumpOfThePageThatTheAppAsksFor() {
+		show { scenario ->
+			val texts = texts(scenario) { true }
+			drag(texts.named("Line 6"), texts.named("Line 2"))
+			await(scenario, "the tool bar is out and the header faded") { activity ->
+				out(activity, "Tools") && element(activity, "Header").alpha == 0f
+			}
+
+			onActivity(scenario) { click(it, "Top") }
+			await(scenario, "the header is back as the page is at its top") { activity ->
+				page(activity).scrollY == 0 && element(activity, "Header").alpha == 1f
+			}
+			assertTrue("the page was taken to its top, not scrolled by the user", onActivity(scenario) { out(it, "Tools") })
+		}
+	}
+
+	/**
+	 * Shows the app's screen, with the page at its top, to [check] once the app has been told so: the host tells it of
+	 * the page's offset after the page gets there, and the app's line changes then.
+	 */
+	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Top" } }
+			onActivity(scenario) { click(it, "Top") }
+			await(scenario, "the page is at its top") { page(it).scrollY == 0 && element(it, "Header").alpha == 1f }
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Scrolled: 0,") } }
+			check(scenario)
+		}
+	}
+
+	/** Adds a message at the top of the list, and waits for the host to have laid the list out with it. */
+	private fun addMessage(scenario: ActivityScenario<GpuiActivity>) {
+		val count = line(scenario).substringAfter("messages: ").toInt()
+		onActivity(scenario) { click(it, "Message") }
+		texts(scenario) { texts -> texts.any { it.text.endsWith("messages: ${count + 1}") } }
+		SystemClock.sleep(300)
+	}
+
+	/** Drags the list's messages up by five, which takes the bar all the way out. */
+	private fun scrollListDown(scenario: ActivityScenario<GpuiActivity>) {
+		val messages = messages(scenario)
+		drag(messages[7], messages[2])
+		await(scenario, "the bar is out") { out(it, "Bar") }
+	}
+
+	/** Drags the list's messages down by two, which brings the bar all the way back. */
+	private fun scrollListBackUp(scenario: ActivityScenario<GpuiActivity>) {
+		val messages = messages(scenario)
+		drag(messages[2], messages[4])
+		await(scenario, "the bar is in") { element(it, "Bar").translationY == 0f }
+	}
+
+	/** The messages in sight, top to bottom. */
+	private fun messages(scenario: ActivityScenario<GpuiActivity>): List<Text> =
+		texts(scenario) { true }.filter { it.text.startsWith("Message ") }.sortedBy { it.bounds.top }
+
+	private fun line(scenario: ActivityScenario<GpuiActivity>): String =
+		texts(scenario) { true }.first { it.text.startsWith("Scrolled: ") }.text
+
+	/** Whether the bar labelled [label] is all the way out. */
+	private fun out(activity: GpuiActivity, label: String): Boolean =
+		abs(element(activity, label).translationY - BAR * density(activity)) < 0.5f
+
+	private fun density(activity: GpuiActivity): Float = activity.resources.displayMetrics.density
+
+	private fun page(activity: GpuiActivity): ScrollView = checkNotNull(find(activity.findViewById(android.R.id.content)))
+
+	private fun find(view: View): ScrollView? = when (view) {
+		is ScrollView -> view
+		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+		else -> null
+	}
+
+	private fun List<Text>.named(text: String): Text = first { it.text == text }
+
+	/**
+	 * Puts a finger down in the middle of [from], moves it to the middle of [to] and lifts it there half a second later,
+	 * by the events' times, so that it flings nothing.
+	 */
+	private fun drag(from: Text, to: Text) {
+		val moves = 10
+		val down = SystemClock.uptimeMillis()
+		for (step in 0..moves + 1) {
+			val action = when (step) {
+				0 -> MotionEvent.ACTION_DOWN
+				moves + 1 -> MotionEvent.ACTION_UP
+				else -> MotionEvent.ACTION_MOVE
+			}
+			val moved = minOf(step, moves).toFloat() / moves
+			val x = from.bounds.exactCenterX() + (to.bounds.exactCenterX() - from.bounds.exactCenterX()) * moved
+			val y = from.bounds.exactCenterY() + (to.bounds.exactCenterY() - from.bounds.exactCenterY()) * moved
+			val time = if (step <= moves) down + 10L * step else down + 10L * moves + 500
+			val event = MotionEvent.obtain(down, time, action, x, y, 0)
+			event.source = InputDevice.SOURCE_TOUCHSCREEN
+			InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+			event.recycle()
+		}
+	}
+
+	/** Waits until [shows] accepts the activity, and fails with [what] if it does not in ten seconds. */
+	private fun await(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (GpuiActivity) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (!onActivity(scenario, shows)) {
+			check(SystemClock.uptimeMillis() < deadline) { "never shown: $what" }
+			SystemClock.sleep(16)
+		}
+	}
+
+	private companion object {
+		/** How far down from its top the page is scrolled once the header has faded out, in dp. */
+		const val FADE = 80f
+
+		/** How far a bar slides out, in dp. */
+		const val BAR = 40f
+
+		/** How long "Block" sleeps the app thread for, from when the app takes the click, in milliseconds. */
+		const val BLOCK = 2_000L
+	}
+}

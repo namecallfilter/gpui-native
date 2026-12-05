@@ -10,13 +10,14 @@ use std::ops::Range;
 use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use gpui_native_wire as wire;
+use gpui_native_wire::{self as wire, ValueId};
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, Splice, index, row_count};
+use crate::native::{DrivenValue, ScrollLink};
 use crate::{
-	AnyElement, App, Element, ElementId, Interactivity, IntoElement, Pixels, StyleRefinement,
-	Styled, Window,
+	AnyElement, App, Element, ElementId, Entity, Interactivity, IntoElement, Pixels,
+	StyleRefinement, Styled, Window,
 };
 
 /// Construct a new list element.
@@ -112,6 +113,7 @@ struct StateInner {
 	/// Nothing is kept for a state that no list shows: a list that starts to show one takes all
 	/// of its items as new, and is scrolled to where the state is.
 	lists: Vec<Weak<RefCell<Changes>>>,
+	link: ScrollLink,
 }
 
 type ScrollHandler = Box<dyn FnMut(&ListScrollEvent, &mut Window, &mut App)>;
@@ -239,6 +241,7 @@ impl ListState {
 			scroll_top: None,
 			scroll_handler: None,
 			lists: Vec::new(),
+			link: ScrollLink::default(),
 		})));
 		state.splice(0..0, item_count);
 		state
@@ -371,6 +374,22 @@ impl ListState {
 
 	pub(crate) fn row_count(&self) -> u32 {
 		row_count(self.0.borrow().item_count)
+	}
+
+	/// Has the scrolls of a list that shows this state move `value`, whose id is `id`.
+	pub(crate) fn link(&self, value: Entity<DrivenValue>, id: ValueId) {
+		self.0.borrow_mut().link.push(value, id);
+	}
+
+	/// The values that the scrolls of a list that shows this state move.
+	pub(crate) fn scroll_link(&self) -> ScrollLink {
+		self.0.borrow().link.clone()
+	}
+
+	/// Whether the state has a value to move that `named`, the link of a list that shows the
+	/// state, does not name.
+	pub(crate) fn has_unnamed_values(&self, named: &ScrollLink) -> bool {
+		self.0.borrow().link != *named
 	}
 
 	/// Keeps what is asked of this state from here on for a list that starts to show it, which

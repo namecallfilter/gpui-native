@@ -2,13 +2,14 @@
 //! next release needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
-	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AttachmentId, Batch, BatchSeq,
-	BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect, Command, DecodeError,
-	DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap, Header,
-	InlineImage, Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf,
-	NodeId, NodeKind, Op, Paint, PointerPhase, Position, PressedBuf, Prop, PropChange, PropId,
-	Quad, Repeat, Rgba, Role, Rows, Segment, StopsBuf, Stroke, TextRun, TextRunsBuf, TimingKind,
-	Toggled, Transform, Transition, TransitionsBuf, ValueId, ValueRange, ValueSource, WIRE_VERSION,
+	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AttachmentId, Axis, Batch,
+	BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect, Command,
+	DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap,
+	Header, InlineImage, Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping,
+	MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase, Position, PressedBuf, Prop, PropChange,
+	PropId, Quad, Repeat, Rgba, Role, Rows, ScrollValuesBuf, Segment, StopsBuf, Stroke, TextRun,
+	TextRunsBuf, TimingKind, Toggled, Transform, Transition, TransitionsBuf, ValueId, ValueRange,
+	ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1310,11 +1311,11 @@ fn a_source_that_no_engine_writes_is_rejected() {
 		parse_error(HEADER_BYTES, &ops)
 	};
 	let at_source = 12 + 9;
-	assert_eq!(create(&[2]), DecodeError {
+	assert_eq!(create(&[4]), DecodeError {
 		offset: at_source,
 		kind: DecodeErrorKind::UnknownCode {
 			type_name: "ValueSourceKind",
-			code: 2,
+			code: 4,
 		},
 	});
 	let period_malformed = DecodeError {
@@ -1335,6 +1336,74 @@ fn a_source_that_no_engine_writes_is_rejected() {
 			code: 2,
 		},
 	});
+	assert_eq!(create(&[2, 2]), DecodeError {
+		offset: at_source + 1,
+		kind: DecodeErrorKind::UnknownCode {
+			type_name: "Axis",
+			code: 2,
+		},
+	});
+	let range_malformed = DecodeError {
+		offset: at_source + 2,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "ValueSource",
+		},
+	};
+	for (min, max) in [(f32::NAN, 1.0_f32), (0.0, f32::INFINITY), (1.0, 0.0)] {
+		let source = [&[3, 1][..], &min.to_le_bytes(), &max.to_le_bytes()].concat();
+		assert_eq!(create(&source), range_malformed, "from {min} to {max}");
+	}
+}
+
+#[test]
+fn a_scroll_source_is_its_kind_its_axis_and_for_the_movement_its_range() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.create_value(ValueId(6), 0.0, ValueSource::ScrollOffset {
+		axis: Axis::Vertical,
+	});
+	writer.create_value(ValueId(7), 0.0, ValueSource::ScrollMovement {
+		axis: Axis::Horizontal,
+		min: 0.0,
+		max: 56.0,
+	});
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		70, 6, 0, 0, 0, 0x00, 0x00, 0x00, 0x00, // CreateValue 6 at 0.0
+		2, 1,                                   // the vertical offset
+		70, 7, 0, 0, 0, 0x00, 0x00, 0x00, 0x00, // CreateValue 7 at 0.0
+		3, 0,                                   // the horizontal movement
+		0x00, 0x00, 0x00, 0x00,                 // from 0.0
+		0x00, 0x00, 0x60, 0x42,                 // to 56.0
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"CreateValue { value: ValueId(6), number: 0.0, source: ScrollOffset { axis: Vertical } }",
+		"CreateValue { value: ValueId(7), number: 0.0, source: ScrollMovement { axis: \
+		 Horizontal, min: 0.0, max: 56.0 } }",
+	]);
+}
+
+#[test]
+fn a_node_s_scroll_values_are_their_count_and_their_ids() {
+	let mut values = ScrollValuesBuf::default();
+	values.push(&ValueId(4));
+	values.push(&ValueId(9));
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::ScrollValues(
+		values.as_records(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		81, 0, 2, 0, 0, 0, // ScrollValues, two of them
+		4, 0, 0, 0,
+		9, 0, 0, 0,
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(ScrollValues([ValueId(4), ValueId(9)]))] }"
+	]);
 }
 
 fn stops<'a>(stops: impl IntoIterator<Item = (f32, Prop<'a>)>) -> MappingBuf {

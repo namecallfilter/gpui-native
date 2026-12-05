@@ -238,6 +238,58 @@ fn clearing_the_input_after_a_submit_keeps_what_the_user_typed_meanwhile() {
 }
 
 #[test]
+fn edits_made_while_a_batch_that_changes_only_the_input_s_props_is_on_its_way_reach_the_state() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.take_batches();
+	app.hold_acknowledgements();
+
+	app.update(|cx| {
+		chat.update(cx, |chat, cx| {
+			chat.input = |chat| text_input(&chat.state).hint("Note");
+			cx.notify();
+		});
+	});
+	app.edit_text(INPUT, 1, "H");
+	app.edit_text(INPUT, 2, "Hi");
+	assert_eq!(text(&mut app, &chat), "Hi");
+	assert_eq!(heard(&mut app, &chat), ["changed", "changed"]);
+	assert_eq!(batches(&mut app), [[format!(
+		"SetProps {{ node: {INPUT:?}, props: [Set(Hint(\"Note\"))] }}"
+	)]]);
+	app.send(applied(2));
+	assert_eq!(
+		batches(&mut app),
+		[[status("Hi")]],
+		"the host has the text, so it is not given it again"
+	);
+}
+
+#[test]
+fn a_set_based_on_the_revision_before_the_user_s_first_keys_gives_way_to_them() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.take_batches();
+	app.hold_acknowledgements();
+
+	set_text(&mut app, &chat, "x");
+	assert_eq!(batches(&mut app), [[
+		set(INPUT, 0, false, "x"),
+		status("x")
+	]]);
+	app.edit_text(INPUT, 1, "H");
+	app.edit_text(INPUT, 2, "Hi");
+	app.send(applied(2));
+	assert_eq!(
+		text(&mut app, &chat),
+		"Hi",
+		"the edits crossed a set based on neither of them, so the app keeps them"
+	);
+	assert_eq!(heard(&mut app, &chat), ["changed", "changed"]);
+	assert_eq!(batches(&mut app), [[status("Hi")]]);
+}
+
+#[test]
 fn a_submit_of_a_text_the_app_set_since_is_dropped() {
 	let mut app = TestApp::new();
 	let chat = open(&mut app, input);

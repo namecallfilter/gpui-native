@@ -25,7 +25,7 @@ use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, FlexDirection, FlexWrap, ImeAction,
 	InputType, LengthTag, ListAlignment, ObjectFit, PointerEvents, Position, TextAlign,
 };
-use crate::value_source::{Repeat, ValueSourceKind};
+use crate::value_source::{Axis, Repeat, ValueSourceKind};
 
 const PATH: &str = concat!(
 	env!("CARGO_MANIFEST_DIR"),
@@ -36,6 +36,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("OpCode", OpCode::VARIANTS),
 	("NodeKind", NodeKind::VARIANTS),
 	("ValueSourceKind", ValueSourceKind::VARIANTS),
+	("Axis", Axis::VARIANTS),
 	("Repeat", Repeat::VARIANTS),
 	("PropId", PropId::VARIANTS),
 	("LengthTag", LengthTag::VARIANTS),
@@ -100,6 +101,8 @@ enum Kind {
 	InlineImage,
 	/// A list of the `BoxShadow` class that [`box_shadows`] writes.
 	BoxShadows,
+	/// The ids of driven values, as an `IntArray`.
+	ScrollValues,
 	/// A list of the `Transition` class that [`transitions`] writes.
 	Transitions,
 	/// The `AnimatedValues` class that [`animated_values`] writes.
@@ -172,6 +175,7 @@ impl One {
 			"TextRuns<'text>" => Kind::TextRuns,
 			"InlineImage<'text>" => Kind::InlineImage,
 			"BoxShadows<'text>" => Kind::BoxShadows,
+			"ScrollValues<'text>" => Kind::ScrollValues,
 			"Transitions<'text>" => Kind::Transitions,
 			"Pressed<'text>" => Kind::Pressed,
 			"PropId" => Kind::Prop,
@@ -194,6 +198,7 @@ impl One {
 			Kind::TextRuns => "List<TextRun>",
 			Kind::InlineImage => "InlineImage",
 			Kind::BoxShadows => "List<BoxShadow>",
+			Kind::ScrollValues => "IntArray",
 			Kind::Transitions => "List<Transition>",
 			Kind::Pressed => "AnimatedValues",
 			Kind::ValueRange => "ValueRange",
@@ -214,6 +219,7 @@ impl One {
 			Kind::TextRuns => "readTextRuns(buffer)",
 			Kind::InlineImage => "readInlineImage(buffer)",
 			Kind::BoxShadows => "readBoxShadows(buffer)",
+			Kind::ScrollValues => "IntArray(buffer.getInt()) { buffer.getInt() }",
 			Kind::Transitions => "readTransitions(buffer)",
 			Kind::Pressed => "readAnimatedValues(buffer)",
 			Kind::Prop => "buffer.getShort().toInt() and 0xFFFF",
@@ -254,6 +260,13 @@ impl One {
 					"write the Kotlin for a list that is not empty"
 				);
 				"emptyList()".to_owned()
+			}
+			Kind::ScrollValues => {
+				assert_eq!(
+					bytes, [0; 4],
+					"write the Kotlin for a list that is not empty"
+				);
+				"IntArray(0)".to_owned()
 			}
 			Kind::Pressed => {
 				assert_eq!(

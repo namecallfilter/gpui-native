@@ -18,7 +18,7 @@ use values::HostValues;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
-use crate::native::{Accessibility, InputNode, Overlay as OverlayElement};
+use crate::native::{Accessibility, InputNode, Overlay as OverlayElement, ScrollLink};
 use crate::node_props::NodeProps;
 use crate::{
 	AnyElement, AnyView, App, ElementId, EntityId, FocusHandle, Interactivity, ListScrollEvent,
@@ -362,12 +362,28 @@ impl Tree {
 		slot.and_then(Option::as_mut)?.input.as_mut()
 	}
 
-	/// The views that gave their elements to the lists whose states were spliced since those
-	/// views were rendered. A render of each makes the splices of its list.
-	pub(crate) fn views_of_spliced_lists(&self) -> impl Iterator<Item = EntityId> {
-		let is_spliced = |&&id: &&NodeId| self.nodes.get(id).list().has_splices();
-		let spliced = self.nodes.lists.iter().filter(is_spliced);
-		spliced.filter_map(|&id| self.rendered_by(id))
+	/// The views that gave their elements to the lists whose states were spliced, and to the
+	/// nodes whose scroll handle or list state was given a value to move, since those views were
+	/// rendered. A render of each makes the splices of its list and names the values.
+	pub(crate) fn views_to_render(&self) -> impl Iterator<Item = EntityId> {
+		let nodes = &self.nodes;
+		let list_changed = |&&id: &&NodeId| {
+			let node = nodes.get(id);
+			node.list().has_changes(node.props.scroll_link())
+		};
+		let relinked = |&&id: &&NodeId| {
+			let node = nodes.get(id);
+			let handle = node
+				.scroll
+				.as_ref()
+				.and_then(|scroll| scroll.handle.as_ref());
+			handle.is_some_and(|handle| handle.has_unnamed_values(node.props.scroll_link()))
+		};
+		let lists = nodes.lists.iter().filter(list_changed);
+		let scrolling = nodes.scrolling.iter().filter(relinked);
+		lists
+			.chain(scrolling)
+			.filter_map(|&id| self.rendered_by(id))
 	}
 
 	/// The view whose render gave `target` its element: the innermost of the views that have
@@ -634,12 +650,13 @@ impl Commit<'_> {
 				rows,
 				render,
 			} => {
-				let alignment = match &rows {
-					RowCount::Fixed(_) => ListAlignment::Top,
-					RowCount::Tracked(state) => state.alignment(),
+				let (alignment, link) = match &rows {
+					RowCount::Fixed(_) => (ListAlignment::Top, ScrollLink::default()),
+					RowCount::Tracked(state) => (state.alignment(), state.scroll_link()),
 				};
-				let aligned =
-					|props: NodeProps, _: &TextStyle| props.with_list_alignment(alignment);
+				let aligned = |props: NodeProps, _: &TextStyle| {
+					props.with_list_alignment(alignment).with_scroll_link(link)
+				};
 				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
 					commit.reconcile_rows(id, rows, render, inherited);
 				};
@@ -796,6 +813,10 @@ impl Commit<'_> {
 			!listeners.click.is_empty(),
 			pointer_events,
 		);
+		let props = match &tracked_scroll_handle {
+			Some(handle) if kind.scrolls() => props.with_scroll_link(handle.scroll_link()),
+			_ => props,
+		};
 		let adjustable = !listeners.range_action.is_empty();
 		let props = of_kind(props, inherited.text_style)
 			.with_focusable(tracked_focus_handle.is_some())
@@ -910,7 +931,7 @@ impl Commit<'_> {
 		if let Some(id) = existing {
 			let node = self.nodes.get_mut(id);
 			if node.props != props {
-				self.values.create(props.bindings(), self.writer, self.cx);
+				self.values.create(props.values(), self.writer, self.cx);
 				let changes = props.changes_from(&node.props, self.default_props);
 				self.writer.set_props(id, changes);
 				node.props = props;
@@ -933,7 +954,7 @@ impl Commit<'_> {
 		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;
 		if props != self.default_props {
-			self.values.create(props.bindings(), self.writer, self.cx);
+			self.values.create(props.values(), self.writer, self.cx);
 			let changes = props.changes_from(self.default_props, self.default_props);
 			self.writer.set_props(id, changes);
 		}

@@ -5,14 +5,16 @@ use std::cell::RefCell;
 use std::mem;
 use std::rc::Rc;
 
+use gpui_native_wire::ValueId;
+
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
-use crate::native::{Accessibility, Animated, ElementBinding, Timing};
+use crate::native::{Accessibility, Animated, DrivenValue, ElementBinding, ScrollLink, Timing};
 use crate::{
-	AnyElement, App, ClickEvent, Element, ElementId, FocusHandle, Hsla, IntoElement, MouseButton,
-	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point,
-	StyleRefinement, Styled, Window, point, px,
+	AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, Hsla, IntoElement,
+	MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels,
+	Point, StyleRefinement, Styled, Window, point, px,
 };
 
 /// Construct a new [`Div`] element.
@@ -336,6 +338,7 @@ struct ScrollHandleState {
 	offset: Point<Pixels>,
 	/// The offset the app asked for that the host has not been sent.
 	requested: Option<Point<Pixels>>,
+	link: ScrollLink,
 }
 
 /// A handle to the scrollable aspects of an element.
@@ -393,7 +396,9 @@ impl ScrollHandle {
 	/// Asks for the handle's offset if a view that is scrolled to `shown` is not there, which is
 	/// how a view that the handle starts to track is brought to where the handle is.
 	pub(crate) fn track(&self, shown: Point<Pixels>) {
-		let ScrollHandleState { offset, requested } = &mut *self.0.borrow_mut();
+		let ScrollHandleState {
+			offset, requested, ..
+		} = &mut *self.0.borrow_mut();
 		if *offset != shown {
 			requested.get_or_insert(*offset);
 		}
@@ -412,5 +417,21 @@ impl ScrollHandle {
 	/// another offset than the handle had.
 	pub(crate) fn observe(&self, offset: Point<Pixels>) -> bool {
 		mem::replace(&mut self.0.borrow_mut().offset, offset) != offset
+	}
+
+	/// Has the scrolls of an element that tracks the handle move `value`, whose id is `id`.
+	pub(crate) fn link(&self, value: Entity<DrivenValue>, id: ValueId) {
+		self.0.borrow_mut().link.push(value, id);
+	}
+
+	/// The values that the scrolls of an element that tracks the handle move.
+	pub(crate) fn scroll_link(&self) -> ScrollLink {
+		self.0.borrow().link.clone()
+	}
+
+	/// Whether the handle has a value to move that `named`, the link of a node that tracks the
+	/// handle, does not name.
+	pub(crate) fn has_unnamed_values(&self, named: &ScrollLink) -> bool {
+		self.0.borrow().link != *named
 	}
 }

@@ -1,7 +1,7 @@
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{
-	BatchWriter, Binding, MappingBuf, NodeId, Prop, PropChange, PropId, StopsBuf, ValueId,
-	ValueSource,
+	Axis, BatchWriter, Binding, MappingBuf, NodeId, Prop, PropChange, PropId, ScrollValuesBuf,
+	StopsBuf, ValueId, ValueSource,
 };
 
 use crate::support::{apply, set, try_apply, two_children};
@@ -105,4 +105,63 @@ fn a_batch_that_names_a_value_wrongly_is_refused() {
 	apply(&mut bound(), |writer| {
 		writer.create_value(ValueId(0), 0., ValueSource::Free);
 	});
+}
+
+/// Has the scrolls of `node` move `values`.
+fn link(writer: &mut BatchWriter, node: u32, values: &[u32]) {
+	let mut linked = ScrollValuesBuf::default();
+	for &value in values {
+		linked.push(&ValueId(value));
+	}
+	set(writer, node, [Prop::ScrollValues(linked.as_records())]);
+}
+
+/// The tree of [`bound`] with values 2 and 3, which the scrolls of node 2 move.
+fn scroll_linked() -> LayoutTree {
+	let mut tree = bound();
+	apply(&mut tree, |writer| {
+		writer.create_value(ValueId(2), 0., ValueSource::ScrollOffset {
+			axis: Axis::Vertical,
+		});
+		writer.create_value(ValueId(3), 0., ValueSource::ScrollMovement {
+			axis: Axis::Vertical,
+			min: 0.,
+			max: 56.,
+		});
+		link(writer, 2, &[2, 3]);
+	});
+	tree
+}
+
+#[test]
+fn a_value_that_a_node_s_scrolls_move_is_deleted_once_no_node_names_it() {
+	assert_eq!(
+		try_apply(&mut scroll_linked(), |writer| {
+			link(writer, 2, &[3]);
+			writer.delete_value(ValueId(2));
+			writer.delete_value(ValueId(3));
+		}),
+		Err(ApplyError::ValueDeletedInUse { value: ValueId(3) })
+	);
+	let mut tree = scroll_linked();
+	apply(&mut tree, |writer| {
+		link(writer, 2, &[3]);
+		writer.delete_value(ValueId(2));
+	});
+	apply(&mut tree, |writer| {
+		writer.set_props(NodeId(2), [PropChange::Reset(PropId::ScrollValues)]);
+		writer.delete_value(ValueId(3));
+	});
+}
+
+#[test]
+fn a_node_s_scrolls_move_only_scroll_linked_values() {
+	assert_eq!(
+		try_apply(&mut bound(), |writer| link(writer, 2, &[1])),
+		Err(ApplyError::ValueNotScrollLinked { value: ValueId(1) })
+	);
+	assert_eq!(
+		try_apply(&mut bound(), |writer| link(writer, 2, &[2])),
+		Err(ApplyError::ValueMissing { value: ValueId(2) })
+	);
 }
