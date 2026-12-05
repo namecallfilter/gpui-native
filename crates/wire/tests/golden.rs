@@ -7,7 +7,8 @@ use gpui_native_wire::{
 	DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap, Header, InlineImage, Length,
 	LineCap, LineJoin, LinearGradient, LiveRegion, NodeId, NodeKind, Op, Paint, PointerPhase,
 	Position, Prop, PropChange, PropId, Quad, Rgba, Role, Rows, Segment, Stroke, TextRun,
-	TextRunsBuf, Toggled, Transform, ValueRange, WIRE_VERSION,
+	TextRunsBuf, TimingKind, Toggled, Transform, Transition, TransitionsBuf, ValueRange,
+	WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -262,7 +263,7 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 	}
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::BoxShadows(
-		shadows.as_shadows(),
+		shadows.as_records(),
 	))]);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
@@ -288,7 +289,7 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 	let Some(PropChange::Set(Prop::BoxShadows(read))) = props.next() else {
 		panic!("the op sets the shadows");
 	};
-	assert_eq!(read, shadows.as_shadows());
+	assert_eq!(read, shadows.as_records());
 	assert_eq!(read.iter().collect::<Vec<_>>(), written);
 }
 
@@ -736,6 +737,75 @@ fn the_transform_props_have_the_pinned_bytes() {
 }
 
 #[test]
+fn transitions_are_their_number_and_then_each_prop_and_its_timing() {
+	let written = [
+		Transition {
+			prop: PropId::Opacity,
+			kind: TimingKind::Tween,
+			duration: 200.0,
+			x1: 0.25,
+			y1: 0.1,
+			x2: 0.25,
+			y2: 1.0,
+			stiffness: 0.0,
+			damping_ratio: 0.0,
+		},
+		Transition {
+			prop: PropId::Rotation,
+			kind: TimingKind::Spring,
+			duration: 0.0,
+			x1: 0.0,
+			y1: 0.0,
+			x2: 0.0,
+			y2: 0.0,
+			stiffness: 400.0,
+			damping_ratio: 0.5,
+		},
+	];
+	let mut transitions = TransitionsBuf::default();
+	for transition in &written {
+		transitions.push(transition);
+	}
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Transitions(
+		transitions.as_records(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		210, 0, 2, 0, 0, 0,
+		67, 0,                              // Opacity
+		0,                                  // a tween
+		0x00, 0x00, 0x48, 0x43,             // of 200.0 ms
+		0x00, 0x00, 0x80, 0x3e,             // x1 = 0.25
+		0xcd, 0xcc, 0xcc, 0x3d,             // y1 = 0.1
+		0x00, 0x00, 0x80, 0x3e,             // x2 = 0.25
+		0x00, 0x00, 0x80, 0x3f,             // y2 = 1.0
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		209, 0,                             // Rotation
+		1,                                  // a spring
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0xc8, 0x43,             // of stiffness 400.0
+		0x00, 0x00, 0x00, 0x3f,             // damped by 0.5
+		0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { mut props, .. }) = batch.ops().next() else {
+		panic!("the batch sets the transitions of a node");
+	};
+	let Some(PropChange::Set(Prop::Transitions(read))) = props.next() else {
+		panic!("the op sets the transitions");
+	};
+	assert_eq!(read.iter().collect::<Vec<_>>(), written);
+}
+
+#[test]
 fn an_accessibility_action_is_one_of_three_codes() {
 	assert_eq!(
 		AccessibilityAction::from_code(0),
@@ -961,7 +1031,7 @@ fn another_wire_version_is_rejected() {
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 20] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 22] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
@@ -994,6 +1064,16 @@ fn unknown_codes_are_rejected_where_they_occur() {
 			&[3, 0, 0, 0, 0, 0x60, 0x02, 3],
 			19,
 			unknown("LiveRegion", 3),
+		),
+		(
+			&[3, 0, 0, 0, 0, 210, 0, 1, 0, 0, 0, 0xff, 0x7f],
+			23,
+			unknown("PropId", 0x7fff),
+		),
+		(
+			&[3, 0, 0, 0, 0, 210, 0, 1, 0, 0, 0, 67, 0, 2],
+			25,
+			unknown("TimingKind", 2),
 		),
 	];
 	for (ops, offset, kind) in cases {
