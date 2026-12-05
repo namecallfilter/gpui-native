@@ -5,7 +5,8 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
 use crate::native::{
-	Accessibility, Animated, DrivenValue, InlineImage, NodeBinding, ScrollLink, TextInput, Timing,
+	Accessibility, Anchor, Animated, DrivenValue, InlineImage, NodeBinding, ScrollLink, TextInput,
+	Timing,
 };
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display,
@@ -63,6 +64,17 @@ pub(crate) struct NodeProps {
 	/// gives it, and not the one the fields above give it.
 	bindings: Vec<NodeBinding>,
 	scroll_link: ScrollLink,
+	overlay: OverlayProps,
+}
+
+/// What the host shows of an overlay node, which is the defaults on a node of another kind.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct OverlayProps {
+	modal: bool,
+	anchor_side: Option<wire::AnchorSide>,
+	anchor_align: wire::AnchorAlign,
+	/// Where the overlay comes in the order the window's overlays were mounted in.
+	order: u32,
 }
 
 /// What gives one wire prop of a node its value.
@@ -205,6 +217,7 @@ impl NodeProps {
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
+			overlay: self.overlay,
 		};
 		if let Some(pressed_style) = pressed_style {
 			props.pressed = props.pressed_values(&StyleProps::lower(pressed_style));
@@ -364,6 +377,18 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for an overlay that takes all input if `modal`, placed by `anchor` if it has
+	/// one, and mounted as the `order`th of the window's overlays.
+	pub(crate) fn with_overlay(mut self, modal: bool, anchor: Option<Anchor>, order: u32) -> Self {
+		self.overlay = OverlayProps {
+			modal,
+			anchor_side: anchor.map(|anchor| anchor.side),
+			anchor_align: anchor.map_or(wire::AnchorAlign::Start, |anchor| anchor.align),
+			order,
+		};
+		self
+	}
+
 	/// These props for a native view node whose view the factory registered as `name` makes.
 	pub(crate) fn with_native_view(mut self, name: SharedString) -> Self {
 		self.native_view = name;
@@ -372,6 +397,11 @@ impl NodeProps {
 
 	pub(crate) fn clickable(&self) -> bool {
 		self.clickable
+	}
+
+	/// Whether the node is hidden or gone from the layout, and with it what is in it.
+	pub(crate) fn hides(&self) -> bool {
+		self.style.hidden || self.style.display == wire::Display::None
 	}
 
 	/// These props with the ones a text node's content and resolved `style` decide replaced.
@@ -399,6 +429,7 @@ impl NodeProps {
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
+			overlay: self.overlay,
 		}
 	}
 
@@ -428,7 +459,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 100] {
+	fn props(&self) -> [Prop<'_>; 104] {
 		self.props_with_style(&self.style)
 	}
 
@@ -437,7 +468,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 100] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 104] {
 		let Self {
 			style: _,
 			text,
@@ -461,6 +492,7 @@ impl NodeProps {
 			avoids_keyboard,
 			bindings: _,
 			scroll_link,
+			overlay,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -552,6 +584,10 @@ impl NodeProps {
 			Prop::Pressed(pressed.as_records()),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
+			Prop::OverlayModal(overlay.modal),
+			Prop::AnchorSide(overlay.anchor_side),
+			Prop::AnchorAlign(overlay.anchor_align),
+			Prop::OverlayOrder(overlay.order),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
 			Prop::Checked(accessibility.checked),
@@ -606,6 +642,12 @@ impl Default for NodeProps {
 			avoids_keyboard: false,
 			bindings: Vec::new(),
 			scroll_link: ScrollLink::default(),
+			overlay: OverlayProps {
+				modal: false,
+				anchor_side: None,
+				anchor_align: wire::AnchorAlign::Start,
+				order: 0,
+			},
 		}
 	}
 }

@@ -33,9 +33,12 @@ pub struct LayoutTree {
 	displaced: Vec<NodeId>,
 	/// Reused by every `SetChildren`.
 	taffy_children: Vec<taffy::NodeId>,
-	/// The nodes that were last laid out together: the root or the node of a row, and then every
-	/// node inside it, each after the node it is a child of.
+	/// The nodes that were last laid out: the root or the node of a row, and then every node
+	/// inside it, each after the node it is a child of, and after the root each overlay that has
+	/// a place and the nodes inside it in the same way.
 	laid_out: Vec<NodeId>,
+	/// Every overlay, in the order they were created.
+	overlays: Vec<NodeId>,
 }
 
 /// Indexed by [`NodeId`], as the host's views are.
@@ -75,6 +78,9 @@ enum Place {
 	ChildOf(NodeId),
 	/// The node shows a row of the list, and is laid out on its own.
 	RowOf(NodeId),
+	/// The node is an overlay that is a child of the node, which the node's layout does not hold:
+	/// it is laid out on its own, in the space the root is.
+	OverlayOf(NodeId),
 }
 
 /// What the tree keeps of a list.
@@ -115,6 +121,7 @@ impl LayoutTree {
 			displaced: Vec::new(),
 			taffy_children: Vec::new(),
 			laid_out: Vec::new(),
+			overlays: Vec::new(),
 		}
 	}
 
@@ -346,6 +353,10 @@ impl LayoutTree {
 	/// Lays the tree out in `available` pixels. An axis with `None` is unbounded, and the tree
 	/// takes the size of its content along it. The rows of a list are not laid out with it.
 	///
+	/// Each overlay that has a place, in a row or not, is then laid out on its own in the same
+	/// space, as large as that space along each axis that is bounded: its parent's layout does not
+	/// hold it, and its props do not size it.
+	///
 	/// `measure` is called for each text, native view and text input node whose layout is out of
 	/// date, often more than once with different constraints, unless the layout has decided both
 	/// its width and its height. It returns the size of the node's content in pixels, without the
@@ -356,10 +367,18 @@ impl LayoutTree {
 	/// May panic if an earlier [`apply`](Self::apply) failed.
 	pub fn compute(
 		&mut self, available: Size<Option<f32>>,
-		measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+		mut measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
 	) {
-		let Some(root) = self.root else {
-			self.laid_out.clear();
+		let Self {
+			taffy,
+			nodes,
+			root,
+			laid_out,
+			overlays,
+			..
+		} = self;
+		laid_out.clear();
+		let Some(root) = *root else {
 			return;
 		};
 		let available_space = |length: Option<f32>| {
@@ -369,7 +388,12 @@ impl LayoutTree {
 			width: available_space(available.width),
 			height: available_space(available.height),
 		};
-		self.lay_out(root, available, measure);
+		lay_out(taffy, nodes, laid_out, root, available, &mut measure);
+		for &overlay in &*overlays {
+			if let Place::OverlayOf(_) = nodes.live(overlay).place {
+				lay_out(taffy, nodes, laid_out, overlay, available, &mut measure);
+			}
+		}
 	}
 
 	/// Lays out `row`, a node that shows a row of a list, and the nodes inside it, in a space
@@ -396,7 +420,15 @@ impl LayoutTree {
 			width: AvailableSpace::Definite(width),
 			height: AvailableSpace::MaxContent,
 		};
-		self.lay_out(row, available, measure);
+		self.laid_out.clear();
+		lay_out(
+			&mut self.taffy,
+			&self.nodes,
+			&mut self.laid_out,
+			row,
+			available,
+			measure,
+		);
 		let node = self.nodes.live(row);
 		let style = self
 			.taffy
@@ -413,8 +445,10 @@ impl LayoutTree {
 	}
 
 	/// The frame of every node that was last laid out: by [`compute`](Self::compute), the root
-	/// and the nodes inside it, and by [`compute_row`](Self::compute_row), the node of the row and
-	/// those inside it. A node comes after the node it is a child of. A batch that is applied
+	/// and the nodes inside it and then each overlay and the nodes inside it, and by
+	/// [`compute_row`](Self::compute_row), the node of the row and those inside it but its
+	/// overlays. A node comes after the node it is a child of. A frame is relative to the node it
+	/// is a child of, and an overlay's to the space it was laid out in. A batch that is applied
 	/// leaves no node laid out.
 	///
 	/// A node inside a `Display::None` subtree has an empty frame.
@@ -450,7 +484,7 @@ impl LayoutTree {
 			.filter(|(_, node)| node.kind.scrolls());
 		scrolling.map(|(id, node)| {
 			let (mut right, mut bottom) = (0_f32, 0_f32);
-			for &child in &node.children {
+			for child in self.nodes.held_by(id) {
 				let child = self.layout(self.nodes.live(child));
 				right = right.max(child.location.x + child.size.width);
 				bottom = bottom.max(child.location.y + child.size.height);
@@ -492,59 +526,6 @@ impl LayoutTree {
 		})
 	}
 
-	/// Lays out `from` and the nodes inside it in `available`, and makes them the nodes that
-	/// were last laid out.
-	fn lay_out(
-		&mut self, from: NodeId, available: taffy::Size<AvailableSpace>,
-		mut measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
-	) {
-		let taffy_node = self.nodes.live(from).taffy;
-		self.taffy
-			.compute_layout_with_measure(taffy_node, available, |inputs, _, node, style| {
-				// The lengths that `compute_leaf_layout` takes as the node's own and passes, less
-				// the padding, as the space available.
-				let decided = match inputs.sizing_mode {
-					SizingMode::ContentSize => inputs.known_dimensions,
-					SizingMode::InherentSize => inputs.known_dimensions.or(style
-						.size
-						.maybe_resolve(inputs.parent_size, |_, _| 0.)
-						.maybe_apply_aspect_ratio(style.aspect_ratio)),
-				};
-				taffy::compute_leaf_layout(
-					inputs,
-					style,
-					|_, _| 0.,
-					|_, space| {
-						let Some(&mut node) = node else {
-							return taffy::Size::ZERO;
-						};
-						let constraints = Size {
-							width: constraint(space.width, decided.width.is_some()),
-							height: constraint(space.height, decided.height.is_some()),
-						};
-						let Size { width, height } = match constraints {
-							// taffy keeps the decided lengths whatever the node measures.
-							Size {
-								width: Constraint::Exactly(width),
-								height: Constraint::Exactly(height),
-							} => Size { width, height },
-							_ => measure(node, constraints),
-						};
-						taffy::Size { width, height }
-					},
-				)
-			})
-			.expect("a live node has a taffy node");
-
-		self.laid_out.clear();
-		self.laid_out.push(from);
-		let mut next = 0;
-		while let Some(&id) = self.laid_out.get(next) {
-			next += 1;
-			self.laid_out.extend(&self.nodes.live(id).children);
-		}
-	}
-
 	fn layout(&self, node: &Node) -> &taffy::Layout {
 		self.taffy
 			.layout(node.taffy)
@@ -584,6 +565,11 @@ impl LayoutTree {
 				style.overflow.y = Overflow::Scroll;
 				self.taffy.new_leaf(style)
 			}
+			NodeKind::Overlay => {
+				style.size = OVERLAY_SIZE;
+				self.overlays.push(id);
+				self.taffy.new_leaf(style)
+			}
 		};
 		slots[index] = Some(Node {
 			kind,
@@ -618,6 +604,9 @@ impl LayoutTree {
 		for inside in inside {
 			self.nodes.live_mut(inside).place = Place::Nowhere;
 			self.displaced.push(inside);
+		}
+		if node.kind == NodeKind::Overlay {
+			self.overlays.retain(|&overlay| overlay != id);
 		}
 		self.taffy
 			.remove(node.taffy)
@@ -680,6 +669,9 @@ impl LayoutTree {
 		if let Some(padded) = node.padded {
 			style.padding = padding(padded, self.safe_area, self.keyboard);
 		}
+		if node.kind == NodeKind::Overlay {
+			style.size = OVERLAY_SIZE;
+		}
 		if style_changed {
 			self.taffy.set_style(taffy, style)
 		} else if content_changed {
@@ -727,8 +719,16 @@ impl LayoutTree {
 		let top = nodes.top(id);
 		taffy_children.clear();
 		for child in children {
-			let node = nodes.put(*root, top, id, child, Place::ChildOf)?;
-			taffy_children.push(node.taffy);
+			let overlay = nodes.get(child)?.kind == NodeKind::Overlay;
+			let place = if overlay {
+				Place::OverlayOf
+			} else {
+				Place::ChildOf
+			};
+			let node = nodes.put(*root, top, id, child, place)?;
+			if !overlay {
+				taffy_children.push(node.taffy);
+			}
 			list.push(child);
 		}
 		nodes.live_mut(id).children = list;
@@ -862,10 +862,18 @@ impl Nodes {
 			.expect("the tree links only to nodes that exist")
 	}
 
+	/// The children of `id` that its layout holds: all but the overlays.
+	fn held_by(&self, id: NodeId) -> impl Iterator<Item = NodeId> {
+		let children = self.live(id).children.iter().copied();
+		children.filter(|&child| !matches!(self.live(child).place, Place::OverlayOf(_)))
+	}
+
 	/// The node that `id` is inside of and that is itself nowhere, or `id` if it is nowhere.
 	fn top(&self, id: NodeId) -> NodeId {
 		let mut top = id;
-		while let Place::ChildOf(around) | Place::RowOf(around) = self.live(top).place {
+		while let Place::ChildOf(around) | Place::RowOf(around) | Place::OverlayOf(around) =
+			self.live(top).place
+		{
 			top = around;
 		}
 		top
@@ -892,6 +900,66 @@ impl Nodes {
 		Ok(node)
 	}
 }
+
+/// Lays out `from` and the nodes inside it in `available`, and adds them to `laid_out`, `from`
+/// first and each node after the one it is a child of. An overlay is not inside the node it is a
+/// child of: it is laid out on its own.
+fn lay_out(
+	taffy: &mut TaffyTree<NodeId>, nodes: &Nodes, laid_out: &mut Vec<NodeId>, from: NodeId,
+	available: taffy::Size<AvailableSpace>,
+	mut measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
+) {
+	let taffy_node = nodes.live(from).taffy;
+	taffy
+		.compute_layout_with_measure(taffy_node, available, |inputs, _, node, style| {
+			// The lengths that `compute_leaf_layout` takes as the node's own and passes, less the
+			// padding, as the space available.
+			let decided = match inputs.sizing_mode {
+				SizingMode::ContentSize => inputs.known_dimensions,
+				SizingMode::InherentSize => inputs.known_dimensions.or(style
+					.size
+					.maybe_resolve(inputs.parent_size, |_, _| 0.)
+					.maybe_apply_aspect_ratio(style.aspect_ratio)),
+			};
+			taffy::compute_leaf_layout(
+				inputs,
+				style,
+				|_, _| 0.,
+				|_, space| {
+					let Some(&mut node) = node else {
+						return taffy::Size::ZERO;
+					};
+					let constraints = Size {
+						width: constraint(space.width, decided.width.is_some()),
+						height: constraint(space.height, decided.height.is_some()),
+					};
+					let Size { width, height } = match constraints {
+						// taffy keeps the decided lengths whatever the node measures.
+						Size {
+							width: Constraint::Exactly(width),
+							height: Constraint::Exactly(height),
+						} => Size { width, height },
+						_ => measure(node, constraints),
+					};
+					taffy::Size { width, height }
+				},
+			)
+		})
+		.expect("a live node has a taffy node");
+
+	let mut next = laid_out.len();
+	laid_out.push(from);
+	while let Some(&id) = laid_out.get(next) {
+		next += 1;
+		laid_out.extend(nodes.held_by(id));
+	}
+}
+
+/// The size of an overlay: that of the space the tree is laid out in.
+const OVERLAY_SIZE: taffy::Size<Dimension> = taffy::Size {
+	width: Dimension::percent(1.),
+	height: Dimension::percent(1.),
+};
 
 fn slot_index(id: NodeId) -> usize {
 	usize::try_from(id.0).expect("a `u32` fits in `usize` on every supported target")

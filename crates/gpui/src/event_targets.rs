@@ -8,8 +8,9 @@ use crate::WeakFocusHandle;
 use crate::focus::Focusable;
 use crate::listeners::Listeners;
 
-/// The nodes of one tree that the host reports events on: those with listeners, those that are
-/// clickable only to be shown pressed, which have none, and those that track a focus handle.
+/// The nodes of one tree that the host reports events on: those with listeners; those that are
+/// clickable only to be shown pressed, which have none; those that track a focus handle; and
+/// overlays.
 ///
 /// A table is the listeners of one render. The host reports an event on the views it had when
 /// the event happened, so the table of the tree those views show is kept until the host shows the
@@ -36,6 +37,20 @@ pub(crate) struct EventTarget {
 	pub(crate) clickable: bool,
 	/// The handle the node's element tracks, which is focused while the node's view has focus.
 	pub(crate) focus: Option<WeakFocusHandle>,
+	/// Whether the node is an overlay, out of which no event goes to the targets around it,
+	/// though it is inside them.
+	pub(crate) overlay: bool,
+}
+
+impl Entry {
+	/// The target that an event on this one goes on to.
+	fn next_out(&self) -> Option<NodeId> {
+		if self.target.overlay {
+			None
+		} else {
+			self.parent
+		}
+	}
 }
 
 impl EventTargets {
@@ -108,6 +123,27 @@ impl EventTargets {
 			.expect("the host reported back on a node that had no listener for it then")
 	}
 
+	/// The listeners of the overlay `node`, which the host reported a touch outside of, if it has
+	/// any for that. A host reports it on any modal overlay, whatever its listeners.
+	pub(crate) fn clicked_outside(&self, node: NodeId) -> Option<&Listeners> {
+		self.listeners_with(node, |listeners| !listeners.click_outside.is_empty())
+	}
+
+	/// Whether `node` is the target `around` or a target inside it.
+	pub(crate) fn within(&self, node: NodeId, around: NodeId) -> bool {
+		let mut next = Some(node);
+		while let Some(id) = next {
+			if id == around {
+				return true;
+			}
+			let Some(entry) = self.0.get(&id) else {
+				return false;
+			};
+			next = entry.parent;
+		}
+		false
+	}
+
 	/// The listeners an event of a pointer over `node` reaches, in the order it reaches them:
 	/// the node's own, then those of each target around it, from the nearest out. A pointer over
 	/// no target reaches none.
@@ -136,7 +172,7 @@ impl EventTargets {
 		let mut next = node;
 		while let Some(id) = next {
 			over.push(id);
-			next = self.entry(id).parent;
+			next = self.entry(id).next_out();
 		}
 		self.0
 			.iter()
@@ -190,7 +226,7 @@ impl EventTargets {
 		let mut next = node;
 		iter::from_fn(move || {
 			let entry = self.entry(next?);
-			next = entry.parent;
+			next = entry.next_out();
 			Some(&entry.target.listeners)
 		})
 	}

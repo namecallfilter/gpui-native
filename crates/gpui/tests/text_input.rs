@@ -326,6 +326,15 @@ fn a_replaced_text_erases_what_the_user_typed_before_the_host_had_it() {
 		"!",
 		"the host counts from the replace's base again"
 	);
+	app.send(applied(4));
+	app.take_batches();
+
+	set_text(&mut app, &chat, "x");
+	assert_eq!(
+		batches(&mut app),
+		[[set(INPUT, 3, false, "x"), status("x")]],
+		"a set after the host has the replace keeps what the user types meanwhile"
+	);
 }
 
 #[test]

@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use gpui::native::{AttachmentId, ContextExt, HostEvent, TestApp, WindowExt};
+use gpui::native::{AttachmentId, ContextExt, Environment, HostEvent, TestApp, WindowExt};
 use gpui::prelude::*;
 use gpui::{Entity, Subscription, Window, WindowOptions, div};
 
@@ -67,4 +67,32 @@ fn a_window_opened_after_its_activity_was_resumed_is_resumed() {
 		attachment: AttachmentId(1),
 	});
 	assert_eq!(heard(&mut app, &screen), [false]);
+}
+
+#[test]
+fn a_new_host_starts_paused_and_a_host_that_is_gone_resumes_and_pauses_nothing() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app);
+	app.activity_resumed(true);
+
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	app.send(HostEvent::Resumed {
+		attachment: AttachmentId(1),
+	});
+	assert_eq!(
+		heard(&mut app, &screen),
+		[true, false],
+		"the new host has yet to say that its Activity is resumed"
+	);
+
+	app.send(HostEvent::Resumed {
+		attachment: AttachmentId(2),
+	});
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	assert_eq!(heard(&mut app, &screen), [true]);
 }

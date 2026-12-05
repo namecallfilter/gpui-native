@@ -62,6 +62,10 @@ wire_enum! {
 		/// A view that the app's own code on the host makes, with the factory it registered
 		/// under the node's `NativeViewName`. It has no children.
 		NativeView = 8,
+		/// A container whose children the host shows in a layer above the window's content,
+		/// laid out on their own in the size of the host's view. It is a child of the node it is
+		/// declared in, which its parent's layout does not hold, and is shown while that node is.
+		Overlay = 9,
 		/// A canvas, which the host draws from the node's `DisplayList`, scaled to the size it
 		/// lays the node out at. It has no children.
 		Canvas = 30,
@@ -80,6 +84,7 @@ impl NodeKind {
 			| Self::Svg
 			| Self::TextInput
 			| Self::NativeView
+			| Self::Overlay
 			| Self::Canvas => false,
 			Self::ScrollX | Self::ScrollY => true,
 		}

@@ -1,5 +1,6 @@
 mod canvas;
 mod list;
+mod overlay;
 mod values;
 
 use std::ops::Range;
@@ -10,13 +11,14 @@ use collections::{FxHashSet, HashMap};
 use gpui_native_wire::{BatchWriter, DisplayListBuf, ListAlignment, NodeId, NodeKind, Rows};
 use list::List;
 pub(crate) use list::ListScrolled;
+use overlay::{FocusMoves, Overlay};
 use refineable::Refineable;
 use values::HostValues;
 
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
-use crate::native::{Accessibility, InputNode, ScrollLink};
+use crate::native::{Accessibility, InputNode, Overlay as OverlayElement, ScrollLink};
 use crate::node_props::NodeProps;
 use crate::{
 	AnyElement, AnyView, App, ElementId, EntityId, FocusHandle, Interactivity, ListScrollEvent,
@@ -42,6 +44,8 @@ pub(crate) struct Tree {
 	/// How many times an element was given back listeners where its node had none.
 	back_handlers: u32,
 	values: HostValues,
+	/// How many overlays were mounted.
+	overlays: u32,
 }
 
 #[derive(Debug, Default)]
@@ -53,6 +57,8 @@ struct Nodes {
 	scrolling: Vec<NodeId>,
 	/// The nodes that are lists.
 	lists: Vec<NodeId>,
+	/// The nodes that are overlays.
+	overlays: Vec<NodeId>,
 }
 
 #[derive(Debug)]
@@ -73,6 +79,8 @@ struct Node {
 	canvas: Option<Canvas>,
 	/// Present on a text input once it shows a state.
 	input: Option<InputNode>,
+	/// Present on an overlay.
+	overlay: Option<Overlay>,
 }
 
 /// A view as it was last rendered.
@@ -111,6 +119,8 @@ struct Commit<'update> {
 	event_targets: &'update mut EventTargets,
 	back_handlers: &'update mut u32,
 	values: &'update mut HostValues,
+	overlays: &'update mut u32,
+	focus_moves: &'update mut FocusMoves,
 	/// For the views and components in the element tree, which are rendered as they are
 	/// reached.
 	window: &'update mut Window,
@@ -187,6 +197,7 @@ impl Tree {
 			event_targets: EventTargets::default(),
 			back_handlers: 0,
 			values: HostValues::default(),
+			overlays: 0,
 		}
 	}
 
@@ -211,6 +222,7 @@ impl Tree {
 		focus_changed: bool,
 	) -> EventTargets {
 		let mut event_targets = EventTargets::default();
+		let mut focus_moves = FocusMoves::default();
 		let mut commit = Commit {
 			nodes: &mut self.nodes,
 			removed: &mut self.removed,
@@ -220,7 +232,9 @@ impl Tree {
 			event_targets: &mut event_targets,
 			back_handlers: &mut self.back_handlers,
 			values: &mut self.values,
-			window,
+			overlays: &mut self.overlays,
+			focus_moves: &mut focus_moves,
+			window: &mut *window,
 			cx,
 			focus_changed,
 		};
@@ -230,8 +244,17 @@ impl Tree {
 			self.root = Some(new_root);
 			writer.set_root(new_root);
 		}
-		self.nodes.delete(&mut self.removed, writer);
-		mem::replace(&mut self.event_targets, event_targets)
+		self.nodes
+			.delete(&mut self.removed, writer, &mut focus_moves);
+		let shown = mem::replace(&mut self.event_targets, event_targets);
+		focus_moves.apply(
+			&mut self.nodes,
+			new_root,
+			&shown,
+			&self.event_targets,
+			window,
+		);
+		shown
 	}
 
 	pub(crate) fn event_targets(&self) -> &EventTargets {
@@ -687,6 +710,7 @@ impl Commit<'_> {
 				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
 				self.interactive(existing, kind, interactivity, shown, inherited, inside)
 			}
+			NodeElement::Overlay(element) => self.reconcile_overlay(existing, element, inherited),
 			NodeElement::Canvas {
 				interactivity,
 				paint,
@@ -705,6 +729,44 @@ impl Commit<'_> {
 				id
 			}
 		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for an overlay, which keeps the order it was
+	/// mounted in and, while it is modal, the handle it tracks.
+	fn reconcile_overlay(
+		&mut self, existing: Option<NodeId>, element: OverlayElement, inherited: Inherited<'_>,
+	) -> NodeId {
+		let OverlayElement {
+			mut interactivity,
+			children,
+			modal,
+			anchor,
+		} = element;
+		let kept = existing.and_then(|id| self.nodes.get(id).overlay.as_ref());
+		let kept_order = kept.map(Overlay::order);
+		let kept_handle = kept.and_then(Overlay::modal_handle).cloned();
+		let order = kept_order.unwrap_or_else(|| overlay::next_order(self.overlays));
+		let handle = modal.then(|| {
+			let tracked = &mut interactivity.tracked_focus_handle;
+			tracked
+				.get_or_insert_with(|| kept_handle.unwrap_or_else(FocusHandle::new))
+				.clone()
+		});
+		let shown = |props: NodeProps, _: &TextStyle| props.with_overlay(modal, anchor, order);
+		let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
+			commit.reconcile_children(id, children, inherited);
+		};
+		let id = self.interactive(
+			existing,
+			NodeKind::Overlay,
+			interactivity,
+			shown,
+			inherited,
+			inside,
+		);
+		let overlay = &mut self.nodes.get_mut(id).overlay;
+		Overlay::update(overlay, id, order, handle, self.focus_moves);
+		id
 	}
 
 	/// Gives `existing`, or a new node of `kind`, what `interactivity` decides of a node and what
@@ -773,11 +835,13 @@ impl Commit<'_> {
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
 			scroll.track(tracked_scroll_handle);
 		}
-		if clickable || tracked_focus_handle.is_some() || !listeners.is_empty() {
+		let overlay = kind == NodeKind::Overlay;
+		if clickable || tracked_focus_handle.is_some() || !listeners.is_empty() || overlay {
 			let target = EventTarget {
 				listeners,
 				clickable,
 				focus: tracked_focus_handle.as_ref().map(FocusHandle::downgrade),
+				overlay,
 			};
 			self.event_targets
 				.insert(id, target, inherited.event_target);
@@ -885,6 +949,7 @@ impl Commit<'_> {
 			list: (kind == NodeKind::List).then(List::default),
 			canvas: (kind == NodeKind::Canvas).then(Canvas::default),
 			input: None,
+			overlay: None,
 		});
 		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;
@@ -1144,6 +1209,9 @@ impl Nodes {
 		if node.list.is_some() {
 			self.lists.push(id);
 		}
+		if node.kind == NodeKind::Overlay {
+			self.overlays.push(id);
+		}
 		self.slots[slot_index(id)] = Some(node);
 	}
 
@@ -1154,20 +1222,28 @@ impl Nodes {
 		NodeId(id)
 	}
 
-	/// Deletes the subtrees rooted at `removed`, leaving it empty.
+	/// Deletes the subtrees rooted at `removed`, leaving it empty, and records in `focus_moves`
+	/// the overlays that go.
 	///
 	/// This runs after an update's other ops, and only here do the ids become free: the batch's
 	/// `Create` ops are already written, so none of them can have reused an id that one of its
 	/// `Delete` ops names.
-	fn delete(&mut self, removed: &mut Vec<NodeId>, writer: &mut BatchWriter) {
+	fn delete(
+		&mut self, removed: &mut Vec<NodeId>, writer: &mut BatchWriter,
+		focus_moves: &mut FocusMoves,
+	) {
 		// `removed` grows while it is walked, because deleting a node removes its children.
 		let mut next = 0;
 		while let Some(&id) = removed.get(next) {
 			next += 1;
-			let node = self.slots[slot_index(id)]
+			let mut node = self.slots[slot_index(id)]
 				.take()
 				.expect("a node is removed once, by the one parent that held it");
 			writer.delete(id);
+			if let Some(overlay) = node.overlay.take() {
+				overlay.deleted(id, focus_moves);
+				self.overlays.retain(|&other| other != id);
+			}
 			if node.scroll.is_some() {
 				self.scrolling.retain(|&scrolling| scrolling != id);
 			}

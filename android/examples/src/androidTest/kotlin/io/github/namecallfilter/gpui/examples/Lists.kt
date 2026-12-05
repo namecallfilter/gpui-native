@@ -25,8 +25,11 @@ internal fun slots(activity: GpuiActivity): List<ViewGroup> {
 	return (0 until list.childCount).map { list.getChildAt(it) as ViewGroup }
 }
 
-/** Whether the app has given the activity its root: a new activity has no list until then. */
-internal fun given(activity: GpuiActivity): Boolean = host(activity.findViewById(android.R.id.content)).childCount > 0
+/**
+ * Whether the app has given the activity its root, whose view is under the layer of overlays that the app's view always
+ * has: a new activity has no list until then.
+ */
+internal fun given(activity: GpuiActivity): Boolean = host(activity.findViewById(android.R.id.content)).childCount > 1
 
 /** Whether each row that the list has in sight is shown, and none is a blank. */
 internal fun rowsShown(activity: GpuiActivity): Boolean = given(activity) && slots(activity).all { it.childCount > 0 }

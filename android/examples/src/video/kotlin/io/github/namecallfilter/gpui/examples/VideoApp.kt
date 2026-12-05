@@ -83,9 +83,10 @@ class VideoApp : Application() {
 		/** What the poster says to accessibility services. */
 		const val POSTER = "The video's poster"
 
-		/** Makes the view of a `native_view("caption")` element. */
+		/** Makes the view of a `native_view("caption")` element, which a keyboard can focus. */
 		fun caption(context: Context): TextView {
 			val view = TextView(context)
+			view.isFocusable = true
 			view.text = CAPTION
 			view.setTextColor(Color.WHITE)
 			return view

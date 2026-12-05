@@ -141,4 +141,7 @@ private fun <V> scrolled(view: V, host: GpuiView, dx: Int, dy: Int) where V : Vi
 private fun <V> reportScroll(view: V) where V : View, V : ScrollNode {
 	val density = view.resources.displayMetrics.density
 	Bridge.nativeScroll(view.node, view.scrollX / density, view.scrollY / density)
+	// A fling scrolls the view as it is drawn, after the frame's other work: an overlay anchored in it is placed again
+	// before it is drawn.
+	Bridge.host?.scrolled()
 }

@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use gpui_native_wire::NodeKind;
 
-use crate::native::TextInput;
+use crate::native::{Overlay, TextInput};
 use crate::util::FluentBuilder;
 use crate::{
 	AnyView, App, Bounds, Context, ElementId, ImageSource, ImageStyle, Interactivity, ListState,
@@ -142,6 +142,8 @@ pub(crate) enum NodeElement {
 		interactivity: Interactivity,
 		name: SharedString,
 	},
+	/// An overlay, whose children the host shows in a layer above the window's content.
+	Overlay(Overlay),
 	/// A canvas, which `paint` draws once its size is known.
 	Canvas {
 		interactivity: Interactivity,
@@ -203,6 +205,7 @@ impl NodeElement {
 			Self::Svg { .. } => NodeKind::Svg,
 			Self::TextInput(_) => NodeKind::TextInput,
 			Self::NativeView { .. } => NodeKind::NativeView,
+			Self::Overlay(_) => NodeKind::Overlay,
 			Self::Canvas { .. } => NodeKind::Canvas,
 		}
 	}
@@ -216,6 +219,7 @@ impl NodeElement {
 			| Self::NativeView { interactivity, .. }
 			| Self::Canvas { interactivity, .. } => interactivity.element_id.as_ref(),
 			Self::TextInput(input) => input.interactivity.element_id.as_ref(),
+			Self::Overlay(overlay) => overlay.interactivity.element_id.as_ref(),
 			Self::Text(_) => None,
 		}
 	}
