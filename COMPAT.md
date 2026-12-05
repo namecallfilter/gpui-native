@@ -274,6 +274,19 @@ features and font fallbacks.
   that `on_layout` reports stay where they were. A touch goes to where the element is drawn, for clicks and
   for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
   is put in a parent that covers where it goes.
+- **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element
+  `transition`, which has the host move one of the ways it is drawn, an `Animated`, to each new value over
+  time: its opacity, its translation, its scale, its rotation, its background, its border color or its corner
+  radii. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
+  of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
+  app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
+  where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
+  stay from 0 to 1 and a radius stays at 0 or more. A color moves through its alpha and its red, green and
+  blue each times its alpha. The values an element is created with apply at once, as does each change while
+  the system's animations are off and a translation that changes from a length to a fraction or back,
+  unless one of them is 0. A change in the same render as a change of the element's transitions is moved
+  by the transitions it had before. Of the transitions given for one of the ways it is drawn, the last one
+  counts. Layout, the pressed style, and an element's coming and going are not moved.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it
