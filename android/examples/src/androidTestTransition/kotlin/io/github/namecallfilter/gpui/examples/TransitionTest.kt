@@ -298,6 +298,48 @@ class TransitionTest {
 		}
 	}
 
+	/** "Recolor in a while" changes the box's own color once the box has been pressed and let go. */
+	@Test
+	fun aChangeToALetGoBoxsOwnColorShows() {
+		show(animations = true) { scenario, frames ->
+			val recolored = says(scenario, "Recolored")
+			val own = ownColor(recolored)
+			val to = ownColor(!recolored)
+			val pressed = pressedColor(says(scenario, "Repressed"))
+			val box = texts(scenario) { true }.first { it.text == "Pressed" }
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitFrame(scenario, frames) { it.pressedColor == pressed }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+			awaitFrame(scenario, frames) { it.pressedColor == own && it.pressedScale == 1f }
+
+			onActivity(scenario) { click(it, "Recolor in a while") }
+			awaitFrame(scenario, frames) { it.recolored != recolored && it.pressedColor == to }
+		}
+	}
+
+	/** The view is sent the screen again when it is put back in its window, and the box looks pressed while it is. */
+	@Test
+	fun aBoxLooksPressedWhileItIsOnceTheViewIsAttachedAgain() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { it.size == TEXTS }
+			awaitAnimators(true)
+			val pressed = pressedColor(says(scenario, "Repressed"))
+			onActivity(scenario) { reattach(it) }
+			val box = texts(scenario) { it.size == TEXTS }.first { it.text == "Pressed" }
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitShown(scenario, pressed, 20, 20) { element(it, "Pressed") }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+		}
+	}
+
 	/**
 	 * What a frame showed: where each box was drawn, in dp from where it is laid out, and how, whether "Moved" said yes,
 	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes.
