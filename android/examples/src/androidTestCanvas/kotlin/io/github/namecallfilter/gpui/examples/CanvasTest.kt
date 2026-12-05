@@ -109,7 +109,7 @@ class CanvasTest {
 			assertEquals("in the hole that the even-odd rule leaves", Color.TRANSPARENT, drawn.at(80f, 50f))
 			assertTrue("at the gradient's orange start", drawn.at(44f, 50f).let { Color.red(it) > Color.blue(it) })
 			assertTrue("at the gradient's purple end", drawn.at(116f, 50f).let { Color.blue(it) > Color.red(it) })
-			assertTrue("on the first dash of the square", isDark(drawn.at(74.5f, 17f)))
+			assertTrue("on the first dash of the square", isDark(drawn.at(74.1f, 17.7f)))
 			assertFalse("in the second gap of the square", isDark(drawn.at(90.3f, 27.1f)))
 			assertEquals("past the end of the trimmed ring", Color.TRANSPARENT, drawn.at(148.5f, 11.5f))
 			val cap = drawn.at(152f, 18.5f)

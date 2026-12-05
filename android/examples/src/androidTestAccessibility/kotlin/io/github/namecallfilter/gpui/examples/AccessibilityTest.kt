@@ -20,7 +20,6 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -60,8 +59,7 @@ class AccessibilityTest {
 				{ event ->
 					val source = event.source
 					event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
-						source != null &&
-						(shows(source, "Notifications") || told(source, "Notifications") != null)
+						source != null && holds(source, "Notifications")
 				},
 				5_000,
 			)
@@ -85,6 +83,16 @@ class AccessibilityTest {
 			shown(scenario, "Status: Notifications on")
 			assertTrue(isChecked(onActivity(scenario) { element(it, "Notifications").createAccessibilityNodeInfo() }))
 			assertTrue(isChecked(onActivity(scenario) { element(it, "Email").createAccessibilityNodeInfo() }))
+
+			scenario.onActivity { click(it, "Notifications") }
+			shown(scenario, "Status: Notifications off")
+			val none = onActivity(scenario) { element(it, "Notifications").createAccessibilityNodeInfo() }
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+				assertEquals(AccessibilityNodeInfo.CHECKED_STATE_FALSE, none.checked)
+			} else {
+				assertFalse(isChecked(none))
+			}
+			assertFalse(isChecked(onActivity(scenario) { element(it, "Email").createAccessibilityNodeInfo() }))
 		}
 	}
 
@@ -265,18 +273,9 @@ class AccessibilityTest {
 		}
 	}
 
-	/**
-	 * The node under [node] that a service is told is the parent of the element whose only child is
-	 * the text [label], and the index of that element in it.
-	 */
-	private fun told(node: AccessibilityNodeInfo, label: String): Pair<AccessibilityNodeInfo, Int>? {
-		for (index in 0 until node.childCount) {
-			val child = node.getChild(index) ?: continue
-			if (shows(child, label)) return node to index
-			told(child, label)?.let { return it }
-		}
-		return null
-	}
+	/** Whether [node], or a node under it, is the element whose only child is the text [label]. */
+	private fun holds(node: AccessibilityNodeInfo, label: String): Boolean =
+		shows(node, label) || (0 until node.childCount).any { index -> node.getChild(index)?.let { holds(it, label) } == true }
 
 	/** Whether [node] is the element whose only child is the text [label]. */
 	private fun shows(node: AccessibilityNodeInfo, label: String): Boolean =

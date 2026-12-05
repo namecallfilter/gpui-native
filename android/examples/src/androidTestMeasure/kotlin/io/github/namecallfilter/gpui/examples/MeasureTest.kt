@@ -84,8 +84,9 @@ class MeasureTest {
 	private data class Said(val text: String, val x: Float, val y: Float, val width: Float, val height: Float)
 
 	/**
-	 * Has the box measure itself and narrows the sidebar, which the app keeps from one test's activity to the next,
-	 * and returns what the box says then.
+	 * Has the box measure itself, widens the sidebar and narrows it again, and returns what the box says then. The app
+	 * keeps what the box says from one test's activity to the next, so this waits for a wide frame and then a narrow
+	 * one. The narrow one, and the count of frames shown with it, are then from this activity.
 	 */
 	private fun narrow(scenario: ActivityScenario<GpuiActivity>): Said {
 		val measuring = texts(scenario) { texts -> texts.any { it.text == STOP || it.text == MEASURE } }
@@ -93,6 +94,8 @@ class MeasureTest {
 			tap(scenario, MEASURE)
 			texts(scenario) { texts -> texts.any { it.text == STOP } }
 		}
+		tap(scenario, WIDE)
+		said(scenario) { it.x > 150 }
 		tap(scenario, NARROW)
 		return said(scenario) { it.x < 150 }
 	}
