@@ -201,6 +201,8 @@ impl ScrollTop {
 	/// Where a list that was scrolled to here is once `splice` is made of it: at the top of the
 	/// first row that takes the place of this one if the splice removes it, and otherwise where
 	/// it was in this row, which is another row by number if the splice comes before it.
+	///
+	/// `ListView.splice` in the Android host moves where it was asked to scroll to the same way.
 	pub(crate) fn after(self, splice: Splice) -> Self {
 		let Splice {
 			start,

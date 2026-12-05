@@ -28,11 +28,11 @@ pub(super) struct List {
 	/// apply that batch, and tells of the list as it was before those splices.
 	spliced: Vec<Splice>,
 	unspliced: u32,
-	/// Whether the list was asked to scroll and no host has said where that left it. A host
-	/// says nothing of where a list is until it has scrolled it as asked or the list is scrolled
-	/// otherwise, so one whose list is as of another version then says where the list was before
-	/// it was asked.
-	asked: bool,
+	/// The version that the list's last ask to scroll gave it, until a host says where the list
+	/// is. A host says nothing of where a list is until it has scrolled it as asked or the list is
+	/// scrolled otherwise, so one whose list is as of a version before the ask says where the list
+	/// was before it was asked.
+	asked: Option<u32>,
 	/// How many rows the list has.
 	count: u32,
 	/// The rows that the host wants: those it last asked for, as each splice since
@@ -92,10 +92,14 @@ impl List {
 			offset,
 			at_start,
 		} = scrolled;
-		if version != self.version && self.asked {
+		// A host has the list as of its last version or the one it had before its last batch, so a
+		// version from the ask on is one from the ask up to the last.
+		if let Some(ask) = self.asked
+			&& version.wrapping_sub(ask) > self.version.wrapping_sub(ask)
+		{
 			return None;
 		}
-		self.asked = false;
+		self.asked = None;
 		let first = ScrollTop {
 			row: in_sight.start,
 			offset,
@@ -182,11 +186,6 @@ impl List {
 			writer.list_splice(id, self.version, start, gone, inserted);
 		}
 		self.spliced = splices;
-		// A host that has yet to scroll the list as it was asked does not reckon where the
-		// splices leave what it was asked for.
-		if self.asked && !self.has_scroll_request() {
-			self.ask_to_scroll(id, writer);
-		}
 	}
 
 	/// Whether the state that the list shows was asked to scroll to somewhere that the host has
@@ -219,7 +218,7 @@ impl List {
 			offset: Pixels::ZERO,
 		});
 		self.version = self.version.wrapping_add(1);
-		self.asked = true;
+		self.asked = Some(self.version);
 		writer.list_scroll_to(id, self.version, top.row, top.offset.into());
 	}
 
