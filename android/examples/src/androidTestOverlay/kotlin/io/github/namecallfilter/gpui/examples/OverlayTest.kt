@@ -7,6 +7,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
@@ -167,20 +168,26 @@ class OverlayTest {
 			// done.
 			var frames = 0
 			val apart = ArrayList<Int>()
+			var drawn: ViewTreeObserver.OnPreDrawListener? = null
 			scenario.onActivity { activity ->
 				val view = gpuiView(activity)
-				view.viewTreeObserver.addOnPreDrawListener {
+				val listener = ViewTreeObserver.OnPreDrawListener {
 					view.post {
 						frames++
 						if (!underItsButton(activity)) apart.add(frames)
 					}
 					true
 				}
+				drawn = listener
+				view.viewTreeObserver.addOnPreDrawListener(listener)
 				rows(activity).smoothScrollBy(0, dp(activity, 40))
 			}
 			until(scenario, "the rows scrolled") { rows(it).scrollY == dp(it, 40) }
-			val (drawn, wrong) = onActivity(scenario) { frames to apart.toList() }
-			assertTrue("the menu was apart from its button in frames $wrong of $drawn", drawn > 2 && wrong.isEmpty())
+			val (count, wrong) = onActivity(scenario) { activity ->
+				gpuiView(activity).viewTreeObserver.removeOnPreDrawListener(drawn)
+				frames to apart.toList()
+			}
+			assertTrue("the menu was apart from its button in frames $wrong of $count", count > 2 && wrong.isEmpty())
 		}
 	}
 
