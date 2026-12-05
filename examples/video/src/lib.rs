@@ -3,7 +3,7 @@
 //! poster in its place, as wide as the video and as high as the poster's view measures, and one
 //! frames it with [`FRAME`] dp of padding inside the room it takes. Under them is a caption that the
 //! app's Android code also makes, as large as it measures inside its padding, which a keyboard can
-//! focus, and a line that says whether it has focus.
+//! focus, a line that says whether it has focus, and a button that focuses it.
 //!
 //! The example's Android code registers the factories of the views named "player", "poster" and
 //! "caption".
@@ -102,6 +102,16 @@ impl Render for Video {
 			} else {
 				"Caption: not focused"
 			})
+			.child(
+				div()
+					.id("focus-caption")
+					.p(px(12.))
+					.bg(rgb(0x58_65f2))
+					.child("Focus caption")
+					.on_click(cx.listener(|video: &mut Video, _: &ClickEvent, window, _| {
+						video.caption.focus(window);
+					})),
+			)
 	}
 }
 

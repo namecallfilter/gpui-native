@@ -9,8 +9,10 @@ import android.widget.TextView
 import androidx.media3.ui.PlayerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -193,12 +195,34 @@ class VideoTest {
 		}
 	}
 
+	@Test
+	fun theAppsFocusGoesToTheCaptionAndAKeyPassesOverTheSlotThatHoldsIt() {
+		show { scenario ->
+			leaveTouchMode(scenario)
+			shown(scenario, "Caption: not focused")
+			onActivity(scenario) { click(it, "Focus caption") }
+			shown(scenario, "Caption: focused")
+			scenario.onActivity { activity ->
+				val caption = caption(activity)
+				assertTrue("the caption has focus", caption.isFocused)
+				val stops = ArrayList<View>()
+				host(activity).addFocusables(stops, View.FOCUS_FORWARD, View.FOCUSABLES_ALL)
+				assertTrue("a key can focus the caption", caption in stops)
+				assertFalse("a key passes over the slot that holds it", caption.parent as View in stops)
+			}
+		}
+	}
+
 	/**
-	 * Shows the app with the video large, neither a poster nor framed, once its buttons have been laid
-	 * out and the window shown, to [check]. The app outlives each test's activities, so it can start
-	 * in another state.
+	 * Shows the app in touch mode with the video large, neither a poster nor framed, once its buttons
+	 * have been laid out and the window shown, to [check]. The app outlives each test's activities, so
+	 * it can start in another state.
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		// A test can leave the device out of touch mode and the app with the caption focused, which the
+		// next host focuses again. In touch mode the caption cannot take focus, so the app hears that
+		// nothing has.
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			for ((label, otherwise) in listOf("Shrink" to "Grow", "Poster" to "Video", "Frame" to "Unframe")) {
 				if (shown(scenario, label, otherwise) == otherwise) toggle(scenario, otherwise, label)
