@@ -2,7 +2,9 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -39,8 +41,15 @@ class OverlayTest {
 			// The keys go to the dialog, which has focus, and not to the field beneath it.
 			instrumentation.sendStringSync("x")
 
+			// A touch that goes down outside the dialog and ends on it is no click outside it.
+			val scrim = texts(scenario) { true }.first { it.text == beneath }
+			val down = SystemClock.uptimeMillis()
+			touch(scrim, MotionEvent.ACTION_DOWN, down)
+			touch(texts(scenario) { true }.first { it.text == "Dialog" }, MotionEvent.ACTION_UP, down)
+			holds(scenario, "the dialog stayed open") { activity -> elementOrNull(activity, "Dialog: open") != null }
+
 			// The touch is on the scrim, which is outside the dialog, and reaches nothing beneath it.
-			tap(texts(scenario) { true }.first { it.text == beneath })
+			tap(scrim)
 			await(scenario, "Dialog: closed", "Closed by: outside", beneath) { activity ->
 				field(activity, NAME).isFocused && keyboardShown(activity)
 			}
@@ -90,6 +99,21 @@ class OverlayTest {
 			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) }
 			scenario.onActivity { click(it, "Close") }
 			await(scenario, "Dialog: closed", "Closed by: close") { activity -> field(activity, NAME).isFocused }
+		}
+	}
+
+	@Test
+	fun aWheelOverTheDialogDoesNotScrollTheRowsBeneathIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			wheel(scenario)
+			until(scenario, "the wheel scrolled the rows") { rows(it).scrollY > 0 }
+			scenario.onActivity { rows(it).scrollTo(0, 0) }
+
+			scenario.onActivity { click(it, "Open dialog") }
+			await(scenario, "Dialog: open")
+			wheel(scenario)
+			holds(scenario, "the rows did not scroll") { rows(it).scrollY == 0 }
 		}
 	}
 
@@ -207,6 +231,28 @@ class OverlayTest {
 	}
 
 	private fun onScreen(view: View): IntArray = IntArray(2).also { view.getLocationOnScreen(it) }
+
+	/**
+	 * Turns a mouse's wheel a step down over the middle of the rows. Android refuses a mouse's events that a test injects,
+	 * so the event goes to the window's views as Android sends it to them.
+	 */
+	private fun wheel(scenario: ActivityScenario<GpuiActivity>) {
+		scenario.onActivity { activity ->
+			val at = Rect().also { rows(activity).getGlobalVisibleRect(it) }
+			val pointer = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
+			val coords = MotionEvent.PointerCoords().apply {
+				x = at.exactCenterX()
+				y = at.exactCenterY()
+				setAxisValue(MotionEvent.AXIS_VSCROLL, -1f)
+			}
+			val now = SystemClock.uptimeMillis()
+			val event = MotionEvent.obtain(
+				now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0,
+			)
+			activity.window.decorView.dispatchGenericMotionEvent(event)
+			event.recycle()
+		}
+	}
 
 	/** The line of the app's that starts with [prefix]. */
 	private fun line(scenario: ActivityScenario<GpuiActivity>, prefix: String): String =

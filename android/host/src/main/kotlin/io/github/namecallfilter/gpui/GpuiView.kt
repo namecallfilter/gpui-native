@@ -521,6 +521,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Places each anchored overlay again: a view that scrolls has scrolled. */
 	internal fun scrolled() = overlays.follow()
 
+	/** Takes back from the window or leaves it, now that a frame shows or hides overlays that the last batch did not. */
+	internal fun overlaysChanged() {
+		backCallback?.update(backNode() != null)
+	}
+
 	// While a modal overlay is shown, accessibility services and the keys that move focus see only it and what is above
 	// it.
 	override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
@@ -679,23 +684,23 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * The node that back goes to: of the nodes whose back handler is shown, the one that the app
-	 * gave its handler last, of those in the topmost modal overlay if any are, or null if none is
-	 * shown.
+	 * gave its handler last, of those not beneath the topmost modal overlay if any are, or null if
+	 * none is shown.
 	 */
 	private fun backNode(): Int? {
 		var handler: Int? = null
 		var last = 0
-		var inModal = false
+		var beneath = true
 		for (index in 0 until backHandlers.size()) {
 			val node = backHandlers.keyAt(index)
 			val order = backHandlers.valueAt(index)
 			val view = nodes[node]!!
 			if (!isShownHere(view)) continue
-			val inside = overlays.isInModal(view)
-			if (handler == null || inside && !inModal || inside == inModal && Integer.compareUnsigned(order, last) > 0) {
+			val isBeneath = overlays.isBeneathModal(view)
+			if (handler == null || beneath && !isBeneath || isBeneath == beneath && Integer.compareUnsigned(order, last) > 0) {
 				handler = node
 				last = order
-				inModal = inside
+				beneath = isBeneath
 			}
 		}
 		return handler

@@ -51,7 +51,7 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	// Whether an overlay is shown, and where the view it is placed against is drawn, can change in any frame: a list
 	// gives a row a view as it is laid out, and a transition moves a view as the frame starts.
 	override fun onPreDraw(): Boolean {
-		update()
+		if (update()) gpui.overlaysChanged()
 		follow()
 		return true
 	}
@@ -98,10 +98,11 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	}
 
 	/**
-	 * Shows each overlay whose declaring view is shown and hides the others, and finds the topmost modal overlay. An
-	 * overlay in another overlay is mounted after it, so the outer one is shown or hidden first.
+	 * Shows each overlay whose declaring view is shown and hides the others, finds the topmost modal overlay, and returns
+	 * whether it showed or hid any. An overlay in another overlay is mounted after it, so the outer one is shown or
+	 * hidden first.
 	 */
-	fun update() {
+	fun update(): Boolean {
 		var index = 0
 		var changed = false
 		for (overlay in all) {
@@ -130,6 +131,7 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 			// Services see the content again, or no longer do.
 			gpui.parent?.notifySubtreeAccessibilityStateChanged(gpui, gpui, AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE)
 		}
+		return changed
 	}
 
 	/**
@@ -223,12 +225,12 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 		return any
 	}
 
-	/** Whether [view] is in the topmost modal overlay. */
-	fun isInModal(view: View): Boolean {
+	/** Whether [view] is beneath the topmost modal overlay: in the content, or in an overlay below it. */
+	fun isBeneathModal(view: View): Boolean {
 		val modal = modal ?: return false
-		var inside: View = view
-		while (inside !== modal) inside = inside.parent as? View ?: return false
-		return true
+		var child = view
+		while (child.parent !== this) child = child.parent as? View ?: return true
+		return indexOfChild(child) < indexOfChild(modal)
 	}
 
 	override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
@@ -237,18 +239,11 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 		dropBeneathModal(outChildren, from)
 	}
 
-	/**
-	 * Drops from [views], from [from] on, each view that is beneath the topmost modal overlay: in the content, or in an
-	 * overlay below it.
-	 */
+	/** Drops from [views], from [from] on, each view that is beneath the topmost modal overlay. */
 	fun dropBeneathModal(views: ArrayList<View>, from: Int) {
-		val modal = modal ?: return
-		val lowest = indexOfChild(modal)
 		for (index in views.size - 1 downTo from) {
-			var view = views[index]
-			if (view === this) continue
-			while (view.parent !== this) view = view.parent as? View ?: break
-			if (view.parent !== this || indexOfChild(view) < lowest) views.removeAt(index)
+			val view = views[index]
+			if (view !== this && isBeneathModal(view)) views.removeAt(index)
 		}
 	}
 }
@@ -258,8 +253,9 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
  * its children are in its [content], which an anchored overlay moves against the view it is declared in.
  *
  * A touch on one of its children, where the child is drawn, is the overlay's, whether a child takes it or not. A touch
- * on none of them is outside it: a modal overlay takes it and reports a click outside when it ends, and one that is not
- * modal lets it reach what is beneath.
+ * on none of them is outside it: a modal overlay takes it and reports a click outside if it ends on none of them too,
+ * and one that is not modal lets it reach what is beneath. The pointer of a mouse, a stylus or explore-by-touch that
+ * points without touching is taken where a touch is.
  */
 internal class OverlayView(context: Context, override val node: Int, private val gpui: GpuiView) :
 	ViewGroup(context),
@@ -317,9 +313,14 @@ internal class OverlayView(context: Context, override val node: Int, private val
 			super.dispatchTouchEvent(event)
 			return true
 		}
-		if (modal && event.actionMasked == MotionEvent.ACTION_UP) gpui.outsideClick(node)
+		if (modal && event.actionMasked == MotionEvent.ACTION_UP && !isOnChild(event.x, event.y)) gpui.outsideClick(node)
 		return modal
 	}
+
+	override fun dispatchGenericPointerEvent(event: MotionEvent): Boolean =
+		super.dispatchGenericPointerEvent(event) || takes(event.x, event.y)
+
+	override fun dispatchHoverEvent(event: MotionEvent): Boolean = super.dispatchHoverEvent(event) || takes(event.x, event.y)
 }
 
 /** What an overlay shows: the views of its children, which `GpuiView.place` places. */
