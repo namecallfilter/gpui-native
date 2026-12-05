@@ -81,7 +81,22 @@ impl Render for Text {
 			.children(inline_images())
 			.child(self.restyled_images())
 			.child(self.restyled_spacing())
+			.children(spaced_labels())
 	}
+}
+
+/// Words in Material's smallest label style, whose letters are 0.5 px further apart than the
+/// font sets them. On a phone of 2.625 pixels to the dp, as the emulator of the device tests is,
+/// the first two are a whole number of pixels wide and the third is not.
+fn spaced_labels() -> [Div; 3] {
+	["Cookie4Sided", "PuffyDiamond", "Cookie12Sided"].map(|label| {
+		as_wide_as_it_is()
+			.text_size(px(11.))
+			.line_height(px(16.))
+			.font_weight(FontWeight::MEDIUM)
+			.letter_spacing(px(0.5))
+			.child(label)
+	})
 }
 
 /// A text in each of the styles that all of a text can have.

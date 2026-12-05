@@ -209,6 +209,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "elevation"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "env_filter"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -357,6 +365,8 @@ name = "gpui-native-components"
 version = "0.0.0"
 dependencies = [
  "gpui-native",
+ "gpui-native-layout",
+ "gpui-native-wire",
 ]
 
 [[package]]

@@ -32,12 +32,24 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target x86_64-linux-android
       - run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
       - uses: Swatinem/rust-cache@v2
+        with:
+          # A copy saved by every pull request fills the repository's 10 GB of caches, and GitHub
+          # then drops the ones read least recently: the nightly job's. A pull request reads
+          # master's.
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: bash .github/scripts/rust-checks.sh
 
   host:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Maven Central answers 429 to a runner that downloads every dependency in every run.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-host-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
       - run: ./gradlew :host:testDebugUnitTest
         working-directory: android
 
@@ -60,8 +72,15 @@ jobs:
         with:
           # A failing device test is no reason to compile everything again in the next run.
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: cargo install cargo-ndk --locked --version 4.1.2
       - run: echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
       # One release app shows that the engine and the host build for release, for the ABI a phone
       # runs. The examples differ in little else, and packaging each one takes half a minute.
       - run: ./gradlew :examples:assembleVideoRelease -Pabis=arm64-v8a

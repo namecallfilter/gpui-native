@@ -1,10 +1,10 @@
-//! The border, the corners, the shadows and the opacity of an element reach the host as the props
-//! of its node.
+//! The border, the corners, the shadows, the elevation and the opacity of an element reach the host
+//! as the props of its node.
 
 mod batches;
 mod support;
 
-use gpui::native::TestApp;
+use gpui::native::{Animated, StyledExt, TestApp, Timing, TransitionElement};
 use gpui::prelude::*;
 use gpui::{AnyElement, BoxShadow, div, hsla, point, px, rems, rgb};
 
@@ -108,4 +108,38 @@ fn an_element_back_at_the_default_box_resets_its_decoration() {
 		 Reset(BoxShadows), Reset(TopLeftRadius), Reset(TopRightRadius), \
 		 Reset(BottomRightRadius), Reset(BottomLeftRadius)] }"
 	]);
+}
+
+#[test]
+fn an_element_sends_its_elevation_what_it_rises_to_while_pressed_and_where_it_exits_to() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.id("raised")
+			.elevation(px(1.))
+			.active(|style| style.elevation(px(6.)))
+			.transition(Animated::Elevation, Timing::spring(1500., 1.))
+			.exit(|style| style.elevation(px(0.)))
+			.into_any_element()
+	});
+	let ops = batches::batches(&mut app).concat();
+	let props = ops
+		.iter()
+		.find(|op| op.starts_with("SetProps"))
+		.expect("the element has props");
+	for sent in [
+		"Set(Elevation(1.0))",
+		"Set(Pressed([Elevation(6.0)]))",
+		"Transition { prop: Elevation",
+		"Set(Exit([Elevation(0.0)]))",
+	] {
+		assert!(props.contains(sent), "{sent} is not in {props}");
+	}
+
+	support::show(&mut app, &screen, || div().id("raised").into_any_element());
+	let ops = batches::batches(&mut app).concat();
+	assert!(
+		ops.iter().any(|op| op.contains("Reset(Elevation)")),
+		"an elevation taken away is reset: {ops:?}"
+	);
 }

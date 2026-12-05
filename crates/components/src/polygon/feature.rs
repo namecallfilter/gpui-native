@@ -20,20 +20,22 @@ use gpui::Point;
 
 use super::cubic::Cubic;
 
-/// A part of a polygon's outline, as the curves that draw it, each starting where the one
-/// before it ends.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Feature {
 	/// A side between two corners.
 	Edge(Vec<Cubic>),
-	/// A corner, rounded or not.
-	Corner(Vec<Cubic>),
+	/// A corner, rounded or not, which a morph matches to corners that turn the same way.
+	Corner {
+		cubics: Vec<Cubic>,
+		/// Whether the outline turns outward here, as it does at each corner of a convex polygon.
+		convex: bool,
+	},
 }
 
 impl Feature {
 	pub(super) fn cubics(&self) -> &[Cubic] {
 		match self {
-			Self::Edge(cubics) | Self::Corner(cubics) => cubics,
+			Self::Edge(cubics) | Self::Corner { cubics, .. } => cubics,
 		}
 	}
 
@@ -44,9 +46,9 @@ impl Feature {
 			.iter()
 			.map(|cubic| cubic.transformed(f))
 			.collect();
-		match self {
+		match *self {
 			Self::Edge(_) => Self::Edge(cubics),
-			Self::Corner(_) => Self::Corner(cubics),
+			Self::Corner { convex, .. } => Self::Corner { cubics, convex },
 		}
 	}
 }

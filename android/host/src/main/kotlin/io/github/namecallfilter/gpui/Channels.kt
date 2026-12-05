@@ -84,6 +84,8 @@ internal class ChannelReader : Wire.AnimatedPropReader() {
 
 	override fun rotation(value: Float) = readNumber(Wire.PropId.ROTATION, value)
 
+	override fun elevation(value: Float) = readNumber(Wire.PropId.ELEVATION, value)
+
 	private fun readNumber(prop: Int, value: Float, tag: Int = 0) {
 		this.prop = prop
 		this.tag = tag

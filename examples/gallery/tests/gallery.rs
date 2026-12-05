@@ -1,5 +1,6 @@
 //! The example builds against the crate the way an app does, its row of sets shows the set chosen
-//! in it, and its type scale and its colors reach the host.
+//! in it, its type scale and its colors reach the host, and a click on one of its buttons says
+//! which it was.
 
 use std::collections::HashMap;
 
@@ -44,6 +45,18 @@ fn props(bytes: &[u8]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 /// makes both.
 fn button(bytes: &[u8], label: &str) -> NodeId {
 	parent(bytes, text(&props(bytes), label).0)
+}
+
+/// The node that `bytes` labels `label` for accessibility services.
+fn labelled(bytes: &[u8], label: &str) -> NodeId {
+	props(bytes)
+		.into_iter()
+		.find_map(|(node, props)| {
+			props
+				.contains(&Prop::AccessibilityLabel(label))
+				.then_some(node)
+		})
+		.unwrap_or_else(|| panic!("nothing is labelled {label}"))
 }
 
 /// The node whose children `bytes` sets to ones that include `child`.
@@ -180,19 +193,50 @@ fn the_buttons_give_the_app_material_s_baseline_colors_or_the_system_s() {
 	assert_eq!(props(&bytes)[&swatch], [Prop::Background(PRIMARY_30)]);
 }
 
-/// The batch that choosing the Shapes set submits.
-fn shapes_chosen() -> Vec<u8> {
+#[test]
+fn a_click_on_a_button_of_the_buttons_set_says_which_it_was() {
 	let mut app = TestApp::new();
 	app.update(gallery::open)
 		.expect("the app has no window yet");
 	let opened = batch(&mut app);
-	app.click(button(&opened, "Shapes"));
+	app.click(button(&opened, "Buttons"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Clicks: 0"));
+
+	app.click(button(&chosen, "Tonal with icon"));
+	assert!(shows(
+		&batch(&mut app),
+		"Clicks: 1, the last on Tonal with icon"
+	));
+}
+
+#[test]
+fn a_click_on_an_icon_button_of_the_icon_buttons_set_says_which_it_was() {
+	let mut app = TestApp::with_assets(gallery::Icons);
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Icon buttons"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Clicks: 0"));
+
+	app.click(labelled(&chosen, "Tonal"));
+	assert!(shows(&batch(&mut app), "Clicks: 1, the last on Tonal"));
+}
+
+/// The batch that choosing the set named `set` submits.
+fn chosen(set: &str) -> Vec<u8> {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, set));
 	batch(&mut app)
 }
 
-/// The paint and the segments of the one fill of each canvas in `bytes`, each 56 dp square, in the
-/// order of the canvases' nodes.
-fn fills(bytes: &[u8]) -> Vec<(Paint, Vec<Segment>)> {
+/// The paint and the segments of the one fill of each canvas in `bytes`, each `side` dp square, in
+/// the order of the canvases' nodes.
+fn fills(bytes: &[u8], side: f32) -> Vec<(Paint, Vec<Segment>)> {
 	let mut nodes: Vec<(NodeId, Vec<Prop<'_>>)> = props(bytes).into_iter().collect();
 	nodes.sort_by_key(|(node, _)| *node);
 	nodes
@@ -203,7 +247,7 @@ fn fills(bytes: &[u8]) -> Vec<(Paint, Vec<Segment>)> {
 			_ => None,
 		})
 		.map(|list| {
-			assert_eq!((list.width(), list.height()), (56., 56.));
+			assert_eq!((list.width(), list.height()), (side, side));
 			let commands: Vec<Command<'_>> = list.commands().collect();
 			let [
 				Command::Fill {
@@ -220,7 +264,7 @@ fn fills(bytes: &[u8]) -> Vec<(Paint, Vec<Segment>)> {
 
 #[test]
 fn each_material_shape_fills_its_canvas_along_its_longer_side_and_is_centered_along_the_other() {
-	let fills = fills(&shapes_chosen());
+	let fills = fills(&chosen("Shapes"), 56.);
 	assert_eq!(fills.len(), 35, "a canvas for each shape");
 	for (paint, segments) in &fills {
 		assert_eq!(
@@ -265,7 +309,7 @@ fn each_material_shape_fills_its_canvas_along_its_longer_side_and_is_centered_al
 
 #[test]
 fn the_circle_s_curves_bend_along_its_circle() {
-	let fills = fills(&shapes_chosen());
+	let fills = fills(&chosen("Shapes"), 56.);
 	let (_, segments) = &fills[0];
 	let [Segment::MoveTo { x, y }, curves @ .., Segment::Close] = segments.as_slice() else {
 		panic!("the circle is one closed path: {segments:?}");
@@ -305,16 +349,10 @@ fn the_circle_s_curves_bend_along_its_circle() {
 	let distance = |(x, y): (f32, f32)| (x - center.0).hypot(y - center.1);
 	let radius = distance((*x, *y));
 	let mut from = (*x, *y);
-	for [control_a, control_b, to] in curves {
+	for curve in curves {
+		let to = curve[2];
 		for t in [0.25, 0.5, 0.75, 1.] {
-			let s = 1. - t;
-			let on = |from: f32, a: f32, b: f32, to: f32| {
-				s * s * s * from + 3. * s * s * t * a + 3. * s * t * t * b + t * t * t * to
-			};
-			let point = (
-				on(from.0, control_a.0, control_b.0, to.0),
-				on(from.1, control_a.1, control_b.1, to.1),
-			);
+			let point = on_curve(from, curve, t);
 			assert!(
 				(distance(point) - radius).abs() < 1e-2,
 				"the curve from {from:?} to {to:?} is at {point:?} at {t}, off the circle of radius \
@@ -323,4 +361,69 @@ fn the_circle_s_curves_bend_along_its_circle() {
 		}
 		from = to;
 	}
+}
+
+#[test]
+fn each_morph_starts_as_its_first_shape_and_ends_as_its_second() {
+	let fills = fills(&chosen("Morphs"), 40.);
+	assert_eq!(fills.len(), 21, "seven canvases for each of three morphs");
+	for row in fills.chunks(7) {
+		let areas: Vec<f32> = row.iter().map(|(_, segments)| area(segments)).collect();
+		let near = |a: f32, b: f32| (a - b).abs() <= 1e-3 * b;
+		assert!(
+			near(areas[1], areas[0]) && near(areas[5], areas[6]),
+			"the morph's shapes, from none to all of the way between its first and second \
+			 shapes, which are first and last, cover {areas:?} dp²"
+		);
+	}
+}
+
+/// The point `t` of the way along the curve from `from`, through the two control points of
+/// `curve`, to its last point.
+fn on_curve(from: (f32, f32), curve: [(f32, f32); 3], t: f32) -> (f32, f32) {
+	let [control_a, control_b, to] = curve;
+	let s = 1. - t;
+	let on = |from: f32, a: f32, b: f32, to: f32| {
+		s * s * s * from + 3. * s * s * t * a + 3. * s * t * t * b + t * t * t * to
+	};
+	(
+		on(from.0, control_a.0, control_b.0, to.0),
+		on(from.1, control_a.1, control_b.1, to.1),
+	)
+}
+
+/// The area inside the closed outline of `segments`, each of whose curves is taken as 16 straight
+/// lines.
+fn area(segments: &[Segment]) -> f32 {
+	let mut points = Vec::new();
+	for segment in segments {
+		match *segment {
+			Segment::MoveTo { x, y } => points.push((x, y)),
+			Segment::CubicTo {
+				control_a_x,
+				control_a_y,
+				control_b_x,
+				control_b_y,
+				x,
+				y,
+			} => {
+				let from = *points.last().expect("an outline moves to its start first");
+				let curve = [
+					(control_a_x, control_a_y),
+					(control_b_x, control_b_y),
+					(x, y),
+				];
+				points.extend((1..=16_u8).map(|step| on_curve(from, curve, f32::from(step) / 16.)));
+			}
+			Segment::Close => {}
+			other => panic!("an outline is cubics, not {other:?}"),
+		}
+	}
+	let next = points.iter().cycle().skip(1);
+	let twice: f32 = points
+		.iter()
+		.zip(next)
+		.map(|(a, b)| a.0 * b.1 - b.0 * a.1)
+		.sum();
+	twice.abs() / 2.
 }

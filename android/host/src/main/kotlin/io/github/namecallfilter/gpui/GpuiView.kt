@@ -1421,6 +1421,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun rotation(value: Float) = set { it.rotation(value) }
 
+		override fun elevation(value: Float) = set { it.elevation(value) }
+
 		/**
 		 * Moves the node's view along the axis of [prop] to [length], one channel that is a length in the unit [tag]. Only
 		 * a node that has been moved has a [Translation]. A change of unit applies at once, unless the view is drawn at 0
@@ -1438,7 +1440,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val view = view
 			change(view)
 			// The view's parent draws its shadows, where the view is drawn.
-			if ((view.background as? Box)?.shadows?.isNotEmpty() == true) (view.parent as? View)?.invalidate()
+			if ((view.background as? Box)?.castsShadows == true) (view.parent as? View)?.invalidate()
 		}
 
 		override fun boxShadows(value: List<Wire.BoxShadow>) = box { box ->
@@ -1639,6 +1641,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.BORDER_COLOR -> channels(box?.borderColor ?: Color.TRANSPARENT, into)
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					into[0] = (box?.radius(corner(prop)) ?: 0f) / resources.displayMetrics.density
+				Wire.PropId.ELEVATION -> into[0] = (box?.elevation ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).drawing.channels(into)
 				else -> into[0] = layoutLengths[node]?.length(prop) ?: 0f
 			}
@@ -1647,7 +1650,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		/**
 		 * Shows [value], the channels of [prop], on the node's view, or lays it out with it if [prop] is a layout prop. A
 		 * spring that overshoots does not take a value past its limits: opacity stays from 0 to 1, a color's channels too,
-		 * and a radius does not go below 0, nor does a size, a padding or a gap.
+		 * and a radius does not go below 0, nor does an elevation, a size, a padding or a gap.
 		 */
 		fun show(prop: Int, value: FloatArray) {
 			when (prop) {
@@ -1668,6 +1671,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.BORDER_COLOR -> box { it.borderColor = color(value) }
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
+				Wire.PropId.ELEVATION -> box { it.elevation = pixels(max(value[0], 0f)) }
 				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).show(value)
 				else -> showLayout(prop, lengths().tag(prop), value[0])
 			}
@@ -1697,7 +1701,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private inline fun box(change: (Box) -> Unit) {
 			val view = view
 			val box = view.background as Box? ?: spare
-			val hadShadows = box.shadows.isNotEmpty()
+			val hadShadows = box.castsShadows
 			change(box)
 			if (box.isEmpty) {
 				if (box !== spare) {
@@ -1711,7 +1715,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (view.clipToOutline != box.roundsOutline) view.clipToOutline = box.roundsOutline
 			view.invalidateOutline()
 			// The view's parent draws its shadows.
-			if (hadShadows || box.shadows.isNotEmpty()) (view.parent as? View)?.invalidate()
+			if (hadShadows || box.castsShadows) (view.parent as? View)?.invalidate()
 		}
 
 		private fun pixels(dp: Float): Float = dp * resources.displayMetrics.density

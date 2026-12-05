@@ -1,7 +1,7 @@
-use crate::{DefiniteLength, Styled};
+use crate::{DefiniteLength, Pixels, Styled};
 
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
-/// drawn without changing its layout.
+/// drawn without changing its layout, and elevation, which casts a shadow under it.
 ///
 /// An element is scaled and turned about its center, and then moved by its translation. A scale
 /// that is not a finite number draws nothing. A touch goes to where the element is drawn. Android gives a view no touch outside its parent, so an
@@ -47,6 +47,19 @@ pub trait StyledExt: Styled {
 	#[must_use]
 	fn rotate(mut self, degrees: f32) -> Self {
 		self.style().rotate = Some(degrees);
+		self
+	}
+
+	/// Raise the element `elevation` above its parent, which casts a shadow under it, past its
+	/// bounds, from its corners, as a light above the window lights it. The element is drawn in
+	/// its place among its siblings all the same, so one after it is drawn over it and its shadow,
+	/// and its parent cuts the shadow where the parent ends, as it cuts anything in it.
+	///
+	/// Android draws the shadow from Android 10 on, and only on a canvas that the GPU draws, as a
+	/// window's is, and not on one that draws into a bitmap.
+	#[must_use]
+	fn elevation(mut self, elevation: Pixels) -> Self {
+		self.style().elevation = Some(elevation);
 		self
 	}
 

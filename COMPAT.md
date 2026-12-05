@@ -38,7 +38,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   under [Different](#different).
 - **Window:** `Window::viewport_size`, `scale_factor`, `rem_size` and `appearance`, `WindowAppearance`, and
   `Context::observe_window_appearance` have GPUI's signatures, and what they return is under
-  [Different](#different).
+  [Different](#different). `Window::use_keyed_state` and `use_state` have GPUI's signatures, and how long a
+  state is kept is under [Different](#different).
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
   macros. `Entity<V>` and `AnyView` are elements, so a view can be a child anywhere in what another view
   renders. `AnyView` has `From<Entity<V>>`, `entity_id`, `entity_type`, `downcast`, `Clone` and `Eq`. When a
@@ -162,8 +163,15 @@ features and font fallbacks.
   it, a child that is a view with the sibling that showed that view, and the children that are neither are
   matched in order with each other. Siblings that share an id, or show the same view, all keep their Android
   views only while they all stay in place: when one of them does not, some of them get new ones. `ElementId`
-  has only the `Integer`, `Name` and `NamedInteger` variants and the conversions that build them: it has no
-  `View` variant, and a view needs no id.
+  has only the `Integer`, `Name`, `NamedInteger` and `CodeLocation` variants and the conversions that build
+  the first three: it has no `View` variant, and a view needs no id.
+- **Element state:** `Window::use_keyed_state` keeps a state for the view that is being rendered, by its key,
+  the ids of the elements it is in within that view, and its type, and `use_state` keys it by where it is
+  called, as in GPUI. The view's node keeps it: it is the same in each render of the view that uses it and
+  through the renders that skip the view, and it is dropped once a render of the view does not use it or the
+  node is removed, even while the view's entity lives on. GPUI keeps it while each frame renders the element.
+  As in GPUI, the state notifying renders again the view that was being rendered when it was made, and
+  either method panics when no view is being rendered.
 - **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies, when
   another entity that its last render read or updated notifies, when the text style it inherits changes, or
   when focus or the window's activation changes and its last render asked about them.
@@ -280,19 +288,27 @@ features and font fallbacks.
   that `on_layout` reports stay where they were. A touch goes to where the element is drawn, for clicks and
   for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
   is put in a parent that covers where it goes.
+- **Elevation**, which GPUI lacks: `gpui::native::StyledExt::elevation` raises an element above its parent,
+  and the host casts a shadow under it from its box's corners, as Android casts a raised view's: from a light
+  above the window, as dark as the Activity's theme makes shadows, and black. The element keeps its place
+  among its siblings, where Android draws a raised view over them by its height and gives it their touches:
+  a sibling after it is drawn over it and its shadow. The shadow is faded, moved, scaled and turned with the
+  element, and cut where its parent ends and by the parent's corners, as a box shadow is. There is none
+  before Android 10, nor on a canvas that the GPU does not draw, as when a view is drawn into a bitmap. An
+  elevation below 0 is 0.
 - **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element and
   every canvas `transition`, which has the host move one of the ways it is drawn or laid out, an `Animated`, to
   each new value over time: its opacity, its translation, its scale, its rotation, its background, its border
-  color, its corner radii, its size, which is its width and its height, its padding, its margin or its gaps,
+  color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
   or a canvas's drawing, as said under Canvases. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
   of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
-  stay from 0 to 1, and a radius, a size, a padding and a gap stay at 0 or more, where a margin does not. A color moves through its alpha and its red, green and
+  stay from 0 to 1, and a radius, an elevation, a size, a padding and a gap stay at 0 or more, where a margin does not. A color moves through its alpha and its red, green and
   blue each times its alpha, so a color that goes to or from transparent keeps its own and only fades. A
   prop that goes back to the value it has with no style of its own, as when its style is removed, moves
   there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a color to
-  transparent, and a radius, a padding, a margin or a gap to 0. The values an element is created with
+  transparent, and a radius, an elevation, a padding, a margin or a gap to 0. The values an element is created with
   apply at once, as does each change while the system's animations are off, a change of a translation, a
   size, a padding, a margin or a gap from a length to a fraction or back, unless it is drawn at 0 or goes
   to 0, which is a length in either, and a change to or from `auto`. A change in the same render as a change of the element's transitions is moved
@@ -305,8 +321,8 @@ features and font fallbacks.
   maximum sizes, the flex basis and the insets are not moved, and an element's coming and going only by its
   entrance and its exit.
 - **Entrances**, which GPUI lacks: `TransitionElement::entrance` gives an element a style that a render that
-  adds it starts it from. Its opacity, translation, scale, rotation, background, border color and corner radii
-  start where that style has them, and move to its own as its transitions move them, on the host's frames.
+  adds it starts it from. Its opacity, translation, scale, rotation, background, border color, corner radii and
+  elevation start where that style has them, and move to its own as its transitions move them, on the host's frames.
   One that has no transition starts at its own value, as does a translation that the entrance gives in
   another unit than its own, unless one of the two is 0, and its layout is never moved. The window's first
   render runs no entrance, nor does a new Activity's, nor a list's row that the list had no node for, as one

@@ -51,7 +51,23 @@ internal class Drawn(private val bitmap: Bitmap, private val density: Float) {
  * from its top, and fails if it does not in ten seconds. Where [Drawn] is what a view draws now,
  * the screen shows what it drew when it was last drawn, which is again only once it asks to be.
  */
-internal fun awaitShown(scenario: ActivityScenario<GpuiActivity>, color: Int, x: Int, y: Int, tolerance: Int = 0, view: (GpuiActivity) -> View) {
+internal fun awaitShown(scenario: ActivityScenario<GpuiActivity>, color: Int, x: Int, y: Int, tolerance: Int = 0, view: (GpuiActivity) -> View) =
+	awaitScreen(scenario, x, y, "#${Integer.toHexString(color)}, to within $tolerance,", view) { shown ->
+		(0 until 32 step 8).all { abs((shown shr it and 0xff) - (color shr it and 0xff)) <= tolerance }
+	}
+
+/**
+ * Waits until the screen shows a color that [shows] takes, [wanted], in the middle of the dp that is [x] dp from the
+ * left of the view that [view] picks and [y] dp from its top, as [awaitShown] does.
+ */
+internal fun awaitScreen(
+	scenario: ActivityScenario<GpuiActivity>,
+	x: Int,
+	y: Int,
+	wanted: String,
+	view: (GpuiActivity) -> View,
+	shows: (Int) -> Boolean,
+) {
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (true) {
 		val (left, top) = onActivity(scenario) { activity ->
@@ -63,10 +79,8 @@ internal fun awaitShown(scenario: ActivityScenario<GpuiActivity>, color: Int, x:
 		val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
 		val shown = screen.getPixel(left, top)
 		screen.recycle()
-		if ((0 until 32 step 8).all { abs((shown shr it and 0xff) - (color shr it and 0xff)) <= tolerance }) return
-		check(SystemClock.uptimeMillis() < deadline) {
-			"the screen shows #${Integer.toHexString(shown)} where #${Integer.toHexString(color)} should be, to within $tolerance"
-		}
+		if (shows(shown)) return
+		check(SystemClock.uptimeMillis() < deadline) { "the screen shows #${Integer.toHexString(shown)} where $wanted should be" }
 		SystemClock.sleep(50)
 	}
 }
