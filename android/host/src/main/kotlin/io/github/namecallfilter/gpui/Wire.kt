@@ -53,6 +53,7 @@ internal object Wire {
 		const val LOOPING = 1
 		const val SCROLL_OFFSET = 2
 		const val SCROLL_MOVEMENT = 3
+		const val PRESSED = 4
 	}
 
 	object Axis {
@@ -141,6 +142,7 @@ internal object Wire {
 		const val INPUT_DISABLED = 79
 		const val AVOID_KEYBOARD = 80
 		const val SCROLL_VALUES = 81
+		const val PRESS_VALUES = 82
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -848,6 +850,7 @@ internal object Wire {
 		abstract fun inputDisabled(value: Boolean)
 		abstract fun avoidKeyboard(value: Boolean)
 		abstract fun scrollValues(value: IntArray)
+		abstract fun pressValues(value: IntArray)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -958,6 +961,7 @@ internal object Wire {
 				PropId.INPUT_DISABLED -> inputDisabled(buffer.get().toInt() != 0)
 				PropId.AVOID_KEYBOARD -> avoidKeyboard(buffer.get().toInt() != 0)
 				PropId.SCROLL_VALUES -> scrollValues(IntArray(buffer.getInt()) { buffer.getInt() })
+				PropId.PRESS_VALUES -> pressValues(IntArray(buffer.getInt()) { buffer.getInt() })
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1071,6 +1075,7 @@ internal object Wire {
 				PropId.INPUT_DISABLED -> inputDisabled(false)
 				PropId.AVOID_KEYBOARD -> avoidKeyboard(false)
 				PropId.SCROLL_VALUES -> scrollValues(IntArray(0))
+				PropId.PRESS_VALUES -> pressValues(IntArray(0))
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1183,6 +1188,7 @@ internal object Wire {
 			inputDisabled(false)
 			avoidKeyboard(false)
 			scrollValues(IntArray(0))
+			pressValues(IntArray(0))
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

@@ -14,7 +14,7 @@ use gpui_native_wire::{self as wire, ValueId};
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, Splice, index, row_count};
-use crate::native::{DrivenValue, ScrollLink};
+use crate::native::{DrivenValue, NamedValues};
 use crate::{
 	AnyElement, App, Element, ElementId, Entity, Interactivity, IntoElement, Pixels,
 	StyleRefinement, Styled, Window,
@@ -113,7 +113,7 @@ struct StateInner {
 	/// Nothing is kept for a state that no list shows: a list that starts to show one takes all
 	/// of its items as new, and is scrolled to where the state is.
 	lists: Vec<Weak<RefCell<Changes>>>,
-	link: ScrollLink,
+	link: NamedValues,
 }
 
 type ScrollHandler = Box<dyn FnMut(&ListScrollEvent, &mut Window, &mut App)>;
@@ -246,7 +246,7 @@ impl ListState {
 			scroll_top: None,
 			scroll_handler: None,
 			lists: Vec::new(),
-			link: ScrollLink::default(),
+			link: NamedValues::default(),
 		})));
 		state.splice(0..0, item_count);
 		state
@@ -387,13 +387,13 @@ impl ListState {
 	}
 
 	/// The values that the scrolls of a list that shows this state move.
-	pub(crate) fn scroll_link(&self) -> ScrollLink {
+	pub(crate) fn scroll_link(&self) -> NamedValues {
 		self.0.borrow().link.clone()
 	}
 
 	/// Whether the state has a value to move that `named`, the link of a list that shows the
 	/// state, does not name.
-	pub(crate) fn has_unnamed_values(&self, named: &ScrollLink) -> bool {
+	pub(crate) fn has_unnamed_values(&self, named: &NamedValues) -> bool {
 		self.0.borrow().link != *named
 	}
 

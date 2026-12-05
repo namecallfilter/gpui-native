@@ -10,7 +10,7 @@ use gpui_native_wire::ValueId;
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
-use crate::native::{Accessibility, Animated, DrivenValue, ElementBinding, ScrollLink, Timing};
+use crate::native::{Accessibility, Animated, DrivenValue, ElementBinding, NamedValues, Timing};
 use crate::{
 	AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, Hsla, IntoElement,
 	MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels,
@@ -40,7 +40,7 @@ pub struct Div {
 /// listeners, the handle that tracks how far it is scrolled, the handle that tracks whether it has
 /// focus, what it tells accessibility services, whether it is padded by the safe area or avoids the
 /// keyboard, the transitions of its props, the style its entrance starts from, the style its exit
-/// goes to, and the props that follow driven values.
+/// goes to, the props that follow driven values, and the driven values it presses.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -57,6 +57,7 @@ pub struct Interactivity {
 	pub(crate) exit_style: Option<Box<StyleRefinement>>,
 	pub(crate) avoids_keyboard: bool,
 	pub(crate) bindings: Vec<ElementBinding>,
+	pub(crate) presses: Vec<Entity<DrivenValue>>,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't
@@ -341,7 +342,7 @@ struct ScrollHandleState {
 	offset: Point<Pixels>,
 	/// The offset the app asked for that the host has not been sent.
 	requested: Option<Point<Pixels>>,
-	link: ScrollLink,
+	link: NamedValues,
 }
 
 /// A handle to the scrollable aspects of an element.
@@ -428,13 +429,13 @@ impl ScrollHandle {
 	}
 
 	/// The values that the scrolls of an element that tracks the handle move.
-	pub(crate) fn scroll_link(&self) -> ScrollLink {
+	pub(crate) fn scroll_link(&self) -> NamedValues {
 		self.0.borrow().link.clone()
 	}
 
 	/// Whether the handle has a value to move that `named`, the link of a node that tracks the
 	/// handle, does not name.
-	pub(crate) fn has_unnamed_values(&self, named: &ScrollLink) -> bool {
+	pub(crate) fn has_unnamed_values(&self, named: &NamedValues) -> bool {
 		self.0.borrow().link != *named
 	}
 }

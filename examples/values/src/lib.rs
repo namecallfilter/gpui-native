@@ -12,8 +12,14 @@
 //! value also hides the spinner while it is at 0, as it is before the spinner first turns, so the
 //! value runs while it hides the only node bound to it.
 //!
-//! The scrim, the panel and the spinner each have a label, by which the example's tests find
-//! them, in a color that cannot be seen.
+//! At the bottom, "Left" and "Right" press one value, which squeezes a box beside them to half its
+//! width on a spring while either is held, and lets it back out on a slower one once neither is,
+//! whether or not the app thread is free. A line reads the value. "Unhook" has "Right" stop
+//! pressing the value, which rounds its corners, and "Hook" has it press it again, and "Hide" and
+//! "Show" take "Right" away and bring it back.
+//!
+//! The scrim, the panel, the spinner and the squeezed box each have a label, by which the example's
+//! tests find them, in a color that cannot be seen.
 
 use std::thread;
 use std::time::Duration;
@@ -23,8 +29,8 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, DefiniteLength, Div, Entity, Result, Window, WindowHandle, WindowOptions,
-	black, div, px, relative, rgb, transparent_black, white,
+	App, Application, DefiniteLength, Div, Entity, Result, Stateful, Window, WindowHandle,
+	WindowOptions, black, div, px, relative, rgb, transparent_black, white,
 };
 
 fn main() {
@@ -58,6 +64,10 @@ pub struct Values {
 	shown: Entity<DrivenValue>,
 	/// How far the spinner has turned, from 0 to 1 for a whole turn.
 	turned: Entity<DrivenValue>,
+	/// How far "Left" or "Right" is pressed in, from 0 for up to 1 for held.
+	pressed: Entity<DrivenValue>,
+	right_presses: bool,
+	right_shown: bool,
 	spinning: bool,
 	renders: u32,
 	/// How many slides of the panel have ended, and how the last one did.
@@ -87,6 +97,57 @@ impl Values {
 				.ok();
 		})
 		.detach();
+	}
+
+	fn squeeze(&self, cx: &mut Context<Self>) -> Div {
+		let pressed = &self.pressed;
+		div()
+			.flex()
+			.flex_col()
+			.gap_y(px(16.))
+			.child(
+				div()
+					.flex()
+					.gap_x(px(16.))
+					.child(button("Left").presses(pressed))
+					.when(self.right_shown, |row| {
+						row.child(button("Right").when_else(
+							self.right_presses,
+							|right| right.presses(pressed),
+							|right| right.rounded(px(8.)),
+						))
+					})
+					.child(
+						labelled("Squeezed")
+							.size(px(SPINNER))
+							.bg(rgb(RED))
+							.bind(pressed, Bound::scale_x([(0., 1.), (1., 0.5)])),
+					),
+			)
+			.child(format!("Pressed: {:.2}", pressed.read(cx).number()))
+			.child(
+				div()
+					.flex()
+					.gap_x(px(16.))
+					.child(
+						div()
+							.id("hook")
+							.child(if self.right_presses { "Unhook" } else { "Hook" })
+							.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+								values.right_presses = !values.right_presses;
+								cx.notify();
+							})),
+					)
+					.child(
+						div()
+							.id("hide")
+							.child(if self.right_shown { "Hide" } else { "Show" })
+							.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+								values.right_shown = !values.right_shown;
+								cx.notify();
+							})),
+					),
+			)
 	}
 }
 
@@ -182,7 +243,12 @@ impl Render for Values {
 					.child("Block")
 					.on_click(|_, _, _| thread::sleep(Duration::from_secs(2))),
 			)
+			.child(self.squeeze(cx))
 	}
+}
+
+fn button(label: &'static str) -> Stateful<Div> {
+	div().id(label).p(px(16.)).bg(rgb(GRAY)).child(label)
 }
 
 /// An element with the text `label` in it, drawn in no color.
@@ -200,6 +266,11 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Values>> {
 		cx.new(|cx| Values {
 			shown: cx.new(|cx| DrivenValue::free(0., cx)),
 			turned: cx.new(|cx| DrivenValue::looping(Duration::from_secs(1), Repeat::Restart, cx)),
+			pressed: cx.new(|cx| {
+				DrivenValue::pressed(Timing::spring(800., 1.), Timing::spring(200., 1.), cx)
+			}),
+			right_presses: true,
+			right_shown: true,
 			spinning: false,
 			renders: 0,
 			slides: 0,

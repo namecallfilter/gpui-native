@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
-use gpui_native_wire::{NodeId, Prop, PropChange, PropId, ScrollValues, ValueId, ValueSource};
+use gpui_native_wire::{NodeId, Prop, PropChange, PropId, ValueId, ValueIds, ValueSource};
 
 use crate::apply_error::ApplyError;
 
 /// The driven values that a host has, and the props of each node that name one: the props bound
-/// to a value, and the values that its scrolls move.
+/// to a value, and the values that its scrolls move and that it presses.
 #[derive(Debug, Default)]
 pub(crate) struct Values {
 	values: HashMap<ValueId, Value>,
@@ -18,8 +18,7 @@ pub(crate) struct Values {
 struct Value {
 	/// How many times the props of nodes name the value.
 	uses: u32,
-	/// Whether a node's scrolls move the value.
-	scroll_linked: bool,
+	source: ValueSource,
 }
 
 impl Values {
@@ -27,13 +26,7 @@ impl Values {
 		match self.values.entry(value) {
 			Entry::Occupied(_) => Err(ApplyError::ValueReused { value }),
 			Entry::Vacant(entry) => {
-				entry.insert(Value {
-					uses: 0,
-					scroll_linked: matches!(
-						source,
-						ValueSource::ScrollOffset { .. } | ValueSource::ScrollMovement { .. }
-					),
-				});
+				entry.insert(Value { uses: 0, source });
 				Ok(())
 			}
 		}
@@ -54,22 +47,32 @@ impl Values {
 
 	/// Records what `change` does to the props of `node` that name a value: a binding binds its
 	/// prop to a value that exists, `ScrollValues` names values that exist and are scroll-linked,
-	/// and any other set or a reset leaves its prop naming none.
+	/// `PressValues` values that exist and are press-linked, and any other set or a reset leaves
+	/// its prop naming none.
 	pub(crate) fn change(
 		&mut self, node: NodeId, change: PropChange<'_>,
 	) -> Result<(), ApplyError> {
 		let (prop, bound, linked) = match change {
 			PropChange::Set(Prop::ScrollValues(linked)) => (PropId::ScrollValues, None, linked),
-			PropChange::Set(prop) => (prop.id(), None, ScrollValues::NONE),
-			PropChange::Reset(prop) => (prop, None, ScrollValues::NONE),
+			PropChange::Set(Prop::PressValues(pressed)) => (PropId::PressValues, None, pressed),
+			PropChange::Set(prop) => (prop.id(), None, ValueIds::NONE),
+			PropChange::Reset(prop) => (prop, None, ValueIds::NONE),
 			PropChange::Bind(binding) => {
 				self.get(binding.value)?;
-				(binding.prop(), Some(binding.value), ScrollValues::NONE)
+				(binding.prop(), Some(binding.value), ValueIds::NONE)
 			}
 		};
 		for value in linked.iter() {
-			if !self.value(value)?.scroll_linked {
-				return Err(ApplyError::ValueNotScrollLinked { value });
+			match (prop, self.value(value)?.source) {
+				(
+					PropId::ScrollValues,
+					ValueSource::ScrollOffset { .. } | ValueSource::ScrollMovement { .. },
+				)
+				| (PropId::PressValues, ValueSource::Pressed { .. }) => {}
+				(PropId::ScrollValues, _) => {
+					return Err(ApplyError::ValueNotScrollLinked { value });
+				}
+				_ => return Err(ApplyError::ValueNotPressLinked { value }),
 			}
 		}
 		let mut named = bound.into_iter().chain(linked.iter()).peekable();

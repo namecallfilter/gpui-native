@@ -9,7 +9,8 @@ use crate::{App, Entity, WeakEntity};
 /// The driven values that a host has, as the batches sent to it left them.
 ///
 /// The host is given a value in the batch that first binds a prop to it or shows a node whose
-/// scrolls move it, and keeps it until a batch after the app drops its last handle to the value.
+/// scrolls or presses move it, and keeps it until a batch after the app drops its last handle to
+/// the value.
 #[derive(Debug, Default)]
 pub(crate) struct HostValues {
 	values: BTreeMap<ValueId, HostValue>,

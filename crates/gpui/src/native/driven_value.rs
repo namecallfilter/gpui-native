@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use futures_channel::oneshot;
 use gpui_native_wire::{
-	self as wire, Binding, MappingBuf, PropChange, Repeat, ScrollValuesBuf, StopsBuf, ValueId,
+	self as wire, Binding, MappingBuf, PropChange, Repeat, StopsBuf, ValueId, ValueIdsBuf,
 	ValueSource,
 };
 
@@ -24,11 +24,12 @@ use crate::{
 /// The app makes one with `cx.new(|cx| DrivenValue::free(0., cx))`, or a value the host runs
 /// itself with [`looping`](Self::looping), or that an element's scrolls move with
 /// [`scroll_offset`](Self::scroll_offset), [`scroll_movement`](Self::scroll_movement) or
-/// [`list_movement`](Self::list_movement), and keeps the entity as it keeps a
-/// [`ScrollHandle`]. The host has the value from the first batch that binds a prop to it, or that
-/// shows an element whose scrolls move it, until a batch after its last handle is dropped. An
-/// element holds a handle to each value it binds or its scrolls move, and a scroll handle or list
-/// state to each value its scrolls move, so no element outlives a value it uses.
+/// [`list_movement`](Self::list_movement), or that presses move with [`pressed`](Self::pressed),
+/// and keeps the entity as it keeps a [`ScrollHandle`]. The host has the value from the first
+/// batch that binds a prop to it, or that shows an element whose scrolls move it or that presses
+/// it, until a batch after its last handle is dropped. An element holds a handle to each value it
+/// binds, presses or its scrolls move, and a scroll handle or list state to each value its scrolls
+/// move, so no element outlives a value it uses.
 ///
 /// [`number`](Self::number) is the last number the app was told or set. The host tells the app of
 /// its own changes to the number only while the app observes the value: while it has an
@@ -177,6 +178,20 @@ impl DrivenValue {
 		let id = cx.value_ids.next();
 		list.link(cx.entity(), id);
 		Self::movement(id, Axis::Vertical, &range)
+	}
+
+	/// A value that the host moves to 1 with `press` while an element that
+	/// [presses](DrivenElement::presses) it is pressed, and back to 0 with `release` once none is,
+	/// whether or not the app thread is free. A press that comes before the value is back at 0, or a
+	/// release before it gets to 1, moves it on from where it is, and a spring keeps its speed.
+	/// While Android's settings turn animations off, the value jumps. It starts at 0, and again at
+	/// 0 each time the app attaches a host.
+	pub fn pressed(press: Timing, release: Timing, cx: &mut Context<Self>) -> Self {
+		let source = ValueSource::Pressed {
+			press: press.to_wire(),
+			release: release.to_wire(),
+		};
+		Self::new(cx.value_ids.next(), source, 0.)
 	}
 
 	fn new(id: ValueId, source: ValueSource, number: f32) -> Self {
@@ -379,15 +394,34 @@ fn wire_axis(axis: Axis) -> wire::Axis {
 	}
 }
 
-/// The driven values that the scrolls of an element move, as its scroll handle or list state
-/// holds them and its node names them.
+/// Driven values that a node names in a prop: those that the scrolls of an element move, as its
+/// scroll handle or list state holds them, or those that the element presses.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub(crate) struct ScrollLink {
+pub(crate) struct NamedValues {
 	values: Vec<Entity<DrivenValue>>,
-	ids: ScrollValuesBuf,
+	ids: ValueIdsBuf,
 }
 
-impl ScrollLink {
+impl NamedValues {
+	/// The values that an element [presses](DrivenElement::presses).
+	///
+	/// # Panics
+	///
+	/// Panics if one of them is not [`pressed`](DrivenValue::pressed).
+	pub(crate) fn pressed(values: Vec<Entity<DrivenValue>>, cx: &App) -> Self {
+		let mut named = Self::default();
+		for value in values {
+			let pressed = cx.read_untracked(&value);
+			assert!(
+				matches!(pressed.source, ValueSource::Pressed { .. }),
+				"an element presses only a value that `DrivenValue::pressed` made"
+			);
+			let id = pressed.id;
+			named.push(value, id);
+		}
+		named
+	}
+
 	pub(crate) fn push(&mut self, value: Entity<DrivenValue>, id: ValueId) {
 		self.values.push(value);
 		self.ids.push(&id);
@@ -397,9 +431,8 @@ impl ScrollLink {
 		&self.values
 	}
 
-	/// The node's `ScrollValues`.
-	pub(crate) fn prop(&self) -> wire::Prop<'_> {
-		wire::Prop::ScrollValues(self.ids.as_records())
+	pub(crate) fn ids(&self) -> wire::ValueIds<'_> {
+		self.ids.as_records()
 	}
 }
 
@@ -613,6 +646,24 @@ pub trait DrivenElement: InteractiveElement {
 			value: value.clone(),
 			bound,
 		});
+		self
+	}
+
+	/// Has the host move `value` to 1 while the element is pressed, and back to 0 once it is not,
+	/// as [`DrivenValue::pressed`] says, whether or not the app thread is free. Several elements
+	/// can press one value, which is then at 1 while any of them is pressed. Android presses the
+	/// element as it does one with an [`active`](crate::StatefulInteractiveElement::active) style,
+	/// so the element takes clicks.
+	///
+	/// # Panics
+	///
+	/// Panics when the element renders if `value` is not [`pressed`](DrivenValue::pressed).
+	#[must_use]
+	fn presses(mut self, value: &Entity<DrivenValue>) -> Self {
+		let presses = &mut self.interactivity().presses;
+		if !presses.contains(value) {
+			presses.push(value.clone());
+		}
 		self
 	}
 }
