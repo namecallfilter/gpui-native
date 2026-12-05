@@ -7,7 +7,7 @@ use gpui_native_wire::Batch;
 
 // The root is node 0 and the row of cards node 1, with the first card, its label, the box of its
 // stripe and the stripe, and its badge, an overlay that holds a box and its label. Two lines
-// follow, and then the "Add", "Add and block" and "Note" buttons, each with its label.
+// follow, and then the "Add", "Add and block", "Note" and "Undo" buttons, each with its label.
 const FIRST_CARD: NodeId = NodeId(2);
 const FIRST_BADGE: NodeId = NodeId(6);
 const ADD: NodeId = NodeId(11);
@@ -42,7 +42,7 @@ fn only_a_card_that_a_render_adds_enters() {
 
 	app.click(ADD);
 	let added = ops(&mut app);
-	let entrance = format!("Enter {{ node: NodeId(17), from: {AWAY} }}");
+	let entrance = format!("Enter {{ node: NodeId(19), from: {AWAY} }}");
 	assert!(
 		added.contains(&entrance),
 		"the added card enters: {added:#?}"

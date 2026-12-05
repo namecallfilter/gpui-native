@@ -134,6 +134,25 @@ class PresenceTest {
 		}
 	}
 
+	/** The last card in the row is the last of its children, which the host takes out as it does several at once. */
+	@Test
+	fun anUndoneCardFallsAndFadesOutWhereItWas() {
+		leave(animations = true, newest = true) { scenario, frames, card ->
+			onActivity(scenario) { click(it, "Undo") }
+			awaitGone(scenario, frames)
+
+			val exiting = onActivity(scenario) { frames.dropWhile { it.inRow }.filter { it.attached }.map { it.card } }
+			assertTrue(
+				"card $card is drawn on its way: $exiting",
+				exiting.count { it.alpha > 0.05f && it.alpha < 0.95f && it.y.isBetween(0f, RISE) } >= 5,
+			)
+			assertTrue(
+				"card $card falls and fades out, frame after frame: $exiting",
+				exiting.zipWithNext().all { (earlier, later) -> later.alpha <= earlier.alpha && later.y >= earlier.y },
+			)
+		}
+	}
+
 	@Test
 	fun anExitWhoseIdIsReusedWhileItRunsRunsOn() {
 		leave(animations = true) { scenario, frames, card ->
@@ -194,6 +213,18 @@ class PresenceTest {
 
 			val dropped = onActivity(scenario) { frames.dropWhile { it.inRow } }
 			assertTrue("card $card is drawn in no frame once it is dropped: $dropped", dropped.none { it.attached })
+		}
+	}
+
+	@Test
+	fun withAnimationsTurnedOffAnUndoneCardGoesAtOnce() {
+		shell("settings put global animator_duration_scale 0")
+		leave(animations = false, newest = true) { scenario, frames, card ->
+			onActivity(scenario) { click(it, "Undo") }
+			awaitFrame(scenario, frames) { !it.inRow }
+
+			val undone = onActivity(scenario) { frames.dropWhile { it.inRow } }
+			assertTrue("card $card is drawn in no frame once it is undone: $undone", undone.none { it.attached })
 		}
 	}
 
@@ -260,10 +291,10 @@ class PresenceTest {
 	private data class Shown(val card: Card?, val woken: Int)
 
 	/**
-	 * What a frame showed of the first card of a full row, which the next card added drops: how it was drawn, whether
-	 * the row holds it, whether it is drawn at all, and the color that the row drew halfway down the part of it that is
-	 * below where cards are laid out and above its stripe. Then whether its badge was drawn, where the card after it was
-	 * in the row in pixels, the card added second from then on if it is drawn, and what "Woken" said.
+	 * What a frame showed of a card of a full row that leaves it: how it was drawn, whether the row holds it, whether it
+	 * is drawn at all, and the color that the row drew halfway down the part of it that is below where cards are laid
+	 * out and above its stripe. Then whether its badge was drawn, where the card beside it, which takes the place of the
+	 * first, was in the row in pixels, the card added second from then on if it is drawn, and what "Woken" said.
 	 */
 	private data class Left(
 		val card: Card,
@@ -281,10 +312,14 @@ class PresenceTest {
 
 	/**
 	 * Shows the app, once laid out with the window shown and animations turned on or off as the system's settings were
-	 * last told, with a full row whose first card is at rest, to [check], with what each frame shows from then on of
-	 * that card, and its number.
+	 * last told, with a full row whose first card, or last if [newest], is at rest, to [check], with what each frame
+	 * shows from then on of that card, and its number.
 	 */
-	private fun leave(animations: Boolean, check: (ActivityScenario<GpuiActivity>, MutableList<Left>, Int) -> Unit) {
+	private fun leave(
+		animations: Boolean,
+		newest: Boolean = false,
+		check: (ActivityScenario<GpuiActivity>, MutableList<Left>, Int) -> Unit,
+	) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			awaitAnimations(animations)
 			var added = added(scenario)
@@ -293,7 +328,7 @@ class PresenceTest {
 				added++
 				texts(scenario) { texts -> texts.any { it.text == "Added: $added" } }
 			}
-			val number = added - SHOWN + 1
+			val number = if (newest) added else added - SHOWN + 1
 			val deadline = SystemClock.uptimeMillis() + 10_000
 			while (!onActivity(scenario) { card(element(it, "Card $number")).isAtRest() }) {
 				check(SystemClock.uptimeMillis() < deadline) { "card $number does not come to rest" }
@@ -303,7 +338,7 @@ class PresenceTest {
 			onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
 				val view = element(activity, "Card $number")
-				val next = element(activity, "Card ${number + 1}")
+				val next = element(activity, "Card ${if (newest) number - 1 else number + 1}")
 				val badge = element(activity, "Badge $number")
 				val row = view.parent as ViewGroup
 				val woken = find(content) { it.text()?.startsWith("Woken: ") == true }!!

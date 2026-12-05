@@ -2,15 +2,16 @@
 //! frame from the app: it rises from below where it is laid out by a fraction of its height and
 //! fades in, turning from red to its own blue, and leaves the way it came. "Add" adds a card after
 //! the others, and "Add and block" adds one and then blocks the app's thread for two seconds. The
-//! row holds the five cards added last, so a card added to a full row has the first one exit. The
+//! row holds the five cards added last, so a card added to a full row has the first one exit.
+//! "Undo" takes the last card added away again, which then exits, unless it is the only one. The
 //! first card is there from the first render, which runs no entrance. Lines say how many cards have
 //! been added and how many times the app has woken from being blocked.
 //!
 //! Each card has a white stripe along its bottom, inset in a box of its own, which stays as it is in
-//! the card as it exits.
-//! Under each card is its badge, an overlay declared in the card. A badge would fade out as it goes,
-//! but goes at once when its card exits, since only the exit of the outermost element runs. "Note"
-//! shows a note at the bottom of the window, an overlay that fades out when "Note" hides it.
+//! the card as it exits. Under each card is its badge, an overlay declared in the card. A badge
+//! would fade out as it goes, but goes at once when its card exits, since only the exit of the
+//! outermost element runs. "Note" shows a note at the bottom of the window, an overlay that fades
+//! out when "Note" hides it.
 //!
 //! Each card has its label, "Card" and its number, and each badge "Badge" and the number, by which
 //! the example's tests find them, in a color that cannot be seen.
@@ -71,6 +72,11 @@ impl Presence {
 		cx.notify();
 	}
 
+	fn undo(&mut self, cx: &mut Context<Self>) {
+		self.added = (self.added - 1).max(1);
+		cx.notify();
+	}
+
 	fn wake(&mut self, cx: &mut Context<Self>) {
 		self.woken += 1;
 		cx.notify();
@@ -125,6 +131,12 @@ impl Render for Presence {
 			.child(div().id("block").child("Add and block").on_click(block))
 			.child(div().id("note").child("Note").on_click(note))
 			.children(self.noted.then(note_overlay))
+			.child(
+				div()
+					.id("undo")
+					.child("Undo")
+					.on_click(cx.listener(|presence: &mut Self, _, _, cx| presence.undo(cx))),
+			)
 	}
 }
 

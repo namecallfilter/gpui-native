@@ -6,7 +6,7 @@ mod batches;
 mod support;
 
 use batches::batches;
-use gpui::native::{StyledExt, TestApp, TransitionElement};
+use gpui::native::{StyledExt, TestApp, TransitionElement, overlay};
 use gpui::prelude::*;
 use gpui::{AnyElement, Div, div, px};
 
@@ -41,6 +41,17 @@ fn with_plain_card() -> AnyElement {
 /// A box with no exit, in the place of the card.
 fn with_box() -> AnyElement {
 	div().child(div().opacity(0.5)).into_any_element()
+}
+
+/// The card in a panel that exits too, with an overlay declared in the card.
+fn with_panel() -> AnyElement {
+	div()
+		.child(
+			div()
+				.exit(|style| style.opacity(0.))
+				.child(card().child(overlay())),
+		)
+		.into_any_element()
 }
 
 fn ops(app: &mut TestApp) -> Vec<String> {
@@ -97,5 +108,25 @@ fn an_exit_whose_id_is_reused_while_it_runs_leaves_the_new_node_its_own_props() 
 			"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		],
 		"the next batch gives the card's id to the box, which has none of the card's exit"
+	);
+}
+
+#[test]
+fn a_render_that_removes_nested_elements_deletes_the_outermost_first() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, with_panel);
+	app.take_batches();
+
+	support::show(&mut app, &screen, empty);
+	assert_eq!(
+		ops(&mut app),
+		[
+			"SetChildren { node: NodeId(0), children: [] }",
+			"Delete { node: NodeId(1) }",
+			"Delete { node: NodeId(2) }",
+			"Delete { node: NodeId(3) }",
+		],
+		"the host runs the exit of the node deleted first, and lets those after it in it, the overlay \
+		 declared in the card among them, go with it"
 	);
 }
