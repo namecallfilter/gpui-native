@@ -7,7 +7,7 @@
 //! The example's Android code registers the factories of the views named "player", "poster" and
 //! "caption".
 
-use gpui::native::native_view;
+use gpui::native::{SafeAreaElement, native_view};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Result, Window, WindowHandle, WindowOptions, div, px, rgb, white,
@@ -54,6 +54,7 @@ impl Render for Video {
 			.items_start()
 			.gap_y(px(16.))
 			.size_full()
+			.safe_area_padding()
 			.p(px(16.))
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())

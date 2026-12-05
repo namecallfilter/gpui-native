@@ -30,14 +30,12 @@ internal data class Frame(val x: Int, val y: Int, val width: Int, val height: In
 		listOf(this.x to x, this.y to y, this.width to width, this.height to height).all { (pixels, dp) -> abs(pixels - dp * density) <= 1 }
 }
 
-/** What a view draws. */
-internal class Drawn(view: View) {
-	private val density = view.resources.displayMetrics.density
-	private val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-
-	init {
-		view.draw(Canvas(bitmap))
-	}
+/** What a view draws, or what [bitmap] shows of one at [density] pixels to the dp. */
+internal class Drawn(private val bitmap: Bitmap, private val density: Float) {
+	constructor(view: View) : this(
+		Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) },
+		view.resources.displayMetrics.density,
+	)
 
 	/** The color in the middle of the dp that is [x] dp from the left of the view and [y] dp from its top. */
 	fun at(x: Int, y: Int): Int = bitmap.getPixel(((x + 0.5f) * density).toInt(), ((y + 0.5f) * density).toInt())

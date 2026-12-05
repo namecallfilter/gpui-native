@@ -5,7 +5,7 @@
 //!
 //! Each box has its label, by which the example's tests find it, in a color that cannot be seen.
 
-use gpui::native::StyledExt;
+use gpui::native::{SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, BoxShadow, Div, MouseButton, Result, Window, WindowHandle, WindowOptions,
@@ -61,6 +61,7 @@ impl Render for Transforms {
 			.flex_col()
 			.gap_y(px(16.))
 			.size_full()
+			.safe_area_padding()
 			.p(px(16.))
 			.bg(white())
 			.text_xs()

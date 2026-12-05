@@ -8,7 +8,7 @@
 
 use std::ops::Range;
 
-use gpui::native::MeasuredElement;
+use gpui::native::{MeasuredElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Bounds, Div, Pixels, Result, Stateful, Window, WindowHandle,
@@ -53,6 +53,7 @@ impl Render for Measure {
 			.flex_col()
 			.gap_y(px(8.))
 			.size_full()
+			.safe_area_padding()
 			.p(px(8.))
 			.bg(white())
 			.child(

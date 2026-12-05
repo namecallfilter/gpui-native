@@ -7,6 +7,7 @@
 use std::ops::Range;
 use std::path::Path;
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Img, MouseButton, ObjectFit, Result, SharedUri, Window, WindowHandle,
@@ -80,6 +81,7 @@ impl Render for Images {
 		});
 		div()
 			.size_full()
+			.safe_area_padding()
 			.bg(white())
 			.child(row(sizes()))
 			.child(row(fits_in_a_square()))

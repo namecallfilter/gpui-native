@@ -45,8 +45,9 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		},
 		keyboard_inset: px(300.),
 		appearance: WindowAppearance::Dark,
+		system_palette: None,
 	};
-	app.environment_changed(dark);
+	app.environment_changed(dark.clone());
 	assert_eq!(ops(&mut app), [
 		"SetProps { node: NodeId(0), props: [Set(Background(Rgba(0x1e1f22ff)))] }".to_owned(),
 		white_text(1, "Viewport: 400.00 by 800.00"),
@@ -60,7 +61,7 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 
 	app.environment_changed(Environment {
 		keyboard_inset: px(0.),
-		..dark
+		..dark.clone()
 	});
 	assert_eq!(ops(&mut app), [
 		"SetProps { node: NodeId(6), props: [Set(Text(\"Keyboard: 0.00\"))] }"

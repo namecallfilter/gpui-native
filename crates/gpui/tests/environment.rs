@@ -5,12 +5,12 @@ mod support;
 
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
-use std::{mem, thread};
+use std::{array, mem, thread};
 
 use batches::batches;
 use gpui::native::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
-	SafeAreaElement, TestApp, WindowExt,
+	SafeAreaElement, SystemPalette, TestApp, TonalPalette, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -37,6 +37,7 @@ fn phone() -> Environment {
 		},
 		keyboard_inset: px(300.),
 		appearance: WindowAppearance::Dark,
+		system_palette: None,
 	}
 }
 
@@ -319,4 +320,55 @@ fn an_app_that_is_behind_is_told_of_the_last_environment_that_it_missed() {
 		log.try_recv().is_err(),
 		"the app renders once for the environments it missed"
 	);
+}
+
+/// Fills the window with shade 500 of the system's first accent palette, while it has a palette.
+struct Swatch;
+
+impl Render for Swatch {
+	fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+		let accent = window
+			.system_palette()
+			.and_then(|palette| palette.accent1.shade(500));
+		div().when_some(accent, Styled::bg)
+	}
+}
+
+/// A palette whose colors are `rgb` and the 12 colors after it, from shade 0 on.
+fn tonal(rgb: u32) -> TonalPalette {
+	TonalPalette {
+		shades: array::from_fn(|shade| {
+			gpui::rgb(rgb + u32::try_from(shade).expect("a palette has 13 shades"))
+		}),
+	}
+}
+
+#[test]
+fn the_system_palette_reaches_the_window_and_renders_it_again() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Swatch))
+			.expect("the app has no window yet")
+	});
+	batches(&mut app);
+
+	app.environment_changed(Environment {
+		system_palette: Some(Box::new(SystemPalette {
+			accent1: tonal(0x3b_6ea0),
+			accent2: tonal(0),
+			accent3: tonal(0),
+			neutral1: tonal(0),
+			neutral2: tonal(0),
+			error: None,
+		})),
+		..Environment::default()
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Set(Background(Rgba(0x3b6ea7ff)))] }"
+	]]);
+
+	app.environment_changed(Environment::default());
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Reset(Background)] }"
+	]]);
 }

@@ -10,7 +10,7 @@ use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
 use crate::native::Accessibility;
 use crate::{
-	AnyElement, App, ClickEvent, Element, ElementId, FocusHandle, IntoElement, MouseButton,
+	AnyElement, App, ClickEvent, Element, ElementId, FocusHandle, Hsla, IntoElement, MouseButton,
 	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point,
 	StyleRefinement, Styled, Window, point, px,
 };
@@ -34,19 +34,21 @@ pub struct Div {
 }
 
 /// The interactivity state of an element: what identifies it between renders, its style, the
-/// style it has while it is pressed, its event listeners, the handle that tracks how far it is
-/// scrolled, the handle that tracks whether it has focus, what it tells accessibility services,
-/// and whether it is padded by the safe area.
+/// style it has while it is pressed, the color of the ripple drawn over it then, its event
+/// listeners, the handle that tracks how far it is scrolled, the handle that tracks whether it has
+/// focus, what it tells accessibility services, and whether it is padded by the safe area.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
 	pub(crate) base_style: Box<StyleRefinement>,
 	pub(crate) active_style: Option<Box<StyleRefinement>>,
+	pub(crate) ripple: Option<Hsla>,
 	pub(crate) listeners: Listeners,
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
 	pub(crate) accessibility: Option<Box<Accessibility>>,
 	pub(crate) safe_area_padding: bool,
+	pub(crate) avoids_keyboard: bool,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't

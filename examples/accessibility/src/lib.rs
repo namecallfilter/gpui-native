@@ -4,7 +4,7 @@
 //! a button that would expand a confirmation but is disabled for now, and a status line that
 //! services read out when it changes.
 
-use gpui::native::{AccessibleElement, LiveRegion, RangeAction, Role, Toggled};
+use gpui::native::{AccessibleElement, LiveRegion, RangeAction, Role, SafeAreaElement, Toggled};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Result, SharedString, Stateful, Window, WindowHandle,
@@ -94,6 +94,7 @@ impl Render for Settings {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())

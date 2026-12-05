@@ -615,6 +615,24 @@ fn a_native_view_is_kind_8_and_its_name_is_prop_500() {
 }
 
 #[test]
+fn a_ripple_is_prop_501() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Ripple(Some(Rgba(
+		0x1122_33ff,
+	))))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0xf5, 0x01, 1, 0xff, 0x33, 0x22, 0x11,
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(Ripple(Some(Rgba(0x112233ff))))] }",
+	]);
+}
+
+#[test]
 fn a_click_source_is_one_of_three_codes() {
 	assert_eq!(ClickSource::from_code(0), Some(ClickSource::Touch));
 	assert_eq!(ClickSource::from_code(1), Some(ClickSource::Keyboard));
@@ -686,6 +704,19 @@ fn the_safe_area_padding_prop_has_the_pinned_bytes() {
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
 		204, 0, 1, // SafeAreaPadding = true
+		0, 0,
+	]);
+}
+
+#[test]
+fn the_avoid_keyboard_prop_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::AvoidKeyboard(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		80, 0, 1, // AvoidKeyboard = true
 		0, 0,
 	]);
 }
@@ -963,7 +994,7 @@ fn unknown_codes_are_rejected_where_they_occur() {
 			unknown("AlignContent", 9),
 		),
 		(&[3, 0, 0, 0, 0, 57, 0, 2], 19, unknown("Position", 2)),
-		(&[3, 0, 0, 0, 0, 73, 0, 2], 19, unknown("InputType", 2)),
+		(&[3, 0, 0, 0, 0, 73, 0, 6], 19, unknown("InputType", 6)),
 		(&[3, 0, 0, 0, 0, 74, 0, 6], 19, unknown("ImeAction", 6)),
 		(&[12, 0, 0, 0, 0, 0, 0, 0, 0, 2], 21, unknown("bool", 2)),
 		(&[3, 0, 0, 0, 0, 0x59, 0x02, 1, 8], 20, unknown("Role", 8)),

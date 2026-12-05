@@ -690,11 +690,13 @@ impl Commit<'_> {
 			element_id,
 			base_style,
 			active_style,
+			ripple,
 			listeners,
 			tracked_scroll_handle,
 			tracked_focus_handle,
 			accessibility,
 			safe_area_padding,
+			avoids_keyboard,
 		} = interactivity;
 		let mut inherited = inherited;
 		let mut refined_text_style;
@@ -709,6 +711,7 @@ impl Commit<'_> {
 		let props = self.default_props.with_container(
 			&style,
 			pressed_style.as_ref(),
+			ripple,
 			!listeners.click.is_empty(),
 			pointer_events,
 		);
@@ -721,6 +724,7 @@ impl Commit<'_> {
 			)
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_safe_area_padding(safe_area_padding)
+			.with_avoids_keyboard(avoids_keyboard)
 			.with_back_handler(self.back_handler(existing, &listeners));
 		let clickable = props.clickable();
 		let id = self.node(existing, kind, element_id, props);

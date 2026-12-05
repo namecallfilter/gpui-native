@@ -17,6 +17,8 @@ pub(crate) enum Effect {
 	Image,
 	/// The prop says whether the node is padded by the safe area.
 	SafeArea(bool),
+	/// The prop says whether the node avoids the keyboard.
+	Keyboard(bool),
 }
 
 /// Sets `prop` in `style` if it is a layout prop, and says which kind of prop it is.
@@ -83,10 +85,12 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::NativeViewName(_) => return Effect::Content,
 		Prop::ImageSource(_) => return Effect::Image,
 		Prop::SafeAreaPadding(pads) => return Effect::SafeArea(pads),
+		Prop::AvoidKeyboard(avoids) => return Effect::Keyboard(avoids),
 		Prop::Background(_)
 		| Prop::TextColor(_)
 		| Prop::Clickable(_)
 		| Prop::PressedBackground(_)
+		| Prop::Ripple(_)
 		| Prop::PointerEvents(_)
 		| Prop::ListAlignment(_)
 		| Prop::TextAlign(_)
@@ -103,6 +107,10 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Focusable(_)
 		| Prop::ImeAction(_)
 		| Prop::BackHandler(_)
+		| Prop::CursorColor(_)
+		| Prop::SelectionColor(_)
+		| Prop::ReadOnly(_)
+		| Prop::InputDisabled(_)
 		| Prop::TopLeftRadius(_)
 		| Prop::TopRightRadius(_)
 		| Prop::BottomRightRadius(_)

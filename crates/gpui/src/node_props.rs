@@ -29,6 +29,7 @@ pub(crate) struct NodeProps {
 	style: StyleProps,
 	text: TextProps,
 	clickable: bool,
+	ripple: Option<wire::Rgba>,
 	pointer_events: wire::PointerEvents,
 	list_alignment: wire::ListAlignment,
 	image: ImageProps,
@@ -51,6 +52,7 @@ pub(crate) struct NodeProps {
 	/// Where the node's back listeners come in the order that the window's were given in.
 	back_handler: Option<u32>,
 	safe_area_padding: bool,
+	avoids_keyboard: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -137,6 +139,10 @@ struct InputProps {
 	multi_line: bool,
 	input_type: wire::InputType,
 	ime_action: wire::ImeAction,
+	cursor_color: Option<wire::Rgba>,
+	selection_color: Option<wire::Rgba>,
+	read_only: bool,
+	disabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -150,18 +156,22 @@ struct ImageProps {
 
 impl NodeProps {
 	/// These props with the ones a container decides replaced: those of its `style` and of
-	/// `pressed_style`, which is its style while it is pressed if it has another then, whether
-	/// the host reports clicks on it, and which of a pointer's events it reports.
+	/// `pressed_style`, which is its style while it is pressed if it has another then, the color
+	/// of the `ripple` drawn over it then if one is, whether the host reports clicks on it, and
+	/// which of a pointer's events it reports.
 	///
 	/// A container with no click listeners is clickable all the same if it looks different
 	/// pressed, because Android presses only a view that is clickable.
 	pub(crate) fn with_container(
-		&self, style: &Style, pressed_style: Option<&Style>, has_click_listeners: bool,
-		pointer_events: wire::PointerEvents,
+		&self, style: &Style, pressed_style: Option<&Style>, ripple: Option<Hsla>,
+		has_click_listeners: bool, pointer_events: wire::PointerEvents,
 	) -> Self {
 		let style = StyleProps::lower(style, pressed_style);
 		Self {
-			clickable: has_click_listeners || style.pressed_background.is_some(),
+			clickable: has_click_listeners
+				|| style.pressed_background.is_some()
+				|| ripple.is_some(),
+			ripple: ripple.map(rgba),
 			style,
 			text: self.text.clone(),
 			pointer_events,
@@ -177,6 +187,7 @@ impl NodeProps {
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
+			avoids_keyboard: self.avoids_keyboard,
 		}
 	}
 
@@ -231,6 +242,12 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node that the host pads by the keyboard if `avoids_keyboard`.
+	pub(crate) fn with_avoids_keyboard(mut self, avoids_keyboard: bool) -> Self {
+		self.avoids_keyboard = avoids_keyboard;
+		self
+	}
+
 	/// These props for an image node that shows the image at `source` as `style` has it.
 	pub(crate) fn with_image(mut self, source: &ImageSource, style: &ImageStyle) -> Self {
 		self.image = ImageProps {
@@ -262,6 +279,10 @@ impl NodeProps {
 			multi_line: input.multi_line,
 			input_type: input.input_type,
 			ime_action: input.ime_action,
+			cursor_color: input.cursor_color.map(rgba),
+			selection_color: input.selection_color.map(rgba),
+			read_only: input.read_only,
+			disabled: input.disabled,
 		};
 		self
 	}
@@ -282,6 +303,7 @@ impl NodeProps {
 			style: self.style.clone(),
 			text: TextProps::lower(text, style),
 			clickable: self.clickable,
+			ripple: self.ripple,
 			pointer_events: self.pointer_events,
 			list_alignment: self.list_alignment,
 			image: self.image.clone(),
@@ -295,6 +317,7 @@ impl NodeProps {
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
+			avoids_keyboard: self.avoids_keyboard,
 		}
 	}
 
@@ -319,11 +342,12 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 92] {
+	fn props(&self) -> [Prop<'_>; 98] {
 		let Self {
 			style,
 			text,
 			clickable,
+			ripple,
 			pointer_events,
 			list_alignment,
 			image,
@@ -337,6 +361,7 @@ impl NodeProps {
 			display_list,
 			back_handler,
 			safe_area_padding,
+			avoids_keyboard,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -409,6 +434,11 @@ impl NodeProps {
 			Prop::InputType(input.input_type),
 			Prop::ImeAction(input.ime_action),
 			Prop::BackHandler(*back_handler),
+			Prop::CursorColor(input.cursor_color),
+			Prop::SelectionColor(input.selection_color),
+			Prop::ReadOnly(input.read_only),
+			Prop::InputDisabled(input.disabled),
+			Prop::AvoidKeyboard(*avoids_keyboard),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -420,6 +450,7 @@ impl NodeProps {
 			Prop::ScaleY(style.scale_y),
 			Prop::Rotation(style.rotation),
 			Prop::NativeViewName(native_view),
+			Prop::Ripple(*ripple),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
 			Prop::Checked(accessibility.checked),
@@ -442,6 +473,7 @@ impl Default for NodeProps {
 			style: StyleProps::lower(&Style::default(), None),
 			text: TextProps::lower(StyledText::new(""), &TextStyle::default()),
 			clickable: false,
+			ripple: None,
 			pointer_events: wire::PointerEvents::None,
 			list_alignment: wire::ListAlignment::Top,
 			image: ImageProps {
@@ -456,6 +488,10 @@ impl Default for NodeProps {
 				multi_line: false,
 				input_type: wire::InputType::Text,
 				ime_action: wire::ImeAction::Done,
+				cursor_color: None,
+				selection_color: None,
+				read_only: false,
+				disabled: false,
 			},
 			native_view: SharedString::default(),
 			accessibility: Accessibility::default(),
@@ -464,6 +500,7 @@ impl Default for NodeProps {
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
 			safe_area_padding: false,
+			avoids_keyboard: false,
 		}
 	}
 }

@@ -1,6 +1,7 @@
 //! A gpui-native app with mouse listeners: a pad at the bottom of the screen, and what the finger
 //! did last on it.
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
@@ -58,6 +59,7 @@ impl Render for Touch {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())

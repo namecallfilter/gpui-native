@@ -131,16 +131,26 @@ features and font fallbacks.
   whenever its view or the screen changes, and every view is rendered again then. `gpui::native::WindowExt`
   adds `font_scale`, `safe_area_insets`, how far the system bars and the display cutout cover the host's view
   at each edge, and `keyboard_inset`, how far up from its bottom the keyboard covers it. The host measures
-  them against its own view. `GpuiActivity` pads its view clear of the system bars and the keyboard for now,
-  so there they are 0, and the view is shorter while the keyboard is up. An app that embeds `GpuiView` edge
-  to edge gets real ones. `gpui::native::SafeAreaElement` gives every interactive element
+  them against its own view, which `GpuiActivity` draws edge to edge, under the system bars, the display
+  cutout and the keyboard. `gpui::native::SafeAreaElement` gives every interactive element
   `safe_area_padding`, which adds the safe area to the element's padding: the host pads it as soon as the
   safe area moves, before the app renders again. An edge padded by a fraction is padded by the safe area
-  alone where that covers it. `GpuiActivity` is not made again for a rotation, a resize, dark mode, a new
-  density or a new font scale. For a new density or font scale its view attaches again, as a new activity's
-  view does, so the host makes every view of the app again. A subclass of `GpuiActivity` gets neither the
-  padding for the keyboard nor this unless its own manifest entry repeats the `windowSoftInputMode` and
-  `configChanges` of the host's.
+  alone where that covers it. `gpui::native::KeyboardAvoidingElement` gives every interactive element
+  `avoid_keyboard`, which adds the keyboard's inset to the element's bottom padding, or, for one also padded
+  by the safe area, whichever of the two is more. From Android 11 on the host pads it in each frame as the
+  keyboard slides, and before that once the keyboard has moved. The host's manifest gives `GpuiActivity`
+  `adjustResize`, which no longer makes the view shorter, as the view is under the keyboard, but has Android
+  tell the view how far the keyboard covers it as it slides rather than pan the window. `GpuiActivity` is not
+  made again for a rotation, a resize, dark mode, a new density or a new font scale. For a new density or font
+  scale its view attaches again, as a new activity's view does, so the host makes every view of the app again.
+  A subclass of `GpuiActivity` gets neither the keyboard's inset nor this unless its own manifest entry
+  repeats the `windowSoftInputMode` and `configChanges` of the host's.
+- **The system palette**, which GPUI lacks: `gpui::native::WindowExt::system_palette` is the system's tonal
+  palettes from Android 12 on, and none before: accent 1, 2 and 3, neutral 1 and 2, and from Android 15 on
+  error, each a `TonalPalette` with its colors at Android's shades 0 to 1000. They are the raw tones of
+  `android.R.color.system_accent1_0` and the rest, and which of them an app uses for what is the app's to
+  decide. The host reads them as its view attaches and on each configuration change. A new wallpaper or new
+  colors from the user make Android create the Activity again, and its view attaches with the new palette.
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
   compares each render with the views the host has. A child with an id is matched with the sibling that had
   it, a child that is a view with the sibling that showed that view, and the children that are neither are
@@ -200,9 +210,15 @@ features and font fallbacks.
   hear of what the user typed before the input had it, nor of a submit of a text that the app has set
   since. Setting the text that the input has leaves it alone, with its selection and what the keyboard is
   composing, and setting another moves the cursor to its end. An input is one line unless it is
-  `multi_line`, where Enter starts a line, `input_type` makes it an input of a password, and `ime_action`
-  names the keyboard's action key: `Next` and `Previous` also move focus, `Done` also hides the keyboard,
-  and the others keep it. An input is as wide as its text or its hint unless its style gives it a width,
+  `multi_line`, where Enter starts a line, but for an input of a number or a phone number. `input_type`
+  makes it an input of a password, an email address, a number, a phone number or a web address, which is
+  the type of keyboard that shows for it, and
+  `ime_action` names the keyboard's action key: `Next` and `Previous` also move focus, `Done` also hides
+  the keyboard, and the others keep it. `read_only` lets the user select and copy its text but not edit
+  it, and shows no keyboard for it. `disabled` keeps it from taking a touch or focus, and takes focus
+  from it, which hides the keyboard. `cursor_color` colors its cursor and the handles that select its
+  text, from Android 10 on, and `selection_color` the color behind the selected text, which are the
+  theme's without them. An input is as wide as its text or its hint unless its style gives it a width,
   and its lines are as high as its line height, unless that is less than its font needs, with its text
   inside its padding and border. Of its text style, its color, size, weight, style, family, line height and
   alignment are used. It draws no background of its own. It tracks its state's focus handle unless it is
@@ -273,6 +289,10 @@ features and font fallbacks.
   `onBackPressed`, and one that shows the host's view calls `GpuiView.onBackPressed` there, as `GpuiActivity`
   does. `gpui::native::WindowExt::finish_activity` finishes the Activity at the end of the turn, unless the
   Activity is gone before its host is sent the batch that finishes it.
+- **Ripples**, which GPUI lacks: `gpui::native::RippleElement` gives every interactive element `ripple`,
+  which has Android draw its ripple in the given color over the element while it is pressed, within the
+  element's corners. Like an element with an active style, one with a ripple is pressed with no click
+  listener. A touch does not press an element that scrolls.
 - **The Activity's lifecycle**, which GPUI lacks: `gpui::native::WindowExt::is_activity_resumed` says whether an
   Activity shows the window and is resumed, from its `onResume` to its `onPause`, and
   `gpui::native::ContextExt::observe_activity_resumption` registers a callback for when that changes. The

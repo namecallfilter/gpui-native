@@ -108,6 +108,11 @@ internal object Wire {
 		const val INPUT_TYPE = 73
 		const val IME_ACTION = 74
 		const val BACK_HANDLER = 75
+		const val CURSOR_COLOR = 76
+		const val SELECTION_COLOR = 77
+		const val READ_ONLY = 78
+		const val INPUT_DISABLED = 79
+		const val AVOID_KEYBOARD = 80
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -119,6 +124,7 @@ internal object Wire {
 		const val SCALE_Y = 208
 		const val ROTATION = 209
 		const val NATIVE_VIEW_NAME = 500
+		const val RIPPLE = 501
 		const val ACCESSIBILITY_LABEL = 600
 		const val ACCESSIBILITY_ROLE = 601
 		const val CHECKED = 602
@@ -212,6 +218,10 @@ internal object Wire {
 	object InputType {
 		const val TEXT = 0
 		const val PASSWORD = 1
+		const val EMAIL = 2
+		const val NUMBER = 3
+		const val PHONE = 4
+		const val URI = 5
 	}
 
 	object ImeAction {
@@ -610,6 +620,11 @@ internal object Wire {
 		abstract fun inputType(value: Int)
 		abstract fun imeAction(value: Int)
 		abstract fun backHandler(value: Int?)
+		abstract fun cursorColor(rgba: Int?)
+		abstract fun selectionColor(rgba: Int?)
+		abstract fun readOnly(value: Boolean)
+		abstract fun inputDisabled(value: Boolean)
+		abstract fun avoidKeyboard(value: Boolean)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -621,6 +636,7 @@ internal object Wire {
 		abstract fun scaleY(value: Float)
 		abstract fun rotation(value: Float)
 		abstract fun nativeViewName(value: String)
+		abstract fun ripple(rgba: Int?)
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
 		abstract fun checked(value: Int?)
@@ -706,6 +722,11 @@ internal object Wire {
 				PropId.INPUT_TYPE -> inputType(buffer.get().toInt())
 				PropId.IME_ACTION -> imeAction(buffer.get().toInt())
 				PropId.BACK_HANDLER -> backHandler(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.CURSOR_COLOR -> cursorColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.SELECTION_COLOR -> selectionColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.READ_ONLY -> readOnly(buffer.get().toInt() != 0)
+				PropId.INPUT_DISABLED -> inputDisabled(buffer.get().toInt() != 0)
+				PropId.AVOID_KEYBOARD -> avoidKeyboard(buffer.get().toInt() != 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -717,6 +738,7 @@ internal object Wire {
 				PropId.SCALE_Y -> scaleY(buffer.getFloat())
 				PropId.ROTATION -> rotation(buffer.getFloat())
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
+				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
@@ -805,6 +827,11 @@ internal object Wire {
 				PropId.INPUT_TYPE -> inputType(0)
 				PropId.IME_ACTION -> imeAction(0)
 				PropId.BACK_HANDLER -> backHandler(null)
+				PropId.CURSOR_COLOR -> cursorColor(null)
+				PropId.SELECTION_COLOR -> selectionColor(null)
+				PropId.READ_ONLY -> readOnly(false)
+				PropId.INPUT_DISABLED -> inputDisabled(false)
+				PropId.AVOID_KEYBOARD -> avoidKeyboard(false)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -816,6 +843,7 @@ internal object Wire {
 				PropId.SCALE_Y -> scaleY(1.0f)
 				PropId.ROTATION -> rotation(0.0f)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
+				PropId.RIPPLE -> ripple(null)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
 				PropId.CHECKED -> checked(null)
@@ -903,6 +931,11 @@ internal object Wire {
 			inputType(0)
 			imeAction(0)
 			backHandler(null)
+			cursorColor(null)
+			selectionColor(null)
+			readOnly(false)
+			inputDisabled(false)
+			avoidKeyboard(false)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
@@ -914,6 +947,7 @@ internal object Wire {
 			scaleY(1.0f)
 			rotation(0.0f)
 			nativeViewName("")
+			ripple(null)
 			accessibilityLabel("")
 			accessibilityRole(null)
 			checked(null)

@@ -1,7 +1,7 @@
 //! A gpui-native app with state: a count, the buttons that change it, and what made the last
 //! click on one.
 
-use gpui::native::ClickSource;
+use gpui::native::{ClickSource, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div,
@@ -45,6 +45,7 @@ impl Render for Counter {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())

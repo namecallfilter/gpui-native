@@ -10,7 +10,7 @@
 
 use std::ops::Range;
 
-use gpui::native::{BackEvent, BackHandlingElement, WindowExt};
+use gpui::native::{BackEvent, BackHandlingElement, SafeAreaElement, WindowExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Result, SharedString, Stateful, Window, WindowHandle,
@@ -90,6 +90,7 @@ impl Render for Pages {
 			.flex_col()
 			.gap_y(px(8.))
 			.size_full()
+			.safe_area_padding()
 			.p(px(16.))
 			.bg(white())
 			.text_color(black())

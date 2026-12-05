@@ -4,10 +4,14 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.PointF
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Trace
@@ -20,7 +24,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
 import android.view.inputmethod.InputMethodManager
+import androidx.annotation.RequiresApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.BitSet
@@ -41,6 +47,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** What the app was last told of this view and its screen. */
 	private var environment: Environment? = null
+
+	/** The system's tonal palettes, read again as the view attaches and on each configuration change. */
+	private var palette: List<Int>? = null
 
 	/** How many touches have ended whose clicks the views may still have to report. */
 	private var settlingTouches = 0
@@ -70,12 +79,21 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	// What covers this view is measured against where the view is, which a layout of any view in the window can
 	// move. A node that it pads differently is laid out again before the frame is drawn.
 	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener {
+		if (attachment == null) return@OnGlobalLayoutListener
+		val reported = reportEnvironment()
+		val padded = padKeyboard(keyboardMoving ?: environment!!.keyboard)
 		val root = root
-		if (attachment != null && reportEnvironment() && root != null) {
+		if ((reported || padded) && root != null) {
 			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
 			place(nodes[root]!!)
 		}
 	}
+
+	/** How far up the keyboard covers this view in this frame while it moves, and null while it does not. */
+	private var keyboardMoving: Float? = null
+
+	/** How far up the keyboard covers this view as the nodes that avoid it were last padded. */
+	private var keyboardPadded = 0f
 
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
@@ -122,6 +140,42 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	init {
 		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
+	}
+
+	/**
+	 * Pads the nodes that avoid the keyboard by where it is in each frame while it moves, from Android 11 on. Before
+	 * that, the keyboard is where it ends as soon as it moves.
+	 */
+	@RequiresApi(Build.VERSION_CODES.R)
+	private inner class KeyboardMoves : WindowInsetsAnimation.Callback(DISPATCH_MODE_STOP) {
+		// The view is given the insets that the keyboard ends at before it starts to move.
+		override fun onPrepare(animation: WindowInsetsAnimation) {
+			if (movesKeyboard(animation)) keyboardMoving = keyboardPadded
+		}
+
+		override fun onProgress(insets: WindowInsets, running: List<WindowInsetsAnimation>): WindowInsets {
+			if (running.any(::movesKeyboard)) {
+				val keyboard = fromWindowBottom(insets.getInsets(WindowInsets.Type.ime()).bottom)
+				keyboardMoving = keyboard
+				if (attachment != null && padKeyboard(keyboard)) requestLayout()
+			}
+			return insets
+		}
+
+		override fun onEnd(animation: WindowInsetsAnimation) {
+			if (!movesKeyboard(animation)) return
+			keyboardMoving = null
+			if (attachment != null && padKeyboard(environment().keyboard)) requestLayout()
+		}
+
+		private fun movesKeyboard(animation: WindowInsetsAnimation) = animation.typeMask and WindowInsets.Type.ime() != 0
+	}
+
+	/** Pads the nodes that avoid the keyboard by [keyboard], and returns whether that pads one differently. */
+	private fun padKeyboard(keyboard: Float): Boolean {
+		keyboardPadded = keyboard
+		return Bridge.nativeKeyboard(keyboard)
 	}
 
 	private var root: Int? = null
@@ -151,10 +205,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.host = this
 		applied = 0
 		reportedFocus = NO_NODE
+		palette = systemPalette(context)
 		val environment = environment()
 		this.environment = environment
+		keyboardPadded = environment.keyboard
 		attachment = with(environment) {
-			Bridge.nativeAttach(width, height, density, fontScale, top, right, bottom, left, keyboard, dark)
+			Bridge.nativeAttach(width, height, density, fontScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray())
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
 		if (resumed) Bridge.nativeActivityResumed(true)
@@ -163,6 +219,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	override fun onDetachedFromWindow() {
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
+		// A view out of its window hears of no end to the keyboard's moves.
+		keyboardMoving = null
 		detach()
 		super.onDetachedFromWindow()
 	}
@@ -182,6 +240,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			detach()
 			attach()
 		} else {
+			palette = systemPalette(context)
 			requestLayout()
 		}
 	}
@@ -203,7 +262,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (reported != null && (environment.density != reported.density || environment.fontScale != reported.fontScale)) return false
 		this.environment = environment
 		return with(environment) {
-			Bridge.nativeEnvironment(width, height, density, fontScale, top, right, bottom, left, keyboard, dark)
+			Bridge.nativeEnvironment(width, height, density, fontScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray())
 		}
 	}
 
@@ -249,7 +308,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		fun fromLeft(inset: Int) = (inset - x).coerceIn(0, width).toFloat()
 		fun fromTop(inset: Int) = (inset - y).coerceIn(0, height).toFloat()
 		fun fromRight(inset: Int) = (x + width - (window.width - inset)).coerceIn(0, width).toFloat()
-		fun fromBottom(inset: Int) = (y + height - (window.height - inset)).coerceIn(0, height).toFloat()
 		return Environment(
 			width = width.toFloat(),
 			height = height.toFloat(),
@@ -257,11 +315,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			fontScale = configuration.fontScale,
 			top = fromTop(bars[1]),
 			right = fromRight(bars[2]),
-			bottom = fromBottom(bars[3]),
+			bottom = fromWindowBottom(bars[3]),
 			left = fromLeft(bars[0]),
-			keyboard = fromBottom(keyboard),
+			keyboard = fromWindowBottom(keyboard),
 			dark = dark,
+			palette = palette,
 		)
+	}
+
+	/** How far up from this view's bottom an inset [inset] pixels up from the bottom of its window reaches. */
+	private fun fromWindowBottom(inset: Int): Float {
+		val at = IntArray(2)
+		getLocationInWindow(at)
+		return (at[1] + height - (rootView.height - inset)).coerceIn(0, height).toFloat()
 	}
 
 	/** Drops every node's view. The app builds them again for its next host. */
@@ -573,9 +639,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return context as? Activity
 	}
 
-	/** Shows the on-screen keyboard if a text input has input focus, and hides it if not. */
+	/** Shows the on-screen keyboard if a text input that is not read only has input focus, and hides it if not. */
 	private fun keyboardFollowsFocus() {
-		val input = findFocus() as? TextInputView
+		val input = (findFocus() as? TextInputView)?.takeIf { it.onCheckIsTextEditor() }
 		if (input != null) {
 			input.showKeyboard()
 		} else {
@@ -878,6 +944,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun pressedBackground(rgba: Int?) = box { it.pressedColor = rgba?.let { argb(it) } }
 
+		// A ripple with no mask is an unbounded one, a circle about the touch. Only the mask's alpha
+		// counts. The view's outline or drawBox cuts the ripple to its corners.
+		override fun ripple(rgba: Int?) {
+			view.foreground = rgba?.let { RippleDrawable(ColorStateList.valueOf(argb(it)), null, ColorDrawable(Color.WHITE)) }
+		}
+
 		override fun borderTopWidth(value: Float) = box { it.setBorderWidth(Box.TOP, pixels(value)) }
 
 		override fun borderRightWidth(value: Float) = box { it.setBorderWidth(Box.RIGHT, pixels(value)) }
@@ -897,6 +969,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun bottomLeftRadius(value: Float) = box { it.setRadius(Box.BOTTOM_LEFT, pixels(value)) }
 
 		override fun safeAreaPadding(value: Boolean) = Unit
+
+		override fun avoidKeyboard(value: Boolean) = Unit
 
 		override fun translateX(tag: Int, value: Float) = translate(value) {
 			it.xTag = tag
@@ -1175,6 +1249,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun imeAction(value: Int) {
 			(view as? TextInputView)?.imeAction(value)
 		}
+
+		override fun cursorColor(rgba: Int?) {
+			(view as? TextInputView)?.cursorColor(rgba?.let { argb(it) })
+		}
+
+		override fun selectionColor(rgba: Int?) {
+			(view as? TextInputView)?.selectionColor(rgba?.let { argb(it) })
+		}
+
+		override fun readOnly(value: Boolean) {
+			(view as? TextInputView)?.readOnly(value)
+		}
+
+		override fun inputDisabled(value: Boolean) {
+			(view as? TextInputView)?.disabled(value)
+		}
 	}
 
 	companion object {
@@ -1253,6 +1343,7 @@ private data class Environment(
 	val left: Float,
 	val keyboard: Float,
 	val dark: Boolean,
+	val palette: List<Int>?,
 )
 
 /** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */
