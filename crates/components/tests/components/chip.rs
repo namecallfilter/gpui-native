@@ -586,12 +586,13 @@ fn the_room_for_a_filter_or_input_chip_s_icon_opens_as_it_comes_and_closes_as_it
 		"Set(Transitions([Transition {{ prop: Opacity, timing: {effects} }}, Transition {{ prop: \
 		 Width, timing: {spatial} }}, Transition {{ prop: Height, timing: {spatial} }}]))"
 	);
+	let cut = "Set(OverflowX(Hidden)), Set(OverflowY(Hidden))";
 	assert!(
 		first.contains(&slot(
 			3,
 			&format!(
 				"Set(Display(Flex)), Set(Width(Dp(0.0))), Set(FlexShrink(0.0)), \
-				 Set(AlignItems(Some(Center))), Set(Opacity(0.0)), {transitions}"
+				 Set(AlignItems(Some(Center))), Set(Opacity(0.0)), {transitions}, {cut}"
 			)
 		)),
 		"an empty slot is closed and clear: {first:#?}"
@@ -601,7 +602,7 @@ fn the_room_for_a_filter_or_input_chip_s_icon_opens_as_it_comes_and_closes_as_it
 			6,
 			&format!(
 				"Set(Display(Flex)), Set(Width(Dp(18.0))), Set(FlexShrink(0.0)), \
-				 Set(AlignItems(Some(Center))), Set(JustifyContent(Some(End))), {transitions}"
+				 Set(AlignItems(Some(Center))), Set(JustifyContent(Some(End))), {transitions}, {cut}"
 			)
 		)),
 		"the trailing slot is open and holds its icon at its end: {first:#?}"

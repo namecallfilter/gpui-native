@@ -1,0 +1,30 @@
+//! Four parents hide what overflows them both ways, one only across, one only down, and the element
+//! that scrolls hides it down, the way it scrolls.
+
+use gpui::native::TestApp;
+use gpui_native_wire::Batch;
+
+#[test]
+fn the_parents_that_cut_their_children_off_send_their_overflow() {
+	let mut app = TestApp::new();
+	app.update(overflow::open)
+		.expect("the app has no window yet");
+	let batches = app.take_batches();
+	let [opened] = batches.as_slice() else {
+		panic!("expected one batch");
+	};
+	let batch = Batch::parse(opened).expect("the engine writes well-formed batches");
+	let ops: Vec<String> = batch.ops().map(|op| format!("{op:?}")).collect();
+	let count = |prop: &str| ops.iter().filter(|op| op.contains(prop)).count();
+	assert_eq!(
+		count("Set(OverflowX(Hidden)), Set(OverflowY(Hidden))"),
+		4,
+		"Up cut's, Moved cut's, Both's and Clear's parents: {ops:#?}"
+	);
+	assert_eq!(count("Set(OverflowX(Hidden))"), 5, "and Across's: {ops:#?}");
+	assert_eq!(
+		count("Set(OverflowY(Hidden))"),
+		6,
+		"and Down's and the element that scrolls: {ops:#?}"
+	);
+}

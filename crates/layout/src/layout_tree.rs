@@ -5,7 +5,7 @@ use gpui_native_wire::{
 };
 use taffy::{
 	AvailableSpace, Dimension, Display, ExpandedDimension, ExpandedLengthPercentage,
-	LengthPercentage, MaybeResolve, Overflow, Rect, SizingMode, Style, TaffyTree,
+	LengthPercentage, MaybeResolve, Rect, SizingMode, Style, TaffyTree,
 };
 
 use crate::apply_error::ApplyError;
@@ -584,19 +584,12 @@ impl LayoutTree {
 			| NodeKind::List
 			| NodeKind::Image
 			| NodeKind::Svg
-			| NodeKind::Canvas => self.taffy.new_leaf(style),
+			| NodeKind::Canvas
+			| NodeKind::ScrollX
+			| NodeKind::ScrollY => self.taffy.new_leaf(style),
 			// The context marks the node as one the host measures.
 			NodeKind::Text | NodeKind::NativeView | NodeKind::TextInput => {
 				self.taffy.new_leaf_with_context(style, id)
-			}
-			// A node is no smaller than its children along an axis unless it scrolls them there.
-			NodeKind::ScrollX => {
-				style.overflow.x = Overflow::Scroll;
-				self.taffy.new_leaf(style)
-			}
-			NodeKind::ScrollY => {
-				style.overflow.y = Overflow::Scroll;
-				self.taffy.new_leaf(style)
 			}
 			NodeKind::Overlay => {
 				style.size = OVERLAY_SIZE;

@@ -26,7 +26,7 @@ use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, FlexDirection, FlexWrap, ImeAction,
-	InputType, LengthTag, ListAlignment, ObjectFit, PointerEvents, Position, TextAlign,
+	InputType, LengthTag, ListAlignment, ObjectFit, Overflow, PointerEvents, Position, TextAlign,
 };
 use crate::value_source::{Axis, Repeat, ValueSourceKind};
 
@@ -49,6 +49,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("AlignItems", AlignItems::VARIANTS),
 	("AlignContent", AlignContent::VARIANTS),
 	("Position", Position::VARIANTS),
+	("Overflow", Overflow::VARIANTS),
 	("PointerEvents", PointerEvents::VARIANTS),
 	("AnchorSide", AnchorSide::VARIANTS),
 	("AnchorAlign", AnchorAlign::VARIANTS),
@@ -177,10 +178,10 @@ impl One {
 		let kind = match inner.unwrap_or(value_type) {
 			"bool" => Kind::Bool,
 			"Display" | "FlexDirection" | "FlexWrap" | "AlignItems" | "AlignContent"
-			| "Position" | "PointerEvents" | "ListAlignment" | "TextAlign" | "ObjectFit"
-			| "InputType" | "ImeAction" | "Role" | "Toggled" | "LiveRegion" | "LineCap"
-			| "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" | "Axis" | "TravelUnit"
-			| "DragKind" | "ContentScroll" => Kind::Code,
+			| "Position" | "Overflow" | "PointerEvents" | "ListAlignment" | "TextAlign"
+			| "ObjectFit" | "InputType" | "ImeAction" | "Role" | "Toggled" | "LiveRegion"
+			| "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" | "Axis"
+			| "TravelUnit" | "DragKind" | "ContentScroll" => Kind::Code,
 			"u32" | "ValueId" => Kind::Count,
 			"f32" => Kind::Float,
 			"Rgba" => Kind::Rgba,

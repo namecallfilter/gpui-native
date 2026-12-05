@@ -80,11 +80,15 @@ sweeps around it and a shape that morphs from a circle into a square and on into
 a looping value while the app is blocked, with a star in place of the triangle that the square
 changes into at once where the easing between them is halfway, `examples/targets` is boxes
 24 dp square that take touches in boxes 48 dp square around them: one with room for its box, two
-whose boxes overlap, one with a bar over part of its box, and one in a parent that cuts its box, and
+whose boxes overlap, one with a bar over part of its box, and one in a parent that cuts its box,
 `examples/elevation` is white boxes raised above a gray area, which cast shadows under them: one
 with rounded corners beside one that is not raised, one with a single rounded corner, one with a
 blue box after it drawn over it, one that rises while it is pressed, and a button that raises one
-box and moves another that is raised.
+box and moves another that is raised, and `examples/overflow` is children drawn past their parents
+and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
+child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across
+and down, and rows scrolled half out of an element that scrolls and of a list, whose raised boxes
+cast their shadows on the next row.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,

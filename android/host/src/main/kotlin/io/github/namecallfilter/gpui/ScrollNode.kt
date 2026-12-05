@@ -2,7 +2,9 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Point
 import android.graphics.PointF
+import android.graphics.Rect
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
@@ -39,6 +41,13 @@ internal class ScrollContent(context: Context) : ViewGroup(context) {
 	var contentWidth = 0
 	var contentHeight = 0
 
+	init {
+		clipChildren = false
+	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
+
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
 		setMeasuredDimension(contentWidth, contentHeight)
 
@@ -62,14 +71,17 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	override var placing = false
 
 	init {
-		// The content is only as large as what is in it, and a shadow past that is cut where this
-		// view ends.
 		clipChildren = false
 		// A drag around this view that lets its content scroll at a bound moves its value as the content scrolls.
 		isNestedScrollingEnabled = true
 	}
 
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
+
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)
@@ -88,12 +100,15 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	override var placing = false
 
 	init {
-		// The content is only as large as what is in it, and a shadow past that is cut where this
-		// view ends.
 		clipChildren = false
 	}
 
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
+
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)

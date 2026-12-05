@@ -1,7 +1,7 @@
 use gpui_native_wire::{self as wire, DefiniteLength, Length, Prop};
 use taffy::{
 	AlignContent, AlignItems, Dimension, Display, FlexDirection, FlexWrap, LengthPercentage,
-	LengthPercentageAuto, Position, Style,
+	LengthPercentageAuto, Overflow, Position, Style,
 };
 
 /// What a prop means to layout.
@@ -61,6 +61,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::MaxHeight(height) => style.max_size.height = length_percentage_auto(height, density),
 		Prop::AspectRatio(ratio) => style.aspect_ratio = ratio,
 		Prop::Position(kind) => style.position = position(kind),
+		Prop::OverflowX(axis) => style.overflow.x = overflow(axis),
+		Prop::OverflowY(axis) => style.overflow.y = overflow(axis),
 		Prop::InsetTop(inset) => style.inset.top = length_percentage_auto(inset, density),
 		Prop::InsetRight(inset) => style.inset.right = length_percentage_auto(inset, density),
 		Prop::InsetBottom(inset) => style.inset.bottom = length_percentage_auto(inset, density),
@@ -176,6 +178,14 @@ fn position(position: wire::Position) -> Position {
 	match position {
 		wire::Position::Relative => Position::Relative,
 		wire::Position::Absolute => Position::Absolute,
+	}
+}
+
+fn overflow(overflow: wire::Overflow) -> Overflow {
+	match overflow {
+		wire::Overflow::Visible => Overflow::Visible,
+		wire::Overflow::Clip => Overflow::Clip,
+		wire::Overflow::Hidden => Overflow::Hidden,
 	}
 }
 

@@ -133,8 +133,11 @@ class ButtonsTest {
 		/** The dp across from a button's left to a point just above the straight part of its bottom edge. */
 		const val ACROSS = 29
 
-		/** The dp down from the top of a button's container to just under it, in its box. */
-		const val UNDER = 41
+		/**
+		 * The dp down from the top of a button's container to the first dp under it, in its box, where a 1 dp shadow is
+		 * as dark as it gets at a density of 1.
+		 */
+		const val UNDER = 40
 
 		/** How much darker than the surface each channel of a shadow cast on it is, at the least. */
 		const val SHADED = 4

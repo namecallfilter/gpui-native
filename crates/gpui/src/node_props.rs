@@ -11,8 +11,8 @@ use crate::native::{
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display,
 	Entity, Fill, FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length,
-	ObjectFit, Pixels, Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun,
-	TextStyle, Visibility, WhiteSpace, px, transparent_black,
+	ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Style, StyledText, TextAlign,
+	TextRun, TextStyle, Visibility, WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -144,6 +144,8 @@ struct StyleProps {
 	scale_y: f32,
 	rotation: f32,
 	elevation: f32,
+	overflow_x: wire::Overflow,
+	overflow_y: wire::Overflow,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -522,7 +524,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 110] {
+	fn props(&self) -> [Prop<'_>; 112] {
 		self.props_with_style(&self.style)
 	}
 
@@ -531,7 +533,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 110] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 112] {
 		let Self {
 			style: _,
 			text,
@@ -654,6 +656,8 @@ impl NodeProps {
 			Prop::Exit(exit.as_records()),
 			Prop::TouchTarget(*touch_target),
 			Prop::Elevation(style.elevation),
+			Prop::OverflowX(style.overflow_x),
+			Prop::OverflowY(style.overflow_y),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -799,6 +803,8 @@ impl StyleProps {
 			scale_y: finite_scale(style.scale.height),
 			rotation: style.rotate,
 			elevation: style.elevation.into(),
+			overflow_x: overflow(style.overflow.x),
+			overflow_y: overflow(style.overflow.y),
 		}
 	}
 }
@@ -932,6 +938,16 @@ pub(crate) fn opacity(opacity: f32) -> f32 {
 /// `scale`, or 0 if it is not a finite number, which an Android view throws on.
 pub(crate) fn finite_scale(scale: f32) -> f32 {
 	if scale.is_finite() { scale } else { 0. }
+}
+
+/// What a node does with what is past its edges along an axis. An axis that scrolls is sent as
+/// hidden, which it is to layout and to drawing: the node's kind is what has it scroll.
+fn overflow(overflow: Overflow) -> wire::Overflow {
+	match overflow {
+		Overflow::Visible => wire::Overflow::Visible,
+		Overflow::Clip => wire::Overflow::Clip,
+		Overflow::Hidden | Overflow::Scroll => wire::Overflow::Hidden,
+	}
 }
 
 fn length(length: Length) -> wire::Length {
