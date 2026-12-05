@@ -62,7 +62,7 @@ internal class TouchTargets(private val parent: ViewGroup, private val gpui: Gpu
 			targets[Region(box)] = child
 		}
 		// Android takes no info that passes nothing on.
-		if (targets.isEmpty) targets[Region()] = parent
+		if (targets.isEmpty()) targets[Region()] = parent
 		return TouchDelegateInfo(targets)
 	}
 
