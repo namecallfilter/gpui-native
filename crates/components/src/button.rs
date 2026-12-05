@@ -87,9 +87,11 @@ const OUTLINED_DISABLED_OUTLINE_OPACITY: f32 = 0.1;
 /// - See [`Button::outlined`] for a medium-emphasis button with a border.
 /// - See [`Button::text`] for a low-emphasis button with no border.
 ///
-/// A button takes up a box at least 58 dp wide and 48 dp tall. Its container, 40 dp tall, is
-/// centered in the box and fills its width, and takes touches in the 48 dp of the box's height
-/// around it. The style the app gives the button is the box's, as [the crate's docs](crate) say.
+/// A button takes up a box at least 58 dp wide and 48 dp tall. Its container, at least 40 dp
+/// tall, is centered in the box and fills its width, and takes touches in the 48 dp of the box's
+/// height around it. The style the app gives the button is the box's, as [the crate's docs](crate)
+/// say. Its label wraps where the box is narrower than the button, and the container grows to hold
+/// its lines.
 ///
 /// An accessibility service is told the button is a button, and reads its label.
 #[derive(IntoElement)]
@@ -225,6 +227,7 @@ impl RenderOnce for Button {
 			.id(self.id)
 			.flex()
 			.flex_grow()
+			.min_w(px(0.))
 			.items_center()
 			.justify_center()
 			.gap_x(px(ICON_LABEL_SPACE))
@@ -263,7 +266,7 @@ impl RenderOnce for Button {
 						.text_color(colors.content),
 				)
 			})
-			.child(self.label);
+			.child(div().min_w(px(0.)).child(self.label));
 		interactive_box(&self.style, MIN_WIDTH, window).child(container)
 	}
 }

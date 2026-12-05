@@ -45,7 +45,7 @@ fn a_filled_button_is_drawn_with_compose_s_tokens_in_a_box_48_dp_tall_and_square
 	let transitions = corners
 		.map(|corner| format!("Transition {{ prop: {corner}, timing: {spring} }}"))
 		.join(", ");
-	assert_eq!(support::ops(&mut app)[2..10], [
+	assert_eq!(support::ops(&mut app)[2..13], [
 		"Create { node: NodeId(1), kind: Container }".to_owned(),
 		"SetProps { node: NodeId(1), props: [Set(Display(Flex)), Set(AlignItems(Some(Center))), \
 		 Set(MinWidth(Dp(58.0))), Set(MinHeight(Dp(48.0)))] }"
@@ -57,18 +57,22 @@ fn a_filled_button_is_drawn_with_compose_s_tokens_in_a_box_48_dp_tall_and_square
 			 Set(PaddingBottom(Dp(10.0))), Set(PaddingLeft(Dp(16.0))), \
 			 Set(Background(Rgba(0x6750a4ff))), Set(Clickable(true)), Set(ColumnGap(Dp(8.0))), \
 			 Set(AlignItems(Some(Center))), Set(JustifyContent(Some(Center))), \
-			 Set(MinHeight(Dp(40.0))), Set(TopLeftRadius(20.0)), Set(TopRightRadius(20.0)), \
+			 Set(MinWidth(Dp(0.0))), Set(MinHeight(Dp(40.0))), Set(TopLeftRadius(20.0)), \
+			 Set(TopRightRadius(20.0)), \
 			 Set(BottomRightRadius(20.0)), \
 			 Set(BottomLeftRadius(20.0)), Set(Transitions([{transitions}])), \
 			 Set(Pressed([TopLeftRadius(8.0), TopRightRadius(8.0), BottomRightRadius(8.0), \
 			 BottomLeftRadius(8.0)])), Set(TouchTarget(48.0)), \
 			 Set(Ripple(Some(Rgba(0xffffff1a)))), Set(AccessibilityRole(Some(Button)))] }}"
 		),
-		"Create { node: NodeId(3), kind: Text }".to_owned(),
-		"SetProps { node: NodeId(3), props: [Set(Text(\"Save\")), \
+		"Create { node: NodeId(3), kind: Container }".to_owned(),
+		"SetProps { node: NodeId(3), props: [Set(MinWidth(Dp(0.0)))] }".to_owned(),
+		"Create { node: NodeId(4), kind: Text }".to_owned(),
+		"SetProps { node: NodeId(4), props: [Set(Text(\"Save\")), \
 		 Set(TextColor(Rgba(0xffffffff))), Set(TextSize(14.0)), Set(FontWeight(500.0)), \
 		 Set(LineHeight(1.4285715)), Set(LetterSpacing(0.007142857))] }"
 			.to_owned(),
+		"SetChildren { node: NodeId(3), children: [NodeId(4)] }".to_owned(),
 		"SetChildren { node: NodeId(2), children: [NodeId(3)] }".to_owned(),
 		"SetChildren { node: NodeId(1), children: [NodeId(2)] }".to_owned(),
 	]);
@@ -286,6 +290,7 @@ fn a_button_s_box_is_48_dp_tall_and_its_container_is_centered_in_it_around_its_c
 		[0., 4., 90., 40.],
 		[16., 10., 20., 20.],
 		[44., 10., 30., 20.],
+		[0., 0., 30., 20.],
 	]);
 	let nodes = support::props(&bytes);
 	let icon = nodes
@@ -312,6 +317,7 @@ fn the_app_s_style_places_and_sizes_the_box_and_the_container_fills_its_width() 
 		[0., 8., 200., 48.],
 		[0., 4., 200., 40.],
 		[85., 10., 30., 20.],
+		[0., 0., 30., 20.],
 	]);
 }
 
@@ -331,7 +337,29 @@ fn the_box_lays_out_its_container_itself_and_is_never_smaller_than_a_button() {
 		[0., 0., 58., 48.],
 		[0., 4., 58., 40.],
 		[19., 10., 20., 20.],
+		[0., 0., 20., 20.],
 	]);
+}
+
+#[test]
+fn a_button_s_label_takes_the_room_its_parent_leaves_it() {
+	// The box, the container and the label's room, with a label 150 dp wide in a parent 100 dp
+	// wide, where the label's room is 68 dp wide.
+	let laid_out = |parent: fn() -> gpui::Div| {
+		let mut app = TestApp::new();
+		support::open(&mut app, move || {
+			parent()
+				.w(px(100.))
+				.child(Button::filled("long", "Long"))
+				.into_any_element()
+		});
+		frames(&support::batch(&mut app), 150.)[1..4].to_vec()
+	};
+	let room = [[0., 0., 100., 48.], [0., 4., 100., 40.], [
+		16., 10., 68., 20.,
+	]];
+	assert_eq!(laid_out(div), room, "in a block");
+	assert_eq!(laid_out(|| div().flex()), room, "in a flex row");
 }
 
 #[test]

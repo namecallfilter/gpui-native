@@ -1,8 +1,9 @@
 //! A row of each kind of button: one that shows its kind, one with an icon before that and one that
-//! is disabled. A line under them counts the clicks and says which button was clicked last.
+//! is disabled, and a filled button whose label wraps in a parent narrower than it. A line under
+//! them counts the clicks and says which button was clicked last.
 
 use gpui::prelude::*;
-use gpui::{AnyView, App, ElementId, SharedString, Window, div, px, svg};
+use gpui::{AnyView, App, ClickEvent, ElementId, SharedString, Window, div, px, svg};
 use gpui_native_components::Button;
 
 use crate::Section;
@@ -24,6 +25,9 @@ const KINDS: [(&str, Kind); 5] = [
 	("Text", Button::text),
 ];
 
+/// The label of the filled button in a parent 160 dp wide, which is too long for one line there.
+const WRAPPED: &str = "Filled with a label that wraps";
+
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	cx.new(|_| Buttons {
 		clicks: 0,
@@ -39,18 +43,24 @@ struct Buttons {
 	clicked: Option<SharedString>,
 }
 
+impl Buttons {
+	/// What `label` clicked tells the app.
+	fn clicked(
+		label: SharedString, cx: &mut Context<Self>,
+	) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+		cx.listener(move |buttons, _, _, cx| {
+			buttons.clicks += 1;
+			buttons.clicked = Some(label.clone());
+			cx.notify();
+		})
+	}
+}
+
 impl Render for Buttons {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let rows = KINDS.map(|(kind, button)| {
-			let clickable = |label: SharedString| {
-				let clicked = label.clone();
-				button(label.clone().into(), label).on_click(cx.listener(
-					move |buttons, _, _, cx| {
-						buttons.clicks += 1;
-						buttons.clicked = Some(clicked.clone());
-						cx.notify();
-					},
-				))
+			let mut clickable = |label: SharedString| {
+				button(label.clone().into(), label.clone()).on_click(Self::clicked(label, cx))
 			};
 			div()
 				.flex()
@@ -66,6 +76,12 @@ impl Render for Buttons {
 			Some(label) => format!("Clicks: {}, the last on {label}", self.clicks),
 			None => "Clicks: 0".to_owned(),
 		};
-		div().flex().flex_col().children(rows).child(clicked)
+		let wrapped = Button::filled(WRAPPED, WRAPPED).on_click(Self::clicked(WRAPPED.into(), cx));
+		div()
+			.flex()
+			.flex_col()
+			.children(rows)
+			.child(div().w(px(160.)).child(wrapped))
+			.child(clicked)
 	}
 }
