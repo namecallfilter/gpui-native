@@ -675,6 +675,8 @@ class DragTest {
 
 	@Test
 	fun theRowsStretchAtTheirTopOnceTheHeaderIsAllTheWayOutAndAtTheirEndOnceItIsHidden() {
+		// Android draws no stretch while animators are off.
+		animations(on = true)
 		show { scenario ->
 			val ends = ends(scenario)
 			val shown = HEADER * DP
@@ -683,8 +685,8 @@ class DragTest {
 			pull.moveBy(0f, HEADER * DP + 120f * DP)
 			assertEquals("the header is all the way out", shown, headerShown(scenario), 1.5f)
 			SystemClock.sleep(400)
-			val top = borders(scenario).zipWithNext { above, below -> below - above }
-			assertTrue("the rows stretch at their top with the rest of the pull: $top", top.any { abs(it - 64f * DP) > 3f })
+			val top = borders(scenario)
+			assertTrue("the rows stretch at their top with the rest of the pull: $top", stretched(top))
 			pull.rest()
 			pull.lift()
 			awaitEnded(scenario, ends + 1, "Header settled on 1 at 1.00")
@@ -696,11 +698,25 @@ class DragTest {
 			push.moveBy(0f, -HEADER * DP - 120f * DP)
 			assertEquals("a push up hides the header first", 0f, headerShown(scenario))
 			SystemClock.sleep(400)
-			val end = borders(scenario).zipWithNext { above, below -> below - above }
-			assertTrue("the rows stretch at their end with the rest of the push: $end", end.any { abs(it - 64f * DP) > 3f })
+			val end = borders(scenario)
+			assertTrue("the rows stretch at their end with the rest of the push: $end", stretched(end))
 			push.rest()
 			push.lift()
 			awaitEnded(scenario, ends + 2, "Header settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aFlingOfTheRowsThatReachesTheirTopPullsTheHeaderOutWithWhatIsLeft() {
+		show { scenario ->
+			val ends = ends(scenario)
+			scenario.onActivity { rows(it).scrollTo(0, (200f * DP).roundToInt()) }
+
+			// The finger moves less than the rows scrolled, so the rows' fling and not the finger takes them to their top.
+			val area = bounds(scenario, ::rows)
+			Finger(area.exactCenterX(), area.exactCenterY()).fling(0f, 24f * DP, 5)
+			awaitEnded(scenario, ends + 1, "Header settled on 1 at 1.00")
+			assertEquals("the rows are at their top", 0, onActivity(scenario) { rows(it).scrollY })
 		}
 	}
 
@@ -861,7 +877,8 @@ class DragTest {
 
 	/**
 	 * Where on the screen the borders under the rows are drawn, from the top, in a column near the rows' right edge and
-	 * above the closed sheet: the starts of the runs of white no taller than two dp among the rows' gray.
+	 * above the closed sheet: the starts of the runs no taller than two dp among the rows' gray that are nearer white than
+	 * it. A stretch can draw a border one pixel tall across two, neither of them white.
 	 */
 	private fun borders(scenario: ActivityScenario<GpuiActivity>): List<Float> {
 		val (column, top, bottom) = onActivity(scenario) { activity ->
@@ -869,7 +886,7 @@ class DragTest {
 			Triple(area.right - (8f * DP).roundToInt(), area.top, area.bottom - (PEEK * DP).roundToInt())
 		}
 		val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-		val white = (top until bottom).map { screen.getPixel(column, it) == Color.WHITE }
+		val white = (top until bottom).map { 2 * Color.red(screen.getPixel(column, it)) >= ROW_GRAY + 255 }
 		screen.recycle()
 		val borders = ArrayList<Float>()
 		var start = -1
@@ -883,6 +900,13 @@ class DragTest {
 		}
 		return borders
 	}
+
+	/**
+	 * Whether [borders] span more than rows 64 dp tall do, by more than the pixel that each end can be off by. A stretch
+	 * scales the rows by a few hundredths, so it grows each gap by a pixel or two at density 1.
+	 */
+	private fun stretched(borders: List<Float>): Boolean =
+		borders.size >= 2 && borders.last() - borders.first() - (borders.size - 1) * 64f * DP > 2f
 
 	/** Which edges of a list a finger has stretched, by the list's direction for each. */
 	private class Pulls : RecyclerView.EdgeEffectFactory() {
@@ -980,6 +1004,9 @@ class DragTest {
 
 		/** How far down the rows are drawn while the header above them shows, in dp. */
 		const val HEADER = 96f
+
+		/** The red, green and blue of the rows' gray. */
+		const val ROW_GRAY = 0xdd
 
 		/** The first view of type [V] in [view], at any depth. */
 		fun <V : View> first(view: View, type: Class<V>): V? =

@@ -195,6 +195,8 @@ class ScrollTest {
 			val before = saying(scenario, scrolled)
 
 			scenario.onActivity(::reattach)
+			// The views are laid out again by the time the main thread is idle.
+			InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 			assertEquals(before, saying(scenario, scrolled))
 		}
 	}
