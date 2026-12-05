@@ -377,6 +377,11 @@ internal object Wire {
 		const val OWN_SIZE = 1
 	}
 
+	object DragKind {
+		const val MOVEMENT = 0
+		const val POSITION = 1
+	}
+
 	/**
 	 * A part of a text that is drawn in another style than the text's own, or as an image
 	 * in its place, from [start] to [end] in UTF-16 code units. A field that is null leaves
@@ -687,9 +692,11 @@ internal object Wire {
 
 	/**
 	 * A drag that a node declares, which moves the value [value] from [min] to [max] as the finger
-	 * moves [travel] [TravelUnit]s along [axis], and settles it on one of [snapPoints] with [settle].
+	 * moves [travel] [TravelUnit]s along [axis], by its movement or its position as [kind] says,
+	 * and settles it on one of [snapPoints] with [settle].
 	 */
 	class Drag(
+		val kind: Int,
 		val axis: Int,
 		val value: Int,
 		val min: Float,
@@ -702,6 +709,7 @@ internal object Wire {
 
 	internal fun readDrag(buffer: ByteBuffer) =
 		Drag(
+			buffer.get().toInt(),
 			buffer.get().toInt(),
 			buffer.getInt(),
 			buffer.getFloat(),

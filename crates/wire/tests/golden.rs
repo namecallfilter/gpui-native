@@ -4,7 +4,7 @@
 use gpui_native_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
-	Command, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag,
+	Command, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, Drag, DragKind,
 	DrawingsBuf, Easing, FillRule, FlexWrap, Header, InlineImage, Interval, Length, LineCap,
 	LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op, Paint,
 	PointerPhase, Position, Prop, PropChange, PropId, Quad, Repeat, Rgba, Role, Rows, Segment,
@@ -1541,12 +1541,13 @@ fn a_node_s_scroll_and_press_values_are_their_count_and_their_ids() {
 }
 
 #[test]
-fn a_drag_is_its_axis_value_bounds_travel_snap_points_and_settle() {
+fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_and_settle() {
 	let mut snap_points = SnapPointsBuf::default();
 	snap_points.push(&0.);
 	snap_points.push(&1.);
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::Drag(Some(Drag {
+		kind: DragKind::Position,
 		axis: Axis::Vertical,
 		value: ValueId(5),
 		min: 0.,
@@ -1570,6 +1571,7 @@ fn a_drag_is_its_axis_value_bounds_travel_snap_points_and_settle() {
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
 		83, 0, 1,               // Drag, some
+		1,                      // of position
 		1,                      // vertical
 		5, 0, 0, 0,             // value 5
 		0x00, 0x00, 0x00, 0x00, // from 0.0
@@ -1590,10 +1592,10 @@ fn a_drag_is_its_axis_value_bounds_travel_snap_points_and_settle() {
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
-		"SetProps { node: NodeId(3), props: [Set(Drag(Some(Drag { axis: Vertical, value: \
-		 ValueId(5), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: -1.0, snap_points: [0.0, \
-		 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-		 stiffness: 400.0, damping_ratio: 0.5 } })))] }"
+		"SetProps { node: NodeId(3), props: [Set(Drag(Some(Drag { kind: Position, axis: Vertical, \
+		 value: ValueId(5), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: -1.0, snap_points: \
+		 [0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: \
+		 0.0, stiffness: 400.0, damping_ratio: 0.5 } })))] }"
 	]);
 }
 

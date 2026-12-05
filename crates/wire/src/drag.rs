@@ -5,6 +5,19 @@ use crate::value::{wire_enum, wire_struct};
 use crate::value_source::Axis;
 
 wire_enum! {
+	/// What a [`Drag`] moves its value with.
+	pub enum DragKind {
+		/// The finger's movement: the value moves as far as the finger moves from where it took
+		/// the touch, and goes on after a fling to the next snap point.
+		Movement = 0,
+		/// The finger's position along the node: the value is where the finger is, from the
+		/// node's left or top edge, or its right or bottom edge if the travel is negative. A tap
+		/// sets the value too, and a release settles it on the nearest snap point.
+		Position = 1,
+	}
+}
+
+wire_enum! {
 	/// What the travel of a [`Drag`] is measured in.
 	pub enum TravelUnit {
 		/// Density-independent pixels.
@@ -24,11 +37,12 @@ records!(f32);
 
 wire_struct! {
 	/// A drag that a node declares. Once a touch that comes down on the node moves past touch slop
-	/// along `axis`, the host takes the touch and moves `value` as far as the finger moves, from
-	/// `min` to `max`. When the finger lifts, the host settles the value with `settle` on the snap
-	/// point that where it is and the fling choose, or leaves it where it is if there are none,
-	/// and tells the app where it came to rest.
+	/// along `axis`, the host takes the touch and moves `value` with the finger, as `kind` says,
+	/// from `min` to `max`. When the finger lifts, the host settles the value with `settle` on the
+	/// snap point that where it is, and for a movement the fling, choose, or leaves it where it is
+	/// if there are none, and tells the app where it came to rest.
 	Drag<'text> {
+		kind: DragKind,
 		axis: Axis,
 		/// A free value.
 		value: ValueId,

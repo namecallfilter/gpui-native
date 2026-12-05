@@ -1,7 +1,7 @@
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{
-	Axis, BatchWriter, Binding, Drag, MappingBuf, NodeId, Prop, PropChange, PropId, SnapPointsBuf,
-	StopsBuf, Timing, TimingKind, TravelUnit, ValueId, ValueIdsBuf, ValueSource,
+	Axis, BatchWriter, Binding, Drag, DragKind, MappingBuf, NodeId, Prop, PropChange, PropId,
+	SnapPointsBuf, StopsBuf, Timing, TimingKind, TravelUnit, ValueId, ValueIdsBuf, ValueSource,
 };
 
 use crate::support::{apply, set, try_apply, two_children};
@@ -251,6 +251,7 @@ fn a_node_presses_only_press_linked_values_and_its_scrolls_move_none() {
 fn drag(writer: &mut BatchWriter, node: u32, value: u32) {
 	let snap_points = SnapPointsBuf::default();
 	set(writer, node, [Prop::Drag(Some(Drag {
+		kind: DragKind::Movement,
 		axis: Axis::Vertical,
 		value: ValueId(value),
 		min: 0.,

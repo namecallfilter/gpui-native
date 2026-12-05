@@ -11,6 +11,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -20,8 +22,9 @@ import org.junit.runner.RunWith
 
 /**
  * The host moves the sheet, the note, the level slider and each row with the finger that drags it, measured on the
- * screen, and settles it where the app hears it ended. The app outlives the activities of earlier tests, so each test
- * resets the screen before it starts.
+ * screen, puts the volume slider where the finger is, and settles each where the app hears it ended. The app outlives
+ * the activities of earlier tests, so each test resets the screen before it starts. The finger moves in dp, as the
+ * screen is laid out, since the emulator that CI runs has another density.
  */
 @RunWith(AndroidJUnit4::class)
 class DragTest {
@@ -55,7 +58,7 @@ class DragTest {
 			val start = sheetY(scenario)
 			val from = finger.y
 			repeat(6) {
-				finger.moveBy(0f, -60f)
+				finger.moveBy(0f, -24f * DP)
 				assertEquals("the sheet is as far up as the finger", start - (from - finger.y), sheetY(scenario), 0.5f)
 			}
 			assertTrue("the sheet followed while the app thread was blocked", SystemClock.uptimeMillis() - clicked < 3_000)
@@ -74,7 +77,7 @@ class DragTest {
 			val ends = ends(scenario)
 			val finger = Finger(text(scenario, "Sheet"))
 			finger.moveBy(0f, -SLOP)
-			finger.moveBy(0f, -200f)
+			finger.moveBy(0f, -80f * DP)
 			finger.rest()
 			finger.lift()
 			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
@@ -96,14 +99,14 @@ class DragTest {
 				val at = Point(handle.bounds.exactCenterX(), handle.bounds.exactCenterY())
 				activity.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, down, down, 0 to at))
 				for (step in 1..4) {
-					at.y -= if (step == 1) SLOP else 40f
+					at.y -= if (step == 1) SLOP else 16f * DP
 					activity.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, down, down + step * 16L, 0 to at))
 				}
 				activity.dispatchTouchEvent(event(MotionEvent.ACTION_UP, down, down + 5 * 16L, 0 to at))
 				sheetY(activity)
 			}
 			val closed = onActivity(scenario, ::closed)
-			assertEquals("the sheet is where the finger left it until a frame moves it", closed - 120f, letGo, 0.5f)
+			assertEquals("the sheet is where the finger left it until a frame moves it", closed - 48f * DP, letGo, 0.5f)
 
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
 			assertEquals("the sheet is open", 0f, sheetY(scenario))
@@ -116,16 +119,16 @@ class DragTest {
 			val ends = ends(scenario)
 			val finger = Finger(text(scenario, "Sheet"))
 			finger.moveBy(0f, -SLOP)
-			finger.moveBy(0f, -200f)
+			finger.moveBy(0f, -80f * DP)
 			onActivity(scenario) { click(it, "Open") }
 
 			val prefix = "Ended ${ends + 1}: Sheet cancelled at "
 			val line = texts(scenario) { texts -> texts.any { it.text.startsWith(prefix) } }.first { it.text.startsWith(prefix) }
 			val at = line.text.removePrefix(prefix).toFloat()
-			assertEquals("the command ended the drag where the finger had moved the sheet", 200f / travel(scenario), at, 0.01f)
+			assertEquals("the command ended the drag where the finger had moved the sheet", 80f * DP / travel(scenario), at, 0.01f)
 			until(scenario, "the command opened the sheet") { sheetY(it) == 0f }
 
-			finger.moveBy(0f, 100f)
+			finger.moveBy(0f, 40f * DP)
 			finger.lift()
 			SystemClock.sleep(300)
 			assertEquals("the finger moves the sheet no more", 0f, sheetY(scenario))
@@ -140,23 +143,23 @@ class DragTest {
 			val handle = text(scenario, "Sheet")
 			val down = SystemClock.uptimeMillis()
 			val first = Point(handle.bounds.exactCenterX(), handle.bounds.exactCenterY())
-			val other = Point(first.x - 200f, first.y - 600f)
+			val other = Point(first.x - 80f * DP, first.y - 230f * DP)
 			send(MotionEvent.ACTION_DOWN, down, 0 to first)
-			first.y -= SLOP + 100f
+			first.y -= SLOP + 40f * DP
 			send(MotionEvent.ACTION_MOVE, down, 0 to first)
 			val held = sheetY(scenario)
 
 			send(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to first, 1 to other)
-			other.y += 300f
+			other.y += 115f * DP
 			send(MotionEvent.ACTION_MOVE, down, 0 to first, 1 to other)
 			send(second(MotionEvent.ACTION_POINTER_UP), down, 0 to first, 1 to other)
 			assertEquals("the second finger does not move the sheet", held, sheetY(scenario))
 			SystemClock.sleep(300)
 			assertEquals("its lift ends no drag", ends, ends(scenario))
 
-			first.y -= 100f
+			first.y -= 40f * DP
 			send(MotionEvent.ACTION_MOVE, down, 0 to first)
-			assertEquals("the first finger still moves the sheet", held - 100f, sheetY(scenario), 0.5f)
+			assertEquals("the first finger still moves the sheet", held - 40f * DP, sheetY(scenario), 0.5f)
 			send(MotionEvent.ACTION_UP, down, 0 to first)
 			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
 		}
@@ -289,14 +292,14 @@ class DragTest {
 		show { scenario ->
 			val ends = ends(scenario)
 			val finger = Finger(text(scenario, "Row 2"))
-			repeat(10) { finger.moveBy(0f, -30f) }
+			repeat(10) { finger.moveBy(0f, -12f * DP) }
 			val scrolled = onActivity(scenario) { activity ->
 				generateSequence(element(activity, "Row 2")) { it.parent as? View }.first { it is ScrollView }.scrollY
 			}
-			assertTrue("the rows scrolled up, by $scrolled", scrolled > 100)
+			assertTrue("the rows scrolled up, by $scrolled", scrolled > 50f * DP)
 			// Further across than the finger has moved up, which a drag would take if the rows had not taken the touch.
-			finger.moveBy(400f, 0f)
-			finger.moveBy(50f, 0f)
+			finger.moveBy(150f * DP, 0f)
+			finger.moveBy(20f * DP, 0f)
 			assertEquals("the row stays in place across once the rows took the touch", 0f, onActivity(scenario) { element(it, "Row 2").translationX })
 			finger.lift()
 			SystemClock.sleep(300)
@@ -332,6 +335,109 @@ class DragTest {
 			texts(scenario) { texts -> texts.any { it.text == "Clicked: Row 1" } }
 			awaitEnded(scenario, ends + 1, "Row 2 settled on 2 at 1.00")
 			assertEquals("the swipe made no click", "Clicked: Row 1", line(scenario, "Clicked: "))
+		}
+	}
+
+	@Test
+	fun aTapOnTheVolumeSliderPutsTheVolumeWhereTheFingerIsAndSettlesItOnTheNearestTenth() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { volume(it).parent as View }
+			Finger(track.left + track.width() * 0.32f, track.exactCenterY()).lift()
+			awaitEnded(scenario, ends + 1, "Volume settled on 3 at 0.30")
+			until(scenario, "the slider is three tenths full") { abs(filled(it) - (track.left + track.width() * 0.3f)) < 1f }
+			texts(scenario) { texts -> texts.any { it.text == "Volume: 0.30" } }
+		}
+	}
+
+	@Test
+	fun aDragOnTheVolumeSliderPutsItUnderTheFingerAndFollowsItWhileTheAppThreadIsBlocked() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { volume(it).parent as View }
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Block") }
+			// The app takes the click, and then sleeps for three seconds.
+			SystemClock.sleep(300)
+
+			val finger = Finger(track.left + track.width() * 0.22f, track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			assertEquals("once the finger moves past slop, the slider is full as far as the finger", finger.x, onActivity(scenario, ::filled), 1f)
+			repeat(3) {
+				finger.moveBy(track.width() * 0.15f, 0f)
+				assertEquals("the slider is full as far as the finger", finger.x, onActivity(scenario, ::filled), 1f)
+			}
+			assertTrue("the slider followed while the app thread was blocked", SystemClock.uptimeMillis() - clicked < 3_000)
+			finger.rest()
+			finger.lift()
+
+			val tenth = ((finger.x - track.left) / track.width() * 10).roundToInt()
+			awaitEnded(scenario, ends + 1, "Volume settled on $tenth at ${"%.2f".format(tenth / 10f)}")
+		}
+	}
+
+	@Test
+	fun theAppHearsTheVolumeAsTheFingerMovesIt() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { volume(it).parent as View }
+			val finger = Finger(track.left + track.width() * 0.1f, track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			repeat(3) {
+				finger.moveBy(track.width() * 0.2f, 0f)
+				val at = (finger.x - track.left) / track.width()
+				texts(scenario) { texts -> texts.any { it.text.startsWith("Volume: ") && abs(it.text.removePrefix("Volume: ").toFloat() - at) < 0.01f } }
+			}
+			finger.rest()
+			finger.lift()
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Ended ${ends + 1}: Volume settled on ") } }
+		}
+	}
+
+	@Test
+	fun aVolumeFlungAsTheFingerLiftsSettlesOnTheTenthNearestToWhereItWasLetGo() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { volume(it).parent as View }
+			val finger = Finger(track.left + track.width() * 0.2f, track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			finger.moveBy(track.left + track.width() * 0.37f - finger.x, 0f)
+			// Let go at 0.41, moving right fast enough to fling, which would take a drag that follows movement on to 0.5.
+			finger.fling(track.width() * 0.02f, 0f, 2)
+			awaitEnded(scenario, ends + 1, "Volume settled on 4 at 0.40")
+		}
+	}
+
+	@Test
+	fun aFingerThatMovesUpOrDownOnTheVolumeSliderAndLiftsWhereItCameDownSetsNothing() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { volume(it).parent as View }
+			val finger = Finger(track.exactCenterX(), track.exactCenterY())
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, -SLOP)
+			finger.lift()
+			SystemClock.sleep(300)
+			assertEquals("no drag ended", ends, ends(scenario))
+			assertEquals("Volume: 0.00", line(scenario, "Volume: "))
+		}
+	}
+
+	@Test
+	fun aFingerThatLiftsFromTheVolumeSliderAfterASecondCameDownSetsNothing() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { volume(it).parent as View }
+			val down = SystemClock.uptimeMillis()
+			val first = Point(track.exactCenterX(), track.exactCenterY())
+			val other = Point(track.exactCenterX(), track.top - 40f * DP)
+			send(MotionEvent.ACTION_DOWN, down, 0 to first)
+			send(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to first, 1 to other)
+			send(second(MotionEvent.ACTION_POINTER_UP), down, 0 to first, 1 to other)
+			send(MotionEvent.ACTION_UP, down, 0 to first)
+			SystemClock.sleep(300)
+			assertEquals("no drag ended", ends, ends(scenario))
+			assertEquals("Volume: 0.00", line(scenario, "Volume: "))
 		}
 	}
 
@@ -386,6 +492,16 @@ class DragTest {
 	/** The part of the level slider that fills it as far as its value. */
 	private fun level(activity: GpuiActivity): View = element(activity, "Level")
 
+	/** The part of the volume slider that fills it as far as its value. */
+	private fun volume(activity: GpuiActivity): View = element(activity, "Volume")
+
+	/** Where on the screen the volume slider is filled to. */
+	private fun filled(activity: GpuiActivity): Float {
+		val fill = volume(activity)
+		val track = IntArray(2).also { (fill.parent as View).getLocationOnScreen(it) }
+		return track[0] + fill.width + fill.translationX
+	}
+
 	/** Turns animations [on] or off, and waits until this process sees it. */
 	private fun animations(on: Boolean) {
 		shell("settings put global animator_duration_scale ${if (on) 1 else 0}")
@@ -411,6 +527,7 @@ class DragTest {
 		private val at = Point(x, y)
 		private val down = SystemClock.uptimeMillis()
 
+		val x get() = at.x
 		val y get() = at.y
 
 		init {
@@ -452,6 +569,9 @@ class DragTest {
 	private companion object {
 		/** Further than Android's touch slop, in pixels. */
 		val SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop * 1.5f
+
+		/** How many pixels a dp is on the screen the tests run on. */
+		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 
 		/** How far down the sheet is drawn while it is closed, in dp. */
 		const val CLOSED = 256f

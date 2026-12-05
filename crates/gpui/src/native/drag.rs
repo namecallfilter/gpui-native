@@ -3,7 +3,7 @@
 
 use std::ops::RangeInclusive;
 
-use gpui_native_wire::{self as wire, SnapPointsBuf, TravelUnit, ValueSource};
+use gpui_native_wire::{self as wire, DragKind, SnapPointsBuf, TravelUnit, ValueSource};
 
 use super::driven_value::wire_axis;
 use super::{DrivenValue, Timing};
@@ -12,10 +12,12 @@ use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, relative};
 
 /// A drag that an element declares with [`DrivenElement::drag`](super::DrivenElement::drag). Once
 /// a touch that comes down on the element moves past Android's touch slop, further along the
-/// drag's axis than across it, the host takes the touch from the elements under the finger, which are no longer pressed and
-/// make no click, and moves a [free](DrivenValue::free) value as far as the finger moves, whether
-/// or not the app thread is free. When the finger lifts, the host settles the value on a snap
-/// point, and the value emits [`DragEnded`].
+/// drag's axis than across it, the host takes the touch from the elements under the finger, which
+/// are no longer pressed and make no click, and moves a [free](DrivenValue::free) value with the
+/// finger, whether or not the app thread is free: as far as the finger moves for a drag that
+/// [`new`](Self::new) makes, or to where the finger is for one that [`position`](Self::position)
+/// makes. When the finger lifts, the host settles the value on a snap point, and the value emits
+/// [`DragEnded`].
 ///
 /// The value follows the finger that started the drag, measured in the window, so an element
 /// that the value moves still moves with the finger one to one. Moving right or down raises the
@@ -23,6 +25,7 @@ use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, relative};
 #[derive(Debug, Clone)]
 #[must_use]
 pub struct Drag {
+	kind: DragKind,
 	axis: Axis,
 	value: Entity<DrivenValue>,
 	bounds: RangeInclusive<f32>,
@@ -36,12 +39,30 @@ impl Drag {
 	/// size, with no snap points.
 	pub fn new(axis: Axis, value: &Entity<DrivenValue>) -> Self {
 		Self {
+			kind: DragKind::Movement,
 			axis,
 			value: value.clone(),
 			bounds: 0.0..=1.,
 			travel: relative(1.),
 			snap_points: Vec::new(),
 			settle: Timing::spring(SETTLE_STIFFNESS, SETTLE_DAMPING_RATIO),
+		}
+	}
+
+	/// A drag along `axis` that puts `value` where the finger is along the element, from the start
+	/// of its bounds at the element's left or top edge to the end at its right or bottom edge, as a
+	/// slider's track does. A tap sets the value too, and the value emits [`DragEnded`] for it as it
+	/// does for a drag, but the tap leaves the touch to the elements under the finger, so it still
+	/// clicks them. Of the position drags along an axis under a finger, the innermost is the one
+	/// that a tap sets, as it is the one that a drag moves. When the finger lifts, the value settles
+	/// on the snap point nearest to it, with no fling.
+	///
+	/// Where the finger came down is measured in the element as it was drawn then, and how far it
+	/// moves after that in the window, so an element that the value moves does not move the value.
+	pub fn position(axis: Axis, value: &Entity<DrivenValue>) -> Self {
+		Self {
+			kind: DragKind::Position,
+			..Self::new(axis, value)
 		}
 	}
 
@@ -64,7 +85,8 @@ impl Drag {
 	/// Has the finger move `travel` along the axis to take the value from the start of its bounds
 	/// to the end: a length, or a fraction of the element's own size along the axis, as
 	/// `relative(1.)` is all of it. A negative travel has moving left or up raise the value, as a
-	/// sheet that opens upward needs.
+	/// sheet that opens upward needs. A [position](Self::position) drag's travel starts at the
+	/// element's left or top edge, or its right or bottom edge if it is negative.
 	///
 	/// # Panics
 	///
@@ -81,8 +103,8 @@ impl Drag {
 	}
 
 	/// Has the host settle the value, when the finger lifts, on the snap point nearest to where it
-	/// is, or on the next one in the direction of a fling. Without snap points the value stays
-	/// where the finger left it.
+	/// is, or on the next one in the direction of a fling, which a [position](Self::position) drag
+	/// does not have. Without snap points the value stays where the finger left it.
 	///
 	/// # Panics
 	///
@@ -99,7 +121,8 @@ impl Drag {
 	}
 
 	/// Has the value move to a snap point with `settle`. A spring, which is the default, starts
-	/// at the speed the finger left the value at.
+	/// at the speed the finger left the value at, or at rest for a [position](Self::position)
+	/// drag.
 	pub fn settle(mut self, settle: Timing) -> Self {
 		self.settle = settle;
 		self
@@ -130,6 +153,7 @@ impl Drag {
 			snap_points.push(point);
 		}
 		NodeDrag {
+			kind: self.kind,
 			axis: wire_axis(self.axis),
 			id,
 			min: *self.bounds.start(),
@@ -159,6 +183,7 @@ fn wire_travel(travel: DefiniteLength) -> (TravelUnit, f32) {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct NodeDrag {
 	value: Entity<DrivenValue>,
+	kind: DragKind,
 	axis: wire::Axis,
 	id: wire::ValueId,
 	min: f32,
@@ -177,6 +202,7 @@ impl NodeDrag {
 	/// The value of the node's `Drag` prop.
 	pub(crate) fn wire(&self) -> wire::Drag<'_> {
 		wire::Drag {
+			kind: self.kind,
 			axis: self.axis,
 			value: self.id,
 			min: self.min,
