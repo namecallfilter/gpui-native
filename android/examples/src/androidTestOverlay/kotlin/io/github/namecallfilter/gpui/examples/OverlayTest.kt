@@ -192,7 +192,10 @@ class OverlayTest {
 	 * one test's activity to the next.
 	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>) {
-		val shown = texts(scenario) { texts -> texts.any { it.text.startsWith("Beneath: ") } }.map { it.text }
+		// Typing takes the device out of touch mode, where a view that loses focus hands it to the first view that takes
+		// it, and a field brings the keyboard up as it takes focus.
+		instrumentation.setInTouchMode(true)
+		val shown =texts(scenario) { texts -> texts.any { it.text.startsWith("Beneath: ") } }.map { it.text }
 		if ("Dialog: open" in shown) scenario.onActivity { click(it, "Close") }
 		if ("Menu: open" in shown) scenario.onActivity { click(it, "Menu") }
 		if (SNACKBAR in shown) scenario.onActivity { click(it, "Snackbar") }
