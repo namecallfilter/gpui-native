@@ -22,16 +22,16 @@ class TransformTest {
 	fun aBoxMovedByItsOwnWidthIsDrawnThatFarFromItsFrameAsItsWidthChanges() {
 		show { scenario ->
 			val wide = texts(scenario) { true }.any { it.text == "Narrow" }
-			if (wide) widen(scenario, "Narrow")
+			if (wide) toggle(scenario, "Narrow", "Widen")
 			awaitShown(scenario, GRAY, 20, 20) { stage(it, "Moved") }
 			awaitShown(scenario, BLUE, 60, 20) { stage(it, "Moved") }
 			awaitShown(scenario, GRAY, 100, 20) { stage(it, "Moved") }
 
-			widen(scenario, "Widen")
+			toggle(scenario, "Widen", "Narrow")
 			awaitShown(scenario, GRAY, 50, 20) { stage(it, "Moved") }
 			awaitShown(scenario, BLUE, 100, 20) { stage(it, "Moved") }
 
-			if (!wide) widen(scenario, "Narrow")
+			if (!wide) toggle(scenario, "Narrow", "Widen")
 		}
 	}
 
@@ -63,10 +63,22 @@ class TransformTest {
 	@Test
 	fun aShadowIsDrawnUnderItsBoxWhereTheBoxIsDrawn() {
 		show { scenario ->
+			val lowered = texts(scenario) { true }.any { it.text == "Raise" }
+			if (lowered) toggle(scenario, "Raise", "Lower")
 			awaitShown(scenario, GRAY, 20, 10) { stage(it, "Shadowed") }
 			awaitShown(scenario, BLUE, 20, 45) { stage(it, "Shadowed") }
 			awaitShown(scenario, Color.BLACK, 20, 65) { stage(it, "Shadowed") }
 			awaitShown(scenario, GRAY, 20, 75) { stage(it, "Shadowed") }
+			// Moved only down, the box is drawn where it is laid out along x.
+			awaitShown(scenario, BLUE, 0, 45) { stage(it, "Shadowed") }
+			awaitShown(scenario, GRAY, 40, 45) { stage(it, "Shadowed") }
+
+			// Moved further down once it is drawn, the box is drawn with its shadow where it is now.
+			toggle(scenario, "Lower", "Raise")
+			awaitShown(scenario, BLUE, 20, 65) { stage(it, "Shadowed") }
+			awaitShown(scenario, Color.BLACK, 20, 75) { stage(it, "Shadowed") }
+
+			if (!lowered) toggle(scenario, "Raise", "Lower")
 		}
 	}
 
@@ -81,9 +93,8 @@ class TransformTest {
 	/** The gray area that the box labelled [label] is laid out in. */
 	private fun stage(activity: GpuiActivity, label: String): View = element(activity, label).parent as View
 
-	/** Clicks [label], the button that widens the moved box or narrows it, and waits until it shows the other label. */
-	private fun widen(scenario: ActivityScenario<GpuiActivity>, label: String) {
-		val other = if (label == "Widen") "Narrow" else "Widen"
+	/** Clicks [label], a button that says [other] once it is clicked, and waits until it does. */
+	private fun toggle(scenario: ActivityScenario<GpuiActivity>, label: String, other: String) {
 		onActivity(scenario) { click(it, label) }
 		texts(scenario) { texts -> texts.any { it.text == other } }
 	}
@@ -125,7 +136,7 @@ class TransformTest {
 	}
 
 	private companion object {
-		const val TEXTS = 7
+		const val TEXTS = 8
 
 		val PRESSES = Regex("""Pressed: box (\d+), stage (\d+)""")
 

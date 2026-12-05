@@ -255,7 +255,8 @@ impl Window {
 
 	/// Renders `animation` for the last frame that the host drew, with the state that the view
 	/// being rendered keeps for it, and asks for the next frame for the view unless the animation
-	/// ended. Animations with the same key share their state, as the first of them leaves it.
+	/// stands still from now on. Animations with the same key share their state, as the first of
+	/// them leaves it.
 	pub(crate) fn render_animation(&mut self, animation: RenderAnimation) -> AnyElement {
 		let rendering = self.rendering.last_mut();
 		let rendering = rendering.expect("an element is rendered by a view");

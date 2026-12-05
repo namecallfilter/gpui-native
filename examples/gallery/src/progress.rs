@@ -8,7 +8,7 @@ use gpui_native_components::CircularProgressIndicator;
 use crate::Section;
 
 pub(crate) const SECTION: Section = Section {
-	name: "Progress",
+	name: "Circular progress",
 	view,
 };
 

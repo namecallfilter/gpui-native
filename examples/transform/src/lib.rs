@@ -1,7 +1,8 @@
 //! Boxes that their transforms draw away from where they are laid out, each on a gray stage the
 //! layout fits around it: a box moved right by its own width, which a button widens and narrows
 //! again, a box turned an eighth of a turn, a box grown by half, and a box moved down with its
-//! shadow. Lines count the presses of the moved box and of its stage, and the clicks of the box.
+//! shadow, which another button moves further down and back. Lines count the presses of the moved
+//! box and of its stage, and the clicks of the box.
 //!
 //! Each box has its label, by which the example's tests find it, in a color that cannot be seen.
 
@@ -29,6 +30,7 @@ const GREEN: u32 = 0x30_a050;
 #[derive(Debug, Default)]
 pub struct Transforms {
 	wide: bool,
+	lowered: bool,
 	box_presses: u32,
 	stage_presses: u32,
 	clicks: u32,
@@ -54,6 +56,10 @@ impl Render for Transforms {
 			}));
 		let widen = cx.listener(|transforms: &mut Self, _, _, cx| {
 			transforms.wide = !transforms.wide;
+			cx.notify();
+		});
+		let lower = cx.listener(|transforms: &mut Self, _, _, cx| {
+			transforms.lowered = !transforms.lowered;
 			cx.notify();
 		});
 		div()
@@ -102,7 +108,7 @@ impl Render for Transforms {
 				stage().h(px(100.)).child(
 					labelled("Shadowed", BLUE)
 						.size(px(40.))
-						.translate_y(px(20.))
+						.translate_y(px(if self.lowered { 30. } else { 20. }))
 						.shadow(vec![BoxShadow {
 							color: black(),
 							offset: point(px(0.), px(10.)),
@@ -110,6 +116,12 @@ impl Render for Transforms {
 							spread_radius: px(0.),
 						}]),
 				),
+			)
+			.child(
+				div()
+					.id("lower")
+					.child(if self.lowered { "Raise" } else { "Lower" })
+					.on_click(lower),
 			)
 	}
 }
