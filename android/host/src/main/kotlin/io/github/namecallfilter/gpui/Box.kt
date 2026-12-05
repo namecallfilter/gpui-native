@@ -318,9 +318,8 @@ internal class Shadow(private val color: Int, val dx: Float, val dy: Float, priv
 
 /**
  * Casts the shadow of a box that is raised above its parent, as Android casts a raised view's: a render node with the
- * box's outline and nothing in it, at the box's height. The node is drawn alone between `enableZ` and `disableZ`, so
- * Android draws its shadow where it is drawn, under the view drawn next, and does not move it among the parent's other
- * views by its height, as it would a raised view.
+ * box's outline and nothing in it, at the box's height. `disableZ` right after the node has Android draw it and its
+ * shadow there, under the view drawn next, and not after the parent's other views, as it would a raised view.
  */
 @RequiresApi(Build.VERSION_CODES.Q)
 private class ShadowCaster {
@@ -338,6 +337,8 @@ private class ShadowCaster {
 		canvas.enableZ()
 		canvas.drawRenderNode(node)
 		canvas.disableZ()
+		// A view group draws its children with Z enabled, which `disableZ` ended.
+		canvas.enableZ()
 	}
 }
 
