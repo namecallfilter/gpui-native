@@ -7,7 +7,9 @@
 //! Its root is padded by the safe area, so in an activity that draws it under the system bars
 //! the text keeps clear of them.
 
-use gpui::native::{SafeAreaElement, TextInputState, WindowExt, text_input};
+use gpui::native::{
+	KeyboardAvoidingElement, SafeAreaElement, TextInputState, WindowExt, text_input,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Entity, Result, Subscription, Window, WindowAppearance, WindowHandle,
@@ -44,6 +46,7 @@ impl Render for Status {
 			.gap_y(px(8.))
 			.size_full()
 			.safe_area_padding()
+			.avoid_keyboard()
 			.p(px(16.))
 			.bg(background)
 			.text_color(color)

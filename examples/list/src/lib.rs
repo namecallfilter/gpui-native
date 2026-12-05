@@ -3,6 +3,7 @@
 
 use std::ops::Range;
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div, rgb,
@@ -63,6 +64,7 @@ impl Render for List {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
 			.child(div().p_4().child(clicked))

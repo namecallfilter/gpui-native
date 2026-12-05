@@ -135,6 +135,16 @@ internal object Bridge {
 		palette: IntArray?,
 	): Boolean
 
+	/**
+	 * Pads the nodes that avoid the keyboard by [keyboard], how far up from the bottom of the host's view the keyboard
+	 * covers it in this frame. While the keyboard moves, that is not what [nativeEnvironment] told the app, which is
+	 * where the keyboard ends.
+	 *
+	 * Returns whether that pads a node differently, which the host's next [nativeLayout] does.
+	 */
+	@JvmStatic
+	external fun nativeKeyboard(keyboard: Float): Boolean
+
 	/** Tells the app that the Activity that shows the host was resumed, or paused if not [resumed]. */
 	@JvmStatic
 	external fun nativeActivityResumed(resumed: Boolean)

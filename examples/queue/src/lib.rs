@@ -1,6 +1,7 @@
 //! A gpui-native app with a list: the people waiting, and the buttons that add one and serve the
 //! first.
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div, rgb, white,
@@ -43,6 +44,7 @@ impl Render for Queue {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())

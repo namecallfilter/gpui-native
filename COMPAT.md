@@ -131,16 +131,20 @@ features and font fallbacks.
   whenever its view or the screen changes, and every view is rendered again then. `gpui::native::WindowExt`
   adds `font_scale`, `safe_area_insets`, how far the system bars and the display cutout cover the host's view
   at each edge, and `keyboard_inset`, how far up from its bottom the keyboard covers it. The host measures
-  them against its own view. `GpuiActivity` pads its view clear of the system bars and the keyboard for now,
-  so there they are 0, and the view is shorter while the keyboard is up. An app that embeds `GpuiView` edge
-  to edge gets real ones. `gpui::native::SafeAreaElement` gives every interactive element
+  them against its own view, which `GpuiActivity` draws edge to edge, under the system bars, the display
+  cutout and the keyboard. `gpui::native::SafeAreaElement` gives every interactive element
   `safe_area_padding`, which adds the safe area to the element's padding: the host pads it as soon as the
   safe area moves, before the app renders again. An edge padded by a fraction is padded by the safe area
-  alone where that covers it. `GpuiActivity` is not made again for a rotation, a resize, dark mode, a new
-  density or a new font scale. For a new density or font scale its view attaches again, as a new activity's
-  view does, so the host makes every view of the app again. A subclass of `GpuiActivity` gets neither the
-  padding for the keyboard nor this unless its own manifest entry repeats the `windowSoftInputMode` and
-  `configChanges` of the host's.
+  alone where that covers it. `gpui::native::KeyboardAvoidingElement` gives every interactive element
+  `avoid_keyboard`, which adds the keyboard's inset to the element's bottom padding, or, for one also padded
+  by the safe area, whichever of the two is more. From Android 11 on the host pads it in each frame as the
+  keyboard slides, and before that once the keyboard has moved. The host's manifest gives `GpuiActivity`
+  `adjustResize`, which no longer makes the view shorter, as the view is under the keyboard, but has Android
+  tell the view how far the keyboard covers it as it slides rather than pan the window. `GpuiActivity` is not
+  made again for a rotation, a resize, dark mode, a new density or a new font scale. For a new density or font
+  scale its view attaches again, as a new activity's view does, so the host makes every view of the app again.
+  A subclass of `GpuiActivity` gets neither the keyboard's inset nor this unless its own manifest entry
+  repeats the `windowSoftInputMode` and `configChanges` of the host's.
 - **The system palette**, which GPUI lacks: `gpui::native::WindowExt::system_palette` is the system's tonal
   palettes from Android 12 on, and none before: accent 1, 2 and 3, neutral 1 and 2, and from Android 15 on
   error, each a `TonalPalette` with its colors at Android's shades 0 to 1000. They are the raw tones of

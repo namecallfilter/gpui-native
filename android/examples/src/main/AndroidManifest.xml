@@ -3,7 +3,7 @@
 	<application
 		android:enableOnBackInvokedCallback="true"
 		android:label="${label}"
-		android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+		android:theme="${theme}">
 		<activity
 			android:name="io.github.namecallfilter.gpui.GpuiActivity"
 			android:exported="true">
