@@ -58,7 +58,7 @@ pub(crate) struct NodeProps {
 	transitions: wire::TransitionsBuf,
 	/// What the node's props that a transition can move show while it is pressed, where that is
 	/// not their own value.
-	pressed: wire::PressedBuf,
+	pressed: wire::AnimatedValuesBuf,
 	avoids_keyboard: bool,
 	/// The props that follow a driven value, each once. A bound prop has the value the binding
 	/// gives it, and not the one the fields above give it.
@@ -199,7 +199,7 @@ impl NodeProps {
 			style: StyleProps::lower(style),
 			clickable: has_click_listeners || ripple.is_some(),
 			ripple: ripple.map(rgba),
-			pressed: wire::PressedBuf::default(),
+			pressed: wire::AnimatedValuesBuf::default(),
 			text: self.text.clone(),
 			pointer_events,
 			list_alignment: self.list_alignment,
@@ -222,18 +222,33 @@ impl NodeProps {
 		};
 		if let Some(pressed_style) = pressed_style {
 			props.pressed = props.pressed_values(&StyleProps::lower(pressed_style));
-			props.clickable |= props.pressed.as_records() != wire::Pressed::NONE;
+			props.clickable |= props.pressed.as_records() != wire::AnimatedValues::NONE;
 		}
 		props
 	}
 
 	/// What these props that a transition can move show while the node has the style `pressed`,
 	/// where that is not their own value.
-	fn pressed_values(&self, pressed: &StyleProps) -> wire::PressedBuf {
-		let mut values = wire::PressedBuf::default();
+	fn pressed_values(&self, pressed: &StyleProps) -> wire::AnimatedValuesBuf {
+		let mut values = wire::AnimatedValuesBuf::default();
 		for (own, pressed) in iter::zip(self.props(), self.props_with_style(pressed)) {
 			if let Some(value) = wire::AnimatedProp::new(pressed).filter(|_| own != pressed) {
 				values.push(&value);
+			}
+		}
+		values
+	}
+
+	/// Where the props that an entrance moves start from in the entrance of a node with these
+	/// props, whose style there is `entrance`, where that is not their own value.
+	pub(crate) fn entrance_values(&self, entrance: &Style) -> wire::AnimatedValuesBuf {
+		let mut values = wire::AnimatedValuesBuf::default();
+		let entrance = StyleProps::lower(entrance);
+		for (own, from) in iter::zip(self.props(), self.props_with_style(&entrance)) {
+			if own != from && wire::AnimatedProp::DRAWN.contains(&from.id()) {
+				values.push(
+					&wire::AnimatedProp::new(from).expect("an entrance moves only animated props"),
+				);
 			}
 		}
 		values
@@ -641,7 +656,7 @@ impl Default for NodeProps {
 			back_handler: None,
 			safe_area_padding: false,
 			transitions: wire::TransitionsBuf::default(),
-			pressed: wire::PressedBuf::default(),
+			pressed: wire::AnimatedValuesBuf::default(),
 			avoids_keyboard: false,
 			bindings: Vec::new(),
 			scroll_link: ScrollLink::default(),

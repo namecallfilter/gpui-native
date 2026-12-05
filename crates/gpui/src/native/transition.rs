@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui_native_wire::{self as wire, PropId, TimingKind};
 
-use crate::InteractiveElement;
+use crate::{InteractiveElement, StyleRefinement};
 
 /// What a transition moves: one of an element's props, or a few that change together.
 ///
@@ -208,6 +208,20 @@ pub trait TransitionElement: InteractiveElement {
 	#[must_use]
 	fn transition(mut self, animated: Animated, timing: Timing) -> Self {
 		self.interactivity().transitions.push((animated, timing));
+		self
+	}
+
+	/// Have the element, when a render adds it to what the app shows, start from the style that
+	/// `f` gives it and move to its own as its transitions move it: its entrance. Only the props
+	/// that are drawn and not laid out take part: opacity, the transforms, the background and
+	/// border colors, and the corner radii. One that has no transition starts at its own value.
+	///
+	/// An element has no entrance when it is shown in the window's first render, or again in a new
+	/// Activity, or in a list's row that the list is given a node for, as one does for a row that
+	/// comes into sight.
+	#[must_use]
+	fn entrance(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
+		self.interactivity().entrance_style = Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 }

@@ -2,11 +2,11 @@ use std::f32::consts::GOLDEN_RATIO;
 use std::fmt::{self, Debug, Formatter};
 
 use crate::accessibility::{LiveRegion, Role, Toggled, ValueRange};
+use crate::animated_prop::AnimatedValues;
 use crate::binding::Binding;
 use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
-use crate::pressed::Pressed;
 use crate::reader::Reader;
 use crate::scroll_values::ScrollValues;
 use crate::text_runs::TextRuns;
@@ -262,7 +262,7 @@ props! {
 	/// value of a prop while it is pressed shows once it is not. The props of a pressed value move
 	/// to and from it as their transitions say. The node's own values come before these in a
 	/// batch, as their ids are lower.
-	Pressed = 211 => Pressed<'text> = Pressed::NONE,
+	Pressed = 211 => AnimatedValues<'text> = AnimatedValues::NONE,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",
