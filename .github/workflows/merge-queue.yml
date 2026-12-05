@@ -15,7 +15,6 @@ permissions:
   contents: write
   pull-requests: write
   actions: write
-  # Merged with a token that can only read issues, a pull request left the issues it names open.
   issues: write
   checks: read
   statuses: read
