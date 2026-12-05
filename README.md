@@ -60,8 +60,9 @@ components, a set at a time chosen in a row of the sets: a swatch of each color 
 in each style of the type scale, each of Material's shapes, three morphs between them, each at five
 steps, each kind of button, with an icon and disabled, each kind of icon button, and disabled,
 circular and linear progress indicators, of each kind from none
-to all of the way, a quarter at a time, and an indeterminate one, and loading indicators at none,
-half and all of the way and indeterminate, bare and contained, under buttons that give the app
+to all of the way, a quarter at a time, and an indeterminate one, loading indicators at none,
+half and all of the way and indeterminate, bare and contained, and a divider across a column and
+one down a row, under buttons that give the app
 Material's baseline colors or the system's,
 `examples/presence` is a row of cards that rise and
 fade in from red to blue as the app adds them and fall and fade out as it drops them, while the app is
