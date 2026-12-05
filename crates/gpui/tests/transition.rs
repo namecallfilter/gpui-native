@@ -56,6 +56,80 @@ fn an_element_sends_a_transition_for_each_prop_it_moves_and_the_last_one_given_w
 	]);
 }
 
+/// Each kind of transition that a div can have, with a stiffness of its own and the props it moves.
+const KINDS: [(Animated, f32, &[&str]); 11] = [
+	(Animated::Opacity, 100., &["Opacity"]),
+	(Animated::Translate, 200., &["TranslateX", "TranslateY"]),
+	(Animated::Scale, 300., &["ScaleX", "ScaleY"]),
+	(Animated::Rotation, 400., &["Rotation"]),
+	(Animated::Background, 500., &["Background"]),
+	(Animated::BorderColor, 600., &["BorderColor"]),
+	(Animated::CornerRadii, 700., &[
+		"TopLeftRadius",
+		"TopRightRadius",
+		"BottomRightRadius",
+		"BottomLeftRadius",
+	]),
+	(Animated::Size, 800., &["Width", "Height"]),
+	(Animated::Padding, 900., &[
+		"PaddingTop",
+		"PaddingRight",
+		"PaddingBottom",
+		"PaddingLeft",
+	]),
+	(Animated::Margin, 1000., &[
+		"MarginTop",
+		"MarginRight",
+		"MarginBottom",
+		"MarginLeft",
+	]),
+	(Animated::Gap, 1100., &["ColumnGap", "RowGap"]),
+];
+
+#[test]
+fn each_kind_of_transition_moves_the_props_of_its_own() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		KINDS
+			.iter()
+			.fold(div(), |div, &(kind, stiffness, _)| {
+				div.transition(kind, Timing::spring(stiffness, 0.5))
+			})
+			.into_any_element()
+	});
+	let sent = batches::batches(&mut app).concat();
+	let transitions = sent
+		.iter()
+		.find(|op| op.contains("Set(Transitions("))
+		.expect("the div sends its transitions");
+	let mut moved: Vec<(String, String)> = transitions
+		.split("Transition { prop: ")
+		.skip(1)
+		.map(|transition| {
+			let (prop, timing) = transition
+				.split_once(',')
+				.expect("a transition names its prop and then its timing");
+			let stiffness = timing
+				.split("stiffness: ")
+				.nth(1)
+				.and_then(|rest| rest.split(',').next())
+				.expect("a spring's timing has a stiffness");
+			(prop.to_owned(), stiffness.to_owned())
+		})
+		.collect();
+	moved.sort();
+	let mut expected: Vec<(String, String)> = KINDS
+		.iter()
+		.flat_map(|&(_, stiffness, props)| {
+			props
+				.iter()
+				.map(move |prop| ((*prop).to_owned(), format!("{stiffness:?}")))
+		})
+		.collect();
+	expected.sort();
+	assert_eq!(moved, expected);
+}
+
 #[test]
 fn an_active_style_sends_what_the_props_a_transition_can_move_show_pressed_where_it_is_new() {
 	fn card(opacity: f32) -> AnyElement {
