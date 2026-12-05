@@ -497,7 +497,7 @@ internal object Wire {
 		}
 	}
 
-	private fun readDisplayList(buffer: ByteBuffer): DisplayList {
+	internal fun readDisplayList(buffer: ByteBuffer): DisplayList {
 		val width = buffer.getFloat()
 		val height = buffer.getFloat()
 		val count = buffer.getInt()
@@ -639,6 +639,26 @@ internal object Wire {
 		const val TRANSFORM = "nnnnn"
 		const val QUAD = "nnnnnnnncnnnnc"
 	}
+
+	/**
+	 * How a canvas's drawing moves over an interval between two stops of the drawings it is
+	 * bound to: along the cubic Bézier curve from (0, 0) to (1, 1) through ([x1], [y1]) and
+	 * ([x2], [y2]).
+	 */
+	class Easing(
+		val x1: Float,
+		val y1: Float,
+		val x2: Float,
+		val y2: Float,
+	)
+
+	internal fun readEasing(buffer: ByteBuffer) =
+		Easing(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
 
 	/**
 	 * A value from [min] to [max], as a slider or a progress indicator has one.

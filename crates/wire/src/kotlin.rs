@@ -11,6 +11,7 @@ use std::{env, fs};
 use crate::accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
 use crate::animated_prop::AnimatedProp;
 use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
+use crate::binding::Easing;
 use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
 use crate::display_list::{
@@ -330,6 +331,15 @@ fn generate() -> String {
 	kotlin.push_str(&transitions());
 	kotlin.push_str(&display_list());
 	kotlin.push_str(&class(
+		"Easing",
+		&[
+			"How a canvas's drawing moves over an interval between two stops of the drawings it is",
+			"bound to: along the cubic Bézier curve from (0, 0) to (1, 1) through ([x1], [y1]) and",
+			"([x2], [y2]).",
+		],
+		Easing::FIELDS,
+	));
+	kotlin.push_str(&class(
 		"ValueRange",
 		&["A value from [min] to [max], as a slider or a progress indicator has one."],
 		ValueRange::FIELDS,
@@ -466,7 +476,7 @@ fn display_list() -> String {
 	 \t\t\tval NONE = DisplayList(0f, 0f, 0, ByteArray(0))\n\
 	 \t\t}\n\
 	 \t}\n\n\
-	 \tprivate fun readDisplayList(buffer: ByteBuffer): DisplayList {\n\
+	 \tinternal fun readDisplayList(buffer: ByteBuffer): DisplayList {\n\
 	 \t\tval width = buffer.getFloat()\n\
 	 \t\tval height = buffer.getFloat()\n\
 	 \t\tval count = buffer.getInt()\n\
