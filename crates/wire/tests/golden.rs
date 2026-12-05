@@ -963,6 +963,15 @@ fn finish_activity_is_its_code_and_the_node() {
 }
 
 #[test]
+fn request_frame_is_its_code_and_the_node() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.request_frame(NodeId(9));
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [21, 9, 0, 0, 0]);
+	assert_eq!(debug_ops(&bytes), ["RequestFrame { node: NodeId(9) }"]);
+}
+
+#[test]
 fn scroll_to_is_its_code_the_node_and_two_floats() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.scroll_to(NodeId(9), 1., -2.);
@@ -1308,6 +1317,16 @@ fn the_value_ops_are_their_code_the_value_and_their_fields() {
 	writer.create_value(ValueId(5), 0.5, ValueSource::Free);
 	writer.set_value(ValueId(5), 1.0);
 	writer.observe_value(ValueId(5), true);
+	writer.animate_value(ValueId(5), 2, 0.0, Timing {
+		kind: TimingKind::Spring,
+		duration: 0.0,
+		x1: 0.0,
+		y1: 0.0,
+		x2: 0.0,
+		y2: 0.0,
+		stiffness: 400.0,
+		damping_ratio: 0.5,
+	});
 	writer.delete_value(ValueId(5));
 	let bytes = writer.finish();
 	#[rustfmt::skip]
@@ -1315,12 +1334,25 @@ fn the_value_ops_are_their_code_the_value_and_their_fields() {
 		70, 5, 0, 0, 0, 0x00, 0x00, 0x00, 0x3f, 0,  // CreateValue 5 at 0.5, Free
 		72, 5, 0, 0, 0, 0x00, 0x00, 0x80, 0x3f,     // SetValue 5 to 1.0
 		73, 5, 0, 0, 0, 1,                          // ObserveValue 5
+		74, 5, 0, 0, 0,                             // AnimateValue 5
+		2, 0, 0, 0,                                 // with token 2
+		0x00, 0x00, 0x00, 0x00,                     // to 0.0
+		1,                                          // with a spring
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0xc8, 0x43,                     // of stiffness 400.0
+		0x00, 0x00, 0x00, 0x3f,                     // and damping ratio 0.5
 		71, 5, 0, 0, 0,                             // DeleteValue 5
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"CreateValue { value: ValueId(5), number: 0.5, source: Free }",
 		"SetValue { value: ValueId(5), number: 1.0 }",
 		"ObserveValue { value: ValueId(5), observed: true }",
+		"AnimateValue { value: ValueId(5), token: 2, target: 0.0, timing: Timing { kind: Spring, \
+		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } }",
 		"DeleteValue { value: ValueId(5) }",
 	]);
 }

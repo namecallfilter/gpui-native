@@ -8,7 +8,7 @@
 //! Below the page, a list of messages has a bar over its bottom that slides out and back in the
 //! same way as the user scrolls the list. "Message" adds a message at the top of the list, which
 //! moves the messages without the user scrolling them, so the bar stays where it is. "Block"
-//! blocks the app thread for two seconds, through which the header and the bars follow the
+//! blocks the app thread for three seconds, through which the header and the bars follow the
 //! scrolls. A line reads how far the page is scrolled and how far the list's bar is out, so the
 //! app observes those values.
 //!
@@ -118,7 +118,7 @@ impl Render for Bars {
 						div()
 							.id("block")
 							.child("Block")
-							.on_click(|_, _, _| thread::sleep(Duration::from_secs(2))),
+							.on_click(|_, _, _| thread::sleep(Duration::from_secs(3))),
 					)
 					.child(div().id("top").child("Top").on_click(cx.listener(
 						|bars: &mut Self, _, _, _| bars.page.set_offset(point(px(0.), px(0.))),

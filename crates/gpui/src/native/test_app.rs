@@ -13,7 +13,7 @@ use gpui_native_wire::{
 };
 
 use crate::executor::send_task;
-use crate::native::{Engine, Environment, Host, HostEvent, RangeAction};
+use crate::native::{Engine, Environment, Host, HostEvent, RangeAction, Settled};
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, Pixels};
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -386,6 +386,22 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the host drew a frame at `time`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn frame(&mut self, time: Duration) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the host that is attached draws the frame");
+		self.send(HostEvent::Frame {
+			attachment: attached.id,
+			time,
+		});
+	}
+
 	/// Reports that the host's window gained input focus, or lost it if not `active`.
 	///
 	/// # Panics
@@ -438,6 +454,24 @@ impl TestApp {
 			seq: attached.applied,
 			value,
 			number,
+		});
+	}
+
+	/// Reports that the animation `token` of the driven value `value` ended as `settled` says.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn value_settled(&mut self, value: ValueId, token: u32, settled: Settled) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the host that is attached moves its values");
+		self.send(HostEvent::ValueSettled {
+			attachment: attached.id,
+			value,
+			token,
+			settled,
 		});
 	}
 
@@ -587,9 +621,11 @@ impl TestApp {
 			| HostEvent::WindowActive { .. }
 			| HostEvent::Resumed { .. }
 			| HostEvent::Paused { .. }
+			| HostEvent::Frame { .. }
 			| HostEvent::TextChanged { .. }
 			| HostEvent::Submit { .. }
 			| HostEvent::ValueChanged { .. }
+			| HostEvent::ValueSettled { .. }
 			| HostEvent::Environment { .. } => {}
 		}
 		self.engine.handle(event);

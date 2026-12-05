@@ -18,6 +18,7 @@ use std::fmt::{self, Debug, Formatter};
 use std::mem;
 use std::rc::Weak;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::bail;
 pub use async_context::AsyncApp;
@@ -29,7 +30,7 @@ use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, Valu
 
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
-use crate::native::{BackEvent, Base, Environment, RangeAction, TextReport, ValueIds};
+use crate::native::{BackEvent, Base, Environment, RangeAction, Settled, TextReport, ValueIds};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
@@ -907,6 +908,16 @@ impl App {
 		});
 	}
 
+	/// Records that the host drew a frame at `time`, and renders again for it the views that asked.
+	pub(crate) fn frame_drawn(&mut self, time: Duration) {
+		self.with_presentation(|presentation, cx| {
+			for view in presentation.window_mut().frame_drawn(time) {
+				cx.notify(view);
+			}
+		})
+		.expect("a host draws frames for the app only once it has opened its window");
+	}
+
 	/// Records where the host has the list `node`, and tells the scroll handler of the state that
 	/// the list shows.
 	pub(crate) fn list_scrolled(&mut self, node: NodeId, scrolled: ListScrolled) {
@@ -933,6 +944,22 @@ impl App {
 			values.changed(value, number, seq, cx);
 		})
 		.expect("a host has values to tell of only once the app has opened its window");
+	}
+
+	/// Records that the animation `token` of the driven value `value` ended as `settled` says.
+	pub(crate) fn value_settled(&mut self, value: ValueId, token: u32, settled: Settled) {
+		self.with_presentation(|presentation, cx| {
+			let values = presentation.tree_mut().values_mut();
+			values.settled(value, token, settled, cx);
+		})
+		.expect("a host has values to tell of only once the app has opened its window");
+	}
+
+	/// Records that the host detached, which tells the window's driven values.
+	pub(crate) fn host_detached(&mut self) {
+		self.with_presentation(|presentation, cx| {
+			presentation.tree_mut().values_mut().detached(cx);
+		});
 	}
 
 	/// Renders the views that are out of date if anything invalidated the window, and returns the

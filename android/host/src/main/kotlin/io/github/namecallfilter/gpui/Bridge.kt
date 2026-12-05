@@ -126,6 +126,13 @@ internal object Bridge {
 	external fun nativeValueChanged(seq: Int, value: Int, number: Float)
 
 	/**
+	 * Tells the app that the animation [token] of the driven value [value] stopped at [number], which is its target if
+	 * [completed].
+	 */
+	@JvmStatic
+	external fun nativeValueSettled(value: Int, token: Int, completed: Boolean, number: Float)
+
+	/**
 	 * Tells the app that the host's view is [width] by [height] pixels at [density] pixels to the dp, that the host
 	 * draws text [fontScale] times its size, that the system bars and the display cutout cover the view [top],
 	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, and
@@ -166,6 +173,10 @@ internal object Bridge {
 	/** Tells the app that the host's window gained input focus, or lost it if not [active]. */
 	@JvmStatic
 	external fun nativeWindowActive(active: Boolean)
+
+	/** Tells the app that the host drew a frame at [time], in nanoseconds, as `Choreographer` tells. */
+	@JvmStatic
+	external fun nativeFrame(time: Long)
 
 	/**
 	 * Measures the text input [node] again at the next layout, and tells the app that the user edited

@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase, ValueId};
 
-use crate::native::{Environment, RangeAction};
+use crate::native::{Environment, RangeAction, Settled};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
@@ -185,6 +187,14 @@ pub enum HostEvent {
 	Resumed { attachment: AttachmentId },
 	/// The Activity that shows the host was paused.
 	Paused { attachment: AttachmentId },
+	/// The host drew a frame at `time`, as Android's `Choreographer` tells: since an arbitrary
+	/// point that stays the same while the app's process runs. A host tells of the frame that it
+	/// applies a batch that has a `RequestFrame` op in, or of the first frame once its Activity is
+	/// started if it is stopped then.
+	Frame {
+		attachment: AttachmentId,
+		time: Duration,
+	},
 	/// The host has let go of `row`, a node it was given for a row of the list `node`: it wants
 	/// no node for that row and none of its views shows the node. The app deletes the node. A
 	/// host reports it once for each node it lets go of, unless a `ListSplice` op took the
@@ -234,5 +244,16 @@ pub enum HostEvent {
 		seq: BatchSeq,
 		value: ValueId,
 		number: f32,
+	},
+	/// The animation that an `AnimateValue` op gave the driven value `value` with `token` ended
+	/// as `settled` says: at its target, or where a later command stopped it. A host that
+	/// detaches first brings each animation to its target and tells of it.
+	///
+	/// The value takes the number if the animation is the app's last command of it.
+	ValueSettled {
+		attachment: AttachmentId,
+		value: ValueId,
+		token: u32,
+		settled: Settled,
 	},
 }

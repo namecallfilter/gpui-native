@@ -49,7 +49,8 @@ host moves and recolors over time while the app is blocked, one by a tween and o
 with a third that it recolors and grows while it is pressed and a fourth whose background it fades
 out and back in its own color, `examples/values` is a panel that
 slides in and turns blue over a scrim that darkens, all following one value that buttons set with
-no render, and that back closes, and a spinner that the host turns on a looping value while the app
+no render or slide in over two seconds while the app is blocked, and that back closes, and a spinner
+that the host turns on a looping value while the app
 is blocked, `examples/bars` is a page with a header that fades and a tool bar that slides out as
 it scrolls, and a list of messages with a bar that slides out as the user scrolls it down and back
 as they scroll it up, while the app is blocked, `examples/reflow` is boxes whose size, padding,
@@ -57,7 +58,10 @@ margin and gap the host moves over time, in a row, in a list's row and in an ove
 laid out around them, `examples/gallery` is the components crate's Material theme: a swatch of
 each color role and a line in each style of the type scale, under buttons that give the app
 Material's baseline colors or the system's, and `examples/presence` is a row of cards that rise and
-fade in from red to blue as the app adds them, while the app is blocked.
+fade in from red to blue as the app adds them and fall and fade out as it drops them, while the app is
+blocked, each with a badge that goes at once as its card leaves, and a note that fades out, and
+`examples/animation` is a spinner that `with_animation` turns and a box that it fades in, rendered
+for each frame the host draws and stood still while the app is blocked.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,

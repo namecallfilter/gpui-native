@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::time::Duration;
 
 use gpui_native_layout::{Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{
@@ -7,11 +8,11 @@ use gpui_native_wire::{
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JObject, JString};
-use jni::sys::{jboolean, jfloat, jint};
+use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread;
-use crate::native::{Environment, EventSender, HostEvent, RangeAction, SystemPalette};
+use crate::native::{Environment, EventSender, HostEvent, RangeAction, Settled, SystemPalette};
 use crate::{Edges, WindowAppearance, px, svg_renderer};
 
 thread_local! {
@@ -444,6 +445,29 @@ pub fn native_value_changed<'local>(
 	});
 }
 
+/// Tells the app that the host stopped the animation `token` of the driven value `value` at
+/// `number`, which is the animation's target if `completed`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_value_settled<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, value: jint, token: jint,
+	completed: jboolean, number: jfloat,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		let settled = if completed {
+			Settled::Completed(number)
+		} else {
+			Settled::Interrupted(number)
+		};
+		main.send(HostEvent::ValueSettled {
+			attachment,
+			value: ValueId(value.cast_unsigned()),
+			token: token.cast_unsigned(),
+			settled,
+		});
+	});
+}
+
 /// Tells the app that the host's view is `width` by `height` pixels at `density` pixels to the dp,
 /// that the host draws text `font_scale` times its size, that the system bars and the display
 /// cutout cover the view `top`, `right`, `bottom` and `left` pixels in from its edges and the
@@ -513,6 +537,18 @@ pub fn native_activity_resumed<'local>(
 		} else {
 			HostEvent::Paused { attachment }
 		});
+	});
+}
+
+/// Tells the app that the host drew a frame at `time`, in nanoseconds, as Android's
+/// `Choreographer` tells.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_frame<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, time: jlong) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		// `Choreographer` counts from boot, so its time is never negative.
+		let time = Duration::from_nanos(time.cast_unsigned());
+		main.send(HostEvent::Frame { attachment, time });
 	});
 }
 

@@ -16,6 +16,9 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 
 		/** Has the view of [node] show [value], the channels of [prop]. */
 		fun show(node: Int, prop: Int, value: FloatArray)
+
+		/** Tells that the last of the props of [node] that were moving has got where it was going. */
+		fun settled(node: Int)
 	}
 
 	/** Each node's transitions, by node. */
@@ -24,6 +27,9 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 	private val motions = ArrayList<Moving>()
 
 	private var posted = false
+
+	/** The nodes a prop of which got where it was going in this frame. */
+	private val arrived = ArrayList<Int>()
 
 	fun set(node: Int, transitions: List<Wire.Transition>) {
 		if (transitions.isEmpty()) given.remove(node) else given.put(node, transitions)
@@ -65,6 +71,20 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 		return true
 	}
 
+	/** Whether a prop of [node] is moving. */
+	fun isMoving(node: Int): Boolean = motions.any { it.node == node }
+
+	/**
+	 * Has [to], which has none, take the transitions of [node] and the motions of its props that [keeps] accepts, and
+	 * [node] keep none. The other props of [node] stop moving.
+	 */
+	fun rename(node: Int, to: Int, keeps: (prop: Int) -> Boolean) {
+		given[node]?.let { given.put(to, it) }
+		given.remove(node)
+		motions.removeAll { it.node == node && !keeps(it.prop) }
+		for (moving in motions) if (moving.node == node) moving.node = to
+	}
+
 	/** Stops moving [prop] of [node], where it is. */
 	fun stop(node: Int, prop: Int) {
 		motions.removeAll { it.node == node && it.prop == prop }
@@ -97,8 +117,13 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 			val motion = moving.motion
 			motion.advance(now)
 			host.show(moving.node, moving.prop, motion.value)
-			if (motion.done) each.remove()
+			if (motion.done) {
+				each.remove()
+				if (moving.node !in arrived) arrived.add(moving.node)
+			}
 		}
+		for (node in arrived) if (!isMoving(node)) host.settled(node)
+		arrived.clear()
 		if (motions.isNotEmpty()) {
 			posted = true
 			Choreographer.getInstance().postFrameCallback(this)
@@ -107,4 +132,4 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 }
 
 /** [motion] moving [prop] of [node]. */
-private class Moving(val node: Int, val prop: Int, val motion: Motion)
+private class Moving(var node: Int, val prop: Int, val motion: Motion)

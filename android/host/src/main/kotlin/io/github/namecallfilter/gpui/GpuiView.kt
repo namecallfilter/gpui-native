@@ -27,6 +27,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsAnimation
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.RequiresApi
+import coil3.dispose
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.BitSet
@@ -121,6 +122,21 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The list that each node that shows a row of one is given to. */
 	private val rowLists = SparseArray<ListView>()
 
+	/** Where the props that are drawn of each node that has an exit go when it is removed. */
+	private val exits = SparseArray<List<AnimatedValue>>()
+
+	/** The views that `SetChildren` ops in the batch being applied took from their parents and keep drawing there for their exits. */
+	private val leaving = ArrayList<View>()
+
+	/** The nodes that a `SetChildren` op keeps as children, while it is applied. */
+	private val kept = BitSet()
+
+	/**
+	 * The view of each node whose exit runs, which its parent keeps drawing where it was though the node is gone, by an id
+	 * that no node has, from -1 down. Its props move under that id.
+	 */
+	private val exiting = SparseArray<View>()
+
 	/** The layer above the root's view that shows the overlays. */
 	private val overlays = Overlays(context, this).also { addView(it) }
 
@@ -134,6 +150,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 */
 	private var resumed = false
 
+	/** Whether the Activity this view is in is started. */
+	private var started = true
+
+	/** Whether a batch asked for a frame while the Activity was stopped, which the first frame once it starts answers. */
+	private var frameWaits = false
+
 	private val lifecycle = object : Application.ActivityLifecycleCallbacks {
 		override fun onActivityResumed(activity: Activity) = resume(activity, true)
 
@@ -146,11 +168,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
 
 		override fun onActivityStarted(activity: Activity) {
-			if (activity === activity()) drivenValues.started = true
+			if (activity !== activity()) return
+			drivenValues.started = true
+			started = true
+			if (frameWaits) {
+				frameWaits = false
+				tellNextFrame()
+			}
 		}
 
 		override fun onActivityStopped(activity: Activity) {
-			if (activity === activity()) drivenValues.started = false
+			if (activity !== activity()) return
+			drivenValues.started = false
+			started = false
 		}
 
 		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
@@ -220,6 +250,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			props.node = node
 			props.show(prop, value)
 		}
+
+		override fun settled(node: Int) {
+			if (node < 0) endExit(node)
+		}
 	})
 
 	private val drivenValues = DrivenValues(object : DrivenValues.Host {
@@ -249,6 +283,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun report(value: Int, number: Float) = Bridge.nativeValueChanged(applied, value, number)
+
+		override fun settled(value: Int, token: Int, completed: Boolean, number: Float) =
+			Bridge.nativeValueSettled(value, token, completed, number)
 	})
 
 	override fun onAttachedToWindow() {
@@ -385,29 +422,34 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (attachment == null) return
 		attachment = null
 		Bridge.host = null
+		// The app hears where each animation ended before it hears that the host is gone.
+		drivenValues.finish()
 		Bridge.nativeDetach()
 		// A view is unpressed as it leaves its window, and the props of a node that is gone go nowhere.
 		pressedNodes.clear()
 		waiting.forEach(MotionEvent::recycle)
 		waiting.clear()
+		while (exiting.size() > 0) endExit(exiting.keyAt(0))
 		if (root != null) removeViewAt(0)
 		overlays.clear()
 		nodes.clear()
 		reportedFrames.clear()
 		translations.clear()
 		layoutLengths.clear()
+		exits.clear()
 		transitions.clear()
 		drivenValues.clear()
 		backHandlers.clear()
 		rowLists.clear()
+		frameWaits = false
 		root = null
 		backCallback?.update(false)
 	}
 
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
 	internal fun submit(batch: ByteArray) {
-		Choreographer.getInstance().postFrameCallback {
-			if (settlingTouches == 0) traced("gpui:apply") { apply(batch) } else held = batch
+		Choreographer.getInstance().postFrameCallback { time ->
+			if (settlingTouches == 0) traced("gpui:apply") { apply(batch, time) } else held = batch
 		}
 	}
 
@@ -445,7 +487,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				val batch = held
 				if (settlingTouches == 0 && batch != null) {
 					held = null
-					traced("gpui:apply") { apply(batch) }
+					traced("gpui:apply") { apply(batch, null) }
 				}
 			}
 		}
@@ -600,7 +642,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 
-	private fun apply(batch: ByteArray) {
+	/** Applies [batch] in the frame of [frameTime], if in one. */
+	private fun apply(batch: ByteArray, frameTime: Long?) {
 		val buffer = ByteBuffer.wrap(batch).order(ByteOrder.LITTLE_ENDIAN)
 		buffer.position(Int.SIZE_BYTES) // The wire version, which `load` checked.
 		if (buffer.getInt() != attachment) return
@@ -615,25 +658,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		descendantFocusability = FOCUS_BLOCK_DESCENDANTS
 		var focus = NO_NODE
 		var commandsFocus = false
+		var asksFrame = false
 		while (buffer.hasRemaining()) {
 			val op = buffer.get().toInt()
 			val node = buffer.getInt()
 			when (op) {
 				Wire.OpCode.CREATE -> create(node, buffer.get().toInt())
-				Wire.OpCode.DELETE -> {
-					(nodes[node] as? OverlayView)?.let(overlays::remove)
-					(nodes[node] as? ParentView)?.content?.removeAllViews()
-					// The view may yet be taken from its parent, which unpresses it.
-					(nodes[node]!!.background as? Box)?.onPressed = null
-					pressedNodes.remove(node)
-					nodes[node] = null
-					translations.remove(node)
-					layoutLengths.remove(node)
-					transitions.forget(node)
-					drivenValues.forget(node)
-					backHandlers.delete(node)
-					rowLists.delete(node)
-				}
+				Wire.OpCode.DELETE -> delete(node)
 				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
 				Wire.OpCode.ENTER -> {
 					props.node = node
@@ -655,6 +686,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					commandsFocus = true
 				}
 				Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
+				Wire.OpCode.REQUEST_FRAME -> asksFrame = true
 				Wire.OpCode.SCROLL_TO -> {
 					val density = resources.displayMetrics.density
 					val x = buffer.getFloat() * density
@@ -691,6 +723,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.DELETE_VALUE -> drivenValues.delete(node)
 				Wire.OpCode.SET_VALUE -> drivenValues.set(node, buffer.getFloat())
 				Wire.OpCode.OBSERVE_VALUE -> drivenValues.observe(node, buffer.get().toInt() != 0)
+				Wire.OpCode.ANIMATE_VALUE -> {
+					val token = buffer.getInt()
+					val target = buffer.getFloat()
+					drivenValues.animate(node, token, target, Wire.readTiming(buffer))
+				}
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
@@ -707,9 +744,28 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		requestLayout()
 		applied = seq
 		Bridge.nativeApplied(seq)
+		if (asksFrame) frameAsked(frameTime)
 		reportFocus(always = commandsFocus)
 		backCallback?.update(backNode() != null)
 		drivenValues.wake()
+	}
+
+	/**
+	 * Tells the app of the frame of [frameTime], which a batch that asks for a frame was applied in, or of the next
+	 * frame if it was applied in none. While the Activity is stopped, the first frame once it starts is told of instead.
+	 */
+	private fun frameAsked(frameTime: Long?) {
+		when {
+			!started -> frameWaits = true
+			frameTime != null -> Bridge.nativeFrame(frameTime)
+			else -> tellNextFrame()
+		}
+	}
+
+	/** Tells the app of the next frame, unless this view has detached by then, or attached again. */
+	private fun tellNextFrame() {
+		val asked = attachment
+		Choreographer.getInstance().postFrameCallback { if (attachment == asked) Bridge.nativeFrame(it) }
 	}
 
 	/**
@@ -807,14 +863,112 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun containerOf(view: View): View? = view.parent as? View ?: rowLists[(view as NodeView).node]
 
 	/**
+	 * Lets go of [node], whose id is free from now on. The view of a node that has an exit, if a `SetChildren` op in the
+	 * batch took it from its parent or it is an overlay that goes on its own, is drawn there still for the exit. Where
+	 * the batch deletes nested nodes, only the outermost one's exit runs, and the views of those in it stay as they are
+	 * in it, apart from an overlay, which goes.
+	 */
+	private fun delete(node: Int) {
+		val view = nodes[node]!!
+		val exit = exits[node]
+		if (view is OverlayView) {
+			val declaredIn = view.declaredIn as NodeView?
+			if (exit != null && view.parent === overlays && declaredIn != null && nodes[declaredIn.node] === declaredIn) {
+				overlays.startViewTransition(view)
+				leaving.add(view)
+			}
+			overlays.remove(view)
+		}
+		val runsExit = leaving.remove(view)
+		if (!runsExit && !isInExit(view)) {
+			(view as? ParentView)?.content?.let { content ->
+				content.removeAllViews()
+				endExitsIn(content)
+			}
+		}
+		// The view may yet be taken from its parent, which unpresses it.
+		(view.background as? Box)?.onPressed = null
+		pressedNodes.remove(node)
+		nodes[node] = null
+		layoutLengths.remove(node)
+		drivenValues.forget(node)
+		backHandlers.delete(node)
+		rowLists.delete(node)
+		exits.remove(node)
+		if (runsExit) {
+			exit(node, view, exit!!)
+		} else {
+			translations.remove(node)
+			transitions.forget(node)
+		}
+	}
+
+	/** Runs the exit of [node], which is gone: its view [view] is drawn where it was until its props get to [to]. */
+	private fun exit(node: Int, view: View, to: List<AnimatedValue>) {
+		val id = if (exiting.size() == 0) -1 else exiting.keyAt(0) - 1
+		exiting.put(id, view)
+		translations[node]?.let { translations.put(id, it) }
+		translations.remove(node)
+		// A layout prop that is moving stops: the view is laid out no more.
+		transitions.rename(node, id) { !LayoutLengths.has(it) }
+		still(view)
+		props.node = id
+		props.leave(to)
+		if (!transitions.isMoving(id)) endExit(id)
+	}
+
+	/** Stops drawing the view whose exit runs under [id]. */
+	private fun endExit(id: Int) {
+		val view = exiting[id]
+		exiting.remove(id)
+		translations.remove(id)
+		transitions.forget(id)
+		(view.parent as ViewGroup?)?.endViewTransition(view)
+	}
+
+	/** Ends the exits that run in [container], which goes. */
+	private fun endExitsIn(container: ViewGroup) {
+		for (index in exiting.size() - 1 downTo 0) {
+			if (exiting.valueAt(index).parent === container) endExit(exiting.keyAt(index))
+		}
+	}
+
+	/** Whether [view] is the view of a node whose exit runs, or is in one. */
+	private fun isInExit(view: View): Boolean {
+		if (exiting.size() == 0) return false
+		var at: View? = view
+		while (at != null) {
+			if (exiting.indexOfValue(at) >= 0) return true
+			at = at.parent as? View
+		}
+		return false
+	}
+
+	/**
+	 * Stops what [view] and the views in it, whose nodes are gone and their ids free, would do on their own and tell the
+	 * app of: an image stops loading and a scroll stops. The view that a native view node holds goes.
+	 */
+	private fun still(view: View) {
+		when (view) {
+			is ImageNodeView -> view.dispose()
+			is ScrollNode -> view.stopFling()
+			is ListView -> view.stopScroll()
+			is NativeSlotView -> view.removeAllViews()
+		}
+		if (view is ViewGroup) for (index in 0 until view.childCount) still(view.getChildAt(index))
+	}
+
+	/**
 	 * Makes the children of [parent] the nodes listed next in [buffer], where an overlay is declared
 	 * in [parent] and shown in [overlays]. A child that stays where it is among those kept is not
 	 * detached, which would cancel a touch on it.
 	 */
 	private fun setChildren(parent: View, buffer: ByteBuffer) {
 		val container = (parent as ParentView).content
+		val count = buffer.getInt()
+		if (exits.size() > 0) keepLeaving(container, buffer, count)
 		var index = 0
-		repeat(buffer.getInt()) {
+		repeat(count) {
 			val child = nodes[buffer.getInt()]!!
 			if (child is OverlayView) {
 				child.declaredIn = parent
@@ -828,7 +982,29 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 			index++
 		}
-		container.removeViews(index, container.childCount - index)
+		// Unlike removing one child, removing a range of them clears the parent of a child that is kept drawn for an
+		// exit, which it is drawn by and ends its exit in.
+		while (container.childCount > index) container.removeViewAt(index)
+	}
+
+	/**
+	 * Has [container] keep drawing each child that has an exit and is not one of the [count] nodes listed next in
+	 * [buffer], which it keeps, once it is taken out. The `Delete` op of the child's node, later in the batch, starts its
+	 * exit.
+	 */
+	private fun keepLeaving(container: ViewGroup, buffer: ByteBuffer, count: Int) {
+		val start = buffer.position()
+		repeat(count) { kept.set(buffer.getInt()) }
+		buffer.position(start)
+		for (index in 0 until container.childCount) {
+			val child = container.getChildAt(index)
+			val node = (child as NodeView).node
+			if (!kept[node] && exits[node] != null) {
+				container.startViewTransition(child)
+				leaving.add(child)
+			}
+		}
+		kept.clear()
 	}
 
 	private fun create(node: Int, kind: Int) {
@@ -1042,7 +1218,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Gives each prop to the view of [node], apart from those only the layout uses. */
 	private inner class Props : Wire.PropReader() {
 		var node = 0
-		private val view: View get() = nodes[node]!!
+		private val view: View get() = (if (node < 0) exiting[node] else nodes[node])!!
 
 		override fun display(value: Int) {
 			view.visibility = when {
@@ -1233,6 +1409,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				show(prop, reader.channels)
 				moveTo(own)
 			}
+		}
+
+		override fun exit(value: Wire.AnimatedValues) {
+			// A native view node is not kept for an exit.
+			if (value.size == 0 || view is NativeSlotView) {
+				exits.remove(node)
+			} else {
+				val to = ArrayList<AnimatedValue>(value.size)
+				value.forEach(reader) { to.add(reader.value()) }
+				exits.put(node, to)
+			}
+		}
+
+		/** Moves each prop of the node, whose exit runs, to its value in [to], as its transition moves it. */
+		fun leave(to: List<AnimatedValue>) {
+			for (value in to) moveTo(value)
 		}
 
 		/** Moves the node's props to what they show now that [state] says its view is pressed, or is not. */

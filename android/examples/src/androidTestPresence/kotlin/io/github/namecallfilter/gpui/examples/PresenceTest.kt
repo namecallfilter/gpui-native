@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -15,8 +16,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Reads what each frame shows of the example's cards as the host draws them. The app outlives the activities of earlier
- * tests, so a test reads how many cards have been added before it adds one.
+ * Reads what each frame shows of the example's cards and overlays as the host draws them. The app outlives the activities
+ * of earlier tests, so a test reads how many cards have been added before it adds one.
  */
 @RunWith(AndroidJUnit4::class)
 class PresenceTest {
@@ -103,13 +104,282 @@ class PresenceTest {
 		}
 	}
 
-	/** How a card was drawn: its opacity, how far below where it is laid out in dp, and its color. */
-	private data class Card(val alpha: Float, val y: Float, val color: Int) {
+	@Test
+	fun aCardThatAFullRowDropsFallsAndFadesOutToRedWhereItWas() {
+		leave(animations = true) { scenario, frames, card ->
+			onActivity(scenario) { click(it, "Add") }
+			awaitGone(scenario, frames)
+
+			val dropped = onActivity(scenario) { frames.dropWhile { it.inRow } }
+			val exiting = dropped.filter { it.attached }.map { it.card }
+			assertTrue("card $card is in no frame of the row once it is dropped: $dropped", dropped.none { it.inRow })
+			assertTrue("card $card starts its exit where it was: $exiting", exiting.first().alpha > 0.9f && exiting.first().y < 2f)
+			assertTrue(
+				"card $card is drawn on its way: $exiting",
+				exiting.count { it.alpha > 0.05f && it.alpha < 0.95f && it.y.isBetween(0f, RISE) } >= 5,
+			)
+			assertTrue(
+				"card $card falls and fades out, frame after frame: $exiting",
+				exiting.zipWithNext().all { (earlier, later) -> later.alpha <= earlier.alpha && later.y >= earlier.y },
+			)
+			assertTrue("card $card turns red: $exiting", exiting.last().color.isNear(RED, 32))
+			assertTrue("the stripe in card $card is drawn in it while it exits: $exiting", exiting.all { it.stripe == WHITE })
+			// Where it has fallen far enough that some of it above its stripe is below the card that takes its place.
+			val drawn = dropped.filter { it.attached && it.card.alpha in 0.3f..0.5f }
+			assertTrue(
+				"the row draws card $card where it was, under the card that takes its place: $drawn",
+				drawn.isNotEmpty() && drawn.none { it.under.isNear(GRAY, 16) },
+			)
+			assertTrue("the card after it takes its place at once: $dropped", dropped.all { it.nextLeft == 0 })
+		}
+	}
+
+	/** The last card in the row is the last of its children, which the host takes out as it does several at once. */
+	@Test
+	fun anUndoneCardFallsAndFadesOutWhereItWas() {
+		leave(animations = true, newest = true) { scenario, frames, card ->
+			onActivity(scenario) { click(it, "Undo") }
+			awaitGone(scenario, frames)
+
+			val exiting = onActivity(scenario) { frames.dropWhile { it.inRow }.filter { it.attached }.map { it.card } }
+			assertTrue(
+				"card $card is drawn on its way: $exiting",
+				exiting.count { it.alpha > 0.05f && it.alpha < 0.95f && it.y.isBetween(0f, RISE) } >= 5,
+			)
+			assertTrue(
+				"card $card falls and fades out, frame after frame: $exiting",
+				exiting.zipWithNext().all { (earlier, later) -> later.alpha <= earlier.alpha && later.y >= earlier.y },
+			)
+		}
+	}
+
+	@Test
+	fun anExitWhoseIdIsReusedWhileItRunsRunsOn() {
+		leave(animations = true) { scenario, frames, card ->
+			onActivity(scenario) { activity ->
+				// The nodes of the card that the second click adds take the ids that the dropped card's nodes had.
+				// Asked from the test's thread, the second click came only once the exit had ended.
+				val content = activity.findViewById<View>(android.R.id.content)
+				content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+					override fun onPreDraw(): Boolean {
+						if (frames.lastOrNull()?.inRow == false) {
+							content.viewTreeObserver.removeOnPreDrawListener(this)
+							content.post { click(activity, "Add") }
+						}
+						return true
+					}
+				})
+				click(activity, "Add")
+			}
+			awaitFrame(scenario, frames) { it.later?.isAtRest() == true }
+			awaitGone(scenario, frames)
+
+			val both = onActivity(scenario) { frames.filter { it.attached && !it.inRow && it.later != null } }
+			assertTrue("the card added second is drawn while card $card exits: $frames", both.isNotEmpty())
+
+			val exiting = onActivity(scenario) { frames.filter { !it.inRow && it.attached }.map { it.card } }
+			assertTrue(
+				"card $card falls and fades out, frame after frame, through the render that reuses its ids: $exiting",
+				exiting.zipWithNext().all { (earlier, later) -> later.alpha <= earlier.alpha && later.y >= earlier.y },
+			)
+			assertTrue("card $card gets where its exit goes: $exiting", exiting.last().alpha < 0.1f)
+			val later = onActivity(scenario) { frames.mapNotNull { it.later } }
+			assertTrue("the card added then enters from its own entrance: $later", later.first().alpha < 0.1f && later.first().color.isNear(RED, 16))
+		}
+	}
+
+	@Test
+	fun aCardExitsOnFramesWhileTheAppThreadIsBlocked() {
+		leave(animations = true) { scenario, frames, card ->
+			val woken = woken(scenario)
+			onActivity(scenario) { click(it, "Add and block") }
+			texts(scenario) { texts -> texts.any { it.text == "Woken: ${woken + 1}" } }
+
+			val blocked = onActivity(scenario) { frames.filter { it.woken == woken && !it.inRow } }
+			assertTrue(
+				"card $card is drawn on its way while the app is blocked: $blocked",
+				blocked.count { it.attached && it.card.alpha > 0.05f && it.card.alpha < 0.95f } >= 5,
+			)
+			assertTrue("card $card ends its exit while the app is blocked: $blocked", blocked.any { !it.attached })
+		}
+	}
+
+	@Test
+	fun withAnimationsTurnedOffADroppedCardGoesAtOnce() {
+		shell("settings put global animator_duration_scale 0")
+		leave(animations = false) { scenario, frames, card ->
+			onActivity(scenario) { click(it, "Add") }
+			awaitFrame(scenario, frames) { !it.inRow }
+
+			val dropped = onActivity(scenario) { frames.dropWhile { it.inRow } }
+			assertTrue("card $card is drawn in no frame once it is dropped: $dropped", dropped.none { it.attached })
+		}
+	}
+
+	@Test
+	fun withAnimationsTurnedOffAnUndoneCardGoesAtOnce() {
+		shell("settings put global animator_duration_scale 0")
+		leave(animations = false, newest = true) { scenario, frames, card ->
+			onActivity(scenario) { click(it, "Undo") }
+			awaitFrame(scenario, frames) { !it.inRow }
+
+			val undone = onActivity(scenario) { frames.dropWhile { it.inRow } }
+			assertTrue("card $card is drawn in no frame once it is undone: $undone", undone.none { it.attached })
+		}
+	}
+
+	/** A card's badge is an overlay declared in it, which goes with the card while the card exits. */
+	@Test
+	fun aCardsBadgeGoesAtOnceWhileTheCardExits() {
+		leave(animations = true) { scenario, frames, card ->
+			onActivity(scenario) { click(it, "Add") }
+			awaitGone(scenario, frames)
+
+			val dropped = onActivity(scenario) { frames.dropWhile { it.inRow } }
+			assertTrue("card $card is drawn for its exit: $dropped", dropped.count { it.attached } >= 5)
+			assertTrue("the badge of card $card is drawn in no frame once the card is dropped: $dropped", dropped.none { it.badge })
+		}
+	}
+
+	@Test
+	fun aHiddenNoteFadesOutWhereItWas() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitAnimations(true)
+			if (onActivity(scenario) { elementOrNull(it, "A note") } != null) {
+				onActivity(scenario) { click(it, "Note") }
+				texts(scenario) { texts -> texts.none { it.text == "A note" } }
+			}
+			onActivity(scenario) { click(it, "Note") }
+			texts(scenario) { texts -> texts.any { it.text == "A note" } }
+			val frames = ArrayList<Note>()
+			val note = onActivity(scenario) { activity ->
+				// The box that holds the text, in the overlay's content, in the overlay.
+				val note = element(activity, "A note").parent.parent as View
+				val layer = note.parent as ViewGroup
+				activity.findViewById<View>(android.R.id.content).viewTreeObserver.addOnPreDrawListener {
+					frames.add(Note(note.alpha, layer.indexOfChild(note) >= 0, note.isAttachedToWindow))
+					true
+				}
+				click(activity, "Note")
+				note
+			}
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (onActivity(scenario) { note.isAttachedToWindow }) {
+				check(SystemClock.uptimeMillis() < deadline) { "the note is drawn still: ${onActivity(scenario) { frames.takeLast(5) }}" }
+				SystemClock.sleep(16)
+			}
+
+			val fading = onActivity(scenario) { frames.dropWhile { it.inLayer }.filter { it.attached } }
+			assertTrue("the note takes no touch while it fades out: $fading", fading.none { it.inLayer })
+			assertTrue("the note is drawn on its way: $fading", fading.count { it.alpha > 0.05f && it.alpha < 0.95f } >= 5)
+			assertTrue(
+				"the note fades out, frame after frame: $fading",
+				fading.zipWithNext().all { (earlier, later) -> later.alpha <= earlier.alpha },
+			)
+		}
+	}
+
+	/**
+	 * How a card was drawn: its opacity, how far below where it is laid out in dp, its color, and that of the middle of
+	 * the stripe along its bottom.
+	 */
+	private data class Card(val alpha: Float, val y: Float, val color: Int, val stripe: Int) {
 		fun isAtRest(): Boolean = alpha == 1f && y == 0f && color == BLUE
 	}
 
 	/** What a frame showed: the card that the test adds, if it is drawn, and what "Woken" said. */
 	private data class Shown(val card: Card?, val woken: Int)
+
+	/**
+	 * What a frame showed of a card of a full row that leaves it: how it was drawn, whether the row holds it, whether it
+	 * is drawn at all, and the color that the row drew halfway down the part of it that is below where cards are laid
+	 * out and above its stripe. Then whether its badge was drawn, where the card beside it, which takes the place of the
+	 * first, was in the row in pixels, the card added second from then on if it is drawn, and what "Woken" said.
+	 */
+	private data class Left(
+		val card: Card,
+		val inRow: Boolean,
+		val attached: Boolean,
+		val under: Int,
+		val badge: Boolean,
+		val nextLeft: Int,
+		val later: Card?,
+		val woken: Int,
+	)
+
+	/** What a frame showed of the note: its opacity, whether the overlays' layer holds it, and whether it is drawn at all. */
+	private data class Note(val alpha: Float, val inLayer: Boolean, val attached: Boolean)
+
+	/**
+	 * Shows the app, once laid out with the window shown and animations turned on or off as the system's settings were
+	 * last told, with a full row whose first card, or last if [newest], is at rest, to [check], with what each frame
+	 * shows from then on of that card, and its number.
+	 */
+	private fun leave(
+		animations: Boolean,
+		newest: Boolean = false,
+		check: (ActivityScenario<GpuiActivity>, MutableList<Left>, Int) -> Unit,
+	) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitAnimations(animations)
+			var added = added(scenario)
+			while (added < SHOWN) {
+				onActivity(scenario) { click(it, "Add") }
+				added++
+				texts(scenario) { texts -> texts.any { it.text == "Added: $added" } }
+			}
+			val number = if (newest) added else added - SHOWN + 1
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (!onActivity(scenario) { card(element(it, "Card $number")).isAtRest() }) {
+				check(SystemClock.uptimeMillis() < deadline) { "card $number does not come to rest" }
+				SystemClock.sleep(16)
+			}
+			val frames = ArrayList<Left>()
+			onActivity(scenario) { activity ->
+				val content = activity.findViewById<View>(android.R.id.content)
+				val view = element(activity, "Card $number")
+				val next = element(activity, "Card ${if (newest) number - 1 else number + 1}")
+				val badge = element(activity, "Badge $number")
+				val row = view.parent as ViewGroup
+				val woken = find(content) { it.text()?.startsWith("Woken: ") == true }!!
+				content.viewTreeObserver.addOnPreDrawListener {
+					val shown = card(view)
+					frames.add(
+						Left(
+							card = shown,
+							inRow = row.indexOfChild(view) >= 0,
+							attached = view.isAttachedToWindow,
+							under = Drawn(row).at(20, (SIZE + (shown.y - STRIPE) / 2).toInt()),
+							badge = badge.isAttachedToWindow,
+							nextLeft = next.left,
+							later = elementOrNull(activity, "Card ${number + SHOWN + 1}")?.let(::card),
+							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
+						),
+					)
+					true
+				}
+			}
+			check(scenario, frames, number)
+		}
+	}
+
+	/** Waits until the card that a test of [leave] watches is drawn no more, and fails if it still is in ten seconds. */
+	private fun awaitGone(scenario: ActivityScenario<GpuiActivity>, frames: List<Left>) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (onActivity(scenario) { frames.lastOrNull()?.attached != false }) {
+			check(SystemClock.uptimeMillis() < deadline) { "the card is drawn still: ${onActivity(scenario) { frames.takeLast(5) }}" }
+			SystemClock.sleep(16)
+		}
+	}
+
+	/** Waits until animations are turned on or off, as the system's settings were last told. */
+	private fun awaitAnimations(animations: Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (ValueAnimator.areAnimatorsEnabled() != animations) {
+			check(SystemClock.uptimeMillis() < deadline) { "animations are still ${if (animations) "off" else "on"}" }
+			SystemClock.sleep(16)
+		}
+	}
 
 	/**
 	 * Shows the app, once laid out with the window shown and animations turned on or off as the system's settings were
@@ -118,11 +388,7 @@ class PresenceTest {
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, MutableList<Shown>, Int) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val card = added(scenario) + 1
-			val deadline = SystemClock.uptimeMillis() + 10_000
-			while (ValueAnimator.areAnimatorsEnabled() != animations) {
-				check(SystemClock.uptimeMillis() < deadline) { "animations are still ${if (animations) "off" else "on"}" }
-				SystemClock.sleep(16)
-			}
+			awaitAnimations(animations)
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
@@ -139,7 +405,8 @@ class PresenceTest {
 
 	private fun card(view: View): Card {
 		val density = view.resources.displayMetrics.density
-		return Card(view.alpha, view.translationY / density, Drawn(view).at(20, 20))
+		val drawn = Drawn(view)
+		return Card(view.alpha, view.translationY / density, drawn.at(20, 20), drawn.at(20, 36))
 	}
 
 	/** The views of the cards in [content], which are the children of the row they are in. */
@@ -158,7 +425,7 @@ class PresenceTest {
 		texts(scenario) { true }.first { it.text.startsWith("Woken: ") }.text.removePrefix("Woken: ").toInt()
 
 	/** Waits until a frame that [shows] accepts is drawn, and fails if none is in ten seconds. */
-	private fun awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>, shows: (Shown) -> Boolean) {
+	private fun <T> awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<T>, shows: (T) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!onActivity(scenario) { frames.lastOrNull()?.let(shows) == true }) {
 			check(SystemClock.uptimeMillis() < deadline) { "no frame showed it: ${onActivity(scenario) { frames.takeLast(5) }}" }
@@ -193,13 +460,21 @@ class PresenceTest {
 		listOf(16, 8, 0).all { abs((this shr it and 0xff) - (other shr it and 0xff)) <= tolerance }
 
 	private companion object {
-		/** How far below where it is laid out a card's entrance starts it, in dp. */
+		/** How far below where it is laid out a card's entrance starts it, and its exit takes it, in dp. */
 		const val RISE = 24f
+
+		/** How wide and tall a card is, in dp. */
+		const val SIZE = 40
+
+		/** How tall the stripe along the bottom of a card is, in dp. */
+		const val STRIPE = 8
 
 		/** How many of the cards added last the row holds. */
 		const val SHOWN = 5
 
 		val RED = 0xffc03030.toInt()
 		val BLUE = 0xff3b6ea5.toInt()
+		val GRAY = 0xffdddddd.toInt()
+		val WHITE = 0xffffffff.toInt()
 	}
 }

@@ -1,7 +1,7 @@
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{
 	Axis, BatchWriter, Binding, MappingBuf, NodeId, Prop, PropChange, PropId, ScrollValuesBuf,
-	StopsBuf, ValueId, ValueSource,
+	StopsBuf, Timing, TimingKind, ValueId, ValueSource,
 };
 
 use crate::support::{apply, set, try_apply, two_children};
@@ -93,6 +93,25 @@ fn a_batch_that_names_a_value_wrongly_is_refused() {
 	);
 	assert_eq!(
 		try_apply(&mut bound(), |writer| writer.delete_value(ValueId(2))),
+		missing
+	);
+	let spring = Timing {
+		kind: TimingKind::Spring,
+		duration: 0.,
+		x1: 0.,
+		y1: 0.,
+		x2: 0.,
+		y2: 0.,
+		stiffness: 400.,
+		damping_ratio: 0.5,
+	};
+	assert_eq!(
+		try_apply(&mut bound(), |writer| writer.animate_value(
+			ValueId(2),
+			1,
+			1.,
+			spring
+		)),
 		missing
 	);
 	assert_eq!(

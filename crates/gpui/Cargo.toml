@@ -109,11 +109,16 @@ required-features = ["test-support"]
 name = "overlays"
 required-features = ["test-support"]
 
+[[test]]
+name = "animation"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 async-task.workspace = true
 collections.workspace = true
 derive_more = { workspace = true, features = ["add", "add_assign", "deref", "deref_mut", "from_str", "mul", "mul_assign", "not"] }
+futures-channel.workspace = true
 gpui-native-layout = { workspace = true, optional = true }
 gpui-native-wire.workspace = true
 gpui_macros.workspace = true
@@ -128,7 +133,6 @@ slotmap.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-futures-channel.workspace = true
 resvg.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]

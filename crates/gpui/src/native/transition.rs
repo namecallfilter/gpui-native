@@ -116,7 +116,7 @@ impl CubicBezier {
 	}
 }
 
-/// How a transition moves a prop to a new value.
+/// How a transition moves a prop to a new value, or an animation a driven value to its target.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Timing(TimingOf);
 
@@ -139,9 +139,9 @@ impl Timing {
 		Self(TimingOf::Tween { duration, easing })
 	}
 
-	/// As a spring pulls a prop that weighs 1: one of `stiffness`, damped by `damping_ratio`, a part
-	/// of the damping that brings it to rest soonest without overshooting. A spring with a ratio
-	/// below 1 overshoots its target.
+	/// As a spring pulls a prop or value that weighs 1: one of `stiffness`, damped by
+	/// `damping_ratio`, a part of the damping that brings it to rest soonest without overshooting.
+	/// A spring with a ratio below 1 overshoots its target.
 	///
 	/// # Panics
 	///
@@ -223,6 +223,25 @@ pub trait TransitionElement: InteractiveElement {
 	#[must_use]
 	fn entrance(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
 		self.interactivity().entrance_style = Some(Box::new(f(StyleRefinement::default())));
+		self
+	}
+
+	/// Have the element, when a render removes it from what the app shows, go to the style that
+	/// `f` gives it as its transitions move it: its exit. The host keeps drawing it where it was
+	/// until it gets there, though it is gone from the app at once: it takes no input, and the
+	/// element that takes its place, whatever its id, is shown at once. The same props take part
+	/// as in an [entrance](Self::entrance), by the same rules, and one that has no transition goes
+	/// to the exit's value at once. An exit that moves nothing ends at once.
+	///
+	/// When a render removes an element together with what it holds, only the exit of the
+	/// outermost runs, and the overlays declared in them go at once. A native view has no exit,
+	/// and the view it holds goes at once from inside an element that exits. The host draws an
+	/// element that exits over those that its parent still shows, and an overlay over the other
+	/// overlays. An exit ends early when the element it is drawn in goes, moves among its siblings
+	/// or leaves a list's sight.
+	#[must_use]
+	fn exit(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
+		self.interactivity().exit_style = Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 }

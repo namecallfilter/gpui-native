@@ -1,6 +1,7 @@
 use crate::animated_prop::AnimatedValues;
 use crate::batch::{Header, NodeId, NodeKind, OpCode, ValueId, WIRE_VERSION};
 use crate::prop::{self, PropChange};
+use crate::timing::Timing;
 use crate::value::Value;
 use crate::value_source::ValueSource;
 
@@ -84,6 +85,10 @@ impl BatchWriter {
 		self.op(OpCode::FinishActivity, node.0);
 	}
 
+	pub fn request_frame(&mut self, node: NodeId) {
+		self.op(OpCode::RequestFrame, node.0);
+	}
+
 	pub fn scroll_to(&mut self, node: NodeId, x: f32, y: f32) {
 		self.op(OpCode::ScrollTo, node.0);
 		x.write(&mut self.bytes);
@@ -154,6 +159,13 @@ impl BatchWriter {
 	pub fn observe_value(&mut self, value: ValueId, observed: bool) {
 		self.op(OpCode::ObserveValue, value.0);
 		observed.write(&mut self.bytes);
+	}
+
+	pub fn animate_value(&mut self, value: ValueId, token: u32, target: f32, timing: Timing) {
+		self.op(OpCode::AnimateValue, value.0);
+		token.write(&mut self.bytes);
+		target.write(&mut self.bytes);
+		timing.write(&mut self.bytes);
 	}
 
 	#[must_use]

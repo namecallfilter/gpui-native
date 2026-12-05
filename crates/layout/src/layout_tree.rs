@@ -174,6 +174,7 @@ impl LayoutTree {
 				Op::Focus { node }
 				| Op::Blur { node }
 				| Op::FinishActivity { node }
+				| Op::RequestFrame { node }
 				| Op::Enter { node, .. } => {
 					self.nodes.get(node)?;
 				}
@@ -210,7 +211,9 @@ impl LayoutTree {
 				}
 				Op::CreateValue { value, source, .. } => self.values.create(value, source)?,
 				Op::DeleteValue { value } => self.values.delete(value)?,
-				Op::SetValue { value, .. } | Op::ObserveValue { value, .. } => {
+				Op::SetValue { value, .. }
+				| Op::ObserveValue { value, .. }
+				| Op::AnimateValue { value, .. } => {
 					self.values.get(value)?;
 				}
 			}

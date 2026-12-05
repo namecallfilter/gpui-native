@@ -25,6 +25,10 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `ListScrollEvent` and `ListState` with `new`, `reset`, `item_count`, `splice`, `set_scroll_handler`,
   `logical_scroll_top` and `scroll_to` have GPUI's signatures, and what they do is under
   [Different](#different).
+- **Animations:** `Animation` with `new`, `repeat` and `with_easing`, `AnimationExt` with `with_animation`
+  and `with_animations`, `AnimationElement` with `map_element`, and the easings `linear`, `quadratic`,
+  `ease_in_out`, `ease_out_quint`, `bounce` and `pulsating_between`. When an animation's frames come is
+  under [Different](#different).
 - **Input types:** `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `MouseButton`, `NavigationDirection`
   and `Modifiers`.
 - **Focus:** `App::focus_handle`, `FocusHandle` with `focus`, `is_focused`, `contains_focused`,
@@ -297,8 +301,8 @@ features and font fallbacks.
   while it is pressed moves to the new one. While a size, a padding, a margin or a gap moves, the host lays
   its view out on each frame, so what is laid out around the element moves with it, and `on_layout` is told
   of each frame the element is laid out in, or of the last of them if the app is behind. The minimum and
-  maximum sizes, the flex basis and the insets are not moved, an element's coming only by its entrance, and
-  its going not at all.
+  maximum sizes, the flex basis and the insets are not moved, and an element's coming and going only by its
+  entrance and its exit.
 - **Entrances**, which GPUI lacks: `TransitionElement::entrance` gives an element a style that a render that
   adds it starts it from. Its opacity, translation, scale, rotation, background, border color and corner radii
   start where that style has them, and move to its own as its transitions move them, on the host's frames.
@@ -306,6 +310,19 @@ features and font fallbacks.
   another unit than its own, unless one of the two is 0, and its layout is never moved. The window's first
   render runs no entrance, nor does a new Activity's, nor a list's row that the list had no node for, as one
   that comes into sight, where an element added in a row that the list shows already enters.
+- **Exits**, which GPUI lacks: `TransitionElement::exit` gives an element a style that a render that removes
+  it takes it to. The element and what is in it are gone from the app in that render, and their ids are
+  free, but the host keeps drawing their views where they were, as Android draws a view that leaves, while
+  the props that an entrance moves go where that style has them, by the same rules. One that has no
+  transition goes there at once, and the views go once none moves. They take no touch or focus and are not
+  shown to accessibility services, and they are drawn over the element's siblings, those that take its place
+  included, not in its place among them, as an overlay that exits is drawn over the other overlays. Where a
+  render removes nested elements, only the outermost one's exit runs and the others are drawn as they are in
+  it, apart from an overlay declared in them, which goes at once, as does the view that a native view holds,
+  and an image stops loading and a scroll stops. An overlay that goes on its own exits in the overlays'
+  layer, where it was last placed. A native view has no exit, and a list's row none when the list lets go of
+  it. An exit ends early when the element that it is drawn in goes, moves among its siblings or leaves a
+  list's sight, or the Activity does.
 - **Driven values**, which GPUI lacks: a `gpui::native::DrivenValue` is a number that lives on the host and
   moves props there on the frame it changes, without a render and whether or not the app thread is free.
   `DrivenValue::free(number, cx)` makes one that the app moves with `set`, which reaches the host at the end
@@ -316,7 +333,9 @@ features and font fallbacks.
   left: the handle's `offset` negated. `DrivenValue::scroll_movement(&handle, axis, min..=max, cx)` makes one
   that the host moves by each distance that element scrolls, and keeps from `min` to `max`, and
   `DrivenValue::list_movement(&state, min..=max, cx)` the same for a list that shows the `ListState`.
-  `set` panics on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
+  `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
+  on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
+  panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
   `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
   or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
@@ -326,7 +345,7 @@ features and font fallbacks.
   binding of the same prop of an element replaces the earlier one.
   - A bound prop gets its value from the binding alone: no value of the element's own, none while it is
     pressed, and no transition, entrance or exit. A debug build panics when it renders an element that
-    gives a bound prop a value in its style, its active style or its entrance, or a transition.
+    gives a bound prop a value in its style, its active style, its entrance or its exit, or a transition.
   - An element hidden through a binding is hidden as `invisible` hides one, and the host decides the rest on
     the frame the value changes, as it does for `invisible`: the element and what is in it take no touch, hold
     no focus, are not shown to accessibility services, and no back handler in them counts.
@@ -349,12 +368,42 @@ features and font fallbacks.
     stands still otherwise. A node that the value hides through `Bound::hidden_at` counts as shown while what
     it is in is shown, so the value can show it again. The host asks for a frame only while a looping value
     runs or it has a number to tell the app of, so a screen where nothing moves takes none.
+  - `set` and `animate_to` are commands, and the later of two takes over from an animation the earlier
+    started. An animation moves from where the value is on the host, and a spring keeps the speed of the
+    animation it takes over from. While Android's settings turn animations off, the value jumps to its
+    target. The task resolves once:
+    - as `Settled::Completed(target)` once the value gets there, which is also what a host that detaches
+      does first to each animation;
+    - as `Settled::Interrupted` at the number where the host stopped the value, once a later command reaches
+      the host;
+    - as `Settled::Interrupted` at `number` once a later command is given while no host has the
+      animation, which then never moves the value, or once the app drops the value.
+
+    A host is given an animation with the value, and a host that detaches before it has the animation never
+    had it, so an animation that no host has waits for the next.
+    `number` is the animation's target once it completes. While the value moves, the host tells the app of
+    it as of any other change, once a frame while the app observes the value, and the end of the animation
+    is the last it tells of.
   - `number` is the last number the app set or the host told of. The host tells the app of its own changes
     only while the app observes the value: while it has an `observe` of it, or once a view read it in a
     render, until the value is released. The engine keeps every entity a render read, not only those of
     the last render, so a value read in one render is reported while it moves from then on, and each
     report is a turn on the app thread: a running looping value that the app observes is one each frame. Bind props to a value, and read its number in a render only where
     the text or the tree changes with it.
+- **Animation frames:** `with_animation` renders the view it is in again for each frame that the host
+  draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives
+  it, since the frame the animation started at, not the time the render runs at. An animation starts at the
+  first frame after the render that shows it: at the frame a render is for, or, for a render between
+  frames, at the next frame, and until then it shows its start. The host is asked for a frame in a batch
+  and tells of it once it has applied that batch, so a frame waits for the app's thread: while that thread
+  is blocked an animation stands still, and the frame after shows it where the time says. While the
+  Activity is stopped the host tells of no frame, and it tells of the first one once it is started again.
+  An animation keeps its state by the ids of the elements it is in within its view and its own id, so two
+  animations with one id in elements with other ids each keep their own, and two with the same ids share
+  one, as in GPUI. One that a render does not show, or whose view does not keep its place, is forgotten,
+  and starts again when a render shows it. An animation of no duration ends at its first frame.
+  `Window::request_animation_frame` takes `&mut self`, where GPUI's takes `&self`, and renders again for
+  the next frame the view that is being rendered, or the window's root view if none is.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it
@@ -680,6 +729,6 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Layout: grid.
 - Assets: the `Asset` trait with `App::fetch_asset` and `remove_asset` and `Window::use_asset` and
   `get_asset`, `ImageId`, `RenderImage` and the image caches.
-- Animation, the text system, menus, the clipboard and the other platform services.
+- The text system, menus, the clipboard and the other platform services.
 - `Window`'s other methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
   `VisualContext` and the `gpui::test` macro.

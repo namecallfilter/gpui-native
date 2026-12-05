@@ -4,6 +4,7 @@ use crate::animated_prop::AnimatedValues;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::prop::Props;
 use crate::reader::Reader;
+use crate::timing::Timing;
 use crate::value::wire_enum;
 use crate::value_source::ValueSource;
 
@@ -108,11 +109,13 @@ wire_enum! {
 		SetText = 12,
 		FinishActivity = 13,
 		Enter = 20,
+		RequestFrame = 21,
 		ListScrollToStart = 50,
 		CreateValue = 70,
 		DeleteValue = 71,
 		SetValue = 72,
 		ObserveValue = 73,
+		AnimateValue = 74,
 	}
 }
 
@@ -151,6 +154,13 @@ pub enum Op<'batch> {
 	/// Finishes the Activity that shows the tree whose root is the node, as Android's back does
 	/// when no back handler takes it. A command, like `Focus`.
 	FinishActivity {
+		node: NodeId,
+	},
+	/// Has the host tell the engine the time of the frame that it applies the batch in, or of the
+	/// first frame once the Activity is started if it is stopped then, where the node is the root
+	/// of the tree. A command, like `Focus`: the host tells of one frame for each batch that has
+	/// it.
+	RequestFrame {
 		node: NodeId,
 	},
 	/// Scrolls the node until its children are `x` dp left and `y` dp up of where they start, or
@@ -242,6 +252,15 @@ pub enum Op<'batch> {
 		value: ValueId,
 		observed: bool,
 	},
+	/// Moves the value to `target` with `timing`. A command, which stops what moved the value
+	/// before. The host tells the engine with `token` once the value is at `target`, or once
+	/// something else moves it first.
+	AnimateValue {
+		value: ValueId,
+		token: u32,
+		target: f32,
+		timing: Timing,
+	},
 }
 
 impl<'batch> Op<'batch> {
@@ -269,6 +288,7 @@ impl<'batch> Op<'batch> {
 			OpCode::Focus => Self::Focus { node },
 			OpCode::Blur => Self::Blur { node },
 			OpCode::FinishActivity => Self::FinishActivity { node },
+			OpCode::RequestFrame => Self::RequestFrame { node },
 			OpCode::ScrollTo => Self::ScrollTo {
 				node,
 				x: reader.f32()?,
@@ -319,6 +339,12 @@ impl<'batch> Op<'batch> {
 			OpCode::ObserveValue => Self::ObserveValue {
 				value: ValueId(id),
 				observed: bool::read(reader)?,
+			},
+			OpCode::AnimateValue => Self::AnimateValue {
+				value: ValueId(id),
+				token: reader.u32()?,
+				target: reader.f32()?,
+				timing: Timing::read(reader)?,
 			},
 		})
 	}
