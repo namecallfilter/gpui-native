@@ -179,11 +179,17 @@ class InputTest {
 
 			focus(scenario, MESSAGE)
 			var above = 0
-			until(scenario, "the button was 16 dp above the keyboard") { activity ->
+			var seen = ""
+			val drawn = { onActivity(scenario) { bottoms.distinct() } }
+			until(scenario, "the button was 16 dp above the keyboard", { "$seen; it was drawn at ${drawn()}; ${keyboardService()}" }) { activity ->
 				val window = activity.window.decorView
 				val keyboard = window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				val shown = keyboardShown(window)
+				val button = bottom(element(activity, "Start over"))
 				above = window.height - keyboard - padding
-				keyboardShown(window) && keyboard > 0 && abs(bottom(element(activity, "Start over")) - above) <= 1
+				seen = "the window has the keyboard ${if (shown) "shown" else "hidden"} with an inset of $keyboard px, " +
+					"so the button's bottom belongs at $above px of ${window.height}, and it is at $button px"
+				shown && keyboard > 0 && abs(button - above) <= 1
 			}
 			if (ValueAnimator.areAnimatorsEnabled()) {
 				scenario.onActivity {
@@ -217,11 +223,16 @@ class InputTest {
 		until(scenario, "the input $index took focus") { inputs(it)[index].isFocused }
 	}
 
-	/** Waits until [condition] holds of the activity, which is [what]. */
-	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) {
+	/** Waits until [condition] holds of the activity, which is [what], and fails with what [seen] says if it never does. */
+	private fun until(
+		scenario: ActivityScenario<GpuiActivity>,
+		what: String,
+		seen: (() -> String)? = null,
+		condition: (GpuiActivity) -> Boolean,
+	) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!onActivity(scenario, condition)) {
-			check(SystemClock.uptimeMillis() < deadline) { "never $what" }
+			check(SystemClock.uptimeMillis() < deadline) { if (seen == null) "never $what" else "never $what: ${seen()}" }
 			SystemClock.sleep(16)
 		}
 	}
@@ -254,6 +265,15 @@ class InputTest {
 	}
 
 	private fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
+
+	/** Which keyboard app is in use, and whether the system and the keyboard app say they show its window. */
+	private fun keyboardService(): String {
+		val keyboard = shell("settings get secure default_input_method").trim()
+		val state = shell("dumpsys input_method").lineSequence().map { it.trim() }.filter { line ->
+			listOf("mInputShown=", "mDecorViewVisible=", "mInputStarted=", "mIsInputViewShown=").any { line.startsWith(it) }
+		}
+		return "the keyboard app $keyboard reports ${state.joinToString(" ")}"
+	}
 
 	/** The views of the inputs, top to bottom: the message, the password and the notes. */
 	private fun inputs(activity: GpuiActivity): List<EditText> {
