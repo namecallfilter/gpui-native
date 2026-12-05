@@ -10,7 +10,7 @@ use gpui::native::{
 	AttachmentId, BatchSeq, ClickSource, Environment, HostEvent, NodeId, RippleElement, TestApp,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div, rgb, rgba};
+use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div, px, rgb, rgba};
 
 /// Renders whatever `build` returns and keeps what its listeners log.
 struct Clicks {
@@ -507,7 +507,7 @@ fn an_active_style_that_shows_nothing_new_is_not_sent() {
 	fn card_with_the_same_background_active(_cx: &mut Context<Clicks>) -> AnyElement {
 		let card = div().id("card").bg(rgb(0x58_65f2));
 		div()
-			.child(card.active(|style| style.bg(rgb(0x58_65f2)).p_4()))
+			.child(card.active(|style| style.bg(rgb(0x58_65f2)).min_w(px(16.))))
 			.into_any_element()
 	}
 
