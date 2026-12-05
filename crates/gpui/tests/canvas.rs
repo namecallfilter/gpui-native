@@ -18,8 +18,8 @@ use gpui::prelude::*;
 use gpui::{
 	AnyElement, Application, BorderStyle, Bounds, ContentMask, Corners, Edges, LineCap, LineJoin,
 	MouseButton, Path, PathBuilder, PathStyle, Pixels, StrokeOptions, Window, WindowOptions,
-	bounds, canvas, div, fill, linear_color_stop, linear_gradient, outline, point, px, quad, rgb,
-	size, uniform_list,
+	bounds, canvas, div, fill, linear_color_stop, linear_gradient, outline, pattern_slash, point,
+	px, quad, rgb, size, uniform_list,
 };
 use gpui_native_wire::{
 	Batch, ClipRect, DisplayListBuf, FillRule, LinearGradient, Op, Paint, Prop, PropChange, Quad,
@@ -353,11 +353,13 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 				window.paint_quad(quad(
 					area,
 					radii,
-					gradient,
+					rgb(0xff_ff00),
 					widths,
 					rgb(0x00_00ff),
 					BorderStyle::Solid,
 				));
+				window.paint_quad(fill(area, rgb(0x00_ff00)).background(gradient));
+				window.paint_quad(fill(area, pattern_slash(rgb(0xff_0000).into(), 1., 2.)));
 			},
 		);
 		painted.w(px(40.)).h(px(30.)).into_any_element()
@@ -402,12 +404,12 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 		border_color: Rgba(0x00ff_00ff),
 		..area
 	});
-	// A gradient fills nothing, as a div's does.
 	list.quad(&Quad {
 		top_left_radius: 1.,
 		top_right_radius: 2.,
 		bottom_right_radius: 3.,
 		bottom_left_radius: 4.,
+		background: Rgba(0xffff_00ff),
 		border_top_width: 5.,
 		border_right_width: 6.,
 		border_bottom_width: 7.,
@@ -415,6 +417,9 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 		border_color: Rgba(0x0000_ffff),
 		..area
 	});
+	// A gradient or a pattern fills nothing, as a div's does.
+	list.quad(&area);
+	list.quad(&area);
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }
 
