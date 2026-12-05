@@ -127,7 +127,7 @@ fn a_row_and_its_lines_that_go_the_other_way_start_at_the_other_end_of_their_axe
 			Prop::FlexWrap(FlexWrap::WrapReverse),
 		]);
 	});
-	let mut first = |tree: &mut LayoutTree| {
+	let first = |tree: &mut LayoutTree| {
 		tree.compute(SCREEN, no_text);
 		let frame = frames(tree)[1];
 		[frame[0], frame[1]]
