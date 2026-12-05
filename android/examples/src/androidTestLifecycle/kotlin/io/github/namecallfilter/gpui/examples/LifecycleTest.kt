@@ -89,10 +89,14 @@ class LifecycleTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::rowsShown) { it.size > NOTE }
 			val first = onActivity(scenario) { text(slots(it).first()) }
-			// The first key leaves touch mode, where only a view that a touch can focus takes focus.
-			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
-			scenario.onActivity { assertTrue("the list takes focus", list(it).requestFocus()) }
-			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_PAGE_DOWN)
+			// The activity hands the key down to the view with focus. A key sent through Android goes to
+			// the keyboard app first while it serves the note, which the app may still have focused.
+			scenario.onActivity { activity ->
+				assertTrue("the list takes focus", list(activity).requestFocus())
+				for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+					activity.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_PAGE_DOWN))
+				}
+			}
 			await({ "the list to scroll down from \"$first\"" }) {
 				onActivity(scenario) { rowsShown(it) && text(slots(it).first()) != first }
 			}
