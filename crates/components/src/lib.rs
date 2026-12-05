@@ -54,7 +54,7 @@ mod typography;
 pub use button::Button;
 pub use color::ColorScheme;
 pub use motion::MotionScheme;
-pub use polygon::{CornerRounding, MaterialShape, RoundedPolygon, Rounding};
+pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use shape::Shapes;
 pub use theme::{Colors, Theme};
 pub use typography::{TypeStyle, TypeStyleExt, Typography};

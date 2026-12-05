@@ -32,9 +32,20 @@ pub(super) fn edges(bounds: Bounds<f32>) -> [f32; 4] {
 	[bounds.left(), bounds.top(), bounds.right(), bounds.bottom()]
 }
 
+pub(super) fn points_equalish(a: Point<f32>, b: Point<f32>) -> bool {
+	(a.x - b.x).abs() <= EPSILON && (a.y - b.y).abs() <= EPSILON
+}
+
+pub(super) fn cubics_equalish(a: &Cubic, b: &Cubic) -> bool {
+	points(a)
+		.into_iter()
+		.zip(points(b))
+		.all(|(a, b)| points_equalish(a, b))
+}
+
 pub(super) fn assert_points_equalish(expected: Point<f32>, actual: Point<f32>) {
 	assert!(
-		(expected.x - actual.x).abs() <= EPSILON && (expected.y - actual.y).abs() <= EPSILON,
+		points_equalish(expected, actual),
 		"{expected:?} vs. {actual:?}"
 	);
 }
