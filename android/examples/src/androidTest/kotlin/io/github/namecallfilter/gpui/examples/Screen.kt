@@ -108,14 +108,27 @@ internal fun type(activity: Activity, text: String) {
 }
 
 /**
- * Presses the key [code] with the modifier keys [meta] held, as [type] does. Tab and the arrows
- * move focus in Android's routing of a key, after the views have passed it on, so here they move
- * none, and no key takes the window out of touch mode.
+ * Presses the key [code] with the modifier keys [meta] held, as [type] does. Android moves focus
+ * for a Tab or an arrow that the views pass on, and takes the window out of touch mode for a key,
+ * in its routing of the key, which these keys skip.
  */
 internal fun press(activity: Activity, code: Int, meta: Int = 0) {
 	val now = SystemClock.uptimeMillis()
 	for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
 		activity.dispatchKeyEvent(KeyEvent(now, now, action, code, 0, meta))
+	}
+}
+
+/**
+ * Takes the window of [scenario]'s activity out of touch mode, where only a view that a touch can
+ * focus takes focus, with no key. The window hears of it some time after Android has.
+ */
+internal fun <A : Activity> leaveTouchMode(scenario: ActivityScenario<A>) {
+	InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (onActivity(scenario) { it.window.decorView.isInTouchMode }) {
+		check(SystemClock.uptimeMillis() < deadline) { "the window stayed in touch mode" }
+		SystemClock.sleep(16)
 	}
 }
 

@@ -78,7 +78,7 @@ class VisibilityTest {
 			val texts = hide(scenario, false)
 			val focusings = Regex("""focused (\d+) times""").find(texts[FOCUS_STATUS].text)!!.groupValues[1].toInt()
 			// Android focuses no view of the app's in touch mode.
-			instrumentation.setInTouchMode(false)
+			leaveTouchMode(scenario)
 			scenario.onActivity { click(it, "Focus middle") }
 			awaitFocus(scenario, "Middle", "Middle focused: yes, focused ${focusings + 1} times")
 

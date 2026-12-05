@@ -79,8 +79,7 @@ class ScrollTest {
 	fun aKeyboardCanFocusTheRowsAndScrollThem() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			started(scenario)
-			// Only a view that a touch can focus takes focus in touch mode.
-			InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+			leaveTouchMode(scenario)
 			scenario.onActivity { activity ->
 				val rows = find(activity.findViewById(android.R.id.content), ScrollView::class.java)!!
 				assertTrue("the rows take focus", rows.requestFocus())

@@ -38,8 +38,9 @@ class OverlayTest {
 			scenario.onActivity { click(it, "Open dialog") }
 			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) && !keyboardShown(activity) }
 			awaitAccessible("services to see only the dialog") { "Close" in it && "Open dialog" !in it && beneath !in it }
-			// The keys go to the dialog, which has focus, and not to the field beneath it.
-			scenario.onActivity { type(it, "x") }
+			// The keys go to the dialog, which has focus, and not to the field beneath it, not even through
+			// the keyboard app that served the field, which Android gives them to first.
+			instrumentation.sendStringSync("x")
 
 			// A touch that goes down outside the dialog and ends on it is no click outside it.
 			val scrim = texts(scenario) { true }.first { it.text == beneath }
@@ -196,7 +197,7 @@ class OverlayTest {
 	 * one test's activity to the next.
 	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>) {
-		// Back takes the device out of touch mode, where a view that loses focus hands it to the first view that takes
+		// Typing takes the device out of touch mode, where a view that loses focus hands it to the first view that takes
 		// it, and a field brings the keyboard up as it takes focus.
 		instrumentation.setInTouchMode(true)
 		val shown =texts(scenario) { texts -> texts.any { it.text.startsWith("Beneath: ") } }.map { it.text }

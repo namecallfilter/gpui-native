@@ -9,7 +9,6 @@ import android.widget.TextView
 import androidx.media3.ui.PlayerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertNotSame
@@ -185,8 +184,7 @@ class VideoTest {
 	@Test
 	fun focusOnTheCaptionIsFocusOnItsElement() {
 		show { scenario ->
-			// Only a view that a touch can focus takes focus in touch mode.
-			InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+			leaveTouchMode(scenario)
 			shown(scenario, "Caption: not focused")
 			scenario.onActivity { assertTrue("the caption takes focus", caption(it).requestFocus()) }
 			shown(scenario, "Caption: focused")

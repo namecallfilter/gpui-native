@@ -226,10 +226,7 @@ class InputTest {
 		}
 	}
 
-	/**
-	 * Types [text] in the input [index] as an on-screen keyboard does. Key events go to the keyboard
-	 * first, which can drop them while it starts up for the input.
-	 */
+	/** Types [text] in the input [index] as an on-screen keyboard does. */
 	private fun type(scenario: ActivityScenario<GpuiActivity>, index: Int, text: String) {
 		scenario.onActivity { type(it, index, text) }
 	}

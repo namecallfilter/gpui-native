@@ -6,7 +6,6 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -113,8 +112,7 @@ class CounterTest {
 			scenario.onActivity { click(it, "Add one") }
 			showing(scenario, 1, "accessibility")
 
-			// Only a view that a touch can focus takes focus in touch mode.
-			InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+			leaveTouchMode(scenario)
 			scenario.onActivity { activity ->
 				assertTrue("the button takes focus", element(activity, "Add one").requestFocus())
 				press(activity, KeyEvent.KEYCODE_ENTER)
