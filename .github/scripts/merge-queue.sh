@@ -81,8 +81,9 @@ $(tail -n 20 <<<"$refused")
 		exit 1
 	fi
 
-	# GitHub deletes a merged branch only after a merge that a person made. As GitHub does, move the
-	# pull requests based on the branch to master first: deleting their base would close them.
+	# GitHub deletes a merged branch only after a merge that a person made. Pull requests based on the
+	# branch move to master first, as GitHub moves them when it deletes one: a pull request whose base
+	# is deleted is closed.
 	branch=$(gh pr view "$pr" --json headRefName --jq .headRefName)
 	if [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq .object.sha) == "$head" ]]; then
 		stacked=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=$branch" --paginate --jq '.[].number')
