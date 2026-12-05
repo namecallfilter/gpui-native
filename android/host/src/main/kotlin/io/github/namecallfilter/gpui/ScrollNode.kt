@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.PointF
+import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
@@ -73,6 +74,11 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 		// view ends.
 		clipChildren = false
 	}
+
+	// Android's `ScrollView` leaves a touch to the views in it while it has nothing to scroll, where `NestedScrollView`
+	// takes any that moves past touch slop.
+	override fun onInterceptTouchEvent(ev: MotionEvent) =
+		(canScrollVertically(-1) || canScrollVertically(1)) && super.onInterceptTouchEvent(ev)
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
