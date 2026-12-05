@@ -360,6 +360,43 @@ class TransitionTest {
 	}
 
 	/**
+	 * The view is put back in its window while the tweened box goes back to where it is laid out, and the box is drawn
+	 * there, where it was going, while the pressed box's transitions run.
+	 */
+	@Test
+	fun aBoxThatMovesWhenTheViewIsAttachedAgainIsDrawnWhereItWasGoing() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { it.size == TEXTS }
+			awaitAnimators(true)
+			if (!says(scenario, "Moved")) onActivity(scenario) { click(it, "Move") }
+			awaitTweenedX(scenario) { abs(it - MOVED) < 0.5f }
+			onActivity(scenario) { click(it, "Move") }
+			awaitTweenedX(scenario) { it > 0f && it < MOVED * 0.8f }
+			onActivity(scenario) { reattach(it) }
+
+			val box = texts(scenario) { it.size == TEXTS }.first { it.text == "Pressed" }
+			val drawn = ArrayList<Float>()
+			onActivity(scenario) { activity ->
+				val tweened = element(activity, "Tweened")
+				tweened.viewTreeObserver.addOnPreDrawListener {
+					drawn.add(tweened.translationX)
+					true
+				}
+			}
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitShown(scenario, pressedColor(says(scenario, "Repressed")), 20, 20) { element(it, "Pressed") }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+			val shown = onActivity(scenario) { drawn.toList() }
+			assertTrue("frames are drawn while the box is pressed: $shown", shown.isNotEmpty())
+			assertTrue("the box is drawn where it was going in each frame: $shown", shown.all { it == 0f })
+		}
+	}
+
+	/**
 	 * What a frame showed: where each box was drawn, in dp from where it is laid out, and how, whether "Moved" said yes,
 	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes.
 	 */
@@ -462,6 +499,23 @@ class TransitionTest {
 
 	private fun woken(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { true }.first { it.text.startsWith("Woken: ") }.text.removePrefix("Woken: ").toInt()
+
+	/**
+	 * Waits until the tweened box is drawn where [accepts] accepts, in dp right of where it is laid out, and fails if it
+	 * is not in ten seconds.
+	 */
+	private fun awaitTweenedX(scenario: ActivityScenario<GpuiActivity>, accepts: (Float) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			val x = onActivity(scenario) { activity ->
+				val tweened = element(activity, "Tweened")
+				tweened.translationX / tweened.resources.displayMetrics.density
+			}
+			if (accepts(x)) return
+			check(SystemClock.uptimeMillis() < deadline) { "the tweened box is drawn $x dp from where it is laid out" }
+			SystemClock.sleep(16)
+		}
+	}
 
 	/** Waits until a frame that [shows] accepts is drawn, and fails if none is in ten seconds. */
 	private fun awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>, shows: (Shown) -> Boolean) {
