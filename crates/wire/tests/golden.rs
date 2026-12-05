@@ -894,6 +894,13 @@ fn only_a_prop_that_a_transition_can_move_has_an_animated_value() {
 }
 
 #[test]
+fn each_prop_that_an_entrance_moves_is_one_that_a_transition_can_move() {
+	for id in AnimatedProp::DRAWN {
+		assert!(AnimatedProp::IDS.contains(id), "{id:?}");
+	}
+}
+
+#[test]
 fn an_accessibility_action_is_one_of_three_codes() {
 	assert_eq!(
 		AccessibilityAction::from_code(0),
