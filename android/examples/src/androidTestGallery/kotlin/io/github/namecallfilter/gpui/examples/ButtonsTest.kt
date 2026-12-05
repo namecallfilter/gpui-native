@@ -108,8 +108,9 @@ class ButtonsTest {
 			val density = onActivity(scenario) { it.resources.displayMetrics.density }
 			assertTrue("the container is its parent's 160 dp wide: $container", abs(container.width() - 160 * density) <= 1)
 			assertTrue("the label is two lines or more: $label", label.height() >= 2 * LINE * density - 1)
-			assertTrue("the label ends 16 dp in from the container's end: $label in $container", label.right <= container.right - 16 * density + 1)
-			assertTrue("the container holds the label's lines: $label in $container", label.top >= container.top && label.bottom <= container.bottom)
+			val inset = { dp: Int -> dp * density - 1 }
+			assertTrue("the label is 16 dp in from the container's start and end: $label in $container", label.left - container.left >= inset(16) && container.right - label.right >= inset(16))
+			assertTrue("the container holds the label's lines 10 dp in: $label in $container", label.top - container.top >= inset(10) && container.bottom - label.bottom >= inset(10))
 		}
 	}
 

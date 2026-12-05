@@ -44,9 +44,8 @@ struct Buttons {
 }
 
 impl Buttons {
-	/// What `label` clicked tells the app.
 	fn clicked(
-		label: SharedString, cx: &mut Context<Self>,
+		label: SharedString, cx: &Context<Self>,
 	) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
 		cx.listener(move |buttons, _, _, cx| {
 			buttons.clicks += 1;
@@ -59,7 +58,7 @@ impl Buttons {
 impl Render for Buttons {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let rows = KINDS.map(|(kind, button)| {
-			let mut clickable = |label: SharedString| {
+			let clickable = |label: SharedString| {
 				button(label.clone().into(), label.clone()).on_click(Self::clicked(label, cx))
 			};
 			div()
