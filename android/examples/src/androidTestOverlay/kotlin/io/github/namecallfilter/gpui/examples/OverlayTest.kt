@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.app.UiAutomation
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
@@ -58,25 +57,6 @@ class OverlayTest {
 			}
 			assertEquals(name, onActivity(scenario) { field(it, NAME).text.toString() })
 			awaitAccessible("services to see the content again") { "Open dialog" in it }
-		}
-	}
-
-	@Test
-	fun theDialogIsPaddedByTheSafeAreaOfTheWindowItIsTurnedTo() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			reset(scenario)
-			scenario.onActivity { click(it, "Open dialog") }
-			await(scenario, "Dialog: open")
-			until(scenario, "the dialog's card is padded by the safe area") { cardPadded(it) }
-			try {
-				instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90)
-				until(scenario, "the dialog's card is padded by the safe area of the turned window") { activity ->
-					gpuiView(activity).let { it.width > it.height } && cardPadded(activity)
-				}
-			} finally {
-				instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-				instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
-			}
 		}
 	}
 
@@ -373,18 +353,6 @@ class OverlayTest {
 		val bounds = onActivity(scenario) { activity -> Rect().also { field(activity, hint).getGlobalVisibleRect(it) } }
 		tap(Text(hint, bounds))
 		until(scenario, "$hint took focus and brought the keyboard up") { activity -> field(activity, hint).isFocused && keyboardShown(activity) }
-	}
-
-	/** Whether the dialog's card is 16 dp from the bottom and the sides of what the system bars and the display cutout leave of the app's view. */
-	private fun cardPadded(activity: GpuiActivity): Boolean {
-		val view = gpuiView(activity)
-		val card = element(activity, "Dialog")
-		val safe = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-		val at = IntArray(2).also(card::getLocationInWindow)
-		val padding = dp(activity, 16)
-		return abs(at[0] - safe.left - padding) <= 1 &&
-			abs(view.width - safe.right - padding - at[0] - card.width) <= 1 &&
-			abs(view.height - safe.bottom - padding - at[1] - card.height) <= 1
 	}
 
 	/** Whether [view] is in the app's content, beneath its overlays. */

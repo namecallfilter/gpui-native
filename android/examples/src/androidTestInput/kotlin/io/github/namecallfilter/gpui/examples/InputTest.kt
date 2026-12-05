@@ -201,11 +201,21 @@ class InputTest {
 		}
 	}
 
-	/** A view out of its window hears of no end to the keyboard's moves. */
+	/**
+	 * A view out of its window hears of no end to the keyboard's moves. Starting over takes focus from the message, so
+	 * nothing brings the keyboard up again once the view is back.
+	 */
 	@Test
-	fun aViewTakenOutOfItsWindowWhileTheKeyboardMovesHasTheButtonsAboveItOnceItIsBack() = withAnimators {
+	fun aViewTakenOutOfItsWindowWhileTheKeyboardGoesHasTheButtonsAboveTheBarsOnceItIsBack() = withAnimators {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val resting = resting(scenario)
+			resting(scenario)
+			focus(scenario, MESSAGE)
+			var above = 0
+			until(scenario, "the button was 16 dp above the keyboard") { activity ->
+				above = restingAbove(activity)
+				keyboardShown(activity.window.decorView) && abs(bottom(element(activity, "Start over")) - above) <= 1
+			}
+
 			var view: View? = null
 			scenario.onActivity { activity ->
 				val content = activity.findViewById<ViewGroup>(android.R.id.content)
@@ -213,7 +223,7 @@ class InputTest {
 				val observer = activity.window.decorView.viewTreeObserver
 				observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
 					override fun onPreDraw(): Boolean {
-						if (bottom(button) < resting - 1) {
+						if (bottom(button) > above + 1) {
 							observer.removeOnPreDrawListener(this)
 							view = content.getChildAt(0)
 							content.post { content.removeView(view) }
@@ -221,19 +231,16 @@ class InputTest {
 						return true
 					}
 				})
+				click(activity, "Start over")
 			}
-
-			scenario.onActivity { click(it, "Focus message") }
-			var keyboard = -1
 			var still = 0
-			until(scenario, "the keyboard stopped with the view out of its window") { activity ->
-				val now = activity.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
-				still = if (now == keyboard) still + 1 else 0
-				keyboard = now
+			until(scenario, "the keyboard went with the view out of its window") { activity ->
+				val keyboard = activity.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				still = if (keyboard == 0) still + 1 else 0
 				activity.findViewById<ViewGroup>(android.R.id.content).childCount == 0 && still > 30
 			}
 			scenario.onActivity { it.findViewById<ViewGroup>(android.R.id.content).addView(view) }
-			until(scenario, "the button was 16 dp above what the keyboard and the bars cover") { activity ->
+			until(scenario, "the button rested 16 dp above the navigation bar") { activity ->
 				val button = elementOrNull(activity, "Start over") ?: return@until false
 				abs(bottom(button) - restingAbove(activity)) <= 1
 			}
