@@ -39,7 +39,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 44, "the screen has forty-four texts");
+	assert_eq!(texts.len(), 47, "the screen has forty-seven texts");
 	texts
 }
 
@@ -127,6 +127,14 @@ fn each_text_is_sent_the_style_it_is_given() {
 	assert_eq!(texts[23][0], Prop::FontFamily("monospace"));
 	assert_eq!(texts[25], [Prop::TextBackground(yellow)]);
 	assert_eq!(texts[29][0], Prop::Underline(true));
+	for label in &texts[44..47] {
+		assert_eq!(label, &[
+			Prop::TextSize(11.),
+			Prop::FontWeight(500.),
+			Prop::LineHeight(16. / 11.),
+			Prop::LetterSpacing(0.5 / 11.),
+		]);
+	}
 }
 
 #[test]

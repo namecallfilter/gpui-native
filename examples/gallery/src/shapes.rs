@@ -42,7 +42,6 @@ impl Render for Shapes {
 				)
 				.child(
 					div()
-						.w_full()
 						.text_center()
 						.type_style(theme.typography.label_small)
 						.child(format!("{shape:?}")),
