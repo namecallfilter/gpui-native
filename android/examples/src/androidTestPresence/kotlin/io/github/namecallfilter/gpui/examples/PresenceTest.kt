@@ -1,10 +1,10 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.animation.ValueAnimator
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.animation.AnimationUtils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -154,6 +154,63 @@ class PresenceTest {
 	}
 
 	@Test
+	fun aCardUndoneWhileItEntersFallsAndFadesOutFromWhereItIs() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitAnimators(true)
+			val card = added(scenario) + 1
+			val frames = ArrayList<Undone>()
+			onActivity(scenario) { activity ->
+				val content = activity.findViewById<View>(android.R.id.content)
+				var view: View? = null
+				var row: ViewGroup? = null
+				var undone = false
+				content.viewTreeObserver.addOnPreDrawListener {
+					val shown = view ?: elementOrNull(activity, "Card $card")?.also {
+						view = it
+						row = it.parent as ViewGroup
+					}
+					if (shown != null) {
+						val drawn = card(shown)
+						val time = AnimationUtils.currentAnimationTimeMillis()
+						frames.add(Undone(drawn, row!!.indexOfChild(shown) >= 0, shown.isAttachedToWindow, time))
+						if (!undone && drawn.alpha >= 0.3f) {
+							undone = true
+							content.post { click(activity, "Undo") }
+						}
+					}
+					true
+				}
+				click(activity, "Add")
+			}
+			awaitFrame(scenario, frames) { !it.attached }
+
+			val shown = onActivity(scenario) { frames.toList() }
+			val turned = shown.last { it.inRow }
+			assertTrue("card $card is undone on its way in: $shown", turned.card.alpha < 0.8f && turned.card.y > 4f)
+			val exiting = shown.dropWhile { it.inRow }.filter { it.attached }
+			check(exiting.isNotEmpty()) { "card $card is drawn in no frame of its exit: $shown" }
+			// The entrance runs on to the frame that the exit starts in, a frame after the last one drawn in the row, at
+			// most as fast as its tween, which takes the card all the way in a second.
+			val first = exiting.first()
+			val seconds = (first.time - turned.time) / 1000f
+			assertTrue(
+				"card $card starts its exit where its entrance got it to: $shown",
+				abs(first.card.alpha - turned.card.alpha) <= seconds + 0.02f &&
+					abs(first.card.y - turned.card.y) <= RISE * seconds + 0.5f,
+			)
+			val cards = exiting.map { it.card }
+			assertTrue(
+				"card $card is drawn on its way out: $cards",
+				cards.count { it.alpha > 0.05f && it.alpha < turned.card.alpha && it.y.isBetween(turned.card.y, RISE) } >= 5,
+			)
+			assertTrue(
+				"card $card falls and fades out, frame after frame: $cards",
+				cards.zipWithNext().all { (earlier, later) -> later.alpha <= earlier.alpha && later.y >= earlier.y },
+			)
+		}
+	}
+
+	@Test
 	fun anExitWhoseIdIsReusedWhileItRunsRunsOn() {
 		leave(animations = true) { scenario, frames, card ->
 			onActivity(scenario) { activity ->
@@ -244,7 +301,7 @@ class PresenceTest {
 	@Test
 	fun aHiddenNoteFadesOutWhereItWas() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			awaitAnimations(true)
+			awaitAnimators(true)
 			if (onActivity(scenario) { elementOrNull(it, "A note") } != null) {
 				onActivity(scenario) { click(it, "Note") }
 				texts(scenario) { texts -> texts.none { it.text == "A note" } }
@@ -307,6 +364,12 @@ class PresenceTest {
 		val woken: Int,
 	)
 
+	/**
+	 * What a frame showed of a card that is undone as it enters: how it was drawn, whether the row holds it, whether it
+	 * is drawn at all, and the frame's time on the clock that the host times motions by.
+	 */
+	private data class Undone(val card: Card, val inRow: Boolean, val attached: Boolean, val time: Long)
+
 	/** What a frame showed of the note: its opacity, whether the overlays' layer holds it, and whether it is drawn at all. */
 	private data class Note(val alpha: Float, val inLayer: Boolean, val attached: Boolean)
 
@@ -321,7 +384,7 @@ class PresenceTest {
 		check: (ActivityScenario<GpuiActivity>, MutableList<Left>, Int) -> Unit,
 	) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			awaitAnimations(animations)
+			awaitAnimators(animations)
 			var added = added(scenario)
 			while (added < SHOWN) {
 				onActivity(scenario) { click(it, "Add") }
@@ -372,15 +435,6 @@ class PresenceTest {
 		}
 	}
 
-	/** Waits until animations are turned on or off, as the system's settings were last told. */
-	private fun awaitAnimations(animations: Boolean) {
-		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (ValueAnimator.areAnimatorsEnabled() != animations) {
-			check(SystemClock.uptimeMillis() < deadline) { "animations are still ${if (animations) "off" else "on"}" }
-			SystemClock.sleep(16)
-		}
-	}
-
 	/**
 	 * Shows the app, once laid out with the window shown and animations turned on or off as the system's settings were
 	 * last told, to [check], with what each frame shows from then on of the card that is added next, and its number.
@@ -388,7 +442,7 @@ class PresenceTest {
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, MutableList<Shown>, Int) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val card = added(scenario) + 1
-			awaitAnimations(animations)
+			awaitAnimators(animations)
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)

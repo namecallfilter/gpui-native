@@ -560,7 +560,7 @@ fn an_empty_tree_has_no_frames() {
 #[test]
 fn a_batch_that_would_break_the_tree_is_refused() {
 	let node = NodeId;
-	let cases: [(Write, ApplyError); 16] = [
+	let cases: [(Write, ApplyError); 11] = [
 		(
 			|writer| writer.create(NodeId(1), NodeKind::Text),
 			ApplyError::Exists { node: node(1) },
@@ -569,22 +569,6 @@ fn a_batch_that_would_break_the_tree_is_refused() {
 			|writer| writer.create(NodeId(4), NodeKind::Text),
 			ApplyError::SparseId { node: node(4) },
 		),
-		(|writer| writer.set_root(NodeId(3)), ApplyError::Missing {
-			node: node(3),
-		}),
-		(|writer| writer.focus(NodeId(3)), ApplyError::Missing {
-			node: node(3),
-		}),
-		(|writer| writer.blur(NodeId(3)), ApplyError::Missing {
-			node: node(3),
-		}),
-		(
-			|writer| writer.finish_activity(NodeId(3)),
-			ApplyError::Missing { node: node(3) },
-		),
-		(|writer| children(writer, 0, [1, 3]), ApplyError::Missing {
-			node: node(3),
-		}),
 		(
 			|writer| {
 				writer.create(NodeId(3), NodeKind::Text);
@@ -655,6 +639,25 @@ fn a_batch_that_would_break_the_tree_is_refused() {
 	];
 	for (write, error) in cases {
 		assert_eq!(try_apply(&mut two_children(), write), Err(error));
+	}
+}
+
+#[test]
+fn a_batch_that_names_a_node_that_does_not_exist_is_refused() {
+	let writes: [Write; 7] = [
+		|writer| writer.set_root(NodeId(3)),
+		|writer| writer.focus(NodeId(3)),
+		|writer| writer.blur(NodeId(3)),
+		|writer| writer.finish_activity(NodeId(3)),
+		|writer| writer.request_frame(NodeId(3)),
+		|writer| writer.set_props(NodeId(3), [PropChange::Reset(PropId::Width)]),
+		|writer| children(writer, 0, [1, 3]),
+	];
+	for write in writes {
+		assert_eq!(
+			try_apply(&mut two_children(), write),
+			Err(ApplyError::Missing { node: NodeId(3) })
+		);
 	}
 }
 

@@ -56,6 +56,47 @@ fn an_element_that_a_render_adds_starts_each_prop_that_is_drawn_from_its_entranc
 }
 
 #[test]
+fn an_entrance_leaves_each_prop_it_does_not_set_where_the_element_has_it() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, empty);
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		div()
+			.child(div().rotate(45.).entrance(|style| style.scale(0.5)))
+			.into_any_element()
+	});
+	assert_eq!(ops(&mut app), [
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(Rotation(45.0))] }",
+		"Enter { node: NodeId(1), from: [ScaleX(0.5), ScaleY(0.5)] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+	]);
+}
+
+#[test]
+fn an_entrance_that_moves_no_prop_that_is_drawn_sends_nothing() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, empty);
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		div()
+			.child(
+				div()
+					.opacity(0.9)
+					.entrance(|style| style.opacity(0.9).p_4()),
+			)
+			.into_any_element()
+	});
+	assert_eq!(ops(&mut app), [
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(Opacity(0.9))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+	]);
+}
+
+#[test]
 fn an_element_in_the_first_render_has_no_entrance() {
 	let mut app = TestApp::new();
 	support::open(&mut app, with_card);

@@ -84,6 +84,23 @@ fn an_element_gives_its_node_where_each_prop_that_is_drawn_goes_in_its_exit() {
 }
 
 #[test]
+fn an_exit_leaves_each_prop_it_does_not_set_where_the_element_has_it() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		div()
+			.rotate(45.)
+			.exit(|style| style.scale(0.5))
+			.into_any_element()
+	});
+	assert_eq!(ops(&mut app), [
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(Rotation(45.0)), Set(Exit([ScaleX(0.5), \
+		 ScaleY(0.5)]))] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
 fn an_exit_whose_id_is_reused_while_it_runs_leaves_the_new_node_its_own_props() {
 	let mut app = TestApp::new();
 	let screen = support::open(&mut app, with_card);

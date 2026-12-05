@@ -56,6 +56,43 @@ fn fading_twice() -> AnyElement {
 		.into_any_element()
 }
 
+/// The box fading in to half over a second, and then the rest of the way over two seconds, slowly
+/// at first.
+fn fading_twice_unevenly() -> AnyElement {
+	let animations = vec![
+		Animation::new(SECOND),
+		Animation::new(SECOND * 2).with_easing(gpui::quadratic),
+	];
+	div()
+		.child(
+			dot().with_animations("fade", animations, |dot, index, delta| {
+				let before = if index == 0 { 0. } else { 0.5 };
+				dot.opacity(before + delta / 2.)
+			}),
+		)
+		.into_any_element()
+}
+
+/// The box fading in over a second, slowly at first.
+fn fading_slowly_at_first() -> AnyElement {
+	let animation = Animation::new(SECOND).with_easing(gpui::quadratic);
+	div()
+		.child(dot().with_animation("fade", animation, Styled::opacity))
+		.into_any_element()
+}
+
+/// The box at half its opacity, which a map gives the element that an animation that changes
+/// nothing renders.
+fn mapped() -> AnyElement {
+	div()
+		.child(
+			dot()
+				.with_animation("still", Animation::new(SECOND), |dot, _| dot)
+				.map_element(|dot| dot.opacity(0.5)),
+		)
+		.into_any_element()
+}
+
 fn empty() -> AnyElement {
 	div().into_any_element()
 }
@@ -68,6 +105,14 @@ fn dot() -> gpui::Div {
 fn twins() -> AnyElement {
 	let fading = || dot().with_animation("fade", Animation::new(SECOND), Styled::opacity);
 	div().child(fading()).child(fading()).into_any_element()
+}
+
+/// The box, and after it a box that fades in with another id.
+fn fading_and_glowing() -> AnyElement {
+	div()
+		.child(dot().with_animation("fade", Animation::new(SECOND), Styled::opacity))
+		.child(dot().with_animation("glow", Animation::new(SECOND), Styled::opacity))
+		.into_any_element()
 }
 
 /// The box shown faded in at once.
@@ -161,6 +206,12 @@ fn an_animation_that_repeats_starts_again_where_it_ended() {
 		"SetProps { node: NodeId(1), props: [Set(Opacity(0.25))] }",
 		ASK
 	]]);
+
+	app.frame(START + SECOND * 10 / 4);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Opacity(0.5))] }",
+		ASK
+	]]);
 }
 
 #[test]
@@ -195,6 +246,69 @@ fn a_chain_of_animations_runs_each_from_the_frame_that_the_one_before_ended_at()
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Reset(Opacity)] }"
 	]]);
+}
+
+#[test]
+fn each_animation_of_a_chain_runs_for_its_own_duration_with_its_own_easing() {
+	let (mut app, _screen) = opened(fading_twice_unevenly);
+	app.frame(START);
+	app.frame(START + SECOND * 5 / 4);
+	app.take_batches();
+
+	app.frame(START + SECOND * 9 / 4);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Opacity(0.625))] }",
+		ASK
+	]]);
+}
+
+#[test]
+fn an_animation_s_easing_shapes_each_frame() {
+	let (mut app, _screen) = opened(fading_slowly_at_first);
+	app.frame(START);
+	app.take_batches();
+
+	app.frame(START + SECOND / 2);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Opacity(0.25))] }",
+		ASK
+	]]);
+}
+
+#[test]
+fn an_animation_renders_the_element_as_its_map_made_it() {
+	let mut app = TestApp::new();
+	support::open(&mut app, mapped);
+	let shown = batches(&mut app).concat();
+	assert!(
+		shown.iter().any(|op| op.contains("Set(Opacity(0.5))")),
+		"{shown:#?}"
+	);
+}
+
+#[test]
+fn each_easing_shapes_delta_as_its_name_says() {
+	let bounced = gpui::bounce(gpui::linear);
+	let breathing = gpui::pulsating_between(0.2, 0.8);
+	for (easing, eased, expected) in [
+		("quadratic(0.5)", gpui::quadratic(0.5), 0.25),
+		("ease_in_out(0.25)", gpui::ease_in_out(0.25), 0.125),
+		("ease_in_out(0.75)", gpui::ease_in_out(0.75), 0.875),
+		(
+			"ease_out_quint()(0.5)",
+			gpui::ease_out_quint()(0.5),
+			0.968_75,
+		),
+		("bounce(linear)(0.25)", bounced(0.25), 0.5),
+		("bounce(linear)(0.75)", bounced(0.75), 0.5),
+		("pulsating_between(0.2, 0.8)(0.)", breathing(0.), 0.5),
+		("pulsating_between(0.2, 0.8)(0.25)", breathing(0.25), 0.8),
+	] {
+		assert!(
+			(eased - expected).abs() < 1e-6,
+			"{easing} is {eased}, not {expected}"
+		);
+	}
 }
 
 #[test]
@@ -274,6 +388,25 @@ fn two_animations_with_one_id_in_elements_with_other_ids_keep_states_of_their_ow
 }
 
 #[test]
+fn animations_with_other_ids_in_the_same_elements_keep_states_of_their_own() {
+	let (mut app, screen) = opened(fading);
+	app.frame(START);
+	app.frame(START + SECOND / 2);
+	support::show(&mut app, &screen, fading_and_glowing);
+	app.take_batches();
+
+	app.frame(START + SECOND * 3 / 4);
+	assert_eq!(
+		batches(&mut app),
+		[[
+			"SetProps { node: NodeId(1), props: [Set(Opacity(0.75))] }",
+			ASK
+		]],
+		"the box that fades runs on from where it was, and the one that glows starts at this frame"
+	);
+}
+
+#[test]
 fn an_animation_that_a_render_takes_away_starts_again_when_one_shows_it() {
 	let (mut app, screen) = opened(fading);
 	app.frame(START);
@@ -307,6 +440,32 @@ fn a_host_that_attaches_while_an_animation_runs_is_asked_for_a_frame_and_it_runs
 	app.frame(START + SECOND / 2);
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Set(Opacity(0.5))] }",
+		ASK
+	]]);
+}
+
+#[test]
+fn a_frame_that_a_host_no_longer_attached_tells_of_is_ignored() {
+	let (mut app, _screen) = opened(fading);
+	app.frame(START);
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	app.take_batches();
+
+	app.send(HostEvent::Frame {
+		attachment: AttachmentId(1),
+		time: START + SECOND / 2,
+	});
+	assert_eq!(batches(&mut app), Vec::<Vec<String>>::new());
+
+	app.frame(START + SECOND / 4);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Opacity(0.25))] }",
 		ASK
 	]]);
 }
@@ -539,4 +698,43 @@ fn a_frame_renders_again_only_the_views_that_asked_for_it() {
 		(outer.renders, outer.inner.read(cx).renders)
 	});
 	assert_eq!(renders, (1, 3));
+}
+
+/// A view that shows nothing.
+struct Blank;
+
+impl Render for Blank {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div()
+	}
+}
+
+/// A view that shows a [`Blank`], and after it the box fading in.
+struct AfterBlank {
+	blank: Entity<Blank>,
+}
+
+impl Render for AfterBlank {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div().child(self.blank.clone()).child(fading())
+	}
+}
+
+#[test]
+fn an_animation_after_a_view_in_its_own_view_asks_for_its_own_view_s_frames() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let blank = cx.new(|_| Blank);
+		let root = cx.new(|_| AfterBlank { blank });
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+	});
+	app.frame(START);
+	app.take_batches();
+
+	app.frame(START + SECOND / 4);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(3), props: [Set(Opacity(0.25))] }",
+		ASK
+	]]);
 }
