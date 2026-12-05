@@ -5,8 +5,8 @@ use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
 // The root is node 0, and the shape's canvas node 1. The box and its canvas follow, then the line
-// that counts how often the app has woken, and then the "Turn", "Block", "Star" and "Stretch"
-// buttons, each with its label.
+// that counts how often the app has woken, and then the "Turn", "Block", "Star", "Stretch" and
+// "Snap" buttons, each with its label.
 const SHAPE: NodeId = NodeId(1);
 const STAR: NodeId = NodeId(9);
 

@@ -11,7 +11,7 @@ pub(crate) mod seal {
 	/// element, and a canvas.
 	pub trait Transitioned {
 		/// Where the element keeps its transitions, entrance and exit.
-		fn interactivity(&mut self) -> &mut Interactivity;
+		fn transition_state(&mut self) -> &mut Interactivity;
 	}
 }
 
@@ -54,7 +54,8 @@ pub enum Animated {
 	/// order with the same structure, the same path verbs, fill or stroke, cap, join, number of
 	/// dashes, kind of paint and nesting of clips and transforms. A drawing that does not match
 	/// the one shown, or that was drawn at another size, applies at once. Where a spring
-	/// overshoots, a color's channels stay from 0 to 1, and the numbers go past their ends.
+	/// overshoots, a color's channels stay from 0 to 1, and the numbers go past their ends. An
+	/// element that is not a canvas has no drawing for it to move.
 	Drawing,
 }
 
@@ -226,7 +227,7 @@ pub trait TransitionElement: seal::Transitioned + Sized {
 	/// change of the element's transitions is moved by the transitions it had before.
 	#[must_use]
 	fn transition(mut self, animated: Animated, timing: Timing) -> Self {
-		self.interactivity().transitions.push((animated, timing));
+		self.transition_state().transitions.push((animated, timing));
 		self
 	}
 
@@ -241,7 +242,7 @@ pub trait TransitionElement: seal::Transitioned + Sized {
 	/// Activity, or in a list's row that the list had no node for, as one that comes into sight.
 	#[must_use]
 	fn entrance(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-		self.interactivity().entrance_style = Some(Box::new(f(StyleRefinement::default())));
+		self.transition_state().entrance_style = Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 
@@ -260,7 +261,7 @@ pub trait TransitionElement: seal::Transitioned + Sized {
 	/// or leaves a list's sight.
 	#[must_use]
 	fn exit(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-		self.interactivity().exit_style = Some(Box::new(f(StyleRefinement::default())));
+		self.transition_state().exit_style = Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 }
@@ -268,7 +269,7 @@ pub trait TransitionElement: seal::Transitioned + Sized {
 impl<E: seal::Transitioned> TransitionElement for E {}
 
 impl<E: InteractiveElement> seal::Transitioned for E {
-	fn interactivity(&mut self) -> &mut Interactivity {
-		InteractiveElement::interactivity(self)
+	fn transition_state(&mut self) -> &mut Interactivity {
+		self.interactivity()
 	}
 }

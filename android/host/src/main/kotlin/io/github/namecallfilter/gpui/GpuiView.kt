@@ -1025,6 +1025,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
 		props.node = node
 		props.resetAll()
+		props.applyTransitions()
 	}
 
 	private fun setProps(node: Int, buffer: ByteBuffer) {
@@ -1032,7 +1033,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		while (true) {
 			val entry = buffer.getShort().toInt() and 0xFFFF
 			when {
-				entry == Wire.PROP_END -> return
+				entry == Wire.PROP_END -> {
+					// A prop that changes along with the node's transitions moves by the ones it had before.
+					props.applyTransitions()
+					return
+				}
 				entry and Wire.PROP_BIND != 0 -> {
 					val prop = entry xor Wire.PROP_BIND
 					transitions.stop(node, prop)
@@ -1358,7 +1363,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun opacity(value: Float) = set { it.opacity(value) }
 
-		override fun transitions(value: List<Wire.Transition>) = this@GpuiView.transitions.set(node, value)
+		/** The transitions read for the node since they were last applied. */
+		private var givenTransitions: List<Wire.Transition>? = null
+
+		override fun transitions(value: List<Wire.Transition>) {
+			givenTransitions = value
+		}
+
+		/** Gives the node the transitions read for it since this was last called, if any were. */
+		fun applyTransitions() {
+			givenTransitions?.let { this@GpuiView.transitions.set(node, it) }
+			givenTransitions = null
+		}
 
 		override fun pressed(value: Wire.AnimatedValues) {
 			val node = node

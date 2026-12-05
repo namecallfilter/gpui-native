@@ -36,7 +36,7 @@ class ShapesTest {
 	}
 
 	@Test
-	fun aTurnMovesTheBarsEndsLengthAndColorOnFramesWhileTheAppThreadIsBlocked() {
+	fun aTurnThereAndBackMovesTheBarsEndsCutsAndColorOnFramesWhileTheAppThreadIsBlocked() {
 		show { scenario, frames ->
 			val from = barColor(scenario, frames)
 			val to = if (from == RED) BLUE else RED
@@ -53,15 +53,47 @@ class ShapesTest {
 				"the bar is drawn in colors between red and blue while the app is blocked: $blocked",
 				blocked.count { it.center.isColorBetween(from, to) } >= 5,
 			)
-			assertTrue(
-				"the bar covers what it covers only on its way between lying and standing while the app is blocked: $blocked",
-				blocked.any { Color.alpha(it.aside) > 0x80 },
-			)
 			val arrived = awaitFrame(scenario, frames) { it.center == to }
+			assertTrue("the bar gets there as it is drawn at rest: $arrived", arrived.isBarAtRest(to))
+			onActivity(scenario) { click(it, "Turn") }
+			val back = awaitFrame(scenario, frames) { it.center == from }
+			assertTrue("the bar gets back as it is drawn at rest: $back", back.isBarAtRest(from))
+
+			val turned = onActivity(scenario) { frames.filter { it.time > clicked } }
 			assertTrue(
-				"the bar gets there whole if it stands and cut short if it lies: $arrived",
-				arrived.aside == Color.TRANSPARENT && arrived.tip == (if (to == BLUE) BLUE else Color.TRANSPARENT) &&
-					arrived.far == Color.TRANSPARENT,
+				"the bar covers what it covers only on its way between lying and standing: $turned",
+				turned.any { Color.alpha(it.aside) > 0x80 },
+			)
+		}
+	}
+
+	@Test
+	fun aTurnMovesByTheTransitionTheCanvasHadBeforeTheRenderThatTurnsIt() {
+		show { scenario, frames ->
+			if (texts(scenario) { true }.any { it.text == "Glide" }) {
+				onActivity(scenario) { click(it, "Glide") }
+				texts(scenario) { texts -> texts.any { it.text == "Snap" } }
+			}
+			val from = barColor(scenario, frames)
+			val to = if (from == RED) BLUE else RED
+			val snapped = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Snap") }
+			awaitFrame(scenario, frames) { it.center == to }
+			val glided = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Glide") }
+			awaitFrame(scenario, frames) { it.center == from }
+			// A turn that moved would be on its way for this long.
+			SystemClock.sleep(MOVE)
+
+			val snapping = onActivity(scenario) { frames.filter { it.time in snapped until glided } }
+			assertTrue(
+				"the bar moves by the transition its canvas had when the render that turns it takes that away: $snapping",
+				snapping.any { it.center.isColorBetween(from, to) },
+			)
+			val gliding = onActivity(scenario) { frames.filter { it.time > glided } }
+			assertTrue(
+				"the bar turns back at once in the render that gives its canvas the transition back: $gliding",
+				gliding.all { it.center == to || it.center == from },
 			)
 		}
 	}
@@ -143,6 +175,8 @@ class ShapesTest {
 		val tip: Int,
 		/** The color at (80, 50) dp, which the lying bar would cover if it were drawn whole, and no shape covers. */
 		val far: Int,
+		/** The color at (50, 5) dp, which the standing bar would cover if it were drawn whole. */
+		val top: Int,
 		/** The width of the box's canvas, in dp. */
 		val boxWidth: Int,
 		/** The colors a quarter and three quarters of the way across the box's canvas. */
@@ -176,6 +210,7 @@ class ShapesTest {
 							aside = shapeDrawn.at(20, 40),
 							tip = shapeDrawn.at(50, 90),
 							far = shapeDrawn.at(80, 50),
+							top = shapeDrawn.at(50, 5),
 							boxWidth = boxWidth,
 							boxLeft = boxDrawn.at(boxWidth / 4, 20),
 							boxRight = boxDrawn.at(boxWidth * 3 / 4, 20),
@@ -198,6 +233,14 @@ class ShapesTest {
 		onActivity(scenario) { click(it, "Star") }
 		return awaitFrame(scenario, frames) { it.center == RED }.center
 	}
+
+	/**
+	 * Whether this frame shows the bar of [color] as it is drawn at rest: the red one lying and cut short at its right, and
+	 * the blue one standing and cut short at its top.
+	 */
+	private fun Shown.isBarAtRest(color: Int): Boolean = center == color && aside == Color.TRANSPARENT &&
+		far == Color.TRANSPARENT && tip == (if (color == BLUE) BLUE else Color.TRANSPARENT) &&
+		top == Color.TRANSPARENT
 
 	private fun woken(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { true }.first { it.text.startsWith("Woken: ") }.text.removePrefix("Woken: ").toInt()

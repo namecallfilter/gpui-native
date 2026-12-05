@@ -62,8 +62,9 @@ fade in from red to blue as the app adds them and fall and fade out as it drops 
 blocked, each with a badge that goes at once as its card leaves, and a note that fades out,
 `examples/animation` is a spinner that `with_animation` turns and a box that it fades in, rendered
 for each frame the host draws and stood still while the app is blocked, and `examples/shapes` is
-canvases whose drawings the host moves: a bar that it turns from lying, red and cut short to
-standing, blue and whole while the app is blocked, a star that the bar changes into at once, and a box that buttons widen
+canvases whose drawings the host moves: a bar that it turns from lying and red to standing and
+blue, each cut short at one end, while the app is blocked, and by the transition the bar had in a
+render that takes it away, a star that the bar changes into at once, and a box that buttons widen
 and narrow, whose canvas is drawn again at each width.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,

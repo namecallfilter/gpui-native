@@ -65,7 +65,7 @@ impl<T> Styled for Canvas<T> {
 impl<T> Sealed for Canvas<T> {}
 
 impl<T> Transitioned for Canvas<T> {
-	fn interactivity(&mut self) -> &mut Interactivity {
+	fn transition_state(&mut self) -> &mut Interactivity {
 		&mut self.interactivity
 	}
 }
