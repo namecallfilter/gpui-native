@@ -9,7 +9,7 @@
 //! - The constructor takes the element's id and what the component cannot be without. A component
 //!   that shows text takes it there, and one that shows none takes the label that accessibility
 //!   services read. A component with no state, no input and no role or label of its own for
-//!   accessibility services takes no id, as a divider does.
+//!   accessibility services takes no id, as a divider or a badge does.
 //! - `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
 //!   Material fills with any content takes an `impl IntoElement`. A component that lays out any
 //!   number of elements, as a card does in a column, takes them as its children through
@@ -61,6 +61,7 @@
 //! A component that is never clicked, such as a progress indicator or a divider, has no box around
 //! what it draws, and the style that the app gives it is its own.
 
+mod badge;
 mod button;
 mod card;
 mod checkbox;
@@ -83,6 +84,7 @@ mod state;
 mod theme;
 mod typography;
 
+pub use badge::{Badge, BadgedBox};
 pub use button::Button;
 pub use card::Card;
 pub use checkbox::Checkbox;
