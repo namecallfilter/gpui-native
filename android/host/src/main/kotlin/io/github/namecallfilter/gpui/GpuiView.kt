@@ -58,6 +58,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The batch that came due while a touch was settling. */
 	private var held: ByteArray? = null
 
+	/** The events of the touches that started while another was settling, which wait for it. */
+	private val waiting = ArrayDeque<MotionEvent>()
+
 	/** The id of the finger that is the app's pointer, while that finger is down and the app's. */
 	private var pointer = MotionEvent.INVALID_POINTER_ID
 
@@ -396,9 +399,20 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 
+	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+		// The view that a touch ends on also posts what unpresses it, which a frame can hold back
+		// until the next touch has pressed the view again. The view would then be unpressed when
+		// that touch ends, and make no click, so a touch that starts while another settles waits.
+		if (waiting.isNotEmpty() || event.actionMasked == MotionEvent.ACTION_DOWN && settlingTouches > 0) {
+			waiting.addLast(MotionEvent.obtain(event))
+			return true
+		}
+		return dispatch(event)
+	}
+
 	// The app is told of the pointer whichever view the touch is on, so this view takes every touch
 	// that starts on it while it shows the app: a touch that no view takes is not seen to its end.
-	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+	private fun dispatch(event: MotionEvent): Boolean {
 		if (root != null) reportPointer(event)
 		val handled = super.dispatchTouchEvent(event) || root != null
 		val action = event.actionMasked
@@ -409,6 +423,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			settlingTouches++
 			post {
 				settlingTouches--
+				while (settlingTouches == 0) {
+					val next = waiting.removeFirstOrNull() ?: break
+					dispatch(next)
+					next.recycle()
+				}
 				val batch = held
 				if (settlingTouches == 0 && batch != null) {
 					held = null

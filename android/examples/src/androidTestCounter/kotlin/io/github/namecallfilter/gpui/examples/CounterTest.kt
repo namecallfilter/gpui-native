@@ -36,6 +36,25 @@ class CounterTest {
 	}
 
 	@Test
+	fun aTapWhoseFingerComesDownBeforeTheLastTapIsDoneIsCounted() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, addOne) = startingFromZero(scenario)
+			val first = SystemClock.uptimeMillis()
+			val second = first + 1
+			// The main thread takes in the second touch before it runs what the first one's lift
+			// posted, as it does while a frame holds that back, and the second lift after.
+			scenario.onActivity { activity ->
+				activity.dispatchTouchEvent(motion(addOne, MotionEvent.ACTION_DOWN, first))
+				activity.dispatchTouchEvent(motion(addOne, MotionEvent.ACTION_UP, first))
+				activity.dispatchTouchEvent(motion(addOne, MotionEvent.ACTION_DOWN, second))
+			}
+			showing(scenario, 1)
+			scenario.onActivity { it.dispatchTouchEvent(motion(addOne, MotionEvent.ACTION_UP, second)) }
+			showing(scenario, 2)
+		}
+	}
+
+	@Test
 	fun aNewActivityShowsTheCountAndItsButtonsWork() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			tap(startingFromZero(scenario)[1])
