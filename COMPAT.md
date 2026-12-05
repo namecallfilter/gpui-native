@@ -417,6 +417,28 @@ features and font fallbacks.
     the last render, so a value read in one render is reported while it moves from then on, and each
     report is a turn on the app thread: a running looping value that the app observes is one each frame. Bind props to a value, and read its number in a render only where
     the text or the tree changes with it.
+- **Drags that the host runs**, which GPUI lacks: `gpui::native::DrivenElement::drag` has the host move a
+  free value with a finger on the element, as a `gpui::native::Drag` says, whether or not the app thread is
+  free, and settle it on a snap point when the finger lifts, after which the value emits `DragEnded`.
+  `Drag::new` moves the value as far as the finger moves, and `Drag::position` puts it where the finger is
+  along the element. `Drag::scrolls_content_at` has a list or a vertical scroll container in the element
+  scroll while the value is at one of its bounds, and move the value otherwise, as a sheet that holds a list
+  does; the element is one around that content, and one that is itself a list or scrolls panics when it
+  renders.
+  - Only content that scrolls up and down moves a value this way. Android's `HorizontalScrollView` tells
+    the views around it nothing of its scrolls, so inside a horizontal drag a scroll container that scrolls
+    sideways is left to the drag, which takes the touch first, whether or not the drag has content scroll.
+  - A vertical scroll container in an element whose drag has content scroll shows no stretch at either of
+    its ends. Android's `ScrollView` stretches only while no view around it takes its scrolls, so the end
+    where the value takes the movement is right, and the other loses its stretch too. A list stretches at
+    an end where the value does not take the movement.
+  - A finger that comes down on a vertical scroll container where nothing in it takes a touch scrolls it
+    by the movement past touch slop on the move that takes the finger past it, before the value moves
+    toward its bound. Android's `ScrollView` tells the views around it of that move from where the finger
+    came down, which would count the movement within slop twice, so the value takes no movement before a
+    view has the touch.
+  - A list's fling moves the value on with what the list does not take, and a scroll container's fling
+    does not, as Android's `ScrollView` tells the views around it nothing of its fling's scrolls.
 - **Animation frames:** `with_animation` renders the view it is in again for each frame that the host
   draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives
   it, since the frame the animation started at, not the time the render runs at. An animation starts at the
