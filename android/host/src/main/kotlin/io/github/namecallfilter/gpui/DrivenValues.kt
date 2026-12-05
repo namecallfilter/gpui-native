@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui
 import android.util.SparseArray
 import android.view.Choreographer
 import android.view.animation.AnimationUtils
+import android.view.animation.PathInterpolator
 import java.nio.ByteBuffer
 
 /**
@@ -21,6 +22,9 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	interface Host {
 		/** Has the view of [node] show [value], the channels of [prop], as [Transitions.Host.show] does. */
 		fun show(node: Int, prop: Int, value: FloatArray)
+
+		/** Has the canvas [node] draw [drawing], with the numbers and colors whose channels [value] has if it is given. */
+		fun draw(node: Int, drawing: Drawing, value: FloatArray?)
 
 		/** Has the view of [node] hidden or not, as the prop Hidden does. */
 		fun hide(node: Int, hidden: Boolean)
@@ -133,10 +137,10 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	fun bind(node: Int, prop: Int, buffer: ByteBuffer) {
 		unbind(node, prop)
 		val value = values[buffer.getInt()]!!
-		val binding = if (prop == Wire.PropId.HIDDEN) {
-			HiddenAt(node, value, buffer.getFloat())
-		} else {
-			readStops(node, prop, value, buffer)
+		val binding = when (prop) {
+			Wire.PropId.HIDDEN -> HiddenAt(node, value, buffer.getFloat())
+			Wire.PropId.DISPLAY_LIST -> readDrawings(node, value, buffer)
+			else -> readStops(node, prop, value, buffer)
 		}
 		value.bindings.add(binding)
 		val bindings = bound[node] ?: ArrayList<Binding>(1).also { bound.put(node, it) }
@@ -393,12 +397,76 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		}
 	}
 
+	/**
+	 * The drawings of a canvas at numbers of the value: [inputs] in ascending order, and the interval between each two
+	 * neighbors in [intervals]. Before the first stop the canvas draws the first interval's start, and after the last
+	 * the last interval's end.
+	 */
+	private inner class Drawings(
+		node: Int,
+		value: Value,
+		private val inputs: FloatArray,
+		private val intervals: Array<Interval>,
+	) : Binding(node, Wire.PropId.DISPLAY_LIST, value) {
+		override fun show(number: Float) {
+			val after = inputs.indexOfFirst { it > number }
+			when (after) {
+				0 -> intervals.first().show(node, 0f)
+				-1 -> intervals.last().show(node, 1f)
+				else -> {
+					val before = after - 1
+					val fraction = (number - inputs[before]) / (inputs[after] - inputs[before])
+					intervals[before].show(node, fraction)
+				}
+			}
+		}
+	}
+
+	/**
+	 * An interval between two stops of [Drawings], which moves the canvas from [from] to [to] along [easing] when the two
+	 * match, and otherwise draws [from] for the first half of the eased interval and [to] for the rest.
+	 */
+	private inner class Interval(
+		private val easing: PathInterpolator,
+		private val from: Drawing,
+		private val to: Drawing,
+	) {
+		/** The channels of [from] and of [to] if the two match, which are read before [from] is drawn moved. */
+		private val ends = if (from.matches(to)) Pair(from.channels(), to.channels()) else null
+
+		/** The channels as they are drawn. */
+		private val shown = FloatArray(ends?.first?.size ?: 0)
+
+		/** Draws the canvas [node] [fraction] of the way through the interval. */
+		fun show(node: Int, fraction: Float) {
+			val eased = easing.getInterpolation(fraction)
+			if (ends == null) return host.draw(node, if (eased < 0.5f) from else to, null)
+			val (start, end) = ends
+			for (channel in shown.indices) shown[channel] = start[channel] + (end[channel] - start[channel]) * eased
+			host.draw(node, from, shown)
+		}
+	}
+
 	/** Reads each stop's value of a prop. */
 	private val stop = ChannelReader()
 
 	private companion object {
 		/** How close to its target, and how slow, a value that a spring moves is at rest. */
 		const val PRECISION = 0.001f
+	}
+
+	/** Reads the drawings of the canvas [node] from [buffer]. */
+	private fun readDrawings(node: Int, value: Value, buffer: ByteBuffer): Drawings {
+		val inputs = FloatArray(buffer.getInt())
+		inputs[0] = buffer.getFloat()
+		val intervals = Array(inputs.size - 1) { index ->
+			val easing = Wire.readEasing(buffer)
+			val from = Drawing(Wire.readDisplayList(buffer))
+			val to = Drawing(Wire.readDisplayList(buffer))
+			inputs[index + 1] = buffer.getFloat()
+			Interval(PathInterpolator(easing.x1, easing.y1, easing.x2, easing.y2), from, to)
+		}
+		return Drawings(node, value, inputs, intervals)
 	}
 
 	/** Reads the stops of [prop] of [node] from [buffer], where the value at each is in the prop's own encoding. */

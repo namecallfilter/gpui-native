@@ -33,11 +33,7 @@ pub fn canvas<T>(
 		let prepainted = prepaint(bounds, window, cx);
 		paint(bounds, prepainted, window, cx);
 	};
-	Canvas {
-		interactivity: Interactivity::default(),
-		paint: PaintCanvas::new(draw),
-		prepainted: PhantomData,
-	}
+	Canvas::new(PaintCanvas::Once(Box::new(draw)))
 }
 
 /// A canvas element, meant for accessing the low level paint API without defining a whole
@@ -46,6 +42,16 @@ pub struct Canvas<T> {
 	interactivity: Interactivity,
 	paint: PaintCanvas,
 	prepainted: PhantomData<fn() -> T>,
+}
+
+impl<T> Canvas<T> {
+	pub(crate) fn new(paint: PaintCanvas) -> Self {
+		Self {
+			interactivity: Interactivity::default(),
+			paint,
+			prepainted: PhantomData,
+		}
+	}
 }
 
 impl<T> Debug for Canvas<T> {

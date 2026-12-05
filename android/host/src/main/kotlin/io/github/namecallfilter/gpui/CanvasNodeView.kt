@@ -46,6 +46,22 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 		invalidate()
 	}
 
+	/**
+	 * Draws [value], with the numbers and colors whose channels [channels] has if it is given, as a driven value moves the
+	 * drawing between lists. Lists of one size are laid out and reported alike, so moving between them does neither again.
+	 */
+	fun follow(value: Drawing, channels: FloatArray?) {
+		if (value !== drawing) {
+			if (value.list.width == drawing.list.width && value.list.height == drawing.list.height) {
+				drawing = value
+				invalidate()
+			} else {
+				draw(value)
+			}
+		}
+		if (channels != null) show(channels)
+	}
+
 	/** Lays the view out at [x], [y], [width] by [height] pixels, and tells the app that size if it is to know it. */
 	fun place(x: Int, y: Int, width: Int, height: Int) {
 		layout(x, y, x + width, y + height)

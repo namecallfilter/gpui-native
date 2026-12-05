@@ -19,7 +19,7 @@ use overlay::{FocusMoves, Overlay};
 use refineable::Refineable;
 use values::HostValues;
 
-use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index};
+use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{Accessibility, InputNode, Overlay as OverlayElement, ScrollLink};
@@ -753,21 +753,34 @@ impl Commit<'_> {
 			NodeElement::Canvas {
 				interactivity,
 				paint,
-			} => {
-				let styled = canvas::styled_size(&interactivity.base_style);
-				let shown = existing.map(|id| self.nodes.get(id).canvas());
-				let size = shown.map_or(styled, |canvas| canvas.size(styled));
-				let list = match size {
-					Some(size) => self.window.record(size, paint, self.cx),
-					None => DisplayListBuf::default(),
-				};
-				let drawn = |props: NodeProps, _: &TextStyle| props.with_display_list(list);
-				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
-				let id = self.interactive(existing, kind, interactivity, drawn, inherited, inside);
-				self.nodes.get_mut(id).canvas_mut().drawn(styled, size);
-				id
-			}
+			} => self.reconcile_canvas(existing, interactivity, paint, inherited),
 		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for a canvas, which is drawn once its size is
+	/// known.
+	fn reconcile_canvas(
+		&mut self, existing: Option<NodeId>, mut interactivity: Interactivity, paint: PaintCanvas,
+		inherited: Inherited<'_>,
+	) -> NodeId {
+		let styled = canvas::styled_size(&interactivity.base_style);
+		let shown = existing.map(|id| self.nodes.get(id).canvas());
+		let size = shown.map_or(styled, |canvas| canvas.size(styled));
+		let list = match (size, paint) {
+			(Some(size), PaintCanvas::Once(paint)) => self.window.record(size, paint, self.cx),
+			(Some(size), PaintCanvas::Driven(paint)) => {
+				let binding = paint.bind(size, self.window, self.cx);
+				interactivity.bindings.push(binding);
+				DisplayListBuf::default()
+			}
+			(None, _) => DisplayListBuf::default(),
+		};
+		let drawn = |props: NodeProps, _: &TextStyle| props.with_display_list(list);
+		let inside = |_: &mut Self, _, _: Inherited<'_>| {};
+		let kind = NodeKind::Canvas;
+		let id = self.interactive(existing, kind, interactivity, drawn, inherited, inside);
+		self.nodes.get_mut(id).canvas_mut().drawn(styled, size);
+		id
 	}
 
 	/// Does what [`reconcile`](Self::reconcile) does for an overlay, which keeps the order it was

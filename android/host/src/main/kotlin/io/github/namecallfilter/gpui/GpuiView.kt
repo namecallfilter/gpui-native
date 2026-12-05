@@ -262,6 +262,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			props.show(prop, value)
 		}
 
+		override fun draw(node: Int, drawing: Drawing, value: FloatArray?) =
+			(nodes[node] as CanvasNodeView).follow(drawing, value)
+
 		override fun hide(node: Int, hidden: Boolean) {
 			props.node = node
 			props.hidden(hidden)
