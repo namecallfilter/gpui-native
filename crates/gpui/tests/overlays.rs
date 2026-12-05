@@ -332,6 +332,77 @@ fn a_new_host_focuses_a_modal_overlay_that_is_shown_and_focus_still_goes_back() 
 }
 
 #[test]
+fn a_modal_overlay_in_a_hidden_element_takes_focus_only_while_the_element_is_shown() {
+	fn hidden(page: &mut Page, cx: &mut Context<Page>) -> AnyElement {
+		div().invisible().child(dialog(page, cx)).into_any_element()
+	}
+	fn shown(page: &mut Page, cx: &mut Context<Page>) -> AnyElement {
+		div().child(dialog(page, cx)).into_any_element()
+	}
+	let dialog = NodeId(5);
+	let mut app = TestApp::new();
+	let page = open(&mut app, hidden);
+	act(&mut app, &page, focus_field);
+	app.take_batches();
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&"Create { node: NodeId(5), kind: Overlay }".to_owned()));
+	assert!(
+		!sent.iter().any(|op| op.starts_with("Focus")),
+		"a hidden overlay moves no focus when it is mounted: {sent:?}"
+	);
+	assert_eq!(focused(&mut app, &page), "field");
+
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.contains(&focus(FIELD)) && !sent.contains(&focus(dialog)),
+		"a new host is told to focus the field: {sent:?}"
+	);
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = shown;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(dialog)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "other");
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = hidden;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn focus_in_an_overlay_inside_a_modal_one_goes_back_when_the_modal_one_goes() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |page, _| {
+		let menu = overlay().child(div().id("inner").track_focus(&page.inner));
+		overlay()
+			.modal()
+			.child(div().id("card").child(menu))
+			.into_any_element()
+	});
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	app.focus_changed(Some(NodeId(7)));
+	assert_eq!(focused(&mut app, &page), "inner");
+	app.take_batches();
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
 fn an_overlay_in_a_row_is_mounted_with_the_row_and_deleted_with_it() {
 	let mut app = TestApp::new();
 	let page = open(&mut app, |_, _| {

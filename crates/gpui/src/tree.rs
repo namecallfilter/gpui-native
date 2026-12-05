@@ -57,6 +57,8 @@ struct Nodes {
 	scrolling: Vec<NodeId>,
 	/// The nodes that are lists.
 	lists: Vec<NodeId>,
+	/// The nodes that are overlays.
+	overlays: Vec<NodeId>,
 }
 
 #[derive(Debug)]
@@ -245,7 +247,13 @@ impl Tree {
 		self.nodes
 			.delete(&mut self.removed, writer, &mut focus_moves);
 		let shown = mem::replace(&mut self.event_targets, event_targets);
-		focus_moves.apply(&mut self.nodes, &shown, &self.event_targets, window);
+		focus_moves.apply(
+			&mut self.nodes,
+			new_root,
+			&shown,
+			&self.event_targets,
+			window,
+		);
 		shown
 	}
 
@@ -567,8 +575,7 @@ impl Commit<'_> {
 
 	/// Keeps the node and what is in it as they are, apart from the views in it that are to be
 	/// rendered again.
-	fn keep(&mut self, id: NodeId, event_target: Option<NodeId>) {
-		let mut event_target = overlay::targets_around(self.nodes.get(id).kind, event_target);
+	fn keep(&mut self, id: NodeId, mut event_target: Option<NodeId>) {
 		let is_target = self
 			.event_targets
 			.insert_shared(id, self.shown, id, event_target);
@@ -732,10 +739,6 @@ impl Commit<'_> {
 		let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
 			commit.reconcile_children(id, children, inherited);
 		};
-		let inherited = Inherited {
-			event_target: overlay::targets_around(NodeKind::Overlay, inherited.event_target),
-			..inherited
-		};
 		let id = self.interactive(
 			existing,
 			NodeKind::Overlay,
@@ -811,11 +814,13 @@ impl Commit<'_> {
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
 			scroll.track(tracked_scroll_handle);
 		}
-		if clickable || tracked_focus_handle.is_some() || !listeners.is_empty() {
+		let overlay = kind == NodeKind::Overlay;
+		if clickable || tracked_focus_handle.is_some() || !listeners.is_empty() || overlay {
 			let target = EventTarget {
 				listeners,
 				clickable,
 				focus: tracked_focus_handle.as_ref().map(FocusHandle::downgrade),
+				overlay,
 			};
 			self.event_targets
 				.insert(id, target, inherited.event_target);
@@ -1033,11 +1038,10 @@ impl Renumber<'_> {
 	/// Moves the subtree at `id` out of the tree as it was numbered, giving each node the next
 	/// id, and writes the ops that create it under its new ids. `event_target` is the new id of
 	/// the nearest node around it that is an event target. Returns the new id of `id`.
-	fn subtree(&mut self, id: NodeId, event_target: Option<NodeId>) -> NodeId {
+	fn subtree(&mut self, id: NodeId, mut event_target: Option<NodeId>) -> NodeId {
 		let mut node = self.numbered_before[slot_index(id)]
 			.take()
 			.expect("a node is in the tree once");
-		let mut event_target = overlay::targets_around(node.kind, event_target);
 		let new_id = self.nodes.insert_slot();
 		self.writer.create(new_id, node.kind);
 		if node.props != *self.default_props {
@@ -1184,6 +1188,9 @@ impl Nodes {
 		if node.list.is_some() {
 			self.lists.push(id);
 		}
+		if node.kind == NodeKind::Overlay {
+			self.overlays.push(id);
+		}
 		self.slots[slot_index(id)] = Some(node);
 	}
 
@@ -1214,6 +1221,7 @@ impl Nodes {
 			writer.delete(id);
 			if let Some(overlay) = node.overlay.take() {
 				overlay.deleted(id, focus_moves);
+				self.overlays.retain(|&other| other != id);
 			}
 			if node.scroll.is_some() {
 				self.scrolling.retain(|&scrolling| scrolling != id);

@@ -347,7 +347,8 @@ features and font fallbacks.
   style, and is shown only while that element is: not while it or an element it is in is hidden, and not in
   a row of a list that no view shows. Its parent's layout gives it no room: it is laid out on its own, as
   large as the window whatever its style says, and its style lays its children out there, with
-  `safe_area_padding` and `avoid_keyboard` as on the root. A click inside it does not bubble out of it.
+  `safe_area_padding` and `avoid_keyboard` as on the root. A click inside it does not bubble out of it,
+  though for focus it is inside the element it is declared in, as GPUI's `deferred` is.
   - `anchor(side, align)` places what the overlay shows against that side of the element it is declared in,
     where the element is drawn through scrolls and transforms, kept inside the window, and again in any frame
     in which that moves. The overlay's own transforms apply after that.
@@ -356,7 +357,9 @@ features and font fallbacks.
   - A `modal` overlay takes every touch, and runs its `on_click_outside` listeners for one that starts and
     ends on none of its children. Accessibility services, the keys that move focus, a mouse and
     explore-by-touch see only it and what is above it. It takes focus when it is shown, unless an element in
-    it is focused in the same turn, and when it goes gives focus back to what had it, if focus is still in it.
+    it is focused in the same turn, and when it is hidden or goes gives focus back to what had it, if focus
+    is still in it or in an overlay in it. One in a row of a list takes focus with the row, whether a view
+    shows the row or not.
   - Back: "When several handlers are mounted, back goes to the one mounted last. While a modal overlay is
     shown, only the handlers that are not beneath the topmost one count: those inside it and those in
     overlays above it. So a menu opened from a dialog gets back before the dialog does. A handler inside a
