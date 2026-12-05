@@ -63,6 +63,7 @@
 
 mod button;
 mod card;
+mod checkbox;
 mod chip;
 mod circular_progress_indicator;
 mod color;
@@ -83,6 +84,7 @@ mod typography;
 
 pub use button::Button;
 pub use card::Card;
+pub use checkbox::Checkbox;
 pub use chip::{AssistChip, FilterChip, InputChip, SuggestionChip};
 pub use circular_progress_indicator::CircularProgressIndicator;
 pub use color::ColorScheme;

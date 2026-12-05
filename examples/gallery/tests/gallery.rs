@@ -30,9 +30,9 @@ fn props(bytes: &[u8]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 	let mut nodes = HashMap::new();
 	for op in batch.ops() {
 		if let Op::SetProps { node, props } = op {
-			let set = props.map(|change| match change {
-				PropChange::Set(prop) => prop,
-				PropChange::Reset(id) => panic!("the gallery resets no {id:?}"),
+			let set = props.filter_map(|change| match change {
+				PropChange::Set(prop) => Some(prop),
+				PropChange::Reset(_) => None,
 				PropChange::Bind(binding) => panic!("the gallery binds no {:?}", binding.prop()),
 			});
 			nodes.insert(node, set.collect());
@@ -240,6 +240,28 @@ fn a_click_on_a_fab_or_an_extended_fab_of_the_fabs_set_says_which_it_was() {
 	assert!(shows(
 		&batch(&mut app),
 		"Clicks: 2, the last on Small extended"
+	));
+}
+
+#[test]
+fn a_click_on_a_checkbox_or_the_list_item_of_the_checkboxes_set_says_what_it_changed() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Checkboxes"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Changes: 0"));
+
+	app.click(labelled(&chosen, "Checked checkbox"));
+	assert!(shows(
+		&batch(&mut app),
+		"Changes: 1, the last to unchecked on Checked checkbox"
+	));
+	app.click(parent(&chosen, button(&chosen, "Item with a checkbox")));
+	assert!(shows(
+		&batch(&mut app),
+		"Changes: 2, the last to checked on Item with a checkbox"
 	));
 }
 
