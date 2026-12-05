@@ -25,6 +25,10 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `ListScrollEvent` and `ListState` with `new`, `reset`, `item_count`, `splice`, `set_scroll_handler`,
   `logical_scroll_top` and `scroll_to` have GPUI's signatures, and what they do is under
   [Different](#different).
+- **Animations:** `Animation` with `new`, `repeat` and `with_easing`, `AnimationExt` with `with_animation`
+  and `with_animations`, `AnimationElement` with `map_element`, and the easings `linear`, `quadratic`,
+  `ease_in_out`, `ease_out_quint`, `bounce` and `pulsating_between`. When an animation's frames come is
+  under [Different](#different).
 - **Input types:** `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `MouseButton`, `NavigationDirection`
   and `Modifiers`.
 - **Focus:** `App::focus_handle`, `FocusHandle` with `focus`, `is_focused`, `contains_focused`,
@@ -368,6 +372,19 @@ features and font fallbacks.
     the last render, so a value read in one render is reported while it moves from then on, and each
     report is a turn on the app thread: a running looping value that the app observes is one each frame. Bind props to a value, and read its number in a render only where
     the text or the tree changes with it.
+- **Animation frames:** `with_animation` renders the view it is in again for each frame that the host
+  draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives
+  it, since the frame the animation started at, not the time the render runs at. An animation starts at the
+  first frame after the render that shows it: at the frame a render is for, or, for a render between
+  frames, at the next frame, and until then it shows its start. The host is asked for a frame in a batch
+  and tells of it once it has applied that batch, so a frame waits for the app's thread: while that thread
+  is blocked an animation stands still, and the frame after shows it where the time says. While the
+  Activity is stopped the host tells of no frame, and it tells of the first one once it is started again.
+  An animation keeps its state by the ids of the elements it is in within its view and its own id, so two
+  animations with one id in elements with other ids each keep their own. One that a render does not show
+  is forgotten, and starts again when a render shows it. `Window::request_animation_frame` takes `&mut
+  self`, where GPUI's takes `&self`, and renders again for the next frame the view that is being rendered,
+  or the window's root view if none is.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it
@@ -693,6 +710,6 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Layout: grid.
 - Assets: the `Asset` trait with `App::fetch_asset` and `remove_asset` and `Window::use_asset` and
   `get_asset`, `ImageId`, `RenderImage` and the image caches.
-- Animation, the text system, menus, the clipboard and the other platform services.
+- The text system, menus, the clipboard and the other platform services.
 - `Window`'s other methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
   `VisualContext` and the `gpui::test` macro.

@@ -58,7 +58,9 @@ laid out around them, `examples/gallery` is the components crate's Material them
 each color role and a line in each style of the type scale, under buttons that give the app
 Material's baseline colors or the system's, and `examples/presence` is a row of cards that rise and
 fade in from red to blue as the app adds them and fall and fade out as it drops them, while the app is
-blocked, each with a badge that goes at once as its card leaves, and a note that fades out.
+blocked, each with a badge that goes at once as its card leaves, and a note that fades out, and
+`examples/animation` is a spinner that `with_animation` turns and a box that it fades in, rendered
+for each frame the host draws and stood still while the app is blocked.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
