@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 
 use gpui_native_wire::NodeId;
 
-use super::Nodes;
+use super::{Node, Nodes};
 use crate::event_targets::EventTargets;
 use crate::{FocusHandle, WeakFocusHandle, Window};
 
@@ -93,8 +93,8 @@ impl FocusMoves {
 	/// focus, and each returns it to what had it before it, which for all but the lowest is in
 	/// the one beneath it. One that goes or is hidden leaves the stack, from the one mounted last
 	/// to the one mounted first, and gives focus back if it is the topmost. Then each one that is
-	/// shown and was not joins it, from the one mounted first to the one mounted last, and takes
-	/// focus if it is the topmost.
+	/// shown and was not joins it, again from the one mounted last, and takes focus if it is the
+	/// topmost.
 	pub(super) fn apply(
 		mut self, nodes: &mut Nodes, root: NodeId, before: &EventTargets, after: &EventTargets,
 		window: &mut Window,
@@ -125,22 +125,28 @@ impl FocusMoves {
 		}
 		stack.sort_unstable();
 
+		// The handle the host has focused, which it keeps until it is told otherwise, as it is once
+		// the overlays that go have given focus back.
+		let mut shown = window.focus_state().shown().cloned();
 		self.giving_back
 			.sort_unstable_by_key(|&(order, ..)| Reverse(order));
 		for (order, id, modal) in self.giving_back {
-			match above(&stack, order) {
-				Some(index) => modal_mut(nodes, stack[index].1).return_to = modal.return_to,
-				None if has_focus_inside(id, before, window) => {
-					match modal.return_to.as_ref().and_then(WeakFocusHandle::upgrade) {
-						Some(handle) => window.focus(&handle),
-						None => window.blur(),
-					}
+			if let Some(index) = above(&stack, order) {
+				modal_mut(nodes, stack[index].1).return_to = modal.return_to;
+				continue;
+			}
+			if is_inside(shown.as_ref(), id, before) {
+				shown.clone_from(&modal.return_to);
+			}
+			if is_inside(window.focus_state().target(), id, before) {
+				match modal.return_to.as_ref().and_then(WeakFocusHandle::upgrade) {
+					Some(handle) => window.focus(&handle),
+					None => window.blur(),
 				}
-				None => {}
 			}
 		}
 
-		showing.sort_unstable();
+		showing.sort_unstable_by_key(|&(order, _)| Reverse(order));
 		for (order, id) in showing {
 			let index = above(&stack, order);
 			if let Some(index) = index {
@@ -153,10 +159,9 @@ impl FocusMoves {
 			} else {
 				let modal = modal_mut(nodes, id);
 				let focus = window.focus_state();
-				// The app can focus an element inside the overlay in the turn that shows it, and
-				// the host has the element it had focused until it is told.
-				if has_focus_inside(id, after, window) {
-					modal.return_to = focus.shown().cloned();
+				// The app can focus an element inside the overlay in the turn that shows it.
+				if is_inside(focus.target(), id, after) {
+					modal.return_to = shown.take();
 				} else {
 					modal.return_to = focus.target().cloned();
 					window.focus(&modal.handle);
@@ -184,17 +189,16 @@ fn modal_mut(nodes: &mut Nodes, id: NodeId) -> &mut Modal {
 /// while it has a modal overlay.
 fn modal_overlays(nodes: &Nodes, root: NodeId) -> Vec<(NodeId, bool)> {
 	let mut found = Vec::new();
-	let is_modal = |&id: &NodeId| {
-		nodes
-			.get(id)
-			.overlay
-			.as_ref()
-			.is_some_and(|overlay| overlay.modal.is_some())
-	};
-	if nodes.overlays.iter().any(is_modal) {
+	if nodes.overlays.iter().any(|&id| is_modal(nodes.get(id))) {
 		walk(nodes, root, false, &mut found);
 	}
 	found
+}
+
+fn is_modal(node: &Node) -> bool {
+	node.overlay
+		.as_ref()
+		.is_some_and(|overlay| overlay.modal.is_some())
 }
 
 /// Adds to `found` each modal overlay in the subtree of `id`, which is in a hidden node if
@@ -202,11 +206,7 @@ fn modal_overlays(nodes: &Nodes, root: NodeId) -> Vec<(NodeId, bool)> {
 fn walk(nodes: &Nodes, id: NodeId, hidden: bool, found: &mut Vec<(NodeId, bool)>) {
 	let node = nodes.get(id);
 	let hidden = hidden || node.props.hides();
-	if node
-		.overlay
-		.as_ref()
-		.is_some_and(|overlay| overlay.modal.is_some())
-	{
+	if is_modal(node) {
 		found.push((id, !hidden));
 	}
 	for inside in node.inside() {
@@ -214,11 +214,9 @@ fn walk(nodes: &Nodes, id: NodeId, hidden: bool, found: &mut Vec<(NodeId, bool)>
 	}
 }
 
-/// Whether the handle that has focus is tracked by the overlay `id` or by a node inside it, as
-/// `targets` have them.
-fn has_focus_inside(id: NodeId, targets: &EventTargets, window: &Window) -> bool {
-	let focused = window.focus_state().target();
-	let node = focused.and_then(|handle| targets.node_tracking(handle));
+/// Whether `handle` is tracked by the overlay `id` or by a node inside it, as `targets` have them.
+fn is_inside(handle: Option<&WeakFocusHandle>, id: NodeId, targets: &EventTargets) -> bool {
+	let node = handle.and_then(|handle| targets.node_tracking(handle));
 	node.is_some_and(|node| targets.within(node, id))
 }
 

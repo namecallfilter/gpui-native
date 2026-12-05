@@ -8,9 +8,9 @@ use crate::WeakFocusHandle;
 use crate::focus::Focusable;
 use crate::listeners::Listeners;
 
-/// The nodes of one tree that the host reports events on: those with listeners, those that are
-/// clickable only to be shown pressed, which have none, and those that track a focus handle,
-/// and overlays.
+/// The nodes of one tree that the host reports events on: those with listeners; those that are
+/// clickable only to be shown pressed, which have none; those that track a focus handle; and
+/// overlays.
 ///
 /// A table is the listeners of one render. The host reports an event on the views it had when
 /// the event happened, so the table of the tree those views show is kept until the host shows the
