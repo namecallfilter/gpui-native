@@ -1,8 +1,11 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.accessibilityservice.AccessibilityService
+import android.app.Activity
+import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -12,7 +15,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -57,6 +63,86 @@ class LifecycleTest {
 				onActivity(scenario, ::shown) == before
 			}
 		}
+	}
+
+	@Test
+	fun theAppHearsOfEachPauseAndResumeOfTheActivityThatShowsItAndOfNoOther() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (resumes, pauses) = counts(texts(scenario) { it.size > NOTE && it[STATUS].text.startsWith("Resumed:") }[STATUS].text)
+
+			// An activity of the app's own process, which the flavor's manifest declares, is
+			// resumed in front of this one and paused and destroyed when it finishes.
+			val intent = Intent(instrumentation.targetContext, Activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+			val other = instrumentation.startActivitySync(intent)
+			instrumentation.runOnMainSync { other.finish() }
+			await({ "the other activity to be destroyed" }) { other in inStage(Stage.DESTROYED) }
+			awaitStatus(scenario, "Resumed: resumed ${resumes + 1} times, paused ${pauses + 1} times")
+
+			// STARTED puts an activity of the test's process in front, which pauses this one.
+			scenario.moveToState(Lifecycle.State.STARTED)
+			awaitStatus(scenario, "Paused: resumed ${resumes + 1} times, paused ${pauses + 2} times")
+		}
+	}
+
+	@Test
+	fun aKeyboardCanFocusTheListWhoseRowsTakeNoFocusAndScrollIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::rowsShown) { it.size > NOTE }
+			val first = onActivity(scenario) { text(slots(it).first()) }
+			// The activity hands the key down to the view with focus. A key sent through Android goes to
+			// the keyboard app first while it serves the note, which the app may still have focused.
+			scenario.onActivity { activity ->
+				assertTrue("the list takes focus", list(activity).requestFocus())
+				for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+					activity.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_PAGE_DOWN))
+				}
+			}
+			await({ "the list to scroll down from \"$first\"" }) {
+				onActivity(scenario) { rowsShown(it) && text(slots(it).first()) != first }
+			}
+		}
+	}
+
+	@Test
+	fun aViewAttachedAgainWhileItsActivityIsPausedTellsTheAppNothingUntilItIsResumed() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (resumes, pauses) = counts(texts(scenario) { it.size > NOTE && it[STATUS].text.startsWith("Resumed:") }[STATUS].text)
+			scenario.moveToState(Lifecycle.State.STARTED)
+			val paused = "Paused: resumed $resumes times, paused ${pauses + 1} times"
+			awaitStatus(scenario, paused)
+
+			// An activity that Android makes while another is in front of it is resumed and then paused,
+			// so only a view that attaches again stays paused from attaching to the next resume.
+			scenario.onActivity { activity ->
+				val content = activity.findViewById<ViewGroup>(android.R.id.content)
+				val view = content.getChildAt(0)
+				content.removeView(view)
+				content.addView(view)
+			}
+			instrumentation.waitForIdleSync()
+			awaitStatus(scenario, paused, ::given)
+			scenario.onActivity { list(it).scrollBy(0, ROWS_SCROLLED) }
+			instrumentation.waitForIdleSync()
+			// The rows come in a batch that the app makes after it heard what the view told it as it attached.
+			awaitStatus(scenario, paused, ::rowsShown)
+
+			scenario.moveToState(Lifecycle.State.RESUMED)
+			awaitStatus(scenario, "Resumed: resumed ${resumes + 1} times, paused ${pauses + 1} times")
+		}
+	}
+
+	/** Waits until the app's top line says [status] once [settled], whether or not the activity has window focus. */
+	private fun awaitStatus(scenario: ActivityScenario<GpuiActivity>, status: String, settled: (GpuiActivity) -> Boolean = { true }) {
+		await({ "the app to say \"$status\", where it says \"${onActivity(scenario) { text(it.findViewById(android.R.id.content)) }}\"" }) {
+			onActivity(scenario) { settled(it) && text(it.findViewById(android.R.id.content)) == status }
+		}
+	}
+
+	/** The activities in [stage], which the monitor tells only on the main thread. */
+	private fun inStage(stage: Stage): List<Activity> {
+		var activities = emptyList<Activity>()
+		instrumentation.runOnMainSync { activities = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).toList() }
+		return activities
 	}
 
 	/** What the activity shows of the state that lives in views. */

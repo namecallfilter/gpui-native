@@ -1,15 +1,17 @@
-//! The example's button focuses the email field, which the host is told to focus, and the screen
-//! says which field has focus however it moved.
+//! The example's button focuses the email field, which the host is told to focus, the screen says
+//! which field has focus however it moved, and the notes take no focus while they are locked.
 
 use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui_native_wire::{Batch, Op, Prop, PropChange, PropId};
 
 // The root is node 0 and the three lines of text are nodes 1 to 3. Each field and button is in a
 // node of its own, and its label follows it.
 const NAME: NodeId = NodeId(5);
 const EMAIL: NodeId = NodeId(8);
+const NOTES: NodeId = NodeId(11);
 const FOCUS_EMAIL: NodeId = NodeId(14);
 const CLEAR_FOCUS: NodeId = NodeId(17);
+const LOCK_NOTES: NodeId = NodeId(20);
 
 /// The texts set and the nodes focused by the batches submitted since the last call.
 fn changes(app: &mut TestApp) -> (Vec<String>, Vec<NodeId>) {
@@ -75,4 +77,37 @@ fn the_screen_says_which_field_has_focus_and_the_button_focuses_the_email_field(
 	assert_eq!(changes(&mut app).0, [
 		"Window: inactive, lost focus 1 times"
 	]);
+}
+
+/// Whether each node that the batches submitted since the last call made focusable or not is, in
+/// order.
+fn focusable(app: &mut TestApp) -> Vec<(NodeId, bool)> {
+	let mut focusable = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			if let Op::SetProps { node, props } = op {
+				for change in props {
+					match change {
+						PropChange::Set(Prop::Focusable(value)) => focusable.push((node, value)),
+						PropChange::Reset(PropId::Focusable) => focusable.push((node, false)),
+						_ => {}
+					}
+				}
+			}
+		}
+	}
+	focusable
+}
+
+#[test]
+fn locked_notes_track_no_handle_and_so_are_not_focusable() {
+	let mut app = TestApp::new();
+	app.update(focus::open).expect("the app has no window yet");
+	app.take_batches();
+
+	app.click(LOCK_NOTES);
+	assert_eq!(focusable(&mut app), [(NOTES, false)]);
+	app.click(LOCK_NOTES);
+	assert_eq!(focusable(&mut app), [(NOTES, true)]);
 }

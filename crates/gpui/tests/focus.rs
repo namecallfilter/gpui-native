@@ -9,7 +9,7 @@ use std::mem;
 use batches::batches;
 use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, AnyView, Entity, FocusHandle, Subscription, Window, WindowOptions, div};
+use gpui::{AnyElement, App, Entity, FocusHandle, Subscription, Window, WindowOptions, div};
 
 const ROOT: NodeId = NodeId(0);
 const BUTTON: NodeId = NodeId(1);
@@ -24,7 +24,7 @@ struct Form {
 	a: FocusHandle,
 	b: FocusHandle,
 	c: Option<FocusHandle>,
-	inner: Option<AnyView>,
+	inner: Option<Entity<Inner>>,
 	fields: fn(&Form, &Window) -> Vec<AnyElement>,
 	act: Act,
 	renders: usize,
@@ -43,11 +43,30 @@ impl Render for Form {
 	}
 }
 
-struct Inner;
+struct Inner {
+	renders: usize,
+}
 
 impl Render for Inner {
 	fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+		self.renders += 1;
 		div()
+	}
+}
+
+/// Says "a" while `handle` is focused and "none" while it is not.
+#[derive(IntoElement)]
+struct Focused {
+	handle: FocusHandle,
+}
+
+impl RenderOnce for Focused {
+	fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+		if self.handle.is_focused(window) {
+			"a"
+		} else {
+			"none"
+		}
 	}
 }
 
@@ -219,13 +238,85 @@ fn a_view_that_asked_about_focus_before_a_view_inside_it_rendered_is_rendered_ag
 		elements
 	});
 	act(&mut app, &form, |form, _, cx| {
-		form.inner = Some(cx.new(|_| Inner).into());
+		form.inner = Some(cx.new(|_| Inner { renders: 0 }));
 		cx.notify();
+	});
+	app.take_batches();
+	let inner = app.update(|cx| form.read(cx).inner.clone().expect("the button made it"));
+	let before = app.update(|cx| inner.read(cx).renders);
+
+	act(&mut app, &form, focus_a);
+	assert_eq!(batches(&mut app), [[status_text("a inactive"), focus(A)]]);
+	assert_eq!(
+		app.update(|cx| inner.read(cx).renders),
+		before,
+		"the view inside did not ask about focus"
+	);
+}
+
+#[test]
+fn a_view_with_a_component_that_asked_whether_a_handle_is_focused_is_rendered_again_when_it_moves()
+{
+	let mut app = TestApp::new();
+	let form = open(&mut app, |form, window| {
+		let mut elements = fields(form, window);
+		let focused = Focused {
+			handle: form.a.clone(),
+		};
+		elements.push(focused.into_any_element());
+		elements
 	});
 	app.take_batches();
 
 	act(&mut app, &form, focus_a);
-	assert_eq!(batches(&mut app), [[status_text("a inactive"), focus(A)]]);
+	assert_eq!(batches(&mut app), [[status_text("a"), focus(A)]]);
+}
+
+#[test]
+fn a_view_that_asked_only_whether_the_window_is_active_is_rendered_again_when_that_changes() {
+	let mut app = TestApp::new();
+	open(&mut app, |form, window| {
+		let mut elements = fields(form, window);
+		let active = if window.is_window_active() {
+			"active"
+		} else {
+			"inactive"
+		};
+		elements.push(active.into_any_element());
+		elements
+	});
+	app.take_batches();
+
+	app.window_active(true);
+	assert_eq!(batches(&mut app), [[status_text("active")]]);
+}
+
+#[test]
+fn focusing_the_handle_that_has_focus_changes_nothing() {
+	let mut app = TestApp::new();
+	let form = open(&mut app, status);
+	act(&mut app, &form, focus_a);
+	app.take_batches();
+	let before = renders(&mut app, &form);
+
+	act(&mut app, &form, focus_a);
+	assert!(
+		batches(&mut app).is_empty(),
+		"a and its view already have focus"
+	);
+	assert_eq!(renders(&mut app, &form), before);
+}
+
+#[test]
+fn focus_goes_to_the_last_of_the_elements_that_track_its_handle() {
+	let mut app = TestApp::new();
+	let form = open(&mut app, |form, _| {
+		vec![field("a", &form.a), field("a again", &form.a)]
+	});
+	app.take_batches();
+
+	act(&mut app, &form, focus_a);
+	assert_eq!(batches(&mut app), [[focus(NodeId(3))]]);
 }
 
 #[test]
@@ -330,6 +421,33 @@ fn a_report_from_before_the_host_applied_a_batch_that_moves_focus_is_dropped() {
 		batches(&mut app).is_empty(),
 		"a is focused in the app, as it is on the host once it applied batch 2"
 	);
+
+	act(&mut app, &form, |_, window, _| window.blur());
+	app.take_batches();
+	app.focus_changed(Some(B));
+	app.send(applied(3));
+	assert!(
+		batches(&mut app).is_empty(),
+		"nothing is focused in the app, as on the host once it applied batch 3"
+	);
+}
+
+#[test]
+fn a_report_from_a_host_that_is_gone_is_dropped() {
+	let mut app = TestApp::new();
+	open(&mut app, status);
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	app.take_batches();
+
+	app.send(HostEvent::FocusChanged {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(1),
+		node: Some(B),
+	});
+	assert!(batches(&mut app).is_empty(), "the views of host 1 are gone");
 }
 
 #[test]
@@ -434,22 +552,25 @@ fn a_released_handle_is_not_focused() {
 }
 
 #[test]
-fn a_handle_contains_those_of_the_elements_inside_its_element() {
+fn a_handle_contains_itself_and_those_of_the_elements_inside_its_element() {
 	let mut app = TestApp::new();
 	let form = open(&mut app, |form, _| {
 		let inner = div().id("b").track_focus(&form.b);
+		let between = div().id("between").on_click(|_, _, _| {}).child(inner);
 		vec![
 			div()
 				.id("a")
 				.track_focus(&form.a)
-				.child(inner)
+				.child(between)
 				.into_any_element(),
 		]
 	});
 
 	act(&mut app, &form, |form, window, cx| {
 		form.b.focus(window);
+		let untracked = cx.focus_handle();
 		let answers = [
+			untracked.contains(&untracked, window),
 			form.a.contains_focused(window, cx),
 			form.b.within_focused(window, cx),
 			form.a.contains(&form.b, window),
@@ -499,6 +620,44 @@ fn the_window_is_active_while_the_host_says_its_window_has_focus() {
 		["activated", "deactivated"],
 		"a host that is gone has no window"
 	);
+}
+
+#[test]
+fn a_window_opened_after_its_host_s_window_gained_focus_is_active() {
+	let mut app = TestApp::new();
+	app.window_active(true);
+
+	let form = open(&mut app, fields);
+	act(&mut app, &form, |form, window, _| {
+		form.heard.push(if window.is_window_active() {
+			"active"
+		} else {
+			"inactive"
+		});
+	});
+	assert_eq!(heard(&mut app, &form), ["active"]);
+}
+
+#[test]
+fn focus_that_a_focus_listener_moves_is_heard_before_the_turn_ends() {
+	let mut app = TestApp::new();
+	let form = open(&mut app, fields);
+	app.window_active(true);
+	heard(&mut app, &form);
+	// With no acknowledgement to start another turn, the listener's move is heard only if the turn
+	// that made it goes on to dispatch it.
+	app.hold_acknowledgements();
+
+	act(&mut app, &form, |form, window, cx| {
+		cx.on_focus(&form.a, window, |form, window, _| form.b.focus(window))
+			.detach();
+		form.a.focus(window);
+	});
+	assert_eq!(heard(&mut app, &form), [
+		"a focused",
+		"a blurred",
+		"b focused"
+	]);
 }
 
 #[test]
