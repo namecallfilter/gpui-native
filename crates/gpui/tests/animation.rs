@@ -8,7 +8,7 @@ mod support;
 use std::time::Duration;
 
 use batches::batches;
-use gpui::native::{AttachmentId, Environment, HostEvent, NodeId, TestApp};
+use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{Animation, AnimationExt, AnyElement, Entity, Window, WindowOptions, div, px};
 
@@ -76,6 +76,14 @@ fn in_b_and_a() -> AnyElement {
 		.child(div().id("b").child(fading()))
 		.child(div().id("a").child(fading()))
 		.into_any_element()
+}
+
+/// Reports the batch `seq` applied by the first host.
+fn applied(seq: u32) -> HostEvent {
+	HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(seq),
+	}
 }
 
 fn opened(build: fn() -> AnyElement) -> (TestApp, Entity<support::Screen>) {
@@ -195,6 +203,28 @@ fn an_animation_that_a_render_shows_between_frames_starts_at_the_next_frame() {
 		"SetProps { node: NodeId(1), props: [Set(Opacity(0.25))] }",
 		ASK
 	]]);
+}
+
+#[test]
+fn an_animation_that_a_render_after_one_for_a_frame_shows_starts_at_the_next_frame() {
+	let (mut app, screen) = opened(in_a);
+	app.frame(START);
+	app.hold_acknowledgements();
+	app.frame(START + SECOND / 4);
+	support::show(&mut app, &screen, in_b_and_a);
+	app.send(applied(3));
+	app.send(applied(4));
+	app.take_batches();
+
+	app.frame(START + SECOND / 2);
+	assert_eq!(
+		batches(&mut app),
+		[[
+			"SetProps { node: NodeId(3), props: [Set(Opacity(0.5))] }",
+			ASK
+		]],
+		"the box in `b` starts at this frame, not at the one the render before was for"
+	);
 }
 
 #[test]
