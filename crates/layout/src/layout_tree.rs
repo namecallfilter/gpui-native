@@ -174,6 +174,7 @@ impl LayoutTree {
 				Op::Focus { node }
 				| Op::Blur { node }
 				| Op::FinishActivity { node }
+				| Op::RequestFrame { node }
 				| Op::Enter { node, .. } => {
 					self.nodes.get(node)?;
 				}

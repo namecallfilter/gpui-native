@@ -150,6 +150,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 */
 	private var resumed = false
 
+	/** Whether the Activity this view is in is started. */
+	private var started = true
+
+	/** Whether a batch asked for a frame while the Activity was stopped, which the first frame once it starts answers. */
+	private var frameWaits = false
+
 	private val lifecycle = object : Application.ActivityLifecycleCallbacks {
 		override fun onActivityResumed(activity: Activity) = resume(activity, true)
 
@@ -162,11 +168,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
 
 		override fun onActivityStarted(activity: Activity) {
-			if (activity === activity()) drivenValues.started = true
+			if (activity !== activity()) return
+			drivenValues.started = true
+			started = true
+			if (frameWaits) {
+				frameWaits = false
+				Choreographer.getInstance().postFrameCallback { tellFrame(it) }
+			}
 		}
 
 		override fun onActivityStopped(activity: Activity) {
-			if (activity === activity()) drivenValues.started = false
+			if (activity !== activity()) return
+			drivenValues.started = false
+			started = false
 		}
 
 		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
@@ -422,14 +436,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		drivenValues.clear()
 		backHandlers.clear()
 		rowLists.clear()
+		frameWaits = false
 		root = null
 		backCallback?.update(false)
 	}
 
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
 	internal fun submit(batch: ByteArray) {
-		Choreographer.getInstance().postFrameCallback {
-			if (settlingTouches == 0) traced("gpui:apply") { apply(batch) } else held = batch
+		Choreographer.getInstance().postFrameCallback { time ->
+			if (settlingTouches == 0) traced("gpui:apply") { apply(batch, time) } else held = batch
 		}
 	}
 
@@ -467,7 +482,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				val batch = held
 				if (settlingTouches == 0 && batch != null) {
 					held = null
-					traced("gpui:apply") { apply(batch) }
+					traced("gpui:apply") { apply(batch, null) }
 				}
 			}
 		}
@@ -622,7 +637,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 
-	private fun apply(batch: ByteArray) {
+	/** Applies [batch] in the frame of [frameTime], if in one. */
+	private fun apply(batch: ByteArray, frameTime: Long?) {
 		val buffer = ByteBuffer.wrap(batch).order(ByteOrder.LITTLE_ENDIAN)
 		buffer.position(Int.SIZE_BYTES) // The wire version, which `load` checked.
 		if (buffer.getInt() != attachment) return
@@ -637,6 +653,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		descendantFocusability = FOCUS_BLOCK_DESCENDANTS
 		var focus = NO_NODE
 		var commandsFocus = false
+		var asksFrame = false
 		while (buffer.hasRemaining()) {
 			val op = buffer.get().toInt()
 			val node = buffer.getInt()
@@ -664,6 +681,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					commandsFocus = true
 				}
 				Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
+				Wire.OpCode.REQUEST_FRAME -> asksFrame = true
 				Wire.OpCode.SCROLL_TO -> {
 					val density = resources.displayMetrics.density
 					val x = buffer.getFloat() * density
@@ -716,9 +734,27 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		requestLayout()
 		applied = seq
 		Bridge.nativeApplied(seq)
+		if (asksFrame) frameAsked(frameTime)
 		reportFocus(always = commandsFocus)
 		backCallback?.update(backNode() != null)
 		drivenValues.wake()
+	}
+
+	/**
+	 * Tells the app of the frame of [frameTime], which a batch that asks for a frame was applied in, or of the next
+	 * frame if it was applied in none. While the Activity is stopped, the first frame once it starts is told of instead.
+	 */
+	private fun frameAsked(frameTime: Long?) {
+		when {
+			!started -> frameWaits = true
+			frameTime != null -> tellFrame(frameTime)
+			else -> Choreographer.getInstance().postFrameCallback { tellFrame(it) }
+		}
+	}
+
+	private fun tellFrame(time: Long) {
+		// A frame posted while this view was attached can come once it has detached.
+		if (attachment != null) Bridge.nativeFrame(time)
 	}
 
 	/**

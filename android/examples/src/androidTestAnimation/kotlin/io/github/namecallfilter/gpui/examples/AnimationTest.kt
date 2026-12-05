@@ -1,0 +1,174 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.os.SystemClock
+import android.view.Choreographer
+import android.view.View
+import android.view.ViewGroup
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Reads, at each frame, how far the example's spinner is turned and how far its box has faded in. The app outlives the
+ * activities of earlier tests, so a test shows or stops the spinner as it needs.
+ */
+@RunWith(AndroidJUnit4::class)
+class AnimationTest {
+	@Test
+	fun theSpinnerTurnsAsFarAsTheTimeBetweenTheFramesItIsDrawnIn() {
+		spinning { scenario ->
+			val frames = record(scenario, 1_500) { element(it, "Spinner").rotation }
+			val turns = changes(frames)
+			assertTrue("the spinner turns on frame after frame: $frames", turns.size >= 20)
+			for ((earlier, later) in turns.zipWithNext()) {
+				assertTrue(
+					"the spinner turns from $earlier to $later as far as the time between them: $frames",
+					offBy(earlier, later) <= TOLERANCE,
+				)
+			}
+		}
+	}
+
+	@Test
+	fun theSpinnerStandsStillWhileTheAppThreadIsBlockedAndThenIsDrawnWhereTheTimeSays() {
+		spinning { scenario ->
+			val frames = record(scenario, 2_500, during = { click(it, "Block") }) { element(it, "Spinner").rotation }
+			val runs = runs(frames)
+			val stall = runs.maxBy { it.last().time - it.first().time }
+			assertTrue(
+				"the spinner stands still while the app's thread is blocked: $frames",
+				stall.last().time - stall.first().time >= 700_000_000,
+			)
+			val after = frames[frames.indexOf(stall.last()) + 1]
+			assertTrue(
+				"the spinner is drawn where the time says once the thread is free, not where it stood: $frames",
+				offBy(stall.first(), after) <= TOLERANCE && turned(stall.first(), after) >= 90f,
+			)
+		}
+	}
+
+	@Test
+	fun aFadeEndsAndOnceTheSpinnerStopsTheScreenIsRenderedNoMore() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
+			onActivity(scenario) { click(it, "Stop") }
+			await(scenario) { elementOrNull(it, "Spinner") == null }
+			val frames = record(scenario, 1_800, during = { click(it, "Fade") }) { elementOrNull(it, "Fade box")?.alpha ?: -1f }
+			val fading = frames.map { it.value }.dropWhile { it < 0f || it > 0.05f }
+			assertTrue("the box fades in on frame after frame: $frames", fading.count { it > 0.05f && it < 0.95f } >= 5)
+			assertTrue("the box only fades in: $frames", fading.zipWithNext().all { (earlier, later) -> later >= earlier })
+			assertEquals("the box ends faded in: $frames", 1f, fading.last())
+			val rendered = renders(scenario)
+			SystemClock.sleep(500)
+			assertEquals("the screen is not rendered again once nothing on it moves", rendered, renders(scenario))
+		}
+	}
+
+	@Test
+	fun theScreenIsNotRenderedForFramesWhileTheActivityIsStopped() {
+		spinning { scenario ->
+			scenario.moveToState(Lifecycle.State.CREATED)
+			// A frame that was asked for before the Activity stopped can still come.
+			SystemClock.sleep(300)
+			val stopped = renders(scenario)
+			SystemClock.sleep(700)
+			assertEquals("the spinner is not rendered while the Activity is stopped", stopped, renders(scenario))
+			scenario.moveToState(Lifecycle.State.RESUMED)
+			await(scenario) { renders(scenario) > stopped }
+		}
+	}
+
+	/** What a frame showed of what a test reads, at the frame's time in nanoseconds. */
+	private data class Frame(val time: Long, val value: Float)
+
+	/** Shows the app with its spinner turning, to [check]. */
+	private fun spinning(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
+			onActivity(scenario) { click(it, "Spin") }
+			await(scenario) { elementOrNull(it, "Spinner") != null }
+			check(scenario)
+		}
+	}
+
+	/** What [read] reads at each frame for [millis] from now, during which [during] runs on the main thread. */
+	private fun record(
+		scenario: ActivityScenario<GpuiActivity>,
+		millis: Long,
+		during: (GpuiActivity) -> Unit = {},
+		read: (GpuiActivity) -> Float,
+	): List<Frame> {
+		val frames = ArrayList<Frame>()
+		var recording = true
+		onActivity(scenario) { activity ->
+			Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {
+				override fun doFrame(time: Long) {
+					if (!recording) return
+					frames.add(Frame(time, read(activity)))
+					Choreographer.getInstance().postFrameCallback(this)
+				}
+			})
+			activity.window.decorView.post { during(activity) }
+		}
+		SystemClock.sleep(millis)
+		return onActivity(scenario) {
+			recording = false
+			frames.toList()
+		}
+	}
+
+	/** The frames that show another value than the frame before. */
+	private fun changes(frames: List<Frame>): List<Frame> = frames.filterIndexed { index, frame -> index == 0 || frame.value != frames[index - 1].value }
+
+	/** The runs of frames that show one value. */
+	private fun runs(frames: List<Frame>): List<List<Frame>> = frames.fold(mutableListOf<MutableList<Frame>>()) { runs, frame ->
+		if (runs.lastOrNull()?.last()?.value == frame.value) runs.last().add(frame) else runs.add(mutableListOf(frame))
+		runs
+	}
+
+	/** How far the spinner turned from [earlier] to [later], in degrees from 0 to 360. */
+	private fun turned(earlier: Frame, later: Frame): Float = ((later.value - earlier.value) % 360f + 360f) % 360f
+
+	/** How far from what the time between [earlier] and [later] says the spinner turned, either way round, in degrees. */
+	private fun offBy(earlier: Frame, later: Frame): Float {
+		val expected = 360f * (later.time - earlier.time) / TURN % 360f
+		val off = abs(turned(earlier, later) - expected)
+		return minOf(off, 360f - off)
+	}
+
+	/** How many times the screen has been rendered, as it says. */
+	private fun renders(scenario: ActivityScenario<GpuiActivity>): Int = onActivity(scenario) { activity ->
+		val line = find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Renders: ") == true }
+		checkNotNull(line) { "nothing says how many times the screen was rendered" }.text()!!.removePrefix("Renders: ").toInt()
+	}
+
+	private fun await(scenario: ActivityScenario<GpuiActivity>, done: (GpuiActivity) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (!onActivity(scenario, done)) {
+			check(SystemClock.uptimeMillis() < deadline) { "the app does not get there" }
+			SystemClock.sleep(16)
+		}
+	}
+
+	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
+		wanted(view) -> view
+		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), wanted) }
+		else -> null
+	}
+
+	private fun View.text(): String? = createAccessibilityNodeInfo().text?.toString()
+
+	private companion object {
+		/** How long the spinner takes to turn once, in nanoseconds. */
+		const val TURN = 2_000_000_000f
+
+		/** How far, in degrees, the spinner can be from where the time between two frames says: five frames' turn at 60 a second. */
+		const val TOLERANCE = 15f
+	}
+}

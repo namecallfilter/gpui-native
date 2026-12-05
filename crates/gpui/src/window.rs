@@ -1,7 +1,9 @@
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 use std::mem;
+use std::time::Duration;
 
+use collections::FxHashSet;
 use gpui_native_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
 
 use crate::app::RenderState;
@@ -13,8 +15,8 @@ use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
-	AnyView, App, Background, BorderStyle, Bounds, Corners, Edges, FocusHandle, Hsla, Path, Pixels,
-	Point, Size, transparent_black,
+	AnyView, App, Background, BorderStyle, Bounds, Corners, Edges, EntityId, FocusHandle, Hsla,
+	Path, Pixels, Point, Size, transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -56,6 +58,38 @@ pub struct Window {
 	pub(crate) finishing_activity: bool,
 	/// What the canvas whose closures are running has drawn so far.
 	drawing: Option<DisplayListBuf>,
+	frames: AnimationFrames,
+}
+
+/// The frames that the window's views ask the host for, and the last one it drew.
+#[derive(Debug, Default)]
+struct AnimationFrames {
+	drawn: Option<DrawnFrame>,
+	/// The views to render again for the next frame the host draws.
+	asked: FxHashSet<EntityId>,
+	/// Whether a view joined `asked` since the host was last asked for a frame.
+	unsent: bool,
+	/// The views being rendered, the innermost last.
+	rendering: Vec<EntityId>,
+}
+
+/// The last frame that the host drew, which a render is for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct DrawnFrame {
+	/// When the host drew the frame, as Android's `Choreographer` tells: since an arbitrary point
+	/// that stays the same while the app's process runs.
+	pub(crate) time: Duration,
+	/// Whether the window has made no batch since the host drew the frame.
+	pub(crate) new: bool,
+}
+
+impl AnimationFrames {
+	/// Records that the window made a batch, or found it had none to make.
+	fn batched(&mut self) {
+		if let Some(drawn) = &mut self.drawn {
+			drawn.new = false;
+		}
+	}
 }
 
 /// Indicates which region of the window is visible. Content falling outside of this mask will
@@ -76,6 +110,7 @@ impl Debug for Window {
 			.field("activity_resumed", &self.activity_resumed)
 			.field("finishing_activity", &self.finishing_activity)
 			.field("drawing", &self.drawing)
+			.field("frames", &self.frames)
 			.finish_non_exhaustive()
 	}
 }
@@ -92,11 +127,55 @@ impl Window {
 			resumption_observers: SubscriberSet::new(),
 			drawing: None,
 			finishing_activity: false,
+			frames: AnimationFrames::default(),
 		}
 	}
 
 	pub(crate) fn set_root(&mut self, root: AnyView) {
 		self.root = Some(root);
+	}
+
+	/// Schedule a frame to be drawn on the next animation frame.
+	///
+	/// The view that is being rendered, or the window's root view if none is, is rendered again
+	/// for the next frame that the host draws. The host is asked for that frame in the next batch,
+	/// and tells of it once it has applied that batch, so each frame waits for the app's thread.
+	///
+	/// # Panics
+	///
+	/// Panics if it is called before the window has its root view.
+	pub fn request_animation_frame(&mut self) {
+		let rendering = self.frames.rendering.last().copied();
+		let view = rendering.or_else(|| self.root.as_ref().map(AnyView::entity_id));
+		let view = view.expect("a frame is asked for once the window has its root view");
+		if self.frames.asked.insert(view) {
+			self.frames.unsent = true;
+		}
+	}
+
+	/// Makes `view` the view that is being rendered, inside those that already are, until
+	/// [`end_render`](Self::end_render).
+	pub(crate) fn start_render(&mut self, view: EntityId) {
+		self.frames.rendering.push(view);
+	}
+
+	pub(crate) fn end_render(&mut self) {
+		self.frames
+			.rendering
+			.pop()
+			.expect("a render that ends is one that started");
+	}
+
+	/// The last frame that the host drew, if it drew one.
+	pub(crate) fn drawn_frame(&self) -> Option<DrawnFrame> {
+		self.frames.drawn
+	}
+
+	/// Records that the host drew a frame at `time`. Returns the views that asked to be rendered
+	/// again for it.
+	pub(crate) fn frame_drawn(&mut self, time: Duration) -> FxHashSet<EntityId> {
+		self.frames.drawn = Some(DrawnFrame { time, new: true });
+		mem::take(&mut self.frames.asked)
 	}
 
 	/// Obtain the currently focused [`FocusHandle`]. If no elements are focused, returns `None`.
@@ -544,7 +623,9 @@ impl Presentation {
 			&& !tree.values_mut().has_changes(cx)
 			&& !window.focus.has_request()
 			&& !window.finishing_activity
+			&& !window.frames.unsent
 		{
+			window.frames.batched();
 			return None;
 		}
 		let tracking = |window: &Window, tree: &Tree| {
@@ -566,6 +647,7 @@ impl Presentation {
 			cx.notified.clear();
 			cx.render_state = RenderState::UpToDate;
 		}
+		window.frames.batched();
 		if base == Base::Nothing {
 			// The ops so far change a tree this host does not have. The ops that build the tree
 			// as it now is take their place, and this host has no view to touch until it applies
@@ -593,6 +675,11 @@ impl Presentation {
 			}
 			_ => false,
 		};
+		// A host that attaches has been asked for no frame.
+		let asks = mem::take(&mut window.frames.unsent);
+		if asks || base == Base::Nothing && !window.frames.asked.is_empty() {
+			writer.request_frame(tree.root().expect("a frame is asked for in a render"));
+		}
 		if mem::take(&mut window.finishing_activity) && base == Base::LastBatch {
 			writer.finish_activity(tree.root().expect("a window that was rendered has a root"));
 		}

@@ -10,6 +10,7 @@ use std::ops::Range;
 
 use gpui_native_wire::NodeKind;
 
+use crate::elements::RenderAnimation;
 use crate::native::{Overlay, TextInput};
 use crate::util::FluentBuilder;
 use crate::{
@@ -111,6 +112,8 @@ pub(crate) enum ElementKind {
 	Component(RenderComponent),
 	/// Stands for the element the view renders, which takes the view's place in the tree.
 	View(AnyView),
+	/// Stands for the element that the animation renders, which takes its place in the tree.
+	Animation(RenderAnimation),
 }
 
 /// An element that is shown by a node of its own.

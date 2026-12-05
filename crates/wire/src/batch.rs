@@ -108,6 +108,7 @@ wire_enum! {
 		SetText = 12,
 		FinishActivity = 13,
 		Enter = 20,
+		RequestFrame = 21,
 		ListScrollToStart = 50,
 		CreateValue = 70,
 		DeleteValue = 71,
@@ -151,6 +152,13 @@ pub enum Op<'batch> {
 	/// Finishes the Activity that shows the tree whose root is the node, as Android's back does
 	/// when no back handler takes it. A command, like `Focus`.
 	FinishActivity {
+		node: NodeId,
+	},
+	/// Has the host tell the engine the time of the frame that it applies the batch in, or of the
+	/// first frame once the Activity is started if it is stopped then, where the node is the root
+	/// of the tree. A command, like `Focus`: the host tells of one frame for each batch that has
+	/// it.
+	RequestFrame {
 		node: NodeId,
 	},
 	/// Scrolls the node until its children are `x` dp left and `y` dp up of where they start, or
@@ -269,6 +277,7 @@ impl<'batch> Op<'batch> {
 			OpCode::Focus => Self::Focus { node },
 			OpCode::Blur => Self::Blur { node },
 			OpCode::FinishActivity => Self::FinishActivity { node },
+			OpCode::RequestFrame => Self::RequestFrame { node },
 			OpCode::ScrollTo => Self::ScrollTo {
 				node,
 				x: reader.f32()?,

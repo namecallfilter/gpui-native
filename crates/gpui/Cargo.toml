@@ -109,6 +109,10 @@ required-features = ["test-support"]
 name = "overlays"
 required-features = ["test-support"]
 
+[[test]]
+name = "animation"
+required-features = ["test-support"]
+
 [dependencies]
 anyhow.workspace = true
 async-task.workspace = true
