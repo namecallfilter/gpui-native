@@ -8,8 +8,8 @@ use gpui::prelude::*;
 use gpui::{App, div, px};
 use gpui_native_components::LinearProgressIndicator;
 use gpui_native_wire::{
-	Batch, Command, DisplayList, Easing, LineCap, Mapping, Op, Paint, Prop, Rgba, Segment,
-	ValueRange, ValueSource,
+	Batch, Command, DisplayList, Drawings, Easing, LineCap, Mapping, Op, Paint, Prop, Rgba,
+	Segment, ValueRange, ValueSource,
 };
 
 use crate::support;
@@ -71,6 +71,18 @@ fn drawn(bytes: &[u8]) -> Vec<Mark> {
 	let list = lists.next().expect("a node is a canvas");
 	assert!(lists.next().is_none(), "one node is a canvas");
 	marks(list)
+}
+
+/// The drawings that `bytes` binds the one canvas to.
+fn drawings(bytes: &[u8]) -> Drawings<'_> {
+	let bound = support::bindings(bytes);
+	let [(_, binding)] = &bound[..] else {
+		panic!("the canvas's drawing is bound: {bound:?}");
+	};
+	let Mapping::Drawings(drawings) = binding.mapping else {
+		panic!("the canvas's drawing is bound: {binding:?}");
+	};
+	drawings
 }
 
 /// The marks of `list`.
@@ -341,13 +353,7 @@ fn an_indeterminate_indicator_moves_its_lines_across_it_with_a_value_that_loops_
 	});
 	assert_eq!(looping.count(), 1, "one value loops every 1750 ms");
 
-	let bound = support::bindings(&drawn_bytes);
-	let [(_, binding)] = &bound[..] else {
-		panic!("the canvas's drawing is bound: {bound:?}");
-	};
-	let Mapping::Drawings(drawings) = binding.mapping else {
-		panic!("the canvas's drawing is bound: {binding:?}");
-	};
+	let drawings = drawings(&drawn_bytes);
 	assert_eq!(drawings.start(), 0.);
 	let linear = Easing {
 		x1: 0.,
@@ -358,23 +364,9 @@ fn an_indeterminate_indicator_moves_its_lines_across_it_with_a_value_that_loops_
 	// Drawn every 50 ms, and moved straight between.
 	let intervals: Vec<_> = drawings.intervals().collect();
 	assert_eq!(intervals.len(), 35);
-	let kinds = |marks: &[Mark]| -> Vec<(Rgba, Option<LineCap>)> {
-		let kind = |mark: &Mark| match *mark {
-			Mark::Bar { color, cap, .. } => (color, Some(cap)),
-			Mark::Stop { color, .. } => (color, None),
-		};
-		marks.iter().map(kind).collect()
-	};
 	for (interval, step) in intervals.iter().zip(1_u8..) {
 		assert_eq!(interval.easing, linear);
 		assert!((interval.end - f32::from(step) / 35.).abs() < 1e-6);
-		let (from, to) = (marks(&interval.from), marks(&interval.to));
-		assert_eq!(
-			kinds(&from),
-			kinds(&to),
-			"the drawings at the ends of interval {step} match, so the host moves each stroke \
-			 between them: {from:?} and {to:?}"
-		);
 	}
 
 	// The first line starts as a dot at the left, which Compose draws as soon as its head moves:
@@ -382,6 +374,25 @@ fn an_indeterminate_indicator_moves_its_lines_across_it_with_a_value_that_loops_
 	let first = &intervals[0];
 	assert_marks(&marks(&first.from), &[track(2., 238.), line(2., 2.)]);
 	assert_marks(&marks(&first.to), &[track(8.332, 238.), line(2., 2.)]);
+
+	// From 950 ms to 1000 ms, each of the four ends moves, but for the second line's tail, which
+	// stays where its round cap is kept inside the indicator: the first line's head is 950 and then
+	// all of its 1000 ms across, its
+	// tail 700 and 750, and the second line's head 300 and 350 of its 850 ms. The track before the
+	// first line leaves, and is drawn at 1000 ms as a dot at the right, under the line.
+	let crossing = &intervals[19];
+	assert_marks(&marks(&crossing.from), &[
+		track(204.7693, 238.),
+		line(196.7693, 81.5319),
+		track(25.3836, 73.5319),
+		line(17.3836, 2.),
+	]);
+	assert_marks(&marks(&crossing.to), &[
+		track(238., 238.),
+		line(238., 97.3405),
+		track(32.1511, 89.3405),
+		line(24.1511, 2.),
+	]);
 
 	// The second line's tail is 800 of its 850 ms across, 190.384 dp along, 50 ms before its
 	// crossing ends and Compose leaves the line out. Here it ends as a dot at the right instead,
@@ -397,6 +408,45 @@ fn an_indeterminate_indicator_moves_its_lines_across_it_with_a_value_that_loops_
 		line(238., 238.),
 		track(2., 238.),
 	]);
+}
+
+#[test]
+fn at_any_size_the_drawings_at_the_ends_of_each_interval_match_and_stay_inside_the_indicator() {
+	let kinds = |marks: &[Mark]| -> Vec<(Rgba, Option<LineCap>)> {
+		let kind = |mark: &Mark| match *mark {
+			Mark::Bar { color, cap, .. } => (color, Some(cap)),
+			Mark::Stop { color, .. } => (color, None),
+		};
+		marks.iter().map(kind).collect()
+	};
+	for size in [(240., 4.), (400., 20.), (10., 20.)] {
+		let (_, drawn_bytes) = support::sent(
+			move || {
+				LinearProgressIndicator::indeterminate("sync", "Syncing")
+					.w(px(size.0))
+					.h(px(size.1))
+			},
+			size,
+		);
+		for (index, interval) in drawings(&drawn_bytes).intervals().enumerate() {
+			let (from, to) = (marks(&interval.from), marks(&interval.to));
+			assert_eq!(
+				kinds(&from),
+				kinds(&to),
+				"at {size:?}, the drawings at the ends of interval {index} match, so the host moves \
+				 each stroke between them: {from:?} and {to:?}"
+			);
+			for mark in from.iter().chain(&to) {
+				if let Mark::Bar { from, to, .. } = *mark {
+					let inside = 0. ..=size.0;
+					assert!(
+						inside.contains(&from) && inside.contains(&to),
+						"at {size:?}, interval {index} strokes from {from} to {to}"
+					);
+				}
+			}
+		}
+	}
 }
 
 #[test]

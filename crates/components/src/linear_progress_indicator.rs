@@ -235,9 +235,10 @@ fn crossed(moved: f32) -> f32 {
 /// `ends` is one end of an interval of the indicator's drawings, and `neighbor` the other. A
 /// stroke that Compose draws at only one of them is drawn at both, where Compose's sums put it, so
 /// that the two drawings match and the host moves the stroke between them, where it would
-/// otherwise switch from one drawing to the other halfway. Where Compose leaves a line out, its
-/// head and tail meet at an end of the indicator, so the line is drawn there as the dot that
-/// Compose draws the moment before.
+/// otherwise switch from one drawing to the other halfway. The stroke is then shown for all of
+/// the interval, where Compose's comes in or leaves partway through it. Where Compose leaves a
+/// line out, its head and tail meet at an end of the indicator, so the line is drawn there as the
+/// dot that Compose's is as it comes in or leaves.
 fn lines(
 	bounds: Bounds<Pixels>, ends: [f32; 4], neighbor: [f32; 4], indicator: Rgba, track: Rgba,
 	window: &mut Window,
@@ -310,23 +311,20 @@ fn gap(bounds: Bounds<Pixels>) -> f32 {
 }
 
 /// Strokes in `color`, as wide as `bounds` are tall and along their middle, from `start` to `end`
-/// of the way along them.
+/// of the way along them, kept inside `bounds`.
 ///
-/// As in Compose, the stroke has round caps, kept inside `bounds`, where `bounds` are not taller
-/// than wide.
+/// As in Compose, the stroke has round caps where `bounds` are not taller than wide, and square
+/// ones where they are. Compose keeps only round caps inside, and its indeterminate track can
+/// reach past the ends of an indicator taller than wide.
 fn bar(bounds: Bounds<Pixels>, start: f32, end: f32, color: Rgba, window: &mut Window) {
 	let (width, height) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-	let (mut from, mut to) = (start * width, end * width);
-	let cap = if height > width {
-		LineCap::Butt
+	let (cap, reach) = if height > width {
+		(LineCap::Butt, 0.)
 	} else {
-		let reach = height / 2.;
-		(from, to) = (
-			from.clamp(reach, width - reach),
-			to.clamp(reach, width - reach),
-		);
-		LineCap::Round
+		(LineCap::Round, height / 2.)
 	};
+	let inside = |fraction: f32| (fraction * width).clamp(reach, width - reach);
+	let (from, to) = (inside(start), inside(end));
 	let options = StrokeOptions::default()
 		.with_line_width(height)
 		.with_line_cap(cap);
