@@ -29,6 +29,11 @@ gpui::native::android_entry!(main);
 const GREEN: u32 = 0x30_a050;
 const PAGE: u32 = 0xdd_e4ee;
 
+/// How tall a row of a list is. A list shows a blank of 48 dp for each row that the app has yet to
+/// give it, and asks for rows by how many of those are in sight. With rows no shorter, no more are
+/// in sight once the rows come, so the list holds all it wants from the first rows it is given.
+const ROW_HEIGHT: f32 = 64.;
+
 /// Where the guard is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Guard {
@@ -150,17 +155,19 @@ impl Render for Pages {
 	}
 }
 
-/// The rows of a list, each of which shows `label` and its index and says that it took back.
+/// The rows of a list, each of which shows `label` and its index and says that it took back and
+/// how.
 fn back_rows(
 	label: &'static str, rows: Range<usize>, cx: &mut Context<Pages>,
 ) -> Vec<Stateful<Div>> {
 	let row = |row: usize| {
 		let took = cx.listener(move |pages: &mut Pages, event: &BackEvent, _, cx| {
-			pages.last_back = format!("{} {row} {}", label.to_lowercase(), how(*event)).into();
+			pages.last_back = format!("{label} {row} {}", how(*event)).into();
 			cx.notify();
 		});
 		div()
 			.id((label, row))
+			.h(px(ROW_HEIGHT))
 			.child(format!("{label} {row}"))
 			.on_back(took)
 	};

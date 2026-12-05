@@ -88,15 +88,16 @@ class BackTest {
 			back()
 			await(scenario, "Pages: $pages", "Last back: page ${pages + 1} at once")
 
-			// The list holds rows past those in sight, which it asks the app for with those in sight. A
-			// row scrolled out of sight is not hidden, so back goes to the last of them, whose handler
-			// came last.
+			// The list asks the app for the rows in sight and as many again past them, and holds those
+			// too. The example's rows are tall enough that the list has all of them once it shows any.
+			// A row out of sight is not hidden, so back goes to the last of them, whose handler came
+			// last.
 			scenario.onActivity { click(it, "Row list") }
 			texts(scenario) { texts -> texts.any { it.text == "Row 0" } }
 			back()
-			val texts = texts(scenario) { it.size >= LINES && it[LAST_BACK].text.startsWith("Last back: row ") }
-			val row = texts[LAST_BACK].text.removePrefix("Last back: row ").removeSuffix(" at once")
-			assertTrue("back went to row $row, which is in sight", texts.none { it.text == "Row $row" })
+			val texts = texts(scenario) { it.size >= LINES && it[LAST_BACK].text.startsWith("Last back: Row ") }
+			val row = texts[LAST_BACK].text.removePrefix("Last back: ").removeSuffix(" at once")
+			assertTrue("back went to $row, which is in sight", texts.none { it.text == row })
 		}
 	}
 
