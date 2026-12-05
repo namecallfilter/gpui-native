@@ -42,7 +42,10 @@ class InputTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
 			focus(scenario, PASSWORD)
-			scenario.onActivity { inputs(it)[PASSWORD].onEditorAction(EditorInfo.IME_ACTION_NEXT) }
+			scenario.onActivity {
+				val password = inputs(it)[PASSWORD]
+				password.onEditorAction(password.imeOptions and EditorInfo.IME_MASK_ACTION)
+			}
 			until(scenario, "the notes took focus") { inputs(it)[NOTES].isFocused }
 		}
 	}
@@ -234,7 +237,7 @@ class InputTest {
 		const val NOTES = 2
 		const val INPUTS = 3
 
-		/** The lines that say what the app has of each input. */
+		/** The lines that say what the app has of each input and how many edits of the message it heard. */
 		const val STATUS = 5
 
 		/** The lines of status of an app that is as it starts. */

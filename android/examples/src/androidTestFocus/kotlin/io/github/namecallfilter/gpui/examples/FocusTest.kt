@@ -51,18 +51,14 @@ class FocusTest {
 	@Test
 	fun theKeyboardPassesOverLockedNotes() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
 			// The notes are locked in this activity, so that its view has their focusable prop reset.
 			lock(scenario, "Lock notes", "Unlock notes")
-			try {
-				inTouchMode(scenario)
-				keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
-				keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
-				focused(scenario, "Email")
-				keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
-				focused(scenario, "Focus email", status = "none")
-			} finally {
-				lock(scenario, "Unlock notes", "Lock notes")
-			}
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, "Email")
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, "Focus email", status = "none")
 		}
 	}
 
@@ -141,10 +137,12 @@ class FocusTest {
 	}
 
 	/**
-	 * Touches the screen where nothing takes the touch, which puts the window in touch mode: no view
-	 * the app has can have focus then. The app keeps its focus from one test's activity to the next.
+	 * Unlocks the notes if they are locked and touches the screen where nothing takes the touch, which
+	 * puts the window in touch mode: no view the app has can have focus then. The app keeps its focus
+	 * and the lock from one test's activity to the next.
 	 */
 	private fun inTouchMode(scenario: ActivityScenario<GpuiActivity>): List<Text> {
+		if (texts(scenario) { it.size == TEXTS }[TEXTS - 1].text == "Unlock notes") lock(scenario, "Unlock notes", "Lock notes")
 		val texts = texts(scenario) { it.size == TEXTS }
 		tap(texts[0])
 		focused(scenario, null, status = "none")

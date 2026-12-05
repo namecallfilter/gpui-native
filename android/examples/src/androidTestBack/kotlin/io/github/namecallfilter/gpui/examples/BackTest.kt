@@ -37,11 +37,12 @@ class BackTest {
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
 	fun aBackGestureSaysItIsOneAndTheBackKeyAfterItDoesNot() {
-		assumeTrue("the device can navigate by gestures", OVERLAYS.getValue(GESTURAL) in shell("cmd overlay list"))
 		// A device that navigates by buttons, as CI's emulator does, navigates by gestures for this test only.
 		val mode = navigationMode()
-		navigateBy(GESTURAL)
+		assumeTrue("the device navigates by a mode it can come back to", mode in OVERLAYS)
+		assumeTrue("the device can navigate by gestures", OVERLAYS.getValue(GESTURAL) in shell("cmd overlay list"))
 		try {
+			navigateBy(GESTURAL)
 			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 				val pages = reset(scenario)
 				scenario.onActivity { click(it, "Open page") }

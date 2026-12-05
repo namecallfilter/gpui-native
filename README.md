@@ -20,13 +20,13 @@ images in the place of parts of it, `examples/images` is images at their own siz
 fits that their styles give them, `examples/icons` is SVG icons in the colors and at the sizes that
 their styles give them, `examples/layout` is boxes that margins, gaps, alignment, size limits and
 positions place, `examples/focus` is fields that say which of them has focus, the buttons that
-move it and one that locks the notes out of it, `examples/decoration` is boxes with borders, rounded corners, shadows and opacity,
+move it and one that locks the notes out of it, `examples/decoration` is boxes with borders, rounded
+corners, shadows and opacity,
 `examples/accessibility` is settings that tell accessibility services what they are, with a slider that
 a service can set, `examples/video` is a video that the app's own Android code plays in a Media3
 `PlayerView` that it makes for a native view, at a size that the app changes, with a poster that
 takes its place, a frame that goes around it when the app says and a caption that a keyboard can
-focus, `examples/measure` is a box
-and the rows of a list that say the frames they are laid out in, with buttons that widen and narrow a
+focus, `examples/measure` is a box and the rows of a list that say the frames they are laid out in, with buttons that widen and narrow a
 sidebar beside the box, `examples/visibility` is a box that a button hides and shows again,
 `examples/input` is a message that the keyboard sends, a password whose action key moves on to the
 notes and notes of several lines,

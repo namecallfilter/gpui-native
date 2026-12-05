@@ -54,7 +54,7 @@ impl Render for Inner {
 	}
 }
 
-/// Says whether `handle` is focused.
+/// Says "a" while `handle` is focused and "none" while it is not.
 #[derive(IntoElement)]
 struct Focused {
 	handle: FocusHandle,
@@ -644,6 +644,8 @@ fn focus_that_a_focus_listener_moves_is_heard_before_the_turn_ends() {
 	let form = open(&mut app, fields);
 	app.window_active(true);
 	heard(&mut app, &form);
+	// With no acknowledgement to start another turn, the listener's move is heard only if the turn
+	// that made it goes on to dispatch it.
 	app.hold_acknowledgements();
 
 	act(&mut app, &form, |form, window, cx| {
