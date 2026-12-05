@@ -73,4 +73,6 @@ alone, and `-Pabis=arm64-v8a` for a phone alone.
 
 ## License
 
-Apache-2.0. Parts of the API surface are adapted from GPUI, which is also Apache-2.0.
+Apache-2.0. Parts of the API surface are adapted from GPUI, which is also Apache-2.0. The components crate
+adapts parts of Compose Material 3, which is Apache-2.0 too. [UPSTREAM.md](UPSTREAM.md) lists the adapted
+files.

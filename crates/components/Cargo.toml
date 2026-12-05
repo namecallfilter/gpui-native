@@ -1,0 +1,13 @@
+[package]
+name = "gpui-native-components"
+version = "0.0.0"
+description = "Material 3 Expressive components for gpui-native apps."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../gpui" }
+
+[lints]
+workspace = true

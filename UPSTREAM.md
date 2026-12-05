@@ -59,3 +59,29 @@ on macOS replaced by one on Android, its `Default` derived, and `PartialEq` and 
 The `Styled` helper methods and the `IntoElement` and `Render` derives come from upstream's `gpui-macros`
 0.2.2, which is used as a dependency and not vendored, as are `gpui_refineable` 0.2.2 and
 `gpui_collections` 0.2.2.
+
+## Compose Material 3
+
+The files below, of the `gpui-native-components` crate, are adapted from Compose Material 3 1.5.0
+(`androidx.compose.material3:material3`), built from AndroidX commit
+`919e948eaa351c590e7e6fc89d4014fad7a6e78c`, copyright The Android Open Source Project and licensed under
+Apache-2.0. Each file starts with a header comment that names its upstream path, under
+`compose/material3/material3/src/`, followed by upstream's copyright and license notice. The AndroidX
+repository has no `NOTICE` file. Each file is reformatted with this repository's `rustfmt.toml` and follows
+its lints.
+
+| File | Upstream | Removed or changed |
+| --- | --- | --- |
+| `crates/components/src/color/scheme.rs` | `commonMain/kotlin/androidx/compose/material3/ColorScheme.kt`, `tokens/ColorLightTokens.kt` and `tokens/ColorDarkTokens.kt` | Only `ColorScheme` with its 48 roles, and the schemes that `lightColorScheme`, `darkColorScheme` and `expressiveLightColorScheme` give with their default arguments, as `ColorScheme::light`, `dark` and `expressive_light`, are kept. A role is a `gpui::Rgba`, and `ColorScheme` is a struct with public fields that derives `Debug`, `Clone` and `PartialEq`. The roles' docs are upstream's. `dynamic_light` and `dynamic_dark` are this crate's. |
+| `crates/components/src/color/palette_tokens.rs` | `commonMain/kotlin/androidx/compose/material3/tokens/PaletteTokens.kt` | Only the tones that the baseline schemes take, as `0xRRGGBB` constants. |
+| `crates/components/src/color/dynamic.rs` | `androidMain/kotlin/androidx/compose/material3/DynamicTonalPalette.android.kt` | Only `setLuminance` and the roles of `dynamicLightColorScheme31` and `dynamicDarkColorScheme31` are kept. They take the engine's `SystemPalette`, not a `Context`, and are used on every version of Android, where upstream reads Android's own role colors from Android 14 on. A tone that Android names is read from its palette and any other is computed from tone 40, where upstream's `dynamicTonalPalette` lists which tones it computes. |
+| `crates/components/src/color/color_util/cam.rs` | `androidMain/kotlin/androidx/compose/material3/internal/colorUtil/Cam.android.kt` | Only `fromInt`, in the default frame, is kept, and of its result only the hue and the chroma. `getInt` is `solve_to_int` of `hct_solver.rs`, which is what it calls in the default frame. |
+| `crates/components/src/color/color_util/cam_utils.rs` | `androidMain/kotlin/androidx/compose/material3/internal/colorUtil/CamUtils.android.kt` | Only what `cam.rs`, `frame.rs` and `hct_solver.rs` use is kept, and `lstarFromInt` in tests only. A color is a `u32`, not an `Int`, and `signum` returns an `f64`. |
+| `crates/components/src/color/color_util/frame.rs` | `androidMain/kotlin/androidx/compose/material3/internal/colorUtil/Frame.android.kt` | Only `Frame.Default` is kept, as `Frame::default`, with `make`'s arguments inlined and without `flRoot`. |
+| `crates/components/src/color/color_util/hct_solver.rs` | `androidMain/kotlin/androidx/compose/material3/internal/colorUtil/HCTSolver.android.kt` | `findResultByJ` returns `None` where upstream returns 0. |
+| `crates/components/src/color/color_util/tests.rs` | `androidDeviceTest/kotlin/androidx/compose/material3/ColorUtilTest.kt` | Headless unit tests. The tests of CAM16-UCS and color distance (`ucsCoordinates`, `deltaEWhiteToBlack` and `deltaERedToBlue`) and the checks of `j`, `m`, `s` and `flRoot`, which are not ported, are removed. The tables of `setLuminance` colors from red, green and blue are replaced with material-color-utilities' tones of blue, below: upstream's are not the colors its code gives, and its tolerance of 1 on channels of 0 to 1 passes any color. The table from black is kept but for L* 99, where upstream expects white and its code gives `#FCFCFC`. Every color is compared exactly. |
+
+`crates/components/src/color/color_util/tests.rs` also takes the tones of blue that
+[material-color-utilities](https://github.com/material-foundation/material-color-utilities) expects in
+`typescript/palettes/palettes_test.ts` at commit `fac5217ed82f8e9674d4b23e590afd33862fcd2b`, copyright Google
+LLC and licensed under Apache-2.0. Its `HctSolver` is the one that Compose's `HCTSolver.android.kt` ports.
