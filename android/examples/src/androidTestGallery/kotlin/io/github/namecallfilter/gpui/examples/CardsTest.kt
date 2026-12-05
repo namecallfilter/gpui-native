@@ -12,8 +12,8 @@ import org.junit.runner.RunWith
 
 /**
  * Taps and reads the gallery's cards: a filled and an outlined card that are not clicked, a filled and an outlined
- * card that are, a disabled card of each kind, a card 180 dp wide and 100 dp tall, and a line that counts the clicks
- * and names the card clicked last.
+ * card that are, a disabled card of each kind, a card 180 dp wide and 100 dp tall that a box in the primary container
+ * color fills, and a line that counts the clicks and names the card clicked last.
  */
 @RunWith(AndroidJUnit4::class)
 class CardsTest {
@@ -29,11 +29,18 @@ class CardsTest {
 	}
 
 	@Test
+	fun aCardCutsWhatIsInItToItsCorners() {
+		inBaseline(::show) { scenario ->
+			awaitShown(scenario, PRIMARY_CONTAINER, INSIDE, INSIDE) { container(it, "Sized") }
+			awaitShown(scenario, SURFACE, 0, 0) { container(it, "Sized") }
+		}
+	}
+
+	@Test
 	fun theSizeTheAppGivesACardIsItsContainers() {
 		show { scenario ->
 			onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
-				// The sized card's text is in a box that fills it.
 				val container = container(activity, "Sized")
 				// Each view's bounds are whole pixels, so a length is to within a pixel of its dp.
 				assertEquals(180 * density, container.width.toFloat(), 1f)
@@ -94,6 +101,9 @@ class CardsTest {
 
 		/** `surfaceVariant` at 0.38 over `surfaceContainerHighest`, a disabled filled card's container. */
 		const val DISABLED_FILLED = 0xffe6e0ea.toInt()
+
+		/** Material's baseline light `primaryContainer`, the color of the box in the sized card. */
+		const val PRIMARY_CONTAINER = 0xffeaddff.toInt()
 
 		/** `outline` at 0.12 over `surfaceContainerLow`, a disabled outlined card's outline. */
 		const val DISABLED_OUTLINE = 0xffe8e3eb.toInt()

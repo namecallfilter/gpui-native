@@ -1,11 +1,11 @@
 //! A row of each kind of card: a filled and an outlined card that are not clicked, a filled and an
 //! outlined card that a tap clicks, and a disabled card of each kind. A card that the app sizes
-//! follows, with its text in its middle, and a line under it counts the clicks and says which card
-//! was clicked last.
+//! follows, filled with a box in the primary container color that it cuts to its corners, with its
+//! text in its middle, and a line under it counts the clicks and says which card was clicked last.
 
 use gpui::prelude::*;
-use gpui::{AnyView, App, ClickEvent, Div, Window, div, px};
-use gpui_native_components::Card;
+use gpui::{AnyView, App, ClickEvent, Div, ReadGlobal, Window, div, px};
+use gpui_native_components::{Card, Theme};
 
 use crate::Section;
 
@@ -33,7 +33,8 @@ struct Cards {
 }
 
 impl Render for Cards {
-	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let primary_container = Theme::global(cx).colors.scheme(window).primary_container;
 		div()
 			.flex()
 			.flex_col()
@@ -88,6 +89,7 @@ impl Render for Cards {
 				Card::filled("sized").w(px(180.)).h(px(100.)).child(
 					div()
 						.size_full()
+						.bg(primary_container)
 						.flex()
 						.items_center()
 						.justify_center()

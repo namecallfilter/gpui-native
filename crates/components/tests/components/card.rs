@@ -72,10 +72,12 @@ fn a_filled_card_is_drawn_with_compose_s_tokens() {
 		);
 	}
 	assert!(
-		!props
-			.iter()
-			.any(|prop| prop.starts_with("Border") || prop.starts_with("Elevation")),
-		"a filled card has no outline and no shadow: {props:#?}"
+		!props.iter().any(|prop| {
+			["Border", "Elevation", "AccessibilityRole", "Disabled"]
+				.iter()
+				.any(|name| prop.starts_with(name))
+		}),
+		"a filled card has no outline, no shadow and no role, and is not disabled: {props:#?}"
 	);
 }
 
@@ -119,6 +121,7 @@ fn a_disabled_card_is_drawn_in_compose_s_disabled_colors() {
 		Prop::Background(Rgba(0xfef7_ffff)),
 		Prop::BorderColor(Rgba(0xe8e3_ebff)),
 		Prop::TextColor(Rgba(0x1d1b_2061)),
+		Prop::Disabled(true),
 	] {
 		assert!(
 			outlined.contains(&format!("{prop:?}")),
@@ -172,6 +175,20 @@ fn a_card_fills_its_box_which_is_at_least_48_dp_square() {
 		[0., 0., 48., 48.],
 		[0., 0., 20., 10.]
 	]);
+	let stretched = shown(|| {
+		div()
+			.w(px(400.))
+			.flex()
+			.flex_col()
+			.child(Card::filled("card").child(block(100., 60.)))
+	});
+	assert_eq!(
+		frames(&stretched, 50.)[1..4],
+		[[0., 0., 400., 60.], [0., 0., 400., 60.], [
+			0., 0., 100., 60.
+		]],
+		"a column that stretches its children stretches a card, whose children keep their width"
+	);
 }
 
 #[test]
@@ -225,6 +242,7 @@ fn a_card_with_no_listener_or_disabled_takes_no_clicks() {
 	for props in [
 		drawn(|| Card::filled("card")),
 		drawn(|| Card::filled("card").disabled(true).on_click(|_, _, _| {})),
+		drawn(|| Card::outlined("card").disabled(true)),
 	] {
 		assert!(
 			!props.iter().any(|prop| prop.starts_with("Clickable")

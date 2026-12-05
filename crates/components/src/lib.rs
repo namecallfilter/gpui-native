@@ -11,7 +11,9 @@
 //!   services read. A component with no state, no input and no role or label of its own for
 //!   accessibility services takes no id, as a divider does.
 //! - `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
-//!   Material fills with any content takes an `impl IntoElement`.
+//!   Material fills with any content takes an `impl IntoElement`. A component whose content is any
+//!   number of elements that it lays out, as a card's column is, takes them as its children,
+//!   through [`ParentElement`](gpui::ParentElement), as a `div` does.
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
 //!   for now, look so, and tell accessibility services so.
 //! - A component that is on or off, or checked, is told its state by the app, and tells the app

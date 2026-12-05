@@ -37,7 +37,7 @@ const FILLED_DISABLED_CONTAINER_OPACITY: f32 = 0.38;
 /// The opacity of `outline` over `surfaceContainerLow` in a disabled outlined card's outline.
 const OUTLINED_DISABLED_OUTLINE_OPACITY: f32 = 0.12;
 
-/// The opacity of a disabled card's content.
+/// The opacity of a disabled card's content, upstream's `DisabledAlpha`.
 const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 
 /// [Material Design card](https://m3.material.io/components/cards/overview).
@@ -47,7 +47,7 @@ const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 /// - See [`Card::outlined`] for a card with a visual boundary around its container.
 ///
 /// A card lays out its children in a column, as Compose's `Column` does: from its top, each at its
-/// start and as wide as it is. Text in it is in the card's content color. It is clicked if it is
+/// left and as wide as it is. Text in it is in the card's content color. It is clicked if it is
 /// given a listener with [`Card::on_click`], and otherwise does not handle input events.
 ///
 /// A card takes up a box at least 48 dp wide and tall, and its container fills the box, so the
@@ -55,8 +55,8 @@ const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 /// is the box's, as [the crate's docs](crate) say: a margin, padding or background is outside the
 /// container, as a modifier is outside upstream's card.
 ///
-/// An accessibility service reads a card that is clicked as one, with the text in it, and goes
-/// through what is in a card that is not.
+/// An accessibility service reads a card that is clicked or disabled as one, with the text in it,
+/// and is told a disabled card is disabled. It goes through what is in a card that is neither.
 #[derive(IntoElement)]
 #[must_use]
 pub struct Card {
@@ -186,7 +186,7 @@ struct Colors {
 impl Colors {
 	/// The colors of a card of `variant` in `scheme`, disabled or not.
 	fn of(scheme: &ColorScheme, variant: Variant, disabled: bool) -> Self {
-		let over = |under: Rgba, color: Rgba, opacity: f32| {
+		let over = |color: Rgba, opacity: f32, under: Rgba| {
 			under.blend(Rgba {
 				a: opacity,
 				..color
@@ -201,9 +201,9 @@ impl Colors {
 			Variant::Filled => Self {
 				container: if disabled {
 					over(
-						scheme.surface_container_highest,
 						scheme.surface_variant,
 						FILLED_DISABLED_CONTAINER_OPACITY,
+						scheme.surface_container_highest,
 					)
 				} else {
 					scheme.surface_container_highest
@@ -216,9 +216,9 @@ impl Colors {
 				content,
 				outline: Some(if disabled {
 					over(
-						scheme.surface_container_low,
 						scheme.outline,
 						OUTLINED_DISABLED_OUTLINE_OPACITY,
+						scheme.surface_container_low,
 					)
 				} else {
 					scheme.outline_variant
