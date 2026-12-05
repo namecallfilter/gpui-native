@@ -5,7 +5,7 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
 use crate::native::{
-	Accessibility, Anchor, Animated, DrivenValue, InlineImage, NodeBinding, ScrollLink, TextInput,
+	Accessibility, Anchor, Animated, DrivenValue, InlineImage, NamedValues, NodeBinding, TextInput,
 	Timing,
 };
 use crate::{
@@ -66,7 +66,8 @@ pub(crate) struct NodeProps {
 	/// The props that follow a driven value, each once. A bound prop has the value the binding
 	/// gives it, and not the one the fields above give it.
 	bindings: Vec<NodeBinding>,
-	scroll_link: ScrollLink,
+	scroll_link: NamedValues,
+	presses: NamedValues,
 	overlay: OverlayProps,
 }
 
@@ -222,6 +223,7 @@ impl NodeProps {
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
+			presses: self.presses.clone(),
 			overlay: self.overlay,
 		};
 		if let Some(pressed_style) = pressed_style {
@@ -342,10 +344,12 @@ impl NodeProps {
 		self
 	}
 
-	/// The driven values that the props follow or the node's scrolls move.
+	/// The driven values that the props follow, the node's scrolls move or it presses.
 	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
 		let bound = self.bindings.iter().map(NodeBinding::value);
-		bound.chain(self.scroll_link.values())
+		bound
+			.chain(self.scroll_link.values())
+			.chain(self.presses.values())
 	}
 
 	/// These props with the props of `bindings` following driven values.
@@ -355,13 +359,21 @@ impl NodeProps {
 	}
 
 	/// The values that the node's scrolls move.
-	pub(crate) fn scroll_link(&self) -> &ScrollLink {
+	pub(crate) fn scroll_link(&self) -> &NamedValues {
 		&self.scroll_link
 	}
 
 	/// These props for a node whose scrolls move the values of `link`.
-	pub(crate) fn with_scroll_link(mut self, link: ScrollLink) -> Self {
+	pub(crate) fn with_scroll_link(mut self, link: NamedValues) -> Self {
 		self.scroll_link = link;
+		self
+	}
+
+	/// These props for a node that presses `values`, which makes it clickable, because Android
+	/// presses only a view that is.
+	pub(crate) fn with_presses(mut self, values: NamedValues) -> Self {
+		self.clickable |= !values.values().is_empty();
+		self.presses = values;
 		self
 	}
 
@@ -457,6 +469,7 @@ impl NodeProps {
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
+			presses: self.presses.clone(),
 			overlay: self.overlay,
 		}
 	}
@@ -487,7 +500,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 106] {
+	fn props(&self) -> [Prop<'_>; 107] {
 		self.props_with_style(&self.style)
 	}
 
@@ -496,7 +509,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 106] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 107] {
 		let Self {
 			style: _,
 			text,
@@ -521,6 +534,7 @@ impl NodeProps {
 			avoids_keyboard,
 			bindings: _,
 			scroll_link,
+			presses,
 			overlay,
 		} = self;
 		[
@@ -598,7 +612,8 @@ impl NodeProps {
 			Prop::ReadOnly(input.read_only),
 			Prop::InputDisabled(input.disabled),
 			Prop::AvoidKeyboard(*avoids_keyboard),
-			scroll_link.prop(),
+			Prop::ScrollValues(scroll_link.ids()),
+			Prop::PressValues(presses.ids()),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -673,7 +688,8 @@ impl Default for NodeProps {
 			exit: wire::AnimatedValuesBuf::default(),
 			avoids_keyboard: false,
 			bindings: Vec::new(),
-			scroll_link: ScrollLink::default(),
+			scroll_link: NamedValues::default(),
+			presses: NamedValues::default(),
 			overlay: OverlayProps {
 				modal: false,
 				anchor_side: None,

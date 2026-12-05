@@ -49,9 +49,9 @@ host moves and recolors over time while the app is blocked, one by a tween and o
 with a third that it recolors and grows while it is pressed and a fourth whose background it fades
 out and back in its own color, `examples/values` is a panel that
 slides in and turns blue over a scrim that darkens, all following one value that buttons set with
-no render or slide in over two seconds while the app is blocked, and that back closes, and a spinner
+no render or slide in over two seconds while the app is blocked, and that back closes, a spinner
 that the host turns on a looping value while the app
-is blocked, `examples/bars` is a page with a header that fades and a tool bar that slides out as
+is blocked, and a box that two buttons squeeze while either is held, `examples/bars` is a page with a header that fades and a tool bar that slides out as
 it scrolls, and a list of messages with a bar that slides out as the user scrolls it down and back
 as they scroll it up, while the app is blocked, `examples/reflow` is boxes whose size, padding,
 margin and gap the host moves over time, in a row, in a list's row and in an overlay, with what is

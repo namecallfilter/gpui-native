@@ -96,6 +96,48 @@ internal fun motion(text: Text, action: Int, downTime: Long): MotionEvent {
 	return event
 }
 
+/** [action] when it is the second of an event's fingers that does it. */
+internal fun second(action: Int): Int = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+
+/**
+ * Sends the event of a touch that went down at [downTime] in which a finger does [action]. Each
+ * of [fingers] is the id of a finger that is down and the text it is in the middle of.
+ */
+internal fun fingers(action: Int, downTime: Long, vararg fingers: Pair<Int, Text>) {
+	val properties = Array(fingers.size) { index ->
+		MotionEvent.PointerProperties().also {
+			it.id = fingers[index].first
+			it.toolType = MotionEvent.TOOL_TYPE_FINGER
+		}
+	}
+	val coords = Array(fingers.size) { index ->
+		MotionEvent.PointerCoords().also {
+			it.x = fingers[index].second.bounds.exactCenterX()
+			it.y = fingers[index].second.bounds.exactCenterY()
+			it.pressure = 1f
+			it.size = 1f
+		}
+	}
+	val event = MotionEvent.obtain(
+		downTime,
+		SystemClock.uptimeMillis(),
+		action,
+		fingers.size,
+		properties,
+		coords,
+		0,
+		0,
+		1f,
+		1f,
+		0,
+		0,
+		InputDevice.SOURCE_TOUCHSCREEN,
+		0,
+	)
+	InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+	event.recycle()
+}
+
 /**
  * Types [text] in the view of [activity] that has focus, with the keys of a keyboard that is
  * plugged in. Android hands a key to the keyboard app first, which can keep it, so these go to the

@@ -22,7 +22,7 @@ use values::HostValues;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
-use crate::native::{Accessibility, InputNode, Overlay as OverlayElement, ScrollLink};
+use crate::native::{Accessibility, InputNode, NamedValues, Overlay as OverlayElement};
 use crate::node_props::NodeProps;
 use crate::{
 	AnyElement, AnyView, App, ElementId, EntityId, FocusHandle, Interactivity, ListScrollEvent,
@@ -690,7 +690,7 @@ impl Commit<'_> {
 				render,
 			} => {
 				let (alignment, link) = match &rows {
-					RowCount::Fixed(_) => (ListAlignment::Top, ScrollLink::default()),
+					RowCount::Fixed(_) => (ListAlignment::Top, NamedValues::default()),
 					RowCount::Tracked(state) => (state.alignment(), state.scroll_link()),
 				};
 				let aligned = |props: NodeProps, _: &TextStyle| {
@@ -832,6 +832,7 @@ impl Commit<'_> {
 			exit_style,
 			avoids_keyboard,
 			bindings,
+			presses,
 		} = interactivity;
 		let bindings = bindings.into_iter().map(|binding| {
 			binding.lower(
@@ -881,6 +882,7 @@ impl Commit<'_> {
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
 			.with_bindings(bindings)
+			.with_presses(NamedValues::pressed(presses, self.cx))
 			.with_back_handler(self.back_handler(existing, &listeners))
 			.with_exit(exit_style.as_ref());
 		let clickable = props.clickable();

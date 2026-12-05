@@ -8,7 +8,6 @@ use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
 use crate::reader::Reader;
-use crate::scroll_values::ScrollValues;
 use crate::text_runs::TextRuns;
 use crate::transition::Transitions;
 use crate::value::{
@@ -16,6 +15,7 @@ use crate::value::{
 	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position,
 	Rgba, TextAlign, Value,
 };
+use crate::value_ids::ValueIds;
 
 /// Declares every prop once: its name, its id on the wire, the type of its value and its default.
 macro_rules! props {
@@ -228,7 +228,11 @@ props! {
 	/// The driven values that the node's scrolls move, each a scroll-linked one, on a node that
 	/// scrolls or a list. A value follows the node's scrolls from the batch that names it here, and
 	/// stands still while no node names it.
-	ScrollValues = 81 => ScrollValues<'text> = ScrollValues::NONE,
+	ScrollValues = 81 => ValueIds<'text> = ValueIds::NONE,
+	/// The driven values that the node presses, each a press-linked one: a value goes to 1 while a
+	/// node that names it here is pressed, from the batch that names it on, and back to 0 once none
+	/// is. A node that names one is pressed as one with `Pressed` is.
+	PressValues = 82 => ValueIds<'text> = ValueIds::NONE,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.
