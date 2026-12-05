@@ -1,0 +1,252 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.Build
+import android.os.SystemClock
+import android.text.InputType
+import android.text.method.PasswordTransformationMethod
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.TextView
+import androidx.annotation.RequiresApi
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class FieldsTest {
+	@Test
+	fun eachKindOfCodeGivesTheKeyboardItsType() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			status(scenario) { code(it).inputType == InputType.TYPE_CLASS_TEXT }
+			for ((kind, type) in KINDS) {
+				scenario.onActivity { click(it, "Kind") }
+				status(scenario, "Kind: $kind, Editable, Enabled, Colored") { code(it).inputType == type }
+			}
+		}
+	}
+
+	@Test
+	fun aReadOnlyCodeCanBeSelectedAndSetButNotEdited() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			type(scenario, "12")
+			status(scenario, "Code: 12")
+
+			scenario.onActivity { click(it, "Read only") }
+			status(scenario, "Kind: Text, Read only, Enabled, Colored") { !code(it).onCheckIsTextEditor() && code(it).isTextSelectable }
+			scenario.onActivity {
+				val code = code(it)
+				code.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_3))
+				code.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_3))
+				check(code.text.toString() == "12") { "a key edited the code to ${code.text}" }
+			}
+
+			// The cursor stays where it was.
+			scenario.onActivity { click(it, "Read only") }
+			status(scenario, "Kind: Text, Editable, Enabled, Colored") { code(it).onCheckIsTextEditor() }
+			type(scenario, "3")
+			status(scenario, "Code: 123")
+
+			scenario.onActivity {
+				click(it, "Read only")
+				click(it, "Set code")
+			}
+			status(scenario, "Code: 12345", "Kind: Text, Read only, Enabled, Colored") { code(it).text.toString() == "12345" }
+		}
+	}
+
+	@Test
+	fun aReadOnlyPasswordIsShownOnceItIsNoLongerOne() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			type(scenario, "12")
+			scenario.onActivity { click(it, "Kind") }
+			status(scenario, "Kind: Password, Editable, Enabled, Colored") { code(it).transformationMethod is PasswordTransformationMethod }
+
+			scenario.onActivity {
+				click(it, "Read only")
+				click(it, "Kind")
+			}
+			status(scenario, "Kind: Email, Read only, Enabled, Colored") { code(it).transformationMethod !is PasswordTransformationMethod }
+		}
+	}
+
+	@Test
+	fun aReadOnlyCodeShowsNoKeyboard() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			scenario.onActivity {
+				click(it, "Read only")
+				click(it, "Focus")
+			}
+			status(scenario, "Kind: Text, Read only, Enabled, Colored", "Focused") { code(it).isFocused }
+			val deadline = SystemClock.uptimeMillis() + 1_000
+			while (SystemClock.uptimeMillis() < deadline) {
+				check(!onActivity(scenario) { keyboardShown(code(it)) }) { "the keyboard showed for a read-only code" }
+				SystemClock.sleep(16)
+			}
+
+			scenario.onActivity { click(it, "Read only") }
+			status(scenario, "Kind: Text, Editable, Enabled, Colored") { code(it).onCheckIsTextEditor() }
+			tap(Text("", bounds(scenario)))
+			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
+			scenario.onActivity { click(it, "Read only") }
+			status(scenario, "Kind: Text, Read only, Enabled, Colored") { !keyboardShown(code(it)) }
+		}
+	}
+
+	@Test
+	fun aDisabledCodeGivesUpFocusAndTakesNone() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario)
+			status(scenario, "Focused") { keyboardShown(code(it)) }
+
+			scenario.onActivity { click(it, "Disabled") }
+			status(scenario, "Kind: Text, Editable, Disabled, Colored", "Not focused") {
+				val code = code(it)
+				!code.isEnabled && !code.isFocused && !keyboardShown(code)
+			}
+			tap(Text("", bounds(scenario)))
+			check(!onActivity(scenario) { code(it).isFocused }) { "a disabled code took focus" }
+
+			scenario.onActivity { click(it, "Disabled") }
+			status(scenario, "Kind: Text, Editable, Enabled, Colored") { code(it).isEnabled }
+			focus(scenario)
+			status(scenario, "Focused")
+		}
+	}
+
+	@Test
+	fun theCodeHasTheAppsColorsAndTheThemesOnceTheAppGivesItNone() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			// The cursor shows only while the code has focus.
+			focus(scenario)
+			status(scenario) {
+				val code = code(it)
+				code.highlightColor == SELECTION && (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || CURSOR in drawn(code))
+			}
+
+			scenario.onActivity { click(it, "Colors") }
+			status(scenario, "Kind: Text, Editable, Enabled, Themed") {
+				val code = code(it)
+				val theme = EditText(it)
+				code.highlightColor == theme.highlightColor &&
+					(Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || themeCursorColor(theme) in drawn(code))
+			}
+		}
+	}
+
+	/**
+	 * Starts the app over, which empties the code, takes focus from it and gives it back the kind,
+	 * edits and colors it starts with, unless it is as it starts, and waits until it is. The app
+	 * keeps all that from one test's activity to the next, and starting over an app that is as it
+	 * starts changes nothing on the screen, so the wait would end before the host had its batch.
+	 */
+	private fun startOver(scenario: ActivityScenario<GpuiActivity>) {
+		val shown = texts(scenario) { it.size == TEXTS }.take(STATUS).map { it.text }
+		if (shown != START || !onActivity(scenario, ::cleared)) scenario.onActivity { click(it, "Start over") }
+		status(scenario, *START.toTypedArray(), settled = ::cleared)
+	}
+
+	private fun cleared(activity: GpuiActivity): Boolean {
+		val code = code(activity)
+		return !code.isFocused && code.text.isEmpty()
+	}
+
+	/** Taps the code and waits until it has input focus. */
+	private fun focus(scenario: ActivityScenario<GpuiActivity>) {
+		tap(Text("", bounds(scenario)))
+		until(scenario, "the code took focus") { code(it).isFocused }
+	}
+
+	private fun bounds(scenario: ActivityScenario<GpuiActivity>): Rect = onActivity(scenario) { activity -> Rect().also { code(activity).getGlobalVisibleRect(it) } }
+
+	/** Waits until [condition] holds of the activity, which is [what]. */
+	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (!onActivity(scenario, condition)) {
+			check(SystemClock.uptimeMillis() < deadline) { "never $what" }
+			SystemClock.sleep(16)
+		}
+	}
+
+	/** Types [text] in the code as an on-screen keyboard does. */
+	private fun type(scenario: ActivityScenario<GpuiActivity>, text: String) {
+		scenario.onActivity { code(it).onCreateInputConnection(EditorInfo())!!.commitText(text, 1) }
+	}
+
+	/**
+	 * Waits until the screen's lines of status include [lines] and [settled] accepts the activity.
+	 */
+	private fun status(scenario: ActivityScenario<GpuiActivity>, vararg lines: String, settled: (GpuiActivity) -> Boolean = { true }) {
+		texts(scenario, settled) { texts ->
+			texts.size == TEXTS && texts.take(STATUS).map { it.text }.containsAll(lines.asList())
+		}
+	}
+
+	private fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
+
+	/**
+	 * The colors of the pixels that [view] draws, with its cursor only while the cursor blinks on.
+	 */
+	private fun drawn(view: View): Set<Int> {
+		val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+		view.draw(Canvas(bitmap))
+		val pixels = IntArray(view.width * view.height)
+		bitmap.getPixels(pixels, 0, view.width, 0, 0, view.width, view.height)
+		return pixels.toSet()
+	}
+
+	/** The color of the cursor that [view], made with the theme's, draws inside its edges. */
+	@RequiresApi(Build.VERSION_CODES.Q)
+	private fun themeCursorColor(view: TextView): Int {
+		val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+		view.textCursorDrawable!!.apply { setBounds(0, 0, 64, 64) }.draw(Canvas(bitmap))
+		return bitmap.getPixel(32, 32)
+	}
+
+	private fun code(activity: GpuiActivity): EditText = checkNotNull(find(activity.findViewById(android.R.id.content))) { "the app shows no code" }
+
+	private fun find(view: View): EditText? = when (view) {
+		is EditText -> view
+		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+		else -> null
+	}
+
+	private companion object {
+		/** Each kind that the "Kind" button gives the code, in turn, and the input type of each. */
+		val KINDS = listOf(
+			"Password" to (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD),
+			"Email" to (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),
+			"Number" to InputType.TYPE_CLASS_NUMBER,
+			"Phone" to InputType.TYPE_CLASS_PHONE,
+			"Uri" to (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI),
+			"Text" to InputType.TYPE_CLASS_TEXT,
+		)
+
+		/** The colors of the app's cursor and selection, as `0xAARRGGBB`. */
+		const val CURSOR = 0xff23a55a.toInt()
+		const val SELECTION = 0x665865f2
+
+		/** The lines that say what the app has of the code. */
+		const val STATUS = 3
+
+		/** The lines of status of an app that is as it starts. */
+		val START = listOf("Code: ", "Kind: Text, Editable, Enabled, Colored", "Not focused")
+
+		/** The lines of status, the code, which shows its text or its hint, and the buttons. */
+		const val TEXTS = 11
+	}
+}
