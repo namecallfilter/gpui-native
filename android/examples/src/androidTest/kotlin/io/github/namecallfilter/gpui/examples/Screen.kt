@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -156,6 +157,23 @@ internal fun element(activity: GpuiActivity, label: String): View =
 /** The view of the element whose only child is the text [label], if anything shows it. */
 internal fun elementOrNull(activity: GpuiActivity, label: String): View? =
 	find(activity.findViewById(android.R.id.content), label)?.parent as View?
+
+/** Takes the app's view out of its window and puts it back. */
+internal fun reattach(activity: Activity) {
+	val content = activity.findViewById<ViewGroup>(android.R.id.content)
+	val view = content.getChildAt(0)
+	content.removeView(view)
+	content.addView(view)
+}
+
+/** Waits until this process sees animators turned [on] or off, as the system's settings were last told. */
+internal fun awaitAnimators(on: Boolean) {
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (ValueAnimator.areAnimatorsEnabled() != on) {
+		check(SystemClock.uptimeMillis() < deadline) { "animators are still ${if (on) "off" else "on"}" }
+		SystemClock.sleep(16)
+	}
+}
 
 private fun find(view: View, text: String): View? {
 	if (view is ViewGroup) {

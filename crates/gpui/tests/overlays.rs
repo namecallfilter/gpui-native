@@ -8,7 +8,8 @@ use std::mem;
 
 use batches::batches;
 use gpui::native::{
-	AnchorAlign, AnchorSide, AttachmentId, Environment, HostEvent, NodeId, TestApp, overlay,
+	AnchorAlign, AnchorSide, AttachmentId, ClickSource, Environment, HostEvent, NodeId, TestApp,
+	overlay,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, ClickEvent, Div, Entity, FocusHandle, Window, WindowOptions, div};
@@ -246,6 +247,51 @@ fn a_touch_outside_a_modal_overlay_with_no_listener_for_one_does_nothing() {
 }
 
 #[test]
+fn a_touch_outside_a_modal_overlay_runs_the_listeners_it_had_when_the_host_was_touched() {
+	/// A modal dialog that shows `name`, and logs it and what made the click on a touch outside it.
+	fn named(name: &'static str, cx: &mut Context<Page>) -> AnyElement {
+		let outside = cx.listener(move |page: &mut Page, event: &ClickEvent, _, _| {
+			page.log.push(name);
+			page.log.push(match event.source() {
+				ClickSource::Touch => "touch",
+				ClickSource::Keyboard => "keyboard",
+				ClickSource::Accessibility => "accessibility",
+			});
+		});
+		overlay()
+			.modal()
+			.on_click_outside(outside)
+			.child(name)
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let page = open(&mut app, |_, cx| named("first", cx));
+	act(&mut app, &page, show);
+	app.hold_acknowledgements();
+	act(&mut app, &page, |page, _, cx| {
+		page.build = |_, cx| named("second", cx);
+		cx.notify();
+	});
+
+	app.click_outside(OVERLAY);
+	assert_eq!(logged(&mut app, &page), ["first", "touch"]);
+}
+
+#[test]
+fn a_click_inside_an_overlay_with_no_listener_of_its_own_does_not_bubble_out_of_it() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |_, cx| {
+		overlay()
+			.child(div().id("inner").on_click(log("inner", cx)))
+			.into_any_element()
+	});
+	act(&mut app, &page, show);
+	app.click(INNER);
+	assert_eq!(logged(&mut app, &page), ["inner"]);
+}
+
+#[test]
 fn a_modal_overlay_takes_focus_when_it_is_shown_and_gives_it_back_when_it_goes() {
 	let mut app = TestApp::new();
 	let page = open(&mut app, dialog);
@@ -380,19 +426,43 @@ fn a_modal_overlay_in_a_hidden_element_takes_focus_only_while_the_element_is_sho
 	assert_eq!(focused(&mut app, &page), "field");
 }
 
+/// A modal dialog with a card in it, and in the card a menu that is an overlay too, with a field
+/// that tracks `inner` and is node 7.
+fn menu_in_a_dialog(page: &mut Page, _: &mut Context<Page>) -> AnyElement {
+	let menu = overlay().child(div().id("inner").track_focus(&page.inner));
+	overlay()
+		.modal()
+		.child(div().id("card").child(menu))
+		.into_any_element()
+}
+
 #[test]
 fn focus_in_an_overlay_inside_a_modal_one_goes_back_when_the_modal_one_goes() {
 	let mut app = TestApp::new();
-	let page = open(&mut app, |page, _| {
-		let menu = overlay().child(div().id("inner").track_focus(&page.inner));
-		overlay()
-			.modal()
-			.child(div().id("card").child(menu))
-			.into_any_element()
-	});
+	let page = open(&mut app, menu_in_a_dialog);
 	act(&mut app, &page, focus_field);
 	act(&mut app, &page, show);
 	app.focus_changed(Some(NodeId(7)));
+	assert_eq!(focused(&mut app, &page), "inner");
+	app.take_batches();
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn focus_in_an_overlay_inside_a_modal_one_goes_back_when_the_modal_one_goes_on_a_new_host() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, menu_in_a_dialog);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	app.focus_changed(Some(NodeId(7)));
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
 	assert_eq!(focused(&mut app, &page), "inner");
 	app.take_batches();
 
@@ -417,6 +487,33 @@ fn upper() -> impl IntoElement {
 
 fn no_focus_moves(sent: &[String]) -> bool {
 	!sent.iter().any(|op| op.starts_with("Focus"))
+}
+
+#[test]
+fn a_modal_overlay_beneath_a_shown_one_that_goes_with_focus_in_it_gives_focus_to_nothing_beneath() {
+	fn both(page: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		let field = div().id("inner").track_focus(&page.inner);
+		div()
+			.child(div().child(overlay().modal().child(field)))
+			.child(upper())
+			.into_any_element()
+	}
+	fn upper_alone(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(div()).child(upper()).into_any_element()
+	}
+	let mut app = TestApp::new();
+	let page = open(&mut app, both);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	act(&mut app, &page, |page, window, _| page.inner.focus(window));
+	app.take_batches();
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = upper_alone;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(no_focus_moves(&sent), "{sent:?}");
 }
 
 #[test]
@@ -743,4 +840,98 @@ fn an_overlay_in_a_row_is_mounted_with_the_row_and_deleted_with_it() {
 		let op = format!("Delete {{ node: NodeId({deleted}) }}");
 		assert!(sent.contains(&op), "{op} is not in {sent:?}");
 	}
+}
+
+#[test]
+fn a_modal_overlay_in_a_row_takes_focus_when_the_row_is_shown() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |_, _| {
+		gpui::uniform_list("rows", 10, |rows, _, _| {
+			rows.map(|row| div().child(overlay().modal().child(format!("Menu {row}"))))
+				.collect::<Vec<_>>()
+		})
+		.into_any_element()
+	});
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	app.take_batches();
+
+	app.list_range(OVERLAY, 1, 0..1);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(NodeId(6))), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "other");
+}
+
+#[test]
+fn a_hidden_modal_overlay_that_goes_leaves_where_focus_goes_back_to_from_one_above_it() {
+	fn with_hidden(page: &mut Page, cx: &mut Context<Page>) -> AnyElement {
+		div()
+			.child(div().invisible().child(overlay().modal().child("Hidden")))
+			.child(dialog(page, cx))
+			.into_any_element()
+	}
+	fn without_hidden(page: &mut Page, cx: &mut Context<Page>) -> AnyElement {
+		div()
+			.child(div().invisible())
+			.child(dialog(page, cx))
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let page = open(&mut app, with_hidden);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	assert_eq!(focused(&mut app, &page), "other");
+	act(&mut app, &page, |page, _, cx| {
+		page.build = without_hidden;
+		cx.notify();
+	});
+
+	act(&mut app, &page, hide);
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn focus_goes_back_down_modal_overlays_in_the_order_they_were_mounted_not_their_order_in_the_tree()
+{
+	fn modal(id: &'static str) -> impl IntoElement {
+		overlay().modal().id(id).child(id)
+	}
+	fn rebuild(
+		app: &mut TestApp, page: &Entity<Page>,
+		build: fn(&mut Page, &mut Context<Page>) -> AnyElement,
+	) {
+		app.update(|cx| {
+			page.update(cx, |page, cx| {
+				page.build = build;
+				cx.notify();
+			});
+		});
+	}
+
+	let mut app = TestApp::new();
+	let page = open(&mut app, |_, _| {
+		div().child(modal("x")).child(modal("y")).into_any_element()
+	});
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	rebuild(&mut app, &page, |_, _| {
+		div()
+			.child(modal("x"))
+			.child(modal("z"))
+			.child(modal("y"))
+			.into_any_element()
+	});
+	// x goes from beneath y and z. Focus was to go back from y to where x had it, and still does,
+	// though z, mounted after y, comes before it in the tree.
+	rebuild(&mut app, &page, |_, _| {
+		div().child(modal("z")).child(modal("y")).into_any_element()
+	});
+
+	rebuild(&mut app, &page, |_, _| {
+		div().child(modal("y")).into_any_element()
+	});
+	assert_eq!(focused(&mut app, &page), "other", "y has focus");
+	rebuild(&mut app, &page, |_, _| div().into_any_element());
+	assert_eq!(focused(&mut app, &page), "field");
 }

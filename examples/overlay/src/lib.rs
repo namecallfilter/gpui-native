@@ -1,26 +1,32 @@
 //! A gpui-native app with overlays: a modal dialog over a text field, a menu anchored to a button
-//! in rows that scroll, a snackbar that is not modal, and a box that a button hides, which declares
-//! an overlay of its own.
+//! in rows that scroll, a snackbar that is not modal, a box that a button hides, which declares an
+//! overlay of its own, and a list with a row whose button has a menu of its own. A transform draws
+//! that button a little right of where it is laid out.
 //!
 //! The dialog takes every touch, the keys and focus while it is open, and gives focus back when it
 //! closes. Its own background is the scrim, with no child under it: a touch there is outside the
 //! dialog and closes it, as back and its Close button do. Its card is at the bottom, and its field
 //! stays above the keyboard. The menu follows the button as the rows scroll, kept inside the
 //! window, and back closes it. A touch beside the snackbar reaches the box beneath it, which counts
-//! it, and one on the snackbar does not. The box's overlay is shown only while the box is.
+//! it, and one on the snackbar does not. The box's overlay is shown only while the box is. The
+//! list's menu opens against another side of where its button is drawn each time, follows the row
+//! as the list scrolls, and is shown only while the row is.
 //!
 //! The lines at the top say what is open, how the dialog last closed, how many times the menu was
-//! picked from, how many touches reached the box beneath and what the dialog's field holds. Each
-//! button shows its label, by which the example's tests find it.
+//! picked from, how many touches reached the box beneath and what the dialog's field holds. The
+//! line above the list says how the list's menu is placed while it is open. Each button shows its
+//! label, by which the example's tests find it.
+
+use std::ops::Range;
 
 use gpui::native::{
 	AnchorAlign, AnchorSide, BackHandlingElement, KeyboardAvoidingElement, SafeAreaElement,
-	TextInputState, overlay, text_input,
+	StyledExt, TextInputState, overlay, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, ClickEvent, Div, Entity, Result, SharedString, Stateful, Window,
-	WindowHandle, WindowOptions, black, div, px, rgb, rgba, white,
+	WindowHandle, WindowOptions, black, div, px, rgb, rgba, uniform_list, white,
 };
 
 fn main() {
@@ -39,6 +45,17 @@ const SCRIM: u32 = 0x0000_0080;
 /// How many rows scroll, and the row the menu's button is in.
 const ROWS: u32 = 20;
 const MENU_ROW: u32 = 2;
+/// How many rows the list has, and the row the button of the list's menu is in.
+const LIST_ROWS: usize = 5;
+const LIST_MENU_ROW: usize = 1;
+/// How the list's menu is placed against its button, with the name the line above the list gives
+/// it, in the order the menu opens with them.
+const PLACEMENTS: [(AnchorSide, AnchorAlign, &str); 4] = [
+	(AnchorSide::Bottom, AnchorAlign::Start, "bottom start"),
+	(AnchorSide::Right, AnchorAlign::Center, "right center"),
+	(AnchorSide::Top, AnchorAlign::End, "top end"),
+	(AnchorSide::Left, AnchorAlign::Start, "left start"),
+];
 
 /// A part of the screen that a button opens, or shows in the case of the box.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -47,6 +64,7 @@ enum Part {
 	Menu,
 	Snackbar,
 	Box,
+	ListMenu,
 }
 
 /// The app's one screen.
@@ -58,12 +76,21 @@ pub struct Screen {
 	closed_by: SharedString,
 	picked: u32,
 	beneath: u32,
+	/// Where in [`PLACEMENTS`] the list's menu is placed while it is open, or next opens.
+	placement: usize,
 }
 
 impl Render for Screen {
 	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let toggle = |part: Part| {
 			cx.listener(move |screen: &mut Self, _: &ClickEvent, _, cx| screen.toggle(part, cx))
+		};
+		let list_rows =
+			cx.processor(|screen: &mut Self, rows: Range<usize>, _, cx| screen.list_rows(rows, cx));
+		let placed = if self.is_open(Part::ListMenu) {
+			PLACEMENTS[self.placement].2
+		} else {
+			"closed"
 		};
 		let count_beneath = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
 			screen.beneath += 1;
@@ -97,7 +124,7 @@ impl Render for Screen {
 				div()
 					.id("rows")
 					.overflow_y_scroll()
-					.h(px(200.))
+					.h(px(120.))
 					.bg(rgb(PAGE))
 					.children((1..=ROWS).map(|row| self.row(row, cx))),
 			)
@@ -114,6 +141,12 @@ impl Render for Screen {
 							.items_end()
 							.child(div().p(px(8.)).bg(rgb(GREEN)).child("Box overlay")),
 					),
+			)
+			.child(format!("List menu: {placed}"))
+			.child(
+				uniform_list("list", LIST_ROWS, list_rows)
+					.h(px(100.))
+					.bg(rgb(PAGE)),
 			)
 			.child(
 				div()
@@ -152,8 +185,54 @@ impl Screen {
 	}
 
 	fn shut(&mut self, part: Part, cx: &mut Context<Self>) {
+		if part == Part::ListMenu {
+			self.placement = (self.placement + 1) % PLACEMENTS.len();
+		}
 		self.open.retain(|&open| open != part);
 		cx.notify();
+	}
+
+	/// The rows `rows` of the list, of which [`LIST_MENU_ROW`] has the button of the list's menu.
+	fn list_rows(&self, rows: Range<usize>, cx: &mut Context<Self>) -> Vec<Div> {
+		rows.map(|row| {
+			let row_box = div()
+				.w_full()
+				.h(px(48.))
+				.flex()
+				.items_center()
+				.justify_center();
+			if row != LIST_MENU_ROW {
+				return row_box.child(format!("List row {row}"));
+			}
+			let toggle = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
+				screen.toggle(Part::ListMenu, cx);
+			});
+			let menu = self.is_open(Part::ListMenu).then(|| self.list_menu(cx));
+			row_box.child(
+				button("list menu", "List menu")
+					.translate_x(px(8.))
+					.on_click(toggle)
+					.children(menu),
+			)
+		})
+		.collect()
+	}
+
+	/// The list's menu, placed against its button as [`PLACEMENTS`] says, which back closes.
+	fn list_menu(&self, cx: &Context<Self>) -> AnyElement {
+		let (side, align, _) = PLACEMENTS[self.placement];
+		let close = cx.listener(|screen: &mut Self, _, _, cx| screen.shut(Part::ListMenu, cx));
+		overlay()
+			.anchor(side, align)
+			.on_back(close)
+			.child(
+				div()
+					.w(px(120.))
+					.p(px(12.))
+					.bg(rgb(GREEN))
+					.child("List menu item"),
+			)
+			.into_any_element()
 	}
 
 	/// The row `row` of those that scroll, which has the menu's button if it is the menu's row.
@@ -265,6 +344,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Screen>> {
 			closed_by: "none".into(),
 			picked: 0,
 			beneath: 0,
+			placement: 0,
 		})
 	})
 }

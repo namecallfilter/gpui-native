@@ -1,14 +1,16 @@
 //! A gpui-native app with a code that the user types in an input, under lines that say what the
 //! app has of it and whether it has focus, and buttons that change the input's kind, make it read
-//! only, disable it, take its colors off, set its code and focus it.
+//! only, disable it, take its colors off, set its code and focus it. The input spaces its letters a
+//! little apart.
 
 use gpui::native::{
-	InputType, KeyboardAvoidingElement, SafeAreaElement, TextInputState, text_input,
+	InputType, KeyboardAvoidingElement, SafeAreaElement, StyledExt, TextInput, TextInputState,
+	text_input,
 };
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Entity, Result, Stateful, Window, WindowHandle,
-	WindowOptions, div, rgb, rgba, white,
+	WindowOptions, div, relative, rgb, rgba, white,
 };
 
 fn main() {
@@ -57,6 +59,28 @@ const START: Settings = Settings {
 	colored: true,
 };
 
+impl Settings {
+	/// The input of `code`, as these settings make it.
+	fn input(&self, code: &Entity<TextInputState>) -> TextInput {
+		let input = text_input(code)
+			.hint("Code")
+			.input_type(KINDS[self.kind])
+			.read_only(self.read_only)
+			.disabled(self.disabled)
+			.letter_spacing(relative(0.1))
+			.mt_4()
+			.p_2()
+			.bg(rgb(0x2b_2d31));
+		if self.colored {
+			input
+				.cursor_color(rgb(CURSOR))
+				.selection_color(rgba(SELECTION))
+		} else {
+			input
+		}
+	}
+}
+
 impl Render for Fields {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let state = self.code.read(cx);
@@ -67,19 +91,6 @@ impl Render for Fields {
 		};
 		let settings = &self.settings;
 		let kind = KINDS[settings.kind];
-		let mut code = text_input(&self.code)
-			.hint("Code")
-			.input_type(kind)
-			.read_only(settings.read_only)
-			.disabled(settings.disabled)
-			.mt_4()
-			.p_2()
-			.bg(rgb(0x2b_2d31));
-		if settings.colored {
-			code = code
-				.cursor_color(rgb(CURSOR))
-				.selection_color(rgba(SELECTION));
-		}
 		let edits = if settings.read_only {
 			"Read only"
 		} else {
@@ -107,7 +118,7 @@ impl Render for Fields {
 			.child(format!("Code: {}", state.text()))
 			.child(format!("Kind: {kind:?}, {edits}, {touches}, {colors}"))
 			.child(focus)
-			.child(code)
+			.child(settings.input(&self.code))
 			.child(
 				div()
 					.flex()

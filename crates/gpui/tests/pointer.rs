@@ -10,6 +10,7 @@ use std::{mem, thread};
 use batches::batches;
 use gpui::native::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, TestApp,
+	overlay,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -165,6 +166,24 @@ fn a_finger_that_lifts_is_up_over_the_elements_under_it_and_up_outside_of_the_ot
 		"bar up out",
 		"card up"
 	]);
+}
+
+#[test]
+fn a_finger_that_lifts_in_an_overlay_is_up_outside_of_the_element_it_is_declared_in() {
+	fn card_with_an_overlay(cx: &mut Context<Touches>) -> AnyElement {
+		let pad = div().on_mouse_up(MouseButton::Left, log("pad up", cx));
+		div()
+			.on_mouse_up(MouseButton::Left, log("card up", cx))
+			.on_mouse_up_out(MouseButton::Left, log("card up out", cx))
+			.child(overlay().child(pad))
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let touches = open(&mut app, card_with_an_overlay);
+
+	app.pointer(Some(NodeId(2)), PointerPhase::Up, 0., 0.);
+	assert_eq!(logged(&mut app, &touches), ["card up out", "pad up"]);
 }
 
 #[test]
