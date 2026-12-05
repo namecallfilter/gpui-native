@@ -16,7 +16,6 @@
 
 //! Material's type scale.
 
-use gpui::native::StyledExt;
 use gpui::{FontWeight, Pixels, Styled, px};
 
 /// The Material Design type scale includes a range of contrasting styles that support the needs of
@@ -79,7 +78,7 @@ pub struct Typography {
 	/// well for small text sizes. For longer sections of text, a serif or sans serif typeface is
 	/// recommended.
 	pub body_small: TypeStyle,
-	/// labelLarge text is a call to action used in different types of buttons (such as text,
+	/// `label_large` text is a call to action used in different types of buttons (such as text,
 	/// outlined and contained buttons) and in tabs, dialogs, and cards. Button text is typically
 	/// sans serif, using all caps text.
 	pub label_large: TypeStyle,
@@ -190,6 +189,8 @@ pub trait TypeStyleExt: Styled {
 	/// These values cascade to its child elements.
 	#[must_use]
 	fn type_style(self, style: TypeStyle) -> Self {
+		use gpui::native::StyledExt;
+
 		self.text_size(style.size)
 			.line_height(style.line_height)
 			.font_weight(style.weight)

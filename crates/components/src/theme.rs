@@ -9,7 +9,8 @@ use gpui::{App, Global, Window, WindowAppearance};
 use crate::{ColorScheme, MotionScheme, Shapes, Typography};
 
 /// The colors, type, shapes and motion that components take their style from. An app sets it with
-/// [`Theme::set`], and a component reads it with `Theme::global(cx)` of [`gpui::ReadGlobal`].
+/// [`Theme::set`] before its first window renders, and a component reads it with
+/// `Theme::global(cx)` of [`gpui::ReadGlobal`], which panics if the app never set one.
 #[derive(Debug, Clone)]
 pub struct Theme {
 	/// Where the color roles come from.
@@ -32,8 +33,8 @@ impl Theme {
 }
 
 impl Default for Theme {
-	/// The theme of Compose's `MaterialExpressiveTheme`: the system's colors, Material's type and
-	/// shape scales, and the expressive motion scheme.
+	/// The system's colors, with Material's type and shape scales and the expressive motion
+	/// scheme, which are the defaults of Compose's `MaterialExpressiveTheme`.
 	fn default() -> Self {
 		Self {
 			colors: Colors::system(),
@@ -60,8 +61,9 @@ enum ColorsOf {
 impl Colors {
 	/// The roles that Material derives from the system's palette, which follow the palette as it
 	/// changes. Where the device has no palette, they are Material's baseline: the
-	/// [expressive light](ColorScheme::expressive_light) and the [dark](ColorScheme::dark) schemes,
-	/// which Compose's `MaterialExpressiveTheme` takes.
+	/// [expressive light](ColorScheme::expressive_light) scheme, which Compose's
+	/// `MaterialExpressiveTheme` takes by default, and the [dark](ColorScheme::dark) scheme, since
+	/// Material has no expressive dark one.
 	#[must_use]
 	pub fn system() -> Self {
 		Self(ColorsOf::System(RefCell::new(SystemSchemes::of(None))))
