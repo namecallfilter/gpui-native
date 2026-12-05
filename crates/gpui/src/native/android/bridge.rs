@@ -11,7 +11,7 @@ use jni::sys::{jboolean, jfloat, jint};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread;
-use crate::native::{Environment, EventSender, HostEvent, RangeAction, SystemPalette};
+use crate::native::{Environment, EventSender, HostEvent, RangeAction, Settled, SystemPalette};
 use crate::{Edges, WindowAppearance, px, svg_renderer};
 
 thread_local! {
@@ -440,6 +440,29 @@ pub fn native_value_changed<'local>(
 			seq: BatchSeq(seq.cast_unsigned()),
 			value: ValueId(value.cast_unsigned()),
 			number,
+		});
+	});
+}
+
+/// Tells the app that the host stopped the animation `token` of the driven value `value` at
+/// `number`, which is the animation's target if `completed`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_value_settled<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, value: jint, token: jint,
+	completed: jboolean, number: jfloat,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		let settled = if completed {
+			Settled::Completed(number)
+		} else {
+			Settled::Interrupted(number)
+		};
+		main.send(HostEvent::ValueSettled {
+			attachment,
+			value: ValueId(value.cast_unsigned()),
+			token: token.cast_unsigned(),
+			settled,
 		});
 	});
 }

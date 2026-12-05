@@ -30,6 +30,7 @@ internal object Wire {
 		const val DELETE_VALUE = 71
 		const val SET_VALUE = 72
 		const val OBSERVE_VALUE = 73
+		const val ANIMATE_VALUE = 74
 	}
 
 	object NodeKind {

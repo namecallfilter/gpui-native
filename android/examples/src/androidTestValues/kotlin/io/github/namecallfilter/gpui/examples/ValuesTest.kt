@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.animation.ValueAnimator
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Printer
@@ -11,19 +12,116 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The scrim and the panel follow the one value that the buttons set, and the spinner turns on a looping value. The app
- * outlives the activities of earlier tests, so each test closes the panel and stops the spinner before it starts.
+ * The scrim and the panel follow the one value that the buttons set and animate, and the spinner turns on a looping
+ * value. The app outlives the activities of earlier tests, so each test closes the panel and stops the spinner before it
+ * starts.
  */
 @RunWith(AndroidJUnit4::class)
 class ValuesTest {
+	/** The system's animator duration scale before the test, which it puts back after. */
+	private lateinit var scale: String
+
+	@Before
+	fun rememberAnimations() {
+		scale = shell("settings get global animator_duration_scale").trim()
+	}
+
+	@After
+	fun restoreAnimations() {
+		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
+	}
+
+	@Test
+	fun aSlideMovesThePanelOnFramesWhileTheAppThreadIsBlockedAndTheAppHearsItCompleted() {
+		animations(on = true)
+		show { scenario ->
+			val slides = slides(scenario)
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) {
+				click(it, "Slide in")
+				click(it, "Block")
+			}
+			// The app takes the clicks, sends the slide, and then sleeps for two seconds, which the slide takes too.
+			val width = onActivity(scenario) { element(it, "Panel").width.toFloat() }
+			val shown = ArrayList<Float>()
+			while (SystemClock.uptimeMillis() < clicked + 1_000) {
+				SystemClock.sleep(200)
+				shown += onActivity(scenario) { element(it, "Panel").translationX }
+			}
+			assertEquals("the app thread is blocked, so the app hears of no end", "Slides: $slides", slidesLine(scenario))
+			assertTrue("the panel is drawn on its way in: $shown of $width", shown.all { it > 0f && it < width })
+			assertTrue("the panel gets ever further in: $shown", shown.zipWithNext().all { (earlier, later) -> later < earlier })
+
+			texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
+			await(scenario, "the panel is in") { panel, scrim -> panel.translationX == 0f && scrim.alpha == 0.5f }
+		}
+	}
+
+	@Test
+	fun aSetStopsASlideWhereThePanelIsAndTheAppHearsItWasInterrupted() {
+		animations(on = true)
+		show { scenario ->
+			val slides = slides(scenario)
+			onActivity(scenario) { click(it, "Slide in") }
+			await(scenario, "the panel is on its way in") { panel, _ ->
+				panel.visibility == View.VISIBLE && panel.translationX < panel.width * 0.75f
+			}
+			onActivity(scenario) { click(it, "Half") }
+
+			val prefix = "Slides: ${slides + 1}, interrupted at "
+			val line = texts(scenario) { texts -> texts.any { it.text.startsWith(prefix) } }.first { it.text.startsWith(prefix) }.text
+			val at = line.removePrefix(prefix).toFloat()
+			assertTrue("the slide stopped on its way in: $line", at > 0.2f && at < 1f)
+			await(scenario, "the set has the panel half in") { panel, _ -> abs(panel.translationX - panel.width * 0.5f) < 0.5f }
+		}
+	}
+
+	@Test
+	fun withAnimationsTurnedOffASlideCompletesAtOnce() {
+		animations(on = false)
+		show { scenario ->
+			val slides = slides(scenario)
+			onActivity(scenario) { click(it, "Slide in") }
+			texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
+			await(scenario, "the panel is in") { panel, scrim -> panel.translationX == 0f && scrim.alpha == 0.5f }
+		}
+	}
+
+	@Test
+	fun aHostThatGoesWhileThePanelSlidesBringsItInAndTheAppHearsItCompleted() {
+		animations(on = true)
+		show { scenario ->
+			val slides = slides(scenario)
+			onActivity(scenario) { click(it, "Slide in") }
+			await(scenario, "the panel is on its way in") { panel, _ ->
+				panel.visibility == View.VISIBLE && panel.translationX > panel.width * 0.25f
+			}
+			scenario.recreate()
+
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			var first: Float? = null
+			while (first == null) {
+				check(SystemClock.uptimeMillis() < deadline) { "the new host never shows the panel" }
+				SystemClock.sleep(16)
+				first = onActivity(scenario) { activity ->
+					elementOrNull(activity, "Panel")?.takeIf { it.visibility == View.VISIBLE }?.translationX
+				}
+			}
+			assertEquals("the new host shows the panel in from the start", 0f, first)
+			texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
+		}
+	}
+
 	@Test
 	fun aSetMovesEachPropThatFollowsTheValueWithNoRender() {
 		show { scenario ->
@@ -140,6 +238,23 @@ class ValuesTest {
 			texts.any { it.text.startsWith("Turned: ") && abs(it.text.removePrefix("Turned: ").toFloat() - standsAt) < 0.006f }
 		}
 	}
+
+	/** Turns animations [on] or off, and waits until this process sees it. */
+	private fun animations(on: Boolean) {
+		shell("settings put global animator_duration_scale ${if (on) 1 else 0}")
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (ValueAnimator.areAnimatorsEnabled() != on) {
+			check(SystemClock.uptimeMillis() < deadline) { "animations are still ${if (on) "off" else "on"}" }
+			SystemClock.sleep(16)
+		}
+	}
+
+	private fun slidesLine(scenario: ActivityScenario<GpuiActivity>): String =
+		texts(scenario) { true }.first { it.text.startsWith("Slides: ") }.text
+
+	/** How many slides of the panel the app has heard the end of. */
+	private fun slides(scenario: ActivityScenario<GpuiActivity>): Int =
+		slidesLine(scenario).removePrefix("Slides: ").substringBefore(',').toInt()
 
 	private fun turned(scenario: ActivityScenario<GpuiActivity>): String =
 		texts(scenario) { true }.first { it.text.startsWith("Turned: ") }.text

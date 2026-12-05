@@ -116,7 +116,7 @@ impl CubicBezier {
 	}
 }
 
-/// How a transition moves a prop to a new value.
+/// How a transition moves a prop to a new value, or an animation a driven value to its target.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Timing(TimingOf);
 
@@ -139,9 +139,9 @@ impl Timing {
 		Self(TimingOf::Tween { duration, easing })
 	}
 
-	/// As a spring pulls a prop that weighs 1: one of `stiffness`, damped by `damping_ratio`, a part
-	/// of the damping that brings it to rest soonest without overshooting. A spring with a ratio
-	/// below 1 overshoots its target.
+	/// As a spring pulls a prop or value that weighs 1: one of `stiffness`, damped by
+	/// `damping_ratio`, a part of the damping that brings it to rest soonest without overshooting.
+	/// A spring with a ratio below 1 overshoots its target.
 	///
 	/// # Panics
 	///

@@ -4,6 +4,7 @@
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
+use futures_channel::oneshot;
 use gpui_native_wire::{
 	self as wire, Binding, MappingBuf, PropChange, Repeat, ScrollValuesBuf, StopsBuf, ValueId,
 	ValueSource,
@@ -13,7 +14,7 @@ use super::{Animated, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
 use crate::{
 	AbsoluteLength, App, Axis, Context, Corner, DefiniteLength, Entity, Hsla, InteractiveElement,
-	ListState, ScrollHandle, StyleRefinement,
+	ListState, ScrollHandle, StyleRefinement, Task,
 };
 
 /// A number that lives on the host, and moves the props of elements bound to it on the frame it
@@ -38,8 +39,52 @@ pub struct DrivenValue {
 	id: ValueId,
 	source: ValueSource,
 	number: f32,
-	/// How many times the app has set the number.
-	sets: u64,
+	/// How many times the app has set or animated the number. An animation's token is how many
+	/// there were with it.
+	commands: u32,
+	/// The app's last command, if it is an animation that has not settled.
+	animation: Option<Animation>,
+	/// The task of each animation that has not settled, by token.
+	tasks: Vec<(u32, oneshot::Sender<Settled>)>,
+}
+
+/// An animation of a value to `target` with `timing`.
+#[derive(Debug, Clone, Copy)]
+struct Animation {
+	target: f32,
+	timing: wire::Timing,
+	/// Whether a host has been given the animation.
+	sent: bool,
+}
+
+/// What a host is to be given of the app's last command of a value.
+pub(crate) enum Command {
+	/// The number the app set.
+	Set(f32),
+	Animate {
+		token: u32,
+		target: f32,
+		timing: wire::Timing,
+	},
+}
+
+/// How an animation of a driven value ended, with the value's number then.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Settled {
+	/// The value reached the animation's target.
+	Completed(f32),
+	/// Something else moved the value first, or the app dropped the value.
+	Interrupted(f32),
+}
+
+impl Settled {
+	/// The value's number when the animation ended.
+	#[must_use]
+	pub fn number(self) -> f32 {
+		match self {
+			Self::Completed(number) | Self::Interrupted(number) => number,
+		}
+	}
 }
 
 impl DrivenValue {
@@ -139,7 +184,9 @@ impl DrivenValue {
 			id,
 			source,
 			number,
-			sets: 0,
+			commands: 0,
+			animation: None,
+			tasks: Vec::new(),
 		}
 	}
 
@@ -165,22 +212,90 @@ impl DrivenValue {
 	}
 
 	/// Sets the number. The value has it at once, and the host at the end of the turn, which moves
-	/// each prop bound to it then.
+	/// each prop bound to it then. This is a command, as [`animate_to`](Self::animate_to) is, and
+	/// stops the animation the app asked for before.
 	///
 	/// # Panics
 	///
 	/// Panics if `number` is not a finite number, or if the value is not [`free`](Self::free),
 	/// since the host moves any other.
 	pub fn set(&mut self, number: f32, cx: &mut Context<Self>) {
+		self.command(number);
+		self.number = number;
+		cx.notify();
+	}
+
+	/// Has the host move the number to `target` with `timing`, on every frame until it gets there,
+	/// whether or not the app thread is free. It moves from where the value is on the host, and a
+	/// spring that takes over from another animation keeps its speed. While Android's settings turn
+	/// animations off, the value jumps to `target`.
+	///
+	/// This is a command, as [`set`](Self::set) is, and the later of two commands takes over from
+	/// the one before. The task resolves once:
+	/// - as [`Settled::Completed`] at `target` once the value gets there, which is at once while
+	///   animations are off, and when a host detaches while the value moves;
+	/// - as [`Settled::Interrupted`] where the host stopped the value, once a later command reaches
+	///   the host;
+	/// - as [`Settled::Interrupted`] at [`number`](Self::number) once a later command is given
+	///   while no host has this one, which then never moves the value, or once the app drops the
+	///   value.
+	///
+	/// [`number`](Self::number) is `target` once the animation completes. While the value moves,
+	/// it is the number the host last told of, which the host does while the app observes the
+	/// value, once a frame. A host is given the animation with the value, and a host that detaches
+	/// before it has the animation never had it, so an animation that no host has waits for the
+	/// next.
+	///
+	/// # Panics
+	///
+	/// Panics if `target` is not a finite number, or if the value is not [`free`](Self::free),
+	/// since the host moves any other.
+	pub fn animate_to(
+		&mut self, target: f32, timing: Timing, cx: &mut Context<Self>,
+	) -> Task<Settled> {
+		let token = self.command(target);
+		self.animation = Some(Animation {
+			target,
+			timing: timing.to_wire(),
+			sent: false,
+		});
+		let (sender, receiver) = oneshot::channel();
+		self.tasks.push((token, sender));
+		cx.foreground_executor().spawn(async move {
+			receiver
+				.await
+				.expect("a value tells each of its animations how it settled before it is dropped")
+		})
+	}
+
+	/// Counts a command of the app to move the value to `number`, and returns how many there have
+	/// been. An animation that no host was given ends here, where the value is.
+	fn command(&mut self, number: f32) -> u32 {
 		assert!(number.is_finite(), "a driven value is a finite number");
 		assert_eq!(
 			self.source,
 			ValueSource::Free,
 			"only the host moves a value that is not free"
 		);
-		self.number = number;
-		self.sets += 1;
-		cx.notify();
+		if let Some(animation) = self.animation.take()
+			&& !animation.sent
+		{
+			self.resolve(self.commands, Settled::Interrupted(self.number));
+		}
+		self.commands = self
+			.commands
+			.checked_add(1)
+			.expect("an app gives a value fewer than 2^32 commands");
+		self.commands
+	}
+
+	/// Resolves the task of the animation `token`, unless it has resolved.
+	fn resolve(&mut self, token: u32, settled: Settled) {
+		if let Some(index) = self.tasks.iter().position(|&(waiting, _)| waiting == token) {
+			let (_, task) = self.tasks.swap_remove(index);
+			// The app may have dropped the task, and then no one waits for it.
+			let _ = task.send(settled);
+		}
 	}
 
 	pub(crate) fn id(&self) -> ValueId {
@@ -191,16 +306,69 @@ impl DrivenValue {
 		self.source
 	}
 
-	/// How many times the app has set the number, which a host that has fewer of those sets is
-	/// given the number for.
-	pub(crate) fn sets(&self) -> u64 {
-		self.sets
+	/// How many times the app has set or animated the number, which a host that has been given
+	/// fewer of those commands is given the last of.
+	pub(crate) fn commands(&self) -> u32 {
+		self.commands
+	}
+
+	/// The app's last command: the animation, if one is the last and has not settled, or else
+	/// the number.
+	pub(crate) fn last_command(&self) -> Command {
+		match self.animation {
+			Some(Animation { target, timing, .. }) => Command::Animate {
+				token: self.commands,
+				target,
+				timing,
+			},
+			None => Command::Set(self.number),
+		}
+	}
+
+	/// Records that a host was given the app's last command.
+	pub(crate) fn sent(&mut self) {
+		if let Some(animation) = &mut self.animation {
+			animation.sent = true;
+		}
+	}
+
+	/// Records that the host detached, having told how each animation it had ended, so it never
+	/// had one it did not tell of. Such an animation is left for the next host if it is the app's
+	/// last command, and the others end here, where the value is.
+	pub(crate) fn host_detached(&mut self) {
+		let last = self.animation.as_mut().map(|animation| {
+			animation.sent = false;
+			self.commands
+		});
+		for (_, task) in self
+			.tasks
+			.extract_if(.., |&mut (token, _)| Some(token) != last)
+		{
+			let _ = task.send(Settled::Interrupted(self.number));
+		}
 	}
 
 	/// Records that the host moved the value to `number`.
 	pub(crate) fn told(&mut self, number: f32, cx: &mut Context<Self>) {
 		self.number = number;
 		cx.notify();
+	}
+
+	/// Records that the animation `token` ended as `settled` says, which tells the value of its
+	/// number if the animation is the app's last command.
+	pub(crate) fn settled(&mut self, token: u32, settled: Settled, cx: &mut Context<Self>) {
+		if token == self.commands && self.animation.take().is_some() {
+			self.told(settled.number(), cx);
+		}
+		self.resolve(token, settled);
+	}
+}
+
+impl Drop for DrivenValue {
+	fn drop(&mut self) {
+		for (_, task) in self.tasks.drain(..) {
+			let _ = task.send(Settled::Interrupted(self.number));
+		}
 	}
 }
 

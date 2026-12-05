@@ -28,6 +28,7 @@
 //! SetValue    = number:f32
 //! ObserveValue = observed:bool
 //! Enter       = from:animated
+//! AnimateValue = token:u32 target:f32 timing
 //! string      = len:u32 utf8:u8*
 //! runs        = count:u32 run*
 //! run         = start:u32 end:u32 option*   one option for each other field of a `TextRun`
@@ -39,6 +40,7 @@
 //! source      = 0:u8 | 1:u8 period:f32 repeat:u8   free, or looping over `period` ms
 //!             | 2:u8 axis:u8 | 3:u8 axis:u8 min:f32 max:f32   a scroll's offset, or its movement from `min` to `max`
 //! values      = count:u32 value:u32*         the value of `ScrollValues`
+//! timing      = kind:u8 duration:f32 x1:f32 y1:f32 x2:f32 y2:f32 stiffness:f32 damping_ratio:f32
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
 //! ```

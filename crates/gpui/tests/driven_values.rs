@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use gpui::native::{
 	Animated, AttachmentId, Bound, DrivenElement, DrivenValue, Environment, HostEvent, Repeat,
-	TestApp, Timing, TransitionElement, ValueId,
+	Settled, TestApp, Timing, TransitionElement, ValueId,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Subscription, Window, WindowOptions, div, px};
@@ -573,4 +573,213 @@ fn a_looping_value_with_no_period_is_refused_where_it_is_made() {
 		|cx| DrivenValue::looping(Duration::ZERO, Repeat::Restart, cx),
 		faded,
 	);
+}
+
+const ANIMATE_TO_1: &str = "AnimateValue { value: ValueId(0), token: 1, target: 1.0, timing: Timing { \
+                            kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
+                            stiffness: 400.0, damping_ratio: 0.5 } }";
+
+/// Has the value animate to `target`, and returns where the animation's task puts how it settled
+/// once it resolves.
+fn animate(
+	app: &mut TestApp, value: &Entity<DrivenValue>, target: f32,
+) -> Rc<Cell<Option<Settled>>> {
+	let task = app.update(|cx| {
+		value.update(cx, |value, cx| {
+			value.animate_to(target, Timing::spring(400., 0.5), cx)
+		})
+	});
+	let settled = Rc::new(Cell::new(None));
+	let resolved = Rc::clone(&settled);
+	app.update(|cx| {
+		cx.foreground_executor()
+			.spawn(async move { resolved.set(Some(task.await)) })
+			.detach();
+	});
+	app.run_until_parked();
+	settled
+}
+
+#[test]
+fn an_animation_reaches_the_host_without_a_render_and_its_task_resolves_once_it_completes() {
+	let mut app = TestApp::new();
+	let (screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	let rendered = renders(&mut app, &screen);
+
+	let settled = animate(&mut app, &value, 1.);
+	assert_eq!(batches::batches(&mut app), [[ANIMATE_TO_1]]);
+	assert_eq!(renders(&mut app, &screen), rendered);
+	assert_eq!(settled.get(), None);
+	assert_eq!(
+		number(&mut app, &value),
+		0.,
+		"the app is told of where the value moves"
+	);
+
+	app.value_settled(ValueId(0), 1, Settled::Completed(1.));
+	assert_eq!(settled.get(), Some(Settled::Completed(1.)));
+	assert_eq!(number(&mut app, &value), 1.);
+}
+
+#[test]
+fn a_command_given_before_an_animation_reached_the_host_ends_it_at_once_where_the_value_is() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	app.hold_acknowledgements();
+	set(&mut app, &value, 0.5);
+	app.take_batches();
+
+	let first = animate(&mut app, &value, 1.);
+	let second = animate(&mut app, &value, 0.);
+	assert_eq!(first.get(), Some(Settled::Interrupted(0.5)));
+	set(&mut app, &value, 0.25);
+	assert_eq!(second.get(), Some(Settled::Interrupted(0.5)));
+	assert_eq!(app.take_batches(), Vec::<Vec<u8>>::new());
+
+	app.send(HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: gpui_native_wire::BatchSeq(2),
+	});
+	assert_eq!(
+		batches::batches(&mut app),
+		[["SetValue { value: ValueId(0), number: 0.25 }"]],
+		"neither animation reaches the host"
+	);
+}
+
+#[test]
+fn an_animation_that_a_later_command_stops_on_the_host_resolves_as_the_host_tells() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	let first = animate(&mut app, &value, 1.);
+	app.take_batches();
+
+	let second = animate(&mut app, &value, 0.);
+	assert_eq!(batches::batches(&mut app), [[
+		ANIMATE_TO_1.replace("token: 1, target: 1.0", "token: 2, target: 0.0")
+	]]);
+	assert_eq!(first.get(), None, "the host stops the first where it is");
+	app.value_settled(ValueId(0), 1, Settled::Interrupted(0.6));
+	assert_eq!(first.get(), Some(Settled::Interrupted(0.6)));
+	assert_eq!(
+		number(&mut app, &value),
+		0.,
+		"the second animation has the value now"
+	);
+
+	set(&mut app, &value, 0.25);
+	// The second animation completed before the host applied the set.
+	app.value_settled(ValueId(0), 2, Settled::Completed(0.));
+	assert_eq!(second.get(), Some(Settled::Completed(0.)));
+	assert_eq!(number(&mut app, &value), 0.25, "the set has the value now");
+}
+
+#[test]
+fn the_host_s_reports_move_the_number_while_an_animation_runs_and_its_end_moves_it_last() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	let _subscription = app.update(|cx| cx.observe(&value, |_, _| {}));
+	app.take_batches();
+	animate(&mut app, &value, 1.);
+	app.take_batches();
+
+	app.value_changed(ValueId(0), 0.4);
+	assert_eq!(number(&mut app, &value), 0.4);
+	app.value_settled(ValueId(0), 1, Settled::Completed(1.));
+	assert_eq!(number(&mut app, &value), 1.);
+}
+
+#[test]
+fn dropping_a_value_ends_its_animations_where_the_app_has_it() {
+	let mut app = TestApp::new();
+	let (screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	let settled = animate(&mut app, &value, 1.);
+	app.take_batches();
+	app.value_changed(ValueId(0), 0.3);
+
+	drop(value);
+	show(&mut app, &screen, faded, true);
+	assert_eq!(settled.get(), Some(Settled::Interrupted(0.3)));
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(0), props: [Reset(Opacity)] }",
+		"DeleteValue { value: ValueId(0) }",
+	]);
+}
+
+#[test]
+fn a_host_that_attaches_is_given_an_animation_that_no_host_was_given_and_not_one_that_ended() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	let completed = animate(&mut app, &value, 1.);
+	app.take_batches();
+	// A host that detaches brings each animation to its end first.
+	app.value_settled(ValueId(0), 1, Settled::Completed(1.));
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	assert_eq!(completed.get(), Some(Settled::Completed(1.)));
+
+	let waiting = animate(&mut app, &value, 0.);
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"CreateValue { value: ValueId(0), number: 1.0, source: Free }",
+		"Create { node: NodeId(0), kind: Container }",
+		&format!(
+			"SetProps {{ node: NodeId(0), props: [Set(Width(Dp(10.0))), Set(Height(Dp(10.0))), {BIND_FADE}] }}"
+		),
+		"SetRoot { node: NodeId(0) }",
+		&ANIMATE_TO_1.replace("token: 1, target: 1.0", "token: 2, target: 0.0"),
+	]);
+	assert_eq!(waiting.get(), None);
+}
+
+#[test]
+fn an_animation_that_a_host_detached_without_telling_of_never_reached_it() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	let replaced = animate(&mut app, &value, 1.);
+	let lost = animate(&mut app, &value, 0.5);
+	assert_eq!(app.take_batches().len(), 2, "each animation is sent");
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	assert_eq!(replaced.get(), Some(Settled::Interrupted(0.)));
+	assert_eq!(lost.get(), None, "the last is left for the next host");
+
+	let newest = animate(&mut app, &value, 0.25);
+	assert_eq!(lost.get(), Some(Settled::Interrupted(0.)));
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(
+		batches::batches(&mut app).concat().last(),
+		Some(&ANIMATE_TO_1.replace("token: 1, target: 1.0", "token: 3, target: 0.25"))
+	);
+	assert_eq!(newest.get(), None);
+}
+
+#[test]
+#[should_panic = "only the host moves a value that is not free"]
+fn animating_a_looping_value_panics() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open_value(&mut app, looping, faded);
+	animate(&mut app, &value, 0.5);
+}
+
+#[test]
+#[should_panic = "a driven value is a finite number"]
+fn an_animation_to_no_number_is_refused() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	animate(&mut app, &value, f32::NAN);
 }

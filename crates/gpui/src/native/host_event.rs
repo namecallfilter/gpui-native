@@ -1,6 +1,6 @@
 use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase, ValueId};
 
-use crate::native::{Environment, RangeAction};
+use crate::native::{Environment, RangeAction, Settled};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
@@ -234,5 +234,16 @@ pub enum HostEvent {
 		seq: BatchSeq,
 		value: ValueId,
 		number: f32,
+	},
+	/// The animation that an `AnimateValue` op gave the driven value `value` with `token` ended
+	/// as `settled` says: at its target, or where a later command stopped it. A host that
+	/// detaches first brings each animation to its target and tells of it.
+	///
+	/// The value takes the number if the animation is the app's last command of it.
+	ValueSettled {
+		attachment: AttachmentId,
+		value: ValueId,
+		token: u32,
+		settled: Settled,
 	},
 }

@@ -3,7 +3,7 @@ use std::collections::btree_map::Entry;
 
 use gpui_native_wire::{BatchSeq, BatchWriter, ValueId};
 
-use crate::native::DrivenValue;
+use crate::native::{Command, DrivenValue, Settled};
 use crate::{App, Entity, WeakEntity};
 
 /// The driven values that a host has, as the batches sent to it left them.
@@ -19,9 +19,10 @@ pub(crate) struct HostValues {
 struct HostValue {
 	/// Weak, so that the value is deleted from the host once the app has no handle to it.
 	value: WeakEntity<DrivenValue>,
-	/// How many times the app had set the value when the host was last given its number.
-	given: u64,
-	/// The batch that last gave the host the value's number.
+	/// How many commands the app had given the value when the host was last given one, or its
+	/// number.
+	given: u32,
+	/// The batch that last gave the host a command of the value, or its number.
 	given_in: BatchSeq,
 	/// Whether the host was last told that the app observes the value.
 	observed: bool,
@@ -31,17 +32,12 @@ struct HostValue {
 enum Outdated {
 	/// The app has dropped the value.
 	Dropped,
-	/// The app set the value since the host was given its number, to the number of the set that
-	/// made `sets` of them, or began or ended observing it, or both.
+	/// The app gave the value a command since the host was given one, the last of `commands`, or
+	/// began or ended observing it, or both.
 	Changed {
-		set: Option<Set>,
+		command: Option<(Command, u32)>,
 		observed: Option<bool>,
 	},
-}
-
-struct Set {
-	number: f32,
-	sets: u64,
 }
 
 impl HostValues {
@@ -63,8 +59,9 @@ impl HostValues {
 	}
 
 	/// Writes the ops that give the host what changed of its values since the last batch: the
-	/// numbers the app set, whether the app observes them, and the values the app dropped.
-	pub(crate) fn write_changes(&mut self, writer: &mut BatchWriter, cx: &App) {
+	/// last command the app gave each, whether the app observes them, and the values the app
+	/// dropped.
+	pub(crate) fn write_changes(&mut self, writer: &mut BatchWriter, cx: &mut App) {
 		let seq = writer.header().seq;
 		self.values.retain(|&id, host| match host.outdated(cx) {
 			None => true,
@@ -72,10 +69,20 @@ impl HostValues {
 				writer.delete_value(id);
 				false
 			}
-			Some(Outdated::Changed { set, observed }) => {
-				if let Some(Set { number, sets }) = set {
-					writer.set_value(id, number);
-					host.given = sets;
+			Some(Outdated::Changed { command, observed }) => {
+				if let Some((command, commands)) = command {
+					match command {
+						Command::Set(number) => writer.set_value(id, number),
+						Command::Animate {
+							token,
+							target,
+							timing,
+						} => writer.animate_value(id, token, target, timing),
+					}
+					host.value
+						.update(cx, |value, _| value.sent())
+						.expect("the value was not dropped above");
+					host.given = commands;
 					host.given_in = seq;
 				}
 				if let Some(observed) = observed {
@@ -101,8 +108,8 @@ impl HostValues {
 
 	/// Tells `value` that the host moved it to `number` when `seq` was the last batch the host
 	/// had applied, unless the host no longer has the value or the app has dropped it, or the host
-	/// had not applied the app's last set of it then: the app set it since the last batch that gave
-	/// the host its number, or that batch came after `seq`.
+	/// had not applied the app's last command of it then: the app gave it one since the last batch
+	/// that gave the host one, or that batch came after `seq`.
 	pub(crate) fn changed(&self, value: ValueId, number: f32, seq: BatchSeq, cx: &mut App) {
 		let Some(host) = self.values.get(&value) else {
 			return;
@@ -110,21 +117,48 @@ impl HostValues {
 		let Some(value) = host.value.upgrade() else {
 			return;
 		};
-		if seq < host.given_in || cx.read_untracked(&value).sets() != host.given {
+		if seq < host.given_in || cx.read_untracked(&value).commands() != host.given {
 			return;
 		}
 		value.update(cx, |value, cx| value.told(number, cx));
 	}
+
+	/// Tells each value the app has not dropped that the host detached.
+	pub(crate) fn detached(&self, cx: &mut App) {
+		for host in self.values.values() {
+			if let Some(value) = host.value.upgrade() {
+				value.update(cx, |value, _| value.host_detached());
+			}
+		}
+	}
+
+	/// Tells `value` that its animation `token` ended as `settled` says, unless the host no longer
+	/// has the value or the app has dropped it, which resolved the animation's task already.
+	pub(crate) fn settled(&self, value: ValueId, token: u32, settled: Settled, cx: &mut App) {
+		let Some(value) = self
+			.values
+			.get(&value)
+			.and_then(|host| host.value.upgrade())
+		else {
+			return;
+		};
+		value.update(cx, |value, cx| value.settled(token, settled, cx));
+	}
 }
 
 impl HostValue {
-	/// Writes the op that creates `value` at its number, moved as its source says.
+	/// Writes the op that creates `value` at its number, moved as its source says. An animation
+	/// that is the app's last command is left for [`HostValues::write_changes`] to give.
 	fn create(value: &Entity<DrivenValue>, writer: &mut BatchWriter, cx: &App) -> Self {
 		let state = cx.read_untracked(value);
 		writer.create_value(state.id(), state.number(), state.source());
+		let given = match state.last_command() {
+			Command::Set(_) => state.commands(),
+			Command::Animate { token, .. } => token - 1,
+		};
 		Self {
 			value: value.downgrade(),
-			given: state.sets(),
+			given,
 			given_in: writer.header().seq,
 			observed: false,
 		}
@@ -135,12 +169,10 @@ impl HostValue {
 			return Some(Outdated::Dropped);
 		};
 		let state = cx.read_untracked(&value);
-		let set = (state.sets() != self.given).then(|| Set {
-			number: state.number(),
-			sets: state.sets(),
-		});
+		let command =
+			(state.commands() != self.given).then(|| (state.last_command(), state.commands()));
 		let observed = cx.is_observed(value.entity_id());
 		let observed = (observed != self.observed).then_some(observed);
-		(set.is_some() || observed.is_some()).then_some(Outdated::Changed { set, observed })
+		(command.is_some() || observed.is_some()).then_some(Outdated::Changed { command, observed })
 	}
 }

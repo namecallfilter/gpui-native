@@ -3,6 +3,10 @@
 //! is at 0, and back closes it while it is shown. Buttons set the value to 0, 0.5 and 1, and a line
 //! says how many times the app has rendered, which the buttons leave as it is.
 //!
+//! "Slide in" animates the value to 1 over two seconds at an even speed, and a line counts the
+//! animations that have ended and says how the last one did: completed, or interrupted by a later
+//! command, at the value's number then.
+//!
 //! Below them, a spinner that "Spin" shows and "Stop" hides turns on a looping value, which a line
 //! reads, and "Block" blocks the app thread for two seconds, through which the spinner turns on. The
 //! value also hides the spinner while it is at 0, as it is before the spinner first turns, so the
@@ -14,7 +18,9 @@
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{BackHandlingElement, Bound, DrivenElement, DrivenValue, Repeat};
+use gpui::native::{
+	BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue, Repeat, Settled, Timing,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, DefiniteLength, Div, Entity, Result, Window, WindowHandle, WindowOptions,
@@ -42,6 +48,9 @@ const PANEL: f32 = 200.;
 /// How wide and tall the spinner is, in dp.
 const SPINNER: f32 = 48.;
 
+/// How long the panel takes to slide in.
+const SLIDE: Duration = Duration::from_secs(2);
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Values {
@@ -51,11 +60,33 @@ pub struct Values {
 	turned: Entity<DrivenValue>,
 	spinning: bool,
 	renders: u32,
+	/// How many slides of the panel have ended, and how the last one did.
+	slides: u32,
+	slid: Option<Settled>,
 }
 
 impl Values {
 	fn show(&mut self, number: f32, cx: &mut Context<Self>) {
 		self.shown.update(cx, |shown, cx| shown.set(number, cx));
+	}
+
+	fn slide_in(&mut self, cx: &mut Context<Self>) {
+		let timing = Timing::tween(SLIDE, CubicBezier::LINEAR);
+		let slid = self
+			.shown
+			.update(cx, |shown, cx| shown.animate_to(1., timing, cx));
+		cx.spawn(async move |values, cx| {
+			let slid = slid.await;
+			// Nothing is changed once the window is gone.
+			values
+				.update(cx, |values, cx| {
+					values.slides += 1;
+					values.slid = Some(slid);
+					cx.notify();
+				})
+				.ok();
+		})
+		.detach();
 	}
 }
 
@@ -119,6 +150,21 @@ impl Render for Values {
 					))
 				}),
 			)
+			.child(
+				div()
+					.id("slide")
+					.child("Slide in")
+					.on_click(cx.listener(|values: &mut Self, _, _, cx| values.slide_in(cx))),
+			)
+			.child(match self.slid {
+				None => format!("Slides: {}", self.slides),
+				Some(Settled::Completed(number)) => {
+					format!("Slides: {}, completed at {number:.2}", self.slides)
+				}
+				Some(Settled::Interrupted(number)) => {
+					format!("Slides: {}, interrupted at {number:.2}", self.slides)
+				}
+			})
 			.child(spinner)
 			.child(format!("Turned: {:.2}", turned.read(cx).number()))
 			.child(
@@ -156,6 +202,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Values>> {
 			turned: cx.new(|cx| DrivenValue::looping(Duration::from_secs(1), Repeat::Restart, cx)),
 			spinning: false,
 			renders: 0,
+			slides: 0,
+			slid: None,
 		})
 	})
 }

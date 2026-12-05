@@ -269,6 +269,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun report(value: Int, number: Float) = Bridge.nativeValueChanged(applied, value, number)
+
+		override fun settled(value: Int, token: Int, completed: Boolean, number: Float) =
+			Bridge.nativeValueSettled(value, token, completed, number)
 	})
 
 	override fun onAttachedToWindow() {
@@ -405,6 +408,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (attachment == null) return
 		attachment = null
 		Bridge.host = null
+		// The app hears where each animation ended before it hears that the host is gone.
+		drivenValues.finish()
 		Bridge.nativeDetach()
 		// A view is unpressed as it leaves its window, and the props of a node that is gone go nowhere.
 		pressedNodes.clear()
@@ -700,6 +705,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.DELETE_VALUE -> drivenValues.delete(node)
 				Wire.OpCode.SET_VALUE -> drivenValues.set(node, buffer.getFloat())
 				Wire.OpCode.OBSERVE_VALUE -> drivenValues.observe(node, buffer.get().toInt() != 0)
+				Wire.OpCode.ANIMATE_VALUE -> {
+					val token = buffer.getInt()
+					val target = buffer.getFloat()
+					drivenValues.animate(node, token, target, Wire.readTiming(buffer))
+				}
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}

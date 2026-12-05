@@ -96,6 +96,7 @@ impl Engine {
 					let mut app = self.app.borrow_mut();
 					app.window_activated(false);
 					app.activity_resumed(false);
+					app.host_detached();
 				}
 			}
 			HostEvent::Applied { attachment, seq } => {
@@ -264,6 +265,12 @@ impl Engine {
 				value,
 				number,
 			} => self.told_by(attachment, |app| app.value_changed(value, number, seq)),
+			HostEvent::ValueSettled {
+				attachment,
+				value,
+				token,
+				settled,
+			} => self.told_by(attachment, |app| app.value_settled(value, token, settled)),
 		}
 		self.finish_turn();
 	}
