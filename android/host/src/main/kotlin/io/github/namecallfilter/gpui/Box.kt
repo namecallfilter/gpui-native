@@ -28,7 +28,8 @@ import kotlin.math.roundToInt
  * cut to the corners, the border is drawn over it, and the shadows under the view, past its
  * bounds, where Android cuts what a view draws.
  *
- * [drawFill] and [drawBorder] draw the box at any size, from the canvas's origin.
+ * [drawFill] and [drawBorder] draw the box at any size, from the canvas's origin, in the canvas's units. A canvas
+ * node draws each of its quads with them, from a box that is no view's background.
  */
 internal class Box : Drawable() {
 	/** As `0xAARRGGBB`. */
@@ -311,14 +312,15 @@ internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 
 /**
  * Draws the shadows of [child], the view that a view group draws next on [canvas], under where it
- * is drawn. A view group calls this as it draws each of its children, so a shadow is cut to the
- * view group as anything in it is.
+ * is drawn, moved, scaled and turned as it is. A view group calls this as it draws each of its
+ * children, so a shadow is cut to the view group as anything in it is.
  */
 internal fun drawShadows(canvas: Canvas, child: View) {
 	val box = child.background as? Box ?: return
 	if (box.shadows.isEmpty()) return
 	val saved = canvas.save()
 	canvas.translate(child.left.toFloat(), child.top.toFloat())
+	if (!child.matrix.isIdentity) canvas.concat(child.matrix)
 	box.drawShadows(canvas, child.width.toFloat(), child.height.toFloat(), child.alpha)
 	canvas.restoreToCount(saved)
 }

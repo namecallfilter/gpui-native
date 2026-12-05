@@ -54,7 +54,10 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          # The image of the emulators that the device tests are written on. The emulator of the API 35
+          # default image often shows a video's frames as black, on its screen as in screenshots.
+          api-level: '37.0'
+          target: google_apis_ps16k
           arch: x86_64
           working-directory: android
           # The emulator can be slow enough that System UI or the launcher stops responding, and the
@@ -64,6 +67,6 @@ jobs:
           script: |
             adb shell settings put global hide_error_dialogs 1
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
-            ./gradlew :examples:connectedAndroidTest -Pabis=x86_64
+            ./gradlew :examples:connectedAndroidTest -Pabis=x86_64 --continue
       - if: always()
         run: df -h /

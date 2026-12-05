@@ -76,6 +76,14 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 					canvas.scale(transform.scaleX, transform.scaleY)
 				}
 				Step.End -> canvas.restore()
+				is Step.Quad -> {
+					val quad = step.quad
+					canvas.save()
+					canvas.translate(quad.x, quad.y)
+					step.box.drawFill(canvas, quad.width, quad.height)
+					step.box.drawBorder(canvas, quad.width, quad.height)
+					canvas.restore()
+				}
 			}
 		}
 		canvas.restoreToCount(saved)
@@ -90,6 +98,9 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 		class Transform(val transform: Wire.Transform) : Step
 
 		data object End : Step
+
+		/** A quad, drawn as a node's box is by [box]. */
+		class Quad(val quad: Wire.Quad, val box: Box) : Step
 	}
 
 	private companion object {
@@ -130,6 +141,21 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 					}
 					Wire.DrawCommand.TRANSFORM -> Step.Transform(Wire.readTransform(buffer))
 					Wire.DrawCommand.END -> Step.End
+					Wire.DrawCommand.QUAD -> {
+						val quad = Wire.readQuad(buffer)
+						val box = Box()
+						box.color = argb(quad.background)
+						box.borderColor = argb(quad.borderColor)
+						box.setRadius(Box.TOP_LEFT, quad.topLeftRadius)
+						box.setRadius(Box.TOP_RIGHT, quad.topRightRadius)
+						box.setRadius(Box.BOTTOM_RIGHT, quad.bottomRightRadius)
+						box.setRadius(Box.BOTTOM_LEFT, quad.bottomLeftRadius)
+						box.setBorderWidth(Box.TOP, quad.borderTopWidth)
+						box.setBorderWidth(Box.RIGHT, quad.borderRightWidth)
+						box.setBorderWidth(Box.BOTTOM, quad.borderBottomWidth)
+						box.setBorderWidth(Box.LEFT, quad.borderLeftWidth)
+						Step.Quad(quad, box)
+					}
 					else -> throw IllegalArgumentException("unknown draw command $command")
 				}
 			}

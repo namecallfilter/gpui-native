@@ -7,7 +7,7 @@ use std::cell::Cell;
 use gpui_native_layout::{ApplyError, Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{AlignItems, DefiniteLength, Display, Length, NodeId, NodeKind, Prop};
 
-use crate::support::{SCREEN, apply, children, frames, no_text, set, try_apply};
+use crate::support::{SCREEN, apply, children, content_sizes, frames, no_text, set, try_apply};
 
 /// Measures every native view as twice as wide as it is high, and 30 pixels high where its width
 /// is not decided.
@@ -100,6 +100,26 @@ fn a_native_view_is_measured_exactly_along_the_axis_the_layout_decides() {
 			.iter()
 			.all(|width| *width == Constraint::Exactly(360.)),
 		"the view is measured at the width its padding leaves: {asked:?}"
+	);
+}
+
+#[test]
+fn a_native_view_at_the_root_is_measured_exactly_along_the_axis_its_style_decides() {
+	let mut tree = LayoutTree::new(2.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::NativeView);
+		// taffy decides the size of a root from its style itself only if the root is a block.
+		set(writer, 0, [
+			Prop::Display(Display::Flex),
+			Prop::Width(Length::Dp(100.)),
+		]);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, wide);
+	assert_eq!(
+		frames(&tree)[0],
+		[0., 0., 200., 100.],
+		"the view is as high as it measures at exactly the 200 pixels its style gives it"
 	);
 }
 
@@ -261,6 +281,30 @@ fn a_native_view_has_no_children() {
 	assert_eq!(
 		refused,
 		Err(ApplyError::NotAContainer {
+			node: NodeId(0),
+			kind: NodeKind::NativeView
+		})
+	);
+}
+
+#[test]
+fn a_native_view_does_not_scroll() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::NativeView);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, wide);
+	assert_eq!(
+		content_sizes(&tree),
+		[],
+		"a native view has nothing to scroll"
+	);
+
+	let refused = try_apply(&mut tree, |writer| writer.scroll_to(NodeId(0), 0., 10.));
+	assert_eq!(
+		refused,
+		Err(ApplyError::NotAScroll {
 			node: NodeId(0),
 			kind: NodeKind::NativeView
 		})

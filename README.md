@@ -23,18 +23,20 @@ positions place, `examples/focus` is fields that say which of them has focus and
 move it, `examples/decoration` is boxes with borders, rounded corners, shadows and opacity,
 `examples/accessibility` is settings that tell accessibility services what they are, with a slider that
 a service can set, `examples/video` is a video that the app's own Android code plays in a Media3
-`PlayerView` that it makes for a native view, at a size that the app changes, `examples/measure` is a box
+`PlayerView` that it makes for a native view, at a size that the app changes, with a poster that
+takes its place and a frame that goes around it when the app says, `examples/measure` is a box
 and the rows of a list that say the frames they are laid out in, with buttons that widen and narrow a
 sidebar beside the box, `examples/visibility` is a box that a button hides and shows again,
 `examples/input` is a message that the keyboard sends, a password and notes of several lines,
 `examples/back` is pages that back closes, the last opened first, and a guard that asks before back
 leaves the app, `examples/canvas` is canvases that draw paths: one of a fixed size, one as wide as a
-box that buttons narrow and widen, and one that strokes, clips, turns and trims what it draws,
-`examples/lifecycle` is a column of items, a list and a note that a new Activity finds where they were,
-under a line that says when the Activity is resumed and paused, `examples/environment` is what the
-host tells the app of its view and its screen, which its tests also show under the system bars, and
-`examples/ripple` is boxes that Android's ripple shows pressed: a round one, one with a round corner, one
-that an active style also colors and one in a box that scrolls.
+box that buttons narrow and widen, one that strokes, clips, turns and trims what it draws, and one
+that paints a quad, `examples/lifecycle` is a column of items, a list and a note that a new Activity
+finds where they were, under a line that says when the Activity is resumed and paused,
+`examples/environment` is what the host tells the app of its view and its screen, which its tests
+also show under the system bars, `examples/transform` is boxes drawn moved, turned and grown away
+from where they are laid out, and `examples/ripple` is boxes that Android's ripple shows pressed: a round
+one, one with a round corner, one that an active style also colors and one in a box that scrolls.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,

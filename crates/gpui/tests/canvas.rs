@@ -10,13 +10,13 @@ use batches::batches;
 use gpui::native::{NodeId, StrokeTrim, TestApp, Transform, TransformedDrawing};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Bounds, ContentMask, LineCap, LineJoin, Path, PathBuilder, PathStyle, Pixels,
-	StrokeOptions, Window, bounds, canvas, div, linear_color_stop, linear_gradient, point, px, rgb,
-	size, uniform_list,
+	AnyElement, BorderStyle, Bounds, ContentMask, Corners, Edges, LineCap, LineJoin, Path,
+	PathBuilder, PathStyle, Pixels, StrokeOptions, Window, bounds, canvas, div, fill,
+	linear_color_stop, linear_gradient, outline, point, px, quad, rgb, size, uniform_list,
 };
 use gpui_native_wire::{
-	Batch, ClipRect, DisplayListBuf, FillRule, LinearGradient, Op, Paint, Prop, PropChange, Rgba,
-	Segment, Stroke,
+	Batch, ClipRect, DisplayListBuf, FillRule, LinearGradient, Op, Paint, Prop, PropChange, Quad,
+	Rgba, Segment, Stroke,
 };
 
 const RED: Paint = Paint::Solid(Rgba(0xff00_00ff));
@@ -272,6 +272,105 @@ fn a_gradient_spans_the_bounds_of_the_path_it_paints_between_its_stops() {
 		Segment::LineTo { x: 10., y: 20. },
 		Segment::Close,
 	]);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|_, (), window, _| {
+				let area = bounds(point(px(1.), px(2.)), size(px(30.), px(20.)));
+				let rounded = fill(area, rgb(0xff_0000))
+					.corner_radii(px(4.))
+					.border_widths(px(2.))
+					.border_color(rgb(0x00_00ff));
+				window.paint_quad(rounded);
+				window.paint_quad(outline(area, rgb(0x00_ff00), BorderStyle::Dashed));
+				let gradient = linear_gradient(
+					90.,
+					linear_color_stop(rgb(0xff_0000), 0.),
+					linear_color_stop(rgb(0x00_00ff), 1.),
+				);
+				let radii = Corners {
+					top_left: px(1.),
+					top_right: px(2.),
+					bottom_right: px(3.),
+					bottom_left: px(4.),
+				};
+				let widths = Edges {
+					top: px(5.),
+					right: px(6.),
+					bottom: px(7.),
+					left: px(8.),
+				};
+				window.paint_quad(quad(
+					area,
+					radii,
+					gradient,
+					widths,
+					rgb(0x00_00ff),
+					BorderStyle::Solid,
+				));
+			},
+		);
+		painted.w(px(40.)).h(px(30.)).into_any_element()
+	});
+
+	let area = Quad {
+		x: 1.,
+		y: 2.,
+		width: 30.,
+		height: 20.,
+		top_left_radius: 0.,
+		top_right_radius: 0.,
+		bottom_right_radius: 0.,
+		bottom_left_radius: 0.,
+		background: Rgba(0),
+		border_top_width: 0.,
+		border_right_width: 0.,
+		border_bottom_width: 0.,
+		border_left_width: 0.,
+		border_color: Rgba(0),
+	};
+	let mut list = DisplayListBuf::new(40., 30.);
+	list.quad(&Quad {
+		top_left_radius: 4.,
+		top_right_radius: 4.,
+		bottom_right_radius: 4.,
+		bottom_left_radius: 4.,
+		background: Rgba(0xff00_00ff),
+		border_top_width: 2.,
+		border_right_width: 2.,
+		border_bottom_width: 2.,
+		border_left_width: 2.,
+		border_color: Rgba(0x0000_ffff),
+		..area
+	});
+	// A dashed border is drawn solid, as a div's is.
+	list.quad(&Quad {
+		border_top_width: 1.,
+		border_right_width: 1.,
+		border_bottom_width: 1.,
+		border_left_width: 1.,
+		border_color: Rgba(0x00ff_00ff),
+		..area
+	});
+	// A gradient fills nothing, as a div's does.
+	list.quad(&Quad {
+		top_left_radius: 1.,
+		top_right_radius: 2.,
+		bottom_right_radius: 3.,
+		bottom_left_radius: 4.,
+		border_top_width: 5.,
+		border_right_width: 6.,
+		border_bottom_width: 7.,
+		border_left_width: 8.,
+		border_color: Rgba(0x0000_ffff),
+		..area
+	});
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }
 
