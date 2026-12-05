@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Op, Prop, PropChange, Rgba};
+use gpui_native_wire::{Batch, Command, DisplayList, Op, Paint, Prop, PropChange, Rgba, Segment};
 
 /// The color of the gallery's text, Material's `on_surface`, which is the same in each light
 /// scheme.
@@ -176,4 +176,79 @@ fn the_buttons_give_the_app_material_s_baseline_colors_or_the_system_s() {
 	app.click(button(&opened, "System colors"));
 	let bytes = batch(&mut app);
 	assert_eq!(props(&bytes)[&swatch], [Prop::Background(PRIMARY_30)]);
+}
+
+#[test]
+fn each_material_shape_fills_its_canvas_along_its_longer_side_and_is_centered_along_the_other() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Shapes"));
+	let bytes = batch(&mut app);
+	let nodes = props(&bytes);
+	let lists: Vec<DisplayList<'_>> = nodes
+		.values()
+		.flatten()
+		.filter_map(|prop| match prop {
+			Prop::DisplayList(list) => Some(*list),
+			_ => None,
+		})
+		.collect();
+	assert_eq!(lists.len(), 35, "a canvas for each shape");
+	let paints: Vec<Paint> = lists
+		.iter()
+		.map(|list| {
+			assert_eq!((list.width(), list.height()), (56., 56.));
+			let commands: Vec<Command<'_>> = list.commands().collect();
+			let [
+				Command::Fill {
+					paint, segments, ..
+				},
+			] = commands[..]
+			else {
+				panic!("a shape is one fill: {commands:?}");
+			};
+			let segments: Vec<Segment> = segments.iter().collect();
+			assert!(
+				matches!(segments[..], [Segment::MoveTo { .. }, .., Segment::Close]),
+				"an outline is one closed path: {segments:?}"
+			);
+			let points = segments.iter().flat_map(|segment| match *segment {
+				Segment::MoveTo { x, y } => vec![(x, y)],
+				Segment::CubicTo {
+					control_a_x,
+					control_a_y,
+					control_b_x,
+					control_b_y,
+					x,
+					y,
+				} => vec![
+					(control_a_x, control_a_y),
+					(control_b_x, control_b_y),
+					(x, y),
+				],
+				Segment::Close => vec![],
+				other => panic!("an outline is cubics, not {other:?}"),
+			});
+			let (mut min, mut max) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
+			for (x, y) in points {
+				min = (min.0.min(x), min.1.min(y));
+				max = (max.0.max(x), max.1.max(y));
+			}
+			let (width, height) = (max.0 - min.0, max.1 - min.1);
+			let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
+			assert!(
+				near(width.max(height), 56.)
+					&& near(min.0, 56. - max.0)
+					&& near(min.1, 56. - max.1),
+				"a shape spans {min:?} to {max:?}"
+			);
+			paint
+		})
+		.collect();
+	assert!(
+		paints.iter().all(|paint| *paint == paints[0]),
+		"each shape is filled in the primary color: {paints:?}"
+	);
 }
