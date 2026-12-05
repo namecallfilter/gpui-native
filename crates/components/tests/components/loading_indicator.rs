@@ -213,21 +213,21 @@ fn a_determinate_indicator_fills_a_turned_circle_morphing_into_a_soft_burst_and_
 	let soft_burst = MaterialShape::SoftBurst.polygon();
 	let scale = compose_scale(&[circle.clone(), soft_burst.clone()]);
 	let morph = Morph::new(circle.normalized(), soft_burst);
-	for progress in [0., 0.5, 1.] {
+	for (progress, shown) in [(0., 0.), (0.5, 0.5), (1., 1.), (1.5, 1.), (-0.5, 0.)] {
 		let (added, drawn) = support::sent(
 			move || LoadingIndicator::determinate("refresh", "Refreshing", progress),
 			(48., 48.),
 		);
 		let (color, outline) = filled(&drawn);
 		assert_eq!(color, PRIMARY);
-		assert_outline(&outline, &reference(&morph, progress, scale));
+		assert_outline(&outline, &reference(&morph, shown, scale));
 		let turned = support::props(&added)
 			.into_values()
 			.flatten()
 			.filter(|prop| matches!(prop, Prop::Rotation(degrees) if *degrees != 0.))
 			.collect::<Vec<_>>();
-		if progress > 0. {
-			assert_eq!(turned, [Prop::Rotation(-180. * progress)]);
+		if shown > 0. {
+			assert_eq!(turned, [Prop::Rotation(-180. * shown)]);
 		} else {
 			assert!(turned.is_empty(), "{turned:?}");
 		}
