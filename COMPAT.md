@@ -353,11 +353,14 @@ features and font fallbacks.
     in which that moves. The overlay's own transforms apply after that.
   - A touch on one of the overlay's children, where the child is drawn, is the overlay's, whether a child
     takes it or not. A touch on none of them reaches what is beneath, unless the overlay is `modal`.
-  - A `modal` overlay takes every touch, and runs its `on_click_outside` listeners for one that ends on none
-    of its children. Accessibility services and the keys that move focus see only it and what is above it.
-    It takes focus when it is shown, unless an element in it is focused in the same turn, and when it goes
-    gives focus back to what had it, if focus is still in it. Back goes to a handler in the topmost modal
-    overlay before any other.
+  - A `modal` overlay takes every touch, and runs its `on_click_outside` listeners for one that starts and
+    ends on none of its children. Accessibility services, the keys that move focus, a mouse and
+    explore-by-touch see only it and what is above it. It takes focus when it is shown, unless an element in
+    it is focused in the same turn, and when it goes gives focus back to what had it, if focus is still in it.
+  - Back: "When several handlers are mounted, back goes to the one mounted last. While a modal overlay is
+    shown, only the handlers that are not beneath the topmost one count: those inside it and those in
+    overlays above it. So a menu opened from a dialog gets back before the dialog does. A handler inside a
+    hidden subtree does not count."
 - **The Activity's lifecycle**, which GPUI lacks: `gpui::native::WindowExt::is_activity_resumed` says whether an
   Activity shows the window and is resumed, from its `onResume` to its `onPause`, and
   `gpui::native::ContextExt::observe_activity_resumption` registers a callback for when that changes. The

@@ -684,23 +684,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * The node that back goes to: of the nodes whose back handler is shown, the one that the app
-	 * gave its handler last, of those not beneath the topmost modal overlay if any are, or null if
-	 * none is shown.
+	 * gave its handler last, leaving out those beneath the topmost modal overlay, or null if none
+	 * is shown.
 	 */
 	private fun backNode(): Int? {
 		var handler: Int? = null
 		var last = 0
-		var beneath = true
 		for (index in 0 until backHandlers.size()) {
 			val node = backHandlers.keyAt(index)
 			val order = backHandlers.valueAt(index)
 			val view = nodes[node]!!
-			if (!isShownHere(view)) continue
-			val isBeneath = overlays.isBeneathModal(view)
-			if (handler == null || beneath && !isBeneath || isBeneath == beneath && Integer.compareUnsigned(order, last) > 0) {
+			if ((handler == null || Integer.compareUnsigned(order, last) > 0) && isShownHere(view) && !overlays.isBeneathModal(view)) {
 				handler = node
 				last = order
-				beneath = isBeneath
 			}
 		}
 		return handler
