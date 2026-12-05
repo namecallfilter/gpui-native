@@ -12,7 +12,10 @@ use gpui::native::{NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::px;
 use gpui_native_components::Switch;
-use gpui_native_wire::{DefiniteLength, Mapping, Prop, Rgba, Toggled};
+use gpui_native_wire::{
+	Batch, DefiniteLength, Mapping, Op, Prop, Rgba, Timing, TimingKind, Toggled, ValueId,
+	ValueSource,
+};
 
 use crate::support::{self, frames};
 
@@ -22,6 +25,17 @@ const SURFACE: Rgba = Rgba(0xfef7_ffff);
 const SURFACE_CONTAINER_HIGHEST: Rgba = Rgba(0xe6e0_e9ff);
 const OUTLINE: Rgba = Rgba(0x7974_7eff);
 const TRANSPARENT: Rgba = Rgba(0);
+/// The theme's fast spatial motion.
+const FAST_SPATIAL: Timing = Timing {
+	kind: TimingKind::Spring,
+	duration: 0.,
+	x1: 0.,
+	y1: 0.,
+	x2: 0.,
+	y2: 0.,
+	stiffness: 800.,
+	damping_ratio: 0.6,
+};
 
 /// What `switch` sends the host when it is first shown.
 fn shown(switch: impl Fn() -> Switch + 'static) -> Vec<u8> {
@@ -126,8 +140,7 @@ fn a_switch_s_thumb_moves_and_grows_with_the_theme_s_fast_spatial_motion() {
 			_ => None,
 		})
 		.collect();
-	let spring = "Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-	              stiffness: 800.0, damping_ratio: 0.6 }";
+	let spring = format!("{FAST_SPATIAL:?}");
 	let mut expected = [
 		format!(
 			"[Transition {{ prop: TranslateX, timing: {spring} }}, Transition {{ prop: TranslateY, timing: {spring} }}]"
@@ -153,6 +166,32 @@ fn pressing_a_switch_grows_a_thumb_28_dp_across_over_its_own_and_fades_in_a_laye
 			_ => None,
 		})
 		.expect("the switch presses a value");
+	let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+	let created: Vec<(ValueId, ValueSource)> = batch
+		.ops()
+		.filter_map(|op| match op {
+			Op::CreateValue { value, source, .. } => Some((value, source)),
+			_ => None,
+		})
+		.collect();
+	let at_once = Timing {
+		kind: TimingKind::Tween,
+		duration: 0.,
+		x1: 0.,
+		y1: 0.,
+		x2: 1.,
+		y2: 1.,
+		stiffness: 0.,
+		damping_ratio: 0.,
+	};
+	assert_eq!(
+		created,
+		[(pressed[0], ValueSource::Pressed {
+			press: at_once,
+			release: FAST_SPATIAL
+		})],
+		"the switch is pressed at once and let go with the theme's fast spatial motion"
+	);
 	let mut bound: Vec<(NodeId, Vec<(f32, Prop<'_>)>)> = support::bindings(&bytes)
 		.into_iter()
 		.map(|(node, binding)| {
