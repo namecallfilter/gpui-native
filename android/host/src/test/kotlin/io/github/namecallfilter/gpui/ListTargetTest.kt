@@ -1,0 +1,152 @@
+package io.github.namecallfilter.gpui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A list is laid out where the app last asked for, as each splice since moved that, until it has
+ * been there or is scrolled. A list asked for its start stays there whatever rows come.
+ */
+class ListTargetTest {
+	@Test
+	fun aRowThatIsAskedForMovesWithTheRowsThatComeAndGoBeforeIt() {
+		val target = ListTarget()
+		target.scrollTo(40, 12)
+
+		target.splice(0, 0, 10)
+		assertEquals(ListTarget.Row(50, 12), target.next(110))
+		target.splice(5, 5, 0)
+		assertEquals(ListTarget.Row(45, 12), target.next(105))
+		target.splice(46, 10, 3)
+		assertEquals("a splice after the row leaves it", ListTarget.Row(45, 12), target.next(98))
+		target.splice(45, 0, 2)
+		assertEquals("rows put at the row come before it", ListTarget.Row(47, 12), target.next(100))
+	}
+
+	@Test
+	fun aRowThatIsAskedForAndGoesTakesTheListToTheTopOfTheRowsThatTakeItsPlace() {
+		val target = ListTarget()
+		target.scrollTo(40, 12)
+
+		target.splice(30, 20, 3)
+
+		assertEquals(ListTarget.Row(30, 0), target.next(83))
+	}
+
+	@Test
+	fun aRowThatIsAskedForRightAfterTheRowsThatGoKeepsItsOffset() {
+		val kept = ListTarget()
+		kept.scrollTo(40, 12)
+		kept.splice(30, 10, 0)
+		assertEquals(ListTarget.Row(30, 12), kept.next(90))
+
+		val gone = ListTarget()
+		gone.scrollTo(40, 12)
+		gone.splice(31, 10, 0)
+		assertEquals(ListTarget.Row(31, 0), gone.next(90))
+	}
+
+	@Test
+	fun theEndThatIsAskedForStaysTheEnd() {
+		val target = ListTarget()
+		target.scrollTo(100, 0)
+
+		target.splice(100, 0, 5)
+		assertEquals(ListTarget.End, target.next(105))
+		target.splice(0, 0, 5)
+		assertEquals(ListTarget.End, target.next(110))
+		target.splice(95, 15, 0)
+		assertEquals(ListTarget.End, target.next(95))
+	}
+
+	@Test
+	fun aNewListIsLaidOutAtItsStart() {
+		assertEquals(ListTarget.Start, ListTarget().next(100))
+	}
+
+	@Test
+	fun aListThatIsAskedForItsStartStaysThereWhateverRowsCome() {
+		val target = ListTarget()
+		target.atStart = false
+		target.scrollTo(40, 12)
+
+		target.scrollToStart()
+		target.splice(0, 0, 5)
+		target.splice(105, 0, 5)
+		target.splice(0, 20, 0)
+
+		assertEquals(ListTarget.Start, target.next(90))
+		assertFalse("the list says where it is as soon as it is laid out", target.asking)
+	}
+
+	@Test
+	fun rowZeroThatIsAskedForMovesWithTheRowsPutBeforeIt() {
+		val target = ListTarget()
+		target.atStart = false
+		target.scrollTo(0, 0)
+
+		target.splice(0, 0, 5)
+
+		assertEquals(ListTarget.Row(5, 0), target.next(105))
+	}
+
+	@Test
+	fun aListThatIsAskedForARowLeavesItsStart() {
+		val target = ListTarget()
+		target.scrollToStart()
+
+		target.scrollTo(3, 0)
+
+		assertEquals(ListTarget.Row(3, 0), target.next(100))
+	}
+
+	@Test
+	fun aListIsWhereItWasAskedToBeOnceTheRowShowsItsNode() {
+		val target = ListTarget()
+		target.scrollTo(40, 12)
+		target.atStart = false
+
+		target.laidOut(100) { false }
+		assertTrue("a blank is not as high as the row", target.asking)
+		target.laidOut(100) { it == 40 }
+
+		assertFalse(target.asking)
+		assertNull("the list stays where it is", target.next(100))
+	}
+
+	@Test
+	fun aListIsAtTheEndItWasAskedForOnceItsLastRowShowsItsNode() {
+		val target = ListTarget()
+		target.scrollTo(100, 0)
+
+		target.laidOut(100) { it == 99 }
+
+		assertFalse(target.asking)
+	}
+
+	@Test
+	fun aListWithNoRowsIsWhereItWasAskedToBeOnceItIsLaidOut() {
+		val target = ListTarget()
+		target.scrollTo(0, 0)
+		assertEquals(ListTarget.End, target.next(0))
+
+		target.laidOut(0) { false }
+
+		assertFalse(target.asking)
+	}
+
+	@Test
+	fun aListThatIsScrolledIsNoLongerWhereItWasAskedToBe() {
+		val target = ListTarget()
+		target.scrollTo(40, 12)
+		target.atStart = false
+
+		target.scrolled()
+
+		assertFalse(target.asking)
+		assertNull(target.next(100))
+	}
+}
