@@ -18,7 +18,7 @@ use crate::display_list::{
 	ClipRect, CommandTag, FillRule, LineCap, LineJoin, LinearGradient, PaintTag, Quad, SegmentTag,
 	Stroke, Transform,
 };
-use crate::drag::{Drag, DragKind, TravelUnit};
+use crate::drag::{ContentScroll, Drag, DragKind, TravelUnit};
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::text_runs::{InlineImage, TextRun};
@@ -26,7 +26,7 @@ use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, FlexDirection, FlexWrap, ImeAction,
-	InputType, LengthTag, ListAlignment, ObjectFit, PointerEvents, Position, TextAlign,
+	InputType, LengthTag, ListAlignment, ObjectFit, Overflow, PointerEvents, Position, TextAlign,
 };
 use crate::value_source::{Axis, Repeat, ValueSourceKind};
 
@@ -49,6 +49,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("AlignItems", AlignItems::VARIANTS),
 	("AlignContent", AlignContent::VARIANTS),
 	("Position", Position::VARIANTS),
+	("Overflow", Overflow::VARIANTS),
 	("PointerEvents", PointerEvents::VARIANTS),
 	("AnchorSide", AnchorSide::VARIANTS),
 	("AnchorAlign", AnchorAlign::VARIANTS),
@@ -72,6 +73,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("TimingKind", TimingKind::VARIANTS),
 	("TravelUnit", TravelUnit::VARIANTS),
 	("DragKind", DragKind::VARIANTS),
+	("ContentScroll", ContentScroll::VARIANTS),
 ];
 
 /// How a value of one wire type crosses into Kotlin.
@@ -176,10 +178,10 @@ impl One {
 		let kind = match inner.unwrap_or(value_type) {
 			"bool" => Kind::Bool,
 			"Display" | "FlexDirection" | "FlexWrap" | "AlignItems" | "AlignContent"
-			| "Position" | "PointerEvents" | "ListAlignment" | "TextAlign" | "ObjectFit"
-			| "InputType" | "ImeAction" | "Role" | "Toggled" | "LiveRegion" | "LineCap"
-			| "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" | "Axis" | "TravelUnit"
-			| "DragKind" => Kind::Code,
+			| "Position" | "Overflow" | "PointerEvents" | "ListAlignment" | "TextAlign"
+			| "ObjectFit" | "InputType" | "ImeAction" | "Role" | "Toggled" | "LiveRegion"
+			| "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" | "Axis"
+			| "TravelUnit" | "DragKind" | "ContentScroll" => Kind::Code,
 			"u32" | "ValueId" => Kind::Count,
 			"f32" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -371,7 +373,8 @@ fn generate() -> String {
 		&[
 			"A drag that a node declares, which moves the value [value] from [min] to [max] as the finger",
 			"moves [travel] [TravelUnit]s along [axis], by its movement or its position as [kind] says,",
-			"and settles it on one of [snapPoints] with [settle].",
+			"and settles it on one of [snapPoints] with [settle], leaving the touch to content inside the",
+			"node that scrolls while the value is at the bound [scrollsContentAt] names.",
 		],
 		Drag::FIELDS,
 	));

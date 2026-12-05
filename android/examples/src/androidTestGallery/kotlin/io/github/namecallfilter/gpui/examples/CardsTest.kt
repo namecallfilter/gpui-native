@@ -1,0 +1,117 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.view.View
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Taps and reads the gallery's cards: a filled and an outlined card that are not clicked, a filled and an outlined
+ * card that are, a disabled card of each kind, a card 180 dp wide and 100 dp tall that a box in the primary container
+ * color fills, and a line that counts the clicks and names the card clicked last.
+ */
+@RunWith(AndroidJUnit4::class)
+class CardsTest {
+	@Test
+	fun aFilledCardIsInItsContainerColorAndAnOutlinedOneHasAnOutline() {
+		inBaseline(::show) { scenario ->
+			awaitShown(scenario, SURFACE_CONTAINER_HIGHEST, INSIDE, INSIDE) { container(it, "Filled") }
+			awaitShown(scenario, SURFACE, INSIDE, INSIDE) { container(it, "Outlined") }
+			awaitShown(scenario, OUTLINE_VARIANT, 0, EDGE) { container(it, "Outlined") }
+			awaitShown(scenario, DISABLED_FILLED, INSIDE, INSIDE) { container(it, "Disabled filled") }
+			awaitShown(scenario, DISABLED_OUTLINE, 0, EDGE) { container(it, "Disabled outlined") }
+		}
+	}
+
+	@Test
+	fun aCardCutsWhatIsInItToItsCorners() {
+		inBaseline(::show) { scenario ->
+			awaitShown(scenario, PRIMARY_CONTAINER, INSIDE, INSIDE) { container(it, "Sized") }
+			awaitShown(scenario, SURFACE, 0, 0) { container(it, "Sized") }
+		}
+	}
+
+	@Test
+	fun theSizeTheAppGivesACardIsItsContainers() {
+		show { scenario ->
+			onActivity(scenario) { activity ->
+				val density = activity.resources.displayMetrics.density
+				val container = container(activity, "Sized")
+				// Each view's bounds are whole pixels, so a length is to within a pixel of its dp.
+				assertEquals(180 * density, container.width.toFloat(), 1f)
+				assertEquals(100 * density, container.height.toFloat(), 1f)
+			}
+		}
+	}
+
+	@Test
+	fun aTapOnACardClicksItIfItIsClickedAndNotDisabled() {
+		show { scenario ->
+			tap(text(scenario, "Filled"))
+			tap(text(scenario, "Disabled filled"))
+			tap(text(scenario, "Disabled outlined"))
+			tap(text(scenario, "Clickable outlined"))
+			texts(scenario) { texts -> texts.any { it.text == "Clicks: 1, the last on Clickable outlined" } }
+		}
+	}
+
+	@Test
+	fun accessibilityServicesAreToldACardIsClickedOrDisabled() {
+		show { scenario ->
+			val (filled, clickable, disabled) = onActivity(scenario) { activity ->
+				listOf("Filled", "Clickable filled", "Disabled filled").map {
+					container(activity, it).createAccessibilityNodeInfo()
+				}
+			}
+			assertFalse("a card with no listener is not clicked", filled.isClickable)
+			assertTrue("a card with a listener is", clickable.isClickable && clickable.isEnabled)
+			assertFalse("a disabled card is neither", disabled.isClickable || disabled.isEnabled)
+		}
+	}
+
+	/** Shows the gallery's cards, chosen anew, to [check]. */
+	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose(scenario, "Cards")
+			texts(scenario) { texts -> texts.any { it.text == "Clicks: 0" } }
+			check(scenario)
+		}
+	}
+
+	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
+		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
+
+	/** The container of the card titled [card], which holds the content that holds the element of that title. */
+	private fun container(activity: GpuiActivity, card: String): View = element(activity, card).parent.parent as View
+
+	private companion object {
+		/** Material's baseline light `surfaceContainerHighest`, a filled card's container. */
+		const val SURFACE_CONTAINER_HIGHEST = 0xffe6e0e9.toInt()
+
+		/** Material's baseline light `surface`, which the gallery and an outlined card are drawn on. */
+		const val SURFACE = 0xfffef7ff.toInt()
+
+		/** Material's baseline light `outlineVariant`, an outlined card's outline. */
+		const val OUTLINE_VARIANT = 0xffcac4d0.toInt()
+
+		/** `surfaceVariant` at 0.38 over `surfaceContainerHighest`, a disabled filled card's container. */
+		const val DISABLED_FILLED = 0xffe6e0ea.toInt()
+
+		/** Material's baseline light `primaryContainer`, the color of the box in the sized card. */
+		const val PRIMARY_CONTAINER = 0xffeaddff.toInt()
+
+		/** `outline` at 0.12 over `surfaceContainerLow`, a disabled outlined card's outline. */
+		const val DISABLED_OUTLINE = 0xffe8e3eb.toInt()
+
+		/** The dp across and down from a card's top left to a point in its container, past its round corner. */
+		const val INSIDE = 8
+
+		/** The dp down from a card's top to a point on the straight part of its left edge. */
+		const val EDGE = 24
+	}
+}

@@ -1,9 +1,9 @@
 //! Boxes whose layout the host moves over time, with no frame from the app, and what is laid out
 //! around them with them: a box in a row that a tween widens and narrows, with a box after it whose
 //! margin a spring moves to 0 and past it, a box whose left padding, a fraction of its row, a tween
-//! moves as it is padded and, unless it is padded, while it is pressed, with a gap after it that a
-//! spring moves to 0 and no further, a box in a list's row that a tween makes taller, and a box in an overlay that a
-//! tween widens. Buttons give the first box a width in dp, half its row or none of its own, move
+//! moves as it is padded and, unless it is padded, while it is pressed, with its top padding in dp,
+//! with a gap after it that a spring moves to 0 and no further, a box in a list's row that a tween
+//! makes taller, and a box in an overlay that a tween widens. Buttons give the first box a width in dp, half its row or none of its own, move
 //! the margin and the gap, pad the third box, grow the last two, and add a few hundred small boxes
 //! that are laid out with them. A line says how wide the first box was when it was last laid out.
 //!
@@ -48,10 +48,14 @@ const GROWN: f32 = 200.;
 const MARGIN: f32 = 40.;
 
 /// The left padding of the padded box, and of the box while it is pressed unless it is padded, as
-/// fractions of the width of its row. Only its left is padded, so that a padding moved on another
-/// side than its own would be seen.
+/// fractions of the width of its row. Only its left is padded, and its top while it is pressed, so
+/// that a padding moved on another side than its own would be seen.
 const PADDING: f32 = 0.1;
 const PRESSED_PADDING: f32 = 0.05;
+
+/// The top padding of the padded box while it is pressed unless it is padded, in dp, a unit its
+/// own padding is not in.
+const PRESSED_TOP: f32 = 12.;
 
 /// How long each tween takes.
 const TWEEN: Duration = Duration::from_secs(3);
@@ -131,7 +135,7 @@ impl Render for Reflow {
 				if self.padded {
 					padded.pl(relative(PADDING))
 				} else {
-					padded.active(|style| style.pl(relative(PRESSED_PADDING)))
+					padded.active(|style| style.pl(relative(PRESSED_PADDING)).pt(px(PRESSED_TOP)))
 				}
 			})
 			.transition(Animated::Padding, tween());

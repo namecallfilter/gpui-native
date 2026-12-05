@@ -1,4 +1,5 @@
-//! Circular progress indicators at none, a quarter, half, three quarters and all of the way.
+//! Circular progress indicators at none, a quarter, half, three quarters and all of the way, and an
+//! indeterminate one.
 
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px};
@@ -7,7 +8,7 @@ use gpui_native_components::CircularProgressIndicator;
 use crate::Section;
 
 pub(crate) const SECTION: Section = Section {
-	name: "Progress",
+	name: "Circular progress",
 	view,
 };
 
@@ -24,6 +25,14 @@ impl Render for Progress {
 		let indicators = PROGRESSES.iter().enumerate().map(|(index, &progress)| {
 			CircularProgressIndicator::determinate(("determinate", index), "Determinate", progress)
 		});
-		div().flex().flex_wrap().gap(px(16.)).children(indicators)
+		div()
+			.flex()
+			.flex_wrap()
+			.gap(px(16.))
+			.children(indicators)
+			.child(CircularProgressIndicator::indeterminate(
+				"indeterminate",
+				"Indeterminate",
+			))
 	}
 }

@@ -9,7 +9,9 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Point
 import android.graphics.PointF
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
@@ -187,9 +189,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	init {
+		clipChildren = false
 		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
 	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	/**
 	 * Pads the nodes that avoid the keyboard by where it is in each frame while it moves, from Android 11 on. Before
@@ -1074,7 +1080,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	private fun create(node: Int, kind: Int) {
 		val view = when (kind) {
-			Wire.NodeKind.CONTAINER -> ContainerView(context, node)
+			Wire.NodeKind.CONTAINER -> ContainerView(context, node, drags)
 			Wire.NodeKind.TEXT -> TextNodeView(context, node)
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
@@ -1884,6 +1890,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val view = view as? InteractiveView ?: return
 			view.touchTarget = pixels(value)
 			if (value > 0f) (this.view.parent as? ViewGroup)?.let(::delegateTouches)
+		}
+
+		override fun overflowX(value: Int) {
+			(view as? OverflowView)?.overflow?.x = value
+		}
+
+		override fun overflowY(value: Int) {
+			(view as? OverflowView)?.overflow?.y = value
 		}
 
 		override fun listAlignment(value: Int) {

@@ -1,9 +1,10 @@
-//! Margins, gaps, alignment, wrapping, size limits and positions lay nodes out as taffy does.
+//! Margins, gaps, alignment, wrapping, size limits, positions and overflow lay nodes out as taffy
+//! does.
 
 use gpui_native_layout::{Constraint, LayoutTree};
 use gpui_native_wire::{
 	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, Length, NodeId,
-	NodeKind, Position, Prop,
+	NodeKind, Overflow, Position, Prop,
 };
 
 use crate::support::{LINE, SCREEN, apply, children, content_sizes, frames, no_text, set, text};
@@ -31,6 +32,49 @@ fn flex_row(density: f32, width: f32, height: f32, count: u32, size: f32) -> Lay
 		writer.set_root(NodeId(0));
 	});
 	tree
+}
+
+/// The width of a node in a flex row 50 dp wide, with a child 80 dp wide, that does `x` with what is
+/// past its left and right edges and `y` with what is past its top and bottom.
+fn width_in_a_narrow_row(x: Overflow, y: Overflow) -> f32 {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		set(writer, 0, [
+			Prop::Display(Display::Flex),
+			Prop::Width(Length::Dp(50.)),
+			Prop::Height(Length::Dp(50.)),
+		]);
+		writer.create(NodeId(1), NodeKind::Container);
+		set(writer, 1, [Prop::OverflowX(x), Prop::OverflowY(y)]);
+		writer.create(NodeId(2), NodeKind::Container);
+		set(writer, 2, [
+			Prop::Width(Length::Dp(80.)),
+			Prop::Height(Length::Dp(10.)),
+		]);
+		children(writer, 0, [1]);
+		children(writer, 1, [2]);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, no_text);
+	frames(&tree)[1][2]
+}
+
+#[test]
+fn a_flex_item_shrinks_past_what_is_in_it_only_along_an_axis_that_hides_what_overflows_it() {
+	assert_eq!(
+		width_in_a_narrow_row(Overflow::Visible, Overflow::Visible),
+		80.
+	);
+	assert_eq!(width_in_a_narrow_row(Overflow::Clip, Overflow::Clip), 80.);
+	assert_eq!(
+		width_in_a_narrow_row(Overflow::Visible, Overflow::Hidden),
+		80.
+	);
+	assert_eq!(
+		width_in_a_narrow_row(Overflow::Hidden, Overflow::Visible),
+		50.
+	);
 }
 
 #[test]

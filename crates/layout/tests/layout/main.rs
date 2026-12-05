@@ -16,8 +16,8 @@ mod values;
 
 use gpui_native_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_native_wire::{
-	DefiniteLength, Display, FlexDirection, Length, NodeId, NodeKind, Prop, PropChange, PropId,
-	Rgba, TextAlign, TextRun, TextRunsBuf,
+	DefiniteLength, Display, FlexDirection, Length, NodeId, NodeKind, Overflow, Prop, PropChange,
+	PropId, Rgba, TextAlign, TextRun, TextRunsBuf,
 };
 use support::{
 	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
@@ -149,7 +149,10 @@ fn a_node_that_scrolls_fits_its_parent_and_its_children_keep_their_size() {
 			Prop::FlexShrink(0.),
 		]);
 		writer.create(NodeId(2), NodeKind::ScrollY);
-		set(writer, 2, [Prop::FlexGrow(1.)]);
+		set(writer, 2, [
+			Prop::FlexGrow(1.),
+			Prop::OverflowY(Overflow::Hidden),
+		]);
 		for row in 3..6 {
 			writer.create(NodeId(row), NodeKind::Container);
 			set(writer, row, [Prop::Height(Length::Dp(400.))]);
@@ -195,6 +198,7 @@ fn a_node_that_scrolls_sideways_fits_its_parent_and_what_it_scrolls_is_as_tall_a
 			Prop::Display(Display::Flex),
 			Prop::FlexDirection(FlexDirection::Row),
 			Prop::FlexGrow(1.),
+			Prop::OverflowX(Overflow::Hidden),
 		]);
 		for (chip, height) in [(3, 50.), (4, 20.), (5, 20.)] {
 			writer.create(NodeId(chip), NodeKind::Container);
@@ -560,7 +564,7 @@ fn an_empty_tree_has_no_frames() {
 #[test]
 fn a_batch_that_would_break_the_tree_is_refused() {
 	let node = NodeId;
-	let cases: [(Write, ApplyError); 16] = [
+	let cases: [(Write, ApplyError); 11] = [
 		(
 			|writer| writer.create(NodeId(1), NodeKind::Text),
 			ApplyError::Exists { node: node(1) },
@@ -569,22 +573,6 @@ fn a_batch_that_would_break_the_tree_is_refused() {
 			|writer| writer.create(NodeId(4), NodeKind::Text),
 			ApplyError::SparseId { node: node(4) },
 		),
-		(|writer| writer.set_root(NodeId(3)), ApplyError::Missing {
-			node: node(3),
-		}),
-		(|writer| writer.focus(NodeId(3)), ApplyError::Missing {
-			node: node(3),
-		}),
-		(|writer| writer.blur(NodeId(3)), ApplyError::Missing {
-			node: node(3),
-		}),
-		(
-			|writer| writer.finish_activity(NodeId(3)),
-			ApplyError::Missing { node: node(3) },
-		),
-		(|writer| children(writer, 0, [1, 3]), ApplyError::Missing {
-			node: node(3),
-		}),
 		(
 			|writer| {
 				writer.create(NodeId(3), NodeKind::Text);
@@ -655,6 +643,25 @@ fn a_batch_that_would_break_the_tree_is_refused() {
 	];
 	for (write, error) in cases {
 		assert_eq!(try_apply(&mut two_children(), write), Err(error));
+	}
+}
+
+#[test]
+fn a_batch_that_names_a_node_that_does_not_exist_is_refused() {
+	let writes: [Write; 7] = [
+		|writer| writer.set_root(NodeId(3)),
+		|writer| writer.focus(NodeId(3)),
+		|writer| writer.blur(NodeId(3)),
+		|writer| writer.finish_activity(NodeId(3)),
+		|writer| writer.request_frame(NodeId(3)),
+		|writer| writer.set_props(NodeId(3), [PropChange::Reset(PropId::Width)]),
+		|writer| children(writer, 0, [1, 3]),
+	];
+	for write in writes {
+		assert_eq!(
+			try_apply(&mut two_children(), write),
+			Err(ApplyError::Missing { node: NodeId(3) })
+		);
 	}
 }
 

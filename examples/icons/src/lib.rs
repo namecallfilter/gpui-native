@@ -55,7 +55,8 @@ gpui::native::android_entry!(main);
 
 /// The app's one screen: a row of icons, then three icons that a click on the last of them changes,
 /// and how many clicks it has had. The first gets the other asset, the second the other color, and
-/// the last turns from red to blue and twice as wide, and back.
+/// the last turns from red to blue and twice as wide, and back. Last, the tall icon in an element
+/// that hides what overflows it.
 #[derive(Debug)]
 pub struct Screen {
 	clicks: u32,
@@ -100,6 +101,10 @@ impl Render for Screen {
 					.child(div().p_1().child(clicked.id("click").on_click(click)))
 					.child(div().p_1().child(format!("Clicked {}", self.clicks))),
 			)
+			.child(row([icon(TALL)
+				.size(px(40.))
+				.text_color(rgb(0xff_0000))
+				.overflow_hidden()]))
 	}
 }
 

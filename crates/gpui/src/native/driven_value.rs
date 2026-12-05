@@ -674,13 +674,15 @@ pub trait DrivenElement: InteractiveElement {
 	/// is free. A later drag replaces this one. Of the elements under a finger, the innermost
 	/// whose drag is along the axis the finger moves further along takes the touch, once the
 	/// finger has moved past touch slop. A view in the element that scrolls along the drag's axis
-	/// does not scroll, as the drag takes the touch first, and one that scrolls across it keeps a
-	/// touch it took.
+	/// does not scroll, as the drag takes the touch first, unless the drag lets it scroll at a
+	/// bound, as [`Drag::scrolls_content_at`] says, and one that scrolls across it keeps a touch it
+	/// took.
 	///
 	/// # Panics
 	///
-	/// Panics when the element renders if the drag's value is not [free](DrivenValue::free), or
-	/// one of its snap points is outside its bounds.
+	/// Panics when the element renders if the drag's value is not [free](DrivenValue::free), one
+	/// of its snap points is outside its bounds, or it lets content scroll at a bound and the
+	/// element is itself a list or scrolls.
 	#[must_use]
 	fn drag(mut self, drag: Drag) -> Self {
 		self.interactivity().drag = Some(drag);

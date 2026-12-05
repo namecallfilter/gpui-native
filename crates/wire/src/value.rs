@@ -337,6 +337,21 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// What a node does along an axis with what is in it past its bounds, as GPUI's `Overflow`
+	/// does, but for scrolling, which is a node kind of its own.
+	pub enum Overflow {
+		/// Draws it, and the node is no smaller than its children along the axis as a flex item.
+		Visible = 0,
+		/// Cuts it off where the node ends, and the node is no smaller than its children along the
+		/// axis as a flex item.
+		Clip = 1,
+		/// Cuts it off where the node ends, and the node can be smaller than its children along the
+		/// axis as a flex item.
+		Hidden = 2,
+	}
+}
+
+wire_enum! {
 	/// How a node is placed in its parent.
 	pub enum Position {
 		/// Where its parent lays it out, moved by its insets.

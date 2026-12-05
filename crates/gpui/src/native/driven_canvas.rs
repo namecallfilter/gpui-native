@@ -116,6 +116,8 @@ impl<S> Copy for IntervalEnd<'_, S> {}
 /// interval, so neighboring intervals need not match each other: a stop between two intervals is
 /// drawn once beside each neighbor, and a shape can morph from A into B and then from B into C. The
 /// closures run in each render of the canvas once its size is known, twice for each interval.
+/// Until then the canvas draws nothing, but follows `value` all the same, so a looping value runs
+/// from the first frame that shows the canvas.
 ///
 /// The canvas's drawing has no transition. A debug build panics when it renders a canvas bound to
 /// a value that has a transition of its drawing.
@@ -149,11 +151,23 @@ pub(crate) struct DrivenPaint {
 type RecordDrawings = dyn FnOnce(Size<Pixels>, &mut Window, &mut App) -> DrawingsBuf;
 
 impl DrivenPaint {
-	/// The binding of the canvas's drawing to its value, drawn at `size`.
+	/// The binding of the canvas's drawing to its value, drawn at `size`, or drawing nothing while
+	/// its size is not known. Binding the canvas before it is drawn has the host run a looping
+	/// value from the first frame that shows the canvas, as it does for any other node bound to it.
 	pub(crate) fn bind(
-		self, size: Size<Pixels>, window: &mut Window, cx: &mut App,
+		self, size: Option<Size<Pixels>>, window: &mut Window, cx: &mut App,
 	) -> ElementBinding {
-		let drawings = (self.record)(size, window, cx);
+		let drawings = if let Some(size) = size {
+			(self.record)(size, window, cx)
+		} else {
+			let blank = DisplayListBuf::default();
+			DrawingsBuf::new(0., Interval {
+				easing: CubicBezier::LINEAR.to_easing(),
+				from: blank.as_list(),
+				to: blank.as_list(),
+				end: 1.,
+			})
+		};
 		ElementBinding::drawings(self.value, drawings)
 	}
 }

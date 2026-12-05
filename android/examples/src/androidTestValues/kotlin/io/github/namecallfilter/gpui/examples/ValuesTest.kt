@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.animation.ValueAnimator
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Printer
@@ -349,11 +348,7 @@ class ValuesTest {
 	/** Turns animations [on] or off, and waits until this process sees it. */
 	private fun animations(on: Boolean) {
 		shell("settings put global animator_duration_scale ${if (on) 1 else 0}")
-		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (ValueAnimator.areAnimatorsEnabled() != on) {
-			check(SystemClock.uptimeMillis() < deadline) { "animations are still ${if (on) "off" else "on"}" }
-			SystemClock.sleep(16)
-		}
+		awaitAnimators(on)
 	}
 
 	private fun slidesLine(scenario: ActivityScenario<GpuiActivity>): String =

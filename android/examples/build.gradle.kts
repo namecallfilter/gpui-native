@@ -21,10 +21,10 @@ android {
 	// `examples/`. The window is drawn under the system bars, so an example whose root is white
 	// takes a theme with dark icons on the status bar, and `environment` and `gallery`, whose roots
 	// are light in light mode, one with dark icons in light mode.
-	val white = setOf("animation", "back", "bars", "canvas", "decoration", "drag", "elevation", "icons", "images", "layout", "lifecycle", "measure", "morph", "overlay", "palette", "presence", "reflow", "ripple", "shapes", "targets", "text", "transform", "values", "visibility")
+	val white = setOf("animation", "back", "bars", "canvas", "decoration", "drag", "elevation", "icons", "images", "layout", "lifecycle", "measure", "morph", "overflow", "overlay", "palette", "presence", "reflow", "ripple", "shapes", "targets", "text", "transform", "values", "visibility")
 	flavorDimensions += "example"
 	productFlavors {
-		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "chat", "feed", "text", "images", "icons", "layout", "focus", "decoration", "accessibility", "video", "measure", "visibility", "input", "back", "canvas", "lifecycle", "environment", "transform", "fields", "ripple", "palette", "transition", "values", "overlay", "bars", "reflow", "gallery", "presence", "animation", "shapes", "morph", "drag", "targets", "elevation")) {
+		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "chat", "feed", "text", "images", "icons", "layout", "focus", "decoration", "accessibility", "video", "measure", "visibility", "input", "back", "canvas", "lifecycle", "environment", "transform", "fields", "ripple", "palette", "transition", "values", "overlay", "bars", "reflow", "gallery", "presence", "animation", "shapes", "morph", "drag", "targets", "elevation", "overflow")) {
 			create(example) {
 				applicationId = "io.github.namecallfilter.gpui.$example"
 				manifestPlaceholders["library"] = example
@@ -47,6 +47,7 @@ android {
 
 dependencies {
 	implementation(project(":host"))
+	androidTestImplementation("androidx.recyclerview:recyclerview:1.4.0")
 	androidTestImplementation("androidx.test:core:1.7.0")
 	androidTestImplementation("androidx.test:runner:1.7.0")
 	androidTestImplementation("androidx.test.ext:junit:1.3.0")

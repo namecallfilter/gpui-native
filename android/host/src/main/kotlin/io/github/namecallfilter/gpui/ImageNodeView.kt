@@ -17,10 +17,11 @@ import kotlin.math.min
  * loading for a view that leaves its window, and loads again for one that comes back.
  */
 internal class ImageNodeView(context: Context, override val node: Int, private val host: GpuiView) :
-	ImageView(context), InteractiveView {
+	ImageView(context), InteractiveView, OverflowView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override val overflow = Overflow(this)
 
 	private var fit = Wire.ObjectFit.CONTAIN
 
@@ -30,6 +31,8 @@ internal class ImageNodeView(context: Context, override val node: Int, private v
 	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun onDraw(canvas: Canvas) = drawCut(canvas, overflow) { super.onDraw(it) }
 
 	// An image view asks for a layout whenever it is given an image of another size than the one it
 	// had. Whether an image changes the layout is for the layout to say: see [GpuiView.imageLoaded].

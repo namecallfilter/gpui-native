@@ -6,7 +6,9 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
+import androidx.core.view.ViewCompat
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** The snap point of a drag that settles on none, as the app is told it. */
 internal const val NO_SNAP = -1
@@ -26,6 +28,15 @@ internal const val NO_DRAG = -1
  * maps it from where the finger came down in the node, and a finger that lifts before it moves past slop sets the value
  * of each such drag it may start. When that finger lifts, or the touch is cancelled, the value settles on the snap point
  * that [snapPoint] chooses, after a fling only for a drag that follows movement.
+ *
+ * A drag whose value lets content in its node scroll at a bound, as a sheet that holds a list does once it is open, does
+ * not take a touch that comes down on content in its node that scrolls along its axis: a list, whether or not its rows
+ * fill it, or a vertical scroll container whose content is taller than it. The node's view, a [ContainerView], takes the
+ * content's nested scrolls, and the value moves with them, by how far the content scrolls, as [nestedNumber] splits
+ * that between the two. The value then follows whichever finger the content follows, which goes on with another finger
+ * when the first lifts. A fling of the content that the value is held away from that bound for settles the value instead,
+ * and a list's fling moves the value on with what the list does not take, until the fling ends. A finger's drag of the
+ * value, or another writer that takes it over, moves it in place of the nested scrolls until they end.
  */
 internal class Drags(context: Context, private val host: Host, private val values: DrivenValues) {
 	interface Host {
@@ -83,13 +94,27 @@ internal class Drags(context: Context, private val host: Host, private val value
 		private set
 
 	/**
-	 * Has [node] declare [drag], or none. A finger's drag of a node that no longer declares one of the value it moves is
-	 * released with no fling.
+	 * Whether a view under the finger took the touch, as a scroll view does once the finger has moved past touch slop.
+	 * Android's `ScrollView` sends nested pre-scrolls before that, each from where the finger came down, so until then
+	 * they move no value.
+	 */
+	private var scrolling = false
+
+	/** The nested scrolls of content in each node's view that the node's drag takes, by node. */
+	private val scrolls = SparseArray<NestedScroll>()
+
+	/**
+	 * Has [node] declare [drag], or none. A drag of a node that no longer declares one of the value it moves, by a finger
+	 * or by nested scrolls, is released with no fling.
 	 */
 	fun declare(node: Int, drag: Wire.Drag?) {
 		if (drag == null) declared.remove(node) else declared.put(node, drag)
-		val held = held ?: return
-		if (held.node != node) return
+		redeclare(held, node, drag)
+		redeclare(scrolls[node]?.held, node, drag)
+	}
+
+	private fun redeclare(held: Held?, node: Int, drag: Wire.Drag?) {
+		if (held == null || held.node != node || !held.holding) return
 		if (drag?.value == held.drag.value) held.drag = drag else release(held, 0f)
 	}
 
@@ -110,24 +135,31 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	/** Lets a view in the host's view keep the touch it took, unless a drag took it first. */
 	fun letGo() {
-		if (!taken) end()
+		if (taken) return
+		end()
+		scrolling = true
 	}
 
-	/** Releases the drag a finger runs with no fling, as the host does before it detaches. */
+	/** Releases the drags a finger or nested scrolls run with no fling, as the host does before it detaches. */
 	fun finish() {
 		held?.let { release(it, 0f) }
+		for (index in 0 until scrolls.size()) scrolls.valueAt(index).held?.takeIf { it.holding }?.let { release(it, 0f) }
+		scrolls.clear()
 		end()
 	}
 
 	fun clear() {
 		declared.clear()
 		held = null
+		scrolls.clear()
 		end()
 	}
 
 	private fun down(event: MotionEvent) {
 		end()
 		host.forEachNodeAt(event.x, event.y) { node, view, x, y ->
+			val around = vertical?.let { declared[it.node] }
+			if (around != null && around.scrollsContentAt != Wire.ContentScroll.NEVER && scrollsUpAndDown(view)) vertical = null
 			val drag = declared[node] ?: return@forEachNodeAt
 			val across = drag.axis == Wire.Axis.HORIZONTAL
 			val size = (if (across) view.width else view.height).toFloat()
@@ -190,6 +222,77 @@ internal class Drags(context: Context, private val host: Host, private val value
 	}
 
 	/**
+	 * Whether the drag of [node], whose view is [view], takes the nested scrolls of [type] along [axes] of content in the
+	 * view: if it is vertical and lets that content scroll at a bound, and the touch may not start it. Only content that
+	 * scrolls up and down tells the views around it of its scrolls.
+	 */
+	fun startNested(node: Int, view: View, axes: Int, type: Int): Boolean {
+		val drag = declared[node] ?: return false
+		if (drag.scrollsContentAt == Wire.ContentScroll.NEVER || drag.axis != Wire.Axis.VERTICAL) return false
+		if ((axes and View.SCROLL_AXIS_VERTICAL) == 0 || vertical != null) return false
+		val travel = drag.travel * if (drag.travelUnit == Wire.TravelUnit.DP) density else view.height.toFloat()
+		if (travel == 0f) return false
+		val scroll = scrolls[node] ?: NestedScroll(travel).also { scrolls.put(node, it) }
+		scroll.types = scroll.types or (1 shl type)
+		return true
+	}
+
+	/**
+	 * Moves the value of [node]'s drag with [dy] pixels that content in its view is about to scroll, of [type], as far as
+	 * it moves toward the bound where the content scrolls, and adds the pixels it takes to [consumed].
+	 */
+	fun preScrollNested(node: Int, dy: Int, consumed: IntArray, type: Int) {
+		if (type == ViewCompat.TYPE_TOUCH && !scrolling) return
+		moveNested(node, dy, consumed, true)
+	}
+
+	/**
+	 * Moves the value of [node]'s drag with [dy] pixels that content in its view did not scroll, of either type, and adds
+	 * the pixels it takes to [consumed], if the content asks.
+	 */
+	fun scrollNested(node: Int, dy: Int, consumed: IntArray?) = moveNested(node, dy, consumed, false)
+
+	private fun moveNested(node: Int, dy: Int, consumed: IntArray?, first: Boolean) {
+		val scroll = scrolls[node] ?: return
+		val drag = declared[node] ?: return
+		val held = scroll.held
+		if (dy == 0 || held?.holding == false || this.held?.drag?.value == drag.value) return
+		// The content scrolls toward its end as the finger moves up.
+		val change = -dy / scroll.travel * (drag.max - drag.min)
+		val number = held?.number ?: values.number(drag.value)
+		val to = nestedNumber(number, change, drag.min, drag.max, contentBound(drag), first)
+		if (to == number) return
+		val moving = held ?: Held(node, drag, false, scroll.travel, 0f).also {
+			scroll.held = it
+			it.start = values.hold(drag.value, it)
+		}
+		moving.moveTo(to)
+		if (consumed != null) consumed[1] += (dy * (to - number) / change).roundToInt()
+	}
+
+	/**
+	 * Whether the drag of [node] takes a fling of content in its view at [vy] pixels a second, as the content scrolls: it
+	 * settles its value from it instead if nested scrolls hold the value away from the bound where the content scrolls.
+	 */
+	fun preFlingNested(node: Int, vy: Float): Boolean {
+		val held = scrolls[node]?.held?.takeIf { it.holding } ?: return false
+		if (held.number == contentBound(held.drag)) return false
+		release(held, -vy)
+		return true
+	}
+
+	/** Ends the nested scrolls of [type] of content in [node]'s view, and releases its value once none goes on. */
+	fun stopNested(node: Int, type: Int) {
+		val scroll = scrolls[node] ?: return
+		scroll.types = scroll.types and (1 shl type).inv()
+		if (scroll.types != 0) return
+		scrolls.remove(node)
+		scroll.held?.takeIf { it.holding }?.let { release(it, 0f) }
+	}
+
+	private fun contentBound(drag: Wire.Drag) = if (drag.scrollsContentAt == Wire.ContentScroll.END) drag.max else drag.min
+
+	/**
 	 * Releases the drag that the finger runs as [event] lifts it, if it [lifted] and the touch was not cancelled, with the
 	 * speed it left at if the drag follows movement. A lift that is a tap sets the value of each drag that follows
 	 * position.
@@ -221,7 +324,8 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	/** Settles the value that [held] moves, which the finger left at [speed] pixels a second along its axis. */
 	private fun release(held: Held, speed: Float) {
-		this.held = null
+		held.holding = false
+		if (this.held === held) this.held = null
 		val drag = held.drag
 		val velocity = valueVelocity(speed, held.travel, drag.min, drag.max, held.number)
 		val snap = snapPoint(drag.snapPoints, held.number, velocity, abs(speed) >= minFling)
@@ -235,6 +339,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 		vertical = null
 		tapping = false
 		taken = false
+		scrolling = false
 		velocity?.recycle()
 		velocity = null
 	}
@@ -248,8 +353,20 @@ internal class Drags(context: Context, private val host: Host, private val value
 	private class Candidate(val node: Int, val travel: Float, val size: Float, val edge: Float)
 
 	/**
-	 * The drag of [node] that the finger runs, along the horizontal axis or the vertical one, which moves its value
-	 * across its bounds as the finger moves [travel] pixels from [anchor], where it took the touch.
+	 * The nested scrolls of content in a node's view that its drag takes, which move its value across its bounds as the
+	 * content scrolls [travel] pixels.
+	 */
+	private class NestedScroll(val travel: Float) {
+		/** The types of the scrolls that go on, a bit for each, as a list's fling follows its touch. */
+		var types = 0
+
+		/** The drag that the scrolls run, from when they first move the value. */
+		var held: Held? = null
+	}
+
+	/**
+	 * The drag of [node] that the finger runs, or nested scrolls do, along the horizontal axis or the vertical one, which
+	 * moves its value across its bounds as the finger moves [travel] pixels from [anchor], where it took the touch.
 	 */
 	private inner class Held(
 		val node: Int,
@@ -264,13 +381,21 @@ internal class Drags(context: Context, private val host: Host, private val value
 		/** Where the finger has moved the value. */
 		var number = 0f
 
+		/** Whether the drag still moves the value, until it is released or another writer takes the value over. */
+		var holding = true
+
 		fun follow(at: Float) {
 			val drag = drag
-			number = (start + (at - anchor) / travel * (drag.max - drag.min)).coerceIn(drag.min, drag.max)
+			moveTo((start + (at - anchor) / travel * (drag.max - drag.min)).coerceIn(drag.min, drag.max))
+		}
+
+		fun moveTo(number: Float) {
+			this.number = number
 			values.drag(drag.value, number)
 		}
 
 		override fun lost() {
+			holding = false
 			if (held === this) held = null
 		}
 	}
@@ -286,6 +411,22 @@ internal fun claimant(horizontal: Int, vertical: Int, dx: Float, dy: Float, slop
 	abs(dx) >= abs(dy) -> if (abs(dx) > slop) horizontal else NO_DRAG
 	else -> if (abs(dy) > slop) vertical else NO_DRAG
 }
+
+/**
+ * Where a value at [number] from [min] to [max] moves to as content in its drag's node scrolls by as much as would move
+ * it [change], while the content scrolls at [bound], one of the two. Before the content scrolls, which is [first], it
+ * moves only toward [bound], up to it. After the content, it moves with what the content did not take, either way,
+ * within its bounds.
+ */
+internal fun nestedNumber(number: Float, change: Float, min: Float, max: Float, bound: Float, first: Boolean): Float =
+	if (first && (bound - number) * change <= 0) number else (number + change).coerceIn(min, max)
+
+/**
+ * Whether [view] scrolls content up and down and tells the views around it of each scroll: a list whether or not its
+ * rows fill it, as it does then too, and a vertical scroll container whose content is taller than it.
+ */
+private fun scrollsUpAndDown(view: View) =
+	view is ListView || view is ScrollYView && (view.canScrollVertically(1) || view.canScrollVertically(-1))
 
 /**
  * The number that a drag from [min] to [max] that follows position puts its value at when the finger is [along] pixels

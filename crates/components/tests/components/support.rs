@@ -3,12 +3,12 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use gpui::native::{NodeId, TestApp};
+use gpui::native::{NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, AssetSource, Result, SharedString, Window, WindowOptions, div};
 use gpui_native_components::{ColorScheme, Colors, Theme};
 use gpui_native_layout::{Frame, LayoutTree, Size};
-use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use gpui_native_wire::{Batch, Binding, Length, NodeKind, Op, Prop, PropChange};
 
 /// Renders what `build` returns, in a root that is laid out as an app's would be.
 struct Screen {
@@ -65,6 +65,65 @@ pub fn props(bytes: &[u8]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 		}
 	}
 	nodes
+}
+
+/// What `build` sends the host: the batch that adds it, and the one that draws its first canvas
+/// once the host lays the canvas out `size` dp wide and tall.
+pub fn sent<E: IntoElement>(
+	build: impl Fn() -> E + 'static, size: (f32, f32),
+) -> (Vec<u8>, Vec<u8>) {
+	let mut app = TestApp::new();
+	open(&mut app, move || build().into_any_element());
+	let added = batch(&mut app);
+	let parsed = Batch::parse(&added).expect("the engine writes well-formed batches");
+	let mut canvases = parsed.ops().filter_map(|op| match op {
+		Op::Create {
+			node,
+			kind: NodeKind::Canvas,
+		} => Some(node),
+		_ => None,
+	});
+	let canvas = canvases.next().expect("a node is a canvas");
+	app.canvas_size(canvas, size.0, size.1);
+	(added, batch(&mut app))
+}
+
+/// The props of the one node in `bytes` that is a progress indicator.
+pub fn indicator(bytes: &[u8]) -> Vec<Prop<'_>> {
+	let mut indicators = props(bytes)
+		.into_values()
+		.filter(|props| props.contains(&Prop::AccessibilityRole(Some(Role::ProgressIndicator))));
+	let props = indicators.next().expect("a node is a progress indicator");
+	assert!(
+		indicators.next().is_none(),
+		"one node is a progress indicator"
+	);
+	props
+}
+
+/// Asserts that `props` size a node `width` and `height` dp.
+pub fn assert_sized(props: &[Prop<'_>], width: f32, height: f32) {
+	for prop in [
+		Prop::Width(Length::Dp(width)),
+		Prop::Height(Length::Dp(height)),
+	] {
+		assert!(props.contains(&prop), "{prop:?} is not in {props:?}");
+	}
+}
+
+/// The props that `bytes` binds to values, by node.
+pub fn bindings(bytes: &[u8]) -> Vec<(NodeId, Binding<'_>)> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let mut bindings = Vec::new();
+	for op in batch.ops() {
+		if let Op::SetProps { node, props } = op {
+			bindings.extend(props.filter_map(|change| match change {
+				PropChange::Bind(binding) => Some((node, binding)),
+				_ => None,
+			}));
+		}
+	}
+	bindings
 }
 
 /// The one batch submitted since the last call.

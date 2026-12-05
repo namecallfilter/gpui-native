@@ -1,12 +1,12 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.animation.ValueAnimator
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AnimationUtils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -60,6 +60,28 @@ class TransitionTest {
 			assertTrue(
 				"the box is drawn in colors between red and blue while the app is blocked: $between",
 				between.any { it.tweenedColor.isColorBetween(fromColor, toColor) },
+			)
+		}
+	}
+
+	/** The tweened box moves along CSS's ease-in, which is a sixth of the way behind a steady pace around halfway. */
+	@Test
+	fun aTweenMovesItsBoxAlongItsEasing() {
+		show(animations = true) { scenario, frames ->
+			settle(scenario, frames)
+			val start = onActivity(scenario) { frames.size }
+			onActivity(scenario) { click(it, "Move") }
+			awaitFrame(scenario, frames) { abs(it.tweenedX - MOVED) < 0.5f }
+
+			val shown = onActivity(scenario) { frames.drop(start) }
+			val moving = shown.indexOfFirst { it.tweenedX > 0f }
+			assertTrue("the box is drawn where it was before it moves: $shown", moving > 0)
+			val began = shown[moving - 1].time
+			val halfway = shown.filter { it.time - began in TWEEN * 2 / 5..TWEEN * 3 / 5 }
+			assertTrue("frames are drawn around halfway: $shown", halfway.isNotEmpty())
+			assertTrue(
+				"the box is behind a steady pace around halfway: $halfway",
+				halfway.all { it.tweenedX / MOVED < (it.time - began).toFloat() / TWEEN - 0.1f },
 			)
 		}
 	}
@@ -277,6 +299,85 @@ class TransitionTest {
 		}
 	}
 
+	/** "Recolor in a while" changes the box's own color once the box has been pressed and let go. */
+	@Test
+	fun aChangeToALetGoBoxsOwnColorShows() {
+		show(animations = true) { scenario, frames ->
+			val recolored = says(scenario, "Recolored")
+			val own = ownColor(recolored)
+			val to = ownColor(!recolored)
+			val pressed = pressedColor(says(scenario, "Repressed"))
+			val box = texts(scenario) { true }.first { it.text == "Pressed" }
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitFrame(scenario, frames) { it.pressedColor == pressed }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+			awaitFrame(scenario, frames) { it.pressedColor == own && it.pressedScale == 1f }
+
+			onActivity(scenario) { click(it, "Recolor in a while") }
+			awaitFrame(scenario, frames) { it.recolored != recolored && it.pressedColor == to }
+		}
+	}
+
+	/** The view is sent the screen again when it is put back in its window, and the box looks pressed while it is. */
+	@Test
+	fun aBoxLooksPressedWhileItIsOnceTheViewIsAttachedAgain() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { it.size == TEXTS }
+			awaitAnimators(true)
+			val pressed = pressedColor(says(scenario, "Repressed"))
+			onActivity(scenario) { reattach(it) }
+			val box = texts(scenario) { it.size == TEXTS }.first { it.text == "Pressed" }
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitShown(scenario, pressed, 20, 20) { element(it, "Pressed") }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+		}
+	}
+
+	/**
+	 * The view is put back in its window while the tweened box goes back to where it is laid out, and the box is drawn
+	 * there, where it was going, while the pressed box's transitions run.
+	 */
+	@Test
+	fun aBoxThatMovesWhenTheViewIsAttachedAgainIsDrawnWhereItWasGoing() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { it.size == TEXTS }
+			awaitAnimators(true)
+			if (!says(scenario, "Moved")) onActivity(scenario) { click(it, "Move") }
+			awaitTweenedX(scenario) { abs(it - MOVED) < 0.5f }
+			onActivity(scenario) { click(it, "Move") }
+			awaitTweenedX(scenario) { it > 0f && it < MOVED - 1f }
+			onActivity(scenario) { reattach(it) }
+
+			val box = texts(scenario) { it.size == TEXTS }.first { it.text == "Pressed" }
+			val drawn = ArrayList<Float>()
+			onActivity(scenario) { activity ->
+				val tweened = element(activity, "Tweened")
+				tweened.viewTreeObserver.addOnPreDrawListener {
+					drawn.add(tweened.translationX)
+					true
+				}
+			}
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitShown(scenario, pressedColor(says(scenario, "Repressed")), 20, 20) { element(it, "Pressed") }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+			val shown = onActivity(scenario) { drawn.toList() }
+			assertTrue("frames are drawn while the box is pressed: $shown", shown.isNotEmpty())
+			assertTrue("the box is drawn where it was going in each frame: $shown", shown.all { it == 0f })
+		}
+	}
+
 	/**
 	 * What a frame showed: where each box was drawn, in dp from where it is laid out, and how, whether "Moved" said yes,
 	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes.
@@ -303,11 +404,7 @@ class TransitionTest {
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, MutableList<Shown>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { it.size == TEXTS }
-			val deadline = SystemClock.uptimeMillis() + 10_000
-			while (ValueAnimator.areAnimatorsEnabled() != animations) {
-				check(SystemClock.uptimeMillis() < deadline) { "animations are still ${if (animations) "off" else "on"}" }
-				SystemClock.sleep(16)
-			}
+			awaitAnimators(animations)
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
 				val tweened = element(activity, "Tweened")
@@ -323,7 +420,7 @@ class TransitionTest {
 				tweened.viewTreeObserver.addOnPreDrawListener {
 					frames.add(
 						Shown(
-							time = SystemClock.uptimeMillis(),
+							time = AnimationUtils.currentAnimationTimeMillis(),
 							tweenedX = tweened.translationX / density,
 							tweenedColor = Drawn(tweened).at(20, 20),
 							sprungX = sprung.translationX / density,
@@ -384,6 +481,23 @@ class TransitionTest {
 
 	private fun woken(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { true }.first { it.text.startsWith("Woken: ") }.text.removePrefix("Woken: ").toInt()
+
+	/**
+	 * Waits until the tweened box is drawn where [accepts] accepts, in dp right of where it is laid out, and fails if it
+	 * is not in ten seconds.
+	 */
+	private fun awaitTweenedX(scenario: ActivityScenario<GpuiActivity>, accepts: (Float) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			val x = onActivity(scenario) { activity ->
+				val tweened = element(activity, "Tweened")
+				tweened.translationX / tweened.resources.displayMetrics.density
+			}
+			if (accepts(x)) return
+			check(SystemClock.uptimeMillis() < deadline) { "the tweened box is drawn $x dp from where it is laid out" }
+			SystemClock.sleep(16)
+		}
+	}
 
 	/** Waits until a frame that [shows] accepts is drawn, and fails if none is in ten seconds. */
 	private fun awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>, shows: (Shown) -> Boolean) {

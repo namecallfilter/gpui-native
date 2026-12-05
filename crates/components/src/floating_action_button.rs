@@ -153,7 +153,7 @@ impl RenderOnce for FloatingActionButton {
 					.size(px(self.size.icon()))
 					.text_color(content),
 			);
-		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE)
+		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window)
 			.justify_center()
 			.child(container)
 	}
