@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 use gpui_native_wire::{NodeId, PropChange, PropId, ValueId};
 
@@ -9,20 +10,19 @@ use crate::apply_error::ApplyError;
 pub(crate) struct Values {
 	/// How many props are bound to each value.
 	bound: HashMap<ValueId, u32>,
-	/// The value created last. Each value is created with a higher id than the one before.
-	last: Option<ValueId>,
 	/// The props of each node that are bound, with the value each is bound to.
 	bindings: HashMap<NodeId, Vec<(PropId, ValueId)>>,
 }
 
 impl Values {
 	pub(crate) fn create(&mut self, value: ValueId) -> Result<(), ApplyError> {
-		if self.last.is_some_and(|last| value <= last) {
-			return Err(ApplyError::ValueReused { value });
+		match self.bound.entry(value) {
+			Entry::Occupied(_) => Err(ApplyError::ValueReused { value }),
+			Entry::Vacant(entry) => {
+				entry.insert(0);
+				Ok(())
+			}
 		}
-		self.last = Some(value);
-		self.bound.insert(value, 0);
-		Ok(())
 	}
 
 	pub(crate) fn delete(&mut self, value: ValueId) -> Result<(), ApplyError> {
@@ -55,7 +55,7 @@ impl Values {
 				(binding.prop(), Some(binding.value))
 			}
 		};
-		if value.is_none() && !self.bindings.contains_key(&node) {
+		if value.is_none() && (self.bindings.is_empty() || !self.bindings.contains_key(&node)) {
 			return Ok(());
 		}
 		let bindings = self.bindings.entry(node).or_default();

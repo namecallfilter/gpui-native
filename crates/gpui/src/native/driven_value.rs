@@ -280,9 +280,10 @@ pub trait DrivenElement: InteractiveElement {
 	/// Has `value` give the element the prop that `bound` names, from the host, on each frame the
 	/// value changes. A later binding of the same prop replaces this one.
 	///
-	/// A bound prop gets its value from the binding alone. The element gives it no value of its
-	/// own, none while it is pressed, and no transition, entrance or exit: a debug build panics
-	/// when it renders an element that does.
+	/// A bound prop gets its value from the binding alone: no value of the element's own, none
+	/// while it is pressed, and no transition, entrance or exit. A debug build panics when it
+	/// renders an element that gives a bound prop a value in its style or its active style, or a
+	/// transition.
 	#[must_use]
 	fn bind(mut self, value: &Entity<DrivenValue>, bound: Bound) -> Self {
 		let bindings = &mut self.interactivity().bindings;
@@ -351,6 +352,10 @@ impl ElementBinding {
 impl NodeBinding {
 	pub(crate) fn value(&self) -> &Entity<DrivenValue> {
 		&self.value
+	}
+
+	pub(crate) fn id(&self) -> ValueId {
+		self.id
 	}
 
 	/// The entry of a `SetProps` that binds the prop.

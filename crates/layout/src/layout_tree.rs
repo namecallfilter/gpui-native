@@ -136,8 +136,8 @@ impl LayoutTree {
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
 	/// - `ListScrollTo` names a list, and a row that the list has or the one after its last.
-	/// - `CreateValue` names a value with a higher id than any created before, and the other value
-	///   ops and each binding a value that exists. `DeleteValue` names a value that no prop is
+	/// - `CreateValue` names a value that does not exist, and the other value ops and each binding
+	///   a value that does. `DeleteValue` names a value that no prop is
 	///   bound to. A prop is bound to no value once it is set or reset, or its node is deleted.
 	///
 	/// And at the end of the batch every node is the root, has a parent or shows a row, apart

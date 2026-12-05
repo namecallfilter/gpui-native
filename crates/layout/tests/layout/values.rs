@@ -100,18 +100,9 @@ fn a_batch_that_names_a_value_wrongly_is_refused() {
 			writer.create_value(ValueId(1), 0., ValueSource::Free);
 		}),
 		Err(ApplyError::ValueReused { value: ValueId(1) }),
-		"an id is not used for a second value"
+		"a value is not created twice"
 	);
-	let mut tree = bound();
-	apply(&mut tree, |writer| {
-		writer.set_props(NodeId(1), [PropChange::Reset(PropId::Opacity)]);
-		writer.delete_value(ValueId(1));
+	apply(&mut bound(), |writer| {
+		writer.create_value(ValueId(0), 0., ValueSource::Free);
 	});
-	assert_eq!(
-		try_apply(&mut tree, |writer| {
-			writer.create_value(ValueId(1), 0., ValueSource::Free);
-		}),
-		Err(ApplyError::ValueReused { value: ValueId(1) }),
-		"not even once the first is deleted"
-	);
 }

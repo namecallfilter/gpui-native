@@ -200,6 +200,7 @@ fn a_prop_that_is_bound_has_no_other_value_until_it_is_unbound() {
 }
 
 #[test]
+#[cfg(debug_assertions)]
 #[should_panic = "the element's Opacity is bound to a value, so its style gives it no other value"]
 fn a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value() {
 	let mut app = TestApp::new();
@@ -210,6 +211,7 @@ fn a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value() {
 }
 
 #[test]
+#[cfg(debug_assertions)]
 #[should_panic = "the element's Background is bound to a value, so it has no other value while pressed"]
 fn a_debug_build_panics_on_a_bound_prop_that_the_pressed_style_gives_a_value() {
 	let mut app = TestApp::new();
@@ -411,6 +413,7 @@ fn a_binding_whose_stops_are_out_of_order_is_refused_where_it_is_built() {
 }
 
 #[test]
+#[cfg(debug_assertions)]
 #[should_panic = "the element's ScaleY is bound to a value, so no transition moves it"]
 fn a_debug_build_panics_on_a_bound_prop_that_a_transition_moves() {
 	let mut app = TestApp::new();
@@ -421,4 +424,69 @@ fn a_debug_build_panics_on_a_bound_prop_that_a_transition_moves() {
 			.bind(value, Bound::scale_y([(0., 1.)]))
 			.into_any_element()
 	});
+}
+
+#[test]
+fn values_are_given_to_the_host_in_the_order_props_are_bound_to_them() {
+	let mut app = TestApp::new();
+	let (screen, first) = open(&mut app, 0., |_| div().into_any_element());
+	app.update(|cx| {
+		let second = cx.new(|cx| DrivenValue::free(1., cx));
+		screen.update(cx, |screen, cx| {
+			screen.value = Some(second);
+			screen.build = faded;
+			cx.notify();
+		});
+	});
+	app.update(|cx| {
+		screen.update(cx, |screen, cx| {
+			screen.value = Some(first);
+			cx.notify();
+		});
+	});
+	let values: Vec<String> = batches::batches(&mut app)
+		.concat()
+		.into_iter()
+		.filter(|op| op.contains("Value {"))
+		.collect();
+	assert_eq!(values, [
+		"CreateValue { value: ValueId(1), number: 1.0, source: Free }",
+		"CreateValue { value: ValueId(0), number: 0.0, source: Free }",
+		"DeleteValue { value: ValueId(1) }",
+	]);
+}
+
+#[test]
+fn a_report_made_while_a_set_waits_for_a_batch_is_dropped() {
+	let mut app = TestApp::new();
+	let (screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	app.hold_acknowledgements();
+	show(
+		&mut app,
+		&screen,
+		|value| {
+			let value = value.expect("the screen holds a value");
+			div().size(px(20.)).bind(value, fade()).into_any_element()
+		},
+		false,
+	);
+	set(&mut app, &value, 1.);
+	app.value_changed(ValueId(0), 0.3);
+	assert_eq!(number(&mut app, &value), 1.);
+
+	let [batch] = app
+		.take_batches()
+		.try_into()
+		.expect("the resize is one batch");
+	let header = gpui_native_wire::Batch::parse(&batch)
+		.expect("the engine writes well-formed batches")
+		.header();
+	app.send(HostEvent::Applied {
+		attachment: header.attachment,
+		seq: header.seq,
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"SetValue { value: ValueId(0), number: 1.0 }"
+	]]);
 }

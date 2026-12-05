@@ -298,9 +298,9 @@ features and font fallbacks.
   its red, green and blue each times its alpha. A binding without stops, or with a stop's number not above
   the one before, panics where it is made. One value can drive props of several elements, and a later
   binding of the same prop of an element replaces the earlier one.
-  - A bound prop gets its value from the binding alone. An element that also gives it a value in its style,
-    in its active style, or through a transition, entrance or exit panics in a debug build when it is
-    rendered.
+  - A bound prop gets its value from the binding alone: no value of the element's own, none while it is
+    pressed, and no transition, entrance or exit. A debug build panics when it renders an element that
+    gives a bound prop a value in its style or its active style, or a transition.
   - An element hidden through a binding is hidden as `invisible` hides one, and the host decides the rest on
     the frame the value changes, as it does for `invisible`: the element and what is in it take no touch, hold
     no focus, are not shown to accessibility services, and no back handler in them counts.

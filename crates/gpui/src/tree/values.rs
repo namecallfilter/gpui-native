@@ -48,8 +48,7 @@ impl HostValues {
 	/// Writes the op that creates each value of `bindings` that the host does not have yet.
 	pub(crate) fn create(&mut self, bindings: &[NodeBinding], writer: &mut BatchWriter, cx: &App) {
 		for binding in bindings {
-			let id = cx.read_untracked(binding.value()).id();
-			if let Entry::Vacant(entry) = self.values.entry(id) {
+			if let Entry::Vacant(entry) = self.values.entry(binding.id()) {
 				entry.insert(HostValue::create(binding.value(), writer, cx));
 			}
 		}
@@ -98,18 +97,20 @@ impl HostValues {
 	}
 
 	/// Tells `value` that the host moved it to `number` when `seq` was the last batch the host
-	/// had applied, unless the host no longer has the value, the app has dropped it, or a batch
-	/// after `seq` set it: then the host had not yet applied that number.
+	/// had applied, unless the host no longer has the value or the app has dropped it, or the host
+	/// had not applied the app's last set of it then: the app set it since the last batch that gave
+	/// the host its number, or that batch came after `seq`.
 	pub(crate) fn changed(&self, value: ValueId, number: f32, seq: BatchSeq, cx: &mut App) {
 		let Some(host) = self.values.get(&value) else {
 			return;
 		};
-		if seq < host.given_in {
+		let Some(value) = host.value.upgrade() else {
+			return;
+		};
+		if seq < host.given_in || cx.read_untracked(&value).sets() != host.given {
 			return;
 		}
-		if let Some(value) = host.value.upgrade() {
-			value.update(cx, |value, cx| value.told(number, cx));
-		}
+		value.update(cx, |value, cx| value.told(number, cx));
 	}
 }
 

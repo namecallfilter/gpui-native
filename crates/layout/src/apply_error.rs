@@ -41,8 +41,7 @@ pub enum ApplyError {
 	DeletedInUse { node: NodeId },
 	#[error("{node:?} is left neither the root, a child nor a row")]
 	Detached { node: NodeId },
-	/// An id is never used for a second value, so each new one is above those before.
-	#[error("{value:?} is created, but a value with that id or a higher one was created before")]
+	#[error("{value:?} is created while it exists")]
 	ValueReused { value: ValueId },
 	#[error("an op names {value:?}, which does not exist")]
 	ValueMissing { value: ValueId },
