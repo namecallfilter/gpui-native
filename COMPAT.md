@@ -38,7 +38,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   under [Different](#different).
 - **Window:** `Window::viewport_size`, `scale_factor`, `rem_size` and `appearance`, `WindowAppearance`, and
   `Context::observe_window_appearance` have GPUI's signatures, and what they return is under
-  [Different](#different).
+  [Different](#different). `Window::use_keyed_state` and `use_state` have GPUI's signatures, and how long a
+  state is kept is under [Different](#different).
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
   macros. `Entity<V>` and `AnyView` are elements, so a view can be a child anywhere in what another view
   renders. `AnyView` has `From<Entity<V>>`, `entity_id`, `entity_type`, `downcast`, `Clone` and `Eq`. When a
@@ -162,8 +163,15 @@ features and font fallbacks.
   it, a child that is a view with the sibling that showed that view, and the children that are neither are
   matched in order with each other. Siblings that share an id, or show the same view, all keep their Android
   views only while they all stay in place: when one of them does not, some of them get new ones. `ElementId`
-  has only the `Integer`, `Name` and `NamedInteger` variants and the conversions that build them: it has no
-  `View` variant, and a view needs no id.
+  has only the `Integer`, `Name`, `NamedInteger` and `CodeLocation` variants and the conversions that build
+  the first three: it has no `View` variant, and a view needs no id.
+- **Element state:** `Window::use_keyed_state` keeps a state for the view that is being rendered, by its key,
+  the ids of the elements it is in within that view, and its type, and `use_state` keys it by where it is
+  called, as in GPUI. The view's node keeps it: it is the same in each render of the view that uses it and
+  through the renders that skip the view, and it is dropped once a render of the view does not use it or the
+  node is removed, even while the view's entity lives on. GPUI keeps it while each frame renders the element.
+  As in GPUI, the state notifying renders again the view that was being rendered when it was made, and
+  either method panics when no view is being rendered.
 - **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies, when
   another entity that its last render read or updated notifies, when the text style it inherits changes, or
   when focus or the window's activation changes and its last render asked about them.
