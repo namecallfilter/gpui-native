@@ -133,6 +133,13 @@ internal object Bridge {
 	external fun nativeValueSettled(value: Int, token: Int, completed: Boolean, number: Float)
 
 	/**
+	 * Tells the app that a drag of the driven value [value] ended at [number] when batch [seq] was the last applied:
+	 * settled on the snap point at [snap], or on none if that is [NO_SNAP], or [cancelled] there by another writer.
+	 */
+	@JvmStatic
+	external fun nativeDragEnded(seq: Int, value: Int, cancelled: Boolean, snap: Int, number: Float)
+
+	/**
 	 * Tells the app that the host's view is [width] by [height] pixels at [density] pixels to the dp, that the host
 	 * draws text [fontScale] times its size, that the system bars and the display cutout cover the view [top],
 	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, and

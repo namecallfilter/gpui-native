@@ -1,0 +1,48 @@
+//! The sheet's drag opens it upward, and a row whose drag settles off to one side is dismissed.
+
+use gpui::native::{DragEnded, TestApp, ValueId};
+use gpui_native_wire::Batch;
+
+/// The value of the first row, after those of the sheet, the note and the level slider.
+const ROW_1: ValueId = ValueId(3);
+
+fn ops(app: &mut TestApp) -> Vec<String> {
+	let mut ops = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		ops.extend(batch.ops().map(|op| format!("{op:?}")));
+	}
+	ops
+}
+
+#[test]
+fn the_sheet_opens_upward_and_a_row_swiped_off_to_one_side_is_dismissed() {
+	let mut app = TestApp::new();
+	app.update(drag::open).expect("the app has no window yet");
+	let shown = ops(&mut app);
+	assert!(
+		shown.iter().any(|op| op.contains(
+			"Drag { axis: Vertical, value: ValueId(0), min: 0.0, max: 1.0, travel_unit: Dp, \
+			 travel: -256.0, snap_points: [0.0, 1.0]"
+		)),
+		"moving up raises the sheet's value: {shown:#?}"
+	);
+
+	app.drag_ended(ROW_1, DragEnded::Settled {
+		snap: Some(1),
+		number: 0.,
+	});
+	assert!(
+		!ops(&mut app).iter().any(|op| op.starts_with("DeleteValue")),
+		"a row that springs back stays"
+	);
+	app.drag_ended(ROW_1, DragEnded::Settled {
+		snap: Some(2),
+		number: 1.,
+	});
+	let dismissed = ops(&mut app);
+	assert!(
+		dismissed.contains(&format!("DeleteValue {{ value: {ROW_1:?} }}")),
+		"{dismissed:#?}"
+	);
+}

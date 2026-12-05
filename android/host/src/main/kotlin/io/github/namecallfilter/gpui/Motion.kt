@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 /**
  * Channels, numbers that each move on their own, on their way to a target with a timing. A spring's channels come to rest
  * within [precision] of their target and slower than ten of them a second. Its caller writes where the channels start
- * into [value] before the first [start].
+ * into [value] before the first [start], and how fast they move then into [velocity] if they do.
  *
  * [animatorsEnabled] says whether the system's settings turn animations on, and [easingOf] gives a tween's easing.
  */
@@ -28,7 +28,7 @@ internal class Motion(
 	val value = FloatArray(channels)
 
 	/** How fast each channel moves now, per second. */
-	private val velocity = FloatArray(channels)
+	val velocity = FloatArray(channels)
 
 	/** Where each channel started from, at [startTime], and how fast it moved then. */
 	private val from = FloatArray(channels)

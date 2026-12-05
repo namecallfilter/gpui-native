@@ -16,8 +16,9 @@ import java.nio.ByteBuffer
  * `ScrollValues` names it scrolls, and stands still while no node names it. A press-linked value goes to 1 while a node
  * that presses it is pressed, and back to 0 once none is.
  *
- * One writer moves a free value at a time: a set or an animation takes over from the animation before it, through
- * [takeOver], which tells the app where that one stopped.
+ * One writer moves a free value at a time: a set, an animation or a finger's drag takes over from the writer before it,
+ * through [takeOver], which tells the app where that one stopped. A drag that a finger [hold]s ends once the finger is
+ * [release]d and the value settles, or when another writer takes over.
  */
 internal class DrivenValues(private val host: Host) : Choreographer.FrameCallback {
 	interface Host {
@@ -47,6 +48,17 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 		/** Tells the app that the animation [token] of [value] stopped at [number], which is its target if [completed]. */
 		fun settled(value: Int, token: Int, completed: Boolean, number: Float)
+
+		/**
+		 * Tells the app that a drag of [value] ended at [number]: settled on the snap point at [snap], or on none if that
+		 * is [NO_SNAP], or [cancelled] there by another writer.
+		 */
+		fun dragEnded(value: Int, cancelled: Boolean, snap: Int, number: Float)
+	}
+
+	/** A finger's drag, which [lost] tells that another writer took its value over, so that the finger moves it no more. */
+	fun interface Holder {
+		fun lost()
 	}
 
 	/** Whether the Activity is started. Looping values stand still while it is stopped. */
@@ -123,6 +135,38 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		wake()
 	}
 
+	/**
+	 * Has [holder], a finger's drag, move [value] from now on in place of the writer that moved it, and returns where the
+	 * value is.
+	 */
+	fun hold(value: Int, holder: Holder): Float {
+		val held = values[value]!!
+		takeOver(value, held, AnimationUtils.currentAnimationTimeMillis())
+		held.holder = holder
+		return held.number
+	}
+
+	/** Moves [value], which a finger's drag holds, to [number]. */
+	fun drag(value: Int, number: Float) {
+		moveTo(values[value]!!, number)
+		wake()
+	}
+
+	/**
+	 * Lets go of [value], which a finger's drag held, and settles it on the snap point at [snap], [target], with [timing],
+	 * from [velocity] per second, or leaves it where it is if [snap] is [NO_SNAP]. Tells the app once it is at rest.
+	 */
+	fun release(value: Int, snap: Int, target: Float, velocity: Float, timing: Wire.Timing) {
+		val released = values[value]!!
+		released.holder = null
+		if (snap == NO_SNAP) {
+			released.told = released.number
+			host.dragEnded(value, false, NO_SNAP, released.number)
+			return
+		}
+		run(value, released, null, target, timing, snap, velocity)
+	}
+
 	/** Brings each animation to its target and tells the app, as the host does before it detaches. */
 	fun finish() {
 		for (index in 0 until values.size()) {
@@ -130,7 +174,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 			val animation = value.animation ?: continue
 			animation.motion.finish()
 			move(value, animation.motion.value[0])
-			settle(values.keyAt(index), value, animation.token)
+			arrive(values.keyAt(index), value, animation)
 		}
 	}
 
@@ -248,7 +292,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 			if (animation != null) {
 				animation.motion.advance(now)
 				move(value, animation.motion.value[0])
-				if (animation.motion.done) settle(values.keyAt(index), value, animation.token) else running = true
+				if (animation.motion.done) arrive(values.keyAt(index), value, animation) else running = true
 			}
 			if (value.untold()) {
 				value.told = value.number
@@ -266,44 +310,65 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	private fun runs(value: Value) = value.loop != null && started && value.bindings.any { it.isShown() }
 
 	/**
-	 * Moves [value], whose id is [id], to [target] with [timing] on the frames from here on, from where it is, and at the
-	 * speed an animation that this takes over from moved it. Tells the app once it gets there if the app's animation
-	 * [token] moves it, and not if the host moves it itself.
+	 * Moves [value], whose id is [id], to [target] with [timing] on the frames from here on, from where it is, and at
+	 * [velocity] per second if it is given, or else at the speed an animation that this takes over from moved it. Tells
+	 * the app once it gets there if the app's animation [token] moves it, or it settles a drag on the snap point at
+	 * [snap], and not if the host moves it otherwise.
 	 */
-	private fun run(id: Int, value: Value, token: Int?, target: Float, timing: Wire.Timing) {
+	private fun run(
+		id: Int,
+		value: Value,
+		token: Int?,
+		target: Float,
+		timing: Wire.Timing,
+		snap: Int? = null,
+		velocity: Float? = null,
+	) {
 		val now = AnimationUtils.currentAnimationTimeMillis()
 		val running = takeOver(id, value, now)
+		val animation = Animation(token, running ?: Motion(1, PRECISION).also { it.value[0] = value.number }, snap)
 		if (!Motion.moves(timing)) {
 			move(value, target)
-			settle(id, value, token)
+			arrive(id, value, animation)
 			return
 		}
-		val motion = running ?: Motion(1, PRECISION).also { it.value[0] = value.number }
-		motion.start(timing, floatArrayOf(target), now)
-		value.animation = Animation(token, motion)
+		if (velocity != null) animation.motion.velocity[0] = velocity
+		animation.motion.start(timing, floatArrayOf(target), now)
+		value.animation = animation
 		if (!posted) post()
 	}
 
 	/**
-	 * Stops the animation that moves [value], whose id is [id], if one does, where it is at [now], and tells the app if it
-	 * is the app's.
-	 * Returns its motion, which keeps the speed it had. Every writer of a value takes over through here.
+	 * Stops the finger's drag that holds [value], whose id is [id], or the animation that moves it, if one does, where it
+	 * is at [now], and tells the app if it is the app's animation or a drag.
+	 * Returns the animation's motion, which keeps the speed it had. Every writer of a value takes over through here.
 	 */
 	private fun takeOver(id: Int, value: Value, now: Long): Motion? {
+		value.holder?.let { holder ->
+			value.holder = null
+			holder.lost()
+			host.dragEnded(id, true, NO_SNAP, value.number)
+		}
 		val animation = value.animation ?: return null
 		value.animation = null
 		animation.motion.advance(now)
 		move(value, animation.motion.value[0])
-		animation.token?.let { host.settled(id, it, animation.motion.done, value.number) }
+		val done = animation.motion.done
+		animation.token?.let { host.settled(id, it, done, value.number) }
+		animation.snap?.let { host.dragEnded(id, !done, if (done) it else NO_SNAP, value.number) }
 		return animation.motion
 	}
 
-	/** Ends the animation of [value], whose id is [id], at its target, and tells the app if it is the app's animation [token]. */
-	private fun settle(id: Int, value: Value, token: Int?) {
+	/**
+	 * Ends [animation] of [value], whose id is [id], at its target, and tells the app if it is the app's animation or a
+	 * drag's settle.
+	 */
+	private fun arrive(id: Int, value: Value, animation: Animation) {
 		value.animation = null
-		if (token == null) return
+		if (animation.token == null && animation.snap == null) return
 		value.told = value.number
-		host.settled(id, token, true, value.number)
+		animation.token?.let { host.settled(id, it, true, value.number) }
+		animation.snap?.let { host.dragEnded(id, false, it, value.number) }
 	}
 
 	/** Moves [value] to [number], and draws each prop that follows it there. */
@@ -331,12 +396,18 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		/** The animation that moves the value, if one does. */
 		var animation: Animation? = null
 
+		/** The finger's drag that holds the value, if one does. */
+		var holder: Holder? = null
+
 		/** Whether the app observes the value and has another number for it. */
 		fun untold() = observed && number != told
 	}
 
-	/** The animation that [motion] runs: the app's animation [token], or one that the host runs itself if that is null. */
-	private class Animation(val token: Int?, val motion: Motion)
+	/**
+	 * The animation that [motion] runs: the app's animation [token], a drag's settle on the snap point at [snap], or one
+	 * that the host runs itself if both are null.
+	 */
+	private class Animation(val token: Int?, val motion: Motion, val snap: Int?)
 
 	/** How presses move a value: to 1 with [press] while one of the nodes that press it is pressed, and back to 0 with [release]. */
 	private class Press(val press: Wire.Timing, val release: Wire.Timing) {

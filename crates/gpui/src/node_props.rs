@@ -5,8 +5,8 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
 use crate::native::{
-	Accessibility, Anchor, Animated, DrivenValue, InlineImage, NamedValues, NodeBinding, TextInput,
-	Timing,
+	Accessibility, Anchor, Animated, DrivenValue, InlineImage, NamedValues, NodeBinding, NodeDrag,
+	TextInput, Timing,
 };
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display,
@@ -68,6 +68,7 @@ pub(crate) struct NodeProps {
 	bindings: Vec<NodeBinding>,
 	scroll_link: NamedValues,
 	presses: NamedValues,
+	drag: Option<NodeDrag>,
 	overlay: OverlayProps,
 }
 
@@ -224,6 +225,7 @@ impl NodeProps {
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
 			presses: self.presses.clone(),
+			drag: self.drag.clone(),
 			overlay: self.overlay,
 		};
 		if let Some(pressed_style) = pressed_style {
@@ -344,12 +346,13 @@ impl NodeProps {
 		self
 	}
 
-	/// The driven values that the props follow, the node's scrolls move or it presses.
+	/// The driven values that the props follow, the node's scrolls move, it presses or it drags.
 	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
 		let bound = self.bindings.iter().map(NodeBinding::value);
 		bound
 			.chain(self.scroll_link.values())
 			.chain(self.presses.values())
+			.chain(self.drag.as_ref().map(NodeDrag::value))
 	}
 
 	/// These props with the props of `bindings` following driven values.
@@ -374,6 +377,12 @@ impl NodeProps {
 	pub(crate) fn with_presses(mut self, values: NamedValues) -> Self {
 		self.clickable |= !values.values().is_empty();
 		self.presses = values;
+		self
+	}
+
+	/// These props for a node that declares `drag`, if it does.
+	pub(crate) fn with_drag(mut self, drag: Option<NodeDrag>) -> Self {
+		self.drag = drag;
 		self
 	}
 
@@ -470,6 +479,7 @@ impl NodeProps {
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
 			presses: self.presses.clone(),
+			drag: self.drag.clone(),
 			overlay: self.overlay,
 		}
 	}
@@ -500,7 +510,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 107] {
+	fn props(&self) -> [Prop<'_>; 108] {
 		self.props_with_style(&self.style)
 	}
 
@@ -509,7 +519,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 107] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 108] {
 		let Self {
 			style: _,
 			text,
@@ -535,6 +545,7 @@ impl NodeProps {
 			bindings: _,
 			scroll_link,
 			presses,
+			drag,
 			overlay,
 		} = self;
 		[
@@ -614,6 +625,7 @@ impl NodeProps {
 			Prop::AvoidKeyboard(*avoids_keyboard),
 			Prop::ScrollValues(scroll_link.ids()),
 			Prop::PressValues(presses.ids()),
+			Prop::Drag(drag.as_ref().map(NodeDrag::wire)),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -690,6 +702,7 @@ impl Default for NodeProps {
 			bindings: Vec::new(),
 			scroll_link: NamedValues::default(),
 			presses: NamedValues::default(),
+			drag: None,
 			overlay: OverlayProps {
 				modal: false,
 				anchor_side: None,

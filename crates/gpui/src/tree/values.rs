@@ -3,7 +3,7 @@ use std::collections::btree_map::Entry;
 
 use gpui_native_wire::{BatchSeq, BatchWriter, ValueId};
 
-use crate::native::{Command, DrivenValue, Settled};
+use crate::native::{Command, DragEnded, DrivenValue, Settled};
 use crate::{App, Entity, WeakEntity};
 
 /// The driven values that a host has, as the batches sent to it left them.
@@ -118,10 +118,29 @@ impl HostValues {
 		let Some(value) = host.value.upgrade() else {
 			return;
 		};
-		if seq < host.given_in || cx.read_untracked(&value).commands() != host.given {
-			return;
+		if host.is_current(&value, seq, cx) {
+			value.update(cx, |value, cx| value.told(number, cx));
 		}
-		value.update(cx, |value, cx| value.told(number, cx));
+	}
+
+	/// Has `value` emit `ended`, unless the app has dropped it. A drag that settled moves the
+	/// value to its number, unless the host was given a command of the value after `seq`, or has
+	/// yet to be given one.
+	pub(crate) fn drag_ended(&self, value: ValueId, ended: DragEnded, seq: BatchSeq, cx: &mut App) {
+		let Some(host) = self.values.get(&value) else {
+			return;
+		};
+		let Some(value) = host.value.upgrade() else {
+			return;
+		};
+		let settled =
+			matches!(ended, DragEnded::Settled { .. }) && host.is_current(&value, seq, cx);
+		value.update(cx, |value, cx| {
+			if settled {
+				value.told(ended.number(), cx);
+			}
+			cx.emit(ended);
+		});
 	}
 
 	/// Tells each value the app has not dropped that the host detached.
@@ -163,6 +182,12 @@ impl HostValue {
 			given_in: writer.header().seq,
 			observed: false,
 		}
+	}
+
+	/// Whether a number that the host had for `value` when `seq` was the last batch it applied is
+	/// the app's latest: no command of the app's came after it.
+	fn is_current(&self, value: &Entity<DrivenValue>, seq: BatchSeq, cx: &App) -> bool {
+		seq >= self.given_in && cx.read_untracked(value).commands() == self.given
 	}
 
 	fn outdated(&self, cx: &App) -> Option<Outdated> {

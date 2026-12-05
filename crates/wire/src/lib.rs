@@ -43,6 +43,7 @@
 //!             | 2:u8 axis:u8 | 3:u8 axis:u8 min:f32 max:f32   a scroll's offset, or its movement from `min` to `max`
 //!             | 4:u8 press:timing release:timing   a press's, to 1 with `press` and back to 0 with `release`
 //! values      = count:u32 value:u32*         the value of `ScrollValues` and of `PressValues`
+//! drag        = axis:u8 value:u32 min:f32 max:f32 unit:u8 travel:f32 count:u32 snap:f32* settle:timing
 //! timing      = kind:u8 duration:f32 x1:f32 y1:f32 x2:f32 y2:f32 stiffness:f32 damping_ratio:f32
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
@@ -91,6 +92,7 @@ mod box_shadows;
 mod click_source;
 mod decode_error;
 mod display_list;
+mod drag;
 #[cfg(test)]
 mod kotlin;
 mod pointer_phase;
@@ -122,6 +124,7 @@ pub use display_list::{
 	ClipRect, Command, DisplayList, DisplayListBuf, FillRule, Floats, LineCap, LineJoin,
 	LinearGradient, Paint, Quad, Segment, Segments, Stroke, Transform,
 };
+pub use drag::{Drag, SnapPoints, SnapPointsBuf, TravelUnit};
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};

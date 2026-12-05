@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase, ValueId};
 
-use crate::native::{Environment, RangeAction, Settled};
+use crate::native::{DragEnded, Environment, RangeAction, Settled};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
@@ -255,5 +255,17 @@ pub enum HostEvent {
 		value: ValueId,
 		token: u32,
 		settled: Settled,
+	},
+	/// A drag of the driven value `value` ended as `ended` says, which the host tells of once,
+	/// when the value comes to rest after the finger lifts or something else moves it. `seq` was
+	/// the last batch the host had applied. A host that detaches first ends each drag as the
+	/// finger lifting with no fling, brings each settle to its end, and tells of it.
+	///
+	/// A value that settled takes the number, unless the app has given it a command since.
+	DragEnded {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		value: ValueId,
+		ended: DragEnded,
 	},
 }

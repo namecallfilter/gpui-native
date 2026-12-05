@@ -10,7 +10,9 @@ use gpui_native_wire::ValueId;
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
-use crate::native::{Accessibility, Animated, DrivenValue, ElementBinding, NamedValues, Timing};
+use crate::native::{
+	Accessibility, Animated, Drag, DrivenValue, ElementBinding, NamedValues, Timing,
+};
 use crate::{
 	AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, Hsla, IntoElement,
 	MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels,
@@ -40,7 +42,7 @@ pub struct Div {
 /// listeners, the handle that tracks how far it is scrolled, the handle that tracks whether it has
 /// focus, what it tells accessibility services, whether it is padded by the safe area or avoids the
 /// keyboard, the transitions of its props, the style its entrance starts from, the style its exit
-/// goes to, the props that follow driven values, and the driven values it presses.
+/// goes to, the props that follow driven values, the driven values it presses, and its drag.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -58,6 +60,7 @@ pub struct Interactivity {
 	pub(crate) avoids_keyboard: bool,
 	pub(crate) bindings: Vec<ElementBinding>,
 	pub(crate) presses: Vec<Entity<DrivenValue>>,
+	pub(crate) drag: Option<Drag>,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't
