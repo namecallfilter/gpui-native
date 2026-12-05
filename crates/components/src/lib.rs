@@ -55,6 +55,7 @@
 mod button;
 mod circular_progress_indicator;
 mod color;
+mod floating_action_button;
 mod icon_button;
 mod interactive;
 mod motion;
@@ -67,6 +68,7 @@ mod typography;
 pub use button::Button;
 pub use circular_progress_indicator::CircularProgressIndicator;
 pub use color::ColorScheme;
+pub use floating_action_button::FloatingActionButton;
 pub use icon_button::IconButton;
 pub use motion::MotionScheme;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
