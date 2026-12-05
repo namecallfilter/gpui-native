@@ -539,7 +539,8 @@ impl Commit<'_> {
 		content: Content<'_>, event_target: Option<NodeId>, views: &mut Vec<RenderedView>,
 	) -> NodeId {
 		// The view that the content is: as the node shows it, or as it is to be rendered because
-		// the node does not show it with the text style it now inherits.
+		// the node does not show it with the text style it now inherits, with the states that its
+		// elements keep if the node shows it with another text style.
 		let view = match content {
 			Content::Element(Lowered::Node(element), text_style) => {
 				let existing = existing.filter(|&id| self.nodes.get(id).fits(&element));
@@ -553,10 +554,15 @@ impl Commit<'_> {
 				// Two apps number their entities alike, so a view of another app would pass for
 				// one of this app's.
 				self.cx.assert_valid_context(&view.entity);
-				shown
-					.next()
-					.filter(|shown| shown.view == view && shown.text_style == *text_style)
-					.ok_or_else(|| (view, text_style.clone()))
+				match shown.next() {
+					Some(shown) if shown.view == view && shown.text_style == *text_style => {
+						Ok(shown)
+					}
+					Some(shown) if shown.view == view => {
+						Err((view, text_style.clone(), shown.states))
+					}
+					_ => Err((view, text_style.clone(), ElementStates::default())),
+				}
 			}
 			Content::Kept => {
 				let Some(shown) = shown.next() else {
@@ -574,7 +580,7 @@ impl Commit<'_> {
 				return id;
 			}
 			Ok(out_of_date) => (out_of_date.view, out_of_date.text_style, out_of_date.states),
-			Err((view, text_style)) => (view, text_style, ElementStates::default()),
+			Err(rendered) => rendered,
 		};
 
 		// The record is of the view's render and of the components in what it rendered, which

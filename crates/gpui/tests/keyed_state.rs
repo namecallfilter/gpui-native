@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use gpui::native::{Bound, DrivenElement, DrivenValue, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Entity, EntityId, WeakEntity, Window, WindowOptions, div, px};
+use gpui::{AnyElement, App, Entity, EntityId, WeakEntity, Window, WindowOptions, div, px, red};
 
 /// A state that a test gives an element.
 struct Made;
@@ -159,11 +159,12 @@ fn a_state_survives_the_renders_of_its_parent_view_with_and_without_its_own() {
 	let child = app.update(|cx| screen(cx, move |_, _| keyed.keyed("count").into_any_element()));
 	let shown = child.clone();
 	let parent = open(&mut app, move |_, _| {
-		div().child(shown.clone()).into_any_element()
+		div().id("panel").child(shown.clone()).into_any_element()
 	});
 	let [state] = &uses.take()[..] else {
 		panic!("the child uses one state");
 	};
+	let id = state.entity_id();
 
 	notify(&mut app, &[&parent]);
 	assert_eq!(
@@ -176,9 +177,61 @@ fn a_state_survives_the_renders_of_its_parent_view_with_and_without_its_own() {
 		"the state survives a render that skips its view"
 	);
 
+	// Rendered on its own, the child is placed in none of the parent's elements.
+	notify(&mut app, &[&child]);
 	notify(&mut app, &[&parent, &child]);
-	assert_eq!(uses.ids(), [state.entity_id()]);
+	assert_eq!(uses.ids(), [id, id]);
 	assert_eq!(uses.made.get(), 1);
+}
+
+#[test]
+fn a_state_survives_a_change_of_the_text_style_that_its_view_inherits() {
+	let mut app = TestApp::new();
+	let uses = Uses::default();
+	let keyed = uses.clone();
+	let child = app.update(|cx| screen(cx, move |_, _| keyed.keyed("count").into_any_element()));
+	let shown = child.clone();
+	let parent = open(&mut app, move |_, _| {
+		div().child(shown.clone()).into_any_element()
+	});
+	let first = uses.ids();
+
+	let shown = child.clone();
+	show(&mut app, &parent, move |_, _| {
+		div()
+			.text_color(red())
+			.child(shown.clone())
+			.into_any_element()
+	});
+	assert_eq!(
+		renders(&mut app, &child),
+		2,
+		"the child is rendered with the text style it now inherits"
+	);
+	assert_eq!(uses.ids(), first);
+	assert_eq!(uses.made.get(), 1);
+}
+
+#[test]
+fn one_key_of_two_types_is_two_states() {
+	struct Other;
+
+	let mut app = TestApp::new();
+	let uses = Uses::default();
+	let keyed = uses.clone();
+	let others = Rc::new(RefCell::new(Vec::new()));
+	let other_ids = Rc::clone(&others);
+	let screen = open(&mut app, move |window, cx| {
+		let other = window.use_keyed_state("count", cx, |_, _| Other);
+		other_ids.borrow_mut().push(other.entity_id());
+		div().child(keyed.keyed("count")).into_any_element()
+	});
+	let first = uses.ids();
+	notify(&mut app, &[&screen]);
+	assert_eq!(uses.ids(), first);
+	assert_eq!(uses.made.get(), 1);
+	let others = others.take();
+	assert_eq!(others[0], others[1]);
 }
 
 #[test]

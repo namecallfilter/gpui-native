@@ -1,3 +1,5 @@
+mod element_states;
+
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 use std::mem;
@@ -5,12 +7,9 @@ use std::panic::Location;
 use std::time::Duration;
 
 use collections::FxHashSet;
-use gpui_native_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
-
-mod element_states;
-
 pub(crate) use element_states::ElementStates;
 use element_states::RenderingView;
+use gpui_native_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
 
 use crate::app::RenderState;
 use crate::elements::{AnimationState, RenderAnimation};
@@ -178,8 +177,7 @@ impl Window {
 		self.frames.asked.insert(view);
 	}
 
-	/// Use a piece of state that exists as long this element is being rendered in consecutive
-	/// frames.
+	/// Use a piece of state that exists as long as each render of this element's view uses it.
 	///
 	/// The state is kept for the view that is being rendered, by `key`, the ids of the elements
 	/// that it is in within the view, and its type. It is kept while each render of the view uses
@@ -211,8 +209,8 @@ impl Window {
 		state
 	}
 
-	/// Use a piece of state that exists as long this element is being rendered in consecutive
-	/// frames, without needing to specify a key.
+	/// Use a piece of state that exists as long as each render of this element's view uses it,
+	/// without needing to specify a key.
 	///
 	/// NOTE: This method uses the location of the caller to generate an ID for this state.
 	///       If this is not sufficient to identify your state (e.g. you're rendering a list item),
