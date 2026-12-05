@@ -1,14 +1,15 @@
-//! The example's canvases have transitions of their drawings, and a click on "Star" sends the
-//! shape's canvas only its new drawing.
+//! The example's canvases have transitions of their drawings, a click on "Star" sends the shape's
+//! canvas only its new drawing, and a click on "Space" adds a node with no props.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
-// The root is node 0, and the shape's canvas node 1. The box and its canvas follow, then the line
-// that counts how often the app has woken, and then the "Turn", "Block", "Star", "Stretch" and
-// "Snap" buttons, each with its label.
+// The root is node 0, and the shape's canvas node 1. The box and its canvas follow, then the
+// tile's canvas, the line that counts how often the app has woken, and then the "Turn", "Block",
+// "Star", "Stretch", "Grow", "Shift", "Snap" and "Space" buttons, each with its label.
 const SHAPE: NodeId = NodeId(1);
-const STAR: NodeId = NodeId(9);
+const STAR: NodeId = NodeId(10);
+const SPACE: NodeId = NodeId(20);
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
@@ -29,7 +30,7 @@ fn the_canvases_move_their_drawings_and_the_app_sends_only_the_new_one() {
 	                  damping_ratio: 0.0 } }]))";
 	assert_eq!(
 		shown.iter().filter(|op| op.contains(transition)).count(),
-		2,
+		3,
 		"each canvas moves its drawing: {shown:#?}"
 	);
 
@@ -42,5 +43,23 @@ fn the_canvases_move_their_drawings_and_the_app_sends_only_the_new_one() {
 			 height: 100.0, commands: [Fill {{ rule: EvenOdd, paint: Solid(Rgba(0xffcc00ff))"
 		)),
 		"{starred:#?}"
+	);
+}
+
+#[test]
+fn a_click_on_space_adds_a_node_with_no_props() {
+	let mut app = TestApp::new();
+	app.update(shapes::open).expect("the app has no window yet");
+	ops(&mut app);
+
+	app.click(SPACE);
+	let spaced = ops(&mut app);
+	let [created, children] = &spaced[..] else {
+		panic!("a click on Space creates a node and sets the root's children: {spaced:#?}");
+	};
+	assert_eq!(created, "Create { node: NodeId(22), kind: Container }");
+	assert!(
+		children.starts_with("SetChildren { node: NodeId(0), "),
+		"{children}"
 	);
 }
