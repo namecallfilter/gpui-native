@@ -189,8 +189,8 @@ pub(super) fn y_from_lstar(lstar: f64) -> f64 {
 	}
 }
 
-fn linearized(rgb_component: u32) -> f32 {
-	let normalized = f32::from(u8::try_from(rgb_component).expect("a channel is a byte")) / 255.0;
+fn linearized(rgb_component: u8) -> f32 {
+	let normalized = f32::from(rgb_component) / 255.0;
 
 	if normalized <= 0.04045 {
 		normalized / 12.92 * 100.0
@@ -199,14 +199,14 @@ fn linearized(rgb_component: u32) -> f32 {
 	}
 }
 
-fn red(argb: u32) -> u32 {
-	(argb >> 16) & 0xff
+fn red(argb: u32) -> u8 {
+	argb.to_be_bytes()[1]
 }
 
-fn green(argb: u32) -> u32 {
-	(argb >> 8) & 0xff
+fn green(argb: u32) -> u8 {
+	argb.to_be_bytes()[2]
 }
 
-fn blue(argb: u32) -> u32 {
-	argb & 0xff
+fn blue(argb: u32) -> u8 {
+	argb.to_be_bytes()[3]
 }

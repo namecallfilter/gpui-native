@@ -148,12 +148,12 @@ fn palettes(palette: &SystemPalette) -> [impl Fn(u16) -> Rgba; 4] {
 		palette.accent3,
 		palette.neutral2,
 	]
-	.map(|palette| move |tone| self::tone(&palette, tone))
+	.map(|tones| move |tone| tone_of(&tones, tone))
 }
 
 /// The color of `palette` at `tone`: the one Android names, or the one that Compose's
 /// `dynamicTonalPalette` computes from tone 40 where Android names none.
-fn tone(palette: &TonalPalette, tone: u16) -> Rgba {
+fn tone_of(palette: &TonalPalette, tone: u16) -> Rgba {
 	// Android names tone 99 shade 10, tone 95 shade 50, and every tone of ten shade 1000 less ten
 	// times it.
 	palette.shade((100 - tone) * 10).unwrap_or_else(|| {
@@ -188,7 +188,7 @@ pub(super) fn argb(color: Rgba) -> u32 {
 #[expect(
 	clippy::cast_possible_truncation,
 	clippy::cast_sign_loss,
-	reason = "a channel from 0 to 1 is 0 to 255 when multiplied by 255"
+	reason = "a channel of a `gpui::Rgba` is from 0 to 1, as `gpui::rgba` makes it, and so a byte when multiplied by 255"
 )]
 fn byte(channel: f32) -> u32 {
 	(channel * 255.).round() as u32
@@ -238,99 +238,139 @@ mod tests {
 		rgba(set_luminance(argb(shade(palette, 600)), f32::from(tone)))
 	}
 
+	/// Asserts that each of `roles`, which are a role's name, its color and the color it should
+	/// have, has the color it should.
+	#[track_caller]
+	fn assert_roles(roles: &[(&str, Rgba, Rgba)]) {
+		let actual: Vec<(&str, Rgba)> = roles
+			.iter()
+			.map(|&(name, actual, _)| (name, actual))
+			.collect();
+		let expected: Vec<(&str, Rgba)> = roles
+			.iter()
+			.map(|&(name, _, expected)| (name, expected))
+			.collect();
+		assert_eq!(actual, expected);
+	}
+
 	#[test]
-	fn a_role_whose_tone_android_names_is_that_shade_of_its_palette() {
+	#[rustfmt::skip] // One role a row, as a table.
+	fn each_light_role_is_the_tone_compose_gives_it_on_android_12() {
 		let palette = palette();
-		let [accent1, accent2, accent3, neutral2] = [
+		let [p, s, t, nv] = [
 			&palette.accent1,
 			&palette.accent2,
 			&palette.accent3,
 			&palette.neutral2,
 		];
 		let light = ColorScheme::dynamic_light(&palette);
-		let dark = ColorScheme::dynamic_dark(&palette);
 
-		assert_eq!(
-			[
-				light.primary,
-				light.on_primary,
-				light.on_primary_container,
-				light.secondary_container,
-				light.tertiary_fixed_dim,
-				light.on_surface,
-				light.inverse_on_surface,
-				light.outline,
-				light.scrim,
-				light.surface_container_lowest,
-			],
-			[
-				shade(accent1, 600),
-				shade(accent1, 0),
-				shade(accent1, 900),
-				shade(accent2, 100),
-				shade(accent3, 200),
-				shade(neutral2, 900),
-				shade(neutral2, 50),
-				shade(neutral2, 500),
-				shade(neutral2, 1000),
-				shade(neutral2, 0),
-			]
-		);
-		assert_eq!(
-			[
-				dark.primary,
-				dark.on_primary,
-				dark.inverse_primary,
-				dark.on_secondary_container,
-				dark.on_tertiary_fixed_variant,
-				dark.surface_variant,
-				dark.outline,
-				dark.surface_container_low,
-			],
-			[
-				shade(accent1, 200),
-				shade(accent1, 800),
-				shade(accent1, 600),
-				shade(accent2, 100),
-				shade(accent3, 700),
-				shade(neutral2, 700),
-				shade(neutral2, 400),
-				shade(neutral2, 900),
-			]
-		);
+		assert_roles(&[
+			("primary", light.primary, shade(p, 600)),
+			("on_primary", light.on_primary, shade(p, 0)),
+			("primary_container", light.primary_container, shade(p, 100)),
+			("on_primary_container", light.on_primary_container, shade(p, 900)),
+			("inverse_primary", light.inverse_primary, shade(p, 200)),
+			("secondary", light.secondary, shade(s, 600)),
+			("on_secondary", light.on_secondary, shade(s, 0)),
+			("secondary_container", light.secondary_container, shade(s, 100)),
+			("on_secondary_container", light.on_secondary_container, shade(s, 900)),
+			("tertiary", light.tertiary, shade(t, 600)),
+			("on_tertiary", light.on_tertiary, shade(t, 0)),
+			("tertiary_container", light.tertiary_container, shade(t, 100)),
+			("on_tertiary_container", light.on_tertiary_container, shade(t, 900)),
+			("background", light.background, from_40(nv, 98)),
+			("on_background", light.on_background, shade(nv, 900)),
+			("surface", light.surface, from_40(nv, 98)),
+			("on_surface", light.on_surface, shade(nv, 900)),
+			("surface_variant", light.surface_variant, shade(nv, 100)),
+			("on_surface_variant", light.on_surface_variant, shade(nv, 700)),
+			("inverse_surface", light.inverse_surface, shade(nv, 800)),
+			("inverse_on_surface", light.inverse_on_surface, shade(nv, 50)),
+			("outline", light.outline, shade(nv, 500)),
+			("outline_variant", light.outline_variant, shade(nv, 200)),
+			("scrim", light.scrim, shade(nv, 1000)),
+			("surface_bright", light.surface_bright, from_40(nv, 98)),
+			("surface_dim", light.surface_dim, from_40(nv, 87)),
+			("surface_container", light.surface_container, from_40(nv, 94)),
+			("surface_container_high", light.surface_container_high, from_40(nv, 92)),
+			("surface_container_highest", light.surface_container_highest, shade(nv, 100)),
+			("surface_container_low", light.surface_container_low, from_40(nv, 96)),
+			("surface_container_lowest", light.surface_container_lowest, shade(nv, 0)),
+			("surface_tint", light.surface_tint, shade(p, 600)),
+			("primary_fixed", light.primary_fixed, shade(p, 100)),
+			("primary_fixed_dim", light.primary_fixed_dim, shade(p, 200)),
+			("on_primary_fixed", light.on_primary_fixed, shade(p, 900)),
+			("on_primary_fixed_variant", light.on_primary_fixed_variant, shade(p, 700)),
+			("secondary_fixed", light.secondary_fixed, shade(s, 100)),
+			("secondary_fixed_dim", light.secondary_fixed_dim, shade(s, 200)),
+			("on_secondary_fixed", light.on_secondary_fixed, shade(s, 900)),
+			("on_secondary_fixed_variant", light.on_secondary_fixed_variant, shade(s, 700)),
+			("tertiary_fixed", light.tertiary_fixed, shade(t, 100)),
+			("tertiary_fixed_dim", light.tertiary_fixed_dim, shade(t, 200)),
+			("on_tertiary_fixed", light.on_tertiary_fixed, shade(t, 900)),
+			("on_tertiary_fixed_variant", light.on_tertiary_fixed_variant, shade(t, 700)),
+		]);
 	}
 
 	#[test]
-	fn a_surface_whose_tone_android_does_not_name_is_tone_40_of_the_neutral_variant_at_its_tone() {
+	#[rustfmt::skip] // One role a row, as a table.
+	fn each_dark_role_is_the_tone_compose_gives_it_on_android_12() {
 		let palette = palette();
-		let neutral_variant = &palette.neutral2;
-		let light = ColorScheme::dynamic_light(&palette);
+		let [p, s, t, nv] = [
+			&palette.accent1,
+			&palette.accent2,
+			&palette.accent3,
+			&palette.neutral2,
+		];
 		let dark = ColorScheme::dynamic_dark(&palette);
 
-		assert_eq!(
-			[
-				light.surface,
-				light.background,
-				light.surface_bright,
-				light.surface_container_low,
-				light.surface_container,
-				light.surface_container_high,
-				light.surface_dim,
-			],
-			[98, 98, 98, 96, 94, 92, 87].map(|tone| from_40(neutral_variant, tone))
-		);
-		assert_eq!(
-			[
-				dark.surface_bright,
-				dark.surface_container_highest,
-				dark.surface_container_high,
-				dark.surface_container,
-				dark.surface,
-				dark.surface_dim,
-				dark.surface_container_lowest,
-			],
-			[24, 22, 17, 12, 6, 6, 4].map(|tone| from_40(neutral_variant, tone))
-		);
+		assert_roles(&[
+			("primary", dark.primary, shade(p, 200)),
+			("on_primary", dark.on_primary, shade(p, 800)),
+			("primary_container", dark.primary_container, shade(p, 700)),
+			("on_primary_container", dark.on_primary_container, shade(p, 100)),
+			("inverse_primary", dark.inverse_primary, shade(p, 600)),
+			("secondary", dark.secondary, shade(s, 200)),
+			("on_secondary", dark.on_secondary, shade(s, 800)),
+			("secondary_container", dark.secondary_container, shade(s, 700)),
+			("on_secondary_container", dark.on_secondary_container, shade(s, 100)),
+			("tertiary", dark.tertiary, shade(t, 200)),
+			("on_tertiary", dark.on_tertiary, shade(t, 800)),
+			("tertiary_container", dark.tertiary_container, shade(t, 700)),
+			("on_tertiary_container", dark.on_tertiary_container, shade(t, 100)),
+			("background", dark.background, from_40(nv, 6)),
+			("on_background", dark.on_background, shade(nv, 100)),
+			("surface", dark.surface, from_40(nv, 6)),
+			("on_surface", dark.on_surface, shade(nv, 100)),
+			("surface_variant", dark.surface_variant, shade(nv, 700)),
+			("on_surface_variant", dark.on_surface_variant, shade(nv, 200)),
+			("inverse_surface", dark.inverse_surface, shade(nv, 100)),
+			("inverse_on_surface", dark.inverse_on_surface, shade(nv, 800)),
+			("outline", dark.outline, shade(nv, 400)),
+			("outline_variant", dark.outline_variant, shade(nv, 700)),
+			("scrim", dark.scrim, shade(nv, 1000)),
+			("surface_bright", dark.surface_bright, from_40(nv, 24)),
+			("surface_dim", dark.surface_dim, from_40(nv, 6)),
+			("surface_container", dark.surface_container, from_40(nv, 12)),
+			("surface_container_high", dark.surface_container_high, from_40(nv, 17)),
+			("surface_container_highest", dark.surface_container_highest, from_40(nv, 22)),
+			("surface_container_low", dark.surface_container_low, shade(nv, 900)),
+			("surface_container_lowest", dark.surface_container_lowest, from_40(nv, 4)),
+			("surface_tint", dark.surface_tint, shade(p, 200)),
+			("primary_fixed", dark.primary_fixed, shade(p, 100)),
+			("primary_fixed_dim", dark.primary_fixed_dim, shade(p, 200)),
+			("on_primary_fixed", dark.on_primary_fixed, shade(p, 900)),
+			("on_primary_fixed_variant", dark.on_primary_fixed_variant, shade(p, 700)),
+			("secondary_fixed", dark.secondary_fixed, shade(s, 100)),
+			("secondary_fixed_dim", dark.secondary_fixed_dim, shade(s, 200)),
+			("on_secondary_fixed", dark.on_secondary_fixed, shade(s, 900)),
+			("on_secondary_fixed_variant", dark.on_secondary_fixed_variant, shade(s, 700)),
+			("tertiary_fixed", dark.tertiary_fixed, shade(t, 100)),
+			("tertiary_fixed_dim", dark.tertiary_fixed_dim, shade(t, 200)),
+			("on_tertiary_fixed", dark.on_tertiary_fixed, shade(t, 900)),
+			("on_tertiary_fixed_variant", dark.on_tertiary_fixed_variant, shade(t, 700)),
+		]);
 	}
 
 	#[test]

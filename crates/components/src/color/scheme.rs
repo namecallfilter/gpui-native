@@ -294,54 +294,11 @@ impl ColorScheme {
 	#[must_use]
 	pub fn expressive_light() -> Self {
 		Self {
-			primary: rgb(palette::PRIMARY_40),
-			on_primary: rgb(palette::PRIMARY_100),
-			primary_container: rgb(palette::PRIMARY_90),
 			on_primary_container: rgb(palette::PRIMARY_30),
-			inverse_primary: rgb(palette::PRIMARY_80),
-			secondary: rgb(palette::SECONDARY_40),
-			on_secondary: rgb(palette::SECONDARY_100),
-			secondary_container: rgb(palette::SECONDARY_90),
 			on_secondary_container: rgb(palette::SECONDARY_30),
-			tertiary: rgb(palette::TERTIARY_40),
-			on_tertiary: rgb(palette::TERTIARY_100),
-			tertiary_container: rgb(palette::TERTIARY_90),
 			on_tertiary_container: rgb(palette::TERTIARY_30),
-			background: rgb(palette::NEUTRAL_98),
-			on_background: rgb(palette::NEUTRAL_10),
-			surface: rgb(palette::NEUTRAL_98),
-			on_surface: rgb(palette::NEUTRAL_10),
-			surface_variant: rgb(palette::NEUTRAL_VARIANT_90),
-			on_surface_variant: rgb(palette::NEUTRAL_VARIANT_30),
-			surface_tint: rgb(palette::PRIMARY_40),
-			inverse_surface: rgb(palette::NEUTRAL_20),
-			inverse_on_surface: rgb(palette::NEUTRAL_95),
-			error: rgb(palette::ERROR_40),
-			on_error: rgb(palette::ERROR_100),
-			error_container: rgb(palette::ERROR_90),
 			on_error_container: rgb(palette::ERROR_30),
-			outline: rgb(palette::NEUTRAL_VARIANT_50),
-			outline_variant: rgb(palette::NEUTRAL_VARIANT_80),
-			scrim: rgb(palette::NEUTRAL_0),
-			surface_bright: rgb(palette::NEUTRAL_98),
-			surface_container: rgb(palette::NEUTRAL_94),
-			surface_container_high: rgb(palette::NEUTRAL_92),
-			surface_container_highest: rgb(palette::NEUTRAL_90),
-			surface_container_low: rgb(palette::NEUTRAL_96),
-			surface_container_lowest: rgb(palette::NEUTRAL_100),
-			surface_dim: rgb(palette::NEUTRAL_87),
-			primary_fixed: rgb(palette::PRIMARY_90),
-			primary_fixed_dim: rgb(palette::PRIMARY_80),
-			on_primary_fixed: rgb(palette::PRIMARY_10),
-			on_primary_fixed_variant: rgb(palette::PRIMARY_30),
-			secondary_fixed: rgb(palette::SECONDARY_90),
-			secondary_fixed_dim: rgb(palette::SECONDARY_80),
-			on_secondary_fixed: rgb(palette::SECONDARY_10),
-			on_secondary_fixed_variant: rgb(palette::SECONDARY_30),
-			tertiary_fixed: rgb(palette::TERTIARY_90),
-			tertiary_fixed_dim: rgb(palette::TERTIARY_80),
-			on_tertiary_fixed: rgb(palette::TERTIARY_10),
-			on_tertiary_fixed_variant: rgb(palette::TERTIARY_30),
+			..Self::light()
 		}
 	}
 
@@ -394,15 +351,5 @@ mod tests {
 			rgb(0x14_1218)
 		]);
 		assert_eq!(expressive.on_primary_container, rgb(0x4f_378b));
-		assert_eq!(
-			ColorScheme {
-				on_primary_container: light.on_primary_container,
-				on_secondary_container: light.on_secondary_container,
-				on_tertiary_container: light.on_tertiary_container,
-				on_error_container: light.on_error_container,
-				..expressive
-			},
-			light
-		);
 	}
 }

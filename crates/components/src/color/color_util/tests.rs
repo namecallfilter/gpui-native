@@ -63,11 +63,47 @@ fn set_luminance_100_returns_white() {
 	}
 }
 
+/// Upstream's grays but for L* 99, which upstream expects to be white, where its code gives
+/// `#FCFCFC`, the gray of L* 99.
+#[test]
+fn set_luminance_from_black() {
+	let expected: [(f32, u32); 24] = [
+		(0., 0xff00_0000),
+		(0.25, 0xff01_0101),
+		(0.5, 0xff02_0202),
+		(0.75, 0xff03_0303),
+		(1., 0xff04_0404),
+		(2., 0xff07_0707),
+		(3., 0xff0b_0b0b),
+		(4., 0xff0e_0e0e),
+		(5., 0xff11_1111),
+		(6., 0xff13_1313),
+		(7., 0xff15_1515),
+		(8., 0xff18_1818),
+		(9., 0xff19_1919),
+		(10., 0xff1b_1b1b),
+		(20., 0xff30_3030),
+		(30., 0xff47_4747),
+		(40., 0xff5e_5e5e),
+		(50., 0xff77_7777),
+		(60., 0xff91_9191),
+		(70., 0xffab_abab),
+		(80., 0xffc6_c6c6),
+		(90., 0xffe2_e2e2),
+		(98., 0xfff9_f9f9),
+		(100., 0xffff_ffff),
+	];
+	let hex = |(lstar, argb): (f32, u32)| (lstar, format!("{argb:08x}"));
+	let actual = expected.map(|(lstar, _)| hex((lstar, set_luminance(BLACK, lstar))));
+	assert_eq!(actual, expected.map(hex));
+}
+
 /// The tones of blue that material-color-utilities expects of `TonalPalette.fromInt(0xff0000ff)` in
-/// `typescript/palettes/palettes_test.ts` at commit fac5217ed82f8e9674d4b23e590afd33862fcd2b. Its
-/// `HctSolver` is the one upstream ports. Upstream's own expected colors for `setLuminance` are not
-/// those its code gives: they have red at L* 0 a dark red, where its `setLuminance0_returnsBlack`
-/// has it black, and its tolerance lets them pass.
+/// `typescript/palettes/palettes_test.ts` at commit fac5217ed82f8e9674d4b23e590afd33862fcd2b, whose
+/// `HctSolver` is the one upstream ports. They stand for upstream's tables of red, green and blue,
+/// which are not the colors its code gives: they have red at L* 0 a dark red, where upstream's
+/// `setLuminance0_returnsBlack` has it black, and upstream's tolerance of 1 on channels of 0 to 1
+/// lets them pass.
 #[test]
 fn set_luminance_gives_the_tones_of_material_color_utilities() {
 	let expected: [(f32, u32); 12] = [
@@ -210,7 +246,7 @@ fn viewing_conditions_default() {
 }
 
 #[test]
-fn test_hct_reflexivity() {
+fn hct_reflexivity() {
 	let light = ColorScheme::light();
 	let baseline: [Rgba; 19] = [
 		light.surface,
