@@ -10,7 +10,7 @@ import kotlin.math.abs
 /**
  * Looks past the bounds of the example's parents for what is in them: a shadow and a moved box drawn past a parent and
  * its grandparent, a red child cut off at its parent as GPUI's content mask cuts it, and rows cut where the element
- * that scrolls them and the list begin.
+ * that scrolls them and the list begin, whose shadows fall on the next row.
  */
 @RunWith(AndroidJUnit4::class)
 class OverflowTest {
@@ -27,6 +27,18 @@ class OverflowTest {
 		show { scenario ->
 			// 36 dp into the box, which is moved 40 dp right, is 12 dp past its parent and the gray area.
 			awaitShown(scenario, BLUE, 36, 4, tolerance = 2) { element(it, "Moved") }
+			awaitShown(scenario, WHITE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
+		}
+	}
+
+	@Test
+	fun aParentThatStopsHidingWhatOverflowsItDrawsItPastItselfAndCutsItOffAgainOnceItHidesItAgain() {
+		show { scenario ->
+			val toggle = texts(scenario) { texts -> texts.any { it.text == "Toggle cut" } }.first { it.text == "Toggle cut" }
+			awaitShown(scenario, WHITE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
+			tap(toggle)
+			awaitShown(scenario, BLUE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
+			tap(toggle)
 			awaitShown(scenario, WHITE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
 		}
 	}
@@ -52,25 +64,23 @@ class OverflowTest {
 	}
 
 	@Test
-	fun aRowScrolledHalfOutIsCutOffWhereTheElementThatScrollsItBegins() {
-		show { scenario ->
-			// The second row, which is green, is 20 dp down the element only once it is scrolled.
-			awaitShown(scenario, GREEN, 4, 40 + 30, tolerance = 2) { element(it, "Scroll band") }
-			awaitShown(scenario, BLUE, 4, 30, tolerance = 2) { element(it, "Scroll band") }
-		}
-	}
+	fun aRowScrolledHalfOutIsCutOffWhereTheElementThatScrollsItBeginsAndCastsItsShadowOnTheNextRow() =
+		checkRowsUnder("Scroll band", "Scrolled 1")
 
 	@Test
-	fun aListRowScrolledHalfOutIsCutOffWhereTheListBeginsAndCastsItsShadowOnTheNextRow() {
+	fun aListRowScrolledHalfOutIsCutOffWhereTheListBeginsAndCastsItsShadowOnTheNextRow() = checkRowsUnder("List band", "Row 1")
+
+	/** Checks the rows under [band], whose second row's box is labelled [second]. */
+	private fun checkRowsUnder(band: String, second: String) {
 		show { scenario ->
 			val width = onActivity(scenario) { activity ->
-				val band = element(activity, "List band")
-				(band.width / band.resources.displayMetrics.density).toInt()
+				val shown = element(activity, band)
+				(shown.width / shown.resources.displayMetrics.density).toInt()
 			}
-			// The second row's box, on the right, is 20 dp down the list only once it is scrolled.
-			awaitShown(scenario, WHITE, width - 4, 40 + 30, tolerance = 2) { element(it, "List band") }
-			awaitShown(scenario, BLUE, 4, 30, tolerance = 2) { element(it, "List band") }
-			awaitScreen(scenario, 40, BELOW, "a shadow under Row 1", { element(it, "Row 1") }) { shaded(it, GRAY) }
+			// The second row's box, on the right, is 20 dp down only once the rows are scrolled.
+			awaitShown(scenario, WHITE, width - 4, 40 + 30, tolerance = 2) { element(it, band) }
+			awaitShown(scenario, BLUE, 4, 30, tolerance = 2) { element(it, band) }
+			awaitScreen(scenario, 40, BELOW, "a shadow under $second", { element(it, second) }) { shaded(it, GRAY) }
 		}
 	}
 
@@ -101,7 +111,6 @@ class OverflowTest {
 		const val WHITE = 0xffffffff.toInt()
 		const val GRAY = 0xffdddddd.toInt()
 		const val BLUE = 0xff3b6ea5.toInt()
-		const val GREEN = 0xff00ff00.toInt()
 
 		/** The dp down from a box's top to just under it. */
 		const val BELOW = 41

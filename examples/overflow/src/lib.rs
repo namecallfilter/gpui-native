@@ -4,7 +4,8 @@
 //! The first row is four gray areas 64 by 40 dp, each the grandparent of a box, in a parent its
 //! size. "Up" is white and 8 dp up, and casts its shadow past its parent and the area. "Moved" is
 //! blue, 40 dp wide, and moved 40 dp right, past them. "Up cut" and "Moved cut" are the same in a
-//! parent whose overflow is hidden, which cuts them off where the area ends.
+//! parent whose overflow is hidden, which cuts them off where the area ends. A click on "Toggle cut",
+//! under the row, has the parent of "Moved cut" show what overflows it, and the next hide it again.
 //!
 //! The second row is five gray parents 56 by 40 dp, each with a 4 dp border, black at half its
 //! opacity, and a red child that reaches 8 dp past each of its edges. "Visible" shows the child past
@@ -13,19 +14,19 @@
 //! whose overflow is hidden only down, inside its left and right border, and "Clear", whose border
 //! has no color and whose overflow is hidden, at its bounds.
 //!
-//! Then a blue band, "Scroll band", with an element that scrolls under it, scrolled 20 dp down, so
-//! that half of its first row, which is red, is above it. The rows are 40 dp tall, red and then
-//! green.
-//!
-//! Last, a blue band, "List band", with a gray list under it, scrolled 20 dp down. Each of its rows
-//! is 40 dp tall, with a white box as tall and 80 dp wide, 8 dp up, on the left in an even row and
-//! on the right in an odd one, so that a box's shadow falls on the next row, where it has no box.
+//! Then a blue band, "Scroll band", with a gray element that scrolls under it, and last a blue band,
+//! "List band", with a gray list under it. Each is scrolled 20 dp down, so that half of its first row
+//! is above it, and has the same rows: each 40 dp tall, with a white box as tall and 80 dp wide, 8 dp
+//! up, on the left in an even row and on the right in an odd one, so that a box's shadow falls on
+//! the next row, where it has no box. The boxes are "Scrolled 0" to "Scrolled 5" in the element that
+//! scrolls, and "Row 0" to "Row 5" in the list.
 
 use gpui::native::{SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Application, Div, ListAlignment, ListOffset, ListState, Result, ScrollHandle,
-	SharedString, Window, WindowHandle, WindowOptions, div, list, point, px, rgb, rgba, white,
+	AnyElement, App, Application, ClickEvent, Div, ListAlignment, ListOffset, ListState, Result,
+	ScrollHandle, SharedString, Window, WindowHandle, WindowOptions, div, list, point, px, rgb,
+	rgba, white,
 };
 
 fn main() {
@@ -39,7 +40,6 @@ gpui::native::android_entry!(main);
 const GRAY: u32 = 0xdd_dddd;
 const BLUE: u32 = 0x3b_6ea5;
 const RED: u32 = 0xff_0000;
-const GREEN: u32 = 0x00_ff00;
 
 /// Black at half its opacity, the border of the second row's parents.
 const SHADE: u32 = 0x0000_0080;
@@ -60,10 +60,16 @@ const ROWS: usize = 6;
 pub struct Overflow {
 	scroll: ScrollHandle,
 	list: ListState,
+	/// Whether the parent of "Moved cut" hides what overflows it.
+	cut: bool,
 }
 
 impl Render for Overflow {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let toggle = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
+			screen.cut = !screen.cut;
+			cx.notify();
+		});
 		let raised = |label| labelled(label, 64.).bg(white()).elevation(px(ELEVATION));
 		let moved = |label| labelled(label, 40.).bg(rgb(BLUE)).translate_x(px(40.));
 		div()
@@ -82,8 +88,13 @@ impl Render for Overflow {
 					.child(area(parent().child(raised("Up"))))
 					.child(area(parent().child(moved("Moved"))))
 					.child(area(parent().overflow_hidden().child(raised("Up cut"))))
-					.child(area(parent().overflow_hidden().child(moved("Moved cut")))),
+					.child(area(
+						parent()
+							.when(self.cut, Div::overflow_hidden)
+							.child(moved("Moved cut")),
+					)),
 			)
+			.child(div().id("toggle").child("Toggle cut").on_click(toggle))
 			.child(
 				div()
 					.flex()
@@ -100,13 +111,11 @@ impl Render for Overflow {
 				div().child(band("Scroll band")).child(
 					div()
 						.id("scrolls")
-						.h(px(2. * ROW))
+						.h(px(3. * ROW))
 						.overflow_y_scroll()
 						.track_scroll(&self.scroll)
-						.children((0..ROWS).map(|row| {
-							let color = if row % 2 == 0 { RED } else { GREEN };
-							div().h(px(ROW)).bg(rgb(color))
-						})),
+						.bg(rgb(GRAY))
+						.children((0..ROWS).map(|row| raised_row(format!("Scrolled {row}"), row))),
 				),
 			)
 			.child(
@@ -177,19 +186,20 @@ fn labelled(label: impl Into<SharedString>, width: f32) -> Div {
 		.child(label.into())
 }
 
-/// The list's row `row`, with its box on the left if it is even and on the right if it is odd.
+/// The list's row `row`.
 fn list_row(row: usize, _: &mut Window, _: &mut App) -> AnyElement {
+	raised_row(format!("Row {row}"), row).into_any_element()
+}
+
+/// The row `row` of the element that scrolls or of the list, with its box, labelled `label`, on the
+/// left if it is even and on the right if it is odd.
+fn raised_row(label: String, row: usize) -> Div {
 	div()
 		.flex()
 		.w_full()
 		.h(px(ROW))
 		.when(row % 2 == 1, Div::justify_end)
-		.child(
-			labelled(format!("Row {row}"), 80.)
-				.bg(white())
-				.elevation(px(ELEVATION)),
-		)
-		.into_any_element()
+		.child(labelled(label, 80.).bg(white()).elevation(px(ELEVATION)))
 }
 
 /// Opens the app's window, with the element that scrolls and the list scrolled half a row down.
@@ -206,6 +216,10 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Overflow>> {
 			item_ix: 0,
 			offset_in_item: px(SCROLLED),
 		});
-		cx.new(|_| Overflow { scroll, list })
+		cx.new(|_| Overflow {
+			scroll,
+			list,
+			cut: true,
+		})
 	})
 }
