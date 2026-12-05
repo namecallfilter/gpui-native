@@ -85,6 +85,9 @@ pub trait AnimationExt {
 
 	/// Render this component or element with a chain of animations.
 	///
+	/// Its frames are timed as those of [`with_animation`](Self::with_animation) are, and each
+	/// animation of the chain starts at the frame that the one before ended at.
+	///
 	/// # Panics
 	///
 	/// Panics when it is rendered if `animations` is empty.
@@ -205,7 +208,13 @@ impl RenderAnimation {
 		if let (Some(start), Some(frame)) = (state.start, frame) {
 			// A host's frame times never go back.
 			let elapsed = frame.time.saturating_sub(start);
-			delta = elapsed.as_secs_f32() / animation.duration.as_secs_f32();
+			// Upstream's time since the start is never zero, so there an animation of no duration
+			// is past its end when it is first rendered.
+			delta = if animation.duration.is_zero() {
+				f32::INFINITY
+			} else {
+				elapsed.as_secs_f32() / animation.duration.as_secs_f32()
+			};
 			if delta > 1.0 {
 				if animation.oneshot {
 					if animation_ix >= self.animations.len() - 1 {

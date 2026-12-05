@@ -67,8 +67,8 @@ struct AnimationFrames {
 	drawn: Option<DrawnFrame>,
 	/// The views to render again for the next frame the host draws.
 	asked: FxHashSet<EntityId>,
-	/// Whether a view joined `asked` since the host was last asked for a frame.
-	unsent: bool,
+	/// Whether the host was asked for a frame that it has not told of yet.
+	awaited: bool,
 	/// The views being rendered, the innermost last.
 	rendering: Vec<EntityId>,
 }
@@ -84,11 +84,24 @@ pub(crate) struct DrawnFrame {
 }
 
 impl AnimationFrames {
+	/// Records that a host attached, which has been asked for no frame, and whose first batch is
+	/// for no new frame.
+	fn attached(&mut self) {
+		self.awaited = false;
+		self.batched();
+	}
+
 	/// Records that the window made a batch, or found it had none to make.
 	fn batched(&mut self) {
 		if let Some(drawn) = &mut self.drawn {
 			drawn.new = false;
 		}
+	}
+
+	/// Whether the next batch asks the host for a frame: a view asked for one, and the host has
+	/// told of every frame it was asked for.
+	fn asks(&self) -> bool {
+		!self.asked.is_empty() && !self.awaited
 	}
 }
 
@@ -138,8 +151,9 @@ impl Window {
 	/// Schedule a frame to be drawn on the next animation frame.
 	///
 	/// The view that is being rendered, or the window's root view if none is, is rendered again
-	/// for the next frame that the host draws. The host is asked for that frame in the next batch,
-	/// and tells of it once it has applied that batch, so each frame waits for the app's thread.
+	/// for the next frame that the host draws. The host is asked for that frame in the next batch
+	/// unless it was asked already, and tells of it once it has applied that batch, so each frame
+	/// waits for the app's thread.
 	///
 	/// # Panics
 	///
@@ -148,9 +162,7 @@ impl Window {
 		let rendering = self.frames.rendering.last().copied();
 		let view = rendering.or_else(|| self.root.as_ref().map(AnyView::entity_id));
 		let view = view.expect("a frame is asked for once the window has its root view");
-		if self.frames.asked.insert(view) {
-			self.frames.unsent = true;
-		}
+		self.frames.asked.insert(view);
 	}
 
 	/// Makes `view` the view that is being rendered, inside those that already are, until
@@ -174,6 +186,7 @@ impl Window {
 	/// Records that the host drew a frame at `time`. Returns the views that asked to be rendered
 	/// again for it.
 	pub(crate) fn frame_drawn(&mut self, time: Duration) -> FxHashSet<EntityId> {
+		self.frames.awaited = false;
 		self.frames.drawn = Some(DrawnFrame { time, new: true });
 		mem::take(&mut self.frames.asked)
 	}
@@ -617,13 +630,16 @@ impl Presentation {
 		if focus_changed {
 			cx.render_state = RenderState::Invalidated;
 		}
+		if base == Base::Nothing {
+			window.frames.attached();
+		}
 		if base == Base::LastBatch
 			&& cx.render_state == RenderState::UpToDate
 			&& !tree.has_scroll_requests()
 			&& !tree.values_mut().has_changes(cx)
 			&& !window.focus.has_request()
 			&& !window.finishing_activity
-			&& !window.frames.unsent
+			&& !window.frames.asks()
 		{
 			window.frames.batched();
 			return None;
@@ -675,10 +691,9 @@ impl Presentation {
 			}
 			_ => false,
 		};
-		// A host that attaches has been asked for no frame.
-		let asks = mem::take(&mut window.frames.unsent);
-		if asks || base == Base::Nothing && !window.frames.asked.is_empty() {
+		if window.frames.asks() {
 			writer.request_frame(tree.root().expect("a frame is asked for in a render"));
+			window.frames.awaited = true;
 		}
 		if mem::take(&mut window.finishing_activity) && base == Base::LastBatch {
 			writer.finish_activity(tree.root().expect("a window that was rendered has a root"));

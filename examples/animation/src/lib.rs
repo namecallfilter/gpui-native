@@ -65,11 +65,7 @@ impl Render for Animations {
 			.bg(rgb(RED))
 			.text_color(transparent_black())
 			.child("Fade box")
-			.with_animation(
-				("fade", self.fades),
-				Animation::new(FADE),
-				|faded, delta| faded.opacity(delta),
-			);
+			.with_animation(("fade", self.fades), Animation::new(FADE), Styled::opacity);
 		div()
 			.flex()
 			.flex_col()

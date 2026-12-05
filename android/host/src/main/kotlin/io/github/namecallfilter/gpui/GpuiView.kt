@@ -173,7 +173,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			started = true
 			if (frameWaits) {
 				frameWaits = false
-				Choreographer.getInstance().postFrameCallback { tellFrame(it) }
+				tellNextFrame()
 			}
 		}
 
@@ -747,14 +747,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun frameAsked(frameTime: Long?) {
 		when {
 			!started -> frameWaits = true
-			frameTime != null -> tellFrame(frameTime)
-			else -> Choreographer.getInstance().postFrameCallback { tellFrame(it) }
+			frameTime != null -> Bridge.nativeFrame(frameTime)
+			else -> tellNextFrame()
 		}
 	}
 
-	private fun tellFrame(time: Long) {
-		// A frame posted while this view was attached can come once it has detached.
-		if (attachment != null) Bridge.nativeFrame(time)
+	/** Tells the app of the next frame, unless this view has detached by then, or attached again. */
+	private fun tellNextFrame() {
+		val asked = attachment
+		Choreographer.getInstance().postFrameCallback { if (attachment == asked) Bridge.nativeFrame(it) }
 	}
 
 	/**

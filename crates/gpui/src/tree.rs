@@ -502,9 +502,9 @@ impl Commit<'_> {
 				ElementKind::Animation(animation) => {
 					let rendering = self.animations.last_mut();
 					let rendering = rendering.expect("an element is rendered by a view");
+					let placing_in = &self.placing_in[rendering.depth..];
 					let nodes = &self.nodes;
-					let ids = self
-						.placing_in
+					let ids = placing_in
 						.iter()
 						.filter_map(|&id| nodes.get(id).element_id.as_ref());
 					element = rendering.render(animation, ids, self.window);
@@ -599,7 +599,11 @@ impl Commit<'_> {
 		self.cx.record_accessed_entities();
 		let reads_around = self.window.focus_state().start_reads();
 		self.window.start_render(view.entity_id());
-		self.animations.push(RenderingAnimations::new(animations));
+		// A view rendered on its own, in a view that is kept, is placed in none of the nodes it is
+		// in, so only the ids within it are the same in each render.
+		let depth = self.placing_in.len();
+		self.animations
+			.push(RenderingAnimations::new(animations, depth));
 		let element = view.render(self.window, self.cx);
 		let content = Content::Element(self.lower(element), &text_style);
 		let id = self.place_inside(existing, shown, content, event_target, views);
