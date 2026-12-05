@@ -131,6 +131,11 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		contentChanged()
 	}
 
+	fun letterSpacing(em: Float) {
+		paint.letterSpacing = em
+		contentChanged()
+	}
+
 	fun align(value: Int) {
 		alignment = when (value) {
 			Wire.TextAlign.START -> Layout.Alignment.ALIGN_NORMAL

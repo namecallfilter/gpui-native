@@ -236,9 +236,11 @@ class TextTest {
 					centered.sides(),
 					centered.ruled(),
 					Ink(views[MARKED_WHEN_RESTYLED]).pixel(0, 0),
+					views[SPACED_WHEN_RESTYLED].let { text -> advance(text, text.createAccessibilityNodeInfo().text.toString(), 0.125f) to text.width },
 				)
 			}
 			for (width in restyled.boldWhenRestyled) assertEquals(restyled.bold, width)
+			assertNear("the text is as wide as its letters 2 dp apart", restyled.spaced.first, restyled.spaced.second)
 			assertInTheMiddle(restyled.aboveAndBelow.first, restyled.aboveAndBelow.second)
 			assertCentered(restyled.sides)
 			assertTrue("the text that is centered is underlined too", restyled.ruled.isNotEmpty())
@@ -251,7 +253,7 @@ class TextTest {
 				val views = views(activity)
 				Triple(
 					views[REGULAR].width,
-					listOf(BOLD_WHEN_RESTYLED, BOLD_RUN_WHEN_RESTYLED).map { views[it].width },
+					listOf(BOLD_WHEN_RESTYLED, BOLD_RUN_WHEN_RESTYLED, SPACED_WHEN_RESTYLED).map { views[it].width },
 					Ink(views[MARKED_WHEN_RESTYLED]).pixel(0, 0),
 				)
 			}
@@ -563,6 +565,8 @@ class TextTest {
 		val sides: Pair<Int, Int>,
 		val ruled: List<Int>,
 		val background: Int,
+		/** How wide the spaced text should be, and how wide it is. */
+		val spaced: Pair<Float, Int>,
 	)
 
 	private fun assertCentered(sides: Pair<Int, Int>) {
@@ -605,10 +609,14 @@ class TextTest {
 	private fun imagesDrawn(activity: GpuiActivity): Boolean =
 		laidOut(activity) && IMAGES.all { (index, color) -> Ink(views(activity)[index]).box(color) != null }
 
-	/** How far [text] in the style of the app's texts moves the pen along a line of [view]. */
-	private fun advance(view: View, text: String): Float {
+	/**
+	 * How far [text] in the style of the app's texts, with [letterSpacing] ems between its letters, moves the pen along a
+	 * line of [view].
+	 */
+	private fun advance(view: View, text: String, letterSpacing: Float = 0f): Float {
 		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, view.resources.displayMetrics)
+		paint.letterSpacing = letterSpacing
 		return paint.measureText(text)
 	}
 
@@ -730,7 +738,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 43
+		const val TEXTS = 44
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -775,6 +783,7 @@ class TextTest {
 		const val TWO_IMAGES = 40
 		const val NO_ROOM = 41
 		const val SWAPPED = 42
+		const val SPACED_WHEN_RESTYLED = 43
 
 		/** The color of each image of the texts with images that the button does not change. */
 		val IMAGES = listOf(

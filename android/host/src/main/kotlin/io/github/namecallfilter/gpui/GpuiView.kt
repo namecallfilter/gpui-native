@@ -1365,6 +1365,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 		}
 
+		override fun letterSpacing(value: Float) {
+			when (val view = view) {
+				is TextNodeView -> view.letterSpacing(value)
+				is TextInputView -> view.letterSpacing = value
+			}
+		}
+
 		override fun textAlign(value: Int) {
 			when (val view = view) {
 				is TextNodeView -> view.align(value)

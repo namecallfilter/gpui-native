@@ -75,6 +75,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::FontItalic(_)
 		| Prop::FontFamily(_)
 		| Prop::LineHeight(_)
+		| Prop::LetterSpacing(_)
 		| Prop::TextWrap(_)
 		| Prop::TextEllipsis(_)
 		| Prop::LineClamp(_)
