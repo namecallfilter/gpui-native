@@ -8,7 +8,8 @@
 //! with builder methods:
 //! - The constructor takes the element's id and what the component cannot be without. A component
 //!   that shows text takes it there, and one that shows none takes the label that accessibility
-//!   services read.
+//!   services read. A component with no state, no input and no role or label of its own for
+//!   accessibility services takes no id, as a divider does.
 //! - `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
 //!   Material fills with any content takes an `impl IntoElement`.
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
@@ -55,6 +56,7 @@
 mod button;
 mod circular_progress_indicator;
 mod color;
+mod divider;
 mod icon_button;
 mod interactive;
 mod linear_progress_indicator;
@@ -70,6 +72,7 @@ mod typography;
 pub use button::Button;
 pub use circular_progress_indicator::CircularProgressIndicator;
 pub use color::ColorScheme;
+pub use divider::Divider;
 pub use icon_button::IconButton;
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use loading_indicator::LoadingIndicator;
