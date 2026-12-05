@@ -668,6 +668,17 @@ features and font fallbacks.
     their ends. Every number
     and color a canvas draws with is in what it sends the host, and two canvases that draw with the same
     calls send the same commands.
+  - `gpui::native::driven_canvas(&value, stops, prepaint, paint)` makes a canvas whose drawing follows a driven
+    value on the host, as a bound prop does. `DrawingStops` gives numbers of the value, each with what the canvas
+    draws there, and the `CubicBezier` easing of each interval between neighboring stops, and panics where it is
+    made on a number not above the one before. The closures run in each render of the canvas once its size is
+    known, twice for each interval: `prepaint` is given an `IntervalEnd`, the stop at that end and its neighbor at
+    the other, so a stop between two intervals is drawn once beside each and neighboring intervals need not match.
+    Within an interval the host moves the canvas from one end's drawing to the other's along the easing when the
+    two match, as a transition does, and otherwise shows the first for the first half of the eased interval and the
+    second for the rest, as CSS animates a property that does not interpolate. Before the first stop it shows the
+    first drawing, and after the last the last. The drawing has no transition: a debug build panics on a canvas
+    bound to a value that has a transition of `Animated::Drawing`.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the

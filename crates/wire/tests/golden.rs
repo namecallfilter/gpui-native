@@ -4,12 +4,12 @@
 use gpui_native_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
-	Command, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, FillRule,
-	FlexWrap, Header, InlineImage, Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping,
-	MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase, Position, Prop, PropChange, PropId,
-	Quad, Repeat, Rgba, Role, Rows, Segment, StopsBuf, Stroke, TextRun, TextRunsBuf, Timing,
-	TimingKind, Toggled, Transform, Transition, TransitionsBuf, ValueId, ValueIdsBuf, ValueRange,
-	ValueSource, WIRE_VERSION,
+	Command, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, DrawingsBuf,
+	Easing, FillRule, FlexWrap, Header, InlineImage, Interval, Length, LineCap, LineJoin,
+	LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase,
+	Position, Prop, PropChange, PropId, Quad, Repeat, Rgba, Role, Rows, Segment, StopsBuf, Stroke,
+	TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf,
+	ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1741,4 +1741,161 @@ fn stops_read_back_as_they_were_built() {
 		(0.0, Prop::BorderColor(Rgba(0x0000_00ff))),
 		(0.5, Prop::BorderColor(Rgba(0xffff_ffff))),
 	]);
+}
+
+const LINEAR: Easing = Easing {
+	x1: 0.0,
+	y1: 0.0,
+	x2: 1.0,
+	y2: 1.0,
+};
+
+/// An interval from `from` to `to` that ends at `end`, along `LINEAR`.
+fn interval<'list>(
+	from: &'list DisplayListBuf, to: &'list DisplayListBuf, end: f32,
+) -> Interval<'list> {
+	Interval {
+		easing: LINEAR,
+		from: from.as_list(),
+		to: to.as_list(),
+		end,
+	}
+}
+
+#[test]
+fn drawings_are_their_number_of_stops_the_first_one_and_each_interval_with_its_lists() {
+	let blank = DisplayListBuf::new(10.0, 20.0);
+	let drawings = MappingBuf::Drawings(DrawingsBuf::new(0.0, interval(&blank, &blank, 1.0)));
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [bind(7, &drawings)]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x62, 0x42, 7, 0, 0, 0, 2, 0, 0, 0,             // DisplayList bound to 7, two stops
+		0x00, 0x00, 0x00, 0x00,                         // the first at 0.0
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // its easing
+		0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f,
+		0x00, 0x00, 0x20, 0x41, 0x00, 0x00, 0xa0, 0x41, // a list 10 by 20 of no commands
+		0, 0, 0, 0, 0, 0, 0, 0,
+		0x00, 0x00, 0x20, 0x41, 0x00, 0x00, 0xa0, 0x41, // and another
+		0, 0, 0, 0, 0, 0, 0, 0,
+		0x00, 0x00, 0x80, 0x3f,                         // the second stop at 1.0
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), ["SetProps { node: NodeId(3), props: [\
+		 Bind(Binding { value: ValueId(7), mapping: Drawings(Drawings { start: 0.0, intervals: \
+		 [Interval { easing: Easing { x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0 }, \
+		 from: DisplayList { width: 10.0, height: 20.0, commands: [] }, \
+		 to: DisplayList { width: 10.0, height: 20.0, commands: [] }, end: 1.0 }] }) })] }"]);
+}
+
+#[test]
+fn drawings_read_back_as_they_were_built() {
+	let blank = DisplayListBuf::new(10.0, 10.0);
+	let mut dot = DisplayListBuf::new(10.0, 10.0);
+	dot.fill(FillRule::NonZero, Paint::Solid(Rgba(0x0000_00ff)), &[
+		Segment::MoveTo { x: 5.0, y: 5.0 },
+	]);
+	let mut drawings = DrawingsBuf::new(-1.0, interval(&blank, &dot, 0.5));
+	let eased = Interval {
+		easing: Easing {
+			x1: 0.42,
+			y1: -0.5,
+			x2: 0.58,
+			y2: 1.5,
+		},
+		..interval(&dot, &blank, 2.0)
+	};
+	drawings.push(eased);
+	let mapping = MappingBuf::Drawings(drawings.clone());
+	assert_eq!(
+		mapping.as_mapping(),
+		Mapping::Drawings(drawings.as_drawings())
+	);
+	assert_eq!(drawings.as_drawings().start(), -1.0);
+	assert_eq!(drawings.as_drawings().intervals().collect::<Vec<_>>(), [
+		interval(&blank, &dot, 0.5),
+		eased,
+	]);
+}
+
+#[test]
+fn drawings_that_no_engine_writes_are_rejected() {
+	let malformed = |drawings: &[u8]| {
+		let entry = [&[0x62, 0x42, 7, 0, 0, 0][..], drawings].concat();
+		parse_error(HEADER_BYTES, &set_props(&entry))
+	};
+	let drawings_malformed = DecodeError {
+		offset: 12 + 5 + 6,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "Drawings",
+		},
+	};
+	let float = |number: f32| number.to_le_bytes();
+	let list = |width: f32| [float(width), float(10.0), [0; 4], [0; 4]].concat();
+	let linear = [float(0.0), float(0.0), float(1.0), float(1.0)].concat();
+	let drawings = |easing: &[u8], to: f32, end: f32| {
+		[
+			&[2, 0, 0, 0][..],
+			&float(0.0),
+			easing,
+			&list(10.0),
+			&list(to),
+			&float(end),
+		]
+		.concat()
+	};
+	assert_eq!(
+		malformed(&[[1, 0, 0, 0], float(0.0)].concat()),
+		drawings_malformed,
+		"one stop"
+	);
+	assert_eq!(
+		malformed(&drawings(&linear, 10.0, 0.0)),
+		drawings_malformed,
+		"two stops at one number"
+	);
+	assert_eq!(
+		malformed(&drawings(&linear, 20.0, 1.0)),
+		drawings_malformed,
+		"lists of two sizes"
+	);
+	let backwards = [float(0.0), float(0.0), float(1.5), float(1.0)].concat();
+	assert_eq!(
+		malformed(&drawings(&backwards, 10.0, 1.0)),
+		drawings_malformed,
+		"an easing whose x is past 1"
+	);
+	assert_eq!(
+		Batch::parse(
+			&[
+				&HEADER_BYTES[..],
+				&set_props(
+					&[&[0x62, 0x42, 7, 0, 0, 0][..], &drawings(&linear, 10.0, 1.0)].concat()
+				)
+			]
+			.concat()
+		)
+		.map(|batch| batch.ops().count()),
+		Ok(1),
+		"the same drawings, but well formed"
+	);
+}
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn drawings_are_built_in_order() {
+	let blank = DisplayListBuf::new(10.0, 10.0);
+	let mut drawings = DrawingsBuf::new(0.0, interval(&blank, &blank, 1.0));
+	drawings.push(interval(&blank, &blank, 1.0));
+}
+
+#[test]
+#[should_panic = "every list of a canvas's drawings is recorded for one size"]
+fn drawings_are_built_for_one_size() {
+	let small = DisplayListBuf::new(10.0, 10.0);
+	let large = DisplayListBuf::new(20.0, 10.0);
+	let mut drawings = DrawingsBuf::new(0.0, interval(&small, &small, 1.0));
+	drawings.push(interval(&small, &large, 2.0));
 }

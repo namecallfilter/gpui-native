@@ -11,7 +11,7 @@ use std::ops::Range;
 use gpui_native_wire::NodeKind;
 
 use crate::elements::RenderAnimation;
-use crate::native::{Overlay, TextInput};
+use crate::native::{DrivenPaint, Overlay, TextInput};
 use crate::util::FluentBuilder;
 use crate::{
 	AnyView, App, Bounds, Context, ElementId, ImageSource, ImageStyle, Interactivity, ListState,
@@ -265,20 +265,15 @@ impl Debug for RenderRows {
 	}
 }
 
-/// Draws a canvas in the bounds it is given.
-pub(crate) struct PaintCanvas(Box<PaintCanvasFn>);
+/// What draws a canvas in the bounds it is given.
+pub(crate) enum PaintCanvas {
+	/// A closure that draws once, at the canvas's size.
+	Once(Box<PaintCanvasFn>),
+	/// A closure that draws each end of each interval between the stops of a driven value.
+	Driven(DrivenPaint),
+}
 
 type PaintCanvasFn = dyn FnOnce(Bounds<Pixels>, &mut Window, &mut App);
-
-impl PaintCanvas {
-	pub(crate) fn new(paint: impl FnOnce(Bounds<Pixels>, &mut Window, &mut App) + 'static) -> Self {
-		Self(Box::new(paint))
-	}
-
-	pub(crate) fn paint(self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-		(self.0)(bounds, window, cx);
-	}
-}
 
 impl Debug for PaintCanvas {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {

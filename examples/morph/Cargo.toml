@@ -1,0 +1,20 @@
+[package]
+name = "morph"
+version = "0.0.0"
+description = "Canvases whose drawings follow looping values on a gpui-native host."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

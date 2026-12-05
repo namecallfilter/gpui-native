@@ -7,7 +7,6 @@ use collections::FxHashSet;
 use gpui_native_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
 
 use crate::app::RenderState;
-use crate::element::PaintCanvas;
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
 use crate::native::{Base, Environment, Transform, TransformedDrawing};
@@ -372,12 +371,13 @@ impl Window {
 
 	/// Runs `paint` on a canvas `size` big, and returns what it drew.
 	pub(crate) fn record(
-		&mut self, size: Size<Pixels>, paint: PaintCanvas, cx: &mut App,
+		&mut self, size: Size<Pixels>, paint: impl FnOnce(Bounds<Pixels>, &mut Self, &mut App),
+		cx: &mut App,
 	) -> DisplayListBuf {
 		let width = size.width.into();
 		let height = size.height.into();
 		self.drawing = Some(DisplayListBuf::new(width, height));
-		paint.paint(Bounds::new(Point::default(), size), self, cx);
+		paint(Bounds::new(Point::default(), size), self, cx);
 		self.drawing
 			.take()
 			.expect("what a canvas draws is taken only once it is done")

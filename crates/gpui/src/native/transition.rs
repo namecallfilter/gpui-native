@@ -134,6 +134,12 @@ impl CubicBezier {
 		);
 		Self { x1, y1, x2, y2 }
 	}
+
+	/// This curve as the wire has it.
+	pub(crate) fn to_easing(self) -> wire::Easing {
+		let Self { x1, y1, x2, y2 } = self;
+		wire::Easing { x1, y1, x2, y2 }
+	}
 }
 
 /// How a transition moves a prop to a new value, or an animation a driven value to its target.

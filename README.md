@@ -61,11 +61,14 @@ Material's baseline colors or the system's, `examples/presence` is a row of card
 fade in from red to blue as the app adds them and fall and fade out as it drops them, while the app is
 blocked, each with a badge that goes at once as its card leaves, and a note that fades out,
 `examples/animation` is a spinner that `with_animation` turns and a box that it fades in, rendered
-for each frame the host draws and stood still while the app is blocked, and `examples/shapes` is
+for each frame the host draws and stood still while the app is blocked, `examples/shapes` is
 canvases whose drawings the host moves: a bar that it turns from lying and red to standing and
 blue, each cut short at one end, while the app is blocked, and by the transition the bar had in a
 render that takes it away, a star that the bar changes into at once, and a box that buttons widen
-and narrow, whose canvas is drawn again at each width.
+and narrow, whose canvas is drawn again at each width, and `examples/morph` is a ring whose stroke
+sweeps around it and a shape that morphs from a circle into a square and on into a triangle, each on
+a looping value while the app is blocked, with a star in place of the triangle that the square
+changes into at once where the easing between them is halfway.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,

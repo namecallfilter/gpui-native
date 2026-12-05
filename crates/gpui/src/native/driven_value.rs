@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use futures_channel::oneshot;
 use gpui_native_wire::{
-	self as wire, Binding, MappingBuf, PropChange, Repeat, StopsBuf, ValueId, ValueIdsBuf,
-	ValueSource,
+	self as wire, Binding, DrawingsBuf, MappingBuf, PropChange, Repeat, StopsBuf, ValueId,
+	ValueIdsBuf, ValueSource,
 };
 
 use super::{Animated, Timing};
@@ -478,6 +478,8 @@ enum BoundProp {
 	BorderColor,
 	CornerRadius(Corner),
 	Hidden,
+	/// A canvas's drawing, which no style gives.
+	Drawing,
 }
 
 impl Bound {
@@ -625,6 +627,7 @@ impl BoundProp {
 			Self::CornerRadius(Corner::BottomRight) => style.corner_radii.bottom_right.is_some(),
 			Self::CornerRadius(Corner::BottomLeft) => style.corner_radii.bottom_left.is_some(),
 			Self::Hidden => style.visibility.is_some(),
+			Self::Drawing => false,
 		}
 	}
 }
@@ -686,6 +689,17 @@ pub(crate) struct NodeBinding {
 }
 
 impl ElementBinding {
+	/// The binding of a canvas's drawing to `value`, which moves it through `drawings`.
+	pub(crate) fn drawings(value: Entity<DrivenValue>, drawings: DrawingsBuf) -> Self {
+		Self {
+			value,
+			bound: Bound {
+				prop: BoundProp::Drawing,
+				mapping: MappingBuf::Drawings(drawings),
+			},
+		}
+	}
+
 	/// The binding of a node that shows an element whose style is `style`, `pressed` while it is
 	/// pressed, `entrance` where its entrance starts and `exit` where its exit goes, and whose
 	/// props move as `transitions` say.

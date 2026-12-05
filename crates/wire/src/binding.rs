@@ -3,9 +3,10 @@ use std::mem::{self, Discriminant};
 
 use crate::batch::ValueId;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
+use crate::display_list::DisplayList;
 use crate::prop::{Prop, PropId};
 use crate::reader::Reader;
-use crate::value::{DefiniteLength, Value};
+use crate::value::{DefiniteLength, Value, wire_struct};
 
 /// A prop that follows a driven value, as a [`Bind`](crate::PropChange::Bind) entry gives it. A
 /// prop that is bound has no other value until it is set or reset.
@@ -22,6 +23,8 @@ pub enum Mapping<'text> {
 	Stops(Stops<'text>),
 	/// `Hidden`, which is true while the value is at this number and false otherwise.
 	HiddenAt(f32),
+	/// The drawings of `DisplayList`.
+	Drawings(Drawings<'text>),
 }
 
 /// A [`Mapping`] as an engine keeps it, which is as it sends it.
@@ -29,6 +32,7 @@ pub enum Mapping<'text> {
 pub enum MappingBuf {
 	Stops(StopsBuf),
 	HiddenAt(f32),
+	Drawings(DrawingsBuf),
 }
 
 /// The stops of a binding: numbers of the value, each above the one before, and the value the
@@ -54,6 +58,59 @@ pub struct StopsBuf {
 	encoded: Vec<u8>,
 }
 
+/// The drawings of a canvas bound to a value: stops at numbers of the value, at least two, each
+/// above the one before, and for each interval between neighboring stops an easing and a display
+/// list at each end, every list recorded for one size.
+///
+/// Within an interval the canvas moves from its first list to its second along its easing when
+/// the two match, as [`DisplayList`] says, and shows the first for the first half of the eased
+/// interval and the second for the rest when they do not, as CSS animates a property that does
+/// not interpolate. Before the first stop it shows the first interval's first list, and after the
+/// last stop the last interval's second.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Drawings<'text> {
+	/// How many stops there are.
+	count: u32,
+	/// The first stop's number, then each interval as it is on the wire.
+	encoded: &'text [u8],
+}
+
+/// [`Drawings`] as an engine keeps them, which is as it sends them.
+#[derive(Clone, PartialEq)]
+pub struct DrawingsBuf {
+	count: u32,
+	/// The number of the last stop.
+	last: f32,
+	/// The size, in dp, that each list is recorded for.
+	width: f32,
+	height: f32,
+	encoded: Vec<u8>,
+}
+
+wire_struct! {
+	/// How a canvas's drawing moves over an interval of [`Drawings`], as CSS's `cubic-bezier()`
+	/// takes it: a cubic Bézier curve from (0, 0) to (1, 1) of the part of the change made by each
+	/// part of the interval. Each x is from 0 to 1.
+	Easing {
+		x1: f32,
+		y1: f32,
+		x2: f32,
+		y2: f32,
+	}
+}
+
+/// An interval between two neighboring stops of [`Drawings`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Interval<'text> {
+	pub easing: Easing,
+	/// The drawing at the stop the interval starts at.
+	pub from: DisplayList<'text>,
+	/// The drawing at the stop it ends at.
+	pub to: DisplayList<'text>,
+	/// The number of the stop it ends at.
+	pub end: f32,
+}
+
 impl Binding<'_> {
 	/// The prop that is bound.
 	#[must_use]
@@ -61,6 +118,7 @@ impl Binding<'_> {
 		match self.mapping {
 			Mapping::Stops(stops) => stops.prop,
 			Mapping::HiddenAt(_) => PropId::Hidden,
+			Mapping::Drawings(_) => PropId::DisplayList,
 		}
 	}
 
@@ -72,6 +130,10 @@ impl Binding<'_> {
 				out.extend_from_slice(stops.encoded);
 			}
 			Mapping::HiddenAt(at) => at.write(out),
+			Mapping::Drawings(drawings) => {
+				drawings.count.write(out);
+				out.extend_from_slice(drawings.encoded);
+			}
 		}
 	}
 }
@@ -81,19 +143,21 @@ impl<'text> Binding<'text> {
 	pub(crate) fn read(
 		prop: PropId, reader: &mut Reader<'text>,
 	) -> Result<Option<Self>, DecodeError> {
-		if prop != PropId::Hidden && !takes_stops(prop) {
+		if prop != PropId::Hidden && prop != PropId::DisplayList && !takes_stops(prop) {
 			return Ok(None);
 		}
 		let value = ValueId(reader.u32()?);
-		let mapping = if prop == PropId::Hidden {
-			let offset = reader.position();
-			let at = reader.f32()?;
-			if !at.is_finite() {
-				return Err(malformed(offset, "HiddenAt"));
+		let mapping = match prop {
+			PropId::Hidden => {
+				let offset = reader.position();
+				let at = reader.f32()?;
+				if !at.is_finite() {
+					return Err(malformed(offset, "HiddenAt"));
+				}
+				Mapping::HiddenAt(at)
 			}
-			Mapping::HiddenAt(at)
-		} else {
-			Mapping::Stops(Stops::read(prop, reader)?)
+			PropId::DisplayList => Mapping::Drawings(Drawings::read(reader)?),
+			_ => Mapping::Stops(Stops::read(prop, reader)?),
 		};
 		Ok(Some(Self { value, mapping }))
 	}
@@ -106,6 +170,7 @@ impl MappingBuf {
 		match self {
 			Self::Stops(stops) => Mapping::Stops(stops.as_stops()),
 			Self::HiddenAt(at) => Mapping::HiddenAt(*at),
+			Self::Drawings(drawings) => Mapping::Drawings(drawings.as_drawings()),
 		}
 	}
 }
@@ -225,6 +290,175 @@ impl StopsBuf {
 impl Debug for StopsBuf {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		Debug::fmt(&self.as_stops(), f)
+	}
+}
+
+impl<'text> Drawings<'text> {
+	/// The number of the first stop.
+	#[must_use]
+	pub fn start(&self) -> f32 {
+		self.intervals_after().0
+	}
+
+	/// Each interval between neighboring stops, in order.
+	#[expect(
+		clippy::missing_panics_doc,
+		reason = "drawings are checked when they are read or written, so reading them again cannot fail"
+	)]
+	pub fn intervals(&self) -> impl ExactSizeIterator<Item = Interval<'text>> {
+		let mut reader = self.intervals_after().1;
+		(1..self.count).map(move |_| {
+			Interval::read(&mut reader)
+				.expect("each interval was checked when it was read or written")
+		})
+	}
+
+	/// The first stop's number, and a reader at the first interval.
+	fn intervals_after(&self) -> (f32, Reader<'text>) {
+		let mut reader = Reader::new(self.encoded);
+		let start = reader
+			.f32()
+			.expect("the drawings were checked when they were read or written");
+		(start, reader)
+	}
+
+	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+		let offset = reader.position();
+		let count = reader.u32()?;
+		let start = reader.position();
+		let mut last = reader.f32()?;
+		let mut size = None;
+		let mut ok = count >= 2 && last.is_finite();
+		for _ in 1..count {
+			let interval = Interval::read(reader)?;
+			let (width, height) =
+				*size.get_or_insert((interval.from.width(), interval.from.height()));
+			ok &= interval.end.is_finite()
+				&& interval.end > last
+				&& interval.easing.is_curve()
+				&& interval.is_for(width, height);
+			last = interval.end;
+		}
+		if !ok {
+			return Err(malformed(offset, "Drawings"));
+		}
+		Ok(Self {
+			count,
+			encoded: reader.since(start),
+		})
+	}
+}
+
+impl Debug for Drawings<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("Drawings")
+			.field("start", &self.start())
+			.field("intervals", &self.intervals().collect::<Vec<_>>())
+			.finish()
+	}
+}
+
+impl DrawingsBuf {
+	/// Drawings that start at the number `start` with the interval `first`.
+	///
+	/// # Panics
+	///
+	/// Panics if `start` is not a finite number, or `first` is not an interval that can follow
+	/// it, as [`push`](Self::push) says.
+	#[must_use]
+	pub fn new(start: f32, first: Interval<'_>) -> Self {
+		assert!(start.is_finite(), "a stop's number is finite");
+		let mut drawings = Self {
+			count: 1,
+			last: start,
+			width: first.from.width(),
+			height: first.from.height(),
+			encoded: Vec::new(),
+		};
+		start.write(&mut drawings.encoded);
+		drawings.push(first);
+		drawings
+	}
+
+	/// Adds `interval` after the intervals there are.
+	///
+	/// # Panics
+	///
+	/// Panics if the number `interval` ends at is not a finite number above the last stop's, if an
+	/// x of its easing is not from 0 to 1 or a y is not finite, or if one of its lists is recorded
+	/// for another size than the first interval's.
+	pub fn push(&mut self, interval: Interval<'_>) {
+		assert!(
+			interval.end.is_finite() && interval.end > self.last,
+			"each stop's number is finite and above the one before"
+		);
+		assert!(
+			interval.easing.is_curve(),
+			"each x of an easing is from 0 to 1, and each y is finite"
+		);
+		assert!(
+			interval.is_for(self.width, self.height),
+			"every list of a canvas's drawings is recorded for one size"
+		);
+		interval.write(&mut self.encoded);
+		self.last = interval.end;
+		self.count += 1;
+	}
+
+	/// The drawings as a binding takes them.
+	#[must_use]
+	pub fn as_drawings(&self) -> Drawings<'_> {
+		Drawings {
+			count: self.count,
+			encoded: &self.encoded,
+		}
+	}
+}
+
+impl Debug for DrawingsBuf {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		Debug::fmt(&self.as_drawings(), f)
+	}
+}
+
+impl Easing {
+	/// Whether this is a curve that an easing can be: each x from 0 to 1, and each y finite.
+	fn is_curve(&self) -> bool {
+		(0. ..=1.).contains(&self.x1)
+			&& (0. ..=1.).contains(&self.x2)
+			&& self.y1.is_finite()
+			&& self.y2.is_finite()
+	}
+}
+
+impl<'text> Value<'text> for Interval<'text> {
+	fn write(&self, out: &mut Vec<u8>) {
+		self.easing.write(out);
+		self.from.write(out);
+		self.to.write(out);
+		self.end.write(out);
+	}
+
+	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+		Ok(Self {
+			easing: Easing::read(reader)?,
+			from: DisplayList::read(reader)?,
+			to: DisplayList::read(reader)?,
+			end: reader.f32()?,
+		})
+	}
+}
+
+impl Interval<'_> {
+	/// Whether both lists are recorded for a canvas `width` by `height` dp.
+	#[expect(
+		clippy::float_cmp,
+		reason = "an engine records every list of a canvas's drawings for the one size it gives them"
+	)]
+	fn is_for(&self, width: f32, height: f32) -> bool {
+		[self.from, self.to]
+			.iter()
+			.all(|list| list.width() == width && list.height() == height)
 	}
 }
 

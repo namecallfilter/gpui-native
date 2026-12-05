@@ -15,8 +15,10 @@
 //! entry       = id:u16 value              sets the prop
 //!             | (id | 0x8000):u16         resets the prop to its default
 //!             | (id | 0x4000):u16 value:u32 mapping   binds the prop to a value
-//! mapping     = count:u32 (number:f32 value)*   stops, for every prop that can be bound but Hidden
+//! mapping     = count:u32 (number:f32 value)*   stops, for every prop that can be bound but Hidden and DisplayList
 //!             | at:f32                    for Hidden
+//!             | count:u32 number:f32 (easing from:value to:value number:f32)*   for DisplayList: count stops, at least two, and the interval between each two
+//! easing      = x1:f32 y1:f32 x2:f32 y2:f32
 //! SetChildren = count:u32 child:u32*
 //! ScrollTo    = x:f32 y:f32
 //! ListSplice  = version:u32 start:u32 removed:u32 inserted:u32
@@ -110,7 +112,9 @@ pub use batch::{
 	WIRE_VERSION,
 };
 pub use batch_writer::BatchWriter;
-pub use binding::{Binding, Mapping, MappingBuf, Stops, StopsBuf};
+pub use binding::{
+	Binding, Drawings, DrawingsBuf, Easing, Interval, Mapping, MappingBuf, Stops, StopsBuf,
+};
 pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};

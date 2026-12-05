@@ -260,6 +260,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private val drivenValues = DrivenValues(object : DrivenValues.Host {
 		override fun show(node: Int, prop: Int, value: FloatArray) = propsOf(node) { show(prop, value) }
 
+		override fun draw(node: Int, drawing: Drawing, value: FloatArray?) =
+			(nodes[node] as CanvasNodeView).follow(drawing, value)
+
 		override fun hide(node: Int, hidden: Boolean) = propsOf(node) { this.hidden(hidden) }
 
 		override fun translateIn(node: Int, prop: Int, tag: Int) {
