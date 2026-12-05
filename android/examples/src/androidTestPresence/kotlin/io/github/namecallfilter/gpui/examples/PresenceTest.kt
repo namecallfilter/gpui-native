@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -136,12 +137,26 @@ class PresenceTest {
 	@Test
 	fun anExitWhoseIdIsReusedWhileItRunsRunsOn() {
 		leave(animations = true) { scenario, frames, card ->
-			onActivity(scenario) { click(it, "Add") }
-			awaitFrame(scenario, frames) { !it.inRow }
-			// The nodes of the card that this adds take the ids that the dropped card's nodes had.
-			onActivity(scenario) { click(it, "Add") }
+			onActivity(scenario) { activity ->
+				// The nodes of the card that the second click adds take the ids that the dropped card's nodes had.
+				// Asked from the test's thread, the second click came only once the exit had ended.
+				val content = activity.findViewById<View>(android.R.id.content)
+				content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+					override fun onPreDraw(): Boolean {
+						if (frames.lastOrNull()?.inRow == false) {
+							content.viewTreeObserver.removeOnPreDrawListener(this)
+							content.post { click(activity, "Add") }
+						}
+						return true
+					}
+				})
+				click(activity, "Add")
+			}
 			awaitFrame(scenario, frames) { it.later?.isAtRest() == true }
 			awaitGone(scenario, frames)
+
+			val both = onActivity(scenario) { frames.filter { it.attached && !it.inRow && it.later != null } }
+			assertTrue("the card added second is drawn while card $card exits: $frames", both.isNotEmpty())
 
 			val exiting = onActivity(scenario) { frames.filter { !it.inRow && it.attached }.map { it.card } }
 			assertTrue(

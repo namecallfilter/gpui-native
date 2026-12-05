@@ -6,7 +6,8 @@
 //! first card is there from the first render, which runs no entrance. Lines say how many cards have
 //! been added and how many times the app has woken from being blocked.
 //!
-//! Each card has a white stripe along its bottom, which stays as it is in the card as it exits.
+//! Each card has a white stripe along its bottom, inset in a box of its own, which stays as it is in
+//! the card as it exits.
 //! Under each card is its badge, an overlay declared in the card. A badge would fade out as it goes,
 //! but goes at once when its card exits, since only the exit of the outermost element runs. "Note"
 //! shows a note at the bottom of the window, an overlay that fades out when "Note" hides it.
@@ -150,7 +151,8 @@ fn card(number: u32) -> Stateful<Div> {
 				.bottom(px(0.))
 				.w(px(SIZE))
 				.h(px(STRIPE))
-				.bg(white()),
+				.p(px(2.))
+				.child(div().size_full().bg(white())),
 		)
 		.child(
 			overlay()

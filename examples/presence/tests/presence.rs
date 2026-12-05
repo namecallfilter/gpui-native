@@ -5,13 +5,13 @@
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
-// The root is node 0 and the row of cards node 1, with the first card, its label, its stripe and
-// its badge, an overlay that holds a box and its label. Two lines follow, and then the "Add", "Add
-// and block" and "Note" buttons, each with its label.
+// The root is node 0 and the row of cards node 1, with the first card, its label, the box of its
+// stripe and the stripe, and its badge, an overlay that holds a box and its label. Two lines
+// follow, and then the "Add", "Add and block" and "Note" buttons, each with its label.
 const FIRST_CARD: NodeId = NodeId(2);
-const FIRST_BADGE: NodeId = NodeId(5);
-const ADD: NodeId = NodeId(10);
-const NOTE: NodeId = NodeId(14);
+const FIRST_BADGE: NodeId = NodeId(6);
+const ADD: NodeId = NodeId(11);
+const NOTE: NodeId = NodeId(15);
 
 /// Where a card's entrance starts it and its exit takes it.
 const AWAY: &str = "[Background(Rgba(0xc03030ff)), Opacity(0.0), TranslateY(Fraction(0.6))]";
@@ -42,7 +42,7 @@ fn only_a_card_that_a_render_adds_enters() {
 
 	app.click(ADD);
 	let added = ops(&mut app);
-	let entrance = format!("Enter {{ node: NodeId(16), from: {AWAY} }}");
+	let entrance = format!("Enter {{ node: NodeId(17), from: {AWAY} }}");
 	assert!(
 		added.contains(&entrance),
 		"the added card enters: {added:#?}"
