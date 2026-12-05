@@ -47,6 +47,18 @@ fn button(bytes: &[u8], label: &str) -> NodeId {
 	parent(bytes, text(&props(bytes), label).0)
 }
 
+/// The node that `bytes` labels `label` for accessibility services.
+fn labelled(bytes: &[u8], label: &str) -> NodeId {
+	props(bytes)
+		.into_iter()
+		.find_map(|(node, props)| {
+			props
+				.contains(&Prop::AccessibilityLabel(label))
+				.then_some(node)
+		})
+		.unwrap_or_else(|| panic!("nothing is labelled {label}"))
+}
+
 /// The node whose children `bytes` sets to ones that include `child`.
 fn parent(bytes: &[u8], child: NodeId) -> NodeId {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -196,6 +208,20 @@ fn a_click_on_a_button_of_the_buttons_set_says_which_it_was() {
 		&batch(&mut app),
 		"Clicks: 1, the last on Tonal with icon"
 	));
+}
+
+#[test]
+fn a_click_on_an_icon_button_of_the_icon_buttons_set_says_which_it_was() {
+	let mut app = TestApp::with_assets(gallery::Icons);
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Icon buttons"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Clicks: 0"));
+
+	app.click(labelled(&chosen, "Tonal"));
+	assert!(shows(&batch(&mut app), "Clicks: 1, the last on Tonal"));
 }
 
 /// The batch that choosing the set named `set` submits.

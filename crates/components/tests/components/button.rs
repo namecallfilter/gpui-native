@@ -2,19 +2,17 @@
 //! app's style places, squares while it is pressed, and runs its handler when it is clicked unless
 //! it is disabled.
 
-use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::native::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{AssetSource, Result, SharedString, WindowAppearance, px, svg};
+use gpui::{WindowAppearance, px, svg};
 use gpui_native_components::Button;
-use gpui_native_layout::{Frame, LayoutTree, Size};
-use gpui_native_wire::{Batch, Prop, Rgba};
+use gpui_native_wire::{Prop, Rgba};
 
-use crate::support;
+use crate::support::{self, ADD, Icons, frames};
 
 /// The node of the one button in `nodes`, which is its container, and the props it is set.
 fn container<'nodes, 'bytes>(
@@ -50,7 +48,7 @@ fn a_filled_button_is_drawn_with_compose_s_tokens_in_a_box_48_dp_tall_and_square
 	assert_eq!(support::ops(&mut app)[2..10], [
 		"Create { node: NodeId(1), kind: Container }".to_owned(),
 		"SetProps { node: NodeId(1), props: [Set(Display(Flex)), Set(AlignItems(Some(Center))), \
-		 Set(MinWidth(Dp(58.0))), Set(MinHeight(Dp(48.0)))] }"
+		 Set(JustifyContent(Some(Center))), Set(MinWidth(Dp(58.0))), Set(MinHeight(Dp(48.0)))] }"
 			.to_owned(),
 		"Create { node: NodeId(2), kind: Container }".to_owned(),
 		format!(
@@ -272,42 +270,6 @@ fn a_button_takes_its_colors_from_the_theme_each_time_it_renders() {
 		set.contains(&&Prop::TextColor(Rgba(0x381e_72ff))),
 		"the dark scheme's on_primary: {set:?}"
 	);
-}
-
-/// The frames of the box that each button takes up, of its container and of what is in that, in
-/// that order, where every text is `text_width` dp wide and 20 dp tall.
-fn frames(bytes: &[u8], text_width: f32) -> Vec<[f32; 4]> {
-	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
-	let mut tree = LayoutTree::new(1.);
-	tree.apply(&batch)
-		.expect("the engine sends a well-formed tree");
-	let screen = Size {
-		width: Some(400.),
-		height: Some(800.),
-	};
-	tree.compute(screen, |_, _| Size {
-		width: text_width,
-		height: 20.,
-	});
-	let mut frames: Vec<(NodeId, Frame)> = tree.frames().collect();
-	frames.sort_by_key(|(node, _)| *node);
-	let frame = |(_, frame): (NodeId, Frame)| [frame.x, frame.y, frame.width, frame.height];
-	frames.into_iter().skip(1).map(frame).collect()
-}
-
-const ADD: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>"#;
-
-/// An app's assets, which are one icon.
-struct Icons;
-
-impl AssetSource for Icons {
-	fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-		Ok((path == "add.svg").then_some(Cow::Borrowed(ADD.as_bytes())))
-	}
-
-	fn list(&self, _path: &str) -> Result<Vec<SharedString>> {
-		Ok(vec![])
-	}
 }
 
 #[test]

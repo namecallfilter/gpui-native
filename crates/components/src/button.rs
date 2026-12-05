@@ -24,10 +24,11 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, Refineable, Rgba, SharedString,
-	StyleRefinement, Svg, Window, div, px, transparent_black,
+	App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, Rgba, SharedString, StyleRefinement, Svg,
+	Window, div, px, transparent_black,
 };
 
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 
 /// The height of a button's container, in dp.
@@ -53,10 +54,6 @@ const ICON_LABEL_SPACE: f32 = 8.;
 
 /// The width of an outlined button's outline, in dp.
 const OUTLINED_OUTLINE_WIDTH: f32 = 1.;
-
-/// The least width and height, in dp, of the box that a component that can be clicked takes up
-/// and takes touches in.
-const MINIMUM_INTERACTIVE_SIZE: f32 = 48.;
 
 /// The opacity of a disabled button's content.
 const DISABLED_CONTENT_OPACITY: f32 = 0.38;
@@ -267,15 +264,7 @@ impl RenderOnce for Button {
 				)
 			})
 			.child(self.label);
-		let mut reserved = div();
-		reserved.style().refine(&self.style);
-		reserved
-			.flex()
-			.flex_row()
-			.items_center()
-			.min_w(px(MIN_WIDTH))
-			.min_h(px(MINIMUM_INTERACTIVE_SIZE))
-			.child(container)
+		interactive_box(&self.style, MIN_WIDTH).child(container)
 	}
 }
 

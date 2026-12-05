@@ -55,7 +55,7 @@ class ButtonsTest {
 
 	@Test
 	fun aButtonsCornersSquareWhileItIsPressedAndRoundAgainOnceItIsLetGo() {
-		showInBaseline { scenario ->
+		inBaseline(::show) { scenario ->
 			awaitShown(scenario, SURFACE, CORNER, CORNER, tolerance = 2) { element(it, "Filled") }
 			val down = SystemClock.uptimeMillis()
 			val filled = text(scenario, "Filled")
@@ -71,7 +71,7 @@ class ButtonsTest {
 
 	@Test
 	fun anElevatedButtonCastsAShadowUnderItsContainerUnlessItIsDisabled() {
-		showInBaseline { scenario ->
+		inBaseline(::show) { scenario ->
 			awaitShown(scenario, SURFACE, ACROSS, UNDER, tolerance = 2) { element(it, "Elevated disabled") }
 			awaitScreen(scenario, ACROSS, UNDER, "a shadow on the surface", { element(it, "Elevated") }) { shown ->
 				(0 until 24 step 8).all { (shown shr it and 0xff) <= (SURFACE shr it and 0xff) - SHADED }
@@ -104,20 +104,6 @@ class ButtonsTest {
 			choose(scenario, "Buttons")
 			texts(scenario) { texts -> texts.any { it.text == "Clicks: 0" } }
 			check(scenario)
-		}
-	}
-
-	/** Shows the gallery's buttons in the light baseline colors to [check], and then has the app take the system's again. */
-	private fun showInBaseline(check: (ActivityScenario<GpuiActivity>) -> Unit) {
-		shell("cmd uimode night no")
-		show { scenario ->
-			// The app outlives the activity, and keeps the theme it is given for the next test.
-			try {
-				scenario.onActivity { click(it, "Baseline colors") }
-				check(scenario)
-			} finally {
-				scenario.onActivity { click(it, "System colors") }
-			}
 		}
 	}
 

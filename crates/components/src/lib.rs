@@ -31,12 +31,14 @@
 //!
 //! A component that can be clicked takes up a box at least 48 dp wide and tall, as Compose's
 //! `minimumInteractiveComponentSize` has it. What the component draws, such as a button's
-//! container, 40 dp tall, is centered in the box and fills its width, and takes touches in at
-//! least 48 dp around it, which is all of the box unless the box is made taller.
+//! container, 40 dp tall, is centered in the box and fills its width, unless it is a size of its
+//! own, as an icon button's container, 40 dp square, is. It takes touches in at least 48 dp around
+//! it, which is all of the box unless the box is made bigger.
 //!
 //! The style that the app gives the component through [`Styled`](gpui::Styled) is the box's:
 //! - The box's width and flex, and its place in its parent, size and place what the component
-//!   draws, but for its height: a box made taller leaves what is drawn its own height, centered.
+//!   draws, but for its height, and its width if it is a size of its own: a box made bigger
+//!   leaves what is drawn its own size, centered.
 //!   A box is never narrower or shorter than the component's least size.
 //! - A margin is outside the box.
 //! - The component lays out what it draws in the box itself, so the box's display, direction and
@@ -53,6 +55,8 @@
 mod button;
 mod circular_progress_indicator;
 mod color;
+mod icon_button;
+mod interactive;
 mod motion;
 mod polygon;
 mod shape;
@@ -63,6 +67,7 @@ mod typography;
 pub use button::Button;
 pub use circular_progress_indicator::CircularProgressIndicator;
 pub use color::ColorScheme;
+pub use icon_button::IconButton;
 pub use motion::MotionScheme;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use shape::Shapes;
