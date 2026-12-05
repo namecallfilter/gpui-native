@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.animation.ValueAnimator
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -244,7 +243,7 @@ class PresenceTest {
 	@Test
 	fun aHiddenNoteFadesOutWhereItWas() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			awaitAnimations(true)
+			awaitAnimators(true)
 			if (onActivity(scenario) { elementOrNull(it, "A note") } != null) {
 				onActivity(scenario) { click(it, "Note") }
 				texts(scenario) { texts -> texts.none { it.text == "A note" } }
@@ -321,7 +320,7 @@ class PresenceTest {
 		check: (ActivityScenario<GpuiActivity>, MutableList<Left>, Int) -> Unit,
 	) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			awaitAnimations(animations)
+			awaitAnimators(animations)
 			var added = added(scenario)
 			while (added < SHOWN) {
 				onActivity(scenario) { click(it, "Add") }
@@ -372,15 +371,6 @@ class PresenceTest {
 		}
 	}
 
-	/** Waits until animations are turned on or off, as the system's settings were last told. */
-	private fun awaitAnimations(animations: Boolean) {
-		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (ValueAnimator.areAnimatorsEnabled() != animations) {
-			check(SystemClock.uptimeMillis() < deadline) { "animations are still ${if (animations) "off" else "on"}" }
-			SystemClock.sleep(16)
-		}
-	}
-
 	/**
 	 * Shows the app, once laid out with the window shown and animations turned on or off as the system's settings were
 	 * last told, to [check], with what each frame shows from then on of the card that is added next, and its number.
@@ -388,7 +378,7 @@ class PresenceTest {
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, MutableList<Shown>, Int) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val card = added(scenario) + 1
-			awaitAnimations(animations)
+			awaitAnimators(animations)
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)

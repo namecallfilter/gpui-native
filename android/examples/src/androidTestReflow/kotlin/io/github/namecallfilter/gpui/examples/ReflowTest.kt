@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.animation.ValueAnimator
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -231,11 +230,7 @@ class ReflowTest {
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, GpuiActivity, MutableList<Shown>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> LABELS.all { label -> texts.any { it.text == label } } }
-			val deadline = SystemClock.uptimeMillis() + 10_000
-			while (ValueAnimator.areAnimatorsEnabled() != animations) {
-				check(SystemClock.uptimeMillis() < deadline) { "animations are still ${if (animations) "off" else "on"}" }
-				SystemClock.sleep(16)
-			}
+			awaitAnimators(animations)
 			val frames = ArrayList<Shown>()
 			val activity = onActivity(scenario) { it }
 			onMain {

@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.animation.ValueAnimator
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -303,11 +302,7 @@ class TransitionTest {
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, MutableList<Shown>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { it.size == TEXTS }
-			val deadline = SystemClock.uptimeMillis() + 10_000
-			while (ValueAnimator.areAnimatorsEnabled() != animations) {
-				check(SystemClock.uptimeMillis() < deadline) { "animations are still ${if (animations) "off" else "on"}" }
-				SystemClock.sleep(16)
-			}
+			awaitAnimators(animations)
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
 				val tweened = element(activity, "Tweened")
