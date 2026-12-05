@@ -15,7 +15,8 @@ permissions:
   contents: write
   pull-requests: write
   actions: write
-  issues: read
+  # GitHub closes the issues a pull request names only when whoever merges it may close issues.
+  issues: write
   checks: read
   statuses: read
 
