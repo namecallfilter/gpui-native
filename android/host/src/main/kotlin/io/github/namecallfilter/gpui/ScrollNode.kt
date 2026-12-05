@@ -39,6 +39,10 @@ internal class ScrollContent(context: Context) : ViewGroup(context) {
 	var contentWidth = 0
 	var contentHeight = 0
 
+	init {
+		clipChildren = false
+	}
+
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
 		setMeasuredDimension(contentWidth, contentHeight)
 
@@ -62,12 +66,12 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	override var placing = false
 
 	init {
-		// The content is only as large as what is in it, and a shadow past that is cut where this
-		// view ends.
 		clipChildren = false
 	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)
@@ -86,12 +90,12 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	override var placing = false
 
 	init {
-		// The content is only as large as what is in it, and a shadow past that is cut where this
-		// view ends.
 		clipChildren = false
 	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)

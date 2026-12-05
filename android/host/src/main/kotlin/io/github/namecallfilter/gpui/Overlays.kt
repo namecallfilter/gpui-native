@@ -38,6 +38,10 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	private val anchor = RectF()
 	private val content = RectF()
 
+	init {
+		clipChildren = false
+	}
+
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		viewTreeObserver.addOnPreDrawListener(this)
@@ -265,6 +269,11 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
 	override val content = OverlayContent(context).also { addView(it) }
+	val overflow = Overflow(this)
+
+	init {
+		clipChildren = false
+	}
 
 	var modal = false
 
@@ -291,6 +300,8 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	override fun shouldDelayChildPressedState(): Boolean = false
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = dispatchDrawCut(canvas, overflow) { super.dispatchDraw(it) }
 
 	// The app moves focus to a modal overlay as it is shown, and a view takes focus while the window is in touch mode
 	// only if it is focusable in touch mode.
@@ -326,6 +337,10 @@ internal class OverlayView(context: Context, override val node: Int, private val
 
 /** What an overlay shows: the views of its children, which `GpuiView.place` places. */
 internal class OverlayContent(context: Context) : ViewGroup(context) {
+	init {
+		clipChildren = false
+	}
+
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
 
 	override fun shouldDelayChildPressedState(): Boolean = false

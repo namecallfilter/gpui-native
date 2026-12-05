@@ -23,6 +23,7 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 		// A view it holds that can take focus takes it in the slot's place, so a key does not stop at the slot as well and
 		// the app's focus lands inside. The slot takes focus itself only when the view it holds cannot.
 		descendantFocusability = FOCUS_AFTER_DESCENDANTS
+		clipChildren = false
 	}
 
 	/** Holds a view that the factory registered as [value] makes, in place of the one it holds. An empty [value] is no view. */

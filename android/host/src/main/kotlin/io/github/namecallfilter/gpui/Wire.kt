@@ -159,6 +159,8 @@ internal object Wire {
 		const val EXIT = 212
 		const val TOUCH_TARGET = 213
 		const val ELEVATION = 214
+		const val OVERFLOW_X = 215
+		const val OVERFLOW_Y = 216
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -229,6 +231,12 @@ internal object Wire {
 	object Position {
 		const val RELATIVE = 0
 		const val ABSOLUTE = 1
+	}
+
+	object Overflow {
+		const val VISIBLE = 0
+		const val CLIP = 1
+		const val HIDDEN = 2
 	}
 
 	object PointerEvents {
@@ -933,6 +941,8 @@ internal object Wire {
 		abstract fun exit(value: AnimatedValues)
 		abstract fun touchTarget(value: Float)
 		abstract fun elevation(value: Float)
+		abstract fun overflowX(value: Int)
+		abstract fun overflowY(value: Int)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1047,6 +1057,8 @@ internal object Wire {
 				PropId.EXIT -> exit(readAnimatedValues(buffer))
 				PropId.TOUCH_TARGET -> touchTarget(buffer.getFloat())
 				PropId.ELEVATION -> elevation(buffer.getFloat())
+				PropId.OVERFLOW_X -> overflowX(buffer.get().toInt())
+				PropId.OVERFLOW_Y -> overflowY(buffer.get().toInt())
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1164,6 +1176,8 @@ internal object Wire {
 				PropId.EXIT -> exit(AnimatedValues.NONE)
 				PropId.TOUCH_TARGET -> touchTarget(0.0f)
 				PropId.ELEVATION -> elevation(0.0f)
+				PropId.OVERFLOW_X -> overflowX(0)
+				PropId.OVERFLOW_Y -> overflowY(0)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1280,6 +1294,8 @@ internal object Wire {
 			exit(AnimatedValues.NONE)
 			touchTarget(0.0f)
 			elevation(0.0f)
+			overflowX(0)
+			overflowY(0)
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

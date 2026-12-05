@@ -36,6 +36,11 @@ internal class ContainerView(context: Context, override val node: Int) : ViewGro
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
 	override val content: ViewGroup get() = this
+	val overflow = Overflow(this)
+
+	init {
+		clipChildren = false
+	}
 
 	// `GpuiView.place` places every node's view, at any depth.
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
@@ -44,6 +49,8 @@ internal class ContainerView(context: Context, override val node: Int) : ViewGro
 	override fun shouldDelayChildPressedState(): Boolean = false
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = dispatchDrawCut(canvas, overflow) { super.dispatchDraw(it) }
 
 	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
 		drawShadows(canvas, child)

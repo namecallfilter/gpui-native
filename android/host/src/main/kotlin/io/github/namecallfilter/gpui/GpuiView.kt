@@ -187,6 +187,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	init {
+		clipChildren = false
 		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
 	}
@@ -1884,6 +1885,21 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val view = view as? InteractiveView ?: return
 			view.touchTarget = pixels(value)
 			if (value > 0f) (this.view.parent as? ViewGroup)?.let(::delegateTouches)
+		}
+
+		override fun overflowX(value: Int) {
+			overflow()?.x = value
+		}
+
+		override fun overflowY(value: Int) {
+			overflow()?.y = value
+		}
+
+		/** What the view does with what is in it past its bounds, if the node's overflow decides it. */
+		private fun overflow(): Overflow? = when (val view = view) {
+			is ContainerView -> view.overflow
+			is OverlayView -> view.overflow
+			else -> null
 		}
 
 		override fun listAlignment(value: Int) {

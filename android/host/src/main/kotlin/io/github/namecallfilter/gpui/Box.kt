@@ -109,6 +109,8 @@ internal class Box : Drawable() {
 		invalidateSelf()
 	}
 
+	fun borderWidth(edge: Int): Float = borderWidths[edge]
+
 	fun setBorderWidth(edge: Int, width: Float) {
 		borderWidths[edge] = width
 		changed = true

@@ -26,7 +26,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
 
+	init {
+		clipChildren = false
+	}
+
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
 
 	// Android's list tells accessibility services of itself, so it is given no [NodeAccessibility]
 	// delegate, and a click that a service makes on it is reported as one here.
@@ -349,6 +355,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 /** What a list shows for one row: the view of the row's node or, until the app gives one, a blank. */
 internal class RowView(context: Context, private val list: ListView, private val host: GpuiView) : ViewGroup(context) {
+	init {
+		clipChildren = false
+	}
+
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
 		val width = MeasureSpec.getSize(widthMeasureSpec)
 		val row = getChildAt(0)
