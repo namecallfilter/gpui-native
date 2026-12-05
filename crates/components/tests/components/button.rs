@@ -109,6 +109,12 @@ fn colors(button: fn() -> Button) -> [Option<Rgba>; 4] {
 #[test]
 fn each_kind_of_button_takes_its_colors_from_the_scheme() {
 	let some = |color| Some(Rgba(color));
+	assert_eq!(colors(|| Button::elevated("b", "B")), [
+		some(0xf7f2_faff),
+		some(0x6750_a4ff),
+		None,
+		some(0x6750_a41a),
+	]);
 	assert_eq!(colors(|| Button::filled("b", "B")), [
 		some(0x6750_a4ff),
 		some(0xffff_ffff),
@@ -138,6 +144,12 @@ fn each_kind_of_button_takes_its_colors_from_the_scheme() {
 #[test]
 fn a_disabled_button_takes_the_disabled_colors_of_its_kind() {
 	let some = |color| Some(Rgba(color));
+	assert_eq!(colors(|| Button::elevated("b", "B").disabled(true)), [
+		some(0x1d1b_201a),
+		some(0x4945_4f61),
+		None,
+		None,
+	]);
 	assert_eq!(colors(|| Button::filled("b", "B").disabled(true)), [
 		some(0x1d1b_201a),
 		some(0x4945_4f61),
@@ -162,6 +174,36 @@ fn a_disabled_button_takes_the_disabled_colors_of_its_kind() {
 		None,
 		None,
 	]);
+}
+
+/// How far `button`'s container is above its parent, in dp.
+fn elevation(button: fn() -> Button) -> f32 {
+	let mut app = TestApp::new();
+	support::open(&mut app, move || button().into_any_element());
+	let bytes = support::batch(&mut app);
+	let nodes = support::props(&bytes);
+	let (_, props) = container(&nodes);
+	props
+		.iter()
+		.find_map(|prop| match prop {
+			Prop::Elevation(elevation) => Some(*elevation),
+			_ => None,
+		})
+		.unwrap_or(0.)
+}
+
+#[test]
+fn an_elevated_button_is_1_dp_up_unless_it_is_disabled_and_the_others_are_not_up() {
+	assert_eq!(elevation(|| Button::elevated("b", "B")), 1.);
+	assert_eq!(elevation(|| Button::elevated("b", "B").disabled(true)), 0.);
+	for button in [
+		|| Button::filled("b", "B"),
+		|| Button::tonal("b", "B"),
+		|| Button::outlined("b", "B"),
+		|| Button::text("b", "B"),
+	] {
+		assert_eq!(elevation(button), 0.);
+	}
 }
 
 #[test]

@@ -1,4 +1,4 @@
-// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Surface.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonSmallTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledTonalButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedButtonTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TextButtonTokens.kt`.
+// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Surface.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonSmallTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ElevatedButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ElevationTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledTonalButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedButtonTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TextButtonTokens.kt`.
 //
 // Copyright 2021 The Android Open Source Project
 //
@@ -19,8 +19,8 @@
 use std::fmt;
 
 use gpui::native::{
-	AccessibleElement, Animated, RippleElement, Role, TouchTargetElement, TransitionElement,
-	WindowExt,
+	AccessibleElement, Animated, RippleElement, Role, StyledExt, TouchTargetElement,
+	TransitionElement, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -61,6 +61,12 @@ const MINIMUM_INTERACTIVE_SIZE: f32 = 48.;
 /// The opacity of a disabled button's content.
 const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 
+/// How far an elevated button's container is above its parent, in dp, while it is enabled.
+const ELEVATED_CONTAINER_ELEVATION: f32 = 1.;
+
+/// The opacity of a disabled elevated button's container.
+const ELEVATED_DISABLED_CONTAINER_OPACITY: f32 = 0.1;
+
 /// The opacity of a disabled filled button's container.
 const FILLED_DISABLED_CONTAINER_OPACITY: f32 = 0.1;
 
@@ -78,6 +84,7 @@ const OUTLINED_DISABLED_OUTLINE_OPACITY: f32 = 0.1;
 /// Choose the best button for an action based on the amount of emphasis it needs. The more
 /// important an action is, the higher emphasis its button should be.
 /// - See [`Button::filled`] for a high-emphasis button without a shadow.
+/// - See [`Button::elevated`] for a [`Button::tonal`] with a shadow.
 /// - See [`Button::tonal`] for a middle ground between [`Button::outlined`] and
 ///   [`Button::filled`].
 /// - See [`Button::outlined`] for a medium-emphasis button with a border.
@@ -116,6 +123,7 @@ impl fmt::Debug for Button {
 /// What kind of button a [`Button`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Variant {
+	Elevated,
 	Filled,
 	Tonal,
 	Outlined,
@@ -123,6 +131,15 @@ enum Variant {
 }
 
 impl Button {
+	/// An elevated button, which shows `label`.
+	///
+	/// Elevated buttons are high-emphasis buttons that are essentially filled tonal buttons with a
+	/// shadow. To prevent shadow creep, only use them when absolutely necessary, such as when the
+	/// button requires visual separation from patterned container.
+	pub fn elevated(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
+		Self::new(id, Variant::Elevated, label)
+	}
+
 	/// A filled button, which shows `label`.
 	///
 	/// Filled buttons are high-emphasis buttons. Filled buttons have the most visual impact after
@@ -223,6 +240,7 @@ impl RenderOnce for Button {
 				window.font_scale(),
 			))
 			.bg(colors.container)
+			.elevation(px(self.variant.elevation(self.disabled)))
 			.when_some(colors.outline, |container, outline| {
 				container
 					.border(px(OUTLINED_OUTLINE_WIDTH))
@@ -281,6 +299,16 @@ impl Variant {
 	fn colors(self, scheme: &ColorScheme, disabled: bool) -> Colors {
 		let disabled_content = |color: Rgba| Hsla::from(color).alpha(DISABLED_CONTENT_OPACITY);
 		match (self, disabled) {
+			(Self::Elevated, false) => Colors {
+				container: scheme.surface_container_low.into(),
+				content: scheme.primary.into(),
+				outline: None,
+			},
+			(Self::Elevated, true) => Colors {
+				container: Hsla::from(scheme.on_surface).alpha(ELEVATED_DISABLED_CONTAINER_OPACITY),
+				content: disabled_content(scheme.on_surface_variant),
+				outline: None,
+			},
 			(Self::Filled, false) => Colors {
 				container: scheme.primary.into(),
 				content: scheme.on_primary.into(),
@@ -323,6 +351,14 @@ impl Variant {
 				content: disabled_content(scheme.on_surface_variant),
 				outline: None,
 			},
+		}
+	}
+
+	/// How far the container of a button of this kind is above its parent, in dp, disabled or not.
+	fn elevation(self, disabled: bool) -> f32 {
+		match (self, disabled) {
+			(Self::Elevated, false) => ELEVATED_CONTAINER_ELEVATION,
+			_ => 0.,
 		}
 	}
 }

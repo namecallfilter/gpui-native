@@ -16,7 +16,8 @@ pub(crate) const SECTION: Section = Section {
 type Kind = fn(ElementId, SharedString) -> Button;
 
 /// The kinds of button, by name.
-const KINDS: [(&str, Kind); 4] = [
+const KINDS: [(&str, Kind); 5] = [
+	("Elevated", Button::elevated),
 	("Filled", Button::filled),
 	("Tonal", Button::tonal),
 	("Outlined", Button::outlined),

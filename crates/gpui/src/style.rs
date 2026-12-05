@@ -266,6 +266,9 @@ pub struct Style {
 
 	/// How far the element is turned about its center, in degrees clockwise.
 	pub rotate: f32,
+
+	/// How far above its parent the element is, which casts a shadow under it.
+	pub elevation: Pixels,
 }
 
 impl Styled for StyleRefinement {
@@ -578,6 +581,7 @@ impl Default for Style {
 			translate: Point::default(),
 			scale: size(1., 1.),
 			rotate: 0.,
+			elevation: Pixels::ZERO,
 		}
 	}
 }
