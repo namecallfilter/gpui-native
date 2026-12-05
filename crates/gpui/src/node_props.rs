@@ -52,6 +52,7 @@ pub(crate) struct NodeProps {
 	/// Where the node's back listeners come in the order that the window's were given in.
 	back_handler: Option<u32>,
 	safe_area_padding: bool,
+	avoids_keyboard: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -186,6 +187,7 @@ impl NodeProps {
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
+			avoids_keyboard: self.avoids_keyboard,
 		}
 	}
 
@@ -237,6 +239,12 @@ impl NodeProps {
 	/// These props for a node that the host pads by the safe area if `safe_area_padding`.
 	pub(crate) fn with_safe_area_padding(mut self, safe_area_padding: bool) -> Self {
 		self.safe_area_padding = safe_area_padding;
+		self
+	}
+
+	/// These props for a node that the host pads by the keyboard if `avoids_keyboard`.
+	pub(crate) fn with_avoids_keyboard(mut self, avoids_keyboard: bool) -> Self {
+		self.avoids_keyboard = avoids_keyboard;
 		self
 	}
 
@@ -309,6 +317,7 @@ impl NodeProps {
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
+			avoids_keyboard: self.avoids_keyboard,
 		}
 	}
 
@@ -333,7 +342,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 97] {
+	fn props(&self) -> [Prop<'_>; 98] {
 		let Self {
 			style,
 			text,
@@ -352,6 +361,7 @@ impl NodeProps {
 			display_list,
 			back_handler,
 			safe_area_padding,
+			avoids_keyboard,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -428,6 +438,7 @@ impl NodeProps {
 			Prop::SelectionColor(input.selection_color),
 			Prop::ReadOnly(input.read_only),
 			Prop::InputDisabled(input.disabled),
+			Prop::AvoidKeyboard(*avoids_keyboard),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -489,6 +500,7 @@ impl Default for NodeProps {
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
 			safe_area_padding: false,
+			avoids_keyboard: false,
 		}
 	}
 }

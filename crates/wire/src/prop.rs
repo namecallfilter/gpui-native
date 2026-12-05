@@ -215,6 +215,10 @@ props! {
 	ReadOnly = 78 => bool = false,
 	/// Whether a text input takes no touch, no focus and no edit.
 	InputDisabled = 79 => bool = false,
+	/// Whether the node avoids the keyboard: how far up from the bottom of the host's view the
+	/// keyboard covers it is added to the node's bottom padding, where that is more than the safe
+	/// area that the node is padded by.
+	AvoidKeyboard = 80 => bool = false,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

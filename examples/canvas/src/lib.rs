@@ -6,7 +6,7 @@
 //! The first is drawn in the render that shows it. The second is drawn once the host has laid it
 //! out, and again at each width it is laid out at after that.
 
-use gpui::native::{StrokeTrim, Transform, TransformedDrawing};
+use gpui::native::{SafeAreaElement, StrokeTrim, Transform, TransformedDrawing};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Bounds, ContentMask, Corners, Div, Edges, LineCap, Path, PathBuilder,
@@ -39,6 +39,7 @@ impl Render for Drawing {
 			.flex_col()
 			.gap_y(px(8.))
 			.size_full()
+			.safe_area_padding()
 			.p(px(8.))
 			.bg(white())
 			.child(canvas(|_, _, _| (), halves).w(px(120.)).h(px(80.)))

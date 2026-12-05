@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, ClickEvent, Div, ListAlignment, ListOffset, ListScrollEvent,
@@ -137,6 +138,7 @@ impl Render for Chat {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
 			.child(

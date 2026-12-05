@@ -2,7 +2,7 @@
 //! checkbox, a slider that a service can set and step, a choice of units, a section that expands,
 //! a button that does nothing for now, and a status line that services read out when it changes.
 
-use gpui::native::{AccessibleElement, LiveRegion, RangeAction, Role};
+use gpui::native::{AccessibleElement, LiveRegion, RangeAction, Role, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Result, SharedString, Stateful, Window, WindowHandle,
@@ -90,6 +90,7 @@ impl Render for Settings {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())

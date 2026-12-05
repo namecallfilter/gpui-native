@@ -48,6 +48,7 @@ pub struct Interactivity {
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
 	pub(crate) accessibility: Option<Box<Accessibility>>,
 	pub(crate) safe_area_padding: bool,
+	pub(crate) avoids_keyboard: bool,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't

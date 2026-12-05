@@ -105,9 +105,8 @@ class TouchTest {
 	 */
 	private fun showing(scenario: ActivityScenario<GpuiActivity>, what: String, text: Text) {
 		val (origin, density) = onActivity(scenario) { activity ->
-			val frame = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
 			val origin = IntArray(2)
-			frame.getChildAt(0).getLocationOnScreen(origin)
+			activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).getLocationOnScreen(origin)
 			origin to activity.resources.displayMetrics.density
 		}
 		val x = (text.bounds.exactCenterX() - origin[0]) / density
