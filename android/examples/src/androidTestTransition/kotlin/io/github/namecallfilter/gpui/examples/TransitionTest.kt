@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.animation.ValueAnimator
+import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -234,6 +235,24 @@ class TransitionTest {
 		}
 	}
 
+	/** "Move" takes the faded box's background away, or gives it back, which fades it out or in, in its own color. */
+	@Test
+	fun aBackgroundTakenAwayOrGivenBackFadesInItsOwnColor() {
+		show(animations = true) { scenario, frames ->
+			val to = if (says(scenario, "Moved")) RED else Color.TRANSPARENT
+			val start = onActivity(scenario) { frames.size }
+			onActivity(scenario) { click(it, "Move") }
+			awaitFrame(scenario, frames) { it.fadedColor == to }
+
+			val fading = onActivity(scenario) { frames.drop(start) }
+			assertTrue("the box is drawn on its way: $fading", fading.count { Color.alpha(it.fadedColor) in 1..254 } >= 5)
+			assertTrue(
+				"the box stays red as it fades: $fading",
+				fading.filter { Color.alpha(it.fadedColor) >= 64 }.all { frame -> CHANNELS.all { abs(frame.fadedColor.channel(it) - RED.channel(it)) <= 4 } },
+			)
+		}
+	}
+
 	/** The box is pressed as soon as "Recolor in a while" has started its color on its way. */
 	@Test
 	fun aBoxPressedWhileItsOwnColorMovesGoesBackToWhereThatColorWasGoing() {
@@ -270,6 +289,7 @@ class TransitionTest {
 		val sprungAlpha: Float,
 		val pressedColor: Int,
 		val pressedScale: Float,
+		val fadedColor: Int,
 		val moved: Boolean,
 		val woken: Int,
 		val recolored: Boolean,
@@ -293,6 +313,7 @@ class TransitionTest {
 				val tweened = element(activity, "Tweened")
 				val sprung = element(activity, "Sprung")
 				val pressed = element(activity, "Pressed")
+				val faded = element(activity, "Faded")
 				val content = activity.findViewById<View>(android.R.id.content)
 				val moved = find(content) { it.text()?.startsWith("Moved: ") == true }!!
 				val woken = find(content) { it.text()?.startsWith("Woken: ") == true }!!
@@ -309,6 +330,7 @@ class TransitionTest {
 							sprungAlpha = sprung.alpha,
 							pressedColor = Drawn(pressed).at(20, 20),
 							pressedScale = pressed.scaleX,
+							fadedColor = Drawn(faded).at(20, 20),
 							moved = moved.text() == "Moved: yes",
 							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
 							recolored = recolored.text() == "Recolored: yes",
@@ -400,7 +422,7 @@ class TransitionTest {
 	}
 
 	private companion object {
-		const val TEXTS = 11
+		const val TEXTS = 12
 
 		/** How far right of where it is laid out "Move" draws each box, in dp. */
 		const val MOVED = 160f

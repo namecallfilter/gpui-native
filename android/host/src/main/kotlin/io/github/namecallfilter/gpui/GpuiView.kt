@@ -860,7 +860,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				entry and Wire.PROP_RESET != 0 -> {
 					val prop = entry xor Wire.PROP_RESET
 					drivenValues.unbind(node, prop)
-					props.unset(prop)
+					props.reset(prop)
 				}
 				else -> {
 					drivenValues.unbind(node, entry)
@@ -1153,14 +1153,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		/**
 		 * Moves the node's view along the axis of [prop] to [length], one channel that is a length in the unit [tag]. Only
-		 * a node that has been moved has a [Translation]. A change of unit applies at once.
+		 * a node that has been moved has a [Translation]. A change of unit applies at once, unless the view is drawn at 0
+		 * along the axis or goes to 0.
 		 */
 		private fun translate(prop: Int, tag: Int, length: FloatArray) {
 			val value = length[0]
 			val translation = translations[node] ?: if (value == 0f) return else Translation().also { translations.put(node, it) }
-			val unitChanged = translation.measureIn(prop == Wire.PropId.TRANSLATE_X, tag, value)
-			if (unitChanged) transitions.stop(node, prop)
-			if (unitChanged || !transitions.move(node, prop, length)) show(prop, length)
+			val change = translation.measureIn(prop == Wire.PropId.TRANSLATE_X, tag, value)
+			if (change != UnitChange.KEEP) transitions.stop(node, prop)
+			if (change == UnitChange.JUMP || !transitions.move(node, prop, length)) show(prop, length)
 		}
 
 		private inline fun transform(change: (View) -> Unit) {
@@ -1227,19 +1228,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		private val reader = ChannelReader()
 
-		/**
-		 * The prop being reset, which a layout prop takes at once. Only that one: a reset of how the view looks pressed
-		 * moves the props it showed back to the view's own.
-		 */
-		private var resetting: Int? = null
-
-		/** Gives the node the value of [prop] that a reset gives it. */
-		fun unset(prop: Int) {
-			resetting = prop
-			reset(prop)
-			resetting = null
-		}
-
 		/** Gives the node its own value of a prop that a transition can move, which [read] reads. */
 		private inline fun set(read: (ChannelReader) -> Unit) {
 			read(reader)
@@ -1274,13 +1262,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths().also { layoutLengths.put(node, it) }
 
 		/**
-		 * Moves the node's layout prop [prop] to [length], one channel in the unit [tag]. A change of unit, to or from auto
-		 * among them, applies at once, as does a reset.
+		 * Moves the node's layout prop [prop] to [length], one channel in the unit [tag]. A change to or from auto applies at
+		 * once, as does one between units, unless the prop is drawn at 0 or goes to 0.
 		 */
 		private fun moveLayout(prop: Int, tag: Int, length: FloatArray) {
-			val instant = prop == resetting || tag != (layoutLengths[node]?.tag(prop) ?: LayoutLengths.defaultTag(prop))
-			if (instant) transitions.stop(node, prop)
-			if (instant || !transitions.move(node, prop, length)) showLayout(prop, tag, length[0])
+			val change = lengths().measureIn(prop, tag, length[0])
+			if (change != UnitChange.KEEP) transitions.stop(node, prop)
+			if (change == UnitChange.JUMP || !transitions.move(node, prop, length)) showLayout(prop, tag, length[0])
 		}
 
 		/** Has the node's view show [length] of the layout prop [prop] in the unit [tag], and lays it out with it. */
@@ -1308,7 +1296,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val tag = when {
 				prop == Wire.PropId.TRANSLATE_X -> translations[node]?.xTag ?: Wire.LengthTag.DP
 				prop == Wire.PropId.TRANSLATE_Y -> translations[node]?.yTag ?: Wire.LengthTag.DP
-				LayoutLengths.has(prop) -> layoutLengths[node]?.tag(prop) ?: LayoutLengths.defaultTag(prop)
+				LayoutLengths.has(prop) -> layoutLengths[node]?.targetTag(prop) ?: LayoutLengths.defaultTag(prop)
 				else -> 0
 			}
 			return AnimatedValue(prop, tag, channels)
@@ -1709,15 +1697,13 @@ private class Translation {
 	var y = 0f
 
 	/**
-	 * Measures the axis [x], or y if not, in the unit [tag] of its new length [target], and returns whether the axis changes
-	 * unit. A length of 0 is the same in either unit, so the axis keeps its unit for a target of 0 and takes that of the
-	 * target from a length of 0.
+	 * Has the axis [x], or y if not, go to [target], a length in the unit [tag], which it is drawn in unless it keeps its
+	 * own unit, and returns how it changes unit.
 	 */
-	fun measureIn(x: Boolean, tag: Int, target: Float): Boolean {
-		if (target == 0f) return false
-		val changed = if (x) xTag != tag && this.x != 0f else yTag != tag && y != 0f
-		if (x) xTag = tag else yTag = tag
-		return changed
+	fun measureIn(x: Boolean, tag: Int, target: Float): UnitChange {
+		val change = if (x) unitChange(xTag, this.x, tag, target) else unitChange(yTag, y, tag, target)
+		if (change != UnitChange.KEEP) if (x) xTag = tag else yTag = tag
+		return change
 	}
 
 	/** Moves [view] by this translation, where a fraction is of the view's size now. */

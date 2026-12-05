@@ -46,7 +46,8 @@ out, `examples/ripple` is boxes that Android's ripple shows pressed: a round one
 corner, one that an active style also colors and one in a box that scrolls, `examples/palette` is
 the system's tonal palettes, a row of swatches for each, `examples/transition` is boxes that the
 host moves and recolors over time while the app is blocked, one by a tween and one by a spring,
-with a third that it recolors and grows while it is pressed, `examples/values` is a panel that
+with a third that it recolors and grows while it is pressed and a fourth whose background it fades
+out and back in its own color, `examples/values` is a panel that
 slides in and turns blue over a scrim that darkens, all following one value that buttons set with
 no render, and that back closes, and a spinner that the host turns on a looping value while the app
 is blocked, `examples/bars` is a page with a header that fades and a tool bar that slides out as

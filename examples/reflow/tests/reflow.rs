@@ -54,7 +54,7 @@ fn the_boxes_have_their_transitions_and_a_click_gives_a_box_only_its_new_layout(
 	assert!(
 		shown
 			.iter()
-			.any(|op| op.contains("Set(Pressed([PaddingLeft(Dp(16.0))]))")),
+			.any(|op| op.contains("Set(Pressed([PaddingLeft(Fraction(0.05))]))")),
 		"the padded box is sent its padding while it is pressed: {shown:#?}"
 	);
 
