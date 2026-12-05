@@ -5,6 +5,7 @@ use std::marker::PhantomData;
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, PaintCanvas};
+use crate::native::Transitioned;
 use crate::{
 	AnyElement, App, Bounds, Element, Interactivity, IntoElement, Pixels, StyleRefinement, Styled,
 	Window,
@@ -62,6 +63,12 @@ impl<T> Styled for Canvas<T> {
 }
 
 impl<T> Sealed for Canvas<T> {}
+
+impl<T> Transitioned for Canvas<T> {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		&mut self.interactivity
+	}
+}
 
 impl<T: 'static> Element for Canvas<T> {
 	fn into_any(self) -> AnyElement {

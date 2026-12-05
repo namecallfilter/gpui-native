@@ -22,18 +22,17 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 
-	private var list = Wire.DisplayList.NONE
+	/** What the view draws, which a transition moves to a list that matches it. */
+	var drawing = Drawing(Wire.DisplayList.NONE)
+		private set
 
-	private var steps: List<Step> = emptyList()
-
-	/** The size in pixels last reported for [list], which is not reported again. */
+	/** The size in pixels last reported for [drawing], which is not reported again. */
 	private var reportedWidth = Float.NaN
 	private var reportedHeight = Float.NaN
 
 	/** Draws [value] from now on. */
-	fun list(value: Wire.DisplayList) {
-		list = value
-		steps = decode(value)
+	fun draw(value: Drawing) {
+		drawing = value
 		reportedWidth = Float.NaN
 		reportedHeight = Float.NaN
 		// The size is reported as the view is placed, which this makes happen after the batch.
@@ -41,9 +40,16 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 		invalidate()
 	}
 
+	/** Draws what it draws with the numbers and colors whose channels [value] has, as [Drawing.channels] reads them. */
+	fun show(value: FloatArray) {
+		drawing.show(value)
+		invalidate()
+	}
+
 	/** Lays the view out at [x], [y], [width] by [height] pixels, and tells the app that size if it is to know it. */
 	fun place(x: Int, y: Int, width: Int, height: Int) {
 		layout(x, y, x + width, y + height)
+		val list = drawing.list
 		val density = resources.displayMetrics.density
 		val w = width.toFloat()
 		val h = height.toFloat()
@@ -57,7 +63,42 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
-	override fun onDraw(canvas: Canvas) {
+	override fun onDraw(canvas: Canvas) = drawing.draw(canvas, width.toFloat(), height.toFloat())
+}
+
+/**
+ * A display list as a canvas draws it, which takes [list]. A transition moves it as channels: each number of its
+ * commands is one, and each color four, as [channels] reads one.
+ */
+internal class Drawing(val list: Wire.DisplayList) {
+	private val places = Places()
+
+	private var steps = steps(list, places)
+
+	/** The list's commands with each number and color zeroed. */
+	private val structure = places.structure(list.commands)
+
+	/**
+	 * Whether a transition can move this to [other]: the two lists were recorded for the same size, and their commands
+	 * differ in nothing but their numbers and colors.
+	 */
+	fun matches(other: Drawing): Boolean =
+		list.width == other.list.width && list.height == other.list.height && structure.contentEquals(other.structure)
+
+	/** The channels of the numbers and colors drawn. */
+	fun channels(): FloatArray = FloatArray(places.channelCount).also(::channels)
+
+	/** Reads into [into] the channels of the numbers and colors drawn. */
+	fun channels(into: FloatArray) = places.read(list.commands, into)
+
+	/** Draws the numbers and colors whose channels [value] has, in place of those of [list]. */
+	fun show(value: FloatArray) {
+		places.write(value, list.commands)
+		steps = steps(list, null)
+	}
+
+	/** Draws on [canvas], scaled from the size the list was recorded for to [width] by [height] pixels. */
+	fun draw(canvas: Canvas, width: Float, height: Float) {
 		if (steps.isEmpty() || list.width <= 0f || list.height <= 0f) return
 		val saved = canvas.save()
 		canvas.scale(width / list.width, height / list.height)
@@ -88,142 +129,232 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 		}
 		canvas.restoreToCount(saved)
 	}
+}
 
-	/** A command of a display list, as it is drawn on a [Canvas] in the list's dp. */
-	private sealed interface Step {
-		class Draw(val path: Path, val paint: Paint) : Step
+/** A command of a display list, as it is drawn on a [Canvas] in the list's dp. */
+private sealed interface Step {
+	class Draw(val path: Path, val paint: Paint) : Step
 
-		class Clip(val rect: RectF) : Step
+	class Clip(val rect: RectF) : Step
 
-		class Transform(val transform: Wire.Transform) : Step
+	class Transform(val transform: Wire.Transform) : Step
 
-		data object End : Step
+	data object End : Step
 
-		/** A quad, drawn as a node's box is by [box]. */
-		class Quad(val quad: Wire.Quad, val box: Box) : Step
+	/** A quad, drawn as a node's box is by [box]. */
+	class Quad(val quad: Wire.Quad, val box: Box) : Step
+}
+
+/** The steps that the commands of [list] draw, with where their numbers and colors are added to [places] if it is given. */
+private fun steps(list: Wire.DisplayList, places: Places?): List<Step> {
+	val reader = StepReader(list.commands, places)
+	return List(list.count) { reader.step() }
+}
+
+/** Reads [commands] a step at a time, and adds where their numbers and colors are to [places] if it is given. */
+private class StepReader(commands: ByteArray, private val places: Places?) {
+	private val buffer = ByteBuffer.wrap(commands).order(ByteOrder.LITTLE_ENDIAN)
+
+	fun step(): Step = when (val command = buffer.get().toInt()) {
+		Wire.DrawCommand.FILL -> {
+			val rule = buffer.get().toInt()
+			val paint = paint()
+			val path = path()
+			path.fillType = if (rule == Wire.FillRule.EVEN_ODD) Path.FillType.EVEN_ODD else Path.FillType.WINDING
+			Step.Draw(path, paint)
+		}
+		Wire.DrawCommand.STROKE -> {
+			val stroke = struct(Wire.Fields.STROKE) { Wire.readStroke(it) }
+			val dashes = FloatArray(buffer.getInt()) { number() }
+			val paint = paint()
+			paint.style = Paint.Style.STROKE
+			paint.strokeWidth = stroke.width
+			paint.strokeCap = when (stroke.cap) {
+				Wire.LineCap.SQUARE -> Paint.Cap.SQUARE
+				Wire.LineCap.ROUND -> Paint.Cap.ROUND
+				else -> Paint.Cap.BUTT
+			}
+			paint.strokeJoin = when (stroke.join) {
+				Wire.LineJoin.ROUND -> Paint.Join.ROUND
+				Wire.LineJoin.BEVEL -> Paint.Join.BEVEL
+				else -> Paint.Join.MITER
+			}
+			paint.strokeMiter = stroke.miterLimit
+			if (dashes.isNotEmpty()) paint.pathEffect = DashPathEffect(dashes, 0f)
+			Step.Draw(trimmed(path(), stroke.trimStart, stroke.trimEnd), paint)
+		}
+		Wire.DrawCommand.CLIP -> {
+			val rect = struct(Wire.Fields.CLIP_RECT) { Wire.readClipRect(it) }
+			Step.Clip(RectF(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height))
+		}
+		Wire.DrawCommand.TRANSFORM -> Step.Transform(struct(Wire.Fields.TRANSFORM) { Wire.readTransform(it) })
+		Wire.DrawCommand.END -> Step.End
+		Wire.DrawCommand.QUAD -> {
+			val quad = struct(Wire.Fields.QUAD) { Wire.readQuad(it) }
+			val box = Box()
+			box.color = argb(quad.background)
+			box.borderColor = argb(quad.borderColor)
+			box.setRadius(Box.TOP_LEFT, quad.topLeftRadius)
+			box.setRadius(Box.TOP_RIGHT, quad.topRightRadius)
+			box.setRadius(Box.BOTTOM_RIGHT, quad.bottomRightRadius)
+			box.setRadius(Box.BOTTOM_LEFT, quad.bottomLeftRadius)
+			box.setBorderWidth(Box.TOP, quad.borderTopWidth)
+			box.setBorderWidth(Box.RIGHT, quad.borderRightWidth)
+			box.setBorderWidth(Box.BOTTOM, quad.borderBottomWidth)
+			box.setBorderWidth(Box.LEFT, quad.borderLeftWidth)
+			Step.Quad(quad, box)
+		}
+		else -> throw IllegalArgumentException("unknown draw command $command")
 	}
 
-	private companion object {
-		fun decode(list: Wire.DisplayList): List<Step> {
-			val buffer = ByteBuffer.wrap(list.commands).order(ByteOrder.LITTLE_ENDIAN)
-			return List(list.count) {
-				when (val command = buffer.get().toInt()) {
-					Wire.DrawCommand.FILL -> {
-						val rule = buffer.get().toInt()
-						val paint = readPaint(buffer)
-						val path = readPath(buffer)
-						path.fillType = if (rule == Wire.FillRule.EVEN_ODD) Path.FillType.EVEN_ODD else Path.FillType.WINDING
-						Step.Draw(path, paint)
-					}
-					Wire.DrawCommand.STROKE -> {
-						val stroke = Wire.readStroke(buffer)
-						val dashes = FloatArray(buffer.getInt()) { buffer.getFloat() }
-						val paint = readPaint(buffer)
-						paint.style = Paint.Style.STROKE
-						paint.strokeWidth = stroke.width
-						paint.strokeCap = when (stroke.cap) {
-							Wire.LineCap.SQUARE -> Paint.Cap.SQUARE
-							Wire.LineCap.ROUND -> Paint.Cap.ROUND
-							else -> Paint.Cap.BUTT
-						}
-						paint.strokeJoin = when (stroke.join) {
-							Wire.LineJoin.ROUND -> Paint.Join.ROUND
-							Wire.LineJoin.BEVEL -> Paint.Join.BEVEL
-							else -> Paint.Join.MITER
-						}
-						paint.strokeMiter = stroke.miterLimit
-						if (dashes.isNotEmpty()) paint.pathEffect = DashPathEffect(dashes, 0f)
-						Step.Draw(trimmed(readPath(buffer), stroke.trimStart, stroke.trimEnd), paint)
-					}
-					Wire.DrawCommand.CLIP -> {
-						val rect = Wire.readClipRect(buffer)
-						Step.Clip(RectF(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height))
-					}
-					Wire.DrawCommand.TRANSFORM -> Step.Transform(Wire.readTransform(buffer))
-					Wire.DrawCommand.END -> Step.End
-					Wire.DrawCommand.QUAD -> {
-						val quad = Wire.readQuad(buffer)
-						val box = Box()
-						box.color = argb(quad.background)
-						box.borderColor = argb(quad.borderColor)
-						box.setRadius(Box.TOP_LEFT, quad.topLeftRadius)
-						box.setRadius(Box.TOP_RIGHT, quad.topRightRadius)
-						box.setRadius(Box.BOTTOM_RIGHT, quad.bottomRightRadius)
-						box.setRadius(Box.BOTTOM_LEFT, quad.bottomLeftRadius)
-						box.setBorderWidth(Box.TOP, quad.borderTopWidth)
-						box.setBorderWidth(Box.RIGHT, quad.borderRightWidth)
-						box.setBorderWidth(Box.BOTTOM, quad.borderBottomWidth)
-						box.setBorderWidth(Box.LEFT, quad.borderLeftWidth)
-						Step.Quad(quad, box)
-					}
-					else -> throw IllegalArgumentException("unknown draw command $command")
-				}
+	private fun number(): Float {
+		places?.number(buffer.position())
+		return buffer.getFloat()
+	}
+
+	/** Reads a struct with [read], whose fields [fields] gives, as [Wire.Fields] does. */
+	private inline fun <T> struct(fields: String, read: (ByteBuffer) -> T): T {
+		places?.struct(buffer.position(), fields)
+		return read(buffer)
+	}
+
+	private fun paint(): Paint {
+		val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+		when (val kind = buffer.get().toInt()) {
+			Wire.Paint.SOLID -> {
+				places?.color(buffer.position())
+				paint.color = argb(buffer.getInt())
+			}
+			Wire.Paint.LINEAR_GRADIENT -> {
+				val gradient = struct(Wire.Fields.LINEAR_GRADIENT) { Wire.readLinearGradient(it) }
+				paint.shader = LinearGradient(
+					gradient.startX,
+					gradient.startY,
+					gradient.endX,
+					gradient.endY,
+					argb(gradient.startColor),
+					argb(gradient.endColor),
+					Shader.TileMode.CLAMP,
+				)
+			}
+			else -> throw IllegalArgumentException("unknown paint $kind")
+		}
+		return paint
+	}
+
+	private fun path(): Path {
+		val path = Path()
+		repeat(buffer.getInt()) {
+			when (val segment = buffer.get().toInt()) {
+				Wire.PathSegment.MOVE_TO -> path.moveTo(number(), number())
+				Wire.PathSegment.LINE_TO -> path.lineTo(number(), number())
+				Wire.PathSegment.QUAD_TO -> path.quadTo(number(), number(), number(), number())
+				Wire.PathSegment.CUBIC_TO -> path.cubicTo(number(), number(), number(), number(), number(), number())
+				Wire.PathSegment.CLOSE -> path.close()
+				else -> throw IllegalArgumentException("unknown path segment $segment")
 			}
 		}
+		return path
+	}
+}
 
-		fun readPaint(buffer: ByteBuffer): Paint {
-			val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-			when (val kind = buffer.get().toInt()) {
-				Wire.Paint.SOLID -> paint.color = argb(buffer.getInt())
-				Wire.Paint.LINEAR_GRADIENT -> {
-					val gradient = Wire.readLinearGradient(buffer)
-					paint.shader = LinearGradient(
-						gradient.startX,
-						gradient.startY,
-						gradient.endX,
-						gradient.endY,
-						argb(gradient.startColor),
-						argb(gradient.endColor),
-						Shader.TileMode.CLAMP,
-					)
-				}
-				else -> throw IllegalArgumentException("unknown paint $kind")
-			}
-			return paint
+/** The part of [path] from [start] to [end], as fractions of its length over all of its contours in turn. */
+private fun trimmed(path: Path, start: Float, end: Float): Path {
+	if (start <= 0f && end >= 1f) return path
+	val measure = PathMeasure(path, false)
+	var length = 0f
+	do length += measure.length while (measure.nextContour())
+	val from = start * length
+	val to = end * length
+	val part = Path()
+	measure.setPath(path, false)
+	var contourStart = 0f
+	do {
+		val contourEnd = contourStart + measure.length
+		if (from < contourEnd && to > contourStart) {
+			measure.getSegment(from - contourStart, to - contourStart, part, true)
 		}
+		contourStart = contourEnd
+	} while (measure.nextContour())
+	return part
+}
 
-		fun readPath(buffer: ByteBuffer): Path {
-			val path = Path()
-			repeat(buffer.getInt()) {
-				when (val segment = buffer.get().toInt()) {
-					Wire.PathSegment.MOVE_TO -> path.moveTo(buffer.getFloat(), buffer.getFloat())
-					Wire.PathSegment.LINE_TO -> path.lineTo(buffer.getFloat(), buffer.getFloat())
-					Wire.PathSegment.QUAD_TO -> path.quadTo(buffer.getFloat(), buffer.getFloat(), buffer.getFloat(), buffer.getFloat())
-					Wire.PathSegment.CUBIC_TO ->
-						path.cubicTo(
-							buffer.getFloat(),
-							buffer.getFloat(),
-							buffer.getFloat(),
-							buffer.getFloat(),
-							buffer.getFloat(),
-							buffer.getFloat(),
-						)
-					Wire.PathSegment.CLOSE -> path.close()
-					else -> throw IllegalArgumentException("unknown path segment $segment")
-				}
+/**
+ * Where the numbers and colors of a display list's commands are. Each number is one channel of the list, and each
+ * color four: its alpha, and its red, green and blue each times its alpha.
+ */
+private class Places {
+	/** The offset of each number and color in the commands, times two, plus one for a color. */
+	private var places = IntArray(16)
+	private var size = 0
+
+	var channelCount = 0
+		private set
+
+	/** The channels of a color, as it is read or written. */
+	private val colorChannels = FloatArray(4)
+
+	fun number(offset: Int) = add(offset shl 1, 1)
+
+	fun color(offset: Int) = add(offset shl 1 or 1, 4)
+
+	/** Adds the numbers and colors of a struct at [offset] whose fields [fields] gives, as [Wire.Fields] does. */
+	fun struct(offset: Int, fields: String) {
+		var at = offset
+		for (field in fields) {
+			when (field) {
+				'n' -> number(at)
+				'c' -> color(at)
 			}
-			return path
+			at += if (field == 'b') 1 else 4
 		}
+	}
 
-		/** The part of [path] from [start] to [end], as fractions of its length over all of its contours in turn. */
-		fun trimmed(path: Path, start: Float, end: Float): Path {
-			if (start <= 0f && end >= 1f) return path
-			val measure = PathMeasure(path, false)
-			var length = 0f
-			do length += measure.length while (measure.nextContour())
-			val from = start * length
-			val to = end * length
-			val part = Path()
-			measure.setPath(path, false)
-			var contourStart = 0f
-			do {
-				val contourEnd = contourStart + measure.length
-				if (from < contourEnd && to > contourStart) {
-					measure.getSegment(from - contourStart, to - contourStart, part, true)
-				}
-				contourStart = contourEnd
-			} while (measure.nextContour())
-			return part
+	private fun add(place: Int, channels: Int) {
+		if (size == places.size) places = places.copyOf(size * 2)
+		places[size++] = place
+		channelCount += channels
+	}
+
+	/** [commands] with each number and color zeroed. */
+	fun structure(commands: ByteArray): ByteArray {
+		val structure = commands.copyOf()
+		for (index in 0 until size) {
+			val offset = places[index] shr 1
+			structure.fill(0, offset, offset + 4)
+		}
+		return structure
+	}
+
+	/** Reads into [into] the channels of the numbers and colors in [commands]. */
+	fun read(commands: ByteArray, into: FloatArray) {
+		val buffer = ByteBuffer.wrap(commands).order(ByteOrder.LITTLE_ENDIAN)
+		var channel = 0
+		for (index in 0 until size) {
+			val offset = places[index] shr 1
+			if (places[index] and 1 == 0) {
+				into[channel++] = buffer.getFloat(offset)
+			} else {
+				channels(argb(buffer.getInt(offset)), colorChannels)
+				colorChannels.copyInto(into, channel)
+				channel += 4
+			}
+		}
+	}
+
+	/** Writes into [commands] the numbers and colors whose channels [value] has. */
+	fun write(value: FloatArray, commands: ByteArray) {
+		val buffer = ByteBuffer.wrap(commands).order(ByteOrder.LITTLE_ENDIAN)
+		var channel = 0
+		for (index in 0 until size) {
+			val offset = places[index] shr 1
+			if (places[index] and 1 == 0) {
+				buffer.putFloat(offset, value[channel++])
+			} else {
+				value.copyInto(colorChannels, 0, channel, channel + 4)
+				buffer.putInt(offset, rgba(color(colorChannels)))
+				channel += 4
+			}
 		}
 	}
 }

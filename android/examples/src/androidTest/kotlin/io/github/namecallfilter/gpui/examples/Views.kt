@@ -1,9 +1,11 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -67,4 +69,16 @@ internal fun awaitShown(scenario: ActivityScenario<GpuiActivity>, color: Int, x:
 		}
 		SystemClock.sleep(50)
 	}
+}
+
+/** The views of the canvas nodes of [activity], in the order the app shows them. */
+internal fun canvases(activity: Activity): List<View> {
+	val found = ArrayList<View>()
+	collectCanvases(activity.findViewById(android.R.id.content), found)
+	return found
+}
+
+private fun collectCanvases(view: View, found: MutableList<View>) {
+	if (view.javaClass.simpleName == "CanvasNodeView") found.add(view)
+	if (view is ViewGroup) for (index in 0 until view.childCount) collectCanvases(view.getChildAt(index), found)
 }

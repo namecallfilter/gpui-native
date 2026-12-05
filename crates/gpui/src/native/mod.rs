@@ -66,6 +66,7 @@ pub use system_palette::{SystemPalette, TonalPalette};
 pub use test_app::TestApp;
 pub use text_input::{ImeAction, InputType, TextInput, TextInputEvent, TextInputState, text_input};
 pub(crate) use text_input::{InputNode, TextReport};
+pub(crate) use transition::seal::Transitioned;
 pub use transition::{Animated, CubicBezier, Timing, TransitionElement};
 pub use window_ext::WindowExt;
 

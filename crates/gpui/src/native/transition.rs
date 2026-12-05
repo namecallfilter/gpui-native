@@ -2,7 +2,18 @@ use std::time::Duration;
 
 use gpui_native_wire::{self as wire, PropId, TimingKind};
 
-use crate::{InteractiveElement, StyleRefinement};
+use crate::{InteractiveElement, Interactivity, StyleRefinement};
+
+pub(crate) mod seal {
+	use crate::Interactivity;
+
+	/// The elements that [`TransitionElement`](super::TransitionElement) is for: every interactive
+	/// element, and a canvas.
+	pub trait Transitioned {
+		/// Where the element keeps its transitions, entrance and exit.
+		fn interactivity(&mut self) -> &mut Interactivity;
+	}
+}
 
 /// What a transition moves: one of an element's props, or a few that change together.
 ///
@@ -38,6 +49,13 @@ pub enum Animated {
 	/// The gaps between the element's children, along both axes, which never go below 0 while a
 	/// spring overshoots.
 	Gap,
+	/// A canvas's drawing. A render that draws it again moves each number and color of the old
+	/// drawing to the new one's, when the two match: when they have the same commands in the same
+	/// order with the same structure, the same path verbs, fill or stroke, cap, join, number of
+	/// dashes, kind of paint and nesting of clips and transforms. A drawing that does not match
+	/// the one shown, or that was drawn at another size, applies at once. Where a spring
+	/// overshoots, a color's channels stay from 0 to 1, and the numbers go past their ends.
+	Drawing,
 }
 
 impl Animated {
@@ -70,6 +88,7 @@ impl Animated {
 				PropId::MarginLeft,
 			],
 			Self::Gap => &[PropId::ColumnGap, PropId::RowGap],
+			Self::Drawing => &[PropId::DisplayList],
 		}
 	}
 }
@@ -192,14 +211,14 @@ impl Timing {
 	}
 }
 
-/// What this engine adds to [`InteractiveElement`]: transitions, which the host runs on its own
-/// frames, so they keep moving while the app is busy.
+/// What this engine adds to [`InteractiveElement`] and to [`Canvas`](crate::Canvas): transitions,
+/// which the host runs on its own frames, so they keep moving while the app is busy.
 ///
 /// A transition moves a prop to each new value that a later render gives it, from where the prop
 /// is then. One that arrives while the prop is still moving starts from where it has got to, and a
 /// spring keeps its speed. While Android's settings turn animations off, every change applies at
 /// once. The app only ever sees the values it gave.
-pub trait TransitionElement: InteractiveElement {
+pub trait TransitionElement: seal::Transitioned + Sized {
 	/// Have the host move `animated` to each new value with `timing`. A later transition of the
 	/// same prop replaces this one.
 	///
@@ -246,4 +265,10 @@ pub trait TransitionElement: InteractiveElement {
 	}
 }
 
-impl<E: InteractiveElement> TransitionElement for E {}
+impl<E: seal::Transitioned> TransitionElement for E {}
+
+impl<E: InteractiveElement> seal::Transitioned for E {
+	fn interactivity(&mut self) -> &mut Interactivity {
+		InteractiveElement::interactivity(self)
+	}
+}

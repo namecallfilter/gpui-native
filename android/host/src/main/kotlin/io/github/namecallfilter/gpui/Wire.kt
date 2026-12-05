@@ -629,6 +629,18 @@ internal object Wire {
 		)
 
 	/**
+	 * What each field of each struct in a display list's commands is, in order: `n` a number and `c` a
+	 * color, each four bytes, and `b` a byte that is a code.
+	 */
+	object Fields {
+		const val STROKE = "nbbnnn"
+		const val LINEAR_GRADIENT = "nncnnc"
+		const val CLIP_RECT = "nnnn"
+		const val TRANSFORM = "nnnnn"
+		const val QUAD = "nnnnnnnncnnnnc"
+	}
+
+	/**
 	 * A value from [min] to [max], as a slider or a progress indicator has one.
 	 */
 	class ValueRange(

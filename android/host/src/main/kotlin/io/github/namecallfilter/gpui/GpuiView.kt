@@ -1531,6 +1531,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.BORDER_COLOR -> channels(box?.borderColor ?: Color.TRANSPARENT, into)
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					into[0] = (box?.radius(corner(prop)) ?: 0f) / resources.displayMetrics.density
+				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).drawing.channels(into)
 				else -> into[0] = layoutLengths[node]?.length(prop) ?: 0f
 			}
 		}
@@ -1559,6 +1560,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.BORDER_COLOR -> box { it.borderColor = color(value) }
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
+				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).show(value)
 				else -> showLayout(prop, lengths().tag(prop), value[0])
 			}
 		}
@@ -1791,7 +1793,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun displayList(value: Wire.DisplayList) {
-			(view as? CanvasNodeView)?.list(value)
+			val canvas = view as? CanvasNodeView ?: return
+			val drawing = Drawing(value)
+			if (!drawing.matches(canvas.drawing)) {
+				transitions.stop(node, Wire.PropId.DISPLAY_LIST)
+			} else if (transitions.move(node, Wire.PropId.DISPLAY_LIST, drawing.channels())) {
+				return
+			}
+			canvas.draw(drawing)
 		}
 
 		// A view that is not focusable is left as Android makes it: one that is clickable can take
@@ -1947,3 +1956,6 @@ private data class Environment(
 
 /** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */
 internal fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)
+
+/** The `0xRRGGBBAA` bits of a wire color that Android has as [argb]. */
+internal fun rgba(argb: Int): Int = (argb shl 8) or (argb ushr 24)

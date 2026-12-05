@@ -57,11 +57,14 @@ as they scroll it up, while the app is blocked, `examples/reflow` is boxes whose
 margin and gap the host moves over time, in a row, in a list's row and in an overlay, with what is
 laid out around them, `examples/gallery` is the components crate's Material theme: a swatch of
 each color role and a line in each style of the type scale, under buttons that give the app
-Material's baseline colors or the system's, and `examples/presence` is a row of cards that rise and
+Material's baseline colors or the system's, `examples/presence` is a row of cards that rise and
 fade in from red to blue as the app adds them and fall and fade out as it drops them, while the app is
-blocked, each with a badge that goes at once as its card leaves, and a note that fades out, and
+blocked, each with a badge that goes at once as its card leaves, and a note that fades out,
 `examples/animation` is a spinner that `with_animation` turns and a box that it fades in, rendered
-for each frame the host draws and stood still while the app is blocked.
+for each frame the host draws and stood still while the app is blocked, and `examples/shapes` is
+canvases whose drawings the host moves: a bar that it turns from lying and red to standing and blue
+while the app is blocked, a star that the bar changes into at once, and a box that buttons widen
+and narrow, whose canvas is drawn again at each width.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
