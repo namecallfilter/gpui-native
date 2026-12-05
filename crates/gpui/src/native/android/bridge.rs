@@ -228,6 +228,22 @@ pub fn native_click<'local>(
 	});
 }
 
+/// Tells the app that a touch went down and came up on the modal overlay `node` and on none of its
+/// children when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_outside_click<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::OutsideClick {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+		});
+	});
+}
+
 /// Tells the app that the host took back for `node` when `seq` was the last batch applied, at the
 /// end of a predictive back gesture if `gesture`.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]

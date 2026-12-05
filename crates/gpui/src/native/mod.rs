@@ -3,8 +3,8 @@
 //! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
 //! transformed groups and with trimmed strokes, the Activity that shows the window, what covers
 //! the host's view and the system's colors, transforms that move, scale and turn where an element is
-//! drawn, transitions that the host runs, Android's ripple, and numbers on the host that move props
-//! without a render.
+//! drawn, transitions that the host runs, Android's ripple, numbers on the host that move props
+//! without a render, and overlays.
 
 mod accessibility;
 mod activity;
@@ -24,6 +24,7 @@ mod inline_image;
 mod keyboard;
 mod measured_element;
 mod native_view;
+mod overlay;
 mod queue;
 mod ripple;
 mod styled_ext;
@@ -45,7 +46,8 @@ pub(crate) use driven_value::{ElementBinding, NodeBinding, ValueIds};
 pub(crate) use engine::Engine;
 pub use environment::{Environment, SafeAreaElement};
 pub use gpui_native_wire::{
-	AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase, Role, Toggled, ValueId,
+	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase,
+	Role, Toggled, ValueId,
 };
 pub use host::Host;
 pub use host_event::HostEvent;
@@ -53,6 +55,8 @@ pub use inline_image::{InlineImage, StyledTextExt};
 pub use keyboard::KeyboardAvoidingElement;
 pub use measured_element::MeasuredElement;
 pub use native_view::{NativeView, native_view};
+pub(crate) use overlay::Anchor;
+pub use overlay::{Overlay, overlay};
 pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, event_queue};
 pub use ripple::RippleElement;
