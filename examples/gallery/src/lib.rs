@@ -26,6 +26,7 @@ gpui::native::android_entry!(main);
 
 mod buttons;
 mod colors;
+mod dividers;
 mod icon_buttons;
 mod linear_progress;
 mod loading;
@@ -45,6 +46,7 @@ const SECTIONS: &[Section] = &[
 	progress::SECTION,
 	linear_progress::SECTION,
 	loading::SECTION,
+	dividers::SECTION,
 ];
 
 /// The icons that the sets show, by path.
