@@ -121,6 +121,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Where each node that has a back handler comes in the order that the app gave them in. */
 	private val backHandlers = SparseIntArray()
 
+	/** The value that a back gesture moves while back goes to each node that names one, which has a back handler. */
+	private val backValues = SparseIntArray()
+
+	/** The node that back went to as the back gesture under way started, until the gesture moves a value or ends. */
+	private var backStart: Int? = null
+
+	/** The back gesture under way that moves the value of the node it started on, from Android 14 on, until it ends. */
+	private var backGesture: BackGesture? = null
+
+	/** The completed back gesture whose value settles, until back goes to its node once the value has settled. */
+	private var backSettle: BackGesture? = null
+
 	/** The list that each node that shows a row of one is given to. */
 	private val rowLists = SparseArray<ListView>()
 
@@ -444,9 +456,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (attachment == null) return
 		attachment = null
 		Bridge.host = null
-		// The app hears where each drag and animation ended before it hears that the host is gone.
+		// The app hears where each drag and animation ended, and of a back gesture whose value settled, before it hears
+		// that the host is gone.
+		backStart = null
 		drags.finish()
 		drivenValues.finish()
+		backGesture = null
+		backSettle = null
 		Bridge.nativeDetach()
 		// A view is unpressed as it leaves its window, and the props of a node that is gone go nowhere.
 		pressedNodes.clear()
@@ -464,6 +480,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		drivenValues.clear()
 		drags.clear()
 		backHandlers.clear()
+		backValues.clear()
 		rowLists.clear()
 		frameWaits = false
 		root = null
@@ -658,9 +675,26 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Places each anchored overlay again: a view that scrolls has scrolled. */
 	internal fun scrolled() = overlays.follow()
 
-	/** Takes back from the window or leaves it, now that a frame shows or hides overlays that the last batch did not. */
-	internal fun overlaysChanged() {
+	/**
+	 * Takes back from the window or leaves it, as a back handler is shown or not now that a batch or a frame changed what
+	 * is shown, and cancels the back gesture under way or settling if back can no longer go to the node it started on.
+	 */
+	internal fun backHandlersChanged() {
 		backCallback?.update(backNode() != null)
+		cancelBackWhere { !handlesBack(it) }
+	}
+
+	/**
+	 * Cancels the back gesture under way or settling if [gone] says back can no longer go to the node it started on. A
+	 * gesture under way that is cancelled moves the value no more, and back goes nowhere once it ends.
+	 */
+	private fun cancelBackWhere(gone: (Int) -> Boolean) {
+		backStart?.let { if (gone(it)) backStart = null }
+		backGesture?.let { if (gone(it.node)) drivenValues.cancelBack(it.value) }
+		val settle = backSettle ?: return
+		if (!gone(settle.node)) return
+		backSettle = null
+		drivenValues.cancelBack(settle.value)
 	}
 
 	// While a modal overlay is shown, accessibility services and the keys that move focus see only it and what is above
@@ -817,7 +851,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.nativeApplied(seq)
 		if (asksFrame) frameAsked(frameTime)
 		reportFocus(always = commandsFocus)
-		backCallback?.update(backNode() != null)
+		backHandlersChanged()
 		drivenValues.wake()
 	}
 
@@ -851,7 +885,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val node = backHandlers.keyAt(index)
 			val order = backHandlers.valueAt(index)
 			val view = nodes[node]!!
-			if ((handler == null || Integer.compareUnsigned(order, last) > 0) && isShownHere(view) && !overlays.isBeneathModal(view)) {
+			if ((handler == null || Integer.compareUnsigned(order, last) > 0) && takesBack(view)) {
 				handler = node
 				last = order
 			}
@@ -859,15 +893,73 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return handler
 	}
 
+	/** Whether back can go to the node of [view], which has a back handler: it is shown, and not beneath a modal overlay. */
+	private fun takesBack(view: View) = isShownHere(view) && !overlays.isBeneathModal(view)
+
+	/** Whether [node] has a back handler that back can go to. */
+	private fun handlesBack(node: Int) = backHandlers.indexOfKey(node) >= 0 && takesBack(nodes[node]!!)
+
+	/** Records the node that back goes to as a back gesture starts, which the gesture belongs to. */
+	internal fun backStarted() {
+		backStart = backNode()
+	}
+
+	/**
+	 * Moves the value of the node that the back gesture under way started on, from where the gesture [fromRight] or
+	 * from the left is [progress] of the way to its end. The first move starts the gesture on the value, if the node
+	 * names one and it is at 0.
+	 */
+	internal fun backProgressed(fromRight: Boolean, progress: Float) {
+		val side = if (fromRight) -1f else 1f
+		val gesture = backGesture ?: startBackGesture(side) ?: return
+		drivenValues.backTo(gesture.value, progress * gesture.side)
+	}
+
+	/** Has the back gesture under way, coming from [side], move the value of the node it started on, if it can. */
+	private fun startBackGesture(side: Float): BackGesture? {
+		val node = backStart ?: return null
+		backStart = null
+		val index = backValues.indexOfKey(node)
+		if (index < 0) return null
+		val value = backValues.valueAt(index)
+		if (!drivenValues.startBack(value)) return null
+		return BackGesture(node, value, side).also { backGesture = it }
+	}
+
 	/**
 	 * Reports back on the node that it goes to, at the end of a predictive back gesture if
-	 * [gesture], and returns whether there was one.
+	 * [gesture], and returns whether there was one. A gesture that moves a value settles it first, and then reports
+	 * back on the node it started on, or reports nothing if another writer took the value over or the gesture was
+	 * cancelled.
 	 */
 	internal fun back(gesture: Boolean): Boolean {
+		backStart = null
+		backGesture?.let { moving ->
+			backGesture = null
+			// The value settles at once while animations are off.
+			backSettle = moving
+			val held = drivenValues.endBack(moving.value, moving.side) {
+				if (backSettle === moving) backSettle = null
+				Bridge.nativeBack(applied, moving.node, true)
+			}
+			if (!held) backSettle = null
+			return true
+		}
 		val node = backNode() ?: return false
 		Bridge.nativeBack(applied, node, gesture)
 		return true
 	}
+
+	/** Settles the value of the back gesture under way at 0, now that the gesture is cancelled. */
+	internal fun backCancelled() {
+		backStart = null
+		val gesture = backGesture ?: return
+		backGesture = null
+		drivenValues.endBack(gesture.value, 0f, null)
+	}
+
+	/** A back gesture that moves [value], the value of the back handler [node], toward [side], 1 or -1. */
+	private class BackGesture(val node: Int, val value: Int, val side: Float)
 
 	/**
 	 * Gives back to the app if it shows a back handler, and returns whether it did. Before Android
@@ -967,7 +1059,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		layoutLengths.remove(node)
 		drivenValues.forget(node)
 		drags.forget(node)
+		// The app can give the node's id to a node it makes in the same batch.
+		cancelBackWhere { it == node }
 		backHandlers.delete(node)
+		backValues.delete(node)
 		rowLists.delete(node)
 		exits.remove(node)
 		if (runsExit) {
@@ -1851,6 +1946,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun backHandler(value: Int?) {
 			if (value == null) backHandlers.delete(node) else backHandlers.put(node, value)
+		}
+
+		override fun backValue(value: Int?) {
+			if (value == null) backValues.delete(node) else backValues.put(node, value)
 		}
 
 		override fun reportsLayout(value: Boolean) {

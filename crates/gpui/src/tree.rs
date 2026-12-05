@@ -20,12 +20,14 @@ use values::HostValues;
 use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount, index};
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
-use crate::native::{Accessibility, InputNode, NamedValues, Overlay as OverlayElement};
+use crate::native::{
+	Accessibility, DrivenValue, InputNode, NamedValues, Overlay as OverlayElement,
+};
 use crate::node_props::NodeProps;
 use crate::window::ElementStates;
 use crate::{
-	AnyElement, AnyView, App, ElementId, EntityId, FocusHandle, Interactivity, ListScrollEvent,
-	ListState, Pixels, Point, ScrollHandle, Size, Style, TextStyle, Window,
+	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, Interactivity,
+	ListScrollEvent, ListState, Pixels, Point, ScrollHandle, Size, Style, TextStyle, Window,
 };
 
 /// The node tree as the host has it after the last batch.
@@ -833,6 +835,7 @@ impl Commit<'_> {
 			bindings,
 			presses,
 			drag,
+			back_value,
 		} = interactivity;
 		let bindings = bindings.into_iter().map(|binding| {
 			binding.lower(
@@ -886,6 +889,7 @@ impl Commit<'_> {
 			.with_presses(NamedValues::pressed(presses, self.cx))
 			.with_drag(drag.map(|drag| drag.lower(kind, self.cx)))
 			.with_back_handler(self.back_handler(existing, &listeners))
+			.with_back_value(self.back_value(back_value, &listeners))
 			.with_exit(exit_style.as_ref());
 		let clickable = props.clickable();
 		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance));
@@ -898,23 +902,33 @@ impl Commit<'_> {
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
 			scroll.track(tracked_scroll_handle);
 		}
-		let overlay = kind == NodeKind::Overlay;
-		if clickable || tracked_focus_handle.is_some() || !listeners.is_empty() || overlay {
-			let target = EventTarget {
-				listeners,
-				clickable,
-				focus: tracked_focus_handle.as_ref().map(FocusHandle::downgrade),
-				overlay,
-			};
-			self.event_targets
-				.insert(id, target, inherited.event_target);
-			inherited.event_target = Some(id);
-		}
+		let target = EventTarget {
+			listeners,
+			clickable,
+			focus: tracked_focus_handle.as_ref().map(FocusHandle::downgrade),
+			overlay: kind == NodeKind::Overlay,
+		};
+		self.target(id, target, &mut inherited);
 		let element_id = self.nodes.get(id).element_id.clone();
 		self.window.start_element(element_id);
 		inside(self, id, inherited);
 		self.window.end_element();
 		id
+	}
+
+	/// Has the host report events on `id` as `target` says, and the elements inside it find it as
+	/// the nearest target around them, if `target` takes any event: if it has listeners, is
+	/// clickable, tracks focus or is an overlay.
+	fn target(&mut self, id: NodeId, target: EventTarget, inherited: &mut Inherited<'_>) {
+		if target.clickable
+			|| target.focus.is_some()
+			|| !target.listeners.is_empty()
+			|| target.overlay
+		{
+			self.event_targets
+				.insert(id, target, inherited.event_target);
+			inherited.event_target = Some(id);
+		}
 	}
 
 	/// Where the back listeners of an element whose node is `existing` come in the order that the
@@ -931,6 +945,20 @@ impl Commit<'_> {
 				.expect("an app gives fewer than 2^32 elements a back listener");
 			*self.back_handlers
 		}))
+	}
+
+	/// The value that the back gesture of an element whose listeners are `listeners` moves, if it
+	/// names one.
+	///
+	/// # Panics
+	///
+	/// Panics if it names one but has no back listener.
+	fn back_value(&self, value: Option<Entity<DrivenValue>>, listeners: &Listeners) -> NamedValues {
+		assert!(
+			value.is_none() || !listeners.back.is_empty(),
+			"an element's back gesture moves a value only if the element has a back listener"
+		);
+		NamedValues::back(value, self.cx)
 	}
 
 	/// Gives the list `id` the rows that `rows` says it has, and has `render` render each row

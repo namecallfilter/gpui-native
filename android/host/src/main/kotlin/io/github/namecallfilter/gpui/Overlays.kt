@@ -60,7 +60,7 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	// Whether an overlay is shown, and where the view it is placed against is drawn, can change in any frame: a list
 	// gives a row a view as it is laid out, and a transition moves a view as the frame starts.
 	override fun onPreDraw(): Boolean {
-		if (update()) gpui.overlaysChanged()
+		if (update()) gpui.backHandlersChanged()
 		follow()
 		return true
 	}

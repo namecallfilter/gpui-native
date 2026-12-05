@@ -43,7 +43,7 @@ pub struct Div {
 /// focus, what it tells accessibility services, whether it is padded by the safe area or avoids the
 /// keyboard, the least size of the box it takes touches in, the transitions of its props, the style
 /// its entrance starts from, the style its exit goes to, the props that follow driven values, the
-/// driven values it presses, and its drag.
+/// driven values it presses, its drag, and the driven value that the system's back gesture moves.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -63,6 +63,7 @@ pub struct Interactivity {
 	pub(crate) bindings: Vec<ElementBinding>,
 	pub(crate) presses: Vec<Entity<DrivenValue>>,
 	pub(crate) drag: Option<Drag>,
+	pub(crate) back_value: Option<Entity<DrivenValue>>,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't

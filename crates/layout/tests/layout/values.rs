@@ -309,6 +309,47 @@ fn a_node_drags_only_a_free_value() {
 	);
 }
 
+/// The tree of [`bound`] with value 2, which the back gesture of node 2 moves.
+fn back_linked() -> LayoutTree {
+	let mut tree = bound();
+	apply(&mut tree, |writer| {
+		writer.create_value(ValueId(2), 0., ValueSource::Back { settle: spring() });
+		set(writer, 2, [
+			Prop::BackHandler(Some(1)),
+			Prop::BackValue(Some(ValueId(2))),
+		]);
+	});
+	tree
+}
+
+#[test]
+fn a_value_that_a_node_s_back_gesture_moves_is_deleted_once_no_node_names_it() {
+	assert_eq!(
+		try_apply(&mut back_linked(), |writer| writer.delete_value(ValueId(2))),
+		Err(ApplyError::ValueDeletedInUse { value: ValueId(2) })
+	);
+	apply(&mut back_linked(), |writer| {
+		set(writer, 2, [Prop::BackValue(None)]);
+		writer.delete_value(ValueId(2));
+	});
+}
+
+#[test]
+fn a_node_s_back_gesture_moves_only_a_back_linked_value() {
+	assert_eq!(
+		try_apply(&mut bound(), |writer| set(writer, 2, [Prop::BackValue(
+			Some(ValueId(1))
+		)])),
+		Err(ApplyError::ValueNotBackLinked { value: ValueId(1) })
+	);
+	assert_eq!(
+		try_apply(&mut bound(), |writer| set(writer, 2, [Prop::BackValue(
+			Some(ValueId(2))
+		)])),
+		Err(ApplyError::ValueMissing { value: ValueId(2) })
+	);
+}
+
 #[test]
 fn only_a_node_that_does_not_scroll_itself_lets_content_in_it_scroll_at_a_bound_of_its_drag() {
 	let with_child = |kind| {

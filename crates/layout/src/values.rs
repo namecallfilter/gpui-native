@@ -6,7 +6,8 @@ use gpui_native_wire::{NodeId, Prop, PropChange, PropId, ValueId, ValueIds, Valu
 use crate::apply_error::ApplyError;
 
 /// The driven values that a host has, and the props of each node that name one: the props bound
-/// to a value, the values that its scrolls move and that it presses, and the value it drags.
+/// to a value, the values that its scrolls move and that it presses, the value it drags, and the
+/// value that its back gesture moves.
 #[derive(Debug, Default)]
 pub(crate) struct Values {
 	values: HashMap<ValueId, Value>,
@@ -48,7 +49,8 @@ impl Values {
 	/// Records what `change` does to the props of `node` that name a value: a binding binds its
 	/// prop to a value that exists, `ScrollValues` names values that exist and are scroll-linked,
 	/// `PressValues` values that exist and are press-linked, `Drag` a value that exists and is
-	/// free, and any other set or a reset leaves its prop naming none.
+	/// free, `BackValue` a value that exists and is back-linked, and any other set or a reset
+	/// leaves its prop naming none.
 	pub(crate) fn change(
 		&mut self, node: NodeId, change: PropChange<'_>,
 	) -> Result<(), ApplyError> {
@@ -60,6 +62,12 @@ impl Values {
 					return Err(ApplyError::ValueNotFree { value: drag.value });
 				}
 				(PropId::Drag, Some(drag.value), ValueIds::NONE)
+			}
+			PropChange::Set(Prop::BackValue(Some(value))) => {
+				if !matches!(self.value(value)?.source, ValueSource::Back { .. }) {
+					return Err(ApplyError::ValueNotBackLinked { value });
+				}
+				(PropId::BackValue, Some(value), ValueIds::NONE)
 			}
 			PropChange::Set(prop) => (prop.id(), None, ValueIds::NONE),
 			PropChange::Reset(prop) => (prop, None, ValueIds::NONE),

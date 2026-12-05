@@ -1,7 +1,8 @@
 //! The system's back, which a desktop window has none of.
 
+use super::DrivenValue;
 use crate::listeners::ElementListener;
-use crate::{App, InteractiveElement, Window};
+use crate::{App, Entity, InteractiveElement, Window};
 
 /// What an [`on_back`](BackHandlingElement::on_back) listener is told of a back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +63,20 @@ pub trait BackHandlingElement: InteractiveElement {
 			.listeners
 			.back
 			.push(ElementListener::new(listener));
+		self
+	}
+
+	/// Has the system's predictive back gesture move `value` while back goes to the element, as
+	/// [`DrivenValue::back`] says, whether or not the app thread is free. A later value replaces
+	/// this one.
+	///
+	/// # Panics
+	///
+	/// Panics when the element renders if `value` is not [back-linked](DrivenValue::back), or the
+	/// element has no [`on_back`](Self::on_back) listener.
+	#[must_use]
+	fn back_value(mut self, value: &Entity<DrivenValue>) -> Self {
+		self.interactivity().back_value = Some(value.clone());
 		self
 	}
 }
