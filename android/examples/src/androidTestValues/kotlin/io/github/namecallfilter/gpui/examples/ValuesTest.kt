@@ -123,7 +123,20 @@ class ValuesTest {
 			}
 			await(scenario, "the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
 			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
+			awaitTold(scenario)
 			check(scenario)
+		}
+	}
+
+	/**
+	 * Waits until the app has been told the number that the hidden spinner stands at. The "Turned" line reads the
+	 * spinner's value, so each number the host tells the app of renders the screen again: those the spinner turned
+	 * through before the host hid it, and the 0 that a new host starts it at.
+	 */
+	private fun awaitTold(scenario: ActivityScenario<GpuiActivity>) {
+		val standsAt = onActivity(scenario) { element(it, "Spinner").rotation / 360f }
+		texts(scenario) { texts ->
+			texts.any { it.text.startsWith("Turned: ") && abs(it.text.removePrefix("Turned: ").toFloat() - standsAt) < 0.006f }
 		}
 	}
 
