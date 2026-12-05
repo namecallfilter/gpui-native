@@ -45,7 +45,8 @@ pub(crate) use driven_value::{ElementBinding, NodeBinding, ValueIds};
 pub(crate) use engine::Engine;
 pub use environment::{Environment, SafeAreaElement};
 pub use gpui_native_wire::{
-	AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase, Role, Toggled, ValueId,
+	AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase, Repeat, Role, Toggled,
+	ValueId,
 };
 pub use host::Host;
 pub use host_event::HostEvent;

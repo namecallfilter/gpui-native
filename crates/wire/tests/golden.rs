@@ -7,8 +7,8 @@ use gpui_native_wire::{
 	DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap, Header,
 	InlineImage, Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf,
 	NodeId, NodeKind, Op, Paint, PointerPhase, Position, PressedBuf, Prop, PropChange, PropId,
-	Quad, Rgba, Role, Rows, Segment, StopsBuf, Stroke, TextRun, TextRunsBuf, TimingKind, Toggled,
-	Transform, Transition, TransitionsBuf, ValueId, ValueRange, ValueSource, WIRE_VERSION,
+	Quad, Repeat, Rgba, Role, Rows, Segment, StopsBuf, Stroke, TextRun, TextRunsBuf, TimingKind,
+	Toggled, Transform, Transition, TransitionsBuf, ValueId, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1266,6 +1266,59 @@ fn the_value_ops_are_their_code_the_value_and_their_fields() {
 		"ObserveValue { value: ValueId(5), observed: true }",
 		"DeleteValue { value: ValueId(5) }",
 	]);
+}
+
+#[test]
+fn a_looping_source_is_its_kind_its_period_and_how_it_repeats() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.create_value(ValueId(6), 0.0, ValueSource::Looping {
+		period: 1000.0,
+		repeat: Repeat::Reverse,
+	});
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		70, 6, 0, 0, 0, 0x00, 0x00, 0x00, 0x00, // CreateValue 6 at 0.0
+		1, 0x00, 0x00, 0x7a, 0x44, 1,           // Looping over 1000.0 ms, reversing
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"CreateValue { value: ValueId(6), number: 0.0, source: Looping { period: 1000.0, repeat: \
+		 Reverse } }"
+	]);
+}
+
+#[test]
+fn a_source_that_no_engine_writes_is_rejected() {
+	let create = |source: &[u8]| {
+		let ops = [&[70, 6, 0, 0, 0, 0, 0, 0, 0][..], source].concat();
+		parse_error(HEADER_BYTES, &ops)
+	};
+	let at_source = 12 + 9;
+	assert_eq!(create(&[2]), DecodeError {
+		offset: at_source,
+		kind: DecodeErrorKind::UnknownCode {
+			type_name: "ValueSourceKind",
+			code: 2,
+		},
+	});
+	let period_malformed = DecodeError {
+		offset: at_source + 1,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "ValueSource",
+		},
+	};
+	for period in [0.0_f32, -1.0, f32::INFINITY, f32::NAN] {
+		let source = [&[1][..], &period.to_le_bytes(), &[0]].concat();
+		assert_eq!(create(&source), period_malformed, "a period of {period}");
+	}
+	let source = [&[1][..], &1000.0_f32.to_le_bytes(), &[2]].concat();
+	assert_eq!(create(&source), DecodeError {
+		offset: at_source + 5,
+		kind: DecodeErrorKind::UnknownCode {
+			type_name: "Repeat",
+			code: 2,
+		},
+	});
 }
 
 fn stops<'a>(stops: impl IntoIterator<Item = (f32, Prop<'a>)>) -> MappingBuf {

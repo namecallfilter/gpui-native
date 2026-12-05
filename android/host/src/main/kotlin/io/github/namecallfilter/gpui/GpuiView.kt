@@ -135,9 +135,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
 
-		override fun onActivityStarted(activity: Activity) = Unit
+		override fun onActivityStarted(activity: Activity) {
+			if (activity === activity()) drivenValues.started = true
+		}
 
-		override fun onActivityStopped(activity: Activity) = Unit
+		override fun onActivityStopped(activity: Activity) {
+			if (activity === activity()) drivenValues.started = false
+		}
 
 		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 	}
@@ -223,6 +227,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val translation = translations[node] ?: Translation().also { translations.put(node, it) }
 			if (prop == Wire.PropId.TRANSLATE_X) translation.xTag = tag else translation.yTag = tag
 		}
+
+		override fun isShown(node: Int) = isShownHere(nodes[node]!!)
+
+		override fun isInShown(node: Int) = containerOf(nodes[node]!!)?.let(::isShownHere) ?: false
+
+		override fun report(value: Int, number: Float) = Bridge.nativeValueChanged(applied, value, number)
 	})
 
 	override fun onAttachedToWindow() {
@@ -613,15 +623,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					(nodes[node] as TextInputView).set(base, forced, Wire.readString(buffer))
 				}
 				// The id of a value op is the value's.
-				Wire.OpCode.CREATE_VALUE -> {
-					drivenValues.create(node, buffer.getFloat())
-					// Its source, which is free: only the app moves the value.
-					buffer.get()
-				}
+				Wire.OpCode.CREATE_VALUE -> drivenValues.create(node, buffer)
 				Wire.OpCode.DELETE_VALUE -> drivenValues.delete(node)
 				Wire.OpCode.SET_VALUE -> drivenValues.set(node, buffer.getFloat())
-				// Whether the app observes the value, which no move of the host's reports yet.
-				Wire.OpCode.OBSERVE_VALUE -> buffer.get()
+				Wire.OpCode.OBSERVE_VALUE -> drivenValues.observe(node, buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
@@ -639,6 +644,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.nativeApplied(seq)
 		reportFocus(always = commandsFocus)
 		backCallback?.update(backNode() != null)
+		drivenValues.wake()
 	}
 
 	/**
@@ -725,10 +731,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		var shown = view
 		while (shown !== this) {
 			if (shown.visibility != VISIBLE) return false
-			shown = shown.parent as? View ?: rowLists[(shown as NodeView).node] ?: return false
+			shown = containerOf(shown) ?: return false
 		}
 		return true
 	}
+
+	/** The view that [view] is in, where the view of a row that no slot of its list shows is in the list. */
+	private fun containerOf(view: View): View? = view.parent as? View ?: rowLists[(view as NodeView).node]
 
 	/**
 	 * Makes the children of [container] the nodes listed next in [buffer]. A child that stays

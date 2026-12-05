@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.os.Looper
 import android.os.SystemClock
+import android.util.Printer
 import android.view.KeyEvent
 import android.view.View
 import androidx.lifecycle.Lifecycle
@@ -11,13 +13,14 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The scrim and the panel follow the one value that the buttons set. The app outlives the activities of earlier tests,
- * so each test closes the panel before it starts.
+ * The scrim and the panel follow the one value that the buttons set, and the spinner turns on a looping value. The app
+ * outlives the activities of earlier tests, so each test closes the panel and stops the spinner before it starts.
  */
 @RunWith(AndroidJUnit4::class)
 class ValuesTest {
@@ -62,13 +65,85 @@ class ValuesTest {
 		}
 	}
 
-	/** Shows the app's screen, with the panel out, to [check]. */
+	@Test
+	fun aSpinnerTurnsWhileTheAppThreadIsBlocked() {
+		show { scenario ->
+			onActivity(scenario) { click(it, "Spin") }
+			val turned = turned(scenario)
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Turned: ") && it.text != turned } }
+
+			onActivity(scenario) { click(it, "Block") }
+			// The app takes the click, and then sleeps for two seconds.
+			SystemClock.sleep(300)
+			val before = onActivity(scenario) { element(it, "Spinner").rotation }
+			val blocked = turned(scenario)
+			SystemClock.sleep(300)
+			assertEquals("the app thread is blocked, so the app is told of no turn", blocked, turned(scenario))
+			assertNotEquals("the spinner turns on", before, onActivity(scenario) { element(it, "Spinner").rotation })
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Turned: ") && it.text != blocked } }
+		}
+	}
+
+	@Test
+	fun aHiddenSpinnerAndAValueThatStandsStillAskForNoFrames() {
+		show { scenario ->
+			// The line reads the hidden spinner's value, so the app observes a value that stands still.
+			val still = messages(scenario)
+			onActivity(scenario) { click(it, "Spin") }
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
+			val spinning = messages(scenario)
+			assertTrue("the main thread handled $still messages in a second with the spinner hidden", still < 10)
+			assertTrue("the main thread handled only $spinning messages in a second with the spinner turning", spinning > 30)
+		}
+	}
+
+	@Test
+	fun aSpinnerStandsStillWhileTheActivityIsStopped() {
+		show { scenario ->
+			onActivity(scenario) { click(it, "Spin") }
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
+			scenario.moveToState(Lifecycle.State.CREATED)
+			val stopped = onActivity(scenario) { element(it, "Spinner").rotation }
+			SystemClock.sleep(300)
+			assertEquals("the spinner stands still", stopped, onActivity(scenario) { element(it, "Spinner").rotation })
+
+			scenario.moveToState(Lifecycle.State.RESUMED)
+			SystemClock.sleep(300)
+			assertNotEquals("the spinner turns again", stopped, onActivity(scenario) { element(it, "Spinner").rotation })
+		}
+	}
+
+	/** Shows the app's screen, with the panel out and the spinner hidden, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario) { texts -> texts.any { it.text == "Close" } }
-			onActivity(scenario) { click(it, "Close") }
+			val texts = texts(scenario) { texts -> texts.any { it.text == "Close" } }
+			onActivity(scenario) {
+				click(it, "Close")
+				if (texts.any { text -> text.text == "Stop" }) click(it, "Stop")
+			}
 			await(scenario, "the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
+			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 			check(scenario)
+		}
+	}
+
+	private fun turned(scenario: ActivityScenario<GpuiActivity>): String =
+		texts(scenario) { true }.first { it.text.startsWith("Turned: ") }.text
+
+	/**
+	 * How many messages the main thread handles in a second once the screen settles: one for each frame, and one for
+	 * each other thing it is asked to do.
+	 */
+	private fun messages(scenario: ActivityScenario<GpuiActivity>): Int {
+		SystemClock.sleep(500)
+		var messages = 0
+		// The looper prints a line as it starts each message and another as it finishes it.
+		val count = Printer { if (it.startsWith(">>>>> Dispatching")) messages++ }
+		onActivity(scenario) { Looper.myLooper()!!.setMessageLogging(count) }
+		SystemClock.sleep(1000)
+		return onActivity(scenario) {
+			Looper.myLooper()!!.setMessageLogging(null)
+			messages
 		}
 	}
 

@@ -1,7 +1,11 @@
 //! Numbers that live on the host and move props without a render, which GPUI has no need of on a
 //! desktop, where the app thread draws every frame.
 
-use gpui_native_wire::{self as wire, Binding, MappingBuf, PropChange, StopsBuf, ValueId};
+use std::time::Duration;
+
+use gpui_native_wire::{
+	self as wire, Binding, MappingBuf, PropChange, Repeat, StopsBuf, ValueId, ValueSource,
+};
 
 use super::{Animated, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
@@ -14,8 +18,9 @@ use crate::{
 /// changes, whether or not the app thread is free. One value can move props of several elements,
 /// such as a panel's translation and the opacity of the scrim behind it.
 ///
-/// The app makes one with `cx.new(|cx| DrivenValue::free(0., cx))`, and keeps the entity as it
-/// keeps a [`ScrollHandle`](crate::ScrollHandle). The host has the value from the first batch
+/// The app makes one with `cx.new(|cx| DrivenValue::free(0., cx))`, or a value the host runs
+/// itself with [`looping`](Self::looping), and keeps the entity as it keeps a
+/// [`ScrollHandle`](crate::ScrollHandle). The host has the value from the first batch
 /// that binds a prop to it until a batch after its last handle is dropped, and an element holds a
 /// handle to each value it binds, so no element outlives a value it uses.
 ///
@@ -26,6 +31,7 @@ use crate::{
 #[derive(Debug)]
 pub struct DrivenValue {
 	id: ValueId,
+	source: ValueSource,
 	number: f32,
 	/// How many times the app has set the number.
 	sets: u64,
@@ -41,7 +47,28 @@ impl DrivenValue {
 		assert!(number.is_finite(), "a driven value is a finite number");
 		Self {
 			id: cx.value_ids.next(),
+			source: ValueSource::Free,
 			number,
+			sets: 0,
+		}
+	}
+
+	/// A value that the host runs from 0 to 1 over `period`, and on as `repeat` says, on every
+	/// frame while a node bound to it is shown and the Activity is started, whether or not the app
+	/// thread is free. It starts at 0, and again from 0 each time the app attaches a host.
+	///
+	/// # Panics
+	///
+	/// Panics if `period` is zero.
+	pub fn looping(period: Duration, repeat: Repeat, cx: &mut Context<Self>) -> Self {
+		assert!(!period.is_zero(), "a looping value takes some time to loop");
+		Self {
+			id: cx.value_ids.next(),
+			source: ValueSource::Looping {
+				period: period.as_secs_f32() * 1000.,
+				repeat,
+			},
+			number: 0.,
 			sets: 0,
 		}
 	}
@@ -57,9 +84,15 @@ impl DrivenValue {
 	///
 	/// # Panics
 	///
-	/// Panics if `number` is not a finite number.
+	/// Panics if `number` is not a finite number, or if the value is not [`free`](Self::free),
+	/// since the host moves any other.
 	pub fn set(&mut self, number: f32, cx: &mut Context<Self>) {
 		assert!(number.is_finite(), "a driven value is a finite number");
+		assert_eq!(
+			self.source,
+			ValueSource::Free,
+			"only the host moves a value that is not free"
+		);
 		self.number = number;
 		self.sets += 1;
 		cx.notify();
@@ -67,6 +100,10 @@ impl DrivenValue {
 
 	pub(crate) fn id(&self) -> ValueId {
 		self.id
+	}
+
+	pub(crate) fn source(&self) -> ValueSource {
+		self.source
 	}
 
 	/// How many times the app has set the number, which a host that has fewer of those sets is

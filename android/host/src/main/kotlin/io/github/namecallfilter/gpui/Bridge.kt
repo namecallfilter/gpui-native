@@ -112,6 +112,13 @@ internal object Bridge {
 	external fun nativeFocusChanged(seq: Int, node: Int)
 
 	/**
+	 * Tells the app that the host moved the driven value [value] to [number] when batch [seq] was the
+	 * last applied.
+	 */
+	@JvmStatic
+	external fun nativeValueChanged(seq: Int, value: Int, number: Float)
+
+	/**
 	 * Tells the app that the host's view is [width] by [height] pixels at [density] pixels to the dp, that the host
 	 * draws text [fontScale] times its size, that the system bars and the display cutout cover the view [top],
 	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, and

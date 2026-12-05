@@ -1,5 +1,5 @@
 //! One value drives the scrim and the panel, and a click on "Half" sends only the value's number,
-//! with no render.
+//! with no render. The spinner turns on a looping value that the app observes.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
@@ -42,6 +42,14 @@ fn the_scrim_and_the_panel_follow_one_value_that_a_click_moves_without_a_render(
 		3,
 		"the panel's translation, background and visibility follow it"
 	);
+
+	for op in [
+		"CreateValue { value: ValueId(1), number: 0.0, source: Looping { period: 1000.0, repeat: \
+		 Restart } }",
+		"ObserveValue { value: ValueId(1), observed: true }",
+	] {
+		assert!(shown.iter().any(|shown| shown == op), "{shown:#?}");
+	}
 
 	app.click(HALF);
 	assert_eq!(ops(&mut app), [

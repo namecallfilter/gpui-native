@@ -23,7 +23,7 @@
 //! ListRows    = start:u32 count:u32 row:u32*
 //! ListScrollTo = version:u32 row:u32 offset:f32
 //! SetText     = base:u32 forced:bool text:string
-//! CreateValue = number:f32 source:u8
+//! CreateValue = number:f32 source
 //! SetValue    = number:f32
 //! ObserveValue = observed:bool
 //! string      = len:u32 utf8:u8*
@@ -34,6 +34,7 @@
 //! shadow      = color:u32 x:f32 y:f32 blur:f32 spread:f32
 //! pressed     = count:u32 (id:u16 value)*   each a prop that a transition can move
 //! range       = min:f32 max:f32 value:f32
+//! source      = 0:u8 | 1:u8 period:f32 repeat:u8   free, or looping over `period` ms
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
 //! ```
@@ -91,11 +92,12 @@ mod rows;
 mod text_runs;
 mod transition;
 mod value;
+mod value_source;
 
 pub use accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
 pub use batch::{
 	AttachmentId, Batch, BatchSeq, Header, NodeId, NodeIds, NodeKind, Op, Ops, ValueId,
-	ValueSource, WIRE_VERSION,
+	WIRE_VERSION,
 };
 pub use batch_writer::BatchWriter;
 pub use binding::{Binding, Mapping, MappingBuf, Stops, StopsBuf};
@@ -117,3 +119,4 @@ pub use value::{
 	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, ImeAction,
 	InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign,
 };
+pub use value_source::{Repeat, ValueSource};
