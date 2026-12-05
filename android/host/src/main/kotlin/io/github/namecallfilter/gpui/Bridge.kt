@@ -174,6 +174,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeWindowActive(active: Boolean)
 
+	/** Tells the app that the host drew a frame at [time], in nanoseconds, as `Choreographer` tells. */
+	@JvmStatic
+	external fun nativeFrame(time: Long)
+
 	/**
 	 * Measures the text input [node] again at the next layout, and tells the app that the user edited
 	 * its text to [text], whose revision is [revision], when batch [seq] was the last applied.

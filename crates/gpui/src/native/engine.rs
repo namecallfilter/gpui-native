@@ -222,6 +222,9 @@ impl Engine {
 			HostEvent::Paused { attachment } => {
 				self.told_by(attachment, |app| app.activity_resumed(false));
 			}
+			HostEvent::Frame { attachment, time } => {
+				self.told_by(attachment, |app| app.frame_drawn(time));
+			}
 			HostEvent::RowReleased {
 				attachment,
 				node,

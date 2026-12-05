@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::time::Duration;
 
 use gpui_native_layout::{Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{
@@ -7,7 +8,7 @@ use gpui_native_wire::{
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JObject, JString};
-use jni::sys::{jboolean, jfloat, jint};
+use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread;
@@ -536,6 +537,18 @@ pub fn native_activity_resumed<'local>(
 		} else {
 			HostEvent::Paused { attachment }
 		});
+	});
+}
+
+/// Tells the app that the host drew a frame at `time`, in nanoseconds, as Android's
+/// `Choreographer` tells.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_frame<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, time: jlong) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		// `Choreographer` counts from boot, so its time is never negative.
+		let time = Duration::from_nanos(time.cast_unsigned());
+		main.send(HostEvent::Frame { attachment, time });
 	});
 }
 

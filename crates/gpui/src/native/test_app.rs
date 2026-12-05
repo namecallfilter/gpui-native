@@ -386,6 +386,22 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the host drew a frame at `time`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn frame(&mut self, time: Duration) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the host that is attached draws the frame");
+		self.send(HostEvent::Frame {
+			attachment: attached.id,
+			time,
+		});
+	}
+
 	/// Reports that the host's window gained input focus, or lost it if not `active`.
 	///
 	/// # Panics
@@ -605,6 +621,7 @@ impl TestApp {
 			| HostEvent::WindowActive { .. }
 			| HostEvent::Resumed { .. }
 			| HostEvent::Paused { .. }
+			| HostEvent::Frame { .. }
 			| HostEvent::TextChanged { .. }
 			| HostEvent::Submit { .. }
 			| HostEvent::ValueChanged { .. }

@@ -85,6 +85,10 @@ impl BatchWriter {
 		self.op(OpCode::FinishActivity, node.0);
 	}
 
+	pub fn request_frame(&mut self, node: NodeId) {
+		self.op(OpCode::RequestFrame, node.0);
+	}
+
 	pub fn scroll_to(&mut self, node: NodeId, x: f32, y: f32) {
 		self.op(OpCode::ScrollTo, node.0);
 		x.write(&mut self.bytes);

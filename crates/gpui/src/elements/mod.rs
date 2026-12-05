@@ -1,3 +1,4 @@
+mod animation;
 mod canvas;
 mod div;
 mod img;
@@ -6,6 +7,8 @@ mod svg;
 mod text;
 mod uniform_list;
 
+pub use animation::*;
+pub(crate) use animation::{AnimationState, RenderAnimation};
 pub use canvas::*;
 pub use div::*;
 pub use img::*;

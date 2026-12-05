@@ -18,6 +18,7 @@ use std::fmt::{self, Debug, Formatter};
 use std::mem;
 use std::rc::Weak;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::bail;
 pub use async_context::AsyncApp;
@@ -905,6 +906,16 @@ impl App {
 		self.with_presentation(|presentation, cx| {
 			presentation.window_mut().set_activity_resumed(resumed, cx);
 		});
+	}
+
+	/// Records that the host drew a frame at `time`, and renders again for it the views that asked.
+	pub(crate) fn frame_drawn(&mut self, time: Duration) {
+		self.with_presentation(|presentation, cx| {
+			for view in presentation.window_mut().frame_drawn(time) {
+				cx.notify(view);
+			}
+		})
+		.expect("a host draws frames for the app only once it has opened its window");
 	}
 
 	/// Records where the host has the list `node`, and tells the scroll handler of the state that

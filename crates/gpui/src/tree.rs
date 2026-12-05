@@ -1,3 +1,4 @@
+mod animations;
 mod canvas;
 mod list;
 mod overlay;
@@ -6,6 +7,7 @@ mod values;
 use std::ops::Range;
 use std::{iter, mem};
 
+use animations::{RenderingAnimations, ViewAnimations};
 use canvas::Canvas;
 use collections::{FxHashSet, HashMap};
 use gpui_native_wire::{
@@ -97,6 +99,7 @@ struct RenderedView {
 	/// Whether rendering the view asked about focus or the window's activation. The view is
 	/// rendered again when either changes.
 	reads_focus: bool,
+	animations: ViewAnimations,
 }
 
 /// What the tree keeps of a node that scrolls.
@@ -132,6 +135,10 @@ struct Commit<'update> {
 	/// Whether a node created now runs its entrance, which one in a list's row that the list had no
 	/// node for does not.
 	entering: bool,
+	/// The nodes whose content is being placed, the innermost last.
+	placing_in: Vec<NodeId>,
+	/// The animations of the views that are being rendered, the innermost last.
+	animations: Vec<RenderingAnimations>,
 }
 
 /// What an element takes from the elements around it.
@@ -243,6 +250,8 @@ impl Tree {
 			cx,
 			focus_changed,
 			entering: true,
+			placing_in: Vec::new(),
+			animations: Vec::new(),
 		};
 		let root = Content::Element(Lowered::View(root), &self.text_style);
 		let new_root = commit.place(self.root, root, None);
@@ -490,6 +499,16 @@ impl Commit<'_> {
 				ElementKind::Node(node) => return Lowered::Node(node),
 				ElementKind::View(view) => return Lowered::View(view),
 				ElementKind::Component(render) => element = render.render(self.window, self.cx),
+				ElementKind::Animation(animation) => {
+					let rendering = self.animations.last_mut();
+					let rendering = rendering.expect("an element is rendered by a view");
+					let placing_in = &self.placing_in[rendering.depth..];
+					let nodes = &self.nodes;
+					let ids = placing_in
+						.iter()
+						.filter_map(|&id| nodes.get(id).element_id.as_ref());
+					element = rendering.render(animation, ids, self.window);
+				}
 			}
 		}
 	}
@@ -561,23 +580,36 @@ impl Commit<'_> {
 				Ok(shown)
 			}
 		};
-		let (view, text_style) = match view {
+		let (view, text_style, animations) = match view {
 			Ok(up_to_date) if self.is_up_to_date(&up_to_date) => {
 				let id = self.place_inside(existing, shown, Content::Kept, event_target, views);
 				views.push(up_to_date);
 				return id;
 			}
-			Ok(out_of_date) => (out_of_date.view, out_of_date.text_style),
-			Err(not_shown) => not_shown,
+			Ok(out_of_date) => (
+				out_of_date.view,
+				out_of_date.text_style,
+				out_of_date.animations,
+			),
+			Err((view, text_style)) => (view, text_style, ViewAnimations::default()),
 		};
 
 		// The record is of the view's render and of the components in what it rendered, which
 		// are rendered as they are placed. A view in there keeps a record of its own.
 		self.cx.record_accessed_entities();
 		let reads_around = self.window.focus_state().start_reads();
+		self.window.start_render(view.entity_id());
+		// A view rendered on its own, in a view that is kept, is placed in none of the nodes it is
+		// in, so only the ids within it are the same in each render.
+		let depth = self.placing_in.len();
+		self.animations
+			.push(RenderingAnimations::new(animations, depth));
 		let element = view.render(self.window, self.cx);
 		let content = Content::Element(self.lower(element), &text_style);
 		let id = self.place_inside(existing, shown, content, event_target, views);
+		let animations = self.animations.pop();
+		let animations = animations.expect("the view's animations are the innermost");
+		self.window.end_render();
 		let reads_focus = self.window.focus_state().end_reads(reads_around);
 		let accessed_entities = self.cx.take_accessed_entities();
 		views.push(RenderedView {
@@ -585,6 +617,7 @@ impl Commit<'_> {
 			text_style,
 			accessed_entities,
 			reads_focus,
+			animations: animations.finish(),
 		});
 		id
 	}
@@ -873,7 +906,9 @@ impl Commit<'_> {
 				.insert(id, target, inherited.event_target);
 			inherited.event_target = Some(id);
 		}
+		self.placing_in.push(id);
 		inside(self, id, inherited);
+		self.placing_in.pop();
 		id
 	}
 
