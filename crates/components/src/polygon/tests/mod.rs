@@ -1,5 +1,7 @@
-//! Upstream's unit tests of the port, and this crate's own of bounds and of Material's shapes.
+//! Upstream's unit tests of the port, and this crate's own of bounds, drawing and Material's
+//! shapes.
 
+mod add_to;
 mod assert;
 mod bounds;
 mod cubic;

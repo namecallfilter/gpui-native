@@ -56,9 +56,9 @@ it scrolls, and a list of messages with a bar that slides out as the user scroll
 as they scroll it up, while the app is blocked, `examples/reflow` is boxes whose size, padding,
 margin and gap the host moves over time, in a row, in a list's row and in an overlay, with what is
 laid out around them, `examples/gallery` is the components crate's Material theme and
-components, a set at a time chosen in a row of the sets: a swatch of each color role, and a line
-in each style of the type scale, under buttons that give the app Material's baseline colors or the
-system's, `examples/presence` is a row of cards that rise and
+components, a set at a time chosen in a row of the sets: a swatch of each color role, a line
+in each style of the type scale, and each of Material's shapes, under buttons that give the app
+Material's baseline colors or the system's, `examples/presence` is a row of cards that rise and
 fade in from red to blue as the app adds them and fall and fade out as it drops them, while the app is
 blocked, each with a badge that goes at once as its card leaves, and a note that fades out,
 `examples/animation` is a spinner that `with_animation` turns and a box that it fades in, rendered
@@ -90,5 +90,5 @@ alone, and `-Pabis=arm64-v8a` for a phone alone.
 ## License
 
 Apache-2.0. Parts of the API surface are adapted from GPUI, which is also Apache-2.0. The components crate
-adapts parts of Compose Material 3, which is Apache-2.0 too. [UPSTREAM.md](UPSTREAM.md) lists the adapted
-files.
+adapts parts of Compose Material 3 and of graphics-shapes, both of which are Apache-2.0 too.
+[UPSTREAM.md](UPSTREAM.md) lists the adapted files.
