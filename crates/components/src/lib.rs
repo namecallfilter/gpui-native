@@ -51,8 +51,8 @@
 //! The box is laid out as any element is, so in a parent that stretches its children across it,
 //! as a flex column does unless it is told otherwise, the component is as wide as the parent.
 //!
-//! A component that cannot be clicked, such as a progress indicator, has no box around what it
-//! draws, and the style that the app gives it is its own.
+//! A component that is never clicked, such as a progress indicator or a divider, has no box around
+//! what it draws, and the style that the app gives it is its own.
 
 mod button;
 mod circular_progress_indicator;
