@@ -348,9 +348,9 @@ fn the_box_is_at_least_the_least_size_that_the_app_s_style_gives_where_it_is_lar
 		[[0., 0., 100., 64.], [0., 12., 100., 40.]]
 	);
 	assert_eq!(
-		laid_out(|| Button::text("ok", "OK").min_w(relative(0.5)))[1],
-		[0., 0., 150., 48.],
-		"half of the 300 dp row"
+		laid_out(|| Button::text("ok", "OK").min_h(relative(1.)))[1],
+		[0., 0., 62., 48.],
+		"the least size holds over all of the height of a row of no set height"
 	);
 }
 

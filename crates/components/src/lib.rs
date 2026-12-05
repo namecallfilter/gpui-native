@@ -47,8 +47,8 @@
 //!   own size, centered.
 //!   A box is never narrower or shorter than the component's least size, or than a larger least
 //!   size that the app's style gives in pixels or rems. A least size that the app's style gives as
-//!   a fraction of the parent, which is not known until layout, takes the place of the
-//!   component's, so the box can then be narrower or shorter than the component's least size.
+//!   a fraction of the parent, which is not known until layout, is not kept; an element around the
+//!   component that stretches it across can take it.
 //! - A margin is outside the box.
 //! - The component lays out what it draws in the box itself, so the box's display, direction and
 //!   alignment of its children are the component's, whatever the app's style says.

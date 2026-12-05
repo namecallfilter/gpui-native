@@ -44,8 +44,8 @@ pub(crate) fn interactive_box(style: &StyleRefinement, least_width: f32, window:
 }
 
 /// The least size of the box along an axis where the app's style gives it `app` and the component
-/// needs `component`: the larger of the two, or `app` where it is a fraction of the parent, which
-/// is not known until layout.
+/// needs `component`: the larger of the two, or `component` where `app` is a fraction of the
+/// parent, which is not known until layout.
 fn at_least(app: Option<Length>, component: Pixels, rem_size: Pixels) -> Length {
 	match app {
 		Some(Length::Definite(DefiniteLength::Absolute(app)))
@@ -53,7 +53,6 @@ fn at_least(app: Option<Length>, component: Pixels, rem_size: Pixels) -> Length 
 		{
 			app.into()
 		}
-		Some(fraction @ Length::Definite(DefiniteLength::Fraction(_))) => fraction,
 		_ => component.into(),
 	}
 }
