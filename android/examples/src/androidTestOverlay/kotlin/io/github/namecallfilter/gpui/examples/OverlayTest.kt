@@ -39,7 +39,7 @@ class OverlayTest {
 			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) && !keyboardShown(activity) }
 			awaitAccessible("services to see only the dialog") { "Close" in it && "Open dialog" !in it && beneath !in it }
 			// The keys go to the dialog, which has focus, and not to the field beneath it.
-			instrumentation.sendStringSync("x")
+			scenario.onActivity { type(it, "x") }
 
 			// A touch that goes down outside the dialog and ends on it is no click outside it.
 			val scrim = texts(scenario) { true }.first { it.text == beneath }
@@ -74,10 +74,13 @@ class OverlayTest {
 				val insets = field.rootWindowInsets
 				keyboardShown(activity) && at[1] + field.height <= field.rootView.height - insets.getInsets(WindowInsets.Type.ime()).bottom
 			}
-			instrumentation.sendStringSync("Hi")
+			scenario.onActivity { type(it, "Hi") }
 			await(scenario, "${note}Hi")
 
-			// Back goes to the keyboard while it is up.
+			// Back goes to the keyboard while it is up. It is sent through Android, which hands it to
+			// the app's back callbacks. A keyboard app that is hidden before it has shown its window
+			// takes Back as it shows it.
+			until("the keyboard app showed its window", ::keyboardAppShown)
 			scenario.onActivity { activity ->
 				activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(gpuiView(activity).windowToken, 0)
 			}
@@ -149,6 +152,7 @@ class OverlayTest {
 
 			scenario.onActivity { click(it, "Menu") }
 			await(scenario, "Menu: open")
+			// Back is sent through Android, which hands it to the app's back callbacks.
 			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 			await(scenario, "Menu: closed")
 		}
@@ -192,7 +196,7 @@ class OverlayTest {
 	 * one test's activity to the next.
 	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>) {
-		// Typing takes the device out of touch mode, where a view that loses focus hands it to the first view that takes
+		// Back takes the device out of touch mode, where a view that loses focus hands it to the first view that takes
 		// it, and a field brings the keyboard up as it takes focus.
 		instrumentation.setInTouchMode(true)
 		val shown =texts(scenario) { texts -> texts.any { it.text.startsWith("Beneath: ") } }.map { it.text }
@@ -312,6 +316,9 @@ class OverlayTest {
 	}
 
 	private fun keyboardShown(activity: GpuiActivity): Boolean = gpuiView(activity).rootWindowInsets.isVisible(WindowInsets.Type.ime())
+
+	/** Whether the keyboard app shows its window, as it tells `dumpsys`, which can be after the window's insets show it. */
+	private fun keyboardAppShown(): Boolean = "mWindowVisible=true" in shell("dumpsys input_method")
 
 	private fun gpuiView(activity: GpuiActivity): GpuiView = find(activity.findViewById(android.R.id.content)) { it is GpuiView } as GpuiView
 

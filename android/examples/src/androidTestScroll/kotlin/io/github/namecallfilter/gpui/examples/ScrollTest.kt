@@ -79,17 +79,14 @@ class ScrollTest {
 	fun aKeyboardCanFocusTheRowsAndScrollThem() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			started(scenario)
-			val keyboard = InstrumentationRegistry.getInstrumentation()
-			// The first key leaves touch mode, where only a view that a touch can focus takes focus.
-			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			// Only a view that a touch can focus takes focus in touch mode.
+			InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
 			scenario.onActivity { activity ->
 				val rows = find(activity.findViewById(android.R.id.content), ScrollView::class.java)!!
 				assertTrue("the rows take focus", rows.requestFocus())
+				// Alt and down scroll a `ScrollView` to its end.
+				press(activity, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.META_ALT_ON)
 			}
-			// Alt and down scroll a `ScrollView` to its end.
-			val now = SystemClock.uptimeMillis()
-			keyboard.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 0, KeyEvent.META_ALT_ON))
-			keyboard.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN, 0, KeyEvent.META_ALT_ON))
 			saying(scenario, rows(scenario).end)
 		}
 	}

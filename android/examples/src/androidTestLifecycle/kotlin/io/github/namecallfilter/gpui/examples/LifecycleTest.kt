@@ -38,8 +38,10 @@ class LifecycleTest {
 				list(activity).scrollBy(0, ROWS_SCROLLED)
 			}
 			instrumentation.waitForIdleSync()
-			scenario.onActivity { input(it).requestFocus() }
-			instrumentation.sendStringSync(note)
+			scenario.onActivity { activity ->
+				input(activity).requestFocus()
+				type(activity, note)
+			}
 			// The app hears of the scrolls before the keys that type the note.
 			texts(scenario, ::rowsShown) { it.size > NOTE && it[NOTE].text == "Note: $note" }
 			val before = onActivity(scenario, ::shown)
@@ -89,13 +91,9 @@ class LifecycleTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::rowsShown) { it.size > NOTE }
 			val first = onActivity(scenario) { text(slots(it).first()) }
-			// The activity hands the key down to the view with focus. A key sent through Android goes to
-			// the keyboard app first while it serves the note, which the app may still have focused.
 			scenario.onActivity { activity ->
 				assertTrue("the list takes focus", list(activity).requestFocus())
-				for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-					activity.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_PAGE_DOWN))
-				}
+				press(activity, KeyEvent.KEYCODE_PAGE_DOWN)
 			}
 			await({ "the list to scroll down from \"$first\"" }) {
 				onActivity(scenario) { rowsShown(it) && text(slots(it).first()) != first }

@@ -77,15 +77,16 @@ class VisibilityTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val texts = hide(scenario, false)
 			val focusings = Regex("""focused (\d+) times""").find(texts[FOCUS_STATUS].text)!!.groupValues[1].toInt()
-			// The first key leaves touch mode, where Android focuses no view of the app's.
-			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			// Android focuses no view of the app's in touch mode.
+			instrumentation.setInTouchMode(false)
 			scenario.onActivity { click(it, "Focus middle") }
 			awaitFocus(scenario, "Middle", "Middle focused: yes, focused ${focusings + 1} times")
 
 			hide(scenario, true)
 			awaitFocus(scenario, null, "Middle focused: no, focused ${focusings + 1} times")
 
-			// The key gives the focus to the first box, which the app's focus then takes.
+			// Tab gives the focus to the first box, which the app's focus then takes. It is sent through
+			// Android, whose routing of a key moves focus.
 			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
 			awaitFocus(scenario, "First", "Middle focused: no, focused ${focusings + 1} times")
 			scenario.onActivity { click(it, "Focus middle") }
