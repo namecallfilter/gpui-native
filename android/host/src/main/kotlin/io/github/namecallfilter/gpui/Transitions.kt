@@ -74,10 +74,14 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 	/** Whether a prop of [node] is moving. */
 	fun isMoving(node: Int): Boolean = motions.any { it.node == node }
 
-	/** Has [to], which has none, take the transitions of [node] and its props that are moving, and [node] keep none. */
-	fun rename(node: Int, to: Int) {
+	/**
+	 * Has [to], which has none, take the transitions of [node] and the motions of its props that [keeps] accepts, and
+	 * [node] keep none. The other props of [node] stop moving.
+	 */
+	fun rename(node: Int, to: Int, keeps: (prop: Int) -> Boolean) {
 		given[node]?.let { given.put(to, it) }
 		given.remove(node)
+		motions.removeAll { it.node == node && !keeps(it.prop) }
 		for (moving in motions) if (moving.node == node) moving.node = to
 	}
 

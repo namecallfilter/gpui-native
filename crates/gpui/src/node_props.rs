@@ -203,7 +203,7 @@ impl NodeProps {
 			clickable: has_click_listeners || ripple.is_some(),
 			ripple: ripple.map(rgba),
 			pressed: wire::AnimatedValuesBuf::default(),
-			exit: self.exit.clone(),
+			exit: wire::AnimatedValuesBuf::default(),
 			text: self.text.clone(),
 			pointer_events,
 			list_alignment: self.list_alignment,

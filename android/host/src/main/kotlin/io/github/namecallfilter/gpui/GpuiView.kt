@@ -831,8 +831,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 			overlays.remove(view)
 		}
-		val exits = leaving.remove(view)
-		if (!exits && !isInExit(view)) {
+		val runsExit = leaving.remove(view)
+		if (!runsExit && !isInExit(view)) {
 			(view as? ParentView)?.content?.let { content ->
 				content.removeAllViews()
 				endExitsIn(content)
@@ -846,8 +846,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		drivenValues.forget(node)
 		backHandlers.delete(node)
 		rowLists.delete(node)
-		this.exits.remove(node)
-		if (exits) {
+		exits.remove(node)
+		if (runsExit) {
 			exit(node, view, exit!!)
 		} else {
 			translations.remove(node)
@@ -861,7 +861,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		exiting.put(id, view)
 		translations[node]?.let { translations.put(id, it) }
 		translations.remove(node)
-		transitions.rename(node, id)
+		// A layout prop that is moving stops: the view is laid out no more.
+		transitions.rename(node, id) { !LayoutLengths.has(it) }
 		still(view)
 		props.node = id
 		props.leave(to)
@@ -933,7 +934,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 			index++
 		}
-		container.removeViews(index, container.childCount - index)
+		// Unlike removing one child, removing a range of them clears the parent of a child that is kept drawn for an
+		// exit, which it is drawn by and ends its exit in.
+		while (container.childCount > index) container.removeViewAt(index)
 	}
 
 	/**
