@@ -137,6 +137,21 @@ class TextTest {
 	}
 
 	@Test
+	fun textWithItsLettersSpacedOutIsOneLineInAFrameAsWideAsItIs() {
+		val labels = read { views ->
+			SPACED_LABELS.map { index ->
+				val label = views[index]
+				Triple(lineHeight(label, 11f, 16f / 11f), label.height, Ink(label).sides().second)
+			}
+		}
+		for ((index, label) in labels.withIndex()) {
+			val (line, height, right) = label
+			assertEquals("the height of spaced label $index", line, height)
+			assertTrue("spaced label $index has $right pixels right of its ink, where its last letter is", right <= SIDE_BEARING)
+		}
+	}
+
+	@Test
 	fun theLastLineOfClampedTextEndsInAnEllipsisIfTheTextHasOne() {
 		val (without, with) = read { views ->
 			val line = views[REGULAR].height
@@ -738,7 +753,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 44
+		const val TEXTS = 47
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -784,6 +799,12 @@ class TextTest {
 		const val NO_ROOM = 41
 		const val SWAPPED = 42
 		const val SPACED_WHEN_RESTYLED = 43
+
+		/**
+		 * Words in Material's smallest label style, letter spacing and all, two of which are a whole number of pixels
+		 * wide on the emulator and one of which is not.
+		 */
+		val SPACED_LABELS = 44..46
 
 		/** The color of each image of the texts with images that the button does not change. */
 		val IMAGES = listOf(

@@ -271,7 +271,19 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		spanned
 	}
 
-	private fun unbroken(): Int = unbroken ?: ceil(Layout.getDesiredWidth(content(), paint)).toInt().also { unbroken = it }
+	/**
+	 * [Layout.getDesiredWidth] adds up the letters' advances in another order than a layout's line breaker, so where
+	 * text is a whole number of pixels wide, as letter spacing can make it, the one sum can come out a little under
+	 * that number and the other a little over, and the layout breaks the text in the width the sum under it rounds up
+	 * to. The text then takes the pixel more that the breaker needs.
+	 */
+	private fun unbroken(): Int = unbroken ?: run {
+		val content = content()
+		val desired = ceil(Layout.getDesiredWidth(content, paint)).toInt()
+		val ownLines = content.count { it == '\n' } + 1
+		val broken = StaticLayout.Builder.obtain(content, 0, content.length, paint, desired).build().lineCount > ownLines
+		if (broken) desired + 1 else desired
+	}.also { unbroken = it }
 
 	/** The layout of the text in a node [width] pixels wide. Text that is not cut to that width is as wide as it is. */
 	private fun layoutFor(width: Int): StaticLayout {
