@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
@@ -41,16 +42,37 @@ class CounterTest {
 			val (_, addOne) = startingFromZero(scenario)
 			val first = SystemClock.uptimeMillis()
 			val second = first + 1
-			// The main thread takes in the second touch before it runs what the first one's lift
-			// posted, as it does while a frame holds that back, and the second lift after.
+			// The main thread reads input before each message it runs, so it can take in the second
+			// touch before what the first one's lift posted, as it does here, and the second lift after.
 			scenario.onActivity { activity ->
-				activity.dispatchTouchEvent(motion(addOne, MotionEvent.ACTION_DOWN, first))
-				activity.dispatchTouchEvent(motion(addOne, MotionEvent.ACTION_UP, first))
-				activity.dispatchTouchEvent(motion(addOne, MotionEvent.ACTION_DOWN, second))
+				dispatchTouch(activity, MotionEvent.ACTION_DOWN, first, addOne)
+				dispatchTouch(activity, MotionEvent.ACTION_UP, first, addOne)
+				dispatchTouch(activity, MotionEvent.ACTION_DOWN, second, addOne)
 			}
 			showing(scenario, 1)
-			scenario.onActivity { it.dispatchTouchEvent(motion(addOne, MotionEvent.ACTION_UP, second)) }
+			scenario.onActivity { dispatchTouch(it, MotionEvent.ACTION_UP, second, addOne) }
 			showing(scenario, 2)
+		}
+	}
+
+	@Test
+	fun aSecondFingersTapThatComesDownBeforeItsLastTapIsDoneIsCounted() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, addOne, reset) = startingFromZero(scenario)
+			val down = SystemClock.uptimeMillis()
+			val secondDown = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+			val secondUp = MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+			// One finger rests on "Reset" while a second taps "Add one" twice, in the order of the test above.
+			scenario.onActivity { activity ->
+				dispatchTouch(activity, MotionEvent.ACTION_DOWN, down, reset)
+				dispatchTouch(activity, secondDown, down, reset, addOne)
+				dispatchTouch(activity, secondUp, down, reset, addOne)
+				dispatchTouch(activity, secondDown, down, reset, addOne)
+			}
+			showing(scenario, 1)
+			scenario.onActivity { dispatchTouch(it, secondUp, down, reset, addOne) }
+			showing(scenario, 2)
+			scenario.onActivity { dispatchTouch(it, MotionEvent.ACTION_CANCEL, down, reset) }
 		}
 	}
 
@@ -99,6 +121,32 @@ class CounterTest {
 			tap(addOne)
 			showing(scenario, 3, "touch")
 		}
+	}
+
+	/**
+	 * Hands [activity] an event of a touch that went down at [downTime], with a finger on the middle
+	 * of each of [texts], as the main thread takes it in from the screen.
+	 */
+	private fun dispatchTouch(activity: GpuiActivity, action: Int, downTime: Long, vararg texts: Text) {
+		val properties = Array(texts.size) {
+			MotionEvent.PointerProperties().apply {
+				id = it
+				toolType = MotionEvent.TOOL_TYPE_FINGER
+			}
+		}
+		val coords = Array(texts.size) {
+			MotionEvent.PointerCoords().apply {
+				x = texts[it].bounds.exactCenterX()
+				y = texts[it].bounds.exactCenterY()
+				pressure = 1f
+			}
+		}
+		val event = MotionEvent.obtain(
+			downTime, SystemClock.uptimeMillis(), action, texts.size, properties, coords, 0, 0, 1f, 1f, 0, 0,
+			InputDevice.SOURCE_TOUCHSCREEN, 0,
+		)
+		activity.dispatchTouchEvent(event)
+		event.recycle()
 	}
 
 	/** Resets the count, which the app keeps from one test's activity to the next. */

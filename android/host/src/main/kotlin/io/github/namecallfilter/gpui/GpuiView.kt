@@ -379,6 +379,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.nativeDetach()
 		// A view is unpressed as it leaves its window, and the props of a node that is gone go nowhere.
 		pressedNodes.clear()
+		waiting.forEach(MotionEvent::recycle)
+		waiting.clear()
 		if (root != null) removeViewAt(0)
 		overlays.clear()
 		nodes.clear()
@@ -400,10 +402,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-		// The view that a touch ends on also posts what unpresses it, which a frame can hold back
-		// until the next touch has pressed the view again. The view would then be unpressed when
-		// that touch ends, and make no click, so a touch that starts while another settles waits.
-		if (waiting.isNotEmpty() || event.actionMasked == MotionEvent.ACTION_DOWN && settlingTouches > 0) {
+		// The view that a finger lifts from also posts what unpresses it, which can run after the
+		// next finger has pressed the view again. The view would then be unpressed when that finger
+		// lifts, and make no click, so a finger that comes down while a touch settles waits.
+		val action = event.actionMasked
+		val fingerDown = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN
+		if (waiting.isNotEmpty() || fingerDown && settlingTouches > 0) {
 			waiting.addLast(MotionEvent.obtain(event))
 			return true
 		}
