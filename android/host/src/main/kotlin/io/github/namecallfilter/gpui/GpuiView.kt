@@ -272,25 +272,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			attach()
 		} else {
 			palette = systemPalette(context)
-			requestLayout()
 		}
-	}
-
-	// The insets are told after the next layout, which places this view among them.
-	override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-		requestLayout()
-		return super.onApplyWindowInsets(insets)
 	}
 
 	/**
 	 * Tells the app of this view and its screen if they changed since it was last told, and returns whether that
-	 * pads a node differently. A new density or font scale is left to [onConfigurationChanged], which attaches again.
+	 * pads a node differently.
 	 */
 	private fun reportEnvironment(): Boolean {
 		val environment = environment()
-		val reported = this.environment
-		if (environment == reported) return false
-		if (reported != null && (environment.density != reported.density || environment.fontScale != reported.fontScale)) return false
+		if (environment == this.environment) return false
 		this.environment = environment
 		return with(environment) {
 			Bridge.nativeEnvironment(width, height, density, fontScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray())
