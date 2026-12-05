@@ -708,6 +708,25 @@ impl App {
 		.expect("a host has views to click only once the app has opened its window");
 	}
 
+	/// Runs the listeners of the overlay `node` for a touch outside it, from the first added to
+	/// the last, until one of them stops the propagation. An overlay with none has nothing run.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	pub(crate) fn outside_click(&mut self, node: NodeId, shown: Option<&EventTargets>) {
+		let event = ClickEvent {
+			source: ClickSource::Touch,
+		};
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			if let Some(listeners) = shown.unwrap_or(rendered).clicked_outside(node) {
+				dispatch(listeners.click_outside.iter(), &event, window, cx);
+			}
+		})
+		.expect("a host has views to touch only once the app has opened its window");
+	}
+
 	/// Runs the listeners of `node` for `action`, which an accessibility service asked of its
 	/// range, from the first added to the last, until one of them stops its propagation.
 	///

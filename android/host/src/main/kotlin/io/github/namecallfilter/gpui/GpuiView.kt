@@ -87,6 +87,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if ((reported || padded) && root != null) {
 			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
 			place(nodes[root]!!)
+			overlays.place()
 		}
 	}
 
@@ -113,6 +114,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The list that each node that shows a row of one is given to. */
 	private val rowLists = SparseArray<ListView>()
+
+	/** The layer above the root's view that shows the overlays. */
+	private val overlays = Overlays(context, this).also { addView(it) }
 
 	/** What takes back from Android while a back handler is shown, from Android 13 on. */
 	private val backCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(this) else null
@@ -372,7 +376,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.nativeDetach()
 		// A view is unpressed as it leaves its window, and the props of a node that is gone go nowhere.
 		pressedNodes.clear()
-		removeAllViews()
+		if (root != null) removeViewAt(0)
+		overlays.clear()
 		nodes.clear()
 		reportedFrames.clear()
 		translations.clear()
@@ -478,10 +483,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private val inverse = Matrix()
 
 	/**
-	 * The topmost child of [parent] that is drawn at [point] in it, as Android finds the child a touch goes to,
-	 * with [point] moved into the child's coordinates.
+	 * The topmost child of [parent] that is drawn at [point] in it and takes a touch there, as Android finds the child
+	 * a touch goes to, with [point] moved into the child's coordinates.
 	 */
-	private fun childAt(parent: ViewGroup, point: FloatArray): View? {
+	internal fun childAt(parent: ViewGroup, point: FloatArray): View? {
 		val x = point[0] + parent.scrollX
 		val y = point[1] + parent.scrollY
 		for (index in parent.childCount - 1 downTo 0) {
@@ -494,9 +499,36 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				if (!child.matrix.invert(inverse)) continue
 				inverse.mapPoints(point)
 			}
-			if (point[0] >= 0 && point[0] < child.width && point[1] >= 0 && point[1] < child.height) return child
+			if (point[0] < 0 || point[0] >= child.width || point[1] < 0 || point[1] >= child.height) continue
+			if (child is PassesTouches && !child.takes(point[0], point[1])) continue
+			return child
 		}
 		return null
+	}
+
+	/** Tells the app that a touch went down and came up on the modal overlay [node] and on none of its children. */
+	internal fun outsideClick(node: Int) = Bridge.nativeOutsideClick(applied, node)
+
+	/** Places each anchored overlay again: a view that scrolls has scrolled. */
+	internal fun scrolled() = overlays.follow()
+
+	/** Takes back from the window or leaves it, now that a frame shows or hides overlays that the last batch did not. */
+	internal fun overlaysChanged() {
+		backCallback?.update(backNode() != null)
+	}
+
+	// While a modal overlay is shown, accessibility services and the keys that move focus see only it and what is above
+	// it.
+	override fun addChildrenForAccessibility(outChildren: ArrayList<View>) {
+		val from = outChildren.size
+		super.addChildrenForAccessibility(outChildren)
+		overlays.dropBeneathModal(outChildren, from)
+	}
+
+	override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
+		val from = views.size
+		super.addFocusables(views, direction, focusableMode)
+		overlays.dropBeneathModal(views, from)
 	}
 
 	// A view clicks itself while it is given the key or the accessibility action that makes the
@@ -556,6 +588,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			when (op) {
 				Wire.OpCode.CREATE -> create(node, buffer.get().toInt())
 				Wire.OpCode.DELETE -> {
+					(nodes[node] as? OverlayView)?.let(overlays::remove)
 					(nodes[node] as? ParentView)?.content?.removeAllViews()
 					// The view may yet be taken from its parent, which unpresses it.
 					(nodes[node]!!.background as? Box)?.onPressed = null
@@ -568,10 +601,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					rowLists.delete(node)
 				}
 				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
-				Wire.OpCode.SET_CHILDREN -> setChildren((nodes[node] as ParentView).content, buffer)
+				Wire.OpCode.SET_CHILDREN -> setChildren(nodes[node]!!, buffer)
 				Wire.OpCode.SET_ROOT -> {
-					removeAllViews()
-					addView(nodes[node])
+					// The root's view is under the overlays.
+					if (root != null) removeViewAt(0)
+					addView(nodes[node], 0)
 					root = node
 				}
 				Wire.OpCode.FOCUS -> {
@@ -621,6 +655,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
+		overlays.update()
 		if (focus != NO_NODE && !isShownHere(nodes[focus]!!)) {
 			findFocus()?.clearFocus()
 			focus = NO_NODE
@@ -640,7 +675,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * The node that back goes to: of the nodes whose back handler is shown, the one that the app
-	 * gave its handler last, or null if none is shown.
+	 * gave its handler last, leaving out those beneath the topmost modal overlay, or null if none
+	 * is shown.
 	 */
 	private fun backNode(): Int? {
 		var handler: Int? = null
@@ -648,7 +684,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		for (index in 0 until backHandlers.size()) {
 			val node = backHandlers.keyAt(index)
 			val order = backHandlers.valueAt(index)
-			if ((handler == null || Integer.compareUnsigned(order, last) > 0) && isShownHere(nodes[node]!!)) {
+			val view = nodes[node]!!
+			if ((handler == null || Integer.compareUnsigned(order, last) > 0) && isShownHere(view) && !overlays.isBeneathModal(view)) {
 				handler = node
 				last = order
 			}
@@ -731,21 +768,28 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun containerOf(view: View): View? = view.parent as? View ?: rowLists[(view as NodeView).node]
 
 	/**
-	 * Makes the children of [container] the nodes listed next in [buffer]. A child that stays
-	 * where it is among those kept is not detached, which would cancel a touch on it.
+	 * Makes the children of [parent] the nodes listed next in [buffer], where an overlay is declared
+	 * in [parent] and shown in [overlays]. A child that stays where it is among those kept is not
+	 * detached, which would cancel a touch on it.
 	 */
-	private fun setChildren(container: ViewGroup, buffer: ByteBuffer) {
-		val count = buffer.getInt()
-		for (index in 0 until count) {
+	private fun setChildren(parent: View, buffer: ByteBuffer) {
+		val container = (parent as ParentView).content
+		var index = 0
+		repeat(buffer.getInt()) {
 			val child = nodes[buffer.getInt()]!!
+			if (child is OverlayView) {
+				child.declaredIn = parent
+				return@repeat
+			}
 			if (child.parent == null) {
 				container.addView(child, index)
 			} else {
 				// The child is further on. Those before it have left or come back later.
 				while (container.getChildAt(index) !== child) container.removeViewAt(index)
 			}
+			index++
 		}
-		container.removeViews(count, container.childCount - count)
+		container.removeViews(index, container.childCount - index)
 	}
 
 	private fun create(node: Int, kind: Int) {
@@ -760,6 +804,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
 			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
 			Wire.NodeKind.CANVAS -> CanvasNodeView(context, node)
+			Wire.NodeKind.OVERLAY -> OverlayView(context, node, this)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
@@ -872,7 +917,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	override fun shouldDelayChildPressedState(): Boolean = false
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-		root?.let { place(nodes[it]!!) }
+		overlays.layout(0, 0, right - left, bottom - top)
+		val root = root ?: return
+		place(nodes[root]!!)
+		overlays.place()
 	}
 
 	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
@@ -1473,6 +1521,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun inputDisabled(value: Boolean) {
 			(view as? TextInputView)?.disabled(value)
+		}
+
+		override fun overlayModal(value: Boolean) {
+			(view as? OverlayView)?.modal = value
+		}
+
+		override fun anchorSide(value: Int?) {
+			(view as? OverlayView)?.anchorSide = value
+		}
+
+		override fun anchorAlign(value: Int) {
+			(view as? OverlayView)?.anchorAlign = value
+		}
+
+		override fun overlayOrder(value: Int) {
+			(view as? OverlayView)?.let { overlays.order(it, value) }
 		}
 	}
 

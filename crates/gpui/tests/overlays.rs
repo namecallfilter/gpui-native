@@ -1,0 +1,367 @@
+//! An overlay is a child of the element it is declared in, which lives and dies with it. Clicks do
+//! not bubble out of it, a modal one hears of a touch outside it, and a modal one takes focus when
+//! it is shown and gives it back when it goes.
+
+mod batches;
+
+use std::mem;
+
+use batches::batches;
+use gpui::native::{
+	AnchorAlign, AnchorSide, AttachmentId, Environment, HostEvent, NodeId, TestApp, overlay,
+};
+use gpui::prelude::*;
+use gpui::{AnyElement, App, ClickEvent, Entity, FocusHandle, Window, WindowOptions, div};
+
+type Act = fn(&mut Page, &mut Window, &mut Context<Page>);
+
+/// A button that does `act`, and a page that logs a click on it, with a field that tracks `field`
+/// and, while `open`, what `build` builds.
+struct Page {
+	field: FocusHandle,
+	/// The handle that a field inside the overlay tracks.
+	inner: FocusHandle,
+	open: bool,
+	build: fn(&mut Page, &mut Context<Page>) -> AnyElement,
+	act: Act,
+	log: Vec<&'static str>,
+}
+
+impl Render for Page {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let button = div()
+			.id("button")
+			.on_click(cx.listener(|page, _, window, cx| (page.act)(page, window, cx)));
+		let built = self.open.then(|| (self.build)(self, cx));
+		let page = div()
+			.id("page")
+			.on_click(log("page", cx))
+			.child(div().id("field").track_focus(&self.field))
+			.children(built);
+		div().child(button).child(page)
+	}
+}
+
+fn log(
+	name: &'static str, cx: &Context<Page>,
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+	cx.listener(move |page, _, _, _| page.log.push(name))
+}
+
+const BUTTON: NodeId = NodeId(1);
+const FIELD: NodeId = NodeId(3);
+/// What `build` builds, and the field in the dialog.
+const OVERLAY: NodeId = NodeId(4);
+const INNER: NodeId = NodeId(5);
+
+/// A modal dialog with a field that tracks `inner`, which logs a click on it and outside it.
+fn dialog(page: &mut Page, cx: &mut Context<Page>) -> AnyElement {
+	overlay()
+		.modal()
+		.on_click_outside(log("outside", cx))
+		.child(
+			div()
+				.id("inner")
+				.track_focus(&page.inner)
+				.on_click(log("inner", cx)),
+		)
+		.into_any_element()
+}
+
+/// Opens a window that shows the page, whose overlay `build` builds, and drops the batch that
+/// creates it.
+fn open(app: &mut TestApp, build: fn(&mut Page, &mut Context<Page>) -> AnyElement) -> Entity<Page> {
+	let page = app.update(|cx| {
+		let page = cx.new(|cx| Page {
+			field: cx.focus_handle(),
+			inner: cx.focus_handle(),
+			open: false,
+			build,
+			act: |_, _, _| {},
+			log: Vec::new(),
+		});
+		let root = page.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		page
+	});
+	app.take_batches();
+	page
+}
+
+/// Clicks the button, which does `act`.
+fn act(app: &mut TestApp, page: &Entity<Page>, act: Act) {
+	app.update(|cx| page.update(cx, |page, _| page.act = act));
+	app.click(BUTTON);
+}
+
+fn show(page: &mut Page, _: &mut Window, cx: &mut Context<Page>) {
+	page.open = true;
+	cx.notify();
+}
+
+fn hide(page: &mut Page, _: &mut Window, cx: &mut Context<Page>) {
+	page.open = false;
+	cx.notify();
+}
+
+fn focus_field(page: &mut Page, window: &mut Window, _: &mut Context<Page>) {
+	page.field.focus(window);
+}
+
+fn focus(node: NodeId) -> String {
+	format!("Focus {{ node: {node:?} }}")
+}
+
+/// Which of the page's handles has focus, as the app has it.
+fn focused(app: &mut TestApp, page: &Entity<Page>) -> &'static str {
+	act(app, page, |page, window, cx| {
+		let focused = if page.field.is_focused(window) {
+			"field"
+		} else if page.inner.is_focused(window) {
+			"inner"
+		} else if window.focused(cx).is_some() {
+			"other"
+		} else {
+			"none"
+		};
+		page.log.push(focused);
+	});
+	let [focused] = logged(app, page)[..] else {
+		panic!("`act` logs what has focus, and nothing else is logged");
+	};
+	focused
+}
+
+fn logged(app: &mut TestApp, page: &Entity<Page>) -> Vec<&'static str> {
+	app.update(|cx| page.update(cx, |page, _| mem::take(&mut page.log)))
+}
+
+#[test]
+fn an_overlay_is_a_child_of_the_element_it_is_declared_in_and_goes_with_it() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |_, _| {
+		overlay()
+			.modal()
+			.anchor(AnchorSide::Bottom, AnchorAlign::End)
+			.child("Menu")
+			.into_any_element()
+	});
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	for op in [
+		"Create { node: NodeId(4), kind: Overlay }",
+		"SetChildren { node: NodeId(2), children: [NodeId(3), NodeId(4)] }",
+	] {
+		assert!(
+			sent.iter().any(|sent| sent == op),
+			"{op} is not in {sent:?}"
+		);
+	}
+	let props = sent
+		.iter()
+		.find(|op| op.starts_with("SetProps { node: NodeId(4)"))
+		.expect("the overlay is given props");
+	for prop in [
+		"Set(OverlayModal(true))",
+		"Set(AnchorSide(Some(Bottom)))",
+		"Set(AnchorAlign(End))",
+		"Set(OverlayOrder(1))",
+		"Set(Focusable(true))",
+	] {
+		assert!(props.contains(prop), "{prop} is not in {props}");
+	}
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.iter().any(|op| op == "Delete { node: NodeId(4) }"),
+		"{sent:?}"
+	);
+}
+
+#[test]
+fn overlays_are_numbered_in_the_order_they_were_mounted_and_keep_their_number() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |_, _| {
+		div()
+			.child(overlay().id("first").child("First"))
+			.into_any_element()
+	});
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.iter().any(|op| op.contains("Set(OverlayOrder(1))")),
+		"{sent:?}"
+	);
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = |_, _| {
+			div()
+				.child(overlay().id("later").child("Later"))
+				.child(overlay().id("first").child("First"))
+				.into_any_element()
+		};
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	let numbered: Vec<&String> = sent
+		.iter()
+		.filter(|op| op.contains("OverlayOrder"))
+		.collect();
+	assert_eq!(numbered.len(), 1, "the first keeps its number: {sent:?}");
+	assert!(
+		numbered[0].contains("Set(OverlayOrder(2))"),
+		"the one mounted later comes later, though it comes first in the tree: {sent:?}"
+	);
+}
+
+#[test]
+fn a_click_inside_an_overlay_does_not_bubble_out_of_it() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, dialog);
+	act(&mut app, &page, show);
+	app.click(INNER);
+	assert_eq!(logged(&mut app, &page), ["inner"]);
+}
+
+#[test]
+fn a_touch_outside_a_modal_overlay_runs_its_listeners_for_one() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, dialog);
+	act(&mut app, &page, show);
+	app.click_outside(OVERLAY);
+	assert_eq!(logged(&mut app, &page), ["outside"]);
+}
+
+#[test]
+fn a_touch_outside_a_modal_overlay_with_no_listener_for_one_does_nothing() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |_, _| {
+		overlay().modal().child("Busy").into_any_element()
+	});
+	act(&mut app, &page, show);
+	app.click_outside(OVERLAY);
+	assert_eq!(logged(&mut app, &page), [""; 0]);
+}
+
+#[test]
+fn a_modal_overlay_takes_focus_when_it_is_shown_and_gives_it_back_when_it_goes() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, dialog);
+	act(&mut app, &page, focus_field);
+	assert_eq!(batches(&mut app), [[focus(FIELD)]]);
+
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.contains(&focus(OVERLAY)),
+		"the host focuses the overlay's own view: {sent:?}"
+	);
+	assert_eq!(focused(&mut app, &page), "other");
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn focus_in_a_modal_overlay_goes_back_when_the_overlay_goes() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, dialog);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	app.focus_changed(Some(INNER));
+	assert_eq!(focused(&mut app, &page), "inner");
+	app.take_batches();
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn an_element_focused_in_the_turn_that_shows_a_modal_overlay_keeps_focus() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, dialog);
+	act(&mut app, &page, focus_field);
+	app.take_batches();
+
+	act(&mut app, &page, |page, window, cx| {
+		show(page, window, cx);
+		page.inner.focus(window);
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(INNER)), "{sent:?}");
+	assert!(!sent.contains(&focus(OVERLAY)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "inner");
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.contains(&focus(FIELD)),
+		"focus goes back to what the host had focused before the turn: {sent:?}"
+	);
+}
+
+#[test]
+fn a_new_host_focuses_a_modal_overlay_that_is_shown_and_focus_still_goes_back() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, dialog);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	app.take_batches();
+
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.contains(&focus(OVERLAY)),
+		"the new host is told to focus the overlay: {sent:?}"
+	);
+	assert_eq!(focused(&mut app, &page), "other");
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn an_overlay_in_a_row_is_mounted_with_the_row_and_deleted_with_it() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |_, _| {
+		gpui::uniform_list("rows", 10, |rows, _, _| {
+			rows.map(|row| div().child(overlay().child(format!("Menu {row}"))))
+				.collect::<Vec<_>>()
+		})
+		.into_any_element()
+	});
+	act(&mut app, &page, show);
+	app.take_batches();
+
+	let list = OVERLAY;
+	app.list_range(list, 1, 0..1);
+	let sent = batches(&mut app).concat();
+	let created: Vec<&String> = sent.iter().filter(|op| op.starts_with("Create")).collect();
+	assert_eq!(
+		created,
+		[
+			"Create { node: NodeId(5), kind: Container }",
+			"Create { node: NodeId(6), kind: Overlay }",
+			"Create { node: NodeId(7), kind: Text }",
+		],
+		"{sent:?}"
+	);
+
+	app.release_row(list, NodeId(5));
+	let sent = batches(&mut app).concat();
+	for deleted in [5, 6, 7] {
+		let op = format!("Delete {{ node: NodeId({deleted}) }}");
+		assert!(sent.contains(&op), "{op} is not in {sent:?}");
+	}
+}

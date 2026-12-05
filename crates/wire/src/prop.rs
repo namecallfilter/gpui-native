@@ -11,8 +11,9 @@ use crate::reader::Reader;
 use crate::text_runs::TextRuns;
 use crate::transition::Transitions;
 use crate::value::{
-	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, ImeAction,
-	InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign, Value,
+	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, FlexDirection,
+	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position,
+	Rgba, TextAlign, Value,
 };
 
 /// Declares every prop once: its name, its id on the wire, the type of its value and its default.
@@ -261,6 +262,18 @@ props! {
 	/// The color of the ripple that Android draws over what the node's view shows while it is
 	/// pressed, within the node's corners, if it draws one.
 	Ripple = 501 => Option<Rgba> = None,
+	/// Whether an overlay takes all input while it is shown: a touch on none of its children is
+	/// reported as a click outside it, and what is beneath it takes no touch, no key and no
+	/// focus, and is hidden from accessibility services.
+	OverlayModal = 502 => bool = false,
+	/// Which side of the node it is declared in an overlay's content is placed against. None is
+	/// an overlay that is not anchored, whose content is where its layout puts it.
+	AnchorSide = 503 => Option<AnchorSide> = None,
+	/// How an anchored overlay's content lines up with the node it is declared in.
+	AnchorAlign = 504 => AnchorAlign = AnchorAlign::Start,
+	/// Where an overlay comes in the order that the window's overlays were mounted in. One that
+	/// comes later is shown above one that comes earlier.
+	OverlayOrder = 505 => u32 = 0,
 	/// What an accessibility service reads for the node in place of what is in it. An empty one is
 	/// none, and the service reads what is in the node.
 	AccessibilityLabel = 600 => &'text str = "",

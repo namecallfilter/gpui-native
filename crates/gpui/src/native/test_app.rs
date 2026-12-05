@@ -134,6 +134,24 @@ impl TestApp {
 		});
 	}
 
+	/// Touches the modal overlay `node` outside its children, as the host has it, which is as the
+	/// last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn click_outside(&mut self, node: NodeId) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a touch is on a view of the host that is attached");
+		self.send(HostEvent::OutsideClick {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+		});
+	}
+
 	/// Has an accessibility service ask for `action` on the range of the view of `node`, as the
 	/// host has it, which is as the last batch reported applied left it.
 	///
@@ -555,6 +573,7 @@ impl TestApp {
 				}
 			}
 			HostEvent::Click { .. }
+			| HostEvent::OutsideClick { .. }
 			| HostEvent::AccessibilityAction { .. }
 			| HostEvent::Layout { .. }
 			| HostEvent::Back { .. }

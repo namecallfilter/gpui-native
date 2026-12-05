@@ -40,6 +40,8 @@ pub(crate) struct Listeners {
 	pub(crate) range_action: Vec<ElementListener<RangeAction>>,
 	pub(crate) layout: Vec<ElementListener<Bounds<Pixels>>>,
 	pub(crate) back: Vec<ElementListener<BackEvent>>,
+	/// Those of an overlay for a touch outside it.
+	pub(crate) click_outside: Vec<ElementListener<ClickEvent>>,
 }
 
 impl Listeners {
@@ -54,6 +56,7 @@ impl Listeners {
 			range_action,
 			layout,
 			back,
+			click_outside,
 		} = self;
 		click.is_empty()
 			&& mouse_down.is_empty()
@@ -63,6 +66,7 @@ impl Listeners {
 			&& range_action.is_empty()
 			&& layout.is_empty()
 			&& back.is_empty()
+			&& click_outside.is_empty()
 	}
 
 	/// The events of a pointer over the element's view that these listeners are for.

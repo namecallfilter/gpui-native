@@ -36,6 +36,14 @@ pub enum HostEvent {
 		node: NodeId,
 		source: ClickSource,
 	},
+	/// A touch went down and came up on the modal overlay `node` and on none of its children when
+	/// `seq` was the last batch the host had applied, or 0 if it had applied none. A host reports
+	/// it on any modal overlay, whatever its listeners.
+	OutsideClick {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+	},
 	/// An accessibility service asked for `action` on the range of the view of `node` when `seq`
 	/// was the last batch the host had applied, or 0 if it had applied none. Only a node whose
 	/// `Adjustable` prop is set and that has a `ValueRange` is asked, and a value that is set is in

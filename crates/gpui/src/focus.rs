@@ -53,6 +53,9 @@ pub(crate) struct WindowFocus {
 	/// Whether the app moved focus since the last batch was written. The next one moves it on the
 	/// host, and until then what the host says of its focus is older than the app's.
 	requested: bool,
+	/// The handle that had focus when the app first moved it since the last batch was written,
+	/// which is the one the host has focused until it is told.
+	before_request: Option<WeakFocusHandle>,
 	/// Whether the host's window has input focus.
 	active: bool,
 	/// Whether what a render can ask of focus may have another answer since the window was last
@@ -200,6 +203,7 @@ impl WindowFocus {
 		Self {
 			focused: None,
 			requested: false,
+			before_request: None,
 			active,
 			changed: false,
 			read: Cell::new(false),
@@ -256,14 +260,23 @@ impl WindowFocus {
 		{
 			return;
 		}
+		self.start_request();
 		self.focused = Some(handle.downgrade());
-		self.requested = true;
 		self.changed = true;
 	}
 
 	/// Takes focus from whatever has it.
 	pub(crate) fn blur(&mut self) {
+		self.start_request();
 		self.changed |= self.focused.take().is_some();
+	}
+
+	/// Records that the app moves focus, and what had it before if the app has not moved it since
+	/// the last batch was written.
+	fn start_request(&mut self) {
+		if !self.requested {
+			self.before_request.clone_from(&self.focused);
+		}
 		self.requested = true;
 	}
 
@@ -288,6 +301,17 @@ impl WindowFocus {
 	/// The handle that is focused, without recording a read.
 	pub(crate) fn target(&self) -> Option<&WeakFocusHandle> {
 		self.focused.as_ref()
+	}
+
+	/// The handle that the host has focused as far as the app knows, without recording a read:
+	/// the focused one, or while the app has moved focus and the host has yet to be told, the one
+	/// that had it before.
+	pub(crate) fn shown(&self) -> Option<&WeakFocusHandle> {
+		if self.requested {
+			self.before_request.as_ref()
+		} else {
+			self.focused.as_ref()
+		}
 	}
 
 	/// Whether the app moved focus since the last batch was written.

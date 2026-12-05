@@ -108,6 +108,27 @@ impl EventTargets {
 			.expect("the host reported back on a node that had no listener for it then")
 	}
 
+	/// The listeners of the overlay `node`, which the host reported a touch outside of, if it has
+	/// any for that. A host reports it on any modal overlay, whatever its listeners.
+	pub(crate) fn clicked_outside(&self, node: NodeId) -> Option<&Listeners> {
+		self.listeners_with(node, |listeners| !listeners.click_outside.is_empty())
+	}
+
+	/// Whether `node` is the target `around` or a target inside it.
+	pub(crate) fn within(&self, node: NodeId, around: NodeId) -> bool {
+		let mut next = Some(node);
+		while let Some(id) = next {
+			if id == around {
+				return true;
+			}
+			let Some(entry) = self.0.get(&id) else {
+				return false;
+			};
+			next = entry.parent;
+		}
+		false
+	}
+
 	/// The listeners an event of a pointer over `node` reaches, in the order it reaches them:
 	/// the node's own, then those of each target around it, from the nearest out. A pointer over
 	/// no target reaches none.

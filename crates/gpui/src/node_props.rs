@@ -4,7 +4,7 @@ use std::ops::Range;
 use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
-use crate::native::{Accessibility, Animated, InlineImage, NodeBinding, TextInput, Timing};
+use crate::native::{Accessibility, Anchor, Animated, InlineImage, NodeBinding, TextInput, Timing};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display, Fill,
 	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
@@ -60,6 +60,17 @@ pub(crate) struct NodeProps {
 	/// The props that follow a driven value, each once. A bound prop has the value the binding
 	/// gives it, and not the one the fields above give it.
 	bindings: Vec<NodeBinding>,
+	overlay: OverlayProps,
+}
+
+/// What the host shows of an overlay node, which is the defaults on a node of another kind.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct OverlayProps {
+	modal: bool,
+	anchor_side: Option<wire::AnchorSide>,
+	anchor_align: wire::AnchorAlign,
+	/// Where the overlay comes in the order the window's overlays were mounted in.
+	order: u32,
 }
 
 /// What gives one wire prop of a node its value.
@@ -201,6 +212,7 @@ impl NodeProps {
 			transitions: self.transitions.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
+			overlay: self.overlay,
 		};
 		if let Some(pressed_style) = pressed_style {
 			props.pressed = props.pressed_values(&StyleProps::lower(pressed_style));
@@ -348,6 +360,18 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for an overlay that takes all input if `modal`, placed by `anchor` if it has
+	/// one, and mounted as the `order`th of the window's overlays.
+	pub(crate) fn with_overlay(mut self, modal: bool, anchor: Option<Anchor>, order: u32) -> Self {
+		self.overlay = OverlayProps {
+			modal,
+			anchor_side: anchor.map(|anchor| anchor.side),
+			anchor_align: anchor.map_or(wire::AnchorAlign::Start, |anchor| anchor.align),
+			order,
+		};
+		self
+	}
+
 	/// These props for a native view node whose view the factory registered as `name` makes.
 	pub(crate) fn with_native_view(mut self, name: SharedString) -> Self {
 		self.native_view = name;
@@ -382,6 +406,7 @@ impl NodeProps {
 			pressed: self.pressed.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
+			overlay: self.overlay,
 		}
 	}
 
@@ -411,7 +436,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 99] {
+	fn props(&self) -> [Prop<'_>; 103] {
 		self.props_with_style(&self.style)
 	}
 
@@ -420,7 +445,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 99] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 103] {
 		let Self {
 			style: _,
 			text,
@@ -443,6 +468,7 @@ impl NodeProps {
 			pressed,
 			avoids_keyboard,
 			bindings: _,
+			overlay,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -533,6 +559,10 @@ impl NodeProps {
 			Prop::Pressed(pressed.as_records()),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
+			Prop::OverlayModal(overlay.modal),
+			Prop::AnchorSide(overlay.anchor_side),
+			Prop::AnchorAlign(overlay.anchor_align),
+			Prop::OverlayOrder(overlay.order),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
 			Prop::Checked(accessibility.checked),
@@ -586,6 +616,12 @@ impl Default for NodeProps {
 			pressed: wire::PressedBuf::default(),
 			avoids_keyboard: false,
 			bindings: Vec::new(),
+			overlay: OverlayProps {
+				modal: false,
+				anchor_side: None,
+				anchor_align: wire::AnchorAlign::Start,
+				order: 0,
+			},
 		}
 	}
 }
