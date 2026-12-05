@@ -1,7 +1,7 @@
 //! Boxes 24 dp square that take touches in boxes 48 dp square centered on them, each red and
 //! with a ripple, and lines that count each box's clicks and say which box a pointer last went down
 //! on. "Small" sits in the middle of a row 48 dp square that leaves its box room, and is filled by
-//! an element that hears of a pointer going down on it as "Inside". "Left" and
+//! an element that keeps a pointer going down on it to itself, as "Inside". "Left" and
 //! "Right" sit 8 dp apart, so their boxes overlap. "Covered" has a gray bar 8 dp tall over the top
 //! of its box, its later sibling. "Cut" sits in a parent no larger than it, which cuts its box.
 
@@ -91,6 +91,7 @@ impl Render for Targets {
 						MouseButton::Left,
 						cx.listener(|targets: &mut Self, _, _, cx| {
 							targets.pressed = Some("Inside");
+							cx.stop_propagation();
 							cx.notify();
 						}),
 					))),
