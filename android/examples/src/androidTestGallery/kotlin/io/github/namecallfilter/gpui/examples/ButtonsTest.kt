@@ -55,15 +55,24 @@ class ButtonsTest {
 
 	@Test
 	fun aButtonsCornersSquareWhileItIsPressedAndRoundAgainOnceItIsLetGo() {
+		shell("cmd uimode night no")
 		show { scenario ->
-			scenario.onActivity { click(it, "Baseline colors") }
-			awaitShown(scenario, SURFACE, CORNER, CORNER, tolerance = 2) { element(it, "Filled") }
-			val down = SystemClock.uptimeMillis()
-			val filled = text(scenario, "Filled")
-			touch(filled, MotionEvent.ACTION_DOWN, down)
-			awaitShown(scenario, PRIMARY, CORNER, CORNER, tolerance = 24) { element(it, "Filled") }
-			touch(filled, MotionEvent.ACTION_UP, down)
-			awaitShown(scenario, SURFACE, CORNER, CORNER, tolerance = 2) { element(it, "Filled") }
+			// The app outlives the activity, and keeps the theme it is given for the next test.
+			try {
+				scenario.onActivity { click(it, "Baseline colors") }
+				awaitShown(scenario, SURFACE, CORNER, CORNER, tolerance = 2) { element(it, "Filled") }
+				val down = SystemClock.uptimeMillis()
+				val filled = text(scenario, "Filled")
+				touch(filled, MotionEvent.ACTION_DOWN, down)
+				try {
+					awaitShown(scenario, PRIMARY, CORNER, CORNER, tolerance = 24) { element(it, "Filled") }
+				} finally {
+					touch(filled, MotionEvent.ACTION_UP, down)
+				}
+				awaitShown(scenario, SURFACE, CORNER, CORNER, tolerance = 2) { element(it, "Filled") }
+			} finally {
+				scenario.onActivity { click(it, "System colors") }
+			}
 		}
 	}
 

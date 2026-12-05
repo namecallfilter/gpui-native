@@ -50,7 +50,7 @@ fn a_filled_button_is_drawn_with_compose_s_tokens_in_a_box_48_dp_tall_and_square
 	assert_eq!(support::ops(&mut app)[2..10], [
 		"Create { node: NodeId(1), kind: Container }".to_owned(),
 		"SetProps { node: NodeId(1), props: [Set(Display(Flex)), Set(AlignItems(Some(Center))), \
-		 Set(MinHeight(Dp(48.0)))] }"
+		 Set(MinWidth(Dp(58.0))), Set(MinHeight(Dp(48.0)))] }"
 			.to_owned(),
 		"Create { node: NodeId(2), kind: Container }".to_owned(),
 		format!(
@@ -59,8 +59,8 @@ fn a_filled_button_is_drawn_with_compose_s_tokens_in_a_box_48_dp_tall_and_square
 			 Set(PaddingBottom(Dp(10.0))), Set(PaddingLeft(Dp(16.0))), \
 			 Set(Background(Rgba(0x6750a4ff))), Set(Clickable(true)), Set(ColumnGap(Dp(8.0))), \
 			 Set(AlignItems(Some(Center))), Set(JustifyContent(Some(Center))), \
-			 Set(MinWidth(Dp(58.0))), Set(MinHeight(Dp(40.0))), Set(TopLeftRadius(20.0)), \
-			 Set(TopRightRadius(20.0)), Set(BottomRightRadius(20.0)), \
+			 Set(MinHeight(Dp(40.0))), Set(TopLeftRadius(20.0)), Set(TopRightRadius(20.0)), \
+			 Set(BottomRightRadius(20.0)), \
 			 Set(BottomLeftRadius(20.0)), Set(Transitions([{transitions}])), \
 			 Set(Pressed([TopLeftRadius(8.0), TopRightRadius(8.0), BottomRightRadius(8.0), \
 			 BottomLeftRadius(8.0)])), Set(TouchTarget(48.0)), \
@@ -233,8 +233,8 @@ fn a_button_takes_its_colors_from_the_theme_each_time_it_renders() {
 }
 
 /// The frames of the box that each button takes up, of its container and of what is in that, in
-/// that order, where every text is 30 by 20 dp.
-fn frames(bytes: &[u8]) -> Vec<[f32; 4]> {
+/// that order, where every text is `text_width` dp wide and 20 dp tall.
+fn frames(bytes: &[u8], text_width: f32) -> Vec<[f32; 4]> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let mut tree = LayoutTree::new(1.);
 	tree.apply(&batch)
@@ -244,7 +244,7 @@ fn frames(bytes: &[u8]) -> Vec<[f32; 4]> {
 		height: Some(800.),
 	};
 	tree.compute(screen, |_, _| Size {
-		width: 30.,
+		width: text_width,
 		height: 20.,
 	});
 	let mut frames: Vec<(NodeId, Frame)> = tree.frames().collect();
@@ -277,7 +277,7 @@ fn a_button_s_box_is_48_dp_tall_and_its_container_is_centered_in_it_around_its_c
 			.into_any_element()
 	});
 	let bytes = support::batch(&mut app);
-	assert_eq!(frames(&bytes), [
+	assert_eq!(frames(&bytes, 30.), [
 		[0., 0., 90., 48.],
 		[0., 4., 90., 40.],
 		[16., 10., 20., 20.],
@@ -304,9 +304,47 @@ fn the_app_s_style_places_and_sizes_the_box_and_the_container_fills_its_width() 
 			.into_any_element()
 	});
 	let bytes = support::batch(&mut app);
-	assert_eq!(frames(&bytes), [
+	assert_eq!(frames(&bytes, 30.), [
 		[0., 8., 200., 48.],
 		[0., 4., 200., 40.],
 		[85., 10., 30., 20.],
 	]);
+}
+
+#[test]
+fn the_box_lays_out_its_container_itself_and_is_never_smaller_than_a_button() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		Button::text("ok", "OK")
+			.w(px(40.))
+			.min_h(px(0.))
+			.flex_col()
+			.items_start()
+			.into_any_element()
+	});
+	let bytes = support::batch(&mut app);
+	assert_eq!(frames(&bytes, 20.), [
+		[0., 0., 58., 48.],
+		[0., 4., 58., 40.],
+		[19., 10., 20., 20.],
+	]);
+}
+
+#[test]
+fn a_button_s_corners_are_half_its_height_where_the_font_scale_makes_its_label_taller() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		Button::filled("save", "Save").into_any_element()
+	});
+	app.take_batches();
+	app.environment_changed(Environment {
+		font_scale: 2.,
+		..Environment::default()
+	});
+	let bytes = support::batch(&mut app);
+	let set: Vec<Prop<'_>> = support::props(&bytes).into_values().flatten().collect();
+	assert!(
+		set.contains(&Prop::TopLeftRadius(30.)),
+		"a line 40 dp tall and 20 dp of padding: {set:?}"
+	);
 }

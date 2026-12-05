@@ -16,21 +16,24 @@
 
 //! Material's buttons.
 
+use std::fmt;
+
 use gpui::native::{
 	AccessibleElement, Animated, RippleElement, Role, TouchTargetElement, TransitionElement,
+	WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, ElementId, Hsla, ReadGlobal, Refineable, Rgba, SharedString, StyleRefinement,
-	Svg, Window, div, px, transparent_black,
+	App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, Refineable, Rgba, SharedString,
+	StyleRefinement, Svg, Window, div, px, transparent_black,
 };
 
-use crate::{ColorScheme, Theme, TypeStyleExt, state};
+use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 
 /// The height of a button's container, in dp.
 const CONTAINER_HEIGHT: f32 = 40.;
 
-/// The least width of a button's container, in dp.
+/// The least width of a button, in dp.
 const MIN_WIDTH: f32 = 58.;
 
 /// The space between a button's container and its content at the start, in dp.
@@ -80,9 +83,9 @@ const OUTLINED_DISABLED_OUTLINE_OPACITY: f32 = 0.1;
 /// - See [`Button::outlined`] for a medium-emphasis button with a border.
 /// - See [`Button::text`] for a low-emphasis button with no border.
 ///
-/// A button takes up a box at least 48 dp tall, and takes touches in it: its container, 40 dp
-/// tall, is centered in it and fills its width. The style the app gives the button is the box's,
-/// as [the crate's docs](crate) say.
+/// A button takes up a box at least 58 dp wide and 48 dp tall. Its container, 40 dp tall, is
+/// centered in the box and fills its width, and takes touches in the 48 dp of the box's height
+/// around it. The style the app gives the button is the box's, as [the crate's docs](crate) say.
 ///
 /// An accessibility service is told the button is a button, and reads its label.
 #[derive(IntoElement)]
@@ -98,6 +101,17 @@ pub struct Button {
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+impl fmt::Debug for Button {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("Button")
+			.field("id", &self.id)
+			.field("variant", &self.variant)
+			.field("label", &self.label)
+			.field("disabled", &self.disabled)
+			.finish_non_exhaustive()
+	}
+}
 
 /// What kind of button a [`Button`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,12 +214,14 @@ impl RenderOnce for Button {
 			.items_center()
 			.justify_center()
 			.gap_x(px(ICON_LABEL_SPACE))
-			.min_w(px(MIN_WIDTH))
 			.min_h(px(CONTAINER_HEIGHT))
 			.pl(px(LEADING_SPACE))
 			.pr(px(TRAILING_SPACE))
 			.py(px(VERTICAL_PADDING))
-			.rounded(px(CONTAINER_HEIGHT / 2.))
+			.rounded(full_corner(
+				theme.typography.label_large,
+				window.font_scale(),
+			))
 			.bg(colors.container)
 			.when_some(colors.outline, |container, outline| {
 				container
@@ -233,14 +249,24 @@ impl RenderOnce for Button {
 				)
 			})
 			.child(self.label);
-		let mut reserved = div()
-			.flex()
-			.items_center()
-			.min_h(px(MINIMUM_INTERACTIVE_SIZE))
-			.child(container);
+		let mut reserved = div();
 		reserved.style().refine(&self.style);
 		reserved
+			.flex()
+			.flex_row()
+			.items_center()
+			.min_w(px(MIN_WIDTH))
+			.min_h(px(MINIMUM_INTERACTIVE_SIZE))
+			.child(container)
 	}
+}
+
+/// The radius of the full corners of a container whose label is one line of `label`: half the
+/// container's height, which is more than [`CONTAINER_HEIGHT`] where the font scale makes the line
+/// taller than the container leaves room for.
+fn full_corner(label: TypeStyle, font_scale: f32) -> Pixels {
+	let line = f32::from(label.line_height) * font_scale;
+	px((2. * VERTICAL_PADDING + line).max(CONTAINER_HEIGHT) / 2.)
 }
 
 /// The colors of a button.

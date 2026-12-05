@@ -24,14 +24,18 @@
 //!
 //! ## Style
 //!
-//! A component that can be clicked takes up a box at least 48 dp wide and tall, and takes touches
-//! in all of it, as Compose's `minimumInteractiveComponentSize` has it. What the component draws,
-//! such as a button's container, 40 dp tall, is centered in the box and fills its width.
+//! A component that can be clicked takes up a box at least 48 dp wide and tall, as Compose's
+//! `minimumInteractiveComponentSize` has it. What the component draws, such as a button's
+//! container, 40 dp tall, is centered in the box and fills its width, and takes touches in at
+//! least 48 dp around it, which is all of the box unless the box is made taller.
 //!
 //! The style that the app gives the component through [`Styled`](gpui::Styled) is the box's:
 //! - The box's width and flex, and its place in its parent, size and place what the component
 //!   draws, but for its height: a box made taller leaves what is drawn its own height, centered.
+//!   A box is never narrower or shorter than the component's least size.
 //! - A margin is outside the box.
+//! - The component lays out what it draws in the box itself, so the box's display, direction and
+//!   alignment of its children are the component's, whatever the app's style says.
 //! - Any other style, such as a background, a border or padding, is the box's and not what the
 //!   component draws, whose colors come from the theme.
 //!
