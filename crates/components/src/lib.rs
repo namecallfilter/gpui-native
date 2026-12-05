@@ -34,13 +34,14 @@
 //! A component that can be clicked takes up a box at least 48 dp wide and tall, as Compose's
 //! `minimumInteractiveComponentSize` has it. What the component draws, such as a button's
 //! container, 40 dp tall, is centered in the box and fills its width, unless it is a size of its
-//! own, as an icon button's container, 40 dp square, is. It takes touches in at least 48 dp around
-//! it, which is all of the box unless the box is made bigger.
+//! own, as an icon button's container, 40 dp square, is, or fills the box, as a card's container
+//! does. It takes touches in at least 48 dp around it, which is all of the box unless the box is
+//! made bigger.
 //!
 //! The style that the app gives the component through [`Styled`](gpui::Styled) is the box's:
 //! - The box's width and flex, and its place in its parent, size and place what the component
 //!   draws, but for its height, and its width if it is a size of its own: a box made bigger
-//!   leaves what is drawn its own size, centered.
+//!   leaves what is drawn its own size, centered, unless what is drawn fills the box.
 //!   A box is never narrower or shorter than the component's least size.
 //! - A margin is outside the box.
 //! - The component lays out what it draws in the box itself, so the box's display, direction and
@@ -55,6 +56,7 @@
 //! what it draws, and the style that the app gives it is its own.
 
 mod button;
+mod card;
 mod chip;
 mod circular_progress_indicator;
 mod color;
@@ -73,6 +75,7 @@ mod theme;
 mod typography;
 
 pub use button::Button;
+pub use card::Card;
 pub use chip::{AssistChip, FilterChip, InputChip, SuggestionChip};
 pub use circular_progress_indicator::CircularProgressIndicator;
 pub use color::ColorScheme;
