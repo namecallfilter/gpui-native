@@ -2,5 +2,6 @@
 
 mod button;
 mod circular_progress_indicator;
+mod icon_button;
 mod support;
 mod theme;
