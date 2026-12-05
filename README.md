@@ -23,7 +23,8 @@ positions place, `examples/focus` is fields that say which of them has focus, th
 move it and one that locks the notes out of it, `examples/decoration` is boxes with borders, rounded
 corners, shadows and opacity,
 `examples/accessibility` is settings that tell accessibility services what they are, with a slider that
-a service can set, `examples/video` is a video that the app's own Android code plays in a Media3
+a service can set and sample text that scrolls in a box that is a slider of the text's size,
+`examples/video` is a video that the app's own Android code plays in a Media3
 `PlayerView` that it makes for a native view, at a size that the app changes, with a poster that
 takes its place, a frame that goes around it when the app says and a caption that a keyboard can
 focus, `examples/measure` is a box and the rows of a list that say the frames they are laid out in,

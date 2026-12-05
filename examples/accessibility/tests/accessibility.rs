@@ -8,8 +8,9 @@ use gpui_native_wire::{Batch, Op, Prop, PropChange};
 // label follows it.
 const REMEMBER: NodeId = NodeId(3);
 const VOLUME: NodeId = NodeId(13);
-const IMPERIAL: NodeId = NodeId(19);
-const ADVANCED: NodeId = NodeId(22);
+const TEXT_SIZE: NodeId = NodeId(16);
+const IMPERIAL: NodeId = NodeId(26);
+const ADVANCED: NodeId = NodeId(29);
 
 /// The texts and the states set by the batches submitted since the last call, in the order they
 /// were set.
@@ -82,6 +83,22 @@ fn a_service_sets_the_volume_and_steps_it_up_to_the_end() {
 		"range at 100",
 		"Volume: 100",
 		"Status: Volume 100"
+	]);
+}
+
+#[test]
+fn a_service_steps_the_text_size_by_one_up_to_its_end() {
+	let mut app = open();
+	app.range_action(TEXT_SIZE, RangeAction::Set(23.));
+	app.range_action(TEXT_SIZE, RangeAction::Increment);
+	app.range_action(TEXT_SIZE, RangeAction::Increment);
+	assert_eq!(changes(&mut app), [
+		"range at 23",
+		"Text size: 23",
+		"Status: Text size 23",
+		"range at 24",
+		"Text size: 24",
+		"Status: Text size 24"
 	]);
 }
 
