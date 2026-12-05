@@ -10,7 +10,7 @@ use crate::support::{
 
 /// A list of `count` rows that fills the screen, as the root. Nodes 1 and 2 are containers, and
 /// show the rows at `first` and after it.
-fn list(count: u32, first: u32) -> LayoutTree {
+pub(crate) fn list(count: u32, first: u32) -> LayoutTree {
 	let mut tree = LayoutTree::new(1.);
 	apply(&mut tree, |writer| {
 		writer.create(NodeId(0), NodeKind::List);

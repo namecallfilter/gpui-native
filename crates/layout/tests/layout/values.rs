@@ -22,7 +22,7 @@ fn bind(writer: &mut BatchWriter, node: u32, value: u32) {
 }
 
 /// The tree of [`two_children`] with value 1, which node 1's opacity is bound to.
-fn bound() -> LayoutTree {
+pub(crate) fn bound() -> LayoutTree {
 	let mut tree = two_children();
 	apply(&mut tree, |writer| {
 		writer.create_value(ValueId(1), 0., ValueSource::Free);

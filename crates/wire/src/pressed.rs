@@ -13,7 +13,19 @@ pub struct AnimatedProp<'text>(Prop<'text>);
 impl<'text> AnimatedProp<'text> {
 	/// The props that a transition can move, in id order.
 	pub const IDS: &[PropId] = &[
+		PropId::Width,
+		PropId::Height,
+		PropId::PaddingTop,
+		PropId::PaddingRight,
+		PropId::PaddingBottom,
+		PropId::PaddingLeft,
 		PropId::Background,
+		PropId::MarginTop,
+		PropId::MarginRight,
+		PropId::MarginBottom,
+		PropId::MarginLeft,
+		PropId::ColumnGap,
+		PropId::RowGap,
 		PropId::BorderColor,
 		PropId::Opacity,
 		PropId::TopLeftRadius,

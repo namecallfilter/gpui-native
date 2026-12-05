@@ -23,6 +23,16 @@ pub enum Animated {
 	/// The radius of each of the element's corners, which never goes below 0 while a spring
 	/// overshoots.
 	CornerRadii,
+	/// The element's width and height, which never go below 0 while a spring overshoots. What is
+	/// laid out around the element moves with it.
+	Size,
+	/// The element's padding along each edge, which never goes below 0 while a spring overshoots.
+	Padding,
+	/// The element's margin along each edge, which can go below 0 while a spring overshoots.
+	Margin,
+	/// The gaps between the element's children, along both axes, which never go below 0 while a
+	/// spring overshoots.
+	Gap,
 }
 
 impl Animated {
@@ -41,6 +51,20 @@ impl Animated {
 				PropId::BottomRightRadius,
 				PropId::BottomLeftRadius,
 			],
+			Self::Size => &[PropId::Width, PropId::Height],
+			Self::Padding => &[
+				PropId::PaddingTop,
+				PropId::PaddingRight,
+				PropId::PaddingBottom,
+				PropId::PaddingLeft,
+			],
+			Self::Margin => &[
+				PropId::MarginTop,
+				PropId::MarginRight,
+				PropId::MarginBottom,
+				PropId::MarginLeft,
+			],
+			Self::Gap => &[PropId::ColumnGap, PropId::RowGap],
 		}
 	}
 }

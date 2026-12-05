@@ -51,7 +51,9 @@ macro_rules! props {
 				self as u16
 			}
 
-			fn from_code(code: u16) -> Option<Self> {
+			/// The prop whose id is `code`, if there is one.
+			#[must_use]
+			pub fn from_code(code: u16) -> Option<Self> {
 				match code {
 					$($code => Some(Self::$name),)+
 					_ => None,

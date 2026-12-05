@@ -1,0 +1,287 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.animation.ValueAnimator
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+import kotlin.math.abs
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Reads what each frame lays out of the example's boxes as the host draws it. The app outlives the activities of earlier
+ * tests, so a test reads where the boxes are before it moves them.
+ */
+@RunWith(AndroidJUnit4::class)
+class ReflowTest {
+	/** The system's animator duration scale before the test, which it puts back after. */
+	private lateinit var scale: String
+
+	@Before
+	fun letAnimationsRun() {
+		scale = shell("settings get global animator_duration_scale").trim()
+		shell("settings put global animator_duration_scale 1")
+	}
+
+	@After
+	fun restoreAnimations() {
+		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
+	}
+
+	/** "Wide" widens the first box over three seconds, and "Narrow" turns it back on its way. */
+	@Test
+	fun aWidthTurnedBackOnItsWayGoesBackFromWhereItIsAndTheBoxAfterItStaysNextToIt() {
+		show(animations = true) { _, activity, frames ->
+			narrow(activity, frames)
+			val start = onMain { frames.size }
+			onMain { click(activity, "Wide") }
+			awaitFrame(frames) { it.width > SIZE + (WIDE - SIZE) * 0.1f }
+			onMain { click(activity, "Narrow") }
+			awaitFrame(frames) { it.width.isNear(SIZE) }
+
+			val shown = onMain { frames.drop(start) }
+			val turn = shown.indices.maxBy { shown[it].width }
+			val out = shown.take(turn + 1)
+			val back = shown.drop(turn)
+			val turned = shown[turn].width
+			assertTrue("no frame lays the box out as wide as it was going: $shown", turned < WIDE - 0.5f)
+			assertTrue("the box widens a frame at a time: $out", out.zipWithNext().all { (a, b) -> b.width >= a.width && b.width - a.width < STEP })
+			assertTrue("the box is laid out on its way out: $out", out.count { it.width.isBetween(SIZE, turned) } >= 5)
+			assertTrue("the box narrows a frame at a time from where it was turned: $back", back.zipWithNext().all { (a, b) -> b.width <= a.width && a.width - b.width < STEP })
+			assertTrue("the box is laid out on its way back: $back", back.count { it.width.isBetween(SIZE, turned) } >= 5)
+			val gap = shown.first().gap
+			assertTrue("the box after it is laid out next to it in each frame: $shown", shown.all { abs(it.gap - gap) < 1f })
+		}
+	}
+
+	/** "Half" gives the first box half its row, "Auto" no width of its own, and "Narrow" one in dp again. */
+	@Test
+	fun aWidthOfAnotherUnitOrToOrFromAutoIsLaidOutAtOnce() {
+		show(animations = true) { _, activity, frames ->
+			narrow(activity, frames)
+			val start = onMain { frames.size }
+			onMain { click(activity, "Half") }
+			awaitFrame(frames) { it.width.isNear(STAGE / 2) }
+			onMain { click(activity, "Auto") }
+			awaitFrame(frames) { !it.width.isNear(STAGE / 2) }
+			val auto = onMain { frames.last().width }
+			onMain { click(activity, "Narrow") }
+			awaitFrame(frames) { it.width.isNear(SIZE) }
+
+			val shown = onMain { frames.drop(start) }
+			assertTrue("the label is narrower than half the row and wider than the box: $auto", auto.isBetween(SIZE, STAGE / 2))
+			assertTrue(
+				"each frame lays the box out at one of the widths it is given: $shown",
+				shown.all { frame -> listOf(SIZE, STAGE / 2, auto).any { frame.width.isNear(it) } },
+			)
+		}
+	}
+
+	/** "Pad" pads the padded box over three seconds, and unpads it, which resets its padding, on its way. */
+	@Test
+	fun aResetInTheMiddleOfAMotionIsLaidOutAtOnce() {
+		show(animations = true) { _, activity, frames ->
+			unpad(activity, frames)
+			onMain { click(activity, "Pad") }
+			awaitFrame(frames) { it.padding > PADDING * 0.1f }
+			val clicked = onMain { frames.size }
+			onMain { click(activity, "Pad") }
+			awaitFrame(frames) { it.padding == 0f }
+
+			val reset = onMain { frames.drop(clicked) }
+			assertTrue(
+				"the padding grows until the reset reaches the host, and is then 0: $reset",
+				reset.zipWithNext().all { (a, b) -> b.padding >= a.padding || b.padding == 0f } && reset.last().padding == 0f,
+			)
+			assertTrue("the padding stays 0 once it is: $reset", reset.dropWhile { it.padding > 0f }.all { it.padding == 0f })
+		}
+	}
+
+	@Test
+	fun withAnimationsTurnedOffAWidthIsLaidOutAtOnceAndTheAppIsToldOfIt() {
+		shell("settings put global animator_duration_scale 0")
+		show(animations = false) { scenario, activity, frames ->
+			narrow(activity, frames)
+			val start = onMain { frames.size }
+			onMain { click(activity, "Wide") }
+			awaitFrame(frames) { it.width.isNear(WIDE) }
+			texts(scenario) { texts -> texts.any { it.text == "Width: ${WIDE.toInt()}.0" } }
+
+			val shown = onMain { frames.drop(start) }
+			assertTrue("each frame lays the box out as wide as it was or as it is now: $shown", shown.all { it.width.isNear(SIZE) || it.width.isNear(WIDE) })
+		}
+	}
+
+	@Test
+	fun aPressedBoxMovesItsPaddingToHowItIsPressedAndBack() {
+		show(animations = true) { scenario, activity, frames ->
+			unpad(activity, frames)
+			val box = texts(scenario) { true }.first { it.text == "Padded" }
+			val start = onMain { frames.size }
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitFrame(frames) { it.padding.isNear(PRESSED_PADDING) }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+			awaitFrame(frames) { it.padding == 0f }
+
+			val shown = onMain { frames.drop(start) }
+			val pressed = shown.indexOfFirst { it.padding.isNear(PRESSED_PADDING) }
+			assertTrue("the box is padded more on each frame while it is pressed: ${shown.take(pressed + 1)}", shown.take(pressed + 1).count { it.padding.isBetween(0f, PRESSED_PADDING) } >= 5)
+			assertTrue("the box is padded less on each frame once it is let go: ${shown.drop(pressed)}", shown.drop(pressed).count { it.padding.isBetween(0f, PRESSED_PADDING) } >= 5)
+		}
+	}
+
+	/** "Grow" makes the box in the list's row taller, and the box in the overlay wider, over three seconds. */
+	@Test
+	fun aBoxInAListsRowAndOneInAnOverlayAreLaidOutOnTheirWay() {
+		show(animations = true) { _, activity, frames ->
+			val grown = onMain { frames.last().rowBox.isNear(WIDE) }
+			val (from, to) = if (grown) WIDE to SIZE else SIZE to WIDE
+			val start = onMain { frames.size }
+			onMain { click(activity, "Grow") }
+			awaitFrame(frames) { it.rowBox.isNear(to) && it.overlayBox.isNear(to) }
+
+			val shown = onMain { frames.drop(start) }
+			assertTrue("the row's box is laid out on its way: $shown", shown.count { it.rowBox.isBetween(from, to) } >= 5)
+			assertTrue("the overlay's box is laid out on its way: $shown", shown.count { it.overlayBox.isBetween(from, to) } >= 5)
+		}
+	}
+
+	/** "Shift" moves the margin left of the box after the first one nearly to 0, and its spring past 0. */
+	@Test
+	fun aSpringMovesAMarginPastWhereItGoes() {
+		show(animations = true) { _, activity, frames ->
+			if (onMain { !frames.last().gap.isNear(MARGIN) }) {
+				onMain { click(activity, "Shift") }
+				awaitFrame(frames) { abs(it.gap - MARGIN) < 0.1f }
+			}
+			val start = onMain { frames.size }
+			onMain { click(activity, "Shift") }
+			awaitFrame(frames) { it.gap < -0.5f }
+			awaitFrame(frames) { abs(it.gap - SHIFTED) < 0.1f }
+
+			val shown = onMain { frames.drop(start) }
+			assertTrue("the box after the first one overlaps it on the way: $shown", shown.any { it.gap < -0.5f })
+		}
+	}
+
+	/**
+	 * What a frame laid out, in dp: how wide the first box is, how far right of it the box after it is, how far the
+	 * padded box's label is in from its left, how tall the box in the list's row is, and how wide the overlay's box is.
+	 */
+	private data class Shown(val width: Float, val gap: Float, val padding: Float, val rowBox: Float, val overlayBox: Float)
+
+	/**
+	 * Shows the app's boxes, once each has been laid out, the window shown and animations turned on or off as the
+	 * system's settings were last told, to [check], with the activity and what each frame lays out from then on, from a
+	 * frame drawn at once.
+	 */
+	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, GpuiActivity, MutableList<Shown>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> LABELS.all { label -> texts.any { it.text == label } } }
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (ValueAnimator.areAnimatorsEnabled() != animations) {
+				check(SystemClock.uptimeMillis() < deadline) { "animations are still ${if (animations) "off" else "on"}" }
+				SystemClock.sleep(16)
+			}
+			val frames = ArrayList<Shown>()
+			val activity = onActivity(scenario) { it }
+			onMain {
+				val content = activity.findViewById<View>(android.R.id.content)
+				val density = content.resources.displayMetrics.density
+				content.viewTreeObserver.addOnPreDrawListener {
+					val widened = element(activity, "Widened")
+					val after = element(activity, "After")
+					val padded = element(activity, "Padded")
+					val label = (padded as ViewGroup).getChildAt(0)
+					frames.add(
+						Shown(
+							width = widened.width / density,
+							gap = (after.left - widened.right) / density,
+							padding = label.left / density,
+							rowBox = (elementOrNull(activity, "Row box")?.height ?: 0) / density,
+							overlayBox = (elementOrNull(activity, "Overlay box")?.width ?: 0) / density,
+						),
+					)
+					true
+				}
+				content.invalidate()
+			}
+			awaitFrame(frames) { true }
+			check(scenario, activity, frames)
+		}
+	}
+
+	/** Gives the first box its narrow width, if it has another, and waits until a frame lays it out so. */
+	private fun narrow(activity: GpuiActivity, frames: List<Shown>) {
+		if (onMain { frames.last().width.isNear(SIZE) }) return
+		onMain { click(activity, "Narrow") }
+		awaitFrame(frames) { it.width.isNear(SIZE) }
+	}
+
+	/** Takes the padded box's padding away, if "Pad" has padded it, and waits until a frame lays it out so. */
+	private fun unpad(activity: GpuiActivity, frames: List<Shown>) {
+		if (onMain { frames.last().padding == 0f }) return
+		onMain { click(activity, "Pad") }
+		awaitFrame(frames) { it.padding == 0f }
+	}
+
+	/** Waits until a frame that [shows] accepts is drawn, and fails if none is in ten seconds. */
+	private fun awaitFrame(frames: List<Shown>, shows: (Shown) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (!onMain { frames.lastOrNull()?.let(shows) == true }) {
+			check(SystemClock.uptimeMillis() < deadline) { "no frame showed it: ${onMain { frames.takeLast(5) }}" }
+			SystemClock.sleep(16)
+		}
+	}
+
+	/**
+	 * Runs [read] on the main thread and returns what it does. Unlike [onActivity], this does not first wait until the
+	 * thread has nothing to do, which it does not have while a layout moves on a device that takes a frame to lay out.
+	 */
+	private fun <T> onMain(read: () -> T): T {
+		var result: T? = null
+		InstrumentationRegistry.getInstrumentation().runOnMainSync { result = read() }
+		@Suppress("UNCHECKED_CAST")
+		return result as T
+	}
+
+	/** Whether this length in dp is that of [other], which a whole number of pixels can be only so near. */
+	private fun Float.isNear(other: Float): Boolean = abs(this - other) < 0.5f
+
+	private fun Float.isBetween(a: Float, b: Float): Boolean = this > minOf(a, b) + 0.5f && this < maxOf(a, b) - 0.5f
+
+	private companion object {
+		/** The labels of the example's boxes and buttons, which are each laid out once the app has shown them. */
+		val LABELS = listOf("Widened", "After", "Padded", "Row box", "Overlay box", "Narrow", "Many")
+
+		/** How wide and tall each box is before it grows, in dp, and how wide the first box is when it is wide. */
+		const val SIZE = 40f
+		const val WIDE = 200f
+
+		/** How wide the first box's row is, in dp. */
+		const val STAGE = 300f
+
+		/** The margin of the box after the first one, and the one that "Shift" moves it to, in dp. */
+		const val MARGIN = 40f
+		const val SHIFTED = 2f
+
+		/** The left padding that "Pad" gives the padded box, and that it has while it is pressed, in dp. */
+		const val PADDING = 32f
+		const val PRESSED_PADDING = 16f
+
+		/** More than a tween moves a width in a frame, even one drawn late. */
+		const val STEP = 50f
+	}
+}

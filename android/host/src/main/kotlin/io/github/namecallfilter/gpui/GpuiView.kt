@@ -106,6 +106,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The translation of each node that has been moved, which is applied again whenever the node is laid out. */
 	private val translations = SparseArray<Translation>()
 
+	/** The layout props that a transition can move of each node that has been given one that is not its default. */
+	private val layoutLengths = SparseArray<LayoutLengths>()
+
 	/** What each node that looks different while its view is pressed shows then, and whether it is. */
 	private val pressedNodes = SparseArray<PressedState>()
 
@@ -390,6 +393,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		nodes.clear()
 		reportedFrames.clear()
 		translations.clear()
+		layoutLengths.clear()
 		transitions.clear()
 		drivenValues.clear()
 		backHandlers.clear()
@@ -604,6 +608,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					pressedNodes.remove(node)
 					nodes[node] = null
 					translations.remove(node)
+					layoutLengths.remove(node)
 					transitions.forget(node)
 					drivenValues.forget(node)
 					backHandlers.delete(node)
@@ -835,7 +840,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				entry and Wire.PROP_RESET != 0 -> {
 					val prop = entry xor Wire.PROP_RESET
 					drivenValues.unbind(node, prop)
-					props.reset(prop)
+					props.unset(prop)
 				}
 				else -> {
 					drivenValues.unbind(node, entry)
@@ -1022,29 +1027,29 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun flexShrink(value: Float) = Unit
 
-		override fun width(tag: Int, value: Float) = Unit
+		override fun width(tag: Int, value: Float) = layOut { it.width(tag, value) }
 
-		override fun height(tag: Int, value: Float) = Unit
+		override fun height(tag: Int, value: Float) = layOut { it.height(tag, value) }
 
-		override fun paddingTop(tag: Int, value: Float) = Unit
+		override fun paddingTop(tag: Int, value: Float) = layOut { it.paddingTop(tag, value) }
 
-		override fun paddingRight(tag: Int, value: Float) = Unit
+		override fun paddingRight(tag: Int, value: Float) = layOut { it.paddingRight(tag, value) }
 
-		override fun paddingBottom(tag: Int, value: Float) = Unit
+		override fun paddingBottom(tag: Int, value: Float) = layOut { it.paddingBottom(tag, value) }
 
-		override fun paddingLeft(tag: Int, value: Float) = Unit
+		override fun paddingLeft(tag: Int, value: Float) = layOut { it.paddingLeft(tag, value) }
 
-		override fun marginTop(tag: Int, value: Float) = Unit
+		override fun marginTop(tag: Int, value: Float) = layOut { it.marginTop(tag, value) }
 
-		override fun marginRight(tag: Int, value: Float) = Unit
+		override fun marginRight(tag: Int, value: Float) = layOut { it.marginRight(tag, value) }
 
-		override fun marginBottom(tag: Int, value: Float) = Unit
+		override fun marginBottom(tag: Int, value: Float) = layOut { it.marginBottom(tag, value) }
 
-		override fun marginLeft(tag: Int, value: Float) = Unit
+		override fun marginLeft(tag: Int, value: Float) = layOut { it.marginLeft(tag, value) }
 
-		override fun columnGap(tag: Int, value: Float) = Unit
+		override fun columnGap(tag: Int, value: Float) = layOut { it.columnGap(tag, value) }
 
-		override fun rowGap(tag: Int, value: Float) = Unit
+		override fun rowGap(tag: Int, value: Float) = layOut { it.rowGap(tag, value) }
 
 		override fun alignItems(value: Int?) = Unit
 
@@ -1194,25 +1199,74 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		private val reader = ChannelReader()
 
-		/**
-		 * Gives the node its own value of a prop that a transition can move, which [read] reads. While its view is
-		 * pressed, a prop that shows another value then goes to its own once the view is not.
-		 */
+		/** Whether the prop being given a value is being reset, which a layout prop takes at once. */
+		private var resetting = false
+
+		/** Gives the node the value of [prop] that a reset gives it. */
+		fun unset(prop: Int) {
+			resetting = true
+			reset(prop)
+			resetting = false
+		}
+
+		/** Gives the node its own value of a prop that a transition can move, which [read] reads. */
 		private inline fun set(read: (ChannelReader) -> Unit) {
 			read(reader)
+			setRead()
+		}
+
+		/**
+		 * Gives the node its own value of the prop that [reader] read last. While its view is pressed, a prop that shows
+		 * another value then goes to its own once the view is not.
+		 */
+		private fun setRead() {
 			val bases = pressedNodes[node]?.bases
 			val base = bases?.indexOfFirst { it.prop == reader.prop } ?: -1
 			if (base == -1) moveTo(reader.prop, reader.tag, reader.channels) else bases!![base] = reader.value()
+		}
+
+		/**
+		 * Gives the node its own value of a layout prop that a transition can move, which [read] reads and the batch
+		 * being applied has given the layout already. The layout then has what the node's view shows instead, where that
+		 * is another value: the one the prop moves from, or the one it shows while the view is pressed.
+		 */
+		private inline fun layOut(read: (ChannelReader) -> Unit) {
+			read(reader)
+			val prop = reader.prop
+			val length = reader.channels[0]
+			val lengths = layoutLengths[node] ?: if (LayoutLengths.isDefault(prop, reader.tag, length)) return else lengths()
+			lengths.laidOut(prop, reader.tag, length)
+			setRead()
+			if (lengths.layOut(node, prop)) view.requestLayout()
+		}
+
+		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths().also { layoutLengths.put(node, it) }
+
+		/**
+		 * Moves the node's layout prop [prop] to [length], one channel in the unit [tag]. A change of unit, to or from auto
+		 * among them, applies at once, as does a reset.
+		 */
+		private fun moveLayout(prop: Int, tag: Int, length: FloatArray) {
+			val instant = resetting || tag != (layoutLengths[node]?.tag(prop) ?: LayoutLengths.defaultTag(prop))
+			if (instant) transitions.stop(node, prop)
+			if (instant || !transitions.move(node, prop, length)) showLayout(prop, tag, length[0])
+		}
+
+		/** Has the node's view show [length] of the layout prop [prop] in the unit [tag], and lays it out with it. */
+		private fun showLayout(prop: Int, tag: Int, length: Float) {
+			val lengths = lengths()
+			lengths.show(prop, tag, length)
+			if (lengths.layOut(node, prop)) view.requestLayout()
 		}
 
 		private fun moveTo(value: AnimatedValue) = moveTo(value.prop, value.tag, value.channels)
 
 		/** Shows [channels] of [prop], in the unit [tag] if it is a length, moved there by the node's transition for it if it has one. */
 		private fun moveTo(prop: Int, tag: Int, channels: FloatArray) {
-			if (prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y) {
-				translate(prop, tag, channels)
-			} else if (!transitions.move(node, prop, channels)) {
-				show(prop, channels)
+			when {
+				prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y -> translate(prop, tag, channels)
+				LayoutLengths.has(prop) -> moveLayout(prop, tag, channels)
+				!transitions.move(node, prop, channels) -> show(prop, channels)
 			}
 		}
 
@@ -1220,9 +1274,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private fun showing(prop: Int): AnimatedValue {
 			val channels = FloatArray(channelCount(prop))
 			if (!transitions.target(node, prop, channels)) shown(prop, channels)
-			val tag = when (prop) {
-				Wire.PropId.TRANSLATE_X -> translations[node]?.xTag ?: Wire.LengthTag.DP
-				Wire.PropId.TRANSLATE_Y -> translations[node]?.yTag ?: Wire.LengthTag.DP
+			val tag = when {
+				prop == Wire.PropId.TRANSLATE_X -> translations[node]?.xTag ?: Wire.LengthTag.DP
+				prop == Wire.PropId.TRANSLATE_Y -> translations[node]?.yTag ?: Wire.LengthTag.DP
+				LayoutLengths.has(prop) -> layoutLengths[node]?.tag(prop) ?: LayoutLengths.defaultTag(prop)
 				else -> 0
 			}
 			return AnimatedValue(prop, tag, channels)
@@ -1241,13 +1296,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.TRANSLATE_Y -> into[0] = translations[node]?.y ?: 0f
 				Wire.PropId.BACKGROUND -> channels(box?.color ?: Color.TRANSPARENT, into)
 				Wire.PropId.BORDER_COLOR -> channels(box?.borderColor ?: Color.TRANSPARENT, into)
-				else -> into[0] = (box?.radius(corner(prop)) ?: 0f) / resources.displayMetrics.density
+				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
+					into[0] = (box?.radius(corner(prop)) ?: 0f) / resources.displayMetrics.density
+				else -> into[0] = layoutLengths[node]?.length(prop) ?: 0f
 			}
 		}
 
 		/**
-		 * Shows [value], the channels of [prop], on the node's view. A spring that overshoots does not take a value past
-		 * its limits: opacity stays from 0 to 1, a color's channels too, and a radius does not go below 0.
+		 * Shows [value], the channels of [prop], on the node's view, or lays it out with it if [prop] is a layout prop. A
+		 * spring that overshoots does not take a value past its limits: opacity stays from 0 to 1, a color's channels too,
+		 * and a radius does not go below 0, nor does a size, a padding or a gap.
 		 */
 		fun show(prop: Int, value: FloatArray) {
 			when (prop) {
@@ -1266,7 +1324,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				}
 				Wire.PropId.BACKGROUND -> box { it.color = color(value) }
 				Wire.PropId.BORDER_COLOR -> box { it.borderColor = color(value) }
-				else -> box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
+				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
+					box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
+				else -> showLayout(prop, lengths().tag(prop), value[0])
 			}
 		}
 

@@ -1,0 +1,217 @@
+//! Boxes whose layout the host moves over time, with no frame from the app, and what is laid out
+//! around them with them: a box in a row that a tween widens and narrows, with a box after it whose
+//! margin a spring moves, overshooting, a box whose left padding a tween moves as it is padded and
+//! while it is pressed, a box in a list's row that a tween makes taller, and a box in an overlay that a
+//! tween widens. Buttons give the first box a width in dp, half its row or none of its own, move
+//! the margin, pad the third box, grow the last two, and add a few hundred small boxes that are
+//! laid out with them. A line says how wide the first box was when it was last laid out.
+//!
+//! A padding taken away, like any layout prop given its default value, is reset, which applies at
+//! once, so the margin that "Shift" moves to is not 0.
+//!
+//! Each box has its label, by which the example's tests find it, in a color that cannot be seen.
+
+use std::ops::Range;
+use std::time::Duration;
+
+use gpui::native::{
+	Animated, CubicBezier, MeasuredElement, SafeAreaElement, Timing, TransitionElement, overlay,
+};
+use gpui::prelude::*;
+use gpui::{
+	App, Application, Bounds, Div, Pixels, Result, Window, WindowHandle, WindowOptions, div, px,
+	relative, rgb, transparent_black, uniform_list, white,
+};
+
+fn main() {
+	Application::new().run(|cx| {
+		open(cx).expect("the app has no window yet");
+	});
+}
+
+gpui::native::android_entry!(main);
+
+const GRAY: u32 = 0xdd_dddd;
+const RED: u32 = 0xc0_3030;
+const BLUE: u32 = 0x3b_6ea5;
+const GREEN: u32 = 0x30_a050;
+const ORANGE: u32 = 0xe0_8020;
+const PURPLE: u32 = 0x80_40c0;
+
+/// How wide and tall each box is, in dp, before it grows.
+const SIZE: f32 = 40.;
+
+/// How wide the first box is when it is wide, and how wide or tall the last two grow, in dp. The
+/// first box, its margin and the box after it are then as wide as their row, or less.
+const GROWN: f32 = 200.;
+
+/// The margin left of the box after the first one, in dp, and the one that "Shift" moves it to, which
+/// its spring overshoots past 0.
+const MARGIN: f32 = 40.;
+const SHIFTED: f32 = 2.;
+
+/// The left padding of the padded box, and of the box while it is pressed, in dp. Only its left is
+/// padded, so that a padding moved on another side than its own would be seen.
+const PADDING: f32 = 32.;
+const PRESSED_PADDING: f32 = 16.;
+
+/// How long each tween takes.
+const TWEEN: Duration = Duration::from_secs(3);
+
+/// How many small boxes "Many" adds.
+const MANY: usize = 300;
+
+/// The width that the first box is given.
+#[derive(Debug, Default, Clone, Copy)]
+enum Width {
+	#[default]
+	Narrow,
+	Wide,
+	/// Half of the row it is in.
+	Half,
+	/// None of its own: as wide as its label.
+	Auto,
+}
+
+/// The app's one screen.
+#[derive(Debug, Default)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is what one button toggles, apart from the others"
+)]
+pub struct Reflow {
+	width: Width,
+	/// Whether the margin of the box after the first is [`SHIFTED`].
+	shifted: bool,
+	padded: bool,
+	/// Whether the box in the list's row and the box in the overlay have grown.
+	grown: bool,
+	many: bool,
+	/// How wide the first box was when it was last laid out, in dp.
+	laid_out: f32,
+}
+
+impl Reflow {
+	fn render_rows(&self, rows: Range<usize>) -> Vec<Div> {
+		let height = if self.grown { GROWN } else { SIZE };
+		rows.map(|_| {
+			labelled("Row box", ORANGE)
+				.w(px(SIZE))
+				.h(px(height))
+				.transition(Animated::Size, tween())
+		})
+		.collect()
+	}
+}
+
+impl Render for Reflow {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let measured = cx.listener(|reflow: &mut Self, frame: &Bounds<Pixels>, _, cx| {
+			reflow.laid_out = f32::from(frame.size.width);
+			cx.notify();
+		});
+		let width = self.width;
+		let widened = labelled("Widened", RED)
+			.id("widened")
+			.h(px(SIZE))
+			.map(|widened| match width {
+				Width::Narrow => widened.w(px(SIZE)),
+				Width::Wide => widened.w(px(GROWN)),
+				Width::Half => widened.w(relative(0.5)),
+				Width::Auto => widened,
+			})
+			.transition(Animated::Size, tween())
+			.on_layout(measured);
+		let after = labelled("After", BLUE)
+			.size(px(SIZE))
+			.ml(px(if self.shifted { SHIFTED } else { MARGIN }))
+			.transition(Animated::Margin, Timing::spring(16., 0.4));
+		let padded = labelled("Padded", GREEN)
+			.id("padded")
+			.when(self.padded, |padded| padded.pl(px(PADDING)))
+			.active(|style| style.pl(px(PRESSED_PADDING)))
+			.transition(Animated::Padding, tween());
+		let grown = if self.grown { GROWN } else { SIZE };
+		let rows = cx.processor(|reflow: &mut Self, rows, _, _| reflow.render_rows(rows));
+		div()
+			.flex()
+			.flex_col()
+			.gap(px(16.))
+			.size_full()
+			.safe_area_padding()
+			.p(px(16.))
+			.bg(white())
+			.text_xs()
+			.child(stage().child(widened).child(after))
+			.child(stage().child(padded))
+			.child(uniform_list("rows", 1, rows).h(px(GROWN)))
+			.child(format!("Width: {:.1}", self.laid_out))
+			.child(button("Narrow", cx, |reflow| reflow.width = Width::Narrow))
+			.child(button("Wide", cx, |reflow| reflow.width = Width::Wide))
+			.child(button("Half", cx, |reflow| reflow.width = Width::Half))
+			.child(button("Auto", cx, |reflow| reflow.width = Width::Auto))
+			.child(button("Shift", cx, |reflow| {
+				reflow.shifted = !reflow.shifted;
+			}))
+			.child(button("Pad", cx, |reflow| reflow.padded = !reflow.padded))
+			.child(button("Grow", cx, |reflow| reflow.grown = !reflow.grown))
+			.child(button("Many", cx, |reflow| reflow.many = !reflow.many))
+			.when(self.many, |root| {
+				root.child(
+					div()
+						.flex()
+						.flex_wrap()
+						.children((0..MANY).map(|_| div().size(px(4.)).m(px(1.)).bg(rgb(GRAY)))),
+				)
+			})
+			.child(
+				overlay().flex().justify_end().items_end().p(px(16.)).child(
+					labelled("Overlay box", PURPLE)
+						.w(px(grown))
+						.h(px(SIZE))
+						.transition(Animated::Size, tween()),
+				),
+			)
+	}
+}
+
+fn tween() -> Timing {
+	Timing::tween(TWEEN, CubicBezier::LINEAR)
+}
+
+/// A gray area 300 dp wide that lays its children out in a row.
+fn stage() -> Div {
+	div().flex().w(px(300.)).bg(rgb(GRAY))
+}
+
+/// A box of `color` with the text `label` in it, drawn in no color.
+fn labelled(label: &'static str, color: u32) -> Div {
+	div()
+		.bg(rgb(color))
+		.text_color(transparent_black())
+		.child(label)
+}
+
+/// A button that says `label` and makes `change` when it is clicked.
+fn button(
+	label: &'static str, cx: &mut Context<Reflow>, change: fn(&mut Reflow),
+) -> impl IntoElement {
+	div()
+		.id(label)
+		.child(label)
+		.on_click(cx.listener(move |reflow: &mut Reflow, _, _, cx| {
+			change(reflow);
+			cx.notify();
+		}))
+}
+
+/// Opens the app's window.
+///
+/// # Errors
+///
+/// Returns an error if the app already has a window.
+pub fn open(cx: &mut App) -> Result<WindowHandle<Reflow>> {
+	cx.open_window(WindowOptions::default(), |_, cx| {
+		cx.new(|_| Reflow::default())
+	})
+}

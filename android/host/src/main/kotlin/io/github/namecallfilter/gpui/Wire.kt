@@ -620,7 +620,19 @@ internal object Wire {
 
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */
 	abstract class AnimatedPropReader {
+		abstract fun width(tag: Int, value: Float)
+		abstract fun height(tag: Int, value: Float)
+		abstract fun paddingTop(tag: Int, value: Float)
+		abstract fun paddingRight(tag: Int, value: Float)
+		abstract fun paddingBottom(tag: Int, value: Float)
+		abstract fun paddingLeft(tag: Int, value: Float)
 		abstract fun background(rgba: Int)
+		abstract fun marginTop(tag: Int, value: Float)
+		abstract fun marginRight(tag: Int, value: Float)
+		abstract fun marginBottom(tag: Int, value: Float)
+		abstract fun marginLeft(tag: Int, value: Float)
+		abstract fun columnGap(tag: Int, value: Float)
+		abstract fun rowGap(tag: Int, value: Float)
 		abstract fun borderColor(rgba: Int)
 		abstract fun opacity(value: Float)
 		abstract fun topLeftRadius(value: Float)
@@ -636,7 +648,19 @@ internal object Wire {
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
 			when (id) {
+				PropId.WIDTH -> readLength(buffer) { tag, value -> width(tag, value) }
+				PropId.HEIGHT -> readLength(buffer) { tag, value -> height(tag, value) }
+				PropId.PADDING_TOP -> readLength(buffer) { tag, value -> paddingTop(tag, value) }
+				PropId.PADDING_RIGHT -> readLength(buffer) { tag, value -> paddingRight(tag, value) }
+				PropId.PADDING_BOTTOM -> readLength(buffer) { tag, value -> paddingBottom(tag, value) }
+				PropId.PADDING_LEFT -> readLength(buffer) { tag, value -> paddingLeft(tag, value) }
 				PropId.BACKGROUND -> background(buffer.getInt())
+				PropId.MARGIN_TOP -> readLength(buffer) { tag, value -> marginTop(tag, value) }
+				PropId.MARGIN_RIGHT -> readLength(buffer) { tag, value -> marginRight(tag, value) }
+				PropId.MARGIN_BOTTOM -> readLength(buffer) { tag, value -> marginBottom(tag, value) }
+				PropId.MARGIN_LEFT -> readLength(buffer) { tag, value -> marginLeft(tag, value) }
+				PropId.COLUMN_GAP -> readLength(buffer) { tag, value -> columnGap(tag, value) }
+				PropId.ROW_GAP -> readLength(buffer) { tag, value -> rowGap(tag, value) }
 				PropId.BORDER_COLOR -> borderColor(buffer.getInt())
 				PropId.OPACITY -> opacity(buffer.getFloat())
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
@@ -654,7 +678,19 @@ internal object Wire {
 	}
 
 	private object SkipAnimated : AnimatedPropReader() {
+		override fun width(tag: Int, value: Float) = Unit
+		override fun height(tag: Int, value: Float) = Unit
+		override fun paddingTop(tag: Int, value: Float) = Unit
+		override fun paddingRight(tag: Int, value: Float) = Unit
+		override fun paddingBottom(tag: Int, value: Float) = Unit
+		override fun paddingLeft(tag: Int, value: Float) = Unit
 		override fun background(rgba: Int) = Unit
+		override fun marginTop(tag: Int, value: Float) = Unit
+		override fun marginRight(tag: Int, value: Float) = Unit
+		override fun marginBottom(tag: Int, value: Float) = Unit
+		override fun marginLeft(tag: Int, value: Float) = Unit
+		override fun columnGap(tag: Int, value: Float) = Unit
+		override fun rowGap(tag: Int, value: Float) = Unit
 		override fun borderColor(rgba: Int) = Unit
 		override fun opacity(value: Float) = Unit
 		override fun topLeftRadius(value: Float) = Unit

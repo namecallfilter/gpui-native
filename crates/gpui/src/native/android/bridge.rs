@@ -2,8 +2,8 @@ use std::cell::RefCell;
 
 use gpui_native_layout::{Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{
-	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, NodeId, PointerPhase, ValueId,
-	WIRE_VERSION,
+	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, DefiniteLength, Length,
+	NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JObject, JString};
@@ -618,6 +618,49 @@ pub fn native_measure_again<'local>(_env: EnvUnowned<'local>, _class: JClass<'lo
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let node = NodeId(node.cast_unsigned());
 		main.attached().tree.measure_again(node);
+	});
+}
+
+/// Lays the node `node` out with `value` for the layout prop whose id is `prop`, a length in the
+/// unit whose code is `tag`, as [`LayoutTree::show`] does: until a batch sets the prop or resets
+/// it. The host then lays its views out again.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_show_layout<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, prop: jint, tag: jint,
+	value: jfloat,
+) {
+	let id = u16::try_from(prop)
+		.ok()
+		.and_then(PropId::from_code)
+		.expect("the host has the props of the wire version it checked when it loaded");
+	let length = u8::try_from(tag)
+		.ok()
+		.and_then(|tag| Length::from_code(tag, value))
+		.expect("the host has the units of the wire version it checked when it loaded");
+	let definite = || match length {
+		Length::Dp(dp) => DefiniteLength::Dp(dp),
+		Length::Fraction(fraction) => DefiniteLength::Fraction(fraction),
+		Length::Auto => panic!("the host shows no auto {id:?}"),
+	};
+	let prop = match id {
+		PropId::Width => Prop::Width(length),
+		PropId::Height => Prop::Height(length),
+		PropId::PaddingTop => Prop::PaddingTop(definite()),
+		PropId::PaddingRight => Prop::PaddingRight(definite()),
+		PropId::PaddingBottom => Prop::PaddingBottom(definite()),
+		PropId::PaddingLeft => Prop::PaddingLeft(definite()),
+		PropId::MarginTop => Prop::MarginTop(length),
+		PropId::MarginRight => Prop::MarginRight(length),
+		PropId::MarginBottom => Prop::MarginBottom(length),
+		PropId::MarginLeft => Prop::MarginLeft(length),
+		PropId::ColumnGap => Prop::ColumnGap(definite()),
+		PropId::RowGap => Prop::RowGap(definite()),
+		_ => panic!("the host shows only the layout props that a transition moves, not {id:?}"),
+	};
+	MAIN_THREAD.with_borrow_mut(|main| {
+		main.attached()
+			.tree
+			.show(NodeId(node.cast_unsigned()), prop);
 	});
 }
 
