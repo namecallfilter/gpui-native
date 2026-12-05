@@ -18,7 +18,7 @@ use crate::{
 	AbsoluteLength, Background, BorderStyle, Bounds, Corners, CornersRefinement, CursorStyle,
 	DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks, FontFeatures,
 	FontStyle, FontWeight, Hsla, Length, Pixels, Point, PointRefinement, Rgba, SharedString, Size,
-	SizeRefinement, Styled, TextRun, black, phi, point, rems, size,
+	SizeRefinement, Styled, TextRun, black, phi, point, px, rems, size,
 };
 
 /// How to fit the image into the bounds of the element.
@@ -377,6 +377,9 @@ pub struct TextStyle {
 
 	/// The number of lines to display before truncating the text
 	pub line_clamp: Option<usize>,
+
+	/// The space added between letters, in pixels or rems or as a fraction of the font size.
+	pub letter_spacing: DefiniteLength,
 }
 
 impl Default for TextStyle {
@@ -397,6 +400,7 @@ impl Default for TextStyle {
 			text_overflow: None,
 			text_align: TextAlign::default(),
 			line_clamp: None,
+			letter_spacing: px(0.).into(),
 		}
 	}
 }

@@ -8,8 +8,8 @@ use gpui_native_wire::{
 	Header, InlineImage, Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping,
 	MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase, Position, PressedBuf, Prop, PropChange,
 	PropId, Quad, Repeat, Rgba, Role, Rows, ScrollValuesBuf, Segment, StopsBuf, Stroke, TextRun,
-	TextRunsBuf, TimingKind, Toggled, Transform, Transition, TransitionsBuf, ValueId, ValueRange,
-	ValueSource, WIRE_VERSION,
+	TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, ValueId,
+	ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -766,25 +766,29 @@ fn transitions_are_their_number_and_then_each_prop_and_its_timing() {
 	let written = [
 		Transition {
 			prop: PropId::Opacity,
-			kind: TimingKind::Tween,
-			duration: 200.0,
-			x1: 0.25,
-			y1: 0.1,
-			x2: 0.25,
-			y2: 1.0,
-			stiffness: 0.0,
-			damping_ratio: 0.0,
+			timing: Timing {
+				kind: TimingKind::Tween,
+				duration: 200.0,
+				x1: 0.25,
+				y1: 0.1,
+				x2: 0.25,
+				y2: 1.0,
+				stiffness: 0.0,
+				damping_ratio: 0.0,
+			},
 		},
 		Transition {
 			prop: PropId::Rotation,
-			kind: TimingKind::Spring,
-			duration: 0.0,
-			x1: 0.0,
-			y1: 0.0,
-			x2: 0.0,
-			y2: 0.0,
-			stiffness: 400.0,
-			damping_ratio: 0.5,
+			timing: Timing {
+				kind: TimingKind::Spring,
+				duration: 0.0,
+				x1: 0.0,
+				y1: 0.0,
+				x2: 0.0,
+				y2: 0.0,
+				stiffness: 400.0,
+				damping_ratio: 0.5,
+			},
 		},
 	];
 	let mut transitions = TransitionsBuf::default();

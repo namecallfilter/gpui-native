@@ -58,6 +58,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The batch that came due while a touch was settling. */
 	private var held: ByteArray? = null
 
+	/** The events of the touches that started while another was settling, which wait for it. */
+	private val waiting = ArrayDeque<MotionEvent>()
+
 	/** The id of the finger that is the app's pointer, while that finger is down and the app's. */
 	private var pointer = MotionEvent.INVALID_POINTER_ID
 
@@ -385,6 +388,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.nativeDetach()
 		// A view is unpressed as it leaves its window, and the props of a node that is gone go nowhere.
 		pressedNodes.clear()
+		waiting.forEach(MotionEvent::recycle)
+		waiting.clear()
 		if (root != null) removeViewAt(0)
 		overlays.clear()
 		nodes.clear()
@@ -406,9 +411,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 
+	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+		// The view that a finger lifts from also posts what unpresses it, which can run after the
+		// next finger has pressed the view again. The view would then be unpressed when that finger
+		// lifts, and make no click, so a finger that comes down while a touch settles waits.
+		val action = event.actionMasked
+		val fingerDown = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN
+		if (waiting.isNotEmpty() || fingerDown && settlingTouches > 0) {
+			waiting.addLast(MotionEvent.obtain(event))
+			return true
+		}
+		return dispatch(event)
+	}
+
 	// The app is told of the pointer whichever view the touch is on, so this view takes every touch
 	// that starts on it while it shows the app: a touch that no view takes is not seen to its end.
-	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+	private fun dispatch(event: MotionEvent): Boolean {
 		if (root != null) reportPointer(event)
 		val handled = super.dispatchTouchEvent(event) || root != null
 		val action = event.actionMasked
@@ -419,6 +437,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			settlingTouches++
 			post {
 				settlingTouches--
+				while (settlingTouches == 0) {
+					val next = waiting.removeFirstOrNull() ?: break
+					dispatch(next)
+					next.recycle()
+				}
 				val batch = held
 				if (settlingTouches == 0 && batch != null) {
 					held = null
@@ -1412,6 +1435,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			when (val view = view) {
 				is TextNodeView -> view.lineHeight(value)
 				is TextInputView -> view.lineHeight(value)
+			}
+		}
+
+		override fun letterSpacing(value: Float) {
+			when (val view = view) {
+				is TextNodeView -> view.letterSpacing(value)
+				is TextInputView -> view.letterSpacing = value
 			}
 		}
 

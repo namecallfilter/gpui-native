@@ -443,6 +443,7 @@ fn text_is_measured_again_only_when_what_it_measures_changed() {
 		Prop::FontItalic(true),
 		Prop::FontFamily("monospace"),
 		Prop::LineHeight(2.),
+		Prop::LetterSpacing(0.1),
 		Prop::TextWrap(false),
 		Prop::TextEllipsis(true),
 		Prop::LineClamp(Some(2)),

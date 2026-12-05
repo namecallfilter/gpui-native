@@ -479,6 +479,11 @@ features and font fallbacks.
 - **Line height:** a line height in pixels or rems is kept as a multiple of the font size, so it grows with
   the text under the system font scale, which Android does not apply evenly to every size. It is rounded
   to a device pixel and not to a `px`.
+- **Letter spacing**, which GPUI lacks: `gpui::native::StyledExt::letter_spacing` sets `TextStyle`'s
+  `letter_spacing`, the space added between the letters of a text, which cascades as the rest of a text
+  style does. A fraction is that many times the font size. A length in pixels or rems is kept as a multiple
+  of the font size, as a line height is, so it grows with the text under the system font scale. A text
+  input is spaced too. A run or a highlight cannot space its part of a text apart from the rest.
 - **Styled text:** a run or a highlight of a `StyledText` gives its part of the text a color, a background,
   a weight, a style, a family, an underline and a strikethrough, each with the limits the table above
   gives it for a whole text. Its font features and fallbacks are ignored. A part with another weight, style

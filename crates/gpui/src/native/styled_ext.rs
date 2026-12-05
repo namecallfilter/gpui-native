@@ -49,6 +49,19 @@ pub trait StyledExt: Styled {
 		self.style().rotate = Some(degrees);
 		self
 	}
+
+	/// Sets the space added between the letters of this element's text: a length, or a fraction
+	/// of the text's size. A length in pixels or rems grows with the text as the system's font scale
+	/// does, as a letter spacing in sp does.
+	///
+	/// This value cascades to its child elements.
+	#[must_use]
+	fn letter_spacing(mut self, spacing: impl Into<DefiniteLength>) -> Self {
+		self.text_style()
+			.get_or_insert_with(Default::default)
+			.letter_spacing = Some(spacing.into());
+		self
+	}
 }
 
 impl<E: Styled> StyledExt for E {}

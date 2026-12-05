@@ -5,7 +5,7 @@
 use std::ops::Range;
 use std::path::Path;
 
-use gpui::native::{InlineImage, SafeAreaElement, StyledTextExt};
+use gpui::native::{InlineImage, SafeAreaElement, StyledExt, StyledTextExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, FontStyle, FontWeight, HighlightStyle, Result, SharedUri,
@@ -80,6 +80,7 @@ impl Render for Text {
 			.children(self.restyled_runs())
 			.children(inline_images())
 			.child(self.restyled_images())
+			.child(self.restyled_spacing())
 	}
 }
 
@@ -167,6 +168,13 @@ impl Text {
 				.when(self.restyled, |text| text.text_center().underline())
 				.child("Centered"),
 		]
+	}
+
+	/// A text that the button spaces out.
+	fn restyled_spacing(&self) -> Div {
+		as_wide_as_it_is()
+			.when(self.restyled, |text| text.letter_spacing(px(2.)))
+			.child(PANGRAM)
 	}
 
 	/// A text that the button gives other words and another image.

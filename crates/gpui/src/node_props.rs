@@ -151,6 +151,7 @@ struct TextProps {
 	italic: bool,
 	family: SharedString,
 	line_height: f32,
+	letter_spacing: f32,
 	align: wire::TextAlign,
 	wrap: bool,
 	ellipsis: bool,
@@ -302,8 +303,9 @@ impl NodeProps {
 		given.sort_by_key(|&(animated, _)| animated);
 		self.transitions = wire::TransitionsBuf::default();
 		for (animated, timing) in given {
+			let timing = timing.to_wire();
 			for &prop in animated.props() {
-				self.transitions.push(&timing.of(prop));
+				self.transitions.push(&wire::Transition { prop, timing });
 			}
 		}
 		self
@@ -459,7 +461,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 104] {
+	fn props(&self) -> [Prop<'_>; 105] {
 		self.props_with_style(&self.style)
 	}
 
@@ -468,7 +470,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 104] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 105] {
 		let Self {
 			style: _,
 			text,
@@ -599,6 +601,7 @@ impl NodeProps {
 			Prop::LiveRegion(accessibility.live_region),
 			Prop::ReportsLayout(*reports_layout),
 			Prop::DisplayList(display_list.as_list()),
+			Prop::LetterSpacing(text.letter_spacing),
 		]
 	}
 }
@@ -736,11 +739,8 @@ impl TextProps {
 			weight: style.font_weight.0,
 			italic: style.font_style != FontStyle::Normal,
 			family: style.font_family.clone(),
-			line_height: match style.line_height {
-				DefiniteLength::Fraction(fraction) => fraction,
-				DefiniteLength::Absolute(_) if size == 0. => 0.,
-				DefiniteLength::Absolute(height) => dp(height) / size,
-			},
+			line_height: times_size(style.line_height, size),
+			letter_spacing: times_size(style.letter_spacing, size),
 			align: match style.text_align {
 				TextAlign::Left => wire::TextAlign::Start,
 				TextAlign::Center => wire::TextAlign::Center,
@@ -911,6 +911,16 @@ fn box_shadows(shadows: &[BoxShadow]) -> wire::BoxShadowsBuf {
 		});
 	}
 	lowered
+}
+
+/// How many times `size`, in dp, `length` is: a fraction as it is, and an absolute length 0 for a
+/// size of 0.
+fn times_size(length: DefiniteLength, size: f32) -> f32 {
+	match length {
+		DefiniteLength::Fraction(fraction) => fraction,
+		DefiniteLength::Absolute(_) if size == 0. => 0.,
+		DefiniteLength::Absolute(length) => dp(length) / size,
+	}
 }
 
 pub(crate) fn dp(length: AbsoluteLength) -> f32 {

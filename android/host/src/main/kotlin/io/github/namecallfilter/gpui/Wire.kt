@@ -166,6 +166,7 @@ internal object Wire {
 		const val LIVE_REGION = 608
 		const val REPORTS_LAYOUT = 609
 		const val DISPLAY_LIST = 610
+		const val LETTER_SPACING = 611
 	}
 
 	object LengthTag {
@@ -437,12 +438,11 @@ internal object Wire {
 		List(buffer.getInt()) { readBoxShadow(buffer) }
 
 	/**
-	 * How [prop] moves to each new value: a [TimingKind.TWEEN] over [duration] milliseconds along
-	 * the cubic Bézier curve through ([x1], [y1]) and ([x2], [y2]), or a [TimingKind.SPRING] of
+	 * How a number moves to a new one: a [TimingKind.TWEEN] over [duration] milliseconds along the
+	 * cubic Bézier curve through ([x1], [y1]) and ([x2], [y2]), or a [TimingKind.SPRING] of
 	 * [stiffness] and [dampingRatio].
 	 */
-	class Transition(
-		val prop: Int,
+	class Timing(
 		val kind: Int,
 		val duration: Float,
 		val x1: Float,
@@ -453,9 +453,8 @@ internal object Wire {
 		val dampingRatio: Float,
 	)
 
-	internal fun readTransition(buffer: ByteBuffer) =
-		Transition(
-			buffer.getShort().toInt() and 0xFFFF,
+	internal fun readTiming(buffer: ByteBuffer) =
+		Timing(
 			buffer.get().toInt(),
 			buffer.getFloat(),
 			buffer.getFloat(),
@@ -464,6 +463,20 @@ internal object Wire {
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
+		)
+
+	/**
+	 * How [prop] moves to each new value.
+	 */
+	class Transition(
+		val prop: Int,
+		val timing: Timing,
+	)
+
+	internal fun readTransition(buffer: ByteBuffer) =
+		Transition(
+			buffer.getShort().toInt() and 0xFFFF,
+			readTiming(buffer),
 		)
 
 	private fun readTransitions(buffer: ByteBuffer): List<Transition> =
@@ -847,6 +860,7 @@ internal object Wire {
 		abstract fun liveRegion(value: Int)
 		abstract fun reportsLayout(value: Boolean)
 		abstract fun displayList(value: DisplayList)
+		abstract fun letterSpacing(value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -955,6 +969,7 @@ internal object Wire {
 				PropId.LIVE_REGION -> liveRegion(buffer.get().toInt())
 				PropId.REPORTS_LAYOUT -> reportsLayout(buffer.get().toInt() != 0)
 				PropId.DISPLAY_LIST -> displayList(readDisplayList(buffer))
+				PropId.LETTER_SPACING -> letterSpacing(buffer.getFloat())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1066,6 +1081,7 @@ internal object Wire {
 				PropId.LIVE_REGION -> liveRegion(0)
 				PropId.REPORTS_LAYOUT -> reportsLayout(false)
 				PropId.DISPLAY_LIST -> displayList(DisplayList.NONE)
+				PropId.LETTER_SPACING -> letterSpacing(0.0f)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1176,6 +1192,7 @@ internal object Wire {
 			liveRegion(0)
 			reportsLayout(false)
 			displayList(DisplayList.NONE)
+			letterSpacing(0.0f)
 		}
 	}
 

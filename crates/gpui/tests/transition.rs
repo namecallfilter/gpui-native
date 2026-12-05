@@ -29,12 +29,12 @@ fn an_element_sends_a_transition_for_each_prop_it_moves_and_the_last_one_given_w
 	assert_eq!(batches::batches(&mut app).concat(), [
 		"Create { node: NodeId(0), kind: Container }",
 		"SetProps { node: NodeId(0), props: [Set(Transitions([\
-		 Transition { prop: Opacity, kind: Tween, duration: 300.0, x1: 0.0, y1: 0.0, x2: 1.0, \
-		 y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 }, \
-		 Transition { prop: ScaleX, kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, \
-		 y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 }, \
-		 Transition { prop: ScaleY, kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, \
-		 y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 }]))] }",
+		 Transition { prop: Opacity, timing: Timing { kind: Tween, duration: 300.0, x1: 0.0, \
+		 y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }, \
+		 Transition { prop: ScaleX, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, \
+		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } }, \
+		 Transition { prop: ScaleY, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, \
+		 y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } }]))] }",
 		"SetRoot { node: NodeId(0) }",
 	]);
 

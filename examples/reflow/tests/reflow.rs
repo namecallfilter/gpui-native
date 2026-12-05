@@ -40,11 +40,11 @@ fn the_boxes_have_their_transitions_and_a_click_gives_a_box_only_its_new_layout(
 	app.update(reflow::open).expect("the app has no window yet");
 	let shown = ops(&mut app);
 	for transition in [
-		"Transition { prop: Width, kind: Tween, duration: 3000.0",
-		"Transition { prop: Height, kind: Tween, duration: 3000.0",
-		"Transition { prop: PaddingLeft, kind: Tween, duration: 3000.0",
-		"Transition { prop: MarginLeft, kind: Spring",
-		"Transition { prop: ColumnGap, kind: Spring",
+		"Transition { prop: Width, timing: Timing { kind: Tween, duration: 3000.0",
+		"Transition { prop: Height, timing: Timing { kind: Tween, duration: 3000.0",
+		"Transition { prop: PaddingLeft, timing: Timing { kind: Tween, duration: 3000.0",
+		"Transition { prop: MarginLeft, timing: Timing { kind: Spring",
+		"Transition { prop: ColumnGap, timing: Timing { kind: Spring",
 	] {
 		assert!(
 			shown.iter().any(|op| op.contains(transition)),

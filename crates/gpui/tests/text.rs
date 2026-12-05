@@ -6,7 +6,7 @@ mod support;
 
 use std::path::Path;
 
-use gpui::native::{InlineImage, StyledTextExt, TestApp};
+use gpui::native::{InlineImage, StyledExt, StyledTextExt, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, FontStyle, FontWeight, HighlightStyle, StrikethroughStyle, StyledText, TextStyle,
@@ -121,11 +121,40 @@ fn a_line_height_is_sent_as_a_multiple_of_the_text_size() {
 }
 
 #[test]
-fn text_of_no_size_has_lines_of_no_height() {
+fn a_letter_spacing_is_sent_as_a_multiple_of_the_text_size() {
+	let pixels = text_props(|| {
+		div()
+			.text_size(px(20.))
+			.letter_spacing(px(1.))
+			.child("pixels")
+			.into_any_element()
+	});
+	assert_eq!(
+		pixels,
+		"SetProps { node: NodeId(1), props: [Set(Text(\"pixels\")), Set(TextSize(20.0)), \
+		 Set(LetterSpacing(0.05))] }"
+	);
+
+	let fraction = text_props(|| {
+		div()
+			.letter_spacing(relative(0.25))
+			.child(div().text_size(px(20.)).child("inherited"))
+			.into_any_element()
+	});
+	assert_eq!(
+		fraction,
+		"SetProps { node: NodeId(2), props: [Set(Text(\"inherited\")), Set(TextSize(20.0)), \
+		 Set(LetterSpacing(0.25))] }"
+	);
+}
+
+#[test]
+fn text_of_no_size_has_lines_of_no_height_and_no_space_between_letters() {
 	let props = text_props(|| {
 		div()
 			.text_size(px(0.))
 			.line_height(px(30.))
+			.letter_spacing(px(2.))
 			.child("unseen")
 			.into_any_element()
 	});
