@@ -44,14 +44,18 @@ const GAP: f32 = 4.;
 /// How long an indeterminate indicator takes to turn, grow and shrink before it does so again.
 const PERIOD: Duration = Duration::from_millis(6000);
 
-/// The least and the most of the way around that an indeterminate indicator goes.
-const SWEEPS: (f32, f32) = (0.1, 0.87);
+/// The least of the way around that an indeterminate indicator goes.
+const LEAST_SWEEP: f32 = 0.1;
+
+/// The most of the way around that an indeterminate indicator goes.
+const MOST_SWEEP: f32 = 0.87;
 
 /// How an indeterminate indicator shrinks: `MotionTokens.EasingStandardCubicBezier`.
 const SHRINKING: CubicBezier = CubicBezier::new(0.2, 0., 0., 1.);
 
-/// How far an indeterminate indicator is turned, in degrees clockwise, at each stop of its period:
-/// a whole turn over the period, three a period, and a quarter turn in 300 ms every 1500 ms.
+/// How far Compose turns its indeterminate indicator, in degrees clockwise, at each stop of its
+/// period: three whole turns over the period, and a quarter turn more in the first 300 ms of each
+/// 1500 ms.
 const TURNS: [(f32, f32); 9] = [
 	(0., 0.),
 	(0.05, 144.),
@@ -184,9 +188,8 @@ fn determinate(root: Stateful<Div>, progress: f32, indicator: Rgba, track: Rgba)
 fn indeterminate(
 	root: Stateful<Div>, turning: &Entity<DrivenValue>, indicator: Rgba,
 ) -> Stateful<Div> {
-	let (least, most) = SWEEPS;
-	let sweeps = DrawingStops::new((0., least), (0.5, most), CubicBezier::LINEAR)
-		.then((1., least), SHRINKING);
+	let sweeps = DrawingStops::new((0., LEAST_SWEEP), (0.5, MOST_SWEEP), CubicBezier::LINEAR)
+		.then((1., LEAST_SWEEP), SHRINKING);
 	let canvas = driven_canvas(
 		turning,
 		sweeps,

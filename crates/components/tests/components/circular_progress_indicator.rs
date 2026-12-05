@@ -1,6 +1,7 @@
 //! A circular progress indicator strokes, with Compose's tokens and the theme's colors, its
 //! progress clockwise from the top of a circle over a track the rest of the way, and tells
-//! accessibility services its label and progress.
+//! accessibility services its label and progress. An indeterminate one turns, grows and shrinks
+//! its stroke with a value that it keeps through renders, and has no track and no progress.
 
 use std::f32::consts::PI;
 
