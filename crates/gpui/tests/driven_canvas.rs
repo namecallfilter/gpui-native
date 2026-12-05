@@ -10,8 +10,8 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Canvas, Entity, Path, PathBuilder, Pixels, Window, WindowOptions, div, point, px,
-	rgb,
+	AnyElement, App, Canvas, Entity, Path, PathBuilder, Pixels, Window, WindowOptions, div, point,
+	px, rgb,
 };
 use gpui_native_wire::{
 	DisplayListBuf, DrawingsBuf, Easing, FillRule, Interval, Paint, Rgba, Segment,
@@ -155,6 +155,9 @@ fn a_canvas_bound_to_a_value_and_sized_by_layout_follows_it_blank_until_the_host
 	] {
 		assert!(created.contains(&op), "{op} is not in {created:?}");
 	}
+	app.update(App::refresh_windows);
+	let rendered = batches(&mut app).concat();
+	assert!(rendered.is_empty(), "{rendered:?}");
 
 	app.canvas_size(NodeId(1), 40., 30.);
 	assert_eq!(batches(&mut app).concat(), [format!(
