@@ -19,7 +19,7 @@
 use gpui::prelude::*;
 use gpui::{App, ClickEvent, ElementId, ReadGlobal, SharedString, StyleRefinement, Svg, Window};
 
-use super::{Chip, Content, Look, Slot, Spacing};
+use super::parts::{Content, Kind, Look, Parts, Slot, Spacing};
 use crate::Theme;
 
 /// [Material Design suggestion chip](https://m3.material.io/components/chips/overview).
@@ -33,15 +33,16 @@ use crate::Theme;
 /// - See [`SuggestionChip::new`] for a flat suggestion chip.
 /// - See [`SuggestionChip::elevated`] for a suggestion chip with a shadow.
 ///
-/// A suggestion chip takes up a box at least 48 dp wide and tall. Its container, 32 dp tall, is
-/// centered in the box and fills its width, and takes touches in the 48 dp of the box's height
-/// around it. The style the app gives the chip is the box's, as [the crate's docs](crate) say.
+/// A suggestion chip takes up a box at least 48 dp wide and tall. Its container, at least 32 dp
+/// tall, is centered in the box and fills its width, and takes touches in the 48 dp of the box's
+/// height around it. The style the app gives the chip is the box's, as [the crate's docs](crate)
+/// say.
 ///
 /// An accessibility service is told the chip is a button, and reads its label.
 #[derive(Debug, IntoElement)]
 #[must_use]
 pub struct SuggestionChip {
-	chip: Chip,
+	parts: Parts,
 	elevated: bool,
 }
 
@@ -49,7 +50,7 @@ impl SuggestionChip {
 	/// A flat suggestion chip, which shows `label`.
 	pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
 		Self {
-			chip: Chip::new(id, label),
+			parts: Parts::new(id, label),
 			elevated: false,
 		}
 	}
@@ -57,7 +58,7 @@ impl SuggestionChip {
 	/// An elevated suggestion chip, which shows `label`.
 	pub fn elevated(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
 		Self {
-			chip: Chip::new(id, label),
+			parts: Parts::new(id, label),
 			elevated: true,
 		}
 	}
@@ -65,7 +66,7 @@ impl SuggestionChip {
 	/// Shows `icon` at the start of the chip, preceding the label, at the chip's icon size and in
 	/// its icon color.
 	pub fn icon(mut self, icon: Svg) -> Self {
-		self.chip.leading = Some(Slot::Icon(icon));
+		self.parts.leading = Some(Slot::Icon(icon));
 		self
 	}
 
@@ -73,21 +74,21 @@ impl SuggestionChip {
 	pub fn on_click(
 		mut self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.chip.on_click = Some(Box::new(handler));
+		self.parts.on_click = Some(Box::new(handler));
 		self
 	}
 
 	/// Whether this chip does nothing for now. A disabled chip does not respond to user input, and
 	/// it appears visually disabled and disabled to accessibility services.
 	pub fn disabled(mut self, disabled: bool) -> Self {
-		self.chip.disabled = disabled;
+		self.parts.disabled = disabled;
 		self
 	}
 }
 
 impl Styled for SuggestionChip {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.chip.style
+		&mut self.parts.style
 	}
 }
 
@@ -102,9 +103,9 @@ impl RenderOnce for SuggestionChip {
 				trailing: scheme.primary,
 			},
 			elevated: self.elevated,
-			selected: None,
+			kind: Kind::Button,
 			spacing: Spacing::STANDARD,
 		};
-		self.chip.render(&look, theme, &scheme, window)
+		self.parts.render(&look, theme, &scheme, window)
 	}
 }

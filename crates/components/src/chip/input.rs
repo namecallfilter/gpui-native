@@ -24,7 +24,7 @@ use gpui::{
 	div,
 };
 
-use super::{Chip, Content, HORIZONTAL_PADDING, Look, Slot};
+use super::parts::{Content, HORIZONTAL_PADDING, Kind, Look, Parts, Slot};
 use crate::Theme;
 
 /// The space between an input chip's container and its content at the start, where that is an
@@ -40,22 +40,23 @@ const DISABLED_AVATAR_OPACITY: f32 = 0.38;
 /// can show multiple interactive elements together in the same area, such as a list of selectable
 /// movie times, or a series of email contacts.
 ///
-/// Input chips represent discrete pieces of information entered by a user. Its corners round fully
-/// while it is selected, and square while it is pressed.
+/// Input chips represent discrete pieces of information entered by a user. An input chip's
+/// corners round fully while it is selected, and square while it is pressed.
 ///
 /// An Input Chip can have a leading icon or an avatar at its start. In case both are provided, the
 /// avatar will take precedence and will be displayed.
 ///
-/// An input chip takes up a box at least 48 dp wide and tall. Its container, 32 dp tall, is
-/// centered in the box and fills its width, and takes touches in the 48 dp of the box's height
-/// around it. The style the app gives the chip is the box's, as [the crate's docs](crate) say.
+/// An input chip takes up a box at least 48 dp wide and tall. Its container, at least 32 dp
+/// tall, is centered in the box and fills its width, and takes touches in the 48 dp of the box's
+/// height around it. The style the app gives the chip is the box's, as [the crate's docs](crate)
+/// say.
 ///
 /// An accessibility service is told the chip is a checkbox, checked while the chip is selected,
 /// and reads its label.
 #[derive(IntoElement)]
 #[must_use]
 pub struct InputChip {
-	chip: Chip,
+	parts: Parts,
 	selected: bool,
 	avatar: Option<AnyElement>,
 }
@@ -63,7 +64,7 @@ pub struct InputChip {
 impl fmt::Debug for InputChip {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.debug_struct("InputChip")
-			.field("chip", &self.chip)
+			.field("parts", &self.parts)
 			.field("selected", &self.selected)
 			.finish_non_exhaustive()
 	}
@@ -73,7 +74,7 @@ impl InputChip {
 	/// An input chip, which shows `label` and is `selected` or not.
 	pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, selected: bool) -> Self {
 		Self {
-			chip: Chip::new(id, label),
+			parts: Parts::new(id, label),
 			selected,
 			avatar: None,
 		}
@@ -82,7 +83,7 @@ impl InputChip {
 	/// Shows `icon` at the start of the chip, preceding the label, at the chip's icon size and in
 	/// its icon color.
 	pub fn leading_icon(mut self, icon: Svg) -> Self {
-		self.chip.leading = Some(Slot::Icon(icon));
+		self.parts.leading = Some(Slot::Icon(icon));
 		self
 	}
 
@@ -95,7 +96,7 @@ impl InputChip {
 
 	/// Shows `icon` at the end of the chip, at the chip's icon size and in its icon color.
 	pub fn trailing_icon(mut self, icon: Svg) -> Self {
-		self.chip.trailing = Some(icon);
+		self.parts.trailing = Some(icon);
 		self
 	}
 
@@ -103,21 +104,21 @@ impl InputChip {
 	pub fn on_click(
 		mut self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.chip.on_click = Some(Box::new(handler));
+		self.parts.on_click = Some(Box::new(handler));
 		self
 	}
 
 	/// Whether this chip does nothing for now. A disabled chip does not respond to user input, and
 	/// it appears visually disabled and disabled to accessibility services.
 	pub fn disabled(mut self, disabled: bool) -> Self {
-		self.chip.disabled = disabled;
+		self.parts.disabled = disabled;
 		self
 	}
 }
 
 impl Styled for InputChip {
 	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.chip.style
+		&mut self.parts.style
 	}
 }
 
@@ -130,17 +131,17 @@ impl RenderOnce for InputChip {
 				.flex_none()
 				.rounded_full()
 				.overflow_hidden()
-				.when(self.chip.disabled, |avatar| {
+				.when(self.parts.disabled, |avatar| {
 					avatar.opacity(DISABLED_AVATAR_OPACITY)
 				})
 				.child(avatar);
-			self.chip.leading = Some(Slot::Avatar(shaped.into_any_element()));
+			self.parts.leading = Some(Slot::Avatar(shaped.into_any_element()));
 		}
-		let start = match self.chip.leading {
+		let start = match self.parts.leading {
 			Some(Slot::Icon(_)) => HORIZONTAL_PADDING,
 			Some(Slot::Avatar(_)) | None => COMPACT_PADDING,
 		};
-		let end = if self.chip.trailing.is_some() {
+		let end = if self.parts.trailing.is_some() {
 			HORIZONTAL_PADDING
 		} else {
 			COMPACT_PADDING
@@ -161,9 +162,11 @@ impl RenderOnce for InputChip {
 		let look = Look {
 			content,
 			elevated: false,
-			selected: Some(self.selected),
-			spacing: self.chip.compact_spacing(start, end),
+			kind: Kind::Selectable {
+				selected: self.selected,
+			},
+			spacing: self.parts.compact_spacing(start, end),
 		};
-		self.chip.render(&look, theme, &scheme, window)
+		self.parts.render(&look, theme, &scheme, window)
 	}
 }

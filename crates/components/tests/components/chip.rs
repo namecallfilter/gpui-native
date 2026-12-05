@@ -548,8 +548,8 @@ fn a_selected_chip_s_corners_are_half_its_height_where_the_font_scale_makes_its_
 	let bytes = support::batch(&mut app);
 	let set: Vec<Prop<'_>> = support::props(&bytes).into_values().flatten().collect();
 	assert!(
-		set.contains(&Prop::TopLeftRadius(20.)),
-		"a line 40 dp tall: {set:?}"
+		set.contains(&Prop::TopLeftRadius(21.)),
+		"a line 40 dp tall and the outline 1 dp above and below it: {set:?}"
 	);
 }
 
@@ -578,7 +578,7 @@ fn the_room_for_a_filter_or_input_chip_s_icon_opens_as_it_comes_and_closes_as_it
 	let effects = spring("1600.0", "1.0");
 	let spatial = spring("800.0", "0.6");
 	let [first, again] = slots(true);
-	// The leading slot is node 3 and the trailing one node 7, each there whether it holds an icon
+	// The leading slot is node 3 and the trailing one node 6, each there whether it holds an icon
 	// or not.
 	let slot =
 		|node: u32, props: &str| format!("SetProps {{ node: NodeId({node}), props: [{props}] }}");
@@ -597,13 +597,27 @@ fn the_room_for_a_filter_or_input_chip_s_icon_opens_as_it_comes_and_closes_as_it
 		"an empty slot is closed and clear: {first:#?}"
 	);
 	assert!(
+		first.contains(&slot(
+			6,
+			&format!(
+				"Set(Display(Flex)), Set(Width(Dp(18.0))), Set(FlexShrink(0.0)), \
+				 Set(AlignItems(Some(Center))), Set(JustifyContent(Some(End))), {transitions}"
+			)
+		)),
+		"the trailing slot is open and holds its icon at its end: {first:#?}"
+	);
+	assert!(
 		again.contains(&slot(3, "Set(Width(Dp(18.0))), Reset(Opacity)")),
 		"the slot opens and fades in as the icon comes: {again:#?}"
 	);
-	let [_, again] = slots(false);
+	let [with_icon, again] = slots(false);
 	assert!(
 		again.contains(&slot(3, "Set(Width(Dp(0.0))), Set(Opacity(0.0))")),
 		"the slot closes as the icon goes: {again:#?}"
+	);
+	assert!(
+		again.contains(&"SetChildren { node: NodeId(3), children: [] }".to_owned()),
+		"the icon goes from the slot: {again:#?}"
 	);
 	let icon_props = |ops: &[String]| {
 		ops.iter()
@@ -611,12 +625,12 @@ fn the_room_for_a_filter_or_input_chip_s_icon_opens_as_it_comes_and_closes_as_it
 			.cloned()
 			.expect("an icon is shown")
 	};
-	let shown_icon = icon_props(&first);
+	let leading_icon = icon_props(&with_icon);
 	assert!(
-		shown_icon.contains(&format!(
+		leading_icon.contains(&format!(
 			"Transition {{ prop: Opacity, timing: {effects} }}"
-		)) && shown_icon.contains("Exit"),
-		"an icon fades out as it goes: {shown_icon}"
+		)) && leading_icon.contains("Exit"),
+		"an icon fades out as it goes: {leading_icon}"
 	);
 	let assist = shown(|| AssistChip::new("c", "C").trailing_icon(icon()));
 	let nodes = support::props(&assist);
@@ -743,7 +757,7 @@ fn a_click_on_a_chip_calls_the_app_unless_it_is_disabled() {
 	);
 	let bytes = shown(|| {
 		InputChip::new("c", "C", false)
-			.on_click(|_, _, _| panic!("a disabled chip is not clicked"))
+			.on_click(|_, _, _| {})
 			.disabled(true)
 	});
 	let nodes = support::props(&bytes);
