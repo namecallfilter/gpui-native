@@ -2,7 +2,6 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.Build
 import android.os.SystemClock
-import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -36,10 +35,7 @@ class PaletteTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			awaitPalette(scenario) { true }
 			scenario.onActivity { activity ->
-				val content = activity.findViewById<ViewGroup>(android.R.id.content)
-				val view = content.getChildAt(0)
-				content.removeView(view)
-				content.addView(view)
+				reattach(activity)
 			}
 			awaitPalette(scenario) { true }
 		}

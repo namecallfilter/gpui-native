@@ -1,6 +1,7 @@
 //! A gpui-native app with a code that the user types in an input, under lines that say what the
 //! app has of it and whether it has focus, and buttons that change the input's kind, make it read
-//! only, disable it, take its colors off, set its code and focus it.
+//! only, disable it, take its colors off, set its code and focus it. The input spaces its letters a
+//! little apart.
 
 use gpui::native::{
 	InputType, KeyboardAvoidingElement, SafeAreaElement, StyledExt, TextInput, TextInputState,

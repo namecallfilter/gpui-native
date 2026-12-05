@@ -147,12 +147,15 @@ class OverlayTest {
 			reset(scenario)
 			scenario.onActivity { click(it, "Open dialog") }
 			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) }
+			val focused = HashSet<View>()
 			repeat(4) {
 				instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
 				instrumentation.waitForIdleSync()
-				val focused = onActivity(scenario) { activity -> gpuiView(activity).findFocus()?.let { it to inContent(activity, it) } }
-				check(focused != null && !focused.second) { "Tab moved focus to $focused, beneath the dialog" }
+				val view = onActivity(scenario) { activity -> gpuiView(activity).findFocus()?.takeIf { !inContent(activity, it) } }
+				check(view != null) { "Tab moved focus out of the dialog" }
+				focused.add(view)
 			}
+			check(focused.size > 1) { "Tab kept focus on $focused" }
 		}
 	}
 
@@ -201,13 +204,13 @@ class OverlayTest {
 			until(scenario, "the menu is under its button") { underItsButton(it) }
 
 			val before = onActivity(scenario) { onScreen(element(it, "Menu"))[1] }
-			scenario.onActivity { rows(it).scrollBy(0, (40 * it.resources.displayMetrics.density).toInt()) }
+			scenario.onActivity { rows(it).scrollBy(0, dp(it, 40)) }
 			until(scenario, "the menu followed its button") { activity ->
 				onScreen(element(activity, "Menu"))[1] < before && underItsButton(activity)
 			}
 
 			// The button is above the window, and the menu is kept at the window's top.
-			scenario.onActivity { rows(it).scrollTo(0, (700 * it.resources.displayMetrics.density).toInt()) }
+			scenario.onActivity { rows(it).scrollTo(0, dp(it, 700)) }
 			until(scenario, "the menu stayed in the window") { activity ->
 				val button = onScreen(element(activity, "Menu"))
 				val menu = onScreen(element(activity, "Menu item"))
@@ -295,7 +298,7 @@ class OverlayTest {
 	}
 
 	@Test
-	fun theListsMenuFollowsItsRowAndIsShownAndTakesBackOnlyWhileTheRowIs() {
+	fun theListsMenuFollowsItsRowIsShownOnlyWhileTheRowIsAndTakesBackOnceItIsBack() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
 			val placement = openListMenu(scenario)
@@ -338,7 +341,7 @@ class OverlayTest {
 		if (SNACKBAR in shown) scenario.onActivity { click(it, "Snackbar") }
 		if (BOX_OVERLAY in shown) scenario.onActivity { click(it, "Box") }
 		scenario.onActivity { listView(it).scrollBy(0, -listView(it).height * 10) }
-		if (LIST_MENU_CLOSED !in shown) {
+		if (onActivity(scenario) { elementOrNull(it, LIST_MENU_CLOSED) } == null) {
 			until(scenario, "the button of the list's menu is in sight") { elementOrNull(it, "List menu") != null }
 			scenario.onActivity { click(it, "List menu") }
 		}

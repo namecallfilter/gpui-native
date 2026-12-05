@@ -146,6 +146,7 @@ class FieldsTest {
 	@Test
 	fun theCodeHasTheAppsLetterSpacing() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
 			status(scenario) { code(it).letterSpacing == LETTER_SPACING }
 		}
 	}

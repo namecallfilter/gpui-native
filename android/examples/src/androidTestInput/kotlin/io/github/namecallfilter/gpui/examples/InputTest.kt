@@ -259,10 +259,12 @@ class InputTest {
 	private fun withAnimators(test: () -> Unit) {
 		val scale = shell("settings get global animator_duration_scale").trim()
 		shell("settings put global animator_duration_scale 1")
+		awaitAnimators(on = true)
 		try {
 			test()
 		} finally {
 			shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
+			awaitAnimators(on = scale == "null" || scale.toFloat() != 0f)
 		}
 	}
 
