@@ -8,7 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.HorizontalScrollView
-import android.widget.ScrollView
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -81,9 +81,9 @@ class ScrollTest {
 			started(scenario)
 			leaveTouchMode(scenario)
 			scenario.onActivity { activity ->
-				val rows = find(activity.findViewById(android.R.id.content), ScrollView::class.java)!!
+				val rows = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)!!
 				assertTrue("the rows take focus", rows.requestFocus())
-				// Alt and down scroll a `ScrollView` to its end.
+				// Alt and down scroll a `NestedScrollView` to its end.
 				press(activity, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.META_ALT_ON)
 			}
 			saying(scenario, rows(scenario).end)
@@ -177,6 +177,29 @@ class ScrollTest {
 	}
 
 	@Test
+	fun theRowsHaveAScrollbar() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			assertTrue(onActivity(scenario) { find(it.findViewById(android.R.id.content), NestedScrollView::class.java)!!.isVerticalScrollBarEnabled })
+		}
+	}
+
+	@Test
+	fun rowsAttachedAgainStayWhereTheyWereScrolled() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			val scrolled = rows(scenario).end / 2
+			scenario.onActivity { activity ->
+				find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)!!.scrollTo(0, scrolled)
+			}
+			val before = saying(scenario, scrolled)
+
+			scenario.onActivity(::reattach)
+			assertEquals(before, saying(scenario, scrolled))
+		}
+	}
+
+	@Test
 	fun anOffsetThatTheAppAsksForStopsAFling() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			started(scenario)
@@ -184,7 +207,7 @@ class ScrollTest {
 			var flungTo = 0
 
 			scenario.onActivity { activity ->
-				val rows = find(activity.findViewById(android.R.id.content), ScrollView::class.java)!!
+				val rows = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)!!
 				rows.fling(4000)
 				// A test that reads the activity waits for what moves in it to come to rest, so the
 				// click is made from here.
@@ -215,7 +238,7 @@ class ScrollTest {
 			SystemClock.sleep(300)
 
 			scenario.onActivity { activity ->
-				val rows = find(activity.findViewById(android.R.id.content), ScrollView::class.java)!!
+				val rows = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)!!
 				rows.viewTreeObserver.addOnScrollChangedListener(object : ViewTreeObserver.OnScrollChangedListener {
 					override fun onScrollChanged() {
 						if (rows.scrollY == 0) return
@@ -251,7 +274,7 @@ class ScrollTest {
 	private data class Rows(val scrolled: Int, val end: Int)
 
 	private fun rows(scenario: ActivityScenario<GpuiActivity>): Rows = onActivity(scenario) { activity ->
-		val rows = find(activity.findViewById(android.R.id.content), ScrollView::class.java)!!
+		val rows = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)!!
 		Rows(rows.scrollY, rows.getChildAt(0).height - rows.height)
 	}
 

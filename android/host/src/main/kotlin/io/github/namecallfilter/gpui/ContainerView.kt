@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.NestedScrollingParent3
-import androidx.core.view.ViewCompat
 
 /** The view of a node. */
 internal interface NodeView {
@@ -55,22 +54,15 @@ internal class ContainerView(context: Context, override val node: Int, private v
 		return super.drawChild(canvas, child, drawingTime)
 	}
 
-	// The nested scrolls of content in this view move the value of the node's drag, as `Drags` decides. Android's
-	// `ScrollView` sends them through the methods without a type, which are a touch's.
+	// The nested scrolls of content in this view move the value of the node's drag, as `Drags` decides.
 
 	override fun onStartNestedScroll(child: View, target: View, axes: Int, type: Int) =
 		drags.startNested(node, this, axes, type)
 
-	override fun onStartNestedScroll(child: View, target: View, axes: Int) =
-		onStartNestedScroll(child, target, axes, ViewCompat.TYPE_TOUCH)
-
 	override fun onNestedScrollAccepted(child: View, target: View, axes: Int, type: Int) = Unit
 
 	override fun onNestedPreScroll(target: View, dx: Int, dy: Int, consumed: IntArray, type: Int) =
-		drags.preScrollNested(node, dy, consumed, type)
-
-	override fun onNestedPreScroll(target: View, dx: Int, dy: Int, consumed: IntArray) =
-		onNestedPreScroll(target, dx, dy, consumed, ViewCompat.TYPE_TOUCH)
+		drags.preScrollNested(node, dy, consumed)
 
 	override fun onNestedScroll(
 		target: View,
@@ -85,16 +77,8 @@ internal class ContainerView(context: Context, override val node: Int, private v
 	override fun onNestedScroll(target: View, dxConsumed: Int, dyConsumed: Int, dxUnconsumed: Int, dyUnconsumed: Int, type: Int) =
 		drags.scrollNested(node, dyUnconsumed, null)
 
-	override fun onNestedScroll(target: View, dxConsumed: Int, dyConsumed: Int, dxUnconsumed: Int, dyUnconsumed: Int) =
-		drags.scrollNested(node, dyUnconsumed, null)
-
 	override fun onNestedPreFling(target: View, velocityX: Float, velocityY: Float) =
 		drags.preFlingNested(node, velocityY)
 
 	override fun onStopNestedScroll(target: View, type: Int) = drags.stopNested(node, type)
-
-	override fun onStopNestedScroll(target: View) {
-		super.onStopNestedScroll(target)
-		onStopNestedScroll(target, ViewCompat.TYPE_TOUCH)
-	}
 }

@@ -12,7 +12,7 @@ import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.ScrollView
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -509,7 +509,7 @@ class OverlayTest {
 
 	private fun gpuiView(activity: GpuiActivity): GpuiView = find(activity.findViewById(android.R.id.content)) { it is GpuiView } as GpuiView
 
-	private fun rows(activity: GpuiActivity): ScrollView = find(activity.findViewById(android.R.id.content)) { it is ScrollView } as ScrollView
+	private fun rows(activity: GpuiActivity): NestedScrollView = find(activity.findViewById(android.R.id.content)) { it is NestedScrollView } as NestedScrollView
 
 	private fun field(activity: GpuiActivity, hint: String): EditText =
 		find(activity.findViewById(android.R.id.content)) { it is EditText && it.hint?.toString() == hint } as EditText

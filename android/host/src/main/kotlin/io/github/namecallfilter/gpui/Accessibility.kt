@@ -16,10 +16,15 @@ import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.SeekBar
 import android.widget.Switch
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 
 /**
  * What the view of a node tells accessibility services of itself, as the node's props say, beside
- * what Android tells of the view. A list takes only the label: it tells services of itself.
+ * what Android tells of the view. A list takes only the label: it tells services of itself. A
+ * vertical scroll container has a delegate of its own, which tells them of its scrolls, and this
+ * tells them what that does, and more.
  */
 internal class NodeAccessibility(private val gpui: GpuiView) : View.AccessibilityDelegate() {
 	var clickable = false
@@ -46,6 +51,12 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		// Android tells services of a new content description.
 		if (relabelled) view.contentDescription = description
 		if (view is ListView) return
+		val own = own(view)
+		when {
+			!isEmpty -> view.accessibilityDelegate = this
+			own != null -> ViewCompat.setAccessibilityDelegate(view, own)
+			else -> view.accessibilityDelegate = null
+		}
 		// A view that Android would leave out of what it tells services is told of if it describes
 		// itself, as one with a content description is.
 		view.importantForAccessibility =
@@ -53,12 +64,13 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		// A screen reader would otherwise stop at the texts in a view that is neither clickable nor
 		// labelled, and not tell what the view is.
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) view.isScreenReaderFocusable = describes
-		view.accessibilityDelegate = if (isEmpty) null else this
 		if (!relabelled) notifyAccessibilityChange(view, AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED)
 	}
 
 	override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-		super.onInitializeAccessibilityNodeInfo(host, info)
+		val own = own(host)
+		if (own == null) super.onInitializeAccessibilityNodeInfo(host, info)
+		else own.onInitializeAccessibilityNodeInfo(host, AccessibilityNodeInfoCompat.wrap(info))
 		touchBox(host)?.let { widen(host, info, it) }
 		when (role) {
 			Wire.Role.BUTTON -> info.className = Button::class.java.name
@@ -143,8 +155,18 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 				AccessibilityNodeInfo.ACTION_COLLAPSE -> return expanded && gpui.accessibilityAction { host.performClick() }
 			}
 		}
-		return gpui.accessibilityAction { super.performAccessibilityAction(host, action, args) }
+		return gpui.accessibilityAction {
+			own(host)?.performAccessibilityAction(host, action, args) ?: super.performAccessibilityAction(host, action, args)
+		}
 	}
+
+	override fun onInitializeAccessibilityEvent(host: View, event: AccessibilityEvent) {
+		val own = own(host)
+		if (own == null) super.onInitializeAccessibilityEvent(host, event) else own.onInitializeAccessibilityEvent(host, event)
+	}
+
+	/** The delegate that [view] has of its own, which this tells services what it does beside. */
+	private fun own(view: View): AccessibilityDelegateCompat? = (view as? ScrollYView)?.scrollAccessibility
 
 	/**
 	 * Tells services that [host]'s bounds are its [box] for touches, in its coordinates, cut where its parent ends, as

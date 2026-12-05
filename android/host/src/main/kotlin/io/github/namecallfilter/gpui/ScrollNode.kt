@@ -7,7 +7,9 @@ import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
-import android.widget.ScrollView
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.widget.NestedScrollView
 import kotlin.math.min
 
 /** The view of a node that scrolls its children. Android scrolls it, and the app is told how far. */
@@ -20,7 +22,7 @@ internal interface ScrollNode : ParentView {
 	/** Whether the host is laying the view out, so that a scroll the view makes now moves no movement value. */
 	var placing: Boolean
 
-	/** What `ScrollView` and `HorizontalScrollView` both have. */
+	/** What `NestedScrollView` and `HorizontalScrollView` both have. */
 	fun smoothScrollBy(dx: Int, dy: Int)
 
 	/**
@@ -51,8 +53,10 @@ internal class ScrollContent(context: Context) : ViewGroup(context) {
 	}
 }
 
+// Made with the style of Android's own `ScrollView`, which has its scrollbar: the framework's themes give
+// `NestedScrollView` no style.
 internal class ScrollYView(context: Context, override val node: Int, private val host: GpuiView) :
-	ScrollView(context),
+	NestedScrollView(context, null, android.R.attr.scrollViewStyle),
 	ScrollNode {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
@@ -61,12 +65,13 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	override var target: PointF? = null
 	override var placing = false
 
+	/** What `NestedScrollView` tells accessibility services of itself, its scroll actions among them. */
+	val scrollAccessibility: AccessibilityDelegateCompat = checkNotNull(ViewCompat.getAccessibilityDelegate(this))
+
 	init {
 		// The content is only as large as what is in it, and a shadow past that is cut where this
 		// view ends.
 		clipChildren = false
-		// A drag around this view that lets its content scroll at a bound moves its value as the content scrolls.
-		isNestedScrollingEnabled = true
 	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
