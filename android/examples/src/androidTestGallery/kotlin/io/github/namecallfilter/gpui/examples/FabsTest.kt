@@ -42,6 +42,7 @@ class FabsTest {
 	@Test
 	fun eachFabCastsAShadowUnderItsContainer() {
 		inBaseline(::show) { scenario ->
+			awaitShown(scenario, SURFACE, 20, -20, tolerance = 2) { described(it, "Small FAB") }
 			for ((label, size) in SIZES) {
 				awaitScreen(scenario, size / 2, size, "a shadow on the surface under $label", { described(it, label) }) { shown ->
 					(0 until 24 step 8).all { (shown shr it and 0xff) <= (SURFACE shr it and 0xff) - SHADED }

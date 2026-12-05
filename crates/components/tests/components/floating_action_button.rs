@@ -42,10 +42,9 @@ fn a_fab_is_drawn_with_compose_s_tokens_6_dp_up_and_does_not_change_while_presse
 	let bytes = shown(|| FloatingActionButton::new("add", "Add", add()).on_click(|_, _, _| {}));
 	let nodes = support::props(&bytes);
 	let (_, props) = container(&nodes);
+	support::assert_sized(props, 56., 56.);
 	let set = format!("{props:?}");
 	for prop in [
-		"Width(Dp(56.0))",
-		"Height(Dp(56.0))",
 		"TopLeftRadius(16.0), TopRightRadius(16.0), BottomRightRadius(16.0), BottomLeftRadius(16.0)",
 		"Elevation(6.0)",
 		"TouchTarget(48.0)",
