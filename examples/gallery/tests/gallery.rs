@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Command, DisplayList, Op, Paint, Prop, PropChange, Rgba, Segment};
+use gpui_native_wire::{Batch, Command, Op, Paint, Prop, PropChange, Rgba, Segment};
 
 /// The color of the gallery's text, Material's `on_surface`, which is the same in each light
 /// scheme.
@@ -13,6 +13,8 @@ const ON_SURFACE: Prop<'_> = Prop::TextColor(Rgba(0x1d1b_20ff));
 const PRIMARY_10: Rgba = Rgba(0x2100_5dff);
 /// Material's baseline primary at tone 30.
 const PRIMARY_30: Rgba = Rgba(0x4f37_8bff);
+/// Material's baseline primary at tone 40, the light schemes' `primary`.
+const PRIMARY_40: Rgba = Rgba(0x6750_a4ff);
 
 /// The one batch submitted since the last call.
 fn batch(app: &mut TestApp) -> Vec<u8> {
@@ -178,26 +180,28 @@ fn the_buttons_give_the_app_material_s_baseline_colors_or_the_system_s() {
 	assert_eq!(props(&bytes)[&swatch], [Prop::Background(PRIMARY_30)]);
 }
 
-#[test]
-fn each_material_shape_fills_its_canvas_along_its_longer_side_and_is_centered_along_the_other() {
+/// The batch that choosing the Shapes set submits.
+fn shapes_chosen() -> Vec<u8> {
 	let mut app = TestApp::new();
 	app.update(gallery::open)
 		.expect("the app has no window yet");
 	let opened = batch(&mut app);
 	app.click(button(&opened, "Shapes"));
-	let bytes = batch(&mut app);
-	let nodes = props(&bytes);
-	let lists: Vec<DisplayList<'_>> = nodes
-		.values()
-		.flatten()
+	batch(&mut app)
+}
+
+/// The paint and the segments of the one fill of each canvas in `bytes`, each 56 dp square, in the
+/// order of the canvases' nodes.
+fn fills(bytes: &[u8]) -> Vec<(Paint, Vec<Segment>)> {
+	let mut nodes: Vec<(NodeId, Vec<Prop<'_>>)> = props(bytes).into_iter().collect();
+	nodes.sort_by_key(|(node, _)| *node);
+	nodes
+		.iter()
+		.flat_map(|(_, props)| props)
 		.filter_map(|prop| match prop {
-			Prop::DisplayList(list) => Some(*list),
+			Prop::DisplayList(list) => Some(list),
 			_ => None,
 		})
-		.collect();
-	assert_eq!(lists.len(), 35, "a canvas for each shape");
-	let paints: Vec<Paint> = lists
-		.iter()
 		.map(|list| {
 			assert_eq!((list.width(), list.height()), (56., 56.));
 			let commands: Vec<Command<'_>> = list.commands().collect();
@@ -209,46 +213,114 @@ fn each_material_shape_fills_its_canvas_along_its_longer_side_and_is_centered_al
 			else {
 				panic!("a shape is one fill: {commands:?}");
 			};
-			let segments: Vec<Segment> = segments.iter().collect();
-			assert!(
-				matches!(segments[..], [Segment::MoveTo { .. }, .., Segment::Close]),
-				"an outline is one closed path: {segments:?}"
-			);
-			let points = segments.iter().flat_map(|segment| match *segment {
-				Segment::MoveTo { x, y } => vec![(x, y)],
-				Segment::CubicTo {
-					control_a_x,
-					control_a_y,
-					control_b_x,
-					control_b_y,
-					x,
-					y,
-				} => vec![
-					(control_a_x, control_a_y),
-					(control_b_x, control_b_y),
-					(x, y),
-				],
-				Segment::Close => vec![],
-				other => panic!("an outline is cubics, not {other:?}"),
-			});
-			let (mut min, mut max) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
-			for (x, y) in points {
-				min = (min.0.min(x), min.1.min(y));
-				max = (max.0.max(x), max.1.max(y));
-			}
-			let (width, height) = (max.0 - min.0, max.1 - min.1);
-			let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
-			assert!(
-				near(width.max(height), 56.)
-					&& near(min.0, 56. - max.0)
-					&& near(min.1, 56. - max.1),
-				"a shape spans {min:?} to {max:?}"
-			);
-			paint
+			(paint, segments.iter().collect())
+		})
+		.collect()
+}
+
+#[test]
+fn each_material_shape_fills_its_canvas_along_its_longer_side_and_is_centered_along_the_other() {
+	let fills = fills(&shapes_chosen());
+	assert_eq!(fills.len(), 35, "a canvas for each shape");
+	for (paint, segments) in &fills {
+		assert_eq!(
+			*paint,
+			Paint::Solid(PRIMARY_40),
+			"a shape is filled in the primary color"
+		);
+		assert!(
+			matches!(segments[..], [Segment::MoveTo { .. }, .., Segment::Close]),
+			"an outline is one closed path: {segments:?}"
+		);
+		let points = segments.iter().flat_map(|segment| match *segment {
+			Segment::MoveTo { x, y } => vec![(x, y)],
+			Segment::CubicTo {
+				control_a_x,
+				control_a_y,
+				control_b_x,
+				control_b_y,
+				x,
+				y,
+			} => vec![
+				(control_a_x, control_a_y),
+				(control_b_x, control_b_y),
+				(x, y),
+			],
+			Segment::Close => vec![],
+			other => panic!("an outline is cubics, not {other:?}"),
+		});
+		let (mut min, mut max) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
+		for (x, y) in points {
+			min = (min.0.min(x), min.1.min(y));
+			max = (max.0.max(x), max.1.max(y));
+		}
+		let (width, height) = (max.0 - min.0, max.1 - min.1);
+		let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
+		assert!(
+			near(width.max(height), 56.) && near(min.0, 56. - max.0) && near(min.1, 56. - max.1),
+			"a shape spans {min:?} to {max:?}"
+		);
+	}
+}
+
+#[test]
+fn the_circle_s_curves_bend_along_its_circle() {
+	let fills = fills(&shapes_chosen());
+	let (_, segments) = &fills[0];
+	let [Segment::MoveTo { x, y }, curves @ .., Segment::Close] = segments.as_slice() else {
+		panic!("the circle is one closed path: {segments:?}");
+	};
+	let curves: Vec<[(f32, f32); 3]> = curves
+		.iter()
+		.map(|curve| match *curve {
+			Segment::CubicTo {
+				control_a_x,
+				control_a_y,
+				control_b_x,
+				control_b_y,
+				x,
+				y,
+			} => [
+				(control_a_x, control_a_y),
+				(control_b_x, control_b_y),
+				(x, y),
+			],
+			other => panic!("the circle is cubics, not {other:?}"),
 		})
 		.collect();
-	assert!(
-		paints.iter().all(|paint| *paint == paints[0]),
-		"each shape is filled in the primary color: {paints:?}"
-	);
+	let [[_, _, (bx, by)], [_, _, (cx, cy)], ..] = curves[..] else {
+		panic!("the circle has fewer than two curves: {curves:?}");
+	};
+	// Not the canvas's middle: upstream centers a shape by its curves' control points, which stand
+	// out from the circle on one side, and not on the other where a curve ends.
+	let center = {
+		let (ax, ay) = (*x, *y);
+		let d = 2. * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+		let (a, b, c) = (ax * ax + ay * ay, bx * bx + by * by, cx * cx + cy * cy);
+		(
+			(a * (by - cy) + b * (cy - ay) + c * (ay - by)) / d,
+			(a * (cx - bx) + b * (ax - cx) + c * (bx - ax)) / d,
+		)
+	};
+	let distance = |(x, y): (f32, f32)| (x - center.0).hypot(y - center.1);
+	let radius = distance((*x, *y));
+	let mut from = (*x, *y);
+	for [control_a, control_b, to] in curves {
+		for t in [0.25, 0.5, 0.75, 1.] {
+			let s = 1. - t;
+			let on = |from: f32, a: f32, b: f32, to: f32| {
+				s * s * s * from + 3. * s * s * t * a + 3. * s * t * t * b + t * t * t * to
+			};
+			let point = (
+				on(from.0, control_a.0, control_b.0, to.0),
+				on(from.1, control_a.1, control_b.1, to.1),
+			);
+			assert!(
+				(distance(point) - radius).abs() < 1e-2,
+				"the curve from {from:?} to {to:?} is at {point:?} at {t}, off the circle of radius \
+				 {radius} around {center:?}"
+			);
+		}
+		from = to;
+	}
 }

@@ -11,8 +11,8 @@ import org.junit.runner.RunWith
 
 /**
  * Looks at the canvases of the gallery's shapes, each 56 dp square, with one of Material's 35 shapes centered on it,
- * as large as it along the shape's longer side. Each shape covers the middle of its canvas by 12 dp or more, and
- * leaves the canvas's corners clear.
+ * as large as it along the shape's longer side. Each shape covers the middle of its canvas and leaves the canvas's
+ * corners clear.
  */
 @RunWith(AndroidJUnit4::class)
 class MaterialShapesTest {
