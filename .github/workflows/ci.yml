@@ -75,6 +75,8 @@ jobs:
           script: |
             adb shell settings put global hide_error_dialogs 1
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+            adb shell wm size
+            adb shell wm density
             ./gradlew :examples:connectedAndroidTest -Pabis=x86_64 --continue
       - if: always()
         run: df -h /
