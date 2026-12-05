@@ -1,6 +1,6 @@
-//! The example's toggle hides the middle box and shows it again, and its other button focuses the
-//! handle that the box in the middle box tracks, which the screen says has focus where the host
-//! says it does.
+//! The example's toggle hides the middle box and the box in no display and shows them again, and
+//! its other button focuses the handle that the box in the middle box tracks, which the screen says
+//! has focus where the host says it does.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
@@ -11,6 +11,8 @@ const MIDDLE: NodeId = NodeId(4);
 const TRACKS_FOCUS: NodeId = NodeId(5);
 const TOGGLE: NodeId = NodeId(9);
 const FOCUS: NodeId = NodeId(11);
+// The box in no display is the last.
+const GONE: NodeId = NodeId(15);
 
 /// The ops of the batches submitted since the last call, as text.
 fn ops(app: &mut TestApp) -> Vec<String> {
@@ -38,6 +40,7 @@ fn the_toggle_hides_the_middle_box_and_the_handle_in_it_is_focused_where_the_hos
 	assert_eq!(ops(&mut app), [
 		format!("SetProps {{ node: {MIDDLE:?}, props: [Set(Hidden(true))] }}"),
 		text(13, "Middle hidden, clicked 0 times, First clicked 0 times"),
+		format!("SetProps {{ node: {GONE:?}, props: [Set(Hidden(true))] }}"),
 	]);
 
 	app.click(FOCUS);
@@ -55,5 +58,6 @@ fn the_toggle_hides_the_middle_box_and_the_handle_in_it_is_focused_where_the_hos
 	assert_eq!(ops(&mut app), [
 		format!("SetProps {{ node: {MIDDLE:?}, props: [Reset(Hidden)] }}"),
 		text(13, "Middle shown, clicked 0 times, First clicked 0 times"),
+		format!("SetProps {{ node: {GONE:?}, props: [Reset(Hidden)] }}"),
 	]);
 }

@@ -1,5 +1,7 @@
 //! Boxes that Android's ripple shows pressed: a round box, a box with one round corner, a round box
 //! that an active style also colors while it is pressed, and a round box in a box that scrolls.
+//! Last is a box with no ripple and no background, which an active style colors while it is
+//! pressed.
 //!
 //! Each box shows its label in its middle, where the example's tests press it.
 
@@ -55,6 +57,16 @@ impl Render for Boxes {
 					.bg(rgb(GRAY))
 					.child(pressable("Scrolled").rounded(px(40.)))
 					.child(div().h(px(100.))),
+			)
+			.child(
+				div()
+					.id("pressed")
+					.flex()
+					.items_center()
+					.justify_center()
+					.size(px(80.))
+					.active(|style| style.bg(rgb(GREEN)))
+					.child("Pressed"),
 			)
 	}
 }

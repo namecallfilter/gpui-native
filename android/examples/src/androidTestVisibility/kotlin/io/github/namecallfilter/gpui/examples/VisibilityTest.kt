@@ -62,6 +62,17 @@ class VisibilityTest {
 	}
 
 	@Test
+	fun aBoxInNoDisplayStaysOutOfItAsTheToggleHidesAndShowsIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			for (hidden in listOf(true, false)) {
+				hide(scenario, hidden)
+				val visibility = onActivity(scenario) { element(it, "Gone").visibility }
+				assertEquals("the box in no display, with the middle box hidden: $hidden", View.GONE, visibility)
+			}
+		}
+	}
+
+	@Test
 	fun aHiddenBoxTakesNoFocus() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val texts = hide(scenario, false)

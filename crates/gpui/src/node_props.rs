@@ -846,4 +846,32 @@ mod tests {
 			"a host gives a new node the wire defaults, so the engine sends only what differs"
 		);
 	}
+
+	#[test]
+	fn each_alignment_lowers_to_the_one_of_its_name() {
+		for align in [
+			AlignItems::Start,
+			AlignItems::End,
+			AlignItems::FlexStart,
+			AlignItems::FlexEnd,
+			AlignItems::Center,
+			AlignItems::Baseline,
+			AlignItems::Stretch,
+		] {
+			assert_eq!(format!("{:?}", align_items(align)), format!("{align:?}"));
+		}
+		for align in [
+			AlignContent::Start,
+			AlignContent::End,
+			AlignContent::FlexStart,
+			AlignContent::FlexEnd,
+			AlignContent::Center,
+			AlignContent::Stretch,
+			AlignContent::SpaceBetween,
+			AlignContent::SpaceEvenly,
+			AlignContent::SpaceAround,
+		] {
+			assert_eq!(format!("{:?}", align_content(align)), format!("{align:?}"));
+		}
+	}
 }
