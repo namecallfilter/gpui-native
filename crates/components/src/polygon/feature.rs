@@ -1,0 +1,52 @@
+// Adapted from graphics-shapes 1.1.0, `graphics/graphics-shapes/src/commonMain/kotlin/androidx/graphics/shapes/Features.kt`.
+//
+// Copyright 2023 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! The parts of a polygon's outline.
+
+use gpui::Point;
+
+use super::cubic::Cubic;
+
+/// A part of a polygon's outline, as the curves that draw it, each starting where the one
+/// before it ends.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Feature {
+	/// A side between two corners.
+	Edge(Vec<Cubic>),
+	/// A corner, rounded or not.
+	Corner(Vec<Cubic>),
+}
+
+impl Feature {
+	pub(super) fn cubics(&self) -> &[Cubic] {
+		match self {
+			Self::Edge(cubics) | Self::Corner(cubics) => cubics,
+		}
+	}
+
+	/// The feature with `f` applied to each point of its curves.
+	pub(super) fn transformed(&self, f: &impl Fn(Point<f32>) -> Point<f32>) -> Self {
+		let cubics = self
+			.cubics()
+			.iter()
+			.map(|cubic| cubic.transformed(f))
+			.collect();
+		match self {
+			Self::Edge(_) => Self::Edge(cubics),
+			Self::Corner(_) => Self::Corner(cubics),
+		}
+	}
+}

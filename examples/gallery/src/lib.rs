@@ -23,10 +23,11 @@ fn main() {
 gpui::native::android_entry!(main);
 
 mod colors;
+mod shapes;
 mod type_styles;
 
 /// The sets, in the row's order.
-const SECTIONS: &[Section] = &[colors::SECTION, type_styles::SECTION];
+const SECTIONS: &[Section] = &[colors::SECTION, type_styles::SECTION, shapes::SECTION];
 
 /// A set of components, or of the theme's values.
 struct Section {
