@@ -491,9 +491,8 @@ fn no_focus_moves(sent: &[String]) -> bool {
 		.any(|op| op.starts_with("Focus") || op.starts_with("Blur"))
 }
 
-/// As when any focused element goes, the app's focus stays on the handle until the host moves it.
 #[test]
-fn a_modal_overlay_beneath_a_shown_one_that_goes_with_focus_in_it_leaves_it_for_the_host_to_move() {
+fn a_modal_overlay_beneath_a_shown_one_that_goes_with_focus_in_it_leaves_focus_to_the_host() {
 	fn both(page: &mut Page, _: &mut Context<Page>) -> AnyElement {
 		let field = div().id("inner").track_focus(&page.inner);
 		div()
@@ -519,8 +518,8 @@ fn a_modal_overlay_beneath_a_shown_one_that_goes_with_focus_in_it_leaves_it_for_
 	assert!(no_focus_moves(&sent), "{sent:?}");
 	assert_eq!(focused(&mut app, &page), "inner");
 
-	app.focus_changed(Some(UPPER));
-	assert_eq!(focused(&mut app, &page), "other");
+	app.focus_changed(None);
+	assert_eq!(focused(&mut app, &page), "none");
 }
 
 #[test]
