@@ -1,7 +1,8 @@
 //! A gpui-native app with text inputs: a message that the keyboard's send key sends and clears, a
 //! password whose action key moves on to the notes, notes of several lines, and at the bottom, above
 //! the keyboard while it is up, a button that focuses the message and one that starts over, whatever
-//! the user has typed. A line counts the edits of the message that the app heard.
+//! the user has typed. A line counts the edits of the message that the app heard. The lines of text
+//! and the inputs scroll where they do not fit above the buttons.
 
 use gpui::native::{
 	ImeAction, InputType, KeyboardAvoidingElement, SafeAreaElement, TextInputEvent, TextInputState,
@@ -59,37 +60,44 @@ impl Render for Form {
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
-			.child(format!("Message: {message}"))
-			.child(format!("Sent: {}", self.sent.join(", ")))
-			.child(format!("Password: {password} characters"))
-			.child(format!("Notes: {notes} lines"))
-			.child(format!("Message edits: {}", self.edits))
 			.child(
-				text_input(&self.message)
-					.hint("Message")
-					.ime_action(ImeAction::Send)
-					.mt_4()
-					.p_2()
-					.bg(rgb(0x2b_2d31)),
+				div()
+					.id("form")
+					.flex()
+					.flex_col()
+					.flex_grow()
+					.overflow_y_scroll()
+					.child(format!("Message: {message}"))
+					.child(format!("Sent: {}", self.sent.join(", ")))
+					.child(format!("Password: {password} characters"))
+					.child(format!("Notes: {notes} lines"))
+					.child(format!("Message edits: {}", self.edits))
+					.child(
+						text_input(&self.message)
+							.hint("Message")
+							.ime_action(ImeAction::Send)
+							.mt_4()
+							.p_2()
+							.bg(rgb(0x2b_2d31)),
+					)
+					.child(
+						text_input(&self.password)
+							.hint("Password")
+							.input_type(InputType::Password)
+							.ime_action(ImeAction::Next)
+							.mt_2()
+							.p_2()
+							.bg(rgb(0x2b_2d31)),
+					)
+					.child(
+						text_input(&self.notes)
+							.hint("Notes")
+							.multi_line()
+							.mt_2()
+							.p_2()
+							.bg(rgb(0x2b_2d31)),
+					),
 			)
-			.child(
-				text_input(&self.password)
-					.hint("Password")
-					.input_type(InputType::Password)
-					.ime_action(ImeAction::Next)
-					.mt_2()
-					.p_2()
-					.bg(rgb(0x2b_2d31)),
-			)
-			.child(
-				text_input(&self.notes)
-					.hint("Notes")
-					.multi_line()
-					.mt_2()
-					.p_2()
-					.bg(rgb(0x2b_2d31)),
-			)
-			.child(div().flex_grow())
 			.child(
 				button("focus-message", "Focus message")
 					.mt_4()
