@@ -3,13 +3,13 @@ use std::collections::btree_map::Entry;
 
 use gpui_native_wire::{BatchSeq, BatchWriter, ValueId};
 
-use crate::native::{DrivenValue, NodeBinding};
+use crate::native::DrivenValue;
 use crate::{App, Entity, WeakEntity};
 
 /// The driven values that a host has, as the batches sent to it left them.
 ///
-/// The host is given a value in the batch that first binds a prop to it, and keeps it until a
-/// batch after the app drops its last handle to the value.
+/// The host is given a value in the batch that first binds a prop to it or shows a node whose
+/// scrolls move it, and keeps it until a batch after the app drops its last handle to the value.
 #[derive(Debug, Default)]
 pub(crate) struct HostValues {
 	values: BTreeMap<ValueId, HostValue>,
@@ -45,11 +45,14 @@ struct Set {
 }
 
 impl HostValues {
-	/// Writes the op that creates each value of `bindings` that the host does not have yet.
-	pub(crate) fn create(&mut self, bindings: &[NodeBinding], writer: &mut BatchWriter, cx: &App) {
-		for binding in bindings {
-			if let Entry::Vacant(entry) = self.values.entry(binding.id()) {
-				entry.insert(HostValue::create(binding.value(), writer, cx));
+	/// Writes the op that creates each of `values` that the host does not have yet.
+	pub(crate) fn create<'a>(
+		&mut self, values: impl Iterator<Item = &'a Entity<DrivenValue>>, writer: &mut BatchWriter,
+		cx: &App,
+	) {
+		for value in values {
+			if let Entry::Vacant(entry) = self.values.entry(cx.read_untracked(value).id()) {
+				entry.insert(HostValue::create(value, writer, cx));
 			}
 		}
 	}

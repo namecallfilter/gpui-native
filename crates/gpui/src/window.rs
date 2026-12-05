@@ -530,7 +530,7 @@ impl Presentation {
 	/// until a batch focuses one, so when no element tracks the focused handle, nothing has focus.
 	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
 		let Self { window, tree } = self;
-		for view in tree.views_of_spliced_lists() {
+		for view in tree.views_to_render() {
 			cx.notified.insert(view);
 			cx.render_state = RenderState::Invalidated;
 		}

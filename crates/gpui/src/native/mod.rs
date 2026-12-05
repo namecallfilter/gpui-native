@@ -41,7 +41,7 @@ pub use back::{BackEvent, BackHandlingElement};
 pub use connection::connect;
 pub use drawing::{StrokeTrim, Transform, TransformedDrawing};
 pub use driven_value::{Bound, DrivenElement, DrivenValue};
-pub(crate) use driven_value::{ElementBinding, NodeBinding, ValueIds};
+pub(crate) use driven_value::{ElementBinding, NodeBinding, ScrollLink, ValueIds};
 pub(crate) use engine::Engine;
 pub use environment::{Environment, SafeAreaElement};
 pub use gpui_native_wire::{

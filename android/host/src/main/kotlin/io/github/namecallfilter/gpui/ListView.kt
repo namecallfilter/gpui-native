@@ -262,9 +262,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	override fun onScrolled(dx: Int, dy: Int) {
-		// A layout that changes the rows in sight calls this too, with no distance.
+		// A layout that changes the rows in sight calls this too, with no distance, and so does one
+		// that a splice or a `ListScrollTo` op makes.
 		if (dy != 0) asked = null
 		rowsMoved()
+		host.scrolled(node, dx, dy)
 	}
 
 	private fun rowsMoved() {

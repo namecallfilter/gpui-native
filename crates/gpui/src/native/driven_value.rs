@@ -1,17 +1,19 @@
 //! Numbers that live on the host and move props without a render, which GPUI has no need of on a
 //! desktop, where the app thread draws every frame.
 
+use std::ops::RangeInclusive;
 use std::time::Duration;
 
 use gpui_native_wire::{
-	self as wire, Binding, MappingBuf, PropChange, Repeat, StopsBuf, ValueId, ValueSource,
+	self as wire, Binding, MappingBuf, PropChange, Repeat, ScrollValuesBuf, StopsBuf, ValueId,
+	ValueSource,
 };
 
 use super::{Animated, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
 use crate::{
-	AbsoluteLength, App, Context, Corner, DefiniteLength, Entity, Hsla, InteractiveElement,
-	StyleRefinement,
+	AbsoluteLength, App, Axis, Context, Corner, DefiniteLength, Entity, Hsla, InteractiveElement,
+	ListState, ScrollHandle, StyleRefinement,
 };
 
 /// A number that lives on the host, and moves the props of elements bound to it on the frame it
@@ -19,10 +21,13 @@ use crate::{
 /// such as a panel's translation and the opacity of the scrim behind it.
 ///
 /// The app makes one with `cx.new(|cx| DrivenValue::free(0., cx))`, or a value the host runs
-/// itself with [`looping`](Self::looping), and keeps the entity as it keeps a
-/// [`ScrollHandle`](crate::ScrollHandle). The host has the value from the first batch
-/// that binds a prop to it until a batch after its last handle is dropped, and an element holds a
-/// handle to each value it binds, so no element outlives a value it uses.
+/// itself with [`looping`](Self::looping), or that an element's scrolls move with
+/// [`scroll_offset`](Self::scroll_offset), [`scroll_movement`](Self::scroll_movement) or
+/// [`list_movement`](Self::list_movement), and keeps the entity as it keeps a
+/// [`ScrollHandle`]. The host has the value from the first batch that binds a prop to it, or that
+/// shows an element whose scrolls move it, until a batch after its last handle is dropped. An
+/// element holds a handle to each value it binds or its scrolls move, and a scroll handle or list
+/// state to each value its scrolls move, so no element outlives a value it uses.
 ///
 /// [`number`](Self::number) is the last number the app was told or set. The host tells the app of
 /// its own changes to the number only while the app observes the value: while it has an
@@ -45,12 +50,7 @@ impl DrivenValue {
 	/// Panics if `number` is not a finite number.
 	pub fn free(number: f32, cx: &mut Context<Self>) -> Self {
 		assert!(number.is_finite(), "a driven value is a finite number");
-		Self {
-			id: cx.value_ids.next(),
-			source: ValueSource::Free,
-			number,
-			sets: 0,
-		}
+		Self::new(cx.value_ids.next(), ValueSource::Free, number)
 	}
 
 	/// A value that the host runs from 0 to 1 over `period`, and on as `repeat` says, on every
@@ -62,15 +62,100 @@ impl DrivenValue {
 	/// Panics if `period` is zero.
 	pub fn looping(period: Duration, repeat: Repeat, cx: &mut Context<Self>) -> Self {
 		assert!(!period.is_zero(), "a looping value takes some time to loop");
+		let source = ValueSource::Looping {
+			period: period.as_secs_f32() * 1000.,
+			repeat,
+		};
+		Self::new(cx.value_ids.next(), source, 0.)
+	}
+
+	/// A value that the host keeps at how far the element that tracks `handle` is scrolled along
+	/// `axis`, in logical pixels, on every frame it scrolls, whether or not the app thread is
+	/// free. It grows as the element's content moves up or left, so it is the handle's
+	/// [`offset`](ScrollHandle::offset) negated, which it starts at.
+	///
+	/// The handle holds the value until the handle is dropped. The scrolls of an element that
+	/// tracks the handle move it, and it stands still while no element that scrolls tracks the
+	/// handle.
+	pub fn scroll_offset(handle: &ScrollHandle, axis: Axis, cx: &mut Context<Self>) -> Self {
+		use crate::Along;
+
+		let id = cx.value_ids.next();
+		handle.link(cx.entity(), id);
+		let source = ValueSource::ScrollOffset {
+			axis: wire_axis(axis),
+		};
+		Self::new(id, source, 0. - f32::from(handle.offset().along(axis)))
+	}
+
+	/// A value that the host moves by each distance, in logical pixels, that the element that
+	/// tracks `handle` scrolls along `axis`, whether or not the app thread is free: up as the
+	/// element's content moves up or left, and down as it moves back, kept in `range`. It starts
+	/// at the start of `range`.
+	///
+	/// The user's scrolls move it, as do those that accessibility services make and those that
+	/// bring a focused view into sight. A jump to where the handle asks does not, nor a scroll
+	/// that a change in the size of the element's content makes.
+	///
+	/// The handle holds the value until the handle is dropped. The scrolls of an element that
+	/// tracks the handle move it, and it stands still while no element that scrolls tracks the
+	/// handle.
+	///
+	/// # Panics
+	///
+	/// Panics if an end of `range` is not a finite number, or its start is after its end.
+	pub fn scroll_movement(
+		handle: &ScrollHandle, axis: Axis, range: RangeInclusive<f32>, cx: &mut Context<Self>,
+	) -> Self {
+		let id = cx.value_ids.next();
+		handle.link(cx.entity(), id);
+		Self::movement(id, axis, &range)
+	}
+
+	/// A value that the host moves by each distance, in logical pixels, that a list that shows
+	/// `list` scrolls, whether or not the app thread is free: up as the list's items move up, and
+	/// down as they move back, kept in `range`. It starts at the start of `range`.
+	///
+	/// The user's scrolls move it, as do those that accessibility services make and those that
+	/// bring a focused view into sight. A [`scroll_to`](ListState::scroll_to) of the state does
+	/// not, nor items that come and go, so a [`splice`](ListState::splice) does not move it.
+	///
+	/// The state holds the value until the state is dropped. The scrolls of a list that shows the
+	/// state move it, and it stands still while no list does.
+	///
+	/// # Panics
+	///
+	/// Panics if an end of `range` is not a finite number, or its start is after its end.
+	pub fn list_movement(
+		list: &ListState, range: RangeInclusive<f32>, cx: &mut Context<Self>,
+	) -> Self {
+		let id = cx.value_ids.next();
+		list.link(cx.entity(), id);
+		Self::movement(id, Axis::Vertical, &range)
+	}
+
+	fn new(id: ValueId, source: ValueSource, number: f32) -> Self {
 		Self {
-			id: cx.value_ids.next(),
-			source: ValueSource::Looping {
-				period: period.as_secs_f32() * 1000.,
-				repeat,
-			},
-			number: 0.,
+			id,
+			source,
+			number,
 			sets: 0,
 		}
+	}
+
+	fn movement(id: ValueId, axis: Axis, range: &RangeInclusive<f32>) -> Self {
+		let (&min, &max) = (range.start(), range.end());
+		assert!(
+			min.is_finite() && max.is_finite() && min <= max,
+			"a scroll moves a value in a range of finite numbers, from the lower to the higher, not \
+			 {min}..={max}"
+		);
+		let source = ValueSource::ScrollMovement {
+			axis: wire_axis(axis),
+			min,
+			max,
+		};
+		Self::new(id, source, min)
 	}
 
 	/// The number as the app last set it or was told of it.
@@ -116,6 +201,37 @@ impl DrivenValue {
 	pub(crate) fn told(&mut self, number: f32, cx: &mut Context<Self>) {
 		self.number = number;
 		cx.notify();
+	}
+}
+
+fn wire_axis(axis: Axis) -> wire::Axis {
+	match axis {
+		Axis::Horizontal => wire::Axis::Horizontal,
+		Axis::Vertical => wire::Axis::Vertical,
+	}
+}
+
+/// The driven values that the scrolls of an element move, as its scroll handle or list state
+/// holds them and its node names them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct ScrollLink {
+	values: Vec<Entity<DrivenValue>>,
+	ids: ScrollValuesBuf,
+}
+
+impl ScrollLink {
+	pub(crate) fn push(&mut self, value: Entity<DrivenValue>, id: ValueId) {
+		self.values.push(value);
+		self.ids.push(&id);
+	}
+
+	pub(crate) fn values(&self) -> &[Entity<DrivenValue>] {
+		&self.values
+	}
+
+	/// The node's `ScrollValues`.
+	pub(crate) fn prop(&self) -> wire::Prop<'_> {
+		wire::Prop::ScrollValues(self.ids.as_records())
 	}
 }
 
@@ -389,10 +505,6 @@ impl ElementBinding {
 impl NodeBinding {
 	pub(crate) fn value(&self) -> &Entity<DrivenValue> {
 		&self.value
-	}
-
-	pub(crate) fn id(&self) -> ValueId {
-		self.id
 	}
 
 	/// The entry of a `SetProps` that binds the prop.
