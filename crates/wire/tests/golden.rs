@@ -2,12 +2,12 @@
 //! next release needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
-	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AttachmentId, Axis, Batch,
-	BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect, Command,
-	DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap,
-	Header, InlineImage, Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping,
-	MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase, Position, PressedBuf, Prop, PropChange,
-	PropId, Quad, Repeat, Rgba, Role, Rows, ScrollValuesBuf, Segment, StopsBuf, Stroke, TextRun,
+	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
+	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
+	Command, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, FillRule,
+	FlexWrap, Header, InlineImage, Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping,
+	MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase, Position, Prop, PropChange, PropId,
+	Quad, Repeat, Rgba, Role, Rows, ScrollValuesBuf, Segment, StopsBuf, Stroke, TextRun,
 	TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, ValueId,
 	ValueRange, ValueSource, WIRE_VERSION,
 };
@@ -838,7 +838,7 @@ fn transitions_are_their_number_and_then_each_prop_and_its_timing() {
 fn pressed_values_are_their_number_and_then_each_prop_and_its_value() {
 	let written = [Prop::Background(Rgba(0x1122_3344)), Prop::ScaleX(0.5)]
 		.map(|prop| AnimatedProp::new(prop).expect("a transition can move it"));
-	let mut pressed = PressedBuf::default();
+	let mut pressed = AnimatedValuesBuf::default();
 	for value in &written {
 		pressed.push(value);
 	}
@@ -862,6 +862,24 @@ fn pressed_values_are_their_number_and_then_each_prop_and_its_value() {
 }
 
 #[test]
+fn enter_is_its_code_the_node_and_the_values_its_props_start_from() {
+	let mut from = AnimatedValuesBuf::default();
+	from.push(&AnimatedProp::new(Prop::Opacity(0.)).expect("a transition can move it"));
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.enter(NodeId(9), from.as_records());
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		20, 9, 0, 0, 0,
+		1, 0, 0, 0,
+		67, 0, 0, 0, 0, 0,     // Opacity = 0
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"Enter { node: NodeId(9), from: [Opacity(0.0)] }"
+	]);
+}
+
+#[test]
 fn only_a_prop_that_a_transition_can_move_has_an_animated_value() {
 	assert_eq!(AnimatedProp::new(Prop::Clickable(true)), None);
 	assert_eq!(AnimatedProp::new(Prop::MinWidth(Length::Dp(1.))), None);
@@ -873,6 +891,13 @@ fn only_a_prop_that_a_transition_can_move_has_an_animated_value() {
 		AnimatedProp::new(Prop::MarginLeft(Length::Auto)).map(AnimatedProp::prop),
 		Some(Prop::MarginLeft(Length::Auto))
 	);
+}
+
+#[test]
+fn each_prop_that_an_entrance_moves_is_one_that_a_transition_can_move() {
+	for id in AnimatedProp::DRAWN {
+		assert!(AnimatedProp::IDS.contains(id), "{id:?}");
+	}
 }
 
 #[test]

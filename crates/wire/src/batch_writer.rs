@@ -1,3 +1,4 @@
+use crate::animated_prop::AnimatedValues;
 use crate::batch::{Header, NodeId, NodeKind, OpCode, ValueId, WIRE_VERSION};
 use crate::prop::{self, PropChange};
 use crate::value::Value;
@@ -128,6 +129,11 @@ impl BatchWriter {
 		base.write(&mut self.bytes);
 		forced.write(&mut self.bytes);
 		text.write(&mut self.bytes);
+	}
+
+	pub fn enter(&mut self, node: NodeId, from: AnimatedValues<'_>) {
+		self.op(OpCode::Enter, node.0);
+		from.write(&mut self.bytes);
 	}
 
 	pub fn create_value(&mut self, value: ValueId, number: f32, source: ValueSource) {

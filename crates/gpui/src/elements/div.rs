@@ -39,7 +39,8 @@ pub struct Div {
 /// style it has while it is pressed, the color of the ripple drawn over it then, its event
 /// listeners, the handle that tracks how far it is scrolled, the handle that tracks whether it has
 /// focus, what it tells accessibility services, whether it is padded by the safe area or avoids the
-/// keyboard, the transitions of its props, and the props that follow driven values.
+/// keyboard, the transitions of its props, the style its entrance starts from, and the props that
+/// follow driven values.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -52,6 +53,7 @@ pub struct Interactivity {
 	pub(crate) accessibility: Option<Box<Accessibility>>,
 	pub(crate) safe_area_padding: bool,
 	pub(crate) transitions: Vec<(Animated, Timing)>,
+	pub(crate) entrance_style: Option<Box<StyleRefinement>>,
 	pub(crate) avoids_keyboard: bool,
 	pub(crate) bindings: Vec<ElementBinding>,
 }

@@ -297,7 +297,15 @@ features and font fallbacks.
   while it is pressed moves to the new one. While a size, a padding, a margin or a gap moves, the host lays
   its view out on each frame, so what is laid out around the element moves with it, and `on_layout` is told
   of each frame the element is laid out in, or of the last of them if the app is behind. The minimum and
-  maximum sizes, the flex basis, the insets and an element's coming and going are not moved.
+  maximum sizes, the flex basis and the insets are not moved, an element's coming only by its entrance, and
+  its going not at all.
+- **Entrances**, which GPUI lacks: `TransitionElement::entrance` gives an element a style that a render that
+  adds it starts it from. Its opacity, translation, scale, rotation, background, border color and corner radii
+  start where that style has them, and move to its own as its transitions move them, on the host's frames.
+  One that has no transition starts at its own value, as does a translation that the entrance gives in
+  another unit than its own, unless one of the two is 0, and its layout is never moved. The window's first
+  render runs no entrance, nor does a new Activity's, nor a list's row that the list had no node for, as one
+  that comes into sight, where an element added in a row that the list shows already enters.
 - **Driven values**, which GPUI lacks: a `gpui::native::DrivenValue` is a number that lives on the host and
   moves props there on the frame it changes, without a render and whether or not the app thread is free.
   `DrivenValue::free(number, cx)` makes one that the app moves with `set`, which reaches the host at the end
@@ -318,7 +326,7 @@ features and font fallbacks.
   binding of the same prop of an element replaces the earlier one.
   - A bound prop gets its value from the binding alone: no value of the element's own, none while it is
     pressed, and no transition, entrance or exit. A debug build panics when it renders an element that
-    gives a bound prop a value in its style or its active style, or a transition.
+    gives a bound prop a value in its style, its active style or its entrance, or a transition.
   - An element hidden through a binding is hidden as `invisible` hides one, and the host decides the rest on
     the frame the value changes, as it does for `invisible`: the element and what is in it take no touch, hold
     no focus, are not shown to accessibility services, and no back handler in them counts.

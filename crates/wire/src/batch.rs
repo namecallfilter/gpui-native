@@ -1,5 +1,6 @@
 use std::fmt::{self, Debug, Formatter};
 
+use crate::animated_prop::AnimatedValues;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::prop::Props;
 use crate::reader::Reader;
@@ -106,6 +107,7 @@ wire_enum! {
 		Blur = 11,
 		SetText = 12,
 		FinishActivity = 13,
+		Enter = 20,
 		ListScrollToStart = 50,
 		CreateValue = 70,
 		DeleteValue = 71,
@@ -210,6 +212,14 @@ pub enum Op<'batch> {
 		forced: bool,
 		text: &'batch str,
 	},
+	/// Has the node, which the batch creates, start its props that `from` gives values from those,
+	/// and move to its own as its transitions move them: its entrance. Each is a prop that is drawn
+	/// and not laid out, and one that has no transition shows the node's own value at once. It
+	/// comes after the node's `SetProps`.
+	Enter {
+		node: NodeId,
+		from: AnimatedValues<'batch>,
+	},
 	/// Creates the value at `number`, moved by `source`. A value is created before a prop is bound
 	/// to it.
 	CreateValue {
@@ -291,6 +301,10 @@ impl<'batch> Op<'batch> {
 				base: reader.u32()?,
 				forced: bool::read(reader)?,
 				text: reader.str()?,
+			},
+			OpCode::Enter => Self::Enter {
+				node,
+				from: AnimatedValues::read(reader)?,
 			},
 			OpCode::CreateValue => Self::CreateValue {
 				value: ValueId(id),

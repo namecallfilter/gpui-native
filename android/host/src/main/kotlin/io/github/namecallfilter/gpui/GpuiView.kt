@@ -635,6 +635,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					rowLists.delete(node)
 				}
 				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
+				Wire.OpCode.ENTER -> {
+					props.node = node
+					props.enter(Wire.readAnimatedValues(buffer))
+				}
 				Wire.OpCode.SET_CHILDREN -> setChildren(nodes[node]!!, buffer)
 				Wire.OpCode.SET_ROOT -> {
 					// The root's view is under the overlays.
@@ -1211,6 +1215,23 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (targets.isEmpty()) {
 				pressedNodes.remove(node)
 				box { it.onPressed = null }
+			}
+		}
+
+		/**
+		 * Starts the entrance of the node, which the batch being applied creates: each prop in [from], one that is drawn,
+		 * shows its value there at once, and then moves to the node's own as its transition moves it.
+		 */
+		fun enter(from: Wire.AnimatedValues) {
+			from.forEach(reader) {
+				val prop = reader.prop
+				val own = showing(prop)
+				if (prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y) {
+					val translation = translations[node] ?: Translation().also { translations.put(node, it) }
+					translation.measureIn(prop == Wire.PropId.TRANSLATE_X, reader.tag, reader.channels[0])
+				}
+				show(prop, reader.channels)
+				moveTo(own)
 			}
 		}
 

@@ -8,7 +8,9 @@ use std::{iter, mem};
 
 use canvas::Canvas;
 use collections::{FxHashSet, HashMap};
-use gpui_native_wire::{BatchWriter, DisplayListBuf, ListAlignment, NodeId, NodeKind, Rows};
+use gpui_native_wire::{
+	AnimatedValues, BatchWriter, DisplayListBuf, ListAlignment, NodeId, NodeKind, Rows,
+};
 use list::List;
 pub(crate) use list::ListScrolled;
 use overlay::{FocusMoves, Overlay};
@@ -127,6 +129,9 @@ struct Commit<'update> {
 	cx: &'update mut App,
 	/// Whether focus or the window's activation changed since the last update.
 	focus_changed: bool,
+	/// Whether a node created now runs its entrance, which one in a list's row that the list had no
+	/// node for does not.
+	entering: bool,
 }
 
 /// What an element takes from the elements around it.
@@ -237,6 +242,7 @@ impl Tree {
 			window: &mut *window,
 			cx,
 			focus_changed,
+			entering: true,
 		};
 		let root = Content::Element(Lowered::View(root), &self.text_style);
 		let new_root = commit.place(self.root, root, None);
@@ -789,11 +795,18 @@ impl Commit<'_> {
 			accessibility,
 			safe_area_padding,
 			transitions,
+			entrance_style,
 			avoids_keyboard,
 			bindings,
 		} = interactivity;
 		let bindings = bindings.into_iter().map(|binding| {
-			binding.lower(&base_style, active_style.as_deref(), &transitions, self.cx)
+			binding.lower(
+				&base_style,
+				active_style.as_deref(),
+				entrance_style.as_deref(),
+				&transitions,
+				self.cx,
+			)
 		});
 		let bindings = bindings.collect();
 		let mut inherited = inherited;
@@ -805,6 +818,9 @@ impl Commit<'_> {
 		}
 		let style = Style::default().refined(*base_style);
 		let pressed_style = active_style.map(|active| style.clone().refined(*active));
+		let entrance_style = entrance_style
+			.filter(|_| existing.is_none() && self.entering)
+			.map(|entrance| style.clone().refined(*entrance));
 		let pointer_events = listeners.pointer_events();
 		let props = self.default_props.with_container(
 			&style,
@@ -831,7 +847,13 @@ impl Commit<'_> {
 			.with_bindings(bindings)
 			.with_back_handler(self.back_handler(existing, &listeners));
 		let clickable = props.clickable();
+		let entrance = entrance_style.map(|entrance| props.entrance_values(&entrance));
 		let id = self.node(existing, kind, element_id, props);
+		if let Some(entrance) = entrance
+			&& entrance.as_records() != AnimatedValues::NONE
+		{
+			self.writer.enter(id, entrance.as_records());
+		}
 		if let Some(scroll) = &mut self.nodes.get_mut(id).scroll {
 			scroll.track(tracked_scroll_handle);
 		}
@@ -898,7 +920,10 @@ impl Commit<'_> {
 					self.removed.extend(had);
 				}
 				let content = Content::Element(element, inherited.text_style);
+				let entering = self.entering;
+				self.entering &= had.is_some();
 				let node = self.place(existing, content, inherited.event_target);
+				self.entering = entering;
 				rows.set(row, node);
 				if had == Some(node) {
 					self.give_rows(id, row, &mut given);

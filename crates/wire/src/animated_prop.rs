@@ -11,6 +11,22 @@ use crate::value::Value;
 pub struct AnimatedProp<'text>(Prop<'text>);
 
 impl<'text> AnimatedProp<'text> {
+	/// The props of [`IDS`](Self::IDS) that are drawn and not laid out, in id order: those that an
+	/// entrance moves.
+	pub const DRAWN: &[PropId] = &[
+		PropId::Background,
+		PropId::BorderColor,
+		PropId::Opacity,
+		PropId::TopLeftRadius,
+		PropId::TopRightRadius,
+		PropId::BottomRightRadius,
+		PropId::BottomLeftRadius,
+		PropId::TranslateX,
+		PropId::TranslateY,
+		PropId::ScaleX,
+		PropId::ScaleY,
+		PropId::Rotation,
+	];
 	/// The props that a transition can move, in id order.
 	pub const IDS: &[PropId] = &[
 		PropId::Width,
@@ -79,11 +95,11 @@ impl<'text> Value<'text> for AnimatedProp<'text> {
 	}
 }
 
-/// What a node's props that a transition can move show while the node's view is pressed: a value
-/// for each that shows something else then.
-pub type Pressed<'text> = Records<'text, AnimatedProp<'text>>;
+/// Values of props that a transition can move, each prop once: what a node's props show while its
+/// view is pressed, or what they start from in its entrance.
+pub type AnimatedValues<'text> = Records<'text, AnimatedProp<'text>>;
 
-/// A node's pressed values as an engine keeps them, which is as it sends them.
-pub type PressedBuf = RecordsBuf<AnimatedProp<'static>>;
+/// Values of props that a transition can move, as an engine keeps them, which is as it sends them.
+pub type AnimatedValuesBuf = RecordsBuf<AnimatedProp<'static>>;
 
 records!(AnimatedProp<'_>);

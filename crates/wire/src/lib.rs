@@ -27,13 +27,14 @@
 //! CreateValue = number:f32 source
 //! SetValue    = number:f32
 //! ObserveValue = observed:bool
+//! Enter       = from:animated
 //! string      = len:u32 utf8:u8*
 //! runs        = count:u32 run*
 //! run         = start:u32 end:u32 option*   one option for each other field of a `TextRun`
 //! image       = source:string width:f32 height:f32   the value of a run's `image`
 //! shadows     = count:u32 shadow*
 //! shadow      = color:u32 x:f32 y:f32 blur:f32 spread:f32
-//! pressed     = count:u32 (id:u16 value)*   each a prop that a transition can move
+//! animated    = count:u32 (id:u16 value)*   each a prop that a transition can move
 //! range       = min:f32 max:f32 value:f32
 //! source      = 0:u8 | 1:u8 period:f32 repeat:u8   free, or looping over `period` ms
 //!             | 2:u8 axis:u8 | 3:u8 axis:u8 min:f32 max:f32   a scroll's offset, or its movement from `min` to `max`
@@ -77,6 +78,7 @@
 //! ```
 
 mod accessibility;
+mod animated_prop;
 mod batch;
 mod batch_writer;
 mod binding;
@@ -87,7 +89,6 @@ mod display_list;
 #[cfg(test)]
 mod kotlin;
 mod pointer_phase;
-mod pressed;
 mod prop;
 mod reader;
 mod records;
@@ -100,6 +101,7 @@ mod value;
 mod value_source;
 
 pub use accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
+pub use animated_prop::{AnimatedProp, AnimatedValues, AnimatedValuesBuf};
 pub use batch::{
 	AttachmentId, Batch, BatchSeq, Header, NodeId, NodeIds, NodeKind, Op, Ops, ValueId,
 	WIRE_VERSION,
@@ -114,7 +116,6 @@ pub use display_list::{
 	LinearGradient, Paint, Quad, Segment, Segments, Stroke, Transform,
 };
 pub use pointer_phase::PointerPhase;
-pub use pressed::{AnimatedProp, Pressed, PressedBuf};
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};
 pub use rows::Rows;
