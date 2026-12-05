@@ -106,10 +106,17 @@ impl EntityMap {
 
 	#[track_caller]
 	pub(crate) fn read<T: 'static>(&self, entity: &Entity<T>) -> &T {
-		self.assert_valid_context(entity);
 		if let Some(accessed) = self.accessed_entities.borrow_mut().last_mut() {
 			accessed.insert(entity.entity_id);
 		}
+		self.read_untracked(entity)
+	}
+
+	/// Reads an entity without the render in progress counting it as read, for what the engine
+	/// reads on its own behalf.
+	#[track_caller]
+	pub(crate) fn read_untracked<T: 'static>(&self, entity: &Entity<T>) -> &T {
+		self.assert_valid_context(entity);
 		self.entities
 			.get(entity.entity_id)
 			.and_then(|entity| entity.downcast_ref())

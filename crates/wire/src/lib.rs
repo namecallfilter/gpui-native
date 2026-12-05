@@ -9,17 +9,23 @@
 //!
 //! ```text
 //! batch       = version:u32 attachment:u32 seq:u32 op*
-//! op          = code:u8 node:u32 body
+//! op          = code:u8 id:u32 body       the id of a node, or of a value for the value ops
 //! Create      = kind:u8
 //! SetProps    = entry* 0:u16
 //! entry       = id:u16 value              sets the prop
 //!             | (id | 0x8000):u16         resets the prop to its default
+//!             | (id | 0x4000):u16 value:u32 mapping   binds the prop to a value
+//! mapping     = count:u32 (number:f32 value)*   stops, for every prop that can be bound but Hidden
+//!             | at:f32                    for Hidden
 //! SetChildren = count:u32 child:u32*
 //! ScrollTo    = x:f32 y:f32
 //! ListSplice  = version:u32 start:u32 removed:u32 inserted:u32
 //! ListRows    = start:u32 count:u32 row:u32*
 //! ListScrollTo = version:u32 row:u32 offset:f32
 //! SetText     = base:u32 forced:bool text:string
+//! CreateValue = number:f32 source:u8
+//! SetValue    = number:f32
+//! ObserveValue = observed:bool
 //! string      = len:u32 utf8:u8*
 //! runs        = count:u32 run*
 //! run         = start:u32 end:u32 option*   one option for each other field of a `TextRun`
@@ -32,7 +38,7 @@
 //! option      = 0:u8 | 1:u8 value
 //! ```
 //!
-//! `Delete`, `SetRoot`, `Focus`, `Blur` and `FinishActivity` have no body. Each prop has one value type, so a value carries
+//! `Delete`, `SetRoot`, `Focus`, `Blur`, `FinishActivity` and `DeleteValue` have no body. Each prop has one value type, so a value carries
 //! no tag, and one default ([`PropId::default_value`]), which a new node has for every prop.
 //!
 //! What the host tells the engine does not cross as bytes and is not defined here, apart from the
@@ -69,6 +75,7 @@
 mod accessibility;
 mod batch;
 mod batch_writer;
+mod binding;
 mod box_shadows;
 mod click_source;
 mod decode_error;
@@ -87,9 +94,11 @@ mod value;
 
 pub use accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
 pub use batch::{
-	AttachmentId, Batch, BatchSeq, Header, NodeId, NodeIds, NodeKind, Op, Ops, WIRE_VERSION,
+	AttachmentId, Batch, BatchSeq, Header, NodeId, NodeIds, NodeKind, Op, Ops, ValueId,
+	ValueSource, WIRE_VERSION,
 };
 pub use batch_writer::BatchWriter;
+pub use binding::{Binding, Mapping, MappingBuf, Stops, StopsBuf};
 pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};

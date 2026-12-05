@@ -25,11 +25,11 @@ use collections::{FxHashMap, FxHashSet};
 pub use context::Context;
 use entity_map::EntityMap;
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
-use gpui_native_wire::{ClickSource, Header, NodeId, PointerPhase};
+use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, ValueId};
 
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
-use crate::native::{BackEvent, Base, Environment, RangeAction, TextReport};
+use crate::native::{BackEvent, Base, Environment, RangeAction, TextReport, ValueIds};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
@@ -213,6 +213,7 @@ pub struct App {
 	/// The types of the globals that have a `NotifyGlobalObservers` effect pending.
 	pending_global_notifications: FxHashSet<TypeId>,
 	global_observers: SubscriberSet<TypeId, Handler>,
+	pub(crate) value_ids: ValueIds,
 }
 
 /// What a turn does once its handlers have returned and no entity is being updated.
@@ -281,6 +282,7 @@ impl App {
 			globals_by_type: FxHashMap::default(),
 			pending_global_notifications: FxHashSet::default(),
 			global_observers: SubscriberSet::new(),
+			value_ids: ValueIds::default(),
 		}
 	}
 
@@ -904,6 +906,16 @@ impl App {
 		.expect("a host has views to tell of only once the app has opened its window");
 	}
 
+	/// Records that the host moved the driven value `value` to `number` when `seq` was the last
+	/// batch it had applied, and tells the value, unless the app has set it since.
+	pub(crate) fn value_changed(&mut self, value: ValueId, number: f32, seq: BatchSeq) {
+		self.with_presentation(|presentation, cx| {
+			let values = presentation.tree_mut().values_mut();
+			values.changed(value, number, seq, cx);
+		})
+		.expect("a host has values to tell of only once the app has opened its window");
+	}
+
 	/// Renders the views that are out of date if anything invalidated the window, and returns the
 	/// batch that takes a host from `base` to what was rendered. Returns `None` if the host
 	/// already shows it, or the app has not opened its window.
@@ -1011,6 +1023,17 @@ impl App {
 	/// Panics in a debug build if `entity` is a handle of another app.
 	pub(crate) fn assert_valid_context(&self, entity: &AnyEntity) {
 		self.entities.assert_valid_context(entity);
+	}
+
+	/// Reads an entity without the view being rendered counting it as read, for what the engine
+	/// reads on its own behalf.
+	pub(crate) fn read_untracked<T: 'static>(&self, entity: &Entity<T>) -> &T {
+		self.entities.read_untracked(entity)
+	}
+
+	/// Whether a `notify` of the entity reaches anything: an observer, or a view that read it.
+	pub(crate) fn is_observed(&self, entity: EntityId) -> bool {
+		self.tracked_entities.contains(&entity) || self.observers.has_subscribers(entity)
 	}
 
 	/// Starts a record of the entities that are read or updated from here on, for the view that

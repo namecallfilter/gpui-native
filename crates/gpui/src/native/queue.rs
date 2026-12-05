@@ -1,7 +1,7 @@
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use async_task::Runnable;
-use gpui_native_wire::{AttachmentId, NodeId, PointerPhase};
+use gpui_native_wire::{AttachmentId, NodeId, PointerPhase, ValueId};
 use thiserror::Error;
 
 use crate::ForegroundExecutor;
@@ -143,6 +143,8 @@ enum State {
 	CanvasSize(AttachmentId, NodeId),
 	/// What the host's view is and the screen it is on.
 	Environment(AttachmentId),
+	/// Where a driven value is.
+	Value(AttachmentId, ValueId),
 }
 
 impl State {
@@ -173,6 +175,9 @@ impl State {
 			Message::Host(HostEvent::Environment { attachment, .. }) => {
 				Some(Self::Environment(attachment))
 			}
+			Message::Host(HostEvent::ValueChanged {
+				attachment, value, ..
+			}) => Some(Self::Value(attachment, value)),
 			Message::Host(_) | Message::Task(_) | Message::HostGone => None,
 		}
 	}

@@ -32,6 +32,7 @@ fn changes(app: &mut TestApp) -> (Vec<String>, Vec<String>) {
 					}
 					PropChange::Set(prop) => prop.id(),
 					PropChange::Reset(id) => id,
+					PropChange::Bind(binding) => binding.prop(),
 				};
 				let set_by_buttons = matches!(
 					id,

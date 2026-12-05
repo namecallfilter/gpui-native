@@ -253,6 +253,12 @@ impl Engine {
 				};
 				self.told_by(attachment, |app| app.text_reported(node, report));
 			}
+			HostEvent::ValueChanged {
+				attachment,
+				seq,
+				value,
+				number,
+			} => self.told_by(attachment, |app| app.value_changed(value, number, seq)),
 		}
 		self.finish_turn();
 	}
