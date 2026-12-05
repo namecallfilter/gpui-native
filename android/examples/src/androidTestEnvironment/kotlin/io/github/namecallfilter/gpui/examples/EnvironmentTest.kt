@@ -3,7 +3,9 @@ package io.github.namecallfilter.gpui.examples
 import android.app.Activity
 import android.app.UiAutomation
 import android.content.res.Configuration
+import android.graphics.Insets
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -25,16 +27,20 @@ import org.junit.runner.RunWith
 class EnvironmentTest {
 	private val automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
-	/** The device's night mode, font scale and density before the test, which it puts back after. */
+	/** The device's night mode, font scale, density and navigation before the test, which it puts back after. */
 	private lateinit var nightMode: String
 	private lateinit var fontScale: String
 	private var density: String? = null
+	private var navigation: String? = null
+	private var navigationMode = 0
 
 	@Before
 	fun noteTheDevice() {
 		nightMode = shell("cmd uimode night").substringAfter("Night mode: ").trim()
 		fontScale = shell("settings get system font_scale").trim()
 		density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()
+		navigation = navigation()
+		navigationMode = navigationMode()
 	}
 
 	@After
@@ -42,6 +48,10 @@ class EnvironmentTest {
 		shell("cmd uimode night $nightMode")
 		shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
 		shell(density?.let { "wm density $it" } ?: "wm density reset")
+		if (navigation() != navigation) {
+			shell(navigation?.let { "cmd overlay enable-exclusive --category $it" } ?: "cmd overlay disable $THREE_BUTTONS")
+			awaitNavigationMode(navigationMode)
+		}
 		automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
 		automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
 	}
@@ -51,7 +61,7 @@ class EnvironmentTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
-				val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				val bars = bars(view)
 				val density = view.density
 				val configuration = activity.resources.configuration
 				val dark = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -138,11 +148,16 @@ class EnvironmentTest {
 		}
 	}
 
+	/**
+	 * The view attaches again at the new density. Its new nodes are padded by the safe area in each frame from the
+	 * first, before the bars it measures change at the new density, if they do.
+	 */
 	@Test
 	fun aNewDensityIsTheScaleInTheSameActivity() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val (activity, dpi) = onActivity(scenario) { it to it.resources.displayMetrics.densityDpi }
 			val larger = dpi * 5 / 4
+			val unpadded = unpaddedFrames(scenario)
 
 			shell("wm density $larger")
 			awaitStatus(scenario) { current, status ->
@@ -152,7 +167,10 @@ class EnvironmentTest {
 					status.shows("Viewport", view.width / view.density, view.height / view.density)
 			}
 
-			scenario.onActivity { assertSame("the activity is not made again", activity, it) }
+			scenario.onActivity {
+				assertSame("the activity is not made again", activity, it)
+				assertTrue("no frame is drawn with its root out of the safe area: $unpadded", unpadded.isEmpty())
+			}
 		}
 	}
 
@@ -161,7 +179,7 @@ class EnvironmentTest {
 		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
-				val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				val bars = bars(view)
 				val density = view.density
 				view.width == view.rootView.width && view.height == view.rootView.height &&
 					status.shows("Viewport", view.width / density, view.height / density) &&
@@ -184,6 +202,36 @@ class EnvironmentTest {
 		}
 	}
 
+	/**
+	 * Three-button navigation has its bar at the right of a phone's screen in landscape. The view stops short of the
+	 * window's right edge by half the bar, which then covers only the other half of the view.
+	 */
+	@Test
+	fun edgeToEdgeTheRightOfTheSafeAreaIsWhatTheBarsCoverOfTheView() {
+		if (navigationMode != THREE_BUTTON_MODE) {
+			shell("cmd overlay enable-exclusive --category $THREE_BUTTONS")
+			awaitNavigationMode(THREE_BUTTON_MODE)
+		}
+		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
+			// The launcher stays upright, so the screen turns only once the activity is in front.
+			automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+			awaitStatus(scenario) { activity, _ -> bars(gpuiView(activity)).right > 0 }
+			val margin = onActivity(scenario) { bars(gpuiView(it)).right / 2 }
+			assertTrue("the navigation bar is wider than a pixel or two: ${2 * margin}", margin > 1)
+			scenario.onActivity { activity ->
+				val view = gpuiView(activity)
+				view.layoutParams = (view.layoutParams as ViewGroup.MarginLayoutParams).apply { rightMargin = margin }
+			}
+			awaitStatus(scenario) { activity, status ->
+				val view = gpuiView(activity)
+				val bars = bars(view)
+				val density = view.density
+				view.right == view.rootView.width - margin &&
+					status.shows("Safe area", bars.top / density, (bars.right - margin) / density, bars.bottom / density, bars.left / density)
+			}
+		}
+	}
+
 	@Test
 	fun edgeToEdgeEachFrameIsPaddedByTheSafeAreaItIsDrawnIn() {
 		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
@@ -196,13 +244,13 @@ class EnvironmentTest {
 				val line = find(view) { it.createAccessibilityNodeInfo().text?.startsWith("Viewport: ") == true }!!
 				val padding = (16 * view.density).toInt()
 				view.viewTreeObserver.addOnPreDrawListener {
-					val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+					val bars = bars(view)
 					val (x, y) = IntArray(2).also(view::getLocationInWindow)
 					val padded = listOf(maxOf(bars.left, x) + padding, maxOf(bars.top, y) + padding)
 					frames.add(Triple(y, IntArray(2).also(line::getLocationInWindow).toList(), padded))
 					true
 				}
-				view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).top to view.density
+				bars(view).top to view.density
 			}
 
 			// The view moves down halfway under the bars at the top, which then cover less of it, by more
@@ -215,7 +263,7 @@ class EnvironmentTest {
 			}
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
-				val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				val bars = bars(view)
 				view.top == margin &&
 					status.shows("Safe area", (bars.top - margin) / density, bars.right / density, bars.bottom / density, bars.left / density)
 			}
@@ -268,6 +316,55 @@ class EnvironmentTest {
 		texts(scenario) { texts -> onActivity(scenario) { shows(it, Status(texts)) } }
 	}
 
+	/**
+	 * Notes, from now on, each frame drawn in which the root's own padding of 16 dp is not inside the safe area: in
+	 * which the first line is not that far in from the top and the left of what the bars and the display's cutout
+	 * cover. Each is the line's place in the window and the bars' left and top. Read them on the main thread.
+	 */
+	private fun <A : Activity> unpaddedFrames(scenario: ActivityScenario<A>): List<List<Int>> {
+		val frames = ArrayList<List<Int>>()
+		scenario.onActivity { activity ->
+			val view = gpuiView(activity)
+			view.viewTreeObserver.addOnPreDrawListener {
+				val line = find(view) { it.createAccessibilityNodeInfo().text?.startsWith("Viewport: ") == true }
+				if (line != null) {
+					val bars = bars(view)
+					val padding = 16 * view.density
+					val (x, y) = IntArray(2).also(line::getLocationInWindow)
+					if (abs(x - (bars.left + padding)) > 1 || abs(y - (bars.top + padding)) > 1) frames.add(listOf(x, y, bars.left, bars.top))
+				}
+				true
+			}
+		}
+		return frames
+	}
+
+	/** What the system bars and the display's cutout cover of the window that [view] is in. */
+	private fun bars(view: View): Insets =
+		view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+
+	/** The overlay that gives the device the navigation it has, such as gestures or three buttons, if one does. */
+	private fun navigation(): String? =
+		shell("cmd overlay list").lineSequence().firstOrNull { "[x] $NAVIGATION" in it }?.substringAfter("[x] ")?.trim()
+
+	/** The navigation that the system's resources in the app's process are for, such as [THREE_BUTTON_MODE]. */
+	private fun navigationMode(): Int {
+		val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+		return resources.getInteger(resources.getIdentifier("config_navBarInteractionMode", "integer", "android"))
+	}
+
+	/**
+	 * Waits until the system's resources in the app's process are for the navigation [mode]. A navigation overlay
+	 * reaches the process after `cmd overlay` returns, and makes the process's activities again.
+	 */
+	private fun awaitNavigationMode(mode: Int) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (navigationMode() != mode) {
+			check(SystemClock.uptimeMillis() < deadline) { "the app's resources are for navigation ${navigationMode()}, not $mode" }
+			SystemClock.sleep(16)
+		}
+	}
+
 	private fun gpuiView(activity: Activity): GpuiView = find(activity.findViewById(android.R.id.content)) { it is GpuiView } as GpuiView
 
 	/** The first view in [view] or in its children that is [wanted], depth first. */
@@ -305,5 +402,9 @@ class EnvironmentTest {
 		val NUMBER = Regex("-?\\d+(\\.\\d+)?")
 		const val HINT = "Type here"
 		val APPEARANCE = Regex("\\w+, changed (\\d+) times")
+
+		const val NAVIGATION = "com.android.internal.systemui.navbar."
+		const val THREE_BUTTONS = "${NAVIGATION}threebutton"
+		const val THREE_BUTTON_MODE = 0
 	}
 }
