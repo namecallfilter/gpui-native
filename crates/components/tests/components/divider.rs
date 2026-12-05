@@ -13,21 +13,22 @@ use crate::support;
 /// Material's baseline light outline variant.
 const OUTLINE_VARIANT: Rgba = Rgba(0xcac4_d0ff);
 
-/// The frames of what `build` makes, which has one divider, as [`support::frames`] gives them,
-/// with each text 50 dp wide.
+/// The frames of what `build` makes, which has dividers, as [`support::frames`] gives them, with
+/// each text 50 dp wide.
 fn laid_out(build: fn() -> AnyElement) -> Vec<[f32; 4]> {
 	let mut app = TestApp::new();
 	support::open(&mut app, build);
 	let added = support::batch(&mut app);
-	let colored = support::props(&added)
-		.into_values()
-		.filter(|props| props.contains(&Prop::Background(OUTLINE_VARIANT)));
-	assert_eq!(colored.count(), 1, "one node is the divider's color");
+	let mut props = support::props(&added).into_values();
+	assert!(
+		props.any(|props| props.contains(&Prop::Background(OUTLINE_VARIANT))),
+		"a node is the dividers' color"
+	);
 	support::frames(&added, 50.)
 }
 
 #[test]
-fn a_horizontal_divider_is_1_dp_tall_and_stretches_across_a_column_or_a_block() {
+fn a_horizontal_divider_is_1_dp_tall_and_as_wide_as_its_parent() {
 	let column = laid_out(|| {
 		div()
 			.w(px(200.))
@@ -68,16 +69,44 @@ fn a_vertical_divider_is_1_dp_wide_and_stretches_down_a_row() {
 			.into_any_element()
 	});
 	assert_eq!(centering[1], [0., 0., 1., 40.]);
-	// A row as tall as its texts.
+	// A row as tall as its texts, which centers its children.
 	let texts = laid_out(|| {
 		div()
 			.flex()
+			.items_center()
 			.child("Left")
 			.child(Divider::vertical())
 			.child("Right")
 			.into_any_element()
 	});
 	assert_eq!(texts[2], [50., 0., 1., 20.]);
+}
+
+#[test]
+fn a_parent_aligns_a_divider_whose_line_it_does_not_stretch() {
+	// Two horizontal dividers that share a row with a text, through its middle, which the layout
+	// rounds to a whole dp.
+	let row = laid_out(|| {
+		div()
+			.w(px(200.))
+			.flex()
+			.items_center()
+			.child(Divider::horizontal().flex_1())
+			.child("Or")
+			.child(Divider::horizontal().flex_1())
+			.into_any_element()
+	});
+	assert_eq!((row[1], row[3]), ([0., 10., 75., 1.], [125., 10., 75., 1.]));
+	// A vertical divider that the app makes shorter than its row.
+	let short = laid_out(|| {
+		div()
+			.h(px(40.))
+			.flex()
+			.items_center()
+			.child(Divider::vertical().h(px(24.)))
+			.into_any_element()
+	});
+	assert_eq!(short[1], [0., 8., 1., 24.]);
 }
 
 #[test]

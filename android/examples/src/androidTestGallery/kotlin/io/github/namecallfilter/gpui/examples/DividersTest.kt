@@ -9,6 +9,7 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /**
  * Looks at the gallery's dividers in Material's baseline colors: a horizontal one between two lines of a column, and a
@@ -22,11 +23,13 @@ class DividersTest {
 			onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
 				val (horizontal, column) = divider(activity, "Above") to element(activity, "Above")
-				assertEquals("the horizontal divider's width", column.width, horizontal.width)
-				assertEquals("the horizontal divider's height", density, horizontal.height.toFloat(), 1f)
 				val (vertical, row) = divider(activity, "Left") to element(activity, "Left")
+				// Each view's bounds are whole pixels, so a length is to within a pixel of its dp.
+				assertEquals("the horizontal divider's width", column.width.toFloat(), horizontal.width.toFloat(), 1f)
 				assertEquals("the vertical divider's height", row.height.toFloat(), vertical.height.toFloat(), 1f)
-				assertEquals("the vertical divider's width", density, vertical.width.toFloat(), 1f)
+				for ((kind, thickness) in listOf("horizontal" to horizontal.height, "vertical" to vertical.width)) {
+					check(abs(thickness - density) < 1) { "the $kind divider is $thickness px thick, not 1 dp" }
+				}
 			}
 			for (first in listOf("Above", "Left")) {
 				awaitShown(scenario, OUTLINE_VARIANT, 0, 0) { divider(it, first) }
