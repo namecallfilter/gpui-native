@@ -176,7 +176,7 @@ private fun <V> placeScroll(view: V, left: Int, top: Int, width: Int, height: In
 /**
  * Tells the app where [view] is scrolled to, and moves the values that its scrolls move, by [dx] and [dy] pixels unless
  * the host is laying it out: a movement value follows no jump to where a `ScrollTo` op asks, nor a scroll that a change
- * in the content's size makes.
+ * in the view's size or its content's makes.
  */
 private fun <V> scrolled(view: V, host: GpuiView, dx: Int, dy: Int) where V : View, V : ScrollNode {
 	reportScroll(view)
