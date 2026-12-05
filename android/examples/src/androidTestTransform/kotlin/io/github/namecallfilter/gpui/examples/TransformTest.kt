@@ -67,6 +67,9 @@ class TransformTest {
 			awaitShown(scenario, BLUE, 20, 45) { stage(it, "Shadowed") }
 			awaitShown(scenario, Color.BLACK, 20, 65) { stage(it, "Shadowed") }
 			awaitShown(scenario, GRAY, 20, 75) { stage(it, "Shadowed") }
+			// Moved only down, the box is drawn where it is laid out along x.
+			awaitShown(scenario, BLUE, 0, 45) { stage(it, "Shadowed") }
+			awaitShown(scenario, GRAY, 40, 45) { stage(it, "Shadowed") }
 		}
 	}
 

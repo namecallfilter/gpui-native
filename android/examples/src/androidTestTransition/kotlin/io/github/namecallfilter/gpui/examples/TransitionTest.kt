@@ -63,6 +63,28 @@ class TransitionTest {
 		}
 	}
 
+	/** The tweened box moves along CSS's ease-in, which is a sixth of the way behind a steady pace around halfway. */
+	@Test
+	fun aTweenMovesItsBoxAlongItsEasing() {
+		show(animations = true) { scenario, frames ->
+			settle(scenario, frames)
+			val start = onActivity(scenario) { frames.size }
+			onActivity(scenario) { click(it, "Move") }
+			awaitFrame(scenario, frames) { abs(it.tweenedX - MOVED) < 0.5f }
+
+			val shown = onActivity(scenario) { frames.drop(start) }
+			val moving = shown.indexOfFirst { it.tweenedX > 0f }
+			assertTrue("the box is drawn where it was before it moves: $shown", moving > 0)
+			val began = shown[moving - 1].time
+			val halfway = shown.filter { it.time - began in TWEEN * 2 / 5..TWEEN * 3 / 5 }
+			assertTrue("frames are drawn around halfway: $shown", halfway.isNotEmpty())
+			assertTrue(
+				"the box is behind a steady pace around halfway: $halfway",
+				halfway.all { it.tweenedX / MOVED < (it.time - began).toFloat() / TWEEN - 0.1f },
+			)
+		}
+	}
+
 	@Test
 	fun aPressedBoxTurnsToHowItLooksPressedOnFramesWhileTheAppThreadIsBlocked() {
 		show(animations = true) { scenario, frames ->
