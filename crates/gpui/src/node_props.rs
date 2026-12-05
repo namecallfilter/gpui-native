@@ -29,6 +29,7 @@ pub(crate) struct NodeProps {
 	style: StyleProps,
 	text: TextProps,
 	clickable: bool,
+	ripple: Option<wire::Rgba>,
 	pointer_events: wire::PointerEvents,
 	list_alignment: wire::ListAlignment,
 	image: ImageProps,
@@ -154,18 +155,22 @@ struct ImageProps {
 
 impl NodeProps {
 	/// These props with the ones a container decides replaced: those of its `style` and of
-	/// `pressed_style`, which is its style while it is pressed if it has another then, whether
-	/// the host reports clicks on it, and which of a pointer's events it reports.
+	/// `pressed_style`, which is its style while it is pressed if it has another then, the color
+	/// of the `ripple` drawn over it then if one is, whether the host reports clicks on it, and
+	/// which of a pointer's events it reports.
 	///
 	/// A container with no click listeners is clickable all the same if it looks different
 	/// pressed, because Android presses only a view that is clickable.
 	pub(crate) fn with_container(
-		&self, style: &Style, pressed_style: Option<&Style>, has_click_listeners: bool,
-		pointer_events: wire::PointerEvents,
+		&self, style: &Style, pressed_style: Option<&Style>, ripple: Option<Hsla>,
+		has_click_listeners: bool, pointer_events: wire::PointerEvents,
 	) -> Self {
 		let style = StyleProps::lower(style, pressed_style);
 		Self {
-			clickable: has_click_listeners || style.pressed_background.is_some(),
+			clickable: has_click_listeners
+				|| style.pressed_background.is_some()
+				|| ripple.is_some(),
+			ripple: ripple.map(rgba),
 			style,
 			text: self.text.clone(),
 			pointer_events,
@@ -290,6 +295,7 @@ impl NodeProps {
 			style: self.style.clone(),
 			text: TextProps::lower(text, style),
 			clickable: self.clickable,
+			ripple: self.ripple,
 			pointer_events: self.pointer_events,
 			list_alignment: self.list_alignment,
 			image: self.image.clone(),
@@ -327,11 +333,12 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 96] {
+	fn props(&self) -> [Prop<'_>; 97] {
 		let Self {
 			style,
 			text,
 			clickable,
+			ripple,
 			pointer_events,
 			list_alignment,
 			image,
@@ -432,6 +439,7 @@ impl NodeProps {
 			Prop::ScaleY(style.scale_y),
 			Prop::Rotation(style.rotation),
 			Prop::NativeViewName(native_view),
+			Prop::Ripple(*ripple),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
 			Prop::Checked(accessibility.checked),
@@ -454,6 +462,7 @@ impl Default for NodeProps {
 			style: StyleProps::lower(&Style::default(), None),
 			text: TextProps::lower(StyledText::new(""), &TextStyle::default()),
 			clickable: false,
+			ripple: None,
 			pointer_events: wire::PointerEvents::None,
 			list_alignment: wire::ListAlignment::Top,
 			image: ImageProps {

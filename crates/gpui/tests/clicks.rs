@@ -6,9 +6,11 @@ mod batches;
 use std::mem;
 
 use batches::batches;
-use gpui::native::{AttachmentId, BatchSeq, ClickSource, Environment, HostEvent, NodeId, TestApp};
+use gpui::native::{
+	AttachmentId, BatchSeq, ClickSource, Environment, HostEvent, NodeId, RippleElement, TestApp,
+};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div, rgb};
+use gpui::{AnyElement, App, ClickEvent, Entity, Window, WindowOptions, div, rgb, rgba};
 
 /// Renders whatever `build` returns and keeps what its listeners log.
 struct Clicks {
@@ -473,6 +475,30 @@ fn an_active_background_is_sent_before_any_press_and_makes_the_element_clickable
 	show(&mut app, &clicks, card);
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Reset(Clickable), Reset(PressedBackground)] }"
+	]]);
+}
+
+#[test]
+fn a_ripple_is_sent_before_any_press_and_makes_the_element_clickable() {
+	fn card_with_a_ripple(_cx: &mut Context<Clicks>) -> AnyElement {
+		let card = div().id("card").bg(rgb(0x58_65f2));
+		div()
+			.child(card.ripple(rgba(0xffff_ff40)))
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let clicks = open(&mut app, card);
+
+	show(&mut app, &clicks, card_with_a_ripple);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), \
+		 Set(Ripple(Some(Rgba(0xffffff40))))] }"
+	]]);
+
+	show(&mut app, &clicks, card);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(Clickable), Reset(Ripple)] }"
 	]]);
 }
 

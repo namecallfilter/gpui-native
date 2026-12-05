@@ -615,6 +615,24 @@ fn a_native_view_is_kind_8_and_its_name_is_prop_500() {
 }
 
 #[test]
+fn a_ripple_is_prop_501() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Ripple(Some(Rgba(
+		0x1122_33ff,
+	))))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0xf5, 0x01, 1, 0xff, 0x33, 0x22, 0x11,
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(Ripple(Some(Rgba(0x112233ff))))] }",
+	]);
+}
+
+#[test]
 fn a_click_source_is_one_of_three_codes() {
 	assert_eq!(ClickSource::from_code(0), Some(ClickSource::Touch));
 	assert_eq!(ClickSource::from_code(1), Some(ClickSource::Keyboard));

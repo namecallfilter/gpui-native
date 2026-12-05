@@ -1,0 +1,16 @@
+[package]
+name = "ripple"
+version = "0.0.0"
+description = "Boxes that Android's ripple shows pressed in a gpui-native app."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[lints]
+workspace = true
