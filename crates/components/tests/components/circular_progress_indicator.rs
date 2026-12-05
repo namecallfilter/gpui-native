@@ -5,54 +5,19 @@
 
 use std::f32::consts::PI;
 
-use gpui::native::{NodeId, Repeat, Role, TestApp};
+use gpui::native::{Repeat, TestApp};
 use gpui::prelude::*;
 use gpui::{App, div, px};
 use gpui_native_components::CircularProgressIndicator;
 use gpui_native_wire::{
-	Batch, Binding, Command, DisplayList, Easing, Length, LineCap, Mapping, NodeKind, Op, Paint,
-	Prop, PropChange, Rgba, Segment, ValueRange, ValueSource,
+	Batch, Command, DisplayList, Easing, LineCap, Mapping, Op, Paint, Prop, Rgba, Segment,
+	ValueRange, ValueSource,
 };
 
 use crate::support;
 
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const SECONDARY_CONTAINER: Rgba = Rgba(0xe8de_f8ff);
-
-/// What the indicator that `build` makes sends the host: the batch that adds it, and the one that
-/// draws its canvas once the host lays the canvas out `size` dp wide and tall, as the canvas is
-/// as large as the indicator.
-fn sent(
-	build: impl Fn() -> CircularProgressIndicator + 'static, size: (f32, f32),
-) -> (Vec<u8>, Vec<u8>) {
-	let mut app = TestApp::new();
-	support::open(&mut app, move || build().into_any_element());
-	let added = support::batch(&mut app);
-	let batch = Batch::parse(&added).expect("the engine writes well-formed batches");
-	let mut canvases = batch.ops().filter_map(|op| match op {
-		Op::Create {
-			node,
-			kind: NodeKind::Canvas,
-		} => Some(node),
-		_ => None,
-	});
-	let canvas = canvases.next().expect("a node is a canvas");
-	app.canvas_size(canvas, size.0, size.1);
-	(added, support::batch(&mut app))
-}
-
-/// The props of the one node in `bytes` that is a progress indicator.
-fn indicator(bytes: &[u8]) -> Vec<Prop<'_>> {
-	let mut indicators = support::props(bytes)
-		.into_values()
-		.filter(|props| props.contains(&Prop::AccessibilityRole(Some(Role::ProgressIndicator))));
-	let props = indicators.next().expect("a node is a progress indicator");
-	assert!(
-		indicators.next().is_none(),
-		"one node is a progress indicator"
-	);
-	props
-}
 
 /// A stroke of the indicator's canvas.
 #[derive(Debug)]
@@ -94,21 +59,6 @@ fn drawn(list: &DisplayList<'_>) -> Vec<Stroke> {
 		}
 	});
 	strokes.collect()
-}
-
-/// The props that `bytes` binds to values, by node.
-fn bindings(bytes: &[u8]) -> Vec<(NodeId, Binding<'_>)> {
-	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
-	let mut bindings = Vec::new();
-	for op in batch.ops() {
-		if let Op::SetProps { node, props } = op {
-			bindings.extend(props.filter_map(|change| match change {
-				PropChange::Bind(binding) => Some((node, binding)),
-				_ => None,
-			}));
-		}
-	}
-	bindings
 }
 
 /// How much of the way around a circle `width` dp across a gap of `gap` dp is.
@@ -169,25 +119,15 @@ fn assert_circle(segments: &[Segment], width: f32) {
 	);
 }
 
-/// Asserts that `props` size the indicator `width` and `height` dp.
-fn assert_sized(props: &[Prop<'_>], width: f32, height: f32) {
-	for prop in [
-		Prop::Width(Length::Dp(width)),
-		Prop::Height(Length::Dp(height)),
-	] {
-		assert!(props.contains(&prop), "{prop:?} is not in {props:?}");
-	}
-}
-
 #[test]
 fn a_determinate_indicator_strokes_its_progress_from_the_top_clockwise_and_its_track_apart_from_it()
 {
-	let (added, drawn) = sent(
+	let (added, drawn) = support::sent(
 		|| CircularProgressIndicator::determinate("upload", "Uploading", 0.25),
 		(40., 40.),
 	);
-	let props = indicator(&added);
-	assert_sized(&props, 40., 40.);
+	let props = support::indicator(&added);
+	support::assert_sized(&props, 40., 40.);
 	for prop in [
 		Prop::AccessibilityLabel("Uploading"),
 		Prop::ValueRange(Some(ValueRange {
@@ -224,7 +164,7 @@ fn a_progress_past_either_end_is_shown_and_told_as_that_end_and_one_that_is_not_
 		(f32::NAN, 0., (0., 1.)),
 		(1.5, 1., (1. - gap, 1.)),
 	] {
-		let (added, drawn) = sent(
+		let (added, drawn) = support::sent(
 			move || CircularProgressIndicator::determinate("load", "Loading", progress),
 			(40., 40.),
 		);
@@ -234,7 +174,7 @@ fn a_progress_past_either_end_is_shown_and_told_as_that_end_and_one_that_is_not_
 			value: shown,
 		}));
 		assert!(
-			indicator(&added).contains(&range),
+			support::indicator(&added).contains(&range),
 			"{progress} is told as {shown}"
 		);
 		let strokes = strokes(&drawn);
@@ -247,7 +187,7 @@ fn a_progress_past_either_end_is_shown_and_told_as_that_end_and_one_that_is_not_
 fn where_less_than_two_gaps_are_left_the_track_covers_what_compose_s_negative_sweep_does() {
 	let gap = around(8., 40.);
 	for (progress, track) in [(0.9, (1. - gap, 0.9 + gap)), (0.95, (1. - gap, 1.))] {
-		let (_, drawn) = sent(
+		let (_, drawn) = support::sent(
 			move || CircularProgressIndicator::determinate("load", "Loading", progress),
 			(40., 40.),
 		);
@@ -264,7 +204,7 @@ fn the_app_s_style_sizes_the_indicator_and_its_circle_and_gap_go_by_its_width() 
 		((60., 40.), around(8., 60.)),
 		((40., 60.), around(4., 40.)),
 	] {
-		let (added, drawn) = sent(
+		let (added, drawn) = support::sent(
 			move || {
 				CircularProgressIndicator::determinate("load", "Loading", 0.5)
 					.w(px(size.0))
@@ -272,7 +212,7 @@ fn the_app_s_style_sizes_the_indicator_and_its_circle_and_gap_go_by_its_width() 
 			},
 			size,
 		);
-		assert_sized(&indicator(&added), size.0, size.1);
+		support::assert_sized(&support::indicator(&added), size.0, size.1);
 		let strokes = strokes(&drawn);
 		assert_trim((0.5 + gap, 1. - gap), strokes[0].trim);
 		assert_circle(&strokes[0].segments, size.0);
@@ -281,12 +221,12 @@ fn the_app_s_style_sizes_the_indicator_and_its_circle_and_gap_go_by_its_width() 
 
 #[test]
 fn an_indeterminate_indicator_is_told_as_a_progress_indicator_with_no_progress() {
-	let (added, _) = sent(
+	let (added, _) = support::sent(
 		|| CircularProgressIndicator::indeterminate("sync", "Syncing"),
 		(40., 40.),
 	);
-	let props = indicator(&added);
-	assert_sized(&props, 40., 40.);
+	let props = support::indicator(&added);
+	support::assert_sized(&props, 40., 40.);
 	assert!(props.contains(&Prop::AccessibilityLabel("Syncing")));
 	assert!(
 		!props
@@ -298,7 +238,7 @@ fn an_indeterminate_indicator_is_told_as_a_progress_indicator_with_no_progress()
 
 #[test]
 fn an_indeterminate_indicator_turns_and_grows_with_a_value_that_loops_every_six_seconds() {
-	let (added, drawn_bytes) = sent(
+	let (added, drawn_bytes) = support::sent(
 		|| CircularProgressIndicator::indeterminate("sync", "Syncing"),
 		(40., 40.),
 	);
@@ -327,7 +267,7 @@ fn an_indeterminate_indicator_turns_and_grows_with_a_value_that_loops_every_six_
 		(0.8, 1314.),
 		(1., 1530.),
 	];
-	let rotations: Vec<Vec<(f32, f32)>> = bindings(&added)
+	let rotations: Vec<Vec<(f32, f32)>> = support::bindings(&added)
 		.into_iter()
 		.filter_map(|(_, binding)| match binding.mapping {
 			Mapping::Stops(stops) => Some(
@@ -344,7 +284,7 @@ fn an_indeterminate_indicator_turns_and_grows_with_a_value_that_loops_every_six_
 		.collect();
 	assert_eq!(rotations, [turns.to_vec()]);
 
-	let bound = bindings(&drawn_bytes);
+	let bound = support::bindings(&drawn_bytes);
 	let [(_, binding)] = &bound[..] else {
 		panic!("the canvas's drawing is bound: {bound:?}");
 	};
