@@ -186,6 +186,31 @@ fn a_listener_that_stops_the_propagation_is_the_last_to_run() {
 }
 
 #[test]
+fn a_frame_after_one_that_stopped_its_propagation_reaches_every_listener() {
+	let mut app = TestApp::new();
+	let measured = open(&mut app, |_, cx| {
+		let stop = cx.listener(|measured: &mut Measured, _: &Bounds<Pixels>, _, cx| {
+			measured.log.push("stop".to_owned());
+			cx.stop_propagation();
+		});
+		let inner = div()
+			.on_layout(log("first", cx))
+			.on_layout(log("second", cx));
+		div()
+			.child(div().on_layout(stop))
+			.child(inner)
+			.into_any_element()
+	});
+	app.laid_out(NodeId(1), frame(0., 0., 10., 10.));
+	app.laid_out(NodeId(2), frame(0., 10., 10., 10.));
+	assert_eq!(logged(&mut app, &measured), [
+		"stop",
+		"first at 0, 10 is 10 by 10",
+		"second at 0, 10 is 10 by 10"
+	]);
+}
+
+#[test]
 fn giving_up_the_last_layout_listener_stops_the_reports() {
 	let mut app = TestApp::new();
 	let measured = open(&mut app, says_its_width);

@@ -26,13 +26,15 @@ a service can set, `examples/video` is a video that the app's own Android code p
 `PlayerView` that it makes for a native view, at a size that the app changes, with a poster that
 takes its place and a frame that goes around it when the app says, `examples/measure` is a box
 and the rows of a list that say the frames they are laid out in, with buttons that widen and narrow a
-sidebar beside the box, `examples/visibility` is a box that a button hides and shows again,
+sidebar beside the box and that stop and start its measuring, `examples/visibility` is a box that a
+button hides and shows again,
 `examples/input` is a message that the keyboard sends, a password and notes of several lines, above
 buttons that stay above the keyboard,
 `examples/back` is pages that back closes, the last opened first, and a guard that asks before back
 leaves the app, `examples/canvas` is canvases that draw paths: one of a fixed size, one as wide as a
-box that buttons narrow and widen, one that strokes, clips, turns and trims what it draws, and one
-that paints a quad, `examples/lifecycle` is a column of items, a list and a note that a new Activity
+box that buttons narrow and widen, one that strokes, clips, turns, scales and trims what it draws
+and fills by both rules, and one that paints a quad, `examples/lifecycle` is a column of items, a
+list and a note that a new Activity
 finds where they were, under a line that says when the Activity is resumed and paused,
 `examples/environment` is what the host tells the app of its view and its screen, which its tests
 also show under the system bars, `examples/fields` is a code in an input that buttons make one of
