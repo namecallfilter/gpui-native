@@ -50,9 +50,12 @@ const CONTENT_VERTICAL_OFFSET: f32 = 14.;
 /// A badge with no children is a dot of the theme's error color, 6 dp across. Its children, which
 /// it takes through [`ParentElement`](gpui::ParentElement), make it a pill of that color at least
 /// 16 dp wide and tall, with 4 dp of padding at each side, which lays them out in a row, centered.
-/// Text in it is in the theme's on error color and label small type style, and on one line. It
-/// keeps its size in a parent too small for its children. It takes no touches, so a touch goes
-/// through it to what is under it, and the style that the app gives it is its own.
+/// Text in it is in the theme's on error color and label small type style, and on one line. A badge
+/// with content is laid out as any element is, so a parent that stretches its children, as a flex
+/// column does across it and a flex row down it unless it is told otherwise, stretches it; a dot
+/// keeps its size. A badge keeps its size in a parent too small for its children. It takes no
+/// touches, so a touch goes through it to what is under it, and the style that the app gives it is
+/// its own.
 #[derive(IntoElement, Default)]
 #[must_use]
 pub struct Badge {
@@ -96,24 +99,25 @@ impl RenderOnce for Badge {
 		let theme = Theme::global(cx);
 		let colors = theme.colors.scheme(window);
 		let has_content = self.has_content();
-		let size = if has_content { LARGE_SIZE } else { SIZE };
-		let mut badge = div()
+		let badge = div()
 			.flex()
 			.items_center()
 			.justify_center()
 			.flex_shrink_0()
-			.min_w(px(size))
-			.min_h(px(size))
 			.rounded_full()
-			.bg(colors.error)
-			.when(has_content, |badge| {
-				badge
-					.px(px(CONTENT_PADDING))
-					.text_color(colors.on_error)
-					.type_style(theme.typography.label_small)
-					.whitespace_nowrap()
-			})
-			.children(self.children);
+			.bg(colors.error);
+		let mut badge = if has_content {
+			badge
+				.min_w(px(LARGE_SIZE))
+				.min_h(px(LARGE_SIZE))
+				.px(px(CONTENT_PADDING))
+				.text_color(colors.on_error)
+				.type_style(theme.typography.label_small)
+				.whitespace_nowrap()
+				.children(self.children)
+		} else {
+			badge.size(px(SIZE))
+		};
 		badge.style().refine(&self.style);
 		badge
 	}
@@ -129,13 +133,14 @@ impl RenderOnce for Badge {
 /// A common use case is to display a badge with navigation bar items. For more information, see
 /// [Navigation Bar](https://m3.material.io/components/navigation-bar/overview).
 ///
-/// The box is as big as its anchor, centered in it, unless the app's style or the box's parent makes
-/// it bigger, as a parent that stretches its children across it, as a flex column does unless it is
-/// told otherwise, does. The badge is drawn over the box's top right corner and past its bounds: a
-/// badge with no content starts 6 dp in from the box's right edge, with its top at the box's top,
-/// and one with content starts 12 dp in from that edge and reaches 14 dp down over the box's top.
-/// It is placed against the box's padding box. The box takes no touches, and the style that the
-/// app gives it is its own.
+/// The box is as big as its anchor unless the app's style or the box's parent makes it bigger, as a
+/// parent that stretches its children does, as a flex column does across it and a flex row down it
+/// unless it is told otherwise; the box then centers the anchor in itself. The badge is drawn over
+/// the box's top right corner and past its bounds: a badge with no content starts 6 dp in from the
+/// box's right edge, with its top at the box's top, and one with content starts 12 dp in from that
+/// edge and reaches 14 dp down over the box's top. It is placed against the box's padding box,
+/// inside its border. The box takes no touches, and the style that the app gives the box, or the
+/// badge, is its own.
 #[derive(IntoElement)]
 #[must_use]
 pub struct BadgedBox {
@@ -178,13 +183,13 @@ impl RenderOnce for BadgedBox {
 		};
 		// The badge's left edge is at the box's right edge and its bottom at the box's top, each
 		// moved back over the box by a negative margin, so no size needs to be known.
-		let badge = self
-			.badge
+		let badge = div()
 			.absolute()
 			.left(relative(1.))
 			.bottom(relative(1.))
 			.ml(px(-across))
-			.mb(px(-down));
+			.mb(px(-down))
+			.child(self.badge);
 		let mut badged = div()
 			.flex()
 			.items_center()

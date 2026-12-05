@@ -13,7 +13,8 @@ import kotlin.math.abs
 /**
  * Looks at the gallery's badges in Material's baseline colors: a dot, and badges with "8" and "999+", over icons 24 dp
  * square, each first in a row with the text that names it, "Inbox", "Mail" and "Chats", and one with "3" over the icon
- * button "Alerts", whose clicks a line counts. Each badged box holds its anchor and then its badge.
+ * button "Alerts", whose clicks a line counts. Each badged box holds its anchor and then the place of its badge, which
+ * is as big as the badge.
  */
 @RunWith(AndroidJUnit4::class)
 class BadgesTest {
@@ -78,7 +79,7 @@ class BadgesTest {
 	/** The badged box first in the row of the text [name]. */
 	private fun box(activity: GpuiActivity, name: String): ViewGroup = (element(activity, name).parent as ViewGroup).getChildAt(0) as ViewGroup
 
-	/** The badge in the box of the row of the text [name]. */
+	/** The place of the badge in the box of the row of the text [name]. */
 	private fun badge(activity: GpuiActivity, name: String): View = box(activity, name).getChildAt(1)
 
 	private companion object {
