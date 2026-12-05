@@ -61,8 +61,9 @@ in each style of the type scale, each of Material's shapes, three morphs between
 steps, each kind of button, with an icon and disabled, each kind of icon button, and disabled,
 circular and linear progress indicators, of each kind from none
 to all of the way, a quarter at a time, and an indeterminate one, loading indicators at none,
-half and all of the way and indeterminate, bare and contained, and a divider across a column and
-one down a row, under buttons that give the app
+half and all of the way and indeterminate, bare and contained, a divider across a column and
+one down a row, and list items of one, two and three lines, selectable, toggleable and disabled,
+under buttons that give the app
 Material's baseline colors or the system's,
 `examples/presence` is a row of cards that rise and
 fade in from red to blue as the app adds them and fall and fade out as it drops them, while the app is
