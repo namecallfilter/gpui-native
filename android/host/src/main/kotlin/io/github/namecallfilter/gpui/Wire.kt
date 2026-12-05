@@ -158,6 +158,7 @@ internal object Wire {
 		const val PRESSED = 211
 		const val EXIT = 212
 		const val TOUCH_TARGET = 213
+		const val ELEVATION = 214
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -746,6 +747,7 @@ internal object Wire {
 		abstract fun scaleX(value: Float)
 		abstract fun scaleY(value: Float)
 		abstract fun rotation(value: Float)
+		abstract fun elevation(value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -774,6 +776,7 @@ internal object Wire {
 				PropId.SCALE_X -> scaleX(buffer.getFloat())
 				PropId.SCALE_Y -> scaleY(buffer.getFloat())
 				PropId.ROTATION -> rotation(buffer.getFloat())
+				PropId.ELEVATION -> elevation(buffer.getFloat())
 				else -> throw IllegalArgumentException("prop $id is not one that a transition can move")
 			}
 		}
@@ -804,6 +807,7 @@ internal object Wire {
 		override fun scaleX(value: Float) = Unit
 		override fun scaleY(value: Float) = Unit
 		override fun rotation(value: Float) = Unit
+		override fun elevation(value: Float) = Unit
 	}
 
 	/** Values of props that a transition can move, [size] of them, each a prop's id and its value. */
@@ -928,6 +932,7 @@ internal object Wire {
 		abstract fun pressed(value: AnimatedValues)
 		abstract fun exit(value: AnimatedValues)
 		abstract fun touchTarget(value: Float)
+		abstract fun elevation(value: Float)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1041,6 +1046,7 @@ internal object Wire {
 				PropId.PRESSED -> pressed(readAnimatedValues(buffer))
 				PropId.EXIT -> exit(readAnimatedValues(buffer))
 				PropId.TOUCH_TARGET -> touchTarget(buffer.getFloat())
+				PropId.ELEVATION -> elevation(buffer.getFloat())
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1157,6 +1163,7 @@ internal object Wire {
 				PropId.PRESSED -> pressed(AnimatedValues.NONE)
 				PropId.EXIT -> exit(AnimatedValues.NONE)
 				PropId.TOUCH_TARGET -> touchTarget(0.0f)
+				PropId.ELEVATION -> elevation(0.0f)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1272,6 +1279,7 @@ internal object Wire {
 			pressed(AnimatedValues.NONE)
 			exit(AnimatedValues.NONE)
 			touchTarget(0.0f)
+			elevation(0.0f)
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

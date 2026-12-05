@@ -39,6 +39,9 @@ pub enum Animated {
 	/// The radius of each of the element's corners, which never goes below 0 while a spring
 	/// overshoots.
 	CornerRadii,
+	/// How far above its parent the element is, which never goes below 0 while a spring
+	/// overshoots.
+	Elevation,
 	/// The element's width and height, which never go below 0 while a spring overshoots. What is
 	/// laid out around the element moves with it. A change to or from `auto` applies at once.
 	Size,
@@ -75,6 +78,7 @@ impl Animated {
 				PropId::BottomRightRadius,
 				PropId::BottomLeftRadius,
 			],
+			Self::Elevation => &[PropId::Elevation],
 			Self::Size => &[PropId::Width, PropId::Height],
 			Self::Padding => &[
 				PropId::PaddingTop,

@@ -268,8 +268,8 @@ props! {
 	/// What the node's props that a transition can move show while the node's view is pressed, in
 	/// place of their own values, which they go back to when it is not. A change to the node's own
 	/// value of a prop while it is pressed shows once it is not. The props of a pressed value move
-	/// to and from it as their transitions say. The node's own values come before these in a
-	/// batch, as their ids are lower.
+	/// to and from it as their transitions say. A batch can give the node its own value of a prop
+	/// before or after these, as the prop's id is lower or higher.
 	Pressed = 211 => AnimatedValues<'text> = AnimatedValues::NONE,
 	/// What the node's props that are drawn and not laid out go to when the node is removed: its
 	/// exit. The host keeps drawing the node's views where they were until each of those props
@@ -283,6 +283,11 @@ props! {
 	/// where the boxes of siblings overlap, and the box is what accessibility services are told of.
 	/// A box is cut where the view's parent ends, as any touch is. 0 is the view's own bounds.
 	TouchTarget = 213 => f32 = 0.,
+	/// How far above its parent a node's box is, in dp, which casts a shadow under the box, past
+	/// it, from the box's corners, as a light above the window lights it. The node is drawn in its
+	/// place among its siblings all the same, and takes touches there. Less than 0 is 0. A host on
+	/// Android draws the shadow from Android 10 on, and only on a canvas that the GPU draws.
+	Elevation = 214 => f32 = 0.,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

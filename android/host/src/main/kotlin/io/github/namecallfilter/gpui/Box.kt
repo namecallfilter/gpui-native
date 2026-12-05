@@ -11,16 +11,18 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderNode
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
+import androidx.annotation.RequiresApi
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * A node's box: its fill, its corners, its border and its shadows, with lengths in pixels. It is the
+ * A node's box: its fill, its corners, its border, its shadows and its elevation, with lengths in pixels. It is the
  * background of the view of a node that has any of them or that hears of the view being pressed,
  * and the view draws the fill as its background.
  *
@@ -55,6 +57,15 @@ internal class Box : Drawable() {
 			changed = true
 		}
 
+	/** How far above its parent the box is, which casts a shadow under it from Android 10 on. */
+	var elevation = 0f
+
+	/** Whether the box casts any shadow, which the view's parent draws. */
+	val castsShadows: Boolean get() = shadows.isNotEmpty() || elevation > 0f
+
+	/** What casts the shadow of the box's [elevation], from when it first draws one. */
+	private var caster: ShadowCaster? = null
+
 	/** The radius of each corner, top left, top right, bottom right and bottom left, as the node's props give it. */
 	private val radii = FloatArray(4)
 
@@ -64,7 +75,7 @@ internal class Box : Drawable() {
 	/** Whether the box has every value that a new node's box has, which draws nothing. */
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onPressed == null && borderColor == Color.TRANSPARENT &&
-			shadows.isEmpty() && radii.all { it == 0f } && borderWidths.all { it == 0f }
+			shadows.isEmpty() && elevation == 0f && radii.all { it == 0f } && borderWidths.all { it == 0f }
 
 	/**
 	 * Whether the view's outline is its box with its corners, which cuts what the view shows to them.
@@ -142,10 +153,29 @@ internal class Box : Drawable() {
 		canvas.drawPath(border, borderPaint)
 	}
 
-	/** Draws the shadows of a box [width] by [height] whose view is drawn with [alpha]. */
+	/**
+	 * Draws the shadows of a box [width] by [height] whose view is drawn with [alpha]: the one that its [elevation] casts,
+	 * on a canvas that the GPU draws from Android 10 on, and then [shadows].
+	 */
 	fun drawShadows(canvas: Canvas, width: Float, height: Float, alpha: Float) {
 		shape(width, height)
+		if (elevation > 0f && canvas.isHardwareAccelerated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+			val caster = caster ?: ShadowCaster().also { caster = it }
+			outline(caster.outline)
+			caster.draw(canvas, width.toInt(), height.toInt(), elevation, alpha)
+		}
 		for (shadow in shadows) shadow.draw(canvas, alpha)
+	}
+
+	/** Gives [to] the box's shape, at the size it was shaped for last, with each of its corners. */
+	@RequiresApi(Build.VERSION_CODES.Q)
+	private fun outline(to: Outline) {
+		when {
+			hasOneRadius -> to.setRoundRect(0, 0, shapedWidth.toInt(), shapedHeight.toInt(), corners[0])
+			Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> to.setPath(outline)
+			// A box's outline is convex, which is all that Android 10 casts a shadow from.
+			else -> @Suppress("DEPRECATION") to.setConvexPath(outline)
+		}
 	}
 
 	/** Shapes the box for a size of [width] by [height], with its corners no rounder than half its shorter side, as GPUI has them. */
@@ -287,6 +317,31 @@ internal class Shadow(private val color: Int, val dx: Float, val dy: Float, priv
 }
 
 /**
+ * Casts the shadow of a box that is raised above its parent, as Android casts a raised view's: a render node with the
+ * box's outline and nothing in it, at the box's height. The node is drawn alone between `enableZ` and `disableZ`, so
+ * Android draws its shadow where it is drawn, under the view drawn next, and does not move it among the parent's other
+ * views by its height, as it would a raised view.
+ */
+@RequiresApi(Build.VERSION_CODES.Q)
+private class ShadowCaster {
+	private val node = RenderNode("shadow")
+
+	/** The box's shape, which the shadow is cast from. */
+	val outline = Outline()
+
+	/** Draws the shadow of a box [width] by [height], [elevation] above its parent, whose view is drawn with [alpha]. */
+	fun draw(canvas: Canvas, width: Int, height: Int, elevation: Float, alpha: Float) {
+		node.setPosition(0, 0, width, height)
+		node.elevation = elevation
+		outline.alpha = alpha
+		node.setOutline(outline)
+		canvas.enableZ()
+		canvas.drawRenderNode(node)
+		canvas.disableZ()
+	}
+}
+
+/**
  * Draws this view with [drawView], which is the view's own `draw`, cut to the corners of its box,
  * and then its border over it.
  */
@@ -318,7 +373,7 @@ internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
  */
 internal fun drawShadows(canvas: Canvas, child: View) {
 	val box = child.background as? Box ?: return
-	if (box.shadows.isEmpty()) return
+	if (!box.castsShadows) return
 	val saved = canvas.save()
 	canvas.translate(child.left.toFloat(), child.top.toFloat())
 	if (!child.matrix.isIdentity) canvas.concat(child.matrix)

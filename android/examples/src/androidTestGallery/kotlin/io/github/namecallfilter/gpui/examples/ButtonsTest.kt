@@ -77,6 +77,20 @@ class ButtonsTest {
 	}
 
 	@Test
+	fun anElevatedButtonCastsAShadowUnderItsContainerUnlessItIsDisabled() {
+		show { scenario ->
+			var surface = 0
+			awaitScreen(scenario, ACROSS, UNDER, "the surface", { element(it, "Elevated disabled") }) { shown ->
+				surface = shown
+				true
+			}
+			awaitScreen(scenario, ACROSS, UNDER, "a shadow on #${Integer.toHexString(surface)}", { element(it, "Elevated") }) { shown ->
+				(0 until 24 step 8).all { (shown shr it and 0xff) <= (surface shr it and 0xff) - SHADED }
+			}
+		}
+	}
+
+	@Test
 	fun accessibilityServicesAreToldEachButtonIsOneInItsBoxAndWhichAreDisabled() {
 		show { scenario ->
 			for (kind in KINDS) {
@@ -113,7 +127,7 @@ class ButtonsTest {
 	}
 
 	private companion object {
-		val KINDS = listOf("Filled", "Tonal", "Outlined", "Text")
+		val KINDS = listOf("Elevated", "Filled", "Tonal", "Outlined", "Text")
 
 		/** Material's baseline light `surface`, which the gallery is drawn on. */
 		const val SURFACE = 0xfffef7ff.toInt()
@@ -126,5 +140,14 @@ class ButtonsTest {
 		 * 8 dp, pressed, and not while they are 20 dp.
 		 */
 		const val CORNER = 3
+
+		/** The dp across from a button's left to a point just above the straight part of its bottom edge. */
+		const val ACROSS = 29
+
+		/** The dp down from the top of a button's container to just under it, in its box. */
+		const val UNDER = 41
+
+		/** How much darker than the surface each channel of a shadow cast on it is, at the least. */
+		const val SHADED = 4
 	}
 }

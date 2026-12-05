@@ -26,6 +26,7 @@ impl<'text> AnimatedProp<'text> {
 		PropId::ScaleX,
 		PropId::ScaleY,
 		PropId::Rotation,
+		PropId::Elevation,
 	];
 	/// The props that a transition can move, in id order.
 	pub const IDS: &[PropId] = &[
@@ -53,6 +54,7 @@ impl<'text> AnimatedProp<'text> {
 		PropId::ScaleX,
 		PropId::ScaleY,
 		PropId::Rotation,
+		PropId::Elevation,
 	];
 
 	/// `prop`, if a transition can move it.

@@ -143,6 +143,7 @@ struct StyleProps {
 	scale_x: f32,
 	scale_y: f32,
 	rotation: f32,
+	elevation: f32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -521,7 +522,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 109] {
+	fn props(&self) -> [Prop<'_>; 110] {
 		self.props_with_style(&self.style)
 	}
 
@@ -530,7 +531,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 109] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 110] {
 		let Self {
 			style: _,
 			text,
@@ -652,6 +653,7 @@ impl NodeProps {
 			Prop::Pressed(pressed.as_records()),
 			Prop::Exit(exit.as_records()),
 			Prop::TouchTarget(*touch_target),
+			Prop::Elevation(style.elevation),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -796,6 +798,7 @@ impl StyleProps {
 			scale_x: finite_scale(style.scale.width),
 			scale_y: finite_scale(style.scale.height),
 			rotation: style.rotate,
+			elevation: style.elevation.into(),
 		}
 	}
 }
