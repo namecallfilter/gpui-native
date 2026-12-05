@@ -32,6 +32,10 @@ process() {
 		eject "$pr" "it is still a draft."
 		return
 	fi
+	if [[ $(gh pr view "$pr" --json isCrossRepository --jq .isCrossRepository) == true ]]; then
+		eject "$pr" "it comes from a fork. The queue runs a pull request's code with a token that can write to this repository, so a fork's pull request is merged by hand."
+		return
+	fi
 
 	git fetch --quiet origin master "+refs/pull/$pr/head:refs/remotes/pull/$pr"
 	head=$(git rev-parse "refs/remotes/pull/$pr")
