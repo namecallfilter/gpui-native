@@ -5,10 +5,11 @@ mod batches;
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui::native::{
-	Animated, AttachmentId, Bound, DrivenElement, DrivenValue, Environment, HostEvent, TestApp,
-	Timing, TransitionElement, ValueId,
+	Animated, AttachmentId, Bound, DrivenElement, DrivenValue, Environment, HostEvent, Repeat,
+	TestApp, Timing, TransitionElement, ValueId,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Subscription, Window, WindowOptions, div, px};
@@ -38,8 +39,16 @@ impl Render for Screen {
 fn open(
 	app: &mut TestApp, number: f32, build: fn(Option<&Entity<DrivenValue>>) -> AnyElement,
 ) -> (Entity<Screen>, Entity<DrivenValue>) {
+	open_value(app, |cx| DrivenValue::free(number, cx), build)
+}
+
+/// Opens a window that shows what `build` makes of the value that `make` makes.
+fn open_value(
+	app: &mut TestApp, make: impl FnOnce(&mut Context<DrivenValue>) -> DrivenValue,
+	build: fn(Option<&Entity<DrivenValue>>) -> AnyElement,
+) -> (Entity<Screen>, Entity<DrivenValue>) {
 	app.update(|cx| {
-		let value = cx.new(|cx| DrivenValue::free(number, cx));
+		let value = cx.new(make);
 		let screen = cx.new(|_| Screen {
 			value: Some(value.clone()),
 			build,
@@ -51,6 +60,10 @@ fn open(
 			.expect("the app has no window yet");
 		(screen, value)
 	})
+}
+
+fn looping(cx: &mut Context<DrivenValue>) -> DrivenValue {
+	DrivenValue::looping(Duration::from_millis(1500), Repeat::Reverse, cx)
 }
 
 fn fade() -> Bound {
@@ -489,4 +502,47 @@ fn a_report_made_while_a_set_waits_for_a_batch_is_dropped() {
 	assert_eq!(batches::batches(&mut app), [[
 		"SetValue { value: ValueId(0), number: 1.0 }"
 	]]);
+}
+
+#[test]
+fn a_looping_value_is_given_to_each_host_with_its_period_and_how_it_repeats() {
+	const CREATE_LOOPING: &str = "CreateValue { value: ValueId(0), number: 0.0, source: Looping { \
+	                              period: 1500.0, repeat: Reverse } }";
+	let mut app = TestApp::new();
+	let (_screen, value) = open_value(&mut app, looping, faded);
+	assert_eq!(batches::batches(&mut app).concat()[0], CREATE_LOOPING);
+
+	app.value_changed(ValueId(0), 0.25);
+	assert_eq!(number(&mut app, &value), 0.25, "the host moves it");
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(
+		batches::batches(&mut app).concat()[0],
+		CREATE_LOOPING.replace("number: 0.0", "number: 0.25")
+	);
+}
+
+#[test]
+#[should_panic = "only the host moves a value that is not free"]
+fn setting_a_looping_value_panics() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open_value(&mut app, looping, faded);
+	set(&mut app, &value, 0.5);
+}
+
+#[test]
+#[should_panic = "a looping value takes some time to loop"]
+fn a_looping_value_with_no_period_is_refused_where_it_is_made() {
+	let mut app = TestApp::new();
+	open_value(
+		&mut app,
+		|cx| DrivenValue::looping(Duration::ZERO, Repeat::Restart, cx),
+		faded,
+	);
 }

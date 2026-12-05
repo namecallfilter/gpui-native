@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use gpui_native_layout::{Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{
-	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, NodeId, PointerPhase,
+	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, NodeId, PointerPhase, ValueId,
 	WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
@@ -423,6 +423,23 @@ pub fn native_focus_changed<'local>(
 			attachment,
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: (node != -1).then(|| NodeId(node.cast_unsigned())),
+		});
+	});
+}
+
+/// Tells the app that the host moved the driven value `value` to `number` when `seq` was the last
+/// batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_value_changed<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, value: jint, number: jfloat,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::ValueChanged {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			value: ValueId(value.cast_unsigned()),
+			number,
 		});
 	});
 }

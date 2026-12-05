@@ -4,6 +4,7 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::prop::Props;
 use crate::reader::Reader;
 use crate::value::wire_enum;
+use crate::value_source::ValueSource;
 
 /// Version of the batch format and of the codes the host sends with its events. A host and a
 /// library built with different versions cannot talk.
@@ -109,14 +110,6 @@ wire_enum! {
 		DeleteValue = 71,
 		SetValue = 72,
 		ObserveValue = 73,
-	}
-}
-
-wire_enum! {
-	/// What moves a driven value. It is fixed when the value is created.
-	pub enum ValueSource {
-		/// Only the engine's commands move it.
-		Free = 0,
 	}
 }
 

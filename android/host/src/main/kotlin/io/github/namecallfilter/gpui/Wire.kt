@@ -44,8 +44,14 @@ internal object Wire {
 		const val CANVAS = 30
 	}
 
-	object ValueSource {
+	object ValueSourceKind {
 		const val FREE = 0
+		const val LOOPING = 1
+	}
+
+	object Repeat {
+		const val RESTART = 0
+		const val REVERSE = 1
 	}
 
 	object PropId {

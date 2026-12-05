@@ -1,6 +1,7 @@
-use crate::batch::{Header, NodeId, NodeKind, OpCode, ValueId, ValueSource, WIRE_VERSION};
+use crate::batch::{Header, NodeId, NodeKind, OpCode, ValueId, WIRE_VERSION};
 use crate::prop::{self, PropChange};
 use crate::value::Value;
+use crate::value_source::ValueSource;
 
 /// Encodes a batch, one op per call, in the order the host must apply them.
 #[derive(Debug, Clone)]

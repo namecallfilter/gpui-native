@@ -9,7 +9,7 @@ use std::fmt::Write;
 use std::{env, fs};
 
 use crate::accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
-use crate::batch::{NodeKind, OpCode, ValueSource, WIRE_VERSION};
+use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
 use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
 use crate::display_list::{
@@ -25,6 +25,7 @@ use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, FlexDirection, FlexWrap, ImeAction,
 	InputType, LengthTag, ListAlignment, ObjectFit, PointerEvents, Position, TextAlign,
 };
+use crate::value_source::{Repeat, ValueSourceKind};
 
 const PATH: &str = concat!(
 	env!("CARGO_MANIFEST_DIR"),
@@ -34,7 +35,8 @@ const PATH: &str = concat!(
 const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("OpCode", OpCode::VARIANTS),
 	("NodeKind", NodeKind::VARIANTS),
-	("ValueSource", ValueSource::VARIANTS),
+	("ValueSourceKind", ValueSourceKind::VARIANTS),
+	("Repeat", Repeat::VARIANTS),
 	("PropId", PropId::VARIANTS),
 	("LengthTag", LengthTag::VARIANTS),
 	("Display", Display::VARIANTS),
