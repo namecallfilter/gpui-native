@@ -18,6 +18,21 @@ internal class LayoutLengths {
 	/** The length of [prop] that the view shows. */
 	fun length(prop: Int): Float = lengths[index(prop)]
 
+	/**
+	 * Has the view show [prop] in the unit [tag] of [target], a length it moves to, and returns whether the change of unit
+	 * is one that applies at once: to or from auto, or between units for a length other than 0. A length of 0 is the same
+	 * in every unit, so [prop] keeps its unit for a target of 0 and takes that of the target from a length of 0.
+	 */
+	fun measureIn(prop: Int, tag: Int, target: Float): Boolean {
+		val index = index(prop)
+		val from = tags[index]
+		if (from == tag) return false
+		if (from == Wire.LengthTag.AUTO || tag == Wire.LengthTag.AUTO) return true
+		if (target == 0f) return false
+		tags[index] = tag
+		return lengths[index] != 0f
+	}
+
 	/** Records that a batch has given the layout [length] of [prop] in the unit [tag]. */
 	fun laidOut(prop: Int, tag: Int, length: Float) {
 		val index = index(prop)

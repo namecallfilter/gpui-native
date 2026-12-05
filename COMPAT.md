@@ -284,11 +284,13 @@ features and font fallbacks.
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
   stay from 0 to 1, and a radius, a size, a padding and a gap stay at 0 or more, where a margin does not. A color moves through its alpha and its red, green and
-  blue each times its alpha. The values an element is created with apply at once, as does each change while
-  the system's animations are off and a translation that changes from a length to a fraction or back,
-  unless one of them is 0. So does a change of size, padding, margin or gap from a length to a fraction or
-  back, to or from `auto`, or to the value it has with no style of its own, which the host is sent as a
-  reset: a padding, a margin or a gap that goes to 0 is there at once. A change in the same render as a change of the element's transitions is moved
+  blue each times its alpha, so a color that goes to or from transparent keeps its own and only fades. A
+  prop that goes back to the value it has with no style of its own, as when its style is removed, moves
+  there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a color to
+  transparent, and a radius, a padding, a margin or a gap to 0. The values an element is created with
+  apply at once, as does each change while the system's animations are off, a change of a translation, a
+  size, a padding, a margin or a gap from a length to a fraction or back, unless one of them is 0, which is
+  a length in either, and a change of size to or from `auto`. A change in the same render as a change of the element's transitions is moved
   by the transitions it had before. Of the transitions given for one of the ways it is drawn, the last one
   counts. The element's active style moves the same way as the element is pressed and let go. A change to
   the element's own value while it is pressed shows once it is let go, and a change to its active style

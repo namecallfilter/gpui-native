@@ -85,23 +85,30 @@ class ReflowTest {
 		}
 	}
 
-	/** "Pad" pads the padded box over three seconds, and unpads it, which resets its padding, on its way. */
+	/**
+	 * "Pad" pads the padded box over three seconds, from no padding to a fraction of its row, and unpads it, which resets
+	 * its padding, on its way. A length of 0 is one in every unit, so the box moves both ways.
+	 */
 	@Test
-	fun aResetInTheMiddleOfAMotionIsLaidOutAtOnce() {
+	fun aPaddingTakenAwayOnItsWayMovesBackFromWhereItIs() {
 		show(animations = true) { _, activity, frames ->
 			unpad(activity, frames)
+			val start = onMain { frames.size }
 			onMain { click(activity, "Pad") }
 			awaitFrame(frames) { it.padding > PADDING * 0.1f }
 			val clicked = onMain { frames.size }
 			onMain { click(activity, "Pad") }
 			awaitFrame(frames) { it.padding == 0f }
 
-			val reset = onMain { frames.drop(clicked) }
+			val padding = onMain { frames.subList(start, clicked).toList() }
+			assertTrue("the padding grows from 0: $padding", padding.all { it.padding < PADDING / 2 })
+			val unpadding = onMain { frames.drop(clicked) }
+			val peak = unpadding.maxOf { it.padding }
+			val back = unpadding.dropWhile { it.padding < peak }
 			assertTrue(
-				"the padding grows until the reset reaches the host, and is then 0: $reset",
-				reset.zipWithNext().all { (a, b) -> b.padding >= a.padding || b.padding == 0f } && reset.last().padding == 0f,
+				"the padding goes back to 0 on each frame from where it was: $back",
+				back.zipWithNext().all { (a, b) -> b.padding <= a.padding } && back.count { it.padding.isBetween(0f, peak) } >= 5,
 			)
-			assertTrue("the padding stays 0 once it is: $reset", reset.dropWhile { it.padding > 0f }.all { it.padding == 0f })
 		}
 	}
 
@@ -159,11 +166,11 @@ class ReflowTest {
 	}
 
 	/**
-	 * "Shift" moves the margin left of the box after the first one nearly to 0, and its spring past 0, and the gap after
-	 * the padded box with it, whose spring stops at 0.
+	 * "Shift" takes the margin left of the box after the first one away, which its spring moves to 0 and past it, and the
+	 * gap after the padded box with it, which its spring moves to 0 and no further.
 	 */
 	@Test
-	fun aSpringMovesAMarginPastWhereItGoesAndAGapNoFurtherThan0() {
+	fun aSpringMovesAMarginPast0AndAGapNoFurtherThan0() {
 		show(animations = true) { _, activity, frames ->
 			if (onMain { !frames.last().margin.isNear(MARGIN) }) {
 				onMain { click(activity, "Shift") }
@@ -172,11 +179,11 @@ class ReflowTest {
 			val start = onMain { frames.size }
 			onMain { click(activity, "Shift") }
 			awaitFrame(frames) { it.margin < -0.5f }
-			awaitFrame(frames) { abs(it.margin - SHIFTED) < 0.1f && abs(it.gap - SHIFTED) < 0.1f }
+			awaitFrame(frames) { abs(it.margin) < 0.1f && abs(it.gap) < 0.1f }
 
 			val shown = onMain { frames.drop(start) }
 			assertTrue("the box after the first one overlaps it on the way: $shown", shown.any { it.margin < -0.5f })
-			assertTrue("the gap goes past where it goes, to 0 and no further: $shown", shown.any { it.gap < SHIFTED - 0.5f } && shown.all { it.gap > -0.5f })
+			assertTrue("the gap, on the same spring, goes no further than 0: $shown", shown.all { it.gap > -0.5f })
 		}
 	}
 
@@ -304,13 +311,15 @@ class ReflowTest {
 		/** How wide the first box's row is, in dp. */
 		const val STAGE = 300f
 
-		/** The margin of the box after the first one and the gap after the padded box, and those that "Shift" moves them to, in dp. */
+		/** The margin of the box after the first one and the gap after the padded box, which "Shift" takes away, in dp. */
 		const val MARGIN = 40f
-		const val SHIFTED = 2f
 
-		/** The left padding that "Pad" gives the padded box, and that it has while it is pressed unless it is padded, in dp. */
-		const val PADDING = 32f
-		const val PRESSED_PADDING = 16f
+		/**
+		 * The left padding that "Pad" gives the padded box, and that it has while it is pressed unless it is padded, in dp: a
+		 * tenth and a twentieth of its row.
+		 */
+		const val PADDING = STAGE / 10
+		const val PRESSED_PADDING = STAGE / 20
 
 		/** More than a tween moves a width in a frame, even one drawn late. */
 		const val STEP = 50f

@@ -5,6 +5,10 @@ use gpui_native_wire::{self as wire, PropId, TimingKind};
 use crate::InteractiveElement;
 
 /// What a transition moves: one of an element's props, or a few that change together.
+///
+/// A prop that goes back to the value it has with no style of its own, as when its style is
+/// removed, moves there like to any other value. A change of a length between dp and a fraction
+/// applies at once unless one of them is 0, which is a length in either.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum Animated {
@@ -25,7 +29,7 @@ pub enum Animated {
 	/// overshoots.
 	CornerRadii,
 	/// The element's width and height, which never go below 0 while a spring overshoots. What is
-	/// laid out around the element moves with it.
+	/// laid out around the element moves with it. A change to or from `auto` applies at once.
 	Size,
 	/// The element's padding along each edge, which never goes below 0 while a spring overshoots.
 	Padding,

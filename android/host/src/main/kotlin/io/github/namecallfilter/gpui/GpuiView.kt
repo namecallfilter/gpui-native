@@ -837,7 +837,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				entry and Wire.PROP_RESET != 0 -> {
 					val prop = entry xor Wire.PROP_RESET
 					drivenValues.unbind(node, prop)
-					props.unset(prop)
+					props.reset(prop)
 				}
 				else -> {
 					drivenValues.unbind(node, entry)
@@ -1204,19 +1204,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		private val reader = ChannelReader()
 
-		/**
-		 * The prop being reset, which a layout prop takes at once. Only that one: a reset of how the view looks pressed
-		 * moves the props it showed back to the view's own.
-		 */
-		private var resetting: Int? = null
-
-		/** Gives the node the value of [prop] that a reset gives it. */
-		fun unset(prop: Int) {
-			resetting = prop
-			reset(prop)
-			resetting = null
-		}
-
 		/** Gives the node its own value of a prop that a transition can move, which [read] reads. */
 		private inline fun set(read: (ChannelReader) -> Unit) {
 			read(reader)
@@ -1251,11 +1238,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths().also { layoutLengths.put(node, it) }
 
 		/**
-		 * Moves the node's layout prop [prop] to [length], one channel in the unit [tag]. A change of unit, to or from auto
-		 * among them, applies at once, as does a reset.
+		 * Moves the node's layout prop [prop] to [length], one channel in the unit [tag]. A change to or from auto applies at
+		 * once, as does one between units, unless one of the lengths is 0.
 		 */
 		private fun moveLayout(prop: Int, tag: Int, length: FloatArray) {
-			val instant = prop == resetting || tag != (layoutLengths[node]?.tag(prop) ?: LayoutLengths.defaultTag(prop))
+			val instant = lengths().measureIn(prop, tag, length[0])
 			if (instant) transitions.stop(node, prop)
 			if (instant || !transitions.move(node, prop, length)) showLayout(prop, tag, length[0])
 		}

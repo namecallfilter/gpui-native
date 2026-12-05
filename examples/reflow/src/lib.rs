@@ -1,14 +1,11 @@
 //! Boxes whose layout the host moves over time, with no frame from the app, and what is laid out
 //! around them with them: a box in a row that a tween widens and narrows, with a box after it whose
-//! margin a spring moves, overshooting, a box whose left padding a tween moves as it is padded and,
-//! unless it is padded, while it is pressed, with a gap after it that a spring moves and that stays
-//! at 0 or more, a box in a list's row that a tween makes taller, and a box in an overlay that a
+//! margin a spring moves to 0 and past it, a box whose left padding, a fraction of its row, a tween
+//! moves as it is padded and, unless it is padded, while it is pressed, with a gap after it that a
+//! spring moves to 0 and no further, a box in a list's row that a tween makes taller, and a box in an overlay that a
 //! tween widens. Buttons give the first box a width in dp, half its row or none of its own, move
 //! the margin and the gap, pad the third box, grow the last two, and add a few hundred small boxes
 //! that are laid out with them. A line says how wide the first box was when it was last laid out.
-//!
-//! A padding taken away, like any layout prop given its default value, is reset, which applies at
-//! once, so the margin that "Shift" moves to is not 0.
 //!
 //! Each box has its label, by which the example's tests find it, in a color that cannot be seen.
 
@@ -46,15 +43,15 @@ const SIZE: f32 = 40.;
 /// first box, its margin and the box after it are then as wide as their row, or less.
 const GROWN: f32 = 200.;
 
-/// The margin left of the box after the first one and the gap after the padded box, in dp, and the
-/// ones that "Shift" moves them to, which their springs overshoot past 0.
+/// The margin left of the box after the first one and the gap after the padded box, in dp, which
+/// "Shift" takes away.
 const MARGIN: f32 = 40.;
-const SHIFTED: f32 = 2.;
 
-/// The left padding of the padded box, and of the box while it is pressed unless it is padded, in dp.
-/// Only its left is padded, so that a padding moved on another side than its own would be seen.
-const PADDING: f32 = 32.;
-const PRESSED_PADDING: f32 = 16.;
+/// The left padding of the padded box, and of the box while it is pressed unless it is padded, as
+/// fractions of the width of its row. Only its left is padded, so that a padding moved on another
+/// side than its own would be seen.
+const PADDING: f32 = 0.1;
+const PRESSED_PADDING: f32 = 0.05;
 
 /// How long each tween takes.
 const TWEEN: Duration = Duration::from_secs(3);
@@ -82,7 +79,7 @@ enum Width {
 )]
 pub struct Reflow {
 	width: Width,
-	/// Whether the margin of the box after the first and the gap after the padded box are [`SHIFTED`].
+	/// Whether the box after the first has no margin and the padded box no gap after it.
 	shifted: bool,
 	padded: bool,
 	/// Whether the box in the list's row and the box in the overlay have grown.
@@ -123,7 +120,7 @@ impl Render for Reflow {
 			})
 			.transition(Animated::Size, tween())
 			.on_layout(measured);
-		let shifted = px(if self.shifted { SHIFTED } else { MARGIN });
+		let shifted = px(if self.shifted { 0. } else { MARGIN });
 		let after = labelled("After", BLUE)
 			.size(px(SIZE))
 			.ml(shifted)
@@ -132,9 +129,9 @@ impl Render for Reflow {
 			.id("padded")
 			.map(|padded| {
 				if self.padded {
-					padded.pl(px(PADDING))
+					padded.pl(relative(PADDING))
 				} else {
-					padded.active(|style| style.pl(px(PRESSED_PADDING)))
+					padded.active(|style| style.pl(relative(PRESSED_PADDING)))
 				}
 			})
 			.transition(Animated::Padding, tween());
