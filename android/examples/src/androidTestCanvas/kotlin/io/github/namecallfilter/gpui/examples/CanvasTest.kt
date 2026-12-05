@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.os.SystemClock
 import android.view.View
-import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -171,18 +170,6 @@ class CanvasTest {
 		/** Whether [color] is about the showcase's dark gray. */
 		fun isDark(color: Int): Boolean =
 			Color.alpha(color) > 0xc0 && Color.red(color) < 0x60 && Color.green(color) < 0x60 && Color.blue(color) < 0x60
-
-		/** The views of the canvas nodes of [activity], in the order the app shows them. */
-		fun canvases(activity: Activity): List<View> {
-			val found = ArrayList<View>()
-			collect(activity.findViewById(android.R.id.content), found)
-			return found
-		}
-
-		fun collect(view: View, found: MutableList<View>) {
-			if (view.javaClass.simpleName == "CanvasNodeView") found.add(view)
-			if (view is ViewGroup) for (index in 0 until view.childCount) collect(view.getChildAt(index), found)
-		}
 
 		fun snapshot(view: View): Bitmap {
 			val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)

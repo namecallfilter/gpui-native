@@ -405,26 +405,43 @@ fn transitions() -> String {
 
 /// The Kotlin class that a display list is read into, which keeps its commands as they are on the
 /// wire, and the function that reads one, with the classes and functions that read the parts of a
-/// command that are structs.
+/// command that are structs, and what each field of those structs is.
 fn display_list() -> String {
-	let stroke = class(
+	let mut classes = String::new();
+	let mut kinds = String::new();
+	let mut add = |name: &str, doc: &[&str], fields: &[(&str, &str)]| {
+		classes.push_str(&class(name, doc, fields));
+		let codes: String = fields
+			.iter()
+			.map(|(_, value_type)| match One::of(value_type).kind {
+				Kind::Float => 'n',
+				Kind::Rgba => 'c',
+				Kind::Code => 'b',
+				_ => panic!("teach `display_list` what a `{value_type}` field of a struct is"),
+			})
+			.collect();
+		let name = screaming_snake_case(name);
+		writeln!(kinds, "\t\tconst val {name} = \"{codes}\"")
+			.expect("writing to a String cannot fail");
+	};
+	add(
 		"Stroke",
 		&["How an outline is stroked, apart from its dashes, with its lengths in dp."],
 		Stroke::FIELDS,
 	);
-	let gradient = class(
+	add(
 		"LinearGradient",
 		&[
 			"A gradient from the start to the end, in dp, with the color of the nearer end past them.",
 		],
 		LinearGradient::FIELDS,
 	);
-	let clip = class(
+	add(
 		"ClipRect",
 		&["A rectangle that what is drawn is clipped to, in dp."],
 		ClipRect::FIELDS,
 	);
-	let transform = class(
+	add(
 		"Transform",
 		&[
 			"A change of coordinates: a point is scaled, then rotated [rotation] degrees clockwise, then",
@@ -432,7 +449,7 @@ fn display_list() -> String {
 		],
 		Transform::FIELDS,
 	);
-	let quad = class(
+	add(
 		"Quad",
 		&[
 			"A rectangle with rounded corners and a border, in dp, drawn as a node's box is, with its",
@@ -457,7 +474,16 @@ fn display_list() -> String {
 	 \t\tbuffer.get(commands)\n\
 	 \t\treturn DisplayList(width, height, count, commands)\n\
 	 \t}\n";
-	format!("{list}{stroke}{gradient}{clip}{transform}{quad}")
+	format!(
+		"{list}{classes}\n\
+		 \t/**\n\
+		 \t * What each field of each struct in a display list's commands is, in order: `n` a number and `c` a\n\
+		 \t * color, each four bytes, and `b` a byte that is a code.\n\
+		 \t */\n\
+		 \tobject Fields {{\n\
+		 {kinds}\
+		 \t}}\n"
+	)
 }
 
 /// The Kotlin class `name` of a struct with `fields`, documented with the lines of `doc`, and the

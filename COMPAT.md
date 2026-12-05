@@ -280,10 +280,11 @@ features and font fallbacks.
   that `on_layout` reports stay where they were. A touch goes to where the element is drawn, for clicks and
   for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
   is put in a parent that covers where it goes.
-- **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element
-  `transition`, which has the host move one of the ways it is drawn or laid out, an `Animated`, to each new
-  value over time: its opacity, its translation, its scale, its rotation, its background, its border color, its
-  corner radii, its size, which is its width and its height, its padding, its margin or its gaps. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
+- **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element and
+  every canvas `transition`, which has the host move one of the ways it is drawn or laid out, an `Animated`, to
+  each new value over time: its opacity, its translation, its scale, its rotation, its background, its border
+  color, its corner radii, its size, which is its width and its height, its padding, its margin or its gaps,
+  or a canvas's drawing, as said under Canvases. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
   of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
@@ -647,7 +648,14 @@ features and font fallbacks.
     where GPUI lets them reach past its bounds, a dashed border is drawn solid, and a gradient or a pattern
     fills nothing.
   - What GPUI lacks, under `gpui::native`: `TransformedDrawing::with_transform` draws a group in coordinates
-    that are scaled, rotated and translated, and `StrokeTrim::trim` shows only part of a stroke. Every number
+    that are scaled, rotated and translated, and `StrokeTrim::trim` shows only part of a stroke.
+  - A transition of `Animated::Drawing` has the host move a canvas's drawing to each new one that a render
+    draws, on its own frames, so it moves while the app's thread is busy. It moves each number of the old
+    drawing to the new one's, and each color as a background's moves, when the two match: when they have the
+    same commands in the same order with the same structure, the same path verbs, fill or stroke, cap, join,
+    number of dashes, kind of paint and nesting of clips and transforms. A drawing that does not match the one
+    shown, or that was drawn at another size, applies at once. Where a spring overshoots, the numbers go past
+    their ends. Every number
     and color a canvas draws with is in what it sends the host, and two canvases that draw with the same
     calls send the same commands.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
