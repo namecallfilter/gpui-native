@@ -1,0 +1,168 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Touches each of the example's boxes 24 dp square in its box 48 dp square, and outside it, and reads the counts of
+ * the clicks the app had and which box it was told a pointer went down on. The app outlives the activities of
+ * earlier tests, so a test counts from what it reads first.
+ */
+@RunWith(AndroidJUnit4::class)
+class TargetsTest {
+	@Test
+	fun aTouchInTheBoxAroundASmallBoxPressesAndClicksItWhereWhatIsInItIsTold() {
+		show { scenario ->
+			val small = bounds(scenario, "Small")
+			val before = count(scenario, "Small")
+			val down = SystemClock.uptimeMillis()
+			// Further out than Android's touch slop, which a touch that moves out of a view's own bounds stays pressed in.
+			touchAt(small.centerX(), small.top - dp(scenario, 10), MotionEvent.ACTION_DOWN, down)
+			touchAt(small.centerX(), small.top - dp(scenario, 11), MotionEvent.ACTION_MOVE, down)
+			assertTrue("the box is pressed, and shows its ripple", onActivity(scenario) { box(it, "Small").isPressed })
+			touchAt(small.centerX(), small.top - dp(scenario, 11), MotionEvent.ACTION_UP, down)
+			texts(scenario) { texts -> texts.any { it.text == "Small: ${before + 1}" } }
+			// The element in the box is told of the pointer, at the nearest point of the box's bounds.
+			texts(scenario) { texts -> texts.any { it.text == "Pressed: Inside" } }
+		}
+	}
+
+	@Test
+	fun aTouchPastTheBoxIsNotTheSmallBoxs() {
+		show { scenario ->
+			val small = bounds(scenario, "Small")
+			// Past the box above, and past it to the left, by 2 dp.
+			only(scenario, "Small", 1) {
+				tapAt(small.centerX(), small.top - dp(scenario, 14))
+				tapAt(small.left - dp(scenario, 14), small.centerY())
+				tapAt(small.centerX(), small.top - dp(scenario, 6))
+			}
+		}
+	}
+
+	@Test
+	fun whereTheBoxesOfTwoBoxesOverlapTheNearerBoxTakesTheTouch() {
+		show { scenario ->
+			val left = bounds(scenario, "Left")
+			val right = bounds(scenario, "Right")
+			only(scenario, "Left", 1) { tapAt(left.right + dp(scenario, 2), left.centerY()) }
+			only(scenario, "Right", 1) { tapAt(right.left - dp(scenario, 2), right.centerY()) }
+		}
+	}
+
+	@Test
+	fun aSiblingDrawnOverTheBoxKeepsTheTouchesOnIt() {
+		show { scenario ->
+			val covered = bounds(scenario, "Covered")
+			// The gray bar covers the top 8 of the 12 dp of the box above the box.
+			only(scenario, "Covered", 1) {
+				tapAt(covered.centerX(), covered.top - dp(scenario, 8))
+				tapAt(covered.centerX(), covered.top - dp(scenario, 2))
+			}
+		}
+	}
+
+	@Test
+	fun theBoxIsCutWhereTheParentEndsForTouchesAndForAccessibilityServices() {
+		show { scenario ->
+			val cut = bounds(scenario, "Cut")
+			only(scenario, "Cut", 1) {
+				tapAt(cut.centerX(), cut.bottom + dp(scenario, 6))
+				tapAt(cut.centerX(), cut.bottom - dp(scenario, 2))
+			}
+			assertEquals("a box cut to its parent, its own", cut, onActivity(scenario) { described(box(it, "Cut")) })
+		}
+	}
+
+	@Test
+	fun accessibilityServicesAreToldTheBoxAsTheSmallBoxsBounds() {
+		show { scenario ->
+			val small = bounds(scenario, "Small")
+			val half = onActivity(scenario) { 24 * it.resources.displayMetrics.density }
+			val described = onActivity(scenario) { described(box(it, "Small")) }
+			// The box is whole pixels, from the view's center.
+			val edges = listOf(
+				described.left to small.exactCenterX() - half,
+				described.top to small.exactCenterY() - half,
+				described.right to small.exactCenterX() + half,
+				described.bottom to small.exactCenterY() + half,
+			)
+			assertTrue("$described is 48 dp square around $small", edges.all { (edge, at) -> abs(edge - at) <= 1 })
+		}
+	}
+
+	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Pressed: ") } }
+			check(scenario)
+		}
+	}
+
+	/**
+	 * Runs [taps], and checks that they click the box labelled [label] [times] times and no other box: a click that
+	 * should not be would come before the last of the ones that should.
+	 */
+	private fun only(scenario: ActivityScenario<GpuiActivity>, label: String, times: Int, taps: () -> Unit) {
+		val before = BOXES.associateWith { count(scenario, it) }
+		taps()
+		texts(scenario) { texts -> texts.any { it.text == "$label: ${before.getValue(label) + times}" } }
+		// What the taps clicked has been told of by then.
+		SystemClock.sleep(500)
+		val after = BOXES.associateWith { count(scenario, it) }
+		assertEquals(before.mapValues { (box, clicks) -> if (box == label) clicks + times else clicks }, after)
+	}
+
+	private fun count(scenario: ActivityScenario<GpuiActivity>, label: String): Int =
+		texts(scenario) { true }.first { it.text.startsWith("$label: ") }.text.removePrefix("$label: ").toInt()
+
+	private fun dp(scenario: ActivityScenario<GpuiActivity>, dp: Int): Int =
+		onActivity(scenario) { (dp * it.resources.displayMetrics.density).roundToInt() }
+
+	/** Where the box labelled [label] is on the screen. */
+	private fun bounds(scenario: ActivityScenario<GpuiActivity>, label: String): Rect = onActivity(scenario) {
+		val view = box(it, label)
+		val at = IntArray(2)
+		view.getLocationOnScreen(at)
+		Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
+	}
+
+	/** The bounds on the screen that accessibility services are told of [view]. */
+	private fun described(view: View): Rect = Rect().also { view.createAccessibilityNodeInfo().getBoundsInScreen(it) }
+
+	/** The view whose content description is [label]. */
+	private fun box(activity: GpuiActivity, label: String): View =
+		checkNotNull(find(activity.findViewById(android.R.id.content)) { it.contentDescription == label }) {
+			"nothing is labelled $label"
+		}
+
+	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
+		wanted(view) -> view
+		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), wanted) }
+		else -> null
+	}
+
+	/** Touches the screen at ([x], [y]) and lifts. */
+	private fun tapAt(x: Int, y: Int) {
+		val down = SystemClock.uptimeMillis()
+		touchAt(x, y, MotionEvent.ACTION_DOWN, down)
+		touchAt(x, y, MotionEvent.ACTION_UP, down)
+	}
+
+	private fun touchAt(x: Int, y: Int, action: Int, downTime: Long) = touch(Text("", Rect(x, y, x, y)), action, downTime)
+
+	private companion object {
+		val BOXES = listOf("Small", "Left", "Right", "Covered", "Cut")
+	}
+}

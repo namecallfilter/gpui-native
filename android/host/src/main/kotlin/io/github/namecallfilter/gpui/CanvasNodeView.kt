@@ -21,6 +21,7 @@ import kotlin.math.abs
 internal class CanvasNodeView(context: Context, override val node: Int) : View(context), InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
+	override var touchTarget = 0f
 
 	/** What the view draws, which a transition moves to a list that matches it. */
 	var drawing = Drawing(Wire.DisplayList.NONE)

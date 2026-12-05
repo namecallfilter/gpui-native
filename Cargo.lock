@@ -1002,6 +1002,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "targets"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "text"
 version = "0.0.0"
 dependencies = [

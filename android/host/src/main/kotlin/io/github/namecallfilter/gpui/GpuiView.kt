@@ -589,26 +589,56 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * The topmost child of [parent] that is drawn at [point] in it and takes a touch there, as Android finds the child
-	 * a touch goes to, with [point] moved into the child's coordinates.
+	 * a touch goes to, with [point] moved into the child's coordinates. Where no child is, it is the nearest child
+	 * whose box for touches holds [point], with [point] at the nearest point of the child's bounds, as [TouchTargets]
+	 * passes the touch to it.
 	 */
 	internal fun childAt(parent: ViewGroup, point: FloatArray): View? {
-		val x = point[0] + parent.scrollX
-		val y = point[1] + parent.scrollY
+		val x = point[0]
+		val y = point[1]
+		var nearest: View? = null
+		var nearestDistance = Float.POSITIVE_INFINITY
 		for (index in parent.childCount - 1 downTo 0) {
 			val child = parent.getChildAt(index)
 			if (child.visibility != VISIBLE) continue
-			point[0] = x - child.left
-			point[1] = y - child.top
-			if (!child.matrix.isIdentity) {
-				// A view scaled to nothing is drawn nowhere.
-				if (!child.matrix.invert(inverse)) continue
-				inverse.mapPoints(point)
+			point[0] = x
+			point[1] = y
+			if (!toChild(parent, child, point)) continue
+			if (point[0] < 0 || point[0] >= child.width || point[1] < 0 || point[1] >= child.height) {
+				val distance = touchDistance(child, point)
+				if (distance < nearestDistance) {
+					nearest = child
+					nearestDistance = distance
+				}
+				continue
 			}
-			if (point[0] < 0 || point[0] >= child.width || point[1] < 0 || point[1] >= child.height) continue
 			if (child is PassesTouches && !child.takes(point[0], point[1])) continue
 			return child
 		}
-		return null
+		point[0] = x
+		point[1] = y
+		if (nearest == null || !toChild(parent, nearest, point)) return null
+		point[0] = clamp(point[0], nearest.width)
+		point[1] = clamp(point[1], nearest.height)
+		return nearest
+	}
+
+	/**
+	 * Moves [point] from [parent]'s coordinates into those of its [child], and says whether it could: a view scaled to
+	 * nothing is drawn nowhere.
+	 */
+	internal fun toChild(parent: ViewGroup, child: View, point: FloatArray): Boolean {
+		point[0] += parent.scrollX - child.left
+		point[1] += parent.scrollY - child.top
+		if (child.matrix.isIdentity) return true
+		if (!child.matrix.invert(inverse)) return false
+		inverse.mapPoints(point)
+		return true
+	}
+
+	/** Makes [parent] pass touches that none of its children take to one whose box for touches is larger than it. */
+	private fun delegateTouches(parent: ViewGroup) {
+		if (parent.touchDelegate !is TouchTargets) parent.touchDelegate = TouchTargets(parent, this)
 	}
 
 	/** Tells the app that a touch went down and came up on the modal overlay [node] and on none of its children. */
@@ -1008,6 +1038,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				child.declaredIn = parent
 				return@repeat
 			}
+			if (child is InteractiveView && child.touchTarget > 0f) delegateTouches(container)
 			if (child.parent == null) {
 				container.addView(child, index)
 			} else {
@@ -1843,6 +1874,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun pointerEvents(value: Int) {
 			(view as? InteractiveView)?.pointerEvents = value
+		}
+
+		override fun touchTarget(value: Float) {
+			val view = view as? InteractiveView ?: return
+			view.touchTarget = pixels(value)
+			if (value > 0f) (this.view.parent as? ViewGroup)?.let(::delegateTouches)
 		}
 
 		override fun listAlignment(value: Int) {

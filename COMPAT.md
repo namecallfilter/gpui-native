@@ -434,6 +434,22 @@ features and font fallbacks.
   which has Android draw its ripple in the given color over the element while it is pressed, within the
   element's corners. Like an element with an active style, one with a ripple is pressed with no click
   listener. A touch does not press an element that scrolls.
+- **Boxes for touches**, which GPUI lacks: `gpui::native::TouchTargetElement` gives every interactive element
+  `touch_target`, which has it take touches in a box at least that wide and tall, centered on it, where it is
+  smaller, as Compose's `minimumInteractiveComponentSize` does for a small control. The box takes touches and
+  draws nothing: the element's ripple, corners and pressed style are its own, and a touch in the box presses it
+  at the nearest point of the element.
+  - A touch in the box goes to the element only where it is in the bounds of none of the element's siblings,
+    whether or not the sibling takes touches, where Compose passes over one that takes none. Where the boxes
+    of siblings overlap, the touch goes to the element nearest it, as in Compose, and to the one drawn on top
+    where two are as near. It goes into the element at the nearest point of its bounds, so what in the element
+    is there takes it, and the pointer events that the app is told of go there too. An element of no width or
+    no height takes no touches in a box.
+  - The box is cut where the element's parent ends, as any touch is, so an element whose box is larger than it
+    sits in a parent that leaves the box room, as Compose's control takes up the room in the layout.
+  - Accessibility services are told the box, cut so, as the element's bounds, as Compose tells them a
+    control's. Exploring by touch in the box outside the element finds its parent, and the box of a scaled
+    element is told at the element's own scale.
 - **Overlays**, in place of GPUI's `deferred` and `anchored`: `gpui::native::overlay` is an element whose
   children are shown in a layer above the window's content, in the order overlays were mounted, the one
   mounted last on top. It is a child of the element it is declared in and goes with it, inherits its text

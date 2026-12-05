@@ -41,8 +41,9 @@ pub struct Div {
 /// style it has while it is pressed, the color of the ripple drawn over it then, its event
 /// listeners, the handle that tracks how far it is scrolled, the handle that tracks whether it has
 /// focus, what it tells accessibility services, whether it is padded by the safe area or avoids the
-/// keyboard, the transitions of its props, the style its entrance starts from, the style its exit
-/// goes to, the props that follow driven values, the driven values it presses, and its drag.
+/// keyboard, the least size of the box it takes touches in, the transitions of its props, the style
+/// its entrance starts from, the style its exit goes to, the props that follow driven values, the
+/// driven values it presses, and its drag.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -58,6 +59,7 @@ pub struct Interactivity {
 	pub(crate) entrance_style: Option<Box<StyleRefinement>>,
 	pub(crate) exit_style: Option<Box<StyleRefinement>>,
 	pub(crate) avoids_keyboard: bool,
+	pub(crate) touch_target: Option<Pixels>,
 	pub(crate) bindings: Vec<ElementBinding>,
 	pub(crate) presses: Vec<Entity<DrivenValue>>,
 	pub(crate) drag: Option<Drag>,

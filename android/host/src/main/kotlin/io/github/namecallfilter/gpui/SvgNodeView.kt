@@ -15,6 +15,7 @@ import java.nio.ByteBuffer
 internal class SvgNodeView(context: Context, override val node: Int) : View(context), InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
+	override var touchTarget = 0f
 
 	private var document = ""
 

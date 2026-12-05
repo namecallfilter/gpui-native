@@ -130,6 +130,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Transitions(_)
 		| Prop::Pressed(_)
 		| Prop::Exit(_)
+		| Prop::TouchTarget(_)
 		| Prop::AccessibilityLabel(_)
 		| Prop::AccessibilityRole(_)
 		| Prop::Checked(_)

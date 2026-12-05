@@ -20,6 +20,7 @@ internal class ImageNodeView(context: Context, override val node: Int, private v
 	ImageView(context), InteractiveView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
+	override var touchTarget = 0f
 
 	private var fit = Wire.ObjectFit.CONTAIN
 

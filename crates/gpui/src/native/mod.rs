@@ -3,7 +3,8 @@
 //! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
 //! transformed groups and with trimmed strokes, the Activity that shows the window, what covers
 //! the host's view and the system's colors, transforms that move, scale and turn where an element is
-//! drawn, transitions that the host runs, Android's ripple, numbers on the host that move props
+//! drawn, transitions that the host runs, Android's ripple, boxes larger than an element that it takes
+//! touches in, numbers on the host that move props
 //! without a render, and overlays.
 
 mod accessibility;
@@ -34,6 +35,7 @@ mod system_palette;
 #[cfg(feature = "test-support")]
 mod test_app;
 mod text_input;
+mod touch_target;
 mod transition;
 mod window_ext;
 
@@ -72,6 +74,7 @@ pub use system_palette::{SystemPalette, TonalPalette};
 pub use test_app::TestApp;
 pub use text_input::{ImeAction, InputType, TextInput, TextInputEvent, TextInputState, text_input};
 pub(crate) use text_input::{InputNode, TextReport};
+pub use touch_target::TouchTargetElement;
 pub(crate) use transition::seal::Transitioned;
 pub use transition::{Animated, CubicBezier, Timing, TransitionElement};
 pub use window_ext::WindowExt;
