@@ -114,10 +114,7 @@ class FocusTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val lost = timesLost(texts(scenario) { it.size == TEXTS && it[1].text.startsWith("Window: active") })
 			scenario.onActivity { activity ->
-				val content = activity.findViewById<ViewGroup>(android.R.id.content)
-				val view = content.getChildAt(0)
-				content.removeView(view)
-				content.addView(view)
+				reattach(activity)
 			}
 			// The view that leaves its window takes the app's window with it.
 			texts(scenario) { it.size == TEXTS && it[1].text == "Window: active, lost focus ${lost + 1} times" }

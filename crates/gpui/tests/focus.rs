@@ -7,7 +7,7 @@ mod batches;
 use std::mem;
 
 use batches::batches;
-use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, NodeId, TestApp};
+use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, NodeId, TestApp, overlay};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, FocusHandle, Subscription, Window, WindowOptions, div};
 
@@ -582,6 +582,33 @@ fn a_handle_contains_itself_and_those_of_the_elements_inside_its_element() {
 		} else {
 			"a does not contain b"
 		});
+	});
+	assert_eq!(heard(&mut app, &form), ["a contains b"]);
+}
+
+#[test]
+fn a_handle_contains_those_of_the_elements_in_an_overlay_declared_inside_its_element() {
+	let mut app = TestApp::new();
+	let form = open(&mut app, |form, _| {
+		let inner = div().id("b").track_focus(&form.b);
+		vec![
+			div()
+				.id("a")
+				.track_focus(&form.a)
+				.child(overlay().child(inner))
+				.into_any_element(),
+		]
+	});
+
+	act(&mut app, &form, |form, window, cx| {
+		form.b.focus(window);
+		form.heard.push(
+			if form.a.contains_focused(window, cx) && form.a.contains(&form.b, window) {
+				"a contains b"
+			} else {
+				"a does not contain b"
+			},
+		);
 	});
 	assert_eq!(heard(&mut app, &form), ["a contains b"]);
 }

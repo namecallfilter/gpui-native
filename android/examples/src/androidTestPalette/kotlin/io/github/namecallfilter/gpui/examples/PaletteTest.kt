@@ -28,6 +28,19 @@ class PaletteTest {
 		}
 	}
 
+	/** A view attached again keeps its size, so what it is told of its screen as it attaches is all it is told. */
+	@Test
+	fun aViewAttachedAgainGivesTheAppTheSystemPalette() {
+		assumeTrue("Android has a system palette from Android 12 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitPalette(scenario) { true }
+			scenario.onActivity { activity ->
+				reattach(activity)
+			}
+			awaitPalette(scenario) { true }
+		}
+	}
+
 	/**
 	 * Sets the seed color that SystemUI makes the system palette from, as the system's style picker
 	 * does, and puts the setting back after. Android creates the Activity again for a new palette. The

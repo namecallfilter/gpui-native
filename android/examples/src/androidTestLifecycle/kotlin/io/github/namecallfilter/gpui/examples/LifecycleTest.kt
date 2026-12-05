@@ -112,10 +112,7 @@ class LifecycleTest {
 			// An activity that Android makes while another is in front of it is resumed and then paused,
 			// so only a view that attaches again stays paused from attaching to the next resume.
 			scenario.onActivity { activity ->
-				val content = activity.findViewById<ViewGroup>(android.R.id.content)
-				val view = content.getChildAt(0)
-				content.removeView(view)
-				content.addView(view)
+				reattach(activity)
 			}
 			instrumentation.waitForIdleSync()
 			awaitStatus(scenario, paused, ::given)

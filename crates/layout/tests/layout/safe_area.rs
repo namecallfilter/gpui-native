@@ -34,6 +34,7 @@ fn padded_root() -> LayoutTree {
 #[test]
 fn a_node_padded_by_the_safe_area_adds_it_to_its_own_padding() {
 	let mut tree = padded_root();
+	assert!(!tree.set_keyboard(300.), "no node avoids the keyboard");
 	assert!(tree.set_safe_area(BARS), "the root is padded anew");
 
 	tree.compute(SCREEN, no_text);
@@ -41,7 +42,7 @@ fn a_node_padded_by_the_safe_area_adds_it_to_its_own_padding() {
 		frames(&tree),
 		[[0., 0., 400., 120.], [6., 70., 394., 20.]],
 		"the child is below the bars and its parent's own 20 pixels, and right of the cutout, and \
-		 the root is as tall as both paddings and the child"
+		 the root is as tall as both paddings and the child, whatever the keyboard covers"
 	);
 }
 

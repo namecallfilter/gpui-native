@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use gpui::native::{Animated, CubicBezier, StyledExt, TestApp, Timing, TransitionElement};
 use gpui::prelude::*;
-use gpui::{AnyElement, div, rgb};
+use gpui::{AnyElement, canvas, div, px, rgb};
 
 #[test]
 fn an_element_sends_a_transition_for_each_prop_it_moves_and_the_last_one_given_wins() {
@@ -90,6 +90,26 @@ fn an_active_style_sends_what_the_props_a_transition_can_move_show_pressed_where
 		"SetProps { node: NodeId(0), props: [Reset(Opacity), \
 		 Set(Pressed([PaddingTop(Dp(16.0)), PaddingRight(Dp(16.0)), PaddingBottom(Dp(16.0)), \
 		 PaddingLeft(Dp(16.0)), ScaleX(0.9), ScaleY(0.9)]))] }"
+	]);
+}
+
+#[test]
+fn a_canvas_sends_a_transition_of_its_drawing() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		canvas(|_, _, _| (), |_, (), _, _| {})
+			.size(px(10.))
+			.transition(Animated::Drawing, Timing::spring(400., 0.5))
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"Create { node: NodeId(0), kind: Canvas }",
+		"SetProps { node: NodeId(0), props: [Set(Width(Dp(10.0))), Set(Height(Dp(10.0))), \
+		 Set(Transitions([Transition { prop: DisplayList, timing: Timing { kind: Spring, \
+		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, \
+		 damping_ratio: 0.5 } }])), \
+		 Set(DisplayList(DisplayList { width: 10.0, height: 10.0, commands: [] }))] }",
+		"SetRoot { node: NodeId(0) }",
 	]);
 }
 

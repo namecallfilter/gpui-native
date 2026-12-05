@@ -56,6 +56,42 @@ class CounterTest {
 	}
 
 	@Test
+	fun tapsMadeWholeBeforeTheLastTapIsDoneAreEachCountedInTurn() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, addOne) = startingFromZero(scenario)
+			val first = SystemClock.uptimeMillis()
+			// The second tap waits whole for the first to be done, and the third finger for the second.
+			scenario.onActivity { activity ->
+				for (down in first..first + 1) {
+					dispatchTouch(activity, MotionEvent.ACTION_DOWN, down, addOne)
+					dispatchTouch(activity, MotionEvent.ACTION_UP, down, addOne)
+				}
+				dispatchTouch(activity, MotionEvent.ACTION_DOWN, first + 2, addOne)
+			}
+			showing(scenario, 2)
+			scenario.onActivity { dispatchTouch(it, MotionEvent.ACTION_UP, first + 2, addOne) }
+			showing(scenario, 3)
+		}
+	}
+
+	@Test
+	fun aViewThatLeavesItsWindowWhileATouchWaitsTakesTheTouchesAfterItComesBack() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, addOne) = startingFromZero(scenario)
+			val first = SystemClock.uptimeMillis()
+			scenario.onActivity { activity ->
+				dispatchTouch(activity, MotionEvent.ACTION_DOWN, first, addOne)
+				dispatchTouch(activity, MotionEvent.ACTION_UP, first, addOne)
+				dispatchTouch(activity, MotionEvent.ACTION_DOWN, first + 1, addOne)
+				reattach(activity)
+			}
+			// Android drops the click that the first tap posted as the view leaves its window.
+			tap(showing(scenario, 0)[1])
+			showing(scenario, 1)
+		}
+	}
+
+	@Test
 	fun aSecondFingersTapThatComesDownBeforeItsLastTapIsDoneIsCounted() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val (_, addOne, reset) = startingFromZero(scenario)

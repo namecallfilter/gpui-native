@@ -178,6 +178,12 @@ fn a_new_input_is_given_its_state_s_text_whatever_the_host_has() {
 	] {
 		assert!(props.contains(prop), "{prop} in {props}");
 	}
+	for prop in ["ReadOnly", "InputDisabled"] {
+		assert!(
+			!props.contains(prop),
+			"an input is editable and enabled unless the app says otherwise: {props}"
+		);
+	}
 	assert!(first.contains(&set(INPUT, 0, true, "")), "{first:?}");
 }
 

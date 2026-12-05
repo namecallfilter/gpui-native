@@ -138,4 +138,12 @@ mod tests {
 	fn a_seventh_palette_is_a_host_bug() {
 		SystemPalette::from_argb(&colors(7));
 	}
+
+	#[test]
+	#[should_panic(expected = "every shade of each palette, not 66 colors")]
+	fn a_palette_short_of_shades_is_a_host_bug() {
+		let mut colors = colors(5);
+		colors.push(0);
+		SystemPalette::from_argb(&colors);
+	}
 }

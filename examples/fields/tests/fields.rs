@@ -91,11 +91,15 @@ fn the_buttons_change_what_the_input_takes_and_its_colors() {
 	assert_eq!(changes(&mut app).0, [reset(PropId::InputType)]);
 
 	app.click(READ_ONLY);
+	assert_eq!(
+		changes(&mut app).0,
+		[set(Prop::ReadOnly(true))],
+		"an input that is read only is not disabled"
+	);
 	app.click(DISABLED);
 	app.click(COLORS);
 	let (input, texts) = changes(&mut app);
 	assert_eq!(input, [
-		set(Prop::ReadOnly(true)),
 		set(Prop::InputDisabled(true)),
 		reset(PropId::CursorColor),
 		reset(PropId::SelectionColor),

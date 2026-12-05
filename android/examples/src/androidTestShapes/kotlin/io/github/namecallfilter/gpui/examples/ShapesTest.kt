@@ -1,0 +1,291 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.animation.ValueAnimator
+import android.graphics.Color
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import kotlin.math.roundToInt
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Reads what each frame shows of the example's canvases as the host draws them. The app outlives the activities of
+ * earlier tests, so a test reads what the canvases show before it changes them.
+ */
+@RunWith(AndroidJUnit4::class)
+class ShapesTest {
+	/** The system's animator duration scale before the test, which it puts back after. */
+	private lateinit var scale: String
+
+	@Before
+	fun letAnimationsRun() {
+		scale = shell("settings get global animator_duration_scale").trim()
+		shell("settings put global animator_duration_scale 1")
+	}
+
+	@After
+	fun restoreAnimations() {
+		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
+	}
+
+	@Test
+	fun aTurnThereAndBackMovesTheBarsEndsCutsAndColorOnFramesWhileTheAppThreadIsBlocked() {
+		show { scenario, frames ->
+			val from = barColor(scenario, frames)
+			val to = if (from == RED) BLUE else RED
+			val woken = woken(scenario)
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) {
+				click(it, "Turn")
+				click(it, "Block")
+			}
+			texts(scenario) { texts -> texts.any { it.text == "Woken: ${woken + 1}" } }
+
+			val blocked = onActivity(scenario) { frames.filter { it.woken == woken && it.time > clicked + 200 } }
+			assertTrue(
+				"the bar is drawn in colors between red and blue while the app is blocked: $blocked",
+				blocked.count { it.center.isColorBetween(from, to) } >= 5,
+			)
+			val arrived = awaitFrame(scenario, frames) { it.center == to }
+			assertTrue("the bar gets there as it is drawn at rest: $arrived", arrived.isBarAtRest(to))
+			onActivity(scenario) { click(it, "Turn") }
+			val back = awaitFrame(scenario, frames) { it.center == from }
+			assertTrue("the bar gets back as it is drawn at rest: $back", back.isBarAtRest(from))
+
+			val turned = onActivity(scenario) { frames.filter { it.time > clicked } }
+			assertTrue(
+				"the bar covers what it covers only on its way between lying and standing: $turned",
+				turned.any { Color.alpha(it.aside) > 0x80 },
+			)
+		}
+	}
+
+	@Test
+	fun aTurnMovesByTheTransitionTheCanvasHadBeforeTheRenderThatTurnsIt() {
+		show { scenario, frames ->
+			if (texts(scenario) { true }.any { it.text == "Glide" }) {
+				onActivity(scenario) { click(it, "Glide") }
+				texts(scenario) { texts -> texts.any { it.text == "Snap" } }
+			}
+			val from = barColor(scenario, frames)
+			val to = if (from == RED) BLUE else RED
+			val snapped = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Snap") }
+			awaitFrame(scenario, frames) { it.center == to }
+			val glided = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Glide") }
+			awaitFrame(scenario, frames) { it.center == from }
+			// A turn that moved would be on its way for this long.
+			SystemClock.sleep(MOVE)
+
+			val snapping = onActivity(scenario) { frames.filter { it.time in snapped until glided } }
+			assertTrue(
+				"the bar moves by the transition its canvas had when the render that turns it takes that away: $snapping",
+				snapping.any { it.center.isColorBetween(from, to) },
+			)
+			val gliding = onActivity(scenario) { frames.filter { it.time > glided } }
+			assertTrue(
+				"the bar turns back at once in the render that gives its canvas the transition back: $gliding",
+				gliding.all { it.center == to || it.center == from },
+			)
+		}
+	}
+
+	@Test
+	fun aShapeThatDoesNotMatchTheOneShownReplacesItAtOnce() {
+		show { scenario, frames ->
+			val from = barColor(scenario, frames)
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Star") }
+			awaitFrame(scenario, frames) { it.center == GOLD }
+
+			val changed = onActivity(scenario) { frames.filter { it.time > clicked } }
+			assertTrue(
+				"each frame shows the bar or the star: $changed",
+				changed.all { it.center == from && it.aside == Color.TRANSPARENT || it.center == GOLD && it.aside == GOLD },
+			)
+		}
+	}
+
+	@Test
+	fun aShapeThatDoesNotMatchTheOneMovingStopsItAndReplacesItAtOnce() {
+		show { scenario, frames ->
+			val from = barColor(scenario, frames)
+			val to = if (from == RED) BLUE else RED
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) {
+				click(it, "Turn")
+				click(it, "Block")
+			}
+			// The app reads this click once the block ends, about halfway through the turn.
+			SystemClock.sleep(300)
+			onActivity(scenario) { click(it, "Star") }
+			awaitFrame(scenario, frames) { it.center == GOLD }
+			// A turn that went on moving would be on its way for no longer than this.
+			SystemClock.sleep(MOVE)
+
+			val shown = onActivity(scenario) { frames.filter { it.time > clicked } }
+			val starred = shown.indexOfFirst { it.center == GOLD }
+			assertTrue(
+				"the bar is on its way when the star replaces it: $shown",
+				starred > 0 && shown[starred - 1].center.isColorBetween(from, to),
+			)
+			val after = shown.drop(starred)
+			assertTrue(
+				"each frame from the star's first shows the star: $after",
+				after.all { it.center == GOLD && it.aside == GOLD },
+			)
+		}
+	}
+
+	@Test
+	fun aDrawingMadeAtAnotherSizeReplacesTheOneShownAtOnce() {
+		show { scenario, frames ->
+			val narrow = awaitFrame(scenario, frames) { it.boxLeft == GREEN }.boxWidth < 150
+			val width = if (narrow) 200 else 100
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Stretch") }
+			awaitFrame(scenario, frames) { it.boxWidth == width && it.boxLeft == GREEN }
+			// A drawing moved from the one made at the old width would be on its way for this long.
+			SystemClock.sleep(MOVE + 200)
+
+			val stretched = onActivity(scenario) { frames.filter { it.time > clicked && it.boxWidth == width } }
+			assertTrue(
+				"each frame at the new width shows the box's left half filled and its right half not: $stretched",
+				stretched.all { it.boxLeft == GREEN && it.boxRight == Color.TRANSPARENT },
+			)
+		}
+	}
+
+	/** What a frame showed of the canvases, and how many times the app had woken from being blocked. */
+	private data class Shown(
+		val time: Long,
+		/** The color in the middle of the shape's canvas, which every shape covers. */
+		val center: Int,
+		/** The color at (20, 40) dp in the shape's canvas, which the star covers, and the bar only on its way between lying and standing. */
+		val aside: Int,
+		/** The color at (50, 90) dp, which the standing bar covers, and neither the lying one nor the star. */
+		val tip: Int,
+		/** The color at (80, 50) dp, which the lying bar would cover if it were drawn whole, and no shape covers. */
+		val far: Int,
+		/** The color at (50, 5) dp, which the standing bar would cover if it were drawn whole. */
+		val top: Int,
+		/** The width of the box's canvas, in dp. */
+		val boxWidth: Int,
+		/** The colors a quarter and three quarters of the way across the box's canvas. */
+		val boxLeft: Int,
+		val boxRight: Int,
+		val woken: Int,
+	)
+
+	/** Shows the example, records each frame it draws, and runs [check]. */
+	private fun show(check: (ActivityScenario<GpuiActivity>, MutableList<Shown>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Stretch" } }
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (!ValueAnimator.areAnimatorsEnabled()) {
+				check(SystemClock.uptimeMillis() < deadline) { "animations are still off" }
+				SystemClock.sleep(16)
+			}
+			val frames = ArrayList<Shown>()
+			onActivity(scenario) { activity ->
+				val (shape, box) = canvases(activity)
+				val woken = find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Woken: ") == true }!!
+				val density = box.resources.displayMetrics.density
+				shape.viewTreeObserver.addOnPreDrawListener {
+					val boxWidth = (box.width / density).roundToInt()
+					val boxDrawn = Drawn(box)
+					val shapeDrawn = Drawn(shape)
+					frames.add(
+						Shown(
+							time = SystemClock.uptimeMillis(),
+							center = shapeDrawn.at(50, 50),
+							aside = shapeDrawn.at(20, 40),
+							tip = shapeDrawn.at(50, 90),
+							far = shapeDrawn.at(80, 50),
+							top = shapeDrawn.at(50, 5),
+							boxWidth = boxWidth,
+							boxLeft = boxDrawn.at(boxWidth / 4, 20),
+							boxRight = boxDrawn.at(boxWidth * 3 / 4, 20),
+							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
+						),
+					)
+					true
+				}
+				// The screen is drawn again only once something on it changes.
+				shape.invalidate()
+			}
+			check(scenario, frames)
+		}
+	}
+
+	/** The color of the bar, once a frame shows it at rest: the star, if it is shown, is changed to the bar first. */
+	private fun barColor(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>): Int {
+		val shown = awaitFrame(scenario, frames) { it.center == RED || it.center == BLUE || it.center == GOLD }
+		if (shown.center != GOLD) return shown.center
+		onActivity(scenario) { click(it, "Star") }
+		return awaitFrame(scenario, frames) { it.center == RED }.center
+	}
+
+	/**
+	 * Whether this frame shows the bar of [color] as it is drawn at rest: the red one lying and cut short at its right, and
+	 * the blue one standing and cut short at its top.
+	 */
+	private fun Shown.isBarAtRest(color: Int): Boolean = center == color && aside == Color.TRANSPARENT &&
+		far == Color.TRANSPARENT && tip == (if (color == BLUE) BLUE else Color.TRANSPARENT) &&
+		top == Color.TRANSPARENT
+
+	private fun woken(scenario: ActivityScenario<GpuiActivity>): Int =
+		texts(scenario) { true }.first { it.text.startsWith("Woken: ") }.text.removePrefix("Woken: ").toInt()
+
+	/** The first view in [view] or in its children that is [wanted], depth first. */
+	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
+		wanted(view) -> view
+		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), wanted) }
+		else -> null
+	}
+
+	private fun View.text(): String? = createAccessibilityNodeInfo().text?.toString()
+
+	/** The last frame drawn, once it is one that [shows] accepts, and fails if none is in ten seconds. */
+	private fun awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>, shows: (Shown) -> Boolean): Shown {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			onActivity(scenario) { frames.lastOrNull()?.takeIf(shows) }?.let { return it }
+			check(SystemClock.uptimeMillis() < deadline) { "no frame showed it: ${onActivity(scenario) { frames.takeLast(5) }}" }
+			SystemClock.sleep(16)
+		}
+	}
+
+	private fun Int.channel(shift: Int): Int = (this shr shift) and 0xff
+
+	/**
+	 * Whether this opaque color is on its way from [a] to [b]: each of its red, green and blue that differs between the
+	 * two is strictly between them, and each that does not is the same.
+	 */
+	private fun Int.isColorBetween(a: Int, b: Int): Boolean = Color.alpha(this) == 0xff &&
+		CHANNELS.all {
+			val (low, high) = minOf(a.channel(it), b.channel(it)) to maxOf(a.channel(it), b.channel(it))
+			if (low == high) channel(it) == low else channel(it) in (low + 1) until high
+		}
+
+	private companion object {
+		/** How long the canvases' drawings take to move, in milliseconds. */
+		const val MOVE = 2000L
+
+		/** The shifts of a color's red, green and blue. */
+		val CHANNELS = listOf(16, 8, 0)
+
+		val RED = 0xffff0000.toInt()
+		val BLUE = 0xff0000ff.toInt()
+		val GOLD = 0xffffcc00.toInt()
+		val GREEN = 0xff00aa00.toInt()
+	}
+}

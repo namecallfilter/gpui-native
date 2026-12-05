@@ -64,6 +64,12 @@ fn a_node_that_avoids_the_keyboard_adds_it_to_its_bottom_padding() {
 		480.,
 		"a node that is not padded by the safe area is not padded by the bars"
 	);
+	tree.set_keyboard(10.);
+	assert_eq!(
+		filled(&mut tree),
+		770.,
+		"nor by the bars that cover more than the keyboard"
+	);
 
 	apply(&mut tree, |writer| {
 		writer.set_props(NodeId(0), [PropChange::Reset(PropId::AvoidKeyboard)]);
