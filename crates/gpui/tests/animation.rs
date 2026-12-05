@@ -290,24 +290,25 @@ fn an_animation_renders_the_element_as_its_map_made_it() {
 fn each_easing_shapes_delta_as_its_name_says() {
 	let bounced = gpui::bounce(gpui::linear);
 	let breathing = gpui::pulsating_between(0.2, 0.8);
-	let eased = [
-		gpui::quadratic(0.5),
-		gpui::ease_in_out(0.25),
-		gpui::ease_in_out(0.75),
-		gpui::ease_out_quint()(0.5),
-		bounced(0.25),
-		bounced(0.75),
-		breathing(0.),
-		breathing(0.25),
-	];
-	let expected = [0.25, 0.125, 0.875, 0.968_75, 0.5, 0.5, 0.5, 0.8];
-	assert!(
-		eased
-			.iter()
-			.zip(expected)
-			.all(|(eased, expected)| (eased - expected).abs() < 1e-6),
-		"{eased:?}"
-	);
+	for (easing, eased, expected) in [
+		("quadratic(0.5)", gpui::quadratic(0.5), 0.25),
+		("ease_in_out(0.25)", gpui::ease_in_out(0.25), 0.125),
+		("ease_in_out(0.75)", gpui::ease_in_out(0.75), 0.875),
+		(
+			"ease_out_quint()(0.5)",
+			gpui::ease_out_quint()(0.5),
+			0.968_75,
+		),
+		("bounce(linear)(0.25)", bounced(0.25), 0.5),
+		("bounce(linear)(0.75)", bounced(0.75), 0.5),
+		("pulsating_between(0.2, 0.8)(0.)", breathing(0.), 0.5),
+		("pulsating_between(0.2, 0.8)(0.25)", breathing(0.25), 0.8),
+	] {
+		assert!(
+			(eased - expected).abs() < 1e-6,
+			"{easing} is {eased}, not {expected}"
+		);
+	}
 }
 
 #[test]

@@ -18,7 +18,9 @@ class MotionTest {
 	fun aSpringOfEachDampingStartsAtRestAndMovesAsADampedSpringOfMassOne() {
 		for (ratio in RATIOS) {
 			assertEquals("ratio $ratio starts where it was", -TARGET, springAt(ratio, 0), 0f)
-			assertEquals("ratio $ratio starts at rest", -TARGET, springAt(ratio, STEP), 0.2f)
+			// From rest, only the spring's pull has moved it yet: ω² times its distance, times half the time squared.
+			val pulled = (OMEGA * OMEGA * TARGET * STEP * STEP / 2e6).toFloat()
+			assertEquals("ratio $ratio starts at rest", -TARGET + pulled, springAt(ratio, STEP), 0.01f)
 			for (ms in longArrayOf(50, 150, 300)) {
 				val before = springAt(ratio, ms - STEP).toDouble()
 				val x = springAt(ratio, ms).toDouble()
@@ -52,7 +54,8 @@ class MotionTest {
 
 	@Test
 	fun aSpringRestsAtItsTargetOnlyOnceItIsNearItAndSlow() {
-		// Rests within 0.5 of its target and slower than 5 a second, which it passes on its way well before then.
+		// Rests within 0.5 of its target and slower than 5 a second. In its first 400 ms it passes that near, fast, and is
+		// that slow far from it, but is never both at once.
 		val motion = Motion(1, 0.5f, { true }) { QUADRATIC }
 		motion.start(spring(0.4f), floatArrayOf(TARGET), START)
 		for (ms in 1L..400L) {
