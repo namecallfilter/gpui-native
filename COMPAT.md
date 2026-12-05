@@ -312,12 +312,13 @@ features and font fallbacks.
   the props that an entrance moves go where that style has them, by the same rules. One that has no
   transition goes there at once, and the views go once none moves. They take no touch or focus and are not
   shown to accessibility services, and they are drawn over the element's siblings, those that take its place
-  included, not in its place among them, as an overlay that exits is drawn over the other overlays. Where a render removes nested elements, only the outermost one's
-  exit runs and the others are drawn as they are in it, apart from an overlay declared in them, which goes
-  at once, as does the view that a native view holds, and an image stops loading and a scroll stops. An
-  overlay that goes on its own exits in the overlays' layer, where it was last placed. A native view has no
-  exit, and a list's row none when the list lets go of it. An exit ends early when the element that it is
-  drawn in goes, moves among its siblings or leaves a list's sight, or the Activity does.
+  included, not in its place among them, as an overlay that exits is drawn over the other overlays. Where a
+  render removes nested elements, only the outermost one's exit runs and the others are drawn as they are in
+  it, apart from an overlay declared in them, which goes at once, as does the view that a native view holds,
+  and an image stops loading and a scroll stops. An overlay that goes on its own exits in the overlays'
+  layer, where it was last placed. A native view has no exit, and a list's row none when the list lets go of
+  it. An exit ends early when the element that it is drawn in goes, moves among its siblings or leaves a
+  list's sight, or the Activity does.
 - **Driven values**, which GPUI lacks: a `gpui::native::DrivenValue` is a number that lives on the host and
   moves props there on the frame it changes, without a render and whether or not the app thread is free.
   `DrivenValue::free(number, cx)` makes one that the app moves with `set`, which reaches the host at the end
