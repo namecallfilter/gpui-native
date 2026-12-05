@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, Rows};
+use gpui_native_wire::{BatchWriter, NodeId, Rows};
 
 use crate::element::{RowCount, Splice, row_count};
 use crate::elements::{ScrollRequest, ScrollTop, Shown};
@@ -77,8 +77,8 @@ impl List {
 	///
 	/// Of a list that the last batch splices, a host that has yet to apply that batch is taken
 	/// to be where those splices [leave](ScrollTop::after) it, with as many rows in sight. Where
-	/// a host has a list that it has yet to scroll as it was asked is not recorded: it says
-	/// where the list is once it has, or once the list is scrolled otherwise.
+	/// a host had the list before it ran the last ask to scroll it is not recorded: the host says
+	/// where the list is once it has scrolled it as asked, or once the list is scrolled otherwise.
 	///
 	/// # Panics
 	///
@@ -208,18 +208,12 @@ impl List {
 
 	/// Writes the op that scrolls the list `id` to where it is taken to be.
 	fn ask_to_scroll(&mut self, id: NodeId, writer: &mut BatchWriter) {
-		let shown = self.shown.as_ref();
-		let start = match shown.map(|shown| shown.state().alignment()) {
-			Some(ListAlignment::Bottom) => self.count,
-			Some(ListAlignment::Top) | None => 0,
-		};
-		let top = self.scroll_top.unwrap_or(ScrollTop {
-			row: start,
-			offset: Pixels::ZERO,
-		});
 		self.version = self.version.wrapping_add(1);
 		self.asked = Some(self.version);
-		writer.list_scroll_to(id, self.version, top.row, top.offset.into());
+		match self.scroll_top {
+			Some(top) => writer.list_scroll_to(id, self.version, top.row, top.offset.into()),
+			None => writer.list_scroll_to_start(id, self.version),
+		}
 	}
 
 	/// Writes the ops that give a host which has none of the list its rows, under the list's new

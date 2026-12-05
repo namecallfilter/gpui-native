@@ -342,7 +342,7 @@ fn a_state_that_is_reset_replaces_every_item() {
 	assert_eq!(state.item_count(), 5);
 	assert_eq!(batches(&mut app), [[
 		"ListSplice { node: NodeId(1), version: 2, start: 0, removed: 100, inserted: 5 }",
-		"ListScrollTo { node: NodeId(1), version: 3, row: 0, offset: 0.0 }",
+		"ListScrollToStart { node: NodeId(1), version: 3 }",
 	]]);
 }
 

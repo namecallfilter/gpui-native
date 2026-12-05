@@ -115,6 +115,11 @@ impl BatchWriter {
 		offset.write(&mut self.bytes);
 	}
 
+	pub fn list_scroll_to_start(&mut self, node: NodeId, version: u32) {
+		self.op(OpCode::ListScrollToStart, node.0);
+		self.bytes.extend_from_slice(&version.to_le_bytes());
+	}
+
 	/// # Panics
 	///
 	/// Panics if `text` is 4 GiB or longer.

@@ -106,6 +106,7 @@ wire_enum! {
 		Blur = 11,
 		SetText = 12,
 		FinishActivity = 13,
+		ListScrollToStart = 50,
 		CreateValue = 70,
 		DeleteValue = 71,
 		SetValue = 72,
@@ -179,11 +180,26 @@ pub enum Op<'batch> {
 	/// the number of rows the list has stands for its end. A command, which the host runs as it
 	/// lays the batch out, and again as it lays out the node of that row if it had none and the
 	/// list has not been scrolled since.
+	///
+	/// Until then, each `ListSplice` moves where the list is to be with the row, or to the top of
+	/// the splice's `start` if the splice removes the row, as the engine moves where it takes the
+	/// list to be. A list asked for its end stays at its end. Of a list aligned to its top, rows
+	/// put before row 0 come before where it is to be, out of sight, while a list asked for its
+	/// [start](Self::ListScrollToStart) shows them.
 	ListScrollTo {
 		node: NodeId,
 		version: u32,
 		row: u32,
 		offset: f32,
+	},
+	/// Scrolls the list to its start, with its first row at its top or, if it is aligned to its
+	/// bottom, its last row at its bottom, and makes `version` the list's version. The list stays
+	/// at its start, whatever rows come or go, until it is scrolled: unlike a row that
+	/// [`ListScrollTo`](Self::ListScrollTo) asks for, the start does not move with a splice. A
+	/// command, which the host runs as it lays the batch out.
+	ListScrollToStart {
+		node: NodeId,
+		version: u32,
 	},
 	/// Gives the text input the text `text`, unless the text's revision on the host is not
 	/// `base` and the set is not `forced`. The text's revision is `base` once it is set. A
@@ -265,6 +281,10 @@ impl<'batch> Op<'batch> {
 				version: reader.u32()?,
 				row: reader.u32()?,
 				offset: reader.f32()?,
+			},
+			OpCode::ListScrollToStart => Self::ListScrollToStart {
+				node,
+				version: reader.u32()?,
 			},
 			OpCode::SetText => Self::SetText {
 				node,

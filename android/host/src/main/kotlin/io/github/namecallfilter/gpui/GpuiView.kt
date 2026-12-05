@@ -676,6 +676,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					val row = buffer.getInt()
 					(nodes[node] as ListView).scrollTo(version, row, buffer.getFloat())
 				}
+				Wire.OpCode.LIST_SCROLL_TO_START -> (nodes[node] as ListView).scrollToStart(buffer.getInt())
 				Wire.OpCode.SET_TEXT -> {
 					val base = buffer.getInt()
 					val forced = buffer.get().toInt() != 0
