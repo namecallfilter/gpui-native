@@ -510,7 +510,7 @@ impl TestApp {
 		match event {
 			HostEvent::Attached {
 				attachment,
-				environment,
+				ref environment,
 			} => {
 				self.attached = Some(Attached {
 					id: attachment,

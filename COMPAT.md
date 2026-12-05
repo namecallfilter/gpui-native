@@ -145,6 +145,12 @@ features and font fallbacks.
   scale its view attaches again, as a new activity's view does, so the host makes every view of the app again.
   A subclass of `GpuiActivity` gets neither the keyboard's inset nor this unless its own manifest entry
   repeats the `windowSoftInputMode` and `configChanges` of the host's.
+- **The system palette**, which GPUI lacks: `gpui::native::WindowExt::system_palette` is the system's tonal
+  palettes from Android 12 on, and none before: accent 1, 2 and 3, neutral 1 and 2, and from Android 15 on
+  error, each a `TonalPalette` with its colors at Android's shades 0 to 1000. They are the raw tones of
+  `android.R.color.system_accent1_0` and the rest, and which of them an app uses for what is the app's to
+  decide. The host reads them as its view attaches and on each configuration change. A new wallpaper or new
+  colors from the user make Android create the Activity again, and its view attaches with the new palette.
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
   compares each render with the views the host has. A child with an id is matched with the sibling that had
   it, a child that is a view with the sibling that showed that view, and the children that are neither are
