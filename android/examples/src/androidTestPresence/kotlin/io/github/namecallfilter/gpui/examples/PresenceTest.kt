@@ -153,6 +153,51 @@ class PresenceTest {
 	}
 
 	@Test
+	fun aCardUndoneWhileItEntersFallsAndFadesOutFromWhereItIs() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitAnimators(true)
+			val card = added(scenario) + 1
+			val frames = ArrayList<Undone>()
+			onActivity(scenario) { activity ->
+				val content = activity.findViewById<View>(android.R.id.content)
+				var view: View? = null
+				var row: ViewGroup? = null
+				var undone = false
+				content.viewTreeObserver.addOnPreDrawListener {
+					val shown = view ?: elementOrNull(activity, "Card $card")?.also {
+						view = it
+						row = it.parent as ViewGroup
+					}
+					if (shown != null) {
+						val drawn = card(shown)
+						frames.add(Undone(drawn, row!!.indexOfChild(shown) >= 0, shown.isAttachedToWindow))
+						if (!undone && drawn.alpha >= 0.5f) {
+							undone = true
+							content.post { click(activity, "Undo") }
+						}
+					}
+					true
+				}
+				click(activity, "Add")
+			}
+			awaitFrame(scenario, frames) { !it.attached }
+
+			val shown = onActivity(scenario) { frames.toList() }
+			val turned = shown.last { it.inRow }.card
+			assertTrue("card $card is undone on its way in: $shown", turned.alpha < 0.95f && turned.y > 0.5f)
+			val exiting = shown.dropWhile { it.inRow }.filter { it.attached }.map { it.card }
+			assertTrue(
+				"card $card starts its exit where its entrance got it to: $shown",
+				abs(exiting.first().alpha - turned.alpha) < 0.1f && abs(exiting.first().y - turned.y) < 2f,
+			)
+			assertTrue(
+				"card $card falls and fades out, frame after frame: $exiting",
+				exiting.zipWithNext().all { (earlier, later) -> later.alpha <= earlier.alpha && later.y >= earlier.y },
+			)
+		}
+	}
+
+	@Test
 	fun anExitWhoseIdIsReusedWhileItRunsRunsOn() {
 		leave(animations = true) { scenario, frames, card ->
 			onActivity(scenario) { activity ->
@@ -305,6 +350,12 @@ class PresenceTest {
 		val later: Card?,
 		val woken: Int,
 	)
+
+	/**
+	 * What a frame showed of a card that is undone as it enters: how it was drawn, whether the row holds it, and whether
+	 * it is drawn at all.
+	 */
+	private data class Undone(val card: Card, val inRow: Boolean, val attached: Boolean)
 
 	/** What a frame showed of the note: its opacity, whether the overlays' layer holds it, and whether it is drawn at all. */
 	private data class Note(val alpha: Float, val inLayer: Boolean, val attached: Boolean)
