@@ -9,5 +9,8 @@ repository.workspace = true
 [dependencies]
 gpui = { package = "gpui-native", path = "../gpui" }
 
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../gpui", features = ["test-support"] }
+
 [lints]
 workspace = true
