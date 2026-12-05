@@ -1,5 +1,6 @@
 //! Canvases whose drawings follow looping values on the host. A red ring's stroke sweeps around
-//! it, from nothing at its top to the whole ring, on a value that loops each 1.5 seconds. A shape
+//! it, from nothing at its top to the whole ring, on a value that loops each 1.5 seconds: it sweeps
+//! for the first three quarters of each loop, and stays whole past its last stop for the rest. A shape
 //! morphs from a red circle into a green square and on into a blue triangle, and back, on a value
 //! that runs there and back each 2 seconds: the square is drawn of curves beside the circle and of
 //! lines beside the triangle, so it moves into each, into the triangle along an ease-in. "Star"
@@ -170,7 +171,7 @@ impl Render for Morph {
 			CubicBezier::LINEAR,
 		)
 		.then((1., last), CubicBezier::EASE_IN);
-		let sweeps = DrawingStops::new((0., 0.), (1., 1.), CubicBezier::LINEAR);
+		let sweeps = DrawingStops::new((0., 0.), (0.75, 1.), CubicBezier::LINEAR);
 		let star = cx.listener(|morph: &mut Self, _, _, cx| {
 			morph.starred = !morph.starred;
 			cx.notify();

@@ -93,6 +93,14 @@ pub struct IntervalEnd<'a, S> {
 	pub neighbor: &'a S,
 }
 
+impl<S> Clone for IntervalEnd<'_, S> {
+	fn clone(&self) -> Self {
+		*self
+	}
+}
+
+impl<S> Copy for IntervalEnd<'_, S> {}
+
 /// A canvas whose drawing follows `value` on the frame the value changes, whether or not the app
 /// thread is free, as a prop bound to it does.
 ///

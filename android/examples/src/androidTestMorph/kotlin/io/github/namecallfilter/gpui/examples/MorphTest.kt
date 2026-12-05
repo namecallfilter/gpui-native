@@ -28,8 +28,12 @@ class MorphTest {
 
 			val blocked = onActivity(scenario) { frames.filter { it.woken == woken && it.time > clicked + 200 } }
 			assertTrue(
-				"the ring is drawn swept to three quarters or more of how far it goes while the app is blocked: $blocked",
+				"the ring is drawn swept to three or more of its stages while the app is blocked: $blocked",
 				blocked.map { it.swept }.toSet().size >= 3,
+			)
+			assertTrue(
+				"the ring is drawn whole past its last stop, for a quarter of each loop, while the app is blocked: $blocked",
+				blocked.count { it.closed } >= 4,
 			)
 			val steps = blocked.zipWithNext { before, after -> after.swept - before.swept }
 			assertTrue(
@@ -56,10 +60,11 @@ class MorphTest {
 		show { scenario, frames ->
 			last(scenario, "Triangle")
 			val starred = awaitFrame(scenario, frames) { it.center == GOLD }.time
-			// The shape goes between the square and the star three times in this long.
-			SystemClock.sleep(3 * PERIOD)
+			// The shape goes there and back twice in this long, wherever it starts, so it is as long at each part of the
+			// way as at any other.
+			SystemClock.sleep(2 * CYCLE)
 
-			val shown = onActivity(scenario) { frames.filter { it.time >= starred } }
+			val shown = onActivity(scenario) { frames.filter { it.time >= starred && it.time < starred + 2 * CYCLE } }
 			assertTrue(
 				"no frame shows a color between the square's and the star's: $shown",
 				shown.none { it.center.isColorBetween(GREEN, GOLD) },
@@ -83,6 +88,8 @@ class MorphTest {
 		val time: Long,
 		/** How many of the points a quarter of the way apart around the ring, from near its top, the ring covers. */
 		val swept: Int,
+		/** Whether the ring covers the point just before its top, where it ends, which it does only once it is whole. */
+		val closed: Boolean,
 		/** The color in the middle of the shape's canvas, which every shape covers. */
 		val center: Int,
 		/** The color at (8, 8) dp in the shape's canvas, which the square covers and no other shape does. */
@@ -105,6 +112,7 @@ class MorphTest {
 						Shown(
 							time = SystemClock.uptimeMillis(),
 							swept = ringDrawn.at(65 to 13, 90 to 50, 50 to 90, 10 to 50).count { it != Color.TRANSPARENT },
+							closed = ringDrawn.at(40, 11) != Color.TRANSPARENT,
 							center = shapeDrawn.at(50, 50),
 							corner = shapeDrawn.at(8, 8),
 							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
@@ -160,8 +168,8 @@ class MorphTest {
 		}
 
 	private companion object {
-		/** How long the shape takes from the circle to the last shape, in milliseconds. */
-		const val PERIOD = 1000L
+		/** How long the shape takes from the circle to the last shape and back, in milliseconds. */
+		const val CYCLE = 2000L
 
 		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)
