@@ -17,15 +17,14 @@ import kotlin.math.roundToInt
 @RunWith(AndroidJUnit4::class)
 class DecorationTest {
 	@Test
-	fun theScreensShadowIsDrawnInTheWindowOnEachSideOfIt() {
+	fun theScreensShadowIsDrawnInTheWindowBesideIt() {
 		show { scenario ->
-			val (width, height) = onActivity(scenario) { activity ->
+			// The screen is as wide as what is in it, which can reach past the right of a narrow window.
+			val height = onActivity(scenario) { activity ->
 				val screen = screen(activity)
-				val density = screen.resources.displayMetrics.density
-				(screen.width / density).toInt() to (screen.height / density).toInt()
+				(screen.height / screen.resources.displayMetrics.density).toInt()
 			}
 			awaitShown(scenario, BLUE, -3, height / 2, view = ::screen)
-			awaitShown(scenario, BLUE, width + 3, height / 2, view = ::screen)
 		}
 	}
 

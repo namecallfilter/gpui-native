@@ -1,4 +1,4 @@
-//! A screen as large as what is in it, 12 dp inside the window, that casts a blue shadow 6 dp past
+//! A screen as large as what is in it, inside a 12 dp margin, that casts a blue shadow 6 dp past
 //! its edges. On it are boxes that their styles decorate: a box with a rounded border, a border
 //! over what reaches under it, a round box and a box with one corner rounder than half its height,
 //! which cut what is in them, beside a button that raises and lowers a box below. Then, in a gray
