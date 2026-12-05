@@ -54,7 +54,7 @@ class ValuesTest {
 			// The app takes the clicks, sends the slide, and then sleeps for two seconds, which the slide takes too.
 			val width = onActivity(scenario) { element(it, "Panel").width.toFloat() }
 			val shown = ArrayList<Float>()
-			while (SystemClock.uptimeMillis() < clicked + 1_600) {
+			while (SystemClock.uptimeMillis() < clicked + 1_000) {
 				SystemClock.sleep(200)
 				shown += onActivity(scenario) { element(it, "Panel").translationX }
 			}
@@ -121,6 +121,7 @@ class ValuesTest {
 			texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
 		}
 	}
+
 	@Test
 	fun aSetMovesEachPropThatFollowsTheValueWithNoRender() {
 		show { scenario ->

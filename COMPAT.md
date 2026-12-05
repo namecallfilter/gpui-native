@@ -372,10 +372,11 @@ features and font fallbacks.
       does first to each animation;
     - as `Settled::Interrupted` at the number where the host stopped the value, once a later command reaches
       the host;
-    - as `Settled::Interrupted` at `number` once a later command is given before a host was given the
+    - as `Settled::Interrupted` at `number` once a later command is given while no host has the
       animation, which then never moves the value, or once the app drops the value.
 
-    A host is given an animation with the value, so an animation of a value that no host has waits for one.
+    A host is given an animation with the value, and a host that detaches before it has the animation never
+    had it, so an animation that no host has waits for the next.
     `number` is the animation's target once it completes. While the value moves, the host tells the app of
     it as of any other change, once a frame while the app observes the value, and the end of the animation
     is the last it tells of.

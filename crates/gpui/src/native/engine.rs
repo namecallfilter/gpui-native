@@ -96,6 +96,7 @@ impl Engine {
 					let mut app = self.app.borrow_mut();
 					app.window_activated(false);
 					app.activity_resumed(false);
+					app.host_detached();
 				}
 			}
 			HostEvent::Applied { attachment, seq } => {

@@ -944,6 +944,13 @@ impl App {
 		.expect("a host has values to tell of only once the app has opened its window");
 	}
 
+	/// Records that the host detached, which tells the window's driven values.
+	pub(crate) fn host_detached(&mut self) {
+		self.with_presentation(|presentation, cx| {
+			presentation.tree_mut().values_mut().detached(cx);
+		});
+	}
+
 	/// Renders the views that are out of date if anything invalidated the window, and returns the
 	/// batch that takes a host from `base` to what was rendered. Returns `None` if the host
 	/// already shows it, or the app has not opened its window.

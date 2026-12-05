@@ -139,9 +139,9 @@ impl Timing {
 		Self(TimingOf::Tween { duration, easing })
 	}
 
-	/// As a spring pulls a prop or value that weighs 1: one of `stiffness`, damped by `damping_ratio`, a part
-	/// of the damping that brings it to rest soonest without overshooting. A spring with a ratio
-	/// below 1 overshoots its target.
+	/// As a spring pulls a prop or value that weighs 1: one of `stiffness`, damped by
+	/// `damping_ratio`, a part of the damping that brings it to rest soonest without overshooting.
+	/// A spring with a ratio below 1 overshoots its target.
 	///
 	/// # Panics
 	///

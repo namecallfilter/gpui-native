@@ -101,12 +101,13 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	fun animate(value: Int, token: Int, target: Float, timing: Wire.Timing) {
 		val moved = values[value]!!
 		val now = AnimationUtils.currentAnimationTimeMillis()
-		val motion = takeOver(value, moved, now) ?: Motion(1, PRECISION).also { it.value[0] = moved.number }
+		val running = takeOver(value, moved, now)
 		if (!Motion.moves(timing)) {
 			move(moved, target)
 			settle(value, moved, token)
 			return
 		}
+		val motion = running ?: Motion(1, PRECISION).also { it.value[0] = moved.number }
 		motion.start(timing, floatArrayOf(target), now)
 		moved.animation = Animation(token, motion)
 		if (!posted) post()

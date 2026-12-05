@@ -123,6 +123,15 @@ impl HostValues {
 		value.update(cx, |value, cx| value.told(number, cx));
 	}
 
+	/// Tells each value the app has not dropped that the host detached.
+	pub(crate) fn detached(&self, cx: &mut App) {
+		for host in self.values.values() {
+			if let Some(value) = host.value.upgrade() {
+				value.update(cx, |value, _| value.host_detached());
+			}
+		}
+	}
+
 	/// Tells `value` that its animation `token` ended as `settled` says, unless the host no longer
 	/// has the value or the app has dropped it, which resolved the animation's task already.
 	pub(crate) fn settled(&self, value: ValueId, token: u32, settled: Settled, cx: &mut App) {

@@ -741,6 +741,34 @@ fn a_host_that_attaches_is_given_an_animation_that_no_host_was_given_and_not_one
 }
 
 #[test]
+fn an_animation_that_a_host_detached_without_telling_of_never_reached_it() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	let replaced = animate(&mut app, &value, 1.);
+	let lost = animate(&mut app, &value, 0.5);
+	assert_eq!(app.take_batches().len(), 2, "each animation is sent");
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	assert_eq!(replaced.get(), Some(Settled::Interrupted(0.)));
+	assert_eq!(lost.get(), None, "the last is left for the next host");
+
+	let newest = animate(&mut app, &value, 0.25);
+	assert_eq!(lost.get(), Some(Settled::Interrupted(0.)));
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(
+		batches::batches(&mut app).concat().last(),
+		Some(&ANIMATE_TO_1.replace("token: 1, target: 1.0", "token: 3, target: 0.25"))
+	);
+	assert_eq!(newest.get(), None);
+}
+
+#[test]
 #[should_panic = "only the host moves a value that is not free"]
 fn animating_a_looping_value_panics() {
 	let mut app = TestApp::new();

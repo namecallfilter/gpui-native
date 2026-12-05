@@ -237,13 +237,14 @@ impl DrivenValue {
 	/// - as [`Settled::Interrupted`] where the host stopped the value, once a later command reaches
 	///   the host;
 	/// - as [`Settled::Interrupted`] at [`number`](Self::number) once a later command is given
-	///   before a host was given this one, which then never moves the value, or once the app drops
-	///   the value.
+	///   while no host has this one, which then never moves the value, or once the app drops the
+	///   value.
 	///
 	/// [`number`](Self::number) is `target` once the animation completes. While the value moves,
 	/// it is the number the host last told of, which the host does while the app observes the
-	/// value, once a frame. A host is given the animation with the value, so an animation of a
-	/// value that no host has yet waits for one.
+	/// value, once a frame. A host is given the animation with the value, and a host that detaches
+	/// before it has the animation never had it, so an animation that no host has waits for the
+	/// next.
 	///
 	/// # Panics
 	///
@@ -328,6 +329,22 @@ impl DrivenValue {
 	pub(crate) fn sent(&mut self) {
 		if let Some(animation) = &mut self.animation {
 			animation.sent = true;
+		}
+	}
+
+	/// Records that the host detached, having told how each animation it had ended, so it never
+	/// had one it did not tell of. Such an animation is left for the next host if it is the app's
+	/// last command, and the others end here, where the value is.
+	pub(crate) fn host_detached(&mut self) {
+		let last = self.animation.as_mut().map(|animation| {
+			animation.sent = false;
+			self.commands
+		});
+		for (_, task) in self
+			.tasks
+			.extract_if(.., |&mut (token, _)| Some(token) != last)
+		{
+			let _ = task.send(Settled::Interrupted(self.number));
 		}
 	}
 
