@@ -159,6 +159,9 @@ class ScrollTest {
 	fun aFingerOnChipsThatAreScrolledIsOnTheChipUnderIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val start = started(scenario)
+			// An earlier test can have left the line saying that a finger went down on the chip this one touches.
+			tap(start.named("Row 1"))
+			texts(scenario) { it[1].text == "Down on row 1" }
 			val scrolled = start.named("Chip 3").bounds.left - start.named("Chip 1").bounds.left
 			scenario.onActivity { activity ->
 				val chips = find(activity.findViewById(android.R.id.content), HorizontalScrollView::class.java)!!
