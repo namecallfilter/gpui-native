@@ -35,6 +35,7 @@ impl Animation {
 	}
 
 	/// Set the animation to loop when it finishes.
+	/// An animation of no duration has no run to loop, and stands at the end of its first.
 	#[must_use]
 	pub fn repeat(mut self) -> Self {
 		self.oneshot = false;
@@ -183,7 +184,9 @@ pub(crate) struct AnimationState {
 
 impl RenderAnimation {
 	/// Renders the element as `state` and `frame` have it, and moves `state` on. Returns the
-	/// element, and whether the animation ended, with the last of its animations at its end.
+	/// element, and whether the animation stands still from now on: it ended, with the last of its
+	/// animations at its end, or it repeats an animation of no duration, which stands at the end of
+	/// its first run.
 	///
 	/// An animation that has not started starts at `frame` if `frame` is new, and is rendered at
 	/// its start until then.
@@ -223,6 +226,9 @@ impl RenderAnimation {
 						state.start = Some(frame.time);
 						state.animation_ix += 1;
 					}
+					delta = 1.0;
+				} else if animation.duration.is_zero() {
+					done = true;
 					delta = 1.0;
 				} else {
 					delta %= 1.0;
