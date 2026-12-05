@@ -12,14 +12,7 @@ use gpui::{App, ClickEvent, Window, div, px};
 use gpui_native_components::ListItem;
 use gpui_native_wire::{DefiniteLength, Prop, Rgba, Toggled};
 
-use crate::support::{self, frames};
-
-/// What `build` sends the host when it is shown.
-fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
-	let mut app = TestApp::new();
-	support::open(&mut app, move || build().into_any_element());
-	support::batch(&mut app)
-}
+use crate::support::{self, frames, shown};
 
 /// The node of the one list item in `nodes`, its container, which is the one node with a
 /// background, and the props it is set.

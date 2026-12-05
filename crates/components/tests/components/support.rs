@@ -42,6 +42,25 @@ pub fn open(app: &mut TestApp, build: impl Fn() -> AnyElement + 'static) {
 	});
 }
 
+/// What `build` returns sends the host when it is first shown.
+pub fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
+	let mut app = TestApp::new();
+	open(&mut app, move || build().into_any_element());
+	batch(&mut app)
+}
+
+/// The one node in `bytes` that accessibility services are told is a `role`, and its props.
+pub fn with_role(bytes: &[u8], role: Role) -> (NodeId, Vec<Prop<'_>>) {
+	let mut nodes = props(bytes)
+		.into_iter()
+		.filter(|(_, props)| props.contains(&Prop::AccessibilityRole(Some(role))));
+	let node = nodes
+		.next()
+		.unwrap_or_else(|| panic!("no node is a {role:?}"));
+	assert!(nodes.next().is_none(), "one node is a {role:?}");
+	node
+}
+
 /// The ops of the batches submitted since the last call, as text.
 pub fn ops(app: &mut TestApp) -> Vec<String> {
 	let ops = |bytes: &Vec<u8>| -> Vec<String> {
