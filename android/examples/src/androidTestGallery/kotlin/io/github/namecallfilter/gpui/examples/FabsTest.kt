@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
 import android.view.View
+import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -78,12 +79,14 @@ class FabsTest {
 	fun accessibilityServicesAreToldEachExtendedFabIsAButtonThatReadsItsText() {
 		show { scenario ->
 			for ((text, height) in EXTENDED) {
-				val (info, size) = onActivity(scenario) { activity ->
+				val (info, size, read) = onActivity(scenario) { activity ->
 					val container = extended(activity, text)
-					container.createAccessibilityNodeInfo() to Size(container)
+					val label = (element(activity, text) as ViewGroup).getChildAt(0)
+					Triple(container.createAccessibilityNodeInfo(), Size(container), label.isImportantForAccessibility)
 				}
 				assertEquals("android.widget.Button", info.className)
 				assertNull("$text is read from its text", info.contentDescription)
+				assertTrue("$text's text is read", read)
 				assertTrue(info.isEnabled && info.isClickable)
 				val bounds = Rect().also { info.getBoundsInScreen(it) }
 				assertTrue("$text's container is $height dp tall: $size", abs(size.height - height * size.density) <= 1)
@@ -101,6 +104,7 @@ class FabsTest {
 			assertTrue("the container is its parent's 160 dp wide: $container", abs(container.width() - 160 * density) <= 1)
 			assertTrue("the text is two lines or more: $text", text.height() >= 2 * LINE * density - 1)
 			assertTrue("the text ends 20 dp in from the container's end: $text in $container", text.right <= container.right - 20 * density + 1)
+			assertTrue("the container holds the text's lines: $text in $container", text.top >= container.top && text.bottom <= container.bottom)
 		}
 	}
 

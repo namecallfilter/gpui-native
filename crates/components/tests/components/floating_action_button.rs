@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use gpui::native::{NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{Svg, div, px, svg};
+use gpui::{ElementId, SharedString, Svg, div, px, svg};
 use gpui_native_components::{ExtendedFloatingActionButton, FloatingActionButton};
 use gpui_native_wire::{Prop, Rgba};
 
@@ -281,6 +281,28 @@ fn an_extended_fab_is_at_least_its_least_width_with_what_is_in_it_centered() {
 		)[..2],
 		[[0., 0., 64., 56.], [0., 0., 64., 56.]]
 	);
+}
+
+#[test]
+fn the_box_and_the_container_of_an_extended_fab_in_a_narrower_parent_are_its_least_width_wide() {
+	type Size = fn(ElementId, SharedString, Svg) -> ExtendedFloatingActionButton;
+	let sizes: [(Size, f32); 4] = [
+		(ExtendedFloatingActionButton::new, 80.),
+		(ExtendedFloatingActionButton::small, 56.),
+		(ExtendedFloatingActionButton::medium, 80.),
+		(ExtendedFloatingActionButton::large, 96.),
+	];
+	for (fab, least) in sizes {
+		let frames = frames(
+			&shown(move || div().w(px(40.)).child(fab("e".into(), "E".into(), add()))),
+			0.,
+		);
+		assert_eq!(
+			[frames[1][2], frames[2][2]],
+			[least, least],
+			"in a parent 40 dp wide"
+		);
+	}
 }
 
 #[test]
