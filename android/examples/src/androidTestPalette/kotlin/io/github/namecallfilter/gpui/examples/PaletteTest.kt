@@ -47,7 +47,7 @@ class PaletteTest {
 	 * test does not fail if SystemUI is slow to put the palette back, which a busy emulator has taken
 	 * more than half a minute over.
 	 */
-	@Test
+	@Test(timeout = 300_000)
 	fun aNewSystemPaletteReachesTheApp() {
 		assumeTrue("Android has a system palette from Android 12 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
