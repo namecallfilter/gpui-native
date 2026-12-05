@@ -1,13 +1,11 @@
-//! The example builds against the crate the way an app does, and its type scale and its colors
-//! reach the host.
+//! The example builds against the crate the way an app does, its row of sets shows the set chosen
+//! in it, and its type scale and its colors reach the host.
 
 use std::collections::HashMap;
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange, Rgba};
 
-const BASELINE_BUTTON: NodeId = NodeId(2);
-const SYSTEM_BUTTON: NodeId = NodeId(4);
 /// The color of the gallery's text, Material's `on_surface`, which is the same in each light
 /// scheme.
 const ON_SURFACE: Prop<'_> = Prop::TextColor(Rgba(0x1d1b_20ff));
@@ -40,17 +38,79 @@ fn props(bytes: &[u8]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 	nodes
 }
 
-/// The text node that shows `text`, and the props it is set besides its words.
-fn text<'bytes>(
+/// The element whose one child is the first text made that shows `label`, in `bytes`, a batch that
+/// makes both.
+fn button(bytes: &[u8], label: &str) -> NodeId {
+	parent(bytes, text(&props(bytes), label).0)
+}
+
+/// The node whose children `bytes` sets to ones that include `child`.
+fn parent(bytes: &[u8], child: NodeId) -> NodeId {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	batch
+		.ops()
+		.find_map(|op| match op {
+			Op::SetChildren { node, mut children } => {
+				children.any(|of| of == child).then_some(node)
+			}
+			_ => None,
+		})
+		.unwrap_or_else(|| panic!("{child:?} is in nothing"))
+}
+
+/// The first text node made that shows `text`, and the props it is set besides its words.
+fn find_text<'bytes>(
 	nodes: &HashMap<NodeId, Vec<Prop<'bytes>>>, text: &str,
-) -> (NodeId, Vec<Prop<'bytes>>) {
+) -> Option<(NodeId, Vec<Prop<'bytes>>)> {
 	nodes
 		.iter()
-		.find_map(|(node, props)| match props.split_first() {
+		.filter_map(|(node, props)| match props.split_first() {
 			Some((Prop::Text(shown), style)) if *shown == text => Some((*node, style.to_vec())),
 			_ => None,
 		})
-		.unwrap_or_else(|| panic!("nothing shows {text}"))
+		.min_by_key(|(node, _)| node.0)
+}
+
+/// The first text node made that shows `text`, and the props it is set besides its words.
+fn text<'bytes>(
+	nodes: &HashMap<NodeId, Vec<Prop<'bytes>>>, text: &str,
+) -> (NodeId, Vec<Prop<'bytes>>) {
+	find_text(nodes, text).unwrap_or_else(|| panic!("nothing shows {text}"))
+}
+
+/// Whether a text in `bytes` shows `text`.
+fn shows(bytes: &[u8], text: &str) -> bool {
+	find_text(&props(bytes), text).is_some()
+}
+
+#[test]
+fn choosing_a_set_in_the_row_shows_it_in_place_of_the_one_before() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	assert!(shows(&opened, "on_primary") && !shows(&opened, "display_large"));
+
+	app.click(button(&opened, "Type styles"));
+	let bytes = batch(&mut app);
+	assert!(shows(&bytes, "display_large"));
+	let (swatch_name, _) = text(&props(&opened), "on_primary");
+	let chosen = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+	assert!(
+		chosen
+			.ops()
+			.any(|op| op == Op::Delete { node: swatch_name }),
+		"the colors are gone once the type styles are chosen"
+	);
+	// The name is in its swatch's row, which is in the set's root, which is in the body.
+	let body = parent(&opened, parent(&opened, parent(&opened, swatch_name)));
+	assert!(
+		chosen.ops().any(|op| op == Op::Delete { node: body }),
+		"a set is shown in a body of its own, which scrolls from its top"
+	);
+
+	app.click(button(&opened, "Colors"));
+	assert!(shows(&batch(&mut app), "on_primary"));
 }
 
 #[test]
@@ -58,6 +118,8 @@ fn each_style_of_the_type_scale_reaches_its_text() {
 	let mut app = TestApp::new();
 	app.update(gallery::open)
 		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Type styles"));
 	let bytes = batch(&mut app);
 	let nodes = props(&bytes);
 
@@ -99,19 +161,19 @@ fn the_buttons_give_the_app_material_s_baseline_colors_or_the_system_s() {
 	let mut app = TestApp::new();
 	app.update(gallery::open)
 		.expect("the app has no window yet");
-	let bytes = batch(&mut app);
+	let opened = batch(&mut app);
 	// A swatch is the node before its name's.
-	let (name, _) = text(&props(&bytes), "on_primary_container");
+	let (name, _) = text(&props(&opened), "on_primary_container");
 	let swatch = NodeId(name.0 - 1);
 	// With no system palette, the system's colors are Material's expressive baseline, whose
 	// `on_primary_container` is primary's tone 30 where the baseline's is its tone 10.
-	assert!(props(&bytes)[&swatch].contains(&Prop::Background(PRIMARY_30)));
+	assert!(props(&opened)[&swatch].contains(&Prop::Background(PRIMARY_30)));
 
-	app.click(BASELINE_BUTTON);
+	app.click(button(&opened, "Baseline colors"));
 	let bytes = batch(&mut app);
 	assert_eq!(props(&bytes)[&swatch], [Prop::Background(PRIMARY_10)]);
 
-	app.click(SYSTEM_BUTTON);
+	app.click(button(&opened, "System colors"));
 	let bytes = batch(&mut app);
 	assert_eq!(props(&bytes)[&swatch], [Prop::Background(PRIMARY_30)]);
 }
