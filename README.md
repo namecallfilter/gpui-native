@@ -43,7 +43,8 @@ colors, `examples/transform` is boxes drawn moved, turned and grown away from wh
 out, `examples/ripple` is boxes that Android's ripple shows pressed: a round one, one with a round
 corner, one that an active style also colors and one in a box that scrolls, `examples/palette` is
 the system's tonal palettes, a row of swatches for each, and `examples/transition` is boxes that the
-host moves and recolors over time, one by a tween and one by a spring, while the app is blocked.
+host moves and recolors over time, one by a tween and one by a spring, while the app is blocked, and
+one that it recolors and grows while it is pressed.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,

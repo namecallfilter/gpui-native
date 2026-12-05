@@ -112,7 +112,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.underline`, `text.strikethrough` | Whether the text has one. Android draws it in the color of the text and as thick as the font says, and never wavy. |
 | `text.background_color` | |
 
-Of the style given to `active`, only `background` is shown.
+Of the style given to `active`, only what a transition can move is shown: the opacity, the translation,
+the scale, the rotation, the background, the border color and the corner radii.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -286,7 +287,9 @@ features and font fallbacks.
   the system's animations are off and a translation that changes from a length to a fraction or back,
   unless one of them is 0. A change in the same render as a change of the element's transitions is moved
   by the transitions it had before. Of the transitions given for one of the ways it is drawn, the last one
-  counts. Layout, the pressed style, and an element's coming and going are not moved.
+  counts. The element's active style moves the same way as the element is pressed and let go. A change to
+  the element's own value while it is pressed shows once it is let go, and a change to its active style
+  while it is pressed moves to the new one. Layout and an element's coming and going are not moved.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it
