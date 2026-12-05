@@ -1161,8 +1161,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		/** The value of [prop] that the node's view shows, or is on its way to if it is moving. */
 		private fun showing(prop: Int): AnimatedValue {
-			val color = prop == Wire.PropId.BACKGROUND || prop == Wire.PropId.BORDER_COLOR
-			val channels = FloatArray(if (color) 4 else 1)
+			val channels = FloatArray(channelCount(prop))
 			if (!transitions.target(node, prop, channels)) shown(prop, channels)
 			val tag = when (prop) {
 				Wire.PropId.TRANSLATE_X -> translations[node]?.xTag ?: Wire.LengthTag.DP

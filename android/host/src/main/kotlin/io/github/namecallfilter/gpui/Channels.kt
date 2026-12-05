@@ -75,6 +75,9 @@ internal class ChannelReader : Wire.AnimatedPropReader() {
 	}
 }
 
+/** How many channels a value of [prop], a prop that a transition can move, has. */
+internal fun channelCount(prop: Int): Int = if (prop == Wire.PropId.BACKGROUND || prop == Wire.PropId.BORDER_COLOR) 4 else 1
+
 /** Reads into [into] the channels of the color [argb]: its alpha, then its red, green and blue each times its alpha. */
 internal fun channels(argb: Int, into: FloatArray) {
 	val alpha = Color.alpha(argb) / 255f
