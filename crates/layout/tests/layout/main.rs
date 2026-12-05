@@ -560,7 +560,7 @@ fn an_empty_tree_has_no_frames() {
 #[test]
 fn a_batch_that_would_break_the_tree_is_refused() {
 	let node = NodeId;
-	let cases: [(Write, ApplyError); 17] = [
+	let cases: [(Write, ApplyError); 18] = [
 		(
 			|writer| writer.create(NodeId(1), NodeKind::Text),
 			ApplyError::Exists { node: node(1) },
@@ -584,6 +584,10 @@ fn a_batch_that_would_break_the_tree_is_refused() {
 		),
 		(
 			|writer| writer.request_frame(NodeId(3)),
+			ApplyError::Missing { node: node(3) },
+		),
+		(
+			|writer| writer.set_props(NodeId(3), [PropChange::Reset(PropId::Width)]),
 			ApplyError::Missing { node: node(3) },
 		),
 		(|writer| children(writer, 0, [1, 3]), ApplyError::Missing {
