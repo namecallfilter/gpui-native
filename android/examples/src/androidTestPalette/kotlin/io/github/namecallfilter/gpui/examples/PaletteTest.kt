@@ -31,8 +31,8 @@ class PaletteTest {
 	/**
 	 * Sets the seed color that SystemUI makes the system palette from, as the system's style picker
 	 * does, and puts the setting back after. Android creates the Activity again for a new palette. The
-	 * test does not wait for SystemUI to put the palette back, which a busy emulator has taken more than
-	 * half a minute over.
+	 * test does not fail if SystemUI is slow to put the palette back, which a busy emulator has taken
+	 * more than half a minute over.
 	 */
 	@Test
 	fun aNewSystemPaletteReachesTheApp() {
@@ -47,6 +47,12 @@ class PaletteTest {
 				awaitPalette(scenario) { it != before }
 			} finally {
 				shell(if (original == "null") "settings delete secure $THEME" else "settings put secure $THEME $original")
+			}
+			// Gives SystemUI time to put the palette back, which creates the Activity of whatever runs then
+			// again.
+			val deadline = SystemClock.uptimeMillis() + 120_000
+			while (onActivity(scenario) { system(it) } != before && SystemClock.uptimeMillis() < deadline) {
+				SystemClock.sleep(50)
 			}
 		}
 	}
