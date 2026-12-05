@@ -27,7 +27,7 @@ Fix it, then label the pull request \`ready\` again. The queue's run: $RUN_URL"
 }
 
 process() {
-	local pr=$1 head base tested conflicts log refused branch stacked based
+	local pr=$1 head base tested conflicts log refused closes issue branch stacked based
 	if [[ $(gh pr view "$pr" --json isDraft --jq .isDraft) == true ]]; then
 		eject "$pr" "it is still a draft."
 		return
@@ -80,6 +80,13 @@ $(tail -n 20 <<<"$refused")
 		echo "::error::master is not what was tested for #$pr: something else merged during the run"
 		exit 1
 	fi
+
+	# A merge made with a workflow's token leaves open the issues that the pull request closes.
+	closes=$(gh pr view "$pr" --json closingIssuesReferences --jq ".closingIssuesReferences[]
+		| select(.repository.owner.login + \"/\" + .repository.name == \"$GITHUB_REPOSITORY\") | .number")
+	for issue in $closes; do
+		gh issue close "$issue" || echo "::warning::#$pr merged, and #$issue, which it closes, is still open"
+	done
 
 	# GitHub deletes a merged branch only after a merge that a person made. Pull requests based on the
 	# branch move to master first, as GitHub moves them when it deletes one: a pull request whose base
