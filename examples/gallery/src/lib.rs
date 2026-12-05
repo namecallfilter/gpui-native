@@ -27,6 +27,7 @@ gpui::native::android_entry!(main);
 mod buttons;
 mod colors;
 mod morphs;
+mod progress;
 mod shapes;
 mod type_styles;
 
@@ -37,6 +38,7 @@ const SECTIONS: &[Section] = &[
 	shapes::SECTION,
 	morphs::SECTION,
 	buttons::SECTION,
+	progress::SECTION,
 ];
 
 /// The icons that the sets show, by path.
