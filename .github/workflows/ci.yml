@@ -79,7 +79,9 @@ jobs:
           target: google_apis_ps16k
           arch: x86_64
           # Without a profile the emulator's screen is 320 px wide at density 1 and has no navigation
-          # bar, so a form does not fit above the keyboard and no inset is at the bottom.
+          # bar, so a form does not fit above the keyboard and no inset is at the bottom. A profile
+          # with a camera cutout keeps the cutout's height in pixels, which at the density set below is
+          # a status bar of 136 dp.
           profile: pixel_2
           # The profile's 1080 by 2400 px take the software GPU twice as long for every test. The
           # same size in dp at density 1 is a seventh of the pixels.
@@ -95,10 +97,7 @@ jobs:
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             adb shell wm size
             adb shell wm density
-            adb shell "dumpsys window displays | grep -i -E 'cutout|statusBars|navigationBars' | head -20" || true
-            adb shell "cmd overlay list | grep -i -E 'cutout|navbar'" || true
-            adb shell "getprop | grep -i -E 'cutout|device|skin'" || true
-            grep -E '^(hw\.device|hw\.mainKeys|hw\.lcd|skin|showDeviceFrame)' "$HOME/.android/avd/test.avd/config.ini" || true
+            adb shell "dumpsys window displays | grep -E 'type=(statusBars|navigationBars) frame' | sort -u" || true
             ./gradlew :examples:connectedAndroidTest -Pabis=x86_64 --continue
       - if: always()
         run: df -h /
