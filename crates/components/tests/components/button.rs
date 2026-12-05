@@ -48,7 +48,7 @@ fn a_filled_button_is_drawn_with_compose_s_tokens_in_a_box_48_dp_tall_and_square
 	assert_eq!(support::ops(&mut app)[2..10], [
 		"Create { node: NodeId(1), kind: Container }".to_owned(),
 		"SetProps { node: NodeId(1), props: [Set(Display(Flex)), Set(AlignItems(Some(Center))), \
-		 Set(JustifyContent(Some(Center))), Set(MinWidth(Dp(58.0))), Set(MinHeight(Dp(48.0)))] }"
+		 Set(MinWidth(Dp(58.0))), Set(MinHeight(Dp(48.0)))] }"
 			.to_owned(),
 		"Create { node: NodeId(2), kind: Container }".to_owned(),
 		format!(

@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use gpui::native::{NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{px, svg};
+use gpui::{Svg, px, svg};
 use gpui_native_components::IconButton;
 use gpui_native_wire::{Prop, Rgba};
 
@@ -33,7 +33,7 @@ fn shown(build: impl Fn() -> IconButton + 'static) -> Vec<u8> {
 	support::batch(&mut app)
 }
 
-fn add() -> gpui::Svg {
+fn add() -> Svg {
 	svg().path("add.svg")
 }
 

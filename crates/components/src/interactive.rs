@@ -25,7 +25,7 @@ pub(crate) const MINIMUM_INTERACTIVE_SIZE: f32 = 48.;
 
 /// The box that a component that can be clicked takes up, with `style`, the style that the app
 /// gives the component: at least `least_width` dp wide and 48 dp tall, with what the component
-/// draws, its one child, centered in it, as [the crate's docs](crate) say.
+/// draws, its one child, in a row and centered down it, as [the crate's docs](crate) say.
 pub(crate) fn interactive_box(style: &StyleRefinement, least_width: f32) -> Div {
 	let mut reserved = div();
 	reserved.style().refine(style);
@@ -33,7 +33,6 @@ pub(crate) fn interactive_box(style: &StyleRefinement, least_width: f32) -> Div 
 		.flex()
 		.flex_row()
 		.items_center()
-		.justify_center()
 		.min_w(px(least_width))
 		.min_h(px(MINIMUM_INTERACTIVE_SIZE))
 }

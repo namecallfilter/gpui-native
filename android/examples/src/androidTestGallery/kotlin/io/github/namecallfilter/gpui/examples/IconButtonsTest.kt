@@ -2,11 +2,9 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
 import android.os.SystemClock
-import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,11 +23,11 @@ class IconButtonsTest {
 	fun aTapOnEachIconButtonClicksItAndOneOnADisabledIconButtonDoesNot() {
 		show { scenario ->
 			KINDS.forEachIndexed { index, kind ->
-				tap(middle(scenario, kind))
+				tap(container(scenario, kind))
 				clicked(scenario, index + 1, kind)
 			}
-			for (kind in KINDS) tap(middle(scenario, "$kind disabled"))
-			tap(middle(scenario, "Filled"))
+			for (kind in KINDS) tap(container(scenario, "$kind disabled"))
+			tap(container(scenario, "Filled"))
 			clicked(scenario, KINDS.size + 1, "Filled")
 		}
 	}
@@ -37,11 +35,11 @@ class IconButtonsTest {
 	@Test
 	fun aTouchInTheBox48DpSquareAroundAnIconButtonClicksIt() {
 		show { scenario ->
-			val container = container(scenario, "Tonal")
-			val density = onActivity(scenario) { it.resources.displayMetrics.density }
-			tap(container.left - 2 * density to container.exactCenterY())
+			val container = container(scenario, "Tonal").bounds
+			val outside = onActivity(scenario) { (2 * it.resources.displayMetrics.density).toInt() }
+			tap(at(container.left - outside, container.centerY()))
 			clicked(scenario, 1, "Tonal")
-			tap(container.exactCenterX() to container.top - 2 * density)
+			tap(at(container.centerX(), container.top - outside))
 			clicked(scenario, 2, "Tonal")
 		}
 	}
@@ -50,13 +48,13 @@ class IconButtonsTest {
 	fun anIconButtonsCornersSquareWhileItIsPressedAndRoundAgainOnceItIsLetGo() {
 		inBaseline(::show) { scenario ->
 			awaitShown(scenario, SURFACE, CORNER, CORNER, tolerance = 2) { described(it, "Filled") }
-			val filled = middle(scenario, "Filled")
+			val filled = container(scenario, "Filled")
 			val down = SystemClock.uptimeMillis()
-			touch(MotionEvent.ACTION_DOWN, down, filled)
+			touch(filled, MotionEvent.ACTION_DOWN, down)
 			try {
 				awaitShown(scenario, PRIMARY, CORNER, CORNER, tolerance = 24) { described(it, "Filled") }
 			} finally {
-				touch(MotionEvent.ACTION_UP, down, filled)
+				touch(filled, MotionEvent.ACTION_UP, down)
 			}
 			awaitShown(scenario, SURFACE, CORNER, CORNER, tolerance = 2) { described(it, "Filled") }
 		}
@@ -91,28 +89,12 @@ class IconButtonsTest {
 		}
 	}
 
-	/** Where on the screen the container of the icon button labelled [label] is. */
-	private fun container(scenario: ActivityScenario<GpuiActivity>, label: String): Rect =
-		onActivity(scenario) { activity -> Rect().also { described(activity, label).getGlobalVisibleRect(it) } }
+	/** The container of the icon button labelled [label], where it is on the screen, which a touch goes to the middle of. */
+	private fun container(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
+		onActivity(scenario) { activity -> Text(label, Rect().also { described(activity, label).getGlobalVisibleRect(it) }) }
 
-	/** The middle of the container of the icon button labelled [label], on the screen. */
-	private fun middle(scenario: ActivityScenario<GpuiActivity>, label: String): Pair<Float, Float> =
-		container(scenario, label).let { it.exactCenterX() to it.exactCenterY() }
-
-	/** Puts a finger down at [at] on the screen and lifts it there. */
-	private fun tap(at: Pair<Float, Float>) {
-		val down = SystemClock.uptimeMillis()
-		touch(MotionEvent.ACTION_DOWN, down, at)
-		touch(MotionEvent.ACTION_UP, down, at)
-	}
-
-	/** Sends the screen a touch of [action] at [at], of a finger that went down at [downTime]. */
-	private fun touch(action: Int, downTime: Long, at: Pair<Float, Float>) {
-		val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, at.first, at.second, 0)
-		event.source = InputDevice.SOURCE_TOUCHSCREEN
-		InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
-		event.recycle()
-	}
+	/** The point [x], [y] on the screen, where a touch goes. */
+	private fun at(x: Int, y: Int): Text = Text("", Rect(x, y, x, y))
 
 	/** Waits for the line that says the icon buttons were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {

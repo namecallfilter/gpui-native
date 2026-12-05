@@ -201,7 +201,9 @@ impl RenderOnce for IconButton {
 					.size(px(ICON_SIZE))
 					.text_color(colors.content),
 			);
-		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE).child(container)
+		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE)
+			.justify_center()
+			.child(container)
 	}
 }
 
