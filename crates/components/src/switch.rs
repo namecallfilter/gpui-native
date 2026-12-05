@@ -230,26 +230,23 @@ impl RenderOnce for Switch {
 			container.child(thumb)
 		} else {
 			// Upstream's thumb takes its pressed size at once and leaves it with its motion.
-			let press = window
-				.use_keyed_state(self.id, cx, |_, cx| {
-					Press(cx.new(|cx| {
-						DrivenValue::pressed(
-							Timing::tween(Duration::ZERO, CubicBezier::LINEAR),
-							motion,
-							cx,
-						)
-					}))
-				})
-				.read(cx)
-				.0
-				.clone();
+			let state = window.use_keyed_state(self.id, cx, |_, cx| {
+				Press(cx.new(|cx| {
+					DrivenValue::pressed(
+						Timing::tween(Duration::ZERO, CubicBezier::LINEAR),
+						motion,
+						cx,
+					)
+				}))
+			});
+			let Press(press) = state.read(cx);
 			let toggled = !self.checked;
 			container
-				.presses(&press)
+				.presses(press)
 				.on_click(move |_, window, cx| on_change(&toggled, window, cx))
 				.child(pressed(
 					thumb,
-					&press,
+					press,
 					colors.thumb,
 					state::ripple(scheme.on_surface.into()),
 				))
