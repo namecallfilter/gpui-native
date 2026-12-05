@@ -14,8 +14,15 @@ import kotlin.math.sqrt
  * Channels, numbers that each move on their own, on their way to a target with a timing. A spring's channels come to rest
  * within [precision] of their target and slower than ten of them a second. Its caller writes where the channels start
  * into [value] before the first [start].
+ *
+ * [animatorsEnabled] says whether the system's settings turn animations on, and [easingOf] gives a tween's easing.
  */
-internal class Motion(channels: Int, private val precision: Float) {
+internal class Motion(
+	channels: Int,
+	private val precision: Float,
+	private val animatorsEnabled: () -> Boolean = ValueAnimator::areAnimatorsEnabled,
+	private val easingOf: (Wire.Timing) -> (Float) -> Float = ::pathEasing,
+) {
 	/** Each channel as it is shown now. */
 	val value = FloatArray(channels)
 
@@ -29,7 +36,7 @@ internal class Motion(channels: Int, private val precision: Float) {
 	val target = FloatArray(channels)
 	private var startTime = 0L
 	private lateinit var timing: Wire.Timing
-	private var easing: PathInterpolator? = null
+	private var easing: ((Float) -> Float)? = null
 
 	var done = false
 		private set
@@ -41,17 +48,13 @@ internal class Motion(channels: Int, private val precision: Float) {
 		target.copyInto(this.target)
 		startTime = now
 		this.timing = timing
-		easing = if (timing.kind == Wire.TimingKind.TWEEN) {
-			PathInterpolator(timing.x1, timing.y1, timing.x2, timing.y2)
-		} else {
-			null
-		}
+		easing = if (timing.kind == Wire.TimingKind.TWEEN) easingOf(timing) else null
 		done = false
 	}
 
 	/** Moves to where this is at the time [now], in milliseconds, or to its target while animations are turned off. */
 	fun advance(now: Long) {
-		if (!ValueAnimator.areAnimatorsEnabled()) return finish()
+		if (!animatorsEnabled()) return finish()
 		val seconds = max(0L, now - startTime) / 1000f
 		val easing = easing
 		if (easing != null) tween(easing, seconds) else spring(seconds)
@@ -63,14 +66,14 @@ internal class Motion(channels: Int, private val precision: Float) {
 		done = true
 	}
 
-	private fun tween(easing: PathInterpolator, seconds: Float) {
+	private fun tween(easing: (Float) -> Float, seconds: Float) {
 		val duration = timing.duration / 1000f
 		if (seconds >= duration) return finish()
 		val fraction = seconds / duration
-		val eased = easing.getInterpolation(fraction)
+		val eased = easing(fraction)
 		val ahead = min(fraction + SLOPE_STEP, 1f)
 		// How fast the eased fraction grows, per second.
-		val slope = (easing.getInterpolation(ahead) - eased) / (ahead - fraction) / duration
+		val slope = (easing(ahead) - eased) / (ahead - fraction) / duration
 		for (channel in value.indices) {
 			val distance = target[channel] - from[channel]
 			value[channel] = from[channel] + distance * eased
@@ -134,9 +137,13 @@ internal class Motion(channels: Int, private val precision: Float) {
 
 		/**
 		 * Whether [timing] moves anything now. A tween that takes no time does not, and no timing does while the system's
-		 * settings turn animations off.
+		 * settings turn animations off, as [animatorsEnabled] says.
 		 */
-		fun moves(timing: Wire.Timing): Boolean =
-			!(timing.kind == Wire.TimingKind.TWEEN && timing.duration <= 0f) && ValueAnimator.areAnimatorsEnabled()
+		fun moves(timing: Wire.Timing, animatorsEnabled: () -> Boolean = ValueAnimator::areAnimatorsEnabled): Boolean =
+			!(timing.kind == Wire.TimingKind.TWEEN && timing.duration <= 0f) && animatorsEnabled()
 	}
 }
+
+/** The easing of the tween [timing]: the cubic Bezier curve from (0, 0) to (1, 1) that its two control points shape. */
+private fun pathEasing(timing: Wire.Timing): (Float) -> Float =
+	PathInterpolator(timing.x1, timing.y1, timing.x2, timing.y2)::getInterpolation
