@@ -11,9 +11,9 @@
 //!   services read. A component with no state, no input and no role or label of its own for
 //!   accessibility services takes no id, as a divider does.
 //! - `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
-//!   Material fills with any content takes an `impl IntoElement`. A component whose content is any
-//!   number of elements that it lays out, as a card's column is, takes them as its children,
-//!   through [`ParentElement`](gpui::ParentElement), as a `div` does.
+//!   Material fills with any content takes an `impl IntoElement`. A component that lays out any
+//!   number of elements, as a card does in a column, takes them as its children through
+//!   [`ParentElement`](gpui::ParentElement), as a div does.
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
 //!   for now, look so, and tell accessibility services so.
 //! - A component that is on or off, or checked, is told its state by the app, and tells the app
@@ -42,8 +42,9 @@
 //!
 //! The style that the app gives the component through [`Styled`](gpui::Styled) is the box's:
 //! - The box's width and flex, and its place in its parent, size and place what the component
-//!   draws, but for its height, and its width if it is a size of its own: a box made bigger
-//!   leaves what is drawn its own size, centered, unless what is drawn fills the box.
+//!   draws, and so does its height where what is drawn fills the box, as a card's container does.
+//!   Otherwise a box made taller, or wider where what is drawn is a size of its own, leaves it its
+//!   own size, centered.
 //!   A box is never narrower or shorter than the component's least size.
 //! - A margin is outside the box.
 //! - The component lays out what it draws in the box itself, so the box's display, direction and
