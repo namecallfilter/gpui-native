@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -95,6 +96,48 @@ internal fun motion(text: Text, action: Int, downTime: Long): MotionEvent {
 	return event
 }
 
+/** [action] when it is the second of an event's fingers that does it. */
+internal fun second(action: Int): Int = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+
+/**
+ * Sends the event of a touch that went down at [downTime] in which a finger does [action]. Each
+ * of [fingers] is the id of a finger that is down and the text it is in the middle of.
+ */
+internal fun fingers(action: Int, downTime: Long, vararg fingers: Pair<Int, Text>) {
+	val properties = Array(fingers.size) { index ->
+		MotionEvent.PointerProperties().also {
+			it.id = fingers[index].first
+			it.toolType = MotionEvent.TOOL_TYPE_FINGER
+		}
+	}
+	val coords = Array(fingers.size) { index ->
+		MotionEvent.PointerCoords().also {
+			it.x = fingers[index].second.bounds.exactCenterX()
+			it.y = fingers[index].second.bounds.exactCenterY()
+			it.pressure = 1f
+			it.size = 1f
+		}
+	}
+	val event = MotionEvent.obtain(
+		downTime,
+		SystemClock.uptimeMillis(),
+		action,
+		fingers.size,
+		properties,
+		coords,
+		0,
+		0,
+		1f,
+		1f,
+		0,
+		0,
+		InputDevice.SOURCE_TOUCHSCREEN,
+		0,
+	)
+	InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+	event.recycle()
+}
+
 /**
  * Types [text] in the view of [activity] that has focus, with the keys of a keyboard that is
  * plugged in. Android hands a key to the keyboard app first, which can keep it, so these go to the
@@ -156,6 +199,23 @@ internal fun element(activity: GpuiActivity, label: String): View =
 /** The view of the element whose only child is the text [label], if anything shows it. */
 internal fun elementOrNull(activity: GpuiActivity, label: String): View? =
 	find(activity.findViewById(android.R.id.content), label)?.parent as View?
+
+/** Takes the app's view out of its window and puts it back. */
+internal fun reattach(activity: Activity) {
+	val content = activity.findViewById<ViewGroup>(android.R.id.content)
+	val view = content.getChildAt(0)
+	content.removeView(view)
+	content.addView(view)
+}
+
+/** Waits until this process sees animators turned [on] or off, as the system's settings were last told. */
+internal fun awaitAnimators(on: Boolean) {
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (ValueAnimator.areAnimatorsEnabled() != on) {
+		check(SystemClock.uptimeMillis() < deadline) { "animators are still ${if (on) "off" else "on"}" }
+		SystemClock.sleep(16)
+	}
+}
 
 private fun find(view: View, text: String): View? {
 	if (view is ViewGroup) {

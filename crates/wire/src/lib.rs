@@ -41,7 +41,8 @@
 //! range       = min:f32 max:f32 value:f32
 //! source      = 0:u8 | 1:u8 period:f32 repeat:u8   free, or looping over `period` ms
 //!             | 2:u8 axis:u8 | 3:u8 axis:u8 min:f32 max:f32   a scroll's offset, or its movement from `min` to `max`
-//! values      = count:u32 value:u32*         the value of `ScrollValues`
+//!             | 4:u8 press:timing release:timing   a press's, to 1 with `press` and back to 0 with `release`
+//! values      = count:u32 value:u32*         the value of `ScrollValues` and of `PressValues`
 //! timing      = kind:u8 duration:f32 x1:f32 y1:f32 x2:f32 y2:f32 stiffness:f32 damping_ratio:f32
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
@@ -97,11 +98,11 @@ mod prop;
 mod reader;
 mod records;
 mod rows;
-mod scroll_values;
 mod text_runs;
 mod timing;
 mod transition;
 mod value;
+mod value_ids;
 mod value_source;
 
 pub use accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
@@ -125,7 +126,6 @@ pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};
 pub use rows::Rows;
-pub use scroll_values::{ScrollValues, ScrollValuesBuf};
 pub use text_runs::{InlineImage, TextRun, TextRuns, TextRunsBuf};
 pub use timing::{Timing, TimingKind};
 pub use transition::{Transition, Transitions, TransitionsBuf};
@@ -134,4 +134,5 @@ pub use value::{
 	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position,
 	Rgba, TextAlign,
 };
+pub use value_ids::{ValueIds, ValueIdsBuf};
 pub use value_source::{Axis, Repeat, ValueSource};

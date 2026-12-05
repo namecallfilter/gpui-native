@@ -334,7 +334,9 @@ features and font fallbacks.
   left: the handle's `offset` negated. `DrivenValue::scroll_movement(&handle, axis, min..=max, cx)` makes one
   that the host moves by each distance that element scrolls, and keeps from `min` to `max`, and
   `DrivenValue::list_movement(&state, min..=max, cx)` the same for a list that shows the `ListState`.
-  `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
+  `DrivenValue::pressed(press, release, cx)` makes one that the host moves to 1 with the `Timing` `press`
+  while an element that `gpui::native::DrivenElement::presses` it is pressed, and back to 0 with `release`
+  once none is. `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
   on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
   panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
   `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
@@ -359,9 +361,17 @@ features and font fallbacks.
     nor a splice or a change in the content's size: a message that comes in above the messages in sight
     leaves a bar that follows the list where it is. A range whose ends are not finite numbers, or whose start is after its
     end, panics where the value is made.
+  - Several elements can press one value, which is then at 1 while any of them is pressed: it goes to 1
+    when the first is pressed and back to 0 when the last is released, and an element that stops pressing
+    it, or goes, while it is pressed counts as released. A press that comes before the value is back at 0, or
+    a release before it gets to 1, moves it on from where it is, and a spring keeps its speed. Android
+    presses the element as it does one with an `active` style, after a short wait inside a scroll
+    container and not for a touch that scrolls, so an element that presses a value takes clicks. An element
+    that presses a value that `DrivenValue::pressed` did not make panics when it renders.
   - The host has a value from the batch that first binds a prop to it, or that shows an element whose
-    scrolls move it, until a batch after its last handle is dropped, and a host that attaches later is given
-    every value that is not dropped at the app's number. A looping value starts at 0 on each host instead,
+    scrolls move it or that presses it, until a batch after its last handle is dropped, and a host that
+    attaches later is given every value that is not dropped at the app's number. A looping or press-linked
+    value starts at 0 on each host instead,
     and an offset value at how far its element is scrolled there. A movement value starts at the app's
     number while its element's scroll is restored, so one that the app does not observe starts again from
     the number it was made with.

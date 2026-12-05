@@ -7,9 +7,9 @@ use gpui_native_wire::{
 	Command, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, DrawingsBuf,
 	Easing, FillRule, FlexWrap, Header, InlineImage, Interval, Length, LineCap, LineJoin,
 	LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase,
-	Position, Prop, PropChange, PropId, Quad, Repeat, Rgba, Role, Rows, ScrollValuesBuf, Segment,
-	StopsBuf, Stroke, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition,
-	TransitionsBuf, ValueId, ValueRange, ValueSource, WIRE_VERSION,
+	Position, Prop, PropChange, PropId, Quad, Repeat, Rgba, Role, Rows, Segment, StopsBuf, Stroke,
+	TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf,
+	ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1383,11 +1383,11 @@ fn a_source_that_no_engine_writes_is_rejected() {
 		parse_error(HEADER_BYTES, &ops)
 	};
 	let at_source = 12 + 9;
-	assert_eq!(create(&[4]), DecodeError {
+	assert_eq!(create(&[5]), DecodeError {
 		offset: at_source,
 		kind: DecodeErrorKind::UnknownCode {
 			type_name: "ValueSourceKind",
-			code: 4,
+			code: 5,
 		},
 	});
 	let period_malformed = DecodeError {
@@ -1456,14 +1456,72 @@ fn a_scroll_source_is_its_kind_its_axis_and_for_the_movement_its_range() {
 }
 
 #[test]
-fn a_node_s_scroll_values_are_their_count_and_their_ids() {
-	let mut values = ScrollValuesBuf::default();
-	values.push(&ValueId(4));
-	values.push(&ValueId(9));
+fn a_press_source_is_its_kind_and_its_two_timings() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
-	writer.set_props(NodeId(3), [PropChange::Set(Prop::ScrollValues(
-		values.as_records(),
-	))]);
+	writer.create_value(ValueId(6), 0.0, ValueSource::Pressed {
+		press: Timing {
+			kind: TimingKind::Tween,
+			duration: 100.0,
+			x1: 0.0,
+			y1: 0.0,
+			x2: 1.0,
+			y2: 1.0,
+			stiffness: 0.0,
+			damping_ratio: 0.0,
+		},
+		release: Timing {
+			kind: TimingKind::Spring,
+			duration: 0.0,
+			x1: 0.0,
+			y1: 0.0,
+			x2: 0.0,
+			y2: 0.0,
+			stiffness: 400.0,
+			damping_ratio: 0.5,
+		},
+	});
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		70, 6, 0, 0, 0, 0x00, 0x00, 0x00, 0x00, // CreateValue 6 at 0.0
+		4,                                      // pressed
+		0,                                      // with a tween
+		0x00, 0x00, 0xc8, 0x42,                 // of 100.0 ms
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x80, 0x3f,
+		0x00, 0x00, 0x80, 0x3f,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		1,                                      // released with a spring
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0xc8, 0x43,                 // of stiffness 400.0
+		0x00, 0x00, 0x00, 0x3f,                 // and damping ratio 0.5
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"CreateValue { value: ValueId(6), number: 0.0, source: Pressed { press: Timing { kind: \
+		 Tween, duration: 100.0, x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, \
+		 damping_ratio: 0.0 }, release: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, \
+		 x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } } }"
+	]);
+}
+
+#[test]
+fn a_node_s_scroll_and_press_values_are_their_count_and_their_ids() {
+	let mut scrolled = ValueIdsBuf::default();
+	scrolled.push(&ValueId(4));
+	scrolled.push(&ValueId(9));
+	let mut pressed = ValueIdsBuf::default();
+	pressed.push(&ValueId(5));
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [
+		PropChange::Set(Prop::ScrollValues(scrolled.as_records())),
+		PropChange::Set(Prop::PressValues(pressed.as_records())),
+	]);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
@@ -1471,10 +1529,13 @@ fn a_node_s_scroll_values_are_their_count_and_their_ids() {
 		81, 0, 2, 0, 0, 0, // ScrollValues, two of them
 		4, 0, 0, 0,
 		9, 0, 0, 0,
+		82, 0, 1, 0, 0, 0, // PressValues, one
+		5, 0, 0, 0,
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
-		"SetProps { node: NodeId(3), props: [Set(ScrollValues([ValueId(4), ValueId(9)]))] }"
+		"SetProps { node: NodeId(3), props: [Set(ScrollValues([ValueId(4), ValueId(9)])), \
+		 Set(PressValues([ValueId(5)]))] }"
 	]);
 }
 

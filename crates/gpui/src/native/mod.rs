@@ -45,7 +45,7 @@ pub use drawing::{StrokeTrim, Transform, TransformedDrawing};
 pub(crate) use driven_canvas::DrivenPaint;
 pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas};
 pub use driven_value::{Bound, DrivenElement, DrivenValue, Settled};
-pub(crate) use driven_value::{Command, ElementBinding, NodeBinding, ScrollLink, ValueIds};
+pub(crate) use driven_value::{Command, ElementBinding, NamedValues, NodeBinding, ValueIds};
 pub(crate) use engine::Engine;
 pub use environment::{Environment, SafeAreaElement};
 pub use gpui_native_wire::{

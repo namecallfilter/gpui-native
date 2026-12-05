@@ -104,7 +104,7 @@ enum Kind {
 	/// A list of the `BoxShadow` class that [`box_shadows`] writes.
 	BoxShadows,
 	/// The ids of driven values, as an `IntArray`.
-	ScrollValues,
+	ValueIds,
 	/// A list of the `Transition` class that [`transitions`] writes.
 	Transitions,
 	/// The `Timing` class that [`transitions`] writes.
@@ -179,7 +179,7 @@ impl One {
 			"TextRuns<'text>" => Kind::TextRuns,
 			"InlineImage<'text>" => Kind::InlineImage,
 			"BoxShadows<'text>" => Kind::BoxShadows,
-			"ScrollValues<'text>" => Kind::ScrollValues,
+			"ValueIds<'text>" => Kind::ValueIds,
 			"Transitions<'text>" => Kind::Transitions,
 			"Timing" => Kind::Timing,
 			"AnimatedValues<'text>" => Kind::AnimatedValues,
@@ -203,7 +203,7 @@ impl One {
 			Kind::TextRuns => "List<TextRun>",
 			Kind::InlineImage => "InlineImage",
 			Kind::BoxShadows => "List<BoxShadow>",
-			Kind::ScrollValues => "IntArray",
+			Kind::ValueIds => "IntArray",
 			Kind::Transitions => "List<Transition>",
 			Kind::Timing => "Timing",
 			Kind::AnimatedValues => "AnimatedValues",
@@ -225,7 +225,7 @@ impl One {
 			Kind::TextRuns => "readTextRuns(buffer)",
 			Kind::InlineImage => "readInlineImage(buffer)",
 			Kind::BoxShadows => "readBoxShadows(buffer)",
-			Kind::ScrollValues => "IntArray(buffer.getInt()) { buffer.getInt() }",
+			Kind::ValueIds => "IntArray(buffer.getInt()) { buffer.getInt() }",
 			Kind::Transitions => "readTransitions(buffer)",
 			Kind::Timing => "readTiming(buffer)",
 			Kind::AnimatedValues => "readAnimatedValues(buffer)",
@@ -268,7 +268,7 @@ impl One {
 				);
 				"emptyList()".to_owned()
 			}
-			Kind::ScrollValues => {
+			Kind::ValueIds => {
 				assert_eq!(
 					bytes, [0; 4],
 					"write the Kotlin for a list that is not empty"

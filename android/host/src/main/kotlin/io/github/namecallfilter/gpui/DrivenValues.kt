@@ -13,7 +13,8 @@ import java.nio.ByteBuffer
  * A frame is asked for only while a looping value runs, a value animates, or the app is to be told of a number: a
  * looping value runs on each frame while the Activity is started and a node bound to it is shown, and the app is told
  * of the numbers the host moves a value to while it observes the value. A scroll-linked value moves as the node whose
- * `ScrollValues` names it scrolls, and stands still while no node names it.
+ * `ScrollValues` names it scrolls, and stands still while no node names it. A press-linked value goes to 1 while a node
+ * that presses it is pressed, and back to 0 once none is.
  *
  * One writer moves a free value at a time: a set or an animation takes over from the animation before it, through
  * [takeOver], which tells the app where that one stopped.
@@ -73,6 +74,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		val told = buffer.getFloat()
 		var loop: Loop? = null
 		var scroll: Scroll? = null
+		var press: Press? = null
 		when (buffer.get().toInt()) {
 			Wire.ValueSourceKind.LOOPING -> loop = Loop(buffer.getFloat(), buffer.get().toInt())
 			Wire.ValueSourceKind.SCROLL_OFFSET -> scroll = Scroll(buffer.get().toInt(), null)
@@ -80,9 +82,11 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 				val axis = buffer.get().toInt()
 				scroll = Scroll(axis, buffer.getFloat()..buffer.getFloat())
 			}
+			Wire.ValueSourceKind.PRESSED -> press = Press(Wire.readTiming(buffer), Wire.readTiming(buffer))
 		}
-		// A looping value starts at 0, whatever number the app has for it.
-		values.put(value, Value(if (loop == null) told else 0f, told, loop, scroll))
+		// A looping or press-linked value starts at 0, whatever number the app has for it.
+		val number = if (loop == null && press == null) told else 0f
+		values.put(value, Value(number, told, loop, scroll, press))
 	}
 
 	/** Forgets [value], which no prop follows and no node's scrolls move any more. */
@@ -102,19 +106,21 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	 * Moves [value] to [target] with [timing] on the frames from here on, from where it is, and at the speed an animation
 	 * that this takes over from moved it. Tells the app with [token] once it gets there.
 	 */
-	fun animate(value: Int, token: Int, target: Float, timing: Wire.Timing) {
-		val moved = values[value]!!
-		val now = AnimationUtils.currentAnimationTimeMillis()
-		val running = takeOver(value, moved, now)
-		if (!Motion.moves(timing)) {
-			move(moved, target)
-			settle(value, moved, token)
-			return
+	fun animate(value: Int, token: Int, target: Float, timing: Wire.Timing) = run(value, values[value]!!, token, target, timing)
+
+	/**
+	 * Moves each of the values [ids], which a node presses, as the node is now [pressed] or not: a value goes to 1 once a
+	 * node that presses it is pressed, and back to 0 once none is.
+	 */
+	fun press(ids: IntArray, pressed: Boolean) {
+		for (id in ids) {
+			val value = values[id]!!
+			val press = value.press!!
+			press.nodes += if (pressed) 1 else -1
+			if (pressed && press.nodes == 1) run(id, value, null, 1f, press.press)
+			if (!pressed && press.nodes == 0) run(id, value, null, 0f, press.release)
 		}
-		val motion = running ?: Motion(1, PRECISION).also { it.value[0] = moved.number }
-		motion.start(timing, floatArrayOf(target), now)
-		moved.animation = Animation(token, motion)
-		if (!posted) post()
+		wake()
 	}
 
 	/** Brings each animation to its target and tells the app, as the host does before it detaches. */
@@ -260,7 +266,27 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	private fun runs(value: Value) = value.loop != null && started && value.bindings.any { it.isShown() }
 
 	/**
-	 * Stops the animation that moves [value], whose id is [id], if one does, where it is at [now], and tells the app.
+	 * Moves [value], whose id is [id], to [target] with [timing] on the frames from here on, from where it is, and at the
+	 * speed an animation that this takes over from moved it. Tells the app once it gets there if the app's animation
+	 * [token] moves it, and not if the host moves it itself.
+	 */
+	private fun run(id: Int, value: Value, token: Int?, target: Float, timing: Wire.Timing) {
+		val now = AnimationUtils.currentAnimationTimeMillis()
+		val running = takeOver(id, value, now)
+		if (!Motion.moves(timing)) {
+			move(value, target)
+			settle(id, value, token)
+			return
+		}
+		val motion = running ?: Motion(1, PRECISION).also { it.value[0] = value.number }
+		motion.start(timing, floatArrayOf(target), now)
+		value.animation = Animation(token, motion)
+		if (!posted) post()
+	}
+
+	/**
+	 * Stops the animation that moves [value], whose id is [id], if one does, where it is at [now], and tells the app if it
+	 * is the app's.
 	 * Returns its motion, which keeps the speed it had. Every writer of a value takes over through here.
 	 */
 	private fun takeOver(id: Int, value: Value, now: Long): Motion? {
@@ -268,13 +294,14 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		value.animation = null
 		animation.motion.advance(now)
 		move(value, animation.motion.value[0])
-		host.settled(id, animation.token, animation.motion.done, value.number)
+		animation.token?.let { host.settled(id, it, animation.motion.done, value.number) }
 		return animation.motion
 	}
 
-	/** Tells the app that the animation [token] of [value], whose id is [id], got to its target, where the value is. */
-	private fun settle(id: Int, value: Value, token: Int) {
+	/** Ends the animation of [value], whose id is [id], at its target, and tells the app if it is the app's animation [token]. */
+	private fun settle(id: Int, value: Value, token: Int?) {
 		value.animation = null
+		if (token == null) return
 		value.told = value.number
 		host.settled(id, token, true, value.number)
 	}
@@ -291,10 +318,10 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	}
 
 	/**
-	 * A value at [number], which the app has as [told], which [loop] runs if it is looping, and which a node's scrolls
-	 * move as [scroll] says if it is scroll-linked.
+	 * A value at [number], which the app has as [told], which [loop] runs if it is looping, which a node's scrolls move as
+	 * [scroll] says if it is scroll-linked, and which presses move as [press] says if it is press-linked.
 	 */
-	private class Value(var number: Float, var told: Float, val loop: Loop?, val scroll: Scroll?) {
+	private class Value(var number: Float, var told: Float, val loop: Loop?, val scroll: Scroll?, val press: Press?) {
 		/** The props that follow this value. */
 		val bindings = ArrayList<Binding>(1)
 
@@ -308,8 +335,14 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		fun untold() = observed && number != told
 	}
 
-	/** The animation [token] that the app gave a value, which [motion] runs. */
-	private class Animation(val token: Int, val motion: Motion)
+	/** The animation that [motion] runs: the app's animation [token], or one that the host runs itself if that is null. */
+	private class Animation(val token: Int?, val motion: Motion)
+
+	/** How presses move a value: to 1 with [press] while one of the nodes that press it is pressed, and back to 0 with [release]. */
+	private class Press(val press: Wire.Timing, val release: Wire.Timing) {
+		/** How many of the nodes that press the value are pressed. */
+		var nodes = 0
+	}
 
 	/**
 	 * How the scrolls of a node move a value along [axis]: to how far the node is scrolled if [range] is null, and

@@ -5,6 +5,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Printer
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -22,8 +23,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The scrim and the panel follow the one value that the buttons set and animate, and the spinner turns on a looping
- * value. The app outlives the activities of earlier tests, so each test closes the panel and stops the spinner before it
+ * The scrim and the panel follow the one value that the buttons set and animate, the spinner turns on a looping value,
+ * and the squeezed box follows the value that two buttons press. The app outlives the activities of earlier tests, so each test closes the panel and stops the spinner before it
  * starts.
  */
 @RunWith(AndroidJUnit4::class)
@@ -212,14 +213,120 @@ class ValuesTest {
 		}
 	}
 
-	/** Shows the app's screen, with the panel out and the spinner hidden, to [check]. */
+	@Test
+	fun aHeldButtonSqueezesTheBoxAndLetsItOutWhileTheAppThreadIsBlocked() {
+		show { scenario ->
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Block") }
+			// The app takes the click, and then sleeps.
+			SystemClock.sleep(300)
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			awaitSqueezed(scenario, 0.5f, "Left is held")
+			touch(left, MotionEvent.ACTION_UP, down)
+			awaitSqueezed(scenario, 1f, "Left is lifted")
+			assertTrue("the press ended while the app thread was blocked", SystemClock.uptimeMillis() - clicked < 2_000)
+		}
+	}
+
+	@Test
+	fun theBoxStaysSqueezedWhileEitherButtonIsHeld() {
+		show { scenario ->
+			val texts = texts(scenario) { true }
+			val left = 0 to texts.first { it.text == "Left" }
+			val right = 1 to texts.first { it.text == "Right" }
+			val down = SystemClock.uptimeMillis()
+			fingers(MotionEvent.ACTION_DOWN, down, left)
+			fingers(second(MotionEvent.ACTION_POINTER_DOWN), down, left, right)
+			awaitSqueezed(scenario, 0.5f, "both are held")
+			fingers(MotionEvent.ACTION_POINTER_UP, down, left, right)
+			// The box would be most of the way back out by now if Left's lift let it go.
+			SystemClock.sleep(300)
+			assertEquals("Right is still held", 0.5f, onActivity(scenario) { element(it, "Squeezed").scaleX }, 0.01f)
+			fingers(MotionEvent.ACTION_UP, down, right)
+			awaitSqueezed(scenario, 1f, "neither is held")
+		}
+	}
+
+	@Test
+	fun aButtonThatStopsPressingOrGoesWhileItIsHeldLetsTheBoxOut() {
+		show { scenario ->
+			for ((stop, undo) in listOf("Unhook" to "Hook", "Hide" to "Show")) {
+				val right = texts(scenario) { texts -> texts.any { it.text == "Right" } }.first { it.text == "Right" }
+				val down = SystemClock.uptimeMillis()
+				touch(right, MotionEvent.ACTION_DOWN, down)
+				awaitSqueezed(scenario, 0.5f, "Right is held")
+				onActivity(scenario) { click(it, stop) }
+				awaitSqueezed(scenario, 1f, "Right is held after \"$stop\"")
+				touch(right, MotionEvent.ACTION_CANCEL, down)
+				onActivity(scenario) { click(it, undo) }
+			}
+		}
+	}
+
+	@Test
+	fun aHeldButtonThatStopsAndStartsPressingMovesTheBoxAndKeepsItsOtherProps() {
+		show { scenario ->
+			animations(on = false)
+			val right = texts(scenario) { true }.first { it.text == "Right" }
+			val down = SystemClock.uptimeMillis()
+			touch(right, MotionEvent.ACTION_DOWN, down)
+			awaitSqueezed(scenario, 0.5f, "Right is held")
+			// The box goes back out at once, while the props that round Right's corners are yet to be read.
+			onActivity(scenario) { click(it, "Unhook") }
+			awaitSqueezed(scenario, 1f, "Right is held after \"Unhook\"")
+			awaitShown(scenario, WHITE, 1, 1) { element(it, "Right") }
+			awaitShown(scenario, RED, 1, 1) { element(it, "Squeezed") }
+			onActivity(scenario) { click(it, "Hook") }
+			awaitSqueezed(scenario, 0.5f, "Right is held after \"Hook\"")
+			touch(right, MotionEvent.ACTION_CANCEL, down)
+			awaitSqueezed(scenario, 1f, "Right is let go")
+		}
+	}
+
+	@Test
+	fun withAnimationsOffAHeldButtonSqueezesTheBoxAtOnceAndTheAppIsTold() {
+		show { scenario ->
+			animations(on = false)
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			awaitSqueezed(scenario, 0.5f, "Left is held")
+			texts(scenario) { texts -> texts.any { it.text == "Pressed: 1.00" } }
+			touch(left, MotionEvent.ACTION_UP, down)
+			awaitSqueezed(scenario, 1f, "Left is lifted")
+			texts(scenario) { texts -> texts.any { it.text == "Pressed: 0.00" } }
+		}
+	}
+
+	@Test
+	fun aHostThatAttachesWhileAButtonIsHeldHasTheBoxOut() {
+		animations(on = true)
+		show { scenario ->
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			awaitSqueezed(scenario, 0.5f, "Left is held")
+			texts(scenario) { texts -> texts.any { it.text == "Pressed: 1.00" } }
+			// The activity loses focus as it goes, which lifts Left, and the app is told of the box on its way out until
+			// the host detaches.
+			scenario.recreate()
+			awaitSqueezed(scenario, 1f, "nothing is held on the new host")
+			texts(scenario) { texts -> texts.any { it.text == "Pressed: 0.00" } }
+			touch(left, MotionEvent.ACTION_CANCEL, down)
+		}
+	}
+
+	/** Shows the app's screen, with the panel out, the spinner hidden and "Right" pressing the value, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val texts = texts(scenario) { texts -> texts.any { it.text == "Close" } }
 			onActivity(scenario) {
 				click(it, "Close")
-				if (texts.any { text -> text.text == "Stop" }) click(it, "Stop")
+				for (other in listOf("Stop", "Hook", "Show")) if (texts.any { text -> text.text == other }) click(it, other)
 			}
+			texts(scenario) { texts -> texts.any { it.text == "Unhook" } && texts.any { it.text == "Hide" } }
 			await(scenario, "the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
 			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 			awaitTold(scenario)
@@ -277,9 +384,19 @@ class ValuesTest {
 	}
 
 	/** Waits until [shows] accepts the panel and the scrim, and fails with [what] if they are not so in ten seconds. */
-	private fun await(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (panel: View, scrim: View) -> Boolean) {
+	private fun await(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (panel: View, scrim: View) -> Boolean) =
+		until(scenario, what) { shows(element(it, "Panel"), element(it, "Scrim")) }
+
+	/** Waits until the squeezed box is drawn at [scale] of its width, and fails with [what] if it is not in ten seconds. */
+	private fun awaitSqueezed(scenario: ActivityScenario<GpuiActivity>, scale: Float, what: String) =
+		until(scenario, "the box is at $scale of its width as $what") { activity ->
+			elementOrNull(activity, "Squeezed")?.let { abs(it.scaleX - scale) < 0.01f } ?: false
+		}
+
+	/** Waits until [shows] accepts the activity, and fails with [what] if it does not in ten seconds. */
+	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!onActivity(scenario) { shows(element(it, "Panel"), element(it, "Scrim")) }) {
+		while (!onActivity(scenario, shows)) {
 			check(SystemClock.uptimeMillis() < deadline) { "never shown: $what" }
 			SystemClock.sleep(16)
 		}
@@ -296,5 +413,6 @@ class ValuesTest {
 
 		val RED = 0xffc03030.toInt()
 		val BLUE = 0xff3b6ea5.toInt()
+		val WHITE = 0xffffffff.toInt()
 	}
 }

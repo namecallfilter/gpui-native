@@ -1,5 +1,6 @@
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
+use crate::timing::Timing;
 use crate::value::{Value, wire_enum};
 
 wire_enum! {
@@ -9,6 +10,7 @@ wire_enum! {
 		Looping = 1,
 		ScrollOffset = 2,
 		ScrollMovement = 3,
+		Pressed = 4,
 	}
 }
 
@@ -48,6 +50,10 @@ pub enum ValueSource {
 	/// `axis`, positive as the content moves up or left, and keeps the sum from `min` to `max`.
 	/// They are finite, and `min` is no more than `max`.
 	ScrollMovement { axis: Axis, min: f32, max: f32 },
+	/// The host moves it to 1 with `press` while a node whose `PressValues` names it is pressed,
+	/// and back to 0 with `release` once none is. It starts at 0, whatever number it is created
+	/// at.
+	Pressed { press: Timing, release: Timing },
 }
 
 impl ValueSource {
@@ -57,6 +63,7 @@ impl ValueSource {
 			Self::Looping { .. } => ValueSourceKind::Looping,
 			Self::ScrollOffset { .. } => ValueSourceKind::ScrollOffset,
 			Self::ScrollMovement { .. } => ValueSourceKind::ScrollMovement,
+			Self::Pressed { .. } => ValueSourceKind::Pressed,
 		}
 	}
 }
@@ -75,6 +82,10 @@ impl Value<'_> for ValueSource {
 				axis.write(out);
 				min.write(out);
 				max.write(out);
+			}
+			Self::Pressed { press, release } => {
+				press.write(out);
+				release.write(out);
 			}
 		}
 	}
@@ -105,6 +116,10 @@ impl Value<'_> for ValueSource {
 				}
 				Ok(Self::ScrollMovement { axis, min, max })
 			}
+			ValueSourceKind::Pressed => Ok(Self::Pressed {
+				press: Timing::read(reader)?,
+				release: Timing::read(reader)?,
+			}),
 		}
 	}
 }

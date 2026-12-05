@@ -4,12 +4,11 @@ use crate::reader::Reader;
 use crate::records::{Records, RecordsBuf, records};
 use crate::value::Value;
 
-/// The driven values that a node's scrolls move, in the order the engine gave them.
-pub type ScrollValues<'text> = Records<'text, ValueId>;
+/// Driven values that a node's prop names, in the order the engine gave them.
+pub type ValueIds<'text> = Records<'text, ValueId>;
 
-/// The driven values that a node's scrolls move, as an engine keeps them, which is as it sends
-/// them.
-pub type ScrollValuesBuf = RecordsBuf<ValueId>;
+/// [`ValueIds`] as an engine keeps them, which is as it sends them.
+pub type ValueIdsBuf = RecordsBuf<ValueId>;
 
 records!(ValueId);
 

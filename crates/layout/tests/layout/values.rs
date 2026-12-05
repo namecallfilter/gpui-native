@@ -1,7 +1,7 @@
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{
-	Axis, BatchWriter, Binding, MappingBuf, NodeId, Prop, PropChange, PropId, ScrollValuesBuf,
-	StopsBuf, Timing, TimingKind, ValueId, ValueSource,
+	Axis, BatchWriter, Binding, MappingBuf, NodeId, Prop, PropChange, PropId, StopsBuf, Timing,
+	TimingKind, ValueId, ValueIdsBuf, ValueSource,
 };
 
 use crate::support::{apply, set, try_apply, two_children};
@@ -87,6 +87,10 @@ fn a_batch_that_names_a_value_wrongly_is_refused() {
 		missing
 	);
 	assert_eq!(
+		try_apply(&mut bound(), |writer| press(writer, 2, &[2])),
+		missing
+	);
+	assert_eq!(
 		try_apply(&mut bound(), |writer| writer
 			.observe_value(ValueId(2), true)),
 		missing
@@ -95,22 +99,12 @@ fn a_batch_that_names_a_value_wrongly_is_refused() {
 		try_apply(&mut bound(), |writer| writer.delete_value(ValueId(2))),
 		missing
 	);
-	let spring = Timing {
-		kind: TimingKind::Spring,
-		duration: 0.,
-		x1: 0.,
-		y1: 0.,
-		x2: 0.,
-		y2: 0.,
-		stiffness: 400.,
-		damping_ratio: 0.5,
-	};
 	assert_eq!(
 		try_apply(&mut bound(), |writer| writer.animate_value(
 			ValueId(2),
 			1,
 			1.,
-			spring
+			spring()
 		)),
 		missing
 	);
@@ -126,13 +120,35 @@ fn a_batch_that_names_a_value_wrongly_is_refused() {
 	});
 }
 
+fn spring() -> Timing {
+	Timing {
+		kind: TimingKind::Spring,
+		duration: 0.,
+		x1: 0.,
+		y1: 0.,
+		x2: 0.,
+		y2: 0.,
+		stiffness: 400.,
+		damping_ratio: 0.5,
+	}
+}
+
+fn ids(values: &[u32]) -> ValueIdsBuf {
+	let mut ids = ValueIdsBuf::default();
+	for &value in values {
+		ids.push(&ValueId(value));
+	}
+	ids
+}
+
 /// Has the scrolls of `node` move `values`.
 fn link(writer: &mut BatchWriter, node: u32, values: &[u32]) {
-	let mut linked = ScrollValuesBuf::default();
-	for &value in values {
-		linked.push(&ValueId(value));
-	}
-	set(writer, node, [Prop::ScrollValues(linked.as_records())]);
+	set(writer, node, [Prop::ScrollValues(ids(values).as_records())]);
+}
+
+/// Has `node` press `values`.
+fn press(writer: &mut BatchWriter, node: u32, values: &[u32]) {
+	set(writer, node, [Prop::PressValues(ids(values).as_records())]);
 }
 
 /// The tree of [`bound`] with values 2 and 3, which the scrolls of node 2 move.
@@ -182,5 +198,51 @@ fn a_node_s_scrolls_move_only_scroll_linked_values() {
 	assert_eq!(
 		try_apply(&mut bound(), |writer| link(writer, 2, &[2])),
 		Err(ApplyError::ValueMissing { value: ValueId(2) })
+	);
+}
+
+/// The tree of [`bound`] with value 2, which nodes 1 and 2 both press.
+fn press_linked() -> LayoutTree {
+	let mut tree = bound();
+	apply(&mut tree, |writer| {
+		writer.create_value(ValueId(2), 0., ValueSource::Pressed {
+			press: spring(),
+			release: spring(),
+		});
+		press(writer, 1, &[2]);
+		press(writer, 2, &[2]);
+	});
+	tree
+}
+
+#[test]
+fn a_value_that_nodes_press_is_deleted_once_no_node_names_it() {
+	assert_eq!(
+		try_apply(&mut press_linked(), |writer| {
+			writer.set_props(NodeId(1), [PropChange::Reset(PropId::PressValues)]);
+			writer.delete_value(ValueId(2));
+		}),
+		Err(ApplyError::ValueDeletedInUse { value: ValueId(2) })
+	);
+	apply(&mut press_linked(), |writer| {
+		writer.set_props(NodeId(1), [PropChange::Reset(PropId::PressValues)]);
+		press(writer, 2, &[]);
+		writer.delete_value(ValueId(2));
+	});
+}
+
+#[test]
+fn a_node_presses_only_press_linked_values_and_its_scrolls_move_none() {
+	assert_eq!(
+		try_apply(&mut bound(), |writer| press(writer, 2, &[1])),
+		Err(ApplyError::ValueNotPressLinked { value: ValueId(1) })
+	);
+	assert_eq!(
+		try_apply(&mut scroll_linked(), |writer| press(writer, 1, &[2])),
+		Err(ApplyError::ValueNotPressLinked { value: ValueId(2) })
+	);
+	assert_eq!(
+		try_apply(&mut press_linked(), |writer| link(writer, 2, &[2])),
+		Err(ApplyError::ValueNotScrollLinked { value: ValueId(2) })
 	);
 }

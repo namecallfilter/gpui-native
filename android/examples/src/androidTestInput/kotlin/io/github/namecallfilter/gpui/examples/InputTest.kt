@@ -1,13 +1,14 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.graphics.Rect
 import android.os.SystemClock
 import android.text.method.PasswordTransformationMethod
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -17,7 +18,10 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 @RunWith(AndroidJUnit4::class)
 class InputTest {
@@ -76,6 +80,16 @@ class InputTest {
 			status(scenario) {
 				val notes = inputs(it)[NOTES]
 				notes.text.isEmpty() && !notes.isFocused && !keyboardShown(notes)
+			}
+		}
+	}
+
+	@Test
+	fun theNotesStartAtTheirTopAndTheMessageIsInTheMiddleOfItsInput() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			status(scenario) {
+				val vertical = inputs(it).map { input -> input.gravity and Gravity.VERTICAL_GRAVITY_MASK }
+				vertical[NOTES] == Gravity.TOP && vertical[MESSAGE] == Gravity.CENTER_VERTICAL
 			}
 		}
 	}
@@ -156,17 +170,9 @@ class InputTest {
 	}
 
 	@Test
-	fun theButtonsAtTheBottomStayAboveTheKeyboardWhileItMoves() {
+	fun theButtonsAtTheBottomStayAboveTheKeyboardWhileItMoves() = withAnimators {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			startOver(scenario)
-			val padding = onActivity(scenario) { (16 * it.resources.displayMetrics.density).roundToInt() }
-			var resting = 0
-			until(scenario, "the button rested 16 dp above the navigation bar") { activity ->
-				val window = activity.window.decorView
-				val bar = window.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()).bottom
-				resting = bottom(element(activity, "Start over"))
-				bar > 0 && abs(resting - (window.height - bar - padding)) <= 1
-			}
+			val resting = resting(scenario)
 			// Where the bottom of the last button is in each frame drawn.
 			val bottoms = ArrayList<Int>()
 			scenario.onActivity { activity ->
@@ -186,17 +192,105 @@ class InputTest {
 				val keyboard = window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
 				val shown = keyboardShown(window)
 				val button = bottom(element(activity, "Start over"))
-				above = window.height - keyboard - padding
+				above = restingAbove(activity)
 				seen = "the window has the keyboard ${if (shown) "shown" else "hidden"} with an inset of $keyboard px, " +
 					"so the button's bottom belongs at $above px of ${window.height}, and it is at $button px"
 				shown && keyboard > 0 && abs(button - above) <= 1
 			}
-			if (ValueAnimator.areAnimatorsEnabled()) {
-				scenario.onActivity {
-					check(bottoms.any { it in above + 2 until resting - 1 }) { "the button never moved with the keyboard: $bottoms" }
-				}
+			scenario.onActivity {
+				checkMovedWithTheKeyboard(bottoms, resting, above)
+				bottoms.clear()
+				click(it, "Start over")
+			}
+			until(scenario, "the button rested again once the keyboard was gone") { activity ->
+				!keyboardShown(activity.window.decorView) && abs(bottom(element(activity, "Start over")) - resting) <= 1
+			}
+			scenario.onActivity { checkMovedWithTheKeyboard(bottoms, above, resting) }
+		}
+	}
+
+	/**
+	 * A view out of its window hears of no end to the keyboard's moves. Starting over takes focus from the message, so
+	 * nothing brings the keyboard up again once the view is back.
+	 */
+	@Test
+	fun aViewTakenOutOfItsWindowWhileTheKeyboardGoesHasTheButtonsAboveTheBarsOnceItIsBack() = withAnimators {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			resting(scenario)
+			focus(scenario, MESSAGE)
+			var above = 0
+			until(scenario, "the button was 16 dp above the keyboard") { activity ->
+				above = restingAbove(activity)
+				keyboardShown(activity.window.decorView) && abs(bottom(element(activity, "Start over")) - above) <= 1
+			}
+
+			var view: View? = null
+			scenario.onActivity { activity ->
+				val content = activity.findViewById<ViewGroup>(android.R.id.content)
+				val button = element(activity, "Start over")
+				val observer = activity.window.decorView.viewTreeObserver
+				observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+					override fun onPreDraw(): Boolean {
+						if (bottom(button) > above + 1) {
+							observer.removeOnPreDrawListener(this)
+							view = content.getChildAt(0)
+							content.post { content.removeView(view) }
+						}
+						return true
+					}
+				})
+				click(activity, "Start over")
+			}
+			var still = 0
+			until(scenario, "the keyboard went with the view out of its window") { activity ->
+				val keyboard = activity.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				still = if (keyboard == 0) still + 1 else 0
+				activity.findViewById<ViewGroup>(android.R.id.content).childCount == 0 && still > 30
+			}
+			scenario.onActivity { it.findViewById<ViewGroup>(android.R.id.content).addView(view) }
+			until(scenario, "the button rested 16 dp above the navigation bar") { activity ->
+				val button = elementOrNull(activity, "Start over") ?: return@until false
+				abs(bottom(button) - restingAbove(activity)) <= 1
 			}
 		}
+	}
+
+	/** Runs [test] with the system's animators on, which an emulator set up for tests has off, and puts their scale back after. */
+	private fun withAnimators(test: () -> Unit) {
+		val scale = shell("settings get global animator_duration_scale").trim()
+		shell("settings put global animator_duration_scale 1")
+		awaitAnimators(on = true)
+		try {
+			test()
+		} finally {
+			shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
+			awaitAnimators(on = scale == "null" || scale.toFloat() != 0f)
+		}
+	}
+
+	/** Starts the app over and waits until the last button rests 16 dp above the navigation bar, and returns where its bottom is. */
+	private fun resting(scenario: ActivityScenario<GpuiActivity>): Int {
+		startOver(scenario)
+		var resting = 0
+		until(scenario, "the button rested 16 dp above the navigation bar") { activity ->
+			resting = bottom(element(activity, "Start over"))
+			!keyboardShown(activity.window.decorView) && abs(resting - restingAbove(activity)) <= 1
+		}
+		return resting
+	}
+
+	/** Where the bottom of the last button rests, 16 dp above the keyboard or, while it is down, the navigation bar. */
+	private fun restingAbove(activity: GpuiActivity): Int {
+		val window = activity.window.decorView
+		val covered = window.rootWindowInsets.getInsets(WindowInsets.Type.ime() or WindowInsets.Type.systemBars()).bottom
+		return window.height - covered - (16 * activity.resources.displayMetrics.density).roundToInt()
+	}
+
+	/** Checks that [bottoms], where the bottom of a button was in each frame, went from [from] to [to] in steps, and only that way. */
+	private fun checkMovedWithTheKeyboard(bottoms: List<Int>, from: Int, to: Int) {
+		check(bottoms.any { it in min(from, to) + 2 until max(from, to) - 1 }) { "the button never moved with the keyboard: $bottoms" }
+		val way = (to - from).sign
+		check(bottoms.zipWithNext().all { (before, after) -> (after - before) * way >= -1 }) { "the button went back: $bottoms" }
 	}
 
 	private fun bottom(view: View): Int = IntArray(2).also(view::getLocationInWindow)[1] + view.height
