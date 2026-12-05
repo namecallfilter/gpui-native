@@ -274,6 +274,12 @@ impl Engine {
 				token,
 				settled,
 			} => self.told_by(attachment, |app| app.value_settled(value, token, settled)),
+			HostEvent::DragEnded {
+				attachment,
+				seq,
+				value,
+				ended,
+			} => self.told_by(attachment, |app| app.drag_ended(value, ended, seq)),
 		}
 		self.finish_turn();
 	}

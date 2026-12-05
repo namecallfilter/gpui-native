@@ -7,6 +7,7 @@ use crate::binding::Binding;
 use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
+use crate::drag::Drag;
 use crate::reader::Reader;
 use crate::text_runs::TextRuns;
 use crate::transition::Transitions;
@@ -233,6 +234,9 @@ props! {
 	/// node that names it here is pressed, from the batch that names it on, and back to 0 once none
 	/// is. A node that names one is pressed as one with `Pressed` is.
 	PressValues = 82 => ValueIds<'text> = ValueIds::NONE,
+	/// The drag that the node declares, if it does. Of the nodes under a finger that declare a
+	/// drag along one axis, the innermost is the one whose drag a touch along that axis starts.
+	Drag = 83 => Option<Drag<'text>> = None,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

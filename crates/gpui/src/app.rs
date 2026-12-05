@@ -30,7 +30,9 @@ use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, Valu
 
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
-use crate::native::{BackEvent, Base, Environment, RangeAction, Settled, TextReport, ValueIds};
+use crate::native::{
+	BackEvent, Base, DragEnded, Environment, RangeAction, Settled, TextReport, ValueIds,
+};
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
@@ -951,6 +953,18 @@ impl App {
 		self.with_presentation(|presentation, cx| {
 			let values = presentation.tree_mut().values_mut();
 			values.settled(value, token, settled, cx);
+		})
+		.expect("a host has values to tell of only once the app has opened its window");
+	}
+
+	/// Records that a drag of the driven value `value` ended as `ended` says, when `seq` was the
+	/// last batch the host applied.
+	pub(crate) fn drag_ended(&mut self, value: ValueId, ended: DragEnded, seq: BatchSeq) {
+		self.with_presentation(|presentation, cx| {
+			presentation
+				.tree_mut()
+				.values_mut()
+				.drag_ended(value, ended, seq, cx);
 		})
 		.expect("a host has values to tell of only once the app has opened its window");
 	}

@@ -13,7 +13,7 @@ use gpui_native_wire::{
 };
 
 use crate::executor::send_task;
-use crate::native::{Engine, Environment, Host, HostEvent, RangeAction, Settled};
+use crate::native::{DragEnded, Engine, Environment, Host, HostEvent, RangeAction, Settled};
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, Pixels};
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -475,6 +475,25 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that a drag of the driven value `value` ended as `ended` says, as the host has it,
+	/// which is as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn drag_ended(&mut self, value: ValueId, ended: DragEnded) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the host that is attached runs its drags");
+		self.send(HostEvent::DragEnded {
+			attachment: attached.id,
+			seq: attached.applied,
+			value,
+			ended,
+		});
+	}
+
 	/// Reports that the user submitted `text` of `revision` in the text input `node`, as the host
 	/// has it, which is as the last batch reported applied left it.
 	///
@@ -626,6 +645,7 @@ impl TestApp {
 			| HostEvent::Submit { .. }
 			| HostEvent::ValueChanged { .. }
 			| HostEvent::ValueSettled { .. }
+			| HostEvent::DragEnded { .. }
 			| HostEvent::Environment { .. } => {}
 		}
 		self.engine.handle(event);

@@ -846,6 +846,7 @@ impl Commit<'_> {
 			avoids_keyboard,
 			bindings,
 			presses,
+			drag,
 		} = interactivity;
 		let bindings = bindings.into_iter().map(|binding| {
 			binding.lower(
@@ -896,6 +897,7 @@ impl Commit<'_> {
 			.with_avoids_keyboard(avoids_keyboard)
 			.with_bindings(bindings)
 			.with_presses(NamedValues::pressed(presses, self.cx))
+			.with_drag(drag.map(|drag| drag.lower(self.cx)))
 			.with_back_handler(self.back_handler(existing, &listeners))
 			.with_exit(exit_style.as_ref());
 		let clickable = props.clickable();

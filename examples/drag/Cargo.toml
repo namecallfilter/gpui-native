@@ -1,0 +1,20 @@
+[package]
+name = "drag"
+version = "0.0.0"
+description = "A sheet that a finger drags open, and rows that it swipes away, which the host moves with the finger."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true
