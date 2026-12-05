@@ -45,7 +45,8 @@ corner, one that an active style also colors and one in a box that scrolls, `exa
 the system's tonal palettes, a row of swatches for each, `examples/transition` is boxes that the
 host moves and recolors over time, one by a tween and one by a spring, while the app is blocked, and
 `examples/values` is a panel that slides in and turns blue over a scrim that darkens, all following
-one value that buttons set with no render, and that back closes.
+one value that buttons set with no render, and that back closes, and a spinner that the host turns
+on a looping value while the app is blocked.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,

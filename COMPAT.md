@@ -290,7 +290,9 @@ features and font fallbacks.
 - **Driven values**, which GPUI lacks: a `gpui::native::DrivenValue` is a number that lives on the host and
   moves props there on the frame it changes, without a render and whether or not the app thread is free.
   `DrivenValue::free(number, cx)` makes one that the app moves with `set`, which reaches the host at the end
-  of the turn. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
+  of the turn, and `DrivenValue::looping(period, repeat, cx)` one that the host runs from 0 to 1 over
+  `period`, and then from 0 again or back down, as `gpui::native::Repeat` says, for as long as it exists.
+  `set` panics on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
   `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
   or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
@@ -305,12 +307,17 @@ features and font fallbacks.
     the frame the value changes, as it does for `invisible`: the element and what is in it take no touch, hold
     no focus, are not shown to accessibility services, and no back handler in them counts.
   - The host has a value from the batch that first binds a prop to it until a batch after its last handle is
-    dropped, and a host that attaches later is given every value that is not dropped at the app's number.
+    dropped, and a host that attaches later is given every value that is not dropped at the app's number. A
+    looping value starts at 0 on each host instead.
+  - A looping value runs on every frame while a node bound to it is shown and the Activity is started, and
+    stands still otherwise. A node that the value hides through `Bound::hidden_at` counts as shown while what
+    it is in is shown, so the value can show it again. The host asks for a frame only while a looping value
+    runs or it has a number to tell the app of, so a screen where nothing moves takes none.
   - `number` is the last number the app set or the host told of. The host tells the app of its own changes
     only while the app observes the value: while it has an `observe` of it, or once a view read it in a
     render, until the value is released. The engine keeps every entity a render read, not only those of
     the last render, so a value read in one render is reported while it moves from then on, and each
-    report is a turn on the app thread. Bind props to a value, and read its number in a render only where
+    report is a turn on the app thread: a running looping value that the app observes is one each frame. Bind props to a value, and read its number in a render only where
     the text or the tree changes with it.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of

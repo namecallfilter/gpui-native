@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use gpui_native_wire::{BatchSeq, BatchWriter, ValueId, ValueSource};
+use gpui_native_wire::{BatchSeq, BatchWriter, ValueId};
 
 use crate::native::{DrivenValue, NodeBinding};
 use crate::{App, Entity, WeakEntity};
@@ -115,10 +115,10 @@ impl HostValues {
 }
 
 impl HostValue {
-	/// Writes the op that creates `value` at its number.
+	/// Writes the op that creates `value` at its number, moved as its source says.
 	fn create(value: &Entity<DrivenValue>, writer: &mut BatchWriter, cx: &App) -> Self {
 		let state = cx.read_untracked(value);
-		writer.create_value(state.id(), state.number(), ValueSource::Free);
+		writer.create_value(state.id(), state.number(), state.source());
 		Self {
 			value: value.downgrade(),
 			given: state.sets(),

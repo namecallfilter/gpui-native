@@ -3,10 +3,18 @@
 //! is at 0, and back closes it while it is shown. Buttons set the value to 0, 0.5 and 1, and a line
 //! says how many times the app has rendered, which the buttons leave as it is.
 //!
-//! The scrim and the panel each have a label, by which the example's tests find them, in a color
-//! that cannot be seen.
+//! Below them, a spinner that "Spin" shows and "Stop" hides turns on a looping value, which a line
+//! reads, and "Block" blocks the app thread for two seconds, through which the spinner turns on. The
+//! value also hides the spinner while it is at 0, as it is before the spinner first turns, so the
+//! value runs while it hides the only node bound to it.
+//!
+//! The scrim, the panel and the spinner each have a label, by which the example's tests find
+//! them, in a color that cannot be seen.
 
-use gpui::native::{BackHandlingElement, Bound, DrivenElement, DrivenValue};
+use std::thread;
+use std::time::Duration;
+
+use gpui::native::{BackHandlingElement, Bound, DrivenElement, DrivenValue, Repeat};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, DefiniteLength, Div, Entity, Result, Window, WindowHandle, WindowOptions,
@@ -31,11 +39,17 @@ const STAGE: f32 = 300.;
 /// How wide and tall the panel is, in dp.
 const PANEL: f32 = 200.;
 
+/// How wide and tall the spinner is, in dp.
+const SPINNER: f32 = 48.;
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Values {
 	/// How far the panel is in, from 0 for out to 1 for in.
 	shown: Entity<DrivenValue>,
+	/// How far the spinner has turned, from 0 to 1 for a whole turn.
+	turned: Entity<DrivenValue>,
+	spinning: bool,
 	renders: u32,
 }
 
@@ -49,6 +63,7 @@ impl Render for Values {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		self.renders += 1;
 		let shown = &self.shown;
+		let turned = &self.turned;
 		let scrim = labelled("Scrim")
 			.absolute()
 			.top_0()
@@ -66,6 +81,13 @@ impl Render for Values {
 			.bind(shown, Bound::background([(0., rgb(RED)), (1., rgb(BLUE))]))
 			.bind(shown, Bound::hidden_at(0.))
 			.on_back(cx.listener(|values: &mut Self, _, _, cx| values.show(0., cx)));
+		let spinner = div().when(!self.spinning, Styled::invisible).child(
+			labelled("Spinner")
+				.size(px(SPINNER))
+				.bg(rgb(BLUE))
+				.bind(turned, Bound::rotate([(0., 0.), (1., 360.)]))
+				.bind(turned, Bound::hidden_at(0.)),
+		);
 		div()
 			.flex()
 			.flex_col()
@@ -97,6 +119,23 @@ impl Render for Values {
 					))
 				}),
 			)
+			.child(spinner)
+			.child(format!("Turned: {:.2}", turned.read(cx).number()))
+			.child(
+				div()
+					.id("spin")
+					.child(if self.spinning { "Stop" } else { "Spin" })
+					.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+						values.spinning = !values.spinning;
+						cx.notify();
+					})),
+			)
+			.child(
+				div()
+					.id("block")
+					.child("Block")
+					.on_click(|_, _, _| thread::sleep(Duration::from_secs(2))),
+			)
 	}
 }
 
@@ -105,7 +144,7 @@ fn labelled(label: &'static str) -> Div {
 	div().text_color(transparent_black()).child(label)
 }
 
-/// Opens the app's window, with the panel out.
+/// Opens the app's window, with the panel out and the spinner hidden.
 ///
 /// # Errors
 ///
@@ -114,6 +153,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Values>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|cx| Values {
 			shown: cx.new(|cx| DrivenValue::free(0., cx)),
+			turned: cx.new(|cx| DrivenValue::looping(Duration::from_secs(1), Repeat::Restart, cx)),
+			spinning: false,
 			renders: 0,
 		})
 	})
