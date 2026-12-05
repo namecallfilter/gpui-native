@@ -55,6 +55,7 @@
 //! what it draws, and the style that the app gives it is its own.
 
 mod button;
+mod chip;
 mod circular_progress_indicator;
 mod color;
 mod divider;
@@ -72,6 +73,7 @@ mod theme;
 mod typography;
 
 pub use button::Button;
+pub use chip::{AssistChip, FilterChip, InputChip, SuggestionChip};
 pub use circular_progress_indicator::CircularProgressIndicator;
 pub use color::ColorScheme;
 pub use divider::Divider;
