@@ -39,9 +39,9 @@ class RadioButtonsTest {
 		show { scenario ->
 			val container = onScreen(scenario, "Blue").bounds
 			val outside = onActivity(scenario) { (2 * it.resources.displayMetrics.density).toInt() }
-			tap(at(container.left - outside, container.centerY()))
+			tap(container.left - outside, container.centerY())
 			clicked(scenario, 1, "Blue")
-			tap(at(container.centerX(), container.bottom + outside))
+			tap(container.centerX(), container.bottom + outside)
 			clicked(scenario, 2, "Blue")
 		}
 	}
@@ -108,9 +108,6 @@ class RadioButtonsTest {
 	/** The container of the radio button labelled [label], where it is on the screen, which a touch goes to the middle of. */
 	private fun onScreen(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		onActivity(scenario) { activity -> Text("", Rect().also { described(activity, label).getGlobalVisibleRect(it) }) }
-
-	/** The point [x], [y] on the screen, where a touch goes. */
-	private fun at(x: Int, y: Int): Text = Text("", Rect(x, y, x, y))
 
 	/** The ring of the radio button labelled [label], which its container holds. */
 	private fun ring(activity: GpuiActivity, label: String): View = (described(activity, label) as ViewGroup).getChildAt(0)

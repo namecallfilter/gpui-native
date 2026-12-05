@@ -38,9 +38,9 @@ class CheckboxesTest {
 		show { scenario ->
 			val container = onScreen(scenario, "Checkbox").bounds
 			val outside = onActivity(scenario) { (2 * it.resources.displayMetrics.density).toInt() }
-			tap(at(container.left - outside, container.centerY()))
+			tap(container.left - outside, container.centerY())
 			changed(scenario, 1, "checked", "Checkbox")
-			tap(at(container.centerX(), container.top - outside))
+			tap(container.centerX(), container.top - outside)
 			changed(scenario, 2, "unchecked", "Checkbox")
 		}
 	}
@@ -111,9 +111,6 @@ class CheckboxesTest {
 	/** The container of the checkbox labelled [label], where it is on the screen, which a touch goes to the middle of. */
 	private fun onScreen(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		onActivity(scenario) { activity -> Text("", Rect().also { described(activity, label).getGlobalVisibleRect(it) }) }
-
-	/** The point [x], [y] on the screen, where a touch goes. */
-	private fun at(x: Int, y: Int): Text = Text("", Rect(x, y, x, y))
 
 	/** The box of the checkbox labelled [label], which its container holds. */
 	private fun box(activity: GpuiActivity, label: String): View = (described(activity, label) as ViewGroup).getChildAt(0)

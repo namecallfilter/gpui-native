@@ -121,8 +121,9 @@ fn a_radio_button_springs_to_selected_and_settles_to_unselected_with_the_theme_s
 			 {damping_ratio} }} }}]"
 		)
 	};
-	assert_eq!(transitions(|| listened(true)), [spring("800.0", "0.6")]);
-	assert_eq!(transitions(|| listened(false)), [spring("1600.0", "1.0")]);
+	// A change moves with the transitions that the drawing had before it.
+	assert_eq!(transitions(|| listened(false)), [spring("800.0", "0.6")]);
+	assert_eq!(transitions(|| listened(true)), [spring("1600.0", "1.0")]);
 	assert_eq!(
 		transitions(|| listened(true).disabled(true)),
 		Vec::<String>::new()

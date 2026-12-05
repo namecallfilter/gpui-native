@@ -81,6 +81,9 @@ internal fun tap(text: Text) {
 	touch(text, MotionEvent.ACTION_UP, down)
 }
 
+/** Touches the screen at the point [x], [y] and lifts, as a finger does. */
+internal fun tap(x: Int, y: Int) = tap(Text("", Rect(x, y, x, y)))
+
 /** Sends one event of a touch that went down at [downTime] in the middle of [text]. */
 internal fun touch(text: Text, action: Int, downTime: Long) {
 	val event = motion(text, action, downTime)

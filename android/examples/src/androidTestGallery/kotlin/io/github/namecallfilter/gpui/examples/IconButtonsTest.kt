@@ -37,9 +37,9 @@ class IconButtonsTest {
 		show { scenario ->
 			val container = container(scenario, "Tonal").bounds
 			val outside = onActivity(scenario) { (2 * it.resources.displayMetrics.density).toInt() }
-			tap(at(container.left - outside, container.centerY()))
+			tap(container.left - outside, container.centerY())
 			clicked(scenario, 1, "Tonal")
-			tap(at(container.centerX(), container.top - outside))
+			tap(container.centerX(), container.top - outside)
 			clicked(scenario, 2, "Tonal")
 		}
 	}
@@ -92,9 +92,6 @@ class IconButtonsTest {
 	/** The container of the icon button labelled [label], where it is on the screen, which a touch goes to the middle of. */
 	private fun container(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		onActivity(scenario) { activity -> Text(label, Rect().also { described(activity, label).getGlobalVisibleRect(it) }) }
-
-	/** The point [x], [y] on the screen, where a touch goes. */
-	private fun at(x: Int, y: Int): Text = Text("", Rect(x, y, x, y))
 
 	/** Waits for the line that says the icon buttons were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {
