@@ -486,11 +486,13 @@ fn upper() -> impl IntoElement {
 }
 
 fn no_focus_moves(sent: &[String]) -> bool {
-	!sent.iter().any(|op| op.starts_with("Focus"))
+	!sent
+		.iter()
+		.any(|op| op.starts_with("Focus") || op.starts_with("Blur"))
 }
 
 #[test]
-fn a_modal_overlay_beneath_a_shown_one_that_goes_with_focus_in_it_gives_focus_to_nothing_beneath() {
+fn a_modal_overlay_beneath_a_shown_one_that_goes_with_focus_in_it_leaves_focus_to_the_host() {
 	fn both(page: &mut Page, _: &mut Context<Page>) -> AnyElement {
 		let field = div().id("inner").track_focus(&page.inner);
 		div()
@@ -514,6 +516,10 @@ fn a_modal_overlay_beneath_a_shown_one_that_goes_with_focus_in_it_gives_focus_to
 	});
 	let sent = batches(&mut app).concat();
 	assert!(no_focus_moves(&sent), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "inner");
+
+	app.focus_changed(None);
+	assert_eq!(focused(&mut app, &page), "none");
 }
 
 #[test]
