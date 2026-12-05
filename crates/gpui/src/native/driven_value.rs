@@ -101,7 +101,9 @@ impl DrivenValue {
 
 	/// A value that the host runs from 0 to 1 over `period`, and on as `repeat` says, on every
 	/// frame while a node bound to it is shown and the Activity is started, whether or not the app
-	/// thread is free. It starts at 0, and again from 0 each time the app attaches a host.
+	/// thread is free. Each period takes `period` times Android's animator duration scale, and
+	/// while the scale is 0 the value stands at 1. It starts at 0, or at 1 while the scale is 0,
+	/// and starts so again each time the app attaches a host.
 	///
 	/// # Panics
 	///
@@ -184,8 +186,9 @@ impl DrivenValue {
 	/// [presses](DrivenElement::presses) it is pressed, and back to 0 with `release` once none is,
 	/// whether or not the app thread is free. A press that comes before the value is back at 0, or a
 	/// release before it gets to 1, moves it on from where it is, and a spring keeps its speed.
-	/// While Android's settings turn animations off, the value jumps. It starts at 0, and again at
-	/// 0 each time the app attaches a host.
+	/// Each move takes as long as its timing says times Android's animator duration scale, and
+	/// while the scale is 0, as when Android's settings turn animations off, the value jumps. It
+	/// starts at 0, and again at 0 each time the app attaches a host.
 	pub fn pressed(press: Timing, release: Timing, cx: &mut Context<Self>) -> Self {
 		let source = ValueSource::Pressed {
 			press: press.to_wire(),
@@ -242,8 +245,9 @@ impl DrivenValue {
 
 	/// Has the host move the number to `target` with `timing`, on every frame until it gets there,
 	/// whether or not the app thread is free. It moves from where the value is on the host, and a
-	/// spring that takes over from another animation keeps its speed. While Android's settings turn
-	/// animations off, the value jumps to `target`.
+	/// spring that takes over from another animation keeps its speed. It takes as long as `timing`
+	/// says times Android's animator duration scale, and while the scale is 0, as when Android's
+	/// settings turn animations off, the value jumps to `target`.
 	///
 	/// This is a command, as [`set`](Self::set) is, and the later of two commands takes over from
 	/// the one before. The task resolves once:

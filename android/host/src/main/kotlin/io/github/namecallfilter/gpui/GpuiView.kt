@@ -305,8 +305,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}, drivenValues)
 
+	/** Wakes the driven values each time the duration scale changes while the view is in a window, to run their loops. */
+	private lateinit var scaleWatch: AutoCloseable
+
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
+		scaleWatch = DurationScale.watch(context, drivenValues::wake)
 		attach()
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
@@ -332,6 +336,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	override fun onDetachedFromWindow() {
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
+		scaleWatch.close()
 		// A view out of its window hears of no end to the keyboard's moves.
 		keyboardMoving = null
 		detach()

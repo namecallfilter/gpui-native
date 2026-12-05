@@ -1,14 +1,18 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.animation.ValueAnimator
+import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Printer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
@@ -43,8 +47,8 @@ class ValuesTest {
 
 	@Test
 	fun aSlideMovesThePanelOnFramesWhileTheAppThreadIsBlockedAndTheAppHearsItCompleted() {
-		animations(on = true)
 		show { scenario ->
+			animations(on = true)
 			val slides = slides(scenario)
 			val clicked = SystemClock.uptimeMillis()
 			onActivity(scenario) {
@@ -69,8 +73,8 @@ class ValuesTest {
 
 	@Test
 	fun aSetStopsASlideWhereThePanelIsAndTheAppHearsItWasInterrupted() {
-		animations(on = true)
 		show { scenario ->
+			animations(on = true)
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
 			await(scenario, "the panel is on its way in") { panel, _ ->
@@ -99,8 +103,8 @@ class ValuesTest {
 
 	@Test
 	fun aHostThatGoesWhileThePanelSlidesBringsItInAndTheAppHearsItCompleted() {
-		animations(on = true)
 		show { scenario ->
+			animations(on = true)
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
 			await(scenario, "the panel is on its way in") { panel, _ ->
@@ -167,6 +171,7 @@ class ValuesTest {
 	@Test
 	fun aSpinnerTurnsWhileTheAppThreadIsBlocked() {
 		show { scenario ->
+			animations(on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			val turned = turned(scenario)
 			texts(scenario) { texts -> texts.any { it.text.startsWith("Turned: ") && it.text != turned } }
@@ -186,6 +191,7 @@ class ValuesTest {
 	@Test
 	fun aHiddenSpinnerAndAValueThatStandsStillAskForNoFrames() {
 		show { scenario ->
+			animations(on = true)
 			// The line reads the hidden spinner's value, so the app observes a value that stands still.
 			val still = messages(scenario)
 			onActivity(scenario) { click(it, "Spin") }
@@ -199,6 +205,7 @@ class ValuesTest {
 	@Test
 	fun aSpinnerStandsStillWhileTheActivityIsStopped() {
 		show { scenario ->
+			animations(on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			scenario.moveToState(Lifecycle.State.CREATED)
@@ -209,6 +216,43 @@ class ValuesTest {
 			scenario.moveToState(Lifecycle.State.RESUMED)
 			SystemClock.sleep(300)
 			assertNotEquals("the spinner turns again", stopped, onActivity(scenario) { element(it, "Spinner").rotation })
+		}
+	}
+
+	@Test
+	fun aSpinnerStandsAtAWholeTurnWhileAnimationsAreOffAndTurnsWhileTheyAreOn() {
+		// The host that the test shows starts the spinner's value while animations are off.
+		animations(on = false)
+		show { scenario ->
+			onActivity(scenario) { click(it, "Spin") }
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
+			awaitStandsAtAWholeTurn(scenario)
+
+			animations(on = true)
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Turned: ") && it.text != "Turned: 1.00" } }
+
+			animations(on = false)
+			awaitStandsAtAWholeTurn(scenario)
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	fun aSpinnerTurnsAsManyTimesAsSlowlyAsTheDurationScaleSays() {
+		show { scenario ->
+			animations(on = true)
+			onActivity(scenario) { click(it, "Spin") }
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
+			scale(SLOW)
+			val start = SystemClock.uptimeMillis()
+			val from = onActivity(scenario) { element(it, "Spinner").rotation }
+			SystemClock.sleep(500)
+			val to = onActivity(scenario) { element(it, "Spinner").rotation }
+			val took = SystemClock.uptimeMillis() - start
+			// A turn a second, ten times as slowly, is 36 degrees a second. The spinner is read as the last frame showed
+			// it, which an emulator that stalls can leave half a second behind.
+			val turned = (to - from + 360) % 360
+			assertTrue("the spinner turned $turned degrees in $took ms", turned > 0 && turned < (took + 500) * 0.036f)
 		}
 	}
 
@@ -301,8 +345,8 @@ class ValuesTest {
 
 	@Test
 	fun aHostThatAttachesWhileAButtonIsHeldHasTheBoxOut() {
-		animations(on = true)
 		show { scenario ->
+			animations(on = true)
 			val left = texts(scenario) { true }.first { it.text == "Left" }
 			val down = SystemClock.uptimeMillis()
 			touch(left, MotionEvent.ACTION_DOWN, down)
@@ -317,7 +361,11 @@ class ValuesTest {
 		}
 	}
 
-	/** Shows the app's screen, with the panel out, the spinner hidden and "Right" pressing the value, to [check]. */
+	/**
+	 * Shows the app's screen, with the panel out, the spinner hidden and "Right" pressing the value, to [check], and
+	 * turns animations off before the screen closes. Launching and closing the screen wait for the main thread to be
+	 * idle, which a turning spinner, drawn every frame, can keep it from being, so a test turns animations on in [check].
+	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val texts = texts(scenario) { texts -> texts.any { it.text == "Close" } }
@@ -329,19 +377,42 @@ class ValuesTest {
 			await(scenario, "the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
 			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 			awaitTold(scenario)
-			check(scenario)
+			try {
+				check(scenario)
+			} finally {
+				animations(on = false)
+			}
 		}
 	}
 
 	/**
 	 * Waits until the app has been told the number that the hidden spinner stands at. The "Turned" line reads the
 	 * spinner's value, so each number the host tells the app of renders the screen again: those the spinner turned
-	 * through before the host hid it, and the 0 that a new host starts it at.
+	 * through before the host hid it, and the 0 that a new host starts it at, or 1 while animations are off.
 	 */
 	private fun awaitTold(scenario: ActivityScenario<GpuiActivity>) {
 		val standsAt = onActivity(scenario) { element(it, "Spinner").rotation / 360f }
 		texts(scenario) { texts ->
 			texts.any { it.text.startsWith("Turned: ") && abs(it.text.removePrefix("Turned: ").toFloat() - standsAt) < 0.006f }
+		}
+	}
+
+	/** Waits until the spinner stands at a whole turn, as it does while animations are off, and stays there. */
+	private fun awaitStandsAtAWholeTurn(scenario: ActivityScenario<GpuiActivity>) {
+		texts(scenario) { texts -> texts.any { it.text == "Turned: 1.00" } }
+		assertEquals("the spinner stands at a whole turn", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
+		SystemClock.sleep(300)
+		assertEquals("the spinner stands still", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
+	}
+
+	/** Sets the animator duration scale to [scale], and waits until this process sees it. */
+	@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+	private fun scale(scale: Float) {
+		shell("settings put global animator_duration_scale $scale")
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (ValueAnimator.getDurationScale() != scale) {
+			check(SystemClock.uptimeMillis() < deadline) { "the scale is still ${ValueAnimator.getDurationScale()}" }
+			SystemClock.sleep(16)
 		}
 	}
 
@@ -409,5 +480,8 @@ class ValuesTest {
 		val RED = 0xffc03030.toInt()
 		val BLUE = 0xff3b6ea5.toInt()
 		val WHITE = 0xffffffff.toInt()
+
+		/** An animator duration scale that has animations take ten times as long. */
+		const val SLOW = 10f
 	}
 }

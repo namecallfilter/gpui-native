@@ -433,6 +433,15 @@ features and font fallbacks.
   - The content stretches at an end only with the movement that the value does not take.
   - The content's fling moves the value on with what the content does not take, and so do the scrolls
     that accessibility services and a mouse wheel make, as Android's nested scrolling has them.
+- **Android's animator duration scale**, which developer options and the accessibility setting that removes
+  animations set, times all that the host animates: transitions, entrances and exits, an active style,
+  `animate_to`, press-linked values and looping values. Time passes for them at the real rate divided by the
+  scale, for a tween and a spring alike. A change of the scale takes effect on the next frame and starts nothing
+  again, where Compose starts an infinite transition again. While the scale is 0, a change that would move
+  applies at once and is told of as it would be at its end, and a looping value stands at 1, which each
+  indeterminate indicator of `gpui-native-components` draws as a still picture: the loading indicator stands
+  still, where Compose's jumps to its next shape every 650 ms. The fling of a drag's content that moves the value
+  on is Android's own and does not follow the scale, and the settle after it does.
 - **Animation frames:** `with_animation` renders the view it is in again for each frame that the host
   draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives
   it, since the frame the animation started at, not the time the render runs at. An animation starts at the

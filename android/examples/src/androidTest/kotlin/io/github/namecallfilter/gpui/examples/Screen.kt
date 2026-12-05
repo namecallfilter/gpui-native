@@ -224,6 +224,24 @@ internal fun awaitAnimators(on: Boolean) {
 	}
 }
 
+/**
+ * Runs [test] with the system's animators on, which an emulator set up for tests has off, and puts their scale back after.
+ * A test that checks a looping value moves runs this inside its scenario, so that where animators are off the scenario
+ * launches and closes with the loop standing still: launching and closing wait for the main thread to be idle, which a
+ * loop that draws every frame can keep it from being.
+ */
+internal fun withAnimators(test: () -> Unit) {
+	val scale = shell("settings get global animator_duration_scale").trim()
+	shell("settings put global animator_duration_scale 1")
+	awaitAnimators(on = true)
+	try {
+		test()
+	} finally {
+		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
+		awaitAnimators(on = scale == "null" || scale.toFloat() != 0f)
+	}
+}
+
 private fun find(view: View, text: String): View? {
 	if (view is ViewGroup) {
 		return (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), text) }

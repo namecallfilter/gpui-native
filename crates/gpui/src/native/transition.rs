@@ -227,8 +227,9 @@ impl Timing {
 ///
 /// A transition moves a prop to each new value that a later render gives it, from where the prop
 /// is then. One that arrives while the prop is still moving starts from where it has got to, and a
-/// spring keeps its speed. While Android's settings turn animations off, every change applies at
-/// once. The app only ever sees the values it gave.
+/// spring keeps its speed. A transition takes as long as its timing says times Android's animator
+/// duration scale, and while the scale is 0, as when Android's settings turn animations off, every
+/// change applies at once. The app only ever sees the values it gave.
 pub trait TransitionElement: seal::Transitioned + Sized {
 	/// Have the host move `animated` to each new value with `timing`. A later transition of the
 	/// same prop replaces this one.
