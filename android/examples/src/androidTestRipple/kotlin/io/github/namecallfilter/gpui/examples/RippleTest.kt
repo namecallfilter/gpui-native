@@ -15,9 +15,9 @@ import org.junit.runner.RunWith
 
 /**
  * Reads the screen while a finger holds each box down, since a view draws its ripple only while it
- * is pressed. Each box is 160 by 80 dp. Where a box has a corner of 40 dp, the dp at 14, 14 from
- * its top left is inside the corner, and the dp at 6, 6 is outside it, where what is behind the box
- * shows. The ripple is black at half, so it darkens what it is over.
+ * is pressed. Each box with a ripple is 160 by 80 dp. Where a box has a corner of 40 dp, the dp at
+ * 14, 14 from its top left is inside the corner, and the dp at 6, 6 is outside it, where what is
+ * behind the box shows. The ripple is black at half, so it darkens what it is over.
  */
 @RunWith(AndroidJUnit4::class)
 class RippleTest {

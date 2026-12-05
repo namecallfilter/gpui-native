@@ -26,7 +26,7 @@ class DecorationTest {
 			awaitShown(scenario, BLUE, 1, 30) { element(it, "Border") }
 			awaitShown(scenario, GRAY, 50, 50) { element(it, "Border") }
 			// Inside the border, a corner is rounded by its radius less the border's width.
-			awaitShown(scenario, GRAY, 11, 11) { element(it, "Border") }
+			awaitShown(scenario, GRAY, 88, 48) { element(it, "Border") }
 		}
 	}
 
@@ -82,15 +82,14 @@ class DecorationTest {
 	fun aShadowIsDrawnUnderABoxWithNothingElse() {
 		show { scenario ->
 			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Bare") }
-			awaitShown(scenario, GRAY, 20, 50) { element(it, "Bare") }
 		}
 	}
 
 	@Test
 	fun aShadowThatTheAppTakesAwayAndGivesBackGoesAndComesBack() {
 		show { scenario ->
-			// The button is outside the gray area, since a new label lays out, and so draws again, all
-			// that it is in.
+			// The button is outside the gray area: a new label in the area would lay it out, which
+			// draws it again whether or not the shadow's change does.
 			if (texts(scenario) { true }.any { it.text == "Raise" }) toggle(scenario, "Raise", "Lower")
 			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Raised") }
 

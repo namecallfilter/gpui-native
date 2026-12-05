@@ -27,7 +27,7 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The color of the gray area and of the box with a border.
+/// The color of the areas behind the boxes, of the box with a border and of the button.
 const GRAY: u32 = 0xdd_dddd;
 const BLUE: u32 = 0x3b_6ea5;
 const RED: u32 = 0xc0_3030;
