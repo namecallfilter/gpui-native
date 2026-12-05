@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.animation.AnimationUtils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -170,8 +171,9 @@ class PresenceTest {
 					}
 					if (shown != null) {
 						val drawn = card(shown)
-						frames.add(Undone(drawn, row!!.indexOfChild(shown) >= 0, shown.isAttachedToWindow))
-						if (!undone && drawn.alpha >= 0.5f) {
+						val time = AnimationUtils.currentAnimationTimeMillis()
+						frames.add(Undone(drawn, row!!.indexOfChild(shown) >= 0, shown.isAttachedToWindow, time))
+						if (!undone && drawn.alpha >= 0.3f) {
 							undone = true
 							content.post { click(activity, "Undo") }
 						}
@@ -183,19 +185,27 @@ class PresenceTest {
 			awaitFrame(scenario, frames) { !it.attached }
 
 			val shown = onActivity(scenario) { frames.toList() }
-			val entering = shown.filter { it.inRow }.map { it.card }
-			val (before, turned) = entering.takeLast(2)
-			assertTrue("card $card is undone on its way in: $shown", turned.alpha < 0.95f && turned.y > 0.5f)
-			val exiting = shown.dropWhile { it.inRow }.filter { it.attached }.map { it.card }
-			// The exit keeps the card's speed, so it can take the card a frame's move further before it turns it back.
+			val turned = shown.last { it.inRow }
+			assertTrue("card $card is undone on its way in: $shown", turned.card.alpha < 0.8f && turned.card.y > 4f)
+			val exiting = shown.dropWhile { it.inRow }.filter { it.attached }
+			check(exiting.isNotEmpty()) { "card $card is drawn in no frame of its exit: $shown" }
+			// The entrance runs on to the frame that the exit starts in, a frame after the last one drawn in the row, at
+			// most as fast as its tween, which takes the card all the way in a second.
+			val first = exiting.first()
+			val seconds = (first.time - turned.time) / 1000f
 			assertTrue(
 				"card $card starts its exit where its entrance got it to: $shown",
-				abs(exiting.first().alpha - turned.alpha) <= abs(turned.alpha - before.alpha) + 0.05f &&
-					abs(exiting.first().y - turned.y) <= abs(turned.y - before.y) + 1f,
+				abs(first.card.alpha - turned.card.alpha) <= seconds + 0.02f &&
+					abs(first.card.y - turned.card.y) <= RISE * seconds + 0.5f,
+			)
+			val cards = exiting.map { it.card }
+			assertTrue(
+				"card $card is drawn on its way out: $cards",
+				cards.count { it.alpha > 0.05f && it.alpha < turned.card.alpha && it.y.isBetween(turned.card.y, RISE) } >= 5,
 			)
 			assertTrue(
-				"card $card falls and fades out, frame after frame: $exiting",
-				exiting.zipWithNext().all { (earlier, later) -> later.alpha <= earlier.alpha && later.y >= earlier.y },
+				"card $card falls and fades out, frame after frame: $cards",
+				cards.zipWithNext().all { (earlier, later) -> later.alpha <= earlier.alpha && later.y >= earlier.y },
 			)
 		}
 	}
@@ -355,10 +365,10 @@ class PresenceTest {
 	)
 
 	/**
-	 * What a frame showed of a card that is undone as it enters: how it was drawn, whether the row holds it, and whether
-	 * it is drawn at all.
+	 * What a frame showed of a card that is undone as it enters: how it was drawn, whether the row holds it, whether it
+	 * is drawn at all, and the frame's time on the clock that the host times motions by.
 	 */
-	private data class Undone(val card: Card, val inRow: Boolean, val attached: Boolean)
+	private data class Undone(val card: Card, val inRow: Boolean, val attached: Boolean, val time: Long)
 
 	/** What a frame showed of the note: its opacity, whether the overlays' layer holds it, and whether it is drawn at all. */
 	private data class Note(val alpha: Float, val inLayer: Boolean, val attached: Boolean)
