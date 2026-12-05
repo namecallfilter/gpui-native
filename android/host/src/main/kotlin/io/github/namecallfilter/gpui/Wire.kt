@@ -166,6 +166,7 @@ internal object Wire {
 		const val LIVE_REGION = 608
 		const val REPORTS_LAYOUT = 609
 		const val DISPLAY_LIST = 610
+		const val LETTER_SPACING = 611
 	}
 
 	object LengthTag {
@@ -811,6 +812,7 @@ internal object Wire {
 		abstract fun liveRegion(value: Int)
 		abstract fun reportsLayout(value: Boolean)
 		abstract fun displayList(value: DisplayList)
+		abstract fun letterSpacing(value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -919,6 +921,7 @@ internal object Wire {
 				PropId.LIVE_REGION -> liveRegion(buffer.get().toInt())
 				PropId.REPORTS_LAYOUT -> reportsLayout(buffer.get().toInt() != 0)
 				PropId.DISPLAY_LIST -> displayList(readDisplayList(buffer))
+				PropId.LETTER_SPACING -> letterSpacing(buffer.getFloat())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1030,6 +1033,7 @@ internal object Wire {
 				PropId.LIVE_REGION -> liveRegion(0)
 				PropId.REPORTS_LAYOUT -> reportsLayout(false)
 				PropId.DISPLAY_LIST -> displayList(DisplayList.NONE)
+				PropId.LETTER_SPACING -> letterSpacing(0.0f)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1140,6 +1144,7 @@ internal object Wire {
 			liveRegion(0)
 			reportsLayout(false)
 			displayList(DisplayList.NONE)
+			letterSpacing(0.0f)
 		}
 	}
 

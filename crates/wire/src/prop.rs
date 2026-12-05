@@ -302,6 +302,9 @@ props! {
 	ReportsLayout = 609 => bool = false,
 	/// What a canvas node draws.
 	DisplayList = 610 => DisplayList<'text> = DisplayList::NONE,
+	/// The space added between the letters of a text, as a multiple of its `TextSize`, as
+	/// Android's ems are.
+	LetterSpacing = 611 => f32 = 0.,
 }
 
 pub(crate) const END: u16 = 0;
