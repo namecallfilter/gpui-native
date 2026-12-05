@@ -75,7 +75,8 @@ changes into at once where the easing between them is halfway, `examples/targets
 whose boxes overlap, one with a bar over part of its box, and one in a parent that cuts its box, and
 `examples/elevation` is white boxes raised above a gray area, which cast shadows under them: one
 with rounded corners beside one that is not raised, one with a single rounded corner, one with a
-blue box after it drawn over it, and one that rises while it is pressed.
+blue box after it drawn over it, one that rises while it is pressed, and a button that raises one
+box and moves another that is raised.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
