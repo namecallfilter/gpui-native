@@ -25,6 +25,7 @@ internal object Wire {
 		const val SET_TEXT = 12
 		const val FINISH_ACTIVITY = 13
 		const val ENTER = 20
+		const val LIST_SCROLL_TO_START = 50
 		const val CREATE_VALUE = 70
 		const val DELETE_VALUE = 71
 		const val SET_VALUE = 72

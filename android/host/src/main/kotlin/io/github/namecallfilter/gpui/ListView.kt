@@ -32,7 +32,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean =
 		host.accessibilityAction { super.performAccessibilityAction(action, arguments) }
 
-	/** What the last `ListSplice` or `ListScrollTo` op gave the list. */
+	/** What the last `ListSplice`, `ListScrollTo` or `ListScrollToStart` op gave the list. */
 	private var version = 0
 	private var count = 0
 
@@ -44,8 +44,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var wantedEnd = 0
 
 	/**
-	 * Whether the list was last laid out at its start: with its first row at its top or, if it is
-	 * aligned to its bottom, its last row at its bottom, or with no rows.
+	 * Whether the list was last laid out at its start, or is to be laid out there as a
+	 * `ListScrollToStart` op asked: with its first row at its top or, if it is aligned to its bottom,
+	 * its last row at its bottom, or with no rows.
 	 */
 	private var atStart = true
 
@@ -60,10 +61,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var toldAtStart = true
 
 	/**
-	 * Where the last `ListScrollTo` op asked for, until the list is laid out there with the node of
-	 * that row or is scrolled: a blank is not as high as the row, so the list is not where it was
-	 * asked to be until the node has come. The app asks again in the batch of a splice that comes
-	 * before then.
+	 * Where the last `ListScrollTo` op asked for, as each splice since moved it, until the list is
+	 * laid out there with the node of that row, is scrolled or is asked for its start: a blank is not
+	 * as high as the row, so the list is not where it was asked to be until the node has come.
 	 */
 	private var asked: Asked? = null
 
@@ -141,10 +141,21 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * them or right after them, it wants as many of the new rows as it wanted rows too, and the app
 	 * gives it their nodes in the batch of the splice. The app makes the same of what the list asked
 	 * for: `wanted_after` in the engine's `tree/list.rs`.
+	 *
+	 * Where a `ListScrollTo` op asked the list to be moves as that op says: to the top of [start] if
+	 * the splice removes the row, and with the row otherwise, as `ScrollTop::after` in the engine's
+	 * `elements/list.rs` does.
 	 */
 	fun splice(version: Int, start: Int, removed: Int, inserted: Int) {
 		this.version = version
 		count += inserted - removed
+		asked = asked?.let {
+			when {
+				it.row < start -> it
+				it.row - start < removed -> Asked(start, 0)
+				else -> Asked(it.row - removed + inserted, it.offset)
+			}
+		}
 		val new = if (start in wantedStart..wantedEnd) min(inserted, wantedEnd - wantedStart) else 0
 		wantedEnd = min(wantedEnd, start) + new
 		wantedStart = min(wantedStart, wantedEnd)
@@ -173,6 +184,17 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		this.version = version
 		stopScroll()
 		asked = Asked(row, (offset * resources.displayMetrics.density).roundToInt())
+	}
+
+	/**
+	 * Runs a `ListScrollToStart` op, which gives the list [version]: the list is laid out at its
+	 * start from here on, until it is scrolled or asked to scroll elsewhere.
+	 */
+	fun scrollToStart(version: Int) {
+		this.version = version
+		stopScroll()
+		asked = null
+		atStart = true
 	}
 
 	/**

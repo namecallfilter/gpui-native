@@ -145,6 +145,7 @@ impl LayoutTree {
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
 	/// - `ListScrollTo` names a list, and a row that the list has or the one after its last.
+	///   `ListScrollToStart` names a list.
 	/// - `CreateValue` names a value that does not exist, and the other value ops, each binding
 	///   and `ScrollValues` a value that does. `ScrollValues` names only scroll-linked values.
 	///   `DeleteValue` names a value that no prop names. A prop names no value once it is set to
@@ -203,6 +204,9 @@ impl LayoutTree {
 					if row > self.nodes.list_mut(node)?.count {
 						return Err(ApplyError::RowsOutOfRange { node });
 					}
+				}
+				Op::ListScrollToStart { node, .. } => {
+					self.nodes.list_mut(node)?;
 				}
 				Op::CreateValue { value, source, .. } => self.values.create(value, source)?,
 				Op::DeleteValue { value } => self.values.delete(value)?,

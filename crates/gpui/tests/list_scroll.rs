@@ -506,31 +506,42 @@ fn a_list_is_scrolled_once_it_is_spliced_to_where_the_splices_leave_what_was_ask
 }
 
 #[test]
-fn a_list_that_is_spliced_before_a_host_has_scrolled_it_as_asked_is_asked_again() {
+fn a_splice_between_a_scroll_and_its_report_leaves_the_list_where_the_host_scrolled_it() {
 	let mut app = TestApp::new();
 	let state = ListState::new(100, ListAlignment::Top, px(0.));
 	open(&mut app, &state);
 	app.update(|_| state.scroll_to(offset(40, 12.5)));
 	app.take_batches();
+	app.hold_acknowledgements();
 
+	// The host moves where it was asked to scroll the list as the splice moves the row.
 	app.update(|_| state.splice(0..0, 10));
+	assert_eq!(state.logical_scroll_top(), offset(50, 12.5));
 	assert_eq!(batches(&mut app), [[
-		"ListSplice { node: NodeId(1), version: 3, start: 0, removed: 0, inserted: 10 }",
-		"ListScrollTo { node: NodeId(1), version: 4, row: 50, offset: 12.5 }",
+		"ListSplice { node: NodeId(1), version: 3, start: 0, removed: 0, inserted: 10 }"
 	]]);
 
-	app.list_scroll(LIST, 4, 50..62, 12.5);
+	// The list was scrolled before the host ran the splice.
+	app.list_scroll(LIST, 2, 70..82, 5.);
+	assert_eq!(state.logical_scroll_top(), offset(80, 5.));
 	app.update(|_| state.splice(0..0, 10));
-	assert_eq!(
-		batches(&mut app),
-		[["ListSplice { node: NodeId(1), version: 5, start: 0, removed: 0, inserted: 10 }"]],
-		"the host has said where the list is"
-	);
+	app.send(HostEvent::Applied {
+		attachment: AttachmentId(1),
+		seq: BatchSeq(3),
+	});
+	assert_eq!(state.logical_scroll_top(), offset(90, 5.));
+	assert_eq!(batches(&mut app), [[
+		"ListSplice { node: NodeId(1), version: 4, start: 0, removed: 0, inserted: 10 }"
+	]]);
 }
 
 #[test]
-fn a_state_that_is_reset_shows_its_list_from_its_start() {
-	for (alignment, start) in [(ListAlignment::Top, 0), (ListAlignment::Bottom, 55)] {
+fn a_state_that_is_reset_shows_its_list_from_its_start_whatever_rows_come() {
+	let alignments = [
+		(ListAlignment::Top, 0, 0, 0..12),
+		(ListAlignment::Bottom, 55, 65, 53..65),
+	];
+	for (alignment, start, end, in_sight) in alignments {
 		let mut app = TestApp::new();
 		let state = ListState::new(100, alignment, px(0.));
 		open(&mut app, &state);
@@ -544,9 +555,30 @@ fn a_state_that_is_reset_shows_its_list_from_its_start() {
 		});
 		assert_eq!(state.logical_scroll_top(), offset(start, 0.));
 		let ops = batches(&mut app).concat();
-		let scroll =
-			format!("ListScrollTo {{ node: NodeId(1), version: 3, row: {start}, offset: 0.0 }}");
-		assert_eq!(ops.last(), Some(&scroll), "{alignment:?}");
+		let scroll = "ListScrollToStart { node: NodeId(1), version: 3 }";
+		assert_eq!(
+			ops.last().map(String::as_str),
+			Some(scroll),
+			"{alignment:?}"
+		);
+
+		// Rows that come before the first and after the last before the host has the list at its
+		// start leave it there too: the host keeps a list at its start, and is not asked again.
+		app.update(|_| {
+			state.splice(0..0, 5);
+			state.splice(60..60, 5);
+		});
+		assert_eq!(state.logical_scroll_top(), offset(end, 0.));
+		assert_eq!(
+			batches(&mut app),
+			[[
+				"ListSplice { node: NodeId(1), version: 4, start: 0, removed: 0, inserted: 5 }",
+				"ListSplice { node: NodeId(1), version: 4, start: 60, removed: 0, inserted: 5 }",
+			]],
+			"{alignment:?}: the list is not asked again"
+		);
+		app.list_at_start(LIST, 4, in_sight);
+		assert_eq!(state.logical_scroll_top(), offset(end, 0.));
 
 		attach_another(&mut app, 1);
 		let ops = batches(&mut app).concat();

@@ -44,6 +44,7 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 					changes.push(format!("{} rows from {start}", rows.len()));
 				}
 				Op::ListScrollTo { row, .. } => changes.push(format!("scrolled to row {row}")),
+				Op::ListScrollToStart { .. } => changes.push("scrolled to its start".to_owned()),
 				_ => {}
 			}
 		}
@@ -97,7 +98,7 @@ fn the_log_starts_over_with_the_messages_it_started_with() {
 	assert_eq!(changes(&mut app), [
 		format!("{START} messages"),
 		format!("{} rows out and {START} in at 0", START + OLDER),
-		format!("scrolled to row {START}"),
+		"scrolled to its start".to_owned(),
 	]);
 
 	app.list_range(LIST, 3, 0..1);

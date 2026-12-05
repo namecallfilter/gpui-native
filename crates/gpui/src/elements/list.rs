@@ -130,7 +130,9 @@ struct Changes {
 /// Where a list is asked to scroll to.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum ScrollRequest {
-	/// Its top, or its bottom if it is [aligned](ListAlignment::Bottom) there.
+	/// Its top, or its bottom if it is [aligned](ListAlignment::Bottom) there, which no splice
+	/// moves: rows put before the first of a list at its top come into sight. The `ListScrollTo`
+	/// op says which asks a splice moves.
 	Start,
 	To(ScrollTop),
 }
@@ -201,6 +203,9 @@ impl ScrollTop {
 	/// Where a list that was scrolled to here is once `splice` is made of it: at the top of the
 	/// first row that takes the place of this one if the splice removes it, and otherwise where
 	/// it was in this row, which is another row by number if the splice comes before it.
+	///
+	/// A host moves where a `ListScrollTo` op asked it to scroll the same way, as the op says, and
+	/// `ListView.splice` in the Android host does.
 	pub(crate) fn after(self, splice: Splice) -> Self {
 		let Splice {
 			start,

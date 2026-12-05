@@ -22,6 +22,7 @@
 //! ListSplice  = version:u32 start:u32 removed:u32 inserted:u32
 //! ListRows    = start:u32 count:u32 row:u32*
 //! ListScrollTo = version:u32 row:u32 offset:f32
+//! ListScrollToStart = version:u32
 //! SetText     = base:u32 forced:bool text:string
 //! CreateValue = number:f32 source
 //! SetValue    = number:f32
