@@ -1,10 +1,12 @@
 //! Boxes that their styles decorate: a box with a rounded border, a border over what reaches under
 //! it, a round box and a box with one corner rounder than half its height, which cut what is in
-//! them, and, in a gray area, boxes with a shadow under them, a shadow grown past its box, a blurred
-//! shadow, a shadow that the area cuts, a box with nothing but a shadow, which a click takes away
-//! and gives back, and a box and its shadow faded to half, which a click fades and shows in turn.
+//! them, beside a button that raises and lowers a box below. Then, in a gray area, boxes with a
+//! shadow under them, a shadow grown past its box, a blurred shadow, a shadow that the area cuts, a
+//! box with nothing but a shadow, a box and its shadow faded to half, which a click fades and shows
+//! in turn, and the box that the button raises, with a shadow, and lowers, without one.
 //! Below them are a box with a shadow past the end of what scrolls it, a box with a border that
-//! scrolls what is in it, and a list whose rows cast their shadows into the margins under them.
+//! scrolls a green band and a box under it, and a list whose rows cast their shadows into the
+//! margins under them.
 //!
 //! Each box shows its label, by which the example's tests find it.
 
@@ -38,11 +40,15 @@ const ROWS: [&str; 2] = ["Top row", "Next row"];
 #[derive(Debug)]
 pub struct Boxes {
 	faded: bool,
-	lifted: bool,
+	raised: bool,
 }
 
 impl Render for Boxes {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let raise = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
+			boxes.raised = !boxes.raised;
+			cx.notify();
+		});
 		div()
 			.flex()
 			.flex_col()
@@ -82,7 +88,14 @@ impl Render for Boxes {
 					.flex()
 					.gap_x(px(16.))
 					.child(filled("Round").rounded_full())
-					.child(filled("Corner").w(px(120.)).rounded_tl(px(60.))),
+					.child(filled("Corner").w(px(120.)).rounded_tl(px(60.)))
+					.child(
+						labelled(if self.raised { "Lower" } else { "Raise" })
+							.id("raise")
+							.size(px(80.))
+							.bg(rgb(GRAY))
+							.on_click(raise),
+					),
 			)
 			.child(self.shadows(cx))
 			.child(
@@ -108,8 +121,8 @@ impl Render for Boxes {
 					.border(px(4.))
 					.border_color(rgb(BLUE))
 					.bg(rgb(GRAY))
-					// The label is low enough to stay in sight once the tests scroll the box a little.
-					.child(labelled("Bordered").h(px(120.)).pt(px(30.))),
+					.child(div().h(px(20.)).bg(rgb(GREEN)))
+					.child(labelled("Bordered").h(px(100.))),
 			)
 			.child(
 				uniform_list("rows", ROWS.len(), |rows: Range<usize>, _, _| {
@@ -132,10 +145,6 @@ impl Render for Boxes {
 impl Boxes {
 	/// The gray area, with the boxes in it that cast shadows.
 	fn shadows(&self, cx: &mut Context<Self>) -> Div {
-		let lift = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
-			boxes.lifted = !boxes.lifted;
-			cx.notify();
-		});
 		let fade = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
 			boxes.faded = !boxes.faded;
 			cx.notify();
@@ -147,7 +156,7 @@ impl Boxes {
 		};
 		div()
 			.relative()
-			.w(px(300.))
+			.w(px(350.))
 			.h(px(100.))
 			.bg(rgb(GRAY))
 			.child(shadowed("Sharp", 10., 10., shadow(0., 8., 0., 0.)))
@@ -155,16 +164,12 @@ impl Boxes {
 			.child(shadowed("Blurred", 130., 10., shadow(0., 0., 4., 0.)))
 			.child(shadowed("Cut", 190., 60., shadow(0., 20., 0., 0.)).h(px(30.)))
 			.child(
-				labelled(if self.lifted { "Lifted" } else { "Flat" })
-					.id("lift")
+				labelled("Bare")
 					.absolute()
 					.left(px(190.))
 					.top(px(10.))
 					.size(px(40.))
-					.when(self.lifted, |lifted| {
-						lifted.shadow(vec![shadow(0., 8., 0., 0.)])
-					})
-					.on_click(lift),
+					.shadow(vec![shadow(0., 8., 0., 0.)]),
 			)
 			.child(
 				shadowed(label, 240., 10., shadow(0., 44., 0., 0.))
@@ -172,6 +177,17 @@ impl Boxes {
 					.bg(black())
 					.opacity(opacity)
 					.on_click(fade),
+			)
+			.child(
+				labelled("Raised")
+					.absolute()
+					.left(px(300.))
+					.top(px(10.))
+					.size(px(40.))
+					.bg(white())
+					.when(self.raised, |raised| {
+						raised.shadow(vec![shadow(0., 8., 0., 0.)])
+					}),
 			)
 	}
 }
@@ -211,8 +227,8 @@ fn shadow(x: f32, y: f32, blur: f32, spread: f32) -> BoxShadow {
 	}
 }
 
-/// Opens the app's window, with the box that a click fades faded and the one that a click lifts
-/// lifted.
+/// Opens the app's window, with the box that a click fades faded and the one that the button raises
+/// raised.
 ///
 /// # Errors
 ///
@@ -221,7 +237,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Boxes>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|_| Boxes {
 			faded: true,
-			lifted: true,
+			raised: true,
 		})
 	})
 }

@@ -79,16 +79,26 @@ class DecorationTest {
 	}
 
 	@Test
-	fun aShadowIsDrawnUnderABoxWithNothingElseAndGoesWhenTheBoxLosesIt() {
+	fun aShadowIsDrawnUnderABoxWithNothingElse() {
 		show { scenario ->
-			val lifted = texts(scenario) { true }.any { it.text == "Lifted" }
-			if (!lifted) toggle(scenario, "Flat", "Lifted")
-			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Lifted") }
+			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Bare") }
+			awaitShown(scenario, GRAY, 20, 50) { element(it, "Bare") }
+		}
+	}
 
-			toggle(scenario, "Lifted", "Flat")
-			awaitShown(scenario, GRAY, 20, 45) { element(it, "Flat") }
+	@Test
+	fun aShadowThatTheAppTakesAwayAndGivesBackGoesAndComesBack() {
+		show { scenario ->
+			// The button is outside the gray area, since a new label lays out, and so draws again, all
+			// that it is in.
+			if (texts(scenario) { true }.any { it.text == "Raise" }) toggle(scenario, "Raise", "Lower")
+			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Raised") }
 
-			if (lifted) toggle(scenario, "Flat", "Lifted")
+			toggle(scenario, "Lower", "Raise")
+			awaitShown(scenario, GRAY, 20, 45) { element(it, "Raised") }
+
+			toggle(scenario, "Raise", "Lower")
+			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Raised") }
 		}
 	}
 
@@ -117,9 +127,10 @@ class DecorationTest {
 				scrolling.scrollY
 			}
 			assertTrue("the box scrolled $scrolled pixels", scrolled > 0)
+			// The green band at the top of what the box scrolls leaves this dp once the scroll is shown.
+			awaitShown(scenario, GRAY, 150, 10, view = ::bordered)
 			awaitShown(scenario, BLUE, 150, 1, view = ::bordered)
 			awaitShown(scenario, BLUE, 150, 58, view = ::bordered)
-			awaitShown(scenario, GRAY, 150, 30, view = ::bordered)
 		}
 	}
 
@@ -169,7 +180,7 @@ class DecorationTest {
 	private fun gray(level: Int): Int = Color.rgb(level, level, level)
 
 	private companion object {
-		const val BOXES = 14
+		const val BOXES = 16
 
 		/** How far a color can be from what is drawn where an edge or a half covers part of a pixel. */
 		const val ANTIALIASED = 2
