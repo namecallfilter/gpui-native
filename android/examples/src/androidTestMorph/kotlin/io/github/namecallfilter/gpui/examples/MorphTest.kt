@@ -101,8 +101,8 @@ class MorphTest {
 		val woken: Int,
 	)
 
-	/** Shows the example, records each frame it draws, and runs [check]. */
-	private fun show(check: (ActivityScenario<GpuiActivity>, MutableList<Shown>) -> Unit) {
+	/** Shows the example with animations on, records each frame it draws, and runs [check]. */
+	private fun show(check: (ActivityScenario<GpuiActivity>, MutableList<Shown>) -> Unit) = withAnimators {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Block" } }
 			val frames = ArrayList<Shown>()

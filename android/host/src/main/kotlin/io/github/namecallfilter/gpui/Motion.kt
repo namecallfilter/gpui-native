@@ -1,12 +1,10 @@
 package io.github.namecallfilter.gpui
 
 import android.animation.TimeInterpolator
-import android.animation.ValueAnimator
 import android.view.animation.PathInterpolator
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -16,12 +14,13 @@ import kotlin.math.sqrt
  * within [precision] of their target and slower than ten of them a second. Its caller writes where the channels start
  * into [value] before the first [start], and how fast they move then into [velocity] if they do.
  *
- * [animatorsEnabled] says whether the system's settings turn animations on, and [easingOf] gives a tween's easing.
+ * [durationScale] gives Android's animator duration scale: time passes for the motion at the real rate divided by it, and
+ * it is 0 while the system's settings turn animations off. [easingOf] gives a tween's easing.
  */
 internal class Motion(
 	channels: Int,
 	private val precision: Float,
-	private val animatorsEnabled: () -> Boolean = ValueAnimator::areAnimatorsEnabled,
+	private val durationScale: () -> Float = DurationScale::current,
 	private val easingOf: (Wire.Timing) -> TimeInterpolator = ::pathEasing,
 ) {
 	/** Each channel as it is shown now. */
@@ -30,12 +29,16 @@ internal class Motion(
 	/** How fast each channel moves now, per second. */
 	val velocity = FloatArray(channels)
 
-	/** Where each channel started from, at [startTime], and how fast it moved then. */
+	/** Where each channel started from, and how fast it moved then. */
 	private val from = FloatArray(channels)
 	private val fromVelocity = FloatArray(channels)
 
 	val target = FloatArray(channels)
-	private var startTime = 0L
+
+	/** The time that the motion last moved to, and how long it had run by then as the scale has time pass, in ms. */
+	private var time = 0L
+	private var elapsed = 0.0
+
 	private lateinit var timing: Wire.Timing
 	private var easing: TimeInterpolator? = null
 
@@ -47,16 +50,25 @@ internal class Motion(
 		value.copyInto(from)
 		velocity.copyInto(fromVelocity)
 		target.copyInto(this.target)
-		startTime = now
+		time = now
+		elapsed = 0.0
 		this.timing = timing
 		easing = if (timing.kind == Wire.TimingKind.TWEEN) easingOf(timing) else null
 		done = false
 	}
 
-	/** Moves to where this is at the time [now], in milliseconds, or to its target while animations are turned off. */
+	/**
+	 * Moves to where this is at the time [now], in milliseconds, with the time since it last moved passing at the real
+	 * rate divided by the duration scale now, or to its target while the scale is 0.
+	 */
 	fun advance(now: Long) {
-		if (!animatorsEnabled()) return finish()
-		val seconds = max(0L, now - startTime) / 1000f
+		val scale = durationScale()
+		if (scale == 0f) return finish()
+		if (now > time) {
+			elapsed += (now - time) / scale.toDouble()
+			time = now
+		}
+		val seconds = (elapsed / 1000).toFloat()
 		val easing = easing
 		if (easing != null) tween(easing, seconds) else spring(seconds)
 	}
@@ -137,11 +149,11 @@ internal class Motion(
 		private const val CRITICAL = 0.001
 
 		/**
-		 * Whether [timing] moves anything now. A tween that takes no time does not, and no timing does while the system's
-		 * settings turn animations off, as [animatorsEnabled] says.
+		 * Whether [timing] moves anything now. A tween that takes no time does not, and no timing does while the duration
+		 * scale that [durationScale] gives is 0.
 		 */
-		fun moves(timing: Wire.Timing, animatorsEnabled: () -> Boolean = ValueAnimator::areAnimatorsEnabled): Boolean =
-			!(timing.kind == Wire.TimingKind.TWEEN && timing.duration <= 0f) && animatorsEnabled()
+		fun moves(timing: Wire.Timing, durationScale: () -> Float = DurationScale::current): Boolean =
+			!(timing.kind == Wire.TimingKind.TWEEN && timing.duration <= 0f) && durationScale() != 0f
 	}
 }
 

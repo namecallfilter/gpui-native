@@ -16,6 +16,9 @@ import java.nio.ByteBuffer
  * `ScrollValues` names it scrolls, and stands still while no node names it. A press-linked value goes to 1 while a node
  * that presses it is pressed, and back to 0 once none is.
  *
+ * Time passes for looping values and animations at the real rate divided by Android's animator duration scale. While
+ * the scale is 0 an animation ends at once and a looping value stands at 1.
+ *
  * One writer moves a free value at a time: a set, an animation or a finger's drag takes over from the writer before it,
  * through [takeOver], which tells the app where that one stopped. A drag that a finger [hold]s ends once the finger is
  * [release]d and the value settles, or when another writer takes over.
@@ -96,8 +99,13 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 			}
 			Wire.ValueSourceKind.PRESSED -> press = Press(Wire.readTiming(buffer), Wire.readTiming(buffer))
 		}
-		// A looping or press-linked value starts at 0, whatever number the app has for it.
-		val number = if (loop == null && press == null) told else 0f
+		// A looping or press-linked value starts at 0, whatever number the app has for it, but a looping one stands at 1
+		// while the duration scale is 0.
+		val number = when {
+			loop == null && press == null -> told
+			loop != null && DurationScale.current() == 0f -> 1f
+			else -> 0f
+		}
 		values.put(value, Value(number, told, loop, scroll, press))
 	}
 
@@ -279,16 +287,18 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	override fun doFrame(frameTimeNanos: Long) {
 		posted = false
 		val now = AnimationUtils.currentAnimationTimeMillis()
+		val scale = DurationScale.current()
 		var running = false
 		for (index in 0 until values.size()) {
 			val value = values.valueAt(index)
 			val loop = value.loop
 			if (loop != null) {
-				if (runs(value)) {
-					move(value, loop.run(now))
+				if (scale != 0f && runs(value)) {
+					move(value, loop.run(now, scale))
 					running = true
 				} else {
 					loop.stand()
+					if (scale == 0f) moveTo(value, 1f)
 				}
 			}
 			val animation = value.animation
@@ -426,17 +436,20 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 	/** Runs a value from 0 to 1 over [period] milliseconds, and on as [repeat] says. */
 	private class Loop(private val period: Float, private val repeat: Int) {
-		/** How long the loop has run, in milliseconds. */
-		private var elapsed = 0L
+		/** How long the loop has run, in milliseconds as the duration scale has them pass. */
+		private var elapsed = 0.0
 
 		/** The time of the last frame the loop ran in, or null if it stood still in that frame. */
 		private var ranAt: Long? = null
 
-		/** Runs the loop to the frame at [now], and returns its number there. */
-		fun run(now: Long): Float {
-			ranAt?.let { elapsed += now - it }
+		/**
+		 * Runs the loop to the frame at [now], with the time since the last frame passing at the real rate divided by
+		 * [scale], and returns its number there.
+		 */
+		fun run(now: Long, scale: Float): Float {
+			ranAt?.let { elapsed += (now - it) / scale.toDouble() }
 			ranAt = now
-			val periods = elapsed / period.toDouble()
+			val periods = elapsed / period
 			val number = if (repeat == Wire.Repeat.REVERSE) {
 				val turn = periods % 2.0
 				if (turn <= 1.0) turn else 2.0 - turn

@@ -255,19 +255,6 @@ class InputTest {
 		}
 	}
 
-	/** Runs [test] with the system's animators on, which an emulator set up for tests has off, and puts their scale back after. */
-	private fun withAnimators(test: () -> Unit) {
-		val scale = shell("settings get global animator_duration_scale").trim()
-		shell("settings put global animator_duration_scale 1")
-		awaitAnimators(on = true)
-		try {
-			test()
-		} finally {
-			shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
-			awaitAnimators(on = scale == "null" || scale.toFloat() != 0f)
-		}
-	}
-
 	/** Starts the app over and waits until the last button rests 16 dp above the navigation bar, and returns where its bottom is. */
 	private fun resting(scenario: ActivityScenario<GpuiActivity>): Int {
 		startOver(scenario)

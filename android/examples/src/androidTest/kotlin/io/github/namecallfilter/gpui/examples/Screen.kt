@@ -47,6 +47,20 @@ internal fun <A : Activity> texts(
 	}
 }
 
+/** Runs [test] with the system's animators on, which an emulator set up for tests has off, and puts their scale back after. */
+internal fun withAnimators(test: () -> Unit) {
+	val scale = shell("settings get global animator_duration_scale").trim()
+	shell("settings put global animator_duration_scale 1")
+	awaitAnimators(on = true)
+	try {
+		test()
+	} finally {
+		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
+		awaitAnimators(on = scale == "null" || scale.toFloat() != 0f)
+	}
+}
+
+
 /** The window manager's line about which window has focus. */
 private fun focus(): String = shell("dumpsys window").lineSequence().first { "mCurrentFocus" in it }.trim()
 

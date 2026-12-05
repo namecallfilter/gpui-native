@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.animation.ValueAnimator
+import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Printer
@@ -9,6 +11,7 @@ import android.view.View
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
@@ -166,6 +169,7 @@ class ValuesTest {
 
 	@Test
 	fun aSpinnerTurnsWhileTheAppThreadIsBlocked() {
+		animations(on = true)
 		show { scenario ->
 			onActivity(scenario) { click(it, "Spin") }
 			val turned = turned(scenario)
@@ -185,6 +189,7 @@ class ValuesTest {
 
 	@Test
 	fun aHiddenSpinnerAndAValueThatStandsStillAskForNoFrames() {
+		animations(on = true)
 		show { scenario ->
 			// The line reads the hidden spinner's value, so the app observes a value that stands still.
 			val still = messages(scenario)
@@ -198,6 +203,7 @@ class ValuesTest {
 
 	@Test
 	fun aSpinnerStandsStillWhileTheActivityIsStopped() {
+		animations(on = true)
 		show { scenario ->
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
@@ -209,6 +215,47 @@ class ValuesTest {
 			scenario.moveToState(Lifecycle.State.RESUMED)
 			SystemClock.sleep(300)
 			assertNotEquals("the spinner turns again", stopped, onActivity(scenario) { element(it, "Spinner").rotation })
+		}
+	}
+
+	@Test
+	fun aSpinnerStandsAtAWholeTurnWhileAnimationsAreOffAndTurnsOnceTheyAreOn() {
+		animations(on = false)
+		show { scenario ->
+			onActivity(scenario) { click(it, "Spin") }
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } && texts.any { it.text == "Turned: 1.00" } }
+			assertEquals("the spinner stands at a whole turn", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
+			SystemClock.sleep(300)
+			assertEquals("the spinner stands still", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
+
+			animations(on = true)
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Turned: ") && it.text != "Turned: 1.00" } }
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	fun aSpinnerTurnsAsManyTimesAsSlowlyAsTheDurationScaleSays() {
+		animations(on = true)
+		show { scenario ->
+			onActivity(scenario) { click(it, "Spin") }
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
+			shell("settings put global animator_duration_scale $SLOW")
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (ValueAnimator.getDurationScale() != SLOW) {
+				check(SystemClock.uptimeMillis() < deadline) { "the scale is still ${ValueAnimator.getDurationScale()}" }
+				SystemClock.sleep(16)
+			}
+
+			val start = SystemClock.uptimeMillis()
+			val from = onActivity(scenario) { element(it, "Spinner").rotation }
+			SystemClock.sleep(500)
+			val to = onActivity(scenario) { element(it, "Spinner").rotation }
+			val took = SystemClock.uptimeMillis() - start
+			// A turn a second, ten times as slowly, is 36 degrees a second, and a frame shows the spinner as it was up to
+			// a frame before it is read.
+			val turned = (to - from + 360) % 360
+			assertTrue("the spinner turned $turned degrees in $took ms", turned > 0 && turned < (took + 50) * 0.036f)
 		}
 	}
 
@@ -409,5 +456,8 @@ class ValuesTest {
 		val RED = 0xffc03030.toInt()
 		val BLUE = 0xff3b6ea5.toInt()
 		val WHITE = 0xffffffff.toInt()
+
+		/** An animator duration scale that has animations take ten times as long. */
+		const val SLOW = 10f
 	}
 }

@@ -11,7 +11,8 @@ import kotlin.math.exp
 
 /**
  * A motion moves its channels to their target: a tween along its easing over its duration, and a spring as a damped
- * spring of mass 1 does from where they are and how fast they move, until it rests near the target.
+ * spring of mass 1 does from where they are and how fast they move, until it rests near the target. Time passes for it at
+ * the real rate divided by the duration scale.
  */
 class MotionTest {
 	@Test
@@ -56,7 +57,7 @@ class MotionTest {
 	fun aSpringRestsAtItsTargetOnlyOnceItIsNearItAndSlow() {
 		// Rests within 0.5 of its target and slower than 5 a second. In its first 400 ms it passes that near, fast, and is
 		// that slow far from it, but is never both at once.
-		val motion = Motion(1, 0.5f, { true }) { QUADRATIC }
+		val motion = Motion(1, 0.5f, { 1f }) { QUADRATIC }
 		motion.start(spring(0.4f), floatArrayOf(TARGET), START)
 		for (ms in 1L..400L) {
 			motion.advance(START + ms)
@@ -116,17 +117,52 @@ class MotionTest {
 	}
 
 	@Test
-	fun aMotionIsAtItsTargetOnceAnimatorsAreTurnedOff() {
-		var animators = true
-		val motion = Motion(1, PRECISION, { animators }) { QUADRATIC }
+	fun aMotionIsAtItsTargetOnceTheScaleIsZero() {
+		var scale = 1f
+		val motion = Motion(1, PRECISION, { scale }) { QUADRATIC }
 		motion.start(spring(0.4f), floatArrayOf(TARGET), START)
 		motion.advance(START + 100)
 		assertFalse(motion.done)
 
-		animators = false
+		scale = 0f
 		motion.advance(START + 116)
 		assertEquals(TARGET, motion.value[0], 0f)
 		assertTrue(motion.done)
+	}
+
+	@Test
+	fun aTweenAndASpringTakeAsManyTimesAsLongAsTheScaleSays() {
+		val tween = Motion(1, PRECISION, { 2f }) { QUADRATIC }
+		tween.start(tween(1_000f), floatArrayOf(TARGET), START)
+		tween.advance(START + 1_000)
+		assertEquals("halfway through its time", TARGET / 4, tween.value[0], 1e-4f)
+		tween.advance(START + 1_999)
+		assertFalse(tween.done)
+		tween.advance(START + 2_000)
+		assertTrue(tween.done)
+
+		for (ratio in RATIOS) {
+			val spring = Motion(1, PRECISION, { 2f }) { QUADRATIC }
+			spring.start(spring(ratio), floatArrayOf(TARGET), START)
+			spring.advance(START + 300)
+			assertEquals("ratio $ratio", springAt(ratio, 150), spring.value[0] - TARGET, 1e-5f)
+		}
+	}
+
+	@Test
+	fun aChangeOfTheScaleTakesEffectFromTheFrameItIsSeenInAndRestartsNothing() {
+		var scale = 1f
+		val motion = Motion(1, PRECISION, { scale }) { QUADRATIC }
+		motion.start(tween(1_000f), floatArrayOf(TARGET), START)
+		motion.advance(START + 500)
+		assertEquals(TARGET / 4, motion.value[0], 1e-4f)
+
+		scale = 2f
+		motion.advance(START + 500)
+		assertEquals("where it was", TARGET / 4, motion.value[0], 1e-4f)
+		// 500 ms at the real rate and 500 at half of it are three quarters of its time.
+		motion.advance(START + 1_000)
+		assertEquals(TARGET * 9 / 16, motion.value[0], 1e-4f)
 	}
 
 	@Test
@@ -138,12 +174,12 @@ class MotionTest {
 	}
 
 	@Test
-	fun aTimingMovesUnlessItIsATweenOfNoTimeOrAnimatorsAreOff() {
-		assertTrue(Motion.moves(tween(300f)) { true })
-		assertTrue(Motion.moves(spring(0.4f)) { true })
-		assertFalse(Motion.moves(tween(0f)) { true })
-		assertFalse(Motion.moves(tween(300f)) { false })
-		assertFalse(Motion.moves(spring(0.4f)) { false })
+	fun aTimingMovesUnlessItIsATweenOfNoTimeOrTheScaleIsZero() {
+		assertTrue(Motion.moves(tween(300f)) { 1f })
+		assertTrue(Motion.moves(spring(0.4f)) { 0.5f })
+		assertFalse(Motion.moves(tween(0f)) { 1f })
+		assertFalse(Motion.moves(tween(300f)) { 0f })
+		assertFalse(Motion.moves(spring(0.4f)) { 0f })
 	}
 
 	/** How far from its target a spring of [ratio] is [ms] after it starts at rest [TARGET] from it. */
@@ -154,8 +190,8 @@ class MotionTest {
 		return motion.value[0] - TARGET
 	}
 
-	/** A motion of [channels] at 0, while animators are on, whose tweens ease as [QUADRATIC] does. */
-	private fun motion(channels: Int = 1) = Motion(channels, PRECISION, { true }) { QUADRATIC }
+	/** A motion of [channels] at 0, at a scale of 1, whose tweens ease as [QUADRATIC] does. */
+	private fun motion(channels: Int = 1) = Motion(channels, PRECISION, { 1f }) { QUADRATIC }
 
 	private fun spring(ratio: Float) = Wire.Timing(Wire.TimingKind.SPRING, 0f, 0f, 0f, 0f, 0f, STIFFNESS, ratio)
 
