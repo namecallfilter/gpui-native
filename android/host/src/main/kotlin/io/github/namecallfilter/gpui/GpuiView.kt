@@ -206,6 +206,23 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	})
 
+	private val drivenValues = DrivenValues(object : DrivenValues.Host {
+		override fun show(node: Int, prop: Int, value: FloatArray) {
+			props.node = node
+			props.show(prop, value)
+		}
+
+		override fun hide(node: Int, hidden: Boolean) {
+			props.node = node
+			props.hidden(hidden)
+		}
+
+		override fun translateIn(node: Int, prop: Int, tag: Int) {
+			val translation = translations[node] ?: Translation().also { translations.put(node, it) }
+			if (prop == Wire.PropId.TRANSLATE_X) translation.xTag = tag else translation.yTag = tag
+		}
+	})
+
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		attach()
@@ -355,6 +372,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		reportedFrames.clear()
 		translations.clear()
 		transitions.clear()
+		drivenValues.clear()
 		backHandlers.clear()
 		rowLists.clear()
 		root = null
@@ -537,6 +555,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					nodes[node] = null
 					translations.remove(node)
 					transitions.forget(node)
+					drivenValues.forget(node)
 					backHandlers.delete(node)
 					rowLists.delete(node)
 				}
@@ -586,6 +605,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					val forced = buffer.get().toInt() != 0
 					(nodes[node] as TextInputView).set(base, forced, Wire.readString(buffer))
 				}
+				// The id of a value op is the value's.
+				Wire.OpCode.CREATE_VALUE -> {
+					drivenValues.create(node, buffer.getFloat())
+					// Its source, which is free: only the app moves the value.
+					buffer.get()
+				}
+				Wire.OpCode.DELETE_VALUE -> drivenValues.delete(node)
+				Wire.OpCode.SET_VALUE -> drivenValues.set(node, buffer.getFloat())
+				// Whether the app observes the value, which no move of the host's reports yet.
+				Wire.OpCode.OBSERVE_VALUE -> buffer.get()
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
@@ -737,8 +766,20 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val entry = buffer.getShort().toInt() and 0xFFFF
 			when {
 				entry == Wire.PROP_END -> return
-				entry and Wire.PROP_RESET != 0 -> props.reset(entry xor Wire.PROP_RESET)
-				else -> props.read(entry, buffer)
+				entry and Wire.PROP_BIND != 0 -> {
+					val prop = entry xor Wire.PROP_BIND
+					transitions.stop(node, prop)
+					drivenValues.bind(node, prop, buffer)
+				}
+				entry and Wire.PROP_RESET != 0 -> {
+					val prop = entry xor Wire.PROP_RESET
+					drivenValues.unbind(node, prop)
+					props.reset(prop)
+				}
+				else -> {
+					drivenValues.unbind(node, entry)
+					props.read(entry, buffer)
+				}
 			}
 		}
 	}
@@ -1442,7 +1483,7 @@ private data class Environment(
 internal fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)
 
 /** Reads into [into] the channels of the color [argb]: its alpha, then its red, green and blue each times its alpha. */
-private fun channels(argb: Int, into: FloatArray) {
+internal fun channels(argb: Int, into: FloatArray) {
 	val alpha = Color.alpha(argb) / 255f
 	into[0] = alpha
 	into[1] = Color.red(argb) / 255f * alpha

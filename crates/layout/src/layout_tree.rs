@@ -9,6 +9,7 @@ use taffy::{
 use crate::apply_error::ApplyError;
 use crate::geometry::{Constraint, Frame, Insets, Size};
 use crate::style::{self, Effect};
+use crate::values::Values;
 
 /// The layout of one attachment's node tree, in device pixels.
 ///
@@ -26,6 +27,7 @@ pub struct LayoutTree {
 	keyboard: f32,
 	/// The style of a new node: every prop at its wire default.
 	default_style: Style,
+	values: Values,
 	/// The nodes the batch being applied created or took out of their place. Each must have a
 	/// place again, or be deleted, by the end of the batch.
 	displaced: Vec<NodeId>,
@@ -109,6 +111,7 @@ impl LayoutTree {
 			safe_area: Insets::default(),
 			keyboard: 0.,
 			default_style,
+			values: Values::default(),
 			displaced: Vec::new(),
 			taffy_children: Vec::new(),
 			laid_out: Vec::new(),
@@ -133,6 +136,9 @@ impl LayoutTree {
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
 	/// - `ListScrollTo` names a list, and a row that the list has or the one after its last.
+	/// - `CreateValue` names a value that does not exist, and the other value ops and each binding
+	///   a value that does. `DeleteValue` names a value that no prop is
+	///   bound to. A prop is bound to no value once it is set or reset, or its node is deleted.
 	///
 	/// And at the end of the batch every node is the root, has a parent or shows a row, apart
 	/// from the nodes that the host [let go of](Self::release_row).
@@ -184,6 +190,11 @@ impl LayoutTree {
 					if row > self.nodes.list_mut(node)?.count {
 						return Err(ApplyError::RowsOutOfRange { node });
 					}
+				}
+				Op::CreateValue { value, .. } => self.values.create(value)?,
+				Op::DeleteValue { value } => self.values.delete(value)?,
+				Op::SetValue { value, .. } | Op::ObserveValue { value, .. } => {
+					self.values.get(value)?;
 				}
 			}
 		}
@@ -610,6 +621,7 @@ impl LayoutTree {
 		self.taffy
 			.remove(node.taffy)
 			.expect("a live node has a taffy node");
+		self.values.forget(id);
 		Ok(())
 	}
 
@@ -628,9 +640,12 @@ impl LayoutTree {
 		let mut avoids_keyboard = node.padded.is_some_and(|padded| padded.keyboard);
 		let (mut style_changed, mut content_changed) = (false, false);
 		for change in props {
+			self.values.change(id, change)?;
 			let prop = match change {
 				PropChange::Set(prop) => prop,
 				PropChange::Reset(prop) => prop.default_value(),
+				// The props that a value drives are drawn, not laid out.
+				PropChange::Bind(_) => continue,
 			};
 			match style::apply(&mut style, prop, self.density) {
 				Effect::None => {}

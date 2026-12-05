@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use async_task::Runnable;
 use gpui_native_layout::LayoutTree;
-use gpui_native_wire::{AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeId, PointerPhase};
+use gpui_native_wire::{
+	AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeId, PointerPhase, ValueId,
+};
 
 use crate::executor::send_task;
 use crate::native::{Engine, Environment, Host, HostEvent, RangeAction};
@@ -402,6 +404,25 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the host moved the driven value `value` to `number`, as the host has it, which
+	/// is as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn value_changed(&mut self, value: ValueId, number: f32) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the host that is attached moves its values");
+		self.send(HostEvent::ValueChanged {
+			attachment: attached.id,
+			seq: attached.applied,
+			value,
+			number,
+		});
+	}
+
 	/// Reports that the user submitted `text` of `revision` in the text input `node`, as the host
 	/// has it, which is as the last batch reported applied left it.
 	///
@@ -549,6 +570,7 @@ impl TestApp {
 			| HostEvent::Paused { .. }
 			| HostEvent::TextChanged { .. }
 			| HostEvent::Submit { .. }
+			| HostEvent::ValueChanged { .. }
 			| HostEvent::Environment { .. } => {}
 		}
 		self.engine.handle(event);

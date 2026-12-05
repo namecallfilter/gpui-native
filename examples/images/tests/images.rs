@@ -31,6 +31,9 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 				let props = props.map(|change| match change {
 					PropChange::Set(prop) => prop,
 					PropChange::Reset(id) => panic!("a new node has no {id:?} to reset"),
+					PropChange::Bind(binding) => {
+						panic!("the example binds no {:?}", binding.prop())
+					}
 				});
 				images.push(props.collect::<Vec<_>>());
 			}

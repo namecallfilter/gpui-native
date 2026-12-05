@@ -91,6 +91,15 @@ where
 			.filter_map(|subscriber| subscriber.callback)
 	}
 
+	/// Whether a callback is subscribed to `emitter`.
+	pub(crate) fn has_subscribers(&self, emitter: EmitterKey) -> bool {
+		let state = self.0.borrow();
+		let mut subscribers = state
+			.subscribers
+			.range((emitter, 0)..=(emitter, usize::MAX));
+		subscribers.any(|(_, subscriber)| subscriber.active)
+	}
+
 	/// Call the given callback for each subscriber to the given emitter.
 	/// If the callback returns false, the subscriber is removed.
 	///

@@ -2,6 +2,7 @@ use std::f32::consts::GOLDEN_RATIO;
 use std::fmt::{self, Debug, Formatter};
 
 use crate::accessibility::{LiveRegion, Role, Toggled, ValueRange};
+use crate::binding::Binding;
 use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
@@ -23,7 +24,7 @@ macro_rules! props {
 			$($(#[$meta])* $name = $code,)+
 		}
 
-		$(const _: () = assert!($code != END && $code & RESET == 0, "id is reserved");)+
+		$(const _: () = assert!($code != END && $code & (RESET | BIND) == 0, "id is reserved");)+
 
 		impl PropId {
 			/// Every prop, in id order.
@@ -70,13 +71,13 @@ macro_rules! props {
 				}
 			}
 
-			fn write_value(&self, out: &mut Vec<u8>) {
+			pub(crate) fn write_value(&self, out: &mut Vec<u8>) {
 				match self {
 					$(Self::$name(value) => value.write(out),)+
 				}
 			}
 
-			fn read_value(id: PropId, reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+			pub(crate) fn read_value(id: PropId, reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
 				match id {
 					$(PropId::$name => Value::read(reader).map(Self::$name),)+
 				}
@@ -85,8 +86,8 @@ macro_rules! props {
 	};
 }
 
-// Ids are part of the wire format: never reuse or renumber one. Id 0 ends a prop list and ids from
-// 0x8000 up are resets, so neither can name a prop.
+// Ids are part of the wire format: never reuse or renumber one. Id 0 ends a prop list, and the bits
+// 0x8000 and 0x4000 mark resets and bindings, so none of them can name a prop.
 props! {
 	Display = 1 => Display = Display::Block,
 	FlexDirection = 2 => FlexDirection = FlexDirection::Row,
@@ -281,6 +282,7 @@ props! {
 
 pub(crate) const END: u16 = 0;
 pub(crate) const RESET: u16 = 0x8000;
+pub(crate) const BIND: u16 = 0x4000;
 
 /// One entry of a [`SetProps`](crate::Op::SetProps) op.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -288,6 +290,8 @@ pub enum PropChange<'text> {
 	Set(Prop<'text>),
 	/// Returns the prop to its default.
 	Reset(PropId),
+	/// Has a driven value give the prop its value from here on.
+	Bind(Binding<'text>),
 }
 
 impl Value<'_> for PropId {
@@ -316,6 +320,10 @@ impl<'text> PropChange<'text> {
 				prop.write_value(out);
 			}
 			Self::Reset(id) => out.extend_from_slice(&(id.code() | RESET).to_le_bytes()),
+			Self::Bind(binding) => {
+				out.extend_from_slice(&(binding.prop().code() | BIND).to_le_bytes());
+				binding.write(out);
+			}
 		}
 	}
 
@@ -326,17 +334,19 @@ impl<'text> PropChange<'text> {
 		if code == END {
 			return Ok(None);
 		}
-		let id = PropId::from_code(code & !RESET).ok_or(DecodeError {
+		let unknown = |type_name| DecodeError {
 			offset,
-			kind: DecodeErrorKind::UnknownCode {
-				type_name: "PropId",
-				code,
+			kind: DecodeErrorKind::UnknownCode { type_name, code },
+		};
+		let id = PropId::from_code(code & !(RESET | BIND)).ok_or(unknown("PropId"))?;
+		match (code & RESET != 0, code & BIND != 0) {
+			(false, false) => Prop::read_value(id, reader).map(|prop| Some(Self::Set(prop))),
+			(true, false) => Ok(Some(Self::Reset(id))),
+			(false, true) => match Binding::read(id, reader)? {
+				Some(binding) => Ok(Some(Self::Bind(binding))),
+				None => Err(unknown("PropChange")),
 			},
-		})?;
-		if code & RESET == 0 {
-			Prop::read_value(id, reader).map(|prop| Some(Self::Set(prop)))
-		} else {
-			Ok(Some(Self::Reset(id)))
+			(true, true) => Err(unknown("PropChange")),
 		}
 	}
 }

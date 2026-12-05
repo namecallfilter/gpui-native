@@ -9,7 +9,7 @@ use std::fmt::Write;
 use std::{env, fs};
 
 use crate::accessibility::{AccessibilityAction, LiveRegion, Role, Toggled, ValueRange};
-use crate::batch::{NodeKind, OpCode, WIRE_VERSION};
+use crate::batch::{NodeKind, OpCode, ValueSource, WIRE_VERSION};
 use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
 use crate::display_list::{
@@ -33,6 +33,7 @@ const PATH: &str = concat!(
 const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("OpCode", OpCode::VARIANTS),
 	("NodeKind", NodeKind::VARIANTS),
+	("ValueSource", ValueSource::VARIANTS),
 	("PropId", PropId::VARIANTS),
 	("LengthTag", LengthTag::VARIANTS),
 	("Display", Display::VARIANTS),
@@ -271,9 +272,11 @@ fn generate() -> String {
 		 internal object Wire {{\n\
 		 \tconst val VERSION = {WIRE_VERSION}\n\
 		 \tconst val PROP_END = {}\n\
-		 \tconst val PROP_RESET = {:#x}\n",
+		 \tconst val PROP_RESET = {:#x}\n\
+		 \tconst val PROP_BIND = {:#x}\n",
 		prop::END,
 		prop::RESET,
+		prop::BIND,
 	);
 	for (table, variants) in TABLES {
 		write!(kotlin, "\n\tobject {table} {{\n").expect("writing to a String cannot fail");
