@@ -98,7 +98,9 @@ impl Overlay {
 	/// [`FocusHandle`](crate::FocusHandle), in the same turn that shows the overlay or later. When
 	/// the overlay goes, or stops being modal, while it or an element inside it has focus, focus
 	/// returns to the element that had it when the overlay was shown, if that element tracks the
-	/// same handle then, and nothing has focus otherwise.
+	/// same handle then, and nothing has focus otherwise. A modal overlay that goes while one
+	/// mounted after it is shown moves no focus: as when any focused element goes, the handle of an
+	/// element inside it keeps the app's focus until the host says what has focus.
 	///
 	/// What is beneath the overlay takes no touch, no key and no focus, and accessibility services
 	/// do not see it. Back goes to the element in the overlay that was given a back listener last,
