@@ -9,7 +9,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.ScrollView
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -155,7 +155,7 @@ class LifecycleTest {
 		return resumes.toInt() to pauses.toInt()
 	}
 
-	private fun items(activity: GpuiActivity): ScrollView = find(activity.findViewById(android.R.id.content), ScrollView::class.java)
+	private fun items(activity: GpuiActivity): NestedScrollView = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)
 
 	private fun input(activity: GpuiActivity): EditText = find(activity.findViewById(android.R.id.content), EditText::class.java)
 

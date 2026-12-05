@@ -1,10 +1,15 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -114,10 +119,12 @@ class DecorationTest {
 	}
 
 	@Test
-	fun aShadowIsCutWhereItsBoxsParentEnds() {
+	fun aShadowIsDrawnPastWhereItsBoxsParentEnds() {
 		show { scenario ->
-			awaitShown(scenario, Color.BLACK, 20, 35) { element(it, "Cut") }
-			awaitShown(scenario, WHITE, 20, 45) { element(it, "Cut") }
+			// The box is 30 dp tall, and its parent ends 40 dp below its top and the shadow 50 dp below it.
+			awaitShown(scenario, Color.BLACK, 20, 35) { element(it, "Past") }
+			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Past") }
+			awaitShown(scenario, WHITE, 20, 53) { element(it, "Past") }
 		}
 	}
 
@@ -126,6 +133,26 @@ class DecorationTest {
 		show { scenario ->
 			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Scrolled") }
 			awaitShown(scenario, GRAY, 20, 50) { element(it, "Scrolled") }
+		}
+	}
+
+	@Test
+	fun aViewInABoxThatScrollsButHasNothingToScrollKeepsATouchThatMovesUpAndDown() {
+		show { scenario ->
+			val actions = mutableListOf<Int>()
+			// The box takes the touch, as a view that a finger presses or drags does.
+			scenario.onActivity { activity -> element(activity, "Scrolled").setOnTouchListener { _, event -> actions += event.actionMasked; true } }
+			val text = texts(scenario) { true }.single { it.text == "Scrolled" }
+			val slop = onActivity(scenario) { ViewConfiguration.get(it).scaledTouchSlop }
+			val moved = text.copy(bounds = Rect(text.bounds).apply { offset(0, 2 * slop) })
+			val down = SystemClock.uptimeMillis()
+			touch(text, MotionEvent.ACTION_DOWN, down)
+			touch(moved, MotionEvent.ACTION_MOVE, down)
+			touch(moved, MotionEvent.ACTION_UP, down)
+			assertEquals(
+				listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP),
+				onActivity(scenario) { actions.toList() },
+			)
 		}
 	}
 

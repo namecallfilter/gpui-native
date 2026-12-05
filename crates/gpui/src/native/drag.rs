@@ -161,14 +161,11 @@ impl Drag {
 	///
 	/// If the finger lifts with the value moved away from `bound`, the value settles as it does
 	/// after a drag, at the speed of the fling, and the content does not fling. Otherwise the
-	/// content flings, and a list's fling moves the value on with what the list does not take,
-	/// after which the value settles on the snap point nearest to it.
+	/// content flings, and its fling moves the value on with what the content does not take,
+	/// after which the value settles on the snap point nearest to it. The scrolls that
+	/// accessibility services and a mouse wheel make move the value too.
 	///
-	/// A scroll container in the element shows no stretch at either of its ends, where a list
-	/// stretches at an end where the value does not take the movement. And a finger that comes
-	/// down on a scroll container where nothing in it takes a touch scrolls it by the movement
-	/// past touch slop on the move that takes the finger past it, before the value moves toward
-	/// `bound`.
+	/// The content stretches at an end only with the movement that the value does not take.
 	///
 	/// Content that scrolls sideways does not move the value: inside a horizontal drag, a
 	/// scroll container that scrolls sideways is left to the drag, as it is without this.

@@ -12,8 +12,8 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityNodeInfo.RangeInfo
 import android.widget.Button
 import android.widget.CheckBox
-import android.widget.ScrollView
 import android.widget.SeekBar
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -318,8 +318,8 @@ class AccessibilityTest {
 	}
 
 	/** The view of the box of sample text, which scrolls and is a slider of the text's size. */
-	private fun textSize(activity: GpuiActivity): ScrollView =
-		checkNotNull(labelled(activity.findViewById(android.R.id.content), "Text size")) { "nothing is labelled Text size" } as ScrollView
+	private fun textSize(activity: GpuiActivity): NestedScrollView =
+		checkNotNull(labelled(activity.findViewById(android.R.id.content), "Text size")) { "nothing is labelled Text size" } as NestedScrollView
 
 	/** Has a service set the value of [slider] to [value], and returns whether the slider took the action. */
 	private fun setValue(slider: View, value: Float): Boolean {

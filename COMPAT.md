@@ -91,7 +91,7 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `align_items`, `align_self` | `Baseline` lines up the bottom edges of the children, as in GPUI: a text gives the layout no baseline. |
 | `align_content`, `justify_content` | `align_content` also places the children of a block element, where GPUI leaves them at its top. |
 | `gap` | |
-| `overflow` | Only `Scroll`, as [Scrolling](#different) says. Whatever it is, an element shows nothing outside its bounds: Android clips a view's children to it. |
+| `overflow` | `Scroll` scrolls, as [Scrolling](#different) says. `Hidden` and `Clip` cut off what is in the element, and what an `img` or an `svg` shows past it, as in GPUI: along both axes when either axis is not `Visible`, at the element's bounds inset by its border where the border has a color, on the edges GPUI insets. An element whose overflow is visible, as by default, has what is in it, the shadows of what is in it, and what a transform moves, drawn past its bounds and past its ancestors', unless one of them cuts it off, as one that is faded does. A touch reaches an element only inside the bounds of each of its ancestors, as Android has it, its touch box too, so what is drawn past an ancestor takes no touch there. |
 | `size.width`, `size.height` | |
 | `min_size`, `max_size` | |
 | `aspect_ratio` | |
@@ -99,11 +99,11 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `margin` | The root and an item of a list are laid out inside their margins, and an item of a list takes its top and bottom margins in the list, where GPUI lays both out at their origin and leaves an item's margins out of its height. A host view that takes its size from what it shows leaves the root's margins out of it, so they cut the root. |
 | `position`, `inset` | An element positioned `Absolute` is placed against the padding box of its parent, whatever the parent's position, as in GPUI. Inside an element that scrolls it is placed against the element's box before it scrolls, scrolls with the children, and what the element scrolls reaches as far as it does. An element positioned `Relative` is moved by its insets, and so are the root and an item of a list, which GPUI keeps at their origin. |
 | `background` | A solid color. A gradient or a pattern is shown as no fill. |
-| `border_widths` | A border takes room in the layout and is drawn over what is in the element, as in GPUI. What an element scrolls passes under its border, where GPUI cuts what it hides or scrolls inside a border that has a color. |
+| `border_widths` | A border takes room in the layout and is drawn over what is in the element, as in GPUI. What an element scrolls, and what a list shows, pass under its border, where GPUI cuts what it scrolls inside a border that has a color, as an element whose overflow is hidden here does. |
 | `border_color` | A dashed `border_style` is drawn solid. |
 | `corner_radii` | A radius larger than half the shorter side of the element is drawn as that half, as in GPUI. The corners cut what is in the element, which GPUI paints past them, and an image or an SVG is cut to the corners of its element, where GPUI rounds the corners of the image as it is fitted. |
-| `box_shadow` | Drawn by the host under the element, in their order, each the element's box with its corners moved by its offset and grown by its spread, and blurred with a standard deviation of its blur radius, as in GPUI. A shadow is cut where the element's parent ends and by the parent's corners, as anything in the parent is, and an item's shadow in a list where the room that the item takes ends. |
-| `opacity` | The element and what is in it are faded as one picture, where GPUI fades each thing it paints, so where they overlap, what is under shows through each. Its shadows are faded on their own, and show through it, as in GPUI. An opacity past 0 or 1 is that end. |
+| `box_shadow` | Drawn by the host under the element, in their order, each the element's box with its corners moved by its offset and grown by its spread, and blurred with a standard deviation of its blur radius, as in GPUI. A shadow is drawn past the element's parent, as anything in the parent is, and cut off only where an ancestor cuts off what is in it: one whose overflow is hidden, one that scrolls, a list, one with rounded corners, to its rounded box, and one that is faded. |
+| `opacity` | The element and what is in it are faded as one picture, where GPUI fades each thing it paints, so where they overlap, what is under shows through each. The picture is the element's size, so while an opacity between 0 and 1 fades it, what is drawn past the element is cut off. Its shadows are faded on their own, and show through it, as in GPUI. An opacity past 0 or 1 is that end. |
 | `visibility` | An invisible element keeps its place in the layout, and it and what is in it are not drawn, take no touch and are not seen by accessibility services, as with Android's `View.INVISIBLE`. They take no focus either: making the element invisible takes focus from what in it has it, and focusing a handle that something in it tracks takes focus from every view, as `blur` does, where GPUI focuses the handle. |
 | `text.color`, `text.font_size` | |
 | `text.font_weight` | The nearest weight that Android has for the family. Before Android 9 that is normal or bold. |
@@ -295,7 +295,7 @@ features and font fallbacks.
   above the window, as dark as the Activity's theme makes shadows, and black. The element keeps its place
   among its siblings, where Android draws a raised view over them by its height and gives it their touches:
   a sibling after it is drawn over it and its shadow. The shadow is faded, moved, scaled and turned with the
-  element, and cut where its parent ends and by the parent's corners, as a box shadow is. There is none
+  element, and drawn past its parent and cut off where a box shadow is. There is none
   before Android 10, nor on a canvas that the GPU does not draw, as when a view is drawn into a bitmap. An
   elevation below 0 is 0.
 - **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element and
@@ -430,17 +430,9 @@ features and font fallbacks.
   - Only content that scrolls up and down moves a value this way. Android's `HorizontalScrollView` tells
     the views around it nothing of its scrolls, so inside a horizontal drag a scroll container that scrolls
     sideways is left to the drag, which takes the touch first, whether or not the drag has content scroll.
-  - A vertical scroll container in an element whose drag has content scroll shows no stretch at either of
-    its ends. Android's `ScrollView` stretches only while no view around it takes its scrolls, so the end
-    where the value takes the movement is right, and the other loses its stretch too. A list stretches at
-    an end where the value does not take the movement.
-  - A finger that comes down on a vertical scroll container where nothing in it takes a touch scrolls it
-    by the movement past touch slop on the move that takes the finger past it, before the value moves
-    toward its bound. Android's `ScrollView` tells the views around it of that move from where the finger
-    came down, which would count the movement within slop twice, so the value takes no movement before a
-    view has the touch.
-  - A list's fling moves the value on with what the list does not take, and a scroll container's fling
-    does not, as Android's `ScrollView` tells the views around it nothing of its fling's scrolls.
+  - The content stretches at an end only with the movement that the value does not take.
+  - The content's fling moves the value on with what the content does not take, and so do the scrolls
+    that accessibility services and a mouse wheel make, as Android's nested scrolling has them.
 - **Android's animator duration scale**, which developer options and the accessibility setting that removes
   animations set, times all that the host animates: transitions, entrances and exits, an active style,
   `animate_to`, press-linked values and looping values. Time passes for them at the real rate divided by the
@@ -448,8 +440,8 @@ features and font fallbacks.
   again, where Compose starts an infinite transition again. While the scale is 0, a change that would move
   applies at once and is told of as it would be at its end, and a looping value stands at 1, which each
   indeterminate indicator of `gpui-native-components` draws as a still picture: the loading indicator stands
-  still, where Compose's jumps to its next shape every 650 ms. A list's fling that moves a dragged value on is
-  Android's own and does not follow the scale, and the settle after it does.
+  still, where Compose's jumps to its next shape every 650 ms. The fling of a drag's content that moves the value
+  on is Android's own and does not follow the scale, and the settle after it does.
 - **Animation frames:** `with_animation` renders the view it is in again for each frame that the host
   draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives
   it, since the frame the animation started at, not the time the render runs at. An animation starts at the
@@ -548,8 +540,9 @@ features and font fallbacks.
   one that is clickable, or has an active style of its own, presses that element only, where GPUI makes both
   active. An element with an active style is clickable to Android even if it has no click listener: a
   click on it runs the listeners of the elements around it.
-- **Scrolling:** an element that scrolls is an Android `ScrollView` or `HorizontalScrollView`. Android
-  scrolls it, flings it and draws its scrollbar and its edges, and the app is told how far it is scrolled
+- **Scrolling:** an element that scrolls up and down is an AndroidX `NestedScrollView`, and one that
+  scrolls sideways an Android `HorizontalScrollView`. Android scrolls it, flings it and draws its
+  scrollbar and its edges, and the app is told how far it is scrolled
   afterwards. An element scrolls one way: one that is asked to scroll both ways scrolls up and down. An
   element that starts or stops scrolling gets a new view, and so does everything in it. What it scrolls ends
   where its children do, plus its padding. `ScrollHandle::offset` is what the host said last, or what the app
@@ -650,8 +643,6 @@ features and font fallbacks.
     element none.
   - Until its image is loaded an element shows nothing and has only the size its style gives it, and it stays
     that way if the image cannot be loaded. `with_loading` and `with_fallback` are absent.
-  - An image is cut to its element, where GPUI paints one that covers its element or keeps its own size past
-    the element's bounds unless the element hides what overflows it.
   - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
     which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches.
   - The host's manifest asks for the `INTERNET` permission, which an app that uses the host then has.
@@ -663,8 +654,6 @@ features and font fallbacks.
     down.
   - Text in an SVG is not drawn, and an asset that is not UTF-8 text, which a compressed `.svgz` is not, is
     not shown.
-  - An SVG is cut to its element, where GPUI paints one that is taller than its element past the element's
-    bounds unless the element hides what overflows it.
 - **Native views**, which GPUI lacks, are made by the app's own Android code: `gpui::native::native_view(name)`
   shows the view that the factory registered as `name` makes, as a video player is shown.
   - The app registers a factory with `GpuiView.registerNativeView(name) { context -> view }` on the main
@@ -688,6 +677,8 @@ features and font fallbacks.
     ask one that its style sizes how small it can be, as it does any element's content, and keeps the style's
     size. The view is asked again when it asks for a layout, as a `TextView` does when its text changes, but
     not for one that it asks for while it is being measured, which the layout of the same pass answers.
+  - The view is drawn past the element as far as it draws past its own bounds, unless the element hides what
+    overflows it, which cuts the view as it cuts what is in any element.
   - The box is drawn around and over the view as for any element. Opacity and the cut of rounded corners
     are not promised for what the view draws on a surface of its own, as a `SurfaceView` draws a video:
     before Android 14 a `SurfaceView` ignores an opacity between 0 and 1.

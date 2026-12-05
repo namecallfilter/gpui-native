@@ -122,6 +122,14 @@ fn at_once() -> AnyElement {
 		.into_any_element()
 }
 
+/// The box shown faded in at once, over and over.
+fn at_once_repeatedly() -> AnyElement {
+	let animation = Animation::new(Duration::ZERO).repeat();
+	div()
+		.child(dot().with_animation("fade", animation, Styled::opacity))
+		.into_any_element()
+}
+
 /// The box in a row with the id `a`.
 fn in_a() -> AnyElement {
 	div()
@@ -491,6 +499,17 @@ fn an_animation_of_no_duration_ends_at_its_first_frame() {
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Reset(Opacity)] }"
 	]]);
+}
+
+#[test]
+fn a_repeating_animation_of_no_duration_stands_at_the_end_of_its_first_run() {
+	let (mut app, _screen) = opened(at_once_repeatedly);
+	app.frame(START);
+	assert_eq!(
+		batches(&mut app),
+		[["SetProps { node: NodeId(1), props: [Reset(Opacity)] }"]],
+		"the box is faded in and the host is asked for no frame"
+	);
 }
 
 #[test]

@@ -101,12 +101,16 @@ fn an_element_that_scrolls_is_a_node_that_scrolls_along_one_axis() {
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
 		"Create { node: NodeId(1), kind: ScrollY }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden))] }",
 		"Create { node: NodeId(2), kind: Text }",
 		"SetProps { node: NodeId(2), props: [Set(Text(\"row\"))] }",
 		"SetChildren { node: NodeId(1), children: [NodeId(2)] }",
 		"Create { node: NodeId(3), kind: ScrollX }",
+		"SetProps { node: NodeId(3), props: [Set(OverflowX(Hidden))] }",
 		"Create { node: NodeId(4), kind: ScrollY }",
+		"SetProps { node: NodeId(4), props: [Set(OverflowX(Hidden)), Set(OverflowY(Hidden))] }",
 		"Create { node: NodeId(5), kind: Container }",
+		"SetProps { node: NodeId(5), props: [Set(OverflowX(Hidden)), Set(OverflowY(Hidden))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(3), NodeId(4), NodeId(5)] }",
 		"SetRoot { node: NodeId(0) }",
 	]]);
@@ -129,6 +133,7 @@ fn an_element_that_starts_to_scroll_gets_a_new_node() {
 
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(3), kind: ScrollY }",
+		"SetProps { node: NodeId(3), props: [Set(OverflowY(Hidden))] }",
 		"Create { node: NodeId(4), kind: Text }",
 		"SetProps { node: NodeId(4), props: [Set(Text(\"row\"))] }",
 		"SetChildren { node: NodeId(3), children: [NodeId(4)] }",
@@ -282,6 +287,7 @@ fn an_offset_set_before_the_element_is_shown_goes_with_the_batch_that_shows_it()
 	show(&mut app, &scroller, tracked_list);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(1), kind: ScrollY }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"ScrollTo { node: NodeId(1), x: 0.0, y: 300.0 }",
 	]]);
@@ -301,6 +307,7 @@ fn an_element_that_is_shown_later_is_scrolled_to_what_its_handle_was_asked_for_l
 	show(&mut app, &scroller, tracked_list);
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(1), kind: ScrollY }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"ScrollTo { node: NodeId(1), x: 0.0, y: inf }",
 	]]);
@@ -340,6 +347,7 @@ fn an_element_that_is_given_a_handle_is_scrolled_to_the_offset_of_the_handle() {
 		batches(&mut app),
 		[[
 			"Create { node: NodeId(2), kind: ScrollY }",
+			"SetProps { node: NodeId(2), props: [Set(OverflowY(Hidden))] }",
 			"SetChildren { node: NodeId(0), children: [NodeId(2)] }",
 			"Delete { node: NodeId(1) }",
 			"ScrollTo { node: NodeId(2), x: 0.0, y: 120.0 }",
@@ -389,8 +397,10 @@ fn a_host_that_attaches_later_is_told_how_far_each_element_was_scrolled() {
 		"Create { node: NodeId(1), kind: Text }",
 		"SetProps { node: NodeId(1), props: [Set(Text(\"title\"))] }",
 		"Create { node: NodeId(2), kind: ScrollY }",
+		"SetProps { node: NodeId(2), props: [Set(OverflowY(Hidden))] }",
 		"ScrollTo { node: NodeId(2), x: 0.0, y: 80.0 }",
 		"Create { node: NodeId(3), kind: ScrollX }",
+		"SetProps { node: NodeId(3), props: [Set(OverflowX(Hidden))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2), NodeId(3)] }",
 		"SetRoot { node: NodeId(0) }",
 	]]);
@@ -414,6 +424,7 @@ fn a_host_that_attaches_before_the_last_one_reported_an_offset_is_asked_for_it()
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
 		"Create { node: NodeId(1), kind: ScrollY }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden))] }",
 		"ScrollTo { node: NodeId(1), x: 0.0, y: 300.0 }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"SetRoot { node: NodeId(0) }",

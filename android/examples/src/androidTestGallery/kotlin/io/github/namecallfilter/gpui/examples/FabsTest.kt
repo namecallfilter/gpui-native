@@ -1,0 +1,154 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.graphics.Rect
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.abs
+import kotlin.math.max
+
+/**
+ * Taps and reads the gallery's FABs, one of each size, which its size labels, its extended FABs, one of each size,
+ * which its size names, and one whose text wraps in a parent narrower than it, and a line that counts the clicks and
+ * names the FAB or the extended FAB clicked last.
+ */
+@RunWith(AndroidJUnit4::class)
+class FabsTest {
+	@Test
+	fun aTapOnEachFabOrExtendedFabClicksIt() {
+		show { scenario ->
+			val containers = SIZES.keys.map { label -> label to { activity: GpuiActivity -> described(activity, label) } } +
+				(EXTENDED.keys + WRAPPED).map { text -> text to { activity: GpuiActivity -> extended(activity, text) } }
+			containers.forEachIndexed { index, (label, container) ->
+				tap(onScreen(scenario, container))
+				clicked(scenario, index + 1, label)
+			}
+		}
+	}
+
+	@Test
+	fun aTouchInTheBox48DpSquareAroundASmallFabClicksIt() {
+		show { scenario ->
+			val container = onScreen(scenario) { described(it, "Small FAB") }.bounds
+			val outside = onActivity(scenario) { (2 * it.resources.displayMetrics.density).toInt() }
+			tap(at(container.left - outside, container.centerY()))
+			clicked(scenario, 1, "Small FAB")
+			tap(at(container.centerX(), container.top - outside))
+			clicked(scenario, 2, "Small FAB")
+		}
+	}
+
+	@Test
+	fun eachFabAndExtendedFabCastsAShadowUnderItsContainer() {
+		inBaseline(::show) { scenario ->
+			awaitShown(scenario, SURFACE, 20, -20, tolerance = 2) { described(it, "Small FAB") }
+			val containers = SIZES.map { (label, size) -> Triple(label, size, { activity: GpuiActivity -> described(activity, label) }) } +
+				EXTENDED.map { (text, height) -> Triple(text, height, { activity: GpuiActivity -> extended(activity, text) }) }
+			for ((label, height, container) in containers) {
+				awaitScreen(scenario, height / 2, height, "a shadow on the surface under $label", container) { shown ->
+					(0 until 24 step 8).all { (shown shr it and 0xff) <= (SURFACE shr it and 0xff) - SHADED }
+				}
+			}
+		}
+	}
+
+	@Test
+	fun accessibilityServicesAreToldEachFabIsAButtonWithItsLabelInItsBox() {
+		show { scenario ->
+			val density = onActivity(scenario) { it.resources.displayMetrics.density }
+			for ((label, size) in SIZES) {
+				val info = onActivity(scenario) { described(it, label).createAccessibilityNodeInfo() }
+				assertEquals("android.widget.Button", info.className)
+				assertEquals(label, info.contentDescription?.toString())
+				assertTrue(info.isEnabled && info.isClickable)
+				val bounds = Rect().also { info.getBoundsInScreen(it) }
+				val box = max(size, 48) * density
+				assertTrue("$label's bounds are ${max(size, 48)} dp square: $bounds", listOf(bounds.width(), bounds.height()).all { abs(it - box) <= 1 })
+			}
+		}
+	}
+
+	@Test
+	fun accessibilityServicesAreToldEachExtendedFabIsAButtonThatReadsItsText() {
+		show { scenario ->
+			for ((text, height) in EXTENDED) {
+				val (info, size, read) = onActivity(scenario) { activity ->
+					val container = extended(activity, text)
+					val label = (element(activity, text) as ViewGroup).getChildAt(0)
+					Triple(container.createAccessibilityNodeInfo(), Size(container), label.isImportantForAccessibility)
+				}
+				assertEquals("android.widget.Button", info.className)
+				assertNull("$text is read from its text", info.contentDescription)
+				assertTrue("$text's text is read", read)
+				assertTrue(info.isEnabled && info.isClickable)
+				val bounds = Rect().also { info.getBoundsInScreen(it) }
+				assertTrue("$text's container is $height dp tall: $size", abs(size.height - height * size.density) <= 1)
+				assertEquals("$text's bounds are its container's", size.width to size.height, bounds.width() to bounds.height())
+			}
+		}
+	}
+
+	@Test
+	fun anExtendedFabsTextWrapsInAParentNarrowerThanItsLine() {
+		show { scenario ->
+			val text = texts(scenario) { texts -> texts.any { it.text == WRAPPED } }.first { it.text == WRAPPED }.bounds
+			val container = onScreen(scenario) { extended(it, WRAPPED) }.bounds
+			val density = onActivity(scenario) { it.resources.displayMetrics.density }
+			assertTrue("the container is its parent's 160 dp wide: $container", abs(container.width() - 160 * density) <= 1)
+			assertTrue("the text is two lines or more: $text", text.height() >= 2 * LINE * density - 1)
+			assertTrue("the text ends 20 dp in from the container's end: $text in $container", text.right <= container.right - 20 * density + 1)
+			assertTrue("the container holds the text's lines: $text in $container", text.top >= container.top && text.bottom <= container.bottom)
+		}
+	}
+
+	/** Shows the gallery's FABs, chosen anew, to [check]. */
+	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose(scenario, "FABs")
+			texts(scenario) { texts -> texts.any { it.text == "Clicks: 0" } }
+			check(scenario)
+		}
+	}
+
+	/** The container that [view] picks, where it is on the screen, which a touch goes to the middle of. */
+	private fun onScreen(scenario: ActivityScenario<GpuiActivity>, view: (GpuiActivity) -> View): Text =
+		onActivity(scenario) { activity -> Text("", Rect().also { view(activity).getGlobalVisibleRect(it) }) }
+
+	/** The container of the extended FAB whose text is [text], which holds the element of that text. */
+	private fun extended(activity: GpuiActivity, text: String): View = element(activity, text).parent as View
+
+	/** The point [x], [y] on the screen, where a touch goes. */
+	private fun at(x: Int, y: Int): Text = Text("", Rect(x, y, x, y))
+
+	/** Waits for the line that says the FABs were clicked [clicks] times, the last on [label]. */
+	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {
+		texts(scenario) { texts -> texts.any { it.text == "Clicks: $clicks, the last on $label" } }
+	}
+
+	private companion object {
+		/** The width and height of each FAB's container, in dp, by its label. */
+		val SIZES = linkedMapOf("FAB" to 56, "Small FAB" to 40, "Medium FAB" to 80, "Large FAB" to 96)
+
+		/** The height of each extended FAB's container, in dp, by its text. */
+		val EXTENDED = linkedMapOf("Extended" to 56, "Small extended" to 56, "Medium extended" to 80, "Large extended" to 96)
+
+		/** The text of the extended FAB in a parent 160 dp wide, which is too long for one line there. */
+		const val WRAPPED = "Extended with a text that wraps"
+
+		/** The height of a line of a baseline extended FAB's text, `LabelLarge`'s, in dp at the system's font scale of 1. */
+		const val LINE = 20
+
+		/** Material's baseline light `surface`, which the gallery is drawn on. */
+		const val SURFACE = 0xfffef7ff.toInt()
+
+		/** How much darker than the surface each channel of a shadow cast on it is, at the least. */
+		const val SHADED = 4
+	}
+}

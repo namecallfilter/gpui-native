@@ -13,6 +13,7 @@ android {
 }
 
 dependencies {
+	implementation("androidx.core:core:1.16.0")
 	implementation("androidx.recyclerview:recyclerview:1.4.0")
 	// An app sets up the image loader that the host uses through Coil's own API.
 	api("io.coil-kt.coil3:coil:3.6.3")

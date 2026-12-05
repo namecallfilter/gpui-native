@@ -3,7 +3,7 @@
 //! over what reaches under it, a round box and a box with one corner rounder than half its height,
 //! which cut what is in them, beside a button that raises and lowers a box below. Then, in a gray
 //! area, boxes with a shadow under them, a shadow grown past its box, a blurred shadow, a shadow
-//! that the area cuts, a box with nothing but a shadow, a box and its shadow faded to half, which a
+//! drawn past the area, a box with nothing but a shadow, a box and its shadow faded to half, which a
 //! click fades and shows in turn, and the box that the button raises, with a shadow, and lowers,
 //! without one.
 //! Below them are a box with a shadow past the end of what scrolls it, a box with a border that
@@ -168,7 +168,7 @@ impl Boxes {
 			.child(shadowed("Sharp", 10., 10., shadow(0., 8., 0., 0.)))
 			.child(shadowed("Spread", 70., 10., shadow(0., 0., 0., 4.)))
 			.child(shadowed("Blurred", 130., 10., shadow(0., 0., 4., 0.)))
-			.child(shadowed("Cut", 190., 60., shadow(0., 20., 0., 0.)).h(px(30.)))
+			.child(shadowed("Past", 190., 60., shadow(0., 20., 0., 0.)).h(px(30.)))
 			.child(
 				labelled("Bare")
 					.absolute()

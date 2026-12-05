@@ -12,7 +12,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import android.widget.ScrollView
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -678,7 +678,7 @@ class TextTest {
 		scenario.onActivity { activity -> activity.window.decorView.viewTreeObserver.removeOnDrawListener(listener) }
 	}
 
-	private fun scrollView(view: View): ScrollView = generateSequence(view.parent) { it.parent }.filterIsInstance<ScrollView>().first()
+	private fun scrollView(view: View): NestedScrollView = generateSequence(view.parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
 
 	/** The views of the app's texts, top to bottom, in sight or not. */
 	private fun views(activity: GpuiActivity): List<View> {

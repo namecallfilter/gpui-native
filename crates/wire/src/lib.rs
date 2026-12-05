@@ -134,8 +134,8 @@ pub use timing::{Timing, TimingKind};
 pub use transition::{Transition, Transitions, TransitionsBuf};
 pub use value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, FlexDirection,
-	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position,
-	Rgba, TextAlign,
+	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, Overflow, PointerEvents,
+	Position, Rgba, TextAlign,
 };
 pub use value_ids::{ValueIds, ValueIdsBuf};
 pub use value_source::{Axis, Repeat, ValueSource};

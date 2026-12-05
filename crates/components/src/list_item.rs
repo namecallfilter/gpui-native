@@ -288,7 +288,7 @@ impl RenderOnce for ListItem {
 						.child(trailing),
 				)
 			});
-		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE)
+		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window)
 			// Stretched, where a width of 100% would be the parent's width beside the item's margins.
 			.when(self.style.size.width.is_none(), |mut item| {
 				item.style().align_self = Some(AlignSelf::Stretch);
