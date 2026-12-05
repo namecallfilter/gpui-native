@@ -796,6 +796,7 @@ impl Commit<'_> {
 			safe_area_padding,
 			transitions,
 			entrance_style,
+			exit_style,
 			avoids_keyboard,
 			bindings,
 		} = interactivity;
@@ -804,6 +805,7 @@ impl Commit<'_> {
 				&base_style,
 				active_style.as_deref(),
 				entrance_style.as_deref(),
+				exit_style.as_deref(),
 				&transitions,
 				self.cx,
 			)
@@ -821,6 +823,7 @@ impl Commit<'_> {
 		let entrance_style = entrance_style
 			.filter(|_| existing.is_none() && self.entering)
 			.map(|entrance| style.clone().refined(*entrance));
+		let exit_style = exit_style.map(|exit| style.clone().refined(*exit));
 		let pointer_events = listeners.pointer_events();
 		let props = self.default_props.with_container(
 			&style,
@@ -845,9 +848,10 @@ impl Commit<'_> {
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
 			.with_bindings(bindings)
-			.with_back_handler(self.back_handler(existing, &listeners));
+			.with_back_handler(self.back_handler(existing, &listeners))
+			.with_exit(exit_style.as_ref());
 		let clickable = props.clickable();
-		let entrance = entrance_style.map(|entrance| props.entrance_values(&entrance));
+		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance));
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(entrance) = entrance
 			&& entrance.as_records() != AnimatedValues::NONE

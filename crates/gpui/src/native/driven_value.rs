@@ -435,8 +435,8 @@ pub trait DrivenElement: InteractiveElement {
 	///
 	/// A bound prop gets its value from the binding alone: no value of the element's own, none
 	/// while it is pressed, and no transition, entrance or exit. A debug build panics when it
-	/// renders an element that gives a bound prop a value in its style, its active style or its
-	/// entrance, or a transition.
+	/// renders an element that gives a bound prop a value in its style, its active style, its
+	/// entrance or its exit, or a transition.
 	#[must_use]
 	fn bind(mut self, value: &Entity<DrivenValue>, bound: Bound) -> Self {
 		let bindings = &mut self.interactivity().bindings;
@@ -468,8 +468,8 @@ pub(crate) struct NodeBinding {
 
 impl ElementBinding {
 	/// The binding of a node that shows an element whose style is `style`, `pressed` while it is
-	/// pressed and `entrance` where its entrance starts, and whose props move as `transitions`
-	/// say.
+	/// pressed, `entrance` where its entrance starts and `exit` where its exit goes, and whose
+	/// props move as `transitions` say.
 	///
 	/// # Panics
 	///
@@ -477,7 +477,8 @@ impl ElementBinding {
 	/// transition moves it.
 	pub(crate) fn lower(
 		self, style: &StyleRefinement, pressed: Option<&StyleRefinement>,
-		entrance: Option<&StyleRefinement>, transitions: &[(Animated, Timing)], cx: &App,
+		entrance: Option<&StyleRefinement>, exit: Option<&StyleRefinement>,
+		transitions: &[(Animated, Timing)], cx: &App,
 	) -> NodeBinding {
 		let prop = self.bound.prop;
 		debug_assert!(
@@ -491,6 +492,10 @@ impl ElementBinding {
 		debug_assert!(
 			!entrance.is_some_and(|entrance| prop.is_set_in(entrance)),
 			"the element's {prop:?} is bound to a value, so its entrance starts it from no other"
+		);
+		debug_assert!(
+			!exit.is_some_and(|exit| prop.is_set_in(exit)),
+			"the element's {prop:?} is bound to a value, so its exit takes it to no other"
 		);
 		let binding = NodeBinding {
 			id: cx.read_untracked(&self.value).id(),

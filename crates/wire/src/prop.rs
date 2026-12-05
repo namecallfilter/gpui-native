@@ -263,6 +263,12 @@ props! {
 	/// to and from it as their transitions say. The node's own values come before these in a
 	/// batch, as their ids are lower.
 	Pressed = 211 => AnimatedValues<'text> = AnimatedValues::NONE,
+	/// What the node's props that are drawn and not laid out go to when the node is removed: its
+	/// exit. The host keeps drawing the node's views where they were until each of those props
+	/// gets there as its transition moves it, though the node and those inside it are gone, and
+	/// their ids free. Only the exit of the outermost node that a batch removes runs, and a native
+	/// view node has none.
+	Exit = 212 => AnimatedValues<'text> = AnimatedValues::NONE,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

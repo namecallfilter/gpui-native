@@ -1,12 +1,20 @@
 //! A card in the first render has no entrance, and a click on "Add" adds one whose entrance starts
-//! it faded out, below where it is laid out and red.
+//! it faded out, below where it is laid out and red. Each card, and the note, tells the host where
+//! its exit goes, and a card that a full row drops is deleted with its badge in that batch.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
-// The root is node 0 and the row of cards node 1, with the first card and its label. Two lines
-// follow, and then the "Add" button.
-const ADD: NodeId = NodeId(6);
+// The root is node 0 and the row of cards node 1, with the first card, its label, its stripe and
+// its badge, an overlay that holds a box and its label. Two lines follow, and then the "Add", "Add
+// and block" and "Note" buttons, each with its label.
+const FIRST_CARD: NodeId = NodeId(2);
+const FIRST_BADGE: NodeId = NodeId(5);
+const ADD: NodeId = NodeId(10);
+const NOTE: NodeId = NodeId(14);
+
+/// Where a card's entrance starts it and its exit takes it.
+const AWAY: &str = "[Background(Rgba(0xc03030ff)), Opacity(0.0), TranslateY(Fraction(0.6))]";
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
@@ -17,12 +25,16 @@ fn ops(app: &mut TestApp) -> Vec<String> {
 	ops
 }
 
+fn open(app: &mut TestApp) -> Vec<String> {
+	app.update(presence::open)
+		.expect("the app has no window yet");
+	ops(app)
+}
+
 #[test]
 fn only_a_card_that_a_render_adds_enters() {
 	let mut app = TestApp::new();
-	app.update(presence::open)
-		.expect("the app has no window yet");
-	let shown = ops(&mut app);
+	let shown = open(&mut app);
 	assert!(
 		shown.iter().all(|op| !op.starts_with("Enter")),
 		"the first card is there from the first render: {shown:#?}"
@@ -30,15 +42,54 @@ fn only_a_card_that_a_render_adds_enters() {
 
 	app.click(ADD);
 	let added = ops(&mut app);
-	let entrance = "Enter { node: NodeId(10), from: [Background(Rgba(0xc03030ff)), Opacity(0.0), \
-	                TranslateY(Fraction(0.6))] }";
+	let entrance = format!("Enter {{ node: NodeId(16), from: {AWAY} }}");
 	assert!(
-		added.iter().any(|op| op == entrance),
+		added.contains(&entrance),
 		"the added card enters: {added:#?}"
 	);
 	assert_eq!(
 		added.iter().filter(|op| op.starts_with("Enter")).count(),
 		1,
 		"the first card does not enter again: {added:#?}"
+	);
+}
+
+#[test]
+fn a_card_that_a_full_row_drops_is_deleted_with_its_badge_once_the_host_has_its_exit() {
+	let mut app = TestApp::new();
+	let shown = open(&mut app);
+	let exit = format!("Set(Exit({AWAY}))");
+	assert!(
+		shown.iter().any(
+			|op| op.starts_with(&format!("SetProps {{ node: {FIRST_CARD:?}")) && op.contains(&exit)
+		),
+		"the first card tells the host where its exit goes: {shown:#?}"
+	);
+
+	for _ in 0..4 {
+		app.click(ADD);
+	}
+	ops(&mut app);
+	app.click(ADD);
+	let dropped = ops(&mut app);
+	for deleted in [FIRST_CARD, FIRST_BADGE] {
+		assert!(
+			dropped.contains(&format!("Delete {{ node: {deleted:?} }}")),
+			"{deleted:?} goes in the batch that drops the first card: {dropped:#?}"
+		);
+	}
+}
+
+#[test]
+fn the_note_tells_the_host_where_its_exit_goes() {
+	let mut app = TestApp::new();
+	open(&mut app);
+	app.click(NOTE);
+	let noted = ops(&mut app);
+	assert!(
+		noted
+			.iter()
+			.any(|op| op.contains("Set(Exit([Opacity(0.0)]))")),
+		"{noted:#?}"
 	);
 }
