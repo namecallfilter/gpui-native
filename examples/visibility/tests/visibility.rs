@@ -39,7 +39,10 @@ fn the_toggle_hides_the_middle_box_and_the_handle_in_it_is_focused_where_the_hos
 	app.click(TOGGLE);
 	assert_eq!(ops(&mut app), [
 		format!("SetProps {{ node: {MIDDLE:?}, props: [Set(Hidden(true))] }}"),
-		text(13, "Middle hidden, clicked 0 times, First clicked 0 times"),
+		text(
+			13,
+			"Middle hidden, clicked 0 times, down on 0 times, First clicked 0 times"
+		),
 		format!("SetProps {{ node: {GONE:?}, props: [Set(Hidden(true))] }}"),
 	]);
 
@@ -57,7 +60,10 @@ fn the_toggle_hides_the_middle_box_and_the_handle_in_it_is_focused_where_the_hos
 	app.click(TOGGLE);
 	assert_eq!(ops(&mut app), [
 		format!("SetProps {{ node: {MIDDLE:?}, props: [Reset(Hidden)] }}"),
-		text(13, "Middle shown, clicked 0 times, First clicked 0 times"),
+		text(
+			13,
+			"Middle shown, clicked 0 times, down on 0 times, First clicked 0 times"
+		),
 		format!("SetProps {{ node: {GONE:?}, props: [Reset(Hidden)] }}"),
 	]);
 }

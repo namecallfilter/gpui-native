@@ -1,17 +1,18 @@
 //! A box that a button hides and shows again, between two boxes that stay. Hidden, it keeps its
-//! place, and neither it nor the box in it, which tracks a focus handle, is drawn or takes a touch
-//! or focus. Each click on the first box lays the middle box out in another display, which leaves
-//! it as hidden or shown as it was. Below are how often each box was clicked and whether the handle
-//! has focus, and last a box in no display, which the button hides and shows with the middle box
-//! and which stays out of the display either way.
+//! place, and neither it nor the box in it, which tracks a focus handle and hears of clicks and of
+//! fingers going down, is drawn or takes a touch or focus. Each click on the first box lays the
+//! middle box out in another display, which leaves it as hidden or shown as it was. Below are how
+//! often each box was clicked and a finger went down on the middle box, and whether the handle has
+//! focus, and last a box in no display, which the button hides and shows with the middle box and
+//! which stays out of the display either way.
 //!
 //! Each box shows its label, by which the example's tests find it.
 
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Div, FocusHandle, Result, Stateful, Window, WindowHandle,
-	WindowOptions, black, div, px, rgb, white,
+	App, Application, ClickEvent, Div, FocusHandle, MouseButton, Result, Stateful, Window,
+	WindowHandle, WindowOptions, black, div, px, rgb, white,
 };
 
 fn main() {
@@ -34,6 +35,8 @@ pub struct Boxes {
 	middle: FocusHandle,
 	first_clicks: u32,
 	middle_clicks: u32,
+	/// How many times a finger went down on the box in the box that hides.
+	middle_downs: u32,
 	/// How many times the app has focused the handle.
 	focusings: u32,
 }
@@ -46,6 +49,10 @@ impl Render for Boxes {
 		});
 		let click_middle = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
 			boxes.middle_clicks += 1;
+			cx.notify();
+		});
+		let down_middle = cx.listener(|boxes: &mut Self, _, _, cx| {
+			boxes.middle_downs += 1;
 			cx.notify();
 		});
 		let toggle = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
@@ -89,6 +96,7 @@ impl Render for Boxes {
 									.size_full()
 									.track_focus(&self.middle)
 									.on_click(click_middle)
+									.on_mouse_down(MouseButton::Left, down_middle)
 									.child("Middle"),
 							),
 					)
@@ -97,8 +105,8 @@ impl Render for Boxes {
 			.child(button("toggle", "Toggle", GREEN).on_click(toggle))
 			.child(button("focus", "Focus middle", GREEN).on_click(focus))
 			.child(format!(
-				"Middle {shown}, clicked {} times, First clicked {} times",
-				self.middle_clicks, self.first_clicks
+				"Middle {shown}, clicked {} times, down on {} times, First clicked {} times",
+				self.middle_clicks, self.middle_downs, self.first_clicks
 			))
 			.child(format!(
 				"Middle focused: {focused}, focused {} times",
@@ -130,6 +138,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Boxes>> {
 			middle: cx.focus_handle(),
 			first_clicks: 0,
 			middle_clicks: 0,
+			middle_downs: 0,
 			focusings: 0,
 		})
 	})
