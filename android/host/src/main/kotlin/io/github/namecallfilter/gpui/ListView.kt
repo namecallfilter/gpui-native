@@ -2,6 +2,8 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Point
+import android.graphics.Rect
 import android.os.Bundle
 import android.util.SparseArray
 import android.view.View
@@ -29,6 +31,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	init {
 		clipChildren = false
 	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
@@ -358,6 +363,9 @@ internal class RowView(context: Context, private val list: ListView, private val
 	init {
 		clipChildren = false
 	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
 		val width = MeasureSpec.getSize(widthMeasureSpec)

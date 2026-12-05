@@ -9,7 +9,9 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Point
 import android.graphics.PointF
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
@@ -191,6 +193,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
 	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	/**
 	 * Pads the nodes that avoid the keyboard by where it is in each frame while it moves, from Android 11 on. Before
@@ -1888,18 +1893,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun overflowX(value: Int) {
-			overflow()?.x = value
+			(view as? OverflowView)?.overflow?.x = value
 		}
 
 		override fun overflowY(value: Int) {
-			overflow()?.y = value
-		}
-
-		/** What the view does with what is in it past its bounds, if the node's overflow decides it. */
-		private fun overflow(): Overflow? = when (val view = view) {
-			is ContainerView -> view.overflow
-			is OverlayView -> view.overflow
-			else -> null
+			(view as? OverflowView)?.overflow?.y = value
 		}
 
 		override fun listAlignment(value: Int) {

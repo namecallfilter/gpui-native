@@ -25,7 +25,7 @@ use gpui::native::{SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Div, ListAlignment, ListOffset, ListState, Result, ScrollHandle,
-	Window, WindowHandle, WindowOptions, div, list, point, px, rgb, rgba, white,
+	SharedString, Window, WindowHandle, WindowOptions, div, list, point, px, rgb, rgba, white,
 };
 
 fn main() {
@@ -64,8 +64,7 @@ pub struct Overflow {
 
 impl Render for Overflow {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-		let raised = || labelled("Up", 64.).bg(white()).elevation(px(ELEVATION));
-		let raised_cut = || labelled("Up cut", 64.).bg(white()).elevation(px(ELEVATION));
+		let raised = |label| labelled(label, 64.).bg(white()).elevation(px(ELEVATION));
 		let moved = |label| labelled(label, 40.).bg(rgb(BLUE)).translate_x(px(40.));
 		div()
 			.size_full()
@@ -80,9 +79,9 @@ impl Render for Overflow {
 				div()
 					.flex()
 					.gap(px(24.))
-					.child(area(parent().child(raised())))
+					.child(area(parent().child(raised("Up"))))
 					.child(area(parent().child(moved("Moved"))))
-					.child(area(parent().overflow_hidden().child(raised_cut())))
+					.child(area(parent().overflow_hidden().child(raised("Up cut"))))
 					.child(area(parent().overflow_hidden().child(moved("Moved cut")))),
 			)
 			.child(
@@ -167,7 +166,7 @@ fn band(label: &'static str) -> Div {
 }
 
 /// A box 40 dp tall and `width` dp wide with `label` in its middle.
-fn labelled(label: &'static str, width: f32) -> Div {
+fn labelled(label: impl Into<SharedString>, width: f32) -> Div {
 	div()
 		.flex()
 		.flex_none()
@@ -175,18 +174,21 @@ fn labelled(label: &'static str, width: f32) -> Div {
 		.justify_center()
 		.w(px(width))
 		.h(px(ROW))
-		.child(label)
+		.child(label.into())
 }
 
 /// The list's row `row`, with its box on the left if it is even and on the right if it is odd.
 fn list_row(row: usize, _: &mut Window, _: &mut App) -> AnyElement {
-	let label = ["Row 0", "Row 1", "Row 2", "Row 3", "Row 4", "Row 5"][row];
 	div()
 		.flex()
 		.w_full()
 		.h(px(ROW))
 		.when(row % 2 == 1, Div::justify_end)
-		.child(labelled(label, 80.).bg(white()).elevation(px(ELEVATION)))
+		.child(
+			labelled(format!("Row {row}"), 80.)
+				.bg(white())
+				.elevation(px(ELEVATION)),
+		)
 		.into_any_element()
 }
 

@@ -2,6 +2,8 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Point
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 
@@ -31,12 +33,12 @@ internal interface ParentView : InteractiveView {
 	val content: ViewGroup
 }
 
-internal class ContainerView(context: Context, override val node: Int) : ViewGroup(context), ParentView {
+internal class ContainerView(context: Context, override val node: Int) : ViewGroup(context), ParentView, OverflowView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
 	override val content: ViewGroup get() = this
-	val overflow = Overflow(this)
+	override val overflow = Overflow(this)
 
 	init {
 		clipChildren = false
@@ -50,7 +52,10 @@ internal class ContainerView(context: Context, override val node: Int) : ViewGro
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
-	override fun dispatchDraw(canvas: Canvas) = dispatchDrawCut(canvas, overflow) { super.dispatchDraw(it) }
+	override fun dispatchDraw(canvas: Canvas) = drawCut(canvas, overflow) { super.dispatchDraw(it) }
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
 		drawShadows(canvas, child)

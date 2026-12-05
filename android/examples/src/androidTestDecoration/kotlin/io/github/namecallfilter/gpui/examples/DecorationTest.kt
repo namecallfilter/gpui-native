@@ -114,10 +114,12 @@ class DecorationTest {
 	}
 
 	@Test
-	fun aShadowIsCutWhereItsBoxsParentEnds() {
+	fun aShadowIsDrawnPastWhereItsBoxsParentEnds() {
 		show { scenario ->
-			awaitShown(scenario, Color.BLACK, 20, 35) { element(it, "Cut") }
-			awaitShown(scenario, WHITE, 20, 45) { element(it, "Cut") }
+			// The box is 30 dp tall, and its parent ends 40 dp below its top and the shadow 50 dp below it.
+			awaitShown(scenario, Color.BLACK, 20, 35) { element(it, "Past") }
+			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Past") }
+			awaitShown(scenario, WHITE, 20, 53) { element(it, "Past") }
 		}
 	}
 

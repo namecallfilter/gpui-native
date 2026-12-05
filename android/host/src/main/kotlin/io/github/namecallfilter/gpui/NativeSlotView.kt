@@ -2,7 +2,9 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Point
 import android.graphics.Rect
+import android.view.View
 import android.view.ViewGroup
 
 /**
@@ -11,10 +13,12 @@ import android.view.ViewGroup
  */
 internal class NativeSlotView(context: Context, override val node: Int, private val host: GpuiView) :
 	ViewGroup(context),
-	InteractiveView {
+	InteractiveView,
+	OverflowView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override val overflow = Overflow(this)
 
 	/** How far in from each of its edges, in pixels, it shows the view it holds. */
 	private val insets = Rect()
@@ -25,6 +29,9 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 		descendantFocusability = FOCUS_AFTER_DESCENDANTS
 		clipChildren = false
 	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	/** Holds a view that the factory registered as [value] makes, in place of the one it holds. An empty [value] is no view. */
 	fun name(value: String) {
@@ -76,6 +83,8 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+
+	override fun dispatchDraw(canvas: Canvas) = drawCut(canvas, overflow) { super.dispatchDraw(it) }
 
 	// The view it holds asks for a layout when what it shows changes, which can change the size it
 	// measures. ViewGroup's constructor asks for one before `host` is set.

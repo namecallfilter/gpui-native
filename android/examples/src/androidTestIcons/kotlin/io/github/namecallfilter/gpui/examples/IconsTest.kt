@@ -30,13 +30,17 @@ class IconsTest {
 	}
 
 	@Test
-	fun anIconTallerThanItsElementIsCutToIt() {
-		val (icon, around) = read { icons -> Drawn(icons[TALL]) to Drawn(icons[TALL].parent as View) }
-		assertEquals("the icon covers its element", listOf(Color.RED, Color.RED), icon.at(20 to 0, 20 to 39))
+	fun anIconTallerThanItsElementIsDrawnPastItUnlessItsElementHidesWhatOverflowsIt() {
+		val (past, cut) = read { icons -> listOf(TALL, CUT).map { Drawn(icons[it].parent as View) } }
 		assertEquals(
-			"the element is in 4 dp of room, where nothing is drawn",
+			"the element is in 4 dp of room, which the icon is drawn over",
+			listOf(Color.RED, Color.RED, Color.RED),
+			past.at(24 to 2, 24 to 24, 24 to 46),
+		)
+		assertEquals(
+			"the element hides what overflows it, so the room around it is clear",
 			listOf(CLEAR, Color.RED, CLEAR),
-			around.at(24 to 2, 24 to 24, 24 to 46),
+			cut.at(24 to 2, 24 to 24, 24 to 46),
 		)
 	}
 
@@ -131,7 +135,8 @@ class IconsTest {
 		const val SWAPPED = 6
 		const val RECOLORED = 7
 		const val CLICKED = 8
-		const val ICONS = 9
+		const val CUT = 9
+		const val ICONS = 10
 
 		const val CLEAR = 0
 	}

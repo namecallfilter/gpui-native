@@ -16,8 +16,8 @@ mod values;
 
 use gpui_native_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_native_wire::{
-	DefiniteLength, Display, FlexDirection, Length, NodeId, NodeKind, Prop, PropChange, PropId,
-	Rgba, TextAlign, TextRun, TextRunsBuf,
+	DefiniteLength, Display, FlexDirection, Length, NodeId, NodeKind, Overflow, Prop, PropChange,
+	PropId, Rgba, TextAlign, TextRun, TextRunsBuf,
 };
 use support::{
 	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
@@ -149,7 +149,10 @@ fn a_node_that_scrolls_fits_its_parent_and_its_children_keep_their_size() {
 			Prop::FlexShrink(0.),
 		]);
 		writer.create(NodeId(2), NodeKind::ScrollY);
-		set(writer, 2, [Prop::FlexGrow(1.)]);
+		set(writer, 2, [
+			Prop::FlexGrow(1.),
+			Prop::OverflowY(Overflow::Hidden),
+		]);
 		for row in 3..6 {
 			writer.create(NodeId(row), NodeKind::Container);
 			set(writer, row, [Prop::Height(Length::Dp(400.))]);
@@ -195,6 +198,7 @@ fn a_node_that_scrolls_sideways_fits_its_parent_and_what_it_scrolls_is_as_tall_a
 			Prop::Display(Display::Flex),
 			Prop::FlexDirection(FlexDirection::Row),
 			Prop::FlexGrow(1.),
+			Prop::OverflowX(Overflow::Hidden),
 		]);
 		for (chip, height) in [(3, 50.), (4, 20.), (5, 20.)] {
 			writer.create(NodeId(chip), NodeKind::Container);

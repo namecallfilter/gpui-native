@@ -2,6 +2,8 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Point
+import android.graphics.Rect
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
@@ -41,6 +43,9 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	init {
 		clipChildren = false
 	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
@@ -264,12 +269,13 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 internal class OverlayView(context: Context, override val node: Int, private val gpui: GpuiView) :
 	ViewGroup(context),
 	ParentView,
+	OverflowView,
 	PassesTouches {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
 	override val content = OverlayContent(context).also { addView(it) }
-	val overflow = Overflow(this)
+	override val overflow = Overflow(this)
 
 	init {
 		clipChildren = false
@@ -301,7 +307,10 @@ internal class OverlayView(context: Context, override val node: Int, private val
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
-	override fun dispatchDraw(canvas: Canvas) = dispatchDrawCut(canvas, overflow) { super.dispatchDraw(it) }
+	override fun dispatchDraw(canvas: Canvas) = drawCut(canvas, overflow) { super.dispatchDraw(it) }
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	// The app moves focus to a modal overlay as it is shown, and a view takes focus while the window is in touch mode
 	// only if it is focusable in touch mode.
@@ -340,6 +349,9 @@ internal class OverlayContent(context: Context) : ViewGroup(context) {
 	init {
 		clipChildren = false
 	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
 

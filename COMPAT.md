@@ -91,7 +91,7 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `align_items`, `align_self` | `Baseline` lines up the bottom edges of the children, as in GPUI: a text gives the layout no baseline. |
 | `align_content`, `justify_content` | `align_content` also places the children of a block element, where GPUI leaves them at its top. |
 | `gap` | |
-| `overflow` | `Scroll` scrolls, as [Scrolling](#different) says. `Hidden` and `Clip` cut off what is in the element, as in GPUI: along both axes when either axis is not `Visible`, at the element's bounds inset by its border where the border has a color, on the edges GPUI insets. An element whose overflow is visible, as by default, has what is in it, the shadows of what is in it, and what a transform moves, drawn past its bounds and past its ancestors', unless one of them cuts it off. A touch reaches an element only inside the bounds of each of its ancestors, as Android has it, its touch box too, so what is drawn past an ancestor takes no touch there. |
+| `overflow` | `Scroll` scrolls, as [Scrolling](#different) says. `Hidden` and `Clip` cut off what is in the element, and what an `img` or an `svg` shows past it, as in GPUI: along both axes when either axis is not `Visible`, at the element's bounds inset by its border where the border has a color, on the edges GPUI insets. An element whose overflow is visible, as by default, has what is in it, the shadows of what is in it, and what a transform moves, drawn past its bounds and past its ancestors', unless one of them cuts it off, as one that is faded does. A touch reaches an element only inside the bounds of each of its ancestors, as Android has it, its touch box too, so what is drawn past an ancestor takes no touch there. |
 | `size.width`, `size.height` | |
 | `min_size`, `max_size` | |
 | `aspect_ratio` | |
@@ -102,8 +102,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `border_widths` | A border takes room in the layout and is drawn over what is in the element, as in GPUI. What an element scrolls, and what a list shows, pass under its border, where GPUI cuts what it scrolls inside a border that has a color, as an element whose overflow is hidden here does. |
 | `border_color` | A dashed `border_style` is drawn solid. |
 | `corner_radii` | A radius larger than half the shorter side of the element is drawn as that half, as in GPUI. The corners cut what is in the element, which GPUI paints past them, and an image or an SVG is cut to the corners of its element, where GPUI rounds the corners of the image as it is fitted. |
-| `box_shadow` | Drawn by the host under the element, in their order, each the element's box with its corners moved by its offset and grown by its spread, and blurred with a standard deviation of its blur radius, as in GPUI. A shadow is drawn past the element's parent, as anything in the parent is, and cut off only where an ancestor cuts off what is in it: one whose overflow is hidden, one that scrolls, a list, and one with rounded corners, at its corners. |
-| `opacity` | The element and what is in it are faded as one picture, where GPUI fades each thing it paints, so where they overlap, what is under shows through each. Its shadows are faded on their own, and show through it, as in GPUI. An opacity past 0 or 1 is that end. |
+| `box_shadow` | Drawn by the host under the element, in their order, each the element's box with its corners moved by its offset and grown by its spread, and blurred with a standard deviation of its blur radius, as in GPUI. A shadow is drawn past the element's parent, as anything in the parent is, and cut off only where an ancestor cuts off what is in it: one whose overflow is hidden, one that scrolls, a list, one with rounded corners, to its rounded box, and one that is faded. |
+| `opacity` | The element and what is in it are faded as one picture, where GPUI fades each thing it paints, so where they overlap, what is under shows through each. The picture is the element's size, so while an opacity between 0 and 1 fades it, what is drawn past the element is cut off. Its shadows are faded on their own, and show through it, as in GPUI. An opacity past 0 or 1 is that end. |
 | `visibility` | An invisible element keeps its place in the layout, and it and what is in it are not drawn, take no touch and are not seen by accessibility services, as with Android's `View.INVISIBLE`. They take no focus either: making the element invisible takes focus from what in it has it, and focusing a handle that something in it tracks takes focus from every view, as `blur` does, where GPUI focuses the handle. |
 | `text.color`, `text.font_size` | |
 | `text.font_weight` | The nearest weight that Android has for the family. Before Android 9 that is normal or bold. |
@@ -651,6 +651,8 @@ features and font fallbacks.
     ask one that its style sizes how small it can be, as it does any element's content, and keeps the style's
     size. The view is asked again when it asks for a layout, as a `TextView` does when its text changes, but
     not for one that it asks for while it is being measured, which the layout of the same pass answers.
+  - The view is drawn past the element as far as it draws past its own bounds, unless the element hides what
+    overflows it, which cuts the view as it cuts what is in any element.
   - The box is drawn around and over the view as for any element. Opacity and the cut of rounded corners
     are not promised for what the view draws on a surface of its own, as a `SurfaceView` draws a video:
     before Android 14 a `SurfaceView` ignores an opacity between 0 and 1.

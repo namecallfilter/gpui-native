@@ -2,7 +2,9 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Point
 import android.graphics.PointF
+import android.graphics.Rect
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
@@ -43,6 +45,9 @@ internal class ScrollContent(context: Context) : ViewGroup(context) {
 		clipChildren = false
 	}
 
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
+
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
 		setMeasuredDimension(contentWidth, contentHeight)
 
@@ -69,6 +74,9 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 		clipChildren = false
 	}
 
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
+
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
@@ -92,6 +100,9 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	init {
 		clipChildren = false
 	}
+
+	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
+		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
