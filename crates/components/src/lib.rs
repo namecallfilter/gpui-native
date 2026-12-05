@@ -81,6 +81,7 @@ mod progress;
 mod radio_button;
 mod shape;
 mod state;
+mod switch;
 mod theme;
 mod typography;
 
@@ -101,5 +102,6 @@ pub use motion::MotionScheme;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use radio_button::RadioButton;
 pub use shape::Shapes;
+pub use switch::Switch;
 pub use theme::{Colors, Theme};
 pub use typography::{TypeStyle, TypeStyleExt, Typography};

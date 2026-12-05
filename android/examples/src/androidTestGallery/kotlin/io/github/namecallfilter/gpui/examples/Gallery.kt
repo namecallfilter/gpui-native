@@ -24,7 +24,8 @@ internal fun choose(scenario: ActivityScenario<GpuiActivity>, name: String) {
 	}
 }
 
-private fun views(view: View): List<View> =
+/** [view] and the views in it, each before the views in it. */
+internal fun views(view: View): List<View> =
 	listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
 
 /**

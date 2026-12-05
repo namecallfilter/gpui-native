@@ -68,8 +68,9 @@ one down a row, badges with no content, with a number and with a long one over i
 button, list items of one, two and three lines, selectable, toggleable and disabled,
 each kind of chip, flat and elevated, selected or not and disabled, filled and outlined
 cards, clicked or not, disabled and of a size that the app gives them, checkboxes, checked
-or not and disabled, and one that a toggleable list item shows, and radio buttons, a group
-that the app selects from, disabled ones, and ones that selectable list items show,
+or not and disabled, and one that a toggleable list item shows, radio buttons, a group
+that the app selects from, disabled ones, and ones that selectable list items show, and
+switches, checked or not and disabled, and one that a toggleable list item shows,
 under buttons that give the app
 Material's baseline colors or the system's,
 `examples/presence` is a row of cards that rise and

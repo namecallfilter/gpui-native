@@ -4,10 +4,10 @@
 //! changes and says what was changed last, and to what.
 
 use gpui::prelude::*;
-use gpui::{AnyView, App, Window, div, px};
+use gpui::{AnyView, App, Window, div};
 use gpui_native_components::{Checkbox, ListItem};
 
-use crate::Section;
+use crate::{Section, labelled};
 
 pub(crate) const SECTION: Section = Section {
 	name: "Checkboxes",
@@ -57,14 +57,6 @@ impl Checkboxes {
 
 impl Render for Checkboxes {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let row = |checkbox: Checkbox, label: &'static str| {
-			div()
-				.flex()
-				.items_center()
-				.gap_x(px(8.))
-				.child(checkbox)
-				.child(label)
-		};
 		let changed = CHANGED.iter().enumerate().map(|(index, &(label, _))| {
 			let checkbox = Checkbox::new(label, label, self.checked[index]).on_change(cx.listener(
 				move |checkboxes, checked: &bool, _, cx| {
@@ -72,7 +64,7 @@ impl Render for Checkboxes {
 					checkboxes.change(label, *checked, cx);
 				},
 			));
-			row(checkbox, label)
+			labelled(checkbox, label)
 		});
 		let disabled = DISABLED.map(|(label, checked)| {
 			let checkbox = Checkbox::new(label, label, checked)
@@ -80,7 +72,7 @@ impl Render for Checkboxes {
 					checkboxes.change(label, *checked, cx);
 				}))
 				.disabled(true);
-			row(checkbox, label)
+			labelled(checkbox, label)
 		});
 		let item = ListItem::toggleable("item", ITEM, self.item)
 			.trailing(Checkbox::new("item checkbox", ITEM, self.item))

@@ -11,8 +11,8 @@ use std::borrow::Cow;
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
-	AnyView, App, Application, AssetSource, ElementId, ReadGlobal, Result, SharedString, Window,
-	WindowHandle, WindowOptions, div, px,
+	AnyView, App, Application, AssetSource, Div, ElementId, ReadGlobal, Result, SharedString,
+	Window, WindowHandle, WindowOptions, div, px,
 };
 use gpui_native_components::{ColorScheme, Colors, Theme, TypeStyleExt};
 
@@ -40,6 +40,7 @@ mod morphs;
 mod progress;
 mod radio_buttons;
 mod shapes;
+mod switches;
 mod type_styles;
 
 /// The sets, in the row's order.
@@ -61,6 +62,7 @@ const SECTIONS: &[Section] = &[
 	cards::SECTION,
 	checkboxes::SECTION,
 	radio_buttons::SECTION,
+	switches::SECTION,
 ];
 
 /// The icons that the sets show, by path.
@@ -88,6 +90,16 @@ struct Section {
 	name: &'static str,
 	/// Makes what the gallery shows of the set while it is chosen.
 	view: fn(&mut Window, &mut App) -> AnyView,
+}
+
+/// `control` beside the text it is labelled with, `label`.
+fn labelled(control: impl IntoElement, label: &'static str) -> Div {
+	div()
+		.flex()
+		.items_center()
+		.gap_x(px(8.))
+		.child(control)
+		.child(label)
 }
 
 /// The app's one screen.
