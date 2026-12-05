@@ -57,6 +57,9 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	private var ellipsis = false
 	private var lineClamp: Int? = null
 
+	/** [Layout.getDesiredWidth] of the text, rounded up to whole pixels. */
+	private var desired: Int? = null
+
 	/** The width of the widest line of the text when it is broken only where it has line breaks of its own. */
 	private var unbroken: Int? = null
 
@@ -173,7 +176,10 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 
 	/** The width and height of the text broken to fit [maxWidth] pixels, as two floats in a long. */
 	fun measure(maxWidth: Float): Long {
-		val width = if (wrap || ellipsis) min(unbroken(), floor(maxWidth).toInt()) else unbroken()
+		val most = floor(maxWidth).toInt()
+		// Where [most] is no more than [desired], the text is laid out in [most] whatever [unbroken] is, which saves the
+		// layout that [unbroken] builds.
+		val width = if ((wrap || ellipsis) && most <= desired()) most else unbroken()
 		val layout = layoutFor(width)
 		val content = content()
 		val height = (0 until min(layout.lineCount, maxLines)).sumOf { heightOfLine(content, layout.getLineStart(it), layout.getLineEnd(it)) }
@@ -239,6 +245,7 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	}
 
 	private fun contentChanged() {
+		desired = null
 		unbroken = null
 		layout = null
 		invalidate()
@@ -271,18 +278,18 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		spanned
 	}
 
+	private fun desired(): Int = desired ?: ceil(Layout.getDesiredWidth(content(), paint)).toInt().also { desired = it }
+
 	/**
-	 * [Layout.getDesiredWidth] adds up the letters' advances in another order than a layout's line breaker, so where
-	 * text is a whole number of pixels wide, as letter spacing can make it, the one sum can come out a little under
-	 * that number and the other a little over, and the layout breaks the text in the width the sum under it rounds up
-	 * to. The text then takes the pixel more that the breaker needs.
+	 * [desired], or a pixel more where a layout breaks the text in that width. Where text with letter spacing is a whole
+	 * number of pixels wide, [Layout.getDesiredWidth] can come out a rounding error under that number and a layout's
+	 * line breaker a rounding error over it (Android's b/173574230).
 	 */
 	private fun unbroken(): Int = unbroken ?: run {
 		val content = content()
-		val desired = ceil(Layout.getDesiredWidth(content, paint)).toInt()
 		val ownLines = content.count { it == '\n' } + 1
-		val broken = StaticLayout.Builder.obtain(content, 0, content.length, paint, desired).build().lineCount > ownLines
-		if (broken) desired + 1 else desired
+		val broken = StaticLayout.Builder.obtain(content, 0, content.length, paint, desired()).build().lineCount > ownLines
+		if (broken) desired() + 1 else desired()
 	}.also { unbroken = it }
 
 	/** The layout of the text in a node [width] pixels wide. Text that is not cut to that width is as wide as it is. */
