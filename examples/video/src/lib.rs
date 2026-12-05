@@ -2,7 +2,8 @@
 //! video's ratio or [`SMALL`] dp wide, with buttons under it: one changes its width, one shows a
 //! poster in its place, as wide as the video and as high as the poster's view measures, and one
 //! frames it with [`FRAME`] dp of padding inside the room it takes. Under them is a caption that the
-//! app's Android code also makes, as large as it measures inside its padding.
+//! app's Android code also makes, as large as it measures inside its padding, which a keyboard can
+//! focus, and a line that says whether it has focus.
 //!
 //! The example's Android code registers the factories of the views named "player", "poster" and
 //! "caption".
@@ -10,7 +11,8 @@
 use gpui::native::{SafeAreaElement, native_view};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Result, Window, WindowHandle, WindowOptions, div, px, rgb, white,
+	App, Application, ClickEvent, FocusHandle, Result, Window, WindowHandle, WindowOptions, div,
+	px, rgb, white,
 };
 
 fn main() {
@@ -35,10 +37,12 @@ pub struct Video {
 	large: bool,
 	poster: bool,
 	framed: bool,
+	/// The handle that the caption's element tracks.
+	caption: FocusHandle,
 }
 
 impl Render for Video {
-	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let width = px(if self.large { LARGE } else { SMALL });
 		let video = if self.poster {
 			native_view("poster").w(width)
@@ -90,8 +94,14 @@ impl Render for Video {
 				native_view("caption")
 					.px(px(16.))
 					.py(px(8.))
-					.bg(rgb(0x2b_2d31)),
+					.bg(rgb(0x2b_2d31))
+					.track_focus(&self.caption),
 			)
+			.child(if self.caption.is_focused(window) {
+				"Caption: focused"
+			} else {
+				"Caption: not focused"
+			})
 	}
 }
 
@@ -120,10 +130,11 @@ fn button(
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Video>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Video {
+		cx.new(|cx| Video {
 			large: true,
 			poster: false,
 			framed: false,
+			caption: cx.focus_handle(),
 		})
 	})
 }

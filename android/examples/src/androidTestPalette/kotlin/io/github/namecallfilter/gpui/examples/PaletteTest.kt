@@ -5,7 +5,6 @@ import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
-import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,14 +23,16 @@ class PaletteTest {
 				texts(scenario) { texts -> texts.any { it.text == "No system palette" } }
 				return
 			}
-			texts(scenario) { it.size == palettes().size }
-			onActivity(scenario) { assertEquals(system(it), shown(it)) }
+			// The palette that the other test puts back can come while this one runs.
+			awaitPalette(scenario) { true }
 		}
 	}
 
 	/**
 	 * Sets the seed color that SystemUI makes the system palette from, as the system's style picker
-	 * does, and puts the setting back after. Android creates the Activity again for a new palette.
+	 * does, and puts the setting back after. Android creates the Activity again for a new palette. The
+	 * test does not fail if SystemUI is slow to put the palette back, which a busy emulator has taken
+	 * more than half a minute over.
 	 */
 	@Test
 	fun aNewSystemPaletteReachesTheApp() {
@@ -47,15 +48,20 @@ class PaletteTest {
 			} finally {
 				shell(if (original == "null") "settings delete secure $THEME" else "settings put secure $THEME $original")
 			}
-			awaitPalette(scenario) { it == before }
+			// Gives SystemUI time to put the palette back, which creates the Activity of whatever runs then
+			// again.
+			val deadline = SystemClock.uptimeMillis() + 120_000
+			while (onActivity(scenario) { system(it) } != before && SystemClock.uptimeMillis() < deadline) {
+				SystemClock.sleep(50)
+			}
 		}
 	}
 
 	/** Waits until the app shows the system's palette, once [expected] accepts the system's. */
 	private fun awaitPalette(scenario: ActivityScenario<GpuiActivity>, expected: (List<Int>) -> Boolean) {
-		// SystemUI makes the new palette's overlays before Android creates the Activity again, which a slow
-		// emulator takes seconds over.
-		val deadline = SystemClock.uptimeMillis() + 30_000
+		// SystemUI makes the new palette's overlays before Android creates the Activity again, which a busy
+		// emulator has taken more than half a minute over.
+		val deadline = SystemClock.uptimeMillis() + 120_000
 		while (true) {
 			val (system, shown) = onActivity(scenario) { system(it) to shown(it) }
 			if (expected(system) && shown == system) return

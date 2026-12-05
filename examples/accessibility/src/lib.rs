@@ -1,14 +1,17 @@
 //! A gpui-native app that tells accessibility services what its elements are: a heading, a
 //! checkbox, a checkbox for notifications that is checked when all of them are on and in part when
-//! some are, a slider that a service can set and step, a choice of units, a section that expands,
-//! a button that would expand a confirmation but is disabled for now, and a status line that
-//! services read out when it changes.
+//! some are, a slider that a service can set and step, sample text that scrolls in a box that is a
+//! slider of the text's size, a choice of units, a section that expands, a button that would expand
+//! a confirmation but is disabled for now, and a status line that services read out when it
+//! changes.
+
+use std::ops::RangeInclusive;
 
 use gpui::native::{AccessibleElement, LiveRegion, RangeAction, Role, SafeAreaElement, Toggled};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Result, SharedString, Stateful, Window, WindowHandle,
-	WindowOptions, div, relative, rgb, white,
+	WindowOptions, div, px, relative, rgb, white,
 };
 
 fn main() {
@@ -19,8 +22,16 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
+const VOLUMES: RangeInclusive<f32> = 0.0..=100.0;
+
 /// How far a step that a service asks for moves the volume.
-const STEP: f32 = 5.;
+const VOLUME_STEP: f32 = 5.;
+
+/// In pixels.
+const TEXT_SIZES: RangeInclusive<f32> = 12.0..=24.0;
+
+/// How far a step that a service asks for moves the text size.
+const TEXT_SIZE_STEP: f32 = 1.;
 
 /// The app's one screen.
 #[derive(Debug)]
@@ -28,8 +39,10 @@ pub struct Settings {
 	remember: bool,
 	/// Whether email and push notifications are on.
 	notifications: [bool; 2],
-	/// From 0 to 100.
+	/// In [`VOLUMES`].
 	volume: f32,
+	/// In [`TEXT_SIZES`].
+	text_size: f32,
 	imperial: bool,
 	advanced: bool,
 	/// What was last changed.
@@ -45,13 +58,11 @@ impl Render for Settings {
 			cx.notify();
 		});
 		let adjust_volume = cx.listener(|settings: &mut Self, action: &RangeAction, _, cx| {
-			settings.volume = match *action {
-				RangeAction::Set(volume) => volume.round(),
-				RangeAction::Increment => (settings.volume + STEP).min(100.),
-				RangeAction::Decrement => (settings.volume - STEP).max(0.),
-				_ => return,
+			let Some(volume) = adjusted(settings.volume, *action, &VOLUMES, VOLUME_STEP) else {
+				return;
 			};
-			settings.status = format!("Volume {}", settings.volume).into();
+			settings.volume = volume;
+			settings.status = format!("Volume {volume}").into();
 			cx.notify();
 		});
 		let toggle_advanced = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
@@ -68,18 +79,14 @@ impl Render for Settings {
 		let volume = self.volume;
 		let slider = div()
 			.p_4()
-			.accessibility(|a| {
-				a.role(Role::Slider)
-					.label("Volume")
-					.range(0.0..=100.0, volume)
-			})
+			.accessibility(|a| a.role(Role::Slider).label("Volume").range(VOLUMES, volume))
 			.on_range_action(adjust_volume)
 			.child(format!("Volume: {volume}"))
 			.child(
 				div()
 					.mt_2()
 					.h_2()
-					.w(relative(volume / 100.))
+					.w(relative(volume / VOLUMES.end()))
 					.bg(rgb(0x58_65f2)),
 			);
 		let advanced = button("advanced", "Advanced")
@@ -108,6 +115,7 @@ impl Render for Settings {
 			.child(remember)
 			.child(self.notifications(cx))
 			.child(slider)
+			.child(self.sample(cx))
 			.child(
 				div()
 					.flex()
@@ -129,6 +137,37 @@ impl Render for Settings {
 }
 
 impl Settings {
+	/// Sample text in the text size, in a box that scrolls it and that a service adjusts the size of
+	/// as it does the volume.
+	fn sample(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+		let adjust = cx.listener(|settings: &mut Self, action: &RangeAction, _, cx| {
+			let Some(size) = adjusted(settings.text_size, *action, &TEXT_SIZES, TEXT_SIZE_STEP)
+			else {
+				return;
+			};
+			settings.text_size = size;
+			settings.status = format!("Text size {size}").into();
+			cx.notify();
+		});
+		let size = self.text_size;
+		// The box is shorter than the sample at every size, so that it scrolls.
+		div()
+			.id("text-size")
+			.overflow_y_scroll()
+			.h(px(64.))
+			.px_4()
+			.bg(rgb(0x2b_2d31))
+			.text_size(px(size))
+			.accessibility(|a| {
+				a.role(Role::Slider)
+					.label("Text size")
+					.range(TEXT_SIZES, size)
+			})
+			.on_range_action(adjust)
+			.child(format!("Text size: {size}"))
+			.children((1..=5).map(|line| format!("Sample line {line}")))
+	}
+
 	/// The checkbox for all the notifications, over a checkbox for each of them.
 	fn notifications(&self, cx: &mut Context<Self>) -> Div {
 		let toggle_all = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
@@ -203,6 +242,19 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 		.child(label)
 }
 
+/// Where `action` takes `value` in `range`, a whole number set or a step of `step`, or `None` if
+/// the app does not know the action.
+fn adjusted(
+	value: f32, action: RangeAction, range: &RangeInclusive<f32>, step: f32,
+) -> Option<f32> {
+	match action {
+		RangeAction::Set(to) => Some(to.round()),
+		RangeAction::Increment => Some((value + step).min(*range.end())),
+		RangeAction::Decrement => Some((value - step).max(*range.start())),
+		_ => None,
+	}
+}
+
 /// Opens the app's window, with the volume at half and nothing changed yet.
 ///
 /// # Errors
@@ -214,6 +266,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Settings>> {
 			remember: false,
 			notifications: [false; 2],
 			volume: 50.,
+			text_size: 16.,
 			imperial: false,
 			advanced: false,
 			status: "nothing changed yet".into(),

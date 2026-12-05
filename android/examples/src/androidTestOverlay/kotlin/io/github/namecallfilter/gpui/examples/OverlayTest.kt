@@ -65,7 +65,7 @@ class OverlayTest {
 			focus(scenario, NAME)
 			val note = line(scenario, "Note: ")
 			scenario.onActivity { click(it, "Open dialog") }
-			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) }
+			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) && !keyboardShown(activity) }
 
 			focus(scenario, NOTE)
 			until(scenario, "the note is above the keyboard") { activity ->

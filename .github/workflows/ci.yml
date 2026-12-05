@@ -6,9 +6,19 @@ on:
     branches: [master]
   # The merge queue starts master's run this way: a merge made with a workflow's token is no `push`.
   workflow_dispatch:
+    inputs:
+      android:
+        description: Run the device tests on an emulator
+        type: boolean
+        default: false
+  # 2 AM EST.
+  schedule:
+    - cron: '0 7 * * *'
 
+# A run with the device tests has a group of its own, so that a later run without them does not replace
+# it while it waits.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' || inputs.android == true }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -24,7 +34,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: bash .github/scripts/rust-checks.sh
 
+  # `gh workflow run ci.yml --ref <branch> -f android=true` runs it for a branch.
   android:
+    if: github.event_name == 'schedule' || inputs.android
     runs-on: ubuntu-latest
     env:
       # Each example's debug library is copied three times on its way into an APK. With full debug

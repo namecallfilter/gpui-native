@@ -98,7 +98,8 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 				RangeInfo.obtain(RangeInfo.RANGE_TYPE_FLOAT, range.min, range.max, range.value)
 			}
 			if (adjustable) {
-				// What Android's seek bar offers, in place of what a view that scrolls would.
+				// What Android's seek bar offers, in place of the scrolls forward and backward of a view
+				// that scrolls. Its scrolls up and down, or left and right, still scroll it, as Compose's do.
 				info.removeAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
 				info.removeAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
 				info.addAction(AccessibilityAction.ACTION_SET_PROGRESS)

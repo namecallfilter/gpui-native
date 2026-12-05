@@ -11,7 +11,7 @@ use gpui::native::{
 	AnchorAlign, AnchorSide, AttachmentId, Environment, HostEvent, NodeId, TestApp, overlay,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ClickEvent, Entity, FocusHandle, Window, WindowOptions, div};
+use gpui::{AnyElement, App, ClickEvent, Div, Entity, FocusHandle, Window, WindowOptions, div};
 
 type Act = fn(&mut Page, &mut Window, &mut Context<Page>);
 
@@ -324,6 +324,385 @@ fn a_new_host_focuses_a_modal_overlay_that_is_shown_and_focus_still_goes_back() 
 		"the new host is told to focus the overlay: {sent:?}"
 	);
 	assert_eq!(focused(&mut app, &page), "other");
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn a_modal_overlay_in_a_hidden_element_takes_focus_only_while_the_element_is_shown() {
+	fn hidden(page: &mut Page, cx: &mut Context<Page>) -> AnyElement {
+		div().invisible().child(dialog(page, cx)).into_any_element()
+	}
+	fn shown(page: &mut Page, cx: &mut Context<Page>) -> AnyElement {
+		div().child(dialog(page, cx)).into_any_element()
+	}
+	let dialog = NodeId(5);
+	let mut app = TestApp::new();
+	let page = open(&mut app, hidden);
+	act(&mut app, &page, focus_field);
+	app.take_batches();
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&"Create { node: NodeId(5), kind: Overlay }".to_owned()));
+	assert!(
+		!sent.iter().any(|op| op.starts_with("Focus")),
+		"a hidden overlay moves no focus when it is mounted: {sent:?}"
+	);
+	assert_eq!(focused(&mut app, &page), "field");
+
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.contains(&focus(FIELD)) && !sent.contains(&focus(dialog)),
+		"a new host is told to focus the field: {sent:?}"
+	);
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = shown;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(dialog)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "other");
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = hidden;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn focus_in_an_overlay_inside_a_modal_one_goes_back_when_the_modal_one_goes() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |page, _| {
+		let menu = overlay().child(div().id("inner").track_focus(&page.inner));
+		overlay()
+			.modal()
+			.child(div().id("card").child(menu))
+			.into_any_element()
+	});
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	app.focus_changed(Some(NodeId(7)));
+	assert_eq!(focused(&mut app, &page), "inner");
+	app.take_batches();
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+/// Two modal overlays that `build` builds, the lower one mounted first.
+const LOWER: NodeId = NodeId(6);
+const UPPER: NodeId = NodeId(8);
+
+/// The lower modal overlay, in an element that comes before the upper one.
+fn lower() -> Div {
+	div().child(overlay().modal().child("Lower"))
+}
+
+fn upper() -> impl IntoElement {
+	overlay().modal().child("Upper")
+}
+
+fn no_focus_moves(sent: &[String]) -> bool {
+	!sent.iter().any(|op| op.starts_with("Focus"))
+}
+
+#[test]
+fn focus_goes_back_past_a_modal_overlay_and_one_inside_it_when_both_go() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |_, _| {
+		let menu = overlay().modal().child("Menu");
+		overlay()
+			.modal()
+			.child(div().child(menu))
+			.into_any_element()
+	});
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.contains(&focus(NodeId(6))),
+		"the menu takes focus: {sent:?}"
+	);
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn a_modal_overlay_shown_beneath_a_shown_one_takes_focus_only_when_that_one_goes() {
+	fn upper_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div()
+			.child(lower().invisible())
+			.child(upper())
+			.into_any_element()
+	}
+	fn both_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(lower()).child(upper()).into_any_element()
+	}
+	fn lower_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(lower()).into_any_element()
+	}
+	let mut app = TestApp::new();
+	let page = open(&mut app, upper_shown);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(UPPER)), "{sent:?}");
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = both_shown;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(
+		no_focus_moves(&sent),
+		"focus stays in the upper one: {sent:?}"
+	);
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = lower_shown;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(LOWER)), "{sent:?}");
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn hiding_a_modal_overlay_beneath_a_shown_one_leaves_focus_in_that_one() {
+	fn both_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(lower()).child(upper()).into_any_element()
+	}
+	fn upper_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div()
+			.child(lower().hidden())
+			.child(upper())
+			.into_any_element()
+	}
+	fn none_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(lower().hidden()).into_any_element()
+	}
+	fn lower_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(lower()).into_any_element()
+	}
+	let mut app = TestApp::new();
+	let page = open(&mut app, both_shown);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(UPPER)), "{sent:?}");
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = upper_shown;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(
+		no_focus_moves(&sent),
+		"focus stays in the upper one: {sent:?}"
+	);
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = none_shown;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.contains(&focus(FIELD)),
+		"focus goes back past the hidden one: {sent:?}"
+	);
+	assert_eq!(focused(&mut app, &page), "field");
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = lower_shown;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(LOWER)), "{sent:?}");
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+}
+
+#[test]
+fn an_element_focused_in_the_upper_of_two_modal_overlays_shown_at_once_keeps_focus() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, |page, _| {
+		let upper = overlay()
+			.modal()
+			.child(div().id("inner").track_focus(&page.inner));
+		div().child(lower()).child(upper).into_any_element()
+	});
+	act(&mut app, &page, focus_field);
+	app.take_batches();
+
+	act(&mut app, &page, |page, window, cx| {
+		show(page, window, cx);
+		page.inner.focus(window);
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(NodeId(9))), "{sent:?}");
+	assert!(
+		!sent.contains(&focus(LOWER)) && !sent.contains(&focus(UPPER)),
+		"{sent:?}"
+	);
+	assert_eq!(focused(&mut app, &page), "inner");
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.contains(&focus(FIELD)),
+		"focus goes back past both: {sent:?}"
+	);
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn closing_a_modal_menu_shown_with_its_dialog_gives_focus_to_the_dialog() {
+	fn with_menu(page: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		let menu = overlay()
+			.modal()
+			.child(div().id("inner").track_focus(&page.inner));
+		overlay()
+			.modal()
+			.child(div().child(menu))
+			.into_any_element()
+	}
+	fn without_menu(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		overlay().modal().child(div()).into_any_element()
+	}
+	let mut app = TestApp::new();
+	let page = open(&mut app, with_menu);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, |page, window, cx| {
+		show(page, window, cx);
+		page.inner.focus(window);
+	});
+	assert_eq!(focused(&mut app, &page), "inner");
+	app.take_batches();
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = without_menu;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(OVERLAY)), "{sent:?}");
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn a_modal_overlay_that_replaces_another_with_an_element_in_it_focused_gives_focus_back_past_it() {
+	fn first(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		overlay().modal().child("First").into_any_element()
+	}
+	fn second(page: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		let second = overlay()
+			.modal()
+			.child(div().id("inner").track_focus(&page.inner));
+		div().child(second).into_any_element()
+	}
+	let mut app = TestApp::new();
+	let page = open(&mut app, first);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	app.take_batches();
+
+	act(&mut app, &page, |page, window, cx| {
+		page.build = second;
+		page.inner.focus(window);
+		cx.notify();
+	});
+	assert_eq!(focused(&mut app, &page), "inner");
+	app.take_batches();
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn a_modal_overlay_shown_beneath_two_shown_ones_keeps_its_place_as_they_go() {
+	fn middle() -> impl IntoElement {
+		overlay().modal().id("middle").child("Middle")
+	}
+	fn top() -> impl IntoElement {
+		overlay().modal().id("top").child("Top")
+	}
+	fn two_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div()
+			.child(lower().invisible())
+			.child(middle())
+			.child(top())
+			.into_any_element()
+	}
+	fn three_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div()
+			.child(lower())
+			.child(middle())
+			.child(top())
+			.into_any_element()
+	}
+	fn without_middle(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(lower()).child(top()).into_any_element()
+	}
+	fn lower_shown(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(lower()).into_any_element()
+	}
+	let mut app = TestApp::new();
+	let page = open(&mut app, two_shown);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	let sent = batches(&mut app).concat();
+	assert!(
+		sent.contains(&focus(NodeId(10))),
+		"the top one takes focus: {sent:?}"
+	);
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = three_shown;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(no_focus_moves(&sent), "{sent:?}");
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = without_middle;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(no_focus_moves(&sent), "{sent:?}");
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = lower_shown;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(LOWER)), "{sent:?}");
 
 	act(&mut app, &page, hide);
 	let sent = batches(&mut app).concat();

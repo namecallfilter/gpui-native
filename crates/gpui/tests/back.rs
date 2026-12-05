@@ -8,8 +8,8 @@ use std::mem;
 
 use batches::batches;
 use gpui::native::{
-	AttachmentId, BackEvent, BackHandlingElement, Environment, HostEvent, NodeId, TestApp,
-	WindowExt,
+	AttachmentId, BackEvent, BackHandlingElement, BatchSeq, Environment, HostEvent, NodeId,
+	TestApp, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Window, WindowOptions, div};
@@ -125,8 +125,9 @@ fn back_reaches_the_listeners_of_the_node_the_host_names_and_says_how_it_came() 
 			.child(
 				div()
 					.on_back(log("first dialog", cx))
+					.on_back(log("second dialog", cx))
 					.on_back(cx.listener(|_, _, _, cx| cx.stop_propagation()))
-					.on_back(log("second dialog", cx)),
+					.on_back(log("third dialog", cx)),
 			)
 			.into_any_element()
 	});
@@ -135,7 +136,9 @@ fn back_reaches_the_listeners_of_the_node_the_host_names_and_says_how_it_came() 
 	app.back(NodeId(1), true);
 	assert_eq!(logged(&mut app, &pages), [
 		"first dialog at once",
-		"first dialog gesture"
+		"second dialog at once",
+		"first dialog gesture",
+		"second dialog gesture"
 	]);
 }
 
@@ -212,6 +215,10 @@ fn a_finish_that_the_host_has_yet_to_be_sent_does_not_reach_the_next_host() {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		environment: Environment::default(),
+	});
+	app.send(HostEvent::Applied {
+		attachment: AttachmentId(2),
+		seq: BatchSeq(1),
 	});
 	let finishes: Vec<String> = batches(&mut app)
 		.concat()

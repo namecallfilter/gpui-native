@@ -66,6 +66,23 @@ class FieldsTest {
 	}
 
 	@Test
+	fun aSetCodeHasTheCursorAtItsEndAndTheSameCodeSetAgainLeavesTheCursorWhereItIs() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			scenario.onActivity { click(it, "Set code") }
+			status(scenario, "Code: 12345") { code(it).text.toString() == "12345" && code(it).selectionStart == "12345".length }
+
+			scenario.onActivity {
+				code(it).setSelection(2)
+				click(it, "Set code")
+				click(it, "Colors")
+			}
+			// The host has the second set by the time it has the change of colors after it.
+			status(scenario, "Code: 12345", "Kind: Text, Editable, Enabled, Themed") { code(it).selectionStart == 2 }
+		}
+	}
+
+	@Test
 	fun aReadOnlyPasswordIsShownOnceItIsNoLongerOne() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
