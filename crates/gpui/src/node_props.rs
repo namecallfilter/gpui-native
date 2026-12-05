@@ -303,8 +303,9 @@ impl NodeProps {
 		given.sort_by_key(|&(animated, _)| animated);
 		self.transitions = wire::TransitionsBuf::default();
 		for (animated, timing) in given {
+			let timing = timing.to_wire();
 			for &prop in animated.props() {
-				self.transitions.push(&timing.of(prop));
+				self.transitions.push(&wire::Transition { prop, timing });
 			}
 		}
 		self
