@@ -3,12 +3,14 @@
 mod borders;
 mod flex;
 mod images;
+mod keyboard;
 mod lists;
 mod native_views;
 mod safe_area;
 mod support;
 mod svgs;
 mod text_inputs;
+mod values;
 
 use gpui_native_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_native_wire::{
@@ -411,6 +413,8 @@ fn text_is_measured_again_only_when_what_it_measures_changed() {
 			Prop::Underline(true),
 			Prop::Strikethrough(true),
 			Prop::TextBackground(Rgba(0xff00_00ff)),
+			Prop::BorderColor(Rgba(0xff00_00ff)),
+			Prop::Hidden(true),
 		]);
 	});
 	assert_eq!(

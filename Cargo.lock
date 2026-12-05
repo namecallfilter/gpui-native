@@ -991,6 +991,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1019,6 +1027,14 @@ dependencies = [
  "strict-num",
  "svgtypes",
  "tiny-skia-path",
+]
+
+[[package]]
+name = "values"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
 ]
 
 [[package]]

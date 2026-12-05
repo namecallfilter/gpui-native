@@ -9,6 +9,7 @@ use taffy::{
 use crate::apply_error::ApplyError;
 use crate::geometry::{Constraint, Frame, Insets, Size};
 use crate::style::{self, Effect};
+use crate::values::Values;
 
 /// The layout of one attachment's node tree, in device pixels.
 ///
@@ -22,8 +23,11 @@ pub struct LayoutTree {
 	density: f32,
 	/// How far the system bars and the display cutout cover the host's view at each edge.
 	safe_area: Insets,
+	/// How far up from the bottom of the host's view the keyboard covers it.
+	keyboard: f32,
 	/// The style of a new node: every prop at its wire default.
 	default_style: Style,
+	values: Values,
 	/// The nodes the batch being applied created or took out of their place. Each must have a
 	/// place again, or be deleted, by the end of the batch.
 	displaced: Vec<NodeId>,
@@ -48,9 +52,18 @@ struct Node {
 	list: Option<List>,
 	/// Present on an image.
 	image: Option<Image>,
-	/// The padding that the props give a node that is padded by the safe area. Its style has the
-	/// safe area added to it.
-	own_padding: Option<Rect<LengthPercentage>>,
+	/// What pads the node beyond the padding that its props give it, which its style has added to
+	/// that padding.
+	padded: Option<Padded>,
+}
+
+/// What pads a node beyond the padding that its props give it.
+#[derive(Debug, Clone, Copy)]
+struct Padded {
+	/// The padding that the node's props give it.
+	own: Rect<LengthPercentage>,
+	safe_area: bool,
+	keyboard: bool,
 }
 
 /// Where a node is.
@@ -96,7 +109,9 @@ impl LayoutTree {
 			root: None,
 			density,
 			safe_area: Insets::default(),
+			keyboard: 0.,
 			default_style,
+			values: Values::default(),
 			displaced: Vec::new(),
 			taffy_children: Vec::new(),
 			laid_out: Vec::new(),
@@ -121,6 +136,9 @@ impl LayoutTree {
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
 	/// - `ListScrollTo` names a list, and a row that the list has or the one after its last.
+	/// - `CreateValue` names a value that does not exist, and the other value ops and each binding
+	///   a value that does. `DeleteValue` names a value that no prop is
+	///   bound to. A prop is bound to no value once it is set or reset, or its node is deleted.
 	///
 	/// And at the end of the batch every node is the root, has a parent or shows a row, apart
 	/// from the nodes that the host [let go of](Self::release_row).
@@ -172,6 +190,11 @@ impl LayoutTree {
 					if row > self.nodes.list_mut(node)?.count {
 						return Err(ApplyError::RowsOutOfRange { node });
 					}
+				}
+				Op::CreateValue { value, .. } => self.values.create(value)?,
+				Op::DeleteValue { value } => self.values.delete(value)?,
+				Op::SetValue { value, .. } | Op::ObserveValue { value, .. } => {
+					self.values.get(value)?;
 				}
 			}
 		}
@@ -257,17 +280,47 @@ impl LayoutTree {
 			return false;
 		}
 		self.safe_area = safe_area;
+		self.pad_again(|padded| padded.safe_area)
+	}
+
+	/// Records how far up from the bottom of the host's view the keyboard covers it, in pixels,
+	/// which the nodes that avoid the keyboard add to their bottom padding where that is more than
+	/// the safe area they are padded by.
+	///
+	/// Returns whether that pads a node differently, which is when the tree is to be laid out
+	/// again.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn set_keyboard(&mut self, keyboard: f32) -> bool {
+		if keyboard.total_cmp(&self.keyboard).is_eq() {
+			return false;
+		}
+		self.keyboard = keyboard;
+		self.pad_again(|padded| padded.keyboard)
+	}
+
+	/// Pads again each node that `by` says is padded by what changed, and returns whether that
+	/// pads one differently.
+	fn pad_again(&mut self, by: impl Fn(Padded) -> bool) -> bool {
 		let mut padded_anew = false;
 		for node in self.nodes.0.iter().flatten() {
-			if let Some(own) = node.own_padding {
-				let style = self.taffy.style(node.taffy);
-				let mut style = style.expect("a live node has a taffy node").clone();
-				style.padding = padded(own, safe_area);
-				self.taffy
-					.set_style(node.taffy, style)
-					.expect("a live node has a taffy node");
-				padded_anew = true;
+			let Some(padded) = node.padded.filter(|&padded| by(padded)) else {
+				continue;
+			};
+			let style = self.taffy.style(node.taffy);
+			let style = style.expect("a live node has a taffy node");
+			let padding = padding(padded, self.safe_area, self.keyboard);
+			if style.padding == padding {
+				continue;
 			}
+			let mut style = style.clone();
+			style.padding = padding;
+			self.taffy
+				.set_style(node.taffy, style)
+				.expect("a live node has a taffy node");
+			padded_anew = true;
 		}
 		padded_anew
 	}
@@ -541,7 +594,7 @@ impl LayoutTree {
 				styled: self.default_style.size,
 				loaded: None,
 			}),
-			own_padding: None,
+			padded: None,
 		});
 		self.displaced.push(id);
 		Ok(())
@@ -568,6 +621,7 @@ impl LayoutTree {
 		self.taffy
 			.remove(node.taffy)
 			.expect("a live node has a taffy node");
+		self.values.forget(id);
 		Ok(())
 	}
 
@@ -579,15 +633,19 @@ impl LayoutTree {
 		if let Some(image) = &node.image {
 			style.size = image.styled;
 		}
-		if let Some(own) = node.own_padding {
-			style.padding = own;
+		if let Some(padded) = node.padded {
+			style.padding = padded.own;
 		}
-		let mut pads_safe_area = node.own_padding.is_some();
+		let mut pads_safe_area = node.padded.is_some_and(|padded| padded.safe_area);
+		let mut avoids_keyboard = node.padded.is_some_and(|padded| padded.keyboard);
 		let (mut style_changed, mut content_changed) = (false, false);
 		for change in props {
+			self.values.change(id, change)?;
 			let prop = match change {
 				PropChange::Set(prop) => prop,
 				PropChange::Reset(prop) => prop.default_value(),
+				// The props that a value drives are drawn, not laid out.
+				PropChange::Bind(_) => continue,
 			};
 			match style::apply(&mut style, prop, self.density) {
 				Effect::None => {}
@@ -603,15 +661,23 @@ impl LayoutTree {
 					pads_safe_area = pads;
 					style_changed = true;
 				}
+				Effect::Keyboard(avoids) => {
+					avoids_keyboard = avoids;
+					style_changed = true;
+				}
 			}
 		}
 		if let Some(image) = &mut node.image {
 			image.styled = style.size;
 			style.size = image.size();
 		}
-		node.own_padding = pads_safe_area.then_some(style.padding);
-		if let Some(own) = node.own_padding {
-			style.padding = padded(own, self.safe_area);
+		node.padded = (pads_safe_area || avoids_keyboard).then_some(Padded {
+			own: style.padding,
+			safe_area: pads_safe_area,
+			keyboard: avoids_keyboard,
+		});
+		if let Some(padded) = node.padded {
+			style.padding = padding(padded, self.safe_area, self.keyboard);
 		}
 		if style_changed {
 			self.taffy.set_style(taffy, style)
@@ -841,19 +907,33 @@ fn constraint(space: AvailableSpace, decided: bool) -> Constraint {
 	}
 }
 
-/// `own` padding with `safe_area` added at each edge. A fraction of the parent's width cannot be
-/// added to, so an edge padded by such a fraction is padded by the safe area alone where that
-/// covers it.
-fn padded(own: Rect<LengthPercentage>, safe_area: Insets) -> Rect<LengthPercentage> {
+/// The padding of a node that `padded` pads, with the `safe_area` added at each edge if it is
+/// padded by that, and the `keyboard` at the bottom if it avoids that, where that is more.
+fn padding(padded: Padded, safe_area: Insets, keyboard: f32) -> Rect<LengthPercentage> {
+	let mut insets = if padded.safe_area {
+		safe_area
+	} else {
+		Insets::default()
+	};
+	if padded.keyboard {
+		insets.bottom = insets.bottom.max(keyboard);
+	}
+	with_insets(padded.own, insets)
+}
+
+/// `own` padding with `insets` added at each edge. A fraction of the parent's width cannot be
+/// added to, so an edge padded by such a fraction is padded by the inset alone where that covers
+/// it.
+fn with_insets(own: Rect<LengthPercentage>, insets: Insets) -> Rect<LengthPercentage> {
 	let side = |own: LengthPercentage, inset: f32| match own.expand() {
 		ExpandedLengthPercentage::Length(length) => LengthPercentage::length(length + inset),
 		ExpandedLengthPercentage::Percent(_) if inset <= 0. => own,
 		ExpandedLengthPercentage::Percent(_) => LengthPercentage::length(inset),
 	};
 	Rect {
-		top: side(own.top, safe_area.top),
-		right: side(own.right, safe_area.right),
-		bottom: side(own.bottom, safe_area.bottom),
-		left: side(own.left, safe_area.left),
+		top: side(own.top, insets.top),
+		right: side(own.right, insets.right),
+		bottom: side(own.bottom, insets.bottom),
+		left: side(own.left, insets.left),
 	}
 }

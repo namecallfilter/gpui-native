@@ -1,8 +1,10 @@
 //! A gpui-native app that tells accessibility services what its elements are: a heading, a
-//! checkbox, a slider that a service can set and step, a choice of units, a section that expands,
-//! a button that does nothing for now, and a status line that services read out when it changes.
+//! checkbox, a checkbox for notifications that is checked when all of them are on and in part when
+//! some are, a slider that a service can set and step, a choice of units, a section that expands,
+//! a button that would expand a confirmation but is disabled for now, and a status line that
+//! services read out when it changes.
 
-use gpui::native::{AccessibleElement, LiveRegion, RangeAction, Role};
+use gpui::native::{AccessibleElement, LiveRegion, RangeAction, Role, SafeAreaElement, Toggled};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Result, SharedString, Stateful, Window, WindowHandle,
@@ -24,6 +26,8 @@ const STEP: f32 = 5.;
 #[derive(Debug)]
 pub struct Settings {
 	remember: bool,
+	/// Whether email and push notifications are on.
+	notifications: [bool; 2],
 	/// From 0 to 100.
 	volume: f32,
 	imperial: bool,
@@ -84,12 +88,13 @@ impl Render for Settings {
 		let delete = div()
 			.p_4()
 			.text_color(rgb(0x80_8080))
-			.accessibility(|a| a.role(Role::Button).disabled(true))
+			.accessibility(|a| a.role(Role::Button).expanded(false).disabled(true))
 			.child("Delete account");
 		div()
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
@@ -101,6 +106,7 @@ impl Render for Settings {
 					.child("Settings"),
 			)
 			.child(remember)
+			.child(self.notifications(cx))
 			.child(slider)
 			.child(
 				div()
@@ -123,6 +129,54 @@ impl Render for Settings {
 }
 
 impl Settings {
+	/// The checkbox for all the notifications, over a checkbox for each of them.
+	fn notifications(&self, cx: &mut Context<Self>) -> Div {
+		let toggle_all = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
+			let on = settings.all_notifications() != Toggled::True;
+			settings.notifications = [on; 2];
+			let on = if on { "on" } else { "off" };
+			settings.status = format!("Notifications {on}").into();
+			cx.notify();
+		});
+		let all = self.all_notifications();
+		let checkbox = button("notifications", "Notifications")
+			.when(all == Toggled::True, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+			.accessibility(|a| a.role(Role::Checkbox).checked(all))
+			.on_click(toggle_all);
+		let each = div()
+			.flex()
+			.gap_2()
+			.pl_4()
+			.child(self.channel(0, "Email", cx))
+			.child(self.channel(1, "Push", cx));
+		div().child(checkbox).child(each)
+	}
+
+	/// Whether the notifications are on: all, some or none of them.
+	fn all_notifications(&self) -> Toggled {
+		match self.notifications {
+			[true, true] => Toggled::True,
+			[false, false] => Toggled::False,
+			_ => Toggled::Mixed,
+		}
+	}
+
+	/// The checkbox for the notifications `label`, which are at `index` in `notifications`.
+	fn channel(&self, index: usize, label: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
+		let toggle = cx.listener(move |settings: &mut Self, _: &ClickEvent, _, cx| {
+			let on = !settings.notifications[index];
+			settings.notifications[index] = on;
+			let on = if on { "on" } else { "off" };
+			settings.status = format!("{label} {on}").into();
+			cx.notify();
+		});
+		let on = self.notifications[index];
+		button(label, label)
+			.when(on, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+			.accessibility(|a| a.role(Role::Checkbox).checked(on))
+			.on_click(toggle)
+	}
+
 	/// The button that chooses the units `label`, which are imperial if `imperial`.
 	fn unit(
 		&self, id: &'static str, label: &'static str, imperial: bool, cx: &mut Context<Self>,
@@ -158,6 +212,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Settings>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|_| Settings {
 			remember: false,
+			notifications: [false; 2],
 			volume: 50.,
 			imperial: false,
 			advanced: false,

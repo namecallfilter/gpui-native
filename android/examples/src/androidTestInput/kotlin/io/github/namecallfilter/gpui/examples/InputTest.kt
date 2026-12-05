@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.graphics.Rect
 import android.os.SystemClock
@@ -15,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
@@ -152,6 +154,46 @@ class InputTest {
 			status(scenario, "Message: draft more", "Sent: draft") { inputs(it)[MESSAGE].text.toString() == "draft more" }
 		}
 	}
+
+	@Test
+	fun theButtonsAtTheBottomStayAboveTheKeyboardWhileItMoves() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			val padding = onActivity(scenario) { (16 * it.resources.displayMetrics.density).roundToInt() }
+			var resting = 0
+			until(scenario, "the button rested 16 dp above the navigation bar") { activity ->
+				val window = activity.window.decorView
+				val bar = window.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()).bottom
+				resting = bottom(element(activity, "Start over"))
+				bar > 0 && abs(resting - (window.height - bar - padding)) <= 1
+			}
+			// Where the bottom of the last button is in each frame drawn.
+			val bottoms = ArrayList<Int>()
+			scenario.onActivity { activity ->
+				val button = element(activity, "Start over")
+				activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+					bottoms.add(bottom(button))
+					true
+				}
+			}
+
+			focus(scenario, MESSAGE)
+			var above = 0
+			until(scenario, "the button was 16 dp above the keyboard") { activity ->
+				val window = activity.window.decorView
+				val keyboard = window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				above = window.height - keyboard - padding
+				keyboardShown(window) && keyboard > 0 && abs(bottom(element(activity, "Start over")) - above) <= 1
+			}
+			if (ValueAnimator.areAnimatorsEnabled()) {
+				scenario.onActivity {
+					check(bottoms.any { it in above + 2 until resting - 1 }) { "the button never moved with the keyboard: $bottoms" }
+				}
+			}
+		}
+	}
+
+	private fun bottom(view: View): Int = IntArray(2).also(view::getLocationInWindow)[1] + view.height
 
 	/**
 	 * Starts the app over, which empties every input and takes focus from them, unless it is as it

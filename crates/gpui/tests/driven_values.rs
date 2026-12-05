@@ -1,0 +1,548 @@
+//! A driven value lives on the host from the batch that first binds a prop to it until a batch
+//! after its last handle is dropped, and the app's sets reach the host without a render.
+
+mod batches;
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui::native::{
+	Animated, AttachmentId, Bound, DrivenElement, DrivenValue, Environment, HostEvent, Repeat,
+	TestApp, Timing, TransitionElement, ValueId,
+};
+use gpui::prelude::*;
+use gpui::{AnyElement, App, Entity, Subscription, Window, WindowOptions, div, px};
+
+/// Shows what `build` makes of the value it holds, and counts its renders.
+struct Screen {
+	value: Option<Entity<DrivenValue>>,
+	build: fn(Option<&Entity<DrivenValue>>) -> AnyElement,
+	/// Whether the render reads the value's number.
+	read: bool,
+	renders: usize,
+}
+
+impl Render for Screen {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		self.renders += 1;
+		if self.read
+			&& let Some(value) = &self.value
+		{
+			let _ = value.read(cx).number();
+		}
+		(self.build)(self.value.as_ref())
+	}
+}
+
+/// Opens a window that shows what `build` makes of a free value at `number`.
+fn open(
+	app: &mut TestApp, number: f32, build: fn(Option<&Entity<DrivenValue>>) -> AnyElement,
+) -> (Entity<Screen>, Entity<DrivenValue>) {
+	open_value(app, |cx| DrivenValue::free(number, cx), build)
+}
+
+/// Opens a window that shows what `build` makes of the value that `make` makes.
+fn open_value(
+	app: &mut TestApp, make: impl FnOnce(&mut Context<DrivenValue>) -> DrivenValue,
+	build: fn(Option<&Entity<DrivenValue>>) -> AnyElement,
+) -> (Entity<Screen>, Entity<DrivenValue>) {
+	app.update(|cx| {
+		let value = cx.new(make);
+		let screen = cx.new(|_| Screen {
+			value: Some(value.clone()),
+			build,
+			read: false,
+			renders: 0,
+		});
+		let root = screen.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		(screen, value)
+	})
+}
+
+fn looping(cx: &mut Context<DrivenValue>) -> DrivenValue {
+	DrivenValue::looping(Duration::from_millis(1500), Repeat::Reverse, cx)
+}
+
+fn fade() -> Bound {
+	Bound::opacity([(0., 0.), (1., 1.)])
+}
+
+/// A box whose opacity follows the value, if there is one.
+fn faded(value: Option<&Entity<DrivenValue>>) -> AnyElement {
+	let faded = div().size(px(10.));
+	match value {
+		Some(value) => faded.bind(value, fade()).into_any_element(),
+		None => faded.into_any_element(),
+	}
+}
+
+const BIND_FADE: &str = "Bind(Binding { value: ValueId(0), mapping: Stops([(0.0, Opacity(0.0)), \
+                         (1.0, Opacity(1.0))]) })";
+
+fn set(app: &mut TestApp, value: &Entity<DrivenValue>, number: f32) {
+	app.update(|cx| value.update(cx, |value, cx| value.set(number, cx)));
+}
+
+fn number(app: &mut TestApp, value: &Entity<DrivenValue>) -> f32 {
+	app.update(|cx| value.read(cx).number())
+}
+
+fn renders(app: &mut TestApp, screen: &Entity<Screen>) -> usize {
+	app.update(|cx| screen.read(cx).renders)
+}
+
+/// Has the screen show what `build` makes of the value it holds, or of none if `drop`, from the
+/// next render on.
+fn show(
+	app: &mut TestApp, screen: &Entity<Screen>,
+	build: fn(Option<&Entity<DrivenValue>>) -> AnyElement, drop: bool,
+) {
+	app.update(|cx| {
+		screen.update(cx, |screen, cx| {
+			screen.build = build;
+			if drop {
+				screen.value = None;
+			}
+			cx.notify();
+		});
+	});
+}
+
+#[test]
+fn a_value_is_created_before_the_prop_bound_to_it_and_deleted_after_its_last_handle_drops() {
+	let mut app = TestApp::new();
+	let (screen, value) = open(&mut app, 0.5, faded);
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"CreateValue { value: ValueId(0), number: 0.5, source: Free }",
+		"Create { node: NodeId(0), kind: Container }",
+		&format!(
+			"SetProps {{ node: NodeId(0), props: [Set(Width(Dp(10.0))), Set(Height(Dp(10.0))), {BIND_FADE}] }}"
+		),
+		"SetRoot { node: NodeId(0) }",
+	]);
+
+	drop(value);
+	show(&mut app, &screen, faded, true);
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(0), props: [Reset(Opacity)] }",
+		"DeleteValue { value: ValueId(0) }",
+	]);
+}
+
+#[test]
+fn a_value_the_app_still_holds_stays_on_the_host_once_no_prop_is_bound_to_it() {
+	let mut app = TestApp::new();
+	let (screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	show(&mut app, &screen, |_| div().into_any_element(), false);
+	let unbound = batches::batches(&mut app).concat();
+	assert!(
+		unbound.iter().all(|op| !op.contains("Value")),
+		"the screen holds the value, so the host keeps it: {unbound:?}"
+	);
+
+	app.update(|cx| screen.update(cx, |screen, _| screen.value = None));
+	drop(value);
+	app.update(App::refresh_windows);
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"DeleteValue { value: ValueId(0) }"
+	]);
+}
+
+#[test]
+fn no_id_names_a_second_value() {
+	let mut app = TestApp::new();
+	let (screen, value) = open(&mut app, 0., faded);
+	drop(value);
+	show(&mut app, &screen, faded, true);
+	app.take_batches();
+	app.update(|cx| {
+		let value = cx.new(|cx| DrivenValue::free(0., cx));
+		screen.update(cx, |screen, cx| {
+			screen.value = Some(value);
+			cx.notify();
+		});
+	});
+	let ops = batches::batches(&mut app).concat();
+	assert_eq!(
+		ops[0],
+		"CreateValue { value: ValueId(1), number: 0.0, source: Free }"
+	);
+}
+
+#[test]
+fn a_prop_that_is_bound_has_no_other_value_until_it_is_unbound() {
+	let mut app = TestApp::new();
+	let (screen, _value) = open(&mut app, 0., |_| div().opacity(0.5).into_any_element());
+	app.take_batches();
+
+	show(&mut app, &screen, faded, false);
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"CreateValue { value: ValueId(0), number: 0.0, source: Free }",
+		&format!(
+			"SetProps {{ node: NodeId(0), props: [Set(Width(Dp(10.0))), Set(Height(Dp(10.0))), {BIND_FADE}] }}"
+		),
+	]);
+
+	show(
+		&mut app,
+		&screen,
+		|_| div().opacity(0.5).into_any_element(),
+		false,
+	);
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(0), props: [Reset(Width), Reset(Height), Set(Opacity(0.5))] }"
+	]);
+
+	show(&mut app, &screen, faded, false);
+	app.take_batches();
+	show(
+		&mut app,
+		&screen,
+		|_| div().size(px(10.)).into_any_element(),
+		false,
+	);
+	assert_eq!(
+		batches::batches(&mut app).concat(),
+		["SetProps { node: NodeId(0), props: [Reset(Opacity)] }"],
+		"a prop that goes back to its default from a binding is reset"
+	);
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic = "the element's Opacity is bound to a value, so its style gives it no other value"]
+fn a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div().opacity(0.5).bind(value, fade()).into_any_element()
+	});
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic = "the element's Background is bound to a value, so it has no other value while pressed"]
+fn a_debug_build_panics_on_a_bound_prop_that_the_pressed_style_gives_a_value() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.id("button")
+			.active(|style| style.bg(gpui::red()))
+			.bind(value, Bound::background([(0., gpui::blue())]))
+			.into_any_element()
+	});
+}
+
+#[test]
+fn a_later_binding_of_a_prop_replaces_the_one_before() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.bind(value, Bound::hidden_at(0.))
+			.bind(value, Bound::hidden_at(1.))
+			.into_any_element()
+	});
+	let props: Vec<String> = batches::batches(&mut app)
+		.concat()
+		.into_iter()
+		.filter(|op| op.starts_with("SetProps"))
+		.collect();
+	assert_eq!(props, [
+		"SetProps { node: NodeId(0), props: [Bind(Binding { value: ValueId(0), mapping: HiddenAt(1.0) })] }"
+	]);
+}
+
+#[test]
+fn a_set_reaches_the_host_without_a_render() {
+	let mut app = TestApp::new();
+	let (screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	let rendered = renders(&mut app, &screen);
+
+	app.update(|cx| {
+		value.update(cx, |value, cx| {
+			value.set(0.25, cx);
+			value.set(0.75, cx);
+		});
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"SetValue { value: ValueId(0), number: 0.75 }"
+	]]);
+	assert_eq!(renders(&mut app, &screen), rendered);
+	assert_eq!(number(&mut app, &value), 0.75);
+}
+
+#[test]
+fn the_host_tells_of_a_value_while_the_app_observes_it() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+
+	let observed = Rc::new(Cell::new(0));
+	let subscription: Subscription = app.update(|cx| {
+		let observed = Rc::clone(&observed);
+		cx.observe(&value, move |_, _| observed.set(observed.get() + 1))
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"ObserveValue { value: ValueId(0), observed: true }"
+	]]);
+
+	app.value_changed(ValueId(0), 0.5);
+	assert_eq!(number(&mut app, &value), 0.5);
+	assert_eq!(observed.get(), 1, "the observer is told");
+
+	drop(subscription);
+	app.update(|_| {});
+	assert_eq!(batches::batches(&mut app), [[
+		"ObserveValue { value: ValueId(0), observed: false }"
+	]]);
+}
+
+#[test]
+fn a_value_that_a_view_read_in_a_render_is_observed() {
+	let mut app = TestApp::new();
+	let (screen, _value) = open(&mut app, 0., faded);
+	let ops = batches::batches(&mut app).concat();
+	assert!(
+		!ops.iter().any(|op| op.starts_with("ObserveValue")),
+		"binding a prop to a value reads nothing of it: {ops:?}"
+	);
+
+	app.update(|cx| {
+		screen.update(cx, |screen, cx| {
+			screen.read = true;
+			cx.notify();
+		});
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"ObserveValue { value: ValueId(0), observed: true }"
+	]);
+	let rendered = renders(&mut app, &screen);
+	app.value_changed(ValueId(0), 0.5);
+	assert_eq!(
+		renders(&mut app, &screen),
+		rendered + 1,
+		"the view is rendered again with the host's number"
+	);
+}
+
+#[test]
+fn a_report_made_before_the_host_applied_a_set_is_dropped() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	app.hold_acknowledgements();
+
+	set(&mut app, &value, 1.);
+	// The host moved the value before it applied the batch that sets it.
+	app.value_changed(ValueId(0), 0.3);
+	assert_eq!(number(&mut app, &value), 1.);
+
+	let [batch] = app.take_batches().try_into().expect("the set is one batch");
+	let header = gpui_native_wire::Batch::parse(&batch)
+		.expect("the engine writes well-formed batches")
+		.header();
+	app.send(HostEvent::Applied {
+		attachment: header.attachment,
+		seq: header.seq,
+	});
+	app.value_changed(ValueId(0), 0.7);
+	assert_eq!(
+		number(&mut app, &value),
+		0.7,
+		"a report made after it is not"
+	);
+}
+
+#[test]
+fn a_host_that_attaches_is_given_every_value_the_app_holds_at_the_app_s_number() {
+	let mut app = TestApp::new();
+	let (screen, value) = open(&mut app, 0., faded);
+	let _subscription = app.update(|cx| cx.observe(&value, |_, _| {}));
+	app.take_batches();
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	set(&mut app, &value, 0.5);
+	// The screen still holds the value, but binds no prop to it from here on.
+	show(
+		&mut app,
+		&screen,
+		|_| div().size(px(10.)).into_any_element(),
+		false,
+	);
+
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"CreateValue { value: ValueId(0), number: 0.5, source: Free }",
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(Width(Dp(10.0))), Set(Height(Dp(10.0)))] }",
+		"SetRoot { node: NodeId(0) }",
+		"ObserveValue { value: ValueId(0), observed: true }",
+	]]);
+}
+
+#[test]
+fn a_value_dropped_while_no_host_is_attached_is_not_given_to_the_next() {
+	let mut app = TestApp::new();
+	let (screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	drop(value);
+	show(&mut app, &screen, faded, true);
+
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(Width(Dp(10.0))), Set(Height(Dp(10.0)))] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+}
+
+#[test]
+#[should_panic = "a binding has at least one stop"]
+fn a_binding_without_stops_is_refused_where_it_is_built() {
+	let _ = Bound::opacity([]);
+}
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn a_binding_whose_stops_are_out_of_order_is_refused_where_it_is_built() {
+	let _ = Bound::scale_x([(1., 1.), (0., 0.5)]);
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic = "the element's ScaleY is bound to a value, so no transition moves it"]
+fn a_debug_build_panics_on_a_bound_prop_that_a_transition_moves() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.transition(Animated::Scale, Timing::spring(16., 0.4))
+			.bind(value, Bound::scale_y([(0., 1.)]))
+			.into_any_element()
+	});
+}
+
+#[test]
+fn values_are_given_to_the_host_in_the_order_props_are_bound_to_them() {
+	let mut app = TestApp::new();
+	let (screen, first) = open(&mut app, 0., |_| div().into_any_element());
+	app.update(|cx| {
+		let second = cx.new(|cx| DrivenValue::free(1., cx));
+		screen.update(cx, |screen, cx| {
+			screen.value = Some(second);
+			screen.build = faded;
+			cx.notify();
+		});
+	});
+	app.update(|cx| {
+		screen.update(cx, |screen, cx| {
+			screen.value = Some(first);
+			cx.notify();
+		});
+	});
+	let values: Vec<String> = batches::batches(&mut app)
+		.concat()
+		.into_iter()
+		.filter(|op| op.contains("Value {"))
+		.collect();
+	assert_eq!(values, [
+		"CreateValue { value: ValueId(1), number: 1.0, source: Free }",
+		"CreateValue { value: ValueId(0), number: 0.0, source: Free }",
+		"DeleteValue { value: ValueId(1) }",
+	]);
+}
+
+#[test]
+fn a_report_made_while_a_set_waits_for_a_batch_is_dropped() {
+	let mut app = TestApp::new();
+	let (screen, value) = open(&mut app, 0., faded);
+	app.take_batches();
+	app.hold_acknowledgements();
+	show(
+		&mut app,
+		&screen,
+		|value| {
+			let value = value.expect("the screen holds a value");
+			div().size(px(20.)).bind(value, fade()).into_any_element()
+		},
+		false,
+	);
+	set(&mut app, &value, 1.);
+	app.value_changed(ValueId(0), 0.3);
+	assert_eq!(number(&mut app, &value), 1.);
+
+	let [batch] = app
+		.take_batches()
+		.try_into()
+		.expect("the resize is one batch");
+	let header = gpui_native_wire::Batch::parse(&batch)
+		.expect("the engine writes well-formed batches")
+		.header();
+	app.send(HostEvent::Applied {
+		attachment: header.attachment,
+		seq: header.seq,
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"SetValue { value: ValueId(0), number: 1.0 }"
+	]]);
+}
+
+#[test]
+fn a_looping_value_is_given_to_each_host_with_its_period_and_how_it_repeats() {
+	const CREATE_LOOPING: &str = "CreateValue { value: ValueId(0), number: 0.0, source: Looping { \
+	                              period: 1500.0, repeat: Reverse } }";
+	let mut app = TestApp::new();
+	let (_screen, value) = open_value(&mut app, looping, faded);
+	assert_eq!(batches::batches(&mut app).concat()[0], CREATE_LOOPING);
+
+	app.value_changed(ValueId(0), 0.25);
+	assert_eq!(number(&mut app, &value), 0.25, "the host moves it");
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(
+		batches::batches(&mut app).concat()[0],
+		CREATE_LOOPING.replace("number: 0.0", "number: 0.25")
+	);
+}
+
+#[test]
+#[should_panic = "only the host moves a value that is not free"]
+fn setting_a_looping_value_panics() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open_value(&mut app, looping, faded);
+	set(&mut app, &value, 0.5);
+}
+
+#[test]
+#[should_panic = "a looping value takes some time to loop"]
+fn a_looping_value_with_no_period_is_refused_where_it_is_made() {
+	let mut app = TestApp::new();
+	open_value(
+		&mut app,
+		|cx| DrivenValue::looping(Duration::ZERO, Repeat::Restart, cx),
+		faded,
+	);
+}

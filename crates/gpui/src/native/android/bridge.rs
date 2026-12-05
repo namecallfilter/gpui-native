@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use gpui_native_layout::{Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{
-	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, NodeId, PointerPhase,
+	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, NodeId, PointerPhase, ValueId,
 	WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
@@ -147,6 +147,7 @@ pub fn native_attach<'local>(
 			let id = AttachmentId(main.attachments);
 			let mut tree = LayoutTree::new(density);
 			tree.set_safe_area(screen.safe_area);
+			tree.set_keyboard(screen.keyboard);
 			main.attached = Some(Attached {
 				id,
 				tree,
@@ -410,6 +411,23 @@ pub fn native_focus_changed<'local>(
 	});
 }
 
+/// Tells the app that the host moved the driven value `value` to `number` when `seq` was the last
+/// batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_value_changed<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, value: jint, number: jfloat,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::ValueChanged {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			value: ValueId(value.cast_unsigned()),
+			number,
+		});
+	});
+}
+
 /// Tells the app that the host's view is `width` by `height` pixels at `density` pixels to the dp,
 /// that the host draws text `font_scale` times its size, that the system bars and the display
 /// cutout cover the view `top`, `right`, `bottom` and `left` pixels in from its edges and the
@@ -453,6 +471,18 @@ pub fn native_environment<'local>(
 		}))
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Pads the nodes that avoid the keyboard by `keyboard`, how far up from the bottom of the host's
+/// view the keyboard covers it in this frame. While the keyboard moves, that is not what the app
+/// was told, which is where the keyboard ends.
+///
+/// Returns whether that pads a node differently, which is when the host lays its views out again.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_keyboard<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, keyboard: jfloat,
+) -> jboolean {
+	MAIN_THREAD.with_borrow_mut(|main| main.attached().tree.set_keyboard(keyboard))
 }
 
 /// Tells the app that the Activity that shows the host was resumed, or paused if not `resumed`.

@@ -2,6 +2,7 @@
 //! one and take focus from all, one that locks the notes, which then track no handle and take no
 //! focus, and what the app hears of focus and of the window's.
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, FocusHandle, Result, Stateful, Subscription, Window,
@@ -77,6 +78,7 @@ impl Render for Form {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())

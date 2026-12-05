@@ -5,14 +5,21 @@ mod batches;
 mod support;
 
 use std::ops::Range;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+use std::time::Duration;
 
 use batches::batches;
-use gpui::native::{NodeId, StrokeTrim, TestApp, Transform, TransformedDrawing};
+use gpui::native::{
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, StrokeTrim,
+	TestApp, Transform, TransformedDrawing,
+};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, BorderStyle, Bounds, ContentMask, Corners, Edges, LineCap, LineJoin, Path,
-	PathBuilder, PathStyle, Pixels, StrokeOptions, Window, bounds, canvas, div, fill,
-	linear_color_stop, linear_gradient, outline, point, px, quad, rgb, size, uniform_list,
+	AnyElement, Application, BorderStyle, Bounds, ContentMask, Corners, Edges, LineCap, LineJoin,
+	MouseButton, Path, PathBuilder, PathStyle, Pixels, StrokeOptions, Window, WindowOptions,
+	bounds, canvas, div, fill, linear_color_stop, linear_gradient, outline, pattern_slash, point,
+	px, quad, rgb, size, uniform_list,
 };
 use gpui_native_wire::{
 	Batch, ClipRect, DisplayListBuf, FillRule, LinearGradient, Op, Paint, Prop, PropChange, Quad,
@@ -137,6 +144,43 @@ fn a_canvas_laid_out_at_another_size_is_drawn_at_it_until_its_style_changes_size
 		red(|canvas| canvas.w(px(60.)).h(px(30.)).opacity(0.5))
 	});
 	assert_eq!(drawn(&mut app), [(canvas, filled(60., 30.))]);
+
+	// The size the host laid the canvas out at before its style changed is forgotten.
+	support::show(&mut app, &screen, || {
+		red(|canvas| canvas.w(px(60.)).h(px(30.)).opacity(0.25))
+	});
+	assert_eq!(drawn(&mut app), []);
+}
+
+/// A canvas 40 by 30 that sends a message each time it is drawn.
+struct Counted(Sender<()>);
+
+impl Render for Counted {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let draws = self.0.clone();
+		let painted = canvas(
+			|_, _, _| (),
+			move |_, (), _, _| draws.send(()).expect("the test outlives the app"),
+		);
+		painted.w(px(40.)).h(px(30.))
+	}
+}
+
+#[test]
+fn a_report_of_the_size_a_canvas_was_drawn_at_does_not_draw_it_again() {
+	let mut app = TestApp::new();
+	let (sender, draws) = mpsc::channel();
+	app.update(|cx| {
+		cx.open_window(WindowOptions::default(), |_, cx| {
+			cx.new(|_| Counted(sender))
+		})
+		.expect("the app has no window yet");
+	});
+	app.take_batches();
+	assert_eq!(draws.try_iter().count(), 1);
+
+	app.canvas_size(NodeId(0), 40., 30.);
+	assert_eq!(draws.try_iter().count(), 0);
 }
 
 #[test]
@@ -309,11 +353,13 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 				window.paint_quad(quad(
 					area,
 					radii,
-					gradient,
+					rgb(0xff_ff00),
 					widths,
 					rgb(0x00_00ff),
 					BorderStyle::Solid,
 				));
+				window.paint_quad(fill(area, rgb(0x00_ff00)).background(gradient));
+				window.paint_quad(fill(area, pattern_slash(rgb(0xff_0000).into(), 1., 2.)));
 			},
 		);
 		painted.w(px(40.)).h(px(30.)).into_any_element()
@@ -358,12 +404,12 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 		border_color: Rgba(0x00ff_00ff),
 		..area
 	});
-	// A gradient fills nothing, as a div's does.
 	list.quad(&Quad {
 		top_left_radius: 1.,
 		top_right_radius: 2.,
 		bottom_right_radius: 3.,
 		bottom_left_radius: 4.,
+		background: Rgba(0xffff_00ff),
 		border_top_width: 5.,
 		border_right_width: 6.,
 		border_bottom_width: 7.,
@@ -371,6 +417,9 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 		border_color: Rgba(0x0000_ffff),
 		..area
 	});
+	// A gradient or a pattern fills nothing, as a div's does.
+	list.quad(&area);
+	list.quad(&area);
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }
 
@@ -416,6 +465,110 @@ fn a_window_is_debug_printed_inside_a_clip() {
 		);
 		painted.w(px(20.)).h(px(20.)).into_any_element()
 	});
+}
+
+struct ChannelHost(Sender<Vec<u8>>);
+
+impl Host for ChannelHost {
+	fn submit(&mut self, batch: Vec<u8>) {
+		self.0.send(batch).expect("the test outlives the app");
+	}
+}
+
+/// A pad that is node 1, and a canvas sized by layout that is node 2, which logs the width it is
+/// drawn at. A mouse down on the pad waits at the gate, so the test decides what is on the app's
+/// queue when the app comes back to it.
+struct Gated {
+	log: Sender<String>,
+	gate: Receiver<()>,
+}
+
+impl Render for Gated {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let pad = div().on_mouse_down(
+			MouseButton::Left,
+			cx.listener(|gated, _, _, _| {
+				gated
+					.log
+					.send("down".to_owned())
+					.expect("the test outlives the app");
+				gated.gate.recv().expect("the test opens the gate");
+			}),
+		);
+		let log = self.log.clone();
+		let painted = canvas(
+			|_, _, _| (),
+			move |bounds, (), _, _| {
+				let width = f32::from(bounds.size.width);
+				log.send(format!("drawn {width}"))
+					.expect("the test outlives the app");
+			},
+		);
+		div().child(pad).child(painted.size_full())
+	}
+}
+
+#[test]
+fn an_app_that_is_behind_draws_a_canvas_only_at_the_last_of_the_sizes_it_missed() {
+	const ATTACHMENT: AttachmentId = AttachmentId(1);
+	const WAIT: Duration = Duration::from_secs(60);
+
+	let (batch_sender, batches) = mpsc::channel();
+	let (log_sender, log) = mpsc::channel();
+	let (gate_sender, gate) = mpsc::channel();
+	let (event_sender, queue) = native::event_queue();
+	let app_thread = thread::spawn(move || {
+		native::connect(ChannelHost(batch_sender), queue);
+		Application::new().run(|cx| {
+			cx.open_window(WindowOptions::default(), |_, cx| {
+				cx.new(|_| Gated {
+					log: log_sender,
+					gate,
+				})
+			})
+			.expect("the app has no window yet");
+		});
+	});
+	let send = |event| {
+		event_sender
+			.send(event)
+			.expect("the app runs until the events end");
+	};
+	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");
+
+	send(HostEvent::Attached {
+		attachment: ATTACHMENT,
+		environment: Environment::default(),
+	});
+	batches
+		.recv_timeout(WAIT)
+		.expect("the app shows its window to the host");
+	send(HostEvent::Applied {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+	});
+	send(HostEvent::Pointer {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+		node: Some(NodeId(1)),
+		phase: PointerPhase::Down,
+		x: 0.,
+		y: 0.,
+	});
+	assert_eq!(logged(), "down");
+	for width in [30., 60.] {
+		send(HostEvent::CanvasSize {
+			attachment: ATTACHMENT,
+			node: NodeId(2),
+			width,
+			height: 10.,
+		});
+	}
+	gate_sender.send(()).expect("the app waits at the gate");
+	assert_eq!(logged(), "drawn 60");
+
+	drop(event_sender);
+	app_thread.join().expect("the app does not panic");
 }
 
 #[test]

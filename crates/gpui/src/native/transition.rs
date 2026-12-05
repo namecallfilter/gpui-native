@@ -1,0 +1,188 @@
+use std::time::Duration;
+
+use gpui_native_wire::{self as wire, PropId, TimingKind};
+
+use crate::InteractiveElement;
+
+/// What a transition moves: one of an element's props, or a few that change together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Animated {
+	/// The element's opacity, which stays between 0 and 1 while a spring overshoots.
+	Opacity,
+	/// How far the element is drawn from where it is laid out, along both axes. A change between a
+	/// length and a fraction of the element's size applies at once, unless one of them is 0.
+	Translate,
+	/// How many times its size the element is drawn, along both axes.
+	Scale,
+	/// How far the element is turned.
+	Rotation,
+	/// The element's background color.
+	Background,
+	/// The color of the element's border.
+	BorderColor,
+	/// The radius of each of the element's corners, which never goes below 0 while a spring
+	/// overshoots.
+	CornerRadii,
+}
+
+impl Animated {
+	/// The wire props that this moves.
+	pub(crate) fn props(self) -> &'static [PropId] {
+		match self {
+			Self::Opacity => &[PropId::Opacity],
+			Self::Translate => &[PropId::TranslateX, PropId::TranslateY],
+			Self::Scale => &[PropId::ScaleX, PropId::ScaleY],
+			Self::Rotation => &[PropId::Rotation],
+			Self::Background => &[PropId::Background],
+			Self::BorderColor => &[PropId::BorderColor],
+			Self::CornerRadii => &[
+				PropId::TopLeftRadius,
+				PropId::TopRightRadius,
+				PropId::BottomRightRadius,
+				PropId::BottomLeftRadius,
+			],
+		}
+	}
+}
+
+/// An easing curve, as CSS's `cubic-bezier()` gives one: a cubic Bézier curve from (0, 0) to
+/// (1, 1) through two control points, of the part of a change made by each part of its duration.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CubicBezier {
+	x1: f32,
+	y1: f32,
+	x2: f32,
+	y2: f32,
+}
+
+impl CubicBezier {
+	/// CSS's `ease`: quick at first, then slowing down.
+	pub const EASE: Self = Self::new(0.25, 0.1, 0.25, 1.);
+	/// Starting slowly.
+	pub const EASE_IN: Self = Self::new(0.42, 0., 1., 1.);
+	/// Starting and ending slowly.
+	pub const EASE_IN_OUT: Self = Self::new(0.42, 0., 0.58, 1.);
+	/// Ending slowly.
+	pub const EASE_OUT: Self = Self::new(0., 0., 0.58, 1.);
+	/// The same speed throughout.
+	pub const LINEAR: Self = Self::new(0., 0., 1., 1.);
+
+	/// The curve through the control points (`x1`, `y1`) and (`x2`, `y2`). A y outside 0 to 1
+	/// overshoots.
+	///
+	/// # Panics
+	///
+	/// Panics if an x is not from 0 to 1, or if a y is not a finite number.
+	#[must_use]
+	pub const fn new(x1: f32, y1: f32, x2: f32, y2: f32) -> Self {
+		assert!(
+			x1 >= 0. && x1 <= 1. && x2 >= 0. && x2 <= 1.,
+			"each x of an easing curve is from 0 to 1"
+		);
+		assert!(
+			y1.is_finite() && y2.is_finite(),
+			"each y of an easing curve is a finite number"
+		);
+		Self { x1, y1, x2, y2 }
+	}
+}
+
+/// How a transition moves a prop to a new value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Timing(TimingOf);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum TimingOf {
+	Tween {
+		duration: Duration,
+		easing: CubicBezier,
+	},
+	Spring {
+		stiffness: f32,
+		damping_ratio: f32,
+	},
+}
+
+impl Timing {
+	/// Over `duration`, along `easing`.
+	#[must_use]
+	pub fn tween(duration: Duration, easing: CubicBezier) -> Self {
+		Self(TimingOf::Tween { duration, easing })
+	}
+
+	/// As a spring pulls a prop that weighs 1: one of `stiffness`, damped by `damping_ratio`, a part
+	/// of the damping that brings it to rest soonest without overshooting. A spring with a ratio
+	/// below 1 overshoots its target.
+	///
+	/// # Panics
+	///
+	/// Panics unless `stiffness` and `damping_ratio` are finite numbers above 0.
+	#[must_use]
+	pub fn spring(stiffness: f32, damping_ratio: f32) -> Self {
+		assert!(
+			stiffness > 0. && stiffness.is_finite(),
+			"a spring's stiffness is a finite number above 0"
+		);
+		assert!(
+			damping_ratio > 0. && damping_ratio.is_finite(),
+			"a spring's damping ratio is a finite number above 0"
+		);
+		Self(TimingOf::Spring {
+			stiffness,
+			damping_ratio,
+		})
+	}
+
+	/// The transition of `prop` with this timing, as the wire has it.
+	pub(crate) fn of(self, prop: PropId) -> wire::Transition {
+		match self.0 {
+			TimingOf::Tween { duration, easing } => wire::Transition {
+				prop,
+				kind: TimingKind::Tween,
+				duration: duration.as_secs_f32() * 1000.,
+				x1: easing.x1,
+				y1: easing.y1,
+				x2: easing.x2,
+				y2: easing.y2,
+				stiffness: 0.,
+				damping_ratio: 0.,
+			},
+			TimingOf::Spring {
+				stiffness,
+				damping_ratio,
+			} => wire::Transition {
+				prop,
+				kind: TimingKind::Spring,
+				duration: 0.,
+				x1: 0.,
+				y1: 0.,
+				x2: 0.,
+				y2: 0.,
+				stiffness,
+				damping_ratio,
+			},
+		}
+	}
+}
+
+/// What this engine adds to [`InteractiveElement`]: transitions, which the host runs on its own
+/// frames, so they keep moving while the app is busy.
+///
+/// A transition moves a prop to each new value that a later render gives it, from where the prop
+/// is then. One that arrives while the prop is still moving starts from where it has got to, and a
+/// spring keeps its speed. While Android's settings turn animations off, every change applies at
+/// once. The app only ever sees the values it gave.
+pub trait TransitionElement: InteractiveElement {
+	/// Have the host move `animated` to each new value with `timing`. A later transition of the
+	/// same prop replaces this one.
+	///
+	/// The values the element is created with apply at once. A change in the same render as a
+	/// change of the element's transitions is moved by the transitions it had before.
+	#[must_use]
+	fn transition(mut self, animated: Animated, timing: Timing) -> Self {
+		self.interactivity().transitions.push((animated, timing));
+		self
+	}
+}
+
+impl<E: InteractiveElement> TransitionElement for E {}

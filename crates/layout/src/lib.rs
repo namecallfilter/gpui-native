@@ -58,6 +58,7 @@ mod apply_error;
 mod geometry;
 mod layout_tree;
 mod style;
+mod values;
 
 pub use apply_error::ApplyError;
 pub use geometry::{Constraint, Frame, Insets, Size};

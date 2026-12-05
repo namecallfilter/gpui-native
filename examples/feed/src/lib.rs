@@ -1,6 +1,7 @@
 //! A gpui-native app that shows a feed: a few hundred posts with the newest at the top, a button
 //! that brings a new one and a button that hides the one at the top of those in sight.
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, ClickEvent, ListAlignment, ListState, Result, Window,
@@ -82,6 +83,7 @@ impl Render for Feed {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
 			.child(div().p_4().child(format!("{} posts", self.posts.len())))

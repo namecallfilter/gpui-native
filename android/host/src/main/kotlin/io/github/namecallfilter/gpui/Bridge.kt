@@ -112,6 +112,13 @@ internal object Bridge {
 	external fun nativeFocusChanged(seq: Int, node: Int)
 
 	/**
+	 * Tells the app that the host moved the driven value [value] to [number] when batch [seq] was the
+	 * last applied.
+	 */
+	@JvmStatic
+	external fun nativeValueChanged(seq: Int, value: Int, number: Float)
+
+	/**
 	 * Tells the app that the host's view is [width] by [height] pixels at [density] pixels to the dp, that the host
 	 * draws text [fontScale] times its size, that the system bars and the display cutout cover the view [top],
 	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, and
@@ -134,6 +141,16 @@ internal object Bridge {
 		dark: Boolean,
 		palette: IntArray?,
 	): Boolean
+
+	/**
+	 * Pads the nodes that avoid the keyboard by [keyboard], how far up from the bottom of the host's view the keyboard
+	 * covers it in this frame. While the keyboard moves, that is not what [nativeEnvironment] told the app, which is
+	 * where the keyboard ends.
+	 *
+	 * Returns whether that pads a node differently, which the host's next [nativeLayout] does.
+	 */
+	@JvmStatic
+	external fun nativeKeyboard(keyboard: Float): Boolean
 
 	/** Tells the app that the Activity that shows the host was resumed, or paused if not [resumed]. */
 	@JvmStatic

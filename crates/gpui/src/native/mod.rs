@@ -3,7 +3,8 @@
 //! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
 //! transformed groups and with trimmed strokes, the Activity that shows the window, what covers
 //! the host's view and the system's colors, transforms that move, scale and turn where an element is
-//! drawn, and Android's ripple.
+//! drawn, transitions that the host runs, Android's ripple, and numbers on the host that move props
+//! without a render.
 
 mod accessibility;
 mod activity;
@@ -14,11 +15,13 @@ mod attachment;
 mod back;
 pub(crate) mod connection;
 mod drawing;
+mod driven_value;
 mod engine;
 mod environment;
 mod host;
 mod host_event;
 mod inline_image;
+mod keyboard;
 mod measured_element;
 mod native_view;
 mod queue;
@@ -28,6 +31,7 @@ mod system_palette;
 #[cfg(feature = "test-support")]
 mod test_app;
 mod text_input;
+mod transition;
 mod window_ext;
 
 pub use accessibility::{Accessibility, AccessibleElement, RangeAction};
@@ -36,14 +40,18 @@ pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
 pub use connection::connect;
 pub use drawing::{StrokeTrim, Transform, TransformedDrawing};
+pub use driven_value::{Bound, DrivenElement, DrivenValue};
+pub(crate) use driven_value::{ElementBinding, NodeBinding, ValueIds};
 pub(crate) use engine::Engine;
 pub use environment::{Environment, SafeAreaElement};
 pub use gpui_native_wire::{
-	AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase, Role, Toggled,
+	AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase, Repeat, Role, Toggled,
+	ValueId,
 };
 pub use host::Host;
 pub use host_event::HostEvent;
 pub use inline_image::{InlineImage, StyledTextExt};
+pub use keyboard::KeyboardAvoidingElement;
 pub use measured_element::MeasuredElement;
 pub use native_view::{NativeView, native_view};
 pub(crate) use queue::Message;
@@ -55,6 +63,7 @@ pub use system_palette::{SystemPalette, TonalPalette};
 pub use test_app::TestApp;
 pub use text_input::{ImeAction, InputType, TextInput, TextInputEvent, TextInputState, text_input};
 pub(crate) use text_input::{InputNode, TextReport};
+pub use transition::{Animated, CubicBezier, Timing, TransitionElement};
 pub use window_ext::WindowExt;
 
 #[doc(inline)]

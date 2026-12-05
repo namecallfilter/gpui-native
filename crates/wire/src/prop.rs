@@ -2,11 +2,14 @@ use std::f32::consts::GOLDEN_RATIO;
 use std::fmt::{self, Debug, Formatter};
 
 use crate::accessibility::{LiveRegion, Role, Toggled, ValueRange};
+use crate::binding::Binding;
 use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
+use crate::pressed::Pressed;
 use crate::reader::Reader;
 use crate::text_runs::TextRuns;
+use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, ImeAction,
 	InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position, Rgba, TextAlign, Value,
@@ -22,7 +25,7 @@ macro_rules! props {
 			$($(#[$meta])* $name = $code,)+
 		}
 
-		$(const _: () = assert!($code != END && $code & RESET == 0, "id is reserved");)+
+		$(const _: () = assert!($code != END && $code & (RESET | BIND) == 0, "id is reserved");)+
 
 		impl PropId {
 			/// Every prop, in id order.
@@ -69,13 +72,13 @@ macro_rules! props {
 				}
 			}
 
-			fn write_value(&self, out: &mut Vec<u8>) {
+			pub(crate) fn write_value(&self, out: &mut Vec<u8>) {
 				match self {
 					$(Self::$name(value) => value.write(out),)+
 				}
 			}
 
-			fn read_value(id: PropId, reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+			pub(crate) fn read_value(id: PropId, reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
 				match id {
 					$(PropId::$name => Value::read(reader).map(Self::$name),)+
 				}
@@ -84,8 +87,8 @@ macro_rules! props {
 	};
 }
 
-// Ids are part of the wire format: never reuse or renumber one. Id 0 ends a prop list and ids from
-// 0x8000 up are resets, so neither can name a prop.
+// Ids are part of the wire format: never reuse or renumber one. Id 0 ends a prop list, and the bits
+// 0x8000 and 0x4000 mark resets and bindings, so none of them can name a prop.
 props! {
 	Display = 1 => Display = Display::Block,
 	FlexDirection = 2 => FlexDirection = FlexDirection::Row,
@@ -104,8 +107,7 @@ props! {
 	TextSize = 13 => f32 = 16.,
 	/// Whether the host reports clicks on the node.
 	Clickable = 14 => bool = false,
-	/// What replaces `Background` while the node's view is pressed, if anything does.
-	PressedBackground = 15 => Option<Rgba> = None,
+	// 15 is retired, and an id is never reused.
 	/// Which events of a pointer over the node's view the host reports as on the node.
 	PointerEvents = 16 => PointerEvents = PointerEvents::None,
 	FlexShrink = 17 => f32 = 1.,
@@ -215,6 +217,10 @@ props! {
 	ReadOnly = 78 => bool = false,
 	/// Whether a text input takes no touch, no focus and no edit.
 	InputDisabled = 79 => bool = false,
+	/// Whether the node avoids the keyboard: how far up from the bottom of the host's view the
+	/// keyboard covers it is added to the node's bottom padding, where that is more than the safe
+	/// area that the node is padded by.
+	AvoidKeyboard = 80 => bool = false,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.
@@ -238,6 +244,17 @@ props! {
 	/// How far a node is turned about its center, in degrees clockwise. A node is scaled, then
 	/// turned, then moved by its translation.
 	Rotation = 209 => f32 = 0.,
+	/// How the node's props move to each new value that a later batch gives them. A prop that has
+	/// no transition takes its new value at once, as every prop does while the system's settings
+	/// turn animations off. A change that the node is given in the same batch as its transitions
+	/// is not moved by them.
+	Transitions = 210 => Transitions<'text> = Transitions::NONE,
+	/// What the node's props that a transition can move show while the node's view is pressed, in
+	/// place of their own values, which they go back to when it is not. A change to the node's own
+	/// value of a prop while it is pressed shows once it is not. The props of a pressed value move
+	/// to and from it as their transitions say. The node's own values come before these in a
+	/// batch, as their ids are lower.
+	Pressed = 211 => Pressed<'text> = Pressed::NONE,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",
@@ -271,6 +288,7 @@ props! {
 
 pub(crate) const END: u16 = 0;
 pub(crate) const RESET: u16 = 0x8000;
+pub(crate) const BIND: u16 = 0x4000;
 
 /// One entry of a [`SetProps`](crate::Op::SetProps) op.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -278,6 +296,26 @@ pub enum PropChange<'text> {
 	Set(Prop<'text>),
 	/// Returns the prop to its default.
 	Reset(PropId),
+	/// Has a driven value give the prop its value from here on.
+	Bind(Binding<'text>),
+}
+
+impl Value<'_> for PropId {
+	fn write(&self, out: &mut Vec<u8>) {
+		out.extend_from_slice(&self.code().to_le_bytes());
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		let offset = reader.position();
+		let code = reader.u16()?;
+		Self::from_code(code).ok_or(DecodeError {
+			offset,
+			kind: DecodeErrorKind::UnknownCode {
+				type_name: "PropId",
+				code,
+			},
+		})
+	}
 }
 
 impl<'text> PropChange<'text> {
@@ -288,6 +326,10 @@ impl<'text> PropChange<'text> {
 				prop.write_value(out);
 			}
 			Self::Reset(id) => out.extend_from_slice(&(id.code() | RESET).to_le_bytes()),
+			Self::Bind(binding) => {
+				out.extend_from_slice(&(binding.prop().code() | BIND).to_le_bytes());
+				binding.write(out);
+			}
 		}
 	}
 
@@ -298,17 +340,19 @@ impl<'text> PropChange<'text> {
 		if code == END {
 			return Ok(None);
 		}
-		let id = PropId::from_code(code & !RESET).ok_or(DecodeError {
+		let unknown = |type_name| DecodeError {
 			offset,
-			kind: DecodeErrorKind::UnknownCode {
-				type_name: "PropId",
-				code,
+			kind: DecodeErrorKind::UnknownCode { type_name, code },
+		};
+		let id = PropId::from_code(code & !(RESET | BIND)).ok_or(unknown("PropId"))?;
+		match (code & RESET != 0, code & BIND != 0) {
+			(false, false) => Prop::read_value(id, reader).map(|prop| Some(Self::Set(prop))),
+			(true, false) => Ok(Some(Self::Reset(id))),
+			(false, true) => match Binding::read(id, reader)? {
+				Some(binding) => Ok(Some(Self::Bind(binding))),
+				None => Err(unknown("PropChange")),
 			},
-		})?;
-		if code & RESET == 0 {
-			Prop::read_value(id, reader).map(|prop| Some(Self::Set(prop)))
-		} else {
-			Ok(Some(Self::Reset(id)))
+			(true, true) => Err(unknown("PropChange")),
 		}
 	}
 }

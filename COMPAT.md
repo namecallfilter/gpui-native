@@ -112,7 +112,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.underline`, `text.strikethrough` | Whether the text has one. Android draws it in the color of the text and as thick as the font says, and never wavy. |
 | `text.background_color` | |
 
-Of the style given to `active`, only `background` is shown.
+Of the style given to `active`, only what a transition can move is shown: the opacity, the translation,
+the scale, the rotation, the background, the border color and the corner radii.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -131,16 +132,20 @@ features and font fallbacks.
   whenever its view or the screen changes, and every view is rendered again then. `gpui::native::WindowExt`
   adds `font_scale`, `safe_area_insets`, how far the system bars and the display cutout cover the host's view
   at each edge, and `keyboard_inset`, how far up from its bottom the keyboard covers it. The host measures
-  them against its own view. `GpuiActivity` pads its view clear of the system bars and the keyboard for now,
-  so there they are 0, and the view is shorter while the keyboard is up. An app that embeds `GpuiView` edge
-  to edge gets real ones. `gpui::native::SafeAreaElement` gives every interactive element
+  them against its own view, which `GpuiActivity` draws edge to edge, under the system bars, the display
+  cutout and the keyboard. `gpui::native::SafeAreaElement` gives every interactive element
   `safe_area_padding`, which adds the safe area to the element's padding: the host pads it as soon as the
   safe area moves, before the app renders again. An edge padded by a fraction is padded by the safe area
-  alone where that covers it. `GpuiActivity` is not made again for a rotation, a resize, dark mode, a new
-  density or a new font scale. For a new density or font scale its view attaches again, as a new activity's
-  view does, so the host makes every view of the app again. A subclass of `GpuiActivity` gets neither the
-  padding for the keyboard nor this unless its own manifest entry repeats the `windowSoftInputMode` and
-  `configChanges` of the host's.
+  alone where that covers it. `gpui::native::KeyboardAvoidingElement` gives every interactive element
+  `avoid_keyboard`, which adds the keyboard's inset to the element's bottom padding, or, for one also padded
+  by the safe area, whichever of the two is more. From Android 11 on the host pads it in each frame as the
+  keyboard slides, and before that once the keyboard has moved. The host's manifest gives `GpuiActivity`
+  `adjustResize`, which no longer makes the view shorter, as the view is under the keyboard, but has Android
+  tell the view how far the keyboard covers it as it slides rather than pan the window. `GpuiActivity` is not
+  made again for a rotation, a resize, dark mode, a new density or a new font scale. For a new density or font
+  scale its view attaches again, as a new activity's view does, so the host makes every view of the app again.
+  A subclass of `GpuiActivity` gets neither the keyboard's inset nor this unless its own manifest entry
+  repeats the `windowSoftInputMode` and `configChanges` of the host's.
 - **The system palette**, which GPUI lacks: `gpui::native::WindowExt::system_palette` is the system's tonal
   palettes from Android 12 on, and none before: accent 1, 2 and 3, neutral 1 and 2, and from Android 15 on
   error, each a `TonalPalette` with its colors at Android's shades 0 to 1000. They are the raw tones of
@@ -270,6 +275,53 @@ features and font fallbacks.
   that `on_layout` reports stay where they were. A touch goes to where the element is drawn, for clicks and
   for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
   is put in a parent that covers where it goes.
+- **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element
+  `transition`, which has the host move one of the ways it is drawn, an `Animated`, to each new value over
+  time: its opacity, its translation, its scale, its rotation, its background, its border color or its corner
+  radii. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
+  of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
+  app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
+  where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
+  stay from 0 to 1 and a radius stays at 0 or more. A color moves through its alpha and its red, green and
+  blue each times its alpha. The values an element is created with apply at once, as does each change while
+  the system's animations are off and a translation that changes from a length to a fraction or back,
+  unless one of them is 0. A change in the same render as a change of the element's transitions is moved
+  by the transitions it had before. Of the transitions given for one of the ways it is drawn, the last one
+  counts. The element's active style moves the same way as the element is pressed and let go. A change to
+  the element's own value while it is pressed shows once it is let go, and a change to its active style
+  while it is pressed moves to the new one. Layout and an element's coming and going are not moved.
+- **Driven values**, which GPUI lacks: a `gpui::native::DrivenValue` is a number that lives on the host and
+  moves props there on the frame it changes, without a render and whether or not the app thread is free.
+  `DrivenValue::free(number, cx)` makes one that the app moves with `set`, which reaches the host at the end
+  of the turn, and `DrivenValue::looping(period, repeat, cx)` one that the host runs from 0 to 1 over
+  `period`, and then from 0 again or back down, as `gpui::native::Repeat` says, for as long as it exists.
+  `set` panics on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
+  `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
+  or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
+  clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
+  value is at that number. A color between stops is mixed as a transition moves one, through its alpha and
+  its red, green and blue each times its alpha. A binding without stops, or with a stop's number not above
+  the one before, panics where it is made. One value can drive props of several elements, and a later
+  binding of the same prop of an element replaces the earlier one.
+  - A bound prop gets its value from the binding alone: no value of the element's own, none while it is
+    pressed, and no transition, entrance or exit. A debug build panics when it renders an element that
+    gives a bound prop a value in its style or its active style, or a transition.
+  - An element hidden through a binding is hidden as `invisible` hides one, and the host decides the rest on
+    the frame the value changes, as it does for `invisible`: the element and what is in it take no touch, hold
+    no focus, are not shown to accessibility services, and no back handler in them counts.
+  - The host has a value from the batch that first binds a prop to it until a batch after its last handle is
+    dropped, and a host that attaches later is given every value that is not dropped at the app's number. A
+    looping value starts at 0 on each host instead.
+  - A looping value runs on every frame while a node bound to it is shown and the Activity is started, and
+    stands still otherwise. A node that the value hides through `Bound::hidden_at` counts as shown while what
+    it is in is shown, so the value can show it again. The host asks for a frame only while a looping value
+    runs or it has a number to tell the app of, so a screen where nothing moves takes none.
+  - `number` is the last number the app set or the host told of. The host tells the app of its own changes
+    only while the app observes the value: while it has an `observe` of it, or once a view read it in a
+    render, until the value is released. The engine keeps every entity a render read, not only those of
+    the last render, so a value read in one render is reported while it moves from then on, and each
+    report is a turn on the app thread: a running looping value that the app observes is one each frame. Bind props to a value, and read its number in a render only where
+    the text or the tree changes with it.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it

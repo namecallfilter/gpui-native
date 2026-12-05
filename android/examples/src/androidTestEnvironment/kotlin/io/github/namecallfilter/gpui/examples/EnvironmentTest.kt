@@ -47,16 +47,19 @@ class EnvironmentTest {
 	}
 
 	@Test
-	fun gpuiActivityKeepsItsViewClearOfTheSystemBarsAndTellsTheAppItsSize() {
+	fun gpuiActivityDrawsItsViewUnderTheSystemBarsAndTellsTheAppItsSize() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
+				val bars = view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				val density = view.density
 				val configuration = activity.resources.configuration
 				val dark = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-				status.shows("Viewport", view.width / view.density, view.height / view.density) &&
-					status.shows("Scale", view.density) &&
+				view.width == view.rootView.width && view.height == view.rootView.height &&
+					status.shows("Viewport", view.width / density, view.height / density) &&
+					status.shows("Scale", density) &&
 					status.shows("Font scale", configuration.fontScale) &&
-					status.shows("Safe area", 0f, 0f, 0f, 0f) &&
+					status.shows("Safe area", bars.top / density, bars.right / density, bars.bottom / density, bars.left / density) &&
 					status.shows("Keyboard", 0f) &&
 					status.line("Appearance")?.startsWith(if (dark) "Dark," else "Light,") == true
 			}
@@ -64,17 +67,19 @@ class EnvironmentTest {
 	}
 
 	@Test
-	fun gpuiActivityKeepsItsViewClearOfTheKeyboard() {
+	fun gpuiActivityKeepsItsViewItsSizeUnderTheKeyboardAndTellsTheAppHowFarItCoversIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			awaitStatus(scenario) { activity, _ -> gpuiView(activity).height > 0 }
-			val clear = onActivity(scenario) { gpuiView(it).height }
+			val height = onActivity(scenario) { gpuiView(it).height }
 			showKeyboard(scenario)
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
-				keyboardShown(view) && view.height < clear &&
-					status.shows("Viewport", view.width / view.density, view.height / view.density) &&
-					status.shows("Keyboard", 0f)
+				val keyboard = view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				keyboardShown(view) && keyboard > 0 && view.height == height && status.shows("Keyboard", keyboard / view.density)
 			}
+
+			scenario.onActivity { hideKeyboard(it) }
+			awaitStatus(scenario) { activity, status -> !keyboardShown(gpuiView(activity)) && status.shows("Keyboard", 0f) }
 		}
 	}
 
@@ -277,8 +282,13 @@ class EnvironmentTest {
 		tap(texts(scenario) { texts -> texts.any { it.text == HINT } }.first { it.text == HINT })
 	}
 
+	/**
+	 * Takes focus from the text input and hides the keyboard. The app keeps the input's focus, and gives it to the
+	 * next test's activity, whose keyboard it would bring up.
+	 */
 	private fun hideKeyboard(activity: Activity) {
 		val view = gpuiView(activity)
+		view.findFocus()?.clearFocus()
 		activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(view.windowToken, 0)
 	}
 

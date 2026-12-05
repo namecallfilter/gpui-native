@@ -4,8 +4,9 @@
 	<uses-permission android:name="android.permission.INTERNET" />
 	<application>
 		<!-- The view takes a change of these without the activity being made again: it tells the app, and
-		     attaches again for a new density or font scale. The activity pads the view clear of the
-		     keyboard as well as the system bars. -->
+		     attaches again for a new density or font scale. The activity draws the view under the system
+		     bars, where `adjustResize` has the keyboard cover the view, which is told how far, rather
+		     than pan the window. -->
 		<activity
 			android:name="io.github.namecallfilter.gpui.GpuiActivity"
 			android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|keyboard|keyboardHidden|navigation"

@@ -4,7 +4,7 @@ use std::ops::Range;
 use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
-use crate::native::{Accessibility, InlineImage, TextInput};
+use crate::native::{Accessibility, Animated, InlineImage, NodeBinding, TextInput, Timing};
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display, Fill,
 	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
@@ -52,6 +52,21 @@ pub(crate) struct NodeProps {
 	/// Where the node's back listeners come in the order that the window's were given in.
 	back_handler: Option<u32>,
 	safe_area_padding: bool,
+	transitions: wire::TransitionsBuf,
+	/// What the node's props that a transition can move show while it is pressed, where that is
+	/// not their own value.
+	pressed: wire::PressedBuf,
+	avoids_keyboard: bool,
+	/// The props that follow a driven value, each once. A bound prop has the value the binding
+	/// gives it, and not the one the fields above give it.
+	bindings: Vec<NodeBinding>,
+}
+
+/// What gives one wire prop of a node its value.
+#[derive(PartialEq)]
+enum Entry<'props> {
+	Fixed(Prop<'props>),
+	Bound(&'props NodeBinding),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -67,7 +82,6 @@ struct StyleProps {
 	padding_bottom: wire::DefiniteLength,
 	padding_left: wire::DefiniteLength,
 	background: wire::Rgba,
-	pressed_background: Option<wire::Rgba>,
 	margin_top: wire::Length,
 	margin_right: wire::Length,
 	margin_bottom: wire::Length,
@@ -154,10 +168,10 @@ struct ImageProps {
 }
 
 impl NodeProps {
-	/// These props with the ones a container decides replaced: those of its `style` and of
-	/// `pressed_style`, which is its style while it is pressed if it has another then, the color
-	/// of the `ripple` drawn over it then if one is, whether the host reports clicks on it, and
-	/// which of a pointer's events it reports.
+	/// These props with the ones a container decides replaced: those of its `style`, what its
+	/// props that a transition can move show while it is pressed if it has another style then,
+	/// `pressed_style`, the color of the `ripple` drawn over it then if one is, whether the host
+	/// reports clicks on it, and which of a pointer's events it reports.
 	///
 	/// A container with no click listeners is clickable all the same if it looks different
 	/// pressed, because Android presses only a view that is clickable.
@@ -165,13 +179,11 @@ impl NodeProps {
 		&self, style: &Style, pressed_style: Option<&Style>, ripple: Option<Hsla>,
 		has_click_listeners: bool, pointer_events: wire::PointerEvents,
 	) -> Self {
-		let style = StyleProps::lower(style, pressed_style);
-		Self {
-			clickable: has_click_listeners
-				|| style.pressed_background.is_some()
-				|| ripple.is_some(),
+		let mut props = Self {
+			style: StyleProps::lower(style),
+			clickable: has_click_listeners || ripple.is_some(),
 			ripple: ripple.map(rgba),
-			style,
+			pressed: wire::PressedBuf::default(),
 			text: self.text.clone(),
 			pointer_events,
 			list_alignment: self.list_alignment,
@@ -186,7 +198,27 @@ impl NodeProps {
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
+			transitions: self.transitions.clone(),
+			avoids_keyboard: self.avoids_keyboard,
+			bindings: self.bindings.clone(),
+		};
+		if let Some(pressed_style) = pressed_style {
+			props.pressed = props.pressed_values(&StyleProps::lower(pressed_style));
+			props.clickable |= props.pressed.as_records() != wire::Pressed::NONE;
 		}
+		props
+	}
+
+	/// What these props that a transition can move show while the node has the style `pressed`,
+	/// where that is not their own value.
+	fn pressed_values(&self, pressed: &StyleProps) -> wire::PressedBuf {
+		let mut values = wire::PressedBuf::default();
+		for (own, pressed) in iter::zip(self.props(), self.props_with_style(pressed)) {
+			if let Some(value) = wire::AnimatedProp::new(pressed).filter(|_| own != pressed) {
+				values.push(&value);
+			}
+		}
+		values
 	}
 
 	/// These props for a list that lays its rows out from the end `alignment`.
@@ -237,6 +269,43 @@ impl NodeProps {
 	/// These props for a node that the host pads by the safe area if `safe_area_padding`.
 	pub(crate) fn with_safe_area_padding(mut self, safe_area_padding: bool) -> Self {
 		self.safe_area_padding = safe_area_padding;
+		self
+	}
+
+	/// These props for a node whose props move to each new value as `transitions` say, a later
+	/// one for a prop replacing an earlier one.
+	pub(crate) fn with_transitions(mut self, transitions: &[(Animated, Timing)]) -> Self {
+		let mut given: Vec<(Animated, Timing)> = Vec::new();
+		for &(animated, timing) in transitions {
+			match given.iter_mut().find(|(earlier, _)| *earlier == animated) {
+				Some(earlier) => earlier.1 = timing,
+				None => given.push((animated, timing)),
+			}
+		}
+		given.sort_by_key(|&(animated, _)| animated);
+		self.transitions = wire::TransitionsBuf::default();
+		for (animated, timing) in given {
+			for &prop in animated.props() {
+				self.transitions.push(&timing.of(prop));
+			}
+		}
+		self
+	}
+
+	/// These props for a node that the host pads by the keyboard if `avoids_keyboard`.
+	pub(crate) fn with_avoids_keyboard(mut self, avoids_keyboard: bool) -> Self {
+		self.avoids_keyboard = avoids_keyboard;
+		self
+	}
+
+	/// The props that follow driven values.
+	pub(crate) fn bindings(&self) -> &[NodeBinding] {
+		&self.bindings
+	}
+
+	/// These props with the props of `bindings` following driven values.
+	pub(crate) fn with_bindings(mut self, bindings: Vec<NodeBinding>) -> Self {
+		self.bindings = bindings;
 		self
 	}
 
@@ -309,6 +378,10 @@ impl NodeProps {
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
+			transitions: self.transitions.clone(),
+			pressed: self.pressed.clone(),
+			avoids_keyboard: self.avoids_keyboard,
+			bindings: self.bindings.clone(),
 		}
 	}
 
@@ -317,25 +390,39 @@ impl NodeProps {
 	pub(crate) fn changes_from<'new>(
 		&'new self, old: &Self, default: &Self,
 	) -> impl Iterator<Item = PropChange<'new>> {
-		let others = iter::zip(old.props(), default.props());
-		iter::zip(self.props(), others)
+		let others = iter::zip(old.entries(), default.props());
+		iter::zip(self.entries(), others)
 			.filter(|(new, (old, _))| new != old)
-			.map(|(new, (_, default))| {
-				if new == default {
-					PropChange::Reset(new.id())
-				} else {
-					PropChange::Set(new)
-				}
+			.map(|(new, (_, default))| match new {
+				Entry::Bound(binding) => binding.change(),
+				Entry::Fixed(new) if new == default => PropChange::Reset(new.id()),
+				Entry::Fixed(new) => PropChange::Set(new),
 			})
 	}
 
+	/// What gives each wire prop its value, in prop id order.
+	fn entries(&self) -> impl Iterator<Item = Entry<'_>> {
+		self.props().into_iter().map(|prop| {
+			let id = prop.id();
+			match self.bindings.iter().find(|binding| binding.prop() == id) {
+				Some(binding) => Entry::Bound(binding),
+				None => Entry::Fixed(prop),
+			}
+		})
+	}
+
+	fn props(&self) -> [Prop<'_>; 99] {
+		self.props_with_style(&self.style)
+	}
+
+	/// These props with the ones of `style` in place of their own.
 	#[expect(
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 97] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 99] {
 		let Self {
-			style,
+			style: _,
 			text,
 			clickable,
 			ripple,
@@ -352,6 +439,10 @@ impl NodeProps {
 			display_list,
 			back_handler,
 			safe_area_padding,
+			transitions,
+			pressed,
+			avoids_keyboard,
+			bindings: _,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -368,7 +459,6 @@ impl NodeProps {
 			Prop::TextColor(text.color),
 			Prop::TextSize(text.size),
 			Prop::Clickable(*clickable),
-			Prop::PressedBackground(style.pressed_background),
 			Prop::PointerEvents(*pointer_events),
 			Prop::FlexShrink(style.flex_shrink),
 			Prop::ListAlignment(*list_alignment),
@@ -416,7 +506,7 @@ impl NodeProps {
 			Prop::BorderLeftWidth(style.border_left_width),
 			Prop::BorderColor(style.border_color),
 			Prop::Opacity(style.opacity),
-			Prop::BoxShadows(style.box_shadows.as_shadows()),
+			Prop::BoxShadows(style.box_shadows.as_records()),
 			Prop::Hidden(style.hidden),
 			Prop::Focusable(*focusable),
 			Prop::Hint(&input.hint),
@@ -428,6 +518,7 @@ impl NodeProps {
 			Prop::SelectionColor(input.selection_color),
 			Prop::ReadOnly(input.read_only),
 			Prop::InputDisabled(input.disabled),
+			Prop::AvoidKeyboard(*avoids_keyboard),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -438,6 +529,8 @@ impl NodeProps {
 			Prop::ScaleX(style.scale_x),
 			Prop::ScaleY(style.scale_y),
 			Prop::Rotation(style.rotation),
+			Prop::Transitions(transitions.as_records()),
+			Prop::Pressed(pressed.as_records()),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::AccessibilityLabel(&accessibility.label),
@@ -459,7 +552,7 @@ impl Default for NodeProps {
 	/// The value each prop has on the host until it is set, and again after it is reset.
 	fn default() -> Self {
 		Self {
-			style: StyleProps::lower(&Style::default(), None),
+			style: StyleProps::lower(&Style::default()),
 			text: TextProps::lower(StyledText::new(""), &TextStyle::default()),
 			clickable: false,
 			ripple: None,
@@ -489,16 +582,16 @@ impl Default for NodeProps {
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
 			safe_area_padding: false,
+			transitions: wire::TransitionsBuf::default(),
+			pressed: wire::PressedBuf::default(),
+			avoids_keyboard: false,
+			bindings: Vec::new(),
 		}
 	}
 }
 
 impl StyleProps {
-	fn lower(style: &Style, pressed_style: Option<&Style>) -> Self {
-		let background = background(style.background.as_ref());
-		let pressed_background = pressed_style
-			.map(|pressed| self::background(pressed.background.as_ref()))
-			.filter(|&pressed| pressed != background);
+	fn lower(style: &Style) -> Self {
 		Self {
 			display: match style.display {
 				Display::Block => wire::Display::Block,
@@ -519,8 +612,7 @@ impl StyleProps {
 			padding_right: definite_length(style.padding.right),
 			padding_bottom: definite_length(style.padding.bottom),
 			padding_left: definite_length(style.padding.left),
-			background,
-			pressed_background,
+			background: background(style.background.as_ref()),
 			margin_top: length(style.margin.top),
 			margin_right: length(style.margin.right),
 			margin_bottom: length(style.margin.bottom),
@@ -555,7 +647,7 @@ impl StyleProps {
 			border_bottom_width: dp(style.border_widths.bottom),
 			border_left_width: dp(style.border_widths.left),
 			border_color: rgba(style.border_color.unwrap_or_else(transparent_black)),
-			opacity: style.opacity.map_or(1., |opacity| opacity.clamp(0., 1.)),
+			opacity: style.opacity.map_or(1., opacity),
 			box_shadows: box_shadows(&style.box_shadow),
 			hidden: style.visibility == Visibility::Hidden,
 			top_left_radius: dp(style.corner_radii.top_left),
@@ -695,8 +787,13 @@ fn text_background(color: Option<Hsla>) -> wire::Rgba {
 	rgba(color.unwrap_or_else(transparent_black))
 }
 
+/// `opacity`, kept from 0 to 1.
+pub(crate) fn opacity(opacity: f32) -> f32 {
+	opacity.clamp(0., 1.)
+}
+
 /// `scale`, or 0 if it is not a finite number, which an Android view throws on.
-fn finite_scale(scale: f32) -> f32 {
+pub(crate) fn finite_scale(scale: f32) -> f32 {
 	if scale.is_finite() { scale } else { 0. }
 }
 
@@ -707,7 +804,7 @@ fn length(length: Length) -> wire::Length {
 	}
 }
 
-fn definite_length(length: DefiniteLength) -> wire::DefiniteLength {
+pub(crate) fn definite_length(length: DefiniteLength) -> wire::DefiniteLength {
 	match length {
 		DefiniteLength::Absolute(length) => wire::DefiniteLength::Dp(dp(length)),
 		DefiniteLength::Fraction(fraction) => wire::DefiniteLength::Fraction(fraction),
@@ -754,7 +851,7 @@ fn box_shadows(shadows: &[BoxShadow]) -> wire::BoxShadowsBuf {
 	lowered
 }
 
-fn dp(length: AbsoluteLength) -> f32 {
+pub(crate) fn dp(length: AbsoluteLength) -> f32 {
 	length.to_pixels(REM_SIZE).into()
 }
 
@@ -807,5 +904,33 @@ mod tests {
 			wire_defaults,
 			"a host gives a new node the wire defaults, so the engine sends only what differs"
 		);
+	}
+
+	#[test]
+	fn each_alignment_lowers_to_the_one_of_its_name() {
+		for align in [
+			AlignItems::Start,
+			AlignItems::End,
+			AlignItems::FlexStart,
+			AlignItems::FlexEnd,
+			AlignItems::Center,
+			AlignItems::Baseline,
+			AlignItems::Stretch,
+		] {
+			assert_eq!(format!("{:?}", align_items(align)), format!("{align:?}"));
+		}
+		for align in [
+			AlignContent::Start,
+			AlignContent::End,
+			AlignContent::FlexStart,
+			AlignContent::FlexEnd,
+			AlignContent::Center,
+			AlignContent::Stretch,
+			AlignContent::SpaceBetween,
+			AlignContent::SpaceEvenly,
+			AlignContent::SpaceAround,
+		] {
+			assert_eq!(format!("{:?}", align_content(align)), format!("{align:?}"));
+		}
 	}
 }

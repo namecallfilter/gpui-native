@@ -2,12 +2,13 @@
 //! next release needs a new `WIRE_VERSION`.
 
 use gpui_native_wire::{
-	AccessibilityAction, AlignContent, AlignItems, AttachmentId, Batch, BatchSeq, BatchWriter,
-	BoxShadow, BoxShadowsBuf, ClickSource, ClipRect, Command, DecodeError, DecodeErrorKind,
-	DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap, Header, InlineImage, Length,
-	LineCap, LineJoin, LinearGradient, LiveRegion, NodeId, NodeKind, Op, Paint, PointerPhase,
-	Position, Prop, PropChange, PropId, Quad, Rgba, Role, Rows, Segment, Stroke, TextRun,
-	TextRunsBuf, Toggled, Transform, ValueRange, WIRE_VERSION,
+	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AttachmentId, Batch, BatchSeq,
+	BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect, Command, DecodeError,
+	DecodeErrorKind, DefiniteLength, Display, DisplayListBuf, FillRule, FlexWrap, Header,
+	InlineImage, Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf,
+	NodeId, NodeKind, Op, Paint, PointerPhase, Position, PressedBuf, Prop, PropChange, PropId,
+	Quad, Repeat, Rgba, Role, Rows, Segment, StopsBuf, Stroke, TextRun, TextRunsBuf, TimingKind,
+	Toggled, Transform, Transition, TransitionsBuf, ValueId, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -136,23 +137,23 @@ fn a_bool_is_one_byte() {
 #[test]
 fn an_option_is_a_bool_and_then_its_value_if_it_has_one() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
-	writer.set_props(NodeId(3), [PropChange::Set(Prop::PressedBackground(Some(
-		Rgba(0x1122_33ff),
-	)))]);
-	writer.set_props(NodeId(4), [PropChange::Set(Prop::PressedBackground(None))]);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Ripple(Some(Rgba(
+		0x1122_33ff,
+	))))]);
+	writer.set_props(NodeId(4), [PropChange::Set(Prop::Ripple(None))]);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
-		15, 0, 1, 0xff, 0x33, 0x22, 0x11,
+		0xf5, 0x01, 1, 0xff, 0x33, 0x22, 0x11,
 		0, 0,
 		3, 4, 0, 0, 0,
-		15, 0, 0,
+		0xf5, 0x01, 0,
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
-		"SetProps { node: NodeId(3), props: [Set(PressedBackground(Some(Rgba(0x112233ff))))] }",
-		"SetProps { node: NodeId(4), props: [Set(PressedBackground(None))] }",
+		"SetProps { node: NodeId(3), props: [Set(Ripple(Some(Rgba(0x112233ff))))] }",
+		"SetProps { node: NodeId(4), props: [Set(Ripple(None))] }",
 	]);
 }
 
@@ -262,7 +263,7 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 	}
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::BoxShadows(
-		shadows.as_shadows(),
+		shadows.as_records(),
 	))]);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
@@ -288,7 +289,7 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 	let Some(PropChange::Set(Prop::BoxShadows(read))) = props.next() else {
 		panic!("the op sets the shadows");
 	};
-	assert_eq!(read, shadows.as_shadows());
+	assert_eq!(read, shadows.as_records());
 	assert_eq!(read.iter().collect::<Vec<_>>(), written);
 }
 
@@ -709,6 +710,19 @@ fn the_safe_area_padding_prop_has_the_pinned_bytes() {
 }
 
 #[test]
+fn the_avoid_keyboard_prop_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::AvoidKeyboard(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		80, 0, 1, // AvoidKeyboard = true
+		0, 0,
+	]);
+}
+
+#[test]
 fn the_transform_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
@@ -733,6 +747,111 @@ fn the_transform_props_have_the_pinned_bytes() {
 		209, 0, 0x00, 0x00, 0xb4, 0x42,     // Rotation = 90.0
 		0, 0,
 	]);
+}
+
+#[test]
+fn transitions_are_their_number_and_then_each_prop_and_its_timing() {
+	let written = [
+		Transition {
+			prop: PropId::Opacity,
+			kind: TimingKind::Tween,
+			duration: 200.0,
+			x1: 0.25,
+			y1: 0.1,
+			x2: 0.25,
+			y2: 1.0,
+			stiffness: 0.0,
+			damping_ratio: 0.0,
+		},
+		Transition {
+			prop: PropId::Rotation,
+			kind: TimingKind::Spring,
+			duration: 0.0,
+			x1: 0.0,
+			y1: 0.0,
+			x2: 0.0,
+			y2: 0.0,
+			stiffness: 400.0,
+			damping_ratio: 0.5,
+		},
+	];
+	let mut transitions = TransitionsBuf::default();
+	for transition in &written {
+		transitions.push(transition);
+	}
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Transitions(
+		transitions.as_records(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		210, 0, 2, 0, 0, 0,
+		67, 0,                              // Opacity
+		0,                                  // a tween
+		0x00, 0x00, 0x48, 0x43,             // of 200.0 ms
+		0x00, 0x00, 0x80, 0x3e,             // x1 = 0.25
+		0xcd, 0xcc, 0xcc, 0x3d,             // y1 = 0.1
+		0x00, 0x00, 0x80, 0x3e,             // x2 = 0.25
+		0x00, 0x00, 0x80, 0x3f,             // y2 = 1.0
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		209, 0,                             // Rotation
+		1,                                  // a spring
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0xc8, 0x43,             // of stiffness 400.0
+		0x00, 0x00, 0x00, 0x3f,             // damped by 0.5
+		0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { mut props, .. }) = batch.ops().next() else {
+		panic!("the batch sets the transitions of a node");
+	};
+	let Some(PropChange::Set(Prop::Transitions(read))) = props.next() else {
+		panic!("the op sets the transitions");
+	};
+	assert_eq!(read.iter().collect::<Vec<_>>(), written);
+}
+
+#[test]
+fn pressed_values_are_their_number_and_then_each_prop_and_its_value() {
+	let written = [Prop::Background(Rgba(0x1122_3344)), Prop::ScaleX(0.5)]
+		.map(|prop| AnimatedProp::new(prop).expect("a transition can move it"));
+	let mut pressed = PressedBuf::default();
+	for value in &written {
+		pressed.push(value);
+	}
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Pressed(
+		pressed.as_records(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		211, 0, 2, 0, 0, 0,
+		10, 0, 0x44, 0x33, 0x22, 0x11,      // Background
+		207, 0, 0x00, 0x00, 0x00, 0x3f,     // ScaleX = 0.5
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(Pressed([Background(Rgba(0x11223344)), \
+		 ScaleX(0.5)]))] }"
+	]);
+}
+
+#[test]
+fn only_a_prop_that_a_transition_can_move_has_an_animated_value() {
+	assert_eq!(AnimatedProp::new(Prop::Clickable(true)), None);
+	assert_eq!(
+		AnimatedProp::new(Prop::Opacity(0.5)).map(AnimatedProp::prop),
+		Some(Prop::Opacity(0.5))
+	);
 }
 
 #[test]
@@ -961,7 +1080,7 @@ fn another_wire_version_is_rejected() {
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 20] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 25] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
@@ -994,6 +1113,34 @@ fn unknown_codes_are_rejected_where_they_occur() {
 			&[3, 0, 0, 0, 0, 0x60, 0x02, 3],
 			19,
 			unknown("LiveRegion", 3),
+		),
+		(
+			&[3, 0, 0, 0, 0, 210, 0, 1, 0, 0, 0, 0xff, 0x7f],
+			23,
+			unknown("PropId", 0x7fff),
+		),
+		(
+			&[3, 0, 0, 0, 0, 210, 0, 1, 0, 0, 0, 67, 0, 2],
+			25,
+			unknown("TimingKind", 2),
+		),
+		// A pressed value only sets a prop: it is no reset, and no binding, whose flag is 0x4000.
+		(
+			&[3, 0, 0, 0, 0, 211, 0, 1, 0, 0, 0, 67, 0x80],
+			23,
+			unknown("PropId", 0x8043),
+		),
+		(
+			&[3, 0, 0, 0, 0, 211, 0, 1, 0, 0, 0, 67, 0x40],
+			23,
+			unknown("PropId", 0x4043),
+		),
+		(
+			&[3, 0, 0, 0, 0, 211, 0, 1, 0, 0, 0, 14, 0, 1],
+			23,
+			DecodeErrorKind::Malformed {
+				type_name: "AnimatedProp",
+			},
 		),
 	];
 	for (ops, offset, kind) in cases {
@@ -1096,4 +1243,284 @@ fn a_splice_whose_removed_nodes_are_not_read_still_removes_them() {
 	let mut rows = rows([(1, 1), (2, 2), (3, 3)]);
 	drop(rows.splice(1, 2, 0));
 	assert_eq!(given(&rows), [(1, 3)]);
+}
+
+#[test]
+fn the_value_ops_are_their_code_the_value_and_their_fields() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.create_value(ValueId(5), 0.5, ValueSource::Free);
+	writer.set_value(ValueId(5), 1.0);
+	writer.observe_value(ValueId(5), true);
+	writer.delete_value(ValueId(5));
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		70, 5, 0, 0, 0, 0x00, 0x00, 0x00, 0x3f, 0,  // CreateValue 5 at 0.5, Free
+		72, 5, 0, 0, 0, 0x00, 0x00, 0x80, 0x3f,     // SetValue 5 to 1.0
+		73, 5, 0, 0, 0, 1,                          // ObserveValue 5
+		71, 5, 0, 0, 0,                             // DeleteValue 5
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"CreateValue { value: ValueId(5), number: 0.5, source: Free }",
+		"SetValue { value: ValueId(5), number: 1.0 }",
+		"ObserveValue { value: ValueId(5), observed: true }",
+		"DeleteValue { value: ValueId(5) }",
+	]);
+}
+
+#[test]
+fn a_looping_source_is_its_kind_its_period_and_how_it_repeats() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.create_value(ValueId(6), 0.0, ValueSource::Looping {
+		period: 1000.0,
+		repeat: Repeat::Reverse,
+	});
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		70, 6, 0, 0, 0, 0x00, 0x00, 0x00, 0x00, // CreateValue 6 at 0.0
+		1, 0x00, 0x00, 0x7a, 0x44, 1,           // Looping over 1000.0 ms, reversing
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"CreateValue { value: ValueId(6), number: 0.0, source: Looping { period: 1000.0, repeat: \
+		 Reverse } }"
+	]);
+}
+
+#[test]
+fn a_source_that_no_engine_writes_is_rejected() {
+	let create = |source: &[u8]| {
+		let ops = [&[70, 6, 0, 0, 0, 0, 0, 0, 0][..], source].concat();
+		parse_error(HEADER_BYTES, &ops)
+	};
+	let at_source = 12 + 9;
+	assert_eq!(create(&[2]), DecodeError {
+		offset: at_source,
+		kind: DecodeErrorKind::UnknownCode {
+			type_name: "ValueSourceKind",
+			code: 2,
+		},
+	});
+	let period_malformed = DecodeError {
+		offset: at_source + 1,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "ValueSource",
+		},
+	};
+	for period in [0.0_f32, -1.0, f32::INFINITY, f32::NAN] {
+		let source = [&[1][..], &period.to_le_bytes(), &[0]].concat();
+		assert_eq!(create(&source), period_malformed, "a period of {period}");
+	}
+	let source = [&[1][..], &1000.0_f32.to_le_bytes(), &[2]].concat();
+	assert_eq!(create(&source), DecodeError {
+		offset: at_source + 5,
+		kind: DecodeErrorKind::UnknownCode {
+			type_name: "Repeat",
+			code: 2,
+		},
+	});
+}
+
+fn stops<'a>(stops: impl IntoIterator<Item = (f32, Prop<'a>)>) -> MappingBuf {
+	let mut stops = stops.into_iter();
+	let (input, output) = stops.next().expect("a binding has a stop");
+	let mut buf = StopsBuf::new(input, output);
+	for (input, output) in stops {
+		buf.push(input, output);
+	}
+	MappingBuf::Stops(buf)
+}
+
+fn bind(value: u32, mapping: &MappingBuf) -> PropChange<'_> {
+	PropChange::Bind(Binding {
+		value: ValueId(value),
+		mapping: mapping.as_mapping(),
+	})
+}
+
+#[test]
+fn a_binding_is_the_prop_id_with_the_bind_bit_the_value_and_its_stops() {
+	let opacity = stops([(0.0, Prop::Opacity(1.0)), (2.0, Prop::Opacity(0.0))]);
+	let translation = stops([
+		(-1.0, Prop::TranslateY(DefiniteLength::Fraction(1.0))),
+		(0.0, Prop::TranslateY(DefiniteLength::Fraction(0.0))),
+	]);
+	let color = stops([(0.0, Prop::Background(Rgba(0x1122_33ff)))]);
+	let hidden = MappingBuf::HiddenAt(1.0);
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [
+		bind(7, &color),
+		bind(7, &opacity),
+		bind(8, &hidden),
+		bind(7, &translation),
+	]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		10, 0x40, 7, 0, 0, 0, 1, 0, 0, 0,             // Background bound to 7, one stop
+		0x00, 0x00, 0x00, 0x00, 0xff, 0x33, 0x22, 0x11,
+		67, 0x40, 7, 0, 0, 0, 2, 0, 0, 0,             // Opacity bound to 7, two stops
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, // 1.0 at 0.0
+		0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, // 0.0 at 2.0
+		69, 0x40, 8, 0, 0, 0, 0x00, 0x00, 0x80, 0x3f, // Hidden while 8 is at 1.0
+		206, 0x40, 7, 0, 0, 0, 2, 0, 0, 0,            // TranslateY bound to 7, two stops
+		0x00, 0x00, 0x80, 0xbf, 2, 0x00, 0x00, 0x80, 0x3f, // Fraction(1.0) at -1.0
+		0x00, 0x00, 0x00, 0x00, 2, 0x00, 0x00, 0x00, 0x00, // Fraction(0.0) at 0.0
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), ["SetProps { node: NodeId(3), props: [\
+		 Bind(Binding { value: ValueId(7), mapping: Stops([(0.0, Background(Rgba(0x112233ff)))]) }), \
+		 Bind(Binding { value: ValueId(7), mapping: Stops([(0.0, Opacity(1.0)), (2.0, Opacity(0.0))]) }), \
+		 Bind(Binding { value: ValueId(8), mapping: HiddenAt(1.0) }), \
+		 Bind(Binding { value: ValueId(7), mapping: Stops([(-1.0, TranslateY(Fraction(1.0))), \
+		 (0.0, TranslateY(Fraction(0.0)))]) })] }"]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { props, .. }) = batch.ops().next() else {
+		panic!("the batch binds props");
+	};
+	let bound: Vec<PropId> = props
+		.map(|change| match change {
+			PropChange::Bind(binding) => binding.prop(),
+			other => panic!("the op binds every prop, but it has {other:?}"),
+		})
+		.collect();
+	assert_eq!(bound, [
+		PropId::Background,
+		PropId::Opacity,
+		PropId::Hidden,
+		PropId::TranslateY
+	]);
+}
+
+/// The ops of a `SetProps` of node 3 that has the one entry `entry`.
+fn set_props(entry: &[u8]) -> Vec<u8> {
+	[&[3, 3, 0, 0, 0][..], entry, &[0, 0]].concat()
+}
+
+#[test]
+fn an_entry_that_is_both_a_reset_and_a_binding_is_rejected() {
+	let ops = set_props(&[67, 0xc0, 7, 0, 0, 0, 0x00, 0x00, 0x80, 0x3f]);
+	assert_eq!(parse_error(HEADER_BYTES, &ops), DecodeError {
+		offset: 12 + 5,
+		kind: DecodeErrorKind::UnknownCode {
+			type_name: "PropChange",
+			code: 0xc043,
+		},
+	});
+}
+
+#[test]
+fn a_binding_of_a_prop_that_no_value_drives_is_rejected() {
+	// Width is a layout prop, which no value drives yet.
+	let ops = set_props(&[
+		4, 0x40, 7, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0x80, 0x3f,
+	]);
+	assert_eq!(parse_error(HEADER_BYTES, &ops), DecodeError {
+		offset: 12 + 5,
+		kind: DecodeErrorKind::UnknownCode {
+			type_name: "PropChange",
+			code: 0x4004,
+		},
+	});
+}
+
+#[test]
+fn stops_that_no_engine_writes_are_rejected() {
+	let malformed = |stops: &[u8]| {
+		let entry = [&[67, 0x40, 7, 0, 0, 0][..], stops].concat();
+		parse_error(HEADER_BYTES, &set_props(&entry))
+	};
+	let stops_malformed = DecodeError {
+		offset: 12 + 5 + 6,
+		kind: DecodeErrorKind::Malformed { type_name: "Stops" },
+	};
+	let one = 1.0_f32.to_le_bytes();
+	let nan = f32::NAN.to_le_bytes();
+	assert_eq!(malformed(&[0, 0, 0, 0]), stops_malformed, "no stops");
+	assert_eq!(
+		malformed(&[[2, 0, 0, 0], one, one, one, one].concat()),
+		stops_malformed,
+		"two stops at one number"
+	);
+	assert_eq!(
+		malformed(&[[1, 0, 0, 0], nan, one].concat()),
+		stops_malformed,
+		"a stop at no number"
+	);
+	let translations = [
+		&[206, 0x40, 7, 0, 0, 0, 2, 0, 0, 0][..],
+		&[0, 0, 0, 0, 1, 0, 0, 0x80, 0x3f],
+		&[0, 0, 0x80, 0x3f, 2, 0, 0, 0x80, 0x3f],
+	]
+	.concat();
+	assert_eq!(
+		parse_error(HEADER_BYTES, &set_props(&translations)),
+		stops_malformed,
+		"a length in dp and then a fraction"
+	);
+	let hidden_at_nan = [&[69, 0x40, 7, 0, 0, 0][..], &nan].concat();
+	assert_eq!(
+		parse_error(HEADER_BYTES, &set_props(&hidden_at_nan)),
+		DecodeError {
+			offset: 12 + 5 + 6,
+			kind: DecodeErrorKind::Malformed {
+				type_name: "HiddenAt"
+			},
+		}
+	);
+}
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn stops_are_built_in_order() {
+	let mut stops = StopsBuf::new(1.0, Prop::Opacity(1.0));
+	stops.push(1.0, Prop::Opacity(0.0));
+}
+
+#[test]
+#[should_panic = "every stop of TranslateX is in one unit"]
+fn stops_are_built_in_one_unit() {
+	let mut stops = StopsBuf::new(0.0, Prop::TranslateX(DefiniteLength::Dp(0.0)));
+	stops.push(1.0, Prop::TranslateX(DefiniteLength::Dp(8.0)));
+	stops.push(2.0, Prop::TranslateX(DefiniteLength::Fraction(1.0)));
+}
+
+#[test]
+fn a_length_of_0_is_a_stop_in_either_unit() {
+	let slide = stops([
+		(0.0, Prop::TranslateY(DefiniteLength::Dp(0.0))),
+		(1.0, Prop::TranslateY(DefiniteLength::Fraction(1.0))),
+		(2.0, Prop::TranslateY(DefiniteLength::Dp(0.0))),
+	]);
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [bind(7, &slide)]);
+	assert_eq!(debug_ops(&writer.finish()), [
+		"SetProps { node: NodeId(3), props: [Bind(Binding { value: ValueId(7), mapping: \
+		 Stops([(0.0, TranslateY(Dp(0.0))), (1.0, TranslateY(Fraction(1.0))), \
+		 (2.0, TranslateY(Dp(0.0)))]) })] }"
+	]);
+}
+
+#[test]
+#[should_panic = "no value drives Width through stops"]
+fn stops_are_built_only_for_a_prop_that_a_value_drives() {
+	let _ = StopsBuf::new(0.0, Prop::Width(Length::Dp(1.0)));
+}
+
+#[test]
+fn stops_read_back_as_they_were_built() {
+	let MappingBuf::Stops(stops) = stops([
+		(0.0, Prop::BorderColor(Rgba(0x0000_00ff))),
+		(0.5, Prop::BorderColor(Rgba(0xffff_ffff))),
+	]) else {
+		unreachable!("`stops` builds stops")
+	};
+	let mapping = MappingBuf::Stops(stops.clone());
+	assert_eq!(mapping.as_mapping(), Mapping::Stops(stops.as_stops()));
+	assert_eq!(stops.as_stops().prop(), PropId::BorderColor);
+	assert_eq!(stops.as_stops().iter().collect::<Vec<_>>(), [
+		(0.0, Prop::BorderColor(Rgba(0x0000_00ff))),
+		(0.5, Prop::BorderColor(Rgba(0xffff_ffff))),
+	]);
 }

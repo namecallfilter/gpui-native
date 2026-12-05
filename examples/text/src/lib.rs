@@ -5,7 +5,7 @@
 use std::ops::Range;
 use std::path::Path;
 
-use gpui::native::{InlineImage, StyledTextExt};
+use gpui::native::{InlineImage, SafeAreaElement, StyledTextExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, FontStyle, FontWeight, HighlightStyle, Result, SharedUri,
@@ -61,6 +61,7 @@ impl Render for Text {
 		div()
 			.id("texts")
 			.size_full()
+			.safe_area_padding()
 			.overflow_y_scroll()
 			.p_4()
 			.bg(white())

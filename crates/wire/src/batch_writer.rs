@@ -1,6 +1,7 @@
-use crate::batch::{Header, NodeId, NodeKind, OpCode, WIRE_VERSION};
+use crate::batch::{Header, NodeId, NodeKind, OpCode, ValueId, WIRE_VERSION};
 use crate::prop::{self, PropChange};
 use crate::value::Value;
+use crate::value_source::ValueSource;
 
 /// Encodes a batch, one op per call, in the order the host must apply them.
 #[derive(Debug, Clone)]
@@ -37,12 +38,12 @@ impl BatchWriter {
 	}
 
 	pub fn create(&mut self, node: NodeId, kind: NodeKind) {
-		self.op(OpCode::Create, node);
+		self.op(OpCode::Create, node.0);
 		kind.write(&mut self.bytes);
 	}
 
 	pub fn delete(&mut self, node: NodeId) {
-		self.op(OpCode::Delete, node);
+		self.op(OpCode::Delete, node.0);
 	}
 
 	/// # Panics
@@ -51,7 +52,7 @@ impl BatchWriter {
 	pub fn set_props<'text>(
 		&mut self, node: NodeId, changes: impl IntoIterator<Item = PropChange<'text>>,
 	) {
-		self.op(OpCode::SetProps, node);
+		self.op(OpCode::SetProps, node.0);
 		for change in changes {
 			change.write(&mut self.bytes);
 		}
@@ -62,28 +63,28 @@ impl BatchWriter {
 	///
 	/// Panics if there are more than `u32::MAX` children.
 	pub fn set_children(&mut self, node: NodeId, children: &[NodeId]) {
-		self.op(OpCode::SetChildren, node);
+		self.op(OpCode::SetChildren, node.0);
 		self.nodes(children);
 	}
 
 	pub fn set_root(&mut self, node: NodeId) {
-		self.op(OpCode::SetRoot, node);
+		self.op(OpCode::SetRoot, node.0);
 	}
 
 	pub fn focus(&mut self, node: NodeId) {
-		self.op(OpCode::Focus, node);
+		self.op(OpCode::Focus, node.0);
 	}
 
 	pub fn blur(&mut self, node: NodeId) {
-		self.op(OpCode::Blur, node);
+		self.op(OpCode::Blur, node.0);
 	}
 
 	pub fn finish_activity(&mut self, node: NodeId) {
-		self.op(OpCode::FinishActivity, node);
+		self.op(OpCode::FinishActivity, node.0);
 	}
 
 	pub fn scroll_to(&mut self, node: NodeId, x: f32, y: f32) {
-		self.op(OpCode::ScrollTo, node);
+		self.op(OpCode::ScrollTo, node.0);
 		x.write(&mut self.bytes);
 		y.write(&mut self.bytes);
 	}
@@ -91,7 +92,7 @@ impl BatchWriter {
 	pub fn list_splice(
 		&mut self, node: NodeId, version: u32, start: u32, removed: u32, inserted: u32,
 	) {
-		self.op(OpCode::ListSplice, node);
+		self.op(OpCode::ListSplice, node.0);
 		for field in [version, start, removed, inserted] {
 			self.bytes.extend_from_slice(&field.to_le_bytes());
 		}
@@ -101,13 +102,13 @@ impl BatchWriter {
 	///
 	/// Panics if there are more than `u32::MAX` rows.
 	pub fn list_rows(&mut self, node: NodeId, start: u32, rows: &[NodeId]) {
-		self.op(OpCode::ListRows, node);
+		self.op(OpCode::ListRows, node.0);
 		self.bytes.extend_from_slice(&start.to_le_bytes());
 		self.nodes(rows);
 	}
 
 	pub fn list_scroll_to(&mut self, node: NodeId, version: u32, row: u32, offset: f32) {
-		self.op(OpCode::ListScrollTo, node);
+		self.op(OpCode::ListScrollTo, node.0);
 		for field in [version, row] {
 			self.bytes.extend_from_slice(&field.to_le_bytes());
 		}
@@ -118,10 +119,30 @@ impl BatchWriter {
 	///
 	/// Panics if `text` is 4 GiB or longer.
 	pub fn set_text(&mut self, node: NodeId, base: u32, forced: bool, text: &str) {
-		self.op(OpCode::SetText, node);
+		self.op(OpCode::SetText, node.0);
 		base.write(&mut self.bytes);
 		forced.write(&mut self.bytes);
 		text.write(&mut self.bytes);
+	}
+
+	pub fn create_value(&mut self, value: ValueId, number: f32, source: ValueSource) {
+		self.op(OpCode::CreateValue, value.0);
+		number.write(&mut self.bytes);
+		source.write(&mut self.bytes);
+	}
+
+	pub fn delete_value(&mut self, value: ValueId) {
+		self.op(OpCode::DeleteValue, value.0);
+	}
+
+	pub fn set_value(&mut self, value: ValueId, number: f32) {
+		self.op(OpCode::SetValue, value.0);
+		number.write(&mut self.bytes);
+	}
+
+	pub fn observe_value(&mut self, value: ValueId, observed: bool) {
+		self.op(OpCode::ObserveValue, value.0);
+		observed.write(&mut self.bytes);
 	}
 
 	#[must_use]
@@ -129,9 +150,10 @@ impl BatchWriter {
 		self.bytes
 	}
 
-	fn op(&mut self, code: OpCode, node: NodeId) {
+	/// Writes an op's code and the id of the node or the value it is on.
+	fn op(&mut self, code: OpCode, id: u32) {
 		code.write(&mut self.bytes);
-		self.bytes.extend_from_slice(&node.0.to_le_bytes());
+		self.bytes.extend_from_slice(&id.to_le_bytes());
 	}
 
 	fn nodes(&mut self, nodes: &[NodeId]) {

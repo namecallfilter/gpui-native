@@ -2,7 +2,9 @@
 //! app has of it and whether it has focus, and buttons that change the input's kind, make it read
 //! only, disable it, take its colors off, set its code and focus it.
 
-use gpui::native::{InputType, TextInputState, text_input};
+use gpui::native::{
+	InputType, KeyboardAvoidingElement, SafeAreaElement, TextInputState, text_input,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Entity, Result, Stateful, Window, WindowHandle,
@@ -97,6 +99,8 @@ impl Render for Fields {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
+			.avoid_keyboard()
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())

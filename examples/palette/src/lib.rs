@@ -1,7 +1,7 @@
 //! The system's tonal palettes: a row for each, of a swatch 16 dp square in the color of each of
 //! its shades from 0 to 1000, followed by its name, or a line that says the system has none.
 
-use gpui::native::{TonalPalette, WindowExt};
+use gpui::native::{SafeAreaElement, TonalPalette, WindowExt};
 use gpui::prelude::*;
 use gpui::{App, Application, Div, Result, Window, WindowHandle, WindowOptions, div, px, white};
 
@@ -24,6 +24,7 @@ impl Render for Palettes {
 			.flex_col()
 			.gap_y(px(8.))
 			.size_full()
+			.safe_area_padding()
 			.p(px(16.))
 			.bg(white())
 			.text_xs();

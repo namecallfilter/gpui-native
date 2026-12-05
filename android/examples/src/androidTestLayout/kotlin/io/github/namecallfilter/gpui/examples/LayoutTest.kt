@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.view.View
+import android.view.WindowInsets
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -32,7 +33,7 @@ class LayoutTest {
 
 	@Test
 	fun anAspectRatioMakesABoxHalfAsHighAsItIsWide() {
-		assertFrames("E" to listOf(8, 330, 80, 40))
+		assertFrames("E" to listOf(8, 330, 80, 40), inRoot = true)
 	}
 
 	@Test
@@ -40,9 +41,12 @@ class LayoutTest {
 		assertFrames("F1" to listOf(0, 0, 20, 20), "F2" to listOf(170, 35, 20, 20))
 	}
 
-	/** Checks that the box labelled with each label is at the x and y and of the width and height in dp that it is paired with. */
-	private fun assertFrames(vararg expected: Pair<String, List<Int>>) {
-		val frames = frames(*expected.map { it.first }.toTypedArray())
+	/**
+	 * Checks that the box labelled with each label is at the x and y and of the width and height in dp that it is paired
+	 * with. The y of a box [inRoot] is below the safe area, which the root is padded by.
+	 */
+	private fun assertFrames(vararg expected: Pair<String, List<Int>>, inRoot: Boolean = false) {
+		val frames = frames(inRoot, *expected.map { it.first }.toTypedArray())
 		for ((frame, pair) in frames.zip(expected)) {
 			val (label, dp) = pair
 			val (x, y, width, height) = dp
@@ -51,10 +55,14 @@ class LayoutTest {
 	}
 
 	/** The frames of the boxes labelled [labels], once the app's boxes are laid out. */
-	private fun frames(vararg labels: String): List<Frame> =
+	private fun frames(inRoot: Boolean, vararg labels: String): List<Frame> =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::laidOut) { it.size == BOXES }
-			onActivity(scenario) { activity -> labels.map { Frame(element(activity, it)) } }
+			onActivity(scenario) { activity ->
+				val insets = activity.window.decorView.rootWindowInsets
+				val safeArea = if (inRoot) insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).top else 0
+				labels.map { Frame(element(activity, it)).let { frame -> frame.copy(y = frame.y - safeArea) } }
+			}
 		}
 
 	private fun laidOut(activity: GpuiActivity): Boolean = !activity.findViewById<View>(android.R.id.content).isLayoutRequested
