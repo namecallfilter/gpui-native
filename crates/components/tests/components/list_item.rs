@@ -324,10 +324,20 @@ fn the_leading_and_trailing_content_keep_their_width_and_the_main_content_takes_
 
 #[test]
 fn the_app_s_style_places_and_sizes_the_box_and_the_container_fills_its_width() {
-	let frames = laid_out(|| ListItem::new("item", "Headline").w(px(200.)).mt(px(8.)));
-	assert_eq!(frames[..2], [[0., 8., 200., 56.], [0., 0., 200., 56.]]);
-	let frames = laid_out(|| ListItem::new("item", "Headline").mx(px(8.)));
-	assert_eq!(frames[..2], [[8., 0., 384., 56.], [0., 0., 384., 56.]]);
+	let set = laid_out(|| ListItem::new("item", "Headline").w(px(200.)).mt(px(8.)));
+	assert_eq!(set[..2], [[0., 8., 200., 56.], [0., 0., 200., 56.]]);
+	let margins = laid_out(|| ListItem::new("item", "Headline").mx(px(8.)));
+	assert_eq!(margins[..2], [[8., 0., 384., 56.], [0., 0., 384., 56.]]);
+	// A parent places a list item whose width the app sets as it places its other children.
+	let centered = shown(|| {
+		div()
+			.w(px(400.))
+			.flex()
+			.flex_col()
+			.items_center()
+			.child(ListItem::new("item", "Headline").w(px(200.)))
+	});
+	assert_eq!(frames(&centered, 50.)[1], [100., 0., 200., 56.]);
 }
 
 #[test]
