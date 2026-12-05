@@ -38,9 +38,9 @@ class FabsTest {
 		show { scenario ->
 			val container = onScreen(scenario) { described(it, "Small FAB") }.bounds
 			val outside = onActivity(scenario) { (2 * it.resources.displayMetrics.density).toInt() }
-			tap(at(container.left - outside, container.centerY()))
+			tap(container.left - outside, container.centerY())
 			clicked(scenario, 1, "Small FAB")
-			tap(at(container.centerX(), container.top - outside))
+			tap(container.centerX(), container.top - outside)
 			clicked(scenario, 2, "Small FAB")
 		}
 	}
@@ -123,9 +123,6 @@ class FabsTest {
 
 	/** The container of the extended FAB whose text is [text], which holds the element of that text. */
 	private fun extended(activity: GpuiActivity, text: String): View = element(activity, text).parent as View
-
-	/** The point [x], [y] on the screen, where a touch goes. */
-	private fun at(x: Int, y: Int): Text = Text("", Rect(x, y, x, y))
 
 	/** Waits for the line that says the FABs were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {

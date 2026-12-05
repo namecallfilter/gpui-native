@@ -37,6 +37,7 @@ mod list_items;
 mod loading;
 mod morphs;
 mod progress;
+mod radio_buttons;
 mod shapes;
 mod type_styles;
 
@@ -57,6 +58,7 @@ const SECTIONS: &[Section] = &[
 	chips::SECTION,
 	cards::SECTION,
 	checkboxes::SECTION,
+	radio_buttons::SECTION,
 ];
 
 /// The icons that the sets show, by path.

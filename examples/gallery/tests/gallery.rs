@@ -265,6 +265,25 @@ fn a_click_on_a_checkbox_or_the_list_item_of_the_checkboxes_set_says_what_it_cha
 	));
 }
 
+#[test]
+fn a_click_on_a_radio_button_or_a_list_item_of_the_radio_buttons_set_says_which_it_was() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Radio buttons"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Clicks: 0"));
+
+	app.click(labelled(&chosen, "Green"));
+	assert!(shows(&batch(&mut app), "Clicks: 1, the last on Green"));
+	app.click(parent(&chosen, button(&chosen, "Second item")));
+	assert!(shows(
+		&batch(&mut app),
+		"Clicks: 2, the last on Second item"
+	));
+}
+
 /// The batch that choosing the set named `set` submits.
 fn chosen(set: &str) -> Vec<u8> {
 	let mut app = TestApp::new();

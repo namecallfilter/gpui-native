@@ -11,5 +11,6 @@ mod icon_button;
 mod linear_progress_indicator;
 mod list_item;
 mod loading_indicator;
+mod radio_button;
 mod support;
 mod theme;

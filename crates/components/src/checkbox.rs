@@ -62,7 +62,7 @@ const DISABLED_OPACITY: f32 = 0.38;
 /// middle.
 ///
 /// An accessibility service is told a checkbox with [`Checkbox::on_change`] is a checkbox, whether
-/// it is checked, and its label.
+/// it is checked and disabled, and its label.
 #[derive(IntoElement)]
 #[must_use]
 pub struct Checkbox {
@@ -150,10 +150,12 @@ impl RenderOnce for Checkbox {
 		let colors = self.colors(&scheme);
 		let stroke = floored(STROKE_WIDTH, window.scale_factor());
 		let check = if self.checked { 1. } else { 0. };
+		// A change moves with the transitions that the drawing had before it, so each state has the
+		// timing of the change away from it.
 		let timing = if self.checked {
-			theme.motion.default_spatial
-		} else {
 			theme.motion.fast_effects
+		} else {
+			theme.motion.default_spatial
 		};
 		let drawing = canvas(
 			|_, _, _| (),

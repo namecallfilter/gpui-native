@@ -152,8 +152,9 @@ fn a_checkbox_springs_to_checked_and_fades_to_unchecked_with_the_theme_s_motion_
 			 {damping_ratio} }} }}]"
 		)
 	};
-	assert_eq!(transitions(|| listened(true)), [spring("380.0", "0.8")]);
-	assert_eq!(transitions(|| listened(false)), [spring("3800.0", "1.0")]);
+	// A change moves with the transitions that the drawing had before it.
+	assert_eq!(transitions(|| listened(false)), [spring("380.0", "0.8")]);
+	assert_eq!(transitions(|| listened(true)), [spring("3800.0", "1.0")]);
 	assert_eq!(
 		transitions(|| listened(true).disabled(true)),
 		Vec::<String>::new()
