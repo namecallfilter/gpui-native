@@ -1018,29 +1018,29 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun flexShrink(value: Float) = Unit
 
-		override fun width(tag: Int, value: Float) = layOut { it.width(tag, value) }
+		override fun width(tag: Int, value: Float) = setLayout { it.width(tag, value) }
 
-		override fun height(tag: Int, value: Float) = layOut { it.height(tag, value) }
+		override fun height(tag: Int, value: Float) = setLayout { it.height(tag, value) }
 
-		override fun paddingTop(tag: Int, value: Float) = layOut { it.paddingTop(tag, value) }
+		override fun paddingTop(tag: Int, value: Float) = setLayout { it.paddingTop(tag, value) }
 
-		override fun paddingRight(tag: Int, value: Float) = layOut { it.paddingRight(tag, value) }
+		override fun paddingRight(tag: Int, value: Float) = setLayout { it.paddingRight(tag, value) }
 
-		override fun paddingBottom(tag: Int, value: Float) = layOut { it.paddingBottom(tag, value) }
+		override fun paddingBottom(tag: Int, value: Float) = setLayout { it.paddingBottom(tag, value) }
 
-		override fun paddingLeft(tag: Int, value: Float) = layOut { it.paddingLeft(tag, value) }
+		override fun paddingLeft(tag: Int, value: Float) = setLayout { it.paddingLeft(tag, value) }
 
-		override fun marginTop(tag: Int, value: Float) = layOut { it.marginTop(tag, value) }
+		override fun marginTop(tag: Int, value: Float) = setLayout { it.marginTop(tag, value) }
 
-		override fun marginRight(tag: Int, value: Float) = layOut { it.marginRight(tag, value) }
+		override fun marginRight(tag: Int, value: Float) = setLayout { it.marginRight(tag, value) }
 
-		override fun marginBottom(tag: Int, value: Float) = layOut { it.marginBottom(tag, value) }
+		override fun marginBottom(tag: Int, value: Float) = setLayout { it.marginBottom(tag, value) }
 
-		override fun marginLeft(tag: Int, value: Float) = layOut { it.marginLeft(tag, value) }
+		override fun marginLeft(tag: Int, value: Float) = setLayout { it.marginLeft(tag, value) }
 
-		override fun columnGap(tag: Int, value: Float) = layOut { it.columnGap(tag, value) }
+		override fun columnGap(tag: Int, value: Float) = setLayout { it.columnGap(tag, value) }
 
-		override fun rowGap(tag: Int, value: Float) = layOut { it.rowGap(tag, value) }
+		override fun rowGap(tag: Int, value: Float) = setLayout { it.rowGap(tag, value) }
 
 		override fun alignItems(value: Int?) = Unit
 
@@ -1190,14 +1190,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		private val reader = ChannelReader()
 
-		/** Whether the prop being given a value is being reset, which a layout prop takes at once. */
-		private var resetting = false
+		/**
+		 * The prop being reset, which a layout prop takes at once. Only that one: a reset of how the view looks pressed
+		 * moves the props it showed back to the view's own.
+		 */
+		private var resetting: Int? = null
 
 		/** Gives the node the value of [prop] that a reset gives it. */
 		fun unset(prop: Int) {
-			resetting = true
+			resetting = prop
 			reset(prop)
-			resetting = false
+			resetting = null
 		}
 
 		/** Gives the node its own value of a prop that a transition can move, which [read] reads. */
@@ -1221,7 +1224,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 * being applied has given the layout already. The layout then has what the node's view shows instead, where that
 		 * is another value: the one the prop moves from, or the one it shows while the view is pressed.
 		 */
-		private inline fun layOut(read: (ChannelReader) -> Unit) {
+		private inline fun setLayout(read: (ChannelReader) -> Unit) {
 			read(reader)
 			val prop = reader.prop
 			val length = reader.channels[0]
@@ -1238,7 +1241,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 * among them, applies at once, as does a reset.
 		 */
 		private fun moveLayout(prop: Int, tag: Int, length: FloatArray) {
-			val instant = resetting || tag != (layoutLengths[node]?.tag(prop) ?: LayoutLengths.defaultTag(prop))
+			val instant = prop == resetting || tag != (layoutLengths[node]?.tag(prop) ?: LayoutLengths.defaultTag(prop))
 			if (instant) transitions.stop(node, prop)
 			if (instant || !transitions.move(node, prop, length)) showLayout(prop, tag, length[0])
 		}

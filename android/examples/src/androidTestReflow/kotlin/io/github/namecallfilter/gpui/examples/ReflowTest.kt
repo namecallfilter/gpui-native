@@ -57,8 +57,8 @@ class ReflowTest {
 			assertTrue("the box is laid out on its way out: $out", out.count { it.width.isBetween(SIZE, turned) } >= 5)
 			assertTrue("the box narrows a frame at a time from where it was turned: $back", back.zipWithNext().all { (a, b) -> b.width <= a.width && a.width - b.width < STEP })
 			assertTrue("the box is laid out on its way back: $back", back.count { it.width.isBetween(SIZE, turned) } >= 5)
-			val gap = shown.first().gap
-			assertTrue("the box after it is laid out next to it in each frame: $shown", shown.all { abs(it.gap - gap) < 1f })
+			val margin = shown.first().margin
+			assertTrue("the box after it is laid out next to it in each frame: $shown", shown.all { abs(it.margin - margin) < 1f })
 		}
 	}
 
@@ -158,29 +158,59 @@ class ReflowTest {
 		}
 	}
 
-	/** "Shift" moves the margin left of the box after the first one nearly to 0, and its spring past 0. */
+	/**
+	 * "Shift" moves the margin left of the box after the first one nearly to 0, and its spring past 0, and the gap after
+	 * the padded box with it, whose spring stops at 0.
+	 */
 	@Test
-	fun aSpringMovesAMarginPastWhereItGoes() {
+	fun aSpringMovesAMarginPastWhereItGoesAndAGapNoFurtherThan0() {
 		show(animations = true) { _, activity, frames ->
-			if (onMain { !frames.last().gap.isNear(MARGIN) }) {
+			if (onMain { !frames.last().margin.isNear(MARGIN) }) {
 				onMain { click(activity, "Shift") }
-				awaitFrame(frames) { abs(it.gap - MARGIN) < 0.1f }
+				awaitFrame(frames) { abs(it.margin - MARGIN) < 0.1f && abs(it.gap - MARGIN) < 0.1f }
 			}
 			val start = onMain { frames.size }
 			onMain { click(activity, "Shift") }
-			awaitFrame(frames) { it.gap < -0.5f }
-			awaitFrame(frames) { abs(it.gap - SHIFTED) < 0.1f }
+			awaitFrame(frames) { it.margin < -0.5f }
+			awaitFrame(frames) { abs(it.margin - SHIFTED) < 0.1f && abs(it.gap - SHIFTED) < 0.1f }
 
 			val shown = onMain { frames.drop(start) }
-			assertTrue("the box after the first one overlaps it on the way: $shown", shown.any { it.gap < -0.5f })
+			assertTrue("the box after the first one overlaps it on the way: $shown", shown.any { it.margin < -0.5f })
+			assertTrue("the gap goes past where it goes, to 0 and no further: $shown", shown.any { it.gap < SHIFTED - 0.5f } && shown.all { it.gap > -0.5f })
+		}
+	}
+
+	/** "Pad" pads the box while it is held, and takes away how it looks pressed, which it then shows no longer. */
+	@Test
+	fun aHeldBoxThatNoLongerLooksPressedMovesFromHowItDidToItsOwnPadding() {
+		show(animations = true) { scenario, activity, frames ->
+			unpad(activity, frames)
+			val box = texts(scenario) { true }.first { it.text == "Padded" }
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitFrame(frames) { it.padding.isNear(PRESSED_PADDING) }
+				val start = onMain { frames.size }
+				onMain { click(activity, "Pad") }
+				awaitFrame(frames) { it.padding.isNear(PADDING) }
+
+				val shown = onMain { frames.drop(start) }
+				assertTrue(
+					"the padding moves from the pressed one to the box's own: $shown",
+					shown.all { it.padding > PRESSED_PADDING - 0.5f } && shown.count { it.padding.isBetween(PRESSED_PADDING, PADDING) } >= 5,
+				)
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
 		}
 	}
 
 	/**
 	 * What a frame laid out, in dp: how wide the first box is, how far right of it the box after it is, how far the
-	 * padded box's label is in from its left, how tall the box in the list's row is, and how wide the overlay's box is.
+	 * padded box's label is in from its left, how far right of the padded box the box after it is, how tall the box in
+	 * the list's row is, and how wide the overlay's box is.
 	 */
-	private data class Shown(val width: Float, val gap: Float, val padding: Float, val rowBox: Float, val overlayBox: Float)
+	private data class Shown(val width: Float, val margin: Float, val padding: Float, val gap: Float, val rowBox: Float, val overlayBox: Float)
 
 	/**
 	 * Shows the app's boxes, once each has been laid out, the window shown and animations turned on or off as the
@@ -208,8 +238,9 @@ class ReflowTest {
 					frames.add(
 						Shown(
 							width = widened.width / density,
-							gap = (after.left - widened.right) / density,
+							margin = (after.left - widened.right) / density,
 							padding = label.left / density,
+							gap = (element(activity, "Gap end").left - padded.right) / density,
 							rowBox = (elementOrNull(activity, "Row box")?.height ?: 0) / density,
 							overlayBox = (elementOrNull(activity, "Overlay box")?.width ?: 0) / density,
 						),
@@ -264,7 +295,7 @@ class ReflowTest {
 
 	private companion object {
 		/** The labels of the example's boxes and buttons, which are each laid out once the app has shown them. */
-		val LABELS = listOf("Widened", "After", "Padded", "Row box", "Overlay box", "Narrow", "Many")
+		val LABELS = listOf("Widened", "After", "Padded", "Gap end", "Row box", "Overlay box", "Narrow", "Many")
 
 		/** How wide and tall each box is before it grows, in dp, and how wide the first box is when it is wide. */
 		const val SIZE = 40f
@@ -273,11 +304,11 @@ class ReflowTest {
 		/** How wide the first box's row is, in dp. */
 		const val STAGE = 300f
 
-		/** The margin of the box after the first one, and the one that "Shift" moves it to, in dp. */
+		/** The margin of the box after the first one and the gap after the padded box, and those that "Shift" moves them to, in dp. */
 		const val MARGIN = 40f
 		const val SHIFTED = 2f
 
-		/** The left padding that "Pad" gives the padded box, and that it has while it is pressed, in dp. */
+		/** The left padding that "Pad" gives the padded box, and that it has while it is pressed unless it is padded, in dp. */
 		const val PADDING = 32f
 		const val PRESSED_PADDING = 16f
 

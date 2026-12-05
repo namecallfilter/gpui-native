@@ -1,10 +1,11 @@
 //! Boxes whose layout the host moves over time, with no frame from the app, and what is laid out
 //! around them with them: a box in a row that a tween widens and narrows, with a box after it whose
-//! margin a spring moves, overshooting, a box whose left padding a tween moves as it is padded and
-//! while it is pressed, a box in a list's row that a tween makes taller, and a box in an overlay that a
+//! margin a spring moves, overshooting, a box whose left padding a tween moves as it is padded and,
+//! unless it is padded, while it is pressed, with a gap after it that a spring moves and that stays
+//! at 0 or more, a box in a list's row that a tween makes taller, and a box in an overlay that a
 //! tween widens. Buttons give the first box a width in dp, half its row or none of its own, move
-//! the margin, pad the third box, grow the last two, and add a few hundred small boxes that are
-//! laid out with them. A line says how wide the first box was when it was last laid out.
+//! the margin and the gap, pad the third box, grow the last two, and add a few hundred small boxes
+//! that are laid out with them. A line says how wide the first box was when it was last laid out.
 //!
 //! A padding taken away, like any layout prop given its default value, is reset, which applies at
 //! once, so the margin that "Shift" moves to is not 0.
@@ -45,13 +46,13 @@ const SIZE: f32 = 40.;
 /// first box, its margin and the box after it are then as wide as their row, or less.
 const GROWN: f32 = 200.;
 
-/// The margin left of the box after the first one, in dp, and the one that "Shift" moves it to, which
-/// its spring overshoots past 0.
+/// The margin left of the box after the first one and the gap after the padded box, in dp, and the
+/// ones that "Shift" moves them to, which their springs overshoot past 0.
 const MARGIN: f32 = 40.;
 const SHIFTED: f32 = 2.;
 
-/// The left padding of the padded box, and of the box while it is pressed, in dp. Only its left is
-/// padded, so that a padding moved on another side than its own would be seen.
+/// The left padding of the padded box, and of the box while it is pressed unless it is padded, in dp.
+/// Only its left is padded, so that a padding moved on another side than its own would be seen.
 const PADDING: f32 = 32.;
 const PRESSED_PADDING: f32 = 16.;
 
@@ -81,7 +82,7 @@ enum Width {
 )]
 pub struct Reflow {
 	width: Width,
-	/// Whether the margin of the box after the first is [`SHIFTED`].
+	/// Whether the margin of the box after the first and the gap after the padded box are [`SHIFTED`].
 	shifted: bool,
 	padded: bool,
 	/// Whether the box in the list's row and the box in the overlay have grown.
@@ -122,15 +123,22 @@ impl Render for Reflow {
 			})
 			.transition(Animated::Size, tween())
 			.on_layout(measured);
+		let shifted = px(if self.shifted { SHIFTED } else { MARGIN });
 		let after = labelled("After", BLUE)
 			.size(px(SIZE))
-			.ml(px(if self.shifted { SHIFTED } else { MARGIN }))
-			.transition(Animated::Margin, Timing::spring(16., 0.4));
+			.ml(shifted)
+			.transition(Animated::Margin, spring());
 		let padded = labelled("Padded", GREEN)
 			.id("padded")
-			.when(self.padded, |padded| padded.pl(px(PADDING)))
-			.active(|style| style.pl(px(PRESSED_PADDING)))
+			.map(|padded| {
+				if self.padded {
+					padded.pl(px(PADDING))
+				} else {
+					padded.active(|style| style.pl(px(PRESSED_PADDING)))
+				}
+			})
 			.transition(Animated::Padding, tween());
+		let gap_end = labelled("Gap end", ORANGE).size(px(SIZE));
 		let grown = if self.grown { GROWN } else { SIZE };
 		let rows = cx.processor(|reflow: &mut Self, rows, _, _| reflow.render_rows(rows));
 		div()
@@ -143,7 +151,13 @@ impl Render for Reflow {
 			.bg(white())
 			.text_xs()
 			.child(stage().child(widened).child(after))
-			.child(stage().child(padded))
+			.child(
+				stage()
+					.gap_x(shifted)
+					.transition(Animated::Gap, spring())
+					.child(padded)
+					.child(gap_end),
+			)
 			.child(uniform_list("rows", 1, rows).h(px(GROWN)))
 			.child(format!("Width: {:.1}", self.laid_out))
 			.child(button("Narrow", cx, |reflow| reflow.width = Width::Narrow))
@@ -177,6 +191,10 @@ impl Render for Reflow {
 
 fn tween() -> Timing {
 	Timing::tween(TWEEN, CubicBezier::LINEAR)
+}
+
+fn spring() -> Timing {
+	Timing::spring(16., 0.4)
 }
 
 /// A gray area 300 dp wide that lays its children out in a row.

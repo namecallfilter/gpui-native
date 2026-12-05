@@ -6,6 +6,7 @@ use crate::InteractiveElement;
 
 /// What a transition moves: one of an element's props, or a few that change together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Animated {
 	/// The element's opacity, which stays between 0 and 1 while a spring overshoots.
 	Opacity,

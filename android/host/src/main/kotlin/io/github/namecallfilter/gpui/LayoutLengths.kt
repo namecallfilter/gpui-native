@@ -10,7 +10,7 @@ internal class LayoutLengths {
 	private val tags = IntArray(COUNT) { if (it < PADDING) Wire.LengthTag.AUTO else Wire.LengthTag.DP }
 	private val lengths = FloatArray(COUNT)
 	private val laidOutTags = tags.copyOf()
-	private val laidOut = FloatArray(COUNT)
+	private val laidOutLengths = FloatArray(COUNT)
 
 	/** The unit of [prop] that the view shows. */
 	fun tag(prop: Int): Int = tags[index(prop)]
@@ -22,7 +22,7 @@ internal class LayoutLengths {
 	fun laidOut(prop: Int, tag: Int, length: Float) {
 		val index = index(prop)
 		laidOutTags[index] = tag
-		laidOut[index] = length
+		laidOutLengths[index] = length
 	}
 
 	/**
@@ -38,9 +38,9 @@ internal class LayoutLengths {
 	/** Gives the layout of [node] what its view shows of [prop], if the layout has another length, and returns whether it did. */
 	fun layOut(node: Int, prop: Int): Boolean {
 		val index = index(prop)
-		if (laidOutTags[index] == tags[index] && laidOut[index] == lengths[index]) return false
+		if (laidOutTags[index] == tags[index] && laidOutLengths[index] == lengths[index]) return false
 		laidOutTags[index] = tags[index]
-		laidOut[index] = lengths[index]
+		laidOutLengths[index] = lengths[index]
 		Bridge.nativeShowLayout(node, prop, tags[index], lengths[index])
 		return true
 	}

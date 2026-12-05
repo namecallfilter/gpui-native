@@ -44,6 +44,7 @@ fn the_boxes_have_their_transitions_and_a_click_gives_a_box_only_its_new_layout(
 		"Transition { prop: Height, kind: Tween, duration: 3000.0",
 		"Transition { prop: PaddingLeft, kind: Tween, duration: 3000.0",
 		"Transition { prop: MarginLeft, kind: Spring",
+		"Transition { prop: ColumnGap, kind: Spring",
 	] {
 		assert!(
 			shown.iter().any(|op| op.contains(transition)),
