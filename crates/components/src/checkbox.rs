@@ -25,8 +25,8 @@ use gpui::native::{
 use gpui::prelude::*;
 use gpui::{
 	App, BorderStyle, Bounds, ElementId, Hsla, LineCap, Path, PathBuilder, PathStyle, Pixels,
-	ReadGlobal, SharedString, StrokeOptions, StyleRefinement, Window, canvas, div, fill, point, px,
-	quad, transparent_black,
+	ReadGlobal, SharedString, StrokeOptions, StyleRefinement, Window, canvas, div, point, px, quad,
+	transparent_black,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
@@ -56,12 +56,13 @@ const DISABLED_OPACITY: f32 = 0.38;
 /// or off.
 ///
 /// A checkbox with [`Checkbox::on_change`] takes up a box at least 48 dp square, with its box,
-/// 20 dp square, in the middle, and takes touches in all of it. The style the app gives the
-/// checkbox is the box's, as [the crate's docs](crate) say. A checkbox without it is only drawn,
-/// with 2 dp around its box, and the style the app gives it is its own.
+/// 20 dp square, in the middle, and takes touches in the 48 dp around its middle. The style the app
+/// gives the checkbox is the box's, as [the crate's docs](crate) say. A checkbox without it is only
+/// drawn, with 2 dp around its box, and the style the app gives it is its own, with the box in its
+/// middle.
 ///
-/// An accessibility service is told the checkbox is a checkbox, whether it is checked, and its
-/// label.
+/// An accessibility service is told a checkbox with [`Checkbox::on_change`] is a checkbox, whether
+/// it is checked, and its label.
 #[derive(IntoElement)]
 #[must_use]
 pub struct Checkbox {
@@ -87,7 +88,8 @@ impl fmt::Debug for Checkbox {
 }
 
 impl Checkbox {
-	/// A checkbox that accessibility services read as `label`, checked if `checked` is.
+	/// A checkbox checked if `checked` is, which accessibility services read as `label` once it is
+	/// given [`Checkbox::on_change`].
 	pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, checked: bool) -> Self {
 		Self {
 			id: id.into(),
@@ -118,9 +120,9 @@ impl Checkbox {
 	fn colors(&self, scheme: &ColorScheme) -> Colors {
 		let disabled = Hsla::from(scheme.on_surface).alpha(DISABLED_OPACITY);
 		let (fill, outline) = match (self.checked, self.disabled) {
-			(true, false) => (scheme.primary.into(), scheme.primary.into()),
+			(true, false) => (scheme.primary.into(), transparent_black()),
 			(false, false) => (transparent_black(), scheme.on_surface_variant.into()),
-			(true, true) => (disabled, disabled),
+			(true, true) => (disabled, transparent_black()),
 			(false, true) => (transparent_black(), disabled),
 		};
 		Colors {
@@ -156,11 +158,10 @@ impl RenderOnce for Checkbox {
 		let drawing = canvas(
 			|_, _, _| (),
 			move |bounds, (), window, _| {
-				window.paint_quad(fill(bounds.inset(px(stroke)), colors.fill));
 				window.paint_quad(quad(
 					bounds,
 					px(RADIUS),
-					transparent_black(),
+					colors.fill,
 					px(stroke),
 					colors.outline,
 					BorderStyle::default(),
@@ -174,7 +175,11 @@ impl RenderOnce for Checkbox {
 			drawing.transition(Animated::Drawing, timing)
 		});
 		let Some(on_change) = self.on_change else {
-			let mut drawn = div().flex().p(px(CHECKBOX_PADDING));
+			let mut drawn = div()
+				.flex()
+				.items_center()
+				.justify_center()
+				.p(px(CHECKBOX_PADDING));
 			drawn.style().refine(&self.style);
 			return drawn.child(drawing).into_any_element();
 		};
@@ -207,7 +212,8 @@ impl RenderOnce for Checkbox {
 	}
 }
 
-/// The colors of a checkbox's check, of its box inside its outline and of its outline.
+/// The colors of a checkbox's check, of its box and of its outline, which is clear while the box is
+/// filled.
 #[derive(Clone, Copy)]
 struct Colors {
 	check: Hsla,

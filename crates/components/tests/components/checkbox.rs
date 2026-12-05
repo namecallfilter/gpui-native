@@ -7,11 +7,11 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::native::{NodeId, Role, TestApp};
+use gpui::native::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::px;
 use gpui_native_components::Checkbox;
-use gpui_native_wire::{Command, Paint, Prop, Rgba};
+use gpui_native_wire::{Command, Paint, Prop, Rgba, Toggled};
 
 use crate::support::{self, frames};
 
@@ -44,8 +44,8 @@ fn container(bytes: &[u8]) -> (NodeId, Vec<Prop<'_>>) {
 	checkbox
 }
 
-/// The commands of the one canvas in `bytes`, as text.
-fn drawing(bytes: &[u8]) -> Vec<String> {
+/// The commands of the one canvas in `bytes`.
+fn drawing(bytes: &[u8]) -> Vec<Command<'_>> {
 	let nodes = support::props(bytes);
 	let mut lists = nodes.values().flatten().filter_map(|prop| match prop {
 		Prop::DisplayList(list) => Some(*list),
@@ -53,28 +53,16 @@ fn drawing(bytes: &[u8]) -> Vec<String> {
 	});
 	let list = lists.next().expect("a node is a canvas");
 	assert!(lists.next().is_none(), "one node is a canvas");
-	list.commands()
-		.map(|command| format!("{command:?}"))
-		.collect()
+	list.commands().collect()
 }
 
-/// The colors of the box inside the outline, of the outline and of the check that `checkbox` is
-/// drawn in, and how much of its check is drawn.
+/// The colors of the box, of its outline and of its check that `checkbox` is drawn in, and how much
+/// of the check is drawn.
 fn drawn(checkbox: fn() -> Checkbox) -> (Rgba, Rgba, Rgba, f32) {
 	let bytes = shown(checkbox);
-	let nodes = support::props(&bytes);
-	let list = nodes
-		.values()
-		.flatten()
-		.find_map(|prop| match prop {
-			Prop::DisplayList(list) => Some(*list),
-			_ => None,
-		})
-		.expect("a node is a canvas");
-	let commands: Vec<Command<'_>> = list.commands().collect();
+	let commands = drawing(&bytes);
 	let [
-		Command::Quad(fill),
-		Command::Quad(outline),
+		Command::Quad(quad),
 		Command::Stroke {
 			stroke,
 			paint: Paint::Solid(check),
@@ -82,27 +70,23 @@ fn drawn(checkbox: fn() -> Checkbox) -> (Rgba, Rgba, Rgba, f32) {
 		},
 	] = commands[..]
 	else {
-		panic!("a checkbox draws two quads and a stroke: {commands:?}");
+		panic!("a checkbox draws a quad and a stroke: {commands:?}");
 	};
-	(
-		fill.background,
-		outline.border_color,
-		check,
-		stroke.trim_end,
-	)
+	(quad.background, quad.border_color, check, stroke.trim_end)
 }
 
 #[test]
 fn a_checkbox_draws_a_box_20_dp_square_with_2_dp_corners_and_outline_and_compose_s_check() {
-	assert_eq!(drawing(&shown(|| listened(true))), [
-		"Quad(Quad { x: 2.0, y: 2.0, width: 16.0, height: 16.0, top_left_radius: 0.0, \
-		 top_right_radius: 0.0, bottom_right_radius: 0.0, bottom_left_radius: 0.0, background: \
-		 Rgba(0x6750a4ff), border_top_width: 0.0, border_right_width: 0.0, border_bottom_width: \
-		 0.0, border_left_width: 0.0, border_color: Rgba(0x00000000) })",
+	let bytes = shown(|| listened(true));
+	let commands: Vec<String> = drawing(&bytes)
+		.iter()
+		.map(|command| format!("{command:?}"))
+		.collect();
+	assert_eq!(commands, [
 		"Quad(Quad { x: 0.0, y: 0.0, width: 20.0, height: 20.0, top_left_radius: 2.0, \
 		 top_right_radius: 2.0, bottom_right_radius: 2.0, bottom_left_radius: 2.0, background: \
-		 Rgba(0x00000000), border_top_width: 2.0, border_right_width: 2.0, border_bottom_width: \
-		 2.0, border_left_width: 2.0, border_color: Rgba(0x6750a4ff) })",
+		 Rgba(0x6750a4ff), border_top_width: 2.0, border_right_width: 2.0, border_bottom_width: \
+		 2.0, border_left_width: 2.0, border_color: Rgba(0x00000000) })",
 		"Stroke { stroke: Stroke { width: 2.0, cap: Square, join: Miter, miter_limit: 4.0, \
 		 trim_start: 0.0, trim_end: 1.0 }, dashes: [], paint: Solid(Rgba(0xffffffff)), segments: \
 		 [MoveTo { x: 4.0, y: 10.0 }, LineTo { x: 8.0, y: 14.0 }, LineTo { x: 16.0, y: 6.0 }] }",
@@ -115,15 +99,36 @@ fn a_checkbox_is_drawn_in_the_scheme_s_colors_for_its_state_with_its_check_drawn
 		drawn(|| listened(false)),
 		(TRANSPARENT, ON_SURFACE_VARIANT, TRANSPARENT, 0.)
 	);
-	assert_eq!(drawn(|| listened(true)), (PRIMARY, PRIMARY, ON_PRIMARY, 1.));
+	assert_eq!(
+		drawn(|| listened(true)),
+		(PRIMARY, TRANSPARENT, ON_PRIMARY, 1.)
+	);
 	assert_eq!(
 		drawn(|| listened(false).disabled(true)),
 		(TRANSPARENT, DISABLED, TRANSPARENT, 0.)
 	);
 	assert_eq!(
 		drawn(|| listened(true).disabled(true)),
-		(DISABLED, DISABLED, ON_PRIMARY, 1.)
+		(DISABLED, TRANSPARENT, ON_PRIMARY, 1.)
 	);
+}
+
+#[test]
+fn a_checkbox_s_outline_and_check_are_a_whole_number_of_device_pixels_wide() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || listened(true).into_any_element());
+	app.take_batches();
+	app.environment_changed(Environment {
+		scale_factor: 2.625,
+		..Environment::default()
+	});
+	let bytes = support::batch(&mut app);
+	let commands = drawing(&bytes);
+	let [Command::Quad(quad), Command::Stroke { stroke, .. }] = commands[..] else {
+		panic!("a checkbox draws a quad and a stroke: {commands:?}");
+	};
+	let width = 5. / 2.625;
+	assert_eq!((quad.border_top_width, stroke.width), (width, width));
 }
 
 #[test]
@@ -190,12 +195,12 @@ fn a_checkbox_is_told_a_checkbox_with_its_label_and_whether_it_is_checked() {
 		let (_, props) = container(&bytes);
 		assert!(props.contains(&Prop::AccessibilityLabel("Agree")));
 		props.iter().find_map(|prop| match prop {
-			Prop::Checked(checked) => Some(format!("{checked:?}")),
+			Prop::Checked(checked) => *checked,
 			_ => None,
 		})
 	};
-	assert_eq!(checked(|| listened(false)), Some("Some(False)".to_owned()));
-	assert_eq!(checked(|| listened(true)), Some("Some(True)".to_owned()));
+	assert_eq!(checked(|| listened(false)), Some(Toggled::False));
+	assert_eq!(checked(|| listened(true)), Some(Toggled::True));
 }
 
 #[test]
@@ -241,4 +246,8 @@ fn a_checkbox_the_app_does_not_listen_to_is_only_drawn_with_2_dp_around_it_and_t
 		)),
 		"a checkbox that is only drawn takes no touches and is told nothing: {nodes:?}"
 	);
+	let sized = shown(|| Checkbox::new("agree", "Agree", true).size(px(48.)));
+	assert_eq!(frames(&sized, 0.), [[0., 0., 48., 48.], [
+		14., 14., 20., 20.
+	]]);
 }

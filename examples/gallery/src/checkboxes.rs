@@ -76,7 +76,9 @@ impl Render for Checkboxes {
 		});
 		let disabled = DISABLED.map(|(label, checked)| {
 			let checkbox = Checkbox::new(label, label, checked)
-				.on_change(|_, _, _| {})
+				.on_change(cx.listener(move |checkboxes, checked: &bool, _, cx| {
+					checkboxes.change(label, *checked, cx);
+				}))
 				.disabled(true);
 			row(checkbox, label)
 		});
