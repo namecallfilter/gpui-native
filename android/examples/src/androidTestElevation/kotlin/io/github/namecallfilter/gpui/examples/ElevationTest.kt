@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 import kotlin.math.roundToInt
 
 /**
- * Looks at the gray area under the example's boxes for the shadows that the raised ones cast, and that the others do
+ * Looks at the gray areas under the example's boxes for the shadows that the raised ones cast, and that the others do
  * not, and at the blue box drawn over a raised one before it.
  */
 @RunWith(AndroidJUnit4::class)
@@ -50,6 +50,29 @@ class ElevationTest {
 	}
 
 	@Test
+	fun aBoxThatTheAppRaisesCastsAShadowOnceItIsRaised() {
+		show { scenario ->
+			lower(scenario)
+			awaitShown(scenario, GRAY, MIDDLE, BELOW, tolerance = 2) { element(it, "Lifted") }
+			// The button is outside the gray area: a new label in the area would lay it out, which draws it again
+			// whether or not the box's change does.
+			toggle(scenario, "Lift", "Lower")
+			awaitShadow(scenario, "Lifted", GRAY)
+		}
+	}
+
+	@Test
+	fun aRaisedBoxThatTheAppMovesTakesItsShadowAlong() {
+		show { scenario ->
+			lower(scenario)
+			awaitShadow(scenario, "Moved", GRAY)
+			toggle(scenario, "Lift", "Lower")
+			awaitShadow(scenario, "Moved", GRAY)
+			awaitShown(scenario, GRAY, MIDDLE - MOVED, BELOW, tolerance = 2) { element(it, "Moved") }
+		}
+	}
+
+	@Test
 	fun aCanvasThatDrawsIntoABitmapShowsNoShadowOfARaisedBox() {
 		show { scenario ->
 			val (drawn, x, y) = onActivity(scenario) { activity ->
@@ -67,6 +90,17 @@ class ElevationTest {
 			texts(scenario) { texts -> texts.any { it.text == "Pressed" } }
 			check(scenario)
 		}
+	}
+
+	/** Has the button put "Lifted" and "Moved" back, if a test before left them lifted, as the app outlives the activity. */
+	private fun lower(scenario: ActivityScenario<GpuiActivity>) {
+		if (texts(scenario) { true }.any { it.text == "Lower" }) toggle(scenario, "Lower", "Lift")
+	}
+
+	/** Clicks the button that reads [label], and waits until it reads [then]. */
+	private fun toggle(scenario: ActivityScenario<GpuiActivity>, label: String, then: String) {
+		onActivity(scenario) { click(it, label) }
+		texts(scenario) { texts -> texts.any { it.text == then } }
 	}
 
 	/**
@@ -93,6 +127,9 @@ class ElevationTest {
 
 		/** The dp down from a box's top to just under it. */
 		const val BELOW = 41
+
+		/** How far right the button moves "Moved", in dp. */
+		const val MOVED = 80
 
 		/** How much darker each channel of a shadow is than what it is cast on, or than a lower one, at the least. */
 		const val SHADED = 6

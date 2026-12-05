@@ -3,15 +3,18 @@
 //! up with only its top left corner rounded. "Covered" is 8 dp up, and "Over", its later sibling,
 //! is blue and lies over its bottom right corner. "Pressed" is 2 dp up, rises to 8 dp while it is
 //! pressed, and settles again once it is let go, as its transition moves it. "Bare" is 8 dp up with
-//! nothing else, no background and no corners: only its label. The area is each box's parent, but
-//! for "Covered" and "Over", so it cuts none of their shadows.
+//! nothing else, no background and no corners: only its label. "Lifted" is not raised. The area is
+//! each box's parent, but for "Covered" and "Over", so it cuts none of their shadows.
+//!
+//! Under the area, "Moved" is 8 dp up in a gray area of its own. Above it, a button that reads "Lift"
+//! raises "Lifted" 8 dp and moves "Moved" 80 dp right, and then reads "Lower" and puts them back.
 
 use std::time::Duration;
 
 use gpui::native::{Animated, CubicBezier, SafeAreaElement, StyledExt, Timing, TransitionElement};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Result, Window, WindowHandle, WindowOptions, div, px, rgb,
+	App, Application, ClickEvent, Div, Result, Window, WindowHandle, WindowOptions, div, px, rgb,
 	transparent_black, white,
 };
 
@@ -33,12 +36,21 @@ const ELEVATION: f32 = 8.;
 /// How far up "Pressed" is while it is not pressed, in dp.
 const RESTING: f32 = 2.;
 
+/// How far right the button moves "Moved", in dp.
+const MOVED: f32 = 80.;
+
 /// The app's one screen.
 #[derive(Debug)]
-pub struct Elevation;
+pub struct Elevation {
+	lifted: bool,
+}
 
 impl Render for Elevation {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let lift = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
+			screen.lifted = !screen.lifted;
+			cx.notify();
+		});
 		// Compose's elevation rises with Material's fast-out-slow-in easing.
 		let rise = Timing::tween(
 			Duration::from_millis(120),
@@ -48,8 +60,17 @@ impl Render for Elevation {
 			.size_full()
 			.safe_area_padding()
 			.p(px(16.))
+			.flex()
+			.flex_col()
+			.gap(px(16.))
 			.bg(white())
 			.text_xs()
+			.child(
+				labelled(if self.lifted { "Lower" } else { "Lift" })
+					.id("lift")
+					.bg(rgb(GRAY))
+					.on_click(lift),
+			)
 			.child(
 				div()
 					.flex()
@@ -90,7 +111,18 @@ impl Render for Elevation {
 						labelled("Bare")
 							.bg(transparent_black())
 							.elevation(px(ELEVATION)),
+					)
+					.child(
+						labelled("Lifted")
+							.when(self.lifted, |lifted| lifted.elevation(px(ELEVATION))),
 					),
+			)
+			.child(
+				div().p(px(24.)).bg(rgb(GRAY)).child(
+					labelled("Moved")
+						.elevation(px(ELEVATION))
+						.when(self.lifted, |moved| moved.translate_x(px(MOVED))),
+				),
 			)
 	}
 }
@@ -108,11 +140,13 @@ fn labelled(label: &'static str) -> Div {
 		.child(label)
 }
 
-/// Opens the app's window.
+/// Opens the app's window, with "Lifted" and "Moved" where the button puts them back.
 ///
 /// # Errors
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Elevation>> {
-	cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Elevation))
+	cx.open_window(WindowOptions::default(), |_, cx| {
+		cx.new(|_| Elevation { lifted: false })
+	})
 }

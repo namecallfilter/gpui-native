@@ -1,11 +1,11 @@
-//! The raised boxes are 8 dp up, and the pressed one rises from 2 dp to 8 dp while it is pressed,
-//! moved there by its transition.
+//! The raised boxes are 8 dp up, "Lifted" is not until the button lifts it, and the pressed one
+//! rises from 2 dp to 8 dp while it is pressed, moved there by its transition.
 
 use gpui::native::TestApp;
 use gpui_native_wire::Batch;
 
 #[test]
-fn four_boxes_are_raised_and_one_rises_while_it_is_pressed() {
+fn five_boxes_are_raised_and_one_rises_while_it_is_pressed() {
 	let mut app = TestApp::new();
 	app.update(elevation::open)
 		.expect("the app has no window yet");
@@ -20,8 +20,8 @@ fn four_boxes_are_raised_and_one_rises_while_it_is_pressed() {
 		.filter(|op| op.contains("Set(Elevation(8.0))"))
 		.count();
 	assert_eq!(
-		raised, 4,
-		"Raised, Corner, Covered and Bare are raised: {ops:#?}"
+		raised, 5,
+		"Raised, Corner, Covered, Bare and Moved are raised: {ops:#?}"
 	);
 	let pressed = ops
 		.iter()
