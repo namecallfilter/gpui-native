@@ -201,6 +201,13 @@ internal object Bridge {
 	external fun nativeMeasureAgain(node: Int)
 
 	/**
+	 * Lays the node [node] out with [value] for the layout prop [prop], a length in the unit [tag], until a batch sets
+	 * the prop or resets it. The nodes are then to be laid out again.
+	 */
+	@JvmStatic
+	external fun nativeShowLayout(node: Int, prop: Int, tag: Int, value: Float)
+
+	/**
 	 * Returns how much of each pixel the SVG [document] covers once it is scaled until it is [width]
 	 * pixels wide, one byte a pixel, row by row from the top, or null if it cannot be shown at that
 	 * width. The number of rows follows from the SVG's proportions.

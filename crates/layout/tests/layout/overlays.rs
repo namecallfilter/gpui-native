@@ -8,7 +8,7 @@ use crate::support::{SCREEN, apply, children, content_sizes, frames, no_text, se
 
 /// A root 100 pixels wide with a child 10 pixels tall and, after it, the overlay 2, which holds
 /// the container 3, 40 by 20 pixels.
-fn declared() -> LayoutTree {
+pub(crate) fn declared() -> LayoutTree {
 	let mut tree = LayoutTree::new(1.);
 	apply(&mut tree, |writer| {
 		writer.create(NodeId(0), NodeKind::Container);

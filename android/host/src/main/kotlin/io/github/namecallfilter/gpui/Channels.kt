@@ -36,6 +36,30 @@ internal class ChannelReader : Wire.AnimatedPropReader() {
 	/** The value read last, which the next read leaves as it is. */
 	fun value() = AnimatedValue(prop, tag, channels.copyOf())
 
+	override fun width(tag: Int, value: Float) = readNumber(Wire.PropId.WIDTH, value, tag)
+
+	override fun height(tag: Int, value: Float) = readNumber(Wire.PropId.HEIGHT, value, tag)
+
+	override fun paddingTop(tag: Int, value: Float) = readNumber(Wire.PropId.PADDING_TOP, value, tag)
+
+	override fun paddingRight(tag: Int, value: Float) = readNumber(Wire.PropId.PADDING_RIGHT, value, tag)
+
+	override fun paddingBottom(tag: Int, value: Float) = readNumber(Wire.PropId.PADDING_BOTTOM, value, tag)
+
+	override fun paddingLeft(tag: Int, value: Float) = readNumber(Wire.PropId.PADDING_LEFT, value, tag)
+
+	override fun marginTop(tag: Int, value: Float) = readNumber(Wire.PropId.MARGIN_TOP, value, tag)
+
+	override fun marginRight(tag: Int, value: Float) = readNumber(Wire.PropId.MARGIN_RIGHT, value, tag)
+
+	override fun marginBottom(tag: Int, value: Float) = readNumber(Wire.PropId.MARGIN_BOTTOM, value, tag)
+
+	override fun marginLeft(tag: Int, value: Float) = readNumber(Wire.PropId.MARGIN_LEFT, value, tag)
+
+	override fun columnGap(tag: Int, value: Float) = readNumber(Wire.PropId.COLUMN_GAP, value, tag)
+
+	override fun rowGap(tag: Int, value: Float) = readNumber(Wire.PropId.ROW_GAP, value, tag)
+
 	override fun background(rgba: Int) = readColor(Wire.PropId.BACKGROUND, rgba)
 
 	override fun borderColor(rgba: Int) = readColor(Wire.PropId.BORDER_COLOR, rgba)

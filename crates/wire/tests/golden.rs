@@ -643,6 +643,17 @@ fn a_click_source_is_one_of_three_codes() {
 }
 
 #[test]
+fn a_prop_and_a_length_are_found_by_their_codes() {
+	assert_eq!(PropId::from_code(4), Some(PropId::Width));
+	assert_eq!(PropId::from_code(45), Some(PropId::RowGap));
+	assert_eq!(PropId::from_code(15), None, "the id is retired");
+	assert_eq!(Length::from_code(0, 3.), Some(Length::Auto));
+	assert_eq!(Length::from_code(1, 3.), Some(Length::Dp(3.)));
+	assert_eq!(Length::from_code(2, 0.5), Some(Length::Fraction(0.5)));
+	assert_eq!(Length::from_code(3, 3.), None);
+}
+
+#[test]
 fn the_accessibility_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
@@ -849,9 +860,14 @@ fn pressed_values_are_their_number_and_then_each_prop_and_its_value() {
 #[test]
 fn only_a_prop_that_a_transition_can_move_has_an_animated_value() {
 	assert_eq!(AnimatedProp::new(Prop::Clickable(true)), None);
+	assert_eq!(AnimatedProp::new(Prop::MinWidth(Length::Dp(1.))), None);
 	assert_eq!(
 		AnimatedProp::new(Prop::Opacity(0.5)).map(AnimatedProp::prop),
 		Some(Prop::Opacity(0.5))
+	);
+	assert_eq!(
+		AnimatedProp::new(Prop::MarginLeft(Length::Auto)).map(AnimatedProp::prop),
+		Some(Prop::MarginLeft(Length::Auto))
 	);
 }
 

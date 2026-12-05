@@ -1,6 +1,8 @@
 use std::mem;
 
-use gpui_native_wire::{Batch, NodeId, NodeIds, NodeKind, Op, PropChange, PropId, Props, Rows};
+use gpui_native_wire::{
+	Batch, NodeId, NodeIds, NodeKind, Op, Prop, PropChange, PropId, Props, Rows,
+};
 use taffy::{
 	AvailableSpace, Dimension, Display, ExpandedDimension, ExpandedLengthPercentage,
 	LengthPercentage, MaybeResolve, Overflow, Rect, SizingMode, Style, TaffyTree,
@@ -333,6 +335,26 @@ impl LayoutTree {
 		padded_anew
 	}
 
+	/// Lays the node `node` out with `prop` as a batch that sets it would: its padding adds to what
+	/// pads the node beyond its props, and an image node's size is the image's where `prop` leaves
+	/// it auto. A prop bound to a value stays bound.
+	///
+	/// A host shows each step of a layout prop that it moves on its own, as a transition does,
+	/// this way. A batch that sets or resets the prop replaces what was shown, the batch that gives
+	/// it the target it moves to as well, so the host shows its step again after each such batch.
+	///
+	/// The node can be gone: while a host gives a batch to its views, the view of a node that the
+	/// batch deletes can still show a prop.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn show(&mut self, node: NodeId, prop: Prop<'_>) {
+		if self.nodes.slot(node).is_some() {
+			self.restyle(node, [prop]);
+		}
+	}
+
 	/// Records that what the node `node` shows has changed size, so that the next layout measures
 	/// it again if it is measured.
 	///
@@ -616,7 +638,25 @@ impl LayoutTree {
 	}
 
 	fn set_props(&mut self, id: NodeId, props: Props<'_>) -> Result<(), ApplyError> {
-		let node = self.nodes.get_mut(id)?;
+		self.nodes.get(id)?;
+		for change in props.clone() {
+			self.values.change(id, change)?;
+		}
+		self.restyle(
+			id,
+			props.filter_map(|change| match change {
+				PropChange::Set(prop) => Some(prop),
+				PropChange::Reset(prop) => Some(prop.default_value()),
+				// The props that a value drives are drawn, not laid out.
+				PropChange::Bind(_) => None,
+			}),
+		);
+		Ok(())
+	}
+
+	/// Gives the live node `id` each of `props` in turn.
+	fn restyle<'prop>(&mut self, id: NodeId, props: impl IntoIterator<Item = Prop<'prop>>) {
+		let node = self.nodes.live_mut(id);
 		let taffy = node.taffy;
 		let style = self.taffy.style(taffy);
 		let mut style = style.expect("a live node has a taffy node").clone();
@@ -629,14 +669,7 @@ impl LayoutTree {
 		let mut pads_safe_area = node.padded.is_some_and(|padded| padded.safe_area);
 		let mut avoids_keyboard = node.padded.is_some_and(|padded| padded.keyboard);
 		let (mut style_changed, mut content_changed) = (false, false);
-		for change in props {
-			self.values.change(id, change)?;
-			let prop = match change {
-				PropChange::Set(prop) => prop,
-				PropChange::Reset(prop) => prop.default_value(),
-				// The props that a value drives are drawn, not laid out.
-				PropChange::Bind(_) => continue,
-			};
+		for prop in props {
 			match style::apply(&mut style, prop, self.density) {
 				Effect::None => {}
 				Effect::Style => style_changed = true,
@@ -680,7 +713,6 @@ impl LayoutTree {
 			Ok(())
 		}
 		.expect("a live node has a taffy node");
-		Ok(())
 	}
 
 	fn set_children(&mut self, id: NodeId, children: NodeIds<'_>) -> Result<(), ApplyError> {

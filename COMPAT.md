@@ -113,7 +113,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.background_color` | |
 
 Of the style given to `active`, only what a transition can move is shown: the opacity, the translation,
-the scale, the rotation, the background, the border color and the corner radii.
+the scale, the rotation, the background, the border color, the corner radii, the width and the height,
+the padding, the margin and the gaps.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -276,20 +277,25 @@ features and font fallbacks.
   for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
   is put in a parent that covers where it goes.
 - **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element
-  `transition`, which has the host move one of the ways it is drawn, an `Animated`, to each new value over
-  time: its opacity, its translation, its scale, its rotation, its background, its border color or its corner
-  radii. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
+  `transition`, which has the host move one of the ways it is drawn or laid out, an `Animated`, to each new
+  value over time: its opacity, its translation, its scale, its rotation, its background, its border color, its
+  corner radii, its size, which is its width and its height, its padding, its margin or its gaps. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
   of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
-  stay from 0 to 1 and a radius stays at 0 or more. A color moves through its alpha and its red, green and
+  stay from 0 to 1, and a radius, a size, a padding and a gap stay at 0 or more, where a margin does not. A color moves through its alpha and its red, green and
   blue each times its alpha. The values an element is created with apply at once, as does each change while
   the system's animations are off and a translation that changes from a length to a fraction or back,
-  unless one of them is 0. A change in the same render as a change of the element's transitions is moved
+  unless one of them is 0. So does a change of size, padding, margin or gap from a length to a fraction or
+  back, to or from `auto`, or to the value it has with no style of its own, which the host is sent as a
+  reset: a padding, a margin or a gap that goes to 0 is there at once. A change in the same render as a change of the element's transitions is moved
   by the transitions it had before. Of the transitions given for one of the ways it is drawn, the last one
   counts. The element's active style moves the same way as the element is pressed and let go. A change to
   the element's own value while it is pressed shows once it is let go, and a change to its active style
-  while it is pressed moves to the new one. Layout and an element's coming and going are not moved.
+  while it is pressed moves to the new one. While a size, a padding, a margin or a gap moves, the host lays
+  its view out on each frame, so what is laid out around the element moves with it, and `on_layout` is told
+  of each frame the element is laid out in, or of the last of them if the app is behind. The minimum and
+  maximum sizes, the flex basis, the insets and an element's coming and going are not moved.
 - **Driven values**, which GPUI lacks: a `gpui::native::DrivenValue` is a number that lives on the host and
   moves props there on the frame it changes, without a render and whether or not the app thread is free.
   `DrivenValue::free(number, cx)` makes one that the app moves with `set`, which reaches the host at the end

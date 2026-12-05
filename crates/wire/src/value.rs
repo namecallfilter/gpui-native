@@ -196,6 +196,19 @@ pub enum DefiniteLength {
 	Fraction(f32),
 }
 
+impl Length {
+	/// The length `value` in the unit whose code on the wire is `tag`, if there is one. An auto
+	/// length has no value, so `value` is not read for one.
+	#[must_use]
+	pub fn from_code(tag: u8, value: f32) -> Option<Self> {
+		Some(match LengthTag::read(&mut Reader::new(&[tag])).ok()? {
+			LengthTag::Auto => Self::Auto,
+			LengthTag::Dp => Self::Dp(value),
+			LengthTag::Fraction => Self::Fraction(value),
+		})
+	}
+}
+
 impl From<DefiniteLength> for Length {
 	fn from(length: DefiniteLength) -> Self {
 		match length {

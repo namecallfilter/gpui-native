@@ -63,7 +63,14 @@ fn an_active_style_sends_what_the_props_a_transition_can_move_show_pressed_where
 			.id("card")
 			.bg(rgb(0x58_65f2))
 			.opacity(opacity)
-			.active(|style| style.bg(rgb(0x58_65f2)).opacity(1.).scale(0.9).p_4())
+			.active(|style| {
+				style
+					.bg(rgb(0x58_65f2))
+					.opacity(1.)
+					.scale(0.9)
+					.p_4()
+					.flex_col()
+			})
 			.into_any_element()
 	}
 
@@ -73,14 +80,16 @@ fn an_active_style_sends_what_the_props_a_transition_can_move_show_pressed_where
 		"Create { node: NodeId(0), kind: Container }",
 		"SetProps { node: NodeId(0), props: [Set(Background(Rgba(0x5865f2ff))), \
 		 Set(Clickable(true)), Set(Opacity(0.5)), \
-		 Set(Pressed([Opacity(1.0), ScaleX(0.9), ScaleY(0.9)]))] }",
+		 Set(Pressed([PaddingTop(Dp(16.0)), PaddingRight(Dp(16.0)), PaddingBottom(Dp(16.0)), \
+		 PaddingLeft(Dp(16.0)), Opacity(1.0), ScaleX(0.9), ScaleY(0.9)]))] }",
 		"SetRoot { node: NodeId(0) }",
 	]);
 
 	support::show(&mut app, &screen, || card(1.));
 	assert_eq!(batches::batches(&mut app).concat(), [
 		"SetProps { node: NodeId(0), props: [Reset(Opacity), \
-		 Set(Pressed([ScaleX(0.9), ScaleY(0.9)]))] }"
+		 Set(Pressed([PaddingTop(Dp(16.0)), PaddingRight(Dp(16.0)), PaddingBottom(Dp(16.0)), \
+		 PaddingLeft(Dp(16.0)), ScaleX(0.9), ScaleY(0.9)]))] }"
 	]);
 }
 
