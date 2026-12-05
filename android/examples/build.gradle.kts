@@ -15,6 +15,8 @@ android {
 		versionCode = 1
 		versionName = "0.0.0"
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+		// A test that never ends fails by name after this long, and the tests after it still run.
+		testInstrumentationRunnerArguments["timeout_msec"] = "120000"
 	}
 
 	// Each example is an app of its own, whose library is the Cargo package of the same name in

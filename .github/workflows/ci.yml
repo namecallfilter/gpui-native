@@ -57,6 +57,8 @@ jobs:
   android:
     if: github.event_name == 'schedule' || inputs.android
     runs-on: ubuntu-latest
+    # A run takes about 25 minutes. One whose device test never ended ran until it was cancelled.
+    timeout-minutes: 60
     env:
       # Each example's debug library is copied three times on its way into an APK. With full debug
       # info those fill the runner's disk.
