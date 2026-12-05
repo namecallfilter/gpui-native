@@ -45,11 +45,12 @@ internal fun <A : Activity> texts(
 }
 
 /** The window manager's line about which window has focus. */
-private fun focus(): String {
-	val dump = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("dumpsys window")
-	return ParcelFileDescriptor.AutoCloseInputStream(dump).bufferedReader().useLines { lines ->
-		lines.first { "mCurrentFocus" in it }.trim()
-	}
+private fun focus(): String = shell("dumpsys window").lineSequence().first { "mCurrentFocus" in it }.trim()
+
+/** What [command] writes, once it is done. It runs as the shell user, with no shell to quote its words. */
+internal fun shell(command: String): String {
+	val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+	return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
 }
 
 private fun collect(view: View, texts: MutableList<Text>) {
@@ -110,10 +111,12 @@ internal fun color(activity: GpuiActivity, label: String): Int {
 }
 
 /** The view of the element whose only child is the text [label]. */
-internal fun element(activity: GpuiActivity, label: String): View {
-	val text = checkNotNull(find(activity.findViewById(android.R.id.content), label)) { "nothing shows $label" }
-	return text.parent as View
-}
+internal fun element(activity: GpuiActivity, label: String): View =
+	checkNotNull(elementOrNull(activity, label)) { "nothing shows $label" }
+
+/** The view of the element whose only child is the text [label], if anything shows it. */
+internal fun elementOrNull(activity: GpuiActivity, label: String): View? =
+	find(activity.findViewById(android.R.id.content), label)?.parent as View?
 
 private fun find(view: View, text: String): View? {
 	if (view is ViewGroup) {

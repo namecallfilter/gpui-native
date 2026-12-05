@@ -592,6 +592,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "palette"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+]
+
+[[package]]
 name = "parking_lot"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

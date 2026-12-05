@@ -1,8 +1,9 @@
+use crate::native::SystemPalette;
 use crate::{Edges, InteractiveElement, Pixels, Size, WindowAppearance, px, size};
 
 /// What a host tells the app of its view and the screen the view is on. The host tells it when it
 /// attaches and whenever it changes, and every view is rendered again then.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Environment {
 	/// The size of the host's view.
 	pub viewport_size: Size<Pixels>,
@@ -16,11 +17,13 @@ pub struct Environment {
 	pub keyboard_inset: Pixels,
 	/// Dark while the system is in dark mode, and light otherwise.
 	pub appearance: WindowAppearance,
+	/// The system's color palette, which Android has from Android 12 on.
+	pub system_palette: Option<Box<SystemPalette>>,
 }
 
 impl Default for Environment {
 	/// The environment of a view that no host has told of: empty, at one device pixel to the pixel,
-	/// with text at its size, nothing over it, and light.
+	/// with text at its size, nothing over it, light, and with no system palette.
 	fn default() -> Self {
 		Self {
 			viewport_size: size(px(0.), px(0.)),
@@ -29,6 +32,7 @@ impl Default for Environment {
 			safe_area: Edges::default(),
 			keyboard_inset: px(0.),
 			appearance: WindowAppearance::Light,
+			system_palette: None,
 		}
 	}
 }

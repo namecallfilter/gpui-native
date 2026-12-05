@@ -46,6 +46,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** What the app was last told of this view and its screen. */
 	private var environment: Environment? = null
 
+	/** The system's tonal palettes, read again as the view attaches and on each configuration change. */
+	private var palette: List<Int>? = null
+
 	/** How many touches have ended whose clicks the views may still have to report. */
 	private var settlingTouches = 0
 
@@ -155,10 +158,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.host = this
 		applied = 0
 		reportedFocus = NO_NODE
+		palette = systemPalette(context)
 		val environment = environment()
 		this.environment = environment
 		attachment = with(environment) {
-			Bridge.nativeAttach(width, height, density, fontScale, top, right, bottom, left, keyboard, dark)
+			Bridge.nativeAttach(width, height, density, fontScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray())
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
 		if (resumed) Bridge.nativeActivityResumed(true)
@@ -186,6 +190,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			detach()
 			attach()
 		} else {
+			palette = systemPalette(context)
 			requestLayout()
 		}
 	}
@@ -207,7 +212,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (reported != null && (environment.density != reported.density || environment.fontScale != reported.fontScale)) return false
 		this.environment = environment
 		return with(environment) {
-			Bridge.nativeEnvironment(width, height, density, fontScale, top, right, bottom, left, keyboard, dark)
+			Bridge.nativeEnvironment(width, height, density, fontScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray())
 		}
 	}
 
@@ -265,6 +270,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			left = fromLeft(bars[0]),
 			keyboard = fromBottom(keyboard),
 			dark = dark,
+			palette = palette,
 		)
 	}
 
@@ -1279,6 +1285,7 @@ private data class Environment(
 	val left: Float,
 	val keyboard: Float,
 	val dark: Boolean,
+	val palette: List<Int>?,
 )
 
 /** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */
