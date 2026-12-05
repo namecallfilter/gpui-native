@@ -59,6 +59,9 @@ jobs:
           api-level: '37.0'
           target: google_apis_ps16k
           arch: x86_64
+          # Without a profile the emulator's screen is 320 px wide at density 1 and has no navigation
+          # bar, so a form does not fit above the keyboard and no inset is at the bottom.
+          profile: pixel_7
           working-directory: android
           # The emulator can be slow enough that System UI or the launcher stops responding, and the
           # dialog that says so takes the window focus that the tests wait for. With error dialogs
