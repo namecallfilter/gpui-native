@@ -123,6 +123,7 @@ internal object Wire {
 		const val SCALE_Y = 208
 		const val ROTATION = 209
 		const val NATIVE_VIEW_NAME = 500
+		const val RIPPLE = 501
 		const val ACCESSIBILITY_LABEL = 600
 		const val ACCESSIBILITY_ROLE = 601
 		const val CHECKED = 602
@@ -633,6 +634,7 @@ internal object Wire {
 		abstract fun scaleY(value: Float)
 		abstract fun rotation(value: Float)
 		abstract fun nativeViewName(value: String)
+		abstract fun ripple(rgba: Int?)
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
 		abstract fun checked(value: Int?)
@@ -733,6 +735,7 @@ internal object Wire {
 				PropId.SCALE_Y -> scaleY(buffer.getFloat())
 				PropId.ROTATION -> rotation(buffer.getFloat())
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
+				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
@@ -836,6 +839,7 @@ internal object Wire {
 				PropId.SCALE_Y -> scaleY(1.0f)
 				PropId.ROTATION -> rotation(0.0f)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
+				PropId.RIPPLE -> ripple(null)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
 				PropId.CHECKED -> checked(null)
@@ -938,6 +942,7 @@ internal object Wire {
 			scaleY(1.0f)
 			rotation(0.0f)
 			nativeViewName("")
+			ripple(null)
 			accessibilityLabel("")
 			accessibilityRole(null)
 			checked(null)

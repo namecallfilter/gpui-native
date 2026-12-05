@@ -87,6 +87,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TextColor(_)
 		| Prop::Clickable(_)
 		| Prop::PressedBackground(_)
+		| Prop::Ripple(_)
 		| Prop::PointerEvents(_)
 		| Prop::ListAlignment(_)
 		| Prop::TextAlign(_)
