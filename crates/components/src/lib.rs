@@ -15,7 +15,8 @@
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
 //!   for now, look so, and tell accessibility services so.
 //! - A component that is on or off, or checked, is told its state by the app, and tells the app
-//!   of a change with `on_change`.
+//!   of a change with `on_change`, which takes a listener of the state it is to have first, as
+//!   `impl Fn(&bool, &mut Window, &mut App) + 'static`.
 //! - A progress indicator is made `determinate`, with the progress the app gives it, or
 //!   `indeterminate`, and takes the label that accessibility services read. A progress goes from 0
 //!   to 1: one under 0 is shown as 0, one over 1 as 1, and one that is not a number as 0. The
