@@ -264,7 +264,7 @@ impl RenderOnce for Button {
 				)
 			})
 			.child(self.label);
-		interactive_box(&self.style, MIN_WIDTH).child(container)
+		interactive_box(&self.style, MIN_WIDTH, window).child(container)
 	}
 }
 
