@@ -12,6 +12,7 @@ import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -166,6 +167,31 @@ class InputTest {
 				type(it, MESSAGE, " more")
 			}
 			status(scenario, "Message: draft more", "Sent: draft") { inputs(it)[MESSAGE].text.toString() == "draft more" }
+		}
+	}
+
+	@Test
+	fun aFieldTappedLowInTheFormComesIntoSightAboveTheKeyboard() = withAnimators {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			// A message whose line of status wraps over more than the form's height, and the form scrolled to its end, where
+			// the password is, above the notes.
+			type(scenario, MESSAGE, "word ".repeat(600))
+			until(scenario, "the message's line of status was twice as high as the form") { activity ->
+				form(activity).run { getChildAt(0).height > 2 * height }
+			}
+			scenario.onActivity { form(it).run { scrollTo(0, getChildAt(0).height) } }
+			focus(scenario, PASSWORD)
+			var seen = ""
+			until(scenario, "the password was in sight above the keyboard", { seen }) { activity ->
+				val window = activity.window.decorView
+				val shown = Rect().also { form(activity).getGlobalVisibleRect(it) }
+				val keyboard = window.height - window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				val password = inputs(activity)[PASSWORD]
+				val top = IntArray(2).also(password::getLocationInWindow)[1]
+				seen = "the password is at $top to ${top + password.height} px, the form shows $shown, and the keyboard's top is at $keyboard px"
+				keyboardShown(window) && top >= shown.top && top + password.height <= min(shown.bottom, keyboard)
+			}
 		}
 	}
 
@@ -382,6 +408,10 @@ class InputTest {
 			is ViewGroup -> for (index in 0 until view.childCount) collectInputs(view.getChildAt(index), inputs)
 		}
 	}
+
+	/** The view of the form, which scrolls the lines of status and the inputs. */
+	private fun form(activity: GpuiActivity): NestedScrollView =
+		generateSequence(inputs(activity)[NOTES].parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
 
 	private companion object {
 		const val MESSAGE = 0

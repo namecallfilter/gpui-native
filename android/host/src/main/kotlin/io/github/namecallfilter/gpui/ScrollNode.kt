@@ -90,6 +90,15 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	override fun onInterceptTouchEvent(ev: MotionEvent) =
 		(canScrollVertically(-1) || canScrollVertically(1)) && super.onInterceptTouchEvent(ev)
 
+	// `NestedScrollView` brings its focused view into sight on a size change only if it was in sight at the old height, and
+	// with a smooth scroll. Keyboard avoidance shrinks this view on frame after frame, faster than that scroll, so it
+	// scrolls at once.
+	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+		isSmoothScrollingEnabled = false
+		super.onSizeChanged(w, h, oldw, oldh)
+		isSmoothScrollingEnabled = true
+	}
+
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
