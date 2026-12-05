@@ -205,7 +205,7 @@ impl ScrollTop {
 	/// it was in this row, which is another row by number if the splice comes before it.
 	///
 	/// A host moves where a `ListScrollTo` op asked it to scroll the same way, as the op says, and
-	/// `ListView.splice` in the Android host does.
+	/// `ListTarget.splice` in the Android host does.
 	pub(crate) fn after(self, splice: Splice) -> Self {
 		let Splice {
 			start,

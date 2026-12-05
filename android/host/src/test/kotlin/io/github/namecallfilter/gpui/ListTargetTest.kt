@@ -37,6 +37,19 @@ class ListTargetTest {
 	}
 
 	@Test
+	fun aRowThatIsAskedForRightAfterTheRowsThatGoKeepsItsOffset() {
+		val kept = ListTarget()
+		kept.scrollTo(40, 12)
+		kept.splice(30, 10, 0)
+		assertEquals(ListTarget.Row(30, 12), kept.next(90))
+
+		val gone = ListTarget()
+		gone.scrollTo(40, 12)
+		gone.splice(31, 10, 0)
+		assertEquals(ListTarget.Row(31, 0), gone.next(90))
+	}
+
+	@Test
 	fun theEndThatIsAskedForStaysTheEnd() {
 		val target = ListTarget()
 		target.scrollTo(100, 0)
@@ -47,6 +60,11 @@ class ListTargetTest {
 		assertEquals(ListTarget.End, target.next(110))
 		target.splice(95, 15, 0)
 		assertEquals(ListTarget.End, target.next(95))
+	}
+
+	@Test
+	fun aNewListIsLaidOutAtItsStart() {
+		assertEquals(ListTarget.Start, ListTarget().next(100))
 	}
 
 	@Test
@@ -105,6 +123,17 @@ class ListTargetTest {
 		target.scrollTo(100, 0)
 
 		target.laidOut(100) { it == 99 }
+
+		assertFalse(target.asking)
+	}
+
+	@Test
+	fun aListWithNoRowsIsWhereItWasAskedToBeOnceItIsLaidOut() {
+		val target = ListTarget()
+		target.scrollTo(0, 0)
+		assertEquals(ListTarget.End, target.next(0))
+
+		target.laidOut(0) { false }
 
 		assertFalse(target.asking)
 	}
