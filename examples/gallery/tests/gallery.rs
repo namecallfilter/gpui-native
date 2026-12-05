@@ -203,7 +203,7 @@ fn a_click_on_a_button_of_the_buttons_set_says_which_it_was() {
 	let chosen = batch(&mut app);
 	assert!(shows(&chosen, "Clicks: 0"));
 
-	app.click(button(&chosen, "Tonal with icon"));
+	app.click(parent(&chosen, button(&chosen, "Tonal with icon")));
 	assert!(shows(
 		&batch(&mut app),
 		"Clicks: 1, the last on Tonal with icon"
