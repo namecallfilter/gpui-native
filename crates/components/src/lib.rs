@@ -59,6 +59,7 @@ mod icon_button;
 mod interactive;
 mod motion;
 mod polygon;
+mod progress;
 mod shape;
 mod state;
 mod theme;

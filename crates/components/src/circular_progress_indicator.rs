@@ -20,7 +20,7 @@ use std::f32::consts::PI;
 use std::time::Duration;
 
 use gpui::native::{
-	AccessibleElement, Bound, CubicBezier, DrawingStops, DrivenElement, DrivenValue, Repeat, Role,
+	AccessibleElement, Bound, CubicBezier, DrawingStops, DrivenElement, DrivenValue, Repeat,
 	StrokeTrim, driven_canvas,
 };
 use gpui::prelude::*;
@@ -30,7 +30,7 @@ use gpui::{
 	point, px,
 };
 
-use crate::Theme;
+use crate::{Theme, progress};
 
 /// The diameter of the indicator, in dp.
 const DIAMETER: f32 = 40.;
@@ -99,12 +99,7 @@ impl CircularProgressIndicator {
 	pub fn determinate(
 		id: impl Into<ElementId>, label: impl Into<SharedString>, progress: f32,
 	) -> Self {
-		let progress = if progress.is_nan() {
-			0.
-		} else {
-			progress.clamp(0., 1.)
-		};
-		Self::new(id.into(), label.into(), Some(progress))
+		Self::new(id.into(), label.into(), Some(progress::shown(progress)))
 	}
 
 	/// An indeterminate indicator, which turns until it is no longer shown, and whose `label`
@@ -139,13 +134,7 @@ impl RenderOnce for CircularProgressIndicator {
 		let mut root = div().id(self.id.clone()).size(px(DIAMETER));
 		root.style().refine(&self.style);
 		let root = root.accessibility(|accessibility| {
-			let accessibility = accessibility
-				.role(Role::ProgressIndicator)
-				.label(self.label);
-			match self.progress {
-				Some(progress) => accessibility.range(0.0..=1.0, progress),
-				None => accessibility,
-			}
+			progress::told(accessibility, self.label, self.progress)
 		});
 		let Some(progress) = self.progress else {
 			let turning = window.use_keyed_state(self.id, cx, |_, cx| {
