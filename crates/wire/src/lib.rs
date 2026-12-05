@@ -32,6 +32,7 @@
 //! image       = source:string width:f32 height:f32   the value of a run's `image`
 //! shadows     = count:u32 shadow*
 //! shadow      = color:u32 x:f32 y:f32 blur:f32 spread:f32
+//! pressed     = count:u32 (id:u16 value)*   each a prop that a transition can move
 //! range       = min:f32 max:f32 value:f32
 //! source      = 0:u8 | 1:u8 period:f32 repeat:u8   free, or looping over `period` ms
 //! bool        = 0:u8 | 1:u8
@@ -83,6 +84,7 @@ mod display_list;
 #[cfg(test)]
 mod kotlin;
 mod pointer_phase;
+mod pressed;
 mod prop;
 mod reader;
 mod records;
@@ -107,6 +109,7 @@ pub use display_list::{
 	LinearGradient, Paint, Quad, Segment, Segments, Stroke, Transform,
 };
 pub use pointer_phase::PointerPhase;
+pub use pressed::{AnimatedProp, Pressed, PressedBuf};
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};
 pub use rows::Rows;

@@ -1,0 +1,77 @@
+use std::fmt::{self, Debug, Formatter};
+
+use crate::decode_error::{DecodeError, DecodeErrorKind};
+use crate::prop::{Prop, PropChange, PropId};
+use crate::reader::Reader;
+use crate::records::{Records, RecordsBuf, records};
+use crate::value::Value;
+
+/// A value of a prop that a transition can move.
+#[derive(Clone, Copy, PartialEq)]
+pub struct AnimatedProp<'text>(Prop<'text>);
+
+impl<'text> AnimatedProp<'text> {
+	/// The props that a transition can move, in id order.
+	pub const IDS: &[PropId] = &[
+		PropId::Background,
+		PropId::BorderColor,
+		PropId::Opacity,
+		PropId::TopLeftRadius,
+		PropId::TopRightRadius,
+		PropId::BottomRightRadius,
+		PropId::BottomLeftRadius,
+		PropId::TranslateX,
+		PropId::TranslateY,
+		PropId::ScaleX,
+		PropId::ScaleY,
+		PropId::Rotation,
+	];
+
+	/// `prop`, if a transition can move it.
+	#[must_use]
+	pub fn new(prop: Prop<'text>) -> Option<Self> {
+		Self::IDS.contains(&prop.id()).then_some(Self(prop))
+	}
+
+	#[must_use]
+	pub fn prop(self) -> Prop<'text> {
+		self.0
+	}
+}
+
+impl Debug for AnimatedProp<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		Debug::fmt(&self.0, f)
+	}
+}
+
+/// A prop's id and its value, as an entry of a [`SetProps`](crate::Op::SetProps) op that sets it.
+impl<'text> Value<'text> for AnimatedProp<'text> {
+	fn write(&self, out: &mut Vec<u8>) {
+		PropChange::Set(self.0).write(out);
+	}
+
+	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+		let offset = reader.position();
+		// An id with a flag of another kind of entry, such as a reset's, is no prop's.
+		let id = PropId::read(reader)?;
+		if !Self::IDS.contains(&id) {
+			return Err(DecodeError {
+				offset,
+				kind: DecodeErrorKind::Malformed {
+					type_name: "AnimatedProp",
+				},
+			});
+		}
+		Prop::read_value(id, reader).map(Self)
+	}
+}
+
+/// What a node's props that a transition can move show while the node's view is pressed: a value
+/// for each that shows something else then.
+pub type Pressed<'text> = Records<'text, AnimatedProp<'text>>;
+
+/// A node's pressed values as an engine keeps them, which is as it sends them.
+pub type PressedBuf = RecordsBuf<AnimatedProp<'static>>;
+
+records!(AnimatedProp<'_>);

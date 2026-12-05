@@ -2,6 +2,7 @@
 package io.github.namecallfilter.gpui
 
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 internal object Wire {
 	const val VERSION = 18
@@ -67,7 +68,6 @@ internal object Wire {
 		const val TEXT_COLOR = 12
 		const val TEXT_SIZE = 13
 		const val CLICKABLE = 14
-		const val PRESSED_BACKGROUND = 15
 		const val POINTER_EVENTS = 16
 		const val FLEX_SHRINK = 17
 		const val LIST_ALIGNMENT = 18
@@ -139,6 +139,7 @@ internal object Wire {
 		const val SCALE_Y = 208
 		const val ROTATION = 209
 		const val TRANSITIONS = 210
+		const val PRESSED = 211
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val ACCESSIBILITY_LABEL = 600
@@ -599,6 +600,82 @@ internal object Wire {
 			buffer.getFloat(),
 		)
 
+	/** Is given the value of each prop that a transition can move, as [PropReader] is. */
+	abstract class AnimatedPropReader {
+		abstract fun background(rgba: Int)
+		abstract fun borderColor(rgba: Int)
+		abstract fun opacity(value: Float)
+		abstract fun topLeftRadius(value: Float)
+		abstract fun topRightRadius(value: Float)
+		abstract fun bottomRightRadius(value: Float)
+		abstract fun bottomLeftRadius(value: Float)
+		abstract fun translateX(tag: Int, value: Float)
+		abstract fun translateY(tag: Int, value: Float)
+		abstract fun scaleX(value: Float)
+		abstract fun scaleY(value: Float)
+		abstract fun rotation(value: Float)
+
+		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
+		fun read(id: Int, buffer: ByteBuffer) {
+			when (id) {
+				PropId.BACKGROUND -> background(buffer.getInt())
+				PropId.BORDER_COLOR -> borderColor(buffer.getInt())
+				PropId.OPACITY -> opacity(buffer.getFloat())
+				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
+				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
+				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
+				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(buffer.getFloat())
+				PropId.TRANSLATE_X -> readLength(buffer) { tag, value -> translateX(tag, value) }
+				PropId.TRANSLATE_Y -> readLength(buffer) { tag, value -> translateY(tag, value) }
+				PropId.SCALE_X -> scaleX(buffer.getFloat())
+				PropId.SCALE_Y -> scaleY(buffer.getFloat())
+				PropId.ROTATION -> rotation(buffer.getFloat())
+				else -> throw IllegalArgumentException("prop $id is not one that a transition can move")
+			}
+		}
+	}
+
+	private object SkipAnimated : AnimatedPropReader() {
+		override fun background(rgba: Int) = Unit
+		override fun borderColor(rgba: Int) = Unit
+		override fun opacity(value: Float) = Unit
+		override fun topLeftRadius(value: Float) = Unit
+		override fun topRightRadius(value: Float) = Unit
+		override fun bottomRightRadius(value: Float) = Unit
+		override fun bottomLeftRadius(value: Float) = Unit
+		override fun translateX(tag: Int, value: Float) = Unit
+		override fun translateY(tag: Int, value: Float) = Unit
+		override fun scaleX(value: Float) = Unit
+		override fun scaleY(value: Float) = Unit
+		override fun rotation(value: Float) = Unit
+	}
+
+	/** Values of props that a transition can move, [size] of them, each a prop's id and its value. */
+	class AnimatedValues(val size: Int, private val entries: ByteBuffer) {
+		/** Reads each value in turn into [reader], and then calls [take]. */
+		fun forEach(reader: AnimatedPropReader, take: () -> Unit) {
+			val buffer = entries.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+			repeat(size) {
+				reader.read(buffer.getShort().toInt() and 0xFFFF, buffer)
+				take()
+			}
+		}
+
+		companion object {
+			val NONE = AnimatedValues(0, ByteBuffer.allocate(0))
+		}
+	}
+
+	private fun readAnimatedValues(buffer: ByteBuffer): AnimatedValues {
+		val size = buffer.getInt()
+		val start = buffer.position()
+		repeat(size) { SkipAnimated.read(buffer.getShort().toInt() and 0xFFFF, buffer) }
+		val entries = buffer.duplicate()
+		entries.position(start)
+		entries.limit(buffer.position())
+		return AnimatedValues(size, entries.slice())
+	}
+
 	/**
 	 * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 for an
 	 * automatic one. A color is its `0xRRGGBBAA` bits, or null where a prop can have none.
@@ -618,7 +695,6 @@ internal object Wire {
 		abstract fun textColor(rgba: Int)
 		abstract fun textSize(value: Float)
 		abstract fun clickable(value: Boolean)
-		abstract fun pressedBackground(rgba: Int?)
 		abstract fun pointerEvents(value: Int)
 		abstract fun flexShrink(value: Float)
 		abstract fun listAlignment(value: Int)
@@ -690,6 +766,7 @@ internal object Wire {
 		abstract fun scaleY(value: Float)
 		abstract fun rotation(value: Float)
 		abstract fun transitions(value: List<Transition>)
+		abstract fun pressed(value: AnimatedValues)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun accessibilityLabel(value: String)
@@ -721,7 +798,6 @@ internal object Wire {
 				PropId.TEXT_COLOR -> textColor(buffer.getInt())
 				PropId.TEXT_SIZE -> textSize(buffer.getFloat())
 				PropId.CLICKABLE -> clickable(buffer.get().toInt() != 0)
-				PropId.PRESSED_BACKGROUND -> pressedBackground(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.POINTER_EVENTS -> pointerEvents(buffer.get().toInt())
 				PropId.FLEX_SHRINK -> flexShrink(buffer.getFloat())
 				PropId.LIST_ALIGNMENT -> listAlignment(buffer.get().toInt())
@@ -793,6 +869,7 @@ internal object Wire {
 				PropId.SCALE_Y -> scaleY(buffer.getFloat())
 				PropId.ROTATION -> rotation(buffer.getFloat())
 				PropId.TRANSITIONS -> transitions(readTransitions(buffer))
+				PropId.PRESSED -> pressed(readAnimatedValues(buffer))
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
@@ -827,7 +904,6 @@ internal object Wire {
 				PropId.TEXT_COLOR -> textColor(255)
 				PropId.TEXT_SIZE -> textSize(16.0f)
 				PropId.CLICKABLE -> clickable(false)
-				PropId.PRESSED_BACKGROUND -> pressedBackground(null)
 				PropId.POINTER_EVENTS -> pointerEvents(0)
 				PropId.FLEX_SHRINK -> flexShrink(1.0f)
 				PropId.LIST_ALIGNMENT -> listAlignment(0)
@@ -899,6 +975,7 @@ internal object Wire {
 				PropId.SCALE_Y -> scaleY(1.0f)
 				PropId.ROTATION -> rotation(0.0f)
 				PropId.TRANSITIONS -> transitions(emptyList())
+				PropId.PRESSED -> pressed(AnimatedValues.NONE)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
@@ -932,7 +1009,6 @@ internal object Wire {
 			textColor(255)
 			textSize(16.0f)
 			clickable(false)
-			pressedBackground(null)
 			pointerEvents(0)
 			flexShrink(1.0f)
 			listAlignment(0)
@@ -1004,6 +1080,7 @@ internal object Wire {
 			scaleY(1.0f)
 			rotation(0.0f)
 			transitions(emptyList())
+			pressed(AnimatedValues.NONE)
 			nativeViewName("")
 			ripple(null)
 			accessibilityLabel("")

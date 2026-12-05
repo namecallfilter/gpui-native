@@ -31,7 +31,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.BitSet
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * Shows the app of the library given to [load], with an Android view for every node the app
@@ -105,6 +104,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The translation of each node that has been moved, which is applied again whenever the node is laid out. */
 	private val translations = SparseArray<Translation>()
+
+	/** What each node that looks different while its view is pressed shows then, and whether it is. */
+	private val pressedNodes = SparseArray<PressedState>()
 
 	/** Where each node that has a back handler comes in the order that the app gave them in. */
 	private val backHandlers = SparseIntArray()
@@ -377,6 +379,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		attachment = null
 		Bridge.host = null
 		Bridge.nativeDetach()
+		// A view is unpressed as it leaves its window, and the props of a node that is gone go nowhere.
+		pressedNodes.clear()
 		removeAllViews()
 		nodes.clear()
 		reportedFrames.clear()
@@ -562,6 +566,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.CREATE -> create(node, buffer.get().toInt())
 				Wire.OpCode.DELETE -> {
 					(nodes[node] as? ParentView)?.content?.removeAllViews()
+					// The view may yet be taken from its parent, which unpresses it.
+					(nodes[node]!!.background as? Box)?.onPressed = null
+					pressedNodes.remove(node)
 					nodes[node] = null
 					translations.remove(node)
 					transitions.forget(node)
@@ -932,6 +939,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			MeasureSpec.getSize(measureSpec).toFloat()
 		}
 
+	/**
+	 * Moves the props of [node] that show another value while its view is pressed to what they show now that it is
+	 * [pressed], or is not. Its view's box tells this each change of the view's state.
+	 */
+	private fun pressedChanged(node: Int, pressed: Boolean) {
+		val state = pressedNodes[node] ?: return
+		if (state.isPressed == pressed) return
+		state.isPressed = pressed
+		// Android tells this from within whatever changes the view's state, which can be while another node's props are
+		// read.
+		val reading = props.node
+		props.node = node
+		props.press(state)
+		props.node = reading
+	}
+
 	/** Gives each prop to the view of [node], apart from those only the layout uses. */
 	private inner class Props : Wire.PropReader() {
 		var node = 0
@@ -1007,9 +1030,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun insetLeft(tag: Int, value: Float) = Unit
 
-		override fun background(rgba: Int) = moveColor(Wire.PropId.BACKGROUND, argb(rgba))
-
-		override fun pressedBackground(rgba: Int?) = box { it.pressedColor = rgba?.let { argb(it) } }
+		override fun background(rgba: Int) = set { it.background(rgba) }
 
 		// A ripple with no mask is an unbounded one, a circle about the touch. Only the mask's alpha
 		// counts. The view's outline or drawBox cuts the ripple to its corners.
@@ -1025,40 +1046,40 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun borderLeftWidth(value: Float) = box { it.setBorderWidth(Box.LEFT, pixels(value)) }
 
-		override fun borderColor(rgba: Int) = moveColor(Wire.PropId.BORDER_COLOR, argb(rgba))
+		override fun borderColor(rgba: Int) = set { it.borderColor(rgba) }
 
-		override fun topLeftRadius(value: Float) = move(Wire.PropId.TOP_LEFT_RADIUS, value)
+		override fun topLeftRadius(value: Float) = set { it.topLeftRadius(value) }
 
-		override fun topRightRadius(value: Float) = move(Wire.PropId.TOP_RIGHT_RADIUS, value)
+		override fun topRightRadius(value: Float) = set { it.topRightRadius(value) }
 
-		override fun bottomRightRadius(value: Float) = move(Wire.PropId.BOTTOM_RIGHT_RADIUS, value)
+		override fun bottomRightRadius(value: Float) = set { it.bottomRightRadius(value) }
 
-		override fun bottomLeftRadius(value: Float) = move(Wire.PropId.BOTTOM_LEFT_RADIUS, value)
+		override fun bottomLeftRadius(value: Float) = set { it.bottomLeftRadius(value) }
 
 		override fun safeAreaPadding(value: Boolean) = Unit
 
 		override fun avoidKeyboard(value: Boolean) = Unit
 
-		override fun translateX(tag: Int, value: Float) = translate(Wire.PropId.TRANSLATE_X, tag, value)
+		override fun translateX(tag: Int, value: Float) = set { it.translateX(tag, value) }
 
-		override fun translateY(tag: Int, value: Float) = translate(Wire.PropId.TRANSLATE_Y, tag, value)
+		override fun translateY(tag: Int, value: Float) = set { it.translateY(tag, value) }
 
-		override fun scaleX(value: Float) = move(Wire.PropId.SCALE_X, value)
+		override fun scaleX(value: Float) = set { it.scaleX(value) }
 
-		override fun scaleY(value: Float) = move(Wire.PropId.SCALE_Y, value)
+		override fun scaleY(value: Float) = set { it.scaleY(value) }
 
-		override fun rotation(value: Float) = move(Wire.PropId.ROTATION, value)
+		override fun rotation(value: Float) = set { it.rotation(value) }
 
 		/**
-		 * Moves the node's view along the axis of [prop] to [value], a length in the unit [tag]. Only a node that has been
-		 * moved has a [Translation]. A change of unit applies at once.
+		 * Moves the node's view along the axis of [prop] to [length], one channel that is a length in the unit [tag]. Only
+		 * a node that has been moved has a [Translation]. A change of unit applies at once.
 		 */
-		private fun translate(prop: Int, tag: Int, value: Float) {
+		private fun translate(prop: Int, tag: Int, length: FloatArray) {
+			val value = length[0]
 			val translation = translations[node] ?: if (value == 0f) return else Translation().also { translations.put(node, it) }
 			val unitChanged = translation.measureIn(prop == Wire.PropId.TRANSLATE_X, tag, value)
 			if (unitChanged) transitions.stop(node, prop)
-			number[0] = value
-			if (unitChanged || !transitions.move(node, prop, number)) show(prop, number)
+			if (unitChanged || !transitions.move(node, prop, length)) show(prop, length)
 		}
 
 		private inline fun transform(change: (View) -> Unit) {
@@ -1072,26 +1093,91 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			box.shadows = value.map { Shadow(argb(it.color), pixels(it.offsetX), pixels(it.offsetY), pixels(it.blur), pixels(it.spread)) }
 		}
 
-		override fun opacity(value: Float) = move(Wire.PropId.OPACITY, value)
+		override fun opacity(value: Float) = set { it.opacity(value) }
 
 		override fun transitions(value: List<Wire.Transition>) = this@GpuiView.transitions.set(node, value)
 
-		/** A prop's one channel, where it is a number. */
-		private val number = FloatArray(1)
-
-		/** A color's channels: its alpha, then its red, green and blue each times its alpha, each from 0 to 1. */
-		private val channels = FloatArray(4)
-
-		/** Shows [value] of [prop], moved there by the node's transition for it if it has one. */
-		private fun move(prop: Int, value: Float) {
-			number[0] = value
-			if (!transitions.move(node, prop, number)) show(prop, number)
+		override fun pressed(value: Wire.AnimatedValues) {
+			val node = node
+			val targets = ArrayList<AnimatedValue>(value.size)
+			value.forEach(reader) { targets.add(reader.value()) }
+			val state = pressedNodes[node] ?: if (targets.isEmpty()) {
+				return
+			} else {
+				PressedState(view.isPressed).also {
+					pressedNodes.put(node, it)
+					box { box -> box.onPressed = { pressed -> pressedChanged(node, pressed) } }
+				}
+			}
+			if (state.isPressed) {
+				// A prop that no longer shows another value pressed goes back to its own, and one that newly does goes
+				// from it.
+				val bases = state.bases.iterator()
+				while (bases.hasNext()) {
+					val base = bases.next()
+					if (targets.any { it.prop == base.prop }) continue
+					moveTo(base)
+					bases.remove()
+				}
+				for (target in targets) {
+					if (state.bases.none { it.prop == target.prop }) state.bases.add(showing(target.prop))
+					if (state.targets.none { it.isSameAs(target) }) moveTo(target)
+				}
+			}
+			state.targets = targets
+			if (targets.isEmpty()) {
+				pressedNodes.remove(node)
+				box { it.onPressed = null }
+			}
 		}
 
-		/** Shows [argb] as the color [prop], moved there by the node's transition for it if it has one. */
-		private fun moveColor(prop: Int, argb: Int) {
-			channels(argb, channels)
-			if (!transitions.move(node, prop, channels)) show(prop, channels)
+		/** Moves the node's props to what they show now that [state] says its view is pressed, or is not. */
+		fun press(state: PressedState) {
+			if (state.isPressed) {
+				for (target in state.targets) {
+					state.bases.add(showing(target.prop))
+					moveTo(target)
+				}
+			} else {
+				for (base in state.bases) moveTo(base)
+				state.bases.clear()
+			}
+		}
+
+		private val reader = ChannelReader()
+
+		/**
+		 * Gives the node its own value of a prop that a transition can move, which [read] reads. While its view is
+		 * pressed, a prop that shows another value then goes to its own once the view is not.
+		 */
+		private inline fun set(read: (ChannelReader) -> Unit) {
+			read(reader)
+			val bases = pressedNodes[node]?.bases
+			val base = bases?.indexOfFirst { it.prop == reader.prop } ?: -1
+			if (base == -1) moveTo(reader.prop, reader.tag, reader.channels) else bases!![base] = reader.value()
+		}
+
+		private fun moveTo(value: AnimatedValue) = moveTo(value.prop, value.tag, value.channels)
+
+		/** Shows [channels] of [prop], in the unit [tag] if it is a length, moved there by the node's transition for it if it has one. */
+		private fun moveTo(prop: Int, tag: Int, channels: FloatArray) {
+			if (prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y) {
+				translate(prop, tag, channels)
+			} else if (!transitions.move(node, prop, channels)) {
+				show(prop, channels)
+			}
+		}
+
+		/** The value of [prop] that the node's view shows, or is on its way to if it is moving. */
+		private fun showing(prop: Int): AnimatedValue {
+			val channels = FloatArray(channelCount(prop))
+			if (!transitions.target(node, prop, channels)) shown(prop, channels)
+			val tag = when (prop) {
+				Wire.PropId.TRANSLATE_X -> translations[node]?.xTag ?: Wire.LengthTag.DP
+				Wire.PropId.TRANSLATE_Y -> translations[node]?.yTag ?: Wire.LengthTag.DP
+				else -> 0
+			}
+			return AnimatedValue(prop, tag, channels)
 		}
 
 		/** Reads into [into] the channels of [prop], a prop that a transition moves, as the node's view shows it. */
@@ -1444,6 +1530,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 }
 
+/** What a node whose props show other values while its view is pressed shows then, and whether its view [isPressed]. */
+private class PressedState(var isPressed: Boolean) {
+	/** The value that each prop shows while the view is pressed. */
+	var targets = emptyList<AnimatedValue>()
+
+	/** While the view is pressed, the node's own value of each prop in [targets], which it goes back to once it is not. */
+	val bases = ArrayList<AnimatedValue>()
+}
+
 /** How far a node's view is drawn from its frame along each axis, each a length as the wire tags it. */
 private class Translation {
 	var xTag = Wire.LengthTag.DP
@@ -1490,20 +1585,3 @@ private data class Environment(
 
 /** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */
 internal fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)
-
-/** Reads into [into] the channels of the color [argb]: its alpha, then its red, green and blue each times its alpha. */
-internal fun channels(argb: Int, into: FloatArray) {
-	val alpha = Color.alpha(argb) / 255f
-	into[0] = alpha
-	into[1] = Color.red(argb) / 255f * alpha
-	into[2] = Color.green(argb) / 255f * alpha
-	into[3] = Color.blue(argb) / 255f * alpha
-}
-
-/** The color whose [channels] these are, each kept from 0 to 1. */
-private fun color(channels: FloatArray): Int {
-	val alpha = channels[0].coerceIn(0f, 1f)
-	if (alpha == 0f) return Color.TRANSPARENT
-	fun byte(channel: Float) = (channel.coerceIn(0f, 1f) * 255).roundToInt()
-	return Color.argb(byte(alpha), byte(channels[1] / alpha), byte(channels[2] / alpha), byte(channels[3] / alpha))
-}

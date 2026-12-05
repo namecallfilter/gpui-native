@@ -1,12 +1,13 @@
 //! The example's boxes have their transitions, and a click on "Move" gives them only their targets.
-//! The tweened box is moved by a fraction of its width.
+//! The tweened box is moved by a fraction of its width. The pressed box is sent what it shows while
+//! it is pressed before it is.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
-// The root is node 0, each box is in its stage after it, the two lines follow, and then the
-// "Move" button, its label in a node of its own.
-const MOVE: NodeId = NodeId(9);
+// The root is node 0, each box is in its stage after it, and each has its label in a node of its
+// own. Four lines follow, and then the "Move" button.
+const MOVE: NodeId = NodeId(14);
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
@@ -34,6 +35,11 @@ fn the_boxes_move_with_their_transitions_and_the_app_sends_only_where_they_go() 
 			"a box moves with {transition}: {shown:#?}"
 		);
 	}
+	let pressed = "Set(Pressed([Background(Rgba(0x3b6ea5ff)), ScaleX(1.25), ScaleY(1.25)]))";
+	assert!(
+		shown.iter().any(|op| op.contains(pressed)),
+		"the pressed box is sent what it shows pressed: {shown:#?}"
+	);
 
 	app.click(MOVE);
 	let moved = ops(&mut app);

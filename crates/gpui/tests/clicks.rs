@@ -469,12 +469,12 @@ fn an_active_background_is_sent_before_any_press_and_makes_the_element_clickable
 	show(&mut app, &clicks, card_with_an_active_background);
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), \
-		 Set(PressedBackground(Some(Rgba(0x4752c4ff))))] }"
+		 Set(Pressed([Background(Rgba(0x4752c4ff))]))] }"
 	]]);
 
 	show(&mut app, &clicks, card);
 	assert_eq!(batches(&mut app), [[
-		"SetProps { node: NodeId(1), props: [Reset(Clickable), Reset(PressedBackground)] }"
+		"SetProps { node: NodeId(1), props: [Reset(Clickable), Reset(Pressed)] }"
 	]]);
 }
 
