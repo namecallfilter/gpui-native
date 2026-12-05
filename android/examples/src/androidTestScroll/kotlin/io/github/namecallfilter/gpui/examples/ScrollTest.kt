@@ -156,6 +156,25 @@ class ScrollTest {
 	}
 
 	@Test
+	fun aFingerOnChipsThatAreScrolledIsOnTheChipUnderIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val scrolled = start.named("Chip 3").bounds.left - start.named("Chip 1").bounds.left
+			scenario.onActivity { activity ->
+				val chips = find(activity.findViewById(android.R.id.content), HorizontalScrollView::class.java)!!
+				chips.scrollTo(scrolled, 0)
+			}
+			assertEquals(scrolled, chipsScrolled(scenario))
+			val chip = texts(scenario) { true }.named("Chip 3")
+			val down = SystemClock.uptimeMillis()
+
+			touch(chip, MotionEvent.ACTION_DOWN, down)
+			texts(scenario) { it[1].text == "Down on chip 3" }
+			touch(chip, MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	@Test
 	fun aNewActivityIsScrolledToWhereTheOldOneWas() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val start = started(scenario)

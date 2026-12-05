@@ -12,7 +12,12 @@ const TO_THE_TOP: NodeId = NodeId(9);
 const PAST_THE_END: NodeId = NodeId(12);
 const CHIP_LIST: u32 = 17;
 
-/// The node of the rows, which comes after the chips: an element and a text each.
+/// The node of chip `chip`, counted from 1: the chips are an element and a text each.
+fn chip(chip: u32) -> NodeId {
+	NodeId(CHIP_LIST + 2 * chip - 1)
+}
+
+/// The node of the rows, which comes after the chips.
 fn rows() -> NodeId {
 	let chips = u32::try_from(CHIPS).expect("the example has a handful of chips");
 	NodeId(CHIP_LIST + 2 * chips + 1)
@@ -83,7 +88,7 @@ fn the_screen_says_how_far_the_rows_are_scrolled_and_its_buttons_scroll_them() {
 }
 
 #[test]
-fn the_screen_says_which_row_the_finger_went_down_on_and_that_it_lifted_outside_the_rows() {
+fn the_screen_says_which_row_or_chip_the_finger_went_down_on_and_that_it_lifted_outside_the_rows() {
 	let mut app = TestApp::new();
 	app.update(scroll::open).expect("the app has no window yet");
 	app.take_batches();
@@ -93,4 +98,7 @@ fn the_screen_says_which_row_the_finger_went_down_on_and_that_it_lifted_outside_
 
 	app.pointer(None, PointerPhase::Cancel, 20., 280.);
 	assert_eq!(changes(&mut app), ["Up outside the rows"]);
+
+	app.pointer(Some(chip(2)), PointerPhase::Down, 150., 200.);
+	assert_eq!(changes(&mut app), ["Down on chip 2"]);
 }
