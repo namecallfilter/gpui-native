@@ -210,7 +210,7 @@ fn measured_cubics(cubics: &[Cubic], outline_progress: &[f32]) -> Vec<MeasuredCu
 	// The curves of no length left out may have been the last.
 	measured
 		.last_mut()
-		.expect("an outline has length")
+		.expect("a morph's polygons have outlines of some length")
 		.end_outline_progress = 1.;
 	measured
 }

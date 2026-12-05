@@ -366,7 +366,7 @@ impl RoundedPolygon {
 	/// Adds the outline to `builder` as a closed shape, with the square from (0, 0) to (1, 1)
 	/// stretched over `bounds`.
 	pub fn add_to(&self, builder: &mut PathBuilder, bounds: Bounds<Pixels>) {
-		add_outline(&self.cubics, builder, bounds);
+		add_outline(self.cubics.iter().copied(), builder, bounds);
 	}
 
 	/// The union of the boxes that `bounds` gives for each curve of the outline.
@@ -391,11 +391,13 @@ struct SideCut {
 
 /// Adds the outline of `cubics`, each starting where the one before it ends, to `builder` as a
 /// closed shape, with the square from (0, 0) to (1, 1) stretched over `bounds`.
-pub(super) fn add_outline(cubics: &[Cubic], builder: &mut PathBuilder, bounds: Bounds<Pixels>) {
+pub(super) fn add_outline(
+	cubics: impl IntoIterator<Item = Cubic>, builder: &mut PathBuilder, bounds: Bounds<Pixels>,
+) {
 	let at = |vertex: Point<f32>| {
 		bounds.origin + point(bounds.size.width * vertex.x, bounds.size.height * vertex.y)
 	};
-	for (index, cubic) in cubics.iter().enumerate() {
+	for (index, cubic) in cubics.into_iter().enumerate() {
 		if index == 0 {
 			builder.move_to(at(cubic.anchor0));
 		}

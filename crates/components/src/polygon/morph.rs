@@ -41,6 +41,11 @@ pub struct Morph {
 
 impl Morph {
 	/// The morph from `start` to `end`.
+	///
+	/// # Panics
+	///
+	/// Panics if either polygon's outline has no length, and can panic if two of either polygon's
+	/// vertices are at one point.
 	#[must_use]
 	pub fn new(start: RoundedPolygon, end: RoundedPolygon) -> Self {
 		let matched = match_cubics(&start, &end);
@@ -80,28 +85,33 @@ impl Morph {
 	/// past the polygon, as an animation that overshoots does, and one farther out gives no
 	/// shape in particular.
 	pub fn add_to(&self, progress: f32, builder: &mut PathBuilder, bounds: Bounds<Pixels>) {
-		add_outline(&self.as_cubics(progress), builder, bounds);
+		add_outline(self.as_cubics(progress), builder, bounds);
 	}
 
 	/// The outline at `progress`, whose last curve ends exactly where the first starts.
-	pub(super) fn as_cubics(&self, progress: f32) -> Vec<Cubic> {
-		let mut cubics: Vec<Cubic> = self
+	pub(super) fn as_cubics(&self, progress: f32) -> impl Iterator<Item = Cubic> {
+		let (start, end) = self
 			.matched
+			.first()
+			.expect("a polygon's outline has a curve of some length, which the morph matches");
+		let first = start.anchor0.interpolate(end.anchor0, progress);
+		let last = self.matched.len() - 1;
+		self.matched
 			.iter()
-			.map(|(start, end)| Cubic {
-				anchor0: start.anchor0.interpolate(end.anchor0, progress),
-				control0: start.control0.interpolate(end.control0, progress),
-				control1: start.control1.interpolate(end.control1, progress),
-				anchor1: start.anchor1.interpolate(end.anchor1, progress),
+			.enumerate()
+			.map(move |(index, (start, end))| {
+				let mut cubic = Cubic {
+					anchor0: start.anchor0.interpolate(end.anchor0, progress),
+					control0: start.control0.interpolate(end.control0, progress),
+					control1: start.control1.interpolate(end.control1, progress),
+					anchor1: start.anchor1.interpolate(end.anchor1, progress),
+				};
+				// Ends that are apart, even by much less than a pixel, can show.
+				if index == last {
+					cubic.anchor1 = first;
+				}
+				cubic
 			})
-			.collect();
-		// Ends that are apart, even by much less than a pixel, can show.
-		if let Some(start) = cubics.first().map(|first| first.anchor0)
-			&& let Some(last) = cubics.last_mut()
-		{
-			last.anchor1 = start;
-		}
-		cubics
 	}
 }
 

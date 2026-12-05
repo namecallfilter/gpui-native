@@ -17,6 +17,7 @@
 use gpui::point;
 
 use super::assert::cubics_equalish;
+use crate::polygon::cubic::Cubic;
 use crate::{CornerRounding, Morph, RoundedPolygon, Rounding};
 
 #[test]
@@ -28,7 +29,7 @@ fn cubics_test() {
 		Rounding::All(CornerRounding::UNROUNDED),
 	);
 	let morph11 = Morph::new(poly1.clone(), poly1.clone());
-	let cubics11 = morph11.as_cubics(0.);
+	let cubics11: Vec<Cubic> = morph11.as_cubics(0.).collect();
 	assert_ne!(cubics11.len(), 0);
 	// A morph may leave out curves of no length, so that its curves need not be the shape's, but
 	// each of its curves is one of the shape's when it morphs a shape into itself.
