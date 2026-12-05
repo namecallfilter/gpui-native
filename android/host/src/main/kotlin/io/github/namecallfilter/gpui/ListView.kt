@@ -43,12 +43,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var wantedStart = 0
 	private var wantedEnd = 0
 
-	/**
-	 * Whether the list was last laid out at its start, or is to be laid out there as a
-	 * `ListScrollToStart` op asked: with its first row at its top or, if it is aligned to its bottom,
-	 * its last row at its bottom, or with no rows.
-	 */
-	private var atStart = true
+	private val target = ListTarget()
 
 	/**
 	 * What the app was last told of where the list is: as of which version, the rows in sight, and
@@ -59,13 +54,6 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var toldEnd = 0
 	private var toldOffset = 0
 	private var toldAtStart = true
-
-	/**
-	 * Where the last `ListScrollTo` op asked for, as each splice since moved it, until the list is
-	 * laid out there with the node of that row, is scrolled or is asked for its start: a blank is not
-	 * as high as the row, so the list is not where it was asked to be until the node has come.
-	 */
-	private var asked: Asked? = null
 
 	/** The height of the blank that was last shown for a row without a node, or would be. */
 	private var blank = (BLANK_HEIGHT_DP * resources.displayMetrics.density).toInt()
@@ -78,8 +66,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 		override fun onLayoutCompleted(state: State) {
 			super.onLayoutCompleted(state)
-			val row = min(asked?.row ?: return, count - 1)
-			if (row < 0 || rows[row] != null) asked = null
+			target.laidOut(count) { rows[it] != null }
 		}
 	}
 
@@ -142,20 +129,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * gives it their nodes in the batch of the splice. The app makes the same of what the list asked
 	 * for: `wanted_after` in the engine's `tree/list.rs`.
 	 *
-	 * Where a `ListScrollTo` op asked the list to be moves as that op says: to the top of [start] if
-	 * the splice removes the row, and with the row otherwise, as `ScrollTop::after` in the engine's
-	 * `elements/list.rs` does.
+	 * Where a `ListScrollTo` op asked the list to be moves as [ListTarget.splice] says.
 	 */
 	fun splice(version: Int, start: Int, removed: Int, inserted: Int) {
 		this.version = version
 		count += inserted - removed
-		asked = asked?.let {
-			when {
-				it.row < start -> it
-				it.row - start < removed -> Asked(start, 0)
-				else -> Asked(it.row - removed + inserted, it.offset)
-			}
-		}
+		target.splice(start, removed, inserted)
 		val new = if (start in wantedStart..wantedEnd) min(inserted, wantedEnd - wantedStart) else 0
 		wantedEnd = min(wantedEnd, start) + new
 		wantedStart = min(wantedStart, wantedEnd)
@@ -183,7 +162,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	fun scrollTo(version: Int, row: Int, offset: Float) {
 		this.version = version
 		stopScroll()
-		asked = Asked(row, (offset * resources.displayMetrics.density).roundToInt())
+		target.scrollTo(row, (offset * resources.displayMetrics.density).roundToInt())
 	}
 
 	/**
@@ -193,8 +172,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	fun scrollToStart(version: Int) {
 		this.version = version
 		stopScroll()
-		asked = null
-		atStart = true
+		target.scrollToStart()
 	}
 
 	/**
@@ -207,18 +185,15 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * lays its rows out from the end, blank or not.
 	 */
 	private fun place() {
-		asked?.let {
-			if (it.row < count) {
-				rowLayout.scrollToPositionWithOffset(it.row, -it.offset)
-			} else if (count > 0) {
-				rowLayout.scrollToPosition(count - 1)
-			}
-			return
+		when (val next = target.next(count)) {
+			is ListTarget.Row -> rowLayout.scrollToPositionWithOffset(next.row, -next.offset)
+			ListTarget.End -> if (count > 0) rowLayout.scrollToPosition(count - 1)
+			ListTarget.Start -> if (count > 0) rowLayout.scrollToPosition(if (rowLayout.stackFromEnd) count - 1 else 0)
+			null -> keepRowInSight()
 		}
-		if (atStart) {
-			if (count > 0) rowLayout.scrollToPosition(if (rowLayout.stackFromEnd) count - 1 else 0)
-			return
-		}
+	}
+
+	private fun keepRowInSight() {
 		var held: View? = null
 		for (index in 0 until rowLayout.childCount) {
 			val slot = rowLayout.getChildAt(index) as RowView
@@ -286,7 +261,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override fun onScrolled(dx: Int, dy: Int) {
 		// A layout that changes the rows in sight calls this too, with no distance, and so does one
 		// that a splice or a `ListScrollTo` op makes.
-		if (dy != 0) asked = null
+		if (dy != 0) target.scrolled()
 		rowsMoved()
 		host.scrolled(node, dx, dy)
 	}
@@ -332,12 +307,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 */
 	private fun tellOfScroll(first: Int, end: Int) {
 		val edge = rowLayout.findViewByPosition(if (rowLayout.stackFromEnd) count - 1 else 0)
-		atStart = when {
+		val atStart = when {
 			edge == null -> count == 0
 			rowLayout.stackFromEnd -> edge.bottom <= height
 			else -> edge.top >= 0
 		}
-		if (asked != null) return
+		target.atStart = atStart
+		if (target.asking) return
 		val offset = rowLayout.findViewByPosition(first)?.let { -it.top } ?: 0
 		if (version == toldVersion && first == toldFirst && end == toldEnd && offset == toldOffset && atStart == toldAtStart) {
 			return
@@ -364,9 +340,6 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	private class Slot(view: RowView) : ViewHolder(view)
-
-	/** A row, and how far in pixels the top of it is to be above the top of the list. */
-	private class Asked(val row: Int, val offset: Int)
 
 	private companion object {
 		const val BLANK_HEIGHT_DP = 48
