@@ -3,8 +3,8 @@
 use gpui::native::{DragEnded, TestApp, ValueId};
 use gpui_native_wire::Batch;
 
-/// The value of the first row, after those of the sheet, the note and the level slider.
-const ROW_1: ValueId = ValueId(3);
+/// The value of the first row, after those of the sheet, the note and the two sliders.
+const ROW_1: ValueId = ValueId(4);
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
@@ -22,8 +22,8 @@ fn the_sheet_opens_upward_and_a_row_swiped_off_to_one_side_is_dismissed() {
 	let shown = ops(&mut app);
 	assert!(
 		shown.iter().any(|op| op.contains(
-			"Drag { axis: Vertical, value: ValueId(0), min: 0.0, max: 1.0, travel_unit: Dp, \
-			 travel: -256.0, snap_points: [0.0, 1.0]"
+			"Drag { kind: Movement, axis: Vertical, value: ValueId(0), min: 0.0, max: 1.0, \
+			 travel_unit: Dp, travel: -256.0, snap_points: [0.0, 1.0]"
 		)),
 		"moving up raises the sheet's value: {shown:#?}"
 	);

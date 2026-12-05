@@ -20,17 +20,20 @@ internal const val NO_DRAG = -1
  * When a finger comes down, the innermost node under it along each axis that declares a drag is one the touch may start,
  * as [Host.forEachNodeAt] finds the nodes a touch goes to. Once the finger has moved past touch slop, the one along the
  * axis it moved further along takes the touch from the views under the finger, as [claimant] chooses, unless one of
- * them took it first, as a view that scrolls across that axis does. The drag then moves its value as far as the finger moves, measured in the host's
- * view, which the dragged view moving does not change, and follows only the finger that came down first. When that
- * finger lifts, or the touch is cancelled, the value settles on the snap point that [snapPoint] chooses.
+ * them took it first, as a view that scrolls across that axis does. The drag then moves its value as far as the finger
+ * moves, measured in the host's view, which the dragged view moving does not change, and follows only the finger that
+ * came down first. A drag that follows position first puts the value where the finger is along the node, as [position]
+ * maps it from where the finger came down in the node, and a finger that lifts before it moves past slop sets the value
+ * of each such drag it may start. When that finger lifts, or the touch is cancelled, the value settles on the snap point
+ * that [snapPoint] chooses, after a fling only for a drag that follows movement.
  */
 internal class Drags(context: Context, private val host: Host, private val values: DrivenValues) {
 	interface Host {
 		/**
 		 * Calls [visit] with each node whose view is drawn at ([x], [y]) in the host's view and takes a touch there, with
-		 * that view, from the outermost in.
+		 * that view and the point in its coordinates, from the outermost in.
 		 */
-		fun forEachNodeAt(x: Float, y: Float, visit: (node: Int, view: View) -> Unit)
+		fun forEachNodeAt(x: Float, y: Float, visit: (node: Int, view: View, x: Float, y: Float) -> Unit)
 
 		/**
 		 * Takes the touch from the app's pointer and from the views around the host's view, as the host's view takes it
@@ -66,6 +69,12 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	private var velocity: VelocityTracker? = null
 
+	/**
+	 * Whether [pointer] has stayed within touch slop of where it came down, with no other finger, so that its lift is a
+	 * tap.
+	 */
+	private var tapping = false
+
 	/** The drag that the finger runs, until it lifts or another writer takes its value over. */
 	private var held: Held? = null
 
@@ -92,6 +101,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 		when (event.actionMasked) {
 			MotionEvent.ACTION_DOWN -> down(event)
 			MotionEvent.ACTION_MOVE -> move(event)
+			MotionEvent.ACTION_POINTER_DOWN -> tapping = false
 			MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == pointer) up(event, true)
 			MotionEvent.ACTION_UP -> up(event, true)
 			MotionEvent.ACTION_CANCEL -> up(event, false)
@@ -117,16 +127,17 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	private fun down(event: MotionEvent) {
 		end()
-		host.forEachNodeAt(event.x, event.y) { node, view ->
+		host.forEachNodeAt(event.x, event.y) { node, view, x, y ->
 			val drag = declared[node] ?: return@forEachNodeAt
 			val across = drag.axis == Wire.Axis.HORIZONTAL
-			val size = if (across) view.width else view.height
-			val travel = drag.travel * if (drag.travelUnit == Wire.TravelUnit.DP) density else size.toFloat()
+			val size = (if (across) view.width else view.height).toFloat()
+			val travel = drag.travel * if (drag.travelUnit == Wire.TravelUnit.DP) density else size
 			if (travel == 0f) return@forEachNodeAt
-			val candidate = Candidate(node, travel)
+			val candidate = if (across) Candidate(node, travel, size, event.x - x) else Candidate(node, travel, size, event.y - y)
 			if (across) horizontal = candidate else vertical = candidate
 		}
 		if (horizontal == null && vertical == null) return
+		tapping = true
 		pointer = event.getPointerId(0)
 		downX = event.x
 		downY = event.y
@@ -144,7 +155,10 @@ internal class Drags(context: Context, private val host: Host, private val value
 		if (taken) return
 		val horizontal = horizontal
 		val vertical = vertical
-		val node = claimant(horizontal?.node ?: NO_DRAG, vertical?.node ?: NO_DRAG, x - downX, y - downY, slop)
+		val dx = x - downX
+		val dy = y - downY
+		if (abs(dx) > slop || abs(dy) > slop) tapping = false
+		val node = claimant(horizontal?.node ?: NO_DRAG, vertical?.node ?: NO_DRAG, dx, dy, slop)
 		when (node) {
 			NO_DRAG -> return
 			horizontal?.node -> claim(horizontal, true, x)
@@ -156,26 +170,53 @@ internal class Drags(context: Context, private val host: Host, private val value
 		val drag = declared[candidate.node] ?: return
 		taken = true
 		host.take()
+		hold(candidate, drag, horizontal, at)
+	}
+
+	/**
+	 * Has the finger, at [at] along the axis, run [candidate]'s [drag] from now on, which first puts the value where the
+	 * finger is if the drag follows position.
+	 */
+	private fun hold(candidate: Candidate, drag: Wire.Drag, horizontal: Boolean, at: Float): Held {
 		val held = Held(candidate.node, drag, horizontal, candidate.travel, at)
 		this.held = held
 		held.start = values.hold(drag.value, held)
 		held.number = held.start
+		if (drag.kind == Wire.DragKind.POSITION) {
+			held.start = position(at - candidate.edge, candidate.size, candidate.travel, drag.min, drag.max)
+			held.follow(at)
+		}
+		return held
 	}
 
-	/** Releases the drag that the finger runs as [event] lifts it, with the speed it left at, or with none if not [flung]. */
-	private fun up(event: MotionEvent, flung: Boolean) {
+	/**
+	 * Releases the drag that the finger runs as [event] lifts it, if it [lifted] and the touch was not cancelled, with the
+	 * speed it left at if the drag follows movement. A lift that is a tap sets the value of each drag that follows
+	 * position.
+	 */
+	private fun up(event: MotionEvent, lifted: Boolean) {
 		val held = held
 		val velocity = velocity
 		if (held != null && velocity != null) {
 			var speed = 0f
-			if (flung) {
+			if (lifted && held.drag.kind == Wire.DragKind.MOVEMENT) {
 				velocity.addMovement(event)
 				velocity.computeCurrentVelocity(1000, maxFling)
 				speed = if (held.horizontal) velocity.getXVelocity(pointer) else velocity.getYVelocity(pointer)
 			}
 			release(held, speed)
+		} else if (lifted && tapping) {
+			val index = event.findPointerIndex(pointer)
+			horizontal?.let { tap(it, true, event.getX(index)) }
+			vertical?.let { tap(it, false, event.getY(index)) }
 		}
 		end()
+	}
+
+	/** Puts the value of [candidate]'s drag, if it follows position, where a tap lifted at [at] along its axis. */
+	private fun tap(candidate: Candidate, horizontal: Boolean, at: Float) {
+		val drag = declared[candidate.node] ?: return
+		if (drag.kind == Wire.DragKind.POSITION) release(hold(candidate, drag, horizontal, at), 0f)
 	}
 
 	/** Settles the value that [held] moves, which the finger left at [speed] pixels a second along its axis. */
@@ -192,13 +233,19 @@ internal class Drags(context: Context, private val host: Host, private val value
 		pointer = MotionEvent.INVALID_POINTER_ID
 		horizontal = null
 		vertical = null
+		tapping = false
 		taken = false
 		velocity?.recycle()
 		velocity = null
 	}
 
-	/** A drag of [node] that a touch may start, whose finger moves [travel] pixels to take its value across its bounds. */
-	private class Candidate(val node: Int, val travel: Float)
+	/**
+	 * A drag of [node] that a touch may start, whose finger moves [travel] pixels to take its value across its bounds, and
+	 * whose view is [size] pixels long along the axis, with its left or top edge at [edge] in the host's view when the
+	 * finger came down, as far as the finger was from it then. A view drawn at another scale has the finger move its
+	 * value at that scale, as it does one that follows movement.
+	 */
+	private class Candidate(val node: Int, val travel: Float, val size: Float, val edge: Float)
 
 	/**
 	 * The drag of [node] that the finger runs, along the horizontal axis or the vertical one, which moves its value
@@ -239,6 +286,15 @@ internal fun claimant(horizontal: Int, vertical: Int, dx: Float, dy: Float, slop
 	abs(dx) >= abs(dy) -> if (abs(dx) > slop) horizontal else NO_DRAG
 	else -> if (abs(dy) > slop) vertical else NO_DRAG
 }
+
+/**
+ * The number that a drag from [min] to [max] that follows position puts its value at when the finger is [along] pixels
+ * from the left or top edge of a view [size] pixels long: [min] at the start of [travel] pixels from that edge, or from
+ * the other edge if it is negative, and [max] at its end. Beyond those it is outside the bounds, which the drag keeps the
+ * value within.
+ */
+internal fun position(along: Float, size: Float, travel: Float, min: Float, max: Float): Float =
+	min + (along - if (travel > 0) 0f else size) / travel * (max - min)
 
 /**
  * How fast a value at [number] from [min] to [max] moves, a second, when the finger leaves it at [speed] pixels a second
