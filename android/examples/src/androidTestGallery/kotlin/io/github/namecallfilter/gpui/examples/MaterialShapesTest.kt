@@ -1,7 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
-import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -20,7 +19,7 @@ class MaterialShapesTest {
 	fun eachShapeFillsItsMiddleLeavesItsCornersClearAndLooksUnlikeTheOthers() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose(scenario, "Shapes")
-			val shapes = awaitDrawn(scenario)
+			val shapes = awaitDrawn(scenario, SHAPES, MIDDLE)
 			val fill = shapes[0].at(MIDDLE, MIDDLE)
 			shapes.forEachIndexed { index, shape ->
 				assertEquals("the middle of shape $index", fill, shape.at(MIDDLE, MIDDLE))
@@ -30,19 +29,6 @@ class MaterialShapesTest {
 			}
 			val looks = shapes.map { shape -> GRID.map { (x, y) -> shape.at(x, y) } }
 			assertEquals("shapes that look alike", shapes.size, looks.toSet().size)
-		}
-	}
-
-	/** What each shape's canvas draws, once each is laid out and has drawn its shape. */
-	private fun awaitDrawn(scenario: ActivityScenario<GpuiActivity>): List<Drawn> {
-		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (true) {
-			val drawn = onActivity(scenario) { activity ->
-				canvases(activity).takeIf { it.size == SHAPES && it.all { canvas -> canvas.isLaidOut } }?.map(::Drawn)
-			}
-			if (drawn != null && drawn.all { Color.alpha(it.at(MIDDLE, MIDDLE)) == 0xff }) return drawn
-			check(SystemClock.uptimeMillis() < deadline) { "the gallery does not draw its $SHAPES shapes" }
-			SystemClock.sleep(50)
 		}
 	}
 
