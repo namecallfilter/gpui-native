@@ -2,7 +2,9 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.Build
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowInsets
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -10,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -37,30 +40,126 @@ class BackTest {
 	// Android shows a gesture's progress to a callback from Android 14 on.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureSaysItIsOneAndTheBackKeyAfterItDoesNot() {
-		// A device that navigates by buttons, as CI's emulator does, navigates by gestures for this test only.
-		val mode = navigationMode()
-		assumeTrue("the device navigates by a mode it can come back to", mode in OVERLAYS)
-		assumeTrue("the device can navigate by gestures", OVERLAYS.getValue(GESTURAL) in shell("cmd overlay list"))
-		try {
-			navigateBy(GESTURAL)
-			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-				val pages = reset(scenario)
-				scenario.onActivity { click(it, "Open page") }
-				scenario.onActivity { click(it, "Open page") }
-				await(scenario, "Pages: ${pages + 2}")
-				await("the window to have the edges that a back gesture starts at") {
-					onActivity(scenario) { it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemGestures()).left > 0 }
-				}
+	fun aBackGestureSaysItIsOneAndTheBackKeyAfterItDoesNot() = byGestures { scenario ->
+		val pages = reset(scenario)
+		scenario.onActivity { click(it, "Open page") }
+		scenario.onActivity { click(it, "Open page") }
+		await(scenario, "Pages: ${pages + 2}")
 
-				val (width, height) = onActivity(scenario) { it.window.decorView.width to it.window.decorView.height }
-				shell("input swipe 1 ${height / 2} ${width / 2} ${height / 2} 300")
-				await(scenario, "Pages: ${pages + 1}", "Last back: page ${pages + 2} gesture")
-				back()
-				await(scenario, "Pages: $pages", "Last back: page ${pages + 1} at once")
+		val (width, height) = onActivity(scenario) { it.window.decorView.width to it.window.decorView.height }
+		shell("input swipe 1 ${height / 2} ${width / 2} ${height / 2} 300")
+		await(scenario, "Pages: ${pages + 1}", "Last back: page ${pages + 2} gesture")
+		back()
+		await(scenario, "Pages: $pages", "Last back: page ${pages + 1} at once")
+	}
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureSlidesTheSheetOffTheSideItComesFromAndBackClosesItOnceItIsOff() = withAnimators {
+		byGestures { scenario ->
+			val pages = reset(scenario)
+			for (fromRight in listOf(false, true)) {
+				val (width, drawn) = openSheet(scenario, pages)
+				slideOff(scenario, pages, width, drawn, fromRight)
 			}
-		} finally {
-			navigateBy(mode)
+		}
+	}
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aCancelledBackGestureSlidesTheSheetBackAndTheNextStartsFromThere() = withAnimators {
+		byGestures { scenario ->
+			val pages = reset(scenario)
+			val lastBack = lastBack(scenario)
+			val (width, drawn) = openSheet(scenario, pages)
+			EdgeFinger(scenario, fromRight = false).use { finger ->
+				finger.moveTo(1 / 3f)
+				awaitFollowed(scenario, drawn, 1)
+				finger.moveTo(0f)
+			}
+			await("the sheet to slide back") { onActivity(scenario) { drawn.last() } == 0f }
+			await(scenario, "Pages: $pages", lastBack, sheet = "Sheet: open")
+
+			// Had back closed the sheet, this gesture would go elsewhere, and had the sheet not slid all the way back, it
+			// would not move the sheet. It comes from the other side, toward which nothing else would move the sheet.
+			slideOff(scenario, pages, width, drawn, fromRight = true)
+		}
+	}
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureWhoseSheetClosesBeforeItEndsGoesNowhere() = withAnimators {
+		byGestures { scenario ->
+			// Back would go to the page once the sheet is closed.
+			val pages = reset(scenario) + 1
+			scenario.onActivity { click(it, "Open page") }
+			val lastBack = lastBack(scenario)
+			openSheet(scenario, pages).let { (_, drawn) ->
+				EdgeFinger(scenario, fromRight = false).use { finger ->
+					finger.moveTo(1 / 3f)
+					awaitFollowed(scenario, drawn, 1)
+					scenario.onActivity { click(it, "Sheet") }
+					await(scenario, "Pages: $pages", lastBack)
+					finger.moveTo(1 / 2f)
+					texts(scenario) { it.size >= LINES && it[SLID].text == "Slid: 0.00" }
+				}
+			}
+
+			// Had back gone to the page, it would be closed, and had the sheet's value not slid back to 0, this gesture
+			// would not move the sheet.
+			val (width, drawn) = openSheet(scenario, pages)
+			await("the sheet to be back where it rests") { onActivity(scenario) { drawn.lastOrNull() } == 0f }
+			slideOff(scenario, pages, width, drawn, fromRight = false)
+		}
+	}
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureUnderWayAsTheAppsViewDetachesLeavesTheSheetWhereItRests() = withAnimators {
+		byGestures { scenario ->
+			val pages = reset(scenario)
+			val lastBack = lastBack(scenario)
+			val (width, drawn) = openSheet(scenario, pages)
+			EdgeFinger(scenario, fromRight = false).use { finger ->
+				finger.moveTo(1 / 3f)
+				awaitFollowed(scenario, drawn, 1)
+				scenario.onActivity(::reattach)
+			}
+			// The app, which is told where the sheet is as it moves, makes the value again where it was last told.
+			await("the sheet to be back where it rests") { onActivity(scenario) { drawn.last() } == 0f }
+			await(scenario, "Pages: $pages", lastBack, sheet = "Sheet: open")
+			slideOff(scenario, pages, width, drawn, fromRight = true)
+		}
+	}
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun theAppTakesTheSheetOverFromABackGestureThatThenGoesNowhere() = withAnimators {
+		byGestures { scenario ->
+			val pages = reset(scenario)
+			val lastBack = lastBack(scenario)
+			val (width, drawn) = openSheet(scenario, pages)
+			EdgeFinger(scenario, fromRight = true).use { finger ->
+				finger.moveTo(1 / 3f)
+				awaitFollowed(scenario, drawn, -1)
+				scenario.onActivity { click(it, "Slide sheet") }
+			}
+
+			// The app closes the sheet once it has slid it off to the right, as back does not.
+			await(scenario, "Pages: $pages", lastBack)
+			val last = onActivity(scenario) { drawn.filterNotNull().last() }
+			assertEquals("the app slid the sheet all the way off to the right before it closed it", width, last, 1f)
+		}
+	}
+
+	@Test
+	fun theBackKeyClosesTheSheetWithNoSlide() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val pages = reset(scenario)
+			val (_, drawn) = openSheet(scenario, pages)
+			back()
+			await(scenario, "Pages: $pages", "Last back: sheet at once")
+			assertEquals("the sheet stood still", listOf(0f), onActivity(scenario) { drawn.filterNotNull().distinct() })
 		}
 	}
 
@@ -163,38 +262,106 @@ class BackTest {
 	}
 
 	/**
-	 * Turns the guard off and closes the hidden page and the row list if they are not so already,
-	 * and returns how many pages are open once they are. The app keeps its pages, its guard, its
-	 * hidden page and its row list from one test's activity to the next.
+	 * Opens the sheet, with [pages] open beneath it, and returns how wide it is and where it is drawn along x, now and in
+	 * each frame from then on, or null in a frame without it, which only the main thread reads.
+	 */
+	private fun openSheet(scenario: ActivityScenario<GpuiActivity>, pages: Int): Pair<Float, List<Float?>> {
+		scenario.onActivity { click(it, "Sheet") }
+		await(scenario, "Pages: $pages", sheet = "Sheet: open")
+		val drawn = ArrayList<Float?>()
+		val width = onActivity(scenario) { activity ->
+			val sheet = element(activity, SHEET_TEXT)
+			drawn.add(sheet.translationX)
+			activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+				drawn.add(elementOrNull(activity, SHEET_TEXT)?.translationX)
+				true
+			}
+			sheet.width.toFloat()
+		}
+		return width to drawn
+	}
+
+	/**
+	 * Has a back gesture from the right if [fromRight], or else from the left, slide the sheet, which is [width] wide and
+	 * drawn where [drawn] says, and checks that back closes it, with [pages] beneath it, once the sheet is all the way off
+	 * that side.
+	 */
+	private fun slideOff(scenario: ActivityScenario<GpuiActivity>, pages: Int, width: Float, drawn: List<Float?>, fromRight: Boolean) {
+		val side = if (fromRight) -1 else 1
+		EdgeFinger(scenario, fromRight).use { finger ->
+			finger.moveTo(1 / 3f)
+			awaitFollowed(scenario, drawn, side)
+		}
+		await(scenario, "Pages: $pages", "Last back: sheet gesture")
+		val last = onActivity(scenario) { drawn.filterNotNull().last() }
+		assertEquals("the sheet was all the way off the side the gesture came from as back closed it", side * width, last, 1f)
+	}
+
+	/** Waits until the sheet, drawn where [drawn] says, has been drawn moved toward [side], 1 for the right or -1 for the left. */
+	private fun awaitFollowed(scenario: ActivityScenario<GpuiActivity>, drawn: List<Float?>, side: Int) {
+		await("the sheet to follow the finger") { (onActivity(scenario) { drawn.lastOrNull() } ?: 0f) * side > 0 }
+	}
+
+	private fun lastBack(scenario: ActivityScenario<GpuiActivity>): String = texts(scenario) { it.size >= LINES }[LAST_BACK].text
+
+	/**
+	 * Runs [test] in an activity on a device that navigates by gestures, once the window has the edges that a back gesture
+	 * starts at. A device that navigates by buttons, as CI's emulator does, navigates by gestures for [test] only.
+	 */
+	private fun byGestures(test: (ActivityScenario<GpuiActivity>) -> Unit) {
+		val mode = navigationMode()
+		assumeTrue("the device navigates by a mode it can come back to", mode in OVERLAYS)
+		assumeTrue("the device can navigate by gestures", OVERLAYS.getValue(GESTURAL) in shell("cmd overlay list"))
+		try {
+			navigateBy(GESTURAL)
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				await("the window to have the edges that a back gesture starts at") {
+					onActivity(scenario) { it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemGestures()).left > 0 }
+				}
+				test(scenario)
+			}
+		} finally {
+			navigateBy(mode)
+		}
+	}
+
+	/**
+	 * Turns the guard off and closes the hidden page, the row list and the sheet if they are not so
+	 * already, and returns how many pages are open once they are. The app keeps its pages, its
+	 * guard, its hidden page, its row list and its sheet from one test's activity to the next.
 	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>): Int {
 		val texts = texts(scenario) { it.size >= LINES }
 		if (texts[GUARD].text != "Guard: off") scenario.onActivity { click(it, "Guard") }
 		if (texts[HIDDEN].text != "Hidden page: closed") scenario.onActivity { click(it, "Hidden page") }
 		if (texts[ROW_LIST].text != "Row list: closed") scenario.onActivity { click(it, "Row list") }
+		if (texts[SHEET].text != "Sheet: closed") scenario.onActivity { click(it, "Sheet") }
 		val lines = texts(scenario) {
 			it.size >= LINES &&
 				it[GUARD].text == "Guard: off" &&
 				it[HIDDEN].text == "Hidden page: closed" &&
-				it[ROW_LIST].text == "Row list: closed"
+				it[ROW_LIST].text == "Row list: closed" &&
+				it[SHEET].text == "Sheet: closed"
 		}
 		return lines[PAGES].text.removePrefix("Pages: ").toInt()
 	}
 
-	/** Waits until the app's lines say [pages] and [guard] and [hidden], and [lastBack] if it is not null. */
+	/** Waits until the app's lines say [pages], [guard], [hidden] and [sheet], and [lastBack] if it is not null. */
 	private fun await(
 		scenario: ActivityScenario<GpuiActivity>,
 		pages: String,
 		lastBack: String? = null,
 		guard: String = "Guard: off",
 		hidden: String = "Hidden page: closed",
+		sheet: String = "Sheet: closed",
 	) {
 		texts(scenario) {
 			it.size >= LINES &&
 				it[PAGES].text == pages &&
 				(lastBack == null || it[LAST_BACK].text == lastBack) &&
 				it[GUARD].text == guard &&
-				it[HIDDEN].text == hidden
+				it[HIDDEN].text == hidden &&
+				it[SHEET].text == sheet
 		}
 	}
 
@@ -225,12 +392,17 @@ class BackTest {
 
 	private companion object {
 		/** The lines at the top of the app, which the texts start with. */
-		const val LINES = 5
+		const val LINES = 7
 		const val PAGES = 0
 		const val LAST_BACK = 1
 		const val GUARD = 2
 		const val HIDDEN = 3
 		const val ROW_LIST = 4
+		const val SHEET = 5
+		const val SLID = 6
+
+		/** What the sheet shows. */
+		const val SHEET_TEXT = "Sheet that back slides off"
 
 		/** What `navigation_mode` is with gesture navigation. */
 		const val GESTURAL = "2"
@@ -241,5 +413,49 @@ class BackTest {
 			"1" to "com.android.internal.systemui.navbar.twobutton",
 			GESTURAL to "com.android.internal.systemui.navbar.gestural",
 		)
+	}
+}
+
+/**
+ * A finger that touches the screen at its edge on the right if [fromRight], or else on the left, halfway down, as a back
+ * gesture starts, and lifts as it closes. Its events reach SystemUI as a user's do.
+ */
+private class EdgeFinger(scenario: ActivityScenario<GpuiActivity>, private val fromRight: Boolean) : AutoCloseable {
+	private val width: Int
+	private val y: Float
+	private val down = SystemClock.uptimeMillis()
+
+	/** How far the finger is from the edge, as a part of the screen's width. */
+	private var across = 0f
+
+	init {
+		val (width, height) = onActivity(scenario) { it.window.decorView.width to it.window.decorView.height }
+		this.width = width
+		y = height / 2f
+		send(MotionEvent.ACTION_DOWN)
+	}
+
+	/** Moves the finger to [to] of the screen's width from the edge, in steps a frame apart. */
+	fun moveTo(to: Float) {
+		val from = across
+		for (step in 1..STEPS) {
+			across = from + (to - from) * step / STEPS
+			send(MotionEvent.ACTION_MOVE)
+			SystemClock.sleep(16)
+		}
+	}
+
+	override fun close() = send(MotionEvent.ACTION_UP)
+
+	private fun send(action: Int) {
+		val x = if (fromRight) width - 2 - across * width else 1 + across * width
+		val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+		event.source = InputDevice.SOURCE_TOUCHSCREEN
+		InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
+		event.recycle()
+	}
+
+	private companion object {
+		const val STEPS = 20
 	}
 }

@@ -71,6 +71,8 @@ pub(crate) struct NodeProps {
 	scroll_link: NamedValues,
 	presses: NamedValues,
 	drag: Option<NodeDrag>,
+	/// The value that the system's back gesture moves while back goes to the node.
+	back_value: NamedValues,
 	overlay: OverlayProps,
 }
 
@@ -232,6 +234,7 @@ impl NodeProps {
 			scroll_link: self.scroll_link.clone(),
 			presses: self.presses.clone(),
 			drag: self.drag.clone(),
+			back_value: self.back_value.clone(),
 			overlay: self.overlay,
 		};
 		if let Some(pressed_style) = pressed_style {
@@ -359,13 +362,15 @@ impl NodeProps {
 		self
 	}
 
-	/// The driven values that the props follow, the node's scrolls move, it presses or it drags.
+	/// The driven values that the props follow, the node's scrolls move, it presses, it drags or
+	/// its back gesture moves.
 	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
 		let bound = self.bindings.iter().map(NodeBinding::value);
 		bound
 			.chain(self.scroll_link.values())
 			.chain(self.presses.values())
 			.chain(self.drag.as_ref().map(NodeDrag::value))
+			.chain(self.back_value.values())
 	}
 
 	/// These props with the props of `bindings` following driven values.
@@ -396,6 +401,12 @@ impl NodeProps {
 	/// These props for a node that declares `drag`, if it does.
 	pub(crate) fn with_drag(mut self, drag: Option<NodeDrag>) -> Self {
 		self.drag = drag;
+		self
+	}
+
+	/// These props for a node whose back gesture moves the value of `value`, if it names one.
+	pub(crate) fn with_back_value(mut self, value: NamedValues) -> Self {
+		self.back_value = value;
 		self
 	}
 
@@ -494,6 +505,7 @@ impl NodeProps {
 			scroll_link: self.scroll_link.clone(),
 			presses: self.presses.clone(),
 			drag: self.drag.clone(),
+			back_value: self.back_value.clone(),
 			overlay: self.overlay,
 		}
 	}
@@ -524,7 +536,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 112] {
+	fn props(&self) -> [Prop<'_>; 113] {
 		self.props_with_style(&self.style)
 	}
 
@@ -533,7 +545,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 112] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 113] {
 		let Self {
 			style: _,
 			text,
@@ -561,6 +573,7 @@ impl NodeProps {
 			scroll_link,
 			presses,
 			drag,
+			back_value,
 			overlay,
 		} = self;
 		[
@@ -641,6 +654,7 @@ impl NodeProps {
 			Prop::ScrollValues(scroll_link.ids()),
 			Prop::PressValues(presses.ids()),
 			Prop::Drag(drag.as_ref().map(NodeDrag::wire)),
+			Prop::BackValue(back_value.ids().iter().next()),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -723,6 +737,7 @@ impl Default for NodeProps {
 			scroll_link: NamedValues::default(),
 			presses: NamedValues::default(),
 			drag: None,
+			back_value: NamedValues::default(),
 			overlay: OverlayProps {
 				modal: false,
 				anchor_side: None,

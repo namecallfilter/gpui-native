@@ -5,17 +5,26 @@
 //! whose rows each take back, those that the list holds out of sight as well as those in sight. With
 //! no page open and the guard off, back leaves the app as Android has it.
 //!
-//! The lines at the top say how many pages are open, what took the last back and how, and what the
-//! guard, the hidden page and the row list are. Each button shows its label, by which the example's
-//! tests find it.
+//! A button opens a sheet, above every page, that the back gesture slides off the side it comes
+//! from as the finger moves. Back closes the sheet once the gesture has slid it all the way off,
+//! and a gesture that is cancelled slides it back. Another button slides the sheet off to the right
+//! as a gesture does and closes it, with no back.
+//!
+//! The lines at the top say how many pages are open, what took the last back and how, what the
+//! guard, the hidden page, the row list and the sheet are, and how far the sheet is slid off, which
+//! the app is told as it moves. Each button shows its label, by which the example's tests find it.
 
 use std::ops::Range;
+use std::time::Duration;
 
-use gpui::native::{BackEvent, BackHandlingElement, SafeAreaElement, WindowExt};
+use gpui::native::{
+	BackEvent, BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue,
+	SafeAreaElement, Settled, Timing, WindowExt,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Div, Result, SharedString, Stateful, Window, WindowHandle,
-	WindowOptions, black, div, px, rgb, uniform_list, white,
+	App, Application, ClickEvent, Div, Entity, Result, SharedString, Stateful, Window,
+	WindowHandle, WindowOptions, black, div, px, relative, rgb, uniform_list, white,
 };
 
 fn main() {
@@ -28,6 +37,9 @@ gpui::native::android_entry!(main);
 
 const GREEN: u32 = 0x30_a050;
 const PAGE: u32 = 0xdd_e4ee;
+
+/// How long the sheet takes to slide off once a back gesture completes, or the button slides it.
+const SLIDE: Duration = Duration::from_millis(400);
 
 /// How tall a row of a list is. A list shows a blank of 48 dp for each row that the app has yet to
 /// give it, and asks for rows by how many of those are in sight. With rows no shorter, no more are
@@ -50,8 +62,53 @@ pub struct Pages {
 	guard: Guard,
 	hidden_page: bool,
 	row_list: bool,
+	sheet: bool,
+	/// How far the sheet is slid off, from -1 off to the left to 1 off to the right.
+	slid: Entity<DrivenValue>,
 	/// What took the last back and how.
 	last_back: SharedString,
+}
+
+impl Pages {
+	/// The sheet, which the back gesture slides off, and back closes.
+	fn sheet(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+		let close = cx.listener(|pages: &mut Self, event: &BackEvent, _, cx| {
+			pages.close_sheet(cx);
+			pages.last_back = format!("sheet {}", how(*event)).into();
+		});
+		div()
+			.id("sheet")
+			.p(px(8.))
+			.bg(rgb(PAGE))
+			.child("Sheet that back slides off")
+			.on_back(close)
+			.back_value(&self.slid)
+			.bind(
+				&self.slid,
+				Bound::translate_x([(-1., relative(-1.)), (1., relative(1.))]),
+			)
+	}
+
+	/// Slides the sheet off to the right, as a back gesture from the left does, and closes it
+	/// once it is off.
+	fn slide_sheet(&mut self, cx: &mut Context<Self>) {
+		let slid = self
+			.slid
+			.update(cx, |slid, cx| slid.animate_to(1., slide(), cx));
+		cx.spawn(async move |pages, cx| {
+			if let Settled::Completed(_) = slid.await {
+				// Nothing is changed once the window is gone.
+				pages.update(cx, Self::close_sheet).ok();
+			}
+		})
+		.detach();
+	}
+
+	fn close_sheet(&mut self, cx: &mut Context<Self>) {
+		self.sheet = false;
+		self.slid.update(cx, |slid, cx| slid.set(0., cx));
+		cx.notify();
+	}
 }
 
 impl Render for Pages {
@@ -76,6 +133,12 @@ impl Render for Pages {
 			pages.row_list = !pages.row_list;
 			cx.notify();
 		});
+		let toggle_sheet = cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| {
+			pages.sheet = !pages.sheet;
+			cx.notify();
+		});
+		let slide_sheet =
+			cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| pages.slide_sheet(cx));
 		let leave = |_: &ClickEvent, window: &mut Window, _: &mut App| window.finish_activity();
 		let guard = cx.listener(|pages: &mut Self, event: &BackEvent, window, cx| {
 			if pages.guard == Guard::Asked {
@@ -91,16 +154,6 @@ impl Render for Pages {
 			Guard::On => "Guard: on",
 			Guard::Asked => "Guard: back again leaves",
 		};
-		let hidden_line = if self.hidden_page {
-			"Hidden page: open"
-		} else {
-			"Hidden page: closed"
-		};
-		let row_list_line = if self.row_list {
-			"Row list: open"
-		} else {
-			"Row list: closed"
-		};
 		div()
 			.flex()
 			.flex_col()
@@ -114,12 +167,16 @@ impl Render for Pages {
 			.child(format!("Pages: {}", self.open))
 			.child(format!("Last back: {}", self.last_back))
 			.child(guard_line)
-			.child(hidden_line)
-			.child(row_list_line)
+			.child(line("Hidden page", self.hidden_page))
+			.child(line("Row list", self.row_list))
+			.child(line("Sheet", self.sheet))
+			.child(format!("Slid: {:.2}", self.slid.read(cx).number()))
 			.child(button("open", "Open page").on_click(open_page))
 			.child(button("guard", "Guard").on_click(toggle_guard))
 			.child(button("hidden", "Hidden page").on_click(toggle_hidden_page))
 			.child(button("row-list", "Row list").on_click(toggle_row_list))
+			.child(button("sheet-button", "Sheet").on_click(toggle_sheet))
+			.child(button("slide-sheet", "Slide sheet").on_click(slide_sheet))
 			.child(button("leave", "Leave").on_click(leave))
 			.when(self.row_list, |root| {
 				let rows = cx.processor(|_, rows, _, cx| back_rows("Row", rows, cx));
@@ -152,6 +209,7 @@ impl Render for Pages {
 						.on_back(took),
 				)
 			})
+			.when(self.sheet, |root| root.child(self.sheet(cx)))
 	}
 }
 
@@ -174,6 +232,15 @@ fn back_rows(
 	rows.map(row).collect()
 }
 
+/// The line that says whether `what` is open.
+fn line(what: &str, open: bool) -> String {
+	format!("{what}: {}", if open { "open" } else { "closed" })
+}
+
+fn slide() -> Timing {
+	Timing::tween(SLIDE, CubicBezier::EASE_OUT)
+}
+
 fn how(event: BackEvent) -> &'static str {
 	if event.gesture { "gesture" } else { "at once" }
 }
@@ -183,18 +250,20 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 	div().id(id).p(px(8.)).bg(rgb(GREEN)).child(label)
 }
 
-/// Opens the app's window, with no page open and the guard off.
+/// Opens the app's window, with no page or sheet open and the guard off.
 ///
 /// # Errors
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Pages>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Pages {
+		cx.new(|cx| Pages {
 			open: 0,
 			guard: Guard::Off,
 			hidden_page: false,
 			row_list: false,
+			sheet: false,
+			slid: cx.new(|cx| DrivenValue::back(slide(), cx)),
 			last_back: "none".into(),
 		})
 	})

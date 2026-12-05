@@ -14,14 +14,16 @@ import java.nio.ByteBuffer
  * looping value runs on each frame while the Activity is started and a node bound to it is shown, and the app is told
  * of the numbers the host moves a value to while it observes the value. A scroll-linked value moves as the node whose
  * `ScrollValues` names it scrolls, and stands still while no node names it. A press-linked value goes to 1 while a node
- * that presses it is pressed, and back to 0 once none is.
+ * that presses it is pressed, and back to 0 once none is. A back-linked value follows the back gesture that
+ * [startBack] has move it, and settles where [endBack] says once the gesture ends.
  *
  * Time passes for looping values and animations at the real rate divided by Android's animator duration scale. While
  * the scale is 0 an animation ends at once and a looping value stands at 1.
  *
- * One writer moves a free value at a time: a set, an animation or a finger's drag takes over from the writer before it,
- * through [takeOver], which tells the app where that one stopped. A drag that a finger [hold]s ends once the finger is
- * [release]d and the value settles, or when another writer takes over.
+ * One writer moves a free or back-linked value at a time: a set, an animation, a finger's drag or a back gesture takes
+ * over from the writer before it, through [takeOver], which tells the app where that one stopped. A drag that a finger
+ * [hold]s ends once the finger is [release]d and the value settles, or when another writer takes over. A back gesture
+ * that another writer takes over ends with nothing told.
  */
 internal class DrivenValues(private val host: Host) : Choreographer.FrameCallback {
 	interface Host {
@@ -90,6 +92,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		var loop: Loop? = null
 		var scroll: Scroll? = null
 		var press: Press? = null
+		var back: Back? = null
 		when (buffer.get().toInt()) {
 			Wire.ValueSourceKind.LOOPING -> loop = Loop(buffer.getFloat(), buffer.get().toInt())
 			Wire.ValueSourceKind.SCROLL_OFFSET -> scroll = Scroll(buffer.get().toInt(), null)
@@ -98,6 +101,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 				scroll = Scroll(axis, buffer.getFloat()..buffer.getFloat())
 			}
 			Wire.ValueSourceKind.PRESSED -> press = Press(Wire.readTiming(buffer), Wire.readTiming(buffer))
+			Wire.ValueSourceKind.BACK -> back = Back(Wire.readTiming(buffer))
 		}
 		// A looping or press-linked value starts at 0, whatever number the app has for it, but a looping one stands at 1
 		// while the duration scale is 0.
@@ -106,7 +110,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 			loop != null && DurationScale.current() == 0f -> 1f
 			else -> 0f
 		}
-		values.put(value, Value(number, told, loop, scroll, press))
+		values.put(value, Value(number, told, loop, scroll, press, back))
 	}
 
 	/** Forgets [value], which no prop follows and no node's scrolls move any more. */
@@ -157,6 +161,49 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	/** Where [value] is now. */
 	fun number(value: Int): Float = values[value]!!.number
 
+	/**
+	 * Has a back gesture move [value], a back-linked one, from now on, and returns whether it does: it does only if the
+	 * value is at 0, and then takes the value over from the writer that moves it, if one does.
+	 */
+	fun startBack(value: Int): Boolean {
+		val moved = values[value]!!
+		if (moved.number != 0f) return false
+		takeOver(value, moved, AnimationUtils.currentAnimationTimeMillis())
+		moved.back!!.held = true
+		return true
+	}
+
+	/** Moves [value] to [number], if the back gesture that [startBack] had move it still holds it. */
+	fun backTo(value: Int, number: Float) {
+		val moved = values[value] ?: return
+		if (!moved.back!!.held) return
+		moveTo(moved, number)
+		wake()
+	}
+
+	/**
+	 * Ends the back gesture that holds [value], if one still does, and settles the value at [target] with its timing.
+	 * Calls [settled] once the value gets there, unless another writer takes it over first or [cancelBack] cancels the
+	 * gesture. Returns whether a gesture held the value.
+	 */
+	fun endBack(value: Int, target: Float, settled: (() -> Unit)?): Boolean {
+		val moved = values[value] ?: return false
+		val back = moved.back!!
+		if (!back.held) return false
+		back.held = false
+		run(value, moved, null, target, back.settle, settled = settled)
+		return true
+	}
+
+	/** Cancels the back gesture that moves [value], if one does or settles it, and settles the value at 0 with its timing. */
+	fun cancelBack(value: Int) {
+		val moved = values[value] ?: return
+		val back = moved.back!!
+		if (!back.held && moved.animation?.settled == null) return
+		back.held = false
+		run(value, moved, null, 0f, back.settle)
+	}
+
 	/** Moves [value], which a finger's drag holds, to [number]. */
 	fun drag(value: Int, number: Float) {
 		moveTo(values[value]!!, number)
@@ -178,14 +225,28 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		run(value, released, null, target, timing, snap, velocity)
 	}
 
-	/** Brings each animation to its target and tells the app, as the host does before it detaches. */
+	/**
+	 * Brings each animation to its target and tells the app, once each back gesture that holds a value has put it back
+	 * at 0, and tells the app where each value it observes is, as the host does before it detaches. The app makes each
+	 * value again where it was last told.
+	 */
 	fun finish() {
 		for (index in 0 until values.size()) {
+			val id = values.keyAt(index)
 			val value = values.valueAt(index)
-			val animation = value.animation ?: continue
-			animation.motion.finish()
-			move(value, animation.motion.value[0])
-			arrive(values.keyAt(index), value, animation)
+			if (value.back?.held == true) {
+				value.back.held = false
+				move(value, 0f)
+			}
+			value.animation?.let { animation ->
+				animation.motion.finish()
+				move(value, animation.motion.value[0])
+				arrive(id, value, animation)
+			}
+			if (value.untold()) {
+				value.told = value.number
+				host.report(id, value.number)
+			}
 		}
 	}
 
@@ -331,7 +392,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	 * Moves [value], whose id is [id], to [target] with [timing] on the frames from here on, from where it is, and at
 	 * [velocity] per second if it is given, or else at the speed an animation that this takes over from moved it. Tells
 	 * the app once it gets there if the app's animation [token] moves it, or it settles a drag on the snap point at
-	 * [snap], and not if the host moves it otherwise.
+	 * [snap], and not if the host moves it otherwise. Calls [settled] once it gets there if that is given.
 	 */
 	private fun run(
 		id: Int,
@@ -341,10 +402,12 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		timing: Wire.Timing,
 		snap: Int? = null,
 		velocity: Float? = null,
+		settled: (() -> Unit)? = null,
 	) {
 		val now = AnimationUtils.currentAnimationTimeMillis()
 		val running = takeOver(id, value, now)
-		val animation = Animation(token, running ?: Motion(1, PRECISION).also { it.value[0] = value.number }, snap)
+		val motion = running ?: Motion(1, PRECISION).also { it.value[0] = value.number }
+		val animation = Animation(token, motion, snap, settled)
 		if (!Motion.moves(timing)) {
 			move(value, target)
 			arrive(id, value, animation)
@@ -362,6 +425,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	 * Returns the animation's motion, which keeps the speed it had. Every writer of a value takes over through here.
 	 */
 	private fun takeOver(id: Int, value: Value, now: Long): Motion? {
+		value.back?.held = false
 		value.holder?.let { holder ->
 			value.holder = null
 			holder.lost()
@@ -383,6 +447,14 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	 */
 	private fun arrive(id: Int, value: Value, animation: Animation) {
 		value.animation = null
+		animation.settled?.let { settled ->
+			// The app hears where an observed value is before it hears of what follows.
+			if (value.untold()) {
+				value.told = value.number
+				host.report(id, value.number)
+			}
+			settled()
+		}
 		if (animation.token == null && animation.snap == null) return
 		value.told = value.number
 		animation.token?.let { host.settled(id, it, true, value.number) }
@@ -402,9 +474,17 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 	/**
 	 * A value at [number], which the app has as [told], which [loop] runs if it is looping, which a node's scrolls move as
-	 * [scroll] says if it is scroll-linked, and which presses move as [press] says if it is press-linked.
+	 * [scroll] says if it is scroll-linked, which presses move as [press] says if it is press-linked, and which a back
+	 * gesture moves as [back] says if it is back-linked.
 	 */
-	private class Value(var number: Float, var told: Float, val loop: Loop?, val scroll: Scroll?, val press: Press?) {
+	private class Value(
+		var number: Float,
+		var told: Float,
+		val loop: Loop?,
+		val scroll: Scroll?,
+		val press: Press?,
+		val back: Back?,
+	) {
 		/** The props that follow this value. */
 		val bindings = ArrayList<Binding>(1)
 
@@ -423,9 +503,15 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 	/**
 	 * The animation that [motion] runs: the app's animation [token], a drag's settle on the snap point at [snap], or one
-	 * that the host runs itself if both are null.
+	 * that the host runs itself if both are null, which calls [settled] once it gets there if that is given.
 	 */
-	private class Animation(val token: Int?, val motion: Motion, val snap: Int?)
+	private class Animation(val token: Int?, val motion: Motion, val snap: Int?, val settled: (() -> Unit)?)
+
+	/** How a back gesture moves a value: as it [held] it, until it ends, and to where it ends with [settle]. */
+	private class Back(val settle: Wire.Timing) {
+		/** Whether a back gesture holds the value. */
+		var held = false
+	}
 
 	/** How presses move a value: to 1 with [press] while one of the nodes that press it is pressed, and back to 0 with [release]. */
 	private class Press(val press: Wire.Timing, val release: Wire.Timing) {

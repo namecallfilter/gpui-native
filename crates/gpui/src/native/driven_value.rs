@@ -25,11 +25,12 @@ use crate::{
 /// itself with [`looping`](Self::looping), or that an element's scrolls move with
 /// [`scroll_offset`](Self::scroll_offset), [`scroll_movement`](Self::scroll_movement) or
 /// [`list_movement`](Self::list_movement), or that presses move with [`pressed`](Self::pressed),
-/// and keeps the entity as it keeps a [`ScrollHandle`]. The host has the value from the first
-/// batch that binds a prop to it, or that shows an element whose scrolls move it or that presses
-/// it, until a batch after its last handle is dropped. An element holds a handle to each value it
-/// binds, presses or its scrolls move, and a scroll handle or list state to each value its scrolls
-/// move, so no element outlives a value it uses.
+/// or that the system's back gesture moves with [`back`](Self::back), and keeps the entity as it
+/// keeps a [`ScrollHandle`]. The host has the value from the first batch that binds a prop to it,
+/// or that shows an element whose scrolls move it, that presses it or whose back gesture moves it,
+/// until a batch after its last handle is dropped. An element holds a handle to each value it
+/// binds, presses or its back gesture moves, and a scroll handle or list state to each value its
+/// scrolls move, so no element outlives a value it uses.
 ///
 /// [`number`](Self::number) is the last number the app was told or set. The host tells the app of
 /// its own changes to the number only while the app observes the value: while it has an
@@ -197,6 +198,29 @@ impl DrivenValue {
 		Self::new(cx.value_ids.next(), source, 0.)
 	}
 
+	/// A value at 0 that the system's predictive back gesture moves, from Android 14 on, while back
+	/// goes to an element that [names it](super::BackHandlingElement::back_value), whether or not
+	/// the app thread is free. A gesture moves it only if it starts with the value at 0: toward 1
+	/// as it comes from the left edge of the screen, and toward -1 from the right. Once the gesture
+	/// completes, the host settles the value at 1 or -1 with `settle`, and then the element's back
+	/// listeners run. Once the gesture is cancelled, the host settles the value at 0, and no
+	/// listener runs. The value stays where a completed gesture settles it, so the app removes the
+	/// element or sets the value to 0 again.
+	///
+	/// A gesture that starts with the value elsewhere, the back button, and back on a version of
+	/// Android without the gesture run the listeners at once and leave the value where it is.
+	///
+	/// The app sets and animates the value as it does a [free](Self::free) one, so that a button
+	/// can play the motion of a completed gesture. A command that reaches the host during a gesture
+	/// takes the value over, and no listener runs for that gesture. A gesture whose element is
+	/// removed or hidden before the value settles is cancelled.
+	pub fn back(settle: Timing, cx: &mut Context<Self>) -> Self {
+		let source = ValueSource::Back {
+			settle: settle.to_wire(),
+		};
+		Self::new(cx.value_ids.next(), source, 0.)
+	}
+
 	fn new(id: ValueId, source: ValueSource, number: f32) -> Self {
 		Self {
 			id,
@@ -235,8 +259,8 @@ impl DrivenValue {
 	///
 	/// # Panics
 	///
-	/// Panics if `number` is not a finite number, or if the value is not [`free`](Self::free),
-	/// since the host moves any other.
+	/// Panics if `number` is not a finite number, or if the value is neither [`free`](Self::free)
+	/// nor [back-linked](Self::back), since the host alone moves any other.
 	pub fn set(&mut self, number: f32, cx: &mut Context<Self>) {
 		self.command(number);
 		self.number = number;
@@ -267,8 +291,8 @@ impl DrivenValue {
 	///
 	/// # Panics
 	///
-	/// Panics if `target` is not a finite number, or if the value is not [`free`](Self::free),
-	/// since the host moves any other.
+	/// Panics if `target` is not a finite number, or if the value is neither [`free`](Self::free)
+	/// nor [back-linked](Self::back), since the host alone moves any other.
 	pub fn animate_to(
 		&mut self, target: f32, timing: Timing, cx: &mut Context<Self>,
 	) -> Task<Settled> {
@@ -291,10 +315,9 @@ impl DrivenValue {
 	/// been. An animation that no host was given ends here, where the value is.
 	fn command(&mut self, number: f32) -> u32 {
 		assert!(number.is_finite(), "a driven value is a finite number");
-		assert_eq!(
-			self.source,
-			ValueSource::Free,
-			"only the host moves a value that is not free"
+		assert!(
+			matches!(self.source, ValueSource::Free | ValueSource::Back { .. }),
+			"only the host moves a value that is not free or back-linked"
 		);
 		if let Some(animation) = self.animation.take()
 			&& !animation.sent
@@ -421,6 +444,25 @@ impl NamedValues {
 				"an element presses only a value that `DrivenValue::pressed` made"
 			);
 			let id = pressed.id;
+			named.push(value, id);
+		}
+		named
+	}
+
+	/// The value that the back gesture of an element moves, if it names one.
+	///
+	/// # Panics
+	///
+	/// Panics if it is not [back-linked](DrivenValue::back).
+	pub(crate) fn back(value: Option<Entity<DrivenValue>>, cx: &App) -> Self {
+		let mut named = Self::default();
+		if let Some(value) = value {
+			let back = cx.read_untracked(&value);
+			assert!(
+				matches!(back.source, ValueSource::Back { .. }),
+				"an element's back gesture moves only a value that `DrivenValue::back` made"
+			);
+			let id = back.id;
 			named.push(value, id);
 		}
 		named

@@ -3,6 +3,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use crate::accessibility::{LiveRegion, Role, Toggled, ValueRange};
 use crate::animated_prop::AnimatedValues;
+use crate::batch::ValueId;
 use crate::binding::Binding;
 use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
@@ -237,6 +238,9 @@ props! {
 	/// The drag that the node declares, if it does. Of the nodes under a finger that declare a
 	/// drag along one axis, the innermost is the one whose drag a touch along that axis starts.
 	Drag = 83 => Option<Drag<'text>> = None,
+	/// The driven value, a back-linked one, that the system's back gesture moves while back goes
+	/// to the node, which has a `BackHandler`, if it names one.
+	BackValue = 84 => Option<ValueId> = None,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

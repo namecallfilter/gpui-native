@@ -1384,11 +1384,11 @@ fn a_source_that_no_engine_writes_is_rejected() {
 		parse_error(HEADER_BYTES, &ops)
 	};
 	let at_source = 12 + 9;
-	assert_eq!(create(&[5]), DecodeError {
+	assert_eq!(create(&[6]), DecodeError {
 		offset: at_source,
 		kind: DecodeErrorKind::UnknownCode {
 			type_name: "ValueSourceKind",
-			code: 5,
+			code: 6,
 		},
 	});
 	let period_malformed = DecodeError {
@@ -1508,6 +1508,63 @@ fn a_press_source_is_its_kind_and_its_two_timings() {
 		 Tween, duration: 100.0, x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0, stiffness: 0.0, \
 		 damping_ratio: 0.0 }, release: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, \
 		 x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } } }"
+	]);
+}
+
+#[test]
+fn a_back_source_is_its_kind_and_its_timing() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.create_value(ValueId(6), 0.0, ValueSource::Back {
+		settle: Timing {
+			kind: TimingKind::Spring,
+			duration: 0.0,
+			x1: 0.0,
+			y1: 0.0,
+			x2: 0.0,
+			y2: 0.0,
+			stiffness: 400.0,
+			damping_ratio: 0.5,
+		},
+	});
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		70, 6, 0, 0, 0, 0x00, 0x00, 0x00, 0x00, // CreateValue 6 at 0.0
+		5,                                      // back-linked
+		1,                                      // settled with a spring
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0xc8, 0x43,                 // of stiffness 400.0
+		0x00, 0x00, 0x00, 0x3f,                 // and damping ratio 0.5
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"CreateValue { value: ValueId(6), number: 0.0, source: Back { settle: Timing { kind: \
+		 Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, \
+		 damping_ratio: 0.5 } } }"
+	]);
+}
+
+#[test]
+fn a_node_s_back_value_is_whether_it_has_one_and_its_id() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [
+		PropChange::Set(Prop::BackValue(Some(ValueId(5)))),
+		PropChange::Set(Prop::BackValue(None)),
+	]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		84, 0, 1, 5, 0, 0, 0, // BackValue 5
+		84, 0, 0,             // BackValue none
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(BackValue(Some(ValueId(5)))), \
+		 Set(BackValue(None))] }"
 	]);
 }
 

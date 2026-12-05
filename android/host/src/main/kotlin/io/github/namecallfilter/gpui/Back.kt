@@ -27,15 +27,19 @@ internal class BackCallback(private val gpui: GpuiView) {
 			object : OnBackAnimationCallback {
 				override fun onBackStarted(backEvent: BackEvent) {
 					progressed = false
+					gpui.backStarted()
 				}
 
 				override fun onBackProgressed(backEvent: BackEvent) {
 					progressed = true
+					gpui.backProgressed(backEvent.swipeEdge == BackEvent.EDGE_RIGHT, backEvent.progress)
 				}
 
 				override fun onBackInvoked() {
 					gpui.back(gesture = progressed)
 				}
+
+				override fun onBackCancelled() = gpui.backCancelled()
 			}
 		} else {
 			OnBackInvokedCallback { gpui.back(gesture = false) }

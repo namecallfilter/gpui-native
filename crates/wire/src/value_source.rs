@@ -11,6 +11,7 @@ wire_enum! {
 		ScrollOffset = 2,
 		ScrollMovement = 3,
 		Pressed = 4,
+		Back = 5,
 	}
 }
 
@@ -54,6 +55,12 @@ pub enum ValueSource {
 	/// and back to 0 with `release` once none is. It starts at 0, whatever number it is created
 	/// at.
 	Pressed { press: Timing, release: Timing },
+	/// The system's predictive back gesture moves it, while back goes to the node whose
+	/// `BackValue` names it and the gesture starts with the value at 0: toward 1 as the gesture
+	/// comes from the left edge, and toward -1 from the right. The host settles it with `settle`
+	/// at 1 or -1 once the gesture completes, and then reports back, or at 0 once the gesture is
+	/// cancelled. The engine's commands move it too, as they do a free one.
+	Back { settle: Timing },
 }
 
 impl ValueSource {
@@ -64,6 +71,7 @@ impl ValueSource {
 			Self::ScrollOffset { .. } => ValueSourceKind::ScrollOffset,
 			Self::ScrollMovement { .. } => ValueSourceKind::ScrollMovement,
 			Self::Pressed { .. } => ValueSourceKind::Pressed,
+			Self::Back { .. } => ValueSourceKind::Back,
 		}
 	}
 }
@@ -87,6 +95,7 @@ impl Value<'_> for ValueSource {
 				press.write(out);
 				release.write(out);
 			}
+			Self::Back { settle } => settle.write(out),
 		}
 	}
 
@@ -119,6 +128,9 @@ impl Value<'_> for ValueSource {
 			ValueSourceKind::Pressed => Ok(Self::Pressed {
 				press: Timing::read(reader)?,
 				release: Timing::read(reader)?,
+			}),
+			ValueSourceKind::Back => Ok(Self::Back {
+				settle: Timing::read(reader)?,
 			}),
 		}
 	}
