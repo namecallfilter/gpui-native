@@ -29,7 +29,7 @@ use gpui::{
 	div, px, transparent_black,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, drawn_box, interactive_box};
 use crate::{ColorScheme, Theme, state};
 
 /// The width of a switch's track, in dp.
@@ -53,6 +53,11 @@ const PRESSED_HANDLE_WIDTH: f32 = 28.;
 /// The size of the circle around a switch's thumb that shows it is pressed, in dp.
 const STATE_LAYER_SIZE: f32 = 40.;
 
+/// How far a switch is pressed from which its pressed thumb shows. Below it, a switch that is let
+/// go has all but reached its own thumb's size, and its pressed thumb, which lets go to that size,
+/// goes.
+const PRESSED_THUMB_SHOWN: f32 = 0.02;
+
 /// The opacity of a disabled switch's track and of an unchecked one's outline.
 const DISABLED_TRACK_OPACITY: f32 = 0.12;
 
@@ -64,10 +69,11 @@ const DISABLED_UNSELECTED_HANDLE_OPACITY: f32 = 0.38;
 /// Switches toggle the state of a single item on or off.
 ///
 /// A switch with [`Switch::on_change`] takes up a box at least 48 dp tall, with its track, 52 by
-/// 32 dp, in the middle, and takes touches in the 48 dp around the track's middle. The style the
+/// 32 dp, in the middle, and takes touches in the box 48 dp tall around the track. The style the
 /// app gives the switch is the box's, as [the crate's docs](crate) say. While it is pressed, its
-/// thumb grows to 28 dp across in a circle 40 dp across of the pressed color. A switch without it
-/// is only drawn, and the style the app gives it is its own, with the track in its middle.
+/// thumb grows to 28 dp across in a circle 40 dp across of the pressed color. A switch without
+/// [`Switch::on_change`] is only drawn, and the style the app gives it is its own, with the track
+/// in its middle.
 ///
 /// An accessibility service is told a switch with [`Switch::on_change`] is a switch, whether it is
 /// checked and disabled, and its label.
@@ -81,8 +87,6 @@ pub struct Switch {
 	disabled: bool,
 	style: StyleRefinement,
 }
-
-type ChangeHandler = Box<dyn Fn(&bool, &mut Window, &mut App)>;
 
 impl fmt::Debug for Switch {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -213,9 +217,9 @@ impl RenderOnce for Switch {
 			.h(px(TRACK_HEIGHT))
 			.child(track);
 		let Some(on_change) = self.on_change else {
-			let mut drawn = div().flex().items_center().justify_center();
-			drawn.style().refine(&self.style);
-			return drawn.child(container.child(thumb)).into_any_element();
+			return drawn_box(&self.style, 0.)
+				.child(container.child(thumb))
+				.into_any_element();
 		};
 		let container = container
 			.id(self.id.clone())
@@ -229,17 +233,11 @@ impl RenderOnce for Switch {
 		let container = if self.disabled {
 			container.child(thumb)
 		} else {
-			// Upstream's thumb takes its pressed size at once and leaves it with its motion.
-			let state = window.use_keyed_state(self.id, cx, |_, cx| {
-				Press(cx.new(|cx| {
-					DrivenValue::pressed(
-						Timing::tween(Duration::ZERO, CubicBezier::LINEAR),
-						motion,
-						cx,
-					)
-				}))
-			});
-			let Press(press) = state.read(cx);
+			let state = window.use_keyed_state(self.id, cx, |_, cx| Press::new(motion, cx));
+			if state.read(cx).release != motion {
+				state.update(cx, |press, cx| *press = Press::new(motion, cx));
+			}
+			let press = &state.read(cx).value;
 			let toggled = !self.checked;
 			container
 				.presses(press)
@@ -247,6 +245,7 @@ impl RenderOnce for Switch {
 				.child(pressed(
 					thumb,
 					press,
+					handle,
 					colors.thumb,
 					state::ripple(scheme.on_surface.into()),
 				))
@@ -265,16 +264,37 @@ struct Colors {
 	thumb: Hsla,
 }
 
-/// How far a switch is pressed, from 0 to 1.
+/// How far a switch is pressed, from 0 to 1, and the timing it is let go with.
 ///
 /// It is kept in a state of its own, which never notifies: a state is observed, and while the app
 /// observes a value the host tells it of each frame of the value.
-struct Press(Entity<DrivenValue>);
+struct Press {
+	value: Entity<DrivenValue>,
+	release: Timing,
+}
 
-/// `thumb`, the circle around a switch's thumb, with a thumb of the pressed size in `color` that
-/// `press` grows from nothing over it, and a layer over both in `layer` that `press` fades in.
-fn pressed(thumb: Div, press: &Entity<DrivenValue>, color: Hsla, layer: Hsla) -> Div {
+impl Press {
+	/// A switch that is pressed at once, as upstream's thumb takes its pressed size, and is let go
+	/// with `release`.
+	fn new(release: Timing, cx: &mut App) -> Self {
+		let press = Timing::tween(Duration::ZERO, CubicBezier::LINEAR);
+		Self {
+			value: cx.new(|cx| DrivenValue::pressed(press, release, cx)),
+			release,
+		}
+	}
+}
+
+/// `thumb`, the circle around a switch's thumb, `handle` dp across, with a thumb of the pressed
+/// size in `color` over it, which `press` grows from the thumb's size and which shows only while
+/// the switch is pressed or let go, and a layer over both in `layer` that `press` fades in.
+fn pressed(thumb: Div, press: &Entity<DrivenValue>, handle: f32, color: Hsla, layer: Hsla) -> Div {
 	let inset = (STATE_LAYER_SIZE - PRESSED_HANDLE_WIDTH) / 2.;
+	let scale = [
+		(0., 0.),
+		(PRESSED_THUMB_SHOWN, handle / PRESSED_HANDLE_WIDTH),
+		(1., 1.),
+	];
 	thumb
 		.child(
 			div()
@@ -284,8 +304,8 @@ fn pressed(thumb: Div, press: &Entity<DrivenValue>, color: Hsla, layer: Hsla) ->
 				.size(px(PRESSED_HANDLE_WIDTH))
 				.rounded_full()
 				.bg(color)
-				.bind(press, Bound::scale_x([(0., 0.), (1., 1.)]))
-				.bind(press, Bound::scale_y([(0., 0.), (1., 1.)])),
+				.bind(press, Bound::scale_x(scale))
+				.bind(press, Bound::scale_y(scale)),
 		)
 		.child(
 			div()

@@ -10,14 +10,14 @@ use std::rc::Rc;
 
 use gpui::native::{NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::px;
-use gpui_native_components::Switch;
+use gpui::{ReadGlobal, px};
+use gpui_native_components::{MotionScheme, Switch, Theme};
 use gpui_native_wire::{
-	Batch, DefiniteLength, Mapping, Op, Prop, Rgba, Timing, TimingKind, Toggled, ValueId,
-	ValueSource,
+	Batch, DefiniteLength, Mapping, Op, Prop, PropId, Rgba, Timing, TimingKind, Toggled,
+	Transition, ValueId, ValueSource,
 };
 
-use crate::support::{self, frames};
+use crate::support::{self, frames, shown};
 
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const ON_PRIMARY: Rgba = Rgba(0xffff_ffff);
@@ -37,26 +37,31 @@ const FAST_SPATIAL: Timing = Timing {
 	damping_ratio: 0.6,
 };
 
-/// What `switch` sends the host when it is first shown.
-fn shown(switch: impl Fn() -> Switch + 'static) -> Vec<u8> {
-	let mut app = TestApp::new();
-	support::open(&mut app, move || switch().into_any_element());
-	support::batch(&mut app)
-}
+/// A tween that takes no time.
+const AT_ONCE: Timing = Timing {
+	kind: TimingKind::Tween,
+	duration: 0.,
+	x1: 0.,
+	y1: 0.,
+	x2: 1.,
+	y2: 1.,
+	stiffness: 0.,
+	damping_ratio: 0.,
+};
 
 /// A switch labelled "Wi-Fi" that the app listens to, checked if `checked` is.
 fn listened(checked: bool) -> Switch {
 	Switch::new("wifi", "Wi-Fi", checked).on_change(|_, _, _| {})
 }
 
-/// The node in `bytes` that is told it is a switch, and its props.
-fn container(bytes: &[u8]) -> (NodeId, Vec<Prop<'_>>) {
-	let mut switches = support::props(bytes)
-		.into_iter()
-		.filter(|(_, props)| props.contains(&Prop::AccessibilityRole(Some(Role::Switch))));
-	let switch = switches.next().expect("a node is a switch");
-	assert!(switches.next().is_none(), "one node is a switch");
-	switch
+/// The values that `bytes` creates, and what moves each.
+fn created(bytes: &[u8]) -> Vec<(ValueId, ValueSource)> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let created = batch.ops().filter_map(|op| match op {
+		Op::CreateValue { value, source, .. } => Some((value, source)),
+		_ => None,
+	});
+	created.collect()
 }
 
 /// The colors of the track, of its outline and of the thumb that `switch` is drawn in.
@@ -132,86 +137,124 @@ fn a_switch_is_drawn_in_the_scheme_s_colors_for_its_state() {
 #[test]
 fn a_switch_s_thumb_moves_and_grows_with_the_theme_s_fast_spatial_motion() {
 	let bytes = shown(|| listened(false));
-	let transitions: Vec<String> = support::props(&bytes)
-		.into_values()
-		.flatten()
+	let mut nodes: Vec<(NodeId, Vec<Prop<'_>>)> = support::props(&bytes).into_iter().collect();
+	nodes.sort_by_key(|(node, _)| *node);
+	let transitions: Vec<Vec<Transition>> = nodes
+		.iter()
+		.flat_map(|(_, props)| props)
 		.filter_map(|prop| match prop {
-			Prop::Transitions(transitions) => Some(format!("{transitions:?}")),
+			Prop::Transitions(transitions) => Some(transitions.iter().collect()),
 			_ => None,
 		})
 		.collect();
-	let spring = format!("{FAST_SPATIAL:?}");
-	let mut expected = [
-		format!(
-			"[Transition {{ prop: TranslateX, timing: {spring} }}, Transition {{ prop: TranslateY, timing: {spring} }}]"
-		),
-		format!(
-			"[Transition {{ prop: Width, timing: {spring} }}, Transition {{ prop: Height, timing: {spring} }}]"
-		),
-	];
-	let mut transitions = transitions;
-	transitions.sort();
-	expected.sort();
-	assert_eq!(transitions, expected);
+	let moving = |props: [PropId; 2]| {
+		props.map(|prop| Transition {
+			prop,
+			timing: FAST_SPATIAL,
+		})
+	};
+	assert_eq!(transitions, [
+		moving([PropId::TranslateX, PropId::TranslateY]),
+		moving([PropId::Width, PropId::Height]),
+	]);
 }
 
 #[test]
 fn pressing_a_switch_grows_a_thumb_28_dp_across_over_its_own_and_fades_in_a_layer_around_it() {
-	let bytes = shown(|| listened(false));
-	let (_, props) = container(&bytes);
-	let pressed: Vec<_> = props
-		.iter()
-		.find_map(|prop| match prop {
-			Prop::PressValues(values) => Some(values.iter().collect()),
-			_ => None,
-		})
-		.expect("the switch presses a value");
-	let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
-	let created: Vec<(ValueId, ValueSource)> = batch
-		.ops()
-		.filter_map(|op| match op {
-			Op::CreateValue { value, source, .. } => Some((value, source)),
-			_ => None,
-		})
-		.collect();
-	let at_once = Timing {
-		kind: TimingKind::Tween,
-		duration: 0.,
-		x1: 0.,
-		y1: 0.,
-		x2: 1.,
-		y2: 1.,
-		stiffness: 0.,
-		damping_ratio: 0.,
+	for (checked, handle) in [(false, 16.), (true, 24.)] {
+		let bytes = shown(move || listened(checked));
+		let (_, props) = support::with_role(&bytes, Role::Switch);
+		let pressed: Vec<ValueId> = props
+			.iter()
+			.find_map(|prop| match prop {
+				Prop::PressValues(values) => Some(values.iter().collect()),
+				_ => None,
+			})
+			.expect("the switch presses a value");
+		assert_eq!(
+			created(&bytes),
+			[(pressed[0], ValueSource::Pressed {
+				press: AT_ONCE,
+				release: FAST_SPATIAL
+			})],
+			"the switch is pressed at once and let go with the theme's fast spatial motion"
+		);
+		let nodes = support::props(&bytes);
+		let mut bound: Vec<(NodeId, Vec<(f32, Prop<'_>)>)> = support::bindings(&bytes)
+			.into_iter()
+			.map(|(node, binding)| {
+				assert_eq!([binding.value], pressed[..], "the value the switch presses");
+				let Mapping::Stops(stops) = binding.mapping else {
+					panic!("a pressed prop moves between stops: {binding:?}");
+				};
+				(node, stops.iter().collect())
+			})
+			.collect();
+		bound.sort_by_key(|(node, stops)| (*node, format!("{stops:?}")));
+		let (thumb, _) = bound[0];
+		assert!(
+			nodes[&thumb].contains(&Prop::Background(if checked {
+				ON_PRIMARY
+			} else {
+				OUTLINE
+			})),
+			"the pressed thumb is the thumb's color: {:?}",
+			nodes[&thumb]
+		);
+		let stops: Vec<Vec<(f32, Prop<'_>)>> = bound.into_iter().map(|(_, stops)| stops).collect();
+		let rest = handle / 28.;
+		assert_eq!(stops, [
+			vec![
+				(0., Prop::ScaleX(0.)),
+				(0.02, Prop::ScaleX(rest)),
+				(1., Prop::ScaleX(1.))
+			],
+			vec![
+				(0., Prop::ScaleY(0.)),
+				(0.02, Prop::ScaleY(rest)),
+				(1., Prop::ScaleY(1.))
+			],
+			vec![
+				(0., Prop::Background(TRANSPARENT)),
+				(1., Prop::Background(Rgba(0x1d1b_201a)))
+			],
+		]);
+	}
+}
+
+#[test]
+fn a_switch_is_let_go_with_the_motion_of_the_theme_it_last_rendered_with() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || listened(false).into_any_element());
+	support::batch(&mut app);
+	app.update(|cx| {
+		let theme = Theme {
+			motion: MotionScheme::standard(),
+			..Theme::global(cx).clone()
+		};
+		Theme::set(theme, cx);
+	});
+	let bytes = support::batch(&mut app);
+	let standard = Timing {
+		stiffness: 1400.,
+		damping_ratio: 0.9,
+		..FAST_SPATIAL
 	};
-	assert_eq!(
-		created,
-		[(pressed[0], ValueSource::Pressed {
-			press: at_once,
-			release: FAST_SPATIAL
-		})],
-		"the switch is pressed at once and let go with the theme's fast spatial motion"
+	let [(value, source)] = created(&bytes)[..] else {
+		panic!("the switch makes one value anew: {:?}", created(&bytes));
+	};
+	assert_eq!(source, ValueSource::Pressed {
+		press: AT_ONCE,
+		release: standard
+	});
+	let nodes = support::props(&bytes);
+	assert!(
+		nodes
+			.values()
+			.flatten()
+			.any(|prop| matches!(prop, Prop::PressValues(values) if values.iter().eq([value]))),
+		"the switch presses the new value: {nodes:?}"
 	);
-	let mut bound: Vec<(NodeId, Vec<(f32, Prop<'_>)>)> = support::bindings(&bytes)
-		.into_iter()
-		.map(|(node, binding)| {
-			assert_eq!([binding.value], pressed[..], "the value the switch presses");
-			let Mapping::Stops(stops) = binding.mapping else {
-				panic!("a pressed prop moves between stops: {binding:?}");
-			};
-			(node, stops.iter().collect())
-		})
-		.collect();
-	bound.sort_by_key(|(node, stops)| (*node, format!("{stops:?}")));
-	let stops: Vec<Vec<(f32, Prop<'_>)>> = bound.into_iter().map(|(_, stops)| stops).collect();
-	assert_eq!(stops, [
-		vec![(0., Prop::ScaleX(0.)), (1., Prop::ScaleX(1.))],
-		vec![(0., Prop::ScaleY(0.)), (1., Prop::ScaleY(1.))],
-		vec![
-			(0., Prop::Background(TRANSPARENT)),
-			(1., Prop::Background(Rgba(0x1d1b_201a)))
-		],
-	]);
 }
 
 #[test]
@@ -226,7 +269,7 @@ fn the_app_s_style_places_and_sizes_the_box_and_the_track_stays_in_its_middle() 
 fn a_switch_is_told_a_switch_with_its_label_and_whether_it_is_checked_in_48_dp_of_touch() {
 	let told = |switch: fn() -> Switch| {
 		let bytes = shown(switch);
-		let (_, props) = container(&bytes);
+		let (_, props) = support::with_role(&bytes, Role::Switch);
 		assert!(props.contains(&Prop::AccessibilityLabel("Wi-Fi")));
 		assert!(props.contains(&Prop::TouchTarget(48.)));
 		props.iter().find_map(|prop| match prop {
@@ -250,7 +293,7 @@ fn a_click_on_a_switch_tells_the_app_the_state_it_is_to_have() {
 				.on_change(move |to, _, _| telling.set(Some(*to)))
 				.into_any_element()
 		});
-		let (node, _) = container(&support::batch(&mut app));
+		let (node, _) = support::with_role(&support::batch(&mut app), Role::Switch);
 		app.click(node);
 		assert_eq!(told.get(), Some(!checked));
 	}
@@ -259,7 +302,7 @@ fn a_click_on_a_switch_tells_the_app_the_state_it_is_to_have() {
 #[test]
 fn a_disabled_switch_takes_no_touches_and_is_told_disabled() {
 	let bytes = shown(|| listened(true).disabled(true));
-	let (_, props) = container(&bytes);
+	let (_, props) = support::with_role(&bytes, Role::Switch);
 	assert!(props.contains(&Prop::Disabled(true)), "{props:?}");
 	assert!(
 		!props

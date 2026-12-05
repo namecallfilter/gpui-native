@@ -29,7 +29,8 @@
 //! appearance, shows when it next renders. Its sizes, colors, opacities, shapes and timings are
 //! those of the Compose Material 3 component, and so is what it tells accessibility services;
 //! `UPSTREAM.md` says where it differs. A component is pressed as Compose's is, with Android's
-//! ripple in the color of its content.
+//! ripple in the color of its content, but for a switch, which shows its press in a circle of that
+//! color around its thumb.
 //!
 //! ## Style
 //!

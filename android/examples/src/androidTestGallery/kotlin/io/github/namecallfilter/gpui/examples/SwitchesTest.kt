@@ -78,6 +78,7 @@ class SwitchesTest {
 			awaitShown(scenario, PRIMARY, BEFORE_END, MIDDLE) { track(it, "Checked switch") }
 			awaitShown(scenario, PRIMARY, EDGE, 0) { track(it, "Checked switch") }
 			awaitShown(scenario, ON_PRIMARY, END, MIDDLE) { track(it, "Checked switch") }
+			awaitShown(scenario, ON_PRIMARY, CHECKED_EDGE, MIDDLE) { track(it, "Checked switch") }
 			awaitShown(scenario, SURFACE_CONTAINER_HIGHEST, AFTER_START, MIDDLE) { track(it, "Switch") }
 			awaitShown(scenario, OUTLINE, EDGE, 0) { track(it, "Switch") }
 			awaitShown(scenario, OUTLINE, START, MIDDLE) { track(it, "Switch") }
@@ -109,6 +110,7 @@ class SwitchesTest {
 			changed(scenario, 1, "checked", "Switch")
 			awaitShown(scenario, SURFACE, END, ABOVE) { track(it, "Switch") }
 			awaitShown(scenario, ON_PRIMARY, END, MIDDLE) { track(it, "Switch") }
+			awaitShown(scenario, PRIMARY, HELD_CHECKED_EDGE, MIDDLE) { track(it, "Switch") }
 		}
 	}
 
@@ -131,10 +133,6 @@ class SwitchesTest {
 			check(scenario)
 		}
 	}
-
-	/** The track of the switch labelled [label], where it is on the screen, which a touch goes to the middle of. */
-	private fun onScreen(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
-		onActivity(scenario) { activity -> Text("", Rect().also { track(activity, label).getGlobalVisibleRect(it) }) }
 
 	/** The view where the track of the switch labelled [label] is, which accessibility services are told is the switch. */
 	private fun track(activity: GpuiActivity, label: String): View = described(activity, label)
@@ -203,6 +201,12 @@ class SwitchesTest {
 
 		/** The dp across from a track's left to a point inside a held unchecked thumb and outside one not held. */
 		const val PRESSED_EDGE = 26
+
+		/** The dp across from a track's left to a point inside a held checked thumb and outside one not held. */
+		const val HELD_CHECKED_EDGE = 23
+
+		/** The dp across from a track's left to a point inside a checked thumb and outside an unchecked one in its place. */
+		const val CHECKED_EDGE = 27
 
 		/** The dp across from a track's left to a point where its top edge is straight. */
 		const val EDGE = 26
