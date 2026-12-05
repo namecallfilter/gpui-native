@@ -7,7 +7,7 @@ import kotlin.math.max
  * view shows of each, and what the layout has, which a batch gives it before the host hears of it.
  */
 internal class LayoutLengths {
-	private val tags = IntArray(COUNT) { if (it < PADDING) Wire.LengthTag.AUTO else Wire.LengthTag.DP }
+	private val tags = IntArray(COUNT) { defaultTagAt(it) }
 	private val lengths = FloatArray(COUNT)
 	private val laidOutTags = tags.copyOf()
 
@@ -80,10 +80,12 @@ internal class LayoutLengths {
 			prop in Wire.PropId.WIDTH..Wire.PropId.PADDING_LEFT || prop in Wire.PropId.MARGIN_TOP..Wire.PropId.ROW_GAP
 
 		/** The unit of [prop] on a new node. */
-		fun defaultTag(prop: Int): Int = if (index(prop) < PADDING) Wire.LengthTag.AUTO else Wire.LengthTag.DP
+		fun defaultTag(prop: Int): Int = defaultTagAt(index(prop))
 
 		/** Whether [length] in the unit [tag] is the value of [prop] on a new node. */
 		fun isDefault(prop: Int, tag: Int, length: Float): Boolean = tag == defaultTag(prop) && length == 0f
+
+		private fun defaultTagAt(index: Int): Int = if (index < PADDING) Wire.LengthTag.AUTO else Wire.LengthTag.DP
 
 		private fun index(prop: Int): Int = when (prop) {
 			in Wire.PropId.WIDTH..Wire.PropId.PADDING_LEFT -> prop - Wire.PropId.WIDTH
