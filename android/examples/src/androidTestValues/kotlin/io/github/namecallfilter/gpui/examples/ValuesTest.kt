@@ -1,8 +1,8 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.os.Looper
-import android.os.MessageQueue
 import android.os.SystemClock
+import android.util.Printer
 import android.view.KeyEvent
 import android.view.View
 import androidx.lifecycle.Lifecycle
@@ -88,15 +88,12 @@ class ValuesTest {
 	fun aHiddenSpinnerAndAValueThatStandsStillAskForNoFrames() {
 		show { scenario ->
 			// The line reads the hidden spinner's value, so the app observes a value that stands still.
-			val still = wakes(scenario)
+			val still = messages(scenario)
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
-			val spinning = wakes(scenario)
-			assertTrue("the main thread woke $still times in a second with the spinner hidden", still < 10)
-			assertTrue(
-				"the main thread woke only $spinning times in a second with the spinner turning, against $still",
-				spinning > 2 * still,
-			)
+			val spinning = messages(scenario)
+			assertTrue("the main thread handled $still messages in a second with the spinner hidden", still < 10)
+			assertTrue("the main thread handled only $spinning messages in a second with the spinner turning", spinning > 30)
 		}
 	}
 
@@ -133,19 +130,20 @@ class ValuesTest {
 	private fun turned(scenario: ActivityScenario<GpuiActivity>): String =
 		texts(scenario) { true }.first { it.text.startsWith("Turned: ") }.text
 
-	/** How many times the main thread wakes in a second once the screen settles, which it does for each frame and message. */
-	private fun wakes(scenario: ActivityScenario<GpuiActivity>): Int {
+	/**
+	 * How many messages the main thread handles in a second once the screen settles: one for each frame, and one for
+	 * each other thing it is asked to do.
+	 */
+	private fun messages(scenario: ActivityScenario<GpuiActivity>): Int {
 		SystemClock.sleep(500)
-		var wakes = 0
-		val idle = MessageQueue.IdleHandler {
-			wakes++
-			true
-		}
-		onActivity(scenario) { Looper.myQueue().addIdleHandler(idle) }
+		var messages = 0
+		// The looper prints a line as it starts each message and another as it finishes it.
+		val count = Printer { if (it.startsWith(">>>>> Dispatching")) messages++ }
+		onActivity(scenario) { Looper.myLooper()!!.setMessageLogging(count) }
 		SystemClock.sleep(1000)
 		return onActivity(scenario) {
-			Looper.myQueue().removeIdleHandler(idle)
-			wakes
+			Looper.myLooper()!!.setMessageLogging(null)
+			messages
 		}
 	}
 
