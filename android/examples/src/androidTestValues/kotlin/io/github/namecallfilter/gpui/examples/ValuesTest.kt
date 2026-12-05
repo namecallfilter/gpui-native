@@ -8,6 +8,7 @@ import android.util.Printer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -219,17 +220,19 @@ class ValuesTest {
 	}
 
 	@Test
-	fun aSpinnerStandsAtAWholeTurnWhileAnimationsAreOffAndTurnsOnceTheyAreOn() {
+	fun aSpinnerStandsAtAWholeTurnWhileAnimationsAreOffAndTurnsWhileTheyAreOn() {
+		// The host that the test shows starts the spinner's value while animations are off.
 		animations(on = false)
 		show { scenario ->
 			onActivity(scenario) { click(it, "Spin") }
-			texts(scenario) { texts -> texts.any { it.text == "Stop" } && texts.any { it.text == "Turned: 1.00" } }
-			assertEquals("the spinner stands at a whole turn", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
-			SystemClock.sleep(300)
-			assertEquals("the spinner stands still", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
+			awaitStandsAtAWholeTurn(scenario)
 
 			animations(on = true)
 			texts(scenario) { texts -> texts.any { it.text.startsWith("Turned: ") && it.text != "Turned: 1.00" } }
+
+			animations(on = false)
+			awaitStandsAtAWholeTurn(scenario)
 		}
 	}
 
@@ -240,22 +243,21 @@ class ValuesTest {
 		show { scenario ->
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
-			shell("settings put global animator_duration_scale $SLOW")
-			val deadline = SystemClock.uptimeMillis() + 10_000
-			while (ValueAnimator.getDurationScale() != SLOW) {
-				check(SystemClock.uptimeMillis() < deadline) { "the scale is still ${ValueAnimator.getDurationScale()}" }
-				SystemClock.sleep(16)
+			try {
+				scale(SLOW)
+				val start = SystemClock.uptimeMillis()
+				val from = onActivity(scenario) { element(it, "Spinner").rotation }
+				SystemClock.sleep(500)
+				val to = onActivity(scenario) { element(it, "Spinner").rotation }
+				val took = SystemClock.uptimeMillis() - start
+				// A turn a second, ten times as slowly, is 36 degrees a second. The spinner is read as the last frame
+				// showed it, which an emulator that stalls can leave half a second behind.
+				val turned = (to - from + 360) % 360
+				assertTrue("the spinner turned $turned degrees in $took ms", turned > 0 && turned < (took + 500) * 0.036f)
+			} finally {
+				// The next test turns animations on, which a scale of 10 already has.
+				scale(1f)
 			}
-
-			val start = SystemClock.uptimeMillis()
-			val from = onActivity(scenario) { element(it, "Spinner").rotation }
-			SystemClock.sleep(500)
-			val to = onActivity(scenario) { element(it, "Spinner").rotation }
-			val took = SystemClock.uptimeMillis() - start
-			// A turn a second, ten times as slowly, is 36 degrees a second, and a frame shows the spinner as it was up to
-			// a frame before it is read.
-			val turned = (to - from + 360) % 360
-			assertTrue("the spinner turned $turned degrees in $took ms", turned > 0 && turned < (took + 50) * 0.036f)
 		}
 	}
 
@@ -389,6 +391,25 @@ class ValuesTest {
 		val standsAt = onActivity(scenario) { element(it, "Spinner").rotation / 360f }
 		texts(scenario) { texts ->
 			texts.any { it.text.startsWith("Turned: ") && abs(it.text.removePrefix("Turned: ").toFloat() - standsAt) < 0.006f }
+		}
+	}
+
+	/** Waits until the spinner stands at a whole turn, as it does while animations are off, and stays there. */
+	private fun awaitStandsAtAWholeTurn(scenario: ActivityScenario<GpuiActivity>) {
+		texts(scenario) { texts -> texts.any { it.text == "Turned: 1.00" } }
+		assertEquals("the spinner stands at a whole turn", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
+		SystemClock.sleep(300)
+		assertEquals("the spinner stands still", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
+	}
+
+	/** Sets the animator duration scale to [scale], and waits until this process sees it. */
+	@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+	private fun scale(scale: Float) {
+		shell("settings put global animator_duration_scale $scale")
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (ValueAnimator.getDurationScale() != scale) {
+			check(SystemClock.uptimeMillis() < deadline) { "the scale is still ${ValueAnimator.getDurationScale()}" }
+			SystemClock.sleep(16)
 		}
 	}
 

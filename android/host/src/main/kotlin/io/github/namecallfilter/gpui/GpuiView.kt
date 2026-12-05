@@ -304,10 +304,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
+		scaleWatch = DurationScale.watch(context, drivenValues::wake)
 		attach()
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
-		scaleWatch = DurationScale.watch(context, drivenValues::wake)
 	}
 
 	/** Takes the app from the view that has it. */

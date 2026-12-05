@@ -14,12 +14,16 @@ import android.provider.Settings
  * animates reads it here.
  */
 internal object DurationScale {
-	/** The scale below Android 13, where [ValueAnimator] keeps its own to itself, as a watch last read the setting. */
+	/** The setting below Android 13, where [ValueAnimator] keeps its scale to itself, as a watch last read it. */
 	private var setting = 1f
 
 	/** The scale now. Below Android 13 it follows the setting only while a view [watch]es it. */
-	fun current(): Float =
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ValueAnimator.getDurationScale() else setting
+	fun current(): Float = when {
+		Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> ValueAnimator.getDurationScale()
+		// The window manager turns animators off in battery saver without changing the setting.
+		!ValueAnimator.areAnimatorsEnabled() -> 0f
+		else -> setting
+	}
 
 	/** Calls [changed] on the main thread each time the scale changes, until the watch this returns is closed. */
 	fun watch(context: Context, changed: () -> Unit): AutoCloseable {
@@ -28,13 +32,13 @@ internal object DurationScale {
 			// ValueAnimator tells its listeners on a binder thread, and holds them weakly, so the watch holds this one.
 			val listener = ValueAnimator.DurationScaleChangeListener { main.post { changed() } }
 			ValueAnimator.registerDurationScaleChangeListener(listener)
-			return AutoCloseable {
-				ValueAnimator.unregisterDurationScaleChangeListener(listener)
-				main.removeCallbacksAndMessages(null)
-			}
+			return AutoCloseable { ValueAnimator.unregisterDurationScaleChangeListener(listener) }
 		}
 		val resolver = context.contentResolver
-		val read = { setting = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
+		val read = {
+			// The window manager gives animators the setting kept from 0 to 20.
+			setting = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f).coerceIn(0f, 20f)
+		}
 		read()
 		val observer = object : ContentObserver(main) {
 			override fun onChange(selfChange: Boolean) {

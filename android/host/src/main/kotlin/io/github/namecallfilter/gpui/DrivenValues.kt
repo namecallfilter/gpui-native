@@ -272,12 +272,17 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		posted = false
 	}
 
-	/** Asks for a frame if a looping value is to run in it or the app is to be told of a number. */
+	/**
+	 * Asks for a frame if a looping value is to run in it, or to stand at 1 while the duration scale is 0, an animation
+	 * moves a value, or the app is to be told of a number.
+	 */
 	fun wake() {
 		if (posted) return
+		val scale = DurationScale.current()
 		for (index in 0 until values.size()) {
 			val value = values.valueAt(index)
-			if (runs(value) || value.animation != null || value.untold()) {
+			val loops = value.loop != null && if (scale == 0f) value.number != 1f else runs(value)
+			if (loops || value.animation != null || value.untold()) {
 				post()
 				return
 			}
