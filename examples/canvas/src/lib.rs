@@ -1,17 +1,19 @@
 //! Canvases that draw paths: one of a fixed size, half red and half blue, one as wide as a box
 //! that the buttons below it narrow and widen, gray with a red square in its top right corner,
-//! one that strokes, clips, turns and trims what it draws, and one that paints a green quad with
-//! a round top left corner and a black border.
+//! one that strokes, clips, turns, scales and trims what it draws and fills by both rules, and
+//! one that paints a green quad with a round top left corner and a black border, styled wider
+//! than the 120 dp it is held to, and wider still in the wide layout.
 //!
 //! The first is drawn in the render that shows it. The second is drawn once the host has laid it
 //! out, and again at each width it is laid out at after that.
 
-use gpui::native::{StrokeTrim, Transform, TransformedDrawing};
+use gpui::native::{SafeAreaElement, StrokeTrim, Transform, TransformedDrawing};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, ContentMask, Corners, Div, Edges, LineCap, Path, PathBuilder,
-	PathStyle, Pixels, Result, Stateful, StrokeOptions, Window, WindowHandle, WindowOptions, black,
-	canvas, div, fill, linear_color_stop, linear_gradient, point, px, rgb, size, white,
+	App, Application, Bounds, ContentMask, Corners, Div, Edges, FillOptions, LineCap, Path,
+	PathBuilder, PathStyle, Pixels, Result, Stateful, StrokeOptions, Window, WindowHandle,
+	WindowOptions, black, canvas, div, fill, linear_color_stop, linear_gradient, point, px, rgb,
+	size, white,
 };
 
 /// The side of the square in the corner of the canvas the buttons resize, in dp.
@@ -39,6 +41,7 @@ impl Render for Drawing {
 			.flex_col()
 			.gap_y(px(8.))
 			.size_full()
+			.safe_area_padding()
 			.p(px(8.))
 			.bg(white())
 			.child(canvas(|_, _, _| (), halves).w(px(120.)).h(px(80.)))
@@ -61,7 +64,12 @@ impl Render for Drawing {
 				})),
 			)
 			.child(canvas(|_, _, _| (), showcase).w(px(160.)).h(px(100.)))
-			.child(canvas(|_, _, _| (), panel).w(px(120.)).h(px(60.)))
+			.child(
+				canvas(|_, _, _| (), panel)
+					.w(px(if self.wide { 160. } else { 140. }))
+					.max_w(px(120.))
+					.h(px(60.)),
+			)
 	}
 }
 
@@ -83,8 +91,9 @@ fn corner(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.paint_path(rectangle(square), rgb(0xff_0000));
 }
 
-/// A circle in a gradient cut to a band across its middle, a dashed square turned about the
-/// middle, and three quarters of a ring.
+/// A disc in a gradient with a hole that the even-odd rule leaves, cut to a band across its
+/// middle, a dashed square turned and scaled about the middle, three quarters of a ring drawn as
+/// two halves, and an outlined star that the non-zero rule fills whole.
 fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	let center = bounds.center();
 	let band = Bounds::new(
@@ -92,40 +101,42 @@ fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 		size(bounds.size.width, px(60.)),
 	);
 	window.with_content_mask(Some(ContentMask { bounds: band }), |window| {
-		let mut circle = PathBuilder::fill();
-		let radius = point(px(40.), px(40.));
-		circle.move_to(point(center.x - px(40.), center.y));
-		circle.arc_to(
-			radius,
-			px(0.),
-			false,
-			true,
-			point(center.x + px(40.), center.y),
-		);
-		circle.arc_to(
-			radius,
-			px(0.),
-			false,
-			true,
-			point(center.x - px(40.), center.y),
-		);
-		circle.close();
+		let mut disc = PathBuilder::fill();
+		for radius in [px(40.), px(12.)] {
+			let radii = point(radius, radius);
+			disc.move_to(point(center.x - radius, center.y));
+			disc.arc_to(
+				radii,
+				px(0.),
+				false,
+				true,
+				point(center.x + radius, center.y),
+			);
+			disc.arc_to(
+				radii,
+				px(0.),
+				false,
+				true,
+				point(center.x - radius, center.y),
+			);
+			disc.close();
+		}
 		let gradient = linear_gradient(
 			90.,
 			linear_color_stop(rgb(0xff_8800), 0.),
 			linear_color_stop(rgb(0x88_00ff), 1.),
 		);
-		window.paint_path(built(circle), gradient);
+		window.paint_path(built(disc), gradient);
 	});
 
 	let turned = Transform {
 		translation: center,
 		rotation: 30.,
-		..Transform::default()
+		scale: size(1.25, 1.25),
 	};
 	window.with_transform(turned, |window| {
 		let mut square = PathBuilder::stroke(px(2.)).dash_array(&[px(6.), px(4.)]);
-		let corners = [(-25., -25.), (25., -25.), (25., 25.), (-25., 25.)];
+		let corners = [(-20., -20.), (20., -20.), (20., 20.), (-20., 20.)];
 		square.add_polygon(&corners.map(|(x, y)| point(px(x), px(y))), true);
 		window.paint_path(built(square), rgb(0x22_2222));
 	});
@@ -141,8 +152,23 @@ fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	let left = point(right.x - px(24.), right.y);
 	ring.move_to(right);
 	ring.arc_to(radius, px(0.), false, true, left);
+	ring.move_to(left);
 	ring.arc_to(radius, px(0.), false, true, right);
 	window.paint_path(built(ring), rgb(0x00_8800));
+
+	// The tips of a star around a point 20 dp from the right and 25 dp from the bottom, each two
+	// fifths of a turn on from the last, so that its sides cross.
+	let star_center = point(bounds.right() - px(20.), bounds.bottom() - px(25.));
+	let tips = [0_f32, 144., 288., 72., 216.].map(|turn| {
+		let (sin, cos) = (turn - 90.).to_radians().sin_cos();
+		point(star_center.x + px(18. * cos), star_center.y + px(18. * sin))
+	});
+	let mut star = PathBuilder::fill().with_style(PathStyle::Fill(FillOptions::non_zero()));
+	star.add_polygon(&tips, true);
+	window.paint_path(built(star), rgb(0xff_cc00));
+	let mut outline = PathBuilder::stroke(px(3.));
+	outline.add_polygon(&tips, true);
+	window.paint_path(built(outline), rgb(0x22_2222));
 }
 
 /// A green quad 10 dp inside `bounds`, with a top left corner of 12 dp and a black border 8 dp

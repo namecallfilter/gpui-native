@@ -70,7 +70,8 @@ fn the_box_says_each_frame_it_is_laid_out_in() {
 
 	laid_out(&mut app, 108., 276.);
 	assert_eq!(changes(&mut app), [
-		"NodeId(4) says 276.0 by 80.0 dp at 108.0, 0.0"
+		"NodeId(4) says 276.0 by 80.0 dp at 108.0, 0.0",
+		"NodeId(11) says Frames the box was told of: 1"
 	]);
 
 	app.click(WIDE);
@@ -82,7 +83,8 @@ fn the_box_says_each_frame_it_is_laid_out_in() {
 
 	laid_out(&mut app, 208., 175.5);
 	assert_eq!(changes(&mut app), [
-		"NodeId(4) says 175.5 by 80.0 dp at 208.0, 0.0"
+		"NodeId(4) says 175.5 by 80.0 dp at 208.0, 0.0",
+		"NodeId(11) says Frames the box was told of: 2"
 	]);
 
 	app.click(NARROW);

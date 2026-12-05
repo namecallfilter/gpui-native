@@ -309,7 +309,7 @@ impl App {
 		// The slot is `Leased` while `build_root_view` runs, so an `open_window` call inside it
 		// gets the error above.
 		self.window = WindowSlot::Leased;
-		let mut window = Window::new(self.window_active, self.environment);
+		let mut window = Window::new(self.window_active, self.environment.clone());
 		window.activity_resumed = self.activity_resumed;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
@@ -871,7 +871,7 @@ impl App {
 	/// Records what the host told of its view and its screen, and renders every view again if it
 	/// changed.
 	pub(crate) fn environment_changed(&mut self, environment: Environment) {
-		self.environment = environment;
+		self.environment = environment.clone();
 		self.with_presentation(|presentation, cx| {
 			presentation.window_mut().set_environment(environment, cx);
 		});

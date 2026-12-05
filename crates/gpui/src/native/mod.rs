@@ -2,8 +2,8 @@
 //! images in text, what elements tell accessibility services, views that the app makes itself,
 //! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
 //! transformed groups and with trimmed strokes, the Activity that shows the window, what covers
-//! the host's view, transforms that move, scale and turn where an element is drawn, and Android's
-//! ripple.
+//! the host's view and the system's colors, transforms that move, scale and turn where an element is
+//! drawn, transitions that the host runs, and Android's ripple.
 
 mod accessibility;
 mod activity;
@@ -19,14 +19,17 @@ mod environment;
 mod host;
 mod host_event;
 mod inline_image;
+mod keyboard;
 mod measured_element;
 mod native_view;
 mod queue;
 mod ripple;
 mod styled_ext;
+mod system_palette;
 #[cfg(feature = "test-support")]
 mod test_app;
 mod text_input;
+mod transition;
 mod window_ext;
 
 pub use accessibility::{Accessibility, AccessibleElement, RangeAction};
@@ -43,16 +46,19 @@ pub use gpui_native_wire::{
 pub use host::Host;
 pub use host_event::HostEvent;
 pub use inline_image::{InlineImage, StyledTextExt};
+pub use keyboard::KeyboardAvoidingElement;
 pub use measured_element::MeasuredElement;
 pub use native_view::{NativeView, native_view};
 pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, event_queue};
 pub use ripple::RippleElement;
 pub use styled_ext::StyledExt;
+pub use system_palette::{SystemPalette, TonalPalette};
 #[cfg(feature = "test-support")]
 pub use test_app::TestApp;
 pub use text_input::{ImeAction, InputType, TextInput, TextInputEvent, TextInputState, text_input};
 pub(crate) use text_input::{InputNode, TextReport};
+pub use transition::{Animated, CubicBezier, Timing, TransitionElement};
 pub use window_ext::WindowExt;
 
 #[doc(inline)]

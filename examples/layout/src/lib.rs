@@ -5,6 +5,7 @@
 //!
 //! Each box shows its label, by which the example's tests find it.
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, Window, WindowHandle, WindowOptions, div, px, rgb, white,
@@ -29,6 +30,7 @@ impl Render for Boxes {
 			.flex_col()
 			.gap_y(px(8.))
 			.size_full()
+			.safe_area_padding()
 			.p(px(8.))
 			.bg(white())
 			.text_xs()

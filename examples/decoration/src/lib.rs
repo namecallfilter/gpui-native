@@ -10,6 +10,7 @@
 
 use std::ops::Range;
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, BoxShadow, ClickEvent, Div, Result, Window, WindowHandle, WindowOptions,
@@ -47,6 +48,7 @@ impl Render for Boxes {
 			.flex_col()
 			.gap_y(px(16.))
 			.size_full()
+			.safe_area_padding()
 			.p(px(16.))
 			.bg(white())
 			.text_xs()

@@ -1,8 +1,11 @@
 //! A gpui-native app with text inputs: a message that the keyboard's send key sends and clears, a
-//! password, notes of several lines, a button that focuses the message and one that starts over,
-//! whatever the user has typed.
+//! password, notes of several lines, and at the bottom, above the keyboard while it is up, a button
+//! that focuses the message and one that starts over, whatever the user has typed.
 
-use gpui::native::{ImeAction, InputType, TextInputEvent, TextInputState, text_input};
+use gpui::native::{
+	ImeAction, InputType, KeyboardAvoidingElement, SafeAreaElement, TextInputEvent, TextInputState,
+	text_input,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Entity, Result, Stateful, Subscription, Window,
@@ -47,6 +50,8 @@ impl Render for Form {
 			.flex()
 			.flex_col()
 			.size_full()
+			.safe_area_padding()
+			.avoid_keyboard()
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
@@ -78,6 +83,7 @@ impl Render for Form {
 					.p_2()
 					.bg(rgb(0x2b_2d31)),
 			)
+			.child(div().flex_grow())
 			.child(
 				button("focus-message", "Focus message")
 					.mt_4()

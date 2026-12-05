@@ -131,16 +131,26 @@ features and font fallbacks.
   whenever its view or the screen changes, and every view is rendered again then. `gpui::native::WindowExt`
   adds `font_scale`, `safe_area_insets`, how far the system bars and the display cutout cover the host's view
   at each edge, and `keyboard_inset`, how far up from its bottom the keyboard covers it. The host measures
-  them against its own view. `GpuiActivity` pads its view clear of the system bars and the keyboard for now,
-  so there they are 0, and the view is shorter while the keyboard is up. An app that embeds `GpuiView` edge
-  to edge gets real ones. `gpui::native::SafeAreaElement` gives every interactive element
+  them against its own view, which `GpuiActivity` draws edge to edge, under the system bars, the display
+  cutout and the keyboard. `gpui::native::SafeAreaElement` gives every interactive element
   `safe_area_padding`, which adds the safe area to the element's padding: the host pads it as soon as the
   safe area moves, before the app renders again. An edge padded by a fraction is padded by the safe area
-  alone where that covers it. `GpuiActivity` is not made again for a rotation, a resize, dark mode, a new
-  density or a new font scale. For a new density or font scale its view attaches again, as a new activity's
-  view does, so the host makes every view of the app again. A subclass of `GpuiActivity` gets neither the
-  padding for the keyboard nor this unless its own manifest entry repeats the `windowSoftInputMode` and
-  `configChanges` of the host's.
+  alone where that covers it. `gpui::native::KeyboardAvoidingElement` gives every interactive element
+  `avoid_keyboard`, which adds the keyboard's inset to the element's bottom padding, or, for one also padded
+  by the safe area, whichever of the two is more. From Android 11 on the host pads it in each frame as the
+  keyboard slides, and before that once the keyboard has moved. The host's manifest gives `GpuiActivity`
+  `adjustResize`, which no longer makes the view shorter, as the view is under the keyboard, but has Android
+  tell the view how far the keyboard covers it as it slides rather than pan the window. `GpuiActivity` is not
+  made again for a rotation, a resize, dark mode, a new density or a new font scale. For a new density or font
+  scale its view attaches again, as a new activity's view does, so the host makes every view of the app again.
+  A subclass of `GpuiActivity` gets neither the keyboard's inset nor this unless its own manifest entry
+  repeats the `windowSoftInputMode` and `configChanges` of the host's.
+- **The system palette**, which GPUI lacks: `gpui::native::WindowExt::system_palette` is the system's tonal
+  palettes from Android 12 on, and none before: accent 1, 2 and 3, neutral 1 and 2, and from Android 15 on
+  error, each a `TonalPalette` with its colors at Android's shades 0 to 1000. They are the raw tones of
+  `android.R.color.system_accent1_0` and the rest, and which of them an app uses for what is the app's to
+  decide. The host reads them as its view attaches and on each configuration change. A new wallpaper or new
+  colors from the user make Android create the Activity again, and its view attaches with the new palette.
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
   compares each render with the views the host has. A child with an id is matched with the sibling that had
   it, a child that is a view with the sibling that showed that view, and the children that are neither are
@@ -264,6 +274,19 @@ features and font fallbacks.
   that `on_layout` reports stay where they were. A touch goes to where the element is drawn, for clicks and
   for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
   is put in a parent that covers where it goes.
+- **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element
+  `transition`, which has the host move one of the ways it is drawn, an `Animated`, to each new value over
+  time: its opacity, its translation, its scale, its rotation, its background, its border color or its corner
+  radii. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
+  of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
+  app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
+  where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
+  stay from 0 to 1 and a radius stays at 0 or more. A color moves through its alpha and its red, green and
+  blue each times its alpha. The values an element is created with apply at once, as does each change while
+  the system's animations are off and a translation that changes from a length to a fraction or back,
+  unless one of them is 0. A change in the same render as a change of the element's transitions is moved
+  by the transitions it had before. Of the transitions given for one of the ways it is drawn, the last one
+  counts. Layout, the pressed style, and an element's coming and going are not moved.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it

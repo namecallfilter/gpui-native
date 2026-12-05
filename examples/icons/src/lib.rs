@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, AssetSource, Div, Result, SharedString, Svg, Window, WindowHandle,
@@ -79,6 +80,7 @@ impl Render for Screen {
 		};
 		div()
 			.size_full()
+			.safe_area_padding()
 			.bg(white())
 			.child(row([
 				icon(HALF).size(px(40.)).text_color(rgb(0xff_0000)),

@@ -24,10 +24,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
 import android.view.inputmethod.InputMethodManager
+import androidx.annotation.RequiresApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.BitSet
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * Shows the app of the library given to [load], with an Android view for every node the app
@@ -45,6 +49,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** What the app was last told of this view and its screen. */
 	private var environment: Environment? = null
+
+	/** The system's tonal palettes, read again as the view attaches and on each configuration change. */
+	private var palette: List<Int>? = null
 
 	/** How many touches have ended whose clicks the views may still have to report. */
 	private var settlingTouches = 0
@@ -74,12 +81,21 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	// What covers this view is measured against where the view is, which a layout of any view in the window can
 	// move. A node that it pads differently is laid out again before the frame is drawn.
 	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener {
+		if (attachment == null) return@OnGlobalLayoutListener
+		val reported = reportEnvironment()
+		val padded = padKeyboard(keyboardMoving ?: environment!!.keyboard)
 		val root = root
-		if (attachment != null && reportEnvironment() && root != null) {
+		if ((reported || padded) && root != null) {
 			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
 			place(nodes[root]!!)
 		}
 	}
+
+	/** How far up the keyboard covers this view in this frame while it moves, and null while it does not. */
+	private var keyboardMoving: Float? = null
+
+	/** How far up the keyboard covers this view as the nodes that avoid it were last padded. */
+	private var keyboardPadded = 0f
 
 	/** Each node's view, indexed by node id. */
 	private val nodes = ArrayList<View?>()
@@ -87,7 +103,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The nodes that are hidden, whose views are invisible while they are not gone. */
 	private val hidden = BitSet()
 
-	/** The translation of each node that is moved, which is applied again whenever the node is laid out. */
+	/** The translation of each node that has been moved, which is applied again whenever the node is laid out. */
 	private val translations = SparseArray<Translation>()
 
 	/** Where each node that has a back handler comes in the order that the app gave them in. */
@@ -126,6 +142,42 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	init {
 		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
+	}
+
+	/**
+	 * Pads the nodes that avoid the keyboard by where it is in each frame while it moves, from Android 11 on. Before
+	 * that, the keyboard is where it ends as soon as it moves.
+	 */
+	@RequiresApi(Build.VERSION_CODES.R)
+	private inner class KeyboardMoves : WindowInsetsAnimation.Callback(DISPATCH_MODE_STOP) {
+		// The view is given the insets that the keyboard ends at before it starts to move.
+		override fun onPrepare(animation: WindowInsetsAnimation) {
+			if (movesKeyboard(animation)) keyboardMoving = keyboardPadded
+		}
+
+		override fun onProgress(insets: WindowInsets, running: List<WindowInsetsAnimation>): WindowInsets {
+			if (running.any(::movesKeyboard)) {
+				val keyboard = fromWindowBottom(insets.getInsets(WindowInsets.Type.ime()).bottom)
+				keyboardMoving = keyboard
+				if (attachment != null && padKeyboard(keyboard)) requestLayout()
+			}
+			return insets
+		}
+
+		override fun onEnd(animation: WindowInsetsAnimation) {
+			if (!movesKeyboard(animation)) return
+			keyboardMoving = null
+			if (attachment != null && padKeyboard(environment().keyboard)) requestLayout()
+		}
+
+		private fun movesKeyboard(animation: WindowInsetsAnimation) = animation.typeMask and WindowInsets.Type.ime() != 0
+	}
+
+	/** Pads the nodes that avoid the keyboard by [keyboard], and returns whether that pads one differently. */
+	private fun padKeyboard(keyboard: Float): Boolean {
+		keyboardPadded = keyboard
+		return Bridge.nativeKeyboard(keyboard)
 	}
 
 	private var root: Int? = null
@@ -142,6 +194,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	private val props = Props()
 
+	private val transitions = Transitions(object : Transitions.Host {
+		override fun shown(node: Int, prop: Int, into: FloatArray) {
+			props.node = node
+			props.shown(prop, into)
+		}
+
+		override fun show(node: Int, prop: Int, value: FloatArray) {
+			props.node = node
+			props.show(prop, value)
+		}
+	})
+
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		attach()
@@ -155,10 +219,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Bridge.host = this
 		applied = 0
 		reportedFocus = NO_NODE
+		palette = systemPalette(context)
 		val environment = environment()
 		this.environment = environment
+		keyboardPadded = environment.keyboard
 		attachment = with(environment) {
-			Bridge.nativeAttach(width, height, density, fontScale, top, right, bottom, left, keyboard, dark)
+			Bridge.nativeAttach(width, height, density, fontScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray())
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
 		if (resumed) Bridge.nativeActivityResumed(true)
@@ -167,6 +233,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	override fun onDetachedFromWindow() {
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
+		// A view out of its window hears of no end to the keyboard's moves.
+		keyboardMoving = null
 		detach()
 		super.onDetachedFromWindow()
 	}
@@ -186,6 +254,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			detach()
 			attach()
 		} else {
+			palette = systemPalette(context)
 			requestLayout()
 		}
 	}
@@ -207,7 +276,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (reported != null && (environment.density != reported.density || environment.fontScale != reported.fontScale)) return false
 		this.environment = environment
 		return with(environment) {
-			Bridge.nativeEnvironment(width, height, density, fontScale, top, right, bottom, left, keyboard, dark)
+			Bridge.nativeEnvironment(width, height, density, fontScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray())
 		}
 	}
 
@@ -253,7 +322,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		fun fromLeft(inset: Int) = (inset - x).coerceIn(0, width).toFloat()
 		fun fromTop(inset: Int) = (inset - y).coerceIn(0, height).toFloat()
 		fun fromRight(inset: Int) = (x + width - (window.width - inset)).coerceIn(0, width).toFloat()
-		fun fromBottom(inset: Int) = (y + height - (window.height - inset)).coerceIn(0, height).toFloat()
 		return Environment(
 			width = width.toFloat(),
 			height = height.toFloat(),
@@ -261,11 +329,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			fontScale = configuration.fontScale,
 			top = fromTop(bars[1]),
 			right = fromRight(bars[2]),
-			bottom = fromBottom(bars[3]),
+			bottom = fromWindowBottom(bars[3]),
 			left = fromLeft(bars[0]),
-			keyboard = fromBottom(keyboard),
+			keyboard = fromWindowBottom(keyboard),
 			dark = dark,
+			palette = palette,
 		)
+	}
+
+	/** How far up from this view's bottom an inset [inset] pixels up from the bottom of its window reaches. */
+	private fun fromWindowBottom(inset: Int): Float {
+		val at = IntArray(2)
+		getLocationInWindow(at)
+		return (at[1] + height - (rootView.height - inset)).coerceIn(0, height).toFloat()
 	}
 
 	/** Drops every node's view. The app builds them again for its next host. */
@@ -278,6 +354,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		nodes.clear()
 		reportedFrames.clear()
 		translations.clear()
+		transitions.clear()
 		backHandlers.clear()
 		rowLists.clear()
 		root = null
@@ -458,6 +535,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.DELETE -> {
 					(nodes[node] as? ParentView)?.content?.removeAllViews()
 					nodes[node] = null
+					translations.remove(node)
+					transitions.forget(node)
 					backHandlers.delete(node)
 					rowLists.delete(node)
 				}
@@ -878,7 +957,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun insetLeft(tag: Int, value: Float) = Unit
 
-		override fun background(rgba: Int) = box { it.color = argb(rgba) }
+		override fun background(rgba: Int) = moveColor(Wire.PropId.BACKGROUND, argb(rgba))
 
 		override fun pressedBackground(rgba: Int?) = box { it.pressedColor = rgba?.let { argb(it) } }
 
@@ -896,40 +975,40 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun borderLeftWidth(value: Float) = box { it.setBorderWidth(Box.LEFT, pixels(value)) }
 
-		override fun borderColor(rgba: Int) = box { it.borderColor = argb(rgba) }
+		override fun borderColor(rgba: Int) = moveColor(Wire.PropId.BORDER_COLOR, argb(rgba))
 
-		override fun topLeftRadius(value: Float) = box { it.setRadius(Box.TOP_LEFT, pixels(value)) }
+		override fun topLeftRadius(value: Float) = move(Wire.PropId.TOP_LEFT_RADIUS, value)
 
-		override fun topRightRadius(value: Float) = box { it.setRadius(Box.TOP_RIGHT, pixels(value)) }
+		override fun topRightRadius(value: Float) = move(Wire.PropId.TOP_RIGHT_RADIUS, value)
 
-		override fun bottomRightRadius(value: Float) = box { it.setRadius(Box.BOTTOM_RIGHT, pixels(value)) }
+		override fun bottomRightRadius(value: Float) = move(Wire.PropId.BOTTOM_RIGHT_RADIUS, value)
 
-		override fun bottomLeftRadius(value: Float) = box { it.setRadius(Box.BOTTOM_LEFT, pixels(value)) }
+		override fun bottomLeftRadius(value: Float) = move(Wire.PropId.BOTTOM_LEFT_RADIUS, value)
 
 		override fun safeAreaPadding(value: Boolean) = Unit
 
-		override fun translateX(tag: Int, value: Float) = translate(value) {
-			it.xTag = tag
-			it.x = value
-		}
+		override fun avoidKeyboard(value: Boolean) = Unit
 
-		override fun translateY(tag: Int, value: Float) = translate(value) {
-			it.yTag = tag
-			it.y = value
-		}
+		override fun translateX(tag: Int, value: Float) = translate(Wire.PropId.TRANSLATE_X, tag, value)
 
-		override fun scaleX(value: Float) = transform { it.scaleX = value }
+		override fun translateY(tag: Int, value: Float) = translate(Wire.PropId.TRANSLATE_Y, tag, value)
 
-		override fun scaleY(value: Float) = transform { it.scaleY = value }
+		override fun scaleX(value: Float) = move(Wire.PropId.SCALE_X, value)
 
-		override fun rotation(value: Float) = transform { it.rotation = value }
+		override fun scaleY(value: Float) = move(Wire.PropId.SCALE_Y, value)
 
-		/** Moves the node's view along one axis to [value], which [change] records. Only a node that is moved has a [Translation]. */
-		private inline fun translate(value: Float, change: (Translation) -> Unit) {
+		override fun rotation(value: Float) = move(Wire.PropId.ROTATION, value)
+
+		/**
+		 * Moves the node's view along the axis of [prop] to [value], a length in the unit [tag]. Only a node that has been
+		 * moved has a [Translation]. A change of unit applies at once.
+		 */
+		private fun translate(prop: Int, tag: Int, value: Float) {
 			val translation = translations[node] ?: if (value == 0f) return else Translation().also { translations.put(node, it) }
-			change(translation)
-			if (translation.isNone) translations.remove(node)
-			transform { translation.moveBy(it, resources.displayMetrics.density) }
+			val unitChanged = translation.measureIn(prop == Wire.PropId.TRANSLATE_X, tag, value)
+			if (unitChanged) transitions.stop(node, prop)
+			number[0] = value
+			if (unitChanged || !transitions.move(node, prop, number)) show(prop, number)
 		}
 
 		private inline fun transform(change: (View) -> Unit) {
@@ -943,10 +1022,77 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			box.shadows = value.map { Shadow(argb(it.color), pixels(it.offsetX), pixels(it.offsetY), pixels(it.blur), pixels(it.spread)) }
 		}
 
-		override fun opacity(value: Float) {
-			view.alpha = value
-			// The view's parent draws its shadows, as faded as the view is.
-			(view.parent as? View)?.invalidate()
+		override fun opacity(value: Float) = move(Wire.PropId.OPACITY, value)
+
+		override fun transitions(value: List<Wire.Transition>) = this@GpuiView.transitions.set(node, value)
+
+		/** A prop's one channel, where it is a number. */
+		private val number = FloatArray(1)
+
+		/** A color's channels: its alpha, then its red, green and blue each times its alpha, each from 0 to 1. */
+		private val channels = FloatArray(4)
+
+		/** Shows [value] of [prop], moved there by the node's transition for it if it has one. */
+		private fun move(prop: Int, value: Float) {
+			number[0] = value
+			if (!transitions.move(node, prop, number)) show(prop, number)
+		}
+
+		/** Shows [argb] as the color [prop], moved there by the node's transition for it if it has one. */
+		private fun moveColor(prop: Int, argb: Int) {
+			channels(argb, channels)
+			if (!transitions.move(node, prop, channels)) show(prop, channels)
+		}
+
+		/** Reads into [into] the channels of [prop], a prop that a transition moves, as the node's view shows it. */
+		fun shown(prop: Int, into: FloatArray) {
+			val view = view
+			val box = view.background as? Box
+			when (prop) {
+				Wire.PropId.OPACITY -> into[0] = view.alpha
+				Wire.PropId.SCALE_X -> into[0] = view.scaleX
+				Wire.PropId.SCALE_Y -> into[0] = view.scaleY
+				Wire.PropId.ROTATION -> into[0] = view.rotation
+				Wire.PropId.TRANSLATE_X -> into[0] = translations[node]?.x ?: 0f
+				Wire.PropId.TRANSLATE_Y -> into[0] = translations[node]?.y ?: 0f
+				Wire.PropId.BACKGROUND -> channels(box?.color ?: Color.TRANSPARENT, into)
+				Wire.PropId.BORDER_COLOR -> channels(box?.borderColor ?: Color.TRANSPARENT, into)
+				else -> into[0] = (box?.radius(corner(prop)) ?: 0f) / resources.displayMetrics.density
+			}
+		}
+
+		/**
+		 * Shows [value], the channels of [prop], on the node's view. A spring that overshoots does not take a value past
+		 * its limits: opacity stays from 0 to 1, a color's channels too, and a radius does not go below 0.
+		 */
+		fun show(prop: Int, value: FloatArray) {
+			when (prop) {
+				Wire.PropId.OPACITY -> {
+					view.alpha = value[0].coerceIn(0f, 1f)
+					// The view's parent draws its shadows, as faded as the view is.
+					(view.parent as? View)?.invalidate()
+				}
+				Wire.PropId.SCALE_X -> transform { it.scaleX = value[0] }
+				Wire.PropId.SCALE_Y -> transform { it.scaleY = value[0] }
+				Wire.PropId.ROTATION -> transform { it.rotation = value[0] }
+				Wire.PropId.TRANSLATE_X, Wire.PropId.TRANSLATE_Y -> {
+					val translation = translations[node]!!
+					if (prop == Wire.PropId.TRANSLATE_X) translation.x = value[0] else translation.y = value[0]
+					transform { translation.moveBy(it, resources.displayMetrics.density) }
+				}
+				Wire.PropId.BACKGROUND -> box { it.color = color(value) }
+				Wire.PropId.BORDER_COLOR -> box { it.borderColor = color(value) }
+				else -> box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
+			}
+		}
+
+		/** The corner of a box that the radius [prop] is of. */
+		private fun corner(prop: Int): Int = when (prop) {
+			Wire.PropId.TOP_LEFT_RADIUS -> Box.TOP_LEFT
+			Wire.PropId.TOP_RIGHT_RADIUS -> Box.TOP_RIGHT
+			Wire.PropId.BOTTOM_RIGHT_RADIUS -> Box.BOTTOM_RIGHT
+			Wire.PropId.BOTTOM_LEFT_RADIUS -> Box.BOTTOM_LEFT
+			else -> throw IllegalArgumentException("no transition moves the prop $prop")
 		}
 
 		override fun hidden(value: Boolean) {
@@ -1255,7 +1401,17 @@ private class Translation {
 	var yTag = Wire.LengthTag.DP
 	var y = 0f
 
-	val isNone get() = x == 0f && y == 0f
+	/**
+	 * Measures the axis [x], or y if not, in the unit [tag] of its new length [target], and returns whether the axis changes
+	 * unit. A length of 0 is the same in either unit, so the axis keeps its unit for a target of 0 and takes that of the
+	 * target from a length of 0.
+	 */
+	fun measureIn(x: Boolean, tag: Int, target: Float): Boolean {
+		if (target == 0f) return false
+		val changed = if (x) xTag != tag && this.x != 0f else yTag != tag && y != 0f
+		if (x) xTag = tag else yTag = tag
+		return changed
+	}
 
 	/** Moves [view] by this translation, where a fraction is of the view's size now. */
 	fun moveBy(view: View, density: Float) {
@@ -1279,7 +1435,25 @@ private data class Environment(
 	val left: Float,
 	val keyboard: Float,
 	val dark: Boolean,
+	val palette: List<Int>?,
 )
 
 /** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */
 internal fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)
+
+/** Reads into [into] the channels of the color [argb]: its alpha, then its red, green and blue each times its alpha. */
+private fun channels(argb: Int, into: FloatArray) {
+	val alpha = Color.alpha(argb) / 255f
+	into[0] = alpha
+	into[1] = Color.red(argb) / 255f * alpha
+	into[2] = Color.green(argb) / 255f * alpha
+	into[3] = Color.blue(argb) / 255f * alpha
+}
+
+/** The color whose [channels] these are, each kept from 0 to 1. */
+private fun color(channels: FloatArray): Int {
+	val alpha = channels[0].coerceIn(0f, 1f)
+	if (alpha == 0f) return Color.TRANSPARENT
+	fun byte(channel: Float) = (channel.coerceIn(0f, 1f) * 255).roundToInt()
+	return Color.argb(byte(alpha), byte(channels[1] / alpha), byte(channels[2] / alpha), byte(channels[3] / alpha))
+}

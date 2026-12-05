@@ -1,13 +1,12 @@
 use crate::element::seal::Sealed;
+use crate::native::SystemPalette;
 use crate::{Edges, Pixels, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, what covers the host's view,
-/// and how large the system draws text.
+/// how large the system draws text, and the system's color palette.
 ///
-/// The host measures what covers its view against the view itself. The view of the host's
-/// `GpuiActivity` is kept clear of the system bars, the display cutout and the keyboard, so there
-/// they are 0. An app that puts the view in its own activity and draws it under the system bars
-/// gets how far they reach over it.
+/// The host measures what covers its view against the view itself. The host's `GpuiActivity`
+/// draws its view edge to edge, under the system bars, the display cutout and the keyboard.
 pub trait WindowExt: Sealed {
 	/// Finishes the Activity that shows the window at the end of the turn, as Android's back
 	/// does when the app takes none. If that Activity is gone before its host is sent the batch
@@ -44,6 +43,14 @@ pub trait WindowExt: Sealed {
 	///
 	/// Every view is rendered again when it changes.
 	fn font_scale(&self) -> f32;
+
+	/// The system's color palette, which Android has from Android 12 on. The host reads it again
+	/// as an Activity shows the window and on each change of the configuration, as when the
+	/// wallpaper or the user's colors change.
+	///
+	/// Every view is rendered again when it changes.
+	#[must_use]
+	fn system_palette(&self) -> Option<&SystemPalette>;
 }
 
 impl Sealed for Window {}
@@ -67,5 +74,9 @@ impl WindowExt for Window {
 
 	fn font_scale(&self) -> f32 {
 		self.environment().font_scale
+	}
+
+	fn system_palette(&self) -> Option<&SystemPalette> {
+		self.environment().system_palette.as_deref()
 	}
 }

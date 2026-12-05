@@ -4,7 +4,7 @@
 //!
 //! Each box shows its label in its middle, where the example's tests press it.
 
-use gpui::native::RippleElement;
+use gpui::native::{RippleElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, Window, WindowHandle, WindowOptions, div, px, rgb, rgba, white,
@@ -35,6 +35,7 @@ impl Render for Boxes {
 			.flex_col()
 			.gap_y(px(16.))
 			.size_full()
+			.safe_area_padding()
 			.p(px(16.))
 			.bg(white())
 			.text_xs()

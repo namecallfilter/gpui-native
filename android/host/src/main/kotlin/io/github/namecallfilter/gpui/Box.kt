@@ -94,6 +94,8 @@ internal class Box : Drawable() {
 	private var shapedHeight = 0f
 	private var changed = true
 
+	fun radius(corner: Int): Float = radii[corner]
+
 	fun setRadius(corner: Int, radius: Float) {
 		radii[corner] = radius
 		changed = true
