@@ -225,3 +225,51 @@ fn a_spring_with_no_damping_is_refused() {
 fn an_easing_curve_that_goes_back_in_time_is_refused() {
 	let _ = CubicBezier::new(0.5, 0., 1.5, 1.);
 }
+
+#[test]
+#[should_panic(expected = "a spring's damping ratio is a finite number above 0")]
+fn a_spring_of_endless_damping_is_refused() {
+	let _ = Timing::spring(400., f32::INFINITY);
+}
+
+#[test]
+#[should_panic(expected = "a spring's stiffness is a finite number above 0")]
+fn a_spring_of_no_stiffness_is_refused() {
+	let _ = Timing::spring(0., 0.5);
+}
+
+#[test]
+#[should_panic(expected = "a spring's stiffness is a finite number above 0")]
+fn a_spring_of_endless_stiffness_is_refused() {
+	let _ = Timing::spring(f32::INFINITY, 0.5);
+}
+
+#[test]
+#[should_panic(expected = "each x of an easing curve is from 0 to 1")]
+fn an_easing_curve_whose_first_x_is_below_0_is_refused() {
+	let _ = CubicBezier::new(-0.5, 0., 0.5, 1.);
+}
+
+#[test]
+#[should_panic(expected = "each x of an easing curve is from 0 to 1")]
+fn an_easing_curve_whose_first_x_is_above_1_is_refused() {
+	let _ = CubicBezier::new(1.5, 0., 0.5, 1.);
+}
+
+#[test]
+#[should_panic(expected = "each x of an easing curve is from 0 to 1")]
+fn an_easing_curve_whose_second_x_is_below_0_is_refused() {
+	let _ = CubicBezier::new(0.5, 0., -0.5, 1.);
+}
+
+#[test]
+#[should_panic(expected = "each y of an easing curve is a finite number")]
+fn an_easing_curve_whose_first_y_is_not_finite_is_refused() {
+	let _ = CubicBezier::new(0.5, f32::INFINITY, 0.5, 1.);
+}
+
+#[test]
+#[should_panic(expected = "each y of an easing curve is a finite number")]
+fn an_easing_curve_whose_second_y_is_not_finite_is_refused() {
+	let _ = CubicBezier::new(0.5, 0., 0.5, f32::NAN);
+}
