@@ -65,7 +65,7 @@ fn a_row_is_inside_its_margins_and_takes_them_in_the_list() {
 			Prop::Height(Length::Dp(30.)),
 			Prop::MarginTop(Length::Dp(5.)),
 			Prop::MarginRight(Length::Dp(20.)),
-			Prop::MarginBottom(Length::Dp(7.)),
+			Prop::MarginBottom(Length::Dp(7.4)),
 			Prop::MarginLeft(Length::Dp(10.)),
 			Prop::InsetTop(Length::Dp(3.)),
 		]);

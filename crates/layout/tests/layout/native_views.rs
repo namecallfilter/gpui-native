@@ -133,6 +133,7 @@ fn a_native_view_shows_its_view_inside_its_padding_and_its_border() {
 			Prop::NativeViewName("player"),
 			Prop::PaddingTop(DefiniteLength::Dp(4.)),
 			Prop::PaddingLeft(DefiniteLength::Fraction(0.1)),
+			Prop::BorderTopWidth(3.),
 			Prop::BorderLeftWidth(1.),
 			Prop::BorderBottomWidth(2.),
 		]);
@@ -145,7 +146,7 @@ fn a_native_view_shows_its_view_inside_its_padding_and_its_border() {
 	let insets: Vec<_> = tree.insets().collect();
 	assert_eq!(insets, [
 		(NodeId(1), Insets {
-			top: 8.,
+			top: 14.,
 			right: 0.,
 			bottom: 4.,
 			left: 42.,
@@ -154,7 +155,7 @@ fn a_native_view_shows_its_view_inside_its_padding_and_its_border() {
 	]);
 	assert_eq!(
 		frames(&tree)[1],
-		[0., 0., 400., 191.],
+		[0., 0., 400., 197.],
 		"the view is measured in the 358 pixels that the padding and the border leave"
 	);
 }

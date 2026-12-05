@@ -99,6 +99,96 @@ fn content_alignment_shares_the_room_along_and_across_the_lines() {
 		"each child has a line of its own at the end of the row, and the lines share the 60 dp \
 		 left around them"
 	);
+
+	for (align, tops) in [
+		(AlignContent::Center, [30., 50.]),
+		(AlignContent::Stretch, [0., 50.]),
+		(AlignContent::SpaceEvenly, [20., 60.]),
+	] {
+		apply(&mut tree, |writer| {
+			set(writer, 0, [Prop::AlignContent(Some(align))]);
+		});
+		tree.compute(SCREEN, no_text);
+		let frames = frames(&tree);
+		assert_eq!(
+			[frames[1][1], frames[2][1]],
+			tops,
+			"{align:?} puts the lines where CSS does"
+		);
+	}
+}
+
+#[test]
+fn a_row_and_its_lines_that_go_the_other_way_start_at_the_other_end_of_their_axes() {
+	let mut tree = flex_row(1., 400., 100., 2, 20.);
+	apply(&mut tree, |writer| {
+		set(writer, 0, [
+			Prop::FlexDirection(FlexDirection::RowReverse),
+			Prop::FlexWrap(FlexWrap::WrapReverse),
+		]);
+	});
+	let mut first = |tree: &mut LayoutTree| {
+		tree.compute(SCREEN, no_text);
+		let frame = frames(tree)[1];
+		[frame[0], frame[1]]
+	};
+	assert_eq!(
+		first(&mut tree),
+		[380., 80.],
+		"the first child is at the right, where the reversed row starts, and at the bottom, where \
+		 the reversed lines start"
+	);
+
+	for (justify, x) in [
+		(AlignContent::Start, 20.),
+		(AlignContent::End, 380.),
+		(AlignContent::FlexStart, 380.),
+		(AlignContent::FlexEnd, 20.),
+	] {
+		apply(&mut tree, |writer| {
+			set(writer, 0, [Prop::JustifyContent(Some(justify))]);
+		});
+		assert_eq!(
+			first(&mut tree)[0],
+			x,
+			"{justify:?} puts the first child there"
+		);
+	}
+	for (align, y) in [
+		(AlignItems::Start, 0.),
+		(AlignItems::End, 80.),
+		(AlignItems::FlexStart, 80.),
+		(AlignItems::FlexEnd, 0.),
+	] {
+		apply(&mut tree, |writer| {
+			set(writer, 0, [Prop::AlignItems(Some(align))]);
+		});
+		assert_eq!(
+			first(&mut tree)[1],
+			y,
+			"{align:?} puts the first child there"
+		);
+	}
+}
+
+#[test]
+fn baseline_alignment_lines_up_the_bottoms_of_nodes_with_no_text_and_stretch_fills_the_line() {
+	let mut tree = flex_row(1., 400., 100., 2, 20.);
+	apply(&mut tree, |writer| {
+		set(writer, 0, [Prop::AlignItems(Some(AlignItems::Baseline))]);
+		set(writer, 2, [Prop::Height(Length::Dp(40.))]);
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(frames(&tree)[1..], [[0., 20., 20., 20.], [
+		20., 0., 20., 40.
+	]]);
+
+	apply(&mut tree, |writer| {
+		set(writer, 0, [Prop::AlignItems(Some(AlignItems::Stretch))]);
+		set(writer, 1, [Prop::Height(Length::Auto)]);
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(frames(&tree)[1], [0., 0., 20., 100.]);
 }
 
 #[test]
@@ -241,6 +331,12 @@ fn a_text_is_measured_in_its_largest_size_and_kept_to_its_smallest() {
 		[0., 0., 300., 50.],
 		"a smallest size wins over a largest one, as in CSS"
 	);
+
+	apply(&mut tree, |writer| {
+		set(writer, 2, [Prop::MinHeight(Length::Auto)]);
+	});
+	tree.compute(SCREEN, text(15.));
+	assert_eq!(frames(&tree)[2], [0., 0., 300., 10.]);
 }
 
 #[test]

@@ -411,6 +411,8 @@ fn text_is_measured_again_only_when_what_it_measures_changed() {
 			Prop::Underline(true),
 			Prop::Strikethrough(true),
 			Prop::TextBackground(Rgba(0xff00_00ff)),
+			Prop::BorderColor(Rgba(0xff00_00ff)),
+			Prop::Hidden(true),
 		]);
 	});
 	assert_eq!(
