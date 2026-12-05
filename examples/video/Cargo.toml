@@ -1,7 +1,7 @@
 [package]
 name = "video"
 version = "0.0.0"
-description = "A video that the app's own Android code plays in a view it makes, at a size that the gpui-native app changes."
+description = "A video that the app's own Android code plays in a view it makes, at a size that the gpui-native app changes, with a poster in its place or a frame around it."
 publish = false
 edition.workspace = true
 license.workspace = true

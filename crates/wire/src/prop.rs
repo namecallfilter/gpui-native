@@ -205,6 +205,16 @@ props! {
 	/// given in, if it has one. While a node that is not hidden and is in no hidden node has one,
 	/// the host takes back from the system and reports it on the one of those last in that order.
 	BackHandler = 75 => Option<u32> = None,
+	/// The color of a text input's cursor and of the handles that select its text, from Android
+	/// 10 on. None is the theme's.
+	CursorColor = 76 => Option<Rgba> = None,
+	/// The color behind the text that is selected in a text input. None is the theme's.
+	SelectionColor = 77 => Option<Rgba> = None,
+	/// Whether a text input's text can be selected and copied but not edited, though the app can
+	/// set it. The on-screen keyboard does not show for it.
+	ReadOnly = 78 => bool = false,
+	/// Whether a text input takes no touch, no focus and no edit.
+	InputDisabled = 79 => bool = false,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.
@@ -215,6 +225,19 @@ props! {
 	/// Whether the node is padded by the safe area: at each edge, how far the system bars and the
 	/// display cutout cover the host's view is added to the node's padding.
 	SafeAreaPadding = 204 => bool = false,
+	/// How far right of its frame a node is drawn. A fraction is of the node's own width, which
+	/// the host reads on each layout. A node's transform does not change its frame, so it does not
+	/// change the layout; a touch goes to where the node is drawn.
+	TranslateX = 205 => DefiniteLength = DefiniteLength::Dp(0.),
+	/// How far down from its frame a node is drawn. A fraction is of the node's own height.
+	TranslateY = 206 => DefiniteLength = DefiniteLength::Dp(0.),
+	/// How many times its width a node is drawn, about its center.
+	ScaleX = 207 => f32 = 1.,
+	/// How many times its height a node is drawn, about its center.
+	ScaleY = 208 => f32 = 1.,
+	/// How far a node is turned about its center, in degrees clockwise. A node is scaled, then
+	/// turned, then moved by its translation.
+	Rotation = 209 => f32 = 0.,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

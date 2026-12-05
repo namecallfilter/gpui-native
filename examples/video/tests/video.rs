@@ -1,5 +1,6 @@
 //! The example builds against the crate the way an app does, and the layout tree gives its video
-//! the size that the app's state says and its caption the size that the caption measures and its
+//! the size that the app's state says, its poster the width of the video and the height that the
+//! poster measures, framed or not, and its caption the size that the caption measures and its
 //! padding, where the example's device tests find them.
 
 use std::collections::HashMap;
@@ -18,7 +19,7 @@ struct Host {
 impl Host {
 	/// Takes the batches that `app` submitted since the last call, lays the nodes out on a screen
 	/// 400 dp wide, where text and native views each measure 120 by 20 dp, and returns the frame
-	/// of the native view whose factory is `name`.
+	/// in its parent of the native view whose factory is `name`.
 	fn frame(&mut self, app: &mut TestApp, name: &str) -> [f32; 4] {
 		for bytes in app.take_batches() {
 			let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
@@ -62,29 +63,65 @@ impl Host {
 	}
 }
 
-#[test]
-fn the_video_is_as_wide_as_the_app_says_at_its_ratio_and_the_caption_as_large_as_it_measures() {
-	// The root is node 0, the video node 1 and the button node 2.
-	const BUTTON: NodeId = NodeId(2);
+// The root is node 0, the block around the video node 1, the video node 2 and the row of buttons
+// node 3, and the label of each button is the node after it.
+const RESIZE: NodeId = NodeId(4);
+const POSTER: NodeId = NodeId(6);
+const FRAME: NodeId = NodeId(8);
 
+/// The app with its window open, and a host that has applied none of its batches.
+fn opened() -> (TestApp, Host) {
 	let mut app = TestApp::new();
 	app.update(video::open).expect("the app has no window yet");
-	let mut host = Host {
+	let host = Host {
 		tree: LayoutTree::new(1.),
 		views: HashMap::new(),
 	};
+	(app, host)
+}
 
-	assert_eq!(host.frame(&mut app, "player"), [16., 16., LARGE, 135.]);
+#[test]
+fn the_video_is_as_wide_as_the_app_says_at_its_ratio_and_the_caption_as_large_as_it_measures() {
+	let (mut app, mut host) = opened();
+
+	assert_eq!(host.frame(&mut app, "player"), [0., 0., LARGE, 135.]);
 	assert_eq!(
 		host.frame(&mut app, "caption"),
-		[16., 227., 136., 36.],
-		"the caption is 16 dp under the button, which is its 20 dp label and 12 dp around it, and \n		 is what it measures and 8 dp around it"
+		[16., 227., 152., 36.],
+		"the caption is 16 dp under the buttons, which are their 20 dp labels and 12 dp around \
+		 them, and is what it measures, 16 dp to each side of it and 8 dp above and below it"
 	);
 
-	app.click(BUTTON);
+	app.click(RESIZE);
 	assert_eq!(
 		host.frame(&mut app, "player"),
-		[16., 16., SMALL, 113.],
+		[0., 0., SMALL, 113.],
 		"112.5 dp is rounded to the pixel"
+	);
+}
+
+#[test]
+fn a_poster_is_as_wide_as_the_video_and_a_frame_takes_its_room_from_the_video() {
+	let (mut app, mut host) = opened();
+
+	app.click(POSTER);
+	assert_eq!(
+		host.frame(&mut app, "poster"),
+		[0., 0., LARGE, 20.],
+		"the poster is as high as it measures"
+	);
+
+	app.click(FRAME);
+	assert_eq!(
+		host.frame(&mut app, "poster"),
+		[0., 0., LARGE, 36.],
+		"the frame is inside the width that the app gives the poster, and around what it measures"
+	);
+
+	app.click(POSTER);
+	assert_eq!(
+		host.frame(&mut app, "player"),
+		[0., 0., LARGE, 135.],
+		"the frame is inside the size that the app gives the video"
 	);
 }

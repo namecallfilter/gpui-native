@@ -101,6 +101,11 @@ struct StyleProps {
 	top_right_radius: f32,
 	bottom_right_radius: f32,
 	bottom_left_radius: f32,
+	translate_x: wire::DefiniteLength,
+	translate_y: wire::DefiniteLength,
+	scale_x: f32,
+	scale_y: f32,
+	rotation: f32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -132,6 +137,10 @@ struct InputProps {
 	multi_line: bool,
 	input_type: wire::InputType,
 	ime_action: wire::ImeAction,
+	cursor_color: Option<wire::Rgba>,
+	selection_color: Option<wire::Rgba>,
+	read_only: bool,
+	disabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -257,6 +266,10 @@ impl NodeProps {
 			multi_line: input.multi_line,
 			input_type: input.input_type,
 			ime_action: input.ime_action,
+			cursor_color: input.cursor_color.map(rgba),
+			selection_color: input.selection_color.map(rgba),
+			read_only: input.read_only,
+			disabled: input.disabled,
 		};
 		self
 	}
@@ -314,7 +327,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props(&self) -> [Prop<'_>; 87] {
+	fn props(&self) -> [Prop<'_>; 96] {
 		let Self {
 			style,
 			text,
@@ -404,11 +417,20 @@ impl NodeProps {
 			Prop::InputType(input.input_type),
 			Prop::ImeAction(input.ime_action),
 			Prop::BackHandler(*back_handler),
+			Prop::CursorColor(input.cursor_color),
+			Prop::SelectionColor(input.selection_color),
+			Prop::ReadOnly(input.read_only),
+			Prop::InputDisabled(input.disabled),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
 			Prop::BottomLeftRadius(style.bottom_left_radius),
 			Prop::SafeAreaPadding(*safe_area_padding),
+			Prop::TranslateX(style.translate_x),
+			Prop::TranslateY(style.translate_y),
+			Prop::ScaleX(style.scale_x),
+			Prop::ScaleY(style.scale_y),
+			Prop::Rotation(style.rotation),
 			Prop::NativeViewName(native_view),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
@@ -446,6 +468,10 @@ impl Default for NodeProps {
 				multi_line: false,
 				input_type: wire::InputType::Text,
 				ime_action: wire::ImeAction::Done,
+				cursor_color: None,
+				selection_color: None,
+				read_only: false,
+				disabled: false,
 			},
 			native_view: SharedString::default(),
 			accessibility: Accessibility::default(),
@@ -527,6 +553,11 @@ impl StyleProps {
 			top_right_radius: dp(style.corner_radii.top_right),
 			bottom_right_radius: dp(style.corner_radii.bottom_right),
 			bottom_left_radius: dp(style.corner_radii.bottom_left),
+			translate_x: definite_length(style.translate.x),
+			translate_y: definite_length(style.translate.y),
+			scale_x: finite_scale(style.scale.width),
+			scale_y: finite_scale(style.scale.height),
+			rotation: style.rotate,
 		}
 	}
 }
@@ -653,6 +684,11 @@ fn other_than<T: PartialEq>(own: &T, of_run: T) -> Option<T> {
 
 fn text_background(color: Option<Hsla>) -> wire::Rgba {
 	rgba(color.unwrap_or_else(transparent_black))
+}
+
+/// `scale`, or 0 if it is not a finite number, which an Android view throws on.
+fn finite_scale(scale: f32) -> f32 {
+	if scale.is_finite() { scale } else { 0. }
 }
 
 fn length(length: Length) -> wire::Length {

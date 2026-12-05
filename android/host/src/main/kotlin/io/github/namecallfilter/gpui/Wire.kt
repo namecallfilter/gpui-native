@@ -108,11 +108,20 @@ internal object Wire {
 		const val INPUT_TYPE = 73
 		const val IME_ACTION = 74
 		const val BACK_HANDLER = 75
+		const val CURSOR_COLOR = 76
+		const val SELECTION_COLOR = 77
+		const val READ_ONLY = 78
+		const val INPUT_DISABLED = 79
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
 		const val BOTTOM_LEFT_RADIUS = 203
 		const val SAFE_AREA_PADDING = 204
+		const val TRANSLATE_X = 205
+		const val TRANSLATE_Y = 206
+		const val SCALE_X = 207
+		const val SCALE_Y = 208
+		const val ROTATION = 209
 		const val NATIVE_VIEW_NAME = 500
 		const val ACCESSIBILITY_LABEL = 600
 		const val ACCESSIBILITY_ROLE = 601
@@ -207,6 +216,10 @@ internal object Wire {
 	object InputType {
 		const val TEXT = 0
 		const val PASSWORD = 1
+		const val EMAIL = 2
+		const val NUMBER = 3
+		const val PHONE = 4
+		const val URI = 5
 	}
 
 	object ImeAction {
@@ -605,11 +618,20 @@ internal object Wire {
 		abstract fun inputType(value: Int)
 		abstract fun imeAction(value: Int)
 		abstract fun backHandler(value: Int?)
+		abstract fun cursorColor(rgba: Int?)
+		abstract fun selectionColor(rgba: Int?)
+		abstract fun readOnly(value: Boolean)
+		abstract fun inputDisabled(value: Boolean)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
 		abstract fun bottomLeftRadius(value: Float)
 		abstract fun safeAreaPadding(value: Boolean)
+		abstract fun translateX(tag: Int, value: Float)
+		abstract fun translateY(tag: Int, value: Float)
+		abstract fun scaleX(value: Float)
+		abstract fun scaleY(value: Float)
+		abstract fun rotation(value: Float)
 		abstract fun nativeViewName(value: String)
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
@@ -696,11 +718,20 @@ internal object Wire {
 				PropId.INPUT_TYPE -> inputType(buffer.get().toInt())
 				PropId.IME_ACTION -> imeAction(buffer.get().toInt())
 				PropId.BACK_HANDLER -> backHandler(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.CURSOR_COLOR -> cursorColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.SELECTION_COLOR -> selectionColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.READ_ONLY -> readOnly(buffer.get().toInt() != 0)
+				PropId.INPUT_DISABLED -> inputDisabled(buffer.get().toInt() != 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(buffer.getFloat())
 				PropId.SAFE_AREA_PADDING -> safeAreaPadding(buffer.get().toInt() != 0)
+				PropId.TRANSLATE_X -> readLength(buffer) { tag, value -> translateX(tag, value) }
+				PropId.TRANSLATE_Y -> readLength(buffer) { tag, value -> translateY(tag, value) }
+				PropId.SCALE_X -> scaleX(buffer.getFloat())
+				PropId.SCALE_Y -> scaleY(buffer.getFloat())
+				PropId.ROTATION -> rotation(buffer.getFloat())
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
@@ -790,11 +821,20 @@ internal object Wire {
 				PropId.INPUT_TYPE -> inputType(0)
 				PropId.IME_ACTION -> imeAction(0)
 				PropId.BACK_HANDLER -> backHandler(null)
+				PropId.CURSOR_COLOR -> cursorColor(null)
+				PropId.SELECTION_COLOR -> selectionColor(null)
+				PropId.READ_ONLY -> readOnly(false)
+				PropId.INPUT_DISABLED -> inputDisabled(false)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(0.0f)
 				PropId.SAFE_AREA_PADDING -> safeAreaPadding(false)
+				PropId.TRANSLATE_X -> translateX(1, 0.0f)
+				PropId.TRANSLATE_Y -> translateY(1, 0.0f)
+				PropId.SCALE_X -> scaleX(1.0f)
+				PropId.SCALE_Y -> scaleY(1.0f)
+				PropId.ROTATION -> rotation(0.0f)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
@@ -883,11 +923,20 @@ internal object Wire {
 			inputType(0)
 			imeAction(0)
 			backHandler(null)
+			cursorColor(null)
+			selectionColor(null)
+			readOnly(false)
+			inputDisabled(false)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
 			bottomLeftRadius(0.0f)
 			safeAreaPadding(false)
+			translateX(1, 0.0f)
+			translateY(1, 0.0f)
+			scaleX(1.0f)
+			scaleY(1.0f)
+			rotation(0.0f)
 			nativeViewName("")
 			accessibilityLabel("")
 			accessibilityRole(null)
