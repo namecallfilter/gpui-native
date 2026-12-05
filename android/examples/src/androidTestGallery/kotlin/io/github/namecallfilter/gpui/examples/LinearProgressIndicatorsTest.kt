@@ -40,8 +40,8 @@ class LinearProgressIndicatorsTest {
 	}
 
 	@Test
-	fun theIndeterminateIndicatorMovesItsLinesAcrossItsTrack() = withAnimators {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun theIndeterminateIndicatorMovesItsLinesAcrossItsTrack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		withAnimators {
 			choose(scenario, "Linear progress")
 			val indicators = awaitIndicators(scenario)
 			val track = indicators.first().at(WIDTH / 2, ROW)

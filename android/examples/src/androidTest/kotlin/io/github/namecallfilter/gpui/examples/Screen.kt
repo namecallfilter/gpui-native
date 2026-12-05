@@ -224,7 +224,12 @@ internal fun awaitAnimators(on: Boolean) {
 	}
 }
 
-/** Runs [test] with the system's animators on, which an emulator set up for tests has off, and puts their scale back after. */
+/**
+ * Runs [test] with the system's animators on, which an emulator set up for tests has off, and puts their scale back after.
+ * A test that checks a looping value moves runs this inside its scenario, so that where animators are off the scenario
+ * launches and closes with the loop standing still: launching and closing wait for the main thread to be idle, which a
+ * loop that draws every frame can keep it from being.
+ */
 internal fun withAnimators(test: () -> Unit) {
 	val scale = shell("settings get global animator_duration_scale").trim()
 	shell("settings put global animator_duration_scale 1")

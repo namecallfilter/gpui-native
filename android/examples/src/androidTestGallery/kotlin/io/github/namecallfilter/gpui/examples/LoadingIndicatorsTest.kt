@@ -58,8 +58,8 @@ class LoadingIndicatorsTest {
 	}
 
 	@Test
-	fun eachIndeterminateIndicatorMorphsAndTurns() = withAnimators {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun eachIndeterminateIndicatorMorphsAndTurns() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		withAnimators {
 			choose(scenario, "Loading")
 			awaitDrawn(scenario, 2 * ROW, MIDDLE)
 			for (index in listOf(ROW - 1, 2 * ROW - 1)) {
