@@ -1,12 +1,18 @@
+mod element_states;
+
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 use std::mem;
+use std::panic::Location;
 use std::time::Duration;
 
 use collections::FxHashSet;
+pub(crate) use element_states::ElementStates;
+use element_states::RenderingView;
 use gpui_native_wire::{self as wire, BatchWriter, DisplayListBuf, Header, NodeId};
 
 use crate::app::RenderState;
+use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
 use crate::native::{Base, Environment, Transform, TransformedDrawing};
@@ -14,8 +20,8 @@ use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
-	AnyView, App, Background, BorderStyle, Bounds, Corners, Edges, EntityId, FocusHandle, Hsla,
-	Path, Pixels, Point, Size, transparent_black,
+	AnyElement, AnyView, App, Background, BorderStyle, Bounds, Context, Corners, Edges, ElementId,
+	Entity, EntityId, FocusHandle, Hsla, Path, Pixels, Point, Size, transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -58,6 +64,11 @@ pub struct Window {
 	/// What the canvas whose closures are running has drawn so far.
 	drawing: Option<DisplayListBuf>,
 	frames: AnimationFrames,
+	/// The views being rendered, the innermost last.
+	rendering: Vec<RenderingView>,
+	/// The ids of the elements whose nodes are being placed, the innermost last, and `None` for
+	/// each that has no id.
+	element_ids: Vec<Option<ElementId>>,
 }
 
 /// The frames that the window's views ask the host for, and the last one it drew.
@@ -68,8 +79,6 @@ struct AnimationFrames {
 	asked: FxHashSet<EntityId>,
 	/// Whether the host was asked for a frame that it has not told of yet.
 	awaited: bool,
-	/// The views being rendered, the innermost last.
-	rendering: Vec<EntityId>,
 }
 
 /// The last frame that the host drew, which a render is for.
@@ -123,6 +132,8 @@ impl Debug for Window {
 			.field("finishing_activity", &self.finishing_activity)
 			.field("drawing", &self.drawing)
 			.field("frames", &self.frames)
+			.field("rendering", &self.rendering)
+			.field("element_ids", &self.element_ids)
 			.finish_non_exhaustive()
 	}
 }
@@ -140,6 +151,8 @@ impl Window {
 			drawing: None,
 			finishing_activity: false,
 			frames: AnimationFrames::default(),
+			rendering: Vec::new(),
+			element_ids: Vec::new(),
 		}
 	}
 
@@ -158,28 +171,102 @@ impl Window {
 	///
 	/// Panics if it is called before the window has its root view.
 	pub fn request_animation_frame(&mut self) {
-		let rendering = self.frames.rendering.last().copied();
+		let rendering = self.rendering.last().map(|rendering| rendering.view);
 		let view = rendering.or_else(|| self.root.as_ref().map(AnyView::entity_id));
 		let view = view.expect("a frame is asked for once the window has its root view");
 		self.frames.asked.insert(view);
 	}
 
+	/// Use a piece of state that exists as long as each render of this element's view uses it.
+	///
+	/// The state is kept for the view that is being rendered, by `key`, the ids of the elements
+	/// that it is in within the view, and its type. It is kept while each render of the view uses
+	/// it and while the view is not rendered, and is dropped once a render of the view does not use
+	/// it or the view is no longer shown. When the state notifies, the view that was being rendered
+	/// when `init` made it is rendered again.
+	///
+	/// # Panics
+	///
+	/// Panics if no view is being rendered.
+	pub fn use_keyed_state<S: 'static>(
+		&mut self, key: impl Into<ElementId>, cx: &mut App,
+		init: impl FnOnce(&mut Self, &mut Context<S>) -> S,
+	) -> Entity<S> {
+		use crate::AppContext as _;
+
+		let rendering = self.rendering.last_mut();
+		let rendering = rendering.expect("state is used while a view is being rendered");
+		let key = rendering.key::<Entity<S>>(&self.element_ids, key.into());
+		if let Some(state) = rendering.get::<Entity<S>>(&key) {
+			return state.clone();
+		}
+		let view = rendering.view;
+		let state = cx.new(|cx| init(self, cx));
+		cx.observe(&state, move |_, cx| cx.notify(view)).detach();
+		let rendering = self.rendering.last_mut();
+		let rendering = rendering.expect("the render that uses the state goes on while it is made");
+		rendering.insert(key, state.clone());
+		state
+	}
+
+	/// Use a piece of state that exists as long as each render of this element's view uses it,
+	/// without needing to specify a key.
+	///
+	/// NOTE: This method uses the location of the caller to generate an ID for this state.
+	///       If this is not sufficient to identify your state (e.g. you're rendering a list item),
+	///       you can provide a custom `ElementId` using the `use_keyed_state` method.
+	///
+	/// # Panics
+	///
+	/// Panics if no view is being rendered.
+	#[track_caller]
+	pub fn use_state<S: 'static>(
+		&mut self, cx: &mut App, init: impl FnOnce(&mut Self, &mut Context<S>) -> S,
+	) -> Entity<S> {
+		self.use_keyed_state(ElementId::CodeLocation(*Location::caller()), cx, init)
+	}
+
 	/// Makes `view` the view that is being rendered, inside those that already are, until
-	/// [`end_render`](Self::end_render).
-	pub(crate) fn start_render(&mut self, view: EntityId) {
-		self.frames.rendering.push(view);
+	/// [`end_render`](Self::end_render). Its elements take their states from `states`, those that
+	/// its last render kept.
+	pub(crate) fn start_render(&mut self, view: EntityId, states: ElementStates) {
+		let depth = self.element_ids.len();
+		self.rendering.push(RenderingView::new(view, states, depth));
 	}
 
-	pub(crate) fn end_render(&mut self) {
-		self.frames
-			.rendering
-			.pop()
-			.expect("a render that ends is one that started");
+	/// Returns the states that the elements of the view whose render ends kept.
+	pub(crate) fn end_render(&mut self) -> ElementStates {
+		let rendering = self.rendering.pop();
+		rendering
+			.expect("a render that ends is one that started")
+			.finish()
 	}
 
-	/// The last frame that the host drew, if it drew one.
-	pub(crate) fn drawn_frame(&self) -> Option<DrawnFrame> {
-		self.frames.drawn
+	/// Makes the element with the id `id`, or with none, the innermost one whose node is being
+	/// placed, until [`end_element`](Self::end_element).
+	pub(crate) fn start_element(&mut self, id: Option<ElementId>) {
+		self.element_ids.push(id);
+	}
+
+	pub(crate) fn end_element(&mut self) {
+		let ended = self.element_ids.pop();
+		assert!(ended.is_some(), "an element that ends is one that started");
+	}
+
+	/// Renders `animation` for the last frame that the host drew, with the state that the view
+	/// being rendered keeps for it, and asks for the next frame for the view unless the animation
+	/// ended. Animations with the same key share their state, as the first of them leaves it.
+	pub(crate) fn render_animation(&mut self, animation: RenderAnimation) -> AnyElement {
+		let rendering = self.rendering.last_mut();
+		let rendering = rendering.expect("an element is rendered by a view");
+		let key = rendering.key::<AnimationState>(&self.element_ids, animation.id.clone());
+		let mut state = rendering.get(&key).copied().unwrap_or_default();
+		let (element, done) = animation.render(&mut state, self.frames.drawn);
+		rendering.insert(key, state);
+		if !done {
+			self.request_animation_frame();
+		}
+		element
 	}
 
 	/// Records that the host drew a frame at `time`. Returns the views that asked to be rendered

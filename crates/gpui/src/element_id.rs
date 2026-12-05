@@ -1,5 +1,7 @@
 // Adapted from gpui 0.2.2, `src/window.rs`.
 
+use std::panic::Location;
+
 use crate::{EntityId, SharedString};
 
 /// An identifier for an [`Element`](crate::Element).
@@ -17,6 +19,8 @@ pub enum ElementId {
 	Name(SharedString),
 	/// A combination of a name and an integer.
 	NamedInteger(SharedString, u64),
+	/// A code location.
+	CodeLocation(Location<'static>),
 }
 
 impl ElementId {
