@@ -56,6 +56,43 @@ fn fading_twice() -> AnyElement {
 		.into_any_element()
 }
 
+/// The box fading in to half over a second, and then the rest of the way over two seconds, slowly
+/// at first.
+fn fading_twice_unevenly() -> AnyElement {
+	let animations = vec![
+		Animation::new(SECOND),
+		Animation::new(SECOND * 2).with_easing(gpui::quadratic),
+	];
+	div()
+		.child(
+			dot().with_animations("fade", animations, |dot, index, delta| {
+				let before = if index == 0 { 0. } else { 0.5 };
+				dot.opacity(before + delta / 2.)
+			}),
+		)
+		.into_any_element()
+}
+
+/// The box fading in over a second, slowly at first.
+fn fading_slowly_at_first() -> AnyElement {
+	let animation = Animation::new(SECOND).with_easing(gpui::quadratic);
+	div()
+		.child(dot().with_animation("fade", animation, |dot, delta| dot.opacity(delta)))
+		.into_any_element()
+}
+
+/// The box at half its opacity, which a map gives the element that an animation that changes
+/// nothing renders.
+fn mapped() -> AnyElement {
+	div()
+		.child(
+			dot()
+				.with_animation("still", Animation::new(SECOND), |dot, _| dot)
+				.map_element(|dot| dot.opacity(0.5)),
+		)
+		.into_any_element()
+}
+
 fn empty() -> AnyElement {
 	div().into_any_element()
 }
@@ -195,6 +232,68 @@ fn a_chain_of_animations_runs_each_from_the_frame_that_the_one_before_ended_at()
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Reset(Opacity)] }"
 	]]);
+}
+
+#[test]
+fn each_animation_of_a_chain_runs_for_its_own_duration_with_its_own_easing() {
+	let (mut app, _screen) = opened(fading_twice_unevenly);
+	app.frame(START);
+	app.frame(START + SECOND * 5 / 4);
+	app.take_batches();
+
+	app.frame(START + SECOND * 9 / 4);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Opacity(0.625))] }",
+		ASK
+	]]);
+}
+
+#[test]
+fn an_animation_s_easing_shapes_each_frame() {
+	let (mut app, _screen) = opened(fading_slowly_at_first);
+	app.frame(START);
+	app.take_batches();
+
+	app.frame(START + SECOND / 2);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Opacity(0.25))] }",
+		ASK
+	]]);
+}
+
+#[test]
+fn an_animation_renders_the_element_as_its_map_made_it() {
+	let mut app = TestApp::new();
+	support::open(&mut app, mapped);
+	let shown = batches(&mut app).concat();
+	assert!(
+		shown.iter().any(|op| op.contains("Set(Opacity(0.5))")),
+		"{shown:#?}"
+	);
+}
+
+#[test]
+fn each_easing_shapes_delta_as_its_name_says() {
+	let bounced = gpui::bounce(gpui::linear);
+	let breathing = gpui::pulsating_between(0.2, 0.8);
+	let eased = [
+		gpui::quadratic(0.5),
+		gpui::ease_in_out(0.25),
+		gpui::ease_in_out(0.75),
+		gpui::ease_out_quint()(0.5),
+		bounced(0.25),
+		bounced(0.75),
+		breathing(0.),
+		breathing(0.25),
+	];
+	let expected = [0.25, 0.125, 0.875, 0.968_75, 0.5, 0.5, 0.5, 0.8];
+	assert!(
+		eased
+			.iter()
+			.zip(expected)
+			.all(|(eased, expected)| (eased - expected).abs() < 1e-6),
+		"{eased:?}"
+	);
 }
 
 #[test]
