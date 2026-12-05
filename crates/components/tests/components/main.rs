@@ -3,6 +3,7 @@
 mod button;
 mod circular_progress_indicator;
 mod icon_button;
+mod linear_progress_indicator;
 mod loading_indicator;
 mod support;
 mod theme;
