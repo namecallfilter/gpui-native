@@ -357,6 +357,8 @@ name = "gpui-native-components"
 version = "0.0.0"
 dependencies = [
  "gpui-native",
+ "gpui-native-layout",
+ "gpui-native-wire",
 ]
 
 [[package]]

@@ -1,5 +1,6 @@
 //! The example builds against the crate the way an app does, its row of sets shows the set chosen
-//! in it, and its type scale and its colors reach the host.
+//! in it, its type scale and its colors reach the host, and a click on one of its buttons says
+//! which it was.
 
 use std::collections::HashMap;
 
@@ -178,6 +179,23 @@ fn the_buttons_give_the_app_material_s_baseline_colors_or_the_system_s() {
 	app.click(button(&opened, "System colors"));
 	let bytes = batch(&mut app);
 	assert_eq!(props(&bytes)[&swatch], [Prop::Background(PRIMARY_30)]);
+}
+
+#[test]
+fn a_click_on_a_button_of_the_buttons_set_says_which_it_was() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Buttons"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Clicks: 0"));
+
+	app.click(button(&chosen, "Tonal with icon"));
+	assert!(shows(
+		&batch(&mut app),
+		"Clicks: 1, the last on Tonal with icon"
+	));
 }
 
 /// The batch that choosing the Shapes set submits.

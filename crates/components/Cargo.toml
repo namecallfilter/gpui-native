@@ -11,6 +11,8 @@ gpui = { package = "gpui-native", path = "../gpui" }
 
 [dev-dependencies]
 gpui = { package = "gpui-native", path = "../gpui", features = ["test-support"] }
+gpui-native-layout.workspace = true
+gpui-native-wire.workspace = true
 
 [lints]
 workspace = true
