@@ -62,20 +62,22 @@ class MorphTest {
 		show { scenario, frames ->
 			last(scenario, "Triangle")
 			val starred = awaitFrame(scenario, frames) { it.center == GOLD }.time
-			// The shape goes there and back twice in this long, wherever it starts, so it is as long at each part of the
-			// way as at any other.
-			SystemClock.sleep(2 * CYCLE)
+			// The shape goes there and back a whole number of times in this long, wherever it starts, so it is as long
+			// at each part of the way as at any other.
+			SystemClock.sleep(LOOPS * CYCLE)
 
-			val shown = onActivity(scenario) { frames.filter { it.time >= starred && it.time < starred + 2 * CYCLE } }
+			val shown = onActivity(scenario) { frames.filter { it.time >= starred && it.time < starred + LOOPS * CYCLE } }
 			assertTrue(
 				"no frame shows a color between the square's and the star's: $shown",
 				shown.none { it.center.isColorBetween(GREEN, GOLD) },
 			)
-			// An ease-in is halfway about two thirds of the way along, so the square shows for about twice as long.
-			val squares = shown.count { it.center == GREEN && it.corner == GREEN }
-			val stars = shown.count { it.center == GOLD && it.corner == Color.TRANSPARENT }
+			// An ease-in is halfway about two thirds of the way along, so the square shows for about twice as long. A
+			// frame is on the screen until the next one.
+			val held = shown.zipWithNext { frame, next -> frame to next.time - frame.time }
+			val squares = held.filter { (frame) -> frame.center == GREEN && frame.corner == GREEN }.sumOf { it.second }
+			val stars = held.filter { (frame) -> frame.center == GOLD && frame.corner == Color.TRANSPARENT }.sumOf { it.second }
 			assertTrue(
-				"the square is drawn for the first two thirds or so of the way between it and the star: $squares squares, $stars stars in $shown",
+				"the square is drawn for the first two thirds or so of the way between it and the star: $squares ms of the square, $stars ms of the star in $shown",
 				stars > 0 && squares >= stars * 1.4 && squares <= stars * 3,
 			)
 			assertTrue(
@@ -172,6 +174,9 @@ class MorphTest {
 	private companion object {
 		/** How long the shape takes from the circle to the last shape and back, in milliseconds. */
 		const val CYCLE = 2000L
+
+		/** How many times the star test has the shape go there and back. */
+		const val LOOPS = 4
 
 		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)
