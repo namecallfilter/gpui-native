@@ -4,6 +4,7 @@ use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, Rows};
 
 use crate::element::{RowCount, Splice, row_count};
 use crate::elements::{ScrollRequest, ScrollTop, Shown};
+use crate::native::ScrollLink;
 use crate::{ListScrollEvent, ListState, Pixels};
 
 /// Where a host has a list, as of `version`: at its start if `at_start`, and otherwise scrolled
@@ -122,9 +123,12 @@ impl List {
 		}
 	}
 
-	/// Whether the state that the list shows was spliced since the list was.
-	pub(super) fn has_splices(&self) -> bool {
-		self.shown.as_ref().is_some_and(Shown::has_splices)
+	/// Whether the state that the list shows was spliced since the list was, or has a value to
+	/// move that `named`, the list's link, does not name.
+	pub(super) fn has_changes(&self, named: &ScrollLink) -> bool {
+		let changed =
+			|shown: &Shown| shown.has_splices() || shown.state().has_unnamed_values(named);
+		self.shown.as_ref().is_some_and(changed)
 	}
 
 	/// Gives the list `id` the rows that `rows` says it has: writes the op of each splice that

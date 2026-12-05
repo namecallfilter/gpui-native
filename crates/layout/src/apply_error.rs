@@ -45,6 +45,8 @@ pub enum ApplyError {
 	ValueReused { value: ValueId },
 	#[error("an op names {value:?}, which does not exist")]
 	ValueMissing { value: ValueId },
-	#[error("{value:?} is deleted while a prop is bound to it")]
+	#[error("{value:?} is deleted while a prop names it")]
 	ValueDeletedInUse { value: ValueId },
+	#[error("`ScrollValues` names {value:?}, which no scroll moves")]
+	ValueNotScrollLinked { value: ValueId },
 }

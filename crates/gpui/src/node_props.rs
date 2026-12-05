@@ -4,12 +4,15 @@ use std::ops::Range;
 use gpui_native_wire::{self as wire, Prop, PropChange};
 
 use crate::color::BackgroundTag;
-use crate::native::{Accessibility, Anchor, Animated, InlineImage, NodeBinding, TextInput, Timing};
+use crate::native::{
+	Accessibility, Anchor, Animated, DrivenValue, InlineImage, NodeBinding, ScrollLink, TextInput,
+	Timing,
+};
 use crate::{
-	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display, Fill,
-	FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length, ObjectFit, Pixels,
-	Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun, TextStyle, Visibility,
-	WhiteSpace, px, transparent_black,
+	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display,
+	Entity, Fill, FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length,
+	ObjectFit, Pixels, Position, Rgba, SharedString, Style, StyledText, TextAlign, TextRun,
+	TextStyle, Visibility, WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -60,6 +63,7 @@ pub(crate) struct NodeProps {
 	/// The props that follow a driven value, each once. A bound prop has the value the binding
 	/// gives it, and not the one the fields above give it.
 	bindings: Vec<NodeBinding>,
+	scroll_link: ScrollLink,
 	overlay: OverlayProps,
 }
 
@@ -212,6 +216,7 @@ impl NodeProps {
 			transitions: self.transitions.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
+			scroll_link: self.scroll_link.clone(),
 			overlay: self.overlay,
 		};
 		if let Some(pressed_style) = pressed_style {
@@ -310,14 +315,26 @@ impl NodeProps {
 		self
 	}
 
-	/// The props that follow driven values.
-	pub(crate) fn bindings(&self) -> &[NodeBinding] {
-		&self.bindings
+	/// The driven values that the props follow or the node's scrolls move.
+	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
+		let bound = self.bindings.iter().map(NodeBinding::value);
+		bound.chain(self.scroll_link.values())
 	}
 
 	/// These props with the props of `bindings` following driven values.
 	pub(crate) fn with_bindings(mut self, bindings: Vec<NodeBinding>) -> Self {
 		self.bindings = bindings;
+		self
+	}
+
+	/// The values that the node's scrolls move.
+	pub(crate) fn scroll_link(&self) -> &ScrollLink {
+		&self.scroll_link
+	}
+
+	/// These props for a node whose scrolls move the values of `link`.
+	pub(crate) fn with_scroll_link(mut self, link: ScrollLink) -> Self {
+		self.scroll_link = link;
 		self
 	}
 
@@ -411,6 +428,7 @@ impl NodeProps {
 			pressed: self.pressed.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
+			scroll_link: self.scroll_link.clone(),
 			overlay: self.overlay,
 		}
 	}
@@ -441,7 +459,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 103] {
+	fn props(&self) -> [Prop<'_>; 104] {
 		self.props_with_style(&self.style)
 	}
 
@@ -450,7 +468,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 103] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 104] {
 		let Self {
 			style: _,
 			text,
@@ -473,6 +491,7 @@ impl NodeProps {
 			pressed,
 			avoids_keyboard,
 			bindings: _,
+			scroll_link,
 			overlay,
 		} = self;
 		[
@@ -550,6 +569,7 @@ impl NodeProps {
 			Prop::ReadOnly(input.read_only),
 			Prop::InputDisabled(input.disabled),
 			Prop::AvoidKeyboard(*avoids_keyboard),
+			scroll_link.prop(),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -621,6 +641,7 @@ impl Default for NodeProps {
 			pressed: wire::PressedBuf::default(),
 			avoids_keyboard: false,
 			bindings: Vec::new(),
+			scroll_link: ScrollLink::default(),
 			overlay: OverlayProps {
 				modal: false,
 				anchor_side: None,

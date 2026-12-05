@@ -35,6 +35,8 @@
 //! pressed     = count:u32 (id:u16 value)*   each a prop that a transition can move
 //! range       = min:f32 max:f32 value:f32
 //! source      = 0:u8 | 1:u8 period:f32 repeat:u8   free, or looping over `period` ms
+//!             | 2:u8 axis:u8 | 3:u8 axis:u8 min:f32 max:f32   a scroll's offset, or its movement from `min` to `max`
+//! values      = count:u32 value:u32*         the value of `ScrollValues`
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
 //! ```
@@ -89,6 +91,7 @@ mod prop;
 mod reader;
 mod records;
 mod rows;
+mod scroll_values;
 mod text_runs;
 mod transition;
 mod value;
@@ -113,6 +116,7 @@ pub use pressed::{AnimatedProp, Pressed, PressedBuf};
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};
 pub use rows::Rows;
+pub use scroll_values::{ScrollValues, ScrollValuesBuf};
 pub use text_runs::{InlineImage, TextRun, TextRuns, TextRunsBuf};
 pub use transition::{TimingKind, Transition, Transitions, TransitionsBuf};
 pub use value::{
@@ -120,4 +124,4 @@ pub use value::{
 	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, PointerEvents, Position,
 	Rgba, TextAlign,
 };
-pub use value_source::{Repeat, ValueSource};
+pub use value_source::{Axis, Repeat, ValueSource};

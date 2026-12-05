@@ -143,9 +143,10 @@ impl LayoutTree {
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
 	/// - `ListScrollTo` names a list, and a row that the list has or the one after its last.
-	/// - `CreateValue` names a value that does not exist, and the other value ops and each binding
-	///   a value that does. `DeleteValue` names a value that no prop is
-	///   bound to. A prop is bound to no value once it is set or reset, or its node is deleted.
+	/// - `CreateValue` names a value that does not exist, and the other value ops, each binding
+	///   and `ScrollValues` a value that does. `ScrollValues` names only scroll-linked values.
+	///   `DeleteValue` names a value that no prop names. A prop names no value once it is set to
+	///   another or reset, or its node is deleted.
 	///
 	/// And at the end of the batch every node is the root, has a parent or shows a row, apart
 	/// from the nodes that the host [let go of](Self::release_row).
@@ -198,7 +199,7 @@ impl LayoutTree {
 						return Err(ApplyError::RowsOutOfRange { node });
 					}
 				}
-				Op::CreateValue { value, .. } => self.values.create(value)?,
+				Op::CreateValue { value, source, .. } => self.values.create(value, source)?,
 				Op::DeleteValue { value } => self.values.delete(value)?,
 				Op::SetValue { value, .. } | Op::ObserveValue { value, .. } => {
 					self.values.get(value)?;

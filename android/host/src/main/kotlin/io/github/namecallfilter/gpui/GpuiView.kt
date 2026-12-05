@@ -236,6 +236,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun isInShown(node: Int) = containerOf(nodes[node]!!)?.let(::isShownHere) ?: false
 
+		override fun scrollOffset(node: Int, axis: Int): Float {
+			val view = nodes[node]!!
+			val offset = if (axis == Wire.Axis.HORIZONTAL) view.scrollX else view.scrollY
+			return offset / resources.displayMetrics.density
+		}
+
 		override fun report(value: Int, number: Float) = Bridge.nativeValueChanged(applied, value, number)
 	})
 
@@ -796,8 +802,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val view = when (kind) {
 			Wire.NodeKind.CONTAINER -> ContainerView(context, node)
 			Wire.NodeKind.TEXT -> TextNodeView(context, node)
-			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node)
-			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node)
+			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
+			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
 			Wire.NodeKind.LIST -> ListView(context, node, this)
 			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this)
 			Wire.NodeKind.SVG -> SvgNodeView(context, node)
@@ -849,6 +855,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			is TextInputView -> view.measure(if (widthMode == MeasureSpec.UNSPECIFIED) Float.POSITIVE_INFINITY else width)
 			else -> throw IllegalArgumentException("node $node is not measured")
 		}
+
+	/** Moves the values that the scrolls of [node] move, now that it has scrolled by [dx] and [dy] pixels. */
+	internal fun scrolled(node: Int, dx: Int, dy: Int) {
+		val density = resources.displayMetrics.density
+		drivenValues.scrolled(node, dx / density, dy / density)
+	}
 
 	/** Has the next layout measure the native view node [node] again: what its view shows has changed. */
 	internal fun measureAgain(node: Int) {
@@ -1098,6 +1110,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun safeAreaPadding(value: Boolean) = Unit
 
 		override fun avoidKeyboard(value: Boolean) = Unit
+
+		override fun scrollValues(value: IntArray) = drivenValues.link(node, value)
 
 		override fun translateX(tag: Int, value: Float) = set { it.translateX(tag, value) }
 

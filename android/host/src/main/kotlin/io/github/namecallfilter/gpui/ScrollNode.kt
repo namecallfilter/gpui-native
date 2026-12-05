@@ -17,6 +17,9 @@ internal interface ScrollNode : ParentView {
 	/** Where a `ScrollTo` op asked for, in pixels, until the view has been laid out and taken there. */
 	var target: PointF?
 
+	/** Whether the host is laying the view out, so that a scroll the view makes now moves no movement value. */
+	var placing: Boolean
+
 	/** What `ScrollView` and `HorizontalScrollView` both have. */
 	fun smoothScrollBy(dx: Int, dy: Int)
 }
@@ -38,11 +41,14 @@ internal class ScrollContent(context: Context) : ViewGroup(context) {
 	}
 }
 
-internal class ScrollYView(context: Context, override val node: Int) : ScrollView(context), ScrollNode {
+internal class ScrollYView(context: Context, override val node: Int, private val host: GpuiView) :
+	ScrollView(context),
+	ScrollNode {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override val content = ScrollContent(context).also { addView(it) }
 	override var target: PointF? = null
+	override var placing = false
 
 	init {
 		// The content is only as large as what is in it, and a shadow past that is cut where this
@@ -54,15 +60,18 @@ internal class ScrollYView(context: Context, override val node: Int) : ScrollVie
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)
-		reportScroll(this)
+		scrolled(this, host, left - oldLeft, top - oldTop)
 	}
 }
 
-internal class ScrollXView(context: Context, override val node: Int) : HorizontalScrollView(context), ScrollNode {
+internal class ScrollXView(context: Context, override val node: Int, private val host: GpuiView) :
+	HorizontalScrollView(context),
+	ScrollNode {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override val content = ScrollContent(context).also { addView(it) }
 	override var target: PointF? = null
+	override var placing = false
 
 	init {
 		// The content is only as large as what is in it, and a shadow past that is cut where this
@@ -74,7 +83,7 @@ internal class ScrollXView(context: Context, override val node: Int) : Horizonta
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)
-		reportScroll(this)
+		scrolled(this, host, left - oldLeft, top - oldTop)
 	}
 }
 
@@ -85,6 +94,12 @@ internal class ScrollXView(context: Context, override val node: Int) : Horizonta
  * new size, only when it is measured and laid out as Android does it.
  */
 internal fun <V> layoutScroll(view: V, left: Int, top: Int, width: Int, height: Int) where V : View, V : ScrollNode {
+	view.placing = true
+	placeScroll(view, left, top, width, height)
+	view.placing = false
+}
+
+private fun <V> placeScroll(view: V, left: Int, top: Int, width: Int, height: Int) where V : View, V : ScrollNode {
 	view.forceLayout()
 	view.content.forceLayout()
 	view.measure(
@@ -111,6 +126,16 @@ internal fun <V> layoutScroll(view: V, left: Int, top: Int, width: Int, height: 
 	view.smoothScrollBy(0, 0)
 	// The app is told where the op left the view, and a view tells of itself only when it moves.
 	if (view.scrollX == x && view.scrollY == y) reportScroll(view)
+}
+
+/**
+ * Tells the app where [view] is scrolled to, and moves the values that its scrolls move, by [dx] and [dy] pixels unless
+ * the host is laying it out: a movement value follows no jump to where a `ScrollTo` op asks, nor a scroll that a change
+ * in the content's size makes.
+ */
+private fun <V> scrolled(view: V, host: GpuiView, dx: Int, dy: Int) where V : View, V : ScrollNode {
+	reportScroll(view)
+	if (view.placing) host.scrolled(view.node, 0, 0) else host.scrolled(view.node, dx, dy)
 }
 
 private fun <V> reportScroll(view: V) where V : View, V : ScrollNode {

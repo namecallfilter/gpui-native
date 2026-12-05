@@ -114,6 +114,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::SelectionColor(_)
 		| Prop::ReadOnly(_)
 		| Prop::InputDisabled(_)
+		| Prop::ScrollValues(_)
 		| Prop::TopLeftRadius(_)
 		| Prop::TopRightRadius(_)
 		| Prop::BottomRightRadius(_)

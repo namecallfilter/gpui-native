@@ -7,6 +7,18 @@ wire_enum! {
 	pub enum ValueSourceKind {
 		Free = 0,
 		Looping = 1,
+		ScrollOffset = 2,
+		ScrollMovement = 3,
+	}
+}
+
+wire_enum! {
+	/// Which way a container scrolls, of the two that a scroll-linked value follows.
+	pub enum Axis {
+		/// Left and right.
+		Horizontal = 0,
+		/// Up and down.
+		Vertical = 1,
 	}
 }
 
@@ -29,6 +41,13 @@ pub enum ValueSource {
 	/// and on as `repeat` says, for as long as it exists. It starts at 0, whatever number it is
 	/// created at.
 	Looping { period: f32, repeat: Repeat },
+	/// The host has it at how far the node whose `ScrollValues` names it is scrolled along `axis`,
+	/// in dp, from the batch that names it on.
+	ScrollOffset { axis: Axis },
+	/// The host adds each distance in dp that the node whose `ScrollValues` names it scrolls along
+	/// `axis`, positive as the content moves up or left, and keeps the sum from `min` to `max`.
+	/// They are finite, and `min` is no more than `max`.
+	ScrollMovement { axis: Axis, min: f32, max: f32 },
 }
 
 impl ValueSource {
@@ -36,6 +55,8 @@ impl ValueSource {
 		match self {
 			Self::Free => ValueSourceKind::Free,
 			Self::Looping { .. } => ValueSourceKind::Looping,
+			Self::ScrollOffset { .. } => ValueSourceKind::ScrollOffset,
+			Self::ScrollMovement { .. } => ValueSourceKind::ScrollMovement,
 		}
 	}
 }
@@ -49,6 +70,12 @@ impl Value<'_> for ValueSource {
 				period.write(out);
 				repeat.write(out);
 			}
+			Self::ScrollOffset { axis } => axis.write(out),
+			Self::ScrollMovement { axis, min, max } => {
+				axis.write(out);
+				min.write(out);
+				max.write(out);
+			}
 		}
 	}
 
@@ -59,18 +86,35 @@ impl Value<'_> for ValueSource {
 				let offset = reader.position();
 				let period = reader.f32()?;
 				if !(period.is_finite() && period > 0.) {
-					return Err(DecodeError {
-						offset,
-						kind: DecodeErrorKind::Malformed {
-							type_name: "ValueSource",
-						},
-					});
+					return Err(malformed(offset));
 				}
 				Ok(Self::Looping {
 					period,
 					repeat: Repeat::read(reader)?,
 				})
 			}
+			ValueSourceKind::ScrollOffset => Ok(Self::ScrollOffset {
+				axis: Axis::read(reader)?,
+			}),
+			ValueSourceKind::ScrollMovement => {
+				let axis = Axis::read(reader)?;
+				let offset = reader.position();
+				let (min, max) = (reader.f32()?, reader.f32()?);
+				if !(min.is_finite() && max.is_finite() && min <= max) {
+					return Err(malformed(offset));
+				}
+				Ok(Self::ScrollMovement { axis, min, max })
+			}
 		}
+	}
+}
+
+/// The error of a source whose numbers no engine writes, which start at `offset`.
+fn malformed(offset: usize) -> DecodeError {
+	DecodeError {
+		offset,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "ValueSource",
+		},
 	}
 }

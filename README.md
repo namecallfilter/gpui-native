@@ -49,7 +49,9 @@ host moves and recolors over time while the app is blocked, one by a tween and o
 with a third that it recolors and grows while it is pressed, and `examples/values` is a panel that
 slides in and turns blue over a scrim that darkens, all following one value that buttons set with
 no render, and that back closes, and a spinner that the host turns on a looping value while the app
-is blocked.
+is blocked, and `examples/bars` is a page with a header that fades and a tool bar that slides out as
+it scrolls, and a list of messages with a bar that slides out as the user scrolls it down and back
+as they scroll it up, while the app is blocked.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,

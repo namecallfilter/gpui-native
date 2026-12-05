@@ -1,93 +1,119 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
-use gpui_native_wire::{NodeId, PropChange, PropId, ValueId};
+use gpui_native_wire::{NodeId, Prop, PropChange, PropId, ScrollValues, ValueId, ValueSource};
 
 use crate::apply_error::ApplyError;
 
-/// The driven values that a host has, and the props of each node that are bound to one.
+/// The driven values that a host has, and the props of each node that name one: the props bound
+/// to a value, and the values that its scrolls move.
 #[derive(Debug, Default)]
 pub(crate) struct Values {
-	/// How many props are bound to each value.
-	bound: HashMap<ValueId, u32>,
-	/// The props of each node that are bound, with the value each is bound to.
-	bindings: HashMap<NodeId, Vec<(PropId, ValueId)>>,
+	values: HashMap<ValueId, Value>,
+	/// The props of each node that name a value, once for each value they name.
+	uses: HashMap<NodeId, Vec<(PropId, ValueId)>>,
+}
+
+#[derive(Debug)]
+struct Value {
+	/// How many times the props of nodes name the value.
+	uses: u32,
+	/// Whether a node's scrolls move the value.
+	scroll_linked: bool,
 }
 
 impl Values {
-	pub(crate) fn create(&mut self, value: ValueId) -> Result<(), ApplyError> {
-		match self.bound.entry(value) {
+	pub(crate) fn create(&mut self, value: ValueId, source: ValueSource) -> Result<(), ApplyError> {
+		match self.values.entry(value) {
 			Entry::Occupied(_) => Err(ApplyError::ValueReused { value }),
 			Entry::Vacant(entry) => {
-				entry.insert(0);
+				entry.insert(Value {
+					uses: 0,
+					scroll_linked: matches!(
+						source,
+						ValueSource::ScrollOffset { .. } | ValueSource::ScrollMovement { .. }
+					),
+				});
 				Ok(())
 			}
 		}
 	}
 
 	pub(crate) fn delete(&mut self, value: ValueId) -> Result<(), ApplyError> {
-		match self.bound.remove(&value) {
+		match self.values.remove(&value) {
 			None => Err(ApplyError::ValueMissing { value }),
-			Some(0) => Ok(()),
+			Some(Value { uses: 0, .. }) => Ok(()),
 			Some(_) => Err(ApplyError::ValueDeletedInUse { value }),
 		}
 	}
 
 	/// Checks that an op that names `value` names one that exists.
 	pub(crate) fn get(&self, value: ValueId) -> Result<(), ApplyError> {
-		if self.bound.contains_key(&value) {
-			Ok(())
-		} else {
-			Err(ApplyError::ValueMissing { value })
-		}
+		self.value(value).map(|_| ())
 	}
 
-	/// Records what `change` does to the props of `node` that are bound: a binding binds its prop
-	/// to a value that exists, and a set or a reset leaves its prop bound to none.
+	/// Records what `change` does to the props of `node` that name a value: a binding binds its
+	/// prop to a value that exists, `ScrollValues` names values that exist and are scroll-linked,
+	/// and any other set or a reset leaves its prop naming none.
 	pub(crate) fn change(
 		&mut self, node: NodeId, change: PropChange<'_>,
 	) -> Result<(), ApplyError> {
-		let (prop, value) = match change {
-			PropChange::Set(prop) => (prop.id(), None),
-			PropChange::Reset(prop) => (prop, None),
+		let (prop, bound, linked) = match change {
+			PropChange::Set(Prop::ScrollValues(linked)) => (PropId::ScrollValues, None, linked),
+			PropChange::Set(prop) => (prop.id(), None, ScrollValues::NONE),
+			PropChange::Reset(prop) => (prop, None, ScrollValues::NONE),
 			PropChange::Bind(binding) => {
 				self.get(binding.value)?;
-				(binding.prop(), Some(binding.value))
+				(binding.prop(), Some(binding.value), ScrollValues::NONE)
 			}
 		};
-		if value.is_none() && (self.bindings.is_empty() || !self.bindings.contains_key(&node)) {
+		for value in linked.iter() {
+			if !self.value(value)?.scroll_linked {
+				return Err(ApplyError::ValueNotScrollLinked { value });
+			}
+		}
+		let mut named = bound.into_iter().chain(linked.iter()).peekable();
+		if named.peek().is_none() && (self.uses.is_empty() || !self.uses.contains_key(&node)) {
 			return Ok(());
 		}
-		let bindings = self.bindings.entry(node).or_default();
-		let index = bindings.iter().position(|&(bound, _)| bound == prop);
-		let unbound = index.map(|index| bindings.swap_remove(index).1);
-		if let Some(value) = value {
-			bindings.push((prop, value));
-			*self
-				.bound
+		let Self { values, uses } = self;
+		let node_uses = uses.entry(node).or_default();
+		node_uses.retain(|&(naming, value)| {
+			if naming == prop {
+				values
+					.get_mut(&value)
+					.expect("a value that a prop names exists")
+					.uses -= 1;
+			}
+			naming != prop
+		});
+		for value in named {
+			node_uses.push((prop, value));
+			values
 				.get_mut(&value)
-				.expect("the binding's value exists") += 1;
+				.expect("the value was checked above")
+				.uses += 1;
 		}
-		if bindings.is_empty() {
-			self.bindings.remove(&node);
-		}
-		if let Some(unbound) = unbound {
-			self.unbind(unbound);
+		if node_uses.is_empty() {
+			uses.remove(&node);
 		}
 		Ok(())
 	}
 
-	/// Records that `node` is deleted, with its props that are bound.
+	/// Records that `node` is deleted, with its props that name a value.
 	pub(crate) fn forget(&mut self, node: NodeId) {
-		if let Some(bindings) = self.bindings.remove(&node) {
-			for (_, value) in bindings {
-				self.unbind(value);
-			}
+		let Self { values, uses } = self;
+		for (_, value) in uses.remove(&node).into_iter().flatten() {
+			values
+				.get_mut(&value)
+				.expect("a value that a prop names exists")
+				.uses -= 1;
 		}
 	}
 
-	fn unbind(&mut self, value: ValueId) {
-		let bound = self.bound.get_mut(&value);
-		*bound.expect("a value that a prop is bound to exists") -= 1;
+	fn value(&self, value: ValueId) -> Result<&Value, ApplyError> {
+		self.values
+			.get(&value)
+			.ok_or(ApplyError::ValueMissing { value })
 	}
 }
