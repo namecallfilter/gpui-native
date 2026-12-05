@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.graphics.Rect
 import android.os.SystemClock
 import android.text.method.PasswordTransformationMethod
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -15,6 +16,7 @@ import android.widget.EditText
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -181,6 +183,8 @@ class InputTest {
 				form(activity).run { getChildAt(0).height > 2 * height }
 			}
 			scenario.onActivity { form(it).run { scrollTo(0, getChildAt(0).height) } }
+			// Frames as far apart as a busy device draws them, so that keyboard avoidance shrinks the form in a few large steps.
+			slowFrames(150, 3_000)
 			focus(scenario, PASSWORD)
 			var seen = ""
 			until(scenario, "the password was in sight above the keyboard", { seen }) { activity ->
@@ -279,6 +283,18 @@ class InputTest {
 				abs(bottom(button) - restingAbove(activity)) <= 1
 			}
 		}
+	}
+
+	/** Holds up the main thread for [each] ms in every frame for the next [lasting] ms. */
+	private fun slowFrames(each: Long, lasting: Long) = InstrumentationRegistry.getInstrumentation().runOnMainSync {
+		val end = SystemClock.uptimeMillis() + lasting
+		Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {
+			override fun doFrame(frameTimeNanos: Long) {
+				if (SystemClock.uptimeMillis() > end) return
+				SystemClock.sleep(each)
+				Choreographer.getInstance().postFrameCallback(this)
+			}
+		})
 	}
 
 	/** Runs [test] with the system's animators on, which an emulator set up for tests has off, and puts their scale back after. */
