@@ -149,20 +149,20 @@ class AccessibilityTest {
 			assertTrue(onActivity(scenario) { setValue(textSize(it), 24f) })
 			shown(scenario, "Status: Text size 24")
 			scenario.onActivity { textSize(it).scrollTo(0, 0) }
-			val atEnd = onActivity(scenario) { textSize(it).createAccessibilityNodeInfo() }
-			assertEquals(SeekBar::class.java.name, atEnd.className)
+			val atLargest = onActivity(scenario) { textSize(it).createAccessibilityNodeInfo() }
+			assertEquals(SeekBar::class.java.name, atLargest.className)
 			assertEquals(
 				setOf(AccessibilityAction.ACTION_SET_PROGRESS, AccessibilityAction.ACTION_SCROLL_BACKWARD, AccessibilityAction.ACTION_SCROLL_DOWN),
-				moves(atEnd),
+				moves(atLargest),
 			)
 
 			assertTrue(onActivity(scenario) { setValue(textSize(it), 12f) })
 			shown(scenario, "Status: Text size 12")
 			scenario.onActivity { textSize(it).run { scrollTo(0, getChildAt(0).height) } }
-			val atStart = onActivity(scenario) { textSize(it).createAccessibilityNodeInfo() }
+			val atSmallest = onActivity(scenario) { textSize(it).createAccessibilityNodeInfo() }
 			assertEquals(
 				setOf(AccessibilityAction.ACTION_SET_PROGRESS, AccessibilityAction.ACTION_SCROLL_FORWARD, AccessibilityAction.ACTION_SCROLL_UP),
-				moves(atStart),
+				moves(atSmallest),
 			)
 		}
 	}

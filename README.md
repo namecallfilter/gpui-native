@@ -22,7 +22,7 @@ their styles give them, `examples/layout` is boxes that margins, gaps, alignment
 positions place, `examples/focus` is fields that say which of them has focus and the buttons that
 move it, `examples/decoration` is boxes with borders, rounded corners, shadows and opacity,
 `examples/accessibility` is settings that tell accessibility services what they are, with a slider that
-a service can set and sample text that scrolls in a box that is a slider of its size,
+a service can set and sample text that scrolls in a box that is a slider of the text's size,
 `examples/video` is a video that the app's own Android code plays in a Media3
 `PlayerView` that it makes for a native view, at a size that the app changes, with a poster that
 takes its place and a frame that goes around it when the app says, `examples/measure` is a box

@@ -25,10 +25,13 @@ gpui::native::android_entry!(main);
 const VOLUMES: RangeInclusive<f32> = 0.0..=100.0;
 
 /// How far a step that a service asks for moves the volume.
-const STEP: f32 = 5.;
+const VOLUME_STEP: f32 = 5.;
 
-/// In pixels. A step moves the size by one.
+/// In pixels.
 const TEXT_SIZES: RangeInclusive<f32> = 12.0..=24.0;
+
+/// How far a step that a service asks for moves the text size.
+const TEXT_SIZE_STEP: f32 = 1.;
 
 /// The app's one screen.
 #[derive(Debug)]
@@ -55,7 +58,7 @@ impl Render for Settings {
 			cx.notify();
 		});
 		let adjust_volume = cx.listener(|settings: &mut Self, action: &RangeAction, _, cx| {
-			let Some(volume) = adjusted(settings.volume, *action, &VOLUMES, STEP) else {
+			let Some(volume) = adjusted(settings.volume, *action, &VOLUMES, VOLUME_STEP) else {
 				return;
 			};
 			settings.volume = volume;
@@ -83,7 +86,7 @@ impl Render for Settings {
 				div()
 					.mt_2()
 					.h_2()
-					.w(relative(volume / 100.))
+					.w(relative(volume / VOLUMES.end()))
 					.bg(rgb(0x58_65f2)),
 			);
 		let advanced = button("advanced", "Advanced")
@@ -138,7 +141,8 @@ impl Settings {
 	/// as it does the volume.
 	fn sample(&self, cx: &mut Context<Self>) -> Stateful<Div> {
 		let adjust = cx.listener(|settings: &mut Self, action: &RangeAction, _, cx| {
-			let Some(size) = adjusted(settings.text_size, *action, &TEXT_SIZES, 1.) else {
+			let Some(size) = adjusted(settings.text_size, *action, &TEXT_SIZES, TEXT_SIZE_STEP)
+			else {
 				return;
 			};
 			settings.text_size = size;
