@@ -17,6 +17,19 @@ import kotlin.math.roundToInt
 @RunWith(AndroidJUnit4::class)
 class DecorationTest {
 	@Test
+	fun theScreensShadowIsDrawnInTheWindowOnEachSideOfIt() {
+		show { scenario ->
+			val (width, height) = onActivity(scenario) { activity ->
+				val screen = screen(activity)
+				val density = screen.resources.displayMetrics.density
+				(screen.width / density).toInt() to (screen.height / density).toInt()
+			}
+			awaitShown(scenario, BLUE, -3, height / 2, view = ::screen)
+			awaitShown(scenario, BLUE, width + 3, height / 2, view = ::screen)
+		}
+	}
+
+	@Test
 	fun aBorderIsDrawnInsideTheRoundedCornersOfItsBox() {
 		show { scenario ->
 			awaitShown(scenario, WHITE, 0, 0) { element(it, "Border") }
@@ -172,6 +185,9 @@ class DecorationTest {
 		onActivity(scenario) { click(it, label) }
 		texts(scenario) { texts -> texts.any { it.text == other } }
 	}
+
+	/** The app's root, whose shadow the host's view draws around it. */
+	private fun screen(activity: GpuiActivity): View = element(activity, "Border").parent as View
 
 	/** The box with a border that scrolls the box labelled "Bordered". */
 	private fun bordered(activity: GpuiActivity): View = element(activity, "Bordered").parent.parent as View

@@ -1,9 +1,11 @@
-//! Boxes that their styles decorate: a box with a rounded border, a border over what reaches under
-//! it, a round box and a box with one corner rounder than half its height, which cut what is in
-//! them, beside a button that raises and lowers a box below. Then, in a gray area, boxes with a
-//! shadow under them, a shadow grown past its box, a blurred shadow, a shadow that the area cuts, a
-//! box with nothing but a shadow, a box and its shadow faded to half, which a click fades and shows
-//! in turn, and the box that the button raises, with a shadow, and lowers, without one.
+//! A screen as large as what is in it, 12 dp inside the window, that casts a blue shadow 6 dp past
+//! its edges. On it are boxes that their styles decorate: a box with a rounded border, a border
+//! over what reaches under it, a round box and a box with one corner rounder than half its height,
+//! which cut what is in them, beside a button that raises and lowers a box below. Then, in a gray
+//! area, boxes with a shadow under them, a shadow grown past its box, a blurred shadow, a shadow
+//! that the area cuts, a box with nothing but a shadow, a box and its shadow faded to half, which a
+//! click fades and shows in turn, and the box that the button raises, with a shadow, and lowers,
+//! without one.
 //! Below them are a box with a shadow past the end of what scrolls it, a box with a border that
 //! scrolls a green band and a box under it, and a list whose rows cast their shadows into the
 //! margins under them.
@@ -53,10 +55,14 @@ impl Render for Boxes {
 			.flex()
 			.flex_col()
 			.gap_y(px(16.))
-			.size_full()
+			.m(px(12.))
 			.safe_area_padding()
 			.p(px(16.))
 			.bg(white())
+			.shadow(vec![BoxShadow {
+				color: rgb(BLUE).into(),
+				..shadow(0., 0., 0., 6.)
+			}])
 			.text_xs()
 			.child(
 				labelled("Border")
