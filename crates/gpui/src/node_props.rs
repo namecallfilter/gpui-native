@@ -59,6 +59,9 @@ pub(crate) struct NodeProps {
 	/// What the node's props that a transition can move show while it is pressed, where that is
 	/// not their own value.
 	pressed: wire::AnimatedValuesBuf,
+	/// Where the node's props that are drawn and not laid out go when it is removed, where that is
+	/// not their own value.
+	exit: wire::AnimatedValuesBuf,
 	avoids_keyboard: bool,
 	/// The props that follow a driven value, each once. A bound prop has the value the binding
 	/// gives it, and not the one the fields above give it.
@@ -200,6 +203,7 @@ impl NodeProps {
 			clickable: has_click_listeners || ripple.is_some(),
 			ripple: ripple.map(rgba),
 			pressed: wire::AnimatedValuesBuf::default(),
+			exit: wire::AnimatedValuesBuf::default(),
 			text: self.text.clone(),
 			pointer_events,
 			list_alignment: self.list_alignment,
@@ -239,19 +243,25 @@ impl NodeProps {
 		values
 	}
 
-	/// Where the props that an entrance moves start from in the entrance of a node with these
-	/// props, whose style there is `entrance`, where that is not their own value.
-	pub(crate) fn entrance_values(&self, entrance: &Style) -> wire::AnimatedValuesBuf {
+	/// The values in `style` of these props that are drawn and not laid out, where those are not
+	/// their own: where an entrance starts them from, or where an exit takes them.
+	pub(crate) fn drawn_values(&self, style: &Style) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
-		let entrance = StyleProps::lower(entrance);
-		for (own, from) in iter::zip(self.props(), self.props_with_style(&entrance)) {
-			if own != from && wire::AnimatedProp::DRAWN.contains(&from.id()) {
+		let style = StyleProps::lower(style);
+		for (own, there) in iter::zip(self.props(), self.props_with_style(&style)) {
+			if own != there && wire::AnimatedProp::DRAWN.contains(&there.id()) {
 				values.push(
-					&wire::AnimatedProp::new(from).expect("an entrance moves only animated props"),
+					&wire::AnimatedProp::new(there).expect("a transition moves each drawn prop"),
 				);
 			}
 		}
 		values
+	}
+
+	/// These props for a node that has the style `exit` where its exit goes, if it has an exit.
+	pub(crate) fn with_exit(mut self, exit: Option<&Style>) -> Self {
+		self.exit = exit.map_or_default(|exit| self.drawn_values(exit));
+		self
 	}
 
 	/// These props for a list that lays its rows out from the end `alignment`.
@@ -443,6 +453,7 @@ impl NodeProps {
 			safe_area_padding: self.safe_area_padding,
 			transitions: self.transitions.clone(),
 			pressed: self.pressed.clone(),
+			exit: self.exit.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
@@ -476,7 +487,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 105] {
+	fn props(&self) -> [Prop<'_>; 106] {
 		self.props_with_style(&self.style)
 	}
 
@@ -485,7 +496,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 105] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 106] {
 		let Self {
 			style: _,
 			text,
@@ -506,6 +517,7 @@ impl NodeProps {
 			safe_area_padding,
 			transitions,
 			pressed,
+			exit,
 			avoids_keyboard,
 			bindings: _,
 			scroll_link,
@@ -599,6 +611,7 @@ impl NodeProps {
 			Prop::Rotation(style.rotation),
 			Prop::Transitions(transitions.as_records()),
 			Prop::Pressed(pressed.as_records()),
+			Prop::Exit(exit.as_records()),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -657,6 +670,7 @@ impl Default for NodeProps {
 			safe_area_padding: false,
 			transitions: wire::TransitionsBuf::default(),
 			pressed: wire::AnimatedValuesBuf::default(),
+			exit: wire::AnimatedValuesBuf::default(),
 			avoids_keyboard: false,
 			bindings: Vec::new(),
 			scroll_link: ScrollLink::default(),

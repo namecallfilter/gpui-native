@@ -225,6 +225,25 @@ pub trait TransitionElement: InteractiveElement {
 		self.interactivity().entrance_style = Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
+
+	/// Have the element, when a render removes it from what the app shows, go to the style that
+	/// `f` gives it as its transitions move it: its exit. The host keeps drawing it where it was
+	/// until it gets there, though it is gone from the app at once: it takes no input, and the
+	/// element that takes its place, whatever its id, is shown at once. The same props take part
+	/// as in an [entrance](Self::entrance), by the same rules, and one that has no transition goes
+	/// to the exit's value at once. An exit that moves nothing ends at once.
+	///
+	/// When a render removes an element together with what it holds, only the exit of the
+	/// outermost runs, and the overlays declared in them go at once. A native view has no exit,
+	/// and the view it holds goes at once from inside an element that exits. The host draws an
+	/// element that exits over those that its parent still shows, and an overlay over the other
+	/// overlays. An exit ends early when the element it is drawn in goes, moves among its siblings
+	/// or leaves a list's sight.
+	#[must_use]
+	fn exit(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
+		self.interactivity().exit_style = Some(Box::new(f(StyleRefinement::default())));
+		self
+	}
 }
 
 impl<E: InteractiveElement> TransitionElement for E {}

@@ -22,6 +22,16 @@ internal interface ScrollNode : ParentView {
 
 	/** What `ScrollView` and `HorizontalScrollView` both have. */
 	fun smoothScrollBy(dx: Int, dy: Int)
+
+	/**
+	 * Stops a fling that is under way. A smooth scroll of no distance takes its place, and a second one within a quarter
+	 * of a second ends the first, which would have the view take the next touch as a drag. `fling(0)` stops a fling
+	 * too, but a `HorizontalScrollView` then takes the focus.
+	 */
+	fun stopFling() {
+		smoothScrollBy(0, 0)
+		smoothScrollBy(0, 0)
+	}
 }
 
 /** What a node that scrolls shows: the views of its children, in the size the layout gives them. */
@@ -118,12 +128,8 @@ private fun <V> placeScroll(view: V, left: Int, top: Int, width: Int, height: In
 		min(Math.round(target.x), view.content.contentWidth),
 		min(Math.round(target.y), view.content.contentHeight),
 	)
-	// A fling that is under way would scroll on from where it was. A smooth scroll of no distance
-	// takes its place, and a second one within a quarter of a second ends the first, which would
-	// have the view take the next touch as a drag. `fling(0)` stops a fling too, but a
-	// `HorizontalScrollView` then takes the focus.
-	view.smoothScrollBy(0, 0)
-	view.smoothScrollBy(0, 0)
+	// A fling that is under way would scroll on from where it was.
+	view.stopFling()
 	// The app is told where the op left the view, and a view tells of itself only when it moves.
 	if (view.scrollX == x && view.scrollY == y) reportScroll(view)
 }

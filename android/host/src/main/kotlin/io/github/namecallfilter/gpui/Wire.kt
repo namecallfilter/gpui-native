@@ -151,6 +151,7 @@ internal object Wire {
 		const val ROTATION = 209
 		const val TRANSITIONS = 210
 		const val PRESSED = 211
+		const val EXIT = 212
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -845,6 +846,7 @@ internal object Wire {
 		abstract fun rotation(value: Float)
 		abstract fun transitions(value: List<Transition>)
 		abstract fun pressed(value: AnimatedValues)
+		abstract fun exit(value: AnimatedValues)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -954,6 +956,7 @@ internal object Wire {
 				PropId.ROTATION -> rotation(buffer.getFloat())
 				PropId.TRANSITIONS -> transitions(readTransitions(buffer))
 				PropId.PRESSED -> pressed(readAnimatedValues(buffer))
+				PropId.EXIT -> exit(readAnimatedValues(buffer))
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1066,6 +1069,7 @@ internal object Wire {
 				PropId.ROTATION -> rotation(0.0f)
 				PropId.TRANSITIONS -> transitions(emptyList())
 				PropId.PRESSED -> pressed(AnimatedValues.NONE)
+				PropId.EXIT -> exit(AnimatedValues.NONE)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1177,6 +1181,7 @@ internal object Wire {
 			rotation(0.0f)
 			transitions(emptyList())
 			pressed(AnimatedValues.NONE)
+			exit(AnimatedValues.NONE)
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)
