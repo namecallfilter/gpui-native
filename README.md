@@ -62,7 +62,8 @@ steps, each kind of button, with an icon and disabled, each kind of icon button,
 circular and linear progress indicators, of each kind from none
 to all of the way, a quarter at a time, and an indeterminate one, loading indicators at none,
 half and all of the way and indeterminate, bare and contained, a divider across a column and
-one down a row, and list items of one, two and three lines, selectable, toggleable and disabled,
+one down a row, list items of one, two and three lines, selectable, toggleable and disabled,
+and each kind of chip, flat and elevated, selected or not and disabled,
 under buttons that give the app
 Material's baseline colors or the system's,
 `examples/presence` is a row of cards that rise and
