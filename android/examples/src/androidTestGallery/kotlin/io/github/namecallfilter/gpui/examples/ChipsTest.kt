@@ -132,8 +132,11 @@ class ChipsTest {
 		/** The dp across from a chip's left to a point above the straight part of its bottom edge. */
 		const val ACROSS = 20
 
-		/** The dp down from the top of a chip's container to just under it, in its box. */
-		const val UNDER = 33
+		/**
+		 * The dp down from the top of a chip's container to the first dp under it, in its box, where a 1 dp shadow is
+		 * as dark as it gets at a density of 1.
+		 */
+		const val UNDER = 32
 
 		/** How much darker than the surface each channel of a shadow cast on it is, at the least. */
 		const val SHADED = 4
