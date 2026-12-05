@@ -62,6 +62,11 @@ jobs:
           # Without a profile the emulator's screen is 320 px wide at density 1 and has no navigation
           # bar, so a form does not fit above the keyboard and no inset is at the bottom.
           profile: pixel_7
+          # The profile's 1080 by 2400 px take the software GPU twice as long for every test. The
+          # same size in dp at density 1 is a seventh of the pixels.
+          pre-emulator-launch-script: |
+            sed -i -E 's/^hw\.lcd\.density=.*/hw.lcd.density=160/; s/^hw\.lcd\.width=.*/hw.lcd.width=412/; s/^hw\.lcd\.height=.*/hw.lcd.height=915/; s/^skin\.(name|path)=.*/skin.\1=412x915/' "$HOME/.android/avd/test.avd/config.ini"
+            grep -E '^(hw\.lcd|skin|hw\.mainKeys)' "$HOME/.android/avd/test.avd/config.ini"
           working-directory: android
           # The emulator can be slow enough that System UI or the launcher stops responding, and the
           # dialog that says so takes the window focus that the tests wait for. With error dialogs
