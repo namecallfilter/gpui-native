@@ -27,7 +27,7 @@ class ProgressIndicatorsTest {
 	@Test
 	fun eachDeterminateIndicatorStrokesItsProgressClockwiseFromItsTopAndItsTrackApartFromIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Progress")
+			choose(scenario, "Circular progress")
 			val indicators = awaitIndicators(scenario).take(PROGRESSES.size)
 			val track = indicators.first().on(0.5f)
 			val progress = indicators.last().on(0.5f)
@@ -47,7 +47,7 @@ class ProgressIndicatorsTest {
 	@Test
 	fun theIndeterminateIndicatorTurnsAndGrowsAndShrinksWithNoTrack() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Progress")
+			choose(scenario, "Circular progress")
 			val progress = awaitIndicators(scenario)[PROGRESSES.size - 1].on(0.5f)
 			val turns = HashSet<Float>()
 			val halfway = HashSet<Int>()

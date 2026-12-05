@@ -27,6 +27,7 @@ gpui::native::android_entry!(main);
 mod buttons;
 mod colors;
 mod icon_buttons;
+mod linear_progress;
 mod loading;
 mod morphs;
 mod progress;
@@ -42,6 +43,7 @@ const SECTIONS: &[Section] = &[
 	buttons::SECTION,
 	icon_buttons::SECTION,
 	progress::SECTION,
+	linear_progress::SECTION,
 	loading::SECTION,
 ];
 
