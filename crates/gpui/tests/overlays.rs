@@ -426,19 +426,43 @@ fn a_modal_overlay_in_a_hidden_element_takes_focus_only_while_the_element_is_sho
 	assert_eq!(focused(&mut app, &page), "field");
 }
 
+/// A modal dialog with a card in it, and in the card a menu that is an overlay too, with a field
+/// that tracks `inner` and is node 7.
+fn menu_in_a_dialog(page: &mut Page, _: &mut Context<Page>) -> AnyElement {
+	let menu = overlay().child(div().id("inner").track_focus(&page.inner));
+	overlay()
+		.modal()
+		.child(div().id("card").child(menu))
+		.into_any_element()
+}
+
 #[test]
 fn focus_in_an_overlay_inside_a_modal_one_goes_back_when_the_modal_one_goes() {
 	let mut app = TestApp::new();
-	let page = open(&mut app, |page, _| {
-		let menu = overlay().child(div().id("inner").track_focus(&page.inner));
-		overlay()
-			.modal()
-			.child(div().id("card").child(menu))
-			.into_any_element()
-	});
+	let page = open(&mut app, menu_in_a_dialog);
 	act(&mut app, &page, focus_field);
 	act(&mut app, &page, show);
 	app.focus_changed(Some(NodeId(7)));
+	assert_eq!(focused(&mut app, &page), "inner");
+	app.take_batches();
+
+	act(&mut app, &page, hide);
+	let sent = batches(&mut app).concat();
+	assert!(sent.contains(&focus(FIELD)), "{sent:?}");
+	assert_eq!(focused(&mut app, &page), "field");
+}
+
+#[test]
+fn focus_in_an_overlay_inside_a_modal_one_goes_back_when_the_modal_one_goes_on_a_new_host() {
+	let mut app = TestApp::new();
+	let page = open(&mut app, menu_in_a_dialog);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	app.focus_changed(Some(NodeId(7)));
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
 	assert_eq!(focused(&mut app, &page), "inner");
 	app.take_batches();
 
@@ -463,6 +487,33 @@ fn upper() -> impl IntoElement {
 
 fn no_focus_moves(sent: &[String]) -> bool {
 	!sent.iter().any(|op| op.starts_with("Focus"))
+}
+
+#[test]
+fn a_modal_overlay_beneath_a_shown_one_that_goes_with_focus_in_it_gives_focus_to_nothing_beneath() {
+	fn both(page: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		let field = div().id("inner").track_focus(&page.inner);
+		div()
+			.child(div().child(overlay().modal().child(field)))
+			.child(upper())
+			.into_any_element()
+	}
+	fn upper_alone(_: &mut Page, _: &mut Context<Page>) -> AnyElement {
+		div().child(div()).child(upper()).into_any_element()
+	}
+	let mut app = TestApp::new();
+	let page = open(&mut app, both);
+	act(&mut app, &page, focus_field);
+	act(&mut app, &page, show);
+	act(&mut app, &page, |page, window, _| page.inner.focus(window));
+	app.take_batches();
+
+	act(&mut app, &page, |page, _, cx| {
+		page.build = upper_alone;
+		cx.notify();
+	});
+	let sent = batches(&mut app).concat();
+	assert!(no_focus_moves(&sent), "{sent:?}");
 }
 
 #[test]
