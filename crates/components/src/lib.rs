@@ -15,7 +15,8 @@
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
 //!   for now, look so, and tell accessibility services so.
 //! - A component that is on or off, or checked, is told its state by the app, and tells the app
-//!   of a change with `on_change`.
+//!   of a change with `on_change`, which takes a listener of the state it is to have first, as
+//!   `impl Fn(&bool, &mut Window, &mut App) + 'static`.
 //! - A progress indicator is made `determinate`, with the progress the app gives it, or
 //!   `indeterminate`, and takes the label that accessibility services read. A progress goes from 0
 //!   to 1: one under 0 is shown as 0, one over 1 as 1, and one that is not a number as 0. The
@@ -50,8 +51,8 @@
 //! The box is laid out as any element is, so in a parent that stretches its children across it,
 //! as a flex column does unless it is told otherwise, the component is as wide as the parent.
 //!
-//! A component that cannot be clicked, such as a progress indicator, has no box around what it
-//! draws, and the style that the app gives it is its own.
+//! A component that is never clicked, such as a progress indicator or a divider, has no box around
+//! what it draws, and the style that the app gives it is its own.
 
 mod button;
 mod circular_progress_indicator;
@@ -60,6 +61,7 @@ mod divider;
 mod icon_button;
 mod interactive;
 mod linear_progress_indicator;
+mod list_item;
 mod loading_indicator;
 mod motion;
 mod polygon;
@@ -75,6 +77,7 @@ pub use color::ColorScheme;
 pub use divider::Divider;
 pub use icon_button::IconButton;
 pub use linear_progress_indicator::LinearProgressIndicator;
+pub use list_item::ListItem;
 pub use loading_indicator::LoadingIndicator;
 pub use motion::MotionScheme;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
