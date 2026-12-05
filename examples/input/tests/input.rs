@@ -1,15 +1,16 @@
-//! The screen says what the user has typed in each input, the send key sends the message and
-//! clears it, and starting over clears every input whatever the user has typed in it.
+//! The screen says what the user has typed in each input and how many edits of the message the app
+//! heard, the send key sends the message and clears it, and starting over clears every input
+//! whatever the user has typed in it.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-// The root is node 0 and the four lines of text are nodes 1 to 4. The inputs follow, then each
+// The root is node 0 and the five lines of text are nodes 1 to 5. The inputs follow, then each
 // button, whose label follows it.
-const MESSAGE: NodeId = NodeId(5);
-const PASSWORD: NodeId = NodeId(6);
-const NOTES: NodeId = NodeId(7);
-const START_OVER: NodeId = NodeId(10);
+const MESSAGE: NodeId = NodeId(6);
+const PASSWORD: NodeId = NodeId(7);
+const NOTES: NodeId = NodeId(8);
+const START_OVER: NodeId = NodeId(11);
 
 /// The texts shown and the texts the inputs are given, with whether each is forced, by the
 /// batches submitted since the last call.
@@ -42,11 +43,12 @@ fn the_screen_says_what_is_typed_and_sending_or_clearing_empties_an_input() {
 	let mut app = TestApp::new();
 	app.update(input::open).expect("the app has no window yet");
 	let (texts, given) = changes(&mut app);
-	assert_eq!(texts[..4], [
+	assert_eq!(texts[..5], [
 		"Message: ",
 		"Sent: ",
 		"Password: 0 characters",
-		"Notes: 0 lines"
+		"Notes: 0 lines",
+		"Message edits: 0"
 	]);
 	assert_eq!(given, [
 		(MESSAGE, String::new(), true),
@@ -59,6 +61,7 @@ fn the_screen_says_what_is_typed_and_sending_or_clearing_empties_an_input() {
 	app.edit_text(NOTES, 1, "a\nb");
 	assert_eq!(changes(&mut app).0, [
 		"Message: hi",
+		"Message edits: 1",
 		"Password: 6 characters",
 		"Notes: 2 lines"
 	]);
@@ -81,7 +84,8 @@ fn the_screen_says_what_is_typed_and_sending_or_clearing_empties_an_input() {
 			vec![
 				"Sent: ".to_owned(),
 				"Password: 0 characters".to_owned(),
-				"Notes: 0 lines".to_owned()
+				"Notes: 0 lines".to_owned(),
+				"Message edits: 0".to_owned()
 			],
 			vec![
 				(MESSAGE, String::new(), true),

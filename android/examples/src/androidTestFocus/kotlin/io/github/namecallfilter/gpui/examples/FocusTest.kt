@@ -49,6 +49,24 @@ class FocusTest {
 	}
 
 	@Test
+	fun theKeyboardPassesOverLockedNotes() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			// The notes are locked in this activity, so that its view has their focusable prop reset.
+			lock(scenario, "Lock notes", "Unlock notes")
+			try {
+				inTouchMode(scenario)
+				keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+				keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+				focused(scenario, "Email")
+				keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+				focused(scenario, "Focus email", status = "none")
+			} finally {
+				lock(scenario, "Unlock notes", "Lock notes")
+			}
+		}
+	}
+
+	@Test
 	fun clearingFocusLeavesNoViewFocused() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			inTouchMode(scenario)
@@ -72,7 +90,7 @@ class FocusTest {
 			val texts = inTouchMode(scenario)
 			heard(scenario, "Last focused: Name, last blurred: Name")
 
-			tap(texts[TEXTS - 2])
+			tap(texts.first { it.text == "Focus email" })
 			heard(scenario, "Last focused: Email, last blurred: Email")
 			focused(scenario, null, status = "none")
 		}
@@ -90,6 +108,21 @@ class FocusTest {
 				SystemClock.sleep(16)
 			}
 			scenario.onActivity { dialog!!.dismiss() }
+			texts(scenario) { it.size == TEXTS && it[1].text == "Window: active, lost focus ${lost + 1} times" }
+		}
+	}
+
+	@Test
+	fun aViewAttachedAgainToAWindowThatHasFocusSaysTheWindowIsActive() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val lost = timesLost(texts(scenario) { it.size == TEXTS && it[1].text.startsWith("Window: active") })
+			scenario.onActivity { activity ->
+				val content = activity.findViewById<ViewGroup>(android.R.id.content)
+				val view = content.getChildAt(0)
+				content.removeView(view)
+				content.addView(view)
+			}
+			// The view that leaves its window takes the app's window with it.
 			texts(scenario) { it.size == TEXTS && it[1].text == "Window: active, lost focus ${lost + 1} times" }
 		}
 	}
@@ -118,6 +151,13 @@ class FocusTest {
 		return texts
 	}
 
+	/** Clicks the button that is labelled [label] once the app shows it, and waits until it is labelled [then]. */
+	private fun lock(scenario: ActivityScenario<GpuiActivity>, label: String, then: String) {
+		texts(scenario) { it.size == TEXTS && it[TEXTS - 1].text == label }
+		scenario.onActivity { click(it, label) }
+		texts(scenario) { it.size == TEXTS && it[TEXTS - 1].text == then }
+	}
+
 	/** Waits until the screen says what the app last heard of focus moving among the fields. */
 	private fun heard(scenario: ActivityScenario<GpuiActivity>, heard: String) {
 		texts(scenario) { it.size == TEXTS && it[2].text == heard }
@@ -143,6 +183,6 @@ class FocusTest {
 
 	private companion object {
 		/** The three lines of the app's status, the fields and the buttons. */
-		const val TEXTS = 8
+		const val TEXTS = 9
 	}
 }

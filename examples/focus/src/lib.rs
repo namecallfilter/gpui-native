@@ -1,5 +1,6 @@
 //! A gpui-native app that moves input focus: fields that track focus handles, buttons that focus
-//! one and take focus from all, and what the app hears of focus and of the window's.
+//! one and take focus from all, one that locks the notes, which then track no handle and take no
+//! focus, and what the app hears of focus and of the window's.
 
 use gpui::prelude::*;
 use gpui::{
@@ -15,10 +16,15 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
+/// Where the notes are in [`Form::fields`].
+const NOTES: usize = 2;
+
 /// The app's one screen.
 pub struct Form {
-	/// Each field's name and the handle that its element tracks.
+	/// Each field's name and the handle that its element tracks, which the notes' does not while
+	/// they are locked.
 	fields: [(&'static str, FocusHandle); 3],
+	notes_locked: bool,
 	/// How many times the window has lost input focus.
 	deactivations: u32,
 	/// The field that last gained focus and the one that last lost it, as the focus listeners
@@ -44,6 +50,16 @@ impl Render for Form {
 			form.fields[1].1.focus(window);
 		});
 		let clear_focus = cx.listener(|_: &mut Self, _: &ClickEvent, window, _| window.blur());
+		let lock_notes = cx.listener(|form: &mut Self, _: &ClickEvent, _, cx| {
+			form.notes_locked = !form.notes_locked;
+			cx.notify();
+		});
+		let lock_label = if self.notes_locked {
+			"Unlock notes"
+		} else {
+			"Lock notes"
+		};
+		let locked = self.notes_locked.then_some(&self.fields[NOTES].1);
 		let fields = self.fields.iter().map(|(name, handle)| {
 			let field = div()
 				.id(*name)
@@ -53,7 +69,7 @@ impl Render for Form {
 				} else {
 					rgb(0x2b_2d31)
 				})
-				.track_focus(handle)
+				.when(locked != Some(handle), |field| field.track_focus(handle))
 				.child(*name);
 			div().pt_2().child(field)
 		});
@@ -83,6 +99,11 @@ impl Render for Form {
 				div()
 					.pt_2()
 					.child(button("clear-focus", "Clear focus").on_click(clear_focus)),
+			)
+			.child(
+				div()
+					.pt_2()
+					.child(button("lock-notes", lock_label).on_click(lock_notes)),
 			)
 	}
 }
@@ -125,6 +146,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Form>> {
 			}
 			Form {
 				fields,
+				notes_locked: false,
 				deactivations: 0,
 				last_focused: "none",
 				last_blurred: "none",

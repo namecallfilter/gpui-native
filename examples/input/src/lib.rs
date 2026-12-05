@@ -1,6 +1,7 @@
 //! A gpui-native app with text inputs: a message that the keyboard's send key sends and clears, a
-//! password, notes of several lines, a button that focuses the message and one that starts over,
-//! whatever the user has typed.
+//! password whose action key moves on to the notes, notes of several lines, a button that focuses
+//! the message and one that starts over, whatever the user has typed. A line counts the edits of
+//! the message that the app heard.
 
 use gpui::native::{ImeAction, InputType, TextInputEvent, TextInputState, text_input};
 use gpui::prelude::*;
@@ -24,6 +25,8 @@ pub struct Form {
 	notes: Entity<TextInputState>,
 	/// The messages sent, oldest first.
 	sent: Vec<String>,
+	/// How many edits of the message the app heard since it started over.
+	edits: u32,
 	_subscription: Subscription,
 }
 
@@ -40,6 +43,7 @@ impl Render for Form {
 				input.update(cx, |input, cx| input.replace_text("", cx));
 			}
 			form.sent.clear();
+			form.edits = 0;
 			window.blur();
 			cx.notify();
 		});
@@ -54,6 +58,7 @@ impl Render for Form {
 			.child(format!("Sent: {}", self.sent.join(", ")))
 			.child(format!("Password: {password} characters"))
 			.child(format!("Notes: {notes} lines"))
+			.child(format!("Message edits: {}", self.edits))
 			.child(
 				text_input(&self.message)
 					.hint("Message")
@@ -66,6 +71,7 @@ impl Render for Form {
 				text_input(&self.password)
 					.hint("Password")
 					.input_type(InputType::Password)
+					.ime_action(ImeAction::Next)
 					.mt_2()
 					.p_2()
 					.bg(rgb(0x2b_2d31)),
@@ -110,17 +116,22 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Form>> {
 		cx.new(|cx: &mut Context<Form>| {
 			let message = cx.new(TextInputState::new);
 			let subscription = cx.subscribe(&message, |form, message, event, cx| {
-				if let TextInputEvent::Submit { text } = event {
-					form.sent.push(text.to_string());
-					message.update(cx, |message, cx| message.set_text("", cx));
-					cx.notify();
+				match event {
+					TextInputEvent::Changed => form.edits += 1,
+					TextInputEvent::Submit { text } => {
+						form.sent.push(text.to_string());
+						message.update(cx, |message, cx| message.set_text("", cx));
+					}
+					_ => {}
 				}
+				cx.notify();
 			});
 			Form {
 				message,
 				password: cx.new(TextInputState::new),
 				notes: cx.new(TextInputState::new),
 				sent: Vec::new(),
+				edits: 0,
 				_subscription: subscription,
 			}
 		})

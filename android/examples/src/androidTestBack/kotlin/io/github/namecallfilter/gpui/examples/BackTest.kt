@@ -1,12 +1,16 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.WindowInsets
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -29,6 +33,35 @@ class BackTest {
 		}
 	}
 
+	// Android shows a gesture's progress to a callback from Android 14 on.
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureSaysItIsOneAndTheBackKeyAfterItDoesNot() {
+		assumeTrue("the device can navigate by gestures", OVERLAYS.getValue(GESTURAL) in shell("cmd overlay list"))
+		// A device that navigates by buttons, as CI's emulator does, navigates by gestures for this test only.
+		val mode = navigationMode()
+		navigateBy(GESTURAL)
+		try {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				val pages = reset(scenario)
+				scenario.onActivity { click(it, "Open page") }
+				scenario.onActivity { click(it, "Open page") }
+				await(scenario, "Pages: ${pages + 2}")
+				await("the window to have the edges that a back gesture starts at") {
+					onActivity(scenario) { it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemGestures()).left > 0 }
+				}
+
+				val (width, height) = onActivity(scenario) { it.window.decorView.width to it.window.decorView.height }
+				shell("input swipe 1 ${height / 2} ${width / 2} ${height / 2} 300")
+				await(scenario, "Pages: ${pages + 1}", "Last back: page ${pages + 2} gesture")
+				back()
+				await(scenario, "Pages: $pages", "Last back: page ${pages + 1} at once")
+			}
+		} finally {
+			navigateBy(mode)
+		}
+	}
+
 	@Test
 	fun aHiddenPageTakesNoBack() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -45,7 +78,14 @@ class BackTest {
 	@Test
 	fun withNoHandlerShownBackLeavesTheActivity() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			var pages = reset(scenario)
+			var pages = reset(scenario) + 1
+			// A page opened and closed and a guard turned on and off in this activity take back from
+			// Android and give it back.
+			scenario.onActivity { click(it, "Open page") }
+			scenario.onActivity { click(it, "Guard") }
+			await(scenario, "Pages: $pages", guard = "Guard: on")
+			scenario.onActivity { click(it, "Guard") }
+			await(scenario, "Pages: $pages")
 			while (pages > 0) {
 				back()
 				pages -= 1
@@ -136,6 +176,14 @@ class BackTest {
 		await("the activity to be $state, where it is ${scenario.state}") { scenario.state == state }
 	}
 
+	/** Has SystemUI navigate by [mode], a value of `navigation_mode`, and waits until it does. */
+	private fun navigateBy(mode: String) {
+		shell("cmd overlay enable-exclusive --category ${OVERLAYS.getValue(mode)}")
+		await("SystemUI to navigate by mode $mode") { navigationMode() == mode }
+	}
+
+	private fun navigationMode(): String = shell("settings get secure navigation_mode").trim()
+
 	private fun await(what: String, done: () -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!done()) {
@@ -151,5 +199,15 @@ class BackTest {
 		const val LAST_BACK = 1
 		const val GUARD = 2
 		const val HIDDEN = 3
+
+		/** What `navigation_mode` is with gesture navigation. */
+		const val GESTURAL = "2"
+
+		/** The overlay that has SystemUI navigate by each value of `navigation_mode`: three buttons, two, or gestures. */
+		val OVERLAYS = mapOf(
+			"0" to "com.android.internal.systemui.navbar.threebutton",
+			"1" to "com.android.internal.systemui.navbar.twobutton",
+			GESTURAL to "com.android.internal.systemui.navbar.gestural",
+		)
 	}
 }

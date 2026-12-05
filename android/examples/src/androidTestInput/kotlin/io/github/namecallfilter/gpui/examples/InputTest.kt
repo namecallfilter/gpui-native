@@ -32,7 +32,18 @@ class InputTest {
 
 			type(scenario, MESSAGE, "again")
 			pressEnter(scenario, MESSAGE)
-			status(scenario, "Message: ", "Sent: hello, again") { inputs(it)[MESSAGE].text.isEmpty() }
+			// The app does not hear of its own clearing of the message as an edit.
+			status(scenario, "Message: ", "Sent: hello, again", "Message edits: 2") { inputs(it)[MESSAGE].text.isEmpty() }
+		}
+	}
+
+	@Test
+	fun theActionKeyOfThePasswordMovesFocusOnToTheNotes() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, PASSWORD)
+			scenario.onActivity { inputs(it)[PASSWORD].onEditorAction(EditorInfo.IME_ACTION_NEXT) }
+			until(scenario, "the notes took focus") { inputs(it)[NOTES].isFocused }
 		}
 	}
 
@@ -78,8 +89,8 @@ class InputTest {
 				texts.size == TEXTS &&
 					texts[0].text == "Message: $LONG" &&
 					texts[3].text == "Notes: 2 lines" &&
-					texts[4].bounds.height() == line + 2 * padding &&
-					texts[6].bounds.height() == 2 * line + 2 * padding
+					texts[STATUS].bounds.height() == line + 2 * padding &&
+					texts[STATUS + 2].bounds.height() == 2 * line + 2 * padding
 			}
 		}
 	}
@@ -224,15 +235,15 @@ class InputTest {
 		const val INPUTS = 3
 
 		/** The lines that say what the app has of each input. */
-		const val STATUS = 4
+		const val STATUS = 5
 
 		/** The lines of status of an app that is as it starts. */
-		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines")
+		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Message edits: 0")
 
 		/** A message wider than the screen, which an input of one line does not wrap. */
 		const val LONG = "A message that is much too long to fit on one line of the narrowest of screens"
 
 		/** The lines of status, the inputs, which show their text or their hint, and the buttons. */
-		const val TEXTS = 9
+		const val TEXTS = 10
 	}
 }
