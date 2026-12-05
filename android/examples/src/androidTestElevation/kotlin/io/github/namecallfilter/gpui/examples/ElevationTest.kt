@@ -26,9 +26,10 @@ class ElevationTest {
 	}
 
 	@Test
-	fun aLaterSiblingIsDrawnOverARaisedBox() {
+	fun aLaterSiblingIsDrawnOverARaisedBoxAndItsShadow() {
 		show { scenario ->
 			awaitShown(scenario, BLUE, 44, 24, tolerance = 2) { element(it, "Covered") }
+			awaitShown(scenario, BLUE, 50, BELOW, tolerance = 2) { element(it, "Covered") }
 		}
 	}
 
