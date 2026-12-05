@@ -31,11 +31,17 @@ class MorphTest {
 				"the ring is drawn swept to three or more of its stages while the app is blocked: $blocked",
 				blocked.map { it.swept }.toSet().size >= 3,
 			)
-			// The ring covers that point for over a quarter of each loop, and would for a fortieth if it were not whole
+			// The ring covers that point for over a quarter of each loop, and would for a fiftieth if it were not whole
 			// past its last stop.
 			assertTrue(
 				"the ring is drawn whole past its last stop, in a tenth of the frames or more, while the app is blocked: $blocked",
 				blocked.isNotEmpty() && blocked.count { it.closed } * 10 >= blocked.size,
+			)
+			// The ring covers none of its points for over a quarter of each loop, and would for a thirtieth if it were
+			// not empty before its first stop.
+			assertTrue(
+				"the ring is drawn empty before its first stop, in a tenth of the frames or more, while the app is blocked: $blocked",
+				blocked.count { it.swept == 0 } * 10 >= blocked.size,
 			)
 			val steps = blocked.zipWithNext { before, after -> after.swept - before.swept }
 			assertTrue(

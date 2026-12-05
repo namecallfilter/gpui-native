@@ -1,13 +1,15 @@
 //! Canvases whose drawings follow looping values on the host. A red ring's stroke sweeps around
-//! it, from nothing at its top to the whole ring, on a value that loops each 1.5 seconds: it sweeps
-//! for the first three quarters of each loop, and stays whole past its last stop for the rest. A shape
-//! morphs from a red circle into a green square and on into a blue triangle, and back, on a value
-//! that runs there and back each 2 seconds: the square is drawn of curves beside the circle and of
-//! lines beside the triangle, so it moves into each, into the triangle along an ease-in. "Star"
-//! swaps the triangle for a gold star, which does not match the square, so the square changes into
-//! it at once where the ease-in is halfway, about two thirds of the way between them, and
-//! "Triangle" swaps it back. "Block" blocks the app's thread for 2 seconds, through which both
-//! canvases move on. A line says how many times the app has woken from being blocked.
+//! it, from nothing at its top to the whole ring, on a value that loops each 1.5 seconds: it stays
+//! empty before its first stop, for the first quarter of each loop, sweeps half of the way round in
+//! the next quarter and on to the whole ring in the one after, and stays whole past its last stop
+//! for the rest. A shape morphs from a red circle into a green square and on into a blue triangle,
+//! and back, on a value that runs there and back each 2 seconds: the square is drawn of curves
+//! beside the circle and of lines beside the triangle, so it moves into each, into the triangle
+//! along an ease-in. "Star" swaps the triangle for a gold star, which does not match the square, so
+//! the square changes into it at once where the ease-in is halfway, about two thirds of the way
+//! between them, and "Triangle" swaps it back. "Block" blocks the app's thread for 2 seconds,
+//! through which both canvases move on. A line says how many times the app has woken from being
+//! blocked.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::thread;
@@ -150,7 +152,7 @@ fn ring(bounds: Bounds<Pixels>, swept: f32, window: &mut Window) {
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Morph {
-	/// How far the ring is swept, from 0 to 1.
+	/// Where the ring is in its loop, from 0 to 1.
 	swept: Entity<DrivenValue>,
 	/// Where the shape is between the circle, at 0, and the triangle or the star, at 1.
 	morphed: Entity<DrivenValue>,
@@ -171,7 +173,8 @@ impl Render for Morph {
 			CubicBezier::LINEAR,
 		)
 		.then((1., last), CubicBezier::EASE_IN);
-		let sweeps = DrawingStops::new((0., 0.), (0.75, 1.), CubicBezier::LINEAR);
+		let sweeps = DrawingStops::new((0.25, 0.), (0.5, 0.5), CubicBezier::LINEAR)
+			.then((0.75, 1.), CubicBezier::LINEAR);
 		let star = cx.listener(|morph: &mut Self, _, _, cx| {
 			morph.starred = !morph.starred;
 			cx.notify();
