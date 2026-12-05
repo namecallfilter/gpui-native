@@ -134,7 +134,7 @@ fn a_row_given_a_node_has_no_entrance_and_an_element_added_in_a_row_that_keeps_i
 		feed.update(cx, |feed, cx| {
 			feed.carded = true;
 			cx.notify();
-		})
+		});
 	});
 	assert_eq!(ops(&mut app), [
 		"Create { node: NodeId(3), kind: Container }",

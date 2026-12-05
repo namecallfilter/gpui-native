@@ -52,9 +52,10 @@ slides in and turns blue over a scrim that darkens, all following one value that
 no render, and that back closes, and a spinner that the host turns on a looping value while the app
 is blocked, `examples/bars` is a page with a header that fades and a tool bar that slides out as
 it scrolls, and a list of messages with a bar that slides out as the user scrolls it down and back
-as they scroll it up, while the app is blocked, and `examples/reflow` is boxes whose size, padding,
+as they scroll it up, while the app is blocked, `examples/reflow` is boxes whose size, padding,
 margin and gap the host moves over time, in a row, in a list's row and in an overlay, with what is
-laid out around them.
+laid out around them, and `examples/presence` is a row of cards that rise and fade in from red to
+blue as the app adds them, while the app is blocked.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,

@@ -435,8 +435,8 @@ pub trait DrivenElement: InteractiveElement {
 	///
 	/// A bound prop gets its value from the binding alone: no value of the element's own, none
 	/// while it is pressed, and no transition, entrance or exit. A debug build panics when it
-	/// renders an element that gives a bound prop a value in its style or its active style, or a
-	/// transition.
+	/// renders an element that gives a bound prop a value in its style, its active style or its
+	/// entrance, or a transition.
 	#[must_use]
 	fn bind(mut self, value: &Entity<DrivenValue>, bound: Bound) -> Self {
 		let bindings = &mut self.interactivity().bindings;

@@ -1,5 +1,6 @@
 //! A row of cards, each of which enters as a render adds it, with no frame from the app: it rises
-//! from below where it is laid out and fades in, turning from red to its own blue. "Add" adds a
+//! from below where it is laid out by a fraction of its height and fades in, turning from red to its
+//! own blue. "Add" adds a
 //! card after the others, and "Add and block" adds one and then blocks the app's thread for two
 //! seconds. The row holds the five cards added last, and the first card is there from the first
 //! render, which runs no entrance. Lines say how many cards have been added and how many times the
@@ -14,8 +15,8 @@ use std::time::Duration;
 use gpui::native::{Animated, CubicBezier, StyledExt, Timing, TransitionElement};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div, px, rgb,
-	transparent_black, white,
+	App, Application, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div, px,
+	relative, rgb, transparent_black, white,
 };
 
 fn main() {
@@ -118,7 +119,12 @@ fn card(number: u32) -> Stateful<Div> {
 		.bg(rgb(BLUE))
 		.text_color(transparent_black())
 		.child(format!("Card {number}"))
-		.entrance(|style| style.opacity(0.).translate_y(px(RISE)).bg(rgb(RED)))
+		.entrance(|style| {
+			style
+				.opacity(0.)
+				.translate_y(relative(RISE / SIZE))
+				.bg(rgb(RED))
+		})
 		.transition(Animated::Opacity, tween)
 		.transition(Animated::Translate, tween)
 		.transition(Animated::Background, tween)

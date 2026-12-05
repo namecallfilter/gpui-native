@@ -31,7 +31,7 @@ fn only_a_card_that_a_render_adds_enters() {
 	app.click(ADD);
 	let added = ops(&mut app);
 	let entrance = "Enter { node: NodeId(10), from: [Background(Rgba(0xc03030ff)), Opacity(0.0), \
-	                TranslateY(Dp(24.0))] }";
+	                TranslateY(Fraction(0.6))] }";
 	assert!(
 		added.iter().any(|op| op == entrance),
 		"the added card enters: {added:#?}"
