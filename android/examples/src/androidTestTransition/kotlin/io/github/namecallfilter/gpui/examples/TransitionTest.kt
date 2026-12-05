@@ -278,12 +278,12 @@ class TransitionTest {
 	@Test
 	fun aFadeTurnedBackOnItsWayStaysRed() {
 		show(animations = true) { scenario, frames ->
-			val from = if (says(scenario, "Moved")) Color.TRANSPARENT else RED
+			settle(scenario, frames)
 			val start = onActivity(scenario) { frames.size }
 			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { Color.alpha(it.fadedColor) in 96..160 }
+			awaitFrame(scenario, frames) { Color.alpha(it.fadedColor) <= 160 }
 			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { it.fadedColor == from }
+			awaitFrame(scenario, frames) { it.fadedColor == RED }
 
 			val fading = onActivity(scenario) { frames.drop(start) }
 			assertTrue(

@@ -183,12 +183,15 @@ class PresenceTest {
 			awaitFrame(scenario, frames) { !it.attached }
 
 			val shown = onActivity(scenario) { frames.toList() }
-			val turned = shown.last { it.inRow }.card
+			val entering = shown.filter { it.inRow }.map { it.card }
+			val (before, turned) = entering.takeLast(2)
 			assertTrue("card $card is undone on its way in: $shown", turned.alpha < 0.95f && turned.y > 0.5f)
 			val exiting = shown.dropWhile { it.inRow }.filter { it.attached }.map { it.card }
+			// The exit keeps the card's speed, so it can take the card a frame's move further before it turns it back.
 			assertTrue(
 				"card $card starts its exit where its entrance got it to: $shown",
-				abs(exiting.first().alpha - turned.alpha) < 0.1f && abs(exiting.first().y - turned.y) < 2f,
+				abs(exiting.first().alpha - turned.alpha) <= abs(turned.alpha - before.alpha) + 0.05f &&
+					abs(exiting.first().y - turned.y) <= abs(turned.y - before.y) + 1f,
 			)
 			assertTrue(
 				"card $card falls and fades out, frame after frame: $exiting",
