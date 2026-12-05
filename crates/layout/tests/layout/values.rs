@@ -1,10 +1,11 @@
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{
-	Axis, BatchWriter, Binding, Drag, DragKind, MappingBuf, NodeId, Prop, PropChange, PropId,
-	SnapPointsBuf, StopsBuf, Timing, TimingKind, TravelUnit, ValueId, ValueIdsBuf, ValueSource,
+	Axis, BatchWriter, Binding, ContentScroll, Drag, DragKind, MappingBuf, NodeId, NodeKind, Prop,
+	PropChange, PropId, SnapPointsBuf, StopsBuf, Timing, TimingKind, TravelUnit, ValueId,
+	ValueIdsBuf, ValueSource,
 };
 
-use crate::support::{apply, set, try_apply, two_children};
+use crate::support::{apply, children, set, try_apply, two_children};
 
 fn fade() -> MappingBuf {
 	let mut stops = StopsBuf::new(0., Prop::Opacity(0.));
@@ -247,8 +248,8 @@ fn a_node_presses_only_press_linked_values_and_its_scrolls_move_none() {
 	);
 }
 
-/// Has `node` drag `value`.
-fn drag(writer: &mut BatchWriter, node: u32, value: u32) {
+/// Has `node` drag `value`, letting content in it scroll at `scrolls_content_at`.
+fn drag(writer: &mut BatchWriter, node: u32, value: u32, scrolls_content_at: ContentScroll) {
 	let snap_points = SnapPointsBuf::default();
 	set(writer, node, [Prop::Drag(Some(Drag {
 		kind: DragKind::Movement,
@@ -260,6 +261,7 @@ fn drag(writer: &mut BatchWriter, node: u32, value: u32) {
 		travel: 1.,
 		snap_points: snap_points.as_records(),
 		settle: spring(),
+		scrolls_content_at,
 	}))]);
 }
 
@@ -267,7 +269,7 @@ fn drag(writer: &mut BatchWriter, node: u32, value: u32) {
 fn dragged() -> LayoutTree {
 	let mut tree = bound();
 	apply(&mut tree, |writer| {
-		drag(writer, 2, 1);
+		drag(writer, 2, 1, ContentScroll::Never);
 		writer.set_props(NodeId(1), [PropChange::Reset(PropId::Opacity)]);
 	});
 	tree
@@ -288,11 +290,51 @@ fn a_value_that_a_node_drags_is_deleted_once_no_node_drags_it() {
 #[test]
 fn a_node_drags_only_a_free_value() {
 	assert_eq!(
-		try_apply(&mut scroll_linked(), |writer| drag(writer, 1, 2)),
+		try_apply(&mut scroll_linked(), |writer| drag(
+			writer,
+			1,
+			2,
+			ContentScroll::Never
+		)),
 		Err(ApplyError::ValueNotFree { value: ValueId(2) })
 	);
 	assert_eq!(
-		try_apply(&mut bound(), |writer| drag(writer, 2, 2)),
+		try_apply(&mut bound(), |writer| drag(
+			writer,
+			2,
+			2,
+			ContentScroll::Never
+		)),
 		Err(ApplyError::ValueMissing { value: ValueId(2) })
 	);
+}
+
+#[test]
+fn only_a_node_that_does_not_scroll_itself_lets_content_in_it_scroll_at_a_bound_of_its_drag() {
+	let with_child = |kind| {
+		let mut tree = bound();
+		apply(&mut tree, |writer| {
+			writer.create(NodeId(3), kind);
+			children(writer, 0, [1, 2, 3]);
+		});
+		tree
+	};
+	for kind in [NodeKind::ScrollX, NodeKind::ScrollY, NodeKind::List] {
+		assert_eq!(
+			try_apply(&mut with_child(kind), |writer| {
+				drag(writer, 3, 1, ContentScroll::Start);
+			}),
+			Err(ApplyError::ContentBoundOnScroll {
+				node: NodeId(3),
+				kind
+			}),
+			"a {kind:?} scrolls its content itself"
+		);
+		apply(&mut with_child(kind), |writer| {
+			drag(writer, 3, 1, ContentScroll::Never);
+		});
+	}
+	apply(&mut with_child(NodeKind::Container), |writer| {
+		drag(writer, 3, 1, ContentScroll::End);
+	});
 }

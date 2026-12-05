@@ -649,8 +649,13 @@ impl LayoutTree {
 	}
 
 	fn set_props(&mut self, id: NodeId, props: Props<'_>) -> Result<(), ApplyError> {
-		self.nodes.get(id)?;
+		let kind = self.nodes.get(id)?.kind;
 		for change in props.clone() {
+			if let PropChange::Set(Prop::Drag(Some(drag))) = change
+				&& !drag.scrolls_content_at.allowed_on(kind)
+			{
+				return Err(ApplyError::ContentBoundOnScroll { node: id, kind });
+			}
 			self.values.change(id, change)?;
 		}
 		self.restyle(

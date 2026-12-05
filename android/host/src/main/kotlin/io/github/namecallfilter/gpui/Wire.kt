@@ -383,6 +383,12 @@ internal object Wire {
 		const val POSITION = 1
 	}
 
+	object ContentScroll {
+		const val NEVER = 0
+		const val START = 1
+		const val END = 2
+	}
+
 	/**
 	 * A part of a text that is drawn in another style than the text's own, or as an image
 	 * in its place, from [start] to [end] in UTF-16 code units. A field that is null leaves
@@ -694,7 +700,8 @@ internal object Wire {
 	/**
 	 * A drag that a node declares, which moves the value [value] from [min] to [max] as the finger
 	 * moves [travel] [TravelUnit]s along [axis], by its movement or its position as [kind] says,
-	 * and settles it on one of [snapPoints] with [settle].
+	 * and settles it on one of [snapPoints] with [settle], leaving the touch to content inside the
+	 * node that scrolls while the value is at the bound [scrollsContentAt] names.
 	 */
 	class Drag(
 		val kind: Int,
@@ -706,6 +713,7 @@ internal object Wire {
 		val travel: Float,
 		val snapPoints: FloatArray,
 		val settle: Timing,
+		val scrollsContentAt: Int,
 	)
 
 	internal fun readDrag(buffer: ByteBuffer) =
@@ -719,6 +727,7 @@ internal object Wire {
 			buffer.getFloat(),
 			FloatArray(buffer.getInt()) { buffer.getFloat() },
 			readTiming(buffer),
+			buffer.get().toInt(),
 		)
 
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */

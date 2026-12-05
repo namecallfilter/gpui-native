@@ -196,6 +196,13 @@ internal fun color(activity: GpuiActivity, label: String): Int {
 internal fun element(activity: GpuiActivity, label: String): View =
 	checkNotNull(elementOrNull(activity, label)) { "nothing shows $label" }
 
+/** The view that accessibility services are told is [label], as an element that shows no text is. */
+internal fun described(activity: GpuiActivity, label: String): View {
+	val found = ArrayList<View>()
+	activity.findViewById<View>(android.R.id.content).findViewsWithText(found, label, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+	return checkNotNull(found.firstOrNull { it.contentDescription?.toString() == label }) { "nothing is labelled $label" }
+}
+
 /** The view of the element whose only child is the text [label], if anything shows it. */
 internal fun elementOrNull(activity: GpuiActivity, label: String): View? =
 	find(activity.findViewById(android.R.id.content), label)?.parent as View?

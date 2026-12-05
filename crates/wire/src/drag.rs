@@ -1,4 +1,4 @@
-use crate::batch::ValueId;
+use crate::batch::{NodeKind, ValueId};
 use crate::records::{Records, RecordsBuf, records};
 use crate::timing::Timing;
 use crate::value::{wire_enum, wire_struct};
@@ -14,6 +14,28 @@ wire_enum! {
 		/// node's left or top edge, or its right or bottom edge if the travel is negative. A tap
 		/// sets the value too, and a release settles it on the nearest snap point.
 		Position = 1,
+	}
+}
+
+wire_enum! {
+	/// At which bound of a [`Drag`] the value lets the content inside the drag's node scroll.
+	pub enum ContentScroll {
+		/// At neither: the drag has no content that scrolls.
+		Never = 0,
+		/// At `min`.
+		Start = 1,
+		/// At `max`.
+		End = 2,
+	}
+}
+
+impl ContentScroll {
+	/// Whether a drag with this bound may be declared on a node of `kind`. The content that
+	/// scrolls is inside the drag's node, so a node that is itself a scroll container or a list
+	/// has a drag with no bound only.
+	#[must_use]
+	pub fn allowed_on(self, kind: NodeKind) -> bool {
+		self == Self::Never || !(kind.scrolls() || kind == NodeKind::List)
 	}
 }
 
@@ -59,5 +81,12 @@ wire_struct! {
 		snap_points: SnapPoints<'text>,
 		/// How the value moves to a snap point. A spring starts at the speed the finger left it at.
 		settle: Timing,
+		/// The bound at which the lists and the scroll containers inside the node that scroll along
+		/// `axis` scroll instead of the value moving. A finger that comes down on such content
+		/// scrolls it and does not start the drag. As it does, movement toward that bound moves
+		/// the value until it is there and scrolls the content with the rest, and movement the
+		/// other way scrolls the content first and moves the value with what the content does not
+		/// take. The node is not itself a scroll container or a list.
+		scrolls_content_at: ContentScroll,
 	}
 }

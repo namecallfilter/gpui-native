@@ -5,8 +5,8 @@ mod batches;
 
 use batches::batches;
 use gpui::native::{
-	AttachmentId, Drag, DragEnded, DrivenElement, DrivenValue, HostEvent, NodeId, TestApp, Timing,
-	ValueId,
+	AttachmentId, Drag, DragBound, DragEnded, DrivenElement, DrivenValue, HostEvent, NodeId,
+	TestApp, Timing, ValueId,
 };
 use gpui::prelude::*;
 use gpui::{Axis, Entity, ListAlignment, ListState, Window, WindowOptions, div, list, px};
@@ -102,7 +102,7 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { kind: Movement, axis: Vertical, \
 		 value: ValueId(0), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: 1.0, snap_points: \
 		 [], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-		 stiffness: 700.0, damping_ratio: 0.9 } })))] }",
+		 stiffness: 700.0, damping_ratio: 0.9 }, scrolls_content_at: Never })))] }",
 	]);
 
 	update(&mut app, &screen, |screen| {
@@ -118,8 +118,19 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { kind: Position, axis: Vertical, \
 		 value: ValueId(0), min: -1.0, max: 1.0, travel_unit: Dp, travel: -200.0, snap_points: \
 		 [-1.0, 0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: \
-		 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0 } })))] }",
+		 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0 }, scrolls_content_at: Never })))] }",
 	]);
+
+	update(&mut app, &screen, |screen| {
+		screen.drag = Some(|value| vertical(value).scrolls_content_at(DragBound::End));
+	});
+	let ops = batches(&mut app).concat();
+	assert!(
+		ops.iter().any(
+			|op| op.contains("Drag { kind: Movement") && op.contains("scrolls_content_at: End")
+		),
+		"{ops:?}"
+	);
 
 	update(&mut app, &screen, |screen| screen.drag = None);
 	assert_eq!(batches(&mut app).concat(), [
@@ -255,11 +266,40 @@ fn a_drag_whose_bounds_end_before_they_start_panics() {
 	});
 }
 
+#[test]
+#[should_panic(
+	expected = "a drag has content scroll at a bound only on an element around the content"
+)]
+fn an_element_that_scrolls_and_has_content_scroll_at_a_bound_of_its_drag_panics() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let value = cx.new(|cx| DrivenValue::free(0., cx));
+		let drag = vertical(&value).scrolls_content_at(DragBound::Start);
+		cx.open_window(WindowOptions::default(), |_, cx| {
+			cx.new(|_| Scrolling(drag))
+		})
+		.expect("the app has no window yet");
+	});
+}
+
 /// Shows a box that declares a drag.
 struct Dragging(Drag);
 
 impl Render for Dragging {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
 		div().size(px(10.)).drag(self.0.clone())
+	}
+}
+
+/// Shows a box that scrolls up and down and declares a drag.
+struct Scrolling(Drag);
+
+impl Render for Scrolling {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div()
+			.id("scrolling")
+			.size(px(10.))
+			.overflow_y_scroll()
+			.drag(self.0.clone())
 	}
 }

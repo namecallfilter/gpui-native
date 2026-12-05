@@ -28,6 +28,25 @@ private fun views(view: View): List<View> =
 	listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
 
 /**
+ * Has [show] show a set of the gallery to [check] in the light baseline colors, and then has the app take the system's
+ * colors again: the app outlives the activity, and keeps the theme it is given for the next test.
+ */
+internal fun inBaseline(
+	show: ((ActivityScenario<GpuiActivity>) -> Unit) -> Unit,
+	check: (ActivityScenario<GpuiActivity>) -> Unit,
+) {
+	shell("cmd uimode night no")
+	show { scenario ->
+		try {
+			scenario.onActivity { click(it, "Baseline colors") }
+			check(scenario)
+		} finally {
+			scenario.onActivity { click(it, "System colors") }
+		}
+	}
+}
+
+/**
  * What each canvas of the chosen set draws, once there are [count] of them, each laid out and drawn over the middle of
  * the dp [x] dp in from its left and [y] dp in from its top.
  */

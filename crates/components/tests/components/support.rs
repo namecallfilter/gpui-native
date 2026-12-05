@@ -1,11 +1,13 @@
 //! A window that shows one component in Material's baseline colors, and what it sends the host.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use gpui::native::{NodeId, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, Window, WindowOptions, div};
+use gpui::{AnyElement, AssetSource, Result, SharedString, Window, WindowOptions, div};
 use gpui_native_components::{ColorScheme, Colors, Theme};
+use gpui_native_layout::{Frame, LayoutTree, Size};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
 /// Renders what `build` returns, in a root that is laid out as an app's would be.
@@ -70,4 +72,41 @@ pub fn batch(app: &mut TestApp) -> Vec<u8> {
 	let mut batches = app.take_batches();
 	assert_eq!(batches.len(), 1, "expected one batch");
 	batches.remove(0)
+}
+
+/// The frames of the box that each component takes up, of what it draws and of what is in that,
+/// in that order, where every text is `text_width` dp wide and 20 dp tall.
+pub fn frames(bytes: &[u8], text_width: f32) -> Vec<[f32; 4]> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let mut tree = LayoutTree::new(1.);
+	tree.apply(&batch)
+		.expect("the engine sends a well-formed tree");
+	let screen = Size {
+		width: Some(400.),
+		height: Some(800.),
+	};
+	tree.compute(screen, |_, _| Size {
+		width: text_width,
+		height: 20.,
+	});
+	let mut frames: Vec<(NodeId, Frame)> = tree.frames().collect();
+	frames.sort_by_key(|(node, _)| *node);
+	let frame = |(_, frame): (NodeId, Frame)| [frame.x, frame.y, frame.width, frame.height];
+	frames.into_iter().skip(1).map(frame).collect()
+}
+
+/// An icon 24 dp square with nothing in it.
+pub const ADD: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>"#;
+
+/// An app's assets, which are one icon.
+pub struct Icons;
+
+impl AssetSource for Icons {
+	fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+		Ok((path == "add.svg").then_some(Cow::Borrowed(ADD.as_bytes())))
+	}
+
+	fn list(&self, _path: &str) -> Result<Vec<SharedString>> {
+		Ok(vec![])
+	}
 }

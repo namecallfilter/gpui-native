@@ -3,7 +3,9 @@
 
 use std::ops::RangeInclusive;
 
-use gpui_native_wire::{self as wire, DragKind, SnapPointsBuf, TravelUnit, ValueSource};
+use gpui_native_wire::{
+	self as wire, ContentScroll, DragKind, NodeKind, SnapPointsBuf, TravelUnit, ValueSource,
+};
 
 use super::driven_value::wire_axis;
 use super::{DrivenValue, Timing};
@@ -21,7 +23,9 @@ use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, relative};
 ///
 /// The value follows the finger that started the drag, measured in the window, so an element
 /// that the value moves still moves with the finger one to one. Moving right or down raises the
-/// value, in a right-to-left layout too, unless the travel is negative.
+/// value, in a right-to-left layout too, unless the travel is negative. Content that a drag lets
+/// scroll moves the value with its scroll instead, which follows the last finger to come down, as
+/// [`scrolls_content_at`](Self::scrolls_content_at) says.
 #[derive(Debug, Clone)]
 #[must_use]
 pub struct Drag {
@@ -32,6 +36,16 @@ pub struct Drag {
 	travel: DefiniteLength,
 	snap_points: Vec<f32>,
 	settle: Timing,
+	scrolls_content_at: Option<DragBound>,
+}
+
+/// A bound of a [`Drag`]'s value, as [`Drag::scrolls_content_at`] names one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DragBound {
+	/// The start of the drag's bounds, its least number.
+	Start,
+	/// The end of the drag's bounds, its greatest number.
+	End,
 }
 
 impl Drag {
@@ -46,6 +60,7 @@ impl Drag {
 			travel: relative(1.),
 			snap_points: Vec::new(),
 			settle: Timing::spring(SETTLE_STIFFNESS, SETTLE_DAMPING_RATIO),
+			scrolls_content_at: None,
 		}
 	}
 
@@ -128,13 +143,50 @@ impl Drag {
 		self
 	}
 
-	/// The drag as a node that shows the element declares it.
+	/// Has the content in the element that scrolls up and down, a list or a scroll container
+	/// whose content is taller than it, scroll while the value is at `bound`, as a sheet that
+	/// holds a list scrolls it once the sheet is open, or a pull-to-refresh around a scroll
+	/// container pulls only once the content is at its top. A finger that comes down on such
+	/// content scrolls it and does not start the drag, and the value moves with its scroll:
+	///
+	/// - Movement toward `bound` moves the value until it is there, and scrolls the content with
+	///   the rest.
+	/// - Movement the other way scrolls the content first, and moves the value with what the
+	///   content does not take.
+	///
+	/// A list does this whether or not its rows fill it, and a scroll container whose content
+	/// fits leaves the touch to the drag. Elsewhere in the element, the drag runs as it does
+	/// without this. The value follows the finger that the content follows, as Android's lists
+	/// and scroll containers do: the last to come down, and another when that one lifts.
+	///
+	/// If the finger lifts with the value moved away from `bound`, the value settles as it does
+	/// after a drag, at the speed of the fling, and the content does not fling. Otherwise the
+	/// content flings, and a list's fling moves the value on with what the list does not take,
+	/// after which the value settles on the snap point nearest to it.
+	///
+	/// A scroll container in the element shows no stretch at either of its ends, where a list
+	/// stretches at an end where the value does not take the movement. And a finger that comes
+	/// down on a scroll container where nothing in it takes a touch scrolls it by the movement
+	/// past touch slop on the move that takes the finger past it, before the value moves toward
+	/// `bound`.
+	///
+	/// Content that scrolls sideways does not move the value: inside a horizontal drag, a
+	/// scroll container that scrolls sideways is left to the drag, as it is without this.
+	///
+	/// The drag is declared on an element around the content: one that is itself a list or
+	/// scrolls panics when it is shown.
+	pub fn scrolls_content_at(mut self, bound: DragBound) -> Self {
+		self.scrolls_content_at = Some(bound);
+		self
+	}
+
+	/// The drag as a node of `kind` that shows the element declares it.
 	///
 	/// # Panics
 	///
-	/// Panics if the value is not [free](DrivenValue::free), or a snap point is outside the
-	/// bounds.
-	pub(crate) fn lower(self, cx: &App) -> NodeDrag {
+	/// Panics if the value is not [free](DrivenValue::free), a snap point is outside the bounds,
+	/// or the drag has content scroll at a bound and the element scrolls itself.
+	pub(crate) fn lower(self, kind: NodeKind, cx: &App) -> NodeDrag {
 		let value = cx.read_untracked(&self.value);
 		assert!(
 			value.source() == ValueSource::Free,
@@ -145,6 +197,15 @@ impl Drag {
 				.iter()
 				.all(|point| self.bounds.contains(point)),
 			"a drag's snap points are within its bounds"
+		);
+		let scrolls_content_at = match self.scrolls_content_at {
+			None => ContentScroll::Never,
+			Some(DragBound::Start) => ContentScroll::Start,
+			Some(DragBound::End) => ContentScroll::End,
+		};
+		assert!(
+			scrolls_content_at.allowed_on(kind),
+			"a drag has content scroll at a bound only on an element around the content, not a {kind:?}"
 		);
 		let id = value.id();
 		let (travel_unit, travel) = wire_travel(self.travel);
@@ -162,6 +223,7 @@ impl Drag {
 			travel,
 			snap_points,
 			settle: self.settle.to_wire(),
+			scrolls_content_at,
 			value: self.value,
 		}
 	}
@@ -192,6 +254,7 @@ pub(crate) struct NodeDrag {
 	travel: f32,
 	snap_points: SnapPointsBuf,
 	settle: wire::Timing,
+	scrolls_content_at: ContentScroll,
 }
 
 impl NodeDrag {
@@ -211,6 +274,7 @@ impl NodeDrag {
 			travel: self.travel,
 			snap_points: self.snap_points.as_records(),
 			settle: self.settle,
+			scrolls_content_at: self.scrolls_content_at,
 		}
 	}
 }
