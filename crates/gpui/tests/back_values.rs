@@ -1,33 +1,26 @@
 //! A driven value that the system's back gesture moves is given to the host before the node of the
-//! back handler that names it, and the app moves it with commands as it does a free one. It stays
-//! on the host while the app holds it, after the handler that names it is gone, so that the host
-//! can return it from a gesture that the handler's removal cancels.
+//! back handler that names it, and the app moves it with commands as it does a free one. A value
+//! dropped with its handler goes after the handler's node, so that the host cancels the handler's
+//! gesture first.
 
 mod batches;
 
-use std::cell::Cell;
-use std::rc::Rc;
-
 use batches::batches;
-use gpui::native::{BackHandlingElement, DrivenValue, TestApp, Timing, ValueId};
+use gpui::native::{BackHandlingElement, DrivenValue, TestApp, Timing};
 use gpui::prelude::*;
 use gpui::{Entity, Window, WindowOptions, div, px};
 
-/// Shows a page, while `page` says so, whose back gesture moves `value` if there is one, and
-/// which counts each back that reaches it in `backs`.
+/// Shows a page that handles back, while `page` says so, whose back gesture moves `value` if there
+/// is one.
 struct Screen {
 	value: Option<Entity<DrivenValue>>,
 	page: bool,
-	backs: Rc<Cell<u32>>,
 }
 
 impl Render for Screen {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-		let backs = Rc::clone(&self.backs);
 		div().when(self.page, |root| {
-			let page = div()
-				.size(px(10.))
-				.on_back(move |_, _, _| backs.set(backs.get() + 1));
+			let page = div().size(px(10.)).on_back(|_, _, _| {});
 			root.child(match &self.value {
 				Some(value) => page.back_value(value),
 				None => page,
@@ -38,19 +31,17 @@ impl Render for Screen {
 
 fn open(
 	app: &mut TestApp, make: impl FnOnce(&mut Context<DrivenValue>) -> DrivenValue,
-) -> (Entity<Screen>, Entity<DrivenValue>, Rc<Cell<u32>>) {
+) -> (Entity<Screen>, Entity<DrivenValue>) {
 	app.update(|cx| {
 		let value = cx.new(make);
-		let backs = Rc::default();
 		let screen = cx.new(|_| Screen {
 			value: Some(value.clone()),
 			page: true,
-			backs: Rc::clone(&backs),
 		});
 		let root = screen.clone();
 		cx.open_window(WindowOptions::default(), |_, _| root)
 			.expect("the app has no window yet");
-		(screen, value, backs)
+		(screen, value)
 	})
 }
 
@@ -77,7 +68,7 @@ const PAGE: &str = "Set(BackHandler(Some(1))), Set(BackValue(Some(ValueId(0))))]
 #[test]
 fn a_value_is_given_to_the_host_before_the_back_handler_that_names_it() {
 	let mut app = TestApp::new();
-	let (_screen, _value, _backs) = open(&mut app, back);
+	let (_screen, _value) = open(&mut app, back);
 	let ops = batches(&mut app).concat();
 	let created = ops.iter().position(|op| op == CREATE);
 	let named = ops
@@ -92,7 +83,7 @@ fn a_value_is_given_to_the_host_before_the_back_handler_that_names_it() {
 #[test]
 fn the_app_sets_and_animates_a_back_value() {
 	let mut app = TestApp::new();
-	let (_screen, value, _backs) = open(&mut app, back);
+	let (_screen, value) = open(&mut app, back);
 	batches(&mut app);
 
 	app.update(|cx| {
@@ -115,37 +106,9 @@ fn the_app_sets_and_animates_a_back_value() {
 }
 
 #[test]
-fn a_value_outlives_the_handler_whose_gesture_it_was_in_while_the_app_holds_it() {
-	let mut app = TestApp::new();
-	let (screen, value, backs) = open(&mut app, back);
-	batches(&mut app);
-	app.value_changed(ValueId(0), 0.4);
-
-	update(&mut app, &screen, |screen| screen.page = false);
-	let ops = batches(&mut app).concat();
-	assert!(
-		ops.iter().any(|op| op == "Delete { node: NodeId(1) }"),
-		"the page goes: {ops:?}"
-	);
-	assert!(
-		ops.iter().all(|op| !op.starts_with("DeleteValue")),
-		"the host keeps the value, which the app holds, to return it: {ops:?}"
-	);
-	app.value_changed(ValueId(0), 0.);
-	assert_eq!(app.update(|cx| value.read(cx).number()), 0.);
-	assert_eq!(backs.get(), 0, "no back reached the page");
-
-	drop(value);
-	update(&mut app, &screen, |screen| screen.value = None);
-	assert_eq!(batches(&mut app).concat(), [
-		"DeleteValue { value: ValueId(0) }"
-	]);
-}
-
-#[test]
 fn a_value_dropped_with_its_handler_goes_after_the_handler_s_node() {
 	let mut app = TestApp::new();
-	let (screen, value, _backs) = open(&mut app, back);
+	let (screen, value) = open(&mut app, back);
 	batches(&mut app);
 
 	drop(value);

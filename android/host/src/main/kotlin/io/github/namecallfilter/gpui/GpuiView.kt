@@ -675,19 +675,24 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Places each anchored overlay again: a view that scrolls has scrolled. */
 	internal fun scrolled() = overlays.follow()
 
-	/** Takes back from the window or leaves it, now that a frame shows or hides overlays that the last batch did not. */
-	internal fun overlaysChanged() = backHandlersChanged()
+	/**
+	 * Takes back from the window or leaves it, as a back handler is shown or not now that a batch or a frame changed what
+	 * is shown, and cancels the back gesture under way or settling if back can no longer go to the node it started on.
+	 */
+	internal fun backHandlersChanged() {
+		backCallback?.update(backNode() != null)
+		cancelBackWhere { !handlesBack(it) }
+	}
 
 	/**
-	 * Takes back from the window or leaves it, as a back handler is shown or not, and cancels the back gesture under way
-	 * or settling if back can no longer go to the node it started on. A gesture under way that is cancelled moves the
-	 * value no more, and back goes nowhere once it ends.
+	 * Cancels the back gesture under way or settling if [gone] says back can no longer go to the node it started on. A
+	 * gesture under way that is cancelled moves the value no more, and back goes nowhere once it ends.
 	 */
-	private fun backHandlersChanged() {
-		backCallback?.update(backNode() != null)
-		backGesture?.let { if (!handlesBack(it.node)) drivenValues.cancelBack(it.value) }
+	private fun cancelBackWhere(gone: (Int) -> Boolean) {
+		backStart?.let { if (gone(it)) backStart = null }
+		backGesture?.let { if (gone(it.node)) drivenValues.cancelBack(it.value) }
 		val settle = backSettle ?: return
-		if (handlesBack(settle.node)) return
+		if (!gone(settle.node)) return
 		backSettle = null
 		drivenValues.cancelBack(settle.value)
 	}
@@ -1054,6 +1059,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		layoutLengths.remove(node)
 		drivenValues.forget(node)
 		drags.forget(node)
+		// The app can give the node's id to a node it makes in the same batch.
+		cancelBackWhere { it == node }
 		backHandlers.delete(node)
 		backValues.delete(node)
 		rowLists.delete(node)

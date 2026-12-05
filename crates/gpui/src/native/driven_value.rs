@@ -211,9 +211,9 @@ impl DrivenValue {
 	/// Android without the gesture run the listeners at once and leave the value where it is.
 	///
 	/// The app sets and animates the value as it does a [free](Self::free) one, so that a button
-	/// can play the motion of a completed gesture. A command that reaches the host during a gesture
-	/// takes the value over, and no listener runs for that gesture. A gesture whose element is
-	/// removed or hidden before the value settles is cancelled.
+	/// can play the motion of a completed gesture. A command that reaches the host during a gesture,
+	/// or before the value has settled after it, takes the value over, and no listener runs for that
+	/// gesture. A gesture whose element is removed or hidden before the value settles is cancelled.
 	pub fn back(settle: Timing, cx: &mut Context<Self>) -> Self {
 		let source = ValueSource::Back {
 			settle: settle.to_wire(),
