@@ -4,6 +4,7 @@
 //! turns back as its progress grows. An indeterminate one morphs through seven shapes and turns,
 //! on values that loop on the host, which it keeps through renders.
 
+use std::collections::HashMap;
 use std::f32::consts::PI;
 
 use gpui::native::{Repeat, TestApp};
@@ -49,7 +50,7 @@ fn spring(seconds: f32) -> f32 {
 
 /// How much of the indicator's side Compose draws `polygons` on: as much as keeps each in the
 /// side as it turns, and 38 dp of the 48 of that.
-fn compose_scale(polygons: &[RoundedPolygon]) -> f32 {
+fn compose_scale<'a>(polygons: impl IntoIterator<Item = &'a RoundedPolygon>) -> f32 {
 	let mut scale = 1_f32;
 	for polygon in polygons {
 		let (bounds, turning) = (polygon.control_bounds().size, polygon.max_bounds().size);
@@ -94,10 +95,7 @@ fn filled(bytes: &[u8]) -> (Rgba, Vec<Segment>) {
 	});
 	let list = lists.next().expect("a node is a canvas");
 	assert!(lists.next().is_none(), "one node is a canvas");
-	let [fill] = &fills(list)[..] else {
-		panic!("the indicator fills one shape");
-	};
-	fill.clone()
+	filled_list(list)
 }
 
 /// The outline of `morph` at `progress`, on `scale` of the side of a canvas 48 dp square, in its
@@ -211,7 +209,7 @@ fn a_determinate_indicator_is_told_as_a_progress_indicator_with_its_progress() {
 fn a_determinate_indicator_fills_a_turned_circle_morphing_into_a_soft_burst_and_turns_back() {
 	let circle = turned_circle();
 	let soft_burst = MaterialShape::SoftBurst.polygon();
-	let scale = compose_scale(&[circle.clone(), soft_burst.clone()]);
+	let scale = compose_scale([&circle, &soft_burst]);
 	let morph = Morph::new(circle.normalized(), soft_burst);
 	for (progress, shown) in [(0., 0.), (0.5, 0.5), (1., 1.), (1.5, 1.), (-0.5, 0.)] {
 		let (added, drawn) = support::sent(
@@ -308,10 +306,11 @@ fn an_indeterminate_indicator_morphs_through_seven_shapes_on_a_spring_a_step_eve
 
 /// The one fill of `list`.
 fn filled_list(list: &DisplayList<'_>) -> (Rgba, Vec<Segment>) {
-	let [fill] = &fills(list)[..] else {
+	let one: Result<[_; 1], _> = fills(list).try_into();
+	let Ok([fill]) = one else {
 		panic!("the indicator fills one shape");
 	};
-	fill.clone()
+	fill
 }
 
 #[test]
@@ -328,7 +327,7 @@ fn an_indeterminate_indicator_turns_a_quarter_turn_with_each_morph_and_all_the_w
 	);
 	let rotations: Vec<_> = support::bindings(&added)
 		.into_iter()
-		.map(|(_, binding)| {
+		.map(|(node, binding)| {
 			let Mapping::Stops(stops) = binding.mapping else {
 				panic!("the indicator is turned: {binding:?}");
 			};
@@ -339,10 +338,10 @@ fn an_indeterminate_indicator_turns_a_quarter_turn_with_each_morph_and_all_the_w
 					_ => panic!("the indicator is only turned: {prop:?}"),
 				})
 				.collect();
-			(binding.value, stops)
+			(node, binding.value, stops)
 		})
 		.collect();
-	let [(first, first_stops), (second, second_stops)] = &rotations[..] else {
+	let [(outer, first, first_stops), (inner, second, second_stops)] = &rotations[..] else {
 		panic!("two views turn: {rotations:?}");
 	};
 	assert_eq!(
@@ -350,6 +349,37 @@ fn an_indeterminate_indicator_turns_a_quarter_turn_with_each_morph_and_all_the_w
 		(turning, &[(0., 0.), (1., 360.)][..])
 	);
 	assert_eq!(*second, stepping);
+
+	let mut children = HashMap::new();
+	let mut canvas = None;
+	for op in Batch::parse(&added)
+		.expect("the engine writes well-formed batches")
+		.ops()
+	{
+		match op {
+			Op::SetChildren {
+				node,
+				children: nodes,
+			} => {
+				children.insert(node, nodes.collect::<Vec<_>>());
+			}
+			Op::Create {
+				node,
+				kind: NodeKind::Canvas,
+			} => canvas = Some(node),
+			_ => {}
+		}
+	}
+	assert_eq!(
+		children[outer],
+		[*inner],
+		"the steady turn holds the quarter turns"
+	);
+	assert_eq!(
+		children[inner],
+		[canvas.expect("a node is a canvas")],
+		"the quarter turns hold the canvas"
+	);
 
 	// Each step turns a quarter turn on as the spring goes, from a quarter turn on at first: past
 	// it as the spring overshoots, back as Compose ends the spring, and still until the next step.
