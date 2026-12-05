@@ -36,7 +36,7 @@ class ShapesTest {
 	}
 
 	@Test
-	fun aTurnMovesTheBarsCornersAndColorOnFramesWhileTheAppThreadIsBlocked() {
+	fun aTurnMovesTheBarsEndsLengthAndColorOnFramesWhileTheAppThreadIsBlocked() {
 		show { scenario, frames ->
 			val from = barColor(scenario, frames)
 			val to = if (from == RED) BLUE else RED
@@ -55,11 +55,13 @@ class ShapesTest {
 			)
 			assertTrue(
 				"the bar covers what it covers only on its way between lying and standing while the app is blocked: $blocked",
-				blocked.any { Color.alpha(it.corner) > 0x80 },
+				blocked.any { Color.alpha(it.aside) > 0x80 },
 			)
+			val arrived = awaitFrame(scenario, frames) { it.center == to }
 			assertTrue(
-				"the bar gets there while the app is blocked: $blocked",
-				blocked.any { it.center == to && it.corner == Color.TRANSPARENT },
+				"the bar gets there whole if it stands and cut short if it lies: $arrived",
+				arrived.aside == Color.TRANSPARENT && arrived.tip == (if (to == BLUE) BLUE else Color.TRANSPARENT) &&
+					arrived.far == Color.TRANSPARENT,
 			)
 		}
 	}
@@ -75,7 +77,7 @@ class ShapesTest {
 			val changed = onActivity(scenario) { frames.filter { it.time > clicked } }
 			assertTrue(
 				"each frame shows the bar or the star: $changed",
-				changed.all { (it.center == from || it.center == GOLD) && it.corner == Color.TRANSPARENT },
+				changed.all { it.center == from && it.aside == Color.TRANSPARENT || it.center == GOLD && it.aside == GOLD },
 			)
 		}
 	}
@@ -85,15 +87,29 @@ class ShapesTest {
 		show { scenario, frames ->
 			val from = barColor(scenario, frames)
 			val to = if (from == RED) BLUE else RED
-			onActivity(scenario) { click(it, "Turn") }
-			awaitFrame(scenario, frames) { it.center.isColorBetween(from, to) }
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) {
+				click(it, "Turn")
+				click(it, "Block")
+			}
+			// The app reads this click once the block ends, about halfway through the turn.
+			SystemClock.sleep(300)
 			onActivity(scenario) { click(it, "Star") }
-			val starred = awaitFrame(scenario, frames) { it.center == GOLD }
+			awaitFrame(scenario, frames) { it.center == GOLD }
 			// A turn that went on moving would be on its way for no longer than this.
 			SystemClock.sleep(MOVE)
 
-			val after = onActivity(scenario) { frames.filter { it.time >= starred.time } }
-			assertTrue("each frame from the star's first shows the star: $after", after.all { it.center == GOLD })
+			val shown = onActivity(scenario) { frames.filter { it.time > clicked } }
+			val starred = shown.indexOfFirst { it.center == GOLD }
+			assertTrue(
+				"the bar is on its way when the star replaces it: $shown",
+				starred > 0 && shown[starred - 1].center.isColorBetween(from, to),
+			)
+			val after = shown.drop(starred)
+			assertTrue(
+				"each frame from the star's first shows the star: $after",
+				after.all { it.center == GOLD && it.aside == GOLD },
+			)
 		}
 	}
 
@@ -121,8 +137,12 @@ class ShapesTest {
 		val time: Long,
 		/** The color in the middle of the shape's canvas, which every shape covers. */
 		val center: Int,
-		/** The color 30 dp from the top left of the shape's canvas, which neither the lying bar nor the standing one covers. */
-		val corner: Int,
+		/** The color at (20, 40) dp in the shape's canvas, which the star covers, and the bar only on its way between lying and standing. */
+		val aside: Int,
+		/** The color at (50, 90) dp, which the standing bar covers, and neither the lying one nor the star. */
+		val tip: Int,
+		/** The color at (80, 50) dp, which the lying bar would cover if it were drawn whole, and no shape covers. */
+		val far: Int,
 		/** The width of the box's canvas, in dp. */
 		val boxWidth: Int,
 		/** The colors a quarter and three quarters of the way across the box's canvas. */
@@ -153,7 +173,9 @@ class ShapesTest {
 						Shown(
 							time = SystemClock.uptimeMillis(),
 							center = shapeDrawn.at(50, 50),
-							corner = shapeDrawn.at(30, 30),
+							aside = shapeDrawn.at(20, 40),
+							tip = shapeDrawn.at(50, 90),
+							far = shapeDrawn.at(80, 50),
 							boxWidth = boxWidth,
 							boxLeft = boxDrawn.at(boxWidth / 4, 20),
 							boxRight = boxDrawn.at(boxWidth * 3 / 4, 20),
@@ -213,7 +235,7 @@ class ShapesTest {
 
 	private companion object {
 		/** How long the canvases' drawings take to move, in milliseconds. */
-		const val MOVE = 800L
+		const val MOVE = 2000L
 
 		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)

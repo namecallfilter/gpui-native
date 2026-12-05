@@ -1,7 +1,7 @@
 //! Canvases whose drawings the host moves from one display list to the next. "Turn" turns a bar
-//! from lying and red to standing and blue and back, which a transition moves corner by corner and
-//! color by color on the host's frames, and "Block" blocks the app's thread for a second, in which
-//! the bar moves on. "Star" changes the bar into a gold star and back, whose drawing does not match
+//! from lying, red and cut short to standing, blue and whole and back, which a transition moves end
+//! by end, color by color and length by length on the host's frames, and "Block" blocks the app's
+//! thread for a second, in which the bar moves on. "Star" changes the bar into a gold star and back, whose drawing does not match
 //! the bar's, so it changes at once. "Stretch" widens and narrows a box whose canvas fills its left
 //! half: the canvas is drawn again at each width, and a drawing made at another size replaces the
 //! one shown at once. A line says how many times the app has woken from being blocked.
@@ -9,7 +9,7 @@
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{Animated, CubicBezier, Timing, TransitionElement};
+use gpui::native::{Animated, CubicBezier, StrokeTrim, Timing, TransitionElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Bounds, Div, PathBuilder, Pixels, Point, Result, Stateful, Window,
@@ -33,7 +33,7 @@ const GREEN: u32 = 0x00_aa00;
 const SIDE: f32 = 100.;
 
 /// How long the canvases' drawings take to move.
-const MOVE: Duration = Duration::from_millis(800);
+const MOVE: Duration = Duration::from_secs(2);
 
 /// How long "Block" blocks the app's thread for, a moment after it is clicked.
 const BLOCKED: Duration = Duration::from_secs(1);
@@ -41,29 +41,30 @@ const BLOCKED: Duration = Duration::from_secs(1);
 /// What the shape's canvas draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
-	/// A red bar 10 dp tall across the middle.
+	/// A red bar 10 dp thick across the middle, of which the left 60% is drawn.
 	Lying,
-	/// A blue bar 10 dp wide down the middle.
+	/// A blue bar 10 dp thick down the middle.
 	Standing,
 	/// A gold star with five points.
 	Star,
 }
 
 impl Shape {
-	/// The shape's corners in dp from the top left of its canvas, and its color.
-	fn corners(self) -> (Vec<(f32, f32)>, u32) {
+	/// Paints the shape in `bounds`, which are [`SIDE`] square.
+	fn paint(self, bounds: Bounds<Pixels>, window: &mut Window) {
+		let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
 		match self {
-			Self::Lying => (vec![(0., 45.), (100., 45.), (100., 55.), (0., 55.)], RED),
-			Self::Standing => (vec![(45., 0.), (55., 0.), (55., 100.), (45., 100.)], BLUE),
+			Self::Lying => bar(at(0., 50.), at(100., 50.), 0.6, RED, window),
+			Self::Standing => bar(at(50., 0.), at(50., 100.), 1., BLUE, window),
 			Self::Star => {
-				let corners = (0_u8..10)
+				let corners: Vec<_> = (0_u8..10)
 					.map(|corner| {
 						let radius = if corner % 2 == 0 { 50. } else { 20. };
 						let (sin, cos) = (f32::from(corner) * 36. - 90.).to_radians().sin_cos();
-						(50. + radius * cos, 50. + radius * sin)
+						at(50. + radius * cos, 50. + radius * sin)
 					})
 					.collect();
-				(corners, GOLD)
+				fill(&corners, GOLD, window);
 			}
 		}
 	}
@@ -128,13 +129,7 @@ impl Render for Shapes {
 			.child(
 				canvas(
 					|_, _, _| (),
-					move |bounds, (), window, _| {
-						let (corners, color) = shape.corners();
-						let corners = corners
-							.into_iter()
-							.map(|(x, y)| point(bounds.origin.x + px(x), bounds.origin.y + px(y)));
-						fill(&corners.collect::<Vec<_>>(), color, window);
-					},
+					move |bounds, (), window, _| shape.paint(bounds, window),
 				)
 				.size(px(SIDE))
 				.transition(Animated::Drawing, moved),
@@ -170,6 +165,15 @@ fn half(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 		half.bottom_left(),
 	];
 	fill(&corners, GREEN, window);
+}
+
+/// Strokes the line from `from` to `to` 10 dp thick in `color`, as far as `trim` of the way along.
+fn bar(from: Point<Pixels>, to: Point<Pixels>, trim: f32, color: u32, window: &mut Window) {
+	let mut builder = PathBuilder::stroke(px(10.)).trim(0., trim);
+	builder.move_to(from);
+	builder.line_to(to);
+	let path = builder.build().expect("the app's bars have finite ends");
+	window.paint_path(path, rgb(color));
 }
 
 /// Fills the polygon with `corners` in `color`.
