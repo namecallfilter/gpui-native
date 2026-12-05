@@ -219,10 +219,13 @@ fn two_animations_with_one_id_in_elements_with_other_ids_keep_states_of_their_ow
 	);
 
 	app.frame(START + SECOND * 3 / 4);
-	let ops = batches(&mut app).concat();
-	assert!(
-		ops.iter().any(|op| op.contains("Set(Opacity(0.75))")),
-		"the box in `a` runs on from where it was: {ops:#?}"
+	assert_eq!(
+		batches(&mut app),
+		[[
+			"SetProps { node: NodeId(3), props: [Set(Opacity(0.75))] }",
+			ASK
+		]],
+		"the box in `a` runs on from where it was, and the one in `b` starts at this frame"
 	);
 }
 
