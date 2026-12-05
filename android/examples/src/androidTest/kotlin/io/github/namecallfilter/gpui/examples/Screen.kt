@@ -7,6 +7,8 @@ import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -91,6 +93,43 @@ internal fun motion(text: Text, action: Int, downTime: Long): MotionEvent {
 	val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
 	event.source = InputDevice.SOURCE_TOUCHSCREEN
 	return event
+}
+
+/**
+ * Types [text] in the view of [activity] that has focus, with the keys of a keyboard that is
+ * plugged in. Android hands a key to the keyboard app first, which can keep it, so these go to the
+ * activity, which hands them down to the view with focus.
+ */
+internal fun type(activity: Activity, text: String) {
+	val keys = checkNotNull(KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(text.toCharArray())) {
+		"no keys type \"$text\""
+	}
+	for (key in keys) activity.dispatchKeyEvent(key)
+}
+
+/**
+ * Presses the key [code] with the modifier keys [meta] held, as [type] does. Android moves focus
+ * for a Tab or an arrow that the views pass on, and takes the window out of touch mode for a key,
+ * in its routing of the key, which these keys skip.
+ */
+internal fun press(activity: Activity, code: Int, meta: Int = 0) {
+	val now = SystemClock.uptimeMillis()
+	for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+		activity.dispatchKeyEvent(KeyEvent(now, now, action, code, 0, meta))
+	}
+}
+
+/**
+ * Takes the window of [scenario]'s activity out of touch mode, where only a view that a touch can
+ * focus takes focus, with no key. The window hears of it some time after Android has.
+ */
+internal fun <A : Activity> leaveTouchMode(scenario: ActivityScenario<A>) {
+	InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (onActivity(scenario) { it.window.decorView.isInTouchMode }) {
+		check(SystemClock.uptimeMillis() < deadline) { "the window stayed in touch mode" }
+		SystemClock.sleep(16)
+	}
 }
 
 /**

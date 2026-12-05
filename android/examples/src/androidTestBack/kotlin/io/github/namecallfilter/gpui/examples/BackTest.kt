@@ -157,6 +157,7 @@ class BackTest {
 		}
 	}
 
+	/** Presses Back through Android, which hands it to the app's back callbacks as it does a user's. */
 	private fun back() {
 		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 	}

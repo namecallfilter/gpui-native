@@ -2,7 +2,6 @@ package io.github.namecallfilter.gpui.examples
 
 import android.content.Context
 import android.os.SystemClock
-import android.view.KeyEvent
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
@@ -10,7 +9,6 @@ import android.widget.TextView
 import androidx.media3.ui.PlayerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertNotSame
@@ -186,8 +184,7 @@ class VideoTest {
 	@Test
 	fun focusOnTheCaptionIsFocusOnItsElement() {
 		show { scenario ->
-			// The first key leaves touch mode, where only a view that a touch can focus takes focus.
-			InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			leaveTouchMode(scenario)
 			shown(scenario, "Caption: not focused")
 			scenario.onActivity { assertTrue("the caption takes focus", caption(it).requestFocus()) }
 			shown(scenario, "Caption: focused")

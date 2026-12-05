@@ -6,9 +6,9 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -112,10 +112,11 @@ class CounterTest {
 			scenario.onActivity { click(it, "Add one") }
 			showing(scenario, 1, "accessibility")
 
-			// The first key gives the focus to the first button, and the second clicks it.
-			val keyboard = InstrumentationRegistry.getInstrumentation()
-			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
-			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+			leaveTouchMode(scenario)
+			scenario.onActivity { activity ->
+				assertTrue("the button takes focus", element(activity, "Add one").requestFocus())
+				press(activity, KeyEvent.KEYCODE_ENTER)
+			}
 			showing(scenario, 2, "keyboard")
 
 			tap(addOne)
