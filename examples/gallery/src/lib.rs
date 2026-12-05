@@ -24,6 +24,7 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
+mod badges;
 mod buttons;
 mod cards;
 mod checkboxes;
@@ -54,6 +55,7 @@ const SECTIONS: &[Section] = &[
 	linear_progress::SECTION,
 	loading::SECTION,
 	dividers::SECTION,
+	badges::SECTION,
 	list_items::SECTION,
 	chips::SECTION,
 	cards::SECTION,
