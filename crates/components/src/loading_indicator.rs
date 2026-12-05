@@ -208,9 +208,8 @@ impl Motion {
 			.map(|(shape, next)| Morph::new(shape.clone(), next.clone()))
 			.collect();
 		let steps = u32::try_from(polygons.len()).expect("an indicator has few shapes");
-		// The host runs a looping value from the first frame that shows a node bound to it, and the
-		// canvas is bound to the morphs only once it is first drawn, a frame or two after the view
-		// that the quarter turns turn is shown. So each quarter turn leads its morph by that.
+		// The host runs a looping value on the frames that show a node bound to it, and the nodes
+		// bound to these are added and shown together, so each quarter turn goes with its morph.
 		Self {
 			morphs,
 			scale: scale(&polygons),

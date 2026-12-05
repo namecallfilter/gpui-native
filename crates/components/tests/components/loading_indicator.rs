@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::f32::consts::PI;
 
-use gpui::native::{Repeat, TestApp};
+use gpui::native::{NodeId, Repeat, TestApp};
 use gpui::prelude::*;
 use gpui::{App, Bounds, PathBuilder, black, canvas, div, point, px, size};
 use gpui_native_components::{LoadingIndicator, MaterialShape, Morph, RoundedPolygon};
@@ -251,11 +251,11 @@ fn an_indeterminate_indicator_is_told_as_a_progress_indicator_with_no_progress()
 
 #[test]
 fn an_indeterminate_indicator_morphs_through_seven_shapes_on_a_spring_a_step_every_650_ms() {
-	let (_, drawn) = support::sent(
+	let (added, drawn) = support::sent(
 		|| LoadingIndicator::indeterminate("sync", "Syncing"),
 		(48., 48.),
 	);
-	let morphing = looping_every(&loops(&drawn), 7. * 650.);
+	let morphing = looping_every(&loops(&added), 7. * 650.);
 
 	let bound = support::bindings(&drawn);
 	let [(_, binding)] = &bound[..] else {
@@ -320,16 +320,15 @@ fn an_indeterminate_indicator_turns_a_quarter_turn_with_each_morph_and_all_the_w
 		(48., 48.),
 	);
 	let loops = loops(&added);
-	assert_eq!(loops.len(), 2, "{loops:?}");
 	let (stepping, turning) = (
 		looping_every(&loops, 4. * 650.),
 		looping_every(&loops, 4666.),
 	);
 	let rotations: Vec<_> = support::bindings(&added)
 		.into_iter()
-		.map(|(node, binding)| {
+		.filter_map(|(_, binding)| {
 			let Mapping::Stops(stops) = binding.mapping else {
-				panic!("the indicator is turned: {binding:?}");
+				return None;
 			};
 			let stops: Vec<(f32, f32)> = stops
 				.iter()
@@ -338,10 +337,10 @@ fn an_indeterminate_indicator_turns_a_quarter_turn_with_each_morph_and_all_the_w
 					_ => panic!("the indicator is only turned: {prop:?}"),
 				})
 				.collect();
-			(node, binding.value, stops)
+			Some((binding.value, stops))
 		})
 		.collect();
-	let [(outer, first, first_stops), (inner, second, second_stops)] = &rotations[..] else {
+	let [(first, first_stops), (second, second_stops)] = &rotations[..] else {
 		panic!("two views turn: {rotations:?}");
 	};
 	assert_eq!(
@@ -349,37 +348,6 @@ fn an_indeterminate_indicator_turns_a_quarter_turn_with_each_morph_and_all_the_w
 		(turning, &[(0., 0.), (1., 360.)][..])
 	);
 	assert_eq!(*second, stepping);
-
-	let mut children = HashMap::new();
-	let mut canvas = None;
-	for op in Batch::parse(&added)
-		.expect("the engine writes well-formed batches")
-		.ops()
-	{
-		match op {
-			Op::SetChildren {
-				node,
-				children: nodes,
-			} => {
-				children.insert(node, nodes.collect::<Vec<_>>());
-			}
-			Op::Create {
-				node,
-				kind: NodeKind::Canvas,
-			} => canvas = Some(node),
-			_ => {}
-		}
-	}
-	assert_eq!(
-		children[outer],
-		[*inner],
-		"the steady turn holds the quarter turns"
-	);
-	assert_eq!(
-		children[inner],
-		[canvas.expect("a node is a canvas")],
-		"the quarter turns hold the canvas"
-	);
 
 	// Each step turns a quarter turn on as the spring goes, from a quarter turn on at first: past
 	// it as the spring overshoots, back as Compose ends the spring, and still until the next step.
@@ -417,6 +385,55 @@ fn an_indeterminate_indicator_turns_a_quarter_turn_with_each_morph_and_all_the_w
 			);
 		}
 	}
+}
+
+#[test]
+fn an_indeterminate_indicator_follows_each_of_its_values_from_the_batch_that_adds_it_in_nested_views()
+ {
+	let (added, _) = support::sent(
+		|| LoadingIndicator::indeterminate("sync", "Syncing"),
+		(48., 48.),
+	);
+	let loops = loops(&added);
+	assert_eq!(loops.len(), 3, "{loops:?}");
+	let bound: HashMap<ValueId, NodeId> = support::bindings(&added)
+		.into_iter()
+		.map(|(node, binding)| (binding.value, node))
+		.collect();
+	let follows = |period: f32| bound[&looping_every(&loops, period)];
+	let (morphs, steps, turns) = (follows(7. * 650.), follows(4. * 650.), follows(4666.));
+
+	let mut children = HashMap::new();
+	let mut canvas = None;
+	for op in Batch::parse(&added)
+		.expect("the engine writes well-formed batches")
+		.ops()
+	{
+		match op {
+			Op::SetChildren {
+				node,
+				children: nodes,
+			} => {
+				children.insert(node, nodes.collect::<Vec<_>>());
+			}
+			Op::Create {
+				node,
+				kind: NodeKind::Canvas,
+			} => canvas = Some(node),
+			_ => {}
+		}
+	}
+	assert_eq!(Some(morphs), canvas, "the canvas follows the morphs");
+	assert_eq!(
+		children[&steps],
+		[morphs],
+		"the quarter turns hold the canvas"
+	);
+	assert_eq!(
+		children[&turns],
+		[steps],
+		"the steady turn holds the quarter turns"
+	);
 }
 
 #[test]

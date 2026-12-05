@@ -171,7 +171,9 @@ features and font fallbacks.
   through the renders that skip the view, and it is dropped once a render of the view does not use it or the
   node is removed, even while the view's entity lives on. GPUI keeps it while each frame renders the element.
   As in GPUI, the state notifying renders again the view that was being rendered when it was made, and
-  either method panics when no view is being rendered.
+  either method panics when no view is being rendered. That view observes the state, so a `DrivenValue` kept
+  as the state is observed: the host tells the app of each of its frames and the view renders in each. A
+  value kept inside a state of another type is not.
 - **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies, when
   another entity that its last render read or updated notifies, when the text style it inherits changes, or
   when focus or the window's activation changes and its last render asked about them.
@@ -728,6 +730,8 @@ features and font fallbacks.
     made on a number not above the one before. The closures run in each render of the canvas once its size is
     known, twice for each interval: `prepaint` is given an `IntervalEnd`, the stop at that end and its neighbor at
     the other, so a stop between two intervals is drawn once beside each and neighboring intervals need not match.
+    Until its size is known the canvas draws nothing but follows the value all the same, so a looping value runs
+    from the first frame that shows it.
     Within an interval the host moves the canvas from one end's drawing to the other's along the easing when the
     two match, as a transition does, and otherwise shows the first for the first half of the eased interval and the
     second for the rest, as CSS animates a property that does not interpolate. Before the first stop it shows the
