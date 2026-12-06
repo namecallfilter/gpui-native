@@ -25,7 +25,7 @@ use gpui::{
 	div, px,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 
 /// The least height of a list item of one, two and three lines, in dp.
@@ -96,8 +96,6 @@ pub struct ListItem {
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
-
-type ChangeHandler = Box<dyn Fn(&bool, &mut Window, &mut App)>;
 
 impl fmt::Debug for ListItem {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

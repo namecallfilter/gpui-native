@@ -29,7 +29,7 @@ use gpui::{
 	transparent_black,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, drawn_box, interactive_box};
 use crate::{ColorScheme, Theme, state};
 
 /// The size of the circle that a pressed checkbox shows its ripple in, in dp.
@@ -73,8 +73,6 @@ pub struct Checkbox {
 	disabled: bool,
 	style: StyleRefinement,
 }
-
-type ChangeHandler = Box<dyn Fn(&bool, &mut Window, &mut App)>;
 
 impl fmt::Debug for Checkbox {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -177,13 +175,9 @@ impl RenderOnce for Checkbox {
 			drawing.transition(Animated::Drawing, timing)
 		});
 		let Some(on_change) = self.on_change else {
-			let mut drawn = div()
-				.flex()
-				.items_center()
-				.justify_center()
-				.p(px(CHECKBOX_PADDING));
-			drawn.style().refine(&self.style);
-			return drawn.child(drawing).into_any_element();
+			return drawn_box(&self.style, CHECKBOX_PADDING)
+				.child(drawing)
+				.into_any_element();
 		};
 		let toggled = !self.checked;
 		let container = div()

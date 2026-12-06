@@ -14,10 +14,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The box that a component that can be clicked takes up.
+//! The box that a component takes up, and the listener of a component that the app toggles.
 
 use gpui::prelude::*;
-use gpui::{DefiniteLength, Div, Length, Pixels, Refineable, StyleRefinement, Window, div, px};
+use gpui::{
+	App, DefiniteLength, Div, Length, Pixels, Refineable, StyleRefinement, Window, div, px,
+};
+
+/// A listener of a change of a component that the app toggles, which takes the state that the
+/// component is to have.
+pub(crate) type ChangeHandler = Box<dyn Fn(&bool, &mut Window, &mut App)>;
 
 /// The least width and height, in dp, of the box that a component that can be clicked takes up
 /// and takes touches in.
@@ -41,6 +47,15 @@ pub(crate) fn interactive_box(style: &StyleRefinement, least_width: f32, window:
 			px(MINIMUM_INTERACTIVE_SIZE),
 			rem_size,
 		))
+}
+
+/// The box of a component that is only drawn, with `style`, the style that the app gives the
+/// component: what the component draws, its one child, centered in it, with `padding` dp around it
+/// unless `style` gives other padding.
+pub(crate) fn drawn_box(style: &StyleRefinement, padding: f32) -> Div {
+	let mut drawn = div().flex().items_center().justify_center().p(px(padding));
+	drawn.style().refine(style);
+	drawn
 }
 
 /// The least size of the box along an axis where the app's style gives it `app` and the component

@@ -32,8 +32,7 @@ fn props(bytes: &[u8]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 		if let Op::SetProps { node, props } = op {
 			let set = props.filter_map(|change| match change {
 				PropChange::Set(prop) => Some(prop),
-				PropChange::Reset(_) => None,
-				PropChange::Bind(binding) => panic!("the gallery binds no {:?}", binding.prop()),
+				PropChange::Reset(_) | PropChange::Bind(_) => None,
 			});
 			nodes.insert(node, set.collect());
 		}
@@ -281,6 +280,28 @@ fn a_click_on_a_radio_button_or_a_list_item_of_the_radio_buttons_set_says_which_
 	assert!(shows(
 		&batch(&mut app),
 		"Clicks: 2, the last on Second item"
+	));
+}
+
+#[test]
+fn a_click_on_a_switch_or_the_list_item_of_the_switches_set_says_what_it_changed() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Switches"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Changes: 0"));
+
+	app.click(labelled(&chosen, "Switch"));
+	assert!(shows(
+		&batch(&mut app),
+		"Changes: 1, the last to checked on Switch"
+	));
+	app.click(parent(&chosen, button(&chosen, "Item with a switch")));
+	assert!(shows(
+		&batch(&mut app),
+		"Changes: 2, the last to checked on Item with a switch"
 	));
 }
 

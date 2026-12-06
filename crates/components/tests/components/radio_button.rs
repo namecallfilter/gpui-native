@@ -7,39 +7,22 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::native::{NodeId, Role, TestApp};
+use gpui::native::{Role, TestApp};
 use gpui::prelude::*;
 use gpui::px;
 use gpui_native_components::RadioButton;
 use gpui_native_wire::{Command, Prop, Rgba, Toggled};
 
-use crate::support::{self, frames};
+use crate::support::{self, frames, shown};
 
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const ON_SURFACE_VARIANT: Rgba = Rgba(0x4945_4fff);
 /// `OnSurface` at the 38% of a disabled radio button.
 const DISABLED: Rgba = Rgba(0x1d1b_2061);
 
-/// What `radio_button` sends the host when it is first shown.
-fn shown(radio_button: impl Fn() -> RadioButton + 'static) -> Vec<u8> {
-	let mut app = TestApp::new();
-	support::open(&mut app, move || radio_button().into_any_element());
-	support::batch(&mut app)
-}
-
 /// A radio button labelled "Small" that the app listens to, selected if `selected` is.
 fn listened(selected: bool) -> RadioButton {
 	RadioButton::new("small", "Small", selected).on_click(|_, _, _| {})
-}
-
-/// The node in `bytes` that is told it is a radio button, and its props.
-fn container(bytes: &[u8]) -> (NodeId, Vec<Prop<'_>>) {
-	let mut radio_buttons = support::props(bytes)
-		.into_iter()
-		.filter(|(_, props)| props.contains(&Prop::AccessibilityRole(Some(Role::RadioButton))));
-	let radio_button = radio_buttons.next().expect("a node is a radio button");
-	assert!(radio_buttons.next().is_none(), "one node is a radio button");
-	radio_button
 }
 
 /// The commands of the one canvas in `bytes`.
@@ -138,7 +121,7 @@ fn a_radio_button_is_centered_in_a_box_48_dp_square_and_shows_a_ripple_in_a_circ
 		[4., 4., 40., 40.],
 		[10., 10., 20., 20.],
 	]);
-	let (_, props) = container(&bytes);
+	let (_, props) = support::with_role(&bytes, Role::RadioButton);
 	for prop in [
 		Prop::TopLeftRadius(20.),
 		Prop::TouchTarget(48.),
@@ -162,7 +145,7 @@ fn the_app_s_style_places_and_sizes_the_box_and_the_radio_button_stays_in_its_mi
 fn a_radio_button_is_told_a_radio_button_with_its_label_and_whether_it_is_selected() {
 	let checked = |radio_button: fn() -> RadioButton| {
 		let bytes = shown(radio_button);
-		let (_, props) = container(&bytes);
+		let (_, props) = support::with_role(&bytes, Role::RadioButton);
 		assert!(props.contains(&Prop::AccessibilityLabel("Small")));
 		props.iter().find_map(|prop| match prop {
 			Prop::Checked(checked) => *checked,
@@ -184,7 +167,7 @@ fn a_click_on_a_radio_button_tells_the_app() {
 			.on_click(move |_, _, _| counting.set(counting.get() + 1))
 			.into_any_element()
 	});
-	let (node, _) = container(&support::batch(&mut app));
+	let (node, _) = support::with_role(&support::batch(&mut app), Role::RadioButton);
 	app.click(node);
 	assert_eq!(clicks.get(), 1);
 }
@@ -192,7 +175,7 @@ fn a_click_on_a_radio_button_tells_the_app() {
 #[test]
 fn a_disabled_radio_button_takes_no_touches_and_is_told_disabled() {
 	let bytes = shown(|| listened(true).disabled(true));
-	let (_, props) = container(&bytes);
+	let (_, props) = support::with_role(&bytes, Role::RadioButton);
 	assert!(props.contains(&Prop::Disabled(true)), "{props:?}");
 	assert!(
 		!props

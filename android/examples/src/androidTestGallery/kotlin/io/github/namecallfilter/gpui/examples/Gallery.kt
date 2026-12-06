@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -24,7 +25,15 @@ internal fun choose(scenario: ActivityScenario<GpuiActivity>, name: String) {
 	}
 }
 
-private fun views(view: View): List<View> =
+/**
+ * The element of the chosen set that accessibility services are told is [label], where it is on the screen, which a
+ * touch goes to the middle of.
+ */
+internal fun onScreen(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
+	onActivity(scenario) { activity -> Text("", Rect().also { described(activity, label).getGlobalVisibleRect(it) }) }
+
+/** [view] and the views in it, each before the views in it. */
+internal fun views(view: View): List<View> =
 	listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
 
 /**

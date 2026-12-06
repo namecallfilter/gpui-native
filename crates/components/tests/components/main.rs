@@ -14,4 +14,5 @@ mod list_item;
 mod loading_indicator;
 mod radio_button;
 mod support;
+mod switch;
 mod theme;

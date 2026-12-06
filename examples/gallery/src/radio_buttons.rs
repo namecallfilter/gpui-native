@@ -4,10 +4,10 @@
 //! are only drawn. A line under them counts the clicks and says what was clicked last.
 
 use gpui::prelude::*;
-use gpui::{AnyView, App, Window, div, px};
+use gpui::{AnyView, App, Window, div};
 use gpui_native_components::{ListItem, RadioButton};
 
-use crate::Section;
+use crate::{Section, labelled};
 
 pub(crate) const SECTION: Section = Section {
 	name: "Radio buttons",
@@ -57,14 +57,6 @@ impl RadioButtons {
 
 impl Render for RadioButtons {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let row = |radio_button: RadioButton, label: &'static str| {
-			div()
-				.flex()
-				.items_center()
-				.gap_x(px(8.))
-				.child(radio_button)
-				.child(label)
-		};
 		let colors = COLORS.iter().enumerate().map(|(index, &label)| {
 			let radio_button = RadioButton::new(label, label, self.color == index).on_click(
 				cx.listener(move |buttons, _, _, cx| {
@@ -72,13 +64,13 @@ impl Render for RadioButtons {
 					buttons.click(label, cx);
 				}),
 			);
-			row(radio_button, label)
+			labelled(radio_button, label)
 		});
 		let disabled = DISABLED.map(|(label, selected)| {
 			let radio_button = RadioButton::new(label, label, selected)
 				.on_click(cx.listener(move |buttons, _, _, cx| buttons.click(label, cx)))
 				.disabled(true);
-			row(radio_button, label)
+			labelled(radio_button, label)
 		});
 		let items = ITEMS.iter().enumerate().map(|(index, &item)| {
 			let selected = self.item == index;

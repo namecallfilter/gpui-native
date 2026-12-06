@@ -108,10 +108,6 @@ class CheckboxesTest {
 		}
 	}
 
-	/** The container of the checkbox labelled [label], where it is on the screen, which a touch goes to the middle of. */
-	private fun onScreen(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
-		onActivity(scenario) { activity -> Text("", Rect().also { described(activity, label).getGlobalVisibleRect(it) }) }
-
 	/** The box of the checkbox labelled [label], which its container holds. */
 	private fun box(activity: GpuiActivity, label: String): View = (described(activity, label) as ViewGroup).getChildAt(0)
 

@@ -7,13 +7,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::native::{Environment, NodeId, Role, TestApp};
+use gpui::native::{Environment, Role, TestApp};
 use gpui::prelude::*;
 use gpui::px;
 use gpui_native_components::Checkbox;
 use gpui_native_wire::{Command, Paint, Prop, Rgba, Toggled};
 
-use crate::support::{self, frames};
+use crate::support::{self, frames, shown};
 
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const ON_PRIMARY: Rgba = Rgba(0xffff_ffff);
@@ -22,26 +22,9 @@ const ON_SURFACE_VARIANT: Rgba = Rgba(0x4945_4fff);
 const DISABLED: Rgba = Rgba(0x1d1b_2061);
 const TRANSPARENT: Rgba = Rgba(0);
 
-/// What `checkbox` sends the host when it is first shown.
-fn shown(checkbox: impl Fn() -> Checkbox + 'static) -> Vec<u8> {
-	let mut app = TestApp::new();
-	support::open(&mut app, move || checkbox().into_any_element());
-	support::batch(&mut app)
-}
-
 /// A checkbox labelled "Agree" that the app listens to, checked if `checked` is.
 fn listened(checked: bool) -> Checkbox {
 	Checkbox::new("agree", "Agree", checked).on_change(|_, _, _| {})
-}
-
-/// The node in `bytes` that is told it is a checkbox, and its props.
-fn container(bytes: &[u8]) -> (NodeId, Vec<Prop<'_>>) {
-	let mut checkboxes = support::props(bytes)
-		.into_iter()
-		.filter(|(_, props)| props.contains(&Prop::AccessibilityRole(Some(Role::Checkbox))));
-	let checkbox = checkboxes.next().expect("a node is a checkbox");
-	assert!(checkboxes.next().is_none(), "one node is a checkbox");
-	checkbox
 }
 
 /// The commands of the one canvas in `bytes`.
@@ -169,7 +152,7 @@ fn a_checkbox_is_centered_in_a_box_48_dp_square_and_shows_a_ripple_in_a_circle_4
 		[4., 4., 40., 40.],
 		[10., 10., 20., 20.],
 	]);
-	let (_, props) = container(&bytes);
+	let (_, props) = support::with_role(&bytes, Role::Checkbox);
 	for prop in [
 		Prop::TopLeftRadius(20.),
 		Prop::TouchTarget(48.),
@@ -193,7 +176,7 @@ fn the_app_s_style_places_and_sizes_the_box_and_the_checkbox_stays_in_its_middle
 fn a_checkbox_is_told_a_checkbox_with_its_label_and_whether_it_is_checked() {
 	let checked = |checkbox: fn() -> Checkbox| {
 		let bytes = shown(checkbox);
-		let (_, props) = container(&bytes);
+		let (_, props) = support::with_role(&bytes, Role::Checkbox);
 		assert!(props.contains(&Prop::AccessibilityLabel("Agree")));
 		props.iter().find_map(|prop| match prop {
 			Prop::Checked(checked) => *checked,
@@ -216,7 +199,7 @@ fn a_click_on_a_checkbox_tells_the_app_the_state_it_is_to_have() {
 				.on_change(move |to, _, _| telling.set(Some(*to)))
 				.into_any_element()
 		});
-		let (node, _) = container(&support::batch(&mut app));
+		let (node, _) = support::with_role(&support::batch(&mut app), Role::Checkbox);
 		app.click(node);
 		assert_eq!(told.get(), Some(!checked));
 	}
@@ -225,7 +208,7 @@ fn a_click_on_a_checkbox_tells_the_app_the_state_it_is_to_have() {
 #[test]
 fn a_disabled_checkbox_takes_no_touches_and_is_told_disabled() {
 	let bytes = shown(|| listened(true).disabled(true));
-	let (_, props) = container(&bytes);
+	let (_, props) = support::with_role(&bytes, Role::Checkbox);
 	assert!(props.contains(&Prop::Disabled(true)), "{props:?}");
 	assert!(
 		!props

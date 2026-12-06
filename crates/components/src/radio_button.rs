@@ -27,7 +27,7 @@ use gpui::{
 	StyleRefinement, Window, canvas, div, px, quad, size, transparent_black,
 };
 
-use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, drawn_box, interactive_box};
 use crate::{Theme, state};
 
 /// The size of the circle that a pressed radio button shows its ripple in, in dp.
@@ -171,13 +171,9 @@ impl RenderOnce for RadioButton {
 			drawing.transition(Animated::Drawing, timing)
 		});
 		let Some(on_click) = self.on_click else {
-			let mut drawn = div()
-				.flex()
-				.items_center()
-				.justify_center()
-				.p(px(RADIO_BUTTON_PADDING));
-			drawn.style().refine(&self.style);
-			return drawn.child(drawing).into_any_element();
+			return drawn_box(&self.style, RADIO_BUTTON_PADDING)
+				.child(drawing)
+				.into_any_element();
 		};
 		let container = div()
 			.id(self.id)

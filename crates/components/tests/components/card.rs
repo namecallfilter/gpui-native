@@ -12,14 +12,7 @@ use gpui::{Div, div, px};
 use gpui_native_components::Card;
 use gpui_native_wire::{Prop, Rgba};
 
-use crate::support::{self, frames};
-
-/// What `build` sends the host when it is shown.
-fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
-	let mut app = TestApp::new();
-	support::open(&mut app, move || build().into_any_element());
-	support::batch(&mut app)
-}
+use crate::support::{self, frames, shown};
 
 /// The node of the one card in `nodes`, its container, which is the one node with a background,
 /// and the props it is set.

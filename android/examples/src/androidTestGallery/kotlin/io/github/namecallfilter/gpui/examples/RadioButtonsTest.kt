@@ -105,10 +105,6 @@ class RadioButtonsTest {
 		}
 	}
 
-	/** The container of the radio button labelled [label], where it is on the screen, which a touch goes to the middle of. */
-	private fun onScreen(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
-		onActivity(scenario) { activity -> Text("", Rect().also { described(activity, label).getGlobalVisibleRect(it) }) }
-
 	/** The ring of the radio button labelled [label], which its container holds. */
 	private fun ring(activity: GpuiActivity, label: String): View = (described(activity, label) as ViewGroup).getChildAt(0)
 
