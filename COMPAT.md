@@ -415,8 +415,9 @@ features and font fallbacks.
     is the last it tells of.
   - `number` is the last number the app set or the host told of. The host tells the app of its own changes
     only while the app observes the value: while it has an `observe` of it, or while a view that the window
-    shows read it in its last render. A render that only sets or animates the value updates it and does
-    not observe it, though the view is rendered again when the value notifies, as under Views. Each
+    shows read it, with `read` or `read_with`, in its last render. A render that only sets or animates the
+    value updates it and does not observe it, though the view is rendered again when the value notifies,
+    as under Views, which it does when one of its animations ends. Each
     report is a turn on the app thread: a running looping value that the app observes is one each frame.
     Bind props to a value, and read its number in a render only where the text or the tree changes with
     it.
