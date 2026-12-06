@@ -664,22 +664,18 @@ class TextTest {
 		(value * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density).roundToInt()
 
 	/**
-	 * Scrolls the text at [index] into sight, clear of the system bars, and waits until the window has drawn it there.
-	 * The window is drawn under the bars, and with three-button navigation Android draws a scrim over what is under
-	 * the navigation bar.
+	 * Scrolls the text at [index] into sight above the navigation bar, and waits until the window has drawn it there.
+	 * The window is drawn under the bar, and with three-button navigation Android draws a scrim over what is under it.
 	 */
-	@Suppress("DEPRECATION")
 	private fun drawnInSight(scenario: ActivityScenario<GpuiActivity>, index: Int) {
 		val drawn = CountDownLatch(1)
 		val listener = ViewTreeObserver.OnDrawListener { drawn.countDown() }
 		scenario.onActivity { activity ->
 			activity.window.decorView.viewTreeObserver.addOnDrawListener(listener)
 			val text = views(activity)[index]
-			val bars = text.rootWindowInsets
-			text.requestRectangleOnScreen(
-				Rect(0, -bars.systemWindowInsetTop, text.width, text.height + bars.systemWindowInsetBottom),
-				true,
-			)
+			@Suppress("DEPRECATION") // Its replacement, getInsets, came in API 30.
+			val bar = text.rootWindowInsets.systemWindowInsetBottom
+			text.requestRectangleOnScreen(Rect(0, 0, text.width, text.height + bar), true)
 			text.invalidate()
 		}
 		assertTrue("the window draws the text", drawn.await(5, TimeUnit.SECONDS))
