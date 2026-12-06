@@ -7,12 +7,14 @@ import android.graphics.fonts.FontFamily
 import android.graphics.fonts.FontStyle
 import android.util.Log
 import java.io.IOException
+import java.nio.ByteBuffer
 
 /**
- * The font families that the app brings, by the names that their fonts give them, which the main thread alone reads and
- * changes. A family of the app's is drawn in place of the device's family of the same name, in its own fonts alone, as
- * upstream GPUI draws a family that an app adds. Of two fonts of one family in one style, the one brought first is
- * drawn.
+ * The font families that the app brings in its APK and adds as it runs, by the names that their fonts give them, which
+ * the main thread alone reads and changes. A family of the app's is drawn in place of the device's family of the same
+ * name, in its own fonts alone, as upstream GPUI draws a family that an app adds. Of two fonts of one family in one
+ * style, the one brought first is drawn: the APK's are read as the first view is made, before the app starts, and the
+ * ones it adds come after them, in the order it adds them.
  */
 internal object Fonts {
 	private val families = HashMap<String, Family>()
@@ -42,6 +44,29 @@ internal object Fonts {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Builds each font in each of [files], the bytes of a font or of a collection of them, with the family that it names,
+	 * in order. Throws [UnreadableFont] if one is not a font the host can read.
+	 */
+	fun build(files: Array<ByteArray>): List<Pair<String, Font>> = files.withIndex().flatMap { (index, bytes) ->
+		val buffer = ByteBuffer.allocateDirect(bytes.size).apply {
+			put(bytes)
+			flip()
+		}
+		try {
+			familyNames(fontBytes(buffer)).mapIndexed { face, family -> family to Font.Builder(buffer).setTtcIndex(face).build() }
+		} catch (e: UnreadableFont) {
+			throw UnreadableFont("font $index: ${e.message}")
+		} catch (e: IOException) {
+			throw UnreadableFont("font $index: ${e.message}")
+		}
+	}
+
+	/** Registers [fonts], each of the family it is with, after the fonts that the family has. */
+	fun add(fonts: List<Pair<String, Font>>) {
+		for ((family, font) in fonts) families.getOrPut(family, ::Family).add("an added font") { font }
 	}
 
 	/**

@@ -108,7 +108,7 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.color`, `text.font_size` | |
 | `text.font_weight` | The nearest weight that Android has for the family. |
 | `text.font_style` | `Oblique` is drawn as `Italic`. |
-| `text.font_family` | A family the device has, such as `sans-serif`, `serif` or `monospace`, or a family of fonts that the app brings in its APK as `.ttf`, `.otf` or `.ttc` files under `assets/fonts/`, the one place the host reads them from: it does not read `res/font`. The host reads them before its first view is laid out, and each font in a file is of the family that it names, its typographic family where it names one. A family of the app's is drawn in its own fonts alone, where the device has a family of the same name too. Of two of its fonts of one weight and style, the one whose path comes first is drawn, as upstream draws the first of two fonts added to a family. Any other family is drawn in the device's default family. |
+| `text.font_family` | A family the device has, such as `sans-serif`, `serif` or `monospace`, or a family of fonts that the app brings in its APK as `.ttf`, `.otf` or `.ttc` files under `assets/fonts/`, the one place the host reads them from: it does not read `res/font`. A family is the app's too once the app adds fonts of it with `add_fonts`, as **Fonts** under [Different](#different) says. The host reads them before its first view is laid out, and each font in a file is of the family that it names, its typographic family where it names one. A family of the app's is drawn in its own fonts alone, where the device has a family of the same name too. Of two of its fonts of one weight and style, the one whose path comes first is drawn, as upstream draws the first of two fonts added to a family. Any other family is drawn in the device's default family. |
 | `text.line_height` | |
 | `text.text_align` | `Left` is the side a paragraph starts from and `Right` the side it ends at, so they are the other way around for text that is read right to left. |
 | `text.white_space` | |
@@ -635,6 +635,15 @@ features and font fallbacks.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
+- **Fonts:** `cx.text_system().add_fonts(...)` takes font bytes. The typeface is built from the buffer. Family
+  names come from the font data. Fonts bundled in the APK are registered at startup. `add_fonts` builds each
+  font before it returns, so a font that Android cannot read is its error, and then none of the fonts given
+  with it is added. Text in a family that gains a font is drawn in it: text that the app shows in the same
+  turn from its first frame, and text that the host shows already once each text or input in the family is
+  measured again, with the list row that holds it. Of two fonts of one family in one weight and style, the
+  one added first is drawn, as upstream draws the first of two that match, and the APK's come before any
+  that the app adds. Fonts that the app adds do not reach text in an SVG, which is not drawn. A host that
+  draws no text, as a headless test's, adds them to nothing, as upstream does with no platform to draw text.
 - **Line height:** a line height in pixels or rems is kept as a multiple of the font size, so it grows with
   the text under the system font scale, which Android does not apply evenly to every size. It is rounded
   to a device pixel and not to a `px`.
@@ -855,6 +864,6 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Layout: grid.
 - Assets: the `Asset` trait with `App::fetch_asset` and `remove_asset` and `Window::use_asset` and
   `get_asset`, `ImageId`, `RenderImage` and the image caches.
-- The text system, menus, the clipboard and the other platform services.
+- The text system but `add_fonts`, menus, the clipboard and the other platform services.
 - `Window`'s other methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
   `VisualContext` and the `gpui::test` macro.

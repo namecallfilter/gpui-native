@@ -14,7 +14,7 @@ which uv 0.12.5 fetches into a folder of its own:
 uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf Ahem-Bold.ttf Ahem Bold 700 2
 ```
 
-with this as `make_ahem_face.py`:
+with this as `make_ahem_face.py`, which makes the faces under `examples/fonts/fonts/` too:
 
 ```python
 """Makes a face from Ahem: of the family and style given, at the weight given, with each advance as many times as wide."""

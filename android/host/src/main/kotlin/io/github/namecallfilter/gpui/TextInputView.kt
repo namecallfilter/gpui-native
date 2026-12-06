@@ -332,6 +332,13 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		gravity = horizontalGravity or if (startsLines) Gravity.TOP else Gravity.CENTER_VERTICAL
 	}
 
+	/** Has the input drawn again in [families], which gained fonts, if it is in one of them, and returns whether it is. */
+	fun fontsAdded(families: Set<String>): Boolean {
+		if (family !in families) return false
+		fontChanged()
+		return true
+	}
+
 	private fun fontChanged() {
 		typeface = typeface(family, weight, italic)
 		lineHeightChanged()
