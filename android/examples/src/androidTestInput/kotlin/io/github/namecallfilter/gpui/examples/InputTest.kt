@@ -175,7 +175,8 @@ class InputTest {
 	@Test
 	fun aFieldTappedLowInTheFormComesIntoSightAboveTheKeyboard() = withAnimators {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			startOver(scenario)
+			// A keyboard going down grows the form and moves the password, which is tapped where it was read to be.
+			resting(scenario)
 			try {
 				// A message whose line of status wraps over more than the form's height, and the form scrolled to its end,
 				// where the password is, above the notes.
@@ -317,8 +318,18 @@ class InputTest {
 		}
 	}
 
-	/** Starts the app over and waits until the last button rests 16 dp above the navigation bar, and returns where its bottom is. */
+	/**
+	 * Starts the app over and waits until the last button rests 16 dp above the navigation bar, and returns where its bottom is.
+	 * The keyboard that an input with focus from the last activity asks for is let come up first: hidden before it is up,
+	 * it can still come up after.
+	 */
 	private fun resting(scenario: ActivityScenario<GpuiActivity>): Int {
+		until(scenario, "the keyboard was up for the input that has focus from the last activity") { activity ->
+			val inputs = inputs(activity)
+			if (inputs.size != INPUTS) return@until false
+			inputs.none { it.isFocused } ||
+				keyboardShown(activity.window.decorView) && abs(bottom(element(activity, "Start over")) - restingAbove(activity)) <= 1
+		}
 		startOver(scenario)
 		var resting = 0
 		until(scenario, "the button rested 16 dp above the navigation bar") { activity ->
