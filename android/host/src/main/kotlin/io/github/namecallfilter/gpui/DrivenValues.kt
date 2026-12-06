@@ -70,7 +70,8 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	var started = true
 		set(started) {
 			field = started
-			// No frame may come while the Activity is stopped, so the loops stand still from now on.
+			// The next frame may come only after the Activity starts again: with SurfaceFlinger's no_vsyncs_on_screen_off
+			// (Android 15 QPR2 on), none comes until the screen is on. So the loops stand still from now on.
 			if (!started) for (index in 0 until values.size()) values.valueAt(index).loop?.stand()
 			wake()
 		}
