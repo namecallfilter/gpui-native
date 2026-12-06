@@ -115,7 +115,8 @@ class FieldsTest {
 			tap(Text("", bounds(scenario)))
 			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
 			scenario.onActivity { click(it, "Read only") }
-			status(scenario, "Kind: Text, Read only, Enabled, Colored") { !keyboardShown(code(it)) }
+			status(scenario, "Kind: Text, Read only, Enabled, Colored")
+			awaitKeyboardGone(scenario)
 		}
 	}
 
@@ -129,8 +130,9 @@ class FieldsTest {
 			scenario.onActivity { click(it, "Disabled") }
 			status(scenario, "Kind: Text, Editable, Disabled, Colored", "Not focused") {
 				val code = code(it)
-				!code.isEnabled && !code.isFocused && !keyboardShown(code)
+				!code.isEnabled && !code.isFocused
 			}
+			awaitKeyboardGone(scenario)
 			tap(Text("", bounds(scenario)))
 			check(!onActivity(scenario) { code(it).isFocused }) { "a disabled code took focus" }
 
@@ -148,10 +150,11 @@ class FieldsTest {
 			focus(scenario)
 			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
 			scenario.onActivity { click(it, "Hide") }
-			until(scenario, "the hidden code gave up focus and the keyboard") { activity ->
+			until(scenario, "the hidden code gave up focus") { activity ->
 				val code = code(activity)
-				!code.isShown && !code.isFocused && !keyboardShown(code)
+				!code.isShown && !code.isFocused
 			}
+			awaitKeyboardGone(scenario)
 		}
 	}
 
@@ -162,10 +165,11 @@ class FieldsTest {
 			focus(scenario)
 			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
 			scenario.onActivity { click(it, "Hide by value") }
-			until(scenario, "the hidden code gave up focus and the keyboard") { activity ->
+			until(scenario, "the hidden code gave up focus") { activity ->
 				val code = code(activity)
-				!code.isShown && !code.isFocused && !keyboardShown(code)
+				!code.isShown && !code.isFocused
 			}
+			awaitKeyboardGone(scenario)
 		}
 	}
 

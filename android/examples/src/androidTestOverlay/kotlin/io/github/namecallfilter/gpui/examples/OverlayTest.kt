@@ -39,7 +39,8 @@ class OverlayTest {
 			val beneath = line(scenario, "Beneath: ")
 
 			scenario.onActivity { click(it, "Open dialog") }
-			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) && !keyboardShown(gpuiView(activity)) }
+			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) }
+			awaitKeyboardGone(scenario)
 			awaitAccessible("services to see only the dialog") { "Close" in it && "Open dialog" !in it && beneath !in it }
 			// The keys go to the dialog, which has focus, and not to the field beneath it, not even through
 			// the keyboard app that served the field, which Android gives them to first.
@@ -69,9 +70,8 @@ class OverlayTest {
 			focus(scenario, NAME)
 			val note = line(scenario, "Note: ")
 			scenario.onActivity { click(it, "Open dialog") }
-			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) && !keyboardShown(gpuiView(activity)) }
-			// The note is where the keyboard was, whose window takes touches while it slides away.
-			until("the keyboard's window took touches no more") { !keyboardWindowShown() }
+			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) }
+			awaitKeyboardGone(scenario)
 
 			focus(scenario, NOTE)
 			until(scenario, "the note is above the keyboard") { activity ->
@@ -85,11 +85,11 @@ class OverlayTest {
 			// Back goes to the keyboard while it is up. It is sent through Android, which hands it to
 			// the app's back callbacks. A keyboard app that is hidden before it has shown its window
 			// takes Back as it shows it.
-			until("the keyboard app showed its window", ::keyboardWindowShown)
+			until("the keyboard app showed its window", ::keyboardAppShown)
 			scenario.onActivity { activity ->
 				activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(gpuiView(activity).windowToken, 0)
 			}
-			until(scenario, "the keyboard went") { !keyboardShown(gpuiView(it)) }
+			awaitKeyboardGone(scenario)
 			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 			await(scenario, "Dialog: closed", "Closed by: back") { activity -> field(activity, NAME).isFocused }
 		}
@@ -547,6 +547,9 @@ class OverlayTest {
 			SystemClock.sleep(16)
 		}
 	}
+
+	/** Whether the keyboard app shows its window, as it tells `dumpsys`, which can be after the window's insets show it. */
+	private fun keyboardAppShown(): Boolean = "mWindowVisible=true" in shell("dumpsys input_method")
 
 	private fun gpuiView(activity: GpuiActivity): GpuiView = find(activity.findViewById(android.R.id.content)) { it is GpuiView } as GpuiView
 

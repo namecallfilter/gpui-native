@@ -649,9 +649,10 @@ class AccessibilityTest {
 	}
 
 	/**
-	 * Takes focus from the input of a name, whose keyboard would cover it, requires a name or not, as [required] says,
-	 * hides it or not, as [hidden] says, and labels it or not, as [labelled] says, by clicks on the checkboxes, and gives
-	 * the input [name], as the user would type it, and waits until the app has shown them all.
+	 * Takes focus from the input of a name and waits until its keyboard, which would cover it and take a touch on it, is
+	 * gone. Then it requires a name or not, as [required] says, hides it or not, as [hidden] says, and labels it or not,
+	 * as [labelled] says, by clicks on the checkboxes, and gives the input [name], as the user would type it, and waits
+	 * until the app has shown them all.
 	 */
 	private fun startName(
 		scenario: ActivityScenario<GpuiActivity>,
@@ -662,7 +663,7 @@ class AccessibilityTest {
 	) {
 		shown(scenario, "Require name")
 		setCheckbox(scenario, "Edit name", false, "Editing name")
-		await("the keyboard to go") { !onActivity(scenario) { keyboardShown(nameInput(it)) } }
+		awaitKeyboardGone(scenario)
 		setCheckbox(scenario, "Require name", required, "Name required")
 		setCheckbox(scenario, "Hide name", hidden, "Name hidden")
 		setCheckbox(scenario, "Label name", labelled, "Name label")

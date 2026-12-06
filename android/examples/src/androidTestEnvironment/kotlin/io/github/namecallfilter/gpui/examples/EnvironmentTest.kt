@@ -100,7 +100,7 @@ class EnvironmentTest {
 			}
 
 			unfocus(scenario)
-			awaitStatus(scenario) { activity, status -> !keyboardShown(gpuiView(activity)) && status.shows("Keyboard", 0f) }
+			awaitStatus(scenario) { _, status -> status.shows("Keyboard", 0f) }
 		}
 	}
 
@@ -302,7 +302,7 @@ class EnvironmentTest {
 			}
 
 			unfocus(scenario)
-			awaitStatus(scenario) { activity, status -> !keyboardShown(gpuiView(activity)) && status.shows("Keyboard", 0f) }
+			awaitStatus(scenario) { _, status -> status.shows("Keyboard", 0f) }
 		}
 	}
 

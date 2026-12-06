@@ -83,8 +83,9 @@ class InputTest {
 			startOver(scenario)
 			status(scenario) {
 				val notes = inputs(it)[NOTES]
-				notes.text.isEmpty() && !notes.isFocused && !keyboardShown(notes)
+				notes.text.isEmpty() && !notes.isFocused
 			}
+			awaitKeyboardGone(scenario)
 		}
 	}
 
@@ -246,8 +247,9 @@ class InputTest {
 				bottoms.clear()
 				click(it, "Start over")
 			}
+			awaitKeyboardGone(scenario)
 			until(scenario, "the button rested again once the keyboard was gone") { activity ->
-				!keyboardShown(activity.window.decorView) && abs(bottom(element(activity, "Start over")) - resting) <= 1
+				abs(bottom(element(activity, "Start over")) - resting) <= 1
 			}
 			scenario.onActivity { checkMovedWithTheKeyboard(bottoms, above, resting) }
 		}
@@ -291,6 +293,7 @@ class InputTest {
 				still = if (keyboard == 0) still + 1 else 0
 				activity.findViewById<ViewGroup>(android.R.id.content).childCount == 0 && still > 30
 			}
+			awaitKeyboardGone(scenario)
 			scenario.onActivity { it.findViewById<ViewGroup>(android.R.id.content).addView(view) }
 			until(scenario, "the button rested 16 dp above the navigation bar") { activity ->
 				val button = elementOrNull(activity, "Start over") ?: return@until false
@@ -332,10 +335,11 @@ class InputTest {
 				keyboardShown(activity.window.decorView) && abs(bottom(element(activity, "Start over")) - restingAbove(activity)) <= 1
 		}
 		startOver(scenario)
+		awaitKeyboardGone(scenario)
 		var resting = 0
 		until(scenario, "the button rested 16 dp above the navigation bar") { activity ->
 			resting = bottom(element(activity, "Start over"))
-			!keyboardShown(activity.window.decorView) && abs(resting - restingAbove(activity)) <= 1
+			abs(resting - restingAbove(activity)) <= 1
 		}
 		return resting
 	}

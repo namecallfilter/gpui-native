@@ -211,7 +211,7 @@ internal fun insets(view: View, types: Int): Insets = rootInsets(view).getInsets
 
 /**
  * Takes the focus from what has it in [scenario]'s activity and hides the keyboard, until neither comes back for focus
- * that the app gives the activity, and waits until a touch can no longer land on the keyboard.
+ * that the app gives the activity, and then [awaitKeyboardGone].
  */
 internal fun <A : Activity> unfocus(scenario: ActivityScenario<A>) {
 	await("nothing to have focus and the keyboard to be down") {
@@ -222,19 +222,27 @@ internal fun <A : Activity> unfocus(scenario: ActivityScenario<A>) {
 			window.findFocus() == null && !keyboardShown(window)
 		}
 	}
-	await("the keyboard's window to take touches no more") { !keyboardWindowShown() }
+	awaitKeyboardGone(scenario)
 }
 
 /**
- * Whether the input dispatcher lists the keyboard app's window as shown, and so sends it the touches that land on it.
- * It does while the window slides away, after the window's insets and the keyboard app say the keyboard is gone, and a
- * tap there is refused, as it goes to another app.
+ * Waits until the keyboard is gone from [scenario]'s activity and a touch can no longer land on it. The input
+ * dispatcher sends the keyboard app's window the touches that land on it while the window slides away, after the
+ * window's insets and the keyboard app say the keyboard is gone, and a tap there is refused, as it goes to another app.
  */
-internal fun keyboardWindowShown(): Boolean {
-	val windows = shell("dumpsys input").lines().filter { DISPATCHED_WINDOW.containsMatchIn(it) }
-	// Android 10 tells a window's visibility as `visible=true`, and Android 17 as an `inputConfig=` without `NOT_VISIBLE`.
-	check(windows.any { "visible=" in it || "inputConfig=" in it }) { "dumpsys input tells no window's visibility: $windows" }
-	return windows.any { "InputMethod" in it && ("visible=true" in it || "inputConfig=" in it && "NOT_VISIBLE" !in it) }
+internal fun <A : Activity> awaitKeyboardGone(scenario: ActivityScenario<A>) {
+	await("the keyboard to go") { !onActivity(scenario) { keyboardShown(it.window.decorView) } }
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (true) {
+		val windows = shell("dumpsys input").lines().filter { DISPATCHED_WINDOW.containsMatchIn(it) }
+		// Android 10 tells a window's visibility as `visible=true`, and Android 17 as an `inputConfig=` without
+		// `NOT_VISIBLE`.
+		check(windows.any { "visible=" in it || "inputConfig=" in it }) { "dumpsys input tells no window's visibility: $windows" }
+		val keyboard = windows.filter { "InputMethod" in it && ("visible=true" in it || "inputConfig=" in it && "NOT_VISIBLE" !in it) }
+		if (keyboard.isEmpty()) return
+		check(SystemClock.uptimeMillis() < deadline) { "the keyboard's window still took touches after ten seconds: $keyboard" }
+		SystemClock.sleep(16)
+	}
 }
 
 /** The start of a line of `dumpsys input` about a window that the input dispatcher sends touches to. */

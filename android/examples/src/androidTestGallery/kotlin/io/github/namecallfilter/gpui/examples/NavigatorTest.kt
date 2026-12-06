@@ -82,10 +82,8 @@ class NavigatorTest {
 
 			tap(text(scenario, "Push screen 2"))
 			awaitTop(scenario, listOf(1, 2))
-			until(scenario, "the note on screen 1 to give up focus and the keyboard") {
-				val note = note(it, 1)
-				!note.isFocused && !keyboardShown(note)
-			}
+			until(scenario, "the note on screen 1 to give up focus") { !note(it, 1).isFocused }
+			awaitKeyboardGone(scenario)
 
 			tap(text(scenario, "Pop screen 2"))
 			awaitTop(scenario, listOf(1))
