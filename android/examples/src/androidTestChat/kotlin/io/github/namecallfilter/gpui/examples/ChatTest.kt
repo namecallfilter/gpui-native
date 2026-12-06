@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Rect
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -52,7 +54,12 @@ class ChatTest {
 			val start = started(scenario)
 
 			tap(start[STREAM])
-			texts(scenario, { !list(it).isLayoutRequested }) {
+			var seen = ""
+			texts(scenario, { activity ->
+				seen = sight(activity)
+				!list(activity).isLayoutRequested
+			}) {
+				check(it.rows.isNotEmpty()) { "no message is in sight: $seen" }
 				assertEquals("the last message that came is the last in sight", "Message ${it.count - 1}", it.rows.last().text)
 				it.count >= START + 40
 			}
@@ -164,6 +171,25 @@ class ChatTest {
 	private fun assertAtItsEnd(scenario: ActivityScenario<GpuiActivity>) {
 		val (bottom, height) = onActivity(scenario) { slots(it).last().bottom to list(it).height }
 		assertEquals("the last message ends where the log does", height, bottom)
+	}
+
+	/**
+	 * What the log has in sight: how many rows it has and how high it is, where each of its slots
+	 * is, and whether the slot shows a blank or its row, where in the slot and whether in sight.
+	 */
+	private fun sight(activity: GpuiActivity): String {
+		val log = list(activity) as RecyclerView
+		val slots = slots(activity).joinToString("; ") { slot ->
+			val row = slot.getChildAt(0)
+			val shows = if (row == null) {
+				"a blank"
+			} else {
+				val inSight = if (row.getGlobalVisibleRect(Rect())) "in sight" else "out of sight"
+				"its row at ${row.top} to ${row.bottom} px in it, $inSight"
+			}
+			"${slot.top} to ${slot.bottom} px with $shows"
+		}
+		return "the log has ${log.adapter?.itemCount} rows and is ${log.height} px high, with slots at $slots"
 	}
 
 	/**
