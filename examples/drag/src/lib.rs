@@ -21,7 +21,9 @@
 //! does not. The volume slider puts the volume where the finger is along it, as a tap does too,
 //! and settles it on the nearest tenth, and the app is told the volume as the finger moves it. The
 //! brightness slider moves in steps: the brightness is on the quarter nearest to the finger, as
-//! the finger moves and where a tap lands.
+//! the finger moves and where a tap lands. A slider's fill dims while a finger is on it, from when
+//! the finger comes down until the drag it starts ends. "Undim" has the sliders no longer dim
+//! their fills, and "Dim" has them dim again, even while a finger drags one.
 //!
 //! Lines say how many times the app has rendered, how the last drag ended, which row was last
 //! clicked, and how many refreshes there have been. "Open" and "Close" set the sheet's value,
@@ -33,7 +35,8 @@ use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	Bound, Drag, DragBound, DragEnded, DrivenElement, DrivenValue, SafeAreaElement,
+	Bound, CubicBezier, Drag, DragBound, DragEnded, DrivenElement, DrivenValue, SafeAreaElement,
+	Timing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -75,6 +78,9 @@ const HEADER: f32 = 96.;
 const SWIPED_LEFT: usize = 0;
 const SWIPED_RIGHT: usize = 2;
 
+/// How opaque a slider's fill is while a finger is on it.
+const PRESSED_OPACITY: f32 = 0.6;
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Screen {
@@ -88,6 +94,12 @@ pub struct Screen {
 	volume: Entity<DrivenValue>,
 	/// Where the brightness slider is, from 0 to 1 in quarters.
 	brightness: Entity<DrivenValue>,
+	/// Whether a finger is on the volume slider, which dims its fill.
+	volume_pressed: Entity<DrivenValue>,
+	/// Whether a finger is on the brightness slider, which dims its fill.
+	brightness_pressed: Entity<DrivenValue>,
+	/// Whether a finger on a slider dims its fill.
+	dims: bool,
 	rows: Vec<Row>,
 	scroll: ScrollHandle,
 	/// How far the header above the rows is shown, from 0 for hidden to 1 for shown.
@@ -157,6 +169,9 @@ impl Screen {
 			level,
 			volume,
 			brightness,
+			volume_pressed: Self::new_pressed(cx),
+			brightness_pressed: Self::new_pressed(cx),
+			dims: true,
 			rows,
 			scroll: ScrollHandle::new(),
 			header,
@@ -168,6 +183,12 @@ impl Screen {
 			ended: None,
 			clicked: None,
 		}
+	}
+
+	/// A value that a finger on a slider presses, which jumps to 1 and back.
+	fn new_pressed(cx: &mut Context<Self>) -> Entity<DrivenValue> {
+		let jump = Timing::tween(Duration::ZERO, CubicBezier::LINEAR);
+		cx.new(|cx| DrivenValue::pressed(jump, jump, cx))
 	}
 
 	/// Every row in place, each with a value of its own.
@@ -347,9 +368,18 @@ impl Screen {
 	}
 
 	/// A line that says `label`'s number, which reading it here has the app told of as it changes,
-	/// and its slider, which `drag` moves.
-	fn slider(label: &'static str, value: &Entity<DrivenValue>, drag: Drag, cx: &App) -> Div {
-		let track = div()
+	/// and its slider, which `drag` moves, and whose fill dims while a finger presses it or the
+	/// drag, as `pressed` says, if the sliders dim.
+	fn slider(
+		&self, label: &'static str, value: &Entity<DrivenValue>, pressed: &Entity<DrivenValue>,
+		drag: Drag, cx: &App,
+	) -> Div {
+		let (track, drag) = if self.dims {
+			(div().presses(pressed), drag.presses(pressed))
+		} else {
+			(div(), drag)
+		};
+		let track = track
 			.h(px(32.))
 			.bg(rgb(GRAY))
 			.overflow_hidden()
@@ -363,7 +393,8 @@ impl Screen {
 					.bind(
 						value,
 						Bound::translate_x([(0., relative(-1.)), (1., relative(0.))]),
-					),
+					)
+					.bind(pressed, Bound::opacity([(0., 1.), (1., PRESSED_OPACITY)])),
 			);
 		div()
 			.flex()
@@ -505,16 +536,28 @@ impl Render for Screen {
 								cx.listener(|screen: &mut Self, _, _, cx| screen.few(cx)),
 							)),
 					)
-					.child(Self::slider(
-						"Volume",
-						&self.volume,
-						Drag::position(Axis::Horizontal, &self.volume)
-							.snap_points((0..=10_u8).map(|tenth| f32::from(tenth) / 10.)),
-						cx,
+					.child(div().flex().child(
+						button(if self.dims { "Undim" } else { "Dim" }).on_click(cx.listener(
+							|screen: &mut Self, _, _, cx| {
+								screen.dims = !screen.dims;
+								cx.notify();
+							},
+						)),
 					))
-					.child(Self::slider(
+					.child(
+						self.slider(
+							"Volume",
+							&self.volume,
+							&self.volume_pressed,
+							Drag::position(Axis::Horizontal, &self.volume)
+								.snap_points((0..=10_u8).map(|tenth| f32::from(tenth) / 10.)),
+							cx,
+						),
+					)
+					.child(self.slider(
 						"Brightness",
 						&self.brightness,
+						&self.brightness_pressed,
 						Drag::steps(
 							Axis::Horizontal,
 							&self.brightness,

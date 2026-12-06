@@ -121,7 +121,9 @@ fn another_host_is_given_the_value_before_the_node_that_presses_it() {
 }
 
 #[test]
-#[should_panic(expected = "an element presses only a value that `DrivenValue::pressed` made")]
+#[should_panic(
+	expected = "an element or a drag presses only a value that `DrivenValue::pressed` made"
+)]
 fn an_element_that_presses_a_value_that_presses_do_not_move_panics() {
 	let mut app = TestApp::new();
 	open(&mut app, |cx| DrivenValue::free(0., cx), 1);

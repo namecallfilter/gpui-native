@@ -1,13 +1,14 @@
 //! Drags that the host runs, which GPUI leaves to the app's mouse listeners on a desktop, where the
 //! app thread draws every frame.
 
+use std::iter;
 use std::ops::RangeInclusive;
 
 use gpui_native_wire::{
 	self as wire, ContentScroll, DragKind, NodeKind, SnapPointsBuf, TravelUnit, ValueSource,
 };
 
-use super::driven_value::wire_axis;
+use super::driven_value::{NamedValues, wire_axis};
 use super::{DrivenValue, Timing};
 use crate::node_props::definite_length;
 use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, relative};
@@ -37,6 +38,7 @@ pub struct Drag {
 	snap_points: Vec<f32>,
 	settle: Timing,
 	scrolls_content_at: Option<DragBound>,
+	presses: Vec<Entity<DrivenValue>>,
 }
 
 /// A bound of a [`Drag`]'s value, as [`Drag::scrolls_content_at`] names one.
@@ -61,6 +63,7 @@ impl Drag {
 			snap_points: Vec::new(),
 			settle: Timing::spring(SETTLE_STIFFNESS, SETTLE_DAMPING_RATIO),
 			scrolls_content_at: None,
+			presses: Vec::new(),
 		}
 	}
 
@@ -197,13 +200,33 @@ impl Drag {
 		self
 	}
 
+	/// Has the host press `value` while a finger runs the drag, as an element that
+	/// [presses](super::DrivenElement::presses) it does while it is pressed: from when the finger
+	/// takes the touch until the drag lets the value go, as the finger lifts or another writer
+	/// takes the value over. The drag presses it before the elements under the finger are no
+	/// longer pressed, so a value that the element presses too stays at 1 from the finger's press
+	/// to the end of the drag, as a slider's thumb that narrows under a finger needs. A tap that
+	/// sets a [position](Self::position) drag's value does not press it, nor do the scrolls of
+	/// content that [`scrolls_content_at`](Self::scrolls_content_at) lets move the value.
+	///
+	/// # Panics
+	///
+	/// Panics, once an element shows the drag, if `value` is not
+	/// [`pressed`](DrivenValue::pressed).
+	pub fn presses(mut self, value: &Entity<DrivenValue>) -> Self {
+		if !self.presses.contains(value) {
+			self.presses.push(value.clone());
+		}
+		self
+	}
+
 	/// The drag as a node of `kind` that shows the element declares it.
 	///
 	/// # Panics
 	///
 	/// Panics if the value is not [free](DrivenValue::free), a snap point is outside the bounds,
-	/// the drag moves in steps and has none, or the drag has content scroll at a bound and the
-	/// element scrolls itself.
+	/// the drag moves in steps and has none, the drag has content scroll at a bound and the
+	/// element scrolls itself, or a value it presses is not [`pressed`](DrivenValue::pressed).
 	pub(crate) fn lower(self, kind: NodeKind, cx: &App) -> NodeDrag {
 		let value = cx.read_untracked(&self.value);
 		assert!(
@@ -246,6 +269,7 @@ impl Drag {
 			snap_points,
 			settle: self.settle.to_wire(),
 			scrolls_content_at,
+			presses: NamedValues::pressed(self.presses, cx),
 			value: self.value,
 		}
 	}
@@ -277,11 +301,13 @@ pub(crate) struct NodeDrag {
 	snap_points: SnapPointsBuf,
 	settle: wire::Timing,
 	scrolls_content_at: ContentScroll,
+	presses: NamedValues,
 }
 
 impl NodeDrag {
-	pub(crate) fn value(&self) -> &Entity<DrivenValue> {
-		&self.value
+	/// The values that the drag moves and presses.
+	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
+		iter::once(&self.value).chain(self.presses.values())
 	}
 
 	/// The value of the node's `Drag` prop.
@@ -297,6 +323,7 @@ impl NodeDrag {
 			snap_points: self.snap_points.as_records(),
 			settle: self.settle,
 			scrolls_content_at: self.scrolls_content_at,
+			presses: self.presses.ids(),
 		}
 	}
 }

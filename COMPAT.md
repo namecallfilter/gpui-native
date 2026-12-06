@@ -353,8 +353,8 @@ features and font fallbacks.
   that the host moves by each distance that element scrolls, and keeps from `min` to `max`, and
   `DrivenValue::list_movement(&state, min..=max, cx)` the same for a list that shows the `ListState`.
   `DrivenValue::pressed(press, release, cx)` makes one that the host moves to 1 with the `Timing` `press`
-  while an element that `gpui::native::DrivenElement::presses` it is pressed, and back to 0 with `release`
-  once none is. `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
+  while an element that `gpui::native::DrivenElement::presses` it is pressed, or a drag that `Drag::presses` it
+  holds a finger, and back to 0 with `release` once none does. `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
   on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
   panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
   `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
@@ -426,7 +426,9 @@ features and font fallbacks.
   along the element, and `Drag::steps` puts it on the step nearest to there. `Drag::scrolls_content_at` has a list or a vertical scroll container in the element
   scroll while the value is at one of its bounds, and move the value otherwise, as a sheet that holds a list
   does; the element is one around that content, and one that is itself a list or scrolls panics when it
-  renders.
+  renders. `Drag::presses` has the drag press a press-linked value from when the finger takes the touch, before
+  the elements under the finger are no longer pressed, until it lets its value go, so a value that the element
+  presses too stays at 1 through the drag, as a slider's thumb that narrows under a finger needs.
   - Only content that scrolls up and down moves a value this way. Android's `HorizontalScrollView` tells
     the views around it nothing of its scrolls, so inside a horizontal drag a scroll container that scrolls
     sideways is left to the drag, which takes the touch first, whether or not the drag has content scroll.

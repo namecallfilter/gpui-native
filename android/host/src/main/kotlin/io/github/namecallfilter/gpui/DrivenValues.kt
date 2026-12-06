@@ -14,8 +14,8 @@ import java.nio.ByteBuffer
  * looping value runs on each frame while the Activity is started and a node bound to it is shown, and the app is told
  * of the numbers the host moves a value to while it observes the value. A scroll-linked value moves as the node whose
  * `ScrollValues` names it scrolls, and stands still while no node names it. A press-linked value goes to 1 while a node
- * that presses it is pressed, and back to 0 once none is. A back-linked value follows the back gesture that
- * [startBack] has move it, and settles where [endBack] says once the gesture ends.
+ * that presses it is pressed, or a drag that presses it holds a finger, and back to 0 once none does. A back-linked
+ * value follows the back gesture that [startBack] has move it, and settles where [endBack] says once the gesture ends.
  *
  * Time passes for looping values and animations at the real rate divided by Android's animator duration scale. While
  * the scale is 0 an animation ends at once and a looping value stands at 1.
@@ -133,16 +133,16 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	fun animate(value: Int, token: Int, target: Float, timing: Wire.Timing) = run(value, values[value]!!, token, target, timing)
 
 	/**
-	 * Moves each of the values [ids], which a node presses, as the node is now [pressed] or not: a value goes to 1 once a
-	 * node that presses it is pressed, and back to 0 once none is.
+	 * Moves each of the values [ids], which a node or a drag presses, as it now [pressed] them or not: a value goes to 1
+	 * once a node or drag presses it, and back to 0 once none does.
 	 */
 	fun press(ids: IntArray, pressed: Boolean) {
 		for (id in ids) {
 			val value = values[id]!!
 			val press = value.press!!
-			press.nodes += if (pressed) 1 else -1
-			if (pressed && press.nodes == 1) run(id, value, null, 1f, press.press)
-			if (!pressed && press.nodes == 0) run(id, value, null, 0f, press.release)
+			press.pressing += if (pressed) 1 else -1
+			if (pressed && press.pressing == 1) run(id, value, null, 1f, press.press)
+			if (!pressed && press.pressing == 0) run(id, value, null, 0f, press.release)
 		}
 		wake()
 	}
@@ -513,10 +513,13 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		var held = false
 	}
 
-	/** How presses move a value: to 1 with [press] while one of the nodes that press it is pressed, and back to 0 with [release]. */
+	/**
+	 * How presses move a value: to 1 with [press] while one of the nodes or drags that press it does, and back to 0 with
+	 * [release].
+	 */
 	private class Press(val press: Wire.Timing, val release: Wire.Timing) {
-		/** How many of the nodes that press the value are pressed. */
-		var nodes = 0
+		/** How many of the nodes and drags that press the value press it now. */
+		var pressing = 0
 	}
 
 	/**

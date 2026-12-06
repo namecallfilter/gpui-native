@@ -2,6 +2,7 @@ use crate::batch::{NodeKind, ValueId};
 use crate::records::{Records, RecordsBuf, records};
 use crate::timing::Timing;
 use crate::value::{wire_enum, wire_struct};
+use crate::value_ids::ValueIds;
 use crate::value_source::Axis;
 
 wire_enum! {
@@ -92,5 +93,10 @@ wire_struct! {
 		/// other way scrolls the content first and moves the value with what the content does not
 		/// take. The node is not itself a scroll container or a list.
 		scrolls_content_at: ContentScroll,
+		/// The press-linked values that the drag presses while a finger runs it, as a node presses
+		/// those it names in `PressValues`: from when the finger takes the touch, before the nodes
+		/// under it are no longer pressed, until the drag lets the value go. A tap that sets the
+		/// value does not press them, nor do the scrolls of content that move it.
+		presses: ValueIds<'text>,
 	}
 }

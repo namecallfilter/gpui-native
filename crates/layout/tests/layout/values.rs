@@ -1,7 +1,7 @@
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{
 	Axis, BatchWriter, Binding, ContentScroll, Drag, DragKind, MappingBuf, NodeId, NodeKind, Prop,
-	PropChange, PropId, SnapPointsBuf, StopsBuf, Timing, TimingKind, TravelUnit, ValueId,
+	PropChange, PropId, SnapPointsBuf, StopsBuf, Timing, TimingKind, TravelUnit, ValueId, ValueIds,
 	ValueIdsBuf, ValueSource,
 };
 
@@ -262,6 +262,7 @@ fn drag(writer: &mut BatchWriter, node: u32, value: u32, scrolls_content_at: Con
 		snap_points: snap_points.as_records(),
 		settle: spring(),
 		scrolls_content_at,
+		presses: ValueIds::NONE,
 	}))]);
 }
 

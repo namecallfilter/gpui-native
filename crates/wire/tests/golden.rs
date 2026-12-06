@@ -1601,10 +1601,12 @@ fn a_node_s_scroll_and_press_values_are_their_count_and_their_ids() {
 }
 
 #[test]
-fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_and_content_bound() {
+fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_and_presses() {
 	let mut snap_points = SnapPointsBuf::default();
 	snap_points.push(&0.);
 	snap_points.push(&1.);
+	let mut presses = ValueIdsBuf::default();
+	presses.push(&ValueId(6));
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::Drag(Some(Drag {
 		kind: DragKind::Position,
@@ -1626,6 +1628,7 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_and_content_bo
 			damping_ratio: 0.5,
 		},
 		scrolls_content_at: ContentScroll::End,
+		presses: presses.as_records(),
 	})))]);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
@@ -1651,13 +1654,16 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_and_content_bo
 		0x00, 0x00, 0xc8, 0x43, // of stiffness 400.0
 		0x00, 0x00, 0x00, 0x3f, // and damping ratio 0.5
 		2,                      // content that scrolls at the end
+		1, 0, 0, 0,             // one value it presses
+		6, 0, 0, 0,             // value 6
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Set(Drag(Some(Drag { kind: Position, axis: Vertical, \
 		 value: ValueId(5), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: -1.0, snap_points: \
 		 [0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: \
-		 0.0, stiffness: 400.0, damping_ratio: 0.5 }, scrolls_content_at: End })))] }"
+		 0.0, stiffness: 400.0, damping_ratio: 0.5 }, scrolls_content_at: End, presses: \
+		 [ValueId(6)] })))] }"
 	]);
 }
 

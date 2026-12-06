@@ -447,6 +447,49 @@ class DragTest {
 	}
 
 	@Test
+	fun aFingerOnASliderDimsItsFillFromItsPressUntilTheDragItStartsEnds() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { brightness(it).parent as View }
+			fun alpha() = onActivity(scenario) { brightness(it).alpha }
+			val finger = Finger(track.left + track.width() * 0.3f, track.exactCenterY())
+			until(scenario, "the finger's press dims the fill") { abs(brightness(it).alpha - PRESSED_OPACITY) < 0.01f }
+			// The drag takes the touch from the slider, which is no longer pressed, as it starts.
+			finger.moveBy(SLOP, 0f)
+			assertEquals("the drag that the finger starts keeps the fill dimmed", PRESSED_OPACITY, alpha(), 0.01f)
+			repeat(3) {
+				finger.moveBy(track.width() * 0.12f, 0f)
+				assertEquals("the fill stays dimmed while the finger drags it", PRESSED_OPACITY, alpha(), 0.01f)
+			}
+			finger.rest()
+			finger.lift()
+			until(scenario, "the drag's end brightens the fill") { brightness(it).alpha == 1f }
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Ended ${ends + 1}: Brightness settled on ") } }
+		}
+	}
+
+	@Test
+	fun aDragThatStopsAndStartsPressingWhileAFingerRunsItBrightensAndDimsTheFill() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { brightness(it).parent as View }
+			fun dimmed(activity: GpuiActivity) = abs(brightness(activity).alpha - PRESSED_OPACITY) < 0.01f
+			val finger = Finger(track.left + track.width() * 0.3f, track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			until(scenario, "the drag dims the fill", ::dimmed)
+			onActivity(scenario) { click(it, "Undim") }
+			until(scenario, "the drag that no longer presses the fill's value brightens it") { brightness(it).alpha == 1f }
+			onActivity(scenario) { click(it, "Dim") }
+			until(scenario, "the drag that presses the fill's value again dims it", ::dimmed)
+			finger.moveBy(track.width() * 0.12f, 0f)
+			finger.rest()
+			finger.lift()
+			until(scenario, "the drag's end brightens the fill") { brightness(it).alpha == 1f }
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Ended ${ends + 1}: Brightness settled on ") } }
+		}
+	}
+
+	@Test
 	fun aTapOnTheBrightnessSliderPutsItOnTheQuarterNearestTheFinger() {
 		show { scenario ->
 			val ends = ends(scenario)
@@ -1059,6 +1102,9 @@ class DragTest {
 
 		/** The red, green and blue of the rows' gray. */
 		const val ROW_GRAY = 0xdd
+
+		/** How opaque a slider's fill is while a finger is on it. */
+		const val PRESSED_OPACITY = 0.6f
 
 		/** The first view of type [V] in [view], at any depth. */
 		fun <V : View> first(view: View, type: Class<V>): V? =
