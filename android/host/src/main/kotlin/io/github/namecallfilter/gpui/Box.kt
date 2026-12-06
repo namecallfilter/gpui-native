@@ -184,9 +184,9 @@ internal class Box : Drawable() {
 
 	/**
 	 * The border of a box [width] by [height] shaped for that size, with its gap cut out. The gap cuts across its edge's
-	 * width, [HAIRLINE] past it, and where it reaches a corner, across the corner's arc, which ends as far in as the
-	 * corner's radius or the edge's width, whichever is more. It never cuts the straight part of another edge, which
-	 * starts past the corner's radius and past that edge's width.
+	 * width, and where it reaches a corner, across the corner's arc, which ends as far in as the corner's radius or the
+	 * edge's width, whichever is more. It never cuts the straight part of another edge, which starts past the corner's
+	 * radius and past that edge's width.
 	 *
 	 * The gap is cut out of the border's path, not clipped out of what the canvas draws, as a clip of a shape the GPU has
 	 * not drawn yet can take programs of its own, which an emulator compiled for about a fifth of a second on the first
@@ -211,7 +211,7 @@ internal class Box : Drawable() {
 		val across = borderWidths[edge]
 		gap.rewind()
 		cut(width, height, from, min(to, straightFrom), max(across, firstArc))
-		cut(width, height, max(from, straightFrom), min(to, straightTo), across + HAIRLINE)
+		cut(width, height, max(from, straightFrom), min(to, straightTo), across)
 		cut(width, height, max(from, straightTo), to, max(across, lastArc))
 		check(gapped.op(border, gap, Path.Op.DIFFERENCE)) { "the gap is cut out of the border" }
 		return gapped
@@ -306,9 +306,6 @@ internal class Box : Drawable() {
 		const val RIGHT = Wire.Edge.RIGHT
 		const val BOTTOM = Wire.Edge.BOTTOM
 		const val LEFT = Wire.Edge.LEFT
-
-		/** How far past its edge's width the gap cuts, where the border's anti-aliased inner edge would leave a line. */
-		private const val HAIRLINE = 1f
 	}
 }
 
