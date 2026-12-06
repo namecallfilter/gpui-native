@@ -26,9 +26,10 @@ import org.junit.runner.RunWith
 
 /**
  * The host moves the sheet, the note, the level slider and each row with the finger that drags it, measured on the
- * screen, puts the volume slider where the finger is, and settles each where the app hears it ended. The app outlives
- * the activities of earlier tests, so each test resets the screen before it starts. The finger moves in dp, as the
- * screen is laid out, since the emulator that CI runs has another density.
+ * screen, puts the volume slider where the finger is and the brightness slider on the quarter nearest to it, and settles
+ * each where the app hears it ended. The app outlives the activities of earlier tests, so each test resets the screen
+ * before it starts. The finger moves in dp, as the screen is laid out, since the emulator that CI runs has another
+ * density.
  */
 @RunWith(AndroidJUnit4::class)
 class DragTest {
@@ -349,7 +350,7 @@ class DragTest {
 			val track = bounds(scenario) { volume(it).parent as View }
 			Finger(track.left + track.width() * 0.32f, track.exactCenterY()).lift()
 			awaitEnded(scenario, ends + 1, "Volume settled on 3 at 0.30")
-			until(scenario, "the slider is three tenths full") { abs(filled(it) - (track.left + track.width() * 0.3f)) < 1f }
+			until(scenario, "the slider is three tenths full") { abs(filled(volume(it)) - (track.left + track.width() * 0.3f)) < 1f }
 			texts(scenario) { texts -> texts.any { it.text == "Volume: 0.30" } }
 		}
 	}
@@ -366,10 +367,10 @@ class DragTest {
 
 			val finger = Finger(track.left + track.width() * 0.22f, track.exactCenterY())
 			finger.moveBy(SLOP, 0f)
-			assertEquals("once the finger moves past slop, the slider is full as far as the finger", finger.x, onActivity(scenario, ::filled), 1f)
+			assertEquals("once the finger moves past slop, the slider is full as far as the finger", finger.x, onActivity(scenario) { filled(volume(it)) }, 1f)
 			repeat(3) {
 				finger.moveBy(track.width() * 0.15f, 0f)
-				assertEquals("the slider is full as far as the finger", finger.x, onActivity(scenario, ::filled), 1f)
+				assertEquals("the slider is full as far as the finger", finger.x, onActivity(scenario) { filled(volume(it)) }, 1f)
 			}
 			assertTrue("the slider followed while the app thread was blocked", SystemClock.uptimeMillis() - clicked < 3_000)
 			finger.rest()
@@ -442,6 +443,48 @@ class DragTest {
 			SystemClock.sleep(300)
 			assertEquals("no drag ended", ends, ends(scenario))
 			assertEquals("Volume: 0.00", line(scenario, "Volume: "))
+		}
+	}
+
+	@Test
+	fun aTapOnTheBrightnessSliderPutsItOnTheQuarterNearestTheFinger() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { brightness(it).parent as View }
+			Finger(track.left + track.width() * 0.6f, track.exactCenterY()).lift()
+			awaitEnded(scenario, ends + 1, "Brightness settled on 2 at 0.50")
+			until(scenario, "the slider is half full") { abs(filled(brightness(it)) - track.exactCenterX()) < 1f }
+			texts(scenario) { texts -> texts.any { it.text == "Brightness: 0.50" } }
+		}
+	}
+
+	@Test
+	fun aDragOnTheBrightnessSliderMovesItInQuartersWhileTheAppThreadIsBlocked() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { brightness(it).parent as View }
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Block") }
+			// The app takes the click, and then sleeps for three seconds.
+			SystemClock.sleep(300)
+
+			val finger = Finger(track.left + track.width() * 0.3f, track.exactCenterY())
+			fun quarter() = ((finger.x - track.left) / track.width() * 4).roundToInt()
+			fun step() = track.left + track.width() * quarter() / 4f
+			fun filledTo() = onActivity(scenario) { filled(brightness(it)) }
+			// The finger stops at about 0.33, 0.45, 0.57, 0.69, 0.81 and 0.93 of the track, each well away from halfway between
+			// two quarters.
+			finger.moveBy(SLOP, 0f)
+			assertEquals("once the finger moves past slop, the slider is full to the quarter nearest the finger", step(), filledTo(), 1f)
+			repeat(5) {
+				finger.moveBy(track.width() * 0.12f, 0f)
+				assertEquals("the slider is full to the quarter nearest the finger", step(), filledTo(), 1f)
+			}
+			assertTrue("the slider followed while the app thread was blocked", SystemClock.uptimeMillis() - clicked < 3_000)
+			finger.rest()
+			finger.lift()
+
+			awaitEnded(scenario, ends + 1, "Brightness settled on ${quarter()} at ${"%.2f".format(quarter() / 4f)}")
 		}
 	}
 
@@ -817,9 +860,11 @@ class DragTest {
 	/** The part of the volume slider that fills it as far as its value. */
 	private fun volume(activity: GpuiActivity): View = element(activity, "Volume")
 
-	/** Where on the screen the volume slider is filled to. */
-	private fun filled(activity: GpuiActivity): Float {
-		val fill = volume(activity)
+	/** The part of the brightness slider that fills it as far as its value. */
+	private fun brightness(activity: GpuiActivity): View = element(activity, "Brightness")
+
+	/** Where on the screen [fill] fills its slider to. */
+	private fun filled(fill: View): Float {
 		val track = IntArray(2).also { (fill.parent as View).getLocationOnScreen(it) }
 		return track[0] + fill.width + fill.translationX
 	}

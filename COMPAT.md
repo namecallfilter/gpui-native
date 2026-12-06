@@ -425,8 +425,8 @@ features and font fallbacks.
 - **Drags that the host runs**, which GPUI lacks: `gpui::native::DrivenElement::drag` has the host move a
   free value with a finger on the element, as a `gpui::native::Drag` says, whether or not the app thread is
   free, and settle it on a snap point when the finger lifts, after which the value emits `DragEnded`.
-  `Drag::new` moves the value as far as the finger moves, and `Drag::position` puts it where the finger is
-  along the element. `Drag::scrolls_content_at` has a list or a vertical scroll container in the element
+  `Drag::new` moves the value as far as the finger moves, `Drag::position` puts it where the finger is
+  along the element, and `Drag::steps` puts it on the step nearest to there. `Drag::scrolls_content_at` has a list or a vertical scroll container in the element
   scroll while the value is at one of its bounds, and move the value otherwise, as a sheet that holds a list
   does; the element is one around that content, and one that is itself a list or scrolls panics when it
   renders.

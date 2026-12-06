@@ -14,6 +14,10 @@ wire_enum! {
 		/// node's left or top edge, or its right or bottom edge if the travel is negative. A tap
 		/// sets the value too, and a release settles it on the nearest snap point.
 		Position = 1,
+		/// The finger's position along the node, as for `Position`, with the value on the snap
+		/// point nearest to it, so that it moves in steps. A tap puts it on that snap point too,
+		/// and a release leaves it there. The drag has at least one snap point.
+		Steps = 2,
 	}
 }
 

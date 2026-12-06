@@ -19,7 +19,9 @@
 //!
 //! A row that settles off to either side is dismissed, and a tap on a row clicks it, where a swipe
 //! does not. The volume slider puts the volume where the finger is along it, as a tap does too,
-//! and settles it on the nearest tenth, and the app is told the volume as the finger moves it.
+//! and settles it on the nearest tenth, and the app is told the volume as the finger moves it. The
+//! brightness slider moves in steps: the brightness is on the quarter nearest to the finger, as
+//! the finger moves and where a tap lands.
 //!
 //! Lines say how many times the app has rendered, how the last drag ended, which row was last
 //! clicked, and how many refreshes there have been. "Open" and "Close" set the sheet's value,
@@ -84,6 +86,8 @@ pub struct Screen {
 	level: Entity<DrivenValue>,
 	/// Where the volume slider is, from 0 to 1.
 	volume: Entity<DrivenValue>,
+	/// Where the brightness slider is, from 0 to 1 in quarters.
+	brightness: Entity<DrivenValue>,
 	rows: Vec<Row>,
 	scroll: ScrollHandle,
 	/// How far the header above the rows is shown, from 0 for hidden to 1 for shown.
@@ -115,11 +119,13 @@ impl Screen {
 		let note = cx.new(|cx| DrivenValue::free(0., cx));
 		let level = cx.new(|cx| DrivenValue::free(0., cx));
 		let volume = cx.new(|cx| DrivenValue::free(0., cx));
+		let brightness = cx.new(|cx| DrivenValue::free(0., cx));
 		for (value, what) in [
 			(&sheet, "Sheet"),
 			(&note, "Note"),
 			(&level, "Level"),
 			(&volume, "Volume"),
+			(&brightness, "Brightness"),
 		] {
 			cx.subscribe(value, move |screen: &mut Self, _, ended, cx| {
 				screen.ended(what.to_owned(), *ended, cx);
@@ -150,6 +156,7 @@ impl Screen {
 			note,
 			level,
 			volume,
+			brightness,
 			rows,
 			scroll: ScrollHandle::new(),
 			header,
@@ -192,6 +199,7 @@ impl Screen {
 			&self.note,
 			&self.level,
 			&self.volume,
+			&self.brightness,
 			&self.header,
 		] {
 			value.update(cx, |value, cx| value.set(0., cx));
@@ -338,25 +346,22 @@ impl Screen {
 			)
 	}
 
-	/// A line that says the volume, which reading it here has the app told of as it changes, and the
-	/// volume slider.
-	fn volume(&self, cx: &App) -> Div {
+	/// A line that says `label`'s number, which reading it here has the app told of as it changes,
+	/// and its slider, which `drag` moves.
+	fn slider(label: &'static str, value: &Entity<DrivenValue>, drag: Drag, cx: &App) -> Div {
 		let track = div()
 			.h(px(32.))
 			.bg(rgb(GRAY))
 			.overflow_hidden()
-			.drag(
-				Drag::position(Axis::Horizontal, &self.volume)
-					.snap_points((0..=10_u8).map(|tenth| f32::from(tenth) / 10.)),
-			)
+			.drag(drag)
 			.child(
 				div()
 					.size_full()
 					.bg(rgb(RED))
 					.text_color(transparent_black())
-					.child("Volume")
+					.child(label)
 					.bind(
-						&self.volume,
+						value,
 						Bound::translate_x([(0., relative(-1.)), (1., relative(0.))]),
 					),
 			);
@@ -364,7 +369,7 @@ impl Screen {
 			.flex()
 			.flex_col()
 			.gap_y(px(8.))
-			.child(format!("Volume: {:.2}", self.volume.read(cx).number()))
+			.child(format!("{label}: {:.2}", value.read(cx).number()))
 			.child(track)
 	}
 
@@ -500,7 +505,23 @@ impl Render for Screen {
 								cx.listener(|screen: &mut Self, _, _, cx| screen.few(cx)),
 							)),
 					)
-					.child(self.volume(cx)),
+					.child(Self::slider(
+						"Volume",
+						&self.volume,
+						Drag::position(Axis::Horizontal, &self.volume)
+							.snap_points((0..=10_u8).map(|tenth| f32::from(tenth) / 10.)),
+						cx,
+					))
+					.child(Self::slider(
+						"Brightness",
+						&self.brightness,
+						Drag::steps(
+							Axis::Horizontal,
+							&self.brightness,
+							(0..=4_u8).map(|quarter| f32::from(quarter) / 4.),
+						),
+						cx,
+					)),
 			)
 			.child(
 				div()
