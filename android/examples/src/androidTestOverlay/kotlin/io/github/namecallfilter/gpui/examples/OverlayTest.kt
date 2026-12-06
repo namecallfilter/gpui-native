@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.PointF
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
@@ -23,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
@@ -195,7 +197,7 @@ class OverlayTest {
 	}
 
 	@Test
-	fun theMenuFollowsItsButtonAsTheRowsScrollAndStaysInTheWindow() {
+	fun theMenuFollowsItsButtonAsTheRowsScrollAndStaysItsMarginInsideTheSafeArea() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
 			val picked = line(scenario, "Picked: ")
@@ -209,13 +211,14 @@ class OverlayTest {
 				onScreen(element(activity, "Menu"))[1] < before && underItsButton(activity)
 			}
 
-			// The button is above the window, and the menu is kept at the window's top.
+			// The button is above the safe area, and the menu is kept its margin below the area's top.
 			scenario.onActivity { rows(it).scrollTo(0, dp(it, 700)) }
-			until(scenario, "the menu stayed in the window") { activity ->
+			until(scenario, "the menu stayed inside the safe area") { activity ->
 				val button = onScreen(element(activity, "Menu"))
 				val menu = onScreen(element(activity, "Menu item"))
-				button[1] + element(activity, "Menu").height < onScreen(gpuiView(activity))[1] &&
-					abs(menu[1] - onScreen(gpuiView(activity))[1]) <= 1 && abs(menu[0] - button[0]) <= 1
+				val top = safeArea(activity).top
+				button[1] + element(activity, "Menu").height < top &&
+					abs(menu[1] - (top + dp(activity, MENU_MARGIN))) <= 1 && abs(menu[0] - button[0]) <= 1
 			}
 
 			// A touch on the menu, which is not modal, is the menu's.
@@ -229,6 +232,53 @@ class OverlayTest {
 			// Back is sent through Android, which hands it to the app's back callbacks.
 			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 			await(scenario, "Menu: closed")
+		}
+	}
+
+	@Test
+	fun theLowMenuOpensAboveItsButtonLinedUpByItsEndAndScalesAboutWhereItMeetsTheButton() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Low menu") }
+			until(scenario, "the low menu is above its button, lined up by its end") { activity ->
+				val button = drawn(element(activity, "Low menu"))
+				val menu = drawn(elementOrNull(activity, LOW_MENU_ITEM) ?: return@until false)
+				abs(menu.bottom - button.top) <= 1 && abs(menu.right - button.right) <= 1
+			}
+
+			// The menu is wider than the button, so it meets the button along the whole of the button's top.
+			// The menu's overlay, which an exit of the whole menu scales, scales about the same point.
+			val (pivots, middle) = onActivity(scenario) { activity ->
+				val menu = element(activity, LOW_MENU_ITEM)
+				val overlay = (menu.parent as View).parent as View
+				val button = drawn(element(activity, "Low menu"))
+				val pivots = listOf(menu, overlay).map { view ->
+					val (x, y) = onScreen(view)
+					PointF(x + view.pivotX, y + view.pivotY)
+				}
+				pivots to PointF(button.exactCenterX(), button.top.toFloat())
+			}
+			for (pivot in pivots) {
+				assertTrue("the low menu scales about $pivots, not $middle", abs(pivot.x - middle.x) <= 1 && abs(pivot.y - middle.y) <= 1)
+			}
+
+			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+			until(scenario, "back closed the low menu") { elementOrNull(it, LOW_MENU_ITEM) == null }
+		}
+	}
+
+	@Test
+	fun theLowMenuIsKeptItsMarginAboveTheKeyboard() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			focus(scenario, NAME)
+			scenario.onActivity { click(it, "Low menu") }
+			until(scenario, "the low menu is its margin above the keyboard") { activity ->
+				val menu = drawn(elementOrNull(activity, LOW_MENU_ITEM) ?: return@until false)
+				keyboardShown(activity) && abs(menu.bottom - (safeArea(activity).bottom - dp(activity, MENU_MARGIN))) <= 1
+			}
+			scenario.onActivity { click(it, "Low menu") }
+			until(scenario, "the low menu closed") { elementOrNull(it, LOW_MENU_ITEM) == null }
 		}
 	}
 
@@ -340,13 +390,15 @@ class OverlayTest {
 		if ("Menu: open" in shown) scenario.onActivity { click(it, "Menu") }
 		if (SNACKBAR in shown) scenario.onActivity { click(it, "Snackbar") }
 		if (BOX_OVERLAY in shown) scenario.onActivity { click(it, "Box") }
+		if (LOW_MENU_ITEM in shown) scenario.onActivity { click(it, "Low menu") }
 		scenario.onActivity { listView(it).scrollBy(0, -listView(it).height * 10) }
 		if (onActivity(scenario) { elementOrNull(it, LIST_MENU_CLOSED) } == null) {
 			until(scenario, "the button of the list's menu is in sight") { elementOrNull(it, "List menu") != null }
 			scenario.onActivity { click(it, "List menu") }
 		}
 		await(scenario, "Dialog: closed", "Menu: closed", LIST_MENU_CLOSED) { activity ->
-			elementOrNull(activity, SNACKBAR) == null && elementOrNull(activity, BOX_OVERLAY) == null
+			elementOrNull(activity, SNACKBAR) == null && elementOrNull(activity, BOX_OVERLAY) == null &&
+				elementOrNull(activity, LOW_MENU_ITEM) == null
 		}
 		scenario.onActivity { rows(it).scrollTo(0, 0) }
 		// The keyboard can come up for focus the app gave the activity after it is first hidden.
@@ -387,6 +439,19 @@ class OverlayTest {
 	}
 
 	private fun onScreen(view: View): IntArray = IntArray(2).also { view.getLocationOnScreen(it) }
+
+	/** Where on the screen the app's view is clear of the system bars, the display cutout and the keyboard. */
+	private fun safeArea(activity: GpuiActivity): Rect {
+		val view = gpuiView(activity)
+		val insets = view.rootWindowInsets
+		val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+		val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+		val window = view.rootView
+		val (x, y) = onScreen(window)
+		val area = Rect(x + bars.left, y + bars.top, x + window.width - bars.right, y + window.height - max(bars.bottom, keyboard))
+		check(area.intersect(drawn(view))) { "the app's view is outside its window's safe area" }
+		return area
+	}
 
 	/** Opens the list's menu and returns how it is placed, as the line above the list says. */
 	private fun openListMenu(scenario: ActivityScenario<GpuiActivity>): String {
@@ -527,6 +592,10 @@ class OverlayTest {
 		const val SNACKBAR = "Snackbar message"
 		const val BOX_OVERLAY = "Box overlay"
 		const val LIST_MENU_CLOSED = "List menu: closed"
+		const val LOW_MENU_ITEM = "Low menu item"
+
+		/** How far the menus are kept inside the top and bottom of the safe area, in dp. */
+		const val MENU_MARGIN = 48
 
 		/** How many ways the list's menu is placed against its button, in turn. */
 		const val PLACEMENTS = 4

@@ -64,7 +64,7 @@ fn the_screen_says_how_far_the_rows_are_scrolled_and_its_buttons_scroll_them() {
 		"Past the end",
 		"Resize the rows"
 	]);
-	assert_eq!(shown.len(), 6 + CHIPS + ROWS);
+	assert_eq!(shown[6 + CHIPS + ROWS..], ["Inner row"]);
 
 	app.scroll(rows(), 0., 99.6);
 	assert_eq!(changes(&mut app), ["Scrolled 100"]);

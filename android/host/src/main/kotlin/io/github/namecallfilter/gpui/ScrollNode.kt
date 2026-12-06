@@ -75,6 +75,9 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	override var target: PointF? = null
 	override var placing = false
 
+	/** Whether `NestedScrollView` is being given a down while its content has nothing to scroll. */
+	private var fitsOnDown = false
+
 	/** What `NestedScrollView` tells accessibility services of itself, its scroll actions among them. */
 	val scrollAccessibility: AccessibilityDelegateCompat = checkNotNull(ViewCompat.getAccessibilityDelegate(this))
 
@@ -86,9 +89,25 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	// Android's `ScrollView` leaves a touch to the views in it while it has nothing to scroll, where `NestedScrollView`
-	// takes any that moves past touch slop.
-	override fun onInterceptTouchEvent(ev: MotionEvent) =
-		(canScrollVertically(-1) || canScrollVertically(1)) && super.onInterceptTouchEvent(ev)
+	// takes any that moves past touch slop. `NestedScrollView` starts and ends following a touch, and moves from a finger
+	// that lifts to another, on the down, up, cancel and pointer up it is given, so it is given each, or it would measure
+	// a move from the down of a touch before or follow a finger that has lifted. While nothing scrolls, the down starts no
+	// nested scroll: one would keep a scroll view around this one from taking a touch that this one leaves, and stopping
+	// it after it started would stop the nested scroll of each scroll view around this one too.
+	override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+		if (canScrollVertically(-1) || canScrollVertically(1)) return super.onInterceptTouchEvent(ev)
+		when (ev.actionMasked) {
+			MotionEvent.ACTION_DOWN -> {
+				fitsOnDown = true
+				super.onInterceptTouchEvent(ev)
+				fitsOnDown = false
+			}
+			MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> super.onInterceptTouchEvent(ev)
+		}
+		return false
+	}
+
+	override fun startNestedScroll(axes: Int, type: Int) = !fitsOnDown && super.startNestedScroll(axes, type)
 
 	// `NestedScrollView` brings its focused view into sight on a size change only if it was in sight at the old height, and
 	// with a smooth scroll. Keyboard avoidance shrinks this view on frame after frame, faster than that scroll, so it

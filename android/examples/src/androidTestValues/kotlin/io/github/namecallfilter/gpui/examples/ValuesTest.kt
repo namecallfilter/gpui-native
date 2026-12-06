@@ -15,8 +15,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import org.junit.After
@@ -499,22 +497,6 @@ class ValuesTest {
 		val row = box.parent as ViewGroup
 		val beside = row.getChildAt(row.indexOfChild(box) - 1)
 		return (box.left - beside.right) / activity.resources.displayMetrics.density
-	}
-
-	/**
-	 * What [read] reads of the resumed activity on the main thread, without waiting for the thread to be idle as
-	 * [onActivity] does: a layout prop that follows a moving value has it lay the screen out on every frame, which on a
-	 * slow device leaves it no idle time until the value stops.
-	 */
-	private fun <T> now(read: (GpuiActivity) -> T): T {
-		var result: Result<T>? = null
-		InstrumentationRegistry.getInstrumentation().runOnMainSync {
-			// What the main thread throws would end the process, where this test thread fails only the test.
-			result = runCatching {
-				read(ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single() as GpuiActivity)
-			}
-		}
-		return result!!.getOrThrow()
 	}
 
 	private fun renders(scenario: ActivityScenario<GpuiActivity>): Int =

@@ -291,7 +291,8 @@ features and font fallbacks.
 - **Transforms**, which GPUI lacks for `div`: `gpui::native::StyledExt` gives every styled element
   `translate_x` and `translate_y`, each a length or a fraction of the element's own width or height, `scale`,
   `scale_x` and `scale_y`, and `rotate` in degrees clockwise. The element is scaled and turned about its
-  center and then moved, and drawn so with what is in it and its shadows, while its layout and the frame
+  center, or, if it is an anchored overlay or a child of one, about the point the overlay's `anchor` says, and
+  then moved, and drawn so with what is in it and its shadows, while its layout and the frame
   that `on_layout` reports stay where they were. A touch goes to where the element is drawn, for clicks and
   for mouse events alike. Android gives a view no touch outside its parent, so an element that moves far
   is put in a parent that covers where it goes.
@@ -523,8 +524,17 @@ features and font fallbacks.
   `safe_area_padding` and `avoid_keyboard` as on the root. A click inside it does not bubble out of it,
   though for focus it is inside the element it is declared in, as GPUI's `deferred` is.
   - `anchor(side, align)` places what the overlay shows against that side of the element it is declared in,
-    where the element is drawn through scrolls and transforms, kept inside the window, and again in any frame
-    in which that moves. The overlay's own transforms apply after that.
+    where the element is drawn through scrolls and transforms, and again in any frame in which that moves.
+    The overlay's own transforms apply after that. As Compose's `DropdownMenu` places a menu, what it shows
+    is kept inside the window's safe area, above the keyboard, and `edge_margin(x, y)` inside that: along
+    each axis it goes to the first place that fits, or else to the last moved inside the margins, or
+    centered if it is too big for them. Across the side, the places are against the side, against the
+    opposite side, for the top and bottom centered on the element's top edge, and against the area's edge
+    nearer the element, as Compose's `MenuAnchorPosition`s `Above`, `Below`, `Left` and `Right` list
+    them. Along the side, they are lined up as `align` says, lined up by the other end for a start or an
+    end, and against the nearer edge; Compose lines a menu up by its start, and has no centered one. The
+    overlay and its children are scaled and turned about the point of what it shows that faces the element,
+    as Compose's menu grows out of its anchor and shrinks back into it.
   - A touch on one of the overlay's children, where the child is drawn, is the overlay's, whether a child
     takes it or not. A touch on none of them reaches what is beneath, unless the overlay is `modal`.
   - A `modal` overlay takes every touch, and runs its `on_click_outside` listeners for one that starts and

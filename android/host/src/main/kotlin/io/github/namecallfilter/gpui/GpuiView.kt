@@ -12,6 +12,7 @@ import android.graphics.Matrix
 import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
@@ -253,9 +254,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private fun movesKeyboard(animation: WindowInsetsAnimation) = animation.typeMask and WindowInsets.Type.ime() != 0
 	}
 
-	/** Pads the nodes that avoid the keyboard by [keyboard], and returns whether that pads one differently. */
+	/**
+	 * Pads the nodes that avoid the keyboard by [keyboard], and keeps anchored overlays above it, and returns whether that
+	 * pads a node differently.
+	 */
 	private fun padKeyboard(keyboard: Float): Boolean {
-		keyboardPadded = keyboard
+		if (keyboard != keyboardPadded) {
+			keyboardPadded = keyboard
+			// Nothing else need draw a frame as the keyboard moves.
+			overlays.follow()
+		}
 		return Bridge.nativeKeyboard(keyboard)
 	}
 
@@ -716,6 +724,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** Places each anchored overlay again: a view that scrolls has scrolled. */
 	internal fun scrolled() = overlays.follow()
+
+	/** Sets [out] to the area of this view that anchored overlays are placed in: its safe area, above the keyboard. */
+	internal fun anchorArea(out: RectF) = with(environment!!) {
+		out.set(left, top, width - right, height - max(bottom, keyboardPadded))
+	}
 
 	/**
 	 * Takes back from the window or leaves it, as a back handler is shown or not now that a batch, a frame or a value
@@ -2160,6 +2173,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun overlayOrder(value: Int) {
 			(view as? OverlayView)?.let { overlays.order(it, value) }
+		}
+
+		override fun overlayEdgeMarginX(value: Float) {
+			(view as? OverlayView)?.edgeMarginX = value
+		}
+
+		override fun overlayEdgeMarginY(value: Float) {
+			(view as? OverlayView)?.edgeMarginY = value
 		}
 	}
 

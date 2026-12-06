@@ -198,6 +198,32 @@ class DragTest {
 	}
 
 	@Test
+	fun aFingerThatTakesTheLevelFromTheGlideHasTheAppToldOfEachLevelOnce() {
+		animations(on = true)
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val track = bounds(scenario) { level(it).parent as View }
+			onActivity(scenario) { click(it, "Glide") }
+			until("the level glides") { now { level(it).translationX > -level(it).width * 0.9f } }
+			val finger = Finger(track.exactCenterX(), track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			finger.rest()
+			val held = onActivity(scenario) { 1f + level(it).translationX / level(it).width }
+			assertTrue("the finger took the level on its way: $held", held > 0.1f && held < 0.9f)
+			texts(scenario) { texts ->
+				texts.any { it.text.startsWith("Level: ") && abs(it.text.removePrefix("Level: ").substringBefore(',').toFloat() - held) < 0.006f }
+			}
+			SystemClock.sleep(300)
+			assertEquals("the app was told the level the finger holds once", "told again 0", line(scenario, "Level: ").substringAfter(", "))
+
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Level settled at ${"%.2f".format(held)}")
+			assertEquals("the app was told the level the finger left once", "told again 0", line(scenario, "Level: ").substringAfter(", "))
+		}
+	}
+
+	@Test
 	fun theNoteAndTheLevelSliderTakeAMoveSidewaysAndTheSheetOneUpOrDown() {
 		show { scenario ->
 			open(scenario)
@@ -222,6 +248,50 @@ class DragTest {
 				finger.lift()
 				until(scenario, "the sheet is open again") { sheetY(it) == 0f }
 			}
+		}
+	}
+
+	@Test
+	fun aTapOnARowIsAClickThoughTheRowsComeToScrollWhileTheFingerIsDown() {
+		show { scenario ->
+			val earlier = Finger(text(scenario, "Row 2"))
+			onActivity(scenario) { click(it, "Few") }
+			until(scenario, "the rows no longer scroll") { !rows(it).canScrollVertically(1) }
+			earlier.lift()
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: Row 2" } }
+
+			val finger = Finger(text(scenario, "Row 3"))
+			onActivity(scenario) { click(it, "Reset") }
+			until(scenario, "the rows scroll again") { rows(it).canScrollVertically(1) }
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: nothing" } }
+			finger.moveBy(0f, 1f)
+			finger.lift()
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: Row 3" } }
+		}
+	}
+
+	@Test
+	fun aSecondFingerScrollsTheRowsThatComeToScrollAfterTheFirstLifts() {
+		show { scenario ->
+			few(scenario)
+			val down = SystemClock.uptimeMillis()
+			val first = text(scenario, "Row 1").bounds.let { Point(it.exactCenterX(), it.exactCenterY()) }
+			val other = text(scenario, "Row 3").bounds.let { Point(it.exactCenterX(), it.exactCenterY()) }
+			send(MotionEvent.ACTION_DOWN, down, 0 to first)
+			send(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to first, 1 to other)
+			send(MotionEvent.ACTION_POINTER_UP, down, 0 to first, 1 to other)
+			onActivity(scenario) { click(it, "Reset") }
+			until(scenario, "the rows scroll again") { rows(it).canScrollVertically(1) }
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: nothing" } }
+
+			other.y -= SLOP + 40f * DP
+			send(MotionEvent.ACTION_MOVE, down, 1 to other)
+			other.y -= 40f * DP
+			send(MotionEvent.ACTION_MOVE, down, 1 to other)
+			assertTrue("the second finger scrolls the rows", onActivity(scenario) { rows(it).scrollY } > 0)
+			send(MotionEvent.ACTION_UP, down, 1 to other)
+			SystemClock.sleep(300)
+			assertEquals("the second finger clicks no row", "Clicked: nothing", line(scenario, "Clicked: "))
 		}
 	}
 
@@ -1027,9 +1097,13 @@ class DragTest {
 	}
 
 	/** Waits until [shows] accepts the activity, and fails with [what] if it does not in ten seconds. */
-	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (GpuiActivity) -> Boolean) {
+	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (GpuiActivity) -> Boolean) =
+		until(what) { onActivity(scenario, shows) }
+
+	/** Waits until [shown] says so, and fails with [what] if it does not in ten seconds. */
+	private fun until(what: String, shown: () -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!onActivity(scenario, shows)) {
+		while (!shown()) {
 			check(SystemClock.uptimeMillis() < deadline) { "never shown: $what" }
 			SystemClock.sleep(16)
 		}

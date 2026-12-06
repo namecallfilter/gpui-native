@@ -1,12 +1,14 @@
 //! A gpui-native app that scrolls: chips that scroll sideways, rows that scroll up and down, how
 //! far the rows are scrolled, which chip or row a finger last went down on, and the buttons that
-//! scroll the rows to their ends and past them and that make them taller.
+//! scroll the rows to their ends and past them and that make them taller. After the last row is a
+//! box that scrolls, and at its top an inner box that scrolls what is in it, a row that fits, which
+//! a click names and a drag on scrolls the box around it.
 
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, MouseButton, Result, ScrollHandle, SharedString, Stateful, Window,
-	WindowHandle, WindowOptions, div, point, px, rgb, white,
+	App, Application, ClickEvent, Div, MouseButton, Result, ScrollHandle, SharedString, Stateful,
+	Window, WindowHandle, WindowOptions, div, point, px, rgb, white,
 };
 
 /// How many chips the app shows.
@@ -71,6 +73,10 @@ impl Render for Scroll {
 				.on_mouse_down(MouseButton::Left, down)
 				.child(format!("Row {row}"))
 		};
+		let clicked_inner = cx.listener(|scroll: &mut Self, _, _, cx| {
+			scroll.last = "Clicked the inner row".into();
+			cx.notify();
+		});
 		let up_out = cx.listener(|scroll: &mut Self, _, _, cx| {
 			scroll.last = "Up outside the rows".into();
 			cx.notify();
@@ -115,9 +121,30 @@ impl Render for Scroll {
 					.overflow_y_scroll()
 					.track_scroll(&self.rows)
 					.on_mouse_up_out(MouseButton::Left, up_out)
-					.children((1..=ROWS).map(row)),
+					.children((1..=ROWS).map(row))
+					.child(nested_box(clicked_inner)),
 			)
 	}
+}
+
+/// A box that scrolls, with an inner box at its top that scrolls a row that fits in it.
+fn nested_box(
+	clicked_inner: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+	div()
+		.id("box")
+		.h(px(120.))
+		.overflow_y_scroll()
+		.child(
+			div().id("inner box").h(px(100.)).overflow_y_scroll().child(
+				div()
+					.id("inner row")
+					.p_4()
+					.on_click(clicked_inner)
+					.child("Inner row"),
+			),
+		)
+		.child(div().h(px(200.)))
 }
 
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {

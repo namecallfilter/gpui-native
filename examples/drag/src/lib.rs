@@ -30,6 +30,10 @@
 //! which stops a drag of it, "Reset" closes the sheet, hides the header, puts the sliders back and
 //! brings back every row and item, scrolled to the first, "Few" leaves three rows and one item,
 //! which fit, and "Block" blocks the app thread for three seconds.
+//!
+//! "Glide" moves the level slider to its end over four seconds at an even speed, and a line reads
+//! the level and counts the times the app was told the level again at the number it had, which
+//! "Reset" puts back to none.
 
 use std::thread;
 use std::time::Duration;
@@ -81,6 +85,9 @@ const SWIPED_RIGHT: usize = 2;
 /// How opaque a slider's fill is while a finger is on it.
 const PRESSED_OPACITY: f32 = 0.6;
 
+/// How long "Glide" takes to move the level slider to its end.
+const GLIDE: Duration = Duration::from_secs(4);
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Screen {
@@ -90,6 +97,9 @@ pub struct Screen {
 	note: Entity<DrivenValue>,
 	/// Where the level slider is, from 0 to 1.
 	level: Entity<DrivenValue>,
+	/// The level the app last had, and how many times it was told the level again at that number.
+	level_heard: Option<f32>,
+	level_repeats: u32,
 	/// Where the volume slider is, from 0 to 1.
 	volume: Entity<DrivenValue>,
 	/// Where the brightness slider is, from 0 to 1 in quarters.
@@ -144,6 +154,14 @@ impl Screen {
 			})
 			.detach();
 		}
+		cx.observe(&level, |screen: &mut Self, level, cx| {
+			let number = level.read(cx).number();
+			if screen.level_heard == Some(number) {
+				screen.level_repeats += 1;
+			}
+			screen.level_heard = Some(number);
+		})
+		.detach();
 		let rows = Self::new_rows(cx);
 		let header = cx.new(|cx| DrivenValue::free(0., cx));
 		cx.subscribe(&header, |screen: &mut Self, _, ended, cx| {
@@ -167,6 +185,8 @@ impl Screen {
 			sheet,
 			note,
 			level,
+			level_heard: None,
+			level_repeats: 0,
 			volume,
 			brightness,
 			volume_pressed: Self::new_pressed(cx),
@@ -229,7 +249,16 @@ impl Screen {
 		self.item_list.reset(ITEMS);
 		self.scroll.set_offset(point(px(0.), px(0.)));
 		self.clicked = None;
+		self.level_heard = None;
+		self.level_repeats = 0;
 		cx.notify();
+	}
+
+	fn glide(&self, cx: &mut Context<Self>) {
+		let timing = Timing::tween(GLIDE, CubicBezier::LINEAR);
+		self.level
+			.update(cx, |level, cx| level.animate_to(1., timing, cx))
+			.detach();
 	}
 
 	fn ended(&mut self, what: String, ended: DragEnded, cx: &mut Context<Self>) {
@@ -404,6 +433,32 @@ impl Screen {
 			.child(track)
 	}
 
+	/// "Dim" or "Undim", "Glide", and the line that reads the level.
+	fn dim_and_glide(&self, cx: &mut Context<Self>) -> Div {
+		let level = format!(
+			"Level: {:.2}, told again {}",
+			self.level.read(cx).number(),
+			self.level_repeats
+		);
+		div()
+			.flex()
+			.items_center()
+			.gap_x(px(16.))
+			.child(
+				button(if self.dims { "Undim" } else { "Dim" }).on_click(cx.listener(
+					|screen: &mut Self, _, _, cx| {
+						screen.dims = !screen.dims;
+						cx.notify();
+					},
+				)),
+			)
+			.child(
+				button("Glide")
+					.on_click(cx.listener(|screen: &mut Self, _, _, cx| screen.glide(cx))),
+			)
+			.child(level)
+	}
+
 	fn sheet(&self, cx: &mut Context<Self>) -> Div {
 		let level = div()
 			.w(px(200.))
@@ -536,14 +591,7 @@ impl Render for Screen {
 								cx.listener(|screen: &mut Self, _, _, cx| screen.few(cx)),
 							)),
 					)
-					.child(div().flex().child(
-						button(if self.dims { "Undim" } else { "Dim" }).on_click(cx.listener(
-							|screen: &mut Self, _, _, cx| {
-								screen.dims = !screen.dims;
-								cx.notify();
-							},
-						)),
-					))
+					.child(self.dim_and_glide(cx))
 					.child(
 						self.slider(
 							"Volume",

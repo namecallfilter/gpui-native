@@ -11,7 +11,7 @@ use crate::native::{
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display,
 	Entity, Fill, FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length,
-	ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Style, StyledText, TextAlign,
+	ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, Style, StyledText, TextAlign,
 	TextRun, TextStyle, Visibility, WhiteSpace, px, transparent_black,
 };
 
@@ -82,6 +82,8 @@ struct OverlayProps {
 	modal: bool,
 	anchor_side: Option<wire::AnchorSide>,
 	anchor_align: wire::AnchorAlign,
+	edge_margin_x: f32,
+	edge_margin_y: f32,
 	/// Where the overlay comes in the order the window's overlays were mounted in.
 	order: u32,
 }
@@ -451,12 +453,17 @@ impl NodeProps {
 	}
 
 	/// These props for an overlay that takes all input if `modal`, placed by `anchor` if it has
-	/// one, and mounted as the `order`th of the window's overlays.
-	pub(crate) fn with_overlay(mut self, modal: bool, anchor: Option<Anchor>, order: u32) -> Self {
+	/// one, `edge_margin` inside the area it is placed in, and mounted as the `order`th of the
+	/// window's overlays.
+	pub(crate) fn with_overlay(
+		mut self, modal: bool, anchor: Option<Anchor>, edge_margin: Size<Pixels>, order: u32,
+	) -> Self {
 		self.overlay = OverlayProps {
 			modal,
 			anchor_side: anchor.map(|anchor| anchor.side),
 			anchor_align: anchor.map_or(wire::AnchorAlign::Start, |anchor| anchor.align),
+			edge_margin_x: edge_margin.width.into(),
+			edge_margin_y: edge_margin.height.into(),
 			order,
 		};
 		self
@@ -537,7 +544,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 116] {
+	fn props(&self) -> [Prop<'_>; 118] {
 		self.props_with_style(&self.style)
 	}
 
@@ -546,7 +553,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 116] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 118] {
 		let Self {
 			style: _,
 			text,
@@ -681,6 +688,8 @@ impl NodeProps {
 			Prop::AnchorSide(overlay.anchor_side),
 			Prop::AnchorAlign(overlay.anchor_align),
 			Prop::OverlayOrder(overlay.order),
+			Prop::OverlayEdgeMarginX(overlay.edge_margin_x),
+			Prop::OverlayEdgeMarginY(overlay.edge_margin_y),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
 			Prop::Checked(accessibility.checked),
@@ -746,6 +755,8 @@ impl Default for NodeProps {
 				modal: false,
 				anchor_side: None,
 				anchor_align: wire::AnchorAlign::Start,
+				edge_margin_x: 0.,
+				edge_margin_y: 0.,
 				order: 0,
 			},
 		}
