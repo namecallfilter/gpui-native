@@ -141,6 +141,21 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 }
 
 #[test]
+fn a_drag_may_keep_its_value_at_one_number() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app, None);
+
+	update(&mut app, &screen, |screen| {
+		screen.drag = Some(|value| vertical(value).bounds(0.5..=0.5));
+	});
+	let ops = batches(&mut app).concat();
+	assert!(
+		ops.iter().any(|op| op.contains("min: 0.5, max: 0.5")),
+		"{ops:?}"
+	);
+}
+
+#[test]
 fn a_drag_that_settles_moves_its_value_and_reaches_it_after_its_row_shows_another_item() {
 	let mut app = TestApp::new();
 	let screen = open(&mut app, None);
@@ -323,6 +338,16 @@ fn a_drag_whose_snap_points_are_out_of_order_panics() {
 	app.update(|cx| {
 		let value = cx.new(|cx| DrivenValue::free(0., cx));
 		let _ = Drag::new(Axis::Vertical, &value).snap_points([1., 0.]);
+	});
+}
+
+#[test]
+#[should_panic(expected = "a drag's snap points are finite numbers, each above the one before")]
+fn a_drag_with_a_snap_point_twice_panics() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let value = cx.new(|cx| DrivenValue::free(0., cx));
+		let _ = Drag::new(Axis::Vertical, &value).snap_points([0., 0.]);
 	});
 }
 
