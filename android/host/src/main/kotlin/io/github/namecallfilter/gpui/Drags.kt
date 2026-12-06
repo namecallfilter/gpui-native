@@ -25,8 +25,9 @@ internal const val NO_DRAG = -1
  * moves, measured in the host's view, which the dragged view moving does not change, and follows only the finger that
  * came down first. A drag that follows position first puts the value where the finger is along the node, as [position]
  * maps it from where the finger came down in the node, and a finger that lifts before it moves past slop sets the value
- * of each such drag it may start. When that finger lifts, or the touch is cancelled, the value settles on the snap point
- * that [snapPoint] chooses, after a fling only for a drag that follows movement.
+ * of each such drag it may start. A drag in steps keeps the value on the snap point nearest to where it would follow
+ * position. When that finger lifts, or the touch is cancelled, the value settles on the snap point that [snapPoint]
+ * chooses, after a fling only for a drag that follows movement.
  *
  * A drag whose value lets content in its node scroll at a bound, as a sheet that holds a list does once it is open, does
  * not take a touch that comes down on content in its node that scrolls along its axis: a list, whether or not its rows
@@ -205,7 +206,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 		this.held = held
 		held.start = values.hold(drag.value, held)
 		held.number = held.start
-		if (drag.kind == Wire.DragKind.POSITION) {
+		if (drag.kind != Wire.DragKind.MOVEMENT) {
 			held.start = position(at - candidate.edge, candidate.size, candidate.travel, drag.min, drag.max)
 			held.follow(at)
 		}
@@ -307,7 +308,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 	/** Puts the value of [candidate]'s drag, if it follows position, where a tap lifted at [at] along its axis. */
 	private fun tap(candidate: Candidate, horizontal: Boolean, at: Float) {
 		val drag = declared[candidate.node] ?: return
-		if (drag.kind == Wire.DragKind.POSITION) release(hold(candidate, drag, horizontal, at), 0f)
+		if (drag.kind != Wire.DragKind.MOVEMENT) release(hold(candidate, drag, horizontal, at), 0f)
 	}
 
 	/** Settles the value that [held] moves, which the finger left at [speed] pixels a second along its axis. */
@@ -373,7 +374,9 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 		fun follow(at: Float) {
 			val drag = drag
-			moveTo((start + (at - anchor) / travel * (drag.max - drag.min)).coerceIn(drag.min, drag.max))
+			val number = (start + (at - anchor) / travel * (drag.max - drag.min)).coerceIn(drag.min, drag.max)
+			val step = if (drag.kind == Wire.DragKind.STEPS) snapPoint(drag.snapPoints, number, 0f, false) else NO_SNAP
+			moveTo(if (step == NO_SNAP) number else drag.snapPoints[step])
 		}
 
 		fun moveTo(number: Float) {

@@ -3,8 +3,8 @@
 use gpui::native::{DragEnded, TestApp, ValueId};
 use gpui_native_wire::Batch;
 
-/// The value of the first row, after those of the sheet, the note and the two sliders.
-const ROW_1: ValueId = ValueId(4);
+/// The value of the first row, after those of the sheet, the note and the three sliders.
+const ROW_1: ValueId = ValueId(5);
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
@@ -33,6 +33,13 @@ fn the_sheet_opens_upward_and_a_row_swiped_off_to_one_side_is_dismissed() {
 			.any(|op| op.contains("travel: 96.0, snap_points: [0.0, 1.0]")
 				&& op.contains("scrolls_content_at: Start")),
 		"the rows scroll while their header is hidden: {shown:#?}"
+	);
+	assert!(
+		shown.iter().any(|op| op.contains(
+			"Drag { kind: Steps, axis: Horizontal, value: ValueId(4), min: 0.0, max: 1.0, \
+			 travel_unit: OwnSize, travel: 1.0, snap_points: [0.0, 0.25, 0.5, 0.75, 1.0]"
+		)),
+		"the brightness moves in quarters: {shown:#?}"
 	);
 
 	app.drag_ended(ROW_1, DragEnded::Settled {

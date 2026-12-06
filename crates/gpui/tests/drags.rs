@@ -225,6 +225,36 @@ fn an_element_that_drags_a_value_that_is_not_free_panics() {
 }
 
 #[test]
+fn a_drag_in_steps_follows_position_and_its_steps_are_its_snap_points() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app, None);
+
+	update(&mut app, &screen, |screen| {
+		screen.drag = Some(|value| Drag::steps(Axis::Horizontal, value, [0., 0.5, 1.]));
+	});
+	let ops = batches(&mut app).concat();
+	assert!(
+		ops.iter().any(|op| op.contains(
+			"Drag { kind: Steps, axis: Horizontal, value: ValueId(0), min: 0.0, max: 1.0, \
+			 travel_unit: OwnSize, travel: 1.0, snap_points: [0.0, 0.5, 1.0]"
+		)),
+		"{ops:?}"
+	);
+}
+
+#[test]
+#[should_panic(expected = "a drag in steps has at least one step")]
+fn an_element_whose_drag_in_steps_has_none_panics() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let value = cx.new(|cx| DrivenValue::free(0., cx));
+		let drag = Drag::steps(Axis::Horizontal, &value, []);
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Dragging(drag)))
+			.expect("the app has no window yet");
+	});
+}
+
+#[test]
 #[should_panic(expected = "a drag's snap points are within its bounds")]
 fn an_element_whose_drag_snaps_outside_its_bounds_panics() {
 	let mut app = TestApp::new();

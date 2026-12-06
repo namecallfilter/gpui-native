@@ -17,9 +17,9 @@ use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, relative};
 /// drag's axis than across it, the host takes the touch from the elements under the finger, which
 /// are no longer pressed and make no click, and moves a [free](DrivenValue::free) value with the
 /// finger, whether or not the app thread is free: as far as the finger moves for a drag that
-/// [`new`](Self::new) makes, or to where the finger is for one that [`position`](Self::position)
-/// makes. When the finger lifts, the host settles the value on a snap point, and the value emits
-/// [`DragEnded`].
+/// [`new`](Self::new) makes, to where the finger is for one that [`position`](Self::position)
+/// makes, or to the step nearest to it for one that [`steps`](Self::steps) makes. When the finger
+/// lifts, the host settles the value on a snap point, and the value emits [`DragEnded`].
 ///
 /// The value follows the finger that started the drag, measured in the window, so an element
 /// that the value moves still moves with the finger one to one. Moving right or down raises the
@@ -79,6 +79,26 @@ impl Drag {
 			kind: DragKind::Position,
 			..Self::new(axis, value)
 		}
+	}
+
+	/// A [position](Self::position) drag whose value moves in steps, as a slider with stops does:
+	/// while the finger moves, and where a tap lands, the value is on the one of `steps` nearest
+	/// to where the finger is, and it stays there when the finger lifts. The steps are the drag's
+	/// snap points, which [`snap_points`](Self::snap_points) replaces, and lie within its
+	/// [bounds](Self::bounds).
+	///
+	/// # Panics
+	///
+	/// Panics if a step is not a finite number above the one before, and, once an element shows
+	/// the drag, if it has no steps or one is outside its bounds.
+	pub fn steps(
+		axis: Axis, value: &Entity<DrivenValue>, steps: impl IntoIterator<Item = f32>,
+	) -> Self {
+		Self {
+			kind: DragKind::Steps,
+			..Self::new(axis, value)
+		}
+		.snap_points(steps)
 	}
 
 	/// Keeps the value from `bounds.start()` to `bounds.end()` while the finger moves it.
@@ -182,12 +202,17 @@ impl Drag {
 	/// # Panics
 	///
 	/// Panics if the value is not [free](DrivenValue::free), a snap point is outside the bounds,
-	/// or the drag has content scroll at a bound and the element scrolls itself.
+	/// the drag moves in steps and has none, or the drag has content scroll at a bound and the
+	/// element scrolls itself.
 	pub(crate) fn lower(self, kind: NodeKind, cx: &App) -> NodeDrag {
 		let value = cx.read_untracked(&self.value);
 		assert!(
 			value.source() == ValueSource::Free,
 			"an element drags only a value that `DrivenValue::free` made"
+		);
+		assert!(
+			self.kind != DragKind::Steps || !self.snap_points.is_empty(),
+			"a drag in steps has at least one step"
 		);
 		assert!(
 			self.snap_points

@@ -392,6 +392,7 @@ internal object Wire {
 	object DragKind {
 		const val MOVEMENT = 0
 		const val POSITION = 1
+		const val STEPS = 2
 	}
 
 	object ContentScroll {
