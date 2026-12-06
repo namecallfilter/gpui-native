@@ -76,7 +76,10 @@ checked or not and disabled, and one that a toggleable list item shows, radio bu
 that the app selects from, disabled ones, and ones that selectable list items show,
 switches, checked or not and disabled, and one that a toggleable list item shows, sliders, one
 with stops, one that the app does not move and a disabled one, with a line that says what was
-changed last and a button that blocks the app, an alert
+changed last and a button that blocks the app, filled text fields, one with only a label, one
+with a placeholder, one whose supporting text becomes its error, a PIN in error while it is not four
+digits, a password that a button shows and hides, a search with an icon and a button that clears it,
+a disabled one and a read-only one, an alert
 dialog, one with an icon and a basic dialog of the app's own content, which a tap outside or back
 asks the app to close, with a line that says what closed the last, a toggleable FAB that expands
 and collapses a FAB menu of three items, which back and a click on an item collapse too, with a

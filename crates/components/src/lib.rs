@@ -11,7 +11,8 @@
 //!   services read. A component with no state, no input and no role or label of its own for
 //!   accessibility services takes no id, as a divider or a badge does.
 //! - `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
-//!   Material fills with any content takes an `impl IntoElement`. A component that lays out any
+//!   Material fills with any content takes an `impl IntoElement`, as a text field's
+//!   `leading_icon` and `trailing_icon` do, whose element the app sizes and colors. A component that lays out any
 //!   number of elements, as a card does in a column, takes them as its children through
 //!   [`ParentElement`](gpui::ParentElement), as a div does. A button group, which lays out its
 //!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`], as a
@@ -102,6 +103,7 @@ mod state;
 mod switch;
 mod tab;
 mod tab_row;
+mod text_field;
 mod theme;
 mod toggle_button;
 mod typography;
@@ -138,6 +140,7 @@ pub use split_button::SplitButton;
 pub use switch::Switch;
 pub use tab::Tab;
 pub use tab_row::TabRow;
+pub use text_field::TextField;
 pub use theme::{Colors, Theme};
 pub use toggle_button::ToggleButton;
 pub use typography::{TypeStyle, TypeStyleExt, Typography};
