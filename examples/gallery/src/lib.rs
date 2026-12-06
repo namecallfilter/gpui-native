@@ -42,6 +42,7 @@ mod list_items;
 mod loading;
 mod menus;
 mod morphs;
+mod navigation_bars;
 mod navigator;
 mod progress;
 mod radio_buttons;
@@ -82,6 +83,7 @@ const SECTIONS: &[Section] = &[
 	sliders::SECTION,
 	text_fields::SECTION,
 	tabs::SECTION,
+	navigation_bars::SECTION,
 	dialogs::SECTION,
 	fab_menus::SECTION,
 	menus::SECTION,

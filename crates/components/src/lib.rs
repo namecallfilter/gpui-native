@@ -97,6 +97,7 @@ mod polygon;
 mod progress;
 mod radio_button;
 mod shape;
+mod short_navigation_bar;
 mod slider;
 mod snackbar;
 mod split_button;
@@ -136,6 +137,7 @@ pub use navigator::Navigator;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use radio_button::RadioButton;
 pub use shape::Shapes;
+pub use short_navigation_bar::{ShortNavigationBar, ShortNavigationBarItem};
 pub use slider::Slider;
 pub use snackbar::{
 	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
