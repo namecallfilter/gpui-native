@@ -50,7 +50,7 @@ pub enum HostEvent {
 	/// was the last batch the host had applied, or 0 if it had applied none. Only a node whose
 	/// `Adjustable` prop is set and that has a `ValueRange` is asked, and a value that is set is in
 	/// that range.
-	AccessibilityAction {
+	RangeAction {
 		attachment: AttachmentId,
 		seq: BatchSeq,
 		node: NodeId,

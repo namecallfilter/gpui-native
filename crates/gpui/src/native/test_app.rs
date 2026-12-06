@@ -165,7 +165,7 @@ impl TestApp {
 			.attached
 			.as_ref()
 			.expect("a range action is on a view of the host that is attached");
-		self.send(HostEvent::AccessibilityAction {
+		self.send(HostEvent::RangeAction {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
@@ -669,7 +669,7 @@ impl TestApp {
 			}
 			HostEvent::Click { .. }
 			| HostEvent::OutsideClick { .. }
-			| HostEvent::AccessibilityAction { .. }
+			| HostEvent::RangeAction { .. }
 			| HostEvent::DismissAction { .. }
 			| HostEvent::Layout { .. }
 			| HostEvent::Back { .. }

@@ -3,12 +3,12 @@
 //! some are, a slider that a service can set and step and that is told as muted or full at its
 //! ends, sample text that scrolls in a box that is a slider of the text's size, a choice of units,
 //! a storage line that tells its state, a section that expands into a pane that services tell of
-//! as it appears and goes and can dismiss, a button that would expand a confirmation but is disabled for now, an
-//! input of a name that services know by its label unless a checkbox takes it away, and that a
-//! checkbox focuses, which is in error while a name is required and there is none, not valid
-//! while it is too long and can be hidden as a password is, a backup line that is red and tells
-//! services why, a preview of a card that services do not see, and a status line that services
-//! read out when it changes.
+//! as it appears and goes, with a tip in it that services can dismiss, a button that would expand
+//! a confirmation but is disabled for now, an input of a name that services know by its label
+//! unless a checkbox takes it away, and that a checkbox focuses, which is in error while a name is
+//! required and there is none, not valid while it is too long and can be hidden as a password is,
+//! a backup line that is red and tells services why, a preview of a card that services do not see,
+//! and a status line that services read out when it changes.
 
 use std::ops::RangeInclusive;
 
@@ -51,6 +51,14 @@ enum Page {
 	Privacy,
 }
 
+/// Whether the advanced section is expanded, and if it is, whether it shows its tip, which a
+/// service can dismiss until the section is shown again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Advanced {
+	Collapsed,
+	Expanded { tip: bool },
+}
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Settings {
@@ -64,7 +72,7 @@ pub struct Settings {
 	imperial: bool,
 	/// The chosen tab.
 	page: Page,
-	advanced: bool,
+	advanced: Advanced,
 	/// What was last changed.
 	status: SharedString,
 	name: Name,
@@ -87,25 +95,11 @@ impl Render for Settings {
 			settings.status = format!("Remember me {remember}").into();
 			cx.notify();
 		});
-		let toggle_advanced = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
-			settings.advanced = !settings.advanced;
-			let shown = if settings.advanced { "shown" } else { "hidden" };
-			settings.status = format!("Advanced {shown}").into();
-			cx.notify();
-		});
-		let dismiss_advanced = cx.listener(|settings: &mut Self, _: &DismissAction, _, cx| {
-			settings.advanced = false;
-			settings.status = "Advanced dismissed".into();
-			cx.notify();
-		});
 
 		let remember = button("remember", "Remember me")
 			.when(self.remember, |checkbox| checkbox.bg(rgb(0x23_a55a)))
 			.accessibility(|a| a.role(Role::Checkbox).checked(self.remember))
 			.on_click(toggle_remember);
-		let advanced = button("advanced", "Advanced")
-			.accessibility(|a| a.expanded(self.advanced))
-			.on_click(toggle_advanced);
 		let delete = div()
 			.p_4()
 			.text_color(rgb(0x80_8080))
@@ -150,15 +144,7 @@ impl Render for Settings {
 					.accessibility(|a| a.state_description("Almost full"))
 					.child("Storage"),
 			)
-			.child(div().pt_2().child(advanced).when(self.advanced, |section| {
-				section.child(
-					div()
-						.p_4()
-						.accessibility(|a| a.pane_title("Advanced settings"))
-						.on_dismiss_action(dismiss_advanced)
-						.child("Developer options"),
-				)
-			}))
+			.child(self.advanced(cx))
 			.child(
 				div()
 					.flex()
@@ -179,6 +165,47 @@ impl Render for Settings {
 }
 
 impl Settings {
+	/// The button that expands the advanced section, and the section's pane while it is expanded.
+	fn advanced(&self, cx: &mut Context<Self>) -> Div {
+		let toggle = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
+			let (advanced, shown) = match settings.advanced {
+				Advanced::Collapsed => (Advanced::Expanded { tip: true }, "shown"),
+				Advanced::Expanded { .. } => (Advanced::Collapsed, "hidden"),
+			};
+			settings.advanced = advanced;
+			settings.status = format!("Advanced {shown}").into();
+			cx.notify();
+		});
+		let dismiss_tip = cx.listener(|settings: &mut Self, _: &DismissAction, _, cx| {
+			settings.advanced = Advanced::Expanded { tip: false };
+			settings.status = "Tip dismissed".into();
+			cx.notify();
+		});
+		let tip = match self.advanced {
+			Advanced::Collapsed => None,
+			Advanced::Expanded { tip } => Some(tip),
+		};
+		let button = button("advanced", "Advanced")
+			.accessibility(|a| a.expanded(tip.is_some()))
+			.on_click(toggle);
+		div().pt_2().child(button).when_some(tip, |section, tip| {
+			section.child(
+				div()
+					.p_4()
+					.accessibility(|a| a.pane_title("Advanced settings"))
+					.child("Developer options")
+					.when(tip, |pane| {
+						pane.child(
+							div()
+								.pt_2()
+								.on_dismiss_action(dismiss_tip)
+								.child("Tip: a service steps the volume by 5"),
+						)
+					}),
+			)
+		})
+	}
+
 	/// The checkbox that is checked while the name input has focus, and that focuses or blurs it.
 	fn edit_name(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
 		let toggle_editing = cx.listener(|settings: &mut Self, _: &ClickEvent, window, cx| {
@@ -492,7 +519,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Settings>> {
 			text_size: 16.,
 			imperial: false,
 			page: Page::General,
-			advanced: false,
+			advanced: Advanced::Collapsed,
 			status: "nothing changed yet".into(),
 			name: Name {
 				state: cx.new(TextInputState::new),

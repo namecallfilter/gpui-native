@@ -291,11 +291,12 @@ features and font fallbacks.
     engine gives none of its own: a service makes a percentage of a range itself.
   - A live region is the view's polite or assertive live region. A change of a text in it, of its label or of
     its state is told to services, as Android's own views tell them.
-  - A dismiss listener gives the node `ACTION_DISMISS`, which a screen reader names in the user's language
-    and which reaches the listeners as a `DismissAction`, as Compose's `dismiss` semantics is told. It is
-    offered while the element is disabled too, as a range action is, where Compose offers it only on an
-    enabled node. The view is important for accessibility, since from API 29 to 34 Android leaves out a view
-    whose only claim is its delegate, but it is no stop for a screen reader for the action alone.
+  - A dismiss listener gives the node `ACTION_DISMISS`, which reaches the listeners as a `DismissAction`,
+    as Compose's `dismiss` semantics is told. It has no label of its own, so a screen reader names it in
+    the user's language, where Compose's can be given one. It is offered while the element is disabled
+    too, as a range action is, where Compose offers it only on an enabled node. The view is important for
+    accessibility, since from API 29 to 34 Android leaves out a view whose only claim is its delegate, but it
+    is no stop for a screen reader for the action alone.
   - A pane title is the view's accessibility pane title. Android tells services that the pane appeared, with
     its title, when the view is shown or given the title, and that it went when the view goes, is hidden or
     loses the title.
@@ -316,8 +317,8 @@ features and font fallbacks.
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list
   takes only a label, a live region and a pane title: Android's list tells services of itself. A range action
-  or a dismiss, like a click, reaches the listeners of the views the host had when it was made: those of the element alone,
-  from the first added, until one stops the propagation.
+  or a dismiss, like a click, reaches the listeners of the views the host had when it was made: those of the
+  element alone, from the first added, until one stops the propagation.
 - **Layout:** the host lays elements out after the render, so an element knows its bounds only if it asks.
   `gpui::native::MeasuredElement` gives every interactive element `on_layout`, whose listener the host's
   report of the element's frame reaches once it has laid the element out, and again whenever the frame

@@ -392,6 +392,30 @@ fn a_dismiss_reaches_the_elements_own_listeners_until_one_stops_its_propagation(
 }
 
 #[test]
+fn a_dismiss_of_a_view_that_an_outstanding_batch_deletes_still_reaches_its_listeners() {
+	let mut app = TestApp::new();
+	let adjusted = open(&mut app, |cx| {
+		div()
+			.child(div().on_dismiss_action(log("sheet", cx)))
+			.into_any_element()
+	});
+	app.hold_acknowledgements();
+	app.update(|cx| {
+		adjusted.update(cx, |adjusted, cx| {
+			adjusted.build = |_| div().into_any_element();
+			cx.notify();
+		});
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetChildren { node: NodeId(0), children: [] }",
+		"Delete { node: NodeId(1) }",
+	]]);
+
+	app.dismiss_action(NodeId(1));
+	assert_eq!(logged(&mut app, &adjusted), ["sheet"]);
+}
+
+#[test]
 #[should_panic(expected = "a node that was not dismissable")]
 fn a_dismiss_of_a_view_with_no_listener_for_one_is_a_host_bug() {
 	let mut app = TestApp::new();

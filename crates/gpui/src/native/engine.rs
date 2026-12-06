@@ -117,7 +117,7 @@ impl Engine {
 				seq,
 				node,
 			} => self.on_views(attachment, seq, |app, shown| app.outside_click(node, shown)),
-			HostEvent::AccessibilityAction {
+			HostEvent::RangeAction {
 				attachment,
 				seq,
 				node,

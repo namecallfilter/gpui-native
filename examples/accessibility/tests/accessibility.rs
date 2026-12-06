@@ -134,6 +134,42 @@ fn clicks_choose_the_tab_check_the_checkbox_choose_the_units_and_expand_the_sect
 	assert_eq!(changes(&mut app), [
 		"Expanded(Some(true))",
 		"Developer options",
+		"Tip: a service steps the volume by 5",
 		"Status: Advanced shown"
 	]);
+}
+
+#[test]
+fn a_service_dismisses_the_tip_in_the_section_which_comes_back_when_the_section_is_shown_again() {
+	let mut app = open();
+	app.click(ADVANCED);
+	let tip = dismissable(&app.take_batches());
+	app.dismiss_action(tip);
+	assert_eq!(changes(&mut app), ["Status: Tip dismissed"]);
+
+	app.click(ADVANCED);
+	app.click(ADVANCED);
+	assert!(
+		changes(&mut app).contains(&"Tip: a service steps the volume by 5".to_owned()),
+		"the tip is shown again"
+	);
+}
+
+/// The one node that `batches` make dismissable.
+fn dismissable(batches: &[Vec<u8>]) -> NodeId {
+	let mut found = Vec::new();
+	for bytes in batches {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			if let Op::SetProps { node, props } = op
+				&& props
+					.into_iter()
+					.any(|change| change == PropChange::Set(Prop::Dismissable(true)))
+			{
+				found.push(node);
+			}
+		}
+	}
+	assert_eq!(found.len(), 1, "one node is dismissable: {found:?}");
+	found[0]
 }

@@ -597,19 +597,21 @@ class AccessibilityTest {
 	}
 
 	@Test
-	fun aScreenReaderIsOfferedTheDismissOfTheExpandedPaneWhichHidesIt() {
+	fun aScreenReaderIsOfferedTheDismissOfTheTipInTheExpandedSectionWhichHidesIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startCollapsed(scenario)
 			assertTrue(onActivity(scenario) { element(it, "Advanced").performAccessibilityAction(AccessibilityNodeInfo.ACTION_EXPAND, null) })
-			shown(scenario, "Developer options")
+			shown(scenario, TIP)
+			// The tip tells nothing of itself, so its dismiss alone makes it important, and it is no stop for a screen reader.
+			val tip = onActivity(scenario) { element(it, TIP) }
+			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, onActivity(scenario) { tip.importantForAccessibility })
+			assertFalse(onActivity(scenario) { tip.isScreenReaderFocusable })
 			servicesOn(scenario)
 
-			val pane = asAScreenReader { titled("Advanced settings") }
-			assertTrue("the pane offers its dismiss: ${pane.actionList}", AccessibilityAction.ACTION_DISMISS in pane.actionList)
-			assertTrue(pane.performAction(AccessibilityNodeInfo.ACTION_DISMISS))
-			texts(scenario) { texts ->
-				texts.none { it.text == "Developer options" } && texts.any { it.text == "Status: Advanced dismissed" }
-			}
+			val node = asAScreenReader { seenShowing(TIP) }
+			assertTrue("the tip offers its dismiss: ${node.actionList}", AccessibilityAction.ACTION_DISMISS in node.actionList)
+			assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_DISMISS))
+			texts(scenario) { texts -> texts.none { it.text == TIP } && texts.any { it.text == "Status: Tip dismissed" } }
 		}
 	}
 
@@ -786,20 +788,20 @@ class AccessibilityTest {
 		}
 	}
 
-	/** The node of the pane titled [title] that the tests' own service sees, once it sees one. */
-	private fun titled(title: String): AccessibilityNodeInfo {
+	/** The node of the element whose only child is the text [label] that the tests' own service sees, once it sees one. */
+	private fun seenShowing(label: String): AccessibilityNodeInfo {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
-			automation.rootInActiveWindow?.let { root -> paneIn(root, title)?.let { return it } }
-			check(SystemClock.uptimeMillis() < deadline) { "a service never sees the pane $title" }
+			automation.rootInActiveWindow?.let { root -> showingIn(root, label)?.let { return it } }
+			check(SystemClock.uptimeMillis() < deadline) { "a service never sees $label" }
 			SystemClock.sleep(50)
 		}
 	}
 
-	private fun paneIn(node: AccessibilityNodeInfo, title: String): AccessibilityNodeInfo? =
-		node.takeIf { it.paneTitle?.toString() == title }
-			?: (0 until node.childCount).firstNotNullOfOrNull { index -> node.getChild(index)?.let { paneIn(it, title) } }
+	private fun showingIn(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? =
+		node.takeIf { shows(it, label) }
+			?: (0 until node.childCount).firstNotNullOfOrNull { index -> node.getChild(index)?.let { showingIn(it, label) } }
 
 	/** Whether [event] tells that the pane titled Advanced settings changed as [change] says. */
 	private fun paneChanged(event: AccessibilityEvent, change: Int): Boolean =
@@ -893,4 +895,9 @@ class AccessibilityTest {
 			@Suppress("DEPRECATION")
 			info.isChecked
 		}
+
+	private companion object {
+		/** The text of the tip in the expanded section, which a service can dismiss. */
+		const val TIP = "Tip: a service steps the volume by 5"
+	}
 }

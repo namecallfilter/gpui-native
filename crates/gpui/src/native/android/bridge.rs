@@ -293,7 +293,7 @@ pub fn native_accessibility_action<'local>(
 	let node = NodeId(node.cast_unsigned());
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached().id;
-		let range = |action| HostEvent::AccessibilityAction {
+		let range = |action| HostEvent::RangeAction {
 			attachment,
 			seq,
 			node,
