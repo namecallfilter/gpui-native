@@ -4,7 +4,6 @@ import android.graphics.Color
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -145,17 +144,11 @@ class VisibilityTest {
 	private fun awaitAccessible(shown: List<String>, hidden: String?) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
-			val seen = HashSet<String>()
-			instrumentation.uiAutomation.rootInActiveWindow?.let { collect(it, seen) }
+			val seen = accessibleTexts()
 			if (seen.containsAll(shown) && hidden !in seen) return
 			check(SystemClock.uptimeMillis() < deadline) { "accessibility services see $seen" }
 			SystemClock.sleep(50)
 		}
-	}
-
-	private fun collect(node: AccessibilityNodeInfo, texts: MutableSet<String>) {
-		node.text?.let { texts.add(it.toString()) }
-		for (index in 0 until node.childCount) node.getChild(index)?.let { collect(it, texts) }
 	}
 
 	private companion object {

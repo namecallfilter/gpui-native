@@ -48,6 +48,7 @@ mod shapes;
 mod sliders;
 mod split_buttons;
 mod switches;
+mod tabs;
 mod toggle_buttons;
 mod type_styles;
 
@@ -76,6 +77,7 @@ const SECTIONS: &[Section] = &[
 	radio_buttons::SECTION,
 	switches::SECTION,
 	sliders::SECTION,
+	tabs::SECTION,
 	dialogs::SECTION,
 	fab_menus::SECTION,
 	navigator::SECTION,

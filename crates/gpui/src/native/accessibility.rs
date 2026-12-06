@@ -34,18 +34,29 @@ pub struct Accessibility {
 	pub(crate) label: SharedString,
 	pub(crate) role: Option<Role>,
 	pub(crate) checked: Option<Toggled>,
-	pub(crate) selected: bool,
+	pub(crate) selected: Option<bool>,
 	pub(crate) expanded: Option<bool>,
 	pub(crate) disabled: bool,
 	pub(crate) range: Option<ValueRange>,
 	pub(crate) state_description: SharedString,
 	pub(crate) live_region: LiveRegion,
 	pub(crate) pane_title: SharedString,
+	pub(crate) error: Option<SharedString>,
+	pub(crate) hidden: bool,
+	pub(crate) selectable_group: bool,
 }
 
 impl Accessibility {
 	/// What a service reads for the element in place of the text in it, which is the view's
 	/// content description. An empty label is none.
+	///
+	/// A labelled [text input](crate::native::text_input) that is not a password keeps exactly
+	/// what it holds as its node's text, which a screen reader measures to select and edit it. On
+	/// Android its label is the node's hint text, followed by the input's own hint, while it is
+	/// empty, as it is in the text of the view's events, and the node's tooltip text once it has
+	/// text, and a password's label is its node's content description. Once it has text, the
+	/// content description of its input focus event is its text and label, or a password's label
+	/// alone, since a screen reader that does not move its own focus to it reads only that event.
 	pub fn label(mut self, label: impl Into<SharedString>) -> Self {
 		self.label = label.into();
 		self
@@ -54,7 +65,9 @@ impl Accessibility {
 	/// What the element is, which a service tells the user and which decides what it offers to do
 	/// with it. On Android a role is the class name of the view's accessibility node, that of the
 	/// widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`, `SeekBar`,
-	/// `ProgressBar` and `ImageView`. A heading is a node that is one.
+	/// `ProgressBar` and `ImageView`. A heading is a node that is one. A tab has no class name: a
+	/// selected one is not offered a click, and one that becomes selected tells services so. Nor
+	/// is a selected radio button offered a click.
 	pub fn role(mut self, role: Role) -> Self {
 		self.role = Some(role);
 		self
@@ -68,9 +81,12 @@ impl Accessibility {
 		self
 	}
 
-	/// Whether the element is the one chosen of those beside it, as a tab is.
+	/// Whether the element is the one chosen of those beside it, as a tab or a radio button is,
+	/// which makes it something that can be. On Android a tab's node is selected, and any other's
+	/// is checkable, checked while the element is selected, in place of what
+	/// [`checked`](Self::checked) says, as Compose tells them.
 	pub fn selected(mut self, selected: bool) -> Self {
-		self.selected = selected;
+		self.selected = Some(selected);
 		self
 	}
 
@@ -138,6 +154,34 @@ impl Accessibility {
 		self.pane_title = pane_title.into();
 		self
 	}
+
+	/// Tells the element as one whose value is not valid, with `error` as what a service reads of
+	/// why, as Compose's `error` semantics has it. An empty error tells only that the value is not
+	/// valid. On Android the node is content-invalid and `error` is its error.
+	pub fn error(mut self, error: impl Into<SharedString>) -> Self {
+		self.error = Some(error.into());
+		self
+	}
+
+	/// Keeps the element and what is in it from accessibility services, which neither read them
+	/// nor move to them, whatever else the element tells them, as Compose's
+	/// `clearAndSetSemantics {}` does. On Android the view's importance for accessibility is
+	/// `IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`.
+	pub fn hidden(mut self) -> Self {
+		self.hidden = true;
+		self
+	}
+
+	/// Makes the element a group of the elements in it that are given [`selected`](Self::selected),
+	/// as a row of tabs is: the nearest ones that tell services anything, passing through those that
+	/// tell them nothing. Services are told how many those elements are, in one row or one column as
+	/// their middles lie, and each of them its place among them, which a screen reader says as "2 of
+	/// 3". On Android these are the collection info of the element's node and the collection item
+	/// info of each of those elements' nodes.
+	pub fn selectable_group(mut self) -> Self {
+		self.selectable_group = true;
+		self
+	}
 }
 
 impl Default for Accessibility {
@@ -147,13 +191,16 @@ impl Default for Accessibility {
 			label: SharedString::default(),
 			role: None,
 			checked: None,
-			selected: false,
+			selected: None,
 			expanded: None,
 			disabled: false,
 			range: None,
 			state_description: SharedString::default(),
 			live_region: LiveRegion::Off,
 			pane_title: SharedString::default(),
+			error: None,
+			hidden: false,
+			selectable_group: false,
 		}
 	}
 }

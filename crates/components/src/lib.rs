@@ -16,8 +16,8 @@
 //!   [`ParentElement`](gpui::ParentElement), as a div does. A button group, which lays out its
 //!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`], as a
 //!   connected button group does with [`ConnectedButtonGroup::button`] and
-//!   [`ConnectedButtonGroup::buttons`], and a split button takes its leading button in
-//!   [`SplitButton::new`].
+//!   [`ConnectedButtonGroup::buttons`], and a tab row does with [`TabRow::tab`] and
+//!   [`TabRow::tabs`]. A split button takes its leading button in [`SplitButton::new`].
 //! - `button_size` takes a [`ButtonSize`], one of Material's five sizes of a button, a toggle
 //!   button or an icon button. A split button is the size of its leading button.
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
@@ -99,6 +99,8 @@ mod slider;
 mod split_button;
 mod state;
 mod switch;
+mod tab;
+mod tab_row;
 mod theme;
 mod toggle_button;
 mod typography;
@@ -132,6 +134,8 @@ pub use shape::Shapes;
 pub use slider::Slider;
 pub use split_button::SplitButton;
 pub use switch::Switch;
+pub use tab::Tab;
+pub use tab_row::TabRow;
 pub use theme::{Colors, Theme};
 pub use toggle_button::ToggleButton;
 pub use typography::{TypeStyle, TypeStyleExt, Typography};

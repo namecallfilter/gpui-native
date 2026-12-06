@@ -170,8 +170,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The layer above the root's view that shows the overlays. */
 	private val overlays = Overlays(context, this).also { addView(it) }
 
-	/** What takes back from Android while a back handler is shown, from Android 13 on. */
-	private val backCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(this) else null
+	/** Takes back from Android while a back handler is shown, given whether one is, from Android 13 on. */
+	private val takeBack = takeBackFor(this)
 
 	/**
 	 * Whether the Activity this view is in is resumed. The view hears of the resumes and pauses of
@@ -535,7 +535,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		rowLists.clear()
 		frameWaits = false
 		root = null
-		backCallback?.update(false)
+		takeBack?.invoke(false)
 	}
 
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
@@ -737,7 +737,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * started on.
 	 */
 	internal fun backHandlersChanged() {
-		backCallback?.update(backNode() != null)
+		takeBack?.invoke(backNode() != null)
 		cancelBackWhere { !handlesBack(it) }
 	}
 
@@ -1825,6 +1825,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.TRANSLATE_Y -> into[0] = translations[node]?.y ?: 0f
 				Wire.PropId.BACKGROUND -> channels(box?.color ?: Color.TRANSPARENT, into)
 				Wire.PropId.BORDER_COLOR -> channels(box?.borderColor ?: Color.TRANSPARENT, into)
+				Wire.PropId.TEXT_COLOR -> channels(textColor(view), into)
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					into[0] = (box?.radius(corner(prop)) ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.ELEVATION -> into[0] = (box?.elevation ?: 0f) / resources.displayMetrics.density
@@ -1855,12 +1856,25 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				}
 				Wire.PropId.BACKGROUND -> box { it.color = color(value) }
 				Wire.PropId.BORDER_COLOR -> box { it.borderColor = color(value) }
+				Wire.PropId.TEXT_COLOR -> when (val view = view) {
+					is TextNodeView -> view.color(color(value))
+					is SvgNodeView -> view.color(color(value))
+					is TextInputView -> view.color(color(value))
+				}
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
 				Wire.PropId.ELEVATION -> box { it.elevation = pixels(max(value[0], 0f)) }
 				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).show(value)
 				else -> showLayout(prop, lengths().tag(prop), value[0])
 			}
+		}
+
+		/** The color of the text, svg or text input that [view] shows, or none if it shows none of them. */
+		private fun textColor(view: View): Int = when (view) {
+			is TextNodeView -> view.color
+			is SvgNodeView -> view.color
+			is TextInputView -> view.color
+			else -> Color.TRANSPARENT
 		}
 
 		/** The corner of a box that the radius [prop] is of. */
@@ -1913,13 +1927,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? TextNodeView)?.text(value)
 		}
 
-		override fun textColor(rgba: Int) {
-			when (val view = view) {
-				is TextNodeView -> view.color(argb(rgba))
-				is SvgNodeView -> view.color(argb(rgba))
-				is TextInputView -> view.color(argb(rgba))
-			}
-		}
+		override fun textColor(rgba: Int) = set { it.textColor(rgba) }
 
 		override fun textSize(value: Float) {
 			when (val view = view) {
@@ -2017,7 +2025,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun checked(value: Int?) = described { it.checked = value }
 
-		override fun selected(value: Boolean) = described { it.selected = value }
+		override fun selected(value: Boolean?) {
+			val tab = (view as? InteractiveView)?.accessibility?.takeIf { it.role == Wire.Role.TAB }
+			if (value == true && tab != null && tab.selected != true) {
+				// A view that becomes selected tells services so, in place of a change, and Compose's tab does as one.
+				// Nothing else that the view tells services changes.
+				tab.selected = true
+				view.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SELECTED)
+				return
+			}
+			described { it.selected = value }
+		}
 
 		override fun expanded(value: Boolean?) = described { it.expanded = value }
 
@@ -2029,6 +2047,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			described(AccessibilityEventCompat.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION) { it.stateDescription = value }
 
 		override fun adjustable(value: Boolean) = described { it.adjustable = value }
+
+		override fun selectableGroup(value: Boolean) = described { it.selectableGroup = value }
 
 		override fun backHandler(value: Int?) {
 			if (value == null) backHandlers.delete(node) else backHandlers.put(node, value)
@@ -2051,6 +2071,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun paneTitle(value: String) = described { it.paneTitle = value }
+
+		override fun accessibilityError(value: String?) = described(ERROR_CHANGE) { it.error = value }
+
+		override fun accessibilityHidden(value: Boolean) = described { it.hidden = value }
 
 		/** What tells services nothing, for the next view that tells them something. */
 		private var spareAccessibility = NodeAccessibility(this@GpuiView)

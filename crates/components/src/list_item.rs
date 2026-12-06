@@ -259,7 +259,7 @@ impl RenderOnce for ListItem {
 				let a = a.disabled(self.disabled);
 				match self.kind {
 					Kind::Standard => a,
-					Kind::Selectable { selected } => a.role(Role::RadioButton).checked(selected),
+					Kind::Selectable { selected } => a.role(Role::RadioButton).selected(selected),
 					Kind::Toggleable { checked } => a.role(Role::Checkbox).checked(checked),
 				}
 			})

@@ -429,10 +429,13 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for an SVG node that renders `document` in `color`.
-	pub(crate) fn with_svg(mut self, document: SharedString, color: Hsla) -> Self {
+	/// These props for an SVG node that renders `document` in `color`, or in the color that a
+	/// binding gives it.
+	pub(crate) fn with_svg(mut self, document: SharedString, color: Option<Hsla>) -> Self {
 		self.svg = document;
-		self.text.color = rgba(color);
+		if let Some(color) = color {
+			self.text.color = rgba(color);
+		}
 		self
 	}
 
@@ -544,7 +547,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 118] {
+	fn props(&self) -> [Prop<'_>; 121] {
 		self.props_with_style(&self.style)
 	}
 
@@ -553,7 +556,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 118] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 121] {
 		let Self {
 			style: _,
 			text,
@@ -664,6 +667,7 @@ impl NodeProps {
 			Prop::Drag(drag.as_ref().map(NodeDrag::wire)),
 			Prop::BackValue(back_value.ids().iter().next()),
 			Prop::StateDescription(&accessibility.state_description),
+			Prop::SelectableGroup(accessibility.selectable_group),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -682,6 +686,8 @@ impl NodeProps {
 			Prop::OverflowX(style.overflow_x),
 			Prop::OverflowY(style.overflow_y),
 			Prop::BorderOverlay(style.border_overlay),
+			Prop::AccessibilityError(accessibility.error.as_ref().map(SharedString::as_ref)),
+			Prop::AccessibilityHidden(accessibility.hidden),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),

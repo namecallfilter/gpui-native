@@ -121,6 +121,8 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		}
 	}
 
+	val color: Int get() = currentTextColor
+
 	fun color(argb: Int) = setTextColor(argb)
 
 	fun size(sp: Float) {

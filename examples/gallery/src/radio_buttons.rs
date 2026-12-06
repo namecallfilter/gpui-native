@@ -1,8 +1,10 @@
 //! Radio buttons, each beside the text it is labelled with: a group of three, of which the app
 //! selects the one clicked, at first the first, and a disabled one unselected and selected. Two
 //! selectable list items under them, of which the one clicked is chosen, show radio buttons that
-//! are only drawn. A line under them counts the clicks and says what was clicked last.
+//! are only drawn. A line under them counts the clicks and says what was clicked last. The five
+//! radio buttons are one selectable group, and the list items another in it.
 
+use gpui::native::{Accessibility, AccessibleElement};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div};
 use gpui_native_components::{ListItem, RadioButton};
@@ -92,9 +94,16 @@ impl Render for RadioButtons {
 		div()
 			.flex()
 			.flex_col()
+			.accessibility(Accessibility::selectable_group)
 			.children(colors)
 			.children(disabled)
-			.children(items)
+			.child(
+				div()
+					.flex()
+					.flex_col()
+					.accessibility(Accessibility::selectable_group)
+					.children(items),
+			)
 			.child(line)
 	}
 }

@@ -1,6 +1,7 @@
 //! The example's boxes have their transitions, and a click on "Move" gives them only their targets.
 //! The tweened box is moved by a fraction of its width, and the faded box's background is taken away
-//! by a reset. The pressed box is sent what it shows while it is pressed before it is.
+//! by a reset, and the tinted text is given its new color. The pressed box is sent what it shows
+//! while it is pressed before it is.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
@@ -28,6 +29,7 @@ fn the_boxes_move_with_their_transitions_and_the_app_sends_only_where_they_go() 
 		"Transition { prop: TranslateX, timing: Timing { kind: Tween, duration: 1000.0, x1: 0.42, y1: \
 		 0.0, x2: 1.0, y2: 1.0,",
 		"Transition { prop: Background, timing: Timing { kind: Tween, duration: 1000.0",
+		"Transition { prop: TextColor, timing: Timing { kind: Tween, duration: 1000.0",
 		"Transition { prop: Opacity, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: \
 		 0.0, x2: 0.0, y2: 0.0, stiffness: 16.0, damping_ratio: 0.4 } }",
 	] {
@@ -48,6 +50,7 @@ fn the_boxes_move_with_their_transitions_and_the_app_sends_only_where_they_go() 
 		"Set(TranslateX(Fraction(4.0)))",
 		"Set(TranslateX(Dp(160.0)))",
 		"Reset(Background)",
+		"Set(TextColor(Rgba(0x3b6ea5ff)))",
 	] {
 		assert!(
 			moved.iter().any(|op| op.contains(target)),

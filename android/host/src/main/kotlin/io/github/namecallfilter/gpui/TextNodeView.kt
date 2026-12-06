@@ -98,6 +98,8 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		textChanged()
 	}
 
+	val color: Int get() = paint.color
+
 	fun color(argb: Int) {
 		paint.color = argb
 		invalidate()

@@ -117,9 +117,9 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.underline`, `text.strikethrough` | Whether the text has one. Android draws it in the color of the text and as thick as the font says, and never wavy. |
 | `text.background_color` | |
 
-Of the style given to `active`, only what a transition can move is shown: the opacity, the translation,
-the scale, the rotation, the background, the border color, the corner radii, the width and the height,
-the padding, the margin and the gaps.
+Of the style given to `active`, only these are shown: the opacity, the translation, the scale, the
+rotation, the background, the border color, the corner radii, the width and the height, the padding, the
+margin and the gaps.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -240,20 +240,42 @@ features and font fallbacks.
   style, its color, size, weight, style, family, line height and alignment are used. It draws no background of
   its own. It tracks its state's focus handle unless it is given another. The keyboard shows when the app
   focuses an input, and hides when the app moves focus to an element that is not one or blurs. A new Activity
-  shows each input with its state's text, and focuses the one that had focus.
+  shows each input with its state's text, and focuses the one that had focus. A labelled input that is not a
+  password has exactly the input's text as its node's text, and the label is told beside it, as the
+  accessibility section says.
 - **Accessibility:** GPUI tells accessibility services nothing of an element. Here
   `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
   role, whether it is checked, selected, expanded or disabled, a range with its value, a state description, a
-  live region and a pane title, and `on_range_action`, which a service's set or step of that range reaches. A
-  click that a service makes is a click whose `source` is `ClickSource::Accessibility`. On Android each is
-  what the element's view tells in its `AccessibilityNodeInfo`:
+  live region, a pane title, an error, whether it is hidden and whether it is a selectable group, and
+  `on_range_action`, which a service's set or step of that range reaches. A click that a service makes is a
+  click whose `source` is `ClickSource::Accessibility`. On Android each is what the element's view tells in
+  its `AccessibilityNodeInfo`:
   - The label is the view's content description, which a service reads in place of the text in the element.
+    A labelled text input that is not a password keeps exactly what it holds as its node's text, since a
+    screen reader measures an edit box by its node's text to select all of it, move the cursor to its end
+    and insert into it. An input's label is told elsewhere in the node:
+    - while the input is empty, in its hint text, followed by the input's own hint with ", " between them,
+      and in the same words in place of the hint in the text of the view's events, which is what a screen
+      reader reads as the input takes input focus;
+    - once it has text, in its tooltip text, which the view does not have, so no tooltip shows on screen;
+    - for a password, in its content description, which a screen reader reads before the count of its
+      characters;
+    - once it has text, in the content description of the view's input focus event too, after the text with
+      ", " between them, or alone for a password, since a screen reader that does not move its own focus to
+      an input that takes input focus reads only that event. The event's text stays the view's own.
+
+    A service that reads only a node's text, content description and hint text does not get the label
+    of an input that has text.
   - A role is the class name of the widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`,
-    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one.
+    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name. A
+    selected tab or radio button is not clickable and offers no click, and a tab that becomes selected sends
+    `TYPE_VIEW_SELECTED`, as a view does, where a node of another role sends a content change.
   - Checked makes the node checkable, and checked or not. From API 36 on, one that is checked in part is told
     so. Before that it is told as not checked.
-  - Selected is the node's `isSelected`. Disabled makes it not enabled, though its listeners still run for
-    what a service asks of it.
+  - Selected, true or false, makes a tab's node one that can be selected, and true is its `isSelected`. It
+    makes any other node checkable, and checked while selected, in place of what checked says, as Compose
+    tells `selected`: of Android's own widgets only a tab is told as selected. Disabled makes the node
+    not enabled, though its listeners still run for what a service asks of it.
   - Expanded gives a clickable element the action that collapses it or the one that expands it, either of
     which is a click, and is refused while the element is already as it asks. From API 36 on the node's
     expanded state is told too.
@@ -271,6 +293,19 @@ features and font fallbacks.
   - A pane title is the view's accessibility pane title. Android tells services that the pane appeared, with
     its title, when the view is shown or given the title, and that it went when the view goes, is hidden or
     loses the title.
+  - An error makes the node's content not valid, and one that is not empty is the node's error, which a
+    service reads with the node. An element with an error describes itself, as one with a label does. The
+    view itself tells services of a change of the error.
+  - A hidden element's view is not important for accessibility, and neither is what is in it
+    (`IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`), whatever else the element tells: a service neither
+    finds it nor reaches it. It is still drawn and still takes a touch.
+  - A selectable group is a `CollectionInfo` of its items, and each item a `CollectionItemInfo` of its place
+    among them and whether it is selected, as Compose's `selectableGroup` is told. Its items are the nearest
+    nodes under it that tell services anything and can be selected, in order, as Compose's are: an element
+    that tells them nothing, such as the box around a list item's container, is passed through, and one that
+    scrolls, is a list or is a live region is not. They are one row where their middles are farther apart
+    across than down, added up from each to the next, and one column otherwise. The group is important for
+    accessibility but no stop for a screen reader.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list
@@ -311,16 +346,20 @@ features and font fallbacks.
 - **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element and
   every canvas `transition`, which has the host move one of the ways it is drawn or laid out, an `Animated`, to
   each new value over time: its opacity, its translation, its scale, its rotation, its background, its border
-  color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
-  or a canvas's drawing, as said under Canvases. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
+  color, its text color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
+  or a canvas's drawing, as said under Canvases. The text color is given on the element whose text style
+  gives it, and moves the texts and text inputs in it that take their color from it, and an svg's own: a
+  text or input in an element that gives a text color, a transition of it or a binding of it moves only as
+  that element's transition or binding says, and changes at once with neither, and a run of styled text in
+  a color of its own changes at once. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
   of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
   stay from 0 to 1, and a radius, an elevation, a size, a padding and a gap stay at 0 or more, where a margin does not. A color moves through its alpha and its red, green and
   blue each times its alpha, so a color that goes to or from transparent keeps its own and only fades. A
   prop that goes back to the value it has with no style of its own, as when its style is removed, moves
-  there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a color to
-  transparent, and a radius, an elevation, a padding, a margin or a gap to 0. The values an element is created with
+  there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a background
+  or border color to transparent, a text color to the one that the text takes from around the element, and a radius, an elevation, a padding, a margin or a gap to 0. The values an element is created with
   apply at once, as does each change while the system's animations are off, a change of a translation, a
   size, a padding, a margin or a gap from a length to a fraction or back, unless it is drawn at 0 or goes
   to 0, which is a length in either, and a change to or from `auto`. A change in the same render as a change of the element's transitions is moved
@@ -367,8 +406,8 @@ features and font fallbacks.
   holds a finger, and back to 0 with `release` once none does. `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
   on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
   panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
-  `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
-  or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
+  `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background, border or text
+  color, or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
   value is at that number. A color between stops is mixed as a transition moves one, through its alpha and
   its red, green and blue each times its alpha. A binding without stops, or with a stop's number not above
@@ -689,8 +728,9 @@ features and font fallbacks.
   - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
     which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches.
   - The host's manifest asks for the `INTERNET` permission, which an app that uses the host then has.
-- **SVGs:** an `svg` shows an asset of the app's `AssetSource` in its own text color, as in GPUI, scaled to
-  the element's width and in the element's middle.
+- **SVGs:** an `svg` shows an asset of the app's `AssetSource` in its own text color, as in GPUI, or in the
+  color that a binding of its text color gives it, scaled to the element's width and in the element's
+  middle.
   - The app thread keeps each asset it has loaded, by path, and asks again for one that it could not load
     each time the element is rendered, as GPUI asks each time it paints the element. The host renders an SVG
     on the main thread at the element's width in pixels, where GPUI renders it at twice that and scales it
