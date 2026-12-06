@@ -496,8 +496,9 @@ class ValuesTest {
 	private fun batterySaver(on: Boolean) {
 		batterySaver = true
 		if (on) {
-			// Android 10 names the policy's key `animation_disabled`, and later Android `disable_animation`.
-			shell("settings put global battery_saver_constants animation_disabled=true,disable_animation=true")
+			// Android 10 names the policy's key `animation_disabled`, and later Android `disable_animation`. Night mode
+			// stays off, as its change to the configuration would wake the spinner without the app hearing of battery saver.
+			shell("settings put global battery_saver_constants animation_disabled=true,disable_animation=true,enable_night_mode=false")
 			shell("dumpsys battery unplug")
 		}
 		shell("cmd power set-mode ${if (on) 1 else 0}")
