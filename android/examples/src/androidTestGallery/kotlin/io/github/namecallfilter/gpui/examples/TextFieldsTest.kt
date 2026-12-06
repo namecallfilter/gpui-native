@@ -170,7 +170,7 @@ class TextFieldsTest {
 			focus(scenario, "Name")
 			val scales = ArrayList<Float>()
 			await("the label to float") {
-				val scale = onActivity(scenario) { label(it, "Name").scaleX }
+				val scale = now { label(it, "Name").scaleX }
 				scales += scale
 				abs(scale - FLOATED_SCALE) < 0.001f
 			}
@@ -220,7 +220,7 @@ class TextFieldsTest {
 	/** Taps the input of the field labelled [label] and waits until it has focus. */
 	private fun focus(scenario: ActivityScenario<GpuiActivity>, label: String) {
 		tap(Text("", onActivity(scenario) { onScreen(input(it, label)) }))
-		await("$label to take focus") { onActivity(scenario) { input(it, label).isFocused } }
+		await("$label to take focus") { now { input(it, label).isFocused } }
 	}
 
 	/** Types [text] in the field labelled [label] as an on-screen keyboard does. */
