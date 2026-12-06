@@ -276,6 +276,21 @@ fn a_click_on_a_toggle_button_of_the_toggle_buttons_set_checks_it_or_chooses_it(
 }
 
 #[test]
+fn a_click_on_the_toggle_button_of_the_button_sizes_set_unchecks_it() {
+	let mut app = TestApp::with_assets(gallery::Icons);
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Button sizes"));
+	let chosen = batch(&mut app);
+	let toggle = parent(&chosen, button(&chosen, "Checked"));
+	assert!(props(&chosen)[&toggle].contains(&Prop::Checked(Some(Toggled::True))));
+
+	app.click(toggle);
+	assert!(props(&batch(&mut app))[&toggle].contains(&Prop::Checked(Some(Toggled::False))));
+}
+
+#[test]
 fn a_click_on_an_icon_button_of_the_icon_buttons_set_says_which_it_was() {
 	let mut app = TestApp::with_assets(gallery::Icons);
 	app.update(gallery::open)

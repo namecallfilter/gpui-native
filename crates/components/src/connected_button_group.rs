@@ -40,6 +40,9 @@ const INNER_PRESSED_CORNER: f32 = 4.;
 /// all full but where it meets another while it is pressed. A lone button is full all round,
 /// pressed or not. The corners move with the theme's `fast_spatial`, as a toggle button's do.
 ///
+/// The buttons can be of any [`ButtonSize`](crate::ButtonSize), and the group's space and the
+/// corners where its buttons meet are the same at each.
+///
 /// The group lays its buttons out itself, so it takes them with [`button`](Self::button) and
 /// [`buttons`](Self::buttons) rather than as children. The style that the app gives the group is
 /// its row's, and the style that it gives a button is the button's box's, as [the crate's

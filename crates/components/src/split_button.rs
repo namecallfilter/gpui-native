@@ -1,4 +1,4 @@
-// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SplitButton.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/HorizontalCenterOptically.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SplitButtonSmallTokens.kt`.
+// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SplitButton.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/HorizontalCenterOptically.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SplitButtonXSmallTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SplitButtonSmallTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SplitButtonMediumTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SplitButtonLargeTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SplitButtonXLargeTokens.kt`.
 //
 // Copyright 2024 The Android Open Source Project
 //
@@ -24,10 +24,7 @@ use gpui::{App, ReadGlobal, SharedString, StyleRefinement, Svg, Window, div, px}
 
 use crate::button::Button;
 use crate::interactive::{ChangeHandler, interactive_box};
-use crate::{Theme, state};
-
-/// The least height of each of a split button's two buttons, in dp.
-const CONTAINER_HEIGHT: f32 = 40.;
+use crate::{ButtonSize, Theme, state};
 
 /// The space between a split button's leading and trailing buttons, in dp.
 const BETWEEN_SPACE: f32 = 2.;
@@ -35,27 +32,82 @@ const BETWEEN_SPACE: f32 = 2.;
 /// The least width of each of a split button's two buttons, in dp.
 const BUTTON_MIN_WIDTH: f32 = 48.;
 
-/// The space between the leading button's container and its content at the start, in dp.
-const LEADING_BUTTON_LEADING_SPACE: f32 = 16.;
-
-/// The space between the leading button's container and its content at the end, in dp.
-const LEADING_BUTTON_TRAILING_SPACE: f32 = 12.;
-
-/// The space between the trailing button's container and its icon at each side, in dp.
-const TRAILING_BUTTON_SPACE: f32 = 13.;
-
-/// The size of the trailing button's icon, in dp.
-const TRAILING_ICON_SIZE: f32 = 22.;
-
-/// The radius of the corners where the two buttons meet, in dp.
-const INNER_CORNER: f32 = 4.;
-
-/// The radius of the corners where the two buttons meet while one is pressed, in dp.
-const INNER_PRESSED_CORNER: f32 = 12.;
-
 /// How far the trailing button's icon moves toward its smaller corners, as a fraction of how much
 /// larger the corners at its other side are.
 const CENTER_OPTICALLY_COEFFICIENT: f32 = 0.11;
+
+/// What a split button of a size has, in dp, besides what its buttons have at that size.
+#[derive(Debug, Clone, Copy)]
+struct Metrics {
+	/// The space between the leading button's container and its content at the start.
+	leading_start_space: f32,
+	/// The space between the leading button's container and its content at the end.
+	leading_end_space: f32,
+	/// The space between the trailing button's container and its icon at each side.
+	trailing_space: f32,
+	/// The size of the trailing button's icon.
+	trailing_icon_size: f32,
+	/// The radius of the corners where the two buttons meet.
+	inner_corner: f32,
+	/// The radius of the corners where the two buttons meet while one is pressed.
+	inner_pressed_corner: f32,
+}
+
+impl Metrics {
+	fn new(size: ButtonSize) -> Self {
+		match size {
+			ButtonSize::ExtraSmall => Self {
+				leading_start_space: 12.,
+				leading_end_space: 10.,
+				trailing_space: 13.,
+				trailing_icon_size: 22.,
+				inner_corner: 4.,
+				inner_pressed_corner: 8.,
+			},
+			ButtonSize::Small => Self {
+				leading_start_space: 16.,
+				leading_end_space: 12.,
+				trailing_space: 13.,
+				trailing_icon_size: 22.,
+				inner_corner: 4.,
+				inner_pressed_corner: 12.,
+			},
+			ButtonSize::Medium => Self {
+				leading_start_space: 24.,
+				leading_end_space: 24.,
+				trailing_space: 15.,
+				trailing_icon_size: 26.,
+				inner_corner: 4.,
+				inner_pressed_corner: 12.,
+			},
+			ButtonSize::Large => Self {
+				leading_start_space: 48.,
+				leading_end_space: 48.,
+				trailing_space: 29.,
+				trailing_icon_size: 38.,
+				inner_corner: 8.,
+				inner_pressed_corner: 20.,
+			},
+			ButtonSize::ExtraLarge => Self {
+				leading_start_space: 64.,
+				leading_end_space: 64.,
+				trailing_space: 43.,
+				trailing_icon_size: 50.,
+				inner_corner: 12.,
+				inner_pressed_corner: 20.,
+			},
+		}
+	}
+
+	/// The padding at the start and the end of the trailing button that moves its icon toward the
+	/// smaller of its corners at its start, of radius `start`, and at its end, of radius `end`, so
+	/// that the icon looks centered between them.
+	fn centered_optically(self, start: f32, end: f32) -> (f32, f32) {
+		let space = self.trailing_space;
+		let offset = (CENTER_OPTICALLY_COEFFICIENT * (start - end)).clamp(-space, space);
+		(space + offset, space - offset)
+	}
+}
 
 /// [Material Design split button](https://m3.material.io/components/split-button/overview).
 ///
@@ -63,8 +115,10 @@ const CENTER_OPTICALLY_COEFFICIENT: f32 = 0.11;
 /// and the trailing button, which shows an icon, performs a secondary action that is contextually
 /// related to the primary action, such as opening a menu of more actions.
 ///
-/// The leading button is a [`Button`], whose kind, label, icon, handler and disabled state the
-/// split button keeps, and the trailing button is of the same kind and is disabled with it. Each
+/// The leading button is a [`Button`], whose kind, size, label, icon, handler and disabled state
+/// the split button keeps, and the trailing button is of the same kind and size and is disabled
+/// with it. The size, one of the five [`ButtonSize`]s, sets the buttons' height, padding, icons and
+/// type style, and the corners where they meet. Each
 /// button's corners where they meet round further while it is pressed. The trailing button is
 /// checked or not: a checked one has full corners at both sides, as a button has at its ends, is
 /// under the state layer of a pressed button, and is told checked to accessibility services, as
@@ -131,10 +185,7 @@ impl Styled for SplitButton {
 
 impl RenderOnce for SplitButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let theme = Theme::global(cx);
-		let motion = theme.motion.default_effects;
-		let line = f32::from(theme.typography.label_large.line_height) * window.font_scale();
-		let full = line.max(CONTAINER_HEIGHT) / 2.;
+		let motion = Theme::global(cx).motion.default_effects;
 		let checked = self.checked;
 		let trailing = self.leading.alike("trailing").icon(self.icon).when_some(
 			self.on_change,
@@ -144,27 +195,31 @@ impl RenderOnce for SplitButton {
 		);
 		let leading = self.leading.drawn(window, cx);
 		let trailing = trailing.drawn(window, cx);
+		let metrics = Metrics::new(leading.size);
+		let line = f32::from(leading.metrics.type_style.line_height) * window.font_scale();
+		let full = line.max(leading.metrics.height) / 2.;
 		let leading_container = leading
 			.container
 			.min_w(px(BUTTON_MIN_WIDTH))
 			.py(px(0.))
-			.pl(px(LEADING_BUTTON_LEADING_SPACE))
-			.pr(px(LEADING_BUTTON_TRAILING_SPACE))
+			.pl(px(metrics.leading_start_space))
+			.pr(px(metrics.leading_end_space))
 			.rounded(px(full))
-			.rounded_tr(px(INNER_CORNER))
-			.rounded_br(px(INNER_CORNER))
+			.rounded_tr(px(metrics.inner_corner))
+			.rounded_br(px(metrics.inner_corner))
 			.when(!leading.disabled, |container| {
 				container.active(|style| {
 					style
-						.rounded_tr(px(INNER_PRESSED_CORNER))
-						.rounded_br(px(INNER_PRESSED_CORNER))
+						.rounded_tr(px(metrics.inner_pressed_corner))
+						.rounded_br(px(metrics.inner_pressed_corner))
 				})
 			})
 			.children(leading.icon)
 			.child(div().min_w(px(0.)).child(leading.label));
-		let inner = if checked { full } else { INNER_CORNER };
-		let (start, end) = centered_optically(inner, full);
-		let (pressed_start, pressed_end) = centered_optically(INNER_PRESSED_CORNER, full);
+		let inner = if checked { full } else { metrics.inner_corner };
+		let (start, end) = metrics.centered_optically(inner, full);
+		let (pressed_start, pressed_end) =
+			metrics.centered_optically(metrics.inner_pressed_corner, full);
 		let colors = &trailing.colors;
 		let layered = |color| state::pressed_layer(color, colors.content);
 		let trailing_container = trailing
@@ -187,8 +242,8 @@ impl RenderOnce for SplitButton {
 			.when(!trailing.disabled, |container| {
 				container.active(|style| {
 					style
-						.rounded_tl(px(INNER_PRESSED_CORNER))
-						.rounded_bl(px(INNER_PRESSED_CORNER))
+						.rounded_tl(px(metrics.inner_pressed_corner))
+						.rounded_bl(px(metrics.inner_pressed_corner))
 						.pl(px(pressed_start))
 						.pr(px(pressed_end))
 				})
@@ -196,7 +251,11 @@ impl RenderOnce for SplitButton {
 			.transition(Animated::CornerRadii, motion)
 			.transition(Animated::Padding, motion)
 			.accessibility(|a| a.label(self.label).checked(checked))
-			.children(trailing.icon.map(|icon| icon.size(px(TRAILING_ICON_SIZE))));
+			.children(
+				trailing
+					.icon
+					.map(|icon| icon.size(px(metrics.trailing_icon_size))),
+			);
 		let buttons = div()
 			.flex()
 			.flex_grow()
@@ -207,16 +266,4 @@ impl RenderOnce for SplitButton {
 			.id(leading.id)
 			.child(buttons)
 	}
-}
-
-/// The padding at the start and the end of the trailing button that moves its icon toward the
-/// smaller of its corners at its start, of radius `start`, and at its end, of radius `end`, so
-/// that the icon looks centered between them.
-fn centered_optically(start: f32, end: f32) -> (f32, f32) {
-	let offset = (CENTER_OPTICALLY_COEFFICIENT * (start - end))
-		.clamp(-TRAILING_BUTTON_SPACE, TRAILING_BUTTON_SPACE);
-	(
-		TRAILING_BUTTON_SPACE + offset,
-		TRAILING_BUTTON_SPACE - offset,
-	)
 }

@@ -9,7 +9,7 @@ use std::rc::Rc;
 use gpui::native::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{px, svg};
-use gpui_native_components::{Button, SplitButton};
+use gpui_native_components::{Button, ButtonSize, SplitButton};
 use gpui_native_wire::Prop;
 
 use crate::support::{self, Icons};
@@ -316,4 +316,116 @@ fn the_app_s_style_places_and_sizes_the_box_and_a_width_widens_the_leading_butto
 		support::frames(&shown(|| save(false)), 40.),
 		"the leading button's own style is not used"
 	);
+}
+
+/// What Compose's tokens give a split button of a size, in dp.
+struct Sized {
+	size: ButtonSize,
+	height: f32,
+	leading_start: f32,
+	leading_end: f32,
+	trailing: f32,
+	icon: f32,
+	inner: f32,
+	inner_pressed: f32,
+}
+
+#[test]
+fn a_split_button_of_each_size_takes_its_spaces_icon_and_inner_corners_from_compose_s_tokens() {
+	for sized in [
+		Sized {
+			size: ButtonSize::ExtraSmall,
+			height: 32.,
+			leading_start: 12.,
+			leading_end: 10.,
+			trailing: 13.,
+			icon: 22.,
+			inner: 4.,
+			inner_pressed: 8.,
+		},
+		Sized {
+			size: ButtonSize::Small,
+			height: 40.,
+			leading_start: 16.,
+			leading_end: 12.,
+			trailing: 13.,
+			icon: 22.,
+			inner: 4.,
+			inner_pressed: 12.,
+		},
+		Sized {
+			size: ButtonSize::Medium,
+			height: 56.,
+			leading_start: 24.,
+			leading_end: 24.,
+			trailing: 15.,
+			icon: 26.,
+			inner: 4.,
+			inner_pressed: 12.,
+		},
+		Sized {
+			size: ButtonSize::Large,
+			height: 96.,
+			leading_start: 48.,
+			leading_end: 48.,
+			trailing: 29.,
+			icon: 38.,
+			inner: 8.,
+			inner_pressed: 20.,
+		},
+		Sized {
+			size: ButtonSize::ExtraLarge,
+			height: 136.,
+			leading_start: 64.,
+			leading_end: 64.,
+			trailing: 43.,
+			icon: 50.,
+			inner: 12.,
+			inner_pressed: 20.,
+		},
+	] {
+		let Sized {
+			size,
+			height,
+			leading_start,
+			leading_end,
+			trailing,
+			icon,
+			inner,
+			inner_pressed,
+		} = sized;
+		let full = height / 2.;
+		// A checked trailing button's corners are alike, so its icon is centered in its space.
+		let build = move || {
+			split(
+				Button::filled("save", "Save")
+					.button_size(size)
+					.on_click(|_, _, _| {}),
+				true,
+			)
+		};
+		let bytes = shown(build);
+		let [(_, leading_props), (_, trailing_props)] = buttons(&bytes);
+		assert_has(&leading_props, &[
+			&format!("PaddingLeft(Dp({leading_start:?}))"),
+			&format!("PaddingRight(Dp({leading_end:?}))"),
+			&format!("MinHeight(Dp({height:?}))"),
+			&format!("TopLeftRadius({full:?})"),
+			&format!("TopRightRadius({inner:?})"),
+			&format!("BottomRightRadius({inner:?})"),
+			&format!("BottomLeftRadius({full:?})"),
+			&format!(
+				"Pressed([TopRightRadius({inner_pressed:?}), BottomRightRadius({inner_pressed:?})])"
+			),
+		]);
+		assert_has(&trailing_props, &[
+			&format!("PaddingLeft(Dp({trailing:?}))"),
+			&format!("PaddingRight(Dp({trailing:?}))"),
+			&format!("MinHeight(Dp({height:?}))"),
+			&format!("TopLeftRadius({full:?})"),
+		]);
+		let frames = support::frames(&bytes, 40.);
+		let shown_icon = frames.last().expect("the trailing button shows its icon");
+		assert_eq!([shown_icon[2], shown_icon[3]], [icon, icon], "{size:?}");
+	}
 }

@@ -1,4 +1,4 @@
-// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/IconButton.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/IconButtonDefaults.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Surface.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledIconButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledTonalIconButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/IconButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedIconButtonTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SmallIconButtonTokens.kt`.
+// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/IconButton.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/IconButtonDefaults.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Surface.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledIconButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledTonalIconButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/IconButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedIconButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/XSmallIconButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SmallIconButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/MediumIconButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/LargeIconButtonTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/XLargeIconButtonTokens.kt`.
 //
 // Copyright 2021 The Android Open Source Project
 //
@@ -23,20 +23,16 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, ElementId, Hsla, ReadGlobal, SharedString, StyleRefinement, Svg, Window, div,
-	px, transparent_black,
+	App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, SharedString, StyleRefinement, Svg,
+	Window, div, px, transparent_black,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
-use crate::{ColorScheme, Theme, state};
+use crate::{ButtonSize, ColorScheme, Theme, state};
 
-/// The width and the height of an icon button's container, in dp: its icon and 8 dp on each side.
-const CONTAINER_SIZE: f32 = 40.;
-
-/// The size of an icon button's icon, in dp.
-const ICON_SIZE: f32 = 24.;
-
-/// The width of an outlined icon button's outline, in dp.
+/// The width of an outlined icon button's outline, in dp, at every size, as upstream's
+/// `outlinedIconButtonVibrantBorder` has it, where the tokens of the large and extra large sizes
+/// say 2 and 3.
 const OUTLINED_OUTLINE_WIDTH: f32 = 1.;
 
 /// The opacity of a disabled icon button's icon, and of a disabled outlined icon button's outline.
@@ -55,9 +51,14 @@ const DISABLED_CONTAINER_OPACITY: f32 = 0.1;
 /// - See [`IconButton::filled`], [`IconButton::tonal`] and [`IconButton::outlined`] for one in a
 ///   container.
 ///
-/// An icon button takes up a box at least 48 dp wide and tall. Its container, 40 dp square, is
-/// centered in the box, and takes touches in the 48 dp around it. The style the app gives the icon
-/// button is the box's, as [the crate's docs](crate) say.
+/// An icon button is one of the five [`ButtonSize`]s, small unless the app gives it another with
+/// [`IconButton::button_size`], and is as wide as it is tall unless the app gives it another
+/// [`IconButtonWidthOption`] with [`IconButton::width_option`].
+///
+/// An icon button takes up a box at least 48 dp wide and tall. Its container, 40 dp square at the
+/// small size, is centered in the box, and takes touches in the 48 dp around it, or in all of it
+/// where it is larger. The style the app gives the icon button is the box's, as [the crate's
+/// docs](crate) say.
 ///
 /// An accessibility service is told the icon button is a button, and reads its label.
 #[derive(IntoElement)]
@@ -65,6 +66,8 @@ const DISABLED_CONTAINER_OPACITY: f32 = 0.1;
 pub struct IconButton {
 	id: ElementId,
 	variant: Variant,
+	size: ButtonSize,
+	width: IconButtonWidthOption,
 	label: SharedString,
 	icon: Svg,
 	on_click: Option<ClickHandler>,
@@ -79,10 +82,25 @@ impl fmt::Debug for IconButton {
 		f.debug_struct("IconButton")
 			.field("id", &self.id)
 			.field("variant", &self.variant)
+			.field("size", &self.size)
+			.field("width", &self.width)
 			.field("label", &self.label)
 			.field("disabled", &self.disabled)
 			.finish_non_exhaustive()
 	}
+}
+
+/// How wide an [`IconButton`]'s container is: the space at each side of its icon, which is more
+/// the wider the option.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum IconButtonWidthOption {
+	/// Narrower than the icon button is tall. Upstream recommends it for small screens.
+	Narrow,
+	/// As wide as the icon button is tall. Upstream recommends it for medium width screens.
+	#[default]
+	Uniform,
+	/// Wider than the icon button is tall. Upstream recommends it for wide screens.
+	Wide,
 }
 
 /// What kind of icon button an [`IconButton`] is.
@@ -130,12 +148,27 @@ impl IconButton {
 		Self {
 			id: id.into(),
 			variant,
+			size: ButtonSize::default(),
+			width: IconButtonWidthOption::default(),
 			label: label.into(),
 			icon,
 			on_click: None,
 			disabled: false,
 			style: StyleRefinement::default(),
 		}
+	}
+
+	/// Makes this icon button `size`, which sets its height, its icon's size, the space at the
+	/// sides of its icon and its corners while it is pressed.
+	pub fn button_size(mut self, size: ButtonSize) -> Self {
+		self.size = size;
+		self
+	}
+
+	/// Makes this icon button's container `width` wide for its size.
+	pub fn width_option(mut self, width: IconButtonWidthOption) -> Self {
+		self.width = width;
+		self
 	}
 
 	/// Called when this icon button is clicked.
@@ -166,14 +199,17 @@ impl RenderOnce for IconButton {
 		let colors = self
 			.variant
 			.colors(&theme.colors.scheme(window), self.disabled);
+		let metrics = Metrics::new(self.size, theme);
+		let height = self.size.container_height();
 		let container = div()
 			.id(self.id)
 			.flex()
 			.flex_none()
 			.items_center()
 			.justify_center()
-			.size(px(CONTAINER_SIZE))
-			.rounded(px(CONTAINER_SIZE / 2.))
+			.w(px(metrics.width(self.width)))
+			.h(px(height))
+			.rounded(px(height / 2.))
 			.bg(colors.container)
 			.when_some(colors.outline, |container, outline| {
 				container
@@ -189,7 +225,7 @@ impl RenderOnce for IconButton {
 			.when(!self.disabled, |container| {
 				container
 					.ripple(state::ripple(colors.content))
-					.active(|style| style.rounded(theme.shapes.small))
+					.active(|style| style.rounded(metrics.pressed_corner))
 					.transition(Animated::CornerRadii, theme.motion.default_effects)
 					.when_some(self.on_click, |container, on_click| {
 						container.on_click(on_click)
@@ -198,12 +234,83 @@ impl RenderOnce for IconButton {
 			.child(
 				self.icon
 					.flex_none()
-					.size(px(ICON_SIZE))
+					.size(px(metrics.icon_size))
 					.text_color(colors.content),
 			);
 		interactive_box(&self.style, MINIMUM_INTERACTIVE_SIZE, window)
 			.justify_center()
 			.child(container)
+	}
+}
+
+/// What an icon button of a size has: Material's values for the size, with the shapes that the
+/// theme gives them.
+#[derive(Debug, Clone, Copy)]
+struct Metrics {
+	/// The size of the icon, in dp.
+	icon_size: f32,
+	/// The space at each side of the icon of a narrow icon button, in dp.
+	narrow_space: f32,
+	/// The space at each side of the icon of a uniform icon button, in dp.
+	uniform_space: f32,
+	/// The space at each side of the icon of a wide icon button, in dp.
+	wide_space: f32,
+	/// The radius of the corners while the icon button is pressed.
+	pressed_corner: Pixels,
+}
+
+impl Metrics {
+	/// What an icon button of `size` has in `theme`.
+	fn new(size: ButtonSize, theme: &Theme) -> Self {
+		let shapes = &theme.shapes;
+		match size {
+			ButtonSize::ExtraSmall => Self {
+				icon_size: 20.,
+				narrow_space: 4.,
+				uniform_space: 6.,
+				wide_space: 10.,
+				pressed_corner: shapes.small,
+			},
+			ButtonSize::Small => Self {
+				icon_size: 24.,
+				narrow_space: 4.,
+				uniform_space: 8.,
+				wide_space: 14.,
+				pressed_corner: shapes.small,
+			},
+			ButtonSize::Medium => Self {
+				icon_size: 24.,
+				narrow_space: 12.,
+				uniform_space: 16.,
+				wide_space: 24.,
+				pressed_corner: shapes.medium,
+			},
+			ButtonSize::Large => Self {
+				icon_size: 32.,
+				narrow_space: 16.,
+				uniform_space: 32.,
+				wide_space: 48.,
+				pressed_corner: shapes.large,
+			},
+			ButtonSize::ExtraLarge => Self {
+				icon_size: 40.,
+				narrow_space: 32.,
+				uniform_space: 48.,
+				wide_space: 72.,
+				pressed_corner: shapes.large,
+			},
+		}
+	}
+
+	/// The width of the container of an icon button `width` wide, in dp: its icon and the space at
+	/// each side.
+	fn width(self, width: IconButtonWidthOption) -> f32 {
+		let space = match width {
+			IconButtonWidthOption::Narrow => self.narrow_space,
+			IconButtonWidthOption::Uniform => self.uniform_space,
+			IconButtonWidthOption::Wide => self.wide_space,
+		};
+		self.icon_size + 2. * space
 	}
 }
 

@@ -9,7 +9,7 @@ use std::rc::Rc;
 use gpui::native::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{WindowAppearance, div, px, relative, rems, svg};
-use gpui_native_components::Button;
+use gpui_native_components::{Button, ButtonSize};
 use gpui_native_wire::{Prop, Rgba};
 
 use crate::support::{self, ADD, Icons, frames};
@@ -392,19 +392,114 @@ fn the_box_is_at_least_the_least_size_that_the_app_s_style_gives_where_it_is_lar
 
 #[test]
 fn a_button_s_corners_are_half_its_height_where_the_font_scale_makes_its_label_taller() {
-	let mut app = TestApp::new();
-	support::open(&mut app, || {
-		Button::filled("save", "Save").into_any_element()
-	});
-	app.take_batches();
-	app.environment_changed(Environment {
-		font_scale: 2.,
-		..Environment::default()
-	});
-	let bytes = support::batch(&mut app);
-	let set: Vec<Prop<'_>> = support::props(&bytes).into_values().flatten().collect();
-	assert!(
-		set.contains(&Prop::TopLeftRadius(30.)),
-		"a line 40 dp tall and 20 dp of padding: {set:?}"
-	);
+	// A small button's line is 40 dp tall with 20 dp of padding, and an extra large one's 80 dp
+	// with 96 dp.
+	for (size, full) in [(ButtonSize::Small, 30.), (ButtonSize::ExtraLarge, 88.)] {
+		let mut app = TestApp::new();
+		support::open(&mut app, move || {
+			Button::filled("save", "Save")
+				.button_size(size)
+				.into_any_element()
+		});
+		app.take_batches();
+		app.environment_changed(Environment {
+			font_scale: 2.,
+			..Environment::default()
+		});
+		let bytes = support::batch(&mut app);
+		let set: Vec<Prop<'_>> = support::props(&bytes).into_values().flatten().collect();
+		assert!(
+			set.contains(&Prop::TopLeftRadius(full)),
+			"{size:?}: {set:?}"
+		);
+	}
+}
+
+#[test]
+fn a_button_of_each_size_is_as_tall_and_padded_as_compose_s_defaults_with_its_icon_and_spacing() {
+	// The box, the container, the icon and the label, 30 dp wide, of a tonal button with an icon.
+	for (size, laid_out) in [
+		(ButtonSize::ExtraSmall, [
+			[0., 0., 78., 48.],
+			[0., 8., 78., 32.],
+			[12., 6., 20., 20.],
+			[36., 6., 30., 20.],
+		]),
+		(ButtonSize::Small, [
+			[0., 0., 90., 48.],
+			[0., 4., 90., 40.],
+			[16., 10., 20., 20.],
+			[44., 10., 30., 20.],
+		]),
+		(ButtonSize::Medium, [
+			[0., 0., 110., 56.],
+			[0., 0., 110., 56.],
+			[24., 16., 24., 24.],
+			[56., 18., 30., 20.],
+		]),
+		(ButtonSize::Large, [
+			[0., 0., 170., 96.],
+			[0., 0., 170., 96.],
+			[48., 32., 32., 32.],
+			[92., 38., 30., 20.],
+		]),
+		(ButtonSize::ExtraLarge, [
+			[0., 0., 214., 136.],
+			[0., 0., 214., 136.],
+			[64., 48., 40., 40.],
+			[120., 58., 30., 20.],
+		]),
+	] {
+		let mut app = TestApp::with_assets(Icons);
+		support::open(&mut app, move || {
+			Button::tonal("add", "Add")
+				.icon(svg().path("add.svg"))
+				.button_size(size)
+				.into_any_element()
+		});
+		let bytes = support::batch(&mut app);
+		assert_eq!(frames(&bytes, 30.)[..4], laid_out, "{size:?}");
+	}
+}
+
+#[test]
+fn a_button_of_each_size_has_its_type_style_and_is_full_but_while_pressed_to_its_shape() {
+	// Each type style's line height over its size: label large, title medium, headline small and
+	// headline large.
+	for (size, line_height, full, pressed) in [
+		(ButtonSize::ExtraSmall, 20. / 14., 16., 8.),
+		(ButtonSize::Small, 20. / 14., 20., 8.),
+		(ButtonSize::Medium, 24. / 16., 28., 12.),
+		(ButtonSize::Large, 32. / 24., 48., 16.),
+		(ButtonSize::ExtraLarge, 40. / 32., 68., 16.),
+	] {
+		let bytes = support::shown(move || {
+			Button::filled("save", "Save")
+				.button_size(size)
+				.on_click(|_, _, _| {})
+		});
+		let nodes = support::props(&bytes);
+		let (_, props) = container(&nodes);
+		let set = format!("{props:?}");
+		for prop in [
+			format!(
+				"TopLeftRadius({full:?}), TopRightRadius({full:?}), BottomRightRadius({full:?}), \
+				 BottomLeftRadius({full:?})"
+			),
+			format!(
+				"Pressed([TopLeftRadius({pressed:?}), TopRightRadius({pressed:?}), \
+				 BottomRightRadius({pressed:?}), BottomLeftRadius({pressed:?})])"
+			),
+		] {
+			assert!(set.contains(&prop), "{size:?}: {prop} in {set}");
+		}
+		let label = nodes
+			.values()
+			.find(|props| props.contains(&Prop::Text("Save")))
+			.expect("a node shows the label");
+		assert!(
+			label.contains(&Prop::LineHeight(line_height)),
+			"{size:?}: {label:?}"
+		);
+	}
 }
