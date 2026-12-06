@@ -2003,7 +2003,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun checked(value: Int?) = described { it.checked = value }
 
-		override fun selected(value: Boolean) = described { it.selected = value }
+		override fun selected(value: Boolean) {
+			val tab = (view as? InteractiveView)?.accessibility?.takeIf { it.role == Wire.Role.TAB }
+			if (value && tab != null && !tab.selected) {
+				// A view that becomes selected tells services so, in place of a change, and Compose's tab does as one.
+				// Nothing else that the view tells services changes.
+				tab.selected = true
+				view.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SELECTED)
+				return
+			}
+			described { it.selected = value }
+		}
 
 		override fun expanded(value: Boolean?) = described { it.expanded = value }
 

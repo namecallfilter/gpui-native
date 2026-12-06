@@ -23,6 +23,8 @@ wire_enum! {
 		Image = 6,
 		/// The heading of what comes after it.
 		Heading = 7,
+		/// One of a row of tabs, of which one is chosen. Its selected state is whether it is the one.
+		Tab = 8,
 	}
 }
 

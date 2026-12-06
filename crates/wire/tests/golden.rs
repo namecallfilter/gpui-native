@@ -1176,7 +1176,7 @@ fn unknown_codes_are_rejected_where_they_occur() {
 		(&[3, 0, 0, 0, 0, 73, 0, 6], 19, unknown("InputType", 6)),
 		(&[3, 0, 0, 0, 0, 74, 0, 6], 19, unknown("ImeAction", 6)),
 		(&[12, 0, 0, 0, 0, 0, 0, 0, 0, 2], 21, unknown("bool", 2)),
-		(&[3, 0, 0, 0, 0, 0x59, 0x02, 1, 8], 20, unknown("Role", 8)),
+		(&[3, 0, 0, 0, 0, 0x59, 0x02, 1, 9], 20, unknown("Role", 9)),
 		(
 			&[3, 0, 0, 0, 0, 0x5a, 0x02, 1, 3],
 			20,

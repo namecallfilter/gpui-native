@@ -249,7 +249,9 @@ features and font fallbacks.
   what the element's view tells in its `AccessibilityNodeInfo`:
   - The label is the view's content description, which a service reads in place of the text in the element.
   - A role is the class name of the widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`,
-    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one.
+    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name: a
+    selected one is not clickable and offers no click, and one that becomes selected sends
+    `TYPE_VIEW_SELECTED`, as a view does, where a node of another role sends a content change.
   - Checked makes the node checkable, and checked or not. From API 36 on, one that is checked in part is told
     so. Before that it is told as not checked.
   - Selected is the node's `isSelected`. Disabled makes it not enabled, though its listeners still run for
