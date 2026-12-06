@@ -14,8 +14,12 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -186,17 +190,70 @@ internal fun press(activity: Activity, code: Int, meta: Int = 0) {
 }
 
 /**
- * Takes the window of [scenario]'s activity out of touch mode, where only a view that a touch can
- * focus takes focus, with no key. The window hears of it some time after Android has.
+ * Takes the window of [scenario]'s activity out of touch mode, where only a view that a touch can focus takes focus,
+ * as a key would. `Instrumentation.setInTouchMode` does not: before Android 13 it tells only the window manager, and a
+ * window that is shown hears of it only as it next gains focus.
  */
 internal fun <A : Activity> leaveTouchMode(scenario: ActivityScenario<A>) {
-	InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+	scenario.onActivity { activity ->
+		val window = activity.window.decorView
+		// It also asks focus for the view it is called on: the view that has focus keeps it, and asked of the window,
+		// focus goes to the first of its views that takes it.
+		(window.findFocus() ?: window).requestFocusFromTouch()
+	}
+}
+
+/**
+ * What covers the window that [view] is in at each of its edges, of the [WindowInsetsCompat.Type]s [types]. The
+ * platform's own types are Android 11's, where androidx's read the same from Android 10's insets.
+ */
+internal fun insets(view: View, types: Int): Insets = rootInsets(view).getInsets(types)
+
+/**
+ * Takes the focus from what has it in [scenario]'s activity and hides the keyboard, until neither comes back for focus
+ * that the app gives the activity, and then [awaitKeyboardGone].
+ */
+internal fun <A : Activity> unfocus(scenario: ActivityScenario<A>) {
+	await("nothing to have focus and the keyboard to be down") {
+		onActivity(scenario) { activity ->
+			val window = activity.window.decorView
+			WindowCompat.getInsetsController(activity.window, window).hide(WindowInsetsCompat.Type.ime())
+			window.findFocus()?.clearFocus()
+			window.findFocus() == null && !keyboardShown(window)
+		}
+	}
+	awaitKeyboardGone(scenario)
+}
+
+/**
+ * Waits until the keyboard is gone from [scenario]'s activity and a touch can no longer land on it. The input
+ * dispatcher sends the keyboard app's window the touches that land on it while the window slides away, after the
+ * window's insets and the keyboard app say the keyboard is gone, and a tap there is refused, as it goes to another app.
+ */
+internal fun <A : Activity> awaitKeyboardGone(scenario: ActivityScenario<A>) {
+	await("the keyboard to go") { !onActivity(scenario) { keyboardShown(it.window.decorView) } }
 	val deadline = SystemClock.uptimeMillis() + 10_000
-	while (onActivity(scenario) { it.window.decorView.isInTouchMode }) {
-		check(SystemClock.uptimeMillis() < deadline) { "the window stayed in touch mode" }
+	while (true) {
+		val windows = shell("dumpsys input").lines().filter { DISPATCHED_WINDOW.containsMatchIn(it) }
+		// Android 10 tells a window's visibility as `visible=true`, and Android 17 as an `inputConfig=` without
+		// `NOT_VISIBLE`.
+		check(windows.any { "visible=" in it || "inputConfig=" in it }) { "dumpsys input tells no window's visibility: $windows" }
+		val keyboard = windows.filter { "InputMethod" in it && ("visible=true" in it || "inputConfig=" in it && "NOT_VISIBLE" !in it) }
+		if (keyboard.isEmpty()) return
+		check(SystemClock.uptimeMillis() < deadline) { "the keyboard's window still took touches after ten seconds: $keyboard" }
 		SystemClock.sleep(16)
 	}
 }
+
+/** The start of a line of `dumpsys input` about a window that the input dispatcher sends touches to. */
+private val DISPATCHED_WINDOW = Regex("""^\s*\d+: name=""")
+
+private fun rootInsets(view: View): WindowInsetsCompat =
+	checkNotNull(ViewCompat.getRootWindowInsets(view)) { "$view is in no window" }
+
+/** The state that accessibility services are told [info]'s view is in, such as a slider's value. */
+internal fun stateDescription(info: AccessibilityNodeInfo): String? =
+	AccessibilityNodeInfoCompat.wrap(info).stateDescription?.toString()
 
 /**
  * Clicks the element labelled [label] as an accessibility service does, with no touch. The click
@@ -251,7 +308,7 @@ private fun collectAccessible(node: AccessibilityNodeInfo, texts: MutableSet<Str
 }
 
 /** Whether the keyboard shows over the window of [view]. */
-internal fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
+internal fun keyboardShown(view: View): Boolean = rootInsets(view).isVisible(WindowInsetsCompat.Type.ime())
 
 /**
  * Runs [block] while the tests' own accessibility service sees only the views that are important for accessibility,

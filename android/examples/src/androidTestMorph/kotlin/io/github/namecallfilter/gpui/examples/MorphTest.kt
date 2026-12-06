@@ -19,14 +19,14 @@ import org.junit.runner.RunWith
 class MorphTest {
 	@Test
 	fun theRingSweepsAndTheShapeMorphsThroughItsThreeShapesWhileTheAppThreadIsBlocked() {
-		show { scenario, frames ->
-			last(scenario, "Star")
-			val woken = woken(scenario)
+		show { frames ->
+			last("Star")
+			val woken = now(::woken)
 			val clicked = SystemClock.uptimeMillis()
-			onActivity(scenario) { click(it, "Block") }
-			texts(scenario) { texts -> texts.any { it.text == "Woken: ${woken + 1}" } }
+			now { click(it, "Block") }
+			await("the app woken once more") { now(::woken) == woken + 1 }
 
-			val blocked = onActivity(scenario) { frames.filter { it.woken == woken && it.time > clicked + 200 } }
+			val blocked = now { frames.filter { it.woken == woken && it.time > clicked + 200 } }
 			assertTrue(
 				"the ring is drawn swept to three or more of its stages while the app is blocked: $blocked",
 				blocked.map { it.swept }.toSet().size >= 3,
@@ -65,14 +65,14 @@ class MorphTest {
 
 	@Test
 	fun aShapeThatDoesNotMatchTheSquareReplacesItWhereTheEasingBetweenThemIsHalfway() {
-		show { scenario, frames ->
-			last(scenario, "Triangle")
-			val starred = awaitFrame(scenario, frames) { it.center == GOLD }.time
+		show { frames ->
+			last("Triangle")
+			val starred = awaitFrame(frames) { it.center == GOLD }.time
 			// The shape goes there and back a whole number of times in this long, wherever it starts, so it is as long
 			// at each part of the way as at any other.
 			SystemClock.sleep(LOOPS * CYCLE)
 
-			val shown = onActivity(scenario) { frames.filter { it.time >= starred && it.time < starred + LOOPS * CYCLE } }
+			val shown = now { frames.filter { it.time >= starred && it.time < starred + LOOPS * CYCLE } }
 			assertTrue(
 				"no frame shows a color between the square's and the star's: $shown",
 				shown.none { it.center.isColorBetween(GREEN, GOLD) },
@@ -107,14 +107,17 @@ class MorphTest {
 		val woken: Int,
 	)
 
-	/** Shows the example, records each frame it draws, and runs [check] with animations on. */
-	private fun show(check: (ActivityScenario<GpuiActivity>, MutableList<Shown>) -> Unit) = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	/**
+	 * Shows the example, records each frame it draws, and runs [check] with animations on. The shape moves on every
+	 * frame while they are on, so the test reads the activity [now], without waiting for an idle main thread.
+	 */
+	private fun show(check: (MutableList<Shown>) -> Unit) = ActivityScenario.launch(GpuiActivity::class.java).use {
 		withAnimators {
-			texts(scenario) { texts -> texts.any { it.text == "Block" } }
+			await("the app's buttons") { now { activity -> activity.hasWindowFocus() && elementOrNull(activity, "Block") != null } }
 			val frames = ArrayList<Shown>()
-			onActivity(scenario) { activity ->
+			now { activity ->
 				val (ring, shape) = canvases(activity)
-				val woken = find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Woken: ") == true }!!
+				val woken = wokenLine(activity)
 				shape.viewTreeObserver.addOnPreDrawListener {
 					val ringDrawn = Drawn(ring)
 					val shapeDrawn = Drawn(shape)
@@ -131,20 +134,23 @@ class MorphTest {
 					true
 				}
 			}
-			check(scenario, frames)
+			check(frames)
 		}
 	}
 
 	/** Has the shape end in the triangle, if [button] is "Star", or the star, if it is "Triangle". */
-	private fun last(scenario: ActivityScenario<GpuiActivity>, button: String) {
-		if (texts(scenario) { true }.none { it.text == button }) {
-			onActivity(scenario) { click(it, if (button == "Star") "Triangle" else "Star") }
-			texts(scenario) { texts -> texts.any { it.text == button } }
+	private fun last(button: String) {
+		if (now { elementOrNull(it, button) } == null) {
+			now { click(it, if (button == "Star") "Triangle" else "Star") }
+			await("the button $button") { now { elementOrNull(it, button) } != null }
 		}
 	}
 
-	private fun woken(scenario: ActivityScenario<GpuiActivity>): Int =
-		texts(scenario) { true }.first { it.text.startsWith("Woken: ") }.text.removePrefix("Woken: ").toInt()
+	/** How many times the app has woken from being blocked. */
+	private fun woken(activity: GpuiActivity): Int = wokenLine(activity).text()!!.removePrefix("Woken: ").toInt()
+
+	private fun wokenLine(activity: GpuiActivity): View =
+		find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Woken: ") == true }!!
 
 	/** The first view in [view] or in its children that is [wanted], depth first. */
 	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
@@ -156,11 +162,11 @@ class MorphTest {
 	private fun View.text(): String? = createAccessibilityNodeInfo().text?.toString()
 
 	/** The last frame drawn, once it is one that [shows] accepts, and fails if none is in ten seconds. */
-	private fun awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>, shows: (Shown) -> Boolean): Shown {
+	private fun awaitFrame(frames: List<Shown>, shows: (Shown) -> Boolean): Shown {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
-			onActivity(scenario) { frames.lastOrNull()?.takeIf(shows) }?.let { return it }
-			check(SystemClock.uptimeMillis() < deadline) { "no frame showed it: ${onActivity(scenario) { frames.takeLast(5) }}" }
+			now { frames.lastOrNull()?.takeIf(shows) }?.let { return it }
+			check(SystemClock.uptimeMillis() < deadline) { "no frame showed it: ${now { frames.takeLast(5) }}" }
 			SystemClock.sleep(16)
 		}
 	}

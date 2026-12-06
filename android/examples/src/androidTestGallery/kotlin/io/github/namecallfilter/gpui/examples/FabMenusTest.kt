@@ -79,7 +79,7 @@ class FabMenusTest {
 	/** Shows the gallery's FAB menus, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "FAB menus")
+			choose("FAB menus")
 			texts(scenario) { texts -> texts.any { it.text == "Clicked: nothing yet" } }
 			check(scenario)
 		}

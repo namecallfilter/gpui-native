@@ -81,7 +81,7 @@ class ListItemsTest {
 	/** Shows the gallery's list items, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "List items")
+			choose("List items")
 			texts(scenario) { texts -> texts.any { it.text == "Clicks: 0" } }
 			check(scenario)
 		}

@@ -17,9 +17,9 @@ import org.junit.runner.RunWith
 class MaterialShapesTest {
 	@Test
 	fun eachShapeFillsItsMiddleLeavesItsCornersClearAndLooksUnlikeTheOthers() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Shapes")
-			val shapes = awaitDrawn(scenario, SHAPES, MIDDLE)
+		ActivityScenario.launch(GpuiActivity::class.java).use {
+			choose("Shapes")
+			val shapes = awaitDrawn(SHAPES, MIDDLE)
 			val fill = shapes[0].at(MIDDLE, MIDDLE)
 			shapes.forEachIndexed { index, shape ->
 				assertEquals("the middle of shape $index", fill, shape.at(MIDDLE, MIDDLE))

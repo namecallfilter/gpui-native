@@ -146,7 +146,7 @@ class ToggleButtonsTest {
 	/** Shows the gallery's toggle buttons, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Toggle buttons")
+			choose("Toggle buttons")
 			line(scenario, "Checked: none")
 			check(scenario)
 		}

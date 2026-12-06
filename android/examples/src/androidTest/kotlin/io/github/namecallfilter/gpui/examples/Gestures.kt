@@ -4,7 +4,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.Window
-import android.view.WindowInsets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -30,7 +30,7 @@ internal fun byGestures(test: (ActivityScenario<GpuiActivity>) -> Unit) {
 			try {
 				ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 					await("the window to have the edges that a back gesture starts at") {
-						onActivity(scenario) { it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemGestures()).left > 0 }
+						onActivity(scenario) { insets(it.window.decorView, WindowInsetsCompat.Type.systemGestures()).left > 0 }
 					}
 					test(scenario)
 				}

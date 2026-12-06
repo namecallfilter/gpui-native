@@ -128,7 +128,7 @@ class SwitchesTest {
 	/** Shows the gallery's switches, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Switches")
+			choose("Switches")
 			texts(scenario) { texts -> texts.any { it.text == "Changes: 0" } }
 			check(scenario)
 		}

@@ -106,7 +106,7 @@ class SplitButtonsTest {
 	/** Shows the gallery's split buttons, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Split buttons")
+			choose("Split buttons")
 			texts(scenario) { texts -> texts.any { it.text == "Clicks: 0" } }
 			check(scenario)
 		}

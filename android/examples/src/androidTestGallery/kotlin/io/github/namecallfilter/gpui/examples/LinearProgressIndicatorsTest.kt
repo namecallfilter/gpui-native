@@ -20,9 +20,9 @@ import org.junit.runner.RunWith
 class LinearProgressIndicatorsTest {
 	@Test
 	fun eachDeterminateIndicatorStrokesItsProgressFromItsLeftAndItsTrackApartFromItToAStop() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Linear progress")
-			val indicators = awaitIndicators(scenario).take(PROGRESSES.size)
+		ActivityScenario.launch(GpuiActivity::class.java).use {
+			choose("Linear progress")
+			val indicators = awaitIndicators().take(PROGRESSES.size)
 			val track = indicators.first().at(WIDTH / 2, ROW)
 			val progress = indicators.last().at(WIDTH / 2, ROW)
 			assertNotEquals("the track and the progress are one color", track, progress)
@@ -40,10 +40,10 @@ class LinearProgressIndicatorsTest {
 	}
 
 	@Test
-	fun theIndeterminateIndicatorMovesItsLinesAcrossItsTrack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun theIndeterminateIndicatorMovesItsLinesAcrossItsTrack() = ActivityScenario.launch(GpuiActivity::class.java).use {
 		withAnimators {
-			choose(scenario, "Linear progress")
-			val indicators = awaitIndicators(scenario)
+			choose("Linear progress")
+			val indicators = awaitIndicators()
 			val track = indicators.first().at(WIDTH / 2, ROW)
 			val progress = indicators[PROGRESSES.size - 1].at(WIDTH / 2, ROW)
 			val shown = HashSet<Int>()
@@ -52,15 +52,15 @@ class LinearProgressIndicatorsTest {
 				check(SystemClock.uptimeMillis() < deadline) {
 					"the indicator shows only ${shown.map(Integer::toHexString)} at its middle"
 				}
-				shown.add(onActivity(scenario) { activity -> Drawn(canvases(activity).last()).at(WIDTH / 2, ROW) })
+				shown.add(now { activity -> Drawn(canvases(activity).last()).at(WIDTH / 2, ROW) })
 				SystemClock.sleep(50)
 			}
 		}
 	}
 
 	/** What the canvas of each indicator draws, once each draws the right end of its track. */
-	private fun awaitIndicators(scenario: ActivityScenario<GpuiActivity>): List<Drawn> =
-		awaitDrawn(scenario, PROGRESSES.size + 1, STOP, ROW)
+	private fun awaitIndicators(): List<Drawn> =
+		awaitDrawn(PROGRESSES.size + 1, STOP, ROW)
 
 	private companion object {
 		val PROGRESSES = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)

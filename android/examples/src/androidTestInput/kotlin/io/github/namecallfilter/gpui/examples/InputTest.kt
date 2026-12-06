@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.app.AlertDialog
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.text.method.PasswordTransformationMethod
 import android.view.Choreographer
@@ -10,9 +11,9 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -82,8 +83,9 @@ class InputTest {
 			startOver(scenario)
 			status(scenario) {
 				val notes = inputs(it)[NOTES]
-				notes.text.isEmpty() && !notes.isFocused && !keyboardShown(notes)
+				notes.text.isEmpty() && !notes.isFocused
 			}
+			awaitKeyboardGone(scenario)
 		}
 	}
 
@@ -193,7 +195,7 @@ class InputTest {
 					until(scenario, "the password was in sight above the keyboard once the buttons had moved up with it", { seen }) { activity ->
 						val window = activity.window.decorView
 						val shown = Rect().also { form(activity).getGlobalVisibleRect(it) }
-						val keyboard = window.height - window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+						val keyboard = window.height - insets(window, WindowInsetsCompat.Type.ime()).bottom
 						val button = bottom(element(activity, "Start over"))
 						val password = inputs(activity)[PASSWORD]
 						val top = IntArray(2).also(password::getLocationInWindow)[1]
@@ -232,7 +234,7 @@ class InputTest {
 			val drawn = { onActivity(scenario) { bottoms.distinct() } }
 			until(scenario, "the button was 16 dp above the keyboard", { "$seen; it was drawn at ${drawn()}; ${keyboardService()}" }) { activity ->
 				val window = activity.window.decorView
-				val keyboard = window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				val keyboard = insets(window, WindowInsetsCompat.Type.ime()).bottom
 				val shown = keyboardShown(window)
 				val button = bottom(element(activity, "Start over"))
 				above = restingAbove(activity)
@@ -245,8 +247,9 @@ class InputTest {
 				bottoms.clear()
 				click(it, "Start over")
 			}
+			awaitKeyboardGone(scenario)
 			until(scenario, "the button rested again once the keyboard was gone") { activity ->
-				!keyboardShown(activity.window.decorView) && abs(bottom(element(activity, "Start over")) - resting) <= 1
+				abs(bottom(element(activity, "Start over")) - resting) <= 1
 			}
 			scenario.onActivity { checkMovedWithTheKeyboard(bottoms, above, resting) }
 		}
@@ -286,10 +289,11 @@ class InputTest {
 			}
 			var still = 0
 			until(scenario, "the keyboard went with the view out of its window") { activity ->
-				val keyboard = activity.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				val keyboard = insets(activity.window.decorView, WindowInsetsCompat.Type.ime()).bottom
 				still = if (keyboard == 0) still + 1 else 0
 				activity.findViewById<ViewGroup>(android.R.id.content).childCount == 0 && still > 30
 			}
+			awaitKeyboardGone(scenario)
 			scenario.onActivity { it.findViewById<ViewGroup>(android.R.id.content).addView(view) }
 			until(scenario, "the button rested 16 dp above the navigation bar") { activity ->
 				val button = elementOrNull(activity, "Start over") ?: return@until false
@@ -331,10 +335,11 @@ class InputTest {
 				keyboardShown(activity.window.decorView) && abs(bottom(element(activity, "Start over")) - restingAbove(activity)) <= 1
 		}
 		startOver(scenario)
+		awaitKeyboardGone(scenario)
 		var resting = 0
 		until(scenario, "the button rested 16 dp above the navigation bar") { activity ->
 			resting = bottom(element(activity, "Start over"))
-			!keyboardShown(activity.window.decorView) && abs(resting - restingAbove(activity)) <= 1
+			abs(resting - restingAbove(activity)) <= 1
 		}
 		return resting
 	}
@@ -342,13 +347,18 @@ class InputTest {
 	/** Where the bottom of the last button rests, 16 dp above the keyboard or, while it is down, the navigation bar. */
 	private fun restingAbove(activity: GpuiActivity): Int {
 		val window = activity.window.decorView
-		val covered = window.rootWindowInsets.getInsets(WindowInsets.Type.ime() or WindowInsets.Type.systemBars()).bottom
+		val covered = insets(window, WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.systemBars()).bottom
 		return window.height - covered - (16 * activity.resources.displayMetrics.density).roundToInt()
 	}
 
-	/** Checks that [bottoms], where the bottom of a button was in each frame, went from [from] to [to] in steps, and only that way. */
+	/**
+	 * Checks that [bottoms], where the bottom of a button was in each frame, went from [from] to [to] only that way, and in
+	 * steps from Android 11 on, before which the host pads the button once the keyboard has moved.
+	 */
 	private fun checkMovedWithTheKeyboard(bottoms: List<Int>, from: Int, to: Int) {
-		check(bottoms.any { it in min(from, to) + 2 until max(from, to) - 1 }) { "the button never moved with the keyboard: $bottoms" }
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			check(bottoms.any { it in min(from, to) + 2 until max(from, to) - 1 }) { "the button never moved with the keyboard: $bottoms" }
+		}
 		val way = (to - from).sign
 		check(bottoms.zipWithNext().all { (before, after) -> (after - before) * way >= -1 }) { "the button went back: $bottoms" }
 	}

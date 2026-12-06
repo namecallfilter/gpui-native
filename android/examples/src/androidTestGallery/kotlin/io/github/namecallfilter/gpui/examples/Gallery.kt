@@ -13,15 +13,14 @@ import io.github.namecallfilter.gpui.GpuiActivity
 /**
  * Chooses the gallery's set named [name] in its row, and waits until the views of the set shown before are gone, as
  * choosing a set makes it anew. The app outlives the activities of earlier tests, and the set they chose with it, so a
- * test chooses its own set first.
+ * test chooses its own set first. It reads the activity [now], as a set that moves on every frame, as an indicator that
+ * turns does, leaves the main thread no idle time while it moves, and the set shown before the chosen one can be one.
  */
-internal fun choose(scenario: ActivityScenario<GpuiActivity>, name: String) {
-	texts(scenario) { texts -> texts.any { it.text == "Baseline colors" } }
-	val shown = onActivity(scenario) { activity ->
-		views(activity.findViewById(android.R.id.content)).also { click(activity, name) }
-	}
+internal fun choose(name: String) {
+	await("the gallery's row of sets") { now { activity -> elementOrNull(activity, "Baseline colors") != null } }
+	val shown = now { activity -> views(activity.findViewById(android.R.id.content)).also { click(activity, name) } }
 	val deadline = SystemClock.uptimeMillis() + 10_000
-	while (onActivity(scenario) { shown.all(View::isAttachedToWindow) }) {
+	while (now { shown.all(View::isAttachedToWindow) }) {
 		check(SystemClock.uptimeMillis() < deadline) { "choosing $name does not make the set anew" }
 		SystemClock.sleep(50)
 	}
@@ -65,12 +64,12 @@ internal fun inBaseline(
 
 /**
  * What each canvas of the chosen set draws, once there are [count] of them, each laid out and drawn over the middle of
- * the dp [x] dp in from its left and [y] dp in from its top.
+ * the dp [x] dp in from its left and [y] dp in from its top. It reads them [now], as [choose] does.
  */
-internal fun awaitDrawn(scenario: ActivityScenario<GpuiActivity>, count: Int, x: Int, y: Int = x): List<Drawn> {
+internal fun awaitDrawn(count: Int, x: Int, y: Int = x): List<Drawn> {
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (true) {
-		val drawn = onActivity(scenario) { activity ->
+		val drawn = now { activity ->
 			canvases(activity).takeIf { it.size == count && it.all { canvas -> canvas.isLaidOut } }?.map(::Drawn)
 		}
 		if (drawn != null && drawn.all { Color.alpha(it.at(x, y)) == 0xff }) return drawn

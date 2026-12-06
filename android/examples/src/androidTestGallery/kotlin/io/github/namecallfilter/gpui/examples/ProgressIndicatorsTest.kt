@@ -26,9 +26,9 @@ import kotlin.math.sin
 class ProgressIndicatorsTest {
 	@Test
 	fun eachDeterminateIndicatorStrokesItsProgressClockwiseFromItsTopAndItsTrackApartFromIt() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Circular progress")
-			val indicators = awaitIndicators(scenario).take(PROGRESSES.size)
+		ActivityScenario.launch(GpuiActivity::class.java).use {
+			choose("Circular progress")
+			val indicators = awaitIndicators().take(PROGRESSES.size)
 			val track = indicators.first().on(0.5f)
 			val progress = indicators.last().on(0.5f)
 			assertNotEquals("the track and the progress are one color", track, progress)
@@ -45,10 +45,10 @@ class ProgressIndicatorsTest {
 	}
 
 	@Test
-	fun theIndeterminateIndicatorTurnsAndGrowsAndShrinksWithNoTrack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun theIndeterminateIndicatorTurnsAndGrowsAndShrinksWithNoTrack() = ActivityScenario.launch(GpuiActivity::class.java).use {
 		withAnimators {
-			choose(scenario, "Circular progress")
-			val progress = awaitIndicators(scenario)[PROGRESSES.size - 1].on(0.5f)
+			choose("Circular progress")
+			val progress = awaitIndicators()[PROGRESSES.size - 1].on(0.5f)
 			val turns = HashSet<Float>()
 			val halfway = HashSet<Int>()
 			val deadline = SystemClock.uptimeMillis() + 10_000
@@ -56,7 +56,7 @@ class ProgressIndicatorsTest {
 				check(SystemClock.uptimeMillis() < deadline) {
 					"the indicator is turned to $turns degrees and shows ${halfway.map(Integer::toHexString)} halfway around"
 				}
-				val (turned, drawn) = onActivity(scenario) { activity ->
+				val (turned, drawn) = now { activity ->
 					val canvas = canvases(activity).last()
 					(canvas.parent as View).rotation to Drawn(canvas)
 				}
@@ -70,8 +70,8 @@ class ProgressIndicatorsTest {
 	}
 
 	/** What the canvas of each indicator draws, once each draws the top of its circle. */
-	private fun awaitIndicators(scenario: ActivityScenario<GpuiActivity>): List<Drawn> =
-		awaitDrawn(scenario, PROGRESSES.size + 1, CENTER.toInt(), (CENTER - RADIUS).toInt())
+	private fun awaitIndicators(): List<Drawn> =
+		awaitDrawn(PROGRESSES.size + 1, CENTER.toInt(), (CENTER - RADIUS).toInt())
 
 	/** The color in the middle of the stroke [fraction] of the way around the indicator, clockwise from its top. */
 	private fun Drawn.on(fraction: Float): Int {

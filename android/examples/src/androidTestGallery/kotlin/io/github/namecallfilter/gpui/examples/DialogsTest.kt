@@ -3,9 +3,9 @@ package io.github.namecallfilter.gpui.examples
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
-import android.view.WindowInsets
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -33,7 +33,7 @@ class DialogsTest {
 				val (width, off) = onActivity(scenario) { activity ->
 					val pane = pane(activity, ALERT)
 					val content = activity.findViewById<View>(android.R.id.content)
-					val safe = content.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+					val safe = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 					val at = IntArray(2).also { pane.getLocationOnScreen(it) }
 					val origin = IntArray(2).also { content.getLocationOnScreen(it) }
 					val across = origin[0] + (safe.left + content.width - safe.right) / 2f - (at[0] + pane.width / 2f)
@@ -119,7 +119,7 @@ class DialogsTest {
 	/** Shows the gallery's dialogs, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Dialogs")
+			choose("Dialogs")
 			texts(scenario) { texts -> texts.any { it.text == "Closed by: nothing yet" } }
 			check(scenario)
 		}

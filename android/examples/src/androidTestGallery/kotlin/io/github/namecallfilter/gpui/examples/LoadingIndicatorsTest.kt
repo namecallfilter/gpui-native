@@ -29,8 +29,8 @@ class LoadingIndicatorsTest {
 	@Test
 	fun eachIndicatorFillsItsShapeOverItsMiddleAndAContainedOneIsOnACircle() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Loading")
-			val indicators = awaitDrawn(scenario, 2 * ROW, MIDDLE)
+			choose("Loading")
+			val indicators = awaitDrawn(2 * ROW, MIDDLE)
 			val shape = indicators.first().at(MIDDLE, MIDDLE)
 			val onContainer = indicators[ROW].at(MIDDLE, MIDDLE)
 			assertNotEquals("a contained indicator is in the color of its container's content", shape, onContainer)
@@ -58,10 +58,10 @@ class LoadingIndicatorsTest {
 	}
 
 	@Test
-	fun eachIndeterminateIndicatorMorphsAndTurns() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun eachIndeterminateIndicatorMorphsAndTurns() = ActivityScenario.launch(GpuiActivity::class.java).use {
 		withAnimators {
-			choose(scenario, "Loading")
-			awaitDrawn(scenario, 2 * ROW, MIDDLE)
+			choose("Loading")
+			awaitDrawn(2 * ROW, MIDDLE)
 			for (index in listOf(ROW - 1, 2 * ROW - 1)) {
 				val steps = HashSet<Float>()
 				val turns = HashSet<Float>()
@@ -71,7 +71,7 @@ class LoadingIndicatorsTest {
 					check(SystemClock.uptimeMillis() < deadline) {
 						"indicator $index is turned to $steps with its morphs and to $turns steadily, in ${shapes.size} shapes"
 					}
-					val (step, turn, drawn) = onActivity(scenario) { activity ->
+					val (step, turn, drawn) = now { activity ->
 						val canvas = canvases(activity)[index]
 						val stepping = canvas.parent as View
 						Triple(stepping.rotation, (stepping.parent as View).rotation, Drawn(canvas))

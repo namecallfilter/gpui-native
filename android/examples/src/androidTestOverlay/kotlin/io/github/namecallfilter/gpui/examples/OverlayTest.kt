@@ -9,9 +9,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,7 +39,8 @@ class OverlayTest {
 			val beneath = line(scenario, "Beneath: ")
 
 			scenario.onActivity { click(it, "Open dialog") }
-			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) && !keyboardShown(gpuiView(activity)) }
+			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) }
+			awaitKeyboardGone(scenario)
 			awaitAccessible("services to see only the dialog") { "Close" in it && "Open dialog" !in it && beneath !in it }
 			// The keys go to the dialog, which has focus, and not to the field beneath it, not even through
 			// the keyboard app that served the field, which Android gives them to first.
@@ -69,14 +70,14 @@ class OverlayTest {
 			focus(scenario, NAME)
 			val note = line(scenario, "Note: ")
 			scenario.onActivity { click(it, "Open dialog") }
-			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) && !keyboardShown(gpuiView(activity)) }
+			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) }
+			awaitKeyboardGone(scenario)
 
 			focus(scenario, NOTE)
 			until(scenario, "the note is above the keyboard") { activity ->
 				val field = field(activity, NOTE)
 				val at = IntArray(2).also { field.getLocationInWindow(it) }
-				val insets = field.rootWindowInsets
-				keyboardShown(gpuiView(activity)) && at[1] + field.height <= field.rootView.height - insets.getInsets(WindowInsets.Type.ime()).bottom
+				keyboardShown(gpuiView(activity)) && at[1] + field.height <= field.rootView.height - insets(field, WindowInsetsCompat.Type.ime()).bottom
 			}
 			scenario.onActivity { type(it, "Hi") }
 			await(scenario, "${note}Hi")
@@ -88,7 +89,7 @@ class OverlayTest {
 			scenario.onActivity { activity ->
 				activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(gpuiView(activity).windowToken, 0)
 			}
-			until(scenario, "the keyboard went") { !keyboardShown(gpuiView(it)) }
+			awaitKeyboardGone(scenario)
 			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 			await(scenario, "Dialog: closed", "Closed by: back") { activity -> field(activity, NAME).isFocused }
 		}
@@ -400,13 +401,7 @@ class OverlayTest {
 				elementOrNull(activity, LOW_MENU_ITEM) == null
 		}
 		scenario.onActivity { rows(it).scrollTo(0, 0) }
-		// The keyboard can come up for focus the app gave the activity after it is first hidden.
-		until(scenario, "nothing has focus") { activity ->
-			val view = gpuiView(activity)
-			view.windowInsetsController?.hide(WindowInsets.Type.ime())
-			view.findFocus()?.clearFocus()
-			view.findFocus() == null && !keyboardShown(view)
-		}
+		unfocus(scenario)
 	}
 
 	/** Taps the field whose hint is [hint] and waits until it has focus and the keyboard is up. */
@@ -442,9 +437,8 @@ class OverlayTest {
 	/** Where on the screen the app's view is clear of the system bars, the display cutout and the keyboard. */
 	private fun safeArea(activity: GpuiActivity): Rect {
 		val view = gpuiView(activity)
-		val insets = view.rootWindowInsets
-		val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-		val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+		val bars = insets(view, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+		val keyboard = insets(view, WindowInsetsCompat.Type.ime()).bottom
 		val window = view.rootView
 		val (x, y) = onScreen(window)
 		val area = Rect(x + bars.left, y + bars.top, x + window.width - bars.right, y + window.height - max(bars.bottom, keyboard))

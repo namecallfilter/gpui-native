@@ -498,7 +498,10 @@ features and font fallbacks.
   - Only content that scrolls up and down moves a value this way. Android's `HorizontalScrollView` tells
     the views around it nothing of its scrolls, so inside a horizontal drag a scroll container that scrolls
     sideways is left to the drag, which takes the touch first, whether or not the drag has content scroll.
-  - The content stretches at an end only with the movement that the value does not take.
+  - The content stretches at an end only with the movement that the value does not take. Android stretches
+    content at an end from Android 12 on, and before that draws a glow there instead. So before Android 12, a
+    finger that moves back from a pull at the content's end moves the value at once, where from Android 12 on
+    it first takes the stretch back.
   - The content's fling moves the value on with what the content does not take, and so do the scrolls
     that accessibility services and a mouse wheel make, as Android's nested scrolling has them.
 - **Android's animator duration scale**, which developer options and the accessibility setting that removes

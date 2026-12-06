@@ -46,10 +46,18 @@ android {
 			isMinifyEnabled = true
 		}
 	}
+
+	// The tests run on Android 10 as well as the newest, so lint checks their calls to the platform against minSdk. It
+	// checks nothing else, in any of the examples' sources, as the video example's own fails media3's opt-in check.
+	lint {
+		checkOnly += "NewApi"
+		checkTestSources = true
+	}
 }
 
 dependencies {
 	implementation(project(":host"))
+	androidTestImplementation("androidx.core:core:1.16.0")
 	androidTestImplementation("androidx.recyclerview:recyclerview:1.4.0")
 	androidTestImplementation("androidx.test:core:1.7.0")
 	androidTestImplementation("androidx.test:runner:1.7.0")
@@ -93,8 +101,15 @@ abstract class CargoNdk : DefaultTask() {
 	}
 }
 
+// AGP's `lint` runs on one variant, and each example's tests are in its own variant alone.
+val lintDebug = tasks.register("lintDebug") {
+	group = "verification"
+	description = "Runs lint on every example's debug variant."
+}
+
 androidComponents {
 	onVariants { variant ->
+		if (variant.buildType == "debug") lintDebug.configure { dependsOn("lint${variant.name.replaceFirstChar(Char::uppercase)}") }
 		val cargo = tasks.register<CargoNdk>("cargo${variant.name.replaceFirstChar(Char::uppercase)}") {
 			cargoPackage = variant.flavorName
 			release = variant.buildType == "release"
