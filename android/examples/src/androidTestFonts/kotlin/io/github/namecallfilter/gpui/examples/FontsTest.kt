@@ -23,7 +23,8 @@ import kotlin.math.abs
 /**
  * The app brings Ahem, each of whose glyphs is a square as wide as the text's size, and a bold face of it whose glyphs
  * are twice as wide, and adds families whose glyphs are three times as wide as it runs, so how wide a text is says which
- * face it is drawn in, or that it is drawn in none of them.
+ * face it is drawn in, or that it is drawn in none of them. It brings a condensed face of Ahem at 400 too, whose glyphs
+ * are three times as wide and whose path comes first.
  * It brings two faces of Ahem whose names read but that Android cannot draw too: one it cannot build, and one it builds
  * but cannot make a family of.
  *
@@ -42,8 +43,8 @@ class FontsTest {
 	}
 
 	@Test
-	fun aFamilyThatTheAppBringsIsDrawnInItsFonts() {
-		assertEquals(7 * EM, widths().getValue("Regular"), SLACK)
+	fun aFamilyThatTheAppBringsIsDrawnInItsFontsOfNormalWidthAlone() {
+		assertEquals("Regular, in Ahem and not in its condensed face", 7 * EM, widths().getValue("Regular"), SLACK)
 	}
 
 	@Test
