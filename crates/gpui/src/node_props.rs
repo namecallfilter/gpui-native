@@ -577,7 +577,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 122] {
+	fn props(&self) -> [Prop<'_>; 123] {
 		self.props_with_style(&self.style)
 	}
 
@@ -586,7 +586,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 122] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 123] {
 		let Self {
 			style: _,
 			text,
