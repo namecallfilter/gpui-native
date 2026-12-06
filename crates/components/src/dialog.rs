@@ -53,7 +53,7 @@ const TEXT_SPACE: f32 = 24.;
 const BUTTONS_SPACE: f32 = 8.;
 
 /// The opacity of the scrim, as `ScrimTokens.ContainerOpacity` has it for a modal bottom sheet.
-const SCRIM_OPACITY: f32 = 0.32;
+pub(crate) const SCRIM_OPACITY: f32 = 0.32;
 
 /// How far below its place a dialog starts as it appears, in dp, as Android's
 /// `popup_enter_animation_from_y_delta` has a dialog window start.
@@ -66,7 +66,7 @@ const ENTER_DURATION: Duration = Duration::from_millis(220);
 /// How a dialog fades in and rises: Android's `standard` interpolator.
 const ENTER_EASING: CubicBezier = CubicBezier::new(0.2, 0., 0., 1.);
 
-/// What asks for a dialog or a menu to be dismissed.
+/// What asks for a dialog, a menu or a bottom sheet to be dismissed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DismissRequest {
@@ -74,6 +74,10 @@ pub enum DismissRequest {
 	ClickOutside,
 	/// The system's back.
 	Back,
+	/// A drag that leaves a bottom sheet hidden.
+	Drag,
+	/// A click on a bottom sheet's drag handle, or an accessibility service's dismiss of it.
+	DragHandle,
 }
 
 pub(crate) type DismissHandler = Rc<dyn Fn(&DismissRequest, &mut Window, &mut App)>;
