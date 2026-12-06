@@ -5,8 +5,9 @@
 //! a storage line that tells its state, a section that expands into a pane that services tell of
 //! as it appears and goes, a button that would expand a confirmation but is disabled for now, an
 //! input of a name that services know by its label, which is in error while a name is required and
-//! there is none, not valid while it is too long and can be hidden as a password is, a preview of a
-//! card that services do not see, and a status line that services read out when it changes.
+//! there is none, not valid while it is too long and can be hidden as a password is, a backup line
+//! that is red and tells services why, a preview of a card that services do not see, and a status
+//! line that services read out when it changes.
 
 use std::ops::RangeInclusive;
 
@@ -152,23 +153,7 @@ impl Render for Settings {
 			}))
 			.child(delete)
 			.child(self.name(cx))
-			.child(
-				div()
-					.flex()
-					.gap_2()
-					.items_center()
-					.p_4()
-					.bg(rgb(0x2b_2d31))
-					.accessibility(Accessibility::hidden)
-					.child("Card preview")
-					.child(
-						div()
-							.p_2()
-							.bg(rgb(0x3b_3d44))
-							.accessibility(|a| a.role(Role::Button).label("Try the card").hidden())
-							.child("Try it"),
-					),
-			)
+			.child(div().flex().gap_2().child(backup()).child(card_preview()))
 			.child(
 				div()
 					.pt_4()
@@ -384,6 +369,34 @@ impl Settings {
 			.accessibility(|a| a.selected(chosen))
 			.on_click(choose)
 	}
+}
+
+/// The backup line, which is red, and which tells services why.
+fn backup() -> Div {
+	div()
+		.p_4()
+		.bg(rgb(0x5c_2b2b))
+		.accessibility(|a| a.error("Last backup failed"))
+		.child("Backup")
+}
+
+/// A preview of a card with a button in it, which services do not see.
+fn card_preview() -> Div {
+	div()
+		.flex()
+		.gap_2()
+		.items_center()
+		.p_4()
+		.bg(rgb(0x2b_2d31))
+		.accessibility(Accessibility::hidden)
+		.child("Card preview")
+		.child(
+			div()
+				.p_2()
+				.bg(rgb(0x3b_3d44))
+				.accessibility(|a| a.role(Role::Button).label("Try the card").hidden())
+				.child("Try it"),
+		)
 }
 
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {

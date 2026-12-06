@@ -1,10 +1,13 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
@@ -312,56 +315,81 @@ class AccessibilityTest {
 	}
 
 	@Test
-	fun theNameInputIsKnownByItsLabelBeforeItsHintAndAfterTheTypedText() {
+	fun theNameInputsNodeTextIsWhatItHoldsAndItsLabelIsToldBesideIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startName(scenario, required = false, name = "")
 			val empty = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
 			assertEquals(
-				listOf("Name, First and last", "Name, First and last", "true", null),
-				listOf(empty.text?.toString(), empty.hintText?.toString(), empty.isShowingHintText.toString(), empty.contentDescription),
+				listOf("", "Name, First and last", "false", null, null),
+				listOf(
+					empty.text?.toString(),
+					empty.hintText?.toString(),
+					empty.isShowingHintText.toString(),
+					empty.tooltipText?.toString(),
+					empty.contentDescription?.toString(),
+				),
 			)
-			assertEquals(null, onActivity(scenario) { nameInput(it).contentDescription })
 
 			startName(scenario, required = false, name = "Ada")
 			val typed = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
 			assertEquals(
-				listOf("Ada, Name", null, "false", null),
-				listOf(typed.text?.toString(), typed.hintText?.toString(), typed.isShowingHintText.toString(), typed.contentDescription),
+				listOf("Ada", "Name", null),
+				listOf(typed.text?.toString(), typed.tooltipText?.toString(), typed.contentDescription?.toString()),
 			)
 			assertFalse(typed.isContentInvalid)
+			assertEquals(listOf(null, null), onActivity(scenario) { listOf(nameInput(it).tooltipText, nameInput(it).contentDescription) })
 		}
 	}
 
 	@Test
-	fun aSelectionThatAServiceSetsIsInTheTypedTextOfALabelledInput() {
+	fun aServiceSelectsAllOfALabelledInputMovesToItsEndAndInsertsByItsNodeText() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			startName(scenario, required = false, name = "Ada Lovelace")
-			val arguments = Bundle()
-			arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 4)
-			arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, 12)
-			assertTrue(onActivity(scenario) { nameInput(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, arguments) })
+			startName(scenario, required = true, name = "Ada")
+			// A screen reader selects all, moves to the end and inserts by the length and the text of the node.
+			val text = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo().text.toString() }
+			assertTrue(onActivity(scenario) { select(nameInput(it), 0, text.length) })
+			assertEquals(listOf(0, 3), onActivity(scenario) { listOf(nameInput(it).selectionStart, nameInput(it).selectionEnd) })
+			assertTrue(onActivity(scenario) { select(nameInput(it), text.length, text.length) })
+			assertEquals(listOf(3, 3), onActivity(scenario) { listOf(nameInput(it).selectionStart, nameInput(it).selectionEnd) })
 
-			assertEquals(listOf(4, 12), onActivity(scenario) { listOf(nameInput(it).selectionStart, nameInput(it).selectionEnd) })
-			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
-			val text = checkNotNull(input.text) { "the input tells no text" }
-			assertEquals("Lovelace", text.substring(input.textSelectionStart, input.textSelectionEnd))
-		}
-	}
-
-	@Test
-	fun aTextThatAServiceSetsInALabelledInputIsTheNameAlone() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			startName(scenario, required = true, name = "")
 			val arguments = Bundle()
-			arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Grace")
+			arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "$text Byron")
 			assertTrue(onActivity(scenario) { nameInput(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments) })
-
-			assertEquals("Grace", onActivity(scenario) { nameInput(it).text.toString() })
-			// The app hears the name: it is no longer missing, nor too long, as it would be with the label in it.
+			assertEquals("Ada Byron", onActivity(scenario) { nameInput(it).text.toString() })
+			// The app hears the name with no label in it, which would make it too long.
 			await("the app to hear the name") {
 				val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
-				!input.isContentInvalid && input.text?.toString() == "Grace, Name (required)"
+				input.text?.toString() == "Ada Byron" && !input.isContentInvalid
 			}
+		}
+	}
+
+	@Test
+	fun aLongPressOnALabelledInputShowsNoTooltip() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "Ada")
+			scenario.onActivity { activity ->
+				val input = nameInput(activity)
+				input.requestRectangleOnScreen(Rect(0, 0, input.width, input.height), true)
+			}
+			// The first letter of the name, which a long press selects the word of.
+			val letter = onActivity(scenario) { activity ->
+				val input = nameInput(activity)
+				val shown = Rect()
+				check(input.getGlobalVisibleRect(shown)) { "the input is not on screen" }
+				val x = shown.left + input.totalPaddingLeft + 1
+				Text("A", Rect(x, shown.centerY(), x, shown.centerY()))
+			}
+			val down = SystemClock.uptimeMillis()
+			touch(letter, MotionEvent.ACTION_DOWN, down)
+			// A finger held this long has made a long press, which shows a view's tooltip at once.
+			SystemClock.sleep(ViewConfiguration.getLongPressTimeout() * 2L)
+			val windows = shell("dumpsys window windows")
+			touch(letter, MotionEvent.ACTION_UP, down)
+
+			assertTrue("the long press selected nothing", onActivity(scenario) { nameInput(it).hasSelection() })
+			// Android titles a tooltip's window Tooltip.
+			assertFalse("a tooltip shows", " Tooltip}" in windows)
 		}
 	}
 
@@ -395,7 +423,7 @@ class AccessibilityTest {
 					val source = event.source
 					event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
 						source != null &&
-						holdsText(source, "Ada, Name (required)")
+						tooltipped(source, "Name (required)")
 				},
 				5_000,
 			)
@@ -424,7 +452,7 @@ class AccessibilityTest {
 				AccessibilityEventCompat.CONTENT_CHANGE_TYPE_ERROR or AccessibilityEventCompat.CONTENT_CHANGE_TYPE_CONTENT_INVALID,
 				event.contentChangeTypes,
 			)
-			assertEquals("Name (required), First and last", event.source?.text?.toString())
+			assertEquals("Name (required), First and last", event.source?.hintText?.toString())
 			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
 			assertTrue(input.isContentInvalid)
 			assertEquals("Enter a name", input.error?.toString())
@@ -438,6 +466,20 @@ class AccessibilityTest {
 			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
 			assertTrue(input.isContentInvalid)
 			assertEquals(null, input.error)
+		}
+	}
+
+	@Test
+	fun theBackupLineThatTellsOnlyAnErrorIsOneStopThatServicesReadItsErrorAt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shown(scenario, "Backup")
+			val line = onActivity(scenario) { element(it, "Backup") }
+			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, onActivity(scenario) { line.importantForAccessibility })
+			val info = onActivity(scenario) { line.createAccessibilityNodeInfo() }
+			assertEquals(
+				listOf(true, true, "Last backup failed"),
+				listOf(info.isScreenReaderFocusable, info.isContentInvalid, info.error?.toString()),
+			)
 		}
 	}
 
@@ -559,8 +601,8 @@ class AccessibilityTest {
 			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
 			val named = when {
 				hidden -> input.isPassword && input.contentDescription?.toString() == label
-				name.isEmpty() -> input.text?.toString() == "$label, First and last"
-				else -> input.text?.toString() == "$name, $label"
+				name.isEmpty() -> input.text.isNullOrEmpty() && input.hintText?.toString() == "$label, First and last"
+				else -> input.text?.toString() == name && input.tooltipText?.toString() == label
 			}
 			named && input.isContentInvalid == invalid
 		}
@@ -583,10 +625,18 @@ class AccessibilityTest {
 		return (0 until view.childCount).firstNotNullOfOrNull { firstInput(view.getChildAt(it)) }
 	}
 
-	/** Whether [node], or a node under it, has the text [text]. */
-	private fun holdsText(node: AccessibilityNodeInfo, text: String): Boolean =
-		node.text?.toString() == text ||
-			(0 until node.childCount).any { index -> node.getChild(index)?.let { holdsText(it, text) } == true }
+	/** Whether [node], or a node under it, has the tooltip text [tooltip]. */
+	private fun tooltipped(node: AccessibilityNodeInfo, tooltip: String): Boolean =
+		node.tooltipText?.toString() == tooltip ||
+			(0 until node.childCount).any { index -> node.getChild(index)?.let { tooltipped(it, tooltip) } == true }
+
+	/** Has a service select [start] to [end] of the text of [input], and returns whether the input took the action. */
+	private fun select(input: View, start: Int, end: Int): Boolean {
+		val arguments = Bundle()
+		arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+		arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+		return input.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, arguments)
+	}
 
 	/** Waits until the app's process hears that an accessibility service is on, as the tests' own is. */
 	private fun servicesOn(scenario: ActivityScenario<GpuiActivity>) {
