@@ -86,6 +86,17 @@ pub fn props(bytes: &[u8]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 	nodes
 }
 
+/// The nodes that `ops` last put in each node, in order, by node.
+pub fn children<'a>(ops: impl IntoIterator<Item = Op<'a>>) -> HashMap<NodeId, Vec<NodeId>> {
+	let mut nodes = HashMap::new();
+	for op in ops {
+		if let Op::SetChildren { node, children } = op {
+			nodes.insert(node, children.collect());
+		}
+	}
+	nodes
+}
+
 /// What `build` sends the host: the batch that adds it, and the one that draws its first canvas
 /// once the host lays the canvas out `size` dp wide and tall.
 pub fn sent<E: IntoElement>(

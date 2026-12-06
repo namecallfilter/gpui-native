@@ -3,7 +3,8 @@
 //! under the selected tab, which slides to a tab that becomes selected with the theme's default
 //! spatial motion, as wide as a primary tab's content once the host lays that out. A tab is in its
 //! row's content color unless the app gives it colors of its own, tells accessibility services it
-//! is a tab and whether it is selected, and tells the app when it is clicked unless it is disabled.
+//! is a tab of the row's selectable group and whether it is selected, and tells the app when it is
+//! clicked unless it is disabled.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -78,6 +79,18 @@ impl Shown {
 	fn tabs(&self) -> Vec<NodeId> {
 		let tab = Prop::AccessibilityRole(Some(Role::Tab));
 		self.with(&tab).into_iter().map(|(node, _)| node).collect()
+	}
+
+	/// The nodes that the batches last put in `node`, in order.
+	fn children(&self, node: NodeId) -> Vec<NodeId> {
+		let ops = self.batches.iter().flat_map(|bytes| {
+			Batch::parse(bytes)
+				.expect("the engine writes well-formed batches")
+				.ops()
+		});
+		support::children(ops)
+			.remove(&node)
+			.expect("the batches put children in the node")
 	}
 
 	/// Has the host lay out the content of each tab, in the row's order, as wide as `widths` says.
@@ -316,7 +329,7 @@ fn the_app_s_padding_insets_the_row_s_tabs_divider_and_indicator_together() {
 #[test]
 fn a_row_with_no_tab_at_its_selected_place_selects_none_and_shows_no_indicator() {
 	let shown = Shown::new(|| TabRow::secondary(2).tabs(tabs(&["One", "Two"])));
-	let selected = shown.with(&Prop::Selected(true));
+	let selected = shown.with(&Prop::Selected(Some(true)));
 	assert!(selected.is_empty(), "no tab is selected: {selected:?}");
 	let indicators = shown.with(&Prop::Background(PRIMARY));
 	assert!(
@@ -363,7 +376,8 @@ fn a_tab_is_in_its_row_s_content_color_unless_the_app_gives_it_colors_of_its_own
 }
 
 #[test]
-fn a_tab_is_a_tab_to_accessibility_services_and_a_disabled_one_takes_no_clicks() {
+fn a_tab_is_a_tab_of_its_row_s_group_to_accessibility_services_and_a_disabled_one_takes_no_clicks()
+{
 	let clicks = Rc::new(Cell::new(0));
 	let mut shown = Shown::new({
 		let clicks = Rc::clone(&clicks);
@@ -385,8 +399,21 @@ fn a_tab_is_a_tab_to_accessibility_services_and_a_disabled_one_takes_no_clicks()
 			.expect("a tab")
 			.1
 	};
-	assert!(!of(tabs[0]).contains(&Prop::Selected(true)));
-	assert!(of(tabs[1]).contains(&Prop::Selected(true)));
+	assert!(
+		of(tabs[0]).contains(&Prop::Selected(Some(false))),
+		"a tab that is not selected can be"
+	);
+	assert!(of(tabs[1]).contains(&Prop::Selected(Some(true))));
+	let groups = shown.with(&Prop::SelectableGroup(true));
+	let [(group, _)] = groups.as_slice() else {
+		panic!("the row is one selectable group: {groups:?}");
+	};
+	let items: Vec<NodeId> = shown
+		.children(*group)
+		.into_iter()
+		.filter(|node| tabs.contains(node))
+		.collect();
+	assert_eq!(items, tabs, "whose items are the tabs");
 	let disabled = of(tabs[2]);
 	assert!(disabled.contains(&Prop::Disabled(true)));
 	assert!(

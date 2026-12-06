@@ -403,26 +403,15 @@ fn an_indeterminate_indicator_follows_each_of_its_values_from_the_batch_that_add
 	let follows = |period: f32| bound[&looping_every(&loops, period)];
 	let (morphs, steps, turns) = (follows(7. * 650.), follows(4. * 650.), follows(4666.));
 
-	let mut children = HashMap::new();
-	let mut canvas = None;
-	for op in Batch::parse(&added)
-		.expect("the engine writes well-formed batches")
-		.ops()
-	{
-		match op {
-			Op::SetChildren {
-				node,
-				children: nodes,
-			} => {
-				children.insert(node, nodes.collect::<Vec<_>>());
-			}
-			Op::Create {
-				node,
-				kind: NodeKind::Canvas,
-			} => canvas = Some(node),
-			_ => {}
-		}
-	}
+	let batch = Batch::parse(&added).expect("the engine writes well-formed batches");
+	let children = support::children(batch.ops());
+	let canvas = batch.ops().find_map(|op| match op {
+		Op::Create {
+			node,
+			kind: NodeKind::Canvas,
+		} => Some(node),
+		_ => None,
+	});
 	assert_eq!(Some(morphs), canvas, "the canvas follows the morphs");
 	assert_eq!(
 		children[&steps],

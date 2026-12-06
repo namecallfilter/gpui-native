@@ -148,6 +148,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Disabled(_)
 		| Prop::ValueRange(_)
 		| Prop::StateDescription(_)
+		| Prop::SelectableGroup(_)
 		| Prop::Adjustable(_)
 		| Prop::LiveRegion(_)
 		| Prop::PaneTitle(_)

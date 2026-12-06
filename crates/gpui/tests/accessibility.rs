@@ -31,17 +31,19 @@ fn an_element_sends_what_it_tells_accessibility_services() {
 					.pane_title("Network")
 					.error("No connection")
 					.hidden()
+					.selectable_group()
 			})
 			.into_any_element()
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
 		"SetProps { node: NodeId(0), props: [Set(StateDescription(\"Some on\")), \
-		 Set(AccessibilityError(Some(\"No connection\"))), Set(AccessibilityHidden(true)), \
-		 Set(AccessibilityLabel(\"Wi-Fi\")), Set(AccessibilityRole(Some(Switch))), \
-		 Set(Checked(Some(Mixed))), Set(Selected(true)), Set(Expanded(Some(false))), \
-		 Set(Disabled(true)), Set(ValueRange(Some(ValueRange { min: 0.0, max: 10.0, value: 4.0 \
-		 }))), Set(LiveRegion(Polite)), Set(PaneTitle(\"Network\"))] }",
+		 Set(SelectableGroup(true)), Set(AccessibilityError(Some(\"No connection\"))), \
+		 Set(AccessibilityHidden(true)), Set(AccessibilityLabel(\"Wi-Fi\")), \
+		 Set(AccessibilityRole(Some(Switch))), Set(Checked(Some(Mixed))), \
+		 Set(Selected(Some(true))), Set(Expanded(Some(false))), Set(Disabled(true)), \
+		 Set(ValueRange(Some(ValueRange { min: 0.0, max: 10.0, value: 4.0 }))), \
+		 Set(LiveRegion(Polite)), Set(PaneTitle(\"Network\"))] }",
 		"SetRoot { node: NodeId(0) }",
 	]]);
 }

@@ -119,22 +119,13 @@ impl Shown {
 
 	/// The node that each node in the window is in.
 	fn parents(&self) -> HashMap<NodeId, NodeId> {
-		let mut children = HashMap::new();
-		let mut root = None;
-		for op in self.ops() {
-			match op {
-				Op::SetChildren {
-					node,
-					children: set,
-				} => {
-					children.insert(node, set.collect::<Vec<_>>());
-				}
-				Op::SetRoot { node } => root = Some(node),
-				_ => {}
-			}
-		}
+		let children = support::children(self.ops());
+		let root = self.ops().filter_map(|op| match op {
+			Op::SetRoot { node } => Some(node),
+			_ => None,
+		});
 		let mut parents = HashMap::new();
-		let mut nodes = vec![root.expect("the window has a root")];
+		let mut nodes = vec![root.last().expect("the window has a root")];
 		while let Some(node) = nodes.pop() {
 			for &child in children.get(&node).into_iter().flatten() {
 				parents.insert(child, node);

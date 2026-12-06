@@ -112,8 +112,8 @@ fn clicks_choose_the_tab_check_the_checkbox_choose_the_units_and_expand_the_sect
 	let mut app = open();
 	app.click(PRIVACY);
 	assert_eq!(changes(&mut app), [
-		"Selected reset",
-		"Selected(true)",
+		"Selected(Some(false))",
+		"Selected(Some(true))",
 		"Status: Tab Privacy"
 	]);
 
@@ -125,8 +125,8 @@ fn clicks_choose_the_tab_check_the_checkbox_choose_the_units_and_expand_the_sect
 
 	app.click(IMPERIAL);
 	assert_eq!(changes(&mut app), [
-		"Selected reset",
-		"Selected(true)",
+		"Selected(Some(false))",
+		"Selected(Some(true))",
 		"Status: Units Imperial"
 	]);
 

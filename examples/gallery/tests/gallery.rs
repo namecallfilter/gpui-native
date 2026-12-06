@@ -431,7 +431,7 @@ fn a_click_on_a_tab_of_the_tabs_set_selects_it_and_says_which_it_was() {
 	app.click(trips);
 	let bytes = batch(&mut app);
 	assert!(shows(&bytes, "Clicks: 1, the last on Trips"));
-	assert!(props(&bytes)[&trips].contains(&Prop::Selected(true)));
+	assert!(props(&bytes)[&trips].contains(&Prop::Selected(Some(true))));
 }
 
 #[test]

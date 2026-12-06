@@ -250,7 +250,7 @@ class AccessibilityTest {
 			scenario.onActivity { click(it, "Imperial") }
 			shown(scenario, "Status: Units Imperial")
 			assertEquals(listOf(false, true), onActivity(scenario) { units(it) })
-			// A unit that is no longer chosen tells nothing of itself, and Android decides again whether it
+			// A unit that is no longer chosen does not describe itself, and Android decides again whether it
 			// is told of.
 			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, onActivity(scenario) { element(it, "Metric").importantForAccessibility })
 			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, onActivity(scenario) { element(it, "Imperial").importantForAccessibility })
