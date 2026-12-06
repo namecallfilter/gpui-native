@@ -9,9 +9,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -75,8 +75,7 @@ class OverlayTest {
 			until(scenario, "the note is above the keyboard") { activity ->
 				val field = field(activity, NOTE)
 				val at = IntArray(2).also { field.getLocationInWindow(it) }
-				val insets = field.rootWindowInsets
-				keyboardShown(gpuiView(activity)) && at[1] + field.height <= field.rootView.height - insets.getInsets(WindowInsets.Type.ime()).bottom
+				keyboardShown(gpuiView(activity)) && at[1] + field.height <= field.rootView.height - insets(field, WindowInsetsCompat.Type.ime()).bottom
 			}
 			scenario.onActivity { type(it, "Hi") }
 			await(scenario, "${note}Hi")
@@ -403,7 +402,7 @@ class OverlayTest {
 		// The keyboard can come up for focus the app gave the activity after it is first hidden.
 		until(scenario, "nothing has focus") { activity ->
 			val view = gpuiView(activity)
-			view.windowInsetsController?.hide(WindowInsets.Type.ime())
+			hideKeyboard(activity)
 			view.findFocus()?.clearFocus()
 			view.findFocus() == null && !keyboardShown(view)
 		}
@@ -442,9 +441,8 @@ class OverlayTest {
 	/** Where on the screen the app's view is clear of the system bars, the display cutout and the keyboard. */
 	private fun safeArea(activity: GpuiActivity): Rect {
 		val view = gpuiView(activity)
-		val insets = view.rootWindowInsets
-		val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-		val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+		val bars = insets(view, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+		val keyboard = insets(view, WindowInsetsCompat.Type.ime()).bottom
 		val window = view.rootView
 		val (x, y) = onScreen(window)
 		val area = Rect(x + bars.left, y + bars.top, x + window.width - bars.right, y + window.height - max(bars.bottom, keyboard))

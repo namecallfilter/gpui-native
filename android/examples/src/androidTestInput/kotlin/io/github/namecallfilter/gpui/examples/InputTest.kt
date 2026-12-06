@@ -10,9 +10,9 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -193,7 +193,7 @@ class InputTest {
 					until(scenario, "the password was in sight above the keyboard once the buttons had moved up with it", { seen }) { activity ->
 						val window = activity.window.decorView
 						val shown = Rect().also { form(activity).getGlobalVisibleRect(it) }
-						val keyboard = window.height - window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+						val keyboard = window.height - insets(window, WindowInsetsCompat.Type.ime()).bottom
 						val button = bottom(element(activity, "Start over"))
 						val password = inputs(activity)[PASSWORD]
 						val top = IntArray(2).also(password::getLocationInWindow)[1]
@@ -232,7 +232,7 @@ class InputTest {
 			val drawn = { onActivity(scenario) { bottoms.distinct() } }
 			until(scenario, "the button was 16 dp above the keyboard", { "$seen; it was drawn at ${drawn()}; ${keyboardService()}" }) { activity ->
 				val window = activity.window.decorView
-				val keyboard = window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				val keyboard = insets(window, WindowInsetsCompat.Type.ime()).bottom
 				val shown = keyboardShown(window)
 				val button = bottom(element(activity, "Start over"))
 				above = restingAbove(activity)
@@ -286,7 +286,7 @@ class InputTest {
 			}
 			var still = 0
 			until(scenario, "the keyboard went with the view out of its window") { activity ->
-				val keyboard = activity.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				val keyboard = insets(activity.window.decorView, WindowInsetsCompat.Type.ime()).bottom
 				still = if (keyboard == 0) still + 1 else 0
 				activity.findViewById<ViewGroup>(android.R.id.content).childCount == 0 && still > 30
 			}
@@ -342,7 +342,7 @@ class InputTest {
 	/** Where the bottom of the last button rests, 16 dp above the keyboard or, while it is down, the navigation bar. */
 	private fun restingAbove(activity: GpuiActivity): Int {
 		val window = activity.window.decorView
-		val covered = window.rootWindowInsets.getInsets(WindowInsets.Type.ime() or WindowInsets.Type.systemBars()).bottom
+		val covered = insets(window, WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.systemBars()).bottom
 		return window.height - covered - (16 * activity.resources.displayMetrics.density).roundToInt()
 	}
 

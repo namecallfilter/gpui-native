@@ -40,7 +40,7 @@ class SlidersTest {
 				val range = checkNotNull(info.rangeInfo) { "$label tells no range" }
 				assertEquals(RangeInfo.RANGE_TYPE_FLOAT, range.type)
 				assertEquals("$label's range and value", listOf(0f, told.max, told.value), listOf(range.min, range.max, range.current))
-				assertEquals(told.state, info.stateDescription?.toString())
+				assertEquals(told.state, stateDescription(info))
 				val enabled = label != DISABLED
 				assertEquals("$label is enabled unless disabled", enabled, info.isEnabled)
 				assertEquals("$label can be set unless disabled", enabled, AccessibilityAction.ACTION_SET_PROGRESS in info.actionList)

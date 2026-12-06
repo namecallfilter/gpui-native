@@ -3,13 +3,13 @@ package io.github.namecallfilter.gpui.examples
 import android.app.Activity
 import android.app.UiAutomation
 import android.content.res.Configuration
-import android.graphics.Insets
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -84,7 +84,7 @@ class EnvironmentTest {
 			showKeyboard(scenario)
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
-				val keyboard = view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				val keyboard = insets(view, WindowInsetsCompat.Type.ime()).bottom
 				keyboardShown(view) && keyboard > 0 && view.height == height && status.shows("Keyboard", keyboard / view.density)
 			}
 
@@ -188,7 +188,7 @@ class EnvironmentTest {
 			}
 			val (bars, density) = onActivity(scenario) {
 				val view = gpuiView(it)
-				view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()) to view.density
+				insets(view, WindowInsetsCompat.Type.systemBars()) to view.density
 			}
 			assertTrue("the device has a status bar and a navigation bar: $bars", bars.top > 0 && bars.bottom > 0)
 
@@ -284,7 +284,7 @@ class EnvironmentTest {
 			showKeyboard(scenario)
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
-				val keyboard = view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				val keyboard = insets(view, WindowInsetsCompat.Type.ime()).bottom
 				keyboardShown(view) && keyboard > 0 && status.shows("Keyboard", keyboard / view.density)
 			}
 
@@ -341,7 +341,7 @@ class EnvironmentTest {
 
 	/** What the system bars and the display's cutout cover of the window that [view] is in. */
 	private fun bars(view: View): Insets =
-		view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+		insets(view, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 
 	/** The overlay that gives the device the navigation it has, such as gestures or three buttons, if one does. */
 	private fun navigation(): String? =

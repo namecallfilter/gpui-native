@@ -17,7 +17,6 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.SeekBar
 import androidx.core.view.accessibility.AccessibilityEventCompat
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -796,7 +795,7 @@ class AccessibilityTest {
 
 	/** What [view] tells services as its state in place of what they would make of it, if it tells anything. */
 	private fun stateDescription(view: View): String? =
-		AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).stateDescription?.toString()
+		stateDescription(view.createAccessibilityNodeInfo())
 
 	/** The view of the box of sample text, which scrolls and is a slider of the text's size. */
 	private fun textSize(activity: GpuiActivity): NestedScrollView =

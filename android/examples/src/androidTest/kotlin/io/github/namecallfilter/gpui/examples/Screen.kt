@@ -14,8 +14,12 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -202,6 +206,23 @@ internal fun <A : Activity> leaveTouchMode(scenario: ActivityScenario<A>) {
 }
 
 /**
+ * What covers the window that [view] is in at each of its edges, of the [WindowInsetsCompat.Type]s [types]. The
+ * platform's own types are Android 11's, where androidx's read the same from Android 10's insets.
+ */
+internal fun insets(view: View, types: Int): Insets = rootInsets(view).getInsets(types)
+
+/** Hides the keyboard from the window of [activity]. */
+internal fun hideKeyboard(activity: Activity) =
+	WindowCompat.getInsetsController(activity.window, activity.window.decorView).hide(WindowInsetsCompat.Type.ime())
+
+private fun rootInsets(view: View): WindowInsetsCompat =
+	checkNotNull(ViewCompat.getRootWindowInsets(view)) { "$view is in no window" }
+
+/** The state that accessibility services are told [info]'s view is in, such as a slider's value. */
+internal fun stateDescription(info: AccessibilityNodeInfo): String? =
+	AccessibilityNodeInfoCompat.wrap(info).stateDescription?.toString()
+
+/**
  * Clicks the element labelled [label] as an accessibility service does, with no touch. The click
  * is made before this returns.
  */
@@ -254,7 +275,7 @@ private fun collectAccessible(node: AccessibilityNodeInfo, texts: MutableSet<Str
 }
 
 /** Whether the keyboard shows over the window of [view]. */
-internal fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
+internal fun keyboardShown(view: View): Boolean = rootInsets(view).isVisible(WindowInsetsCompat.Type.ime())
 
 /**
  * Runs [block] while the tests' own accessibility service sees only the views that are important for accessibility,

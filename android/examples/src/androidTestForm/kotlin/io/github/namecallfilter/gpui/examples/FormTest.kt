@@ -4,7 +4,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -45,9 +45,9 @@ class FormTest {
 	private fun unfocused(scenario: ActivityScenario<GpuiActivity>) {
 		until(scenario, { "nothing has the focus and the keyboard is down" }) { activity ->
 			val view = activity.window.decorView
-			view.windowInsetsController?.hide(WindowInsets.Type.ime())
+			hideKeyboard(activity)
 			view.findFocus()?.clearFocus()
-			view.findFocus() == null && !view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
+			view.findFocus() == null && !keyboardShown(view)
 		}
 	}
 
@@ -70,13 +70,13 @@ class FormTest {
 		var keptSince = 0L
 		until(scenario, { "the field did not keep the focus in sight above the keyboard for $HOLD ms: $seen" }) { activity ->
 			val window = activity.window.decorView
-			keyboardTop = window.height - window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+			keyboardTop = window.height - insets(window, WindowInsetsCompat.Type.ime()).bottom
 			val shown = Rect().also { list(activity).getGlobalVisibleRect(it) }
 			val at = IntArray(2).also(field::getLocationInWindow)[1]
 			val focused = activity.currentFocus === field
 			seen = "the field is at $at to ${at + field.height} px and ${if (focused) "has" else "does not have"} " +
 				"the focus, the form shows $shown, and the keyboard's top is at $keyboardTop px"
-			val kept = window.rootWindowInsets.isVisible(WindowInsets.Type.ime()) && shown.bottom <= keyboardTop &&
+			val kept = keyboardShown(window) && shown.bottom <= keyboardTop &&
 				focused && at >= shown.top && at + field.height <= shown.bottom
 			val now = SystemClock.uptimeMillis()
 			keptSince = if (!kept) 0L else if (keptSince == 0L) now else keptSince
