@@ -18,8 +18,8 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// How many fields the form has.
-const FIELDS: usize = 100;
+/// How many rows the form's list has, each with a field.
+const ROWS: usize = 100;
 
 const FIELD: u32 = 0xdd_e4ee;
 
@@ -51,7 +51,7 @@ impl Render for Form {
 			.avoid_keyboard()
 			.bg(white())
 			.text_color(black())
-			.child(uniform_list("fields", FIELDS, rows).flex_grow())
+			.child(uniform_list("fields", ROWS, rows).flex_grow())
 	}
 }
 
@@ -63,7 +63,7 @@ impl Render for Form {
 pub fn open(cx: &mut App) -> Result<WindowHandle<Form>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|cx| Form {
-			fields: (0..FIELDS).map(|_| cx.new(TextInputState::new)).collect(),
+			fields: (0..ROWS).map(|_| cx.new(TextInputState::new)).collect(),
 		})
 	})
 }
