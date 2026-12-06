@@ -13,6 +13,7 @@ import android.widget.EdgeEffect
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -801,9 +802,10 @@ class DragTest {
 	}
 
 	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 	fun aFlingTowardTheStartOfAListThatFitsMovesTheOpenSheetWithWhatTheListDoesNotTake() = withAnimators(durationScale = SLOW) {
-		// The list's end stretches only with animations on, and the stretch then takes the finger's move back down, so only
-		// the list's fling reaches the sheet. Animations run slowed, so the sheet settles back slowly from where the fling
+		// The list's end stretches from Android 12 on and only with animations on, and the stretch then takes the finger's
+		// move back down, so only the list's fling reaches the sheet. Animations run slowed, so the sheet settles back slowly from where the fling
 		// leaves it, and a frame draws it near there even where frames come far apart.
 		show { scenario ->
 			few(scenario)
