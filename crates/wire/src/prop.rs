@@ -327,7 +327,7 @@ props! {
 	/// opacity, as Android's dark Material themes draw a hint.
 	HintColor = 220 => Option<Rgba> = None,
 	/// The edge of a node's box whose border has a gap of
-	/// [`BorderGapLength`](Self::BorderGapLength), which is no gap while it is 0.
+	/// [`BorderGapLength`](Self::BorderGapLength). There is no gap while that length is 0.
 	BorderGapEdge = 221 => Edge = Edge::Top,
 	/// How far along its edge from the edge's left or top end the gap in a node's border starts,
 	/// in dp, whichever way the node's text runs. Less than 0 is 0.

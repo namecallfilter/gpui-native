@@ -2177,7 +2177,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? OverflowView)?.overflow?.y = value
 		}
 
-		override fun borderOverlay(value: Boolean) = box { it.borderOverlay = value }
+		/**
+		 * A border that stops being an overlay takes room, so each of its widths that is moving goes at once to where it is
+		 * going, as [moveTo] has a width of such a border do. A batch gives a node's widths before this, so a batch that
+		 * takes the overlay away has them stop here, and one that makes the border an overlay has [moveTo] change them at
+		 * once, as the border still takes room then.
+		 */
+		override fun borderOverlay(value: Boolean) {
+			box { it.borderOverlay = value }
+			if (value) return
+			val target = FloatArray(1)
+			for (prop in BORDER_WIDTHS) {
+				if (!transitions.target(node, prop, target)) continue
+				transitions.stop(node, prop)
+				show(prop, target)
+			}
+		}
 
 		override fun borderGapEdge(value: Int) = box { it.gapEdge = value }
 

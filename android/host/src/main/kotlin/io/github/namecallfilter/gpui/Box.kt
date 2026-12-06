@@ -54,7 +54,7 @@ internal class Box : Drawable() {
 		}
 
 	/** The edge whose border has the gap, as a [Wire.Edge], which is also the edge's index here. */
-	var gapEdge = Wire.Edge.TOP
+	var gapEdge = TOP
 		set(value) {
 			field = value
 			invalidateSelf()
@@ -100,7 +100,7 @@ internal class Box : Drawable() {
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onPressed == null && borderColor == Color.TRANSPARENT &&
 			shadows.isEmpty() && elevation == 0f && radii.all { it == 0f } && borderWidths.all { it == 0f } &&
-			!borderOverlay && gapEdge == Wire.Edge.TOP && gapStart == 0f && gapLength == 0f
+			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f
 
 	/**
 	 * Whether the view's outline is its box with its corners, which cuts what the view shows to them.
@@ -300,10 +300,10 @@ internal class Box : Drawable() {
 		const val BOTTOM_RIGHT = 2
 		const val BOTTOM_LEFT = 3
 
-		const val TOP = 0
-		const val RIGHT = 1
-		const val BOTTOM = 2
-		const val LEFT = 3
+		const val TOP = Wire.Edge.TOP
+		const val RIGHT = Wire.Edge.RIGHT
+		const val BOTTOM = Wire.Edge.BOTTOM
+		const val LEFT = Wire.Edge.LEFT
 
 		/** How far past its edge's width the gap cuts, where the border's anti-aliased inner edge would leave a line. */
 		private const val HAIRLINE = 1f

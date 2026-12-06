@@ -370,11 +370,22 @@ impl NodeProps {
 	}
 
 	/// What these props that a transition can move show while the node has the style `pressed`,
-	/// where that is not their own value.
+	/// where that is not their own value, but for the widths of a border that takes room, which
+	/// the host does not lay out again while the node is pressed.
 	fn pressed_values(&self, pressed: &StyleProps) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
 		for (own, pressed) in iter::zip(self.props(), self.props_with_style(pressed)) {
-			if let Some(value) = wire::AnimatedProp::new(pressed).filter(|_| own != pressed) {
+			let laid_out = !self.style.border_overlay
+				&& matches!(
+					pressed.id(),
+					wire::PropId::BorderTopWidth
+						| wire::PropId::BorderRightWidth
+						| wire::PropId::BorderBottomWidth
+						| wire::PropId::BorderLeftWidth
+				);
+			if let Some(value) =
+				wire::AnimatedProp::new(pressed).filter(|_| own != pressed && !laid_out)
+			{
 				values.push(&value);
 			}
 		}

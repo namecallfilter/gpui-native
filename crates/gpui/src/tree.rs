@@ -994,7 +994,7 @@ impl Commit<'_> {
 		let clickable = props.clickable();
 		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance));
 		let id = self.node(existing, kind, element_id, props);
-		self.border_widths_moved(id, &style, &transitions);
+		self.warn_of_moved_border_widths(id, &style, &transitions);
 		if let Some(entrance) = entrance
 			&& entrance.as_records() != AnimatedValues::NONE
 		{
@@ -1060,7 +1060,7 @@ impl Commit<'_> {
 
 	/// Warns once of the node `id` if its element, whose style is `style`, has `transitions` move
 	/// the widths of a border that takes room in layout, which change at once.
-	fn border_widths_moved(
+	fn warn_of_moved_border_widths(
 		&mut self, id: NodeId, style: &Style, transitions: &[(Animated, Timing)],
 	) {
 		let node = self.nodes.get_mut(id);

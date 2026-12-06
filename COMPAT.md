@@ -118,8 +118,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.background_color` | |
 
 Of the style given to `active` or `group_active`, only these are shown: the opacity, the translation,
-the scale, the rotation, the background, the border color, the corner radii, the width and the height, the
-padding, the margin and the gaps.
+the scale, the rotation, the background, the border color, the widths of a border overlay, the gap in a
+border, the corner radii, the width and the height, the padding, the margin and the gaps.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -368,8 +368,9 @@ features and font fallbacks.
   each new value over time: its opacity, its translation, its scale, its rotation, its background, its border
   color, its border's widths, the gap in its border, its text color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
   or a canvas's drawing, as said under Canvases. A border that takes room in the layout, which is not an
-  overlay, changes width at once, and the engine logs a warning, once for each element, that gives it a
-  transition of its widths. The text color is given on the element whose text style
+  overlay, changes width at once, as does one in a render that makes it an overlay or takes that away, and
+  the engine logs a warning, once for each element, that gives a border that takes room a transition of its
+  widths. The text color is given on the element whose text style
   gives it, and moves the texts and text inputs in it that take their color from it, and an svg's own: a
   text or input in an element that gives a text color, a transition of it or a binding of it moves only as
   that element's transition or binding says, and changes at once with neither, and a run of styled text in

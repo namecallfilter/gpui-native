@@ -80,6 +80,7 @@ pub trait StyledExt: Styled {
 	/// the edge's left or top end, whichever way the element's text runs, as the notch of an
 	/// outlined text field's label does. The gap cuts the border across that edge's width, and
 	/// across the arc of a corner it reaches, but never across the straight part of another edge.
+	/// A start or a length below 0 is 0. An element has one gap, which a later call moves.
 	#[must_use]
 	fn border_gap(
 		mut self, edge: Edge, start: impl Into<AbsoluteLength>, length: impl Into<AbsoluteLength>,
@@ -93,7 +94,8 @@ pub trait StyledExt: Styled {
 
 	/// Put the gap in the element's border along `edge`, which is the top unless this says
 	/// otherwise, for a gap whose start and length are [bound](super::Bound::border_gap_start) to a
-	/// value.
+	/// value. Bind both, since [`border_gap`](Self::border_gap) would give both a value: one that
+	/// stays where it is is bound with one stop.
 	#[must_use]
 	fn border_gap_edge(mut self, edge: Edge) -> Self {
 		self.style().border_gap_edge = Some(edge);
