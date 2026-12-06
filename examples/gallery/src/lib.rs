@@ -51,6 +51,7 @@ mod snackbars;
 mod split_buttons;
 mod switches;
 mod tabs;
+mod text_fields;
 mod toggle_buttons;
 mod type_styles;
 
@@ -79,6 +80,7 @@ const SECTIONS: &[Section] = &[
 	radio_buttons::SECTION,
 	switches::SECTION,
 	sliders::SECTION,
+	text_fields::SECTION,
 	tabs::SECTION,
 	dialogs::SECTION,
 	fab_menus::SECTION,
@@ -88,13 +90,25 @@ const SECTIONS: &[Section] = &[
 ];
 
 /// The icons that the sets show, by path.
-const ICONS: [(&str, &str); 3] = [
+const ICONS: [(&str, &str); 6] = [
 	("icons/add.svg", include_str!("../assets/icons/add.svg")),
 	(
 		"icons/arrow_down.svg",
 		include_str!("../assets/icons/arrow_down.svg"),
 	),
 	("icons/close.svg", include_str!("../assets/icons/close.svg")),
+	(
+		"icons/search.svg",
+		include_str!("../assets/icons/search.svg"),
+	),
+	(
+		"icons/visibility.svg",
+		include_str!("../assets/icons/visibility.svg"),
+	),
+	(
+		"icons/visibility_off.svg",
+		include_str!("../assets/icons/visibility_off.svg"),
+	),
 ];
 
 /// The app's assets: its icons.
