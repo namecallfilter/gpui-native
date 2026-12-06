@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -799,6 +800,28 @@ class DragTest {
 	}
 
 	@Test
+	fun aFlingTowardTheStartOfAListThatFitsMovesTheOpenSheetWithWhatTheListDoesNotTake() {
+		// The list's end stretches only with animations on, and the stretch then takes the finger's move back down, so only
+		// the list's fling reaches the sheet.
+		animations(on = true)
+		show { scenario ->
+			few(scenario)
+			open(scenario)
+			val ends = ends(scenario)
+			val deepest = onActivity(scenario, ::deepest)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, -SLOP)
+			finger.moveBy(0f, -80f * DP)
+			// Android's velocity tracker forgets the moves before one that comes over 40 ms after them, so the finger lifts at
+			// the speed of the moves after this pause alone: 12 dp each 16 ms, toward the list's start.
+			SystemClock.sleep(50)
+			finger.fling(0f, 12f * DP, 3)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+			assertTrue("the list's fling moved the sheet down, by ${deepest[0]} px at most", deepest[0] > 0f)
+		}
+	}
+
+	@Test
 	fun anItemSwipesSidewaysInTheSheetsList() {
 		show { scenario ->
 			open(scenario)
@@ -981,6 +1004,14 @@ class DragTest {
 	private fun sheetY(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario, ::sheetY)
 
 	private fun sheetY(activity: GpuiActivity): Float = (element(activity, "Sheet").parent as View).translationY
+
+	/** Keeps how far down the sheet is drawn at most from here on, in its one element, as [sheetY] says it. */
+	private fun deepest(activity: GpuiActivity): FloatArray = FloatArray(1).also { deepest ->
+		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+			deepest[0] = max(deepest[0], sheetY(activity))
+			true
+		}
+	}
 
 	/** How far down the sheet is drawn while it is closed. */
 	private fun closed(activity: GpuiActivity): Float = CLOSED * activity.resources.displayMetrics.density
