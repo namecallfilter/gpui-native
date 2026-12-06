@@ -145,7 +145,6 @@ impl Render for Fields {
 }
 
 impl Fields {
-	/// The row of buttons.
 	fn buttons(cx: &mut Context<Self>) -> Div {
 		div()
 			.flex()

@@ -379,7 +379,7 @@ features and font fallbacks.
   - An element hidden through a binding is hidden as `invisible` hides one, and the host decides the rest on
     the frame the value changes, as it does for `invisible`: the element and what is in it take no touch, hold
     no focus, are not shown to accessibility services, and no back handler in them counts. The keyboard of a
-    text input in them that had focus goes with the focus, unless a batch that hides them focuses another input.
+    text input in them that had focus goes, unless the focus ends in another input that can be edited.
   - A scroll-linked value is held by its handle or list state until that is dropped. It moves while an
     element that scrolls tracks the handle, or a list shows the state, and stands still while none does. A
     value made after the element is shown moves from the next batch. The offset form follows every change

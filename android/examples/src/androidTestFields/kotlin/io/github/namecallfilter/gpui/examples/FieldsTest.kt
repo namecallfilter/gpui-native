@@ -221,10 +221,11 @@ class FieldsTest {
 	}
 
 	/**
-	 * Starts the app over, which empties the code, takes focus from it and gives it back the kind,
-	 * edits and colors it starts with, unless it is as it starts, and waits until it is. The app
-	 * keeps all that from one test's activity to the next, and starting over an app that is as it
-	 * starts changes nothing on the screen, so the wait would end before the host had its batch.
+	 * Starts the app over, which empties the code and shows it, takes focus from both inputs and gives
+	 * the code back the kind, edits and colors it starts with, unless it is as it starts, and waits
+	 * until it is. The app keeps all that from one test's activity to the next, and starting over an
+	 * app that is as it starts changes nothing on the screen, so the wait would end before the host had
+	 * its batch.
 	 */
 	private fun startOver(scenario: ActivityScenario<GpuiActivity>) {
 		val shown = texts(scenario) { it.size == TEXTS }.take(STATUS).map { it.text }
