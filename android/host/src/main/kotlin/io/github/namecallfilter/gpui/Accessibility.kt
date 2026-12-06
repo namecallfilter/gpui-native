@@ -93,7 +93,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		// as theirs is.
 		view.importantForAccessibility = when {
 			hidden -> View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-			describes || paneTitle.isNotEmpty() || selectableGroup || dismissable -> View.IMPORTANT_FOR_ACCESSIBILITY_YES
+			describes || paneTitle.isNotEmpty() || dismissable -> View.IMPORTANT_FOR_ACCESSIBILITY_YES
 			else -> View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
 		}
 		// A screen reader would otherwise stop at the texts in a view that is neither clickable nor
