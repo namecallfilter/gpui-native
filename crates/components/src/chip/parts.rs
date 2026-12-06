@@ -187,13 +187,14 @@ impl Parts {
 			.min_w(px(0.))
 			.items_center()
 			.min_h(px(CONTAINER_HEIGHT))
-			// Compose draws the outline over the content, where the outline here is laid out inside
-			// the container, so it is always there, if transparent, and the padding leaves room for
-			// it.
-			.pl(px(spacing.start - OUTLINE_WIDTH))
-			.pr(px(spacing.end - OUTLINE_WIDTH))
-			.border(px(OUTLINE_WIDTH))
-			.border_color(colors.outline)
+			.pl(px(spacing.start))
+			.pr(px(spacing.end))
+			.when_some(colors.outline, |container, outline| {
+				container
+					.border(px(OUTLINE_WIDTH))
+					.border_overlay()
+					.border_color(outline)
+			})
 			.bg(colors.container)
 			.elevation(px(colors.elevation))
 			.text_color(colors.label)
@@ -280,16 +281,16 @@ fn slot(content: Option<Slot>, color: Hsla, opening: Option<&MotionScheme>) -> O
 
 /// The radius of the full corners of a container whose label is one line of `label`: half the
 /// container's height, which is more than [`CONTAINER_HEIGHT`] where the font scale makes the line
-/// and the outline above and below it taller.
+/// taller.
 fn full_corner(label: TypeStyle, font_scale: f32) -> Pixels {
 	let line = f32::from(label.line_height) * font_scale;
-	px((line + 2. * OUTLINE_WIDTH).max(CONTAINER_HEIGHT) / 2.)
+	px(line.max(CONTAINER_HEIGHT) / 2.)
 }
 
 /// The colors of a chip, and how far its container is above its parent, in dp.
 struct Colors {
 	container: Hsla,
-	outline: Hsla,
+	outline: Option<Hsla>,
 	label: Hsla,
 	leading: Hsla,
 	trailing: Hsla,
@@ -316,11 +317,11 @@ impl Colors {
 			transparent_black()
 		};
 		let outline = if filled {
-			transparent_black()
+			None
 		} else if disabled {
-			on_surface(DISABLED_OUTLINE_OPACITY)
+			Some(on_surface(DISABLED_OUTLINE_OPACITY))
 		} else {
-			scheme.outline_variant.into()
+			Some(scheme.outline_variant.into())
 		};
 		let content = |color: Rgba| {
 			if disabled {

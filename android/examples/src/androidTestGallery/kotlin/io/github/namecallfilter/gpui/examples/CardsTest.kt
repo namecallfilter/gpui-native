@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
@@ -39,6 +40,21 @@ class CardsTest {
 				val wanted = "a shadow on $card's surface"
 				awaitScreen(scenario, ACROSS, under(scenario, card), wanted, { container(it, card) }) { shown ->
 					(0 until 24 step 8).all { (shown shr it and 0xff) <= (SURFACE shr it and 0xff) - SHADED }
+				}
+			}
+		}
+	}
+
+	@Test
+	fun anOutlinedCardsContentStartsAtItsEdgesUnderItsOutlineAsAFilledCardsDoes() {
+		show { scenario ->
+			onActivity(scenario) { activity ->
+				val density = activity.resources.displayMetrics.density
+				for (card in listOf("Filled", "Outlined")) {
+					val container = onScreen(container(activity, card))
+					val content = onScreen(element(activity, card).parent as View)
+					val offset = listOf(content.left - container.left, content.top - container.top)
+					assertTrue("$card's content is at its container's top left: $content in $container", offset.all { abs(it) < density / 2 })
 				}
 			}
 		}

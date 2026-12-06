@@ -316,8 +316,7 @@ fn before_the_host_lays_out_its_labels_a_group_s_buttons_are_as_wide_as_they_are
 	let before = shown.frames(&[], 10.);
 	shown.lay_out_labels(10.);
 	assert_eq!(before, shown.frames(&[], 10.));
-	// An outlined button's outline is in its least width.
-	assert_eq!(containers(&before), [[0., 3., 58., 42.], [
+	assert_eq!(containers(&before), [[0., 4., 58., 40.], [
 		70., 4., 58., 40.
 	]]);
 }

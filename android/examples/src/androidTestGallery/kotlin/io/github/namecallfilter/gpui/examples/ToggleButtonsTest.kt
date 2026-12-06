@@ -97,6 +97,19 @@ class ToggleButtonsTest {
 	}
 
 	@Test
+	fun eachToggleButtonOutlinedOrNotIs40DpTall() {
+		show { scenario ->
+			onActivity(scenario) { activity ->
+				val density = activity.resources.displayMetrics.density
+				for (label in TOGGLES + VIEWS + FILTERS) {
+					val height = container(activity, label).height
+					assertTrue("$label's container is 40 dp tall: $height px", abs(height - 40 * density) < density / 2)
+				}
+			}
+		}
+	}
+
+	@Test
 	fun aCheckedOutlinedToggleButtonShowsNoOutlineAndKeepsItsSizeAndPlace() {
 		inBaseline(::show) { scenario ->
 			val middle = onActivity(scenario) { activity ->

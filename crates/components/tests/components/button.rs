@@ -304,6 +304,14 @@ fn a_button_s_box_is_48_dp_tall_and_its_container_is_centered_in_it_around_its_c
 }
 
 #[test]
+fn an_outlined_button_is_as_large_as_a_filled_one_as_its_outline_takes_no_room() {
+	assert_eq!(
+		frames(&support::shown(|| Button::outlined("b", "Bold")), 40.),
+		frames(&support::shown(|| Button::filled("b", "Bold")), 40.)
+	);
+}
+
+#[test]
 fn the_app_s_style_places_and_sizes_the_box_and_the_container_fills_its_width() {
 	let mut app = TestApp::new();
 	support::open(&mut app, || {

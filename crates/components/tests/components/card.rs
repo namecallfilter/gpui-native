@@ -201,10 +201,10 @@ fn a_card_lays_its_children_out_in_a_column_from_its_top_and_start() {
 	);
 	assert_eq!(
 		laid_out(|| Card::outlined("card").child(block(100., 60.))),
-		[[0., 0., 102., 62.], [0., 0., 102., 62.], [
-			1., 1., 100., 60.
+		[[0., 0., 100., 60.], [0., 0., 100., 60.], [
+			0., 0., 100., 60.
 		]],
-		"an outlined card's outline is inside its container, around its children"
+		"an outlined card's outline takes no room, as upstream's is drawn over its content"
 	);
 }
 
