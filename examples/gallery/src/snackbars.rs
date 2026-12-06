@@ -52,10 +52,12 @@ impl Render for Snackbars {
 				})),
 			)
 			.child(format!("Result: {}", self.result))
-			.child(
-				SnackbarHost::new("snackbars", self.state.clone())
-					.dismiss_action("Dismiss", svg().path("icons/close.svg")),
-			)
+			.child(SnackbarHost::new(
+				"snackbars",
+				self.state.clone(),
+				"Dismiss",
+				svg().path("icons/close.svg"),
+			))
 	}
 }
 

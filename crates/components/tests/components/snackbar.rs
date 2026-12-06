@@ -27,6 +27,9 @@ const INVERSE_ON_SURFACE: Rgba = Rgba(0xf5ef_f7ff);
 /// The light baseline scheme's `inverse_primary`.
 const INVERSE_PRIMARY: Rgba = Rgba(0xd0bc_ffff);
 
+/// The space after a snackbar's message, and at its end where it has no dismiss button.
+const END_SPACE: f32 = 8.;
+
 /// A window `width` dp wide and 800 dp tall, with nothing over it.
 fn window(width: f32) -> Environment {
 	Environment {
@@ -43,8 +46,7 @@ fn open(environment: &Environment) -> (TestApp, Entity<SnackbarHostState>) {
 	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
 	let host = state.clone();
 	support::open(&mut app, move || {
-		SnackbarHost::new("snackbars", host.clone())
-			.dismiss_action("Dismiss", svg().path("add.svg"))
+		SnackbarHost::new("snackbars", host.clone(), "Dismiss", svg().path("add.svg"))
 			.into_any_element()
 	});
 	(app, state)
@@ -204,8 +206,8 @@ fn shown_in(environment: &Environment, visuals: SnackbarVisuals) -> Vec<Vec<u8>>
 }
 
 /// The frame of the snackbar that `sent` shows, laid out in a window of `environment` where
-/// every text is 100 dp wide and 20 dp tall.
-fn snackbar_frame(sent: &[Vec<u8>], environment: &Environment) -> [f32; 4] {
+/// every text is 100 dp wide and `text_height` dp tall.
+fn snackbar_frame(sent: &[Vec<u8>], environment: &Environment, text_height: f32) -> [f32; 4] {
 	let mut tree = LayoutTree::new(1.);
 	for bytes in sent {
 		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -220,7 +222,7 @@ fn snackbar_frame(sent: &[Vec<u8>], environment: &Environment) -> [f32; 4] {
 	};
 	tree.compute(screen, |_, _| Size {
 		width: 100.,
-		height: 20.,
+		height: text_height,
 	});
 	let (_, frame) = tree
 		.frames()
@@ -254,12 +256,24 @@ fn a_snackbar_is_drawn_with_compose_s_tokens_in_a_live_region_that_services_can_
 		Prop::PaddingLeft(DefiniteLength::Dp(16.)),
 		Prop::Dismissable(true),
 	]);
+	assert!(
+		!snackbar.contains(&Prop::PaddingRight(DefiniteLength::Dp(END_SPACE))),
+		"the snackbar with a dismiss button ends with it: {snackbar:#?}"
+	);
 	let (_, message) = node_with(&bytes, &Prop::Text("Draft deleted"));
 	assert_has(&message, &[
 		Prop::TextColor(INVERSE_ON_SURFACE),
 		Prop::TextSize(14.),
 		Prop::LineHeight(20. / 14.),
 	]);
+	let (_, message_box) = node_with(&bytes, &Prop::PaddingTop(DefiniteLength::Dp(14.)));
+	assert_has(&message_box, &[Prop::PaddingBottom(DefiniteLength::Dp(
+		14.,
+	))]);
+	assert!(
+		!message_box.contains(&Prop::PaddingRight(DefiniteLength::Dp(END_SPACE))),
+		"the message of a snackbar with a dismiss button is followed by its action: {message_box:#?}"
+	);
 	let (_, action) = node_with(&bytes, &Prop::Text("Undo"));
 	assert_has(&action, &[
 		Prop::TextColor(INVERSE_PRIMARY),
@@ -278,17 +292,48 @@ fn a_snackbar_is_centered_12_dp_inside_the_bottom_of_the_window_and_at_most_600_
  {
 	let message = || indefinite("Draft saved");
 	let narrow = window(400.);
-	assert_eq!(snackbar_frame(&shown_in(&narrow, message()), &narrow), [
-		12., 740., 376., 48.
-	]);
+	assert_eq!(
+		snackbar_frame(&shown_in(&narrow, message()), &narrow, 20.),
+		[12., 740., 376., 48.]
+	);
 	let wide = window(1000.);
-	assert_eq!(snackbar_frame(&shown_in(&wide, message()), &wide), [
+	assert_eq!(snackbar_frame(&shown_in(&wide, message()), &wide, 20.), [
 		188., 740., 624., 48.
 	]);
 	assert_eq!(
-		snackbar_frame(&shown_in(&wide, message().with_dismiss_action(true)), &wide),
+		snackbar_frame(
+			&shown_in(&wide, message().with_dismiss_action(true)),
+			&wide,
+			20.
+		),
 		[192., 740., 616., 48.]
 	);
+}
+
+#[test]
+fn a_snackbar_of_two_lines_is_14_dp_taller_above_and_below_its_message() {
+	let narrow = window(400.);
+	assert_eq!(
+		snackbar_frame(&shown_in(&narrow, indefinite("Draft saved")), &narrow, 40.),
+		[12., 720., 376., 68.]
+	);
+}
+
+#[test]
+fn a_snackbar_without_a_dismiss_button_leaves_8_dp_after_its_message_and_at_its_end() {
+	let sent = shown_in(
+		&window(400.),
+		indefinite("Draft saved").action_label("Undo"),
+	);
+	let bytes = sent.last().expect("a batch shows the snackbar");
+	let (_, snackbar) = node_with(bytes, &Prop::LiveRegion(LiveRegion::Polite));
+	assert_has(&snackbar, &[Prop::PaddingRight(DefiniteLength::Dp(
+		END_SPACE,
+	))]);
+	let (_, message_box) = node_with(bytes, &Prop::PaddingTop(DefiniteLength::Dp(14.)));
+	assert_has(&message_box, &[Prop::PaddingRight(DefiniteLength::Dp(
+		END_SPACE,
+	))]);
 }
 
 #[test]
@@ -393,6 +438,30 @@ fn dropping_the_task_of_a_snackbar_takes_it_off_the_screen_or_out_of_the_queue()
 }
 
 #[test]
+fn a_snackbar_whose_task_is_dropped_before_it_first_runs_is_taken_away_too() {
+	let (mut app, state) = open(&window(400.));
+	let mut shown = Shown::default();
+	app.update(|cx| drop(state.update(cx, |state, cx| state.show(indefinite("First"), cx))));
+	app.run_until_parked();
+	shown.update(&mut app);
+	assert!(shown.texts().is_empty(), "{:?} is shown", shown.texts());
+
+	let _second = show(&mut app, &state, indefinite("Second"));
+	shown.update(&mut app);
+	assert_eq!(shown.texts(), ["Second"]);
+}
+
+#[test]
+fn a_snackbar_of_a_state_that_is_dropped_ends_dismissed() {
+	let mut app = TestApp::new();
+	let saved = app.update(|cx| {
+		let state = cx.new(|_| SnackbarHostState::default());
+		state.update(cx, |state, cx| state.show(indefinite("Draft saved"), cx))
+	});
+	assert_eq!(app.block_on(saved), SnackbarResult::Dismissed);
+}
+
+#[test]
 fn a_snackbar_is_dismissed_once_its_time_is_up_or_the_longer_timeout_of_ui_with_text() {
 	let environment = Environment {
 		non_interactive_ui_timeout: Duration::from_millis(4500),
@@ -433,21 +502,5 @@ fn a_snackbar_with_an_action_stays_for_the_longer_timeout_of_ui_with_controls() 
 	assert!(
 		shown_for >= Duration::from_millis(4500),
 		"the snackbar is shown for {shown_for:?}"
-	);
-}
-
-#[test]
-#[should_panic(expected = "is given its dismiss action")]
-fn a_host_that_is_given_no_dismiss_action_panics_on_a_snackbar_that_asks_for_one() {
-	let mut app = TestApp::new();
-	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
-	let host = state.clone();
-	support::open(&mut app, move || {
-		SnackbarHost::new("snackbars", host.clone()).into_any_element()
-	});
-	let _shown = show(
-		&mut app,
-		&state,
-		indefinite("Draft saved").with_dismiss_action(true),
 	);
 }

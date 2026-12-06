@@ -17,6 +17,7 @@
 //! Material's snackbars.
 
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use std::{fmt, iter};
 
@@ -76,8 +77,6 @@ pub struct SnackbarHostState {
 	current: Option<Snackbar>,
 	/// The snackbars to show after it, the first to show first.
 	queue: VecDeque<Snackbar>,
-	/// The id of the next snackbar that the app shows.
-	next_id: u64,
 }
 
 /// A snackbar that the app shows.
@@ -89,9 +88,18 @@ struct Snackbar {
 	result: oneshot::Sender<SnackbarResult>,
 }
 
-/// A snackbar's id, which no other snackbar of its state has.
+/// A snackbar's id, which no other snackbar has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct SnackbarId(u64);
+
+impl SnackbarId {
+	/// An id that no snackbar has yet.
+	fn next() -> Self {
+		// A host that is given another state tells the two states' snackbars apart by their ids.
+		static NEXT: AtomicU64 = AtomicU64::new(0);
+		Self(NEXT.fetch_add(1, Ordering::Relaxed))
+	}
+}
 
 impl SnackbarHostState {
 	/// Shows a snackbar of `visuals`, or queues it to be shown once those shown before it go.
@@ -105,8 +113,7 @@ impl SnackbarHostState {
 	pub fn show(
 		&mut self, visuals: SnackbarVisuals, cx: &mut Context<Self>,
 	) -> Task<SnackbarResult> {
-		let id = SnackbarId(self.next_id);
-		self.next_id += 1;
+		let id = SnackbarId::next();
 		let (result, receiver) = oneshot::channel();
 		self.queue.push_back(Snackbar {
 			id,
@@ -116,15 +123,17 @@ impl SnackbarHostState {
 		if self.current.is_none() {
 			self.show_next(cx);
 		}
-		cx.spawn(async move |state, cx| {
-			let mut withdrawal = Withdrawal {
-				state,
-				id,
-				cx: cx.clone(),
-				ended: false,
-			};
+		// The future holds the withdrawal from the start, as a task that is dropped before it is
+		// first run drops its future unpolled.
+		let withdrawal = Withdrawal {
+			state: cx.weak_entity(),
+			id,
+			cx: cx.to_async(),
+			ended: false,
+		};
+		cx.foreground_executor().spawn(async move {
 			let result = receiver.await;
-			withdrawal.ended = true;
+			withdrawal.disarm();
 			// The snackbar goes without a result only with the state.
 			result.unwrap_or(SnackbarResult::Dismissed)
 		})
@@ -169,6 +178,13 @@ struct Withdrawal {
 	ended: bool,
 }
 
+impl Withdrawal {
+	/// Drops the withdrawal without withdrawing the snackbar, as it has ended.
+	fn disarm(mut self) {
+		self.ended = true;
+	}
+}
+
 impl Drop for Withdrawal {
 	fn drop(&mut self) {
 		if self.ended {
@@ -176,8 +192,8 @@ impl Drop for Withdrawal {
 		}
 		let state = self.state.clone();
 		let id = self.id;
-		// A task can be dropped while the app is being updated, so the snackbar goes in a turn of
-		// its own.
+		// The future that holds the withdrawal is dropped wherever the executor drops it, which need
+		// not be outside an update of the app, so the snackbar goes in a turn of its own.
 		self.cx
 			.spawn(async move |cx| {
 				// Nothing is left to withdraw once the state is gone.
@@ -297,18 +313,14 @@ pub enum SnackbarResult {
 /// live region, as it appears, and are offered to dismiss it.
 ///
 /// The host keeps the timer of the snackbar that it shows with [`Window::use_keyed_state`] by its
-/// `id`, inside which are the ids of the snackbar's elements.
-///
-/// # Panics
-///
-/// Panics when it shows a snackbar that asks for a dismiss button, unless it was given one with
-/// [`dismiss_action`](Self::dismiss_action).
+/// `id`, inside which are the ids of the snackbar's elements. So a snackbar's time passes only
+/// while a host shows it, and starts again when a host that was not rendered shows it again.
 ///
 /// # Examples
 ///
 /// ```
 /// use gpui::prelude::*;
-/// use gpui::{ClickEvent, Entity, Window, div};
+/// use gpui::{ClickEvent, Entity, Window, div, svg};
 /// use gpui_native_components::{
 /// 	Button, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
 /// };
@@ -341,7 +353,12 @@ pub enum SnackbarResult {
 /// 		div()
 /// 			.size_full()
 /// 			.child(Button::filled("archive", "Archive").on_click(archive))
-/// 			.child(SnackbarHost::new("snackbars", self.snackbars.clone()))
+/// 			.child(SnackbarHost::new(
+/// 				"snackbars",
+/// 				self.snackbars.clone(),
+/// 				"Dismiss",
+/// 				svg().path("icons/close.svg"),
+/// 			))
 /// 	}
 /// }
 /// ```
@@ -350,13 +367,8 @@ pub enum SnackbarResult {
 pub struct SnackbarHost {
 	id: ElementId,
 	state: Entity<SnackbarHostState>,
-	dismiss_button: Option<DismissButton>,
-}
-
-/// What a host draws the button that dismisses a snackbar with.
-struct DismissButton {
-	label: SharedString,
-	icon: Svg,
+	dismiss_label: SharedString,
+	dismiss_icon: Svg,
 }
 
 impl fmt::Debug for SnackbarHost {
@@ -369,24 +381,20 @@ impl fmt::Debug for SnackbarHost {
 }
 
 impl SnackbarHost {
-	/// A host that shows the snackbars of `state`.
-	pub fn new(id: impl Into<ElementId>, state: Entity<SnackbarHostState>) -> Self {
+	/// A host that shows the snackbars of `state`. It draws the button that dismisses a snackbar,
+	/// where the snackbar's visuals ask for one, as a standard icon button of `dismiss_icon`, which
+	/// accessibility services read as `dismiss_label`. Upstream's is a close icon, labelled
+	/// "Dismiss" in the user's language.
+	pub fn new(
+		id: impl Into<ElementId>, state: Entity<SnackbarHostState>,
+		dismiss_label: impl Into<SharedString>, dismiss_icon: Svg,
+	) -> Self {
 		Self {
 			id: id.into(),
 			state,
-			dismiss_button: None,
+			dismiss_label: dismiss_label.into(),
+			dismiss_icon,
 		}
-	}
-
-	/// Draws the button that dismisses a snackbar, where the snackbar's visuals ask for one, as a
-	/// standard icon button of `icon`, which accessibility services read as `label`. Upstream's
-	/// is a close icon, labelled "Dismiss" in the user's language.
-	pub fn dismiss_action(mut self, label: impl Into<SharedString>, icon: Svg) -> Self {
-		self.dismiss_button = Some(DismissButton {
-			label: label.into(),
-			icon,
-		});
-		self
 	}
 }
 
@@ -406,7 +414,8 @@ impl RenderOnce for SnackbarHost {
 		let Self {
 			id,
 			state,
-			dismiss_button,
+			dismiss_label,
+			dismiss_icon,
 		} = self;
 		let shown = state
 			.read(cx)
@@ -440,9 +449,10 @@ impl RenderOnce for SnackbarHost {
 		let scheme = theme.colors.scheme(window);
 		let snackbar = shown.map(|(snackbar, visuals)| {
 			let dismiss_button = visuals.with_dismiss_action.then(|| {
-				dismiss_button.expect(
-					"the host of a snackbar with a dismiss button is given its dismiss action",
-				)
+				IconButton::standard("dismiss", dismiss_label, dismiss_icon)
+					.content_color(scheme.inverse_on_surface.into())
+					.flex_none()
+					.on_click(answer(&state, snackbar, SnackbarResult::Dismissed))
 			});
 			let end = if dismiss_button.is_some() {
 				0.
@@ -485,14 +495,7 @@ impl RenderOnce for SnackbarHost {
 							.on_click(answer(&state, snackbar, SnackbarResult::ActionPerformed)),
 					)
 				})
-				.when_some(dismiss_button, |container, dismiss| {
-					container.child(
-						IconButton::standard("dismiss", dismiss.label, dismiss.icon)
-							.content_color(scheme.inverse_on_surface.into())
-							.flex_none()
-							.on_click(answer(&state, snackbar, SnackbarResult::Dismissed)),
-					)
-				})
+				.children(dismiss_button)
 		});
 		overlay()
 			.id(id)
