@@ -664,6 +664,9 @@ class DragTest {
 			up.moveBy(120f * DP, 0f)
 			assertEquals("and keeps the touch as the finger moves sideways", 0f, onActivity(scenario) { element(it, "Item 1").translationX })
 			up.lift()
+			// A finger that comes down while the list's end is still stretched catches the stretch, and lets it go as it moves
+			// down before the sheet moves.
+			until(scenario, "the list's end is back from its stretch") { pulls.released }
 
 			val down = Finger(text(scenario, "Item 1"))
 			down.moveBy(0f, SLOP)
@@ -956,6 +959,10 @@ class DragTest {
 	/** Which edges of a list a finger has stretched, by the list's direction for each. */
 	private class Pulls : RecyclerView.EdgeEffectFactory() {
 		val pulled = BooleanArray(4)
+		private val effects = mutableListOf<EdgeEffect>()
+
+		/** Whether each edge of the list is back from its stretch. */
+		val released: Boolean get() = effects.all { it.isFinished }
 
 		override fun createEdgeEffect(view: RecyclerView, direction: Int): EdgeEffect = object : EdgeEffect(view.context) {
 			override fun onPull(deltaDistance: Float, displacement: Float) {
@@ -967,7 +974,7 @@ class DragTest {
 				if (deltaDistance != 0f) pulled[direction] = true
 				return super.onPullDistance(deltaDistance, displacement)
 			}
-		}
+		}.also { effects.add(it) }
 	}
 
 	/** Turns animations [on] or off, and waits until this process sees it. */
