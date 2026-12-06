@@ -2,6 +2,7 @@ use std::iter;
 use std::ops::Range;
 
 use gpui_native_wire::{self as wire, Prop, PropChange};
+use refineable::Refineable;
 
 use crate::color::BackgroundTag;
 use crate::native::{
@@ -9,10 +10,10 @@ use crate::native::{
 	TextInput, Timing,
 };
 use crate::{
-	AbsoluteLength, AlignContent, AlignItems, Background, BoxShadow, DefiniteLength, Display,
+	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
 	Entity, Fill, FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length,
-	ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, Style, StyledText, TextAlign,
-	TextRun, TextStyle, Visibility, WhiteSpace, px, transparent_black,
+	ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, Style, StyleRefinement,
+	StyledText, TextAlign, TextRun, TextStyle, Visibility, WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -200,23 +201,26 @@ struct ImageProps {
 	grayscale: bool,
 }
 
+/// How an element is pressed: the style it has while it is, the color of the ripple drawn over it
+/// then, and the driven values it presses.
+#[derive(Debug, Default)]
+pub(crate) struct Press {
+	pub(crate) active_style: Option<Box<StyleRefinement>>,
+	pub(crate) ripple: Option<Hsla>,
+	pub(crate) presses: Vec<Entity<DrivenValue>>,
+}
+
 impl NodeProps {
-	/// These props with the ones a container decides replaced: those of its `style`, what its
-	/// props that a transition can move show while it is pressed if it has another style then,
-	/// `pressed_style`, the color of the `ripple` drawn over it then if one is, whether the host
-	/// reports clicks on it, and which of a pointer's events it reports.
-	///
-	/// A container with no click listeners is clickable all the same if it looks different
-	/// pressed, because Android presses only a view that is clickable.
+	/// These props with the ones a container decides replaced: those of its `style`, and which of
+	/// a pointer's events it reports.
 	pub(crate) fn with_container(
-		&self, style: &Style, pressed_style: Option<&Style>, ripple: Option<Hsla>,
-		has_click_listeners: bool, pointer_events: wire::PointerEvents,
+		&self, style: &Style, pointer_events: wire::PointerEvents,
 	) -> Self {
-		let mut props = Self {
+		Self {
 			style: StyleProps::lower(style),
-			clickable: has_click_listeners || ripple.is_some(),
-			ripple: ripple.map(rgba),
-			pressed: wire::AnimatedValuesBuf::default(),
+			clickable: self.clickable,
+			ripple: self.ripple,
+			pressed: self.pressed.clone(),
 			exit: wire::AnimatedValuesBuf::default(),
 			text: self.text.clone(),
 			pointer_events,
@@ -242,12 +246,34 @@ impl NodeProps {
 			drag: self.drag.clone(),
 			back_value: self.back_value.clone(),
 			overlay: self.overlay,
-		};
-		if let Some(pressed_style) = pressed_style {
-			props.pressed = props.pressed_values(&StyleProps::lower(pressed_style));
-			props.clickable |= props.pressed.as_records() != wire::AnimatedValues::NONE;
 		}
-		props
+	}
+
+	/// These props for a node with the `style` that is pressed as `press` says: what its props that
+	/// a transition can move show while it is pressed, the ripple drawn over it then, the values it
+	/// presses, and whether the host reports clicks on it.
+	///
+	/// A node with click listeners is clickable, and one with none is clickable all the same if it
+	/// shows that it is pressed or presses a value, because Android presses only a view that is
+	/// clickable.
+	pub(crate) fn with_press(
+		mut self, press: Press, style: &Style, has_click_listeners: bool, cx: &App,
+	) -> Self {
+		let Press {
+			active_style,
+			ripple,
+			presses,
+		} = press;
+		self.pressed = active_style.map_or_default(|active| {
+			self.pressed_values(&StyleProps::lower(&style.clone().refined(*active)))
+		});
+		self.ripple = ripple.map(rgba);
+		self.presses = NamedValues::pressed(presses, cx);
+		self.clickable = has_click_listeners
+			|| self.ripple.is_some()
+			|| self.pressed.as_records() != wire::AnimatedValues::NONE
+			|| !self.presses.values().is_empty();
+		self
 	}
 
 	/// What these props that a transition can move show while the node has the style `pressed`,
@@ -399,14 +425,6 @@ impl NodeProps {
 	/// These props for a node whose scrolls move the values of `link`.
 	pub(crate) fn with_scroll_link(mut self, link: NamedValues) -> Self {
 		self.scroll_link = link;
-		self
-	}
-
-	/// These props for a node that presses `values`, which makes it clickable, because Android
-	/// presses only a view that is.
-	pub(crate) fn with_presses(mut self, values: NamedValues) -> Self {
-		self.clickable |= !values.values().is_empty();
-		self.presses = values;
 		self
 	}
 

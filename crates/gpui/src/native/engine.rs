@@ -10,7 +10,7 @@ use crate::event_targets::EventTargets;
 use crate::native::attachment::Attachment;
 use crate::native::{AttachmentId, BackEvent, BatchSeq, Host, HostEvent, NodeId, TextReport};
 use crate::tree::ListScrolled;
-use crate::{App, AssetSource, Bounds, ForegroundExecutor, point, px, size};
+use crate::{App, AssetSource, Bounds, ForegroundExecutor, TextSystem, point, px, size};
 
 /// How long a host that draws 60 frames a second waits for its next frame.
 const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
@@ -34,9 +34,15 @@ impl Engine {
 	pub(crate) fn new(
 		host: Box<dyn Host>, executor: ForegroundExecutor, asset_source: Arc<dyn AssetSource>,
 	) -> Self {
+		let text_system = Arc::new(TextSystem::new(host.fonts()));
 		Self {
 			app: Rc::new_cyclic(|this| {
-				RefCell::new(App::new_app(Weak::clone(this), executor, asset_source))
+				RefCell::new(App::new_app(
+					Weak::clone(this),
+					executor,
+					asset_source,
+					text_system,
+				))
 			}),
 			host,
 			attachment: None,

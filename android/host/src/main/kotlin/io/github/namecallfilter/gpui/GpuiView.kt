@@ -1313,7 +1313,20 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		drivenValues.scrolled(node, dx / density, dy / density)
 	}
 
-	/** Has the next layout measure the native view node [node] again: what its view shows has changed. */
+	/**
+	 * Draws each text node and text input in [families], which gained fonts, in them: the next layout measures each again,
+	 * and so does the list whose row holds one.
+	 */
+	internal fun fontsAdded(families: Set<String>) {
+		for ((node, view) in nodes.withIndex()) {
+			if (view is TextNodeView && view.fontsAdded(families) || view is TextInputView && view.fontsAdded(families)) {
+				measureAgain(node)
+				view.requestLayout()
+			}
+		}
+	}
+
+	/** Has the next layout measure the node [node] again: what its view shows has changed. */
 	internal fun measureAgain(node: Int) {
 		if (attachment != null) Bridge.nativeMeasureAgain(node)
 	}
