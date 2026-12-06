@@ -1,8 +1,9 @@
-use crate::{DefiniteLength, Pixels, Styled};
+use super::Edge;
+use crate::{AbsoluteLength, DefiniteLength, Pixels, Styled};
 
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
-/// drawn without changing its layout, elevation, which casts a shadow under it, and a border that
-/// takes no room.
+/// drawn without changing its layout, elevation, which casts a shadow under it, a border that
+/// takes no room, and a gap in a border.
 ///
 /// An element is scaled and turned about its center, and then moved by its translation. A scale
 /// that is not a finite number draws nothing. A touch goes to where the element is drawn. Android gives a view no touch outside its parent, so an
@@ -72,6 +73,30 @@ pub trait StyledExt: Styled {
 	#[must_use]
 	fn border_overlay(mut self) -> Self {
 		self.style().border_overlay = Some(true);
+		self
+	}
+
+	/// Leave a gap `length` long in the element's border along `edge`, which starts `start` from
+	/// the edge's left or top end, whichever way the element's text runs, as the notch of an
+	/// outlined text field's label does. The gap cuts the border across that edge's width, and
+	/// across the arc of a corner it reaches, but never across the straight part of another edge.
+	#[must_use]
+	fn border_gap(
+		mut self, edge: Edge, start: impl Into<AbsoluteLength>, length: impl Into<AbsoluteLength>,
+	) -> Self {
+		let style = self.style();
+		style.border_gap_edge = Some(edge);
+		style.border_gap_start = Some(start.into());
+		style.border_gap_length = Some(length.into());
+		self
+	}
+
+	/// Put the gap in the element's border along `edge`, which is the top unless this says
+	/// otherwise, for a gap whose start and length are [bound](super::Bound::border_gap_start) to a
+	/// value.
+	#[must_use]
+	fn border_gap_edge(mut self, edge: Edge) -> Self {
+		self.style().border_gap_edge = Some(edge);
 		self
 	}
 

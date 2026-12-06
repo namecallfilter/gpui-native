@@ -4,9 +4,12 @@
 mod batches;
 mod support;
 
-use gpui::native::{Animated, StyledExt, TestApp, Timing, TransitionElement};
+use std::sync::Mutex;
+
+use gpui::native::{Animated, Edge, StyledExt, TestApp, Timing, TransitionElement};
 use gpui::prelude::*;
 use gpui::{AnyElement, BoxShadow, Overflow, div, hsla, point, px, rems, rgb};
+use log::{LevelFilter, Log, Metadata, Record};
 
 /// The `SetProps` of each node of `build`'s tree when it is first shown.
 fn set_props(build: fn() -> AnyElement) -> Vec<String> {
@@ -105,6 +108,76 @@ fn an_element_sends_whether_its_border_is_an_overlay_and_resets_it_once_it_is_no
 		"SetProps { node: NodeId(0), props: [Reset(BorderOverlay)] }"
 	]);
 }
+
+#[test]
+fn an_element_sends_the_gap_in_its_border() {
+	let props = set_props(|| {
+		div()
+			.border_gap(Edge::Left, px(3.), rems(0.5))
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(0), props: [Set(BorderGapEdge(Left)), Set(BorderGapStart(3.0)), \
+		 Set(BorderGapLength(8.0))] }"
+	]);
+}
+
+#[test]
+fn an_element_that_moves_the_widths_of_a_border_that_takes_room_is_warned_of_once() {
+	log::set_logger(&LOGGED).expect("no other test of this file sets a logger");
+	log::set_max_level(LevelFilter::Warn);
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.border_1()
+			.transition(Animated::BorderWidths, Timing::spring(400., 0.5))
+			.into_any_element()
+	});
+	support::show(&mut app, &screen, || {
+		div()
+			.border_2()
+			.transition(Animated::BorderWidths, Timing::spring(400., 0.5))
+			.into_any_element()
+	});
+	let mut overlaid = TestApp::new();
+	support::open(&mut overlaid, || {
+		div()
+			.border_1()
+			.border_overlay()
+			.transition(Animated::BorderWidths, Timing::spring(400., 0.5))
+			.into_any_element()
+	});
+
+	let logged = LOGGED
+		.0
+		.lock()
+		.expect("no test panics while it holds the lock");
+	let warnings = logged
+		.iter()
+		.filter(|message| message.contains("`Animated::BorderWidths`"))
+		.count();
+	assert_eq!(warnings, 1, "{logged:?}");
+}
+
+/// Keeps each message logged.
+struct Logged(Mutex<Vec<String>>);
+
+impl Log for Logged {
+	fn enabled(&self, _metadata: &Metadata) -> bool {
+		true
+	}
+
+	fn log(&self, record: &Record) {
+		self.0
+			.lock()
+			.expect("no test panics while it holds the lock")
+			.push(record.args().to_string());
+	}
+
+	fn flush(&self) {}
+}
+
+static LOGGED: Logged = Logged(Mutex::new(Vec::new()));
 
 #[test]
 fn an_opacity_past_either_end_is_sent_as_that_end() {

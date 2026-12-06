@@ -57,7 +57,7 @@ fn an_element_sends_a_transition_for_each_prop_it_moves_and_the_last_one_given_w
 }
 
 /// Each kind of transition that a div can have, with a stiffness of its own and the props it moves.
-const KINDS: [(Animated, f32, &[&str]); 11] = [
+const KINDS: [(Animated, f32, &[&str]); 13] = [
 	(Animated::Opacity, 100., &["Opacity"]),
 	(Animated::Translate, 200., &["TranslateX", "TranslateY"]),
 	(Animated::Scale, 300., &["ScaleX", "ScaleY"]),
@@ -84,6 +84,16 @@ const KINDS: [(Animated, f32, &[&str]); 11] = [
 		"MarginLeft",
 	]),
 	(Animated::Gap, 1100., &["ColumnGap", "RowGap"]),
+	(Animated::BorderWidths, 1200., &[
+		"BorderTopWidth",
+		"BorderRightWidth",
+		"BorderBottomWidth",
+		"BorderLeftWidth",
+	]),
+	(Animated::BorderGap, 1300., &[
+		"BorderGapStart",
+		"BorderGapLength",
+	]),
 ];
 
 #[test]

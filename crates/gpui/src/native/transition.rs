@@ -48,6 +48,13 @@ pub enum Animated {
 	/// How far above its parent the element is, which never goes below 0 while a spring
 	/// overshoots.
 	Elevation,
+	/// The width of the element's border along each edge, which never goes below 0 while a spring
+	/// overshoots. A border that takes room in layout, which is not an
+	/// [overlay](super::StyledExt::border_overlay), changes width at once.
+	BorderWidths,
+	/// Where the [gap](super::StyledExt::border_gap) in the element's border starts and how long
+	/// it is, which never go below 0 while a spring overshoots.
+	BorderGap,
 	/// The element's width and height, which never go below 0 while a spring overshoots. What is
 	/// laid out around the element moves with it. A change to or from `auto` applies at once.
 	Size,
@@ -89,6 +96,13 @@ impl Animated {
 				PropId::BottomLeftRadius,
 			],
 			Self::Elevation => &[PropId::Elevation],
+			Self::BorderWidths => &[
+				PropId::BorderTopWidth,
+				PropId::BorderRightWidth,
+				PropId::BorderBottomWidth,
+				PropId::BorderLeftWidth,
+			],
+			Self::BorderGap => &[PropId::BorderGapStart, PropId::BorderGapLength],
 			Self::Size => &[PropId::Width, PropId::Height],
 			Self::Padding => &[
 				PropId::PaddingTop,

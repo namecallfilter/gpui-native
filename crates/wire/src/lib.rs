@@ -133,9 +133,9 @@ pub use text_runs::{InlineImage, TextRun, TextRuns, TextRunsBuf};
 pub use timing::{Timing, TimingKind};
 pub use transition::{Transition, Transitions, TransitionsBuf};
 pub use value::{
-	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, FlexDirection,
-	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, Overflow, PointerEvents,
-	Position, Rgba, TextAlign,
+	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
+	FlexDirection, FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, Overflow,
+	PointerEvents, Position, Rgba, TextAlign,
 };
 pub use value_ids::{ValueIds, ValueIdsBuf};
 pub use value_source::{Axis, Repeat, ValueSource};

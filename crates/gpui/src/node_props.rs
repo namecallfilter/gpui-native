@@ -6,8 +6,8 @@ use refineable::Refineable;
 
 use crate::color::BackgroundTag;
 use crate::native::{
-	Accessibility, Anchor, Animated, DrivenValue, InlineImage, NamedValues, NodeBinding, NodeDrag,
-	TextInput, Timing,
+	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, NamedValues, NodeBinding,
+	NodeDrag, TextInput, Timing,
 };
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
@@ -154,6 +154,9 @@ struct StyleProps {
 	overflow_x: wire::Overflow,
 	overflow_y: wire::Overflow,
 	border_overlay: bool,
+	border_gap_edge: wire::Edge,
+	border_gap_start: f32,
+	border_gap_length: f32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -666,7 +669,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 123] {
+	fn props(&self) -> [Prop<'_>; 126] {
 		self.props_with_style(&self.style)
 	}
 
@@ -675,7 +678,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 123] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 126] {
 		let Self {
 			style: _,
 			text,
@@ -809,6 +812,9 @@ impl NodeProps {
 			Prop::AccessibilityError(accessibility.error.as_ref().map(SharedString::as_ref)),
 			Prop::AccessibilityHidden(accessibility.hidden),
 			Prop::HintColor(input.hint_color),
+			Prop::BorderGapEdge(style.border_gap_edge),
+			Prop::BorderGapStart(style.border_gap_start),
+			Prop::BorderGapLength(style.border_gap_length),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -966,6 +972,9 @@ impl StyleProps {
 			overflow_x: overflow(style.overflow.x),
 			overflow_y: overflow(style.overflow.y),
 			border_overlay: style.border_overlay,
+			border_gap_edge: edge(style.border_gap_edge),
+			border_gap_start: dp(style.border_gap_start),
+			border_gap_length: dp(style.border_gap_length),
 		}
 	}
 }
@@ -1108,6 +1117,15 @@ fn overflow(overflow: Overflow) -> wire::Overflow {
 		Overflow::Visible => wire::Overflow::Visible,
 		Overflow::Clip => wire::Overflow::Clip,
 		Overflow::Hidden | Overflow::Scroll => wire::Overflow::Hidden,
+	}
+}
+
+fn edge(edge: Edge) -> wire::Edge {
+	match edge {
+		Edge::Top => wire::Edge::Top,
+		Edge::Right => wire::Edge::Right,
+		Edge::Bottom => wire::Edge::Bottom,
+		Edge::Left => wire::Edge::Left,
 	}
 }
 
