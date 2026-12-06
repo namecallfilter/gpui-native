@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euxo pipefail
+cd android
+
+./gradlew :host:testDebugUnitTest
+# Kotlin compiles a call to a method that is newer than the minimum Android version, and the call
+# throws on an older phone. Lint checks the host's calls and the device tests' against it. The
+# device tests are otherwise compiled only by a run on an emulator, which no pull request starts.
+# Without the 1600 lines that name each task, the end of the output is what failed.
+./gradlew :host:lintDebug :examples:lintDebug :examples:compileDebugAndroidTestKotlin --continue --quiet

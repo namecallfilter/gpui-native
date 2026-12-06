@@ -54,7 +54,7 @@ $conflicts
 	tested=$(git rev-parse 'HEAD^{tree}')
 
 	log=$(mktemp)
-	if ! bash .github/scripts/rust-checks.sh 2>&1 | tee "$log"; then
+	if ! { bash .github/scripts/rust-checks.sh && bash .github/scripts/host-checks.sh; } 2>&1 | tee "$log"; then
 		eject "$pr" "the checks failed on its merge with master ($base). The end of their output:
 
 \`\`\`
