@@ -3,15 +3,15 @@ package io.github.namecallfilter.gpui.examples
 import android.app.Activity
 import android.app.UiAutomation
 import android.content.res.Configuration
-import android.graphics.Insets
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.accessibility.AccessibilityManager
-import android.view.inputmethod.InputMethodManager
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,6 +23,7 @@ import org.junit.After
 import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -37,12 +38,17 @@ class EnvironmentTest {
 	private var navigation: String? = null
 	private var navigationMode = 0
 
+	/** Whether battery saver was on before the test, and whether the test changed it or the battery's state. */
+	private var powerSave = false
+	private var batterySaver = false
+
 	/** The user's accessibility timeouts before the test, by their settings' names, which it puts back after. */
 	private lateinit var timeouts: Map<String, String>
 
 	@Before
 	fun noteTheDevice() {
 		nightMode = shell("cmd uimode night").substringAfter("Night mode: ").trim()
+		powerSave = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(PowerManager::class.java).isPowerSaveMode
 		fontScale = shell("settings get system font_scale").trim()
 		timeouts = TIMEOUTS.associateWith { shell("settings get secure $it").trim() }
 		density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()
@@ -53,6 +59,10 @@ class EnvironmentTest {
 	@After
 	fun restoreTheDevice() {
 		shell("cmd uimode night $nightMode")
+		if (batterySaver) {
+			shell("cmd power set-mode ${if (powerSave) 1 else 0}")
+			shell("dumpsys battery reset")
+		}
 		shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
 		putTimeoutsBack()
 		shell(density?.let { "wm density $it" } ?: "wm density reset")
@@ -92,18 +102,18 @@ class EnvironmentTest {
 			showKeyboard(scenario)
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
-				val keyboard = view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				val keyboard = insets(view, WindowInsetsCompat.Type.ime()).bottom
 				keyboardShown(view) && keyboard > 0 && view.height == height && status.shows("Keyboard", keyboard / view.density)
 			}
 
-			scenario.onActivity { hideKeyboard(it) }
-			awaitStatus(scenario) { activity, status -> !keyboardShown(gpuiView(activity)) && status.shows("Keyboard", 0f) }
+			unfocus(scenario)
+			awaitStatus(scenario) { _, status -> status.shows("Keyboard", 0f) }
 		}
 	}
 
 	@Test
 	fun darkModeTurnsTheScreenDarkInTheSameActivity() {
-		shell("cmd uimode night no")
+		night(false)
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			// The app outlives the activities of earlier tests, and has counted their changes.
 			var changes = 0
@@ -114,9 +124,11 @@ class EnvironmentTest {
 			}
 			val (activity, view) = onActivity(scenario) { it to gpuiView(it) }
 
-			shell("cmd uimode night yes")
+			night(true)
+			awaitNight(scenario, Configuration.UI_MODE_NIGHT_YES)
 			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Dark, changed ${changes + 1} times" }
-			shell("cmd uimode night no")
+			night(false)
+			awaitNight(scenario, Configuration.UI_MODE_NIGHT_NO)
 			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Light, changed ${changes + 2} times" }
 
 			scenario.onActivity {
@@ -219,7 +231,7 @@ class EnvironmentTest {
 			}
 			val (bars, density) = onActivity(scenario) {
 				val view = gpuiView(it)
-				view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()) to view.density
+				insets(view, WindowInsetsCompat.Type.systemBars()) to view.density
 			}
 			assertTrue("the device has a status bar and a navigation bar: $bars", bars.top > 0 && bars.bottom > 0)
 
@@ -315,12 +327,12 @@ class EnvironmentTest {
 			showKeyboard(scenario)
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
-				val keyboard = view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+				val keyboard = insets(view, WindowInsetsCompat.Type.ime()).bottom
 				keyboardShown(view) && keyboard > 0 && status.shows("Keyboard", keyboard / view.density)
 			}
 
-			scenario.onActivity { hideKeyboard(it) }
-			awaitStatus(scenario) { activity, status -> !keyboardShown(gpuiView(activity)) && status.shows("Keyboard", 0f) }
+			unfocus(scenario)
+			awaitStatus(scenario) { _, status -> status.shows("Keyboard", 0f) }
 		}
 	}
 
@@ -372,7 +384,7 @@ class EnvironmentTest {
 
 	/** What the system bars and the display's cutout cover of the window that [view] is in. */
 	private fun bars(view: View): Insets =
-		view.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+		insets(view, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 
 	/** The overlay that gives the device the navigation it has, such as gestures or three buttons, if one does. */
 	private fun navigation(): String? =
@@ -382,6 +394,34 @@ class EnvironmentTest {
 	private fun navigationMode(): Int {
 		val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 		return resources.getInteger(resources.getIdentifier("config_navBarInteractionMode", "integer", "android"))
+	}
+
+	/**
+	 * Turns the device's night mode [on] or off. Before Android 11 the shell may not set it, as only from then does it
+	 * hold `MODIFY_DAY_NIGHT_MODE`, so the test turns battery saver on instead, which there turns night mode on too. It
+	 * tells Android the battery is unplugged first, as Android keeps battery saver off while the device charges. Night
+	 * mode that the device has on of itself, battery saver does not turn off.
+	 */
+	private fun night(on: Boolean) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			shell("cmd uimode night ${if (on) "yes" else "no"}")
+			return
+		}
+		assumeTrue("the shell may not turn off the device's night mode, $nightMode, before Android 11", nightMode == "no")
+		batterySaver = true
+		if (on) shell("dumpsys battery unplug")
+		shell("cmd power set-mode ${if (on) 1 else 0}")
+	}
+
+	/** Waits until Android gives the activity's configuration the night mode [night], before the app can hear of it. */
+	private fun <A : Activity> awaitNight(scenario: ActivityScenario<A>, night: Int) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (onActivity(scenario) { it.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK } != night) {
+			check(SystemClock.uptimeMillis() < deadline) {
+				"the activity's configuration never took the night mode $night, where the device has ${shell("cmd uimode night").trim()}"
+			}
+			SystemClock.sleep(16)
+		}
 	}
 
 	/**
@@ -408,16 +448,6 @@ class EnvironmentTest {
 	/** Taps the text input, which brings the keyboard up. */
 	private fun <A : Activity> showKeyboard(scenario: ActivityScenario<A>) {
 		tap(texts(scenario) { texts -> texts.any { it.text == HINT } }.first { it.text == HINT })
-	}
-
-	/**
-	 * Takes focus from the text input and hides the keyboard. The app keeps the input's focus, and gives it to the
-	 * next test's activity, whose keyboard it would bring up.
-	 */
-	private fun hideKeyboard(activity: Activity) {
-		val view = gpuiView(activity)
-		view.findFocus()?.clearFocus()
-		activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(view.windowToken, 0)
 	}
 
 	private fun textHeight(texts: List<Text>): Int = texts.first { it.text.startsWith("Scale: ") }.bounds.height()

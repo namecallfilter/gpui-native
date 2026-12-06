@@ -39,7 +39,7 @@ class DividersTest {
 
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Dividers")
+			choose("Dividers")
 			awaitLaidOut(scenario)
 			check(scenario)
 		}

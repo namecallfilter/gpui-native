@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -12,6 +13,7 @@ import android.widget.EdgeEffect
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -800,10 +802,12 @@ class DragTest {
 	}
 
 	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 	fun aFlingTowardTheStartOfAListThatFitsMovesTheOpenSheetWithWhatTheListDoesNotTake() = withAnimators(durationScale = SLOW) {
-		// The list's end stretches only with animations on, and the stretch then takes the finger's move back down, so only
-		// the list's fling reaches the sheet. Animations run slowed, so the sheet settles back slowly from where the fling
-		// leaves it, and a frame draws it near there even where frames come far apart.
+		// The list's end stretches from Android 12 on and only with animations on, and the stretch then takes the
+		// finger's move back down, so only the list's fling reaches the sheet. Animations run slowed, so the sheet
+		// settles back slowly from where the fling leaves it, and a frame draws it near there even where frames come
+		// far apart.
 		show { scenario ->
 			few(scenario)
 			open(scenario)
@@ -867,7 +871,7 @@ class DragTest {
 
 	@Test
 	fun theRowsStretchAtTheirTopOnceTheHeaderIsAllTheWayOutAndAtTheirEndOnceItIsHidden() {
-		// Android draws no stretch while animators are off.
+		// Android draws no stretch while animators are off, and before Android 12 none at all.
 		animations(on = true)
 		show { scenario ->
 			val ends = ends(scenario)
@@ -876,9 +880,11 @@ class DragTest {
 			pull.moveBy(0f, SLOP)
 			pull.moveBy(0f, HEADER * DP + 120f * DP)
 			assertEquals("the header is all the way out", shown, headerShown(scenario), 1.5f)
-			SystemClock.sleep(400)
-			val top = borders(scenario)
-			assertTrue("the rows stretch at their top with the rest of the pull: $top", stretched(top))
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+				SystemClock.sleep(400)
+				val top = borders(scenario)
+				assertTrue("the rows stretch at their top with the rest of the pull: $top", stretched(top))
+			}
 			pull.rest()
 			pull.lift()
 			awaitEnded(scenario, ends + 1, "Header settled on 1 at 1.00")
@@ -889,9 +895,11 @@ class DragTest {
 			push.moveBy(0f, -SLOP)
 			push.moveBy(0f, -HEADER * DP - 120f * DP)
 			assertEquals("a push up hides the header first", 0f, headerShown(scenario))
-			SystemClock.sleep(400)
-			val end = borders(scenario)
-			assertTrue("the rows stretch at their end with the rest of the push: $end", stretched(end))
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+				SystemClock.sleep(400)
+				val end = borders(scenario)
+				assertTrue("the rows stretch at their end with the rest of the push: $end", stretched(end))
+			}
 			push.rest()
 			push.lift()
 			awaitEnded(scenario, ends + 2, "Header settled on 0 at 0.00")

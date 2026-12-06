@@ -70,7 +70,7 @@ class BadgesTest {
 
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Badges")
+			choose("Badges")
 			texts(scenario) { texts -> texts.any { it.text == "Alerts clicks: 0" } }
 			check(scenario)
 		}

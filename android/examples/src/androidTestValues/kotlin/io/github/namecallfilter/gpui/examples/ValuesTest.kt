@@ -187,21 +187,22 @@ class ValuesTest {
 
 	@Test
 	fun aSpinnerTurnsWhileTheAppThreadIsBlocked() {
-		show { scenario ->
+		// The spinner turns on every frame, so the test reads the activity [now].
+		show {
 			animations(on = true)
-			onActivity(scenario) { click(it, "Spin") }
-			val turned = turned(scenario)
-			texts(scenario) { texts -> texts.any { it.text.startsWith("Turned: ") && it.text != turned } }
+			now { click(it, "Spin") }
+			val turned = now(::turned)
+			until("the app told of a turn") { turned(it) != turned }
 
-			onActivity(scenario) { click(it, "Block") }
+			now { click(it, "Block") }
 			// The app takes the click, and then sleeps for two seconds.
 			SystemClock.sleep(300)
-			val before = onActivity(scenario) { element(it, "Spinner").rotation }
-			val blocked = turned(scenario)
+			val before = now { element(it, "Spinner").rotation }
+			val blocked = now(::turned)
 			SystemClock.sleep(300)
-			assertEquals("the app thread is blocked, so the app is told of no turn", blocked, turned(scenario))
-			assertNotEquals("the spinner turns on", before, onActivity(scenario) { element(it, "Spinner").rotation })
-			texts(scenario) { texts -> texts.any { it.text.startsWith("Turned: ") && it.text != blocked } }
+			assertEquals("the app thread is blocked, so the app is told of no turn", blocked, now(::turned))
+			assertNotEquals("the spinner turns on", before, now { element(it, "Spinner").rotation })
+			until("the app told of a turn once it is not blocked") { turned(it) != blocked }
 		}
 	}
 
@@ -452,8 +453,13 @@ class ValuesTest {
 	private fun slides(scenario: ActivityScenario<GpuiActivity>): Int =
 		slidesLine(scenario).removePrefix("Slides: ").substringBefore(',').toInt()
 
-	private fun turned(scenario: ActivityScenario<GpuiActivity>): String =
-		texts(scenario) { true }.first { it.text.startsWith("Turned: ") }.text
+	private fun turned(activity: GpuiActivity): String = checkNotNull(line(activity.findViewById(android.R.id.content), "Turned: "))
+
+	/** The first text in [view] or in its views that starts with [start], depth first. */
+	private fun line(view: View, start: String): String? = when (view) {
+		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { line(view.getChildAt(it), start) }
+		else -> view.createAccessibilityNodeInfo().text?.toString()?.takeIf { it.startsWith(start) }
+	}
 
 	/**
 	 * How many messages the main thread handles in a second once the screen settles: one for each frame, and one for

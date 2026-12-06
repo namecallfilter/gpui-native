@@ -1,7 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.view.View
-import android.view.WindowInsets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -59,8 +59,7 @@ class LayoutTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::laidOut) { it.size == BOXES }
 			onActivity(scenario) { activity ->
-				val insets = activity.window.decorView.rootWindowInsets
-				val safeArea = if (inRoot) insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).top else 0
+				val safeArea = if (inRoot) insets(activity.window.decorView, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).top else 0
 				labels.map { Frame(element(activity, it)).let { frame -> frame.copy(y = frame.y - safeArea) } }
 			}
 		}

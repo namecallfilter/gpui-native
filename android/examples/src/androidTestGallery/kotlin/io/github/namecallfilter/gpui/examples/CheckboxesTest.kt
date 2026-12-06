@@ -102,7 +102,7 @@ class CheckboxesTest {
 	/** Shows the gallery's checkboxes, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Checkboxes")
+			choose("Checkboxes")
 			texts(scenario) { texts -> texts.any { it.text == "Changes: 0" } }
 			check(scenario)
 		}

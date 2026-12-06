@@ -2,10 +2,10 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.SystemClock
 import android.view.View
-import android.view.WindowInsets
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,7 +31,7 @@ class SnackbarsTest {
 			text(scenario, ARCHIVED)
 			val (above, off) = onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
-				val safe = content.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				val safe = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 				val area = onScreen(content)
 				val snackbar = onScreen(snackbar(activity))
 				val middle = (area.left + safe.left + area.right - safe.right) / 2f
