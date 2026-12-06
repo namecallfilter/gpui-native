@@ -23,7 +23,7 @@ use gpui::prelude::*;
 use gpui::{App, Entity, ReadGlobal, StyleRefinement, Window, div, px};
 
 use crate::Theme;
-use crate::button::{Button, Drawn, ICON_LABEL_SPACE, LEADING_SPACE, MIN_WIDTH, TRAILING_SPACE};
+use crate::button::{Button, Drawn, MIN_WIDTH};
 use crate::interactive::{interactive_box, pressed_value};
 
 /// The space between the buttons of a group, in dp.
@@ -38,7 +38,11 @@ const EXPANDED_RATIO: f32 = 0.15;
 /// button widens by 15% of its width and its neighbors narrow by as much, so that the group keeps
 /// its width: a button at either end of the row widens into its one neighbor, and one between
 /// them by half as much into each. A button widens into a neighbor by no more than the neighbor's
-/// trailing space, 16 dp. It widens and narrows back with the theme's `fast_spatial`.
+/// trailing space, 16 dp at the small size. It widens and narrows back with the theme's
+/// `fast_spatial`.
+///
+/// The buttons can be of any [`ButtonSize`](crate::ButtonSize), and the group's space and
+/// widening are the same at each.
 ///
 /// The group lays its buttons out itself, so it takes them with [`button`](Self::button) and
 /// [`buttons`](Self::buttons) rather than as children. Each button keeps its label on one line,
@@ -92,27 +96,40 @@ impl Styled for ButtonGroup {
 impl RenderOnce for ButtonGroup {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let motion = Theme::global(cx).motion.fast_spatial;
-		let count = self.buttons.len();
-		let (members, pressed): (Vec<Member>, Vec<Pressed>) = self
+		let (members, press_values): (Vec<Member>, Vec<Entity<DrivenValue>>) = self
 			.buttons
 			.into_iter()
-			.enumerate()
-			.map(|(index, button)| {
+			.map(|button| {
 				let drawn = button.drawn(window, cx);
 				let press = pressed_value(drawn.id.clone(), motion, motion, window, cx);
 				let label = window.use_keyed_state(drawn.id.clone(), cx, |_, _| LabelWidth(None));
 				let laid_out = label.read(cx).0;
-				let growth = laid_out.map_or_else(Growth::default, |laid_out| {
-					Growth::new(drawn.width(laid_out), index, count)
-				});
 				let member = Member {
 					drawn,
 					label,
 					laid_out,
 				};
-				(member, Pressed { press, growth })
+				(member, press)
 			})
 			.unzip();
+		let trailing_space = |index: Option<usize>| {
+			index
+				.and_then(|index| members.get(index))
+				.map(|member| member.drawn.metrics.side_space)
+		};
+		let pressed: Vec<Pressed> = press_values
+			.into_iter()
+			.zip(&members)
+			.enumerate()
+			.map(|(index, (press, member))| {
+				let growth = member.laid_out.map_or_else(Growth::default, |laid_out| {
+					let before = trailing_space(index.checked_sub(1));
+					let after = trailing_space(Some(index + 1));
+					Growth::new(member.drawn.width(laid_out), before, after)
+				});
+				Pressed { press, growth }
+			})
+			.collect();
 		let mut row = div().flex().items_start().gap_x(px(BETWEEN_SPACE));
 		row.style().refine(&self.style);
 		let grouped = members.into_iter().enumerate().map(|(index, member)| {
@@ -125,7 +142,10 @@ impl RenderOnce for ButtonGroup {
 			// The space at each side of the button's content, half of it in each of the two
 			// elements that its neighbors narrow. A neighbor narrows the button by as much as it
 			// widens into it, half of that at each side.
-			let half = laid_out.map_or(LEADING_SPACE, |laid_out| drawn.side_space(laid_out)) / 2.;
+			let space = laid_out.map_or(drawn.metrics.side_space, |laid_out| {
+				drawn.side_space(laid_out)
+			});
+			let half = space / 2.;
 			let before = index.checked_sub(1).map(|before| {
 				let before = &pressed[before];
 				(&before.press, half - before.growth.after / 2.)
@@ -156,7 +176,7 @@ impl RenderOnce for ButtonGroup {
 			let content = div()
 				.flex()
 				.items_center()
-				.gap_x(px(ICON_LABEL_SPACE))
+				.gap_x(px(drawn.metrics.icon_label_space))
 				.children(drawn.icon)
 				.child(label)
 				.bind(&own.press, Bound::margin(Edge::Left, widened))
@@ -200,22 +220,21 @@ struct Growth {
 }
 
 impl Growth {
-	/// How far a button `width` dp wide widens, the button at `index` of `count`: one at either end
-	/// of the row into its one neighbor, and one between them by half as much into each, by no
-	/// more than a neighbor's trailing space into it.
-	fn new(width: f32, index: usize, count: usize) -> Self {
-		let has_before = index > 0;
-		let has_after = index + 1 < count;
-		let ratio = if has_before && has_after {
+	/// How far a button `width` dp wide widens, where the button before it and the one after it,
+	/// if it has them, have trailing spaces of `before` and `after` dp: one at either end of the
+	/// row into its one neighbor, and one between them by half as much into each, by no more than
+	/// a neighbor's trailing space into it.
+	fn new(width: f32, before: Option<f32>, after: Option<f32>) -> Self {
+		let ratio = if before.is_some() && after.is_some() {
 			EXPANDED_RATIO / 2.
 		} else {
 			EXPANDED_RATIO
 		};
-		let growth = (ratio * width).min(TRAILING_SPACE);
-		let into = |neighbor: bool| if neighbor { growth } else { 0. };
+		let growth = ratio * width;
+		let into = |space: Option<f32>| space.map_or(0., |space| growth.min(space));
 		Self {
-			before: into(has_before),
-			after: into(has_after),
+			before: into(before),
+			after: into(after),
 		}
 	}
 }

@@ -16,13 +16,17 @@
 //!   [`ParentElement`](gpui::ParentElement), as a div does. A button group, which lays out its
 //!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`], as a
 //!   connected button group does with [`ConnectedButtonGroup::button`] and
-//!   [`ConnectedButtonGroup::buttons`], and a split button takes its leading button in
-//!   [`SplitButton::new`].
+//!   [`ConnectedButtonGroup::buttons`], and a tab row does with [`TabRow::tab`] and
+//!   [`TabRow::tabs`]. A split button takes its leading button in [`SplitButton::new`].
+//! - `button_size` takes a [`ButtonSize`], one of Material's five sizes of a button, a toggle
+//!   button or an icon button. A split button is the size of its leading button.
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
 //!   for now, look so, and tell accessibility services so.
 //! - A component that is on or off, or checked, is told its state by the app, and tells the app
 //!   of a change with `on_change`, which takes a listener of the state it is to have first, as
-//!   `impl Fn(&bool, &mut Window, &mut App) + 'static`.
+//!   `impl Fn(&bool, &mut Window, &mut App) + 'static`. A slider is told its value in the same way,
+//!   and its `on_change` takes a listener of the value it is to have, as
+//!   `impl Fn(&f32, &mut Window, &mut App) + 'static`.
 //! - A progress indicator is made `determinate`, with the progress the app gives it, or
 //!   `indeterminate`, and takes the label that accessibility services read. A progress goes from 0
 //!   to 1: one under 0 is shown as 0, one over 1 as 1, and one that is not a number as 0. The
@@ -40,10 +44,10 @@
 //!
 //! A component that can be clicked takes up a box at least 48 dp wide and tall, as Compose's
 //! `minimumInteractiveComponentSize` has it. What the component draws, such as a button's
-//! container, 40 dp tall, is centered in the box and fills its width, unless it is a size of its
-//! own, as an icon button's container, 40 dp square, is, or fills the box, as a card's container
-//! does. It takes touches in at least 48 dp around it, which is all of the box unless the box is
-//! made bigger.
+//! container, 40 dp tall at its small size, is centered in the box and fills its width, unless it
+//! is a size of its own, as an icon button's container, 40 dp square at its small size, is, or
+//! fills the box, as a card's container does. It takes touches in at least 48 dp around it, which
+//! is all of the box unless the box is made bigger.
 //!
 //! The style that the app gives the component through [`Styled`](gpui::Styled) is the box's:
 //! - The box's width and flex, and its place in its parent, size and place what the component
@@ -69,6 +73,7 @@
 mod badge;
 mod button;
 mod button_group;
+mod button_size;
 mod card;
 mod checkbox;
 mod chip;
@@ -86,13 +91,17 @@ mod list_item;
 mod loading_indicator;
 mod menu;
 mod motion;
+mod navigator;
 mod polygon;
 mod progress;
 mod radio_button;
 mod shape;
+mod slider;
 mod split_button;
 mod state;
 mod switch;
+mod tab;
+mod tab_row;
 mod theme;
 mod toggle_button;
 mod typography;
@@ -100,6 +109,7 @@ mod typography;
 pub use badge::{Badge, BadgedBox};
 pub use button::Button;
 pub use button_group::ButtonGroup;
+pub use button_size::ButtonSize;
 pub use card::Card;
 pub use checkbox::Checkbox;
 pub use chip::{AssistChip, FilterChip, InputChip, SuggestionChip};
@@ -113,17 +123,21 @@ pub use floating_action_button_menu::{
 	FloatingActionButtonMenu, FloatingActionButtonMenuItem, HorizontalAlignment,
 	ToggleFloatingActionButton,
 };
-pub use icon_button::IconButton;
+pub use icon_button::{IconButton, IconButtonWidthOption};
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use list_item::ListItem;
 pub use loading_indicator::LoadingIndicator;
 pub use menu::{DropdownMenu, DropdownMenuItem};
 pub use motion::MotionScheme;
+pub use navigator::Navigator;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use radio_button::RadioButton;
 pub use shape::Shapes;
+pub use slider::Slider;
 pub use split_button::SplitButton;
 pub use switch::Switch;
+pub use tab::Tab;
+pub use tab_row::TabRow;
 pub use theme::{Colors, Theme};
 pub use toggle_button::ToggleButton;
 pub use typography::{TypeStyle, TypeStyleExt, Typography};

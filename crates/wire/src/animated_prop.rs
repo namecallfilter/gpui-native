@@ -37,6 +37,7 @@ impl<'text> AnimatedProp<'text> {
 		PropId::PaddingBottom,
 		PropId::PaddingLeft,
 		PropId::Background,
+		PropId::TextColor,
 		PropId::MarginTop,
 		PropId::MarginRight,
 		PropId::MarginBottom,

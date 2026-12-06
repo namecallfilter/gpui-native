@@ -98,6 +98,8 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		textChanged()
 	}
 
+	val color: Int get() = paint.color
+
 	fun color(argb: Int) {
 		paint.color = argb
 		invalidate()
@@ -355,9 +357,12 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 	}
 }
 
-/** The typeface of the font [family] in [weight], italic or not. */
-internal fun typeface(family: String, weight: Float, italic: Boolean): Typeface =
-	Typeface.create(Typeface.create(family, Typeface.NORMAL), weight.toInt().coerceIn(1, 1000), italic)
+/** The typeface of the font [family] in [weight], italic or not: the app's family of that name, else the device's. */
+internal fun typeface(family: String, weight: Float, italic: Boolean): Typeface {
+	val fontWeight = weight.toInt().coerceIn(1, 1000)
+	return Fonts.typeface(family, fontWeight, italic)
+		?: Typeface.create(Typeface.create(family, Typeface.NORMAL), fontWeight, italic)
+}
 
 /** Gives [paint] what [run] has of another color and of other lines than the text's own. */
 private fun restyle(paint: TextPaint, run: Wire.TextRun) {

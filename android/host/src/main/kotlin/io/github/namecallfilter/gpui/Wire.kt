@@ -147,6 +147,7 @@ internal object Wire {
 		const val DRAG = 83
 		const val BACK_VALUE = 84
 		const val STATE_DESCRIPTION = 85
+		const val SELECTABLE_GROUP = 86
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -165,6 +166,8 @@ internal object Wire {
 		const val OVERFLOW_X = 215
 		const val OVERFLOW_Y = 216
 		const val BORDER_OVERLAY = 217
+		const val ACCESSIBILITY_ERROR = 218
+		const val ACCESSIBILITY_HIDDEN = 219
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -324,6 +327,7 @@ internal object Wire {
 		const val PROGRESS_INDICATOR = 5
 		const val IMAGE = 6
 		const val HEADING = 7
+		const val TAB = 8
 	}
 
 	object Toggled {
@@ -758,6 +762,7 @@ internal object Wire {
 		abstract fun paddingBottom(tag: Int, value: Float)
 		abstract fun paddingLeft(tag: Int, value: Float)
 		abstract fun background(rgba: Int)
+		abstract fun textColor(rgba: Int)
 		abstract fun marginTop(tag: Int, value: Float)
 		abstract fun marginRight(tag: Int, value: Float)
 		abstract fun marginBottom(tag: Int, value: Float)
@@ -787,6 +792,7 @@ internal object Wire {
 				PropId.PADDING_BOTTOM -> readLength(buffer) { tag, value -> paddingBottom(tag, value) }
 				PropId.PADDING_LEFT -> readLength(buffer) { tag, value -> paddingLeft(tag, value) }
 				PropId.BACKGROUND -> background(buffer.getInt())
+				PropId.TEXT_COLOR -> textColor(buffer.getInt())
 				PropId.MARGIN_TOP -> readLength(buffer) { tag, value -> marginTop(tag, value) }
 				PropId.MARGIN_RIGHT -> readLength(buffer) { tag, value -> marginRight(tag, value) }
 				PropId.MARGIN_BOTTOM -> readLength(buffer) { tag, value -> marginBottom(tag, value) }
@@ -818,6 +824,7 @@ internal object Wire {
 		override fun paddingBottom(tag: Int, value: Float) = Unit
 		override fun paddingLeft(tag: Int, value: Float) = Unit
 		override fun background(rgba: Int) = Unit
+		override fun textColor(rgba: Int) = Unit
 		override fun marginTop(tag: Int, value: Float) = Unit
 		override fun marginRight(tag: Int, value: Float) = Unit
 		override fun marginBottom(tag: Int, value: Float) = Unit
@@ -948,6 +955,7 @@ internal object Wire {
 		abstract fun drag(value: Drag?)
 		abstract fun backValue(value: Int?)
 		abstract fun stateDescription(value: String)
+		abstract fun selectableGroup(value: Boolean)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -966,6 +974,8 @@ internal object Wire {
 		abstract fun overflowX(value: Int)
 		abstract fun overflowY(value: Int)
 		abstract fun borderOverlay(value: Boolean)
+		abstract fun accessibilityError(value: String?)
+		abstract fun accessibilityHidden(value: Boolean)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -977,7 +987,7 @@ internal object Wire {
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
 		abstract fun checked(value: Int?)
-		abstract fun selected(value: Boolean)
+		abstract fun selected(value: Boolean?)
 		abstract fun expanded(value: Boolean?)
 		abstract fun disabled(value: Boolean)
 		abstract fun valueRange(value: ValueRange?)
@@ -1070,6 +1080,7 @@ internal object Wire {
 				PropId.DRAG -> drag(if (buffer.get().toInt() != 0) readDrag(buffer) else null)
 				PropId.BACK_VALUE -> backValue(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.STATE_DESCRIPTION -> stateDescription(readString(buffer))
+				PropId.SELECTABLE_GROUP -> selectableGroup(buffer.get().toInt() != 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1088,6 +1099,8 @@ internal object Wire {
 				PropId.OVERFLOW_X -> overflowX(buffer.get().toInt())
 				PropId.OVERFLOW_Y -> overflowY(buffer.get().toInt())
 				PropId.BORDER_OVERLAY -> borderOverlay(buffer.get().toInt() != 0)
+				PropId.ACCESSIBILITY_ERROR -> accessibilityError(if (buffer.get().toInt() != 0) readString(buffer) else null)
+				PropId.ACCESSIBILITY_HIDDEN -> accessibilityHidden(buffer.get().toInt() != 0)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1099,7 +1112,7 @@ internal object Wire {
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
-				PropId.SELECTED -> selected(buffer.get().toInt() != 0)
+				PropId.SELECTED -> selected(if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null)
 				PropId.EXPANDED -> expanded(if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null)
 				PropId.DISABLED -> disabled(buffer.get().toInt() != 0)
 				PropId.VALUE_RANGE -> valueRange(if (buffer.get().toInt() != 0) readValueRange(buffer) else null)
@@ -1195,6 +1208,7 @@ internal object Wire {
 				PropId.DRAG -> drag(null)
 				PropId.BACK_VALUE -> backValue(null)
 				PropId.STATE_DESCRIPTION -> stateDescription("")
+				PropId.SELECTABLE_GROUP -> selectableGroup(false)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1213,6 +1227,8 @@ internal object Wire {
 				PropId.OVERFLOW_X -> overflowX(0)
 				PropId.OVERFLOW_Y -> overflowY(0)
 				PropId.BORDER_OVERLAY -> borderOverlay(false)
+				PropId.ACCESSIBILITY_ERROR -> accessibilityError(null)
+				PropId.ACCESSIBILITY_HIDDEN -> accessibilityHidden(false)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1224,7 +1240,7 @@ internal object Wire {
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
 				PropId.CHECKED -> checked(null)
-				PropId.SELECTED -> selected(false)
+				PropId.SELECTED -> selected(null)
 				PropId.EXPANDED -> expanded(null)
 				PropId.DISABLED -> disabled(false)
 				PropId.VALUE_RANGE -> valueRange(null)
@@ -1319,6 +1335,7 @@ internal object Wire {
 			drag(null)
 			backValue(null)
 			stateDescription("")
+			selectableGroup(false)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
@@ -1337,6 +1354,8 @@ internal object Wire {
 			overflowX(0)
 			overflowY(0)
 			borderOverlay(false)
+			accessibilityError(null)
+			accessibilityHidden(false)
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)
@@ -1348,7 +1367,7 @@ internal object Wire {
 			accessibilityLabel("")
 			accessibilityRole(null)
 			checked(null)
-			selected(false)
+			selected(null)
 			expanded(null)
 			disabled(false)
 			valueRange(null)

@@ -418,8 +418,6 @@ class InputTest {
 		}
 	}
 
-	private fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
-
 	/** Which keyboard app is in use, and whether the system and the keyboard app say they show its window. */
 	private fun keyboardService(): String {
 		val keyboard = shell("settings get secure default_input_method").trim()

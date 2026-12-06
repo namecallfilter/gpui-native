@@ -1,4 +1,4 @@
-// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Surface.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ToggleButton.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonSmallTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ElevatedButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ElevationTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledTonalButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TextButtonTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TonalButtonTokens.kt`.
+// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Surface.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ToggleButton.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonXSmallTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonSmallTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonMediumTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonLargeTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ButtonXLargeTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ElevatedButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ElevationTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledTonalButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedButtonTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TextButtonTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TonalButtonTokens.kt`.
 //
 // Copyright 2021 The Android Open Source Project
 //
@@ -29,30 +29,13 @@ use gpui::{
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
-use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
-
-/// The height of a button's container, in dp.
-const CONTAINER_HEIGHT: f32 = 40.;
+use crate::{ButtonSize, ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 
 /// The least width of a button, in dp.
 pub(crate) const MIN_WIDTH: f32 = 58.;
 
-/// The space between a button's container and its content at the start, in dp.
-pub(crate) const LEADING_SPACE: f32 = 16.;
-
-/// The space between a button's container and its content at the end, in dp.
-pub(crate) const TRAILING_SPACE: f32 = 16.;
-
-/// The space between a button's container and its content at the top and the bottom, in dp.
-const VERTICAL_PADDING: f32 = 10.;
-
-/// The size of a button's icon, in dp.
-const ICON_SIZE: f32 = 20.;
-
-/// The space between a button's icon and its label, in dp.
-pub(crate) const ICON_LABEL_SPACE: f32 = 8.;
-
-/// The width of an outlined button's outline, in dp.
+/// The width of an outlined button's outline, in dp, at every size, as upstream's
+/// `outlinedButtonBorder` has it, where the tokens of the large and extra large sizes say 2 and 3.
 const OUTLINED_OUTLINE_WIDTH: f32 = 1.;
 
 /// The opacity of a disabled button's content.
@@ -93,11 +76,14 @@ const OUTLINED_TOGGLE_DISABLED_CONTAINER_OPACITY: f32 = 0.1;
 /// - See [`Button::outlined`] for a medium-emphasis button with a border.
 /// - See [`Button::text`] for a low-emphasis button with no border.
 ///
-/// A button takes up a box at least 58 dp wide and 48 dp tall. Its container, at least 40 dp
-/// tall, is centered in the box and fills its width, and takes touches in the 48 dp of the box's
-/// height around it. The style the app gives the button is the box's, as [the crate's docs](crate)
-/// say. Its label wraps where the box is narrower than the button, and the container grows to hold
-/// its lines.
+/// A button is one of the five [`ButtonSize`]s, small unless the app gives it another with
+/// [`Button::button_size`].
+///
+/// A button takes up a box at least 58 dp wide and 48 dp tall. Its container, at least as tall as
+/// its size, is centered in the box and fills its width, and takes touches in the 48 dp of the
+/// box's height around it, or in all of it where it is taller. The style the app gives the button
+/// is the box's, as [the crate's docs](crate) say. Its label wraps where the box is narrower than
+/// the button, and the container grows to hold its lines.
 ///
 /// An accessibility service is told the button is a button, and reads its label.
 #[derive(IntoElement)]
@@ -105,6 +91,7 @@ const OUTLINED_TOGGLE_DISABLED_CONTAINER_OPACITY: f32 = 0.1;
 pub struct Button {
 	id: ElementId,
 	kind: Kind,
+	size: ButtonSize,
 	label: SharedString,
 	icon: Option<Svg>,
 	on_click: Option<ClickHandler>,
@@ -119,6 +106,7 @@ impl fmt::Debug for Button {
 		f.debug_struct("Button")
 			.field("id", &self.id)
 			.field("kind", &self.kind)
+			.field("size", &self.size)
 			.field("label", &self.label)
 			.field("disabled", &self.disabled)
 			.finish_non_exhaustive()
@@ -218,6 +206,7 @@ impl Button {
 		Self {
 			id: id.into(),
 			kind,
+			size: ButtonSize::default(),
 			label: label.into(),
 			icon: None,
 			on_click: None,
@@ -229,6 +218,13 @@ impl Button {
 	/// Shows `icon` before the label, at the button's icon size and in the color of its content.
 	pub fn icon(mut self, icon: Svg) -> Self {
 		self.icon = Some(icon);
+		self
+	}
+
+	/// Makes this button `size`, which sets its height, padding, icon size, type style and
+	/// pressed corners.
+	pub fn button_size(mut self, size: ButtonSize) -> Self {
+		self.size = size;
 		self
 	}
 
@@ -247,10 +243,12 @@ impl Button {
 		self
 	}
 
-	/// A button of this one's kind with the id `id` and no label, disabled where this one is, for a
-	/// split button's trailing button.
+	/// A button of this one's kind and size with the id `id` and no label, disabled where this one
+	/// is, for a split button's trailing button.
 	pub(crate) fn alike(&self, id: impl Into<ElementId>) -> Self {
-		Self::new(id, self.kind, "").disabled(self.disabled)
+		Self::new(id, self.kind, "")
+			.button_size(self.size)
+			.disabled(self.disabled)
 	}
 
 	/// Whether this button is a toggle button that is checked.
@@ -264,12 +262,13 @@ impl Button {
 		let colors = self
 			.kind
 			.colors(&theme.colors.scheme(window), self.disabled);
-		let full_corner = full_corner(theme.typography.label_large, window.font_scale());
+		let metrics = Metrics::new(self.size, theme);
+		let full_corner = metrics.full_corner(window.font_scale());
 		let (corner, motion) = match self.kind {
 			Kind::Button(_) => (full_corner, theme.motion.default_effects),
 			Kind::Toggle(Toggle { checked, .. }) => {
 				let corner = if checked {
-					theme.shapes.medium
+					metrics.checked_corner
 				} else {
 					full_corner
 				};
@@ -284,9 +283,9 @@ impl Button {
 			.min_w(px(0.))
 			.items_center()
 			.justify_center()
-			.gap_x(px(ICON_LABEL_SPACE))
-			.min_h(px(CONTAINER_HEIGHT))
-			.py(px(VERTICAL_PADDING))
+			.gap_x(px(metrics.icon_label_space))
+			.min_h(px(metrics.height))
+			.py(px(metrics.vertical_padding))
 			.rounded(corner)
 			.bg(colors.container)
 			.elevation(px(self.kind.elevation(self.disabled)))
@@ -297,7 +296,7 @@ impl Button {
 					.border_color(outline)
 			})
 			.text_color(colors.content)
-			.type_style(theme.typography.label_large)
+			.type_style(metrics.type_style)
 			.touch_target(px(MINIMUM_INTERACTIVE_SIZE))
 			.accessibility(|a| {
 				match self.kind {
@@ -315,14 +314,14 @@ impl Button {
 			.when(!self.disabled, |container| {
 				container
 					.ripple(state::ripple(colors.content))
-					.active(|style| style.rounded(theme.shapes.small))
+					.active(|style| style.rounded(metrics.pressed_corner))
 					.when_some(self.on_click, |container, on_click| {
 						container.on_click(on_click)
 					})
 			});
 		let icon = self.icon.map(|icon| {
 			icon.flex_none()
-				.size(px(ICON_SIZE))
+				.size(px(metrics.icon_size))
 				.text_color(colors.content)
 		});
 		Drawn {
@@ -333,6 +332,8 @@ impl Button {
 			style: self.style,
 			disabled: self.disabled,
 			colors,
+			size: self.size,
+			metrics,
 			full_corner,
 			least_width: match self.kind {
 				Kind::Button(_) => MIN_WIDTH,
@@ -367,6 +368,9 @@ pub(crate) struct Drawn {
 	pub(crate) style: StyleRefinement,
 	pub(crate) disabled: bool,
 	pub(crate) colors: Colors,
+	pub(crate) size: ButtonSize,
+	/// What the button has at its size.
+	pub(crate) metrics: Metrics,
 	/// The radius of full corners, as a button's ends have while its label is one line.
 	pub(crate) full_corner: Pixels,
 	/// The least width of the button's box, in dp: a plain button's least width, or a touch
@@ -380,18 +384,18 @@ impl Drawn {
 	pub(crate) fn boxed(self, window: &Window) -> Div {
 		let container = self
 			.container
-			.pl(px(LEADING_SPACE))
-			.pr(px(TRAILING_SPACE))
+			.px(px(self.metrics.side_space))
 			.children(self.icon)
 			.child(div().min_w(px(0.)).child(self.label));
 		interactive_box(&self.style, self.least_width, window).child(container)
 	}
 
 	/// The space at each side between the button's edge and its content where its label is
-	/// `label` dp wide: its leading space, or more where the button would be narrower than its
-	/// least width.
+	/// `label` dp wide: its size's, or more where the button would be narrower than its least
+	/// width.
 	pub(crate) fn side_space(&self, label: f32) -> f32 {
-		LEADING_SPACE.max((MIN_WIDTH - self.content_width(label)) / 2.)
+		let space = self.metrics.side_space;
+		space.max((MIN_WIDTH - self.content_width(label)) / 2.)
 	}
 
 	/// How wide the button is where its label is `label` dp wide.
@@ -402,7 +406,7 @@ impl Drawn {
 	/// How wide the button's icon and label are where its label is `label` dp wide.
 	fn content_width(&self, label: f32) -> f32 {
 		let icon = if self.icon.is_some() {
-			ICON_SIZE + ICON_LABEL_SPACE
+			self.metrics.icon_size + self.metrics.icon_label_space
 		} else {
 			0.
 		};
@@ -410,12 +414,97 @@ impl Drawn {
 	}
 }
 
-/// The radius of the full corners of a container whose label is one line of `label`: half the
-/// container's height, which is more than [`CONTAINER_HEIGHT`] where the font scale makes the line
-/// taller than the container leaves room for.
-fn full_corner(label: TypeStyle, font_scale: f32) -> Pixels {
-	let line = f32::from(label.line_height) * font_scale;
-	px((2. * VERTICAL_PADDING + line).max(CONTAINER_HEIGHT) / 2.)
+/// What a button of a size has: Material's values for the size, with the type style and the
+/// shapes that the theme gives them.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Metrics {
+	/// The least height of the container, in dp.
+	pub(crate) height: f32,
+	/// The space between the container and its content at the start and at the end, in dp.
+	pub(crate) side_space: f32,
+	/// The space between the container and its content at the top and the bottom, in dp.
+	vertical_padding: f32,
+	/// The size of the icon, in dp.
+	icon_size: f32,
+	/// The space between the icon and the label, in dp.
+	pub(crate) icon_label_space: f32,
+	/// The type style of the label.
+	pub(crate) type_style: TypeStyle,
+	/// The radius of the corners while the button is pressed.
+	pressed_corner: Pixels,
+	/// The radius of a toggle button's corners while it is checked.
+	checked_corner: Pixels,
+}
+
+impl Metrics {
+	/// What a button of `size` has in `theme`. An extra small button's content is 12 dp from its
+	/// start and end, and its icon 4 dp from its label, as upstream's `ExtraSmallContentPadding`
+	/// and `ExtraSmallIconSpacing` have them, where its tokens say 16 dp and 8 dp.
+	fn new(size: ButtonSize, theme: &Theme) -> Self {
+		let typography = &theme.typography;
+		let shapes = &theme.shapes;
+		let height = size.container_height();
+		match size {
+			ButtonSize::ExtraSmall => Self {
+				height,
+				side_space: 12.,
+				vertical_padding: 6.,
+				icon_size: 20.,
+				icon_label_space: 4.,
+				type_style: typography.label_large,
+				pressed_corner: shapes.small,
+				checked_corner: shapes.medium,
+			},
+			ButtonSize::Small => Self {
+				height,
+				side_space: 16.,
+				vertical_padding: 10.,
+				icon_size: 20.,
+				icon_label_space: 8.,
+				type_style: typography.label_large,
+				pressed_corner: shapes.small,
+				checked_corner: shapes.medium,
+			},
+			ButtonSize::Medium => Self {
+				height,
+				side_space: 24.,
+				vertical_padding: 16.,
+				icon_size: 24.,
+				icon_label_space: 8.,
+				type_style: typography.title_medium,
+				pressed_corner: shapes.medium,
+				checked_corner: shapes.large,
+			},
+			ButtonSize::Large => Self {
+				height,
+				side_space: 48.,
+				vertical_padding: 32.,
+				icon_size: 32.,
+				icon_label_space: 12.,
+				type_style: typography.headline_small,
+				pressed_corner: shapes.large,
+				checked_corner: shapes.extra_large,
+			},
+			ButtonSize::ExtraLarge => Self {
+				height,
+				side_space: 64.,
+				vertical_padding: 48.,
+				icon_size: 40.,
+				icon_label_space: 16.,
+				type_style: typography.headline_large,
+				pressed_corner: shapes.large,
+				checked_corner: shapes.extra_large,
+			},
+		}
+	}
+
+	/// The radius of the full corners of a container whose label is one line at `font_scale`: half
+	/// the container's height, which is more than its size's where the font scale makes the line
+	/// taller than the container leaves room for.
+	fn full_corner(&self, font_scale: f32) -> Pixels {
+		let line = f32::from(self.type_style.line_height) * font_scale;
+		px((2. * self.vertical_padding + line).max(self.height) / 2.)
+	}
 }
 
 /// The colors of a button.

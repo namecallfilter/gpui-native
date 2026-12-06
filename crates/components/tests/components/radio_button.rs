@@ -11,7 +11,7 @@ use gpui::native::{Role, TestApp};
 use gpui::prelude::*;
 use gpui::px;
 use gpui_native_components::RadioButton;
-use gpui_native_wire::{Command, Prop, Rgba, Toggled};
+use gpui_native_wire::{Command, Prop, Rgba};
 
 use crate::support::{self, frames, shown};
 
@@ -142,17 +142,21 @@ fn the_app_s_style_places_and_sizes_the_box_and_the_radio_button_stays_in_its_mi
 
 #[test]
 fn a_radio_button_is_told_a_radio_button_with_its_label_and_whether_it_is_selected() {
-	let checked = |radio_button: fn() -> RadioButton| {
+	let selected = |radio_button: fn() -> RadioButton| {
 		let bytes = shown(radio_button);
 		let (_, props) = support::with_role(&bytes, Role::RadioButton);
 		assert!(props.contains(&Prop::AccessibilityLabel("Small")));
+		assert!(
+			!props.iter().any(|prop| matches!(prop, Prop::Checked(_))),
+			"it is told selected, not checked"
+		);
 		props.iter().find_map(|prop| match prop {
-			Prop::Checked(checked) => *checked,
+			Prop::Selected(selected) => *selected,
 			_ => None,
 		})
 	};
-	assert_eq!(checked(|| listened(false)), Some(Toggled::False));
-	assert_eq!(checked(|| listened(true)), Some(Toggled::True));
+	assert_eq!(selected(|| listened(false)), Some(false));
+	assert_eq!(selected(|| listened(true)), Some(true));
 }
 
 #[test]

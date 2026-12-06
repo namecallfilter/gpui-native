@@ -1,4 +1,5 @@
 mod canvas;
+mod inherited_text;
 mod list;
 mod overlay;
 mod values;
@@ -11,6 +12,7 @@ use collections::{FxHashSet, HashMap};
 use gpui_native_wire::{
 	AnimatedValues, BatchWriter, DisplayListBuf, ListAlignment, NodeId, NodeKind, Rows,
 };
+use inherited_text::InheritedText;
 use list::List;
 pub(crate) use list::ListScrolled;
 use overlay::{FocusMoves, Overlay};
@@ -21,7 +23,8 @@ use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
-	Accessibility, DrivenValue, InputNode, NamedValues, Overlay as OverlayElement,
+	Accessibility, DrivenValue, ElementBinding, InputNode, NamedValues, NodeBinding,
+	Overlay as OverlayElement,
 };
 use crate::node_props::NodeProps;
 use crate::window::ElementStates;
@@ -43,7 +46,7 @@ pub(crate) struct Tree {
 	root: Option<NodeId>,
 	default_props: NodeProps,
 	/// The text style the root inherits.
-	text_style: TextStyle,
+	text: InheritedText,
 	/// The nodes that the host reports events on, and the listeners the last update gave them.
 	event_targets: EventTargets,
 	/// How many times an element was given back listeners where its node had none.
@@ -93,7 +96,7 @@ struct Node {
 struct RenderedView {
 	view: AnyView,
 	/// The text style the view inherited, which the text it shows was resolved with.
-	text_style: TextStyle,
+	text: InheritedText,
 	/// The entities that rendering the view read or updated, its own among them. The view is
 	/// rendered again when one of them notifies.
 	accessed_entities: FxHashSet<EntityId>,
@@ -145,7 +148,7 @@ struct Commit<'update> {
 /// What an element takes from the elements around it.
 #[derive(Clone, Copy)]
 struct Inherited<'update> {
-	text_style: &'update TextStyle,
+	text: &'update InheritedText,
 	/// The nearest node around the element that the host reports events on.
 	event_target: Option<NodeId>,
 }
@@ -167,7 +170,7 @@ enum Lowered {
 )]
 enum Content<'update> {
 	/// An element, and the text style it inherits.
-	Element(Lowered, &'update TextStyle),
+	Element(Lowered, &'update InheritedText),
 	/// What the node in that place showed, with the text style it inherited then.
 	Kept,
 }
@@ -206,7 +209,7 @@ impl Tree {
 			removed: Vec::new(),
 			root: None,
 			default_props: NodeProps::default(),
-			text_style: TextStyle::default(),
+			text: InheritedText::default(),
 			event_targets: EventTargets::default(),
 			back_handlers: 0,
 			values: HostValues::default(),
@@ -252,7 +255,7 @@ impl Tree {
 			focus_changed,
 			entering: true,
 		};
-		let root = Content::Element(Lowered::View(root), &self.text_style);
+		let root = Content::Element(Lowered::View(root), &self.text);
 		let new_root = commit.place(self.root, root, None);
 		if self.root != Some(new_root) {
 			self.root = Some(new_root);
@@ -548,26 +551,19 @@ impl Commit<'_> {
 		// the node does not show it with the text style it now inherits, with the states that its
 		// elements keep if the node shows it with another text style.
 		let view = match content {
-			Content::Element(Lowered::Node(element), text_style) => {
+			Content::Element(Lowered::Node(element), text) => {
 				let existing = existing.filter(|&id| self.nodes.get(id).fits(&element));
-				let inherited = Inherited {
-					text_style,
-					event_target,
-				};
+				let inherited = Inherited { text, event_target };
 				return self.reconcile(existing, element, inherited);
 			}
-			Content::Element(Lowered::View(view), text_style) => {
+			Content::Element(Lowered::View(view), text) => {
 				// Two apps number their entities alike, so a view of another app would pass for
 				// one of this app's.
 				self.cx.assert_valid_context(&view.entity);
 				match shown.next() {
-					Some(shown) if shown.view == view && shown.text_style == *text_style => {
-						Ok(shown)
-					}
-					Some(shown) if shown.view == view => {
-						Err((view, text_style.clone(), shown.states))
-					}
-					_ => Err((view, text_style.clone(), ElementStates::default())),
+					Some(shown) if shown.view == view && shown.text == *text => Ok(shown),
+					Some(shown) if shown.view == view => Err((view, text.clone(), shown.states)),
+					_ => Err((view, text.clone(), ElementStates::default())),
 				}
 			}
 			Content::Kept => {
@@ -579,13 +575,13 @@ impl Commit<'_> {
 				Ok(shown)
 			}
 		};
-		let (view, text_style, states) = match view {
+		let (view, text, states) = match view {
 			Ok(up_to_date) if self.is_up_to_date(&up_to_date) => {
 				let id = self.place_inside(existing, shown, Content::Kept, event_target, views);
 				views.push(up_to_date);
 				return id;
 			}
-			Ok(out_of_date) => (out_of_date.view, out_of_date.text_style, out_of_date.states),
+			Ok(out_of_date) => (out_of_date.view, out_of_date.text, out_of_date.states),
 			Err(rendered) => rendered,
 		};
 
@@ -598,14 +594,14 @@ impl Commit<'_> {
 		// each render.
 		self.window.start_render(view.entity_id(), states);
 		let element = view.render(self.window, self.cx);
-		let content = Content::Element(self.lower(element), &text_style);
+		let content = Content::Element(self.lower(element), &text);
 		let id = self.place_inside(existing, shown, content, event_target, views);
 		let states = self.window.end_render();
 		let reads_focus = self.window.focus_state().end_reads(reads_around);
 		let accessed = self.cx.take_accessed_entities();
 		views.push(RenderedView {
 			view,
-			text_style,
+			text,
 			accessed_entities: accessed.entities,
 			read_entities: accessed.read,
 			reads_focus,
@@ -673,7 +669,16 @@ impl Commit<'_> {
 				self.interactive(existing, kind, interactivity, unchanged, inherited, inside)
 			}
 			NodeElement::Text(text) => {
-				let props = self.default_props.with_text(text, inherited.text_style);
+				let mut transitions = Vec::new();
+				let mut bindings = Vec::new();
+				inherited
+					.text
+					.move_node(kind, &mut transitions, &mut bindings);
+				let props = self
+					.default_props
+					.with_text(text, &inherited.text.style)
+					.with_transitions(&transitions)
+					.with_bindings(bindings);
 				self.node(existing, kind, None, props)
 			}
 			NodeElement::List {
@@ -708,12 +713,15 @@ impl Commit<'_> {
 			} => {
 				let text = interactivity.base_style.text.as_ref();
 				let color = text.and_then(|text| text.color);
-				let painted = path.zip(color).and_then(|(path, color)| {
-					let document = self.cx.svg_document(path)?;
-					Some((document, color))
-				});
-				let shown = |props: NodeProps, _: &TextStyle| match painted {
-					Some((document, color)) => props.with_svg(document, color),
+				let bound = interactivity
+					.bindings
+					.iter()
+					.any(ElementBinding::binds_text_color);
+				let document = path
+					.filter(|_| color.is_some() || bound)
+					.and_then(|path| self.cx.svg_document(path));
+				let shown = |props: NodeProps, _: &TextStyle| match document {
+					Some(document) => props.with_svg(document, color),
 					None => props,
 				};
 				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
@@ -854,14 +862,16 @@ impl Commit<'_> {
 				self.cx,
 			)
 		});
-		let bindings = bindings.collect();
+		let mut bindings: Vec<NodeBinding> = bindings.collect();
+		let mut transitions = transitions;
 		let mut inherited = inherited;
-		let mut refined_text_style;
-		if let Some(refinement) = &base_style.text {
-			refined_text_style = inherited.text_style.clone();
-			refined_text_style.refine(refinement);
-			inherited.text_style = &refined_text_style;
+		let refined_text = inherited.text.refined(&base_style, &transitions, &bindings);
+		if let Some(text) = &refined_text {
+			inherited.text = text;
 		}
+		inherited
+			.text
+			.move_node(kind, &mut transitions, &mut bindings);
 		let style = Style::default().refined(*base_style);
 		let pressed_style = active_style.map(|active| style.clone().refined(*active));
 		let entrance_style = entrance_style
@@ -881,7 +891,7 @@ impl Commit<'_> {
 			_ => props,
 		};
 		let adjustable = !listeners.range_action.is_empty();
-		let props = of_kind(props, inherited.text_style)
+		let props = of_kind(props, &inherited.text.style)
 			.with_focusable(tracked_focus_handle.is_some())
 			.with_accessibility(
 				accessibility.map_or_else(Accessibility::default, |given| *given),
@@ -998,7 +1008,7 @@ impl Commit<'_> {
 				if existing.is_none() {
 					self.removed.extend(had);
 				}
-				let content = Content::Element(element, inherited.text_style);
+				let content = Content::Element(element, inherited.text);
 				let entering = self.entering;
 				self.entering &= had.is_some();
 				let node = self.place(existing, content, inherited.event_target);
@@ -1099,7 +1109,7 @@ impl Commit<'_> {
 					reused[index] = true;
 					old[index]
 				});
-			let content = Content::Element(child, inherited.text_style);
+			let content = Content::Element(child, inherited.text);
 			new.push(self.place(existing, content, inherited.event_target));
 		}
 

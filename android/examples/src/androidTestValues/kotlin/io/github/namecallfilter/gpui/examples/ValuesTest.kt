@@ -27,9 +27,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The scrim, the panel and the bar follow the one value that the buttons set and animate, the spinner turns on a looping
- * value, and the squeezed box follows the value that two buttons press. The app outlives the activities of earlier
- * tests, so each test closes the panel and stops the spinner before it starts.
+ * The scrim, the panel, the bar and the colors of a text and two icons follow the one value that the buttons set and
+ * animate, the spinner turns on a looping value, and the squeezed box follows the value that two buttons press. The app
+ * outlives the activities of earlier tests, so each test closes the panel and stops the spinner before it starts.
  */
 @RunWith(AndroidJUnit4::class)
 class ValuesTest {
@@ -51,12 +51,13 @@ class ValuesTest {
 		show { scenario ->
 			animations(on = true)
 			val slides = slides(scenario)
+			onActivity(scenario) { click(it, "Slide in") }
+			// The app renders the slide only once the host has applied the batch before it, such as the one that turning
+			// animations on sends, so the app thread is blocked once the slide is on its way.
+			await("the panel is on its way in") { panel, _ -> panel.visibility == View.VISIBLE && panel.translationX < panel.width }
 			val clicked = SystemClock.uptimeMillis()
-			onActivity(scenario) {
-				click(it, "Slide in")
-				click(it, "Block")
-			}
-			// The app takes the clicks, sends the slide, and then sleeps for two seconds, which the slide takes too.
+			// The app sleeps for two seconds, which the slide takes too.
+			now { click(it, "Block") }
 			val width = now { element(it, "Panel").width.toFloat() }
 			val shown = ArrayList<Float>()
 			val across = ArrayList<Float>()
@@ -140,16 +141,21 @@ class ValuesTest {
 		show { scenario ->
 			val renders = renders(scenario)
 			assertEquals("the bar is laid out with no width while the panel is out", 0f, onActivity(scenario, ::barAcross), 0f)
+			assertEquals(
+				"the text and the first icon are red and the second icon blue while the panel is out",
+				listOf(RED, RED, BLUE),
+				onActivity(scenario, ::tints),
+			)
 			onActivity(scenario) { click(it, "Half") }
 			await("the panel is half in, over a scrim at a quarter") { panel, scrim ->
 				panel.visibility == View.VISIBLE && abs(panel.translationX - panel.width * 0.5f) < 0.5f && abs(scrim.alpha - 0.25f) < 0.01f
 			}
 			until("the bar is half across the stage") { abs(barAcross(it) - 0.5f) < 0.01f }
 
-			val drawn = onActivity(scenario) { Drawn(element(it, "Panel")).at(100, 100) }
+			val drawn = onActivity(scenario) { listOf(Drawn(element(it, "Panel")).at(100, 100)) + tints(it) }
 			assertTrue(
-				"the panel is drawn halfway from red to blue, not #${Integer.toHexString(drawn)}",
-				CHANNELS.all { abs(drawn.channel(it) - (RED.channel(it) + BLUE.channel(it)) / 2) <= 1 },
+				"the panel, the text and the icons are drawn halfway between red and blue, not ${drawn.map { it?.let(Integer::toHexString) }}",
+				drawn.all { color -> color != null && CHANNELS.all { abs(color.channel(it) - (RED.channel(it) + BLUE.channel(it)) / 2) <= 1 } },
 			)
 			assertEquals("the app rendered nothing for the set", renders, renders(scenario))
 		}
@@ -499,6 +505,11 @@ class ValuesTest {
 		return (box.left - beside.right) / activity.resources.displayMetrics.density
 	}
 
+	/** The colors that the text and the two icons that follow how far the panel is in are drawn in, in that order. */
+	private fun tints(activity: GpuiActivity): List<Int?> =
+		listOf(Drawn(element(activity, "Tinted")).opaque()) +
+			listOf("Bluing", "Reddening").map { Drawn(element(activity, it)).at(TINT / 2, TINT / 2) }
+
 	private fun renders(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { true }.first { it.text.startsWith("Renders: ") }.text.removePrefix("Renders: ").toInt()
 
@@ -517,5 +528,8 @@ class ValuesTest {
 
 		/** How much further from the buttons, in dp, the box is laid out while they are held. */
 		const val PUSH = 16f
+
+		/** How wide and tall each icon is, in dp. */
+		const val TINT = 32
 	}
 }

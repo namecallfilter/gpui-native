@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use gpui::native::{NodeId, TestApp};
+use gpui::native::{NodeId, RangeAction, TestApp};
 use gpui_native_wire::{Batch, Command, Op, Paint, Prop, PropChange, Rgba, Segment, Toggled};
 
 /// The color of the gallery's text, Material's `on_surface`, which is the same in each light
@@ -276,6 +276,21 @@ fn a_click_on_a_toggle_button_of_the_toggle_buttons_set_checks_it_or_chooses_it(
 }
 
 #[test]
+fn a_click_on_the_toggle_button_of_the_button_sizes_set_unchecks_it() {
+	let mut app = TestApp::with_assets(gallery::Icons);
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Button sizes"));
+	let chosen = batch(&mut app);
+	let toggle = parent(&chosen, button(&chosen, "Checked"));
+	assert!(props(&chosen)[&toggle].contains(&Prop::Checked(Some(Toggled::True))));
+
+	app.click(toggle);
+	assert!(props(&batch(&mut app))[&toggle].contains(&Prop::Checked(Some(Toggled::False))));
+}
+
+#[test]
 fn a_click_on_an_icon_button_of_the_icon_buttons_set_says_which_it_was() {
 	let mut app = TestApp::with_assets(gallery::Icons);
 	app.update(gallery::open)
@@ -372,6 +387,54 @@ fn a_click_on_a_switch_or_the_list_item_of_the_switches_set_says_what_it_changed
 }
 
 #[test]
+fn an_accessibility_service_moving_a_slider_of_the_sliders_set_says_what_it_changed() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Sliders"));
+	let chosen = app.take_batches().remove(0);
+	assert!(shows(&chosen, "Changes: 0"));
+
+	app.range_action(labelled(&chosen, "Slider"), RangeAction::Set(0.25));
+	assert!(shows(
+		&app.take_batches().remove(0),
+		"Changes: 1, the last to 0.25 on Slider"
+	));
+	app.range_action(
+		labelled(&chosen, "Slider with stops"),
+		RangeAction::Increment,
+	);
+	assert!(shows(
+		&batch(&mut app),
+		"Changes: 2, the last to 60.00 on Slider with stops"
+	));
+	app.range_action(labelled(&chosen, "Unmoved slider"), RangeAction::Increment);
+	assert!(shows(
+		&batch(&mut app),
+		"Changes: 3, the last to 0.35 on Unmoved slider"
+	));
+}
+
+#[test]
+fn a_click_on_a_tab_of_the_tabs_set_selects_it_and_says_which_it_was() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Tabs"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Clicks: 0"));
+
+	// The text is in the tab's content, which is in the tab.
+	let trips = parent(&chosen, button(&chosen, "Trips"));
+	app.click(trips);
+	let bytes = batch(&mut app);
+	assert!(shows(&bytes, "Clicks: 1, the last on Trips"));
+	assert!(props(&bytes)[&trips].contains(&Prop::Selected(Some(true))));
+}
+
+#[test]
 fn a_button_of_a_dialog_of_the_dialogs_set_a_tap_outside_it_or_back_says_it_closed_it() {
 	let mut app = TestApp::new();
 	app.update(gallery::open)
@@ -431,6 +494,23 @@ fn the_toggle_fab_of_the_fab_menus_set_expands_its_menu_and_an_item_or_back_coll
 	assert_eq!(checked(&batch(&mut app)), Some(Toggled::True));
 	app.back(set, false);
 	assert_eq!(checked(&batch(&mut app)), Some(Toggled::False));
+}
+
+#[test]
+fn a_screen_of_the_navigator_set_pushes_and_replaces_through_the_navigator_that_it_holds() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Navigator"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Screen 1"));
+
+	app.click(parent(&chosen, button(&chosen, "Push screen 2")));
+	let pushed = batch(&mut app);
+	assert!(shows(&pushed, "Screen 2"));
+	app.click(parent(&pushed, button(&pushed, "Replace with screen 3")));
+	assert!(shows(&batch(&mut app), "Screen 3"));
 }
 
 /// The modal overlay that `bytes` makes.

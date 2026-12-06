@@ -11,6 +11,10 @@ on:
         description: Run the device tests on an emulator
         type: boolean
         default: false
+      api_level:
+        description: The emulator's Android API level, if not the one the device tests are written on
+      target:
+        description: The emulator's system image for that API level, such as google_apis
   # 2:17 AM EST. GitHub delays the runs scheduled for the start of an hour, and drops some.
   schedule:
     - cron: '17 7 * * *'
@@ -111,8 +115,8 @@ jobs:
         with:
           # The image of the emulators that the device tests are written on. The emulator of the API 35
           # default image often shows a video's frames as black, on its screen as in screenshots.
-          api-level: '37.0'
-          target: google_apis_ps16k
+          api-level: ${{ inputs.api_level || '37.0' }}
+          target: ${{ inputs.target || 'google_apis_ps16k' }}
           arch: x86_64
           # Without a profile the emulator's screen is 320 px wide at density 1 and has no navigation
           # bar, so a form does not fit above the keyboard and no inset is at the bottom. A profile
@@ -135,6 +139,16 @@ jobs:
             adb shell wm density
             adb shell "dumpsys window displays | grep -E 'type=(statusBars|navigationBars) frame' | sort -u"
             ./gradlew :examples:connectedAndroidTest -Pabis=x86_64 --continue
+      # The job's log has each failure's message and no more. Gradle keeps the emulator's log from the
+      # start of each test to its end, which says what the host and System UI did in a test that failed.
+      # A job that reaches its time limit is cancelled. A run's second attempt cannot upload under the
+      # first one's name.
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-results-${{ github.run_attempt }}
+          path: android/examples/build/outputs/androidTest-results
+          retention-days: 14
       # Saved after failed device tests too: a run on the emulator seldom passes every one of them.
       - if: (success() || failure()) && steps.release.outcome == 'success' && github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6

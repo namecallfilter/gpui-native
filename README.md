@@ -74,14 +74,18 @@ each kind of chip, flat and elevated, selected or not and disabled, filled, elev
 outlined cards, clicked or not, disabled and of a size that the app gives them, checkboxes,
 checked or not and disabled, and one that a toggleable list item shows, radio buttons, a group
 that the app selects from, disabled ones, and ones that selectable list items show,
-switches, checked or not and disabled, and one that a toggleable list item shows, an alert
+switches, checked or not and disabled, and one that a toggleable list item shows, sliders, one
+with stops, one that the app does not move and a disabled one, with a line that says what was
+changed last and a button that blocks the app, an alert
 dialog, one with an icon and a basic dialog of the app's own content, which a tap outside or back
-asks the app to close, with a line that says what closed the last, and a toggleable FAB that
-expands and collapses a FAB menu of three items, which back and a click on an item collapse too,
-with a line that says which item was clicked last, dropdown menus below the buttons that open
-them, one with icons, a disabled item and an item too long for one line, one of more items than
-fit, which scrolls, and one in a dialog, which back closes before the dialog, with lines that say
-which item was picked last and what was closed last,
+asks the app to close, with a line that says what closed the last, a toggleable FAB that expands
+and collapses a FAB menu of three items, which back and a click on an item collapse too, with a
+line that says which item was clicked last, dropdown menus below the buttons that open them, one
+with icons, a disabled item and an item too long for one line, one of more items than fit, which
+scrolls, and one in a dialog, which back closes before the dialog, with lines that say which item
+was picked last and what was closed last, and a navigator of numbered screens that push, replace
+and pop one another and pop to the first, each with a count of its taps and a note, which a pop
+shows as they were,
 under buttons that give the app
 Material's baseline colors or the system's,
 `examples/presence` is a row of cards that rise and
@@ -102,12 +106,14 @@ whose boxes overlap, one with a bar over part of its box, and one in a parent th
 with rounded corners beside one that is not raised, one with a single rounded corner, one with a
 blue box after it drawn over it, one that rises while it is pressed, and a button that raises one
 box and moves another that is raised, `examples/form` is a hundred fields in the rows of a list,
-which stays above the keyboard with the field that has the focus in sight, and `examples/overflow`
+which stays above the keyboard with the field that has the focus in sight, `examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across
 and down, and rows scrolled half out of an element that scrolls and of a list, whose raised boxes
-cast their shadows on the next row.
+cast their shadows on the next row, and `examples/fonts` is text in a family of fonts that the app
+brings in its APK, at four weights, in italic, in runs and in an input, and a line in a family that
+neither the app nor the device has.
 
 Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,

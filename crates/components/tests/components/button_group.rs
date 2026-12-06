@@ -1,6 +1,7 @@
 //! A button group puts its buttons in a row 12 dp apart. While one is pressed, it widens by 15% of
-//! its width into its neighbors, at most 16 dp into each, and they narrow by as much, with the
-//! theme's fast spatial motion. A button widens once the host has laid its label out.
+//! its width into its neighbors, at most a neighbor's trailing space into each, and they narrow by
+//! as much, with the theme's fast spatial motion. A button widens once the host has laid its label
+//! out.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -9,7 +10,7 @@ use std::rc::Rc;
 use gpui::native::{NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{App, ReadGlobal, bounds, point, px, size, svg};
-use gpui_native_components::{Button, ButtonGroup, MotionScheme, Theme};
+use gpui_native_components::{Button, ButtonGroup, ButtonSize, MotionScheme, Theme};
 use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{
 	Batch, Mapping, NodeKind, Op, Prop, PropChange, Timing, TimingKind, ValueId, ValueSource,
@@ -118,22 +119,13 @@ impl Shown {
 
 	/// The node that each node in the window is in.
 	fn parents(&self) -> HashMap<NodeId, NodeId> {
-		let mut children = HashMap::new();
-		let mut root = None;
-		for op in self.ops() {
-			match op {
-				Op::SetChildren {
-					node,
-					children: set,
-				} => {
-					children.insert(node, set.collect::<Vec<_>>());
-				}
-				Op::SetRoot { node } => root = Some(node),
-				_ => {}
-			}
-		}
+		let children = support::children(self.ops());
+		let root = self.ops().filter_map(|op| match op {
+			Op::SetRoot { node } => Some(node),
+			_ => None,
+		});
 		let mut parents = HashMap::new();
-		let mut nodes = vec![root.expect("the window has a root")];
+		let mut nodes = vec![root.last().expect("the window has a root")];
 		while let Some(node) = nodes.pop() {
 			for &child in children.get(&node).into_iter().flatten() {
 				parents.insert(child, node);
@@ -312,13 +304,16 @@ fn before_the_host_lays_out_its_labels_a_group_s_buttons_are_as_wide_as_they_are
 		ButtonGroup::new()
 			.button(Button::outlined("a", "A"))
 			.button(Button::filled("three", "Three"))
+			.button(Button::filled("large", "Large").button_size(ButtonSize::ExtraLarge))
 	});
 	let before = shown.frames(&[], 10.);
 	shown.lay_out_labels(10.);
 	assert_eq!(before, shown.frames(&[], 10.));
-	assert_eq!(containers(&before), [[0., 4., 58., 40.], [
-		70., 4., 58., 40.
-	]]);
+	assert_eq!(containers(&before), [
+		[0., 4., 58., 40.],
+		[70., 4., 58., 40.],
+		[140., 0., 138., 136.]
+	]);
 }
 
 #[test]
@@ -363,6 +358,46 @@ fn a_pressed_button_between_two_widens_into_each_by_no_more_than_16_dp() {
 		[0., 4., 216., 40.],
 		[228., 4., 264., 40.],
 		[504., 4., 216., 40.]
+	]);
+}
+
+#[test]
+fn a_pressed_button_widens_into_a_neighbor_by_no_more_than_the_neighbor_s_trailing_space() {
+	let shown = Shown::laid_out(
+		|| {
+			ButtonGroup::new().buttons(
+				[
+					("small", ButtonSize::ExtraSmall),
+					("large", ButtonSize::ExtraLarge),
+				]
+				.map(|(id, size)| {
+					Button::filled(id, "Label")
+						.button_size(size)
+						.on_click(|_, _, _| {})
+				}),
+			)
+		},
+		96.,
+	);
+	let [small, large] = presses(&shown)[..] else {
+		panic!("two buttons press values");
+	};
+	// 12 dp at each side of the extra small button's label, and 64 dp at each side of the extra
+	// large one's.
+	assert_eq!(containers(&shown.frames(&[], 96.)), [
+		[0., 8., 120., 32.],
+		[132., 0., 224., 136.]
+	]);
+	// 15% of the extra small button's width is 18 dp, past the 16 dp of a small neighbor but not
+	// the 64 dp of this one.
+	assert_eq!(containers(&shown.frames(&[small], 96.)), [
+		[0., 8., 138., 32.],
+		[150., 0., 206., 136.]
+	]);
+	// 15% of the extra large button's width is 33.6 dp, past the extra small neighbor's 12 dp.
+	assert_eq!(containers(&shown.frames(&[large], 96.)), [
+		[0., 8., 108., 32.],
+		[120., 0., 236., 136.]
 	]);
 }
 

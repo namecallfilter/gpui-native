@@ -1,18 +1,25 @@
-//! A gpui-native app that tells accessibility services what its elements are: a heading, a
+//! A gpui-native app that tells accessibility services what its elements are: a heading, tabs, a
 //! checkbox, a checkbox for notifications that is checked when all of them are on and in part when
 //! some are, a slider that a service can set and step and that is told as muted or full at its
 //! ends, sample text that scrolls in a box that is a slider of the text's size, a choice of units,
 //! a storage line that tells its state, a section that expands into a pane that services tell of
-//! as it appears and goes, a button that would expand a confirmation but is disabled for now, and a
-//! status line that services read out when it changes.
+//! as it appears and goes, a button that would expand a confirmation but is disabled for now, an
+//! input of a name that services know by its label unless a checkbox takes it away, and that a
+//! checkbox focuses, which is in error while a name is required and there is none, not valid
+//! while it is too long and can be hidden as a password is, a backup line that is red and tells
+//! services why, a preview of a card that services do not see, and a status line that services
+//! read out when it changes.
 
 use std::ops::RangeInclusive;
 
-use gpui::native::{AccessibleElement, LiveRegion, RangeAction, Role, SafeAreaElement, Toggled};
+use gpui::native::{
+	Accessibility, AccessibleElement, InputType, LiveRegion, RangeAction, Role, SafeAreaElement,
+	TextInputState, Toggled, text_input,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Div, Result, SharedString, Stateful, Window, WindowHandle,
-	WindowOptions, div, px, relative, rgb, white,
+	App, Application, ClickEvent, Div, Entity, Result, SharedString, Stateful, Window,
+	WindowHandle, WindowOptions, div, px, relative, rgb, white,
 };
 
 fn main() {
@@ -31,8 +38,18 @@ const VOLUME_STEP: f32 = 5.;
 /// In pixels.
 const TEXT_SIZES: RangeInclusive<f32> = 12.0..=24.0;
 
+/// The most letters a name can have.
+const NAME_LIMIT: usize = 20;
+
 /// How far a step that a service asks for moves the text size.
 const TEXT_SIZE_STEP: f32 = 1.;
+
+/// What a tab shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Page {
+	General,
+	Privacy,
+}
 
 /// The app's one screen.
 #[derive(Debug)]
@@ -45,13 +62,25 @@ pub struct Settings {
 	/// In [`TEXT_SIZES`].
 	text_size: f32,
 	imperial: bool,
+	/// The chosen tab.
+	page: Page,
 	advanced: bool,
 	/// What was last changed.
 	status: SharedString,
+	name: Name,
+}
+
+/// A name, whether one is required and whether it is hidden as a password is.
+#[derive(Debug)]
+struct Name {
+	state: Entity<TextInputState>,
+	required: bool,
+	hidden: bool,
+	labelled: bool,
 }
 
 impl Render for Settings {
-	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let toggle_remember = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
 			settings.remember = !settings.remember;
 			let remember = if settings.remember { "on" } else { "off" };
@@ -92,6 +121,13 @@ impl Render for Settings {
 					.accessibility(|a| a.role(Role::Heading))
 					.child("Settings"),
 			)
+			.child(
+				div()
+					.flex()
+					.gap_2()
+					.child(self.tab("general", "General", Page::General, cx))
+					.child(self.tab("privacy", "Privacy", Page::Privacy, cx)),
+			)
 			.child(remember)
 			.child(self.notifications(cx))
 			.child(self.volume(cx))
@@ -117,7 +153,16 @@ impl Render for Settings {
 						.child("Developer options"),
 				)
 			}))
-			.child(delete)
+			.child(
+				div()
+					.flex()
+					.gap_2()
+					.child(delete)
+					.child(self.edit_name(window, cx))
+					.child(self.label_name(cx)),
+			)
+			.child(self.name(cx))
+			.child(div().flex().gap_2().child(backup()).child(card_preview()))
 			.child(
 				div()
 					.pt_4()
@@ -128,6 +173,105 @@ impl Render for Settings {
 }
 
 impl Settings {
+	/// The checkbox that is checked while the name input has focus, and that focuses or blurs it.
+	fn edit_name(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
+		let toggle_editing = cx.listener(|settings: &mut Self, _: &ClickEvent, window, cx| {
+			let input = settings.name.state.read(cx).focus_handle().clone();
+			let editing = !input.is_focused(window);
+			if editing {
+				input.focus(window);
+			} else {
+				window.blur();
+			}
+			let editing = if editing { "on" } else { "off" };
+			settings.status = format!("Editing name {editing}").into();
+			cx.notify();
+		});
+		let editing = self.name.state.read(cx).focus_handle().is_focused(window);
+		button("edit-name", "Edit name")
+			.when(editing, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+			.accessibility(|a| a.role(Role::Checkbox).checked(editing))
+			.on_click(toggle_editing)
+	}
+
+	/// The checkbox that gives the name input its label, or takes it away.
+	fn label_name(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+		let labelled = self.name.labelled;
+		button("label-name", "Label name")
+			.when(labelled, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+			.accessibility(|a| a.role(Role::Checkbox).checked(labelled))
+			.on_click(cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
+				settings.name.labelled = !settings.name.labelled;
+				let labelled = if settings.name.labelled { "on" } else { "off" };
+				settings.status = format!("Name label {labelled}").into();
+				cx.notify();
+			}))
+	}
+
+	/// The input of a name, beside the checkboxes that require one and hide it.
+	fn name(&self, cx: &mut Context<Self>) -> Div {
+		let toggle_required = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
+			settings.name.required = !settings.name.required;
+			let required = if settings.name.required { "on" } else { "off" };
+			settings.status = format!("Name required {required}").into();
+			cx.notify();
+		});
+		let toggle_hidden = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
+			settings.name.hidden = !settings.name.hidden;
+			let hidden = if settings.name.hidden { "on" } else { "off" };
+			settings.status = format!("Name hidden {hidden}").into();
+			cx.notify();
+		});
+		let required = self.name.required;
+		let hidden = self.name.hidden;
+		let name = self.name.state.read(cx).text();
+		let error = if required && name.is_empty() {
+			Some("Enter a name")
+		} else if name.chars().count() > NAME_LIMIT {
+			Some("")
+		} else {
+			None
+		};
+		let label = match (self.name.labelled, required) {
+			(false, _) => None,
+			(true, true) => Some("Name (required)"),
+			(true, false) => Some("Name"),
+		};
+		div()
+			.flex()
+			.gap_2()
+			.child(
+				text_input(&self.name.state)
+					.flex_1()
+					.p_4()
+					.bg(rgb(0x2b_2d31))
+					.hint("First and last")
+					.when(hidden, |input| input.input_type(InputType::Password))
+					.accessibility(|a| {
+						let a = match label {
+							Some(label) => a.label(label),
+							None => a,
+						};
+						match error {
+							Some(error) => a.error(error),
+							None => a,
+						}
+					}),
+			)
+			.child(
+				button("require-name", "Require name")
+					.when(required, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+					.accessibility(|a| a.role(Role::Checkbox).checked(required))
+					.on_click(toggle_required),
+			)
+			.child(
+				button("hide-name", "Hide name")
+					.when(hidden, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+					.accessibility(|a| a.role(Role::Checkbox).checked(hidden))
+					.on_click(toggle_hidden),
+			)
+	}
+
 	/// The slider of the volume, which a service sets and steps, and which is told as muted or
 	/// full at its ends.
 	fn volume(&self, cx: &mut Context<Self>) -> Div {
@@ -245,6 +389,22 @@ impl Settings {
 			.on_click(toggle)
 	}
 
+	/// The tab `label`, which shows `page`.
+	fn tab(
+		&self, id: &'static str, label: &'static str, page: Page, cx: &mut Context<Self>,
+	) -> Stateful<Div> {
+		let choose = cx.listener(move |settings: &mut Self, _: &ClickEvent, _, cx| {
+			settings.page = page;
+			settings.status = format!("Tab {label}").into();
+			cx.notify();
+		});
+		let chosen = self.page == page;
+		button(id, label)
+			.when(chosen, |tab| tab.bg(rgb(0x58_65f2)))
+			.accessibility(|a| a.role(Role::Tab).selected(chosen))
+			.on_click(choose)
+	}
+
 	/// The button that chooses the units `label`, which are imperial if `imperial`.
 	fn unit(
 		&self, id: &'static str, label: &'static str, imperial: bool, cx: &mut Context<Self>,
@@ -260,6 +420,34 @@ impl Settings {
 			.accessibility(|a| a.selected(chosen))
 			.on_click(choose)
 	}
+}
+
+/// The backup line, which is red, and which tells services why.
+fn backup() -> Div {
+	div()
+		.p_4()
+		.bg(rgb(0x5c_2b2b))
+		.accessibility(|a| a.error("Last backup failed"))
+		.child("Backup")
+}
+
+/// A preview of a card with a button in it, which services do not see.
+fn card_preview() -> Div {
+	div()
+		.flex()
+		.gap_2()
+		.items_center()
+		.p_4()
+		.bg(rgb(0x2b_2d31))
+		.accessibility(Accessibility::hidden)
+		.child("Card preview")
+		.child(
+			div()
+				.p_2()
+				.bg(rgb(0x3b_3d44))
+				.accessibility(|a| a.role(Role::Button).label("Try the card").hidden())
+				.child("Try it"),
+		)
 }
 
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
@@ -291,14 +479,21 @@ fn adjusted(
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Settings>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Settings {
+		cx.new(|cx| Settings {
 			remember: false,
 			notifications: [false; 2],
 			volume: 50.,
 			text_size: 16.,
 			imperial: false,
+			page: Page::General,
 			advanced: false,
 			status: "nothing changed yet".into(),
+			name: Name {
+				state: cx.new(TextInputState::new),
+				required: false,
+				hidden: false,
+				labelled: true,
+			},
 		})
 	})
 }

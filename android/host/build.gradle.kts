@@ -10,6 +10,10 @@ android {
 		minSdk = 29
 		consumerProguardFiles("consumer-rules.pro")
 	}
+
+	lint {
+		checkOnly += "NewApi"
+	}
 }
 
 dependencies {

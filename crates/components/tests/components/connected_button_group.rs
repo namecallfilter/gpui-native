@@ -5,7 +5,7 @@
 use gpui::native::{NodeId, Role};
 use gpui::prelude::*;
 use gpui::px;
-use gpui_native_components::{ConnectedButtonGroup, ToggleButton};
+use gpui_native_components::{ButtonSize, ConnectedButtonGroup, ToggleButton};
 use gpui_native_wire::Prop;
 
 use crate::support;
@@ -189,4 +189,33 @@ fn a_taller_button_leaves_the_others_at_the_top_of_the_row() {
 	assert_eq!([frames[1], frames[5]], [[0., 0., 72., 64.], [
 		74., 0., 72., 48.
 	]]);
+}
+
+#[test]
+fn a_group_of_extra_large_buttons_is_full_at_its_ends_and_rounds_as_little_where_they_meet() {
+	let bytes = support::shown(|| {
+		ConnectedButtonGroup::new().buttons(["Work", "Food"].map(|label| {
+			ToggleButton::outlined(label, label, false)
+				.button_size(ButtonSize::ExtraLarge)
+				.on_change(|_, _, _| {})
+		}))
+	});
+	let buttons = buttons(&bytes);
+	let corners: Vec<Vec<&str>> = buttons.iter().map(|(_, props)| corners(props)).collect();
+	assert_eq!(corners, [
+		vec![
+			"TopLeftRadius(68.0)",
+			"TopRightRadius(8.0)",
+			"BottomRightRadius(8.0)",
+			"BottomLeftRadius(68.0)",
+			"Pressed([TopRightRadius(4.0), BottomRightRadius(4.0)])",
+		],
+		vec![
+			"TopLeftRadius(8.0)",
+			"TopRightRadius(68.0)",
+			"BottomRightRadius(68.0)",
+			"BottomLeftRadius(8.0)",
+			"Pressed([TopLeftRadius(4.0), BottomLeftRadius(4.0)])",
+		],
+	]);
 }

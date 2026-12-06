@@ -26,6 +26,7 @@ gpui::native::android_entry!(main);
 
 mod badges;
 mod button_groups;
+mod button_sizes;
 mod buttons;
 mod cards;
 mod checkboxes;
@@ -41,11 +42,14 @@ mod list_items;
 mod loading;
 mod menus;
 mod morphs;
+mod navigator;
 mod progress;
 mod radio_buttons;
 mod shapes;
+mod sliders;
 mod split_buttons;
 mod switches;
+mod tabs;
 mod toggle_buttons;
 mod type_styles;
 
@@ -60,6 +64,7 @@ const SECTIONS: &[Section] = &[
 	split_buttons::SECTION,
 	toggle_buttons::SECTION,
 	icon_buttons::SECTION,
+	button_sizes::SECTION,
 	fabs::SECTION,
 	progress::SECTION,
 	linear_progress::SECTION,
@@ -72,9 +77,12 @@ const SECTIONS: &[Section] = &[
 	checkboxes::SECTION,
 	radio_buttons::SECTION,
 	switches::SECTION,
+	sliders::SECTION,
+	tabs::SECTION,
 	dialogs::SECTION,
 	fab_menus::SECTION,
 	menus::SECTION,
+	navigator::SECTION,
 ];
 
 /// The icons that the sets show, by path.

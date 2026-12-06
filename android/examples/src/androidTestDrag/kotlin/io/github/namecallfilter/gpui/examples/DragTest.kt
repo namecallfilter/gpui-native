@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -376,6 +377,7 @@ class DragTest {
 			finger.moveBy(150f * DP, 0f)
 			finger.moveBy(20f * DP, 0f)
 			assertEquals("the row stays in place across once the rows took the touch", 0f, onActivity(scenario) { element(it, "Row 2").translationX })
+			finger.rest()
 			finger.lift()
 			SystemClock.sleep(300)
 			assertEquals("no drag ended", ends, ends(scenario))
@@ -767,6 +769,7 @@ class DragTest {
 			few(scenario)
 			open(scenario)
 			val ends = ends(scenario)
+			val ended = line(scenario, "Ended ")
 			val pulls = onActivity(scenario) { activity -> Pulls().also { items(activity).edgeEffectFactory = it } }
 			val up = Finger(text(scenario, "Item 1"))
 			up.moveBy(0f, -SLOP)
@@ -776,10 +779,12 @@ class DragTest {
 			assertEquals("where the open sheet does not take the move", 0f, sheetY(scenario))
 			up.moveBy(120f * DP, 0f)
 			assertEquals("and keeps the touch as the finger moves sideways", 0f, onActivity(scenario) { element(it, "Item 1").translationX })
+			up.rest()
 			up.lift()
 			// A finger that comes down while the list's end is still stretched catches the stretch, and lets it go as it moves
 			// down before the sheet moves.
 			until(scenario, "the list's end is back from its stretch") { pulls.released }
+			assertEquals("the app heard of no drag's end as the list's drag ended", ended, line(scenario, "Ended "))
 
 			val down = Finger(text(scenario, "Item 1"))
 			down.moveBy(0f, SLOP)
@@ -787,8 +792,36 @@ class DragTest {
 			down.moveBy(0f, 60f * DP)
 			assertEquals("a move down closes the sheet", start + 60f * DP, sheetY(scenario), 1.5f)
 			down.rest()
+			val heard = line(scenario, "Ended ")
+			assertEquals("the app heard of no drag's end before the finger on the sheet lifts, with the sheet ${sheetY(scenario)} px down", ended, heard)
 			down.lift()
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun aFlingTowardTheStartOfAListThatFitsMovesTheOpenSheetWithWhatTheListDoesNotTake() = withAnimators(durationScale = SLOW) {
+		// The list's end stretches only with animations on, and the stretch then takes the finger's move back down, so only
+		// the list's fling reaches the sheet. Animations run slowed, so the sheet settles back slowly from where the fling
+		// leaves it, and a frame draws it near there even where frames come far apart.
+		show { scenario ->
+			few(scenario)
+			open(scenario)
+			val ends = ends(scenario)
+			val deepest = onActivity(scenario, ::deepest)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, -SLOP)
+			finger.moveBy(0f, -40f * DP)
+			// Android's velocity tracker forgets the moves before one that comes over 40 ms after them, so the finger lifts at
+			// the speed of the moves after this pause alone: 9 dp each 16 ms, toward the list's start. The sheet then moves
+			// less than halfway closed, past which it would settle closed.
+			SystemClock.sleep(50)
+			finger.fling(0f, 9f * DP, 3)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+			assertTrue(
+				"the list's fling moved the sheet further down than the finger moved, by ${deepest[0]} px at most",
+				deepest[0] > 3 * 9f * DP,
+			)
 		}
 	}
 
@@ -950,9 +983,21 @@ class DragTest {
 	/** How many drags the app has heard the end of. */
 	private fun ends(scenario: ActivityScenario<GpuiActivity>): Int = line(scenario, "Ended ").removePrefix("Ended ").substringBefore(':').toInt()
 
-	/** Waits until the app has heard of [count] drags' ends, the last of which it shows as [ended]. */
+	/**
+	 * Waits until the app has heard of [count] drags' ends, the last of which it shows as [ended], and fails with each line
+	 * of ends it showed meanwhile if it does not in ten seconds.
+	 */
 	private fun awaitEnded(scenario: ActivityScenario<GpuiActivity>, count: Int, ended: String) {
-		texts(scenario) { texts -> texts.any { it.text == "Ended $count: $ended" } }
+		val awaited = "Ended $count: $ended"
+		val shown = LinkedHashSet<String>()
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			val line = texts(scenario) { true }.firstOrNull { it.text.startsWith("Ended ") }?.text
+			if (line == awaited) return
+			line?.let(shown::add)
+			check(SystemClock.uptimeMillis() < deadline) { "the app showed $shown where it should show \"$awaited\"" }
+			SystemClock.sleep(16)
+		}
 	}
 
 	/** Where the view of [find] is on the screen. */
@@ -963,6 +1008,14 @@ class DragTest {
 	private fun sheetY(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario, ::sheetY)
 
 	private fun sheetY(activity: GpuiActivity): Float = (element(activity, "Sheet").parent as View).translationY
+
+	/** Keeps how far down the sheet is drawn at most from here on, in its one element, as [sheetY] says it. */
+	private fun deepest(activity: GpuiActivity): FloatArray = FloatArray(1).also { deepest ->
+		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+			deepest[0] = max(deepest[0], sheetY(activity))
+			true
+		}
+	}
 
 	/** How far down the sheet is drawn while it is closed. */
 	private fun closed(activity: GpuiActivity): Float = CLOSED * activity.resources.displayMetrics.density
@@ -1170,6 +1223,12 @@ class DragTest {
 
 		/** How much of the sheet shows while it is closed, in dp. */
 		const val PEEK = 64f
+
+		/**
+		 * How many times as long as its own the sheet's settle takes where a test reads how far it went: an emulator that
+		 * draws a frame every 100 to 300 ms can draw none near the sheet's deepest at its own pace.
+		 */
+		const val SLOW = 10
 
 		/** How far down the rows are drawn while the header above them shows, in dp. */
 		const val HEADER = 96f

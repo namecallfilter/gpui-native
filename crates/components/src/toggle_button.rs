@@ -19,14 +19,16 @@
 use gpui::prelude::*;
 use gpui::{App, ElementId, SharedString, StyleRefinement, Svg, Window};
 
+use crate::ButtonSize;
 use crate::button::{Button, ToggleVariant};
 
 /// [Material Design toggle button](https://m3.material.io/components/buttons/overview).
 ///
 /// A toggle button is a button that is checked or not, as the app renders it, and that switches
-/// between its kind's colors for each. Its corners are full while it is not checked, and square to
-/// the theme's medium shape while it is, and to its small shape while it is pressed, with the
-/// theme's `fast_spatial`.
+/// between its kind's colors for each. Its corners are full while it is not checked, and square
+/// while it is, and further while it is pressed, with the theme's `fast_spatial`: at its small
+/// size, to the theme's medium shape checked and its small shape pressed. It is one of the five
+/// [`ButtonSize`]s, as a button is, which sets these shapes too.
 ///
 /// Choose the best toggle button for an option based on the amount of emphasis it needs:
 /// - See [`ToggleButton::filled`] for a high-emphasis toggle button.
@@ -97,6 +99,13 @@ impl ToggleButton {
 	/// Shows `icon` before the label, at the button's icon size and in the color of its content.
 	pub fn icon(mut self, icon: Svg) -> Self {
 		self.button = self.button.icon(icon);
+		self
+	}
+
+	/// Makes this toggle button `size`, which sets its height, padding, icon size, type style and
+	/// corners while it is checked and while it is pressed.
+	pub fn button_size(mut self, size: ButtonSize) -> Self {
+		self.button = self.button.button_size(size);
 		self
 	}
 

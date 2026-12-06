@@ -43,6 +43,13 @@ internal class Drawn(private val bitmap: Bitmap, private val density: Float) {
 	fun at(x: Int, y: Int): Int = bitmap.getPixel(((x + 0.5f) * density).toInt(), ((y + 0.5f) * density).toInt())
 
 	fun at(vararg points: Pair<Int, Int>): List<Int> = points.map { (x, y) -> at(x, y) }
+
+	/** The color of the first pixel drawn opaque, as a text is inside its strokes, or null if none is. */
+	fun opaque(): Int? {
+		val pixels = IntArray(bitmap.width * bitmap.height)
+		bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+		return pixels.firstOrNull { it ushr 24 == 0xff }
+	}
 }
 
 /**

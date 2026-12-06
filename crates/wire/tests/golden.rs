@@ -661,10 +661,11 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 		NodeId(3),
 		[
 			Prop::StateDescription("Half"),
+			Prop::SelectableGroup(true),
 			Prop::AccessibilityLabel("Go"),
 			Prop::AccessibilityRole(Some(Role::Slider)),
 			Prop::Checked(Some(Toggled::Mixed)),
-			Prop::Selected(true),
+			Prop::Selected(Some(true)),
 			Prop::Expanded(Some(false)),
 			Prop::Disabled(true),
 			Prop::ValueRange(Some(ValueRange {
@@ -684,10 +685,11 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 		3, 3, 0, 0, 0,
 		0x55, 0x00, 4, 0, 0, 0,               // StateDescription = "Half"
 		b'H', b'a', b'l', b'f',
+		0x56, 0x00, 1,                        // SelectableGroup = true
 		0x58, 0x02, 2, 0, 0, 0, b'G', b'o',   // AccessibilityLabel = "Go"
 		0x59, 0x02, 1, 4,                     // AccessibilityRole = Some(Slider)
 		0x5a, 0x02, 1, 2,                     // Checked = Some(Mixed)
-		0x5b, 0x02, 1,                        // Selected = true
+		0x5b, 0x02, 1, 1,                     // Selected = Some(true)
 		0x5c, 0x02, 1, 0,                     // Expanded = Some(false)
 		0x5d, 0x02, 1,                        // Disabled = true
 		0x5e, 0x02, 1,                        // ValueRange = Some
@@ -1176,7 +1178,7 @@ fn unknown_codes_are_rejected_where_they_occur() {
 		(&[3, 0, 0, 0, 0, 73, 0, 6], 19, unknown("InputType", 6)),
 		(&[3, 0, 0, 0, 0, 74, 0, 6], 19, unknown("ImeAction", 6)),
 		(&[12, 0, 0, 0, 0, 0, 0, 0, 0, 2], 21, unknown("bool", 2)),
-		(&[3, 0, 0, 0, 0, 0x59, 0x02, 1, 8], 20, unknown("Role", 8)),
+		(&[3, 0, 0, 0, 0, 0x59, 0x02, 1, 9], 20, unknown("Role", 9)),
 		(
 			&[3, 0, 0, 0, 0, 0x5a, 0x02, 1, 3],
 			20,
