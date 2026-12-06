@@ -1,0 +1,278 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.os.SystemClock
+import android.text.method.PasswordTransformationMethod
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.abs
+
+/**
+ * Taps, types in and reads the gallery's filled text fields: Name, with only a label; Email, with a placeholder; Username,
+ * whose supporting text "Letters and digits only" becomes its error while it holds anything else; PIN, in error with no
+ * supporting text while it holds other than four digits; Password, whose trailing button shows and hides it; Search, with
+ * no label, a placeholder, a leading icon and a trailing button that clears it while it has text; and Disabled and Read
+ * only, which start with a text.
+ */
+@RunWith(AndroidJUnit4::class)
+class TextFieldsTest {
+	@Test
+	fun eachFieldIsOneNodeThatTellsItsLabelPlaceholderSupportingTextAndError() {
+		show { scenario ->
+			assertEquals("Name", node(scenario, "Name").hintText)
+			assertEquals("Username, Letters and digits only", node(scenario, "Username").hintText)
+
+			focus(scenario, "Email")
+			await("Email to tell its label and placeholder") { node(scenario, "Email").hintText == "Email, name@example.com" }
+
+			commit(scenario, "Username", "a b")
+			await("Username to tell its error") {
+				val node = node(scenario, "Username")
+				node.tooltipText == "Username" && node.error == "Letters and digits only" && node.isContentInvalid
+			}
+
+			commit(scenario, "PIN", "12")
+			await("PIN to tell that it is not valid") {
+				val node = node(scenario, "PIN")
+				node.tooltipText == "PIN" && node.isContentInvalid
+			}
+			assertNull("PIN, with no supporting text, tells no error", node(scenario, "PIN").error)
+
+			onActivity(scenario) { activity ->
+				for (label in LABELS) {
+					assertEquals(
+						"$label's drawn label is hidden from services",
+						View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+						label(activity, label).importantForAccessibility,
+					)
+				}
+			}
+			asAScreenReader {
+				await("a screen reader to read Username's text") { "a b" in accessibleTexts() }
+				val read = accessibleTexts()
+				for (text in LABELS + SUPPORTING) assertFalse("a screen reader finds no node of its own for $text in $read", text in read)
+			}
+		}
+	}
+
+	@Test
+	fun theLabelFloatsAboveTheTextInThePrimaryColorAndTheIndicatorThickensWhileTheFieldIsFocused() {
+		inBaseline(::show) { scenario ->
+			awaitLook(scenario, "Name", floated = false, accent = ON_SURFACE_VARIANT, indicator = 1)
+
+			focus(scenario, "Name")
+			awaitLook(scenario, "Name", floated = true, accent = PRIMARY, indicator = 2)
+
+			commit(scenario, "Name", "Ada")
+			focus(scenario, "Email")
+			awaitLook(scenario, "Name", floated = true, accent = ON_SURFACE_VARIANT, indicator = 1)
+
+			onActivity(scenario) { input(it, "Name").setText("") }
+			awaitLook(scenario, "Name", floated = false, accent = ON_SURFACE_VARIANT, indicator = 1)
+		}
+	}
+
+	@Test
+	fun anErrorColorsTheLabelIndicatorAndSupportingTextAndADisabledFieldIsFaded() {
+		inBaseline(::show) { scenario ->
+			commit(scenario, "Username", "a b")
+			awaitLook(scenario, "Username", floated = true, accent = ERROR, indicator = 1)
+			await("the supporting text to take the error color") { onActivity(scenario) { Drawn(supporting(it)).opaque() } == ERROR }
+
+			onActivity(scenario) { activity ->
+				assertFalse("the disabled field's input takes no touch or focus", input(activity, "Disabled").isEnabled)
+				val shown = Drawn(indicator(activity, "Disabled")).at(0, 0)
+				assertTrue("the disabled indicator is onSurface at 38%: #${Integer.toHexString(shown)}", near(shown, DISABLED))
+			}
+		}
+	}
+
+	@Test
+	fun thePlaceholderShowsOnlyWhileTheLabelIsAboveTheTextAndAlwaysInAFieldWithNoLabel() {
+		inBaseline(::show) { scenario ->
+			await("the search to show its placeholder in onSurfaceVariant") {
+				onActivity(scenario) { search(it).hint.toString() == "Search" && search(it).currentHintTextColor == ON_SURFACE_VARIANT }
+			}
+			assertEquals("", onActivity(scenario) { input(it, "Email").hint.toString() })
+			focus(scenario, "Email")
+			await("Email to show its placeholder in onSurfaceVariant") {
+				onActivity(scenario) { input(it, "Email").hint.toString() == "name@example.com" && input(it, "Email").currentHintTextColor == ON_SURFACE_VARIANT }
+			}
+		}
+	}
+
+	@Test
+	fun theSearchShowsAClearButtonWhileItHasTextThatEmptiesIt() {
+		show { scenario ->
+			assertNull(onActivity(scenario) { clear(it) })
+			onActivity(scenario) { commit(search(it), "cats") }
+			await("the clear button to show") { onActivity(scenario) { clear(it) } != null }
+			tap(onScreen(scenario, "Clear search"))
+			await("the search to empty and its clear button to go") {
+				onActivity(scenario) { search(it).text.isEmpty() && clear(it) == null }
+			}
+		}
+	}
+
+	@Test
+	fun showingAndHidingAFocusedPasswordKeepsItsTextCursorAndKeyboard() {
+		show { scenario ->
+			focus(scenario, "Password")
+			commit(scenario, "Password", "secret")
+			onActivity(scenario) { input(it, "Password").setSelection(2) }
+			await("the keyboard to show") { onActivity(scenario) { keyboardShown(input(it, "Password")) } }
+			for ((button, hidden) in listOf("Show password" to false, "Hide password" to true)) {
+				tap(onScreen(scenario, button))
+				await("the password to be ${if (hidden) "hidden" else "shown"}") {
+					onActivity(scenario) { (input(it, "Password").transformationMethod is PasswordTransformationMethod) == hidden }
+				}
+				onActivity(scenario) { activity ->
+					val input = input(activity, "Password")
+					assertEquals("secret", input.text.toString())
+					assertEquals(2, input.selectionStart)
+					assertEquals(2, input.selectionEnd)
+					assertTrue("the password keeps focus", input.isFocused)
+					assertTrue("the keyboard stays", keyboardShown(input))
+				}
+			}
+		}
+	}
+
+	@Test
+	fun theLabelShrinksThroughTheScalesBetweenAsItFloats() {
+		show { scenario ->
+			withAnimators(durationScale = SLOW) {
+				focus(scenario, "Name")
+				val scales = ArrayList<Float>()
+				await("the label to float") {
+					val scale = onActivity(scenario) { label(it, "Name").scaleX }
+					scales += scale
+					abs(scale - FLOATED_SCALE) < 0.001f
+				}
+				assertTrue("the label shrinks through $scales", scales.any { it > FLOATED_SCALE + 0.01f && it < 0.99f })
+			}
+		}
+	}
+
+	/** Shows the gallery's text fields, chosen anew, to [check]. */
+	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose(scenario, "Text fields")
+			texts(scenario) { texts -> LABELS.all { label -> texts.any { it.text == label } } }
+			check(scenario)
+		}
+	}
+
+	/** The drawn label of the field labelled [label], whose only child is its text. */
+	private fun label(activity: GpuiActivity, label: String): View = element(activity, label)
+
+	/** The field's container, which holds its icons, its input, its label and, last, its indicator. */
+	private fun container(activity: GpuiActivity, label: String): ViewGroup = label(activity, label).parent as ViewGroup
+
+	private fun input(activity: GpuiActivity, label: String): EditText =
+		views(container(activity, label)).filterIsInstance<EditText>().single()
+
+	private fun indicator(activity: GpuiActivity, label: String): View =
+		container(activity, label).let { it.getChildAt(it.childCount - 1) }
+
+	/** The text of Username's supporting text. */
+	private fun supporting(activity: GpuiActivity): View = text(element(activity, SUPPORTING.single()))
+
+	/** The text in [element], its only child. */
+	private fun text(element: View): View = (element as ViewGroup).getChildAt(0)
+
+	/** The search's input, which has no label. */
+	private fun search(activity: GpuiActivity): EditText =
+		views(activity.findViewById(android.R.id.content)).filterIsInstance<EditText>().single { it.hint?.toString() == "Search" }
+
+	/** The search's clear button, if it shows. */
+	private fun clear(activity: GpuiActivity): View? =
+		views(activity.findViewById(android.R.id.content)).firstOrNull { it.contentDescription?.toString() == "Clear search" }
+
+	private fun node(scenario: ActivityScenario<GpuiActivity>, label: String) =
+		onActivity(scenario) { input(it, label).createAccessibilityNodeInfo() }
+
+	/** Taps the input of the field labelled [label] and waits until it has focus. */
+	private fun focus(scenario: ActivityScenario<GpuiActivity>, label: String) {
+		tap(Text("", onActivity(scenario) { onScreen(input(it, label)) }))
+		await("$label to take focus") { onActivity(scenario) { input(it, label).isFocused } }
+	}
+
+	/** Types [text] in the field labelled [label] as an on-screen keyboard does. */
+	private fun commit(scenario: ActivityScenario<GpuiActivity>, label: String, text: String) =
+		onActivity(scenario) { commit(input(it, label), text) }
+
+	private fun commit(input: EditText, text: String) {
+		input.onCreateInputConnection(EditorInfo())!!.commitText(text, 1)
+	}
+
+	/**
+	 * Waits until the field labelled [label] has its label floated above its text or resting in its middle, the label's
+	 * text in [accent], and its indicator [indicator] dp tall in [accent].
+	 */
+	private fun awaitLook(scenario: ActivityScenario<GpuiActivity>, label: String, floated: Boolean, accent: Int, indicator: Int) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			val (looks, look) = onActivity(scenario) { activity ->
+				val drawn = label(activity, label)
+				val bar = indicator(activity, label)
+				val density = activity.resources.displayMetrics.density
+				val color = Drawn(text(drawn)).opaque()
+				val barColor = Drawn(bar).at(0, 0)
+				val (scale, x, y) = if (floated) Triple(FLOATED_SCALE, -(1 - FLOATED_SCALE) / 2 * drawn.width, -drawn.height / 2f) else Triple(1f, 0f, 0f)
+				val looks = abs(drawn.scaleX - scale) < 0.001f &&
+					abs(drawn.translationX - x) <= 1 &&
+					abs(drawn.translationY - y) <= 1 &&
+					color == accent &&
+					abs(bar.height - indicator * density) <= 1 &&
+					barColor == accent
+				looks to "scale ${drawn.scaleX}, moved ${drawn.translationX}, ${drawn.translationY} at ${drawn.width}x${drawn.height}, " +
+					"text #${color?.let(Integer::toHexString)}, indicator ${bar.height} px #${Integer.toHexString(barColor)}"
+			}
+			if (looks) return
+			check(SystemClock.uptimeMillis() < deadline) {
+				"$label's label is not ${if (floated) "floated" else "at rest"} in #${Integer.toHexString(accent)} over a $indicator dp indicator: $look"
+			}
+			SystemClock.sleep(50)
+		}
+	}
+
+	/** Whether each channel of [shown] is within 2 of [expected]'s. */
+	private fun near(shown: Int, expected: Int): Boolean = (0 until 32 step 8).all { abs((shown shr it and 0xff) - (expected shr it and 0xff)) <= 2 }
+
+	private companion object {
+		/** The labels of the fields that have one. */
+		val LABELS = listOf("Name", "Email", "Username", "PIN", "Password", "Disabled", "Read only")
+
+		/** The supporting texts of the fields that have one. */
+		val SUPPORTING = listOf("Letters and digits only")
+
+		/** How large a floated label is beside one at rest: `bodySmall`'s size over `bodyLarge`'s. */
+		const val FLOATED_SCALE = 0.75f
+
+		/** Material's baseline light `primary`, a focused field's label and indicator. */
+		const val PRIMARY = 0xff6750a4.toInt()
+
+		/** Material's baseline light `onSurfaceVariant`, an unfocused field's label and indicator, and a placeholder. */
+		const val ON_SURFACE_VARIANT = 0xff49454f.toInt()
+
+		/** Material's baseline light `error`. */
+		const val ERROR = 0xffb3261e.toInt()
+
+		/** Material's baseline light `onSurface` at 38%, a disabled field's indicator, as it draws over nothing. */
+		const val DISABLED = 0x611d1b20
+
+		/** How many times as long as its own the label's float takes, so that frames 100 to 300 ms apart see it move. */
+		const val SLOW = 10
+	}
+}
