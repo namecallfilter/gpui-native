@@ -76,9 +76,11 @@ checked or not and disabled, and one that a toggleable list item shows, radio bu
 that the app selects from, disabled ones, and ones that selectable list items show,
 switches, checked or not and disabled, and one that a toggleable list item shows, an alert
 dialog, one with an icon and a basic dialog of the app's own content, which a tap outside or back
-asks the app to close, with a line that says what closed the last, and a toggleable FAB that
-expands and collapses a FAB menu of three items, which back and a click on an item collapse too,
-with a line that says which item was clicked last,
+asks the app to close, with a line that says what closed the last, a toggleable FAB that expands
+and collapses a FAB menu of three items, which back and a click on an item collapse too, with a
+line that says which item was clicked last, and a navigator of numbered screens that push, replace
+and pop one another and pop to the first, each with a count of its taps and a note, which a pop
+shows as they were,
 under buttons that give the app
 Material's baseline colors or the system's,
 `examples/presence` is a row of cards that rise and
