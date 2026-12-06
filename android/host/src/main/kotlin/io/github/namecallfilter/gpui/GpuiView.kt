@@ -1322,7 +1322,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}
 
-	/** Has the next layout measure the native view node [node] again: what its view shows has changed. */
+	/** Has the next layout measure the node [node] again: what its view shows has changed. */
 	internal fun measureAgain(node: Int) {
 		if (attachment != null) Bridge.nativeMeasureAgain(node)
 	}

@@ -61,6 +61,9 @@ internal object Fonts {
 			throw UnreadableFont("font $index: ${e.message}")
 		} catch (e: IOException) {
 			throw UnreadableFont("font $index: ${e.message}")
+		} catch (e: IllegalArgumentException) {
+			// What Android throws for a font whose name table reads but that it cannot build.
+			throw UnreadableFont("font $index: ${e.message}")
 		}
 	}
 

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::{panic, process, thread};
 
 use android_logger::Config;
-use anyhow::bail;
+use anyhow::{Context as _, bail};
 use jni::objects::{Global, JByteArray, JClass, JObjectArray, JString};
 use jni::{JValue, JavaVM, jni_sig, jni_str};
 use log::LevelFilter;
@@ -66,7 +66,7 @@ impl Fonts for Bridge {
 					unread.try_to_string(env).map(Some)
 				}
 			})
-			.expect("`Bridge.addFonts` says which font it could not read, and throws nothing");
+			.context("the host could not take the fonts")?;
 		if let Some(unread) = unread {
 			bail!(unread);
 		}

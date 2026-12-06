@@ -23,7 +23,8 @@ import kotlin.math.abs
  * face it is drawn in, or that it is drawn in none of them.
  *
  * The app outlives each test's activity, and fonts stay added for as long as it runs, so each test that adds fonts adds
- * a family of its own.
+ * a family of its own, but for the regular face of Ahem that "Add fonts" adds and the one the app brings is drawn in
+ * place of. Each such test runs once in its process: run again, it would find its family added.
  */
 @RunWith(AndroidJUnit4::class)
 class FontsTest {
@@ -102,8 +103,11 @@ class FontsTest {
 			}
 			assertEquals("3 regular glyphs and 4 of Ahem Late", (3 + 4 * 3) * em, width(after, "RunLate"), SLACK)
 			assertEquals("a list's row", 3 * 3 * em, width(after, "Row"), SLACK)
-			val hint = onActivity(scenario) { input(it, "Later").paint.measureText("Later") }
+			val (hint, heights) = onActivity(scenario) {
+				input(it, "Later").paint.measureText("Later") to (input(it, "Hint").height to input(it, "Later").height)
+			}
 			assertEquals("an input's hint", 5 * 3 * em, hint, SLACK)
+			assertEquals("an input measured again as tall as one in Ahem", heights.first, heights.second)
 			assertEquals("the regular face that the app brings, before the one it adds", 7 * em, width(after, "Regular"), SLACK)
 		}
 	}

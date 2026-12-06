@@ -12,8 +12,8 @@
 //! it in the same turn. "Add fonts" adds "Ahem Late", whose glyphs are three times as wide too,
 //! which a line, a run, an input and a list's row ask for from the start, and a regular face of
 //! Ahem three times as wide, which the face that the APK brings is drawn in place of. "Add
-//! unreadable" adds "Ahem Never", which a line asks for from the start, with bytes that are no
-//! font, which adds neither, and a line says what the last adding did.
+//! unreadable" adds "Ahem Never", which a line asks for from the start, with a face of it that
+//! Android cannot build, which adds neither, and a line says what the last adding did.
 
 use std::borrow::Cow;
 
@@ -53,6 +53,10 @@ const LATE: &[u8] = include_bytes!("../fonts/AhemLate.ttf");
 
 /// A face of "Ahem Never" whose glyphs are three times as wide as the text's size.
 const NEVER: &[u8] = include_bytes!("../fonts/AhemNever.ttf");
+
+/// A face of "Ahem Never" whose `name` table reads and whose `maxp` table, which every font has,
+/// is renamed, so Android cannot build it.
+const BROKEN: &[u8] = include_bytes!("../fonts/AhemNeverBroken.ttf");
 
 /// A regular face of Ahem whose glyphs are three times as wide as the text's size.
 const WIDE: &[u8] = include_bytes!("../fonts/AhemWide.ttf");
@@ -128,7 +132,7 @@ impl Render for Fonts {
 					)))
 					.child(button("Add unreadable").on_click(cx.listener(
 						|fonts: &mut Self, _, _, cx| {
-							fonts.add(vec![Cow::Borrowed(NEVER), Cow::Borrowed(b"no font")], cx);
+							fonts.add(vec![Cow::Borrowed(NEVER), Cow::Borrowed(BROKEN)], cx);
 						},
 					))),
 			)
