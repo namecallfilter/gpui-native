@@ -77,7 +77,7 @@ pub(crate) use text_input::{InputNode, TextReport};
 pub use touch_target::TouchTargetElement;
 pub(crate) use transition::seal::Transitioned;
 pub use transition::{Animated, CubicBezier, Timing, TransitionElement};
-pub use window_ext::WindowExt;
+pub use window_ext::{TimedContent, WindowExt};
 
 #[doc(inline)]
 pub use crate::__android_entry as android_entry;

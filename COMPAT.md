@@ -139,7 +139,12 @@ features and font fallbacks.
   adds `font_scale`, `safe_area_insets`, how far the system bars and the display cutout cover the host's view
   at each edge, and `keyboard_inset`, how far up from its bottom the keyboard covers it. The host measures
   them against its own view, which `GpuiActivity` draws edge to edge, under the system bars, the display
-  cutout and the keyboard. It adds `animator_duration_scale` too, Android's animator duration scale.
+  cutout and the keyboard. It adds `animator_duration_scale` too, Android's animator duration scale, and
+  `recommended_timeout`, which does what Android's `AccessibilityManager.getRecommendedTimeoutMillis` does with
+  the timeouts that the user or an accessibility service asked for, for UI with controls and for UI with text
+  or icons. The host reads them again each time they change from Android 13 on. Before that Android tells an
+  app of no change of them, so the host reads them again each time its window gains focus, as when the user
+  comes back from the system's settings. Compose reads them as it shows the UI.
   `gpui::native::SafeAreaElement` gives every interactive element `safe_area_padding`, which adds the safe
   area to the element's padding: the host pads it as soon as the safe area moves, before the app renders
   again. An edge padded by a fraction is padded by the safe area alone where that covers it.
