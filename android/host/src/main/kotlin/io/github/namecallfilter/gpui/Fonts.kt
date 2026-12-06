@@ -32,7 +32,7 @@ internal object Fonts {
 		for (path in fontFiles(assets, ASSETS)) {
 			if (!stored(assets, path)) compressed += "assets/$path"
 			val faces = try {
-				StreamFontBytes { assets.open(path) }.use { familyNames(it) }
+				StreamFontBytes { assets.open(path) }.use { fontFaces(it) }
 			} catch (e: UnreadableFont) {
 				Log.w(TAG, "assets/$path is not a font that the host can read: ${e.message}")
 				continue
@@ -40,8 +40,8 @@ internal object Fonts {
 				Log.w(TAG, "assets/$path could not be read", e)
 				continue
 			}
-			faces.forEachIndexed { index, family ->
-				families.getOrPut(family, ::Family).add("assets/$path") {
+			faces.forEachIndexed { index, face ->
+				families.getOrPut(face.family, ::Family).add("assets/$path", face.width) {
 					drawable(Font.Builder(assets, path).setTtcIndex(index))
 				}
 			}
@@ -57,16 +57,16 @@ internal object Fonts {
 	}
 
 	/**
-	 * Builds each font in each of [files], the bytes of a font or of a collection of them, with the family that it names,
-	 * in order. Throws [UnreadableFont] if one is not a font the host can read.
+	 * Builds each font in each of [files], the bytes of a font or of a collection of them, with the face that it is, in
+	 * order. Throws [UnreadableFont] if one is not a font the host can read.
 	 */
-	fun build(files: Array<ByteArray>): List<Pair<String, Font>> = files.withIndex().flatMap { (index, bytes) ->
+	fun build(files: Array<ByteArray>): List<Pair<FontFace, Font>> = files.withIndex().flatMap { (index, bytes) ->
 		val buffer = ByteBuffer.allocateDirect(bytes.size).apply {
 			put(bytes)
 			flip()
 		}
 		try {
-			familyNames(fontBytes(buffer)).mapIndexed { face, family -> family to drawable(Font.Builder(buffer).setTtcIndex(face)) }
+			fontFaces(fontBytes(buffer)).mapIndexed { ttc, face -> face to drawable(Font.Builder(buffer).setTtcIndex(ttc)) }
 		} catch (e: UnreadableFont) {
 			throw UnreadableFont("font $index: ${e.message}")
 		} catch (e: IOException) {
@@ -77,9 +77,9 @@ internal object Fonts {
 		}
 	}
 
-	/** Registers [fonts], each of the family it is with, after the fonts that the family has. */
-	fun add(fonts: List<Pair<String, Font>>) {
-		for ((family, font) in fonts) families.getOrPut(family, ::Family).add("an added font") { font }
+	/** Registers [fonts], each of the family that its face names, after the fonts that the family has. */
+	fun add(fonts: List<Pair<FontFace, Font>>) {
+		for ((face, font) in fonts) families.getOrPut(face.family, ::Family).add("an added font", face.width) { font }
 	}
 
 	/**
@@ -105,17 +105,19 @@ internal object Fonts {
 
 	/** The fonts of a family, in the order they were brought, each built when the family is next drawn. */
 	private class Family {
-		/** The fonts brought and not yet built, each with where it came from. */
-		private val waiting = mutableListOf<Pair<String, () -> Font>>()
-		private val built = mutableListOf<Font>()
+		/** The fonts brought and not yet built, each with where it came from and its width class. */
+		private val waiting = mutableListOf<Triple<String, Int, () -> Font>>()
+
+		/** The fonts built, each with its width class. */
+		private val built = mutableListOf<Pair<Font, Int>>()
 		private var faces: FontFamily? = null
 
 		/** The typefaces made of the fonts, by the style asked for. */
 		val typefaces = HashMap<Int, Typeface>()
 
-		/** Adds the font that [load] builds from [source], after the fonts the family has. */
-		fun add(source: String, load: () -> Font) {
-			waiting += source to load
+		/** Adds the font of [width] class that [load] builds from [source], after the fonts the family has. */
+		fun add(source: String, width: Int, load: () -> Font) {
+			waiting += Triple(source, width, load)
 			faces = null
 			typefaces.clear()
 		}
@@ -123,9 +125,9 @@ internal object Fonts {
 		/** The family's fonts, the first of each style, or null if it has none that can be built. */
 		fun faces(): FontFamily? {
 			faces?.let { return it }
-			for ((source, load) in waiting) {
+			for ((source, width, load) in waiting) {
 				try {
-					built += load()
+					built += load() to width
 				} catch (e: IOException) {
 					Log.w(TAG, "$source could not be read as a font", e)
 				} catch (e: IllegalArgumentException) {
@@ -134,7 +136,7 @@ internal object Fonts {
 				}
 			}
 			waiting.clear()
-			val first = built.distinctBy { key(it.style.weight, it.style.slant) }
+			val first = built.map { it.first }.distinctBy { key(it.style.weight, it.style.slant) }
 			if (first.isEmpty()) return null
 			return first.drop(1)
 				.fold(FontFamily.Builder(first[0])) { builder, font -> builder.addFont(font) }
