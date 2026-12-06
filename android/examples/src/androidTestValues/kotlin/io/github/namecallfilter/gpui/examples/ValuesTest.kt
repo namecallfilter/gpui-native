@@ -436,11 +436,19 @@ class ValuesTest {
 			val resting = now(::apart)
 			onActivity(scenario) { click(it, "Unhook") }
 			texts(scenario) { texts -> texts.any { it.text == "Hook" } }
+			onActivity(scenario) { click(it, "Further") }
+			texts(scenario) { texts -> texts.any { it.text == "Nearer" } }
 			onActivity(scenario) { click(it, "Hook") }
-			texts(scenario) { texts -> texts.any { it.text == "Unhook" } }
-			// The margin's transition, of two seconds, would have taken the box to its own margin by now if it still ran.
+			val left = texts(scenario) { texts -> texts.any { it.text == "Unhook" } }.first { it.text == "Left" }
+			// "Further" moves the box by the margin's transition, of two seconds, and "Hook" binds the margin while it runs.
+			// Were the transition to run on, it would take the box to 0, where the value holds it at rest, or on to its own
+			// margin, so the value is held to put the box where neither does.
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
 			SystemClock.sleep(2_500)
-			assertEquals("the box is laid out where the value puts it", resting, now(::apart), 1f)
+			val held = now(::apart)
+			touch(left, MotionEvent.ACTION_UP, down)
+			assertEquals("the box is laid out where the pressed value puts it", resting + PUSH, held, 1f)
 		}
 	}
 
@@ -496,8 +504,8 @@ class ValuesTest {
 	}
 
 	/**
-	 * Shows the app's screen, with the panel out, the spinner hidden, "Right" pressing the value and the bar growing
-	 * with the panel's value, to [check], and turns animations off before the screen closes. Launching and closing
+	 * Shows the app's screen, with the panel out, the spinner hidden, "Right" pressing the value, the box to rest nearer
+	 * the buttons while it does not, and the bar growing with the panel's value, to [check], and turns animations off before the screen closes. Launching and closing
 	 * the screen wait for the main thread to be idle, which a turning spinner, drawn every frame, can keep it from being,
 	 * so a test turns animations on in [check].
 	 */
@@ -506,9 +514,13 @@ class ValuesTest {
 			val texts = texts(scenario) { texts -> texts.any { it.text == "Close" } }
 			onActivity(scenario) {
 				click(it, "Close")
-				for (other in listOf("Stop", "Hook", "Show", "Follow panel")) if (texts.any { text -> text.text == other }) click(it, other)
+				for (other in listOf("Stop", "Hook", "Nearer", "Show", "Follow panel")) {
+					if (texts.any { text -> text.text == other }) click(it, other)
+				}
 			}
-			texts(scenario) { texts -> texts.any { it.text == "Unhook" } && texts.any { it.text == "Hide" } && texts.any { it.text == "Follow press" } }
+			texts(scenario) { texts ->
+				listOf("Unhook", "Further", "Hide", "Follow press").all { shown -> texts.any { it.text == shown } }
+			}
 			await("the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
 			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 			awaitTold(scenario)

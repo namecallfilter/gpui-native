@@ -21,6 +21,8 @@
 //! value fades "Right" to half its opacity as it goes to 1 while "Right" presses it. "Unhook" has
 //! "Right" stop pressing the value, which no longer fades it, rounds its corners, and moves the box
 //! over two seconds to half as far further from the buttons, where the value no longer moves it.
+//! While it is unhooked, "Further" moves the box over two seconds to three quarters as far, and
+//! "Nearer" moves it back.
 //! "Hook" has "Right" press it again, and "Hide" and "Show" take "Right" away and bring it back.
 //! "Follow press" has the bar grow with the value that the buttons press in place of the panel's,
 //! and "Follow panel" has it grow with the panel's again.
@@ -109,6 +111,7 @@ pub struct Values {
 	/// A view of its own, which the renders of each turn of the spinner keep as it is.
 	tints: Entity<Tints>,
 	right_presses: bool,
+	rest: Rest,
 	right_shown: bool,
 	bar: Bar,
 	spinning: bool,
@@ -116,6 +119,15 @@ pub struct Values {
 	/// How many slides of the panel have ended, and how the last one did.
 	slides: u32,
 	slid: Option<Settled>,
+}
+
+/// How far further from the buttons the box rests while "Right" does not press it.
+#[derive(Clone, Copy, Debug)]
+enum Rest {
+	/// Half the push.
+	Near,
+	/// Three quarters of the push.
+	Far,
 }
 
 /// The value that the bar grows with.
@@ -187,52 +199,75 @@ impl Values {
 									)
 								},
 								|squeezed| {
-									squeezed.ml(px(PUSH / 2.)).transition(
-										Animated::Margin,
-										Timing::tween(SLIDE, CubicBezier::LINEAR),
-									)
+									squeezed
+										.ml(px(match self.rest {
+											Rest::Near => PUSH / 2.,
+											Rest::Far => PUSH * 0.75,
+										}))
+										.transition(
+											Animated::Margin,
+											Timing::tween(SLIDE, CubicBezier::LINEAR),
+										)
 								},
 							),
 					),
 			)
 			.child(format!("Pressed: {:.2}", pressed.read(cx).number()))
+			.child(self.controls(cx))
+	}
+
+	/// The buttons that hook "Right", move the box, hide "Right", and pick the value that the bar follows.
+	fn controls(&self, cx: &mut Context<Self>) -> Div {
+		div()
+			.flex()
+			.gap_x(px(16.))
 			.child(
 				div()
-					.flex()
-					.gap_x(px(16.))
-					.child(
-						div()
-							.id("hook")
-							.child(if self.right_presses { "Unhook" } else { "Hook" })
-							.on_click(cx.listener(|values: &mut Self, _, _, cx| {
-								values.right_presses = !values.right_presses;
-								cx.notify();
-							})),
-					)
-					.child(
-						div()
-							.id("hide")
-							.child(if self.right_shown { "Hide" } else { "Show" })
-							.on_click(cx.listener(|values: &mut Self, _, _, cx| {
-								values.right_shown = !values.right_shown;
-								cx.notify();
-							})),
-					)
-					.child(
-						div()
-							.id("follow")
-							.child(match self.bar {
-								Bar::Panel => "Follow press",
-								Bar::Press => "Follow panel",
-							})
-							.on_click(cx.listener(|values: &mut Self, _, _, cx| {
-								values.bar = match values.bar {
-									Bar::Panel => Bar::Press,
-									Bar::Press => Bar::Panel,
-								};
-								cx.notify();
-							})),
-					),
+					.id("hook")
+					.child(if self.right_presses { "Unhook" } else { "Hook" })
+					.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+						values.right_presses = !values.right_presses;
+						cx.notify();
+					})),
+			)
+			.child(
+				div()
+					.id("further")
+					.child(match self.rest {
+						Rest::Near => "Further",
+						Rest::Far => "Nearer",
+					})
+					.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+						values.rest = match values.rest {
+							Rest::Near => Rest::Far,
+							Rest::Far => Rest::Near,
+						};
+						cx.notify();
+					})),
+			)
+			.child(
+				div()
+					.id("hide")
+					.child(if self.right_shown { "Hide" } else { "Show" })
+					.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+						values.right_shown = !values.right_shown;
+						cx.notify();
+					})),
+			)
+			.child(
+				div()
+					.id("follow")
+					.child(match self.bar {
+						Bar::Panel => "Follow press",
+						Bar::Press => "Follow panel",
+					})
+					.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+						values.bar = match values.bar {
+							Bar::Panel => Bar::Press,
+							Bar::Press => Bar::Panel,
+						};
+						cx.notify();
+					})),
 			)
 	}
 
@@ -417,6 +452,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Values>> {
 					DrivenValue::pressed(Timing::spring(800., 1.), Timing::spring(200., 1.), cx)
 				}),
 				right_presses: true,
+				rest: Rest::Near,
 				right_shown: true,
 				bar: Bar::Panel,
 				spinning: false,
