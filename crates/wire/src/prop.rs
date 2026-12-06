@@ -313,6 +313,11 @@ props! {
 	/// shows, but takes no room in layout, so the node's padding starts at its edges and what it
 	/// scrolls ends with its padding, and it does not inset the node's overflow cut.
 	BorderOverlay = 217 => bool = false,
+	/// Whether what the node holds is not valid, and the error an accessibility service reads for
+	/// it, if there is one. An empty error is none, but the node is still not valid.
+	AccessibilityError = 218 => Option<&'text str> = None,
+	/// Whether accessibility services see neither the node nor what is in it.
+	AccessibilityHidden = 219 => bool = false,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.graphics.Bitmap
@@ -234,6 +235,36 @@ internal fun reattach(activity: Activity) {
 	val view = content.getChildAt(0)
 	content.removeView(view)
 	content.addView(view)
+}
+
+/** The texts that accessibility services find in the active window, from its root down. */
+internal fun accessibleTexts(): Set<String> {
+	val texts = HashSet<String>()
+	InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow?.let { collectAccessible(it, texts) }
+	return texts
+}
+
+private fun collectAccessible(node: AccessibilityNodeInfo, texts: MutableSet<String>) {
+	node.text?.let { texts.add(it.toString()) }
+	for (index in 0 until node.childCount) node.getChild(index)?.let { collectAccessible(it, texts) }
+}
+
+/**
+ * Runs [block] while the tests' own accessibility service sees only the views that are important for accessibility,
+ * as a screen reader does: by default it sees every view.
+ */
+internal fun <T> asAScreenReader(block: () -> T): T {
+	val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+	val info = automation.serviceInfo
+	val flags = info.flags
+	info.flags = flags and AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS.inv()
+	automation.serviceInfo = info
+	try {
+		return block()
+	} finally {
+		info.flags = flags
+		automation.serviceInfo = info
+	}
 }
 
 /** Waits until [done], which is [what]. */

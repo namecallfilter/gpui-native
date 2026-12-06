@@ -3,16 +3,22 @@
 //! some are, a slider that a service can set and step and that is told as muted or full at its
 //! ends, sample text that scrolls in a box that is a slider of the text's size, a choice of units,
 //! a storage line that tells its state, a section that expands into a pane that services tell of
-//! as it appears and goes, a button that would expand a confirmation but is disabled for now, and a
-//! status line that services read out when it changes.
+//! as it appears and goes, a button that would expand a confirmation but is disabled for now, an
+//! input of a name that services know by its label, which is in error while a name is required and
+//! there is none, not valid while it is too long and can be hidden as a password is, a backup line
+//! that is red and tells services why, a preview of a card that services do not see, and a status
+//! line that services read out when it changes.
 
 use std::ops::RangeInclusive;
 
-use gpui::native::{AccessibleElement, LiveRegion, RangeAction, Role, SafeAreaElement, Toggled};
+use gpui::native::{
+	Accessibility, AccessibleElement, InputType, LiveRegion, RangeAction, Role, SafeAreaElement,
+	TextInputState, Toggled, text_input,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Div, Result, SharedString, Stateful, Window, WindowHandle,
-	WindowOptions, div, px, relative, rgb, white,
+	App, Application, ClickEvent, Div, Entity, Result, SharedString, Stateful, Window,
+	WindowHandle, WindowOptions, div, px, relative, rgb, white,
 };
 
 fn main() {
@@ -30,6 +36,9 @@ const VOLUME_STEP: f32 = 5.;
 
 /// In pixels.
 const TEXT_SIZES: RangeInclusive<f32> = 12.0..=24.0;
+
+/// The most letters a name can have.
+const NAME_LIMIT: usize = 20;
 
 /// How far a step that a service asks for moves the text size.
 const TEXT_SIZE_STEP: f32 = 1.;
@@ -57,6 +66,15 @@ pub struct Settings {
 	advanced: bool,
 	/// What was last changed.
 	status: SharedString,
+	name: Name,
+}
+
+/// A name, whether one is required and whether it is hidden as a password is.
+#[derive(Debug)]
+struct Name {
+	state: Entity<TextInputState>,
+	required: bool,
+	hidden: bool,
 }
 
 impl Render for Settings {
@@ -134,6 +152,8 @@ impl Render for Settings {
 				)
 			}))
 			.child(delete)
+			.child(self.name(cx))
+			.child(div().flex().gap_2().child(backup()).child(card_preview()))
 			.child(
 				div()
 					.pt_4()
@@ -144,6 +164,63 @@ impl Render for Settings {
 }
 
 impl Settings {
+	/// The input of a name, beside the checkboxes that require one and hide it.
+	fn name(&self, cx: &mut Context<Self>) -> Div {
+		let toggle_required = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
+			settings.name.required = !settings.name.required;
+			let required = if settings.name.required { "on" } else { "off" };
+			settings.status = format!("Name required {required}").into();
+			cx.notify();
+		});
+		let toggle_hidden = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
+			settings.name.hidden = !settings.name.hidden;
+			let hidden = if settings.name.hidden { "on" } else { "off" };
+			settings.status = format!("Name hidden {hidden}").into();
+			cx.notify();
+		});
+		let required = self.name.required;
+		let hidden = self.name.hidden;
+		let name = self.name.state.read(cx).text();
+		let error = if required && name.is_empty() {
+			Some("Enter a name")
+		} else if name.chars().count() > NAME_LIMIT {
+			Some("")
+		} else {
+			None
+		};
+		let label = if required { "Name (required)" } else { "Name" };
+		div()
+			.flex()
+			.gap_2()
+			.child(
+				text_input(&self.name.state)
+					.flex_1()
+					.p_4()
+					.bg(rgb(0x2b_2d31))
+					.hint("First and last")
+					.when(hidden, |input| input.input_type(InputType::Password))
+					.accessibility(|a| {
+						let a = a.label(label);
+						match error {
+							Some(error) => a.error(error),
+							None => a,
+						}
+					}),
+			)
+			.child(
+				button("require-name", "Require name")
+					.when(required, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+					.accessibility(|a| a.role(Role::Checkbox).checked(required))
+					.on_click(toggle_required),
+			)
+			.child(
+				button("hide-name", "Hide name")
+					.when(hidden, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+					.accessibility(|a| a.role(Role::Checkbox).checked(hidden))
+					.on_click(toggle_hidden),
+			)
+	}
+
 	/// The slider of the volume, which a service sets and steps, and which is told as muted or
 	/// full at its ends.
 	fn volume(&self, cx: &mut Context<Self>) -> Div {
@@ -294,6 +371,34 @@ impl Settings {
 	}
 }
 
+/// The backup line, which is red, and which tells services why.
+fn backup() -> Div {
+	div()
+		.p_4()
+		.bg(rgb(0x5c_2b2b))
+		.accessibility(|a| a.error("Last backup failed"))
+		.child("Backup")
+}
+
+/// A preview of a card with a button in it, which services do not see.
+fn card_preview() -> Div {
+	div()
+		.flex()
+		.gap_2()
+		.items_center()
+		.p_4()
+		.bg(rgb(0x2b_2d31))
+		.accessibility(Accessibility::hidden)
+		.child("Card preview")
+		.child(
+			div()
+				.p_2()
+				.bg(rgb(0x3b_3d44))
+				.accessibility(|a| a.role(Role::Button).label("Try the card").hidden())
+				.child("Try it"),
+		)
+}
+
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 	div()
 		.id(id)
@@ -323,7 +428,7 @@ fn adjusted(
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Settings>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Settings {
+		cx.new(|cx| Settings {
 			remember: false,
 			notifications: [false; 2],
 			volume: 50.,
@@ -332,6 +437,11 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Settings>> {
 			page: Page::General,
 			advanced: false,
 			status: "nothing changed yet".into(),
+			name: Name {
+				state: cx.new(TextInputState::new),
+				required: false,
+				hidden: false,
+			},
 		})
 	})
 }

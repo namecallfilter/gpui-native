@@ -41,11 +41,19 @@ pub struct Accessibility {
 	pub(crate) state_description: SharedString,
 	pub(crate) live_region: LiveRegion,
 	pub(crate) pane_title: SharedString,
+	pub(crate) error: Option<SharedString>,
+	pub(crate) hidden: bool,
 }
 
 impl Accessibility {
 	/// What a service reads for the element in place of the text in it, which is the view's
 	/// content description. An empty label is none.
+	///
+	/// A labelled [text input](crate::native::text_input) that is not a password keeps exactly
+	/// what it holds as its node's text, which a screen reader measures to select and edit it. On
+	/// Android its label is the node's hint text, followed by the input's own hint, while it is
+	/// empty, and the node's tooltip text once it has text, and a password's label is its node's
+	/// content description.
 	pub fn label(mut self, label: impl Into<SharedString>) -> Self {
 		self.label = label.into();
 		self
@@ -139,6 +147,23 @@ impl Accessibility {
 		self.pane_title = pane_title.into();
 		self
 	}
+
+	/// Tells the element as one whose value is not valid, with `error` as what a service reads of
+	/// why, as Compose's `error` semantics has it. An empty error tells only that the value is not
+	/// valid. On Android the node is content-invalid and `error` is its error.
+	pub fn error(mut self, error: impl Into<SharedString>) -> Self {
+		self.error = Some(error.into());
+		self
+	}
+
+	/// Keeps the element and what is in it from accessibility services, which neither read them
+	/// nor move to them, whatever else the element tells them, as Compose's
+	/// `clearAndSetSemantics {}` does. On Android the view's importance for accessibility is
+	/// `IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`.
+	pub fn hidden(mut self) -> Self {
+		self.hidden = true;
+		self
+	}
 }
 
 impl Default for Accessibility {
@@ -155,6 +180,8 @@ impl Default for Accessibility {
 			state_description: SharedString::default(),
 			live_region: LiveRegion::Off,
 			pane_title: SharedString::default(),
+			error: None,
+			hidden: false,
 		}
 	}
 }
