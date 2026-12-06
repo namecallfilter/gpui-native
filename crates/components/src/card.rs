@@ -1,4 +1,4 @@
-// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Card.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Surface.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledCardTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedCardTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ElevatedCardTokens.kt`.
+// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Card.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Surface.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledCardTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedCardTokens.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ElevatedCardTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ElevationTokens.kt`.
 //
 // Copyright 2022 The Android Open Source Project
 //
@@ -18,7 +18,7 @@
 
 use std::fmt;
 
-use gpui::native::{AccessibleElement, RippleElement};
+use gpui::native::{AccessibleElement, RippleElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	AlignSelf, AnyElement, App, ClickEvent, ElementId, Hsla, ReadGlobal, Rgba, StyleRefinement,
@@ -30,6 +30,9 @@ use crate::{ColorScheme, Theme, state};
 
 /// The width of an outlined card's outline, in dp.
 const OUTLINE_WIDTH: f32 = 1.;
+
+/// How far an elevated card's container is above its parent, in dp, disabled or not.
+const ELEVATED_CONTAINER_ELEVATION: f32 = 1.;
 
 /// The opacity of `surfaceVariant` over a disabled filled card's container.
 const FILLED_DISABLED_CONTAINER_OPACITY: f32 = 0.38;
@@ -44,6 +47,7 @@ const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 ///
 /// Cards contain content and actions that relate information about a subject.
 /// - See [`Card::filled`] for a card that provides subtle separation from the background.
+/// - See [`Card::elevated`] for a card with a drop shadow.
 /// - See [`Card::outlined`] for a card with a visual boundary around its container.
 ///
 /// A card lays out its children in a column, as Compose's `Column` does: from its top, each at its
@@ -84,6 +88,7 @@ impl fmt::Debug for Card {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Variant {
 	Filled,
+	Elevated,
 	Outlined,
 }
 
@@ -94,6 +99,14 @@ impl Card {
 	/// elevated or outlined cards.
 	pub fn filled(id: impl Into<ElementId>) -> Self {
 		Self::new(id, Variant::Filled)
+	}
+
+	/// An elevated card.
+	///
+	/// Elevated cards have a drop shadow, providing more separation from the background than filled
+	/// cards, but less than outlined cards.
+	pub fn elevated(id: impl Into<ElementId>) -> Self {
+		Self::new(id, Variant::Elevated)
 	}
 
 	/// An outlined card.
@@ -158,6 +171,9 @@ impl RenderOnce for Card {
 			// Cut to the container's shape, as upstream's surface clips its content.
 			.overflow_hidden()
 			.bg(colors.container)
+			.when(self.variant == Variant::Elevated, |container| {
+				container.elevation(px(ELEVATED_CONTAINER_ELEVATION))
+			})
 			.when_some(colors.outline, |container, outline| {
 				container.border(px(OUTLINE_WIDTH)).border_color(outline)
 			})
@@ -207,6 +223,16 @@ impl Colors {
 					)
 				} else {
 					scheme.surface_container_highest
+				},
+				content,
+				outline: None,
+			},
+			// Upstream's disabled container is `surface` at 0.38 over `surface`, which is `surface`.
+			Variant::Elevated => Self {
+				container: if disabled {
+					scheme.surface
+				} else {
+					scheme.surface_container_low
 				},
 				content,
 				outline: None,

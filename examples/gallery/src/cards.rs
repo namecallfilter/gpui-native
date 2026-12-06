@@ -1,5 +1,5 @@
-//! A row of each kind of card: a filled and an outlined card that are not clicked, a filled and an
-//! outlined card that a tap clicks, and a disabled card of each kind. A card that the app sizes
+//! A row of each kind of card: a filled, an elevated and an outlined card that are not clicked,
+//! one of each kind that a tap clicks, and a disabled one of each kind. A card that the app sizes
 //! follows, filled with a box in the primary container color that it cuts to its corners, with its
 //! text in its middle, and a line under it counts the clicks and says which card was clicked last.
 
@@ -15,7 +15,7 @@ pub(crate) const SECTION: Section = Section {
 };
 
 /// The width of each card in the rows, in dp.
-const WIDTH: f32 = 160.;
+const WIDTH: f32 = 112.;
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	cx.new(|_| Cards {
@@ -48,6 +48,11 @@ impl Render for Cards {
 							.child(content("Filled", "Not clicked")),
 					)
 					.child(
+						Card::elevated("elevated")
+							.w(px(WIDTH))
+							.child(content("Elevated", "Not clicked")),
+					)
+					.child(
 						Card::outlined("outlined")
 							.w(px(WIDTH))
 							.child(content("Outlined", "Not clicked")),
@@ -60,6 +65,12 @@ impl Render for Cards {
 							.w(px(WIDTH))
 							.on_click(cx.listener(count("Clickable filled")))
 							.child(content("Clickable filled", "Tap to click")),
+					)
+					.child(
+						Card::elevated("clickable-elevated")
+							.w(px(WIDTH))
+							.on_click(cx.listener(count("Clickable elevated")))
+							.child(content("Clickable elevated", "Tap to click")),
 					)
 					.child(
 						Card::outlined("clickable-outlined")
@@ -76,6 +87,13 @@ impl Render for Cards {
 							.disabled(true)
 							.on_click(cx.listener(count("Disabled filled")))
 							.child(content("Disabled filled", "Not clicked")),
+					)
+					.child(
+						Card::elevated("disabled-elevated")
+							.w(px(WIDTH))
+							.disabled(true)
+							.on_click(cx.listener(count("Disabled elevated")))
+							.child(content("Disabled elevated", "Not clicked")),
 					)
 					.child(
 						Card::outlined("disabled-outlined")
