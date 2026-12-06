@@ -232,15 +232,14 @@ features and font fallbacks.
   `ime_action` names the keyboard's action key: `Next` and `Previous` also move focus, `Done` also hides
   the keyboard, and the others keep it. `read_only` lets the user select and copy its text but not edit
   it, and shows no keyboard for it. `disabled` keeps it from taking a touch or focus, and takes focus
-  from it, which hides the keyboard. `cursor_color` colors its cursor and the handles that select its
-  text, and `selection_color` the color behind the selected text, which are the
-  theme's without them. An input is as wide as its text or its hint unless its style gives it a width,
-  and its lines are as high as its line height, unless that is less than its font needs, with its text
-  inside its padding and border. Of its text style, its color, size, weight, style, family, line height and
-  alignment are used. It draws no background of its own. It tracks its state's focus handle unless it is
-  given another. The keyboard shows when the app focuses an input, and hides when the app moves focus
-  to an element that is not one or blurs. A new Activity shows each input with its state's text, and
-  focuses the one that had focus.
+  from it, which hides the keyboard. `cursor_color` colors its cursor and the handles that select its text,
+  and `selection_color` the color behind the selected text, which are the theme's without them. An input is as
+  wide as its text or its hint unless its style gives it a width, and its lines are as high as its line
+  height, unless that is less than its font needs, with its text inside its padding and border. Of its text
+  style, its color, size, weight, style, family, line height and alignment are used. It draws no background of
+  its own. It tracks its state's focus handle unless it is given another. The keyboard shows when the app
+  focuses an input, and hides when the app moves focus to an element that is not one or blurs. A new Activity
+  shows each input with its state's text, and focuses the one that had focus.
 - **Accessibility:** GPUI tells accessibility services nothing of an element. Here
   `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
   role, whether it is checked, selected, expanded or disabled, a range with its value, a live region and a
@@ -269,10 +268,10 @@ features and font fallbacks.
     loses the title.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
-  Such an element is also one stop for a screen reader, which reads the texts in it with what
-  it is. A list takes only a label, a live region and a pane title: Android's list tells services of itself. A range action, like
-  a click, reaches the listeners of the views the host had when it was made: those of the element alone, from
-  the first added, until one stops the propagation.
+  Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list
+  takes only a label, a live region and a pane title: Android's list tells services of itself. A range action,
+  like a click, reaches the listeners of the views the host had when it was made: those of the element alone,
+  from the first added, until one stops the propagation.
 - **Layout:** the host lays elements out after the render, so an element knows its bounds only if it asks.
   `gpui::native::MeasuredElement` gives every interactive element `on_layout`, whose listener the host's
   report of the element's frame reaches once it has laid the element out, and again whenever the frame
@@ -296,9 +295,8 @@ features and font fallbacks.
   above the window, as dark as the Activity's theme makes shadows, and black. The element keeps its place
   among its siblings, where Android draws a raised view over them by its height and gives it their touches:
   a sibling after it is drawn over it and its shadow. The shadow is faded, moved, scaled and turned with the
-  element, and drawn past its parent and cut off where a box shadow is. There is none
-  on a canvas that the GPU does not draw, as when a view is drawn into a bitmap. An
-  elevation below 0 is 0.
+  element, and drawn past its parent and cut off where a box shadow is. There is none on a canvas that the GPU
+  does not draw, as when a view is drawn into a bitmap. An elevation below 0 is 0.
 - **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element and
   every canvas `transition`, which has the host move one of the ways it is drawn or laid out, an `Animated`, to
   each new value over time: its opacity, its translation, its scale, its rotation, its background, its border

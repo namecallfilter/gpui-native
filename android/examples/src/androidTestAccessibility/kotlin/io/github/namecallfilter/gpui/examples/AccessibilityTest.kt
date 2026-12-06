@@ -199,8 +199,8 @@ class AccessibilityTest {
 			// A screen reader stops at the heading and the button, which are neither clickable nor
 			// labelled, and not only at their texts.
 			assertTrue(heading.isScreenReaderFocusable)
-			assertTrue(onActivity(scenario) { element(it, "Delete account").createAccessibilityNodeInfo() }.isScreenReaderFocusable)
 			val delete = onActivity(scenario) { element(it, "Delete account").createAccessibilityNodeInfo() }
+			assertTrue(delete.isScreenReaderFocusable)
 			assertEquals(Button::class.java.name, delete.className)
 			assertFalse(delete.isEnabled)
 			// It cannot be clicked, so a service is not offered to expand it.

@@ -213,8 +213,8 @@ props! {
 	/// given in, if it has one. While a node that is not hidden and is in no hidden node has one,
 	/// the host takes back from the system and reports it on the one of those last in that order.
 	BackHandler = 75 => Option<u32> = None,
-	/// The color of a text input's cursor and of the handles that select its text. None
-	/// is the theme's.
+	/// The color of a text input's cursor and of the handles that select its text. None is the
+	/// theme's.
 	CursorColor = 76 => Option<Rgba> = None,
 	/// The color behind the text that is selected in a text input. None is the theme's.
 	SelectionColor = 77 => Option<Rgba> = None,
