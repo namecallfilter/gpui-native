@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,60 +23,51 @@ import org.junit.runner.RunWith
 class FontsTest {
 	@Test
 	fun aFamilyThatTheAppBringsIsDrawnInItsFonts() {
-		val (widths, em) = widths()
-		assertEquals(7 * em, widths.getValue("Regular"), SLACK)
+		assertEquals(7 * EM, widths().getValue("Regular"), SLACK)
 	}
 
 	@Test
 	fun aWeightIsDrawnInTheFamilysFontNearestToIt() {
-		val (widths, em) = widths()
-		assertEquals("500 is drawn in the regular face", 6 * em, widths.getValue("Medium"), SLACK)
-		assertEquals("600 is drawn in the bold face", 8 * 2 * em, widths.getValue("Semibold"), SLACK)
-		assertEquals(4 * 2 * em, widths.getValue("Bold"), SLACK)
+		val widths = widths()
+		assertEquals("500 is drawn in the regular face", 6 * EM, widths.getValue("Medium"), SLACK)
+		assertEquals("600 is drawn in the bold face", 8 * 2 * EM, widths.getValue("Semibold"), SLACK)
+		assertEquals(4 * 2 * EM, widths.getValue("Bold"), SLACK)
 	}
 
 	@Test
 	fun anItalicThatTheFamilyHasNoFontOfIsDrawnInItsUprightFont() {
-		val (widths, em) = widths()
-		assertEquals(6 * em, widths.getValue("Italic"), SLACK)
+		assertEquals(6 * EM, widths().getValue("Italic"), SLACK)
 	}
 
 	@Test
 	fun eachRunIsDrawnInTheFamilysFontOfItsWeight() {
-		val (widths, em) = widths()
-		assertEquals("3 regular and 4 bold glyphs", (3 + 4 * 2) * em, widths.getValue("RunBold"), SLACK)
+		assertEquals("3 regular and 4 bold glyphs", (3 + 4 * 2) * EM, widths().getValue("RunBold"), SLACK)
 	}
 
 	@Test
 	fun anInputAndItsHintAreDrawnInTheFamily() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Unknown" } }
-			val (hint, width, em) = onActivity(scenario) {
+			val (hint, width) = onActivity(scenario) {
 				val input = checkNotNull(input(it.findViewById(android.R.id.content))) { "the app shows no input" }
-				Triple(input.hint.toString(), input.paint.measureText(input.hint.toString()), input.textSize)
+				input.hint.toString() to input.paint.measureText(input.hint.toString())
 			}
-			assertEquals(hint.length * em, width, SLACK)
+			assertEquals(hint.length * EM, width, SLACK)
 		}
 	}
 
 	@Test
 	fun aFamilyThatNeitherTheAppNorTheDeviceHasIsDrawnInTheDevicesDefault() {
-		val (widths, em) = widths()
 		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
-		paint.textSize = em
+		paint.textSize = TEXT_SIZE
 		paint.typeface = Typeface.DEFAULT
-		assertEquals(paint.measureText("Unknown"), widths.getValue("Unknown"), SLACK)
+		assertEquals(paint.measureText("Unknown"), widths().getValue("Unknown"), SLACK)
 	}
 
-	/** How wide each text is, in pixels, by its text, and how many pixels the text's size is. */
-	private fun widths(): Pair<Map<String, Float>, Float> =
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val texts = texts(scenario) { texts -> texts.any { it.text == "Unknown" } }
-			val em = onActivity(scenario) {
-				TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, SIZE, it.resources.displayMetrics)
-			}
-			texts.associate { it.text to it.bounds.width().toFloat() } to em
-		}
+	/** How wide each text is, in pixels, by its text. */
+	private fun widths(): Map<String, Float> = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		texts(scenario) { texts -> texts.any { it.text == "Unknown" } }.associate { it.text to it.bounds.width().toFloat() }
+	}
 
 	private fun input(view: View): EditText? = when (view) {
 		is EditText -> view
@@ -84,10 +76,22 @@ class FontsTest {
 	}
 
 	private companion object {
-		/** The size of the example's text, in sp. */
-		const val SIZE = 20f
-
 		/** How many pixels a text's width may be off from its glyphs' advances, as the host rounds it. */
 		const val SLACK = 2f
+
+		private val app = InstrumentationRegistry.getInstrumentation().targetContext
+
+		/** How many pixels the example's text size, 20 sp, is. */
+		val TEXT_SIZE = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 20f, app.resources.displayMetrics)
+
+		/**
+		 * How wide one of Ahem's glyphs is drawn at the example's text size, in pixels: Android draws a hinted font at a
+		 * whole number of pixels, so this is the text size rounded.
+		 */
+		val EM = TextPaint(Paint.ANTI_ALIAS_FLAG).run {
+			textSize = TEXT_SIZE
+			typeface = Typeface.Builder(app.assets, "fonts/Ahem.ttf").build()
+			measureText("X")
+		}
 	}
 }
