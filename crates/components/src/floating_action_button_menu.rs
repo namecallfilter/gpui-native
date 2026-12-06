@@ -503,7 +503,11 @@ impl RenderOnce for ToggleFloatingActionButton {
 		let corner = |corner| Bound::corner_radius(corner, lerped(radius, CHECKED_CORNER_RADIUS));
 		let icon_size = lerped(self.size.icon(), CHECKED_ICON_SIZE);
 		let swapped = ICON_SWAP.next_up();
-		let icon = |icon: Svg, opacity: [(f32, f32); 2]| {
+		let icon = |mut icon: Svg, opacity: [(f32, f32); 2]| {
+			// Upstream's `animateIcon` tints the icon over any color of its own.
+			if let Some(text) = icon.style().text.as_mut() {
+				text.color = None;
+			}
 			icon.absolute()
 				.size_full()
 				.bind(

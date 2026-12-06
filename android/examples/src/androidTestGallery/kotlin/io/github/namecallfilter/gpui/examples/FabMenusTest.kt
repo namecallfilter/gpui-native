@@ -47,7 +47,7 @@ class FabMenusTest {
 	}
 
 	@Test
-	fun theFabAndItsIconTurnFromPrimaryContainerToPrimaryWhileTheItemsAreInPrimaryContainer() {
+	fun theFabTurnsFromPrimaryContainerToPrimaryAndItsIconFromOnPrimaryContainerToOnPrimaryWhileTheItemsAreInPrimaryContainer() {
 		inBaseline(::show) { scenario ->
 			awaitShown(scenario, PRIMARY_CONTAINER, 8, 28) { described(it, FAB) }
 			awaitShown(scenario, ON_PRIMARY_CONTAINER, ICON_MIDDLE, ICON_MIDDLE) { described(it, FAB) }

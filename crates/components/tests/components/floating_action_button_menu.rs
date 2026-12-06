@@ -543,6 +543,41 @@ fn a_toggle_fab_moves_from_a_square_of_its_size_in_primary_container_to_a_56_dp_
 }
 
 #[test]
+fn a_toggle_fab_tints_icons_given_a_color_of_their_own() {
+	let bytes = shown(|| {
+		ToggleFloatingActionButton::new(
+			"menu",
+			"Menu",
+			false,
+			add().text_color(gpui::red()),
+			add().text_color(gpui::red()),
+		)
+	});
+	let icons: Vec<NodeId> = support::props(&bytes)
+		.into_iter()
+		.filter(|(_, props)| props.contains(&Prop::SvgDocument(ADD)))
+		.map(|(node, props)| {
+			assert!(
+				!props.iter().any(|prop| matches!(prop, Prop::TextColor(_))),
+				"the icon has no color but its tint: {props:?}"
+			);
+			node
+		})
+		.collect();
+	assert_eq!(icons.len(), 2);
+	let tint = vec![
+		(0., Prop::TextColor(ON_PRIMARY_CONTAINER)),
+		(1., Prop::TextColor(ON_PRIMARY)),
+	];
+	for icon in icons {
+		assert!(
+			stops(&bytes).contains(&(icon, tint.clone())),
+			"the icon is tinted"
+		);
+	}
+}
+
+#[test]
 fn a_toggle_fab_is_raised_6_dp_and_sits_at_the_top_end_of_its_box() {
 	let bytes = shown(|| toggle(ToggleFloatingActionButton::large, true));
 	let (_, props) = labelled(&bytes);
