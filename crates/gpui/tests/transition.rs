@@ -205,6 +205,41 @@ fn an_active_style_sends_what_the_props_a_transition_can_move_show_pressed_where
 }
 
 #[test]
+fn an_active_style_sends_the_border_widths_it_shows_pressed_only_of_a_border_overlay() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		div()
+			.child(
+				div()
+					.id("taking")
+					.border_1()
+					.active(|style| style.border_4()),
+			)
+			.child(
+				div()
+					.id("overlaid")
+					.border_1()
+					.border_overlay()
+					.active(|style| style.border_4()),
+			)
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(BorderTopWidth(1.0)), Set(BorderRightWidth(1.0)), \
+		 Set(BorderBottomWidth(1.0)), Set(BorderLeftWidth(1.0))] }",
+		"Create { node: NodeId(2), kind: Container }",
+		"SetProps { node: NodeId(2), props: [Set(Clickable(true)), Set(BorderTopWidth(1.0)), \
+		 Set(BorderRightWidth(1.0)), Set(BorderBottomWidth(1.0)), Set(BorderLeftWidth(1.0)), \
+		 Set(Pressed([BorderTopWidth(4.0), BorderRightWidth(4.0), BorderBottomWidth(4.0), \
+		 BorderLeftWidth(4.0)])), Set(BorderOverlay(true))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2)] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
 fn a_canvas_sends_a_transition_of_its_drawing() {
 	let mut app = TestApp::new();
 	support::open(&mut app, || {

@@ -380,7 +380,11 @@ class TransitionTest {
 		}
 	}
 
-	/** "Move" takes the bordered box's border away at once, though the box has a transition of its border's widths. */
+	/**
+	 * "Move" takes the bordered box's border away at once, though the box has a transition of its border's widths, and
+	 * makes it an overlay of no width, and "Move" again gives the border back at once, in the render that takes the
+	 * overlay away.
+	 */
 	@Test
 	fun aBorderThatTakesRoomChangesWidthAtOnce() {
 		show(animations = true) { scenario, frames ->
@@ -389,10 +393,16 @@ class TransitionTest {
 			now { click(it, "Move") }
 			// The spring that the border would move on has overshot and is on its way back.
 			awaitFrame(frames) { it.sprungX < MOVED + 10 && frames.drop(start).any { frame -> frame.sprungX > MOVED + 20 } }
+			val back = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { it.sprungX > -10 && frames.drop(back).any { frame -> frame.sprungX < -20 } }
 
-			val shown = now { frames.drop(start).map { it.outlined.borderedWidth } }
-			assertTrue("the border is drawn as wide as it was or as it goes, and no width between: $shown", shown.all { it == BORDER || it == 0 })
-			assertEquals("the border is taken away: $shown", 0, shown.last())
+			val taken = now { frames.subList(start, back).map { it.outlined.borderedWidth } }
+			assertTrue("the border is drawn as wide as it was or as it goes, and no width between: $taken", taken.all { it == BORDER || it == 0 })
+			assertEquals("the border is taken away: $taken", 0, taken.last())
+			val given = now { frames.drop(back).map { it.outlined.borderedWidth } }
+			assertTrue("the border is drawn as wide as it was or as it goes, and no width between: $given", given.all { it == BORDER || it == 0 })
+			assertEquals("the border is given back: $given", BORDER, given.last())
 		}
 	}
 

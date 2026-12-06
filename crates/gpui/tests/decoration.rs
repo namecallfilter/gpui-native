@@ -123,20 +123,22 @@ fn an_element_sends_the_gap_in_its_border() {
 }
 
 #[test]
-fn an_element_that_moves_the_widths_of_a_border_that_takes_room_is_warned_of_once() {
+fn each_element_that_moves_the_widths_of_a_border_that_takes_room_is_warned_of_once() {
 	log::set_logger(&LOGGED).expect("no other test of this file sets a logger");
 	log::set_max_level(LevelFilter::Warn);
 	let mut app = TestApp::new();
 	let screen = support::open(&mut app, || {
+		let spring = Timing::spring(400., 0.5);
 		div()
-			.border_1()
-			.transition(Animated::BorderWidths, Timing::spring(400., 0.5))
+			.child(div().border_1().transition(Animated::BorderWidths, spring))
+			.child(div().border_1().transition(Animated::BorderWidths, spring))
 			.into_any_element()
 	});
 	support::show(&mut app, &screen, || {
+		let spring = Timing::spring(400., 0.5);
 		div()
-			.border_2()
-			.transition(Animated::BorderWidths, Timing::spring(400., 0.5))
+			.child(div().border_2().transition(Animated::BorderWidths, spring))
+			.child(div().border_2().transition(Animated::BorderWidths, spring))
 			.into_any_element()
 	});
 	let mut unwarned = TestApp::new();
@@ -162,7 +164,7 @@ fn an_element_that_moves_the_widths_of_a_border_that_takes_room_is_warned_of_onc
 		.iter()
 		.filter(|message| message.contains("`Animated::BorderWidths`"))
 		.count();
-	assert_eq!(warnings, 1, "{logged:?}");
+	assert_eq!(warnings, 2, "{logged:?}");
 }
 
 /// Keeps each message logged.

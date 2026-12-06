@@ -5,7 +5,8 @@
 //! back in its own color, and a box outlined in blue, with a gap at the left end of the outline's
 //! top edge, whose outline the same spring narrows to nothing as it slides the gap along the edge,
 //! beside a box whose border, which takes room, the spring would narrow too, but which goes at once,
-//! as the engine warns. One button moves the first two boxes, takes the fourth one's background away
+//! as the engine warns, and which comes back at once in a render that takes the box's overlay of no
+//! width away. One button moves the first two boxes, takes the fourth one's background away
 //! or gives it back, takes the last two's outline and border away or gives them back and turns a
 //! text and a text input below the buttons from red to blue or back, and another does so and then
 //! blocks the app's thread for two seconds. Two more change, a while after they are clicked, the
@@ -173,6 +174,7 @@ impl Render for Transitions {
 		let bordered = div()
 			.size(px(SIZE))
 			.border_color(rgb(BLUE))
+			.when(moved, |bordered| bordered.border_overlay())
 			.when(!moved, |bordered| bordered.border_4())
 			.text_color(transparent_black())
 			.child("Bordered")
