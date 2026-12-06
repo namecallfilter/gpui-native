@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.app.Activity
 import android.app.UiAutomation
 import android.content.res.Configuration
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
@@ -34,6 +35,9 @@ class EnvironmentTest {
 	private var navigation: String? = null
 	private var navigationMode = 0
 
+	/** Whether the test turned battery saver on, which it turns off after. */
+	private var batterySaver = false
+
 	@Before
 	fun noteTheDevice() {
 		nightMode = shell("cmd uimode night").substringAfter("Night mode: ").trim()
@@ -46,6 +50,10 @@ class EnvironmentTest {
 	@After
 	fun restoreTheDevice() {
 		shell("cmd uimode night $nightMode")
+		if (batterySaver) {
+			shell("cmd power set-mode 0")
+			shell("dumpsys battery reset")
+		}
 		shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
 		shell(density?.let { "wm density $it" } ?: "wm density reset")
 		if (navigation() != navigation) {
@@ -95,7 +103,7 @@ class EnvironmentTest {
 
 	@Test
 	fun darkModeTurnsTheScreenDarkInTheSameActivity() {
-		shell("cmd uimode night no")
+		night(false)
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			// The app outlives the activities of earlier tests, and has counted their changes.
 			var changes = 0
@@ -106,10 +114,10 @@ class EnvironmentTest {
 			}
 			val (activity, view) = onActivity(scenario) { it to gpuiView(it) }
 
-			shell("cmd uimode night yes")
+			night(true)
 			awaitNight(scenario, Configuration.UI_MODE_NIGHT_YES)
 			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Dark, changed ${changes + 1} times" }
-			shell("cmd uimode night no")
+			night(false)
 			awaitNight(scenario, Configuration.UI_MODE_NIGHT_NO)
 			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Light, changed ${changes + 2} times" }
 
@@ -356,9 +364,22 @@ class EnvironmentTest {
 	}
 
 	/**
-	 * Waits until the system's resources in the app's process are for the navigation [mode]. A navigation overlay
-	 * reaches the process after `cmd overlay` returns, and makes the process's activities again.
+	 * Turns the device's night mode [on] or off. Before Android 11 the shell may not set it, as only from then does it
+	 * hold `MODIFY_DAY_NIGHT_MODE`, so the test turns battery saver on instead, which there turns night mode on too. It
+	 * tells Android the battery is unplugged first, as Android keeps battery saver off while the device charges.
 	 */
+	private fun night(on: Boolean) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			shell("cmd uimode night ${if (on) "yes" else "no"}")
+			return
+		}
+		if (on) {
+			shell("dumpsys battery unplug")
+			batterySaver = true
+		}
+		shell("cmd power set-mode ${if (on) 1 else 0}")
+	}
+
 	/** Waits until Android gives the activity's configuration the night mode [night], before the app can hear of it. */
 	private fun <A : Activity> awaitNight(scenario: ActivityScenario<A>, night: Int) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
@@ -370,6 +391,10 @@ class EnvironmentTest {
 		}
 	}
 
+	/**
+	 * Waits until the system's resources in the app's process are for the navigation [mode]. A navigation overlay
+	 * reaches the process after `cmd overlay` returns, and makes the process's activities again.
+	 */
 	private fun awaitNavigationMode(mode: Int) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (navigationMode() != mode) {
