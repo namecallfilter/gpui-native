@@ -41,6 +41,7 @@ mod morphs;
 mod progress;
 mod radio_buttons;
 mod shapes;
+mod split_buttons;
 mod switches;
 mod type_styles;
 
@@ -52,6 +53,7 @@ const SECTIONS: &[Section] = &[
 	morphs::SECTION,
 	buttons::SECTION,
 	button_groups::SECTION,
+	split_buttons::SECTION,
 	icon_buttons::SECTION,
 	fabs::SECTION,
 	progress::SECTION,
@@ -68,7 +70,13 @@ const SECTIONS: &[Section] = &[
 ];
 
 /// The icons that the sets show, by path.
-const ICONS: [(&str, &str); 1] = [("icons/add.svg", include_str!("../assets/icons/add.svg"))];
+const ICONS: [(&str, &str); 2] = [
+	("icons/add.svg", include_str!("../assets/icons/add.svg")),
+	(
+		"icons/arrow_down.svg",
+		include_str!("../assets/icons/arrow_down.svg"),
+	),
+];
 
 /// The app's assets: its icons.
 #[derive(Debug)]

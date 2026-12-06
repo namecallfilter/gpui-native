@@ -14,7 +14,8 @@
 //!   Material fills with any content takes an `impl IntoElement`. A component that lays out any
 //!   number of elements, as a card does in a column, takes them as its children through
 //!   [`ParentElement`](gpui::ParentElement), as a div does. A button group, which lays out its
-//!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`].
+//!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`], and a
+//!   split button takes its leading button in [`SplitButton::new`].
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
 //!   for now, look so, and tell accessibility services so.
 //! - A component that is on or off, or checked, is told its state by the app, and tells the app
@@ -83,6 +84,7 @@ mod polygon;
 mod progress;
 mod radio_button;
 mod shape;
+mod split_button;
 mod state;
 mod switch;
 mod theme;
@@ -106,6 +108,7 @@ pub use motion::MotionScheme;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use radio_button::RadioButton;
 pub use shape::Shapes;
+pub use split_button::SplitButton;
 pub use switch::Switch;
 pub use theme::{Colors, Theme};
 pub use typography::{TypeStyle, TypeStyleExt, Typography};

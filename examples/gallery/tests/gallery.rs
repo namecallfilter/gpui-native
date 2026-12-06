@@ -227,6 +227,27 @@ fn a_click_on_a_button_of_the_button_groups_set_says_which_it_was() {
 }
 
 #[test]
+fn a_click_on_a_split_button_of_the_split_buttons_set_says_which_it_was_or_opens_it() {
+	let mut app = TestApp::with_assets(gallery::Icons);
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Split buttons"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Clicks: 0") && shows(&chosen, "Open: none"));
+
+	// A leading button holds its label in an element of its own.
+	app.click(parent(&chosen, button(&chosen, "Share")));
+	assert!(shows(&batch(&mut app), "Clicks: 1, the last on Share"));
+	app.click(labelled(&chosen, "Edit options"));
+	assert!(shows(&batch(&mut app), "Open: Edit"));
+	app.click(labelled(&chosen, "Save options"));
+	assert!(shows(&batch(&mut app), "Open: Save, Edit"));
+	app.click(labelled(&chosen, "Edit options"));
+	assert!(shows(&batch(&mut app), "Open: Save"));
+}
+
+#[test]
 fn a_click_on_an_icon_button_of_the_icon_buttons_set_says_which_it_was() {
 	let mut app = TestApp::with_assets(gallery::Icons);
 	app.update(gallery::open)

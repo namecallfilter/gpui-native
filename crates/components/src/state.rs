@@ -16,7 +16,7 @@
 
 //! The state layers that components draw over themselves while they are interacted with.
 
-use gpui::Hsla;
+use gpui::{Hsla, Rgba};
 
 /// The opacity of the state layer over a component while it is pressed.
 const PRESSED_STATE_LAYER_OPACITY: f32 = 0.1;
@@ -25,4 +25,22 @@ const PRESSED_STATE_LAYER_OPACITY: f32 = 0.1;
 /// the pressed state layer, as Compose's ripple is from Android 9 on.
 pub(crate) fn ripple(content: Hsla) -> Hsla {
 	content.alpha(PRESSED_STATE_LAYER_OPACITY)
+}
+
+/// `color`, of a part of a component whose content is `content`, under the component's pressed
+/// state layer, as one color, as a checked split button's trailing button is drawn. Where `color`
+/// is translucent, so is the result, through which what is under the component shows.
+pub(crate) fn pressed_layer(color: Hsla, content: Hsla) -> Hsla {
+	let under = Rgba::from(color);
+	let layer = Rgba::from(content.alpha(content.a * PRESSED_STATE_LAYER_OPACITY));
+	let alpha = layer.a + under.a * (1. - layer.a);
+	let over = |layer_part: f32, under_part: f32| {
+		(layer_part * layer.a + under_part * under.a * (1. - layer.a)) / alpha
+	};
+	Hsla::from(Rgba {
+		r: over(layer.r, under.r),
+		g: over(layer.g, under.g),
+		b: over(layer.b, under.b),
+		a: alpha,
+	})
 }
