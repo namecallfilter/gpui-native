@@ -58,11 +58,14 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	/** The color the app gave the hint, without which it is in the text's color at [HINT_ALPHA] of its opacity. */
 	private var givenHintColor: Int? = null
 
-	/** The theme's color behind selected text. */
-	private val themeHighlight = highlightColor
+	/** The color the app gave the background of selected text, without which it is the text's color at [HIGHLIGHT_ALPHA] of its opacity. */
+	private var givenSelectionColor: Int? = null
 
-	/** The theme's cursor and selection handles. */
-	private val themeCursor = Cursor(this)
+	/** The color the app gave the cursor and the selection handles, without which they are in the text's color. */
+	private var givenCursorColor: Int? = null
+
+	/** The theme's cursor and selection handles, drawn in the cursor's color. */
+	private val cursor = Cursor(this)
 
 	/** How far in from each edge the node's padding and border reach, in pixels. */
 	private val insets = Rect()
@@ -129,18 +132,30 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 	fun color(argb: Int) {
 		setTextColor(argb)
-		hintColorChanged()
+		textColorsChanged()
 	}
 
 	fun hintColor(argb: Int?) {
 		givenHintColor = argb
-		hintColorChanged()
+		textColorsChanged()
 	}
 
-	private fun hintColorChanged() {
+	fun selectionColor(argb: Int?) {
+		givenSelectionColor = argb
+		textColorsChanged()
+	}
+
+	fun cursorColor(argb: Int?) {
+		givenCursorColor = argb
+		textColorsChanged()
+	}
+
+	/** Gives the hint, the background of selected text, the cursor and the handles the app's colors, or those of the text's color. */
+	private fun textColorsChanged() {
 		val text = currentTextColor
-		val alpha = (Color.alpha(text) * HINT_ALPHA).roundToInt()
-		setHintTextColor(givenHintColor ?: (alpha shl 24 or (text and 0xffffff)))
+		setHintTextColor(givenHintColor ?: text.atOpacity(HINT_ALPHA))
+		highlightColor = givenSelectionColor ?: text.atOpacity(HIGHLIGHT_ALPHA)
+		cursor.give(this, givenCursorColor ?: text)
 	}
 
 	fun size(sp: Float) {
@@ -212,14 +227,6 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	/** Takes no touch, focus or edit if [value]. Android takes focus from a view that it disables. */
 	fun disabled(value: Boolean) {
 		isEnabled = !value
-	}
-
-	fun selectionColor(argb: Int?) {
-		highlightColor = argb ?: themeHighlight
-	}
-
-	fun cursorColor(argb: Int?) {
-		themeCursor.give(this, argb)
 	}
 
 	fun imeAction(value: Int) {
@@ -321,22 +328,25 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		private val left = view.textSelectHandleLeft
 		private val right = view.textSelectHandleRight
 
+		/** The color the view's drawables are in, if it was given them. */
+		private var color: Int? = null
+
 		init {
 			view.textCursorDrawable = shownCursor
 		}
 
-		/** Gives [view] these drawables in [argb], or as they are if it is null. */
-		fun give(view: TextView, argb: Int?) {
+		/** Gives [view] these drawables in [argb], unless it has them in it. */
+		fun give(view: TextView, argb: Int) {
+			if (argb == color) return
+			color = argb
 			shownCursor?.drawable = cursor?.inColor(view, argb)
 			handle?.let { view.setTextSelectHandle(it.inColor(view, argb)) }
 			left?.let { view.setTextSelectHandleLeft(it.inColor(view, argb)) }
 			right?.let { view.setTextSelectHandleRight(it.inColor(view, argb)) }
 		}
 
-		private fun Drawable.inColor(view: TextView, argb: Int?): Drawable {
-			if (argb == null) return this
-			return constantState!!.newDrawable(view.resources).mutate().apply { setTint(argb) }
-		}
+		private fun Drawable.inColor(view: TextView, argb: Int): Drawable =
+			constantState!!.newDrawable(view.resources).mutate().apply { setTint(argb) }
 	}
 
 	private inline fun setting(change: () -> Unit) {
@@ -390,3 +400,13 @@ internal class TextInputView(context: Context, override val node: Int, private v
  * 0.62 to 0.69 of the text's.
  */
 private const val HINT_ALPHA = 0.7f
+
+/**
+ * How much of its text color's opacity the background of selected text has that the app gave no color. Android's
+ * Material themes and Compose's Material 3 draw it in their handles' color at 0.4 of its opacity: the accent, in
+ * `highlighted_text_material` on every release from Android 10, and the primary, at `TextSelectionBackgroundOpacity`.
+ */
+private const val HIGHLIGHT_ALPHA = 0.4f
+
+/** This color at [fraction] of its opacity. */
+private fun Int.atOpacity(fraction: Float): Int = (Color.alpha(this) * fraction).roundToInt() shl 24 or (this and 0xffffff)
