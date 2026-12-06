@@ -71,6 +71,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	/** The height of the blank that was last shown for a row without a node, or would be. */
 	private var blank = (BLANK_HEIGHT_DP * resources.displayMetrics.density).toInt()
 
+	/** The height the list was last laid out at. */
+	private var laidOutHeight = 0
+
 	private val rowLayout = object : LinearLayoutManager(context) {
 		override fun onLayoutChildren(recycler: Recycler, state: State) {
 			place()
@@ -79,6 +82,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 		override fun onLayoutCompleted(state: State) {
 			super.onLayoutCompleted(state)
+			laidOutHeight = this@ListView.height
 			target.laidOut(count) { rows[it] != null }
 		}
 	}
@@ -196,14 +200,34 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * does: a blank that gets its node, and the height of it, then moves no row that was shown.
 	 * `LinearLayoutManager` on its own keeps the first row in sight where it is, or the last if it
 	 * lays its rows out from the end, blank or not.
+	 *
+	 * A list whose height changes while one of its rows holds the focus, and that the app has not
+	 * asked to be somewhere, is left to `LinearLayoutManager` if staying where it is or at its start
+	 * would leave that row out of sight: a row out of sight would be taken out of the list, and the
+	 * focus with it. `LinearLayoutManager` keeps the row in sight, and moves it only as far as it
+	 * has to.
 	 */
 	private fun place() {
-		when (val next = target.next(count)) {
+		val next = target.next(count)
+		if (losesFocusedRow(next)) return
+		when (next) {
 			is ListTarget.Row -> rowLayout.scrollToPositionWithOffset(next.row, -next.offset)
 			ListTarget.End -> if (count > 0) rowLayout.scrollToPosition(count - 1)
 			ListTarget.Start -> if (count > 0) rowLayout.scrollToPosition(if (rowLayout.stackFromEnd) count - 1 else 0)
 			null -> keepRowInSight()
 		}
+	}
+
+	/**
+	 * Whether laying the list out at its new height where [next] says would leave the row that holds
+	 * the focus out of sight. Rows stay where they are from the top of the list, or from its bottom
+	 * at the start of a list aligned to its bottom.
+	 */
+	private fun losesFocusedRow(next: ListTarget.Place?): Boolean {
+		val row = rowLayout.focusedChild ?: return false
+		if (height == laidOutHeight || next != null && next != ListTarget.Start) return false
+		val moved = if (next == ListTarget.Start && rowLayout.stackFromEnd) height - laidOutHeight else 0
+		return row.top + moved < 0 || row.bottom + moved > height
 	}
 
 	private fun keepRowInSight() {

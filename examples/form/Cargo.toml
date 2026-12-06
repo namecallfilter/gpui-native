@@ -1,0 +1,16 @@
+[package]
+name = "form"
+version = "0.0.0"
+description = "A gpui-native app with a form whose fields are the rows of a list."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[lints]
+workspace = true
