@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -156,6 +157,21 @@ class ScrollTest {
 	}
 
 	@Test
+	fun aDragOnABoxThatScrollsWhatFitsInItScrollsTheRows() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			tap(start.named("To the end"))
+			val end = rows(scenario).end
+			val inner = saying(scenario, end).named("Inner row")
+			val below = Text("", Rect(inner.bounds).apply { offset(0, height()) })
+
+			val down = drag(inner, below)
+			assertTrue("the rows moved with the finger", rows(scenario).scrolled < end)
+			touch(below, MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	@Test
 	fun aFingerOnChipsThatAreScrolledIsOnTheChipUnderIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val start = started(scenario)
@@ -271,7 +287,8 @@ class ScrollTest {
 						// touch is made from here.
 						rows.post {
 							val content = rows.getChildAt(0) as ViewGroup
-							val last = content.getChildAt(content.childCount - 1)
+							val views = (0 until content.childCount).map(content::getChildAt)
+							val last = views.last { it !is NestedScrollView }
 							val at = IntArray(2).also(last::getLocationInWindow)
 							val now = SystemClock.uptimeMillis()
 							for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
