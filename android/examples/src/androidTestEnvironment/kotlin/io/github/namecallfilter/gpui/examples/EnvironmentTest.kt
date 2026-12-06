@@ -389,8 +389,6 @@ class EnvironmentTest {
 		activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(view.windowToken, 0)
 	}
 
-	private fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
-
 	private fun textHeight(texts: List<Text>): Int = texts.first { it.text.startsWith("Scale: ") }.bounds.height()
 
 	private val View.density: Float get() = resources.displayMetrics.density

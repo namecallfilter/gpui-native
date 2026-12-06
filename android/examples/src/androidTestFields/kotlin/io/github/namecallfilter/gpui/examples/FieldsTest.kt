@@ -10,7 +10,6 @@ import android.text.method.PasswordTransformationMethod
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
@@ -268,8 +267,6 @@ class FieldsTest {
 			texts.size == TEXTS && texts.take(STATUS).map { it.text }.containsAll(lines.asList())
 		}
 	}
-
-	private fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
 
 	/**
 	 * The colors of the pixels that [view] draws, with its cursor only while the cursor blinks on.

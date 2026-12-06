@@ -14,6 +14,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -248,6 +249,9 @@ private fun collectAccessible(node: AccessibilityNodeInfo, texts: MutableSet<Str
 	node.text?.let { texts.add(it.toString()) }
 	for (index in 0 until node.childCount) node.getChild(index)?.let { collectAccessible(it, texts) }
 }
+
+/** Whether the keyboard shows over the window of [view]. */
+internal fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
 
 /**
  * Runs [block] while the tests' own accessibility service sees only the views that are important for accessibility,
