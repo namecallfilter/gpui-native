@@ -11,8 +11,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
-import android.util.Log
-import android.view.Choreographer
 
 /**
  * Android's animator duration scale, which developer options and the accessibility setting that removes animations
@@ -46,11 +44,10 @@ internal object DurationScale {
 			setting = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f).coerceIn(0f, 20f)
 		}
 		read()
-		val flip = Flip(changed)
 		val observer = object : ContentObserver(main) {
 			override fun onChange(selfChange: Boolean) {
 				read()
-				flip.lookFor("the setting")
+				changed()
 			}
 		}
 		resolver.registerContentObserver(
@@ -60,54 +57,13 @@ internal object DurationScale {
 		)
 		val app = context.applicationContext
 		val batterySaver = object : BroadcastReceiver() {
-			override fun onReceive(context: Context, intent: Intent) = flip.lookFor("battery saver")
+			override fun onReceive(context: Context, intent: Intent) = changed()
 		}
 		app.registerReceiver(batterySaver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), null, main)
 		return AutoCloseable {
 			resolver.unregisterContentObserver(observer)
 			app.unregisterReceiver(batterySaver)
-			flip.stop()
 		}
 	}
 }
 
-/**
- * Below Android 13, tells of each change of the setting or of battery saver, and of animators turning on or off after
- * it. The window manager pushes the scale to the process some time after either, and tells the process of nothing, so
- * after each this looks at each frame for animators to turn on or off, until they do or for [LIMIT] at most.
- */
-private class Flip(private val changed: () -> Unit) : Choreographer.FrameCallback {
-	private val choreographer = Choreographer.getInstance()
-
-	/** Whether animators were on as the change was told, and when the look ends, in [System.nanoTime]'s time. */
-	private var enabled = false
-	private var since = 0L
-	private var cause = ""
-
-	fun lookFor(cause: String) {
-		this.cause = cause
-		enabled = ValueAnimator.areAnimatorsEnabled()
-		changed()
-		since = System.nanoTime()
-		choreographer.removeFrameCallback(this)
-		choreographer.postFrameCallback(this)
-	}
-
-	fun stop() = choreographer.removeFrameCallback(this)
-
-	override fun doFrame(frameTimeNanos: Long) {
-		val ms = (System.nanoTime() - since) / 1_000_000
-		when {
-			ValueAnimator.areAnimatorsEnabled() != enabled -> {
-				Log.i("gpui", "flip: animators turned ${if (enabled) "off" else "on"} $ms ms after $cause changed")
-				changed()
-			}
-			frameTimeNanos - since < LIMIT -> choreographer.postFrameCallback(this)
-			else -> Log.i("gpui", "flip: animators stayed ${if (enabled) "on" else "off"} for $ms ms after $cause changed")
-		}
-	}
-
-	private companion object {
-		const val LIMIT = 10_000_000_000L
-	}
-}
