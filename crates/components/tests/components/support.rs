@@ -3,11 +3,11 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use gpui::native::{NodeId, Role, TestApp};
+use gpui::native::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, AssetSource, Result, SharedString, Window, WindowOptions, div};
+use gpui::{AnyElement, AssetSource, Result, SharedString, Window, WindowOptions, div, px, size};
 use gpui_native_components::{ColorScheme, Colors, Theme};
-use gpui_native_layout::{Frame, LayoutTree, Size};
+use gpui_native_layout::{Frame, Insets, LayoutTree, Size};
 use gpui_native_wire::{Batch, Binding, Length, NodeKind, Op, Prop, PropChange};
 
 /// Renders what `build` returns, in a root that is laid out as an app's would be.
@@ -153,15 +153,33 @@ pub fn batch(app: &mut TestApp) -> Vec<u8> {
 }
 
 /// The frames of the box that each component takes up, of what it draws and of what is in that,
-/// in that order, where every text is `text_width` dp wide and 20 dp tall.
+/// in that order, where every text is `text_width` dp wide and 20 dp tall, on a screen 400 dp wide
+/// and 800 dp tall.
 pub fn frames(bytes: &[u8], text_width: f32) -> Vec<[f32; 4]> {
+	let screen = Environment {
+		viewport_size: size(px(400.), px(800.)),
+		..Environment::default()
+	};
+	frames_in(bytes, text_width, &screen)
+}
+
+/// The frames that [`frames`] gives, on a screen of the size of `environment`'s viewport, whose
+/// edges its safe area covers.
+pub fn frames_in(bytes: &[u8], text_width: f32, environment: &Environment) -> Vec<[f32; 4]> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let mut tree = LayoutTree::new(1.);
 	tree.apply(&batch)
 		.expect("the engine sends a well-formed tree");
+	let safe_area = &environment.safe_area;
+	tree.set_safe_area(Insets {
+		top: safe_area.top.into(),
+		right: safe_area.right.into(),
+		bottom: safe_area.bottom.into(),
+		left: safe_area.left.into(),
+	});
 	let screen = Size {
-		width: Some(400.),
-		height: Some(800.),
+		width: Some(environment.viewport_size.width.into()),
+		height: Some(environment.viewport_size.height.into()),
 	};
 	tree.compute(screen, |_, _| Size {
 		width: text_width,

@@ -322,6 +322,39 @@ fn a_click_on_a_switch_or_the_list_item_of_the_switches_set_says_what_it_changed
 	));
 }
 
+#[test]
+fn a_button_of_a_dialog_of_the_dialogs_set_a_tap_outside_it_or_back_says_it_closed_it() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Dialogs"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Closed by: nothing yet"));
+	let show = parent(&chosen, button(&chosen, "Show alert dialog"));
+
+	app.click(show);
+	let shown = batch(&mut app);
+	app.click(parent(&shown, button(&shown, "Cancel")));
+	assert!(shows(&batch(&mut app), "Closed by: Cancel"));
+	app.click(show);
+	let dialog = overlay(&batch(&mut app));
+	app.click_outside(dialog);
+	assert!(shows(&batch(&mut app), "Closed by: a tap outside"));
+	app.click(show);
+	let dialog = overlay(&batch(&mut app));
+	app.back(dialog, false);
+	assert!(shows(&batch(&mut app), "Closed by: back"));
+}
+
+/// The modal overlay that `bytes` makes.
+fn overlay(bytes: &[u8]) -> NodeId {
+	props(bytes)
+		.into_iter()
+		.find_map(|(node, props)| props.contains(&Prop::OverlayModal(true)).then_some(node))
+		.expect("a dialog is shown")
+}
+
 /// The batch that choosing the set named `set` submits.
 fn chosen(set: &str) -> Vec<u8> {
 	let mut app = TestApp::new();

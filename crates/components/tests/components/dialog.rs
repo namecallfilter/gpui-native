@@ -5,13 +5,35 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gpui::native::{NodeId, TestApp};
+use gpui::native::{Environment, NodeId, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Div, div, px, svg};
+use gpui::{AnyElement, App, Div, Edges, div, px, size, svg};
 use gpui_native_components::{AlertDialog, BasicAlertDialog, DismissRequest};
-use gpui_native_wire::{DefiniteLength, Length, Prop, Rgba};
+use gpui_native_wire::{DefiniteLength, Length, Overflow, Prop, Rgba};
 
-use crate::support::{self, Icons, frames};
+use crate::support::{self, Icons, frames_in};
+
+/// A window `width` dp wide and 800 dp tall, with nothing over it.
+fn window(width: f32) -> Environment {
+	Environment {
+		viewport_size: size(px(width), px(800.)),
+		..Environment::default()
+	}
+}
+
+/// What `build` returns sends the host when it is first shown in a window of `environment`.
+fn shown_in(environment: &Environment, build: impl Fn() -> AnyElement + 'static) -> Vec<u8> {
+	let mut app = TestApp::with_assets(Icons);
+	app.environment_changed(environment.clone());
+	support::open(&mut app, build);
+	support::batch(&mut app)
+}
+
+/// The frames of what `build` returns, shown in a window of `environment`, where every text is
+/// 50 dp wide.
+fn frames(environment: &Environment, build: impl Fn() -> AnyElement + 'static) -> Vec<[f32; 4]> {
+	frames_in(&shown_in(environment, build), 50., environment)
+}
 
 /// The node that `props` sets the prop `prop` of, of the nodes in `bytes`, and all it sets.
 fn node_with<'bytes>(bytes: &'bytes [u8], prop: &Prop<'_>) -> (NodeId, Vec<Prop<'bytes>>) {
@@ -133,6 +155,15 @@ fn a_dialog_is_a_pane_titled_with_its_title_or_the_pane_title_the_app_gives_it()
 		}),
 		["Pick a color"]
 	);
+	let untitled = titles(|| {
+		AlertDialog::new(|_, _, _| {}, "Confirm")
+			.text("Text")
+			.into_any_element()
+	});
+	assert!(
+		untitled.iter().all(String::is_empty),
+		"a dialog with no title is no pane: {untitled:?}"
+	);
 }
 
 /// A stand-in for a button, `width` dp wide and 40 dp tall.
@@ -142,21 +173,22 @@ fn button(width: f32) -> Div {
 
 #[test]
 fn a_dialog_is_in_the_middle_of_the_window_at_least_280_dp_wide() {
-	let bytes = support::shown(|| {
+	let frames = frames(&window(400.), || {
 		AlertDialog::new(|_, _, _| {}, button(60.))
 			.title("Title")
 			.text("Text")
 			.dismiss_button(button(50.))
+			.into_any_element()
 	});
 	// The overlay, the dialog, its container, the title and its text, the text and its text, the
 	// buttons' box and row, and the confirm and dismiss buttons.
-	assert_eq!(frames(&bytes, 50.), [
+	assert_eq!(frames, [
 		[0., 0., 400., 800.],
 		[60., 316., 280., 168.],
 		[0., 0., 280., 168.],
 		[24., 24., 50., 36.],
 		[0., 0., 50., 20.],
-		[24., 60., 50., 44.],
+		[24., 60., 50., 20.],
 		[0., 0., 50., 20.],
 		[138., 104., 118., 40.],
 		[0., 0., 118., 40.],
@@ -166,17 +198,59 @@ fn a_dialog_is_in_the_middle_of_the_window_at_least_280_dp_wide() {
 }
 
 #[test]
+fn a_dialog_is_at_most_560_dp_wide_and_no_wider_than_the_safe_area() {
+	let wide = || {
+		AlertDialog::new(|_, _, _| {}, button(60.))
+			.text(div().w(px(700.)).h(px(20.)))
+			.into_any_element()
+	};
+	assert_eq!(frames(&window(800.), wide)[1], [120., 334., 560., 132.]);
+	// The bars cover 180 dp of the window's 400, which leaves the dialog 220.
+	let barred = Environment {
+		safe_area: Edges {
+			left: px(80.),
+			right: px(100.),
+			..Edges::default()
+		},
+		..window(400.)
+	};
+	let narrow = || AlertDialog::new(|_, _, _| {}, button(60.)).into_any_element();
+	assert_eq!(frames(&barred, narrow)[1], [80., 356., 220., 88.]);
+}
+
+#[test]
+fn text_that_does_not_fit_is_cut_off_24_dp_over_the_buttons() {
+	let tall = || {
+		AlertDialog::new(|_, _, _| {}, button(60.))
+			.text(div().w(px(50.)).h(px(1000.)))
+			.into_any_element()
+	};
+	let bytes = shown_in(&window(400.), tall);
+	// The dialog, its container, the text's box and the text, and the buttons' box, which the
+	// text's box ends 24 dp over.
+	assert_eq!(frames_in(&bytes, 50., &window(400.))[1..6], [
+		[60., 0., 280., 800.],
+		[0., 0., 280., 800.],
+		[24., 24., 50., 688.],
+		[0., 0., 50., 1000.],
+		[196., 736., 60., 40.],
+	]);
+	let (_, text) = node_with(&bytes, &Prop::OverflowY(Overflow::Hidden));
+	assert!(
+		text.contains(&Prop::MarginBottom(Length::Dp(24.))),
+		"the text's box cuts it off: {text:#?}"
+	);
+}
+
+#[test]
 fn an_icon_centers_itself_and_the_title_over_the_text() {
-	let mut app = TestApp::with_assets(Icons);
-	support::open(&mut app, || {
+	let frames = frames(&window(400.), || {
 		AlertDialog::new(|_, _, _| {}, button(60.))
 			.icon(svg().path("add.svg"))
 			.title("Title")
 			.text("Text")
 			.into_any_element()
 	});
-	let bytes = support::batch(&mut app);
-	let frames = frames(&bytes, 50.);
 	// The icon's box and the icon, 16 dp over the title, and the title's box, 16 dp over the
 	// text, which stays at the start.
 	assert_eq!(frames[3..9], [
@@ -184,19 +258,21 @@ fn an_icon_centers_itself_and_the_title_over_the_text() {
 		[0., 0., 24., 24.],
 		[115., 64., 50., 36.],
 		[0., 0., 50., 20.],
-		[24., 100., 50., 44.],
+		[24., 100., 50., 20.],
 		[0., 0., 50., 20.],
 	]);
 }
 
 #[test]
 fn buttons_that_do_not_fit_side_by_side_wrap_with_the_confirm_button_on_top() {
-	let bytes = support::shown(|| {
-		AlertDialog::new(|_, _, _| {}, button(200.)).dismiss_button(button(180.))
+	let frames = frames(&window(400.), || {
+		AlertDialog::new(|_, _, _| {}, button(200.))
+			.dismiss_button(button(180.))
+			.into_any_element()
 	});
 	// The dialog shrinks to the 400 dp window. The buttons' row is as wide as its 352 dp
 	// container, and each line is at its end.
-	assert_eq!(frames(&bytes, 50.)[1..], [
+	assert_eq!(frames[1..], [
 		[0., 336., 400., 128.],
 		[0., 0., 400., 128.],
 		[24., 24., 352., 80.],
@@ -208,12 +284,13 @@ fn buttons_that_do_not_fit_side_by_side_wrap_with_the_confirm_button_on_top() {
 
 #[test]
 fn a_basic_dialog_stretches_its_children_across_a_column_at_least_280_dp_wide() {
-	let bytes = support::shown(|| {
+	let frames = frames(&window(400.), || {
 		BasicAlertDialog::new("Pick", |_, _, _| {})
 			.child(div().h(px(30.)))
 			.child(div().w(px(100.)).h(px(20.)))
+			.into_any_element()
 	});
-	assert_eq!(frames(&bytes, 50.)[1..], [
+	assert_eq!(frames[1..], [
 		[60., 375., 280., 50.],
 		[0., 0., 280., 30.],
 		[0., 30., 100., 20.],
@@ -271,13 +348,24 @@ fn a_dialog_fades_in_as_it_rises_20_dp_and_fades_out() {
 	assert_eq!(enters.len(), 2, "{ops:#?}");
 	assert!(enters[0].contains("Opacity(0.0)"), "{enters:#?}");
 	assert!(enters[1].contains("TranslateY(Dp(20.0))"), "{enters:#?}");
+	// Android's `standard` easing, over 220 ms.
+	let timing =
+		"timing: Timing { kind: Tween, duration: 220.0, x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0,";
 	let overlay = ops
 		.iter()
 		.find(|op| op.contains("OverlayModal(true)"))
 		.expect("the dialog is shown");
 	assert!(
 		overlay.contains("Exit([Opacity(0.0)])")
-			&& overlay.contains("prop: Opacity, timing: Timing { kind: Tween, duration: 220.0"),
+			&& overlay.contains(&format!("prop: Opacity, {timing}")),
 		"{overlay}"
+	);
+	let dialog = ops
+		.iter()
+		.find(|op| op.contains("PaneTitle"))
+		.expect("the dialog is a pane");
+	assert!(
+		dialog.contains(&format!("prop: TranslateY, {timing}")),
+		"{dialog}"
 	);
 }

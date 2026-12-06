@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use gpui::native::{
 	AccessibleElement, Animated, BackHandlingElement, CubicBezier, KeyboardAvoidingElement,
-	SafeAreaElement, StyledExt, Timing, TransitionElement, overlay,
+	SafeAreaElement, StyledExt, Timing, TransitionElement, WindowExt, overlay,
 };
 use gpui::prelude::*;
 use gpui::{AlignSelf, AnyElement, App, Div, Hsla, ReadGlobal, SharedString, Svg, Window, div, px};
@@ -92,13 +92,14 @@ type DismissHandler = Rc<dyn Fn(&DismissRequest, &mut Window, &mut App)>;
 /// The dialog is shown while it is rendered, over the window's content and a scrim that dims it,
 /// and takes all input while it is: a touch outside it or the system's back asks the app to
 /// dismiss it, and the app does so by no longer rendering it. It takes input focus from the
-/// element that has it, and gives it back when it goes. It is between 280 and 560 dp wide, in the
-/// middle of the window and inside its safe area, above the keyboard. It fades in as it rises
-/// 20 dp into place, and fades out.
+/// element that has it, and gives it back when it goes. It is as wide as its content, between
+/// 280 and 560 dp, and no wider than the window's safe area, in the middle of the window and
+/// inside its safe area, above the keyboard. Text that does not fit in the height left is cut
+/// off. It fades in as it rises 20 dp into place, and fades out.
 ///
 /// Accessibility services see only the dialog while it is shown. They are told it is a pane,
 /// titled with its title or the pane title that the app gives it, and when it appears and when it
-/// goes.
+/// goes. A dialog with neither is not told as a pane.
 #[derive(IntoElement)]
 #[must_use]
 pub struct AlertDialog {
@@ -174,7 +175,8 @@ impl AlertDialog {
 	}
 
 	/// The title of the pane that accessibility services are told the dialog is, in place of its
-	/// [title](Self::title). A dialog without a title should be given one.
+	/// [title](Self::title). A dialog without a title should be given one, since it is not told as
+	/// a pane without either. An empty pane title is none.
 	pub fn pane_title(mut self, pane_title: impl Into<SharedString>) -> Self {
 		self.pane_title = Some(pane_title.into());
 		self
@@ -207,10 +209,9 @@ impl RenderOnce for AlertDialog {
 		});
 		let text = self.text.map(|text| {
 			aligned(div(), AlignSelf::Start)
-				.flex_shrink()
 				.min_h(px(0.))
 				.overflow_hidden()
-				.pb(px(TEXT_SPACE))
+				.mb(px(TEXT_SPACE))
 				.text_color(scheme.on_surface_variant)
 				.type_style(typography.body_medium)
 				.child(text)
@@ -249,7 +250,7 @@ impl RenderOnce for AlertDialog {
 	}
 }
 
-/// [Basic alert dialog dialog](https://m3.material.io/components/dialogs/overview).
+/// [Basic alert dialog](https://m3.material.io/components/dialogs/overview).
 ///
 /// Dialogs provide important prompts in a user flow. They can require an action, communicate
 /// information, or help users accomplish a task.
@@ -257,9 +258,8 @@ impl RenderOnce for AlertDialog {
 /// This basic alert dialog expects an arbitrary content that is defined by the caller, as its
 /// children. Note that your content will need to define its own styling.
 ///
-/// By default, the displayed dialog has the minimum height and width that the Material Design
-/// spec defines. Its children are laid out in a column that is between 280 and 560 dp wide, which
-/// stretches them across it.
+/// Its children are laid out in a column that is as wide as the widest of them, between 280 and
+/// 560 dp and no wider than the window's safe area, which stretches them across it.
 ///
 /// It is shown, takes input and focus, and tells accessibility services of itself as an
 /// [`AlertDialog`] does, with the pane title that the app gives it.
@@ -304,6 +304,8 @@ impl ParentElement for BasicAlertDialog {
 impl RenderOnce for BasicAlertDialog {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let scrim = Hsla::from(Theme::global(cx).colors.scheme(window).scrim).alpha(SCRIM_OPACITY);
+		let safe_area = window.safe_area_insets();
+		let room = window.viewport_size().width - safe_area.left - safe_area.right;
 		let pane_title = self.pane_title;
 		let enter = Timing::tween(ENTER_DURATION, ENTER_EASING);
 		let on_click_outside = Rc::clone(&self.on_dismiss_request);
@@ -327,7 +329,7 @@ impl RenderOnce for BasicAlertDialog {
 				div()
 					.flex()
 					.flex_col()
-					.min_w(px(MIN_WIDTH))
+					.min_w(px(MIN_WIDTH).min(room))
 					.max_w(px(MAX_WIDTH))
 					.max_h_full()
 					.accessibility(|a| a.pane_title(pane_title))
