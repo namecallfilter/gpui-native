@@ -622,11 +622,13 @@ features and font fallbacks.
   - a touch on a click target inside the group presses that target and not the group;
   - the press ends when the finger leaves the group or something around it starts to scroll;
   - Enter and Space press the group when it has focus;
-  - the group must be the nearest click target around the element. Where it is not, the element is sent
-    without its group feedback, and a warning names the group once.
+  - the group must be the nearest click target around the element, inside the overlay it is in if it is in
+    one. Where it is not, the element is sent without its group feedback, and a warning names the group once
+    if another click target presses the element.
 
-  An element with an active style, a ripple, a pressed value or click listeners of its own is a click target,
-  and shows its own press and not its group's. `group_hover` is absent, as hover is.
+  An element given an active style, a ripple, a pressed value or click listeners of its own shows its own press
+  and not its group's. A text input, which Android keeps clickable, shows no group's press either.
+  `group_hover` is absent, as hover is.
 - **Scrolling:** an element that scrolls up and down is an AndroidX `NestedScrollView`, and one that
   scrolls sideways an Android `HorizontalScrollView`. Android scrolls it, flings it and draws its
   scrollbar and its edges, and the app is told how far it is scrolled

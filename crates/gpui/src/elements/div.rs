@@ -216,11 +216,12 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	/// The group is the nearest element around this one that [`group`](InteractiveElement::group)
 	/// names `group_name`. It is active while Android has it pressed, as
 	/// [`active`](Self::active) says, and Android shows that press on this element if the group is
-	/// the nearest clickable element around it. Where it is not, the element is sent without these
-	/// styles, and a warning names the group.
+	/// the nearest clickable element around it, inside the overlay it is in if it is in one. Where
+	/// it is not, the element is sent without these styles, and a warning names the group if
+	/// another click target presses the element.
 	///
-	/// An active style, a ripple, a pressed value or click listeners of the element's own make it
-	/// clickable, and it then shows its own press and not its group's.
+	/// An element given an active style, a ripple, a pressed value or click listeners of its own
+	/// shows its own press and not its group's.
 	///
 	/// Of the given styles, those that [`active`](Self::active) shows are shown.
 	#[must_use]

@@ -165,23 +165,60 @@ struct Inherited<'update> {
 struct Around<'update> {
 	/// The nearest node around the element that the host reports events on.
 	event_target: Option<NodeId>,
-	/// The group that Android presses the element with if the element is not clickable: that of
-	/// the nearest clickable element around it, if that is the nearest element of its group.
-	pressed_group: Option<&'update SharedString>,
+	/// What Android presses the element with if the element is not clickable.
+	pressed_with: PressedWith<'update>,
 }
 
 impl<'update> Around<'update> {
+	/// What is around an element of `kind`, if this is what is around its place. Android presses
+	/// the view of an overlay or a text input with nothing around it: the host mounts an overlay's
+	/// view in a layer of its own, and keeps a text input's view clickable.
+	fn at(self, kind: NodeKind) -> Self {
+		if matches!(kind, NodeKind::Overlay | NodeKind::TextInput) {
+			return Self {
+				pressed_with: PressedWith::Nothing,
+				..self
+			};
+		}
+		self
+	}
+
 	/// What is around the elements inside an element that is `clickable` or not and names
 	/// `group`, if this is what is around that element.
 	fn inside(self, clickable: bool, group: Option<&'update SharedString>) -> Self {
-		let pressed_group = if clickable {
-			group
-		} else {
-			self.pressed_group.filter(|&pressed| Some(pressed) != group)
+		let pressed_with = match self.pressed_with {
+			_ if clickable => PressedWith::ClickTarget { group },
+			PressedWith::ClickTarget { group: pressed } if pressed == group => {
+				PressedWith::ClickTarget { group: None }
+			}
+			pressed_with => pressed_with,
 		};
 		Self {
-			pressed_group,
+			pressed_with,
 			..self
+		}
+	}
+}
+
+/// What Android presses an element with if the element is not clickable.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum PressedWith<'update> {
+	/// Nothing: no clickable element around it presses it.
+	#[default]
+	Nothing,
+	/// The nearest clickable element around it, which is in the `group` given if it is the
+	/// nearest element of that group.
+	ClickTarget {
+		group: Option<&'update SharedString>,
+	},
+}
+
+impl<'update> PressedWith<'update> {
+	/// The group that Android presses the element with.
+	fn group(self) -> Option<&'update SharedString> {
+		match self {
+			Self::Nothing => None,
+			Self::ClickTarget { group } => group,
 		}
 	}
 }
@@ -256,8 +293,9 @@ impl Tree {
 	/// A view that the tree already shows in its place is rendered only if an entity that its
 	/// last render read or updated has notified since, its last render asked about focus or the
 	/// window's activation and `focus_changed` says that changed, or the text style it inherits
-	/// is no longer the one it was rendered with. Otherwise the nodes that show it are kept as they are, and
-	/// so is each view inside it that is not to be rendered for one of those reasons.
+	/// or the group that Android presses its elements with is no longer the one it was rendered
+	/// with. Otherwise the nodes that show it are kept as they are, and so is each view inside it
+	/// that is not to be rendered for one of those reasons.
 	///
 	/// A view reuses the node its parent had for that view, and an element with an id the node
 	/// its parent had for that id, wherever the node was among its siblings. The elements with
@@ -597,7 +635,7 @@ impl Commit<'_> {
 					Some(shown)
 						if shown.view == view
 							&& shown.text == *text
-							&& shown.pressed_group.as_ref() == around.pressed_group =>
+							&& shown.pressed_group.as_ref() == around.pressed_with.group() =>
 					{
 						Ok(shown)
 					}
@@ -641,7 +679,7 @@ impl Commit<'_> {
 		views.push(RenderedView {
 			view,
 			text,
-			pressed_group: around.pressed_group.cloned(),
+			pressed_group: around.pressed_with.group().cloned(),
 			accessed_entities: accessed.entities,
 			read_entities: accessed.read,
 			reads_focus,
@@ -661,6 +699,7 @@ impl Commit<'_> {
 	fn keep(&mut self, id: NodeId, around: Around<'_>) {
 		let node = self.nodes.get(id);
 		let group = node.group.clone();
+		let around = around.at(node.kind);
 		let mut around = around.inside(node.props.clickable(), group.as_ref());
 		if self
 			.event_targets
@@ -919,8 +958,11 @@ impl Commit<'_> {
 			.filter(|_| existing.is_none() && self.entering)
 			.map(|entrance| style.clone().refined(*entrance));
 		let exit_style = exit_style.map(|exit| style.clone().refined(*exit));
-		let (feedback, dropped) =
-			press.settle(!listeners.click.is_empty(), inherited.around.pressed_group);
+		inherited.around = inherited.around.at(kind);
+		let (feedback, dropped) = press.settle(
+			!listeners.click.is_empty(),
+			inherited.around.pressed_with.group(),
+		);
 		let props = self
 			.default_props
 			.with_container(&style, listeners.pointer_events())
@@ -964,7 +1006,7 @@ impl Commit<'_> {
 			overlay: kind == NodeKind::Overlay,
 		};
 		self.target(id, target, &mut inherited);
-		self.grouped(id, group.as_ref(), dropped);
+		self.grouped(id, group.clone(), dropped, inherited.around.pressed_with);
 		inherited.around = inherited.around.inside(clickable, group.as_ref());
 		let element_id = self.nodes.get(id).element_id.clone();
 		self.window.start_element(element_id);
@@ -989,10 +1031,17 @@ impl Commit<'_> {
 	}
 
 	/// Records on the node `id` the `group` that its element names, and warns once of each group
-	/// in `dropped`, whose feedback the element leaves out.
-	fn grouped(&mut self, id: NodeId, group: Option<&SharedString>, dropped: Vec<SharedString>) {
+	/// in `dropped`, whose feedback the element leaves out, if Android presses the element with
+	/// another click target, as `pressed_with` says.
+	fn grouped(
+		&mut self, id: NodeId, group: Option<SharedString>, dropped: Vec<SharedString>,
+		pressed_with: PressedWith<'_>,
+	) {
 		let node = self.nodes.get_mut(id);
-		node.group = group.cloned();
+		node.group = group;
+		if pressed_with == PressedWith::Nothing {
+			return;
+		}
 		for name in dropped {
 			if !node.warned_groups.contains(&name) {
 				log::warn!(

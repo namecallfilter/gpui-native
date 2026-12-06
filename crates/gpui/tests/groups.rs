@@ -6,7 +6,7 @@ mod batches;
 use std::mem;
 
 use batches::batches;
-use gpui::native::{NodeId, RippleElement, TestApp};
+use gpui::native::{NodeId, RippleElement, TestApp, TextInputState, overlay, text_input};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, ClickEvent, Div, Entity, Stateful, Window, WindowOptions, div, rgb, rgba,
@@ -208,6 +208,56 @@ fn a_member_whose_group_is_not_the_nearest_click_target_around_it_is_sent_withou
 	let screen = open(&mut app, plain);
 
 	show(&mut app, &screen, grouped);
+	assert_eq!(batches(&mut app), [[""; 0]; 0]);
+}
+
+/// An item that is a click target, with an overlay that holds a pill, and a text input. If
+/// `grouped`, the pill and the text input give feedback for the item's group.
+struct Boundaries {
+	input: Entity<TextInputState>,
+	grouped: bool,
+}
+
+impl Render for Boundaries {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let pill = div().id("pill");
+		let input = text_input(&self.input);
+		let (pill, input) = if self.grouped {
+			(
+				in_group(pill, "item"),
+				input.group_ripple("item", rgba(GROUP_RIPPLE)),
+			)
+		} else {
+			(pill, input)
+		};
+		let item = div().id("item").group("item").on_click(|_, _, _| {});
+		div().child(item.child(overlay().child(pill)).child(input))
+	}
+}
+
+#[test]
+fn a_member_in_an_overlay_and_a_text_input_are_sent_without_the_group_feedback() {
+	let mut app = TestApp::new();
+	let boundaries = app.update(|cx| {
+		let input = cx.new(TextInputState::new);
+		let boundaries = cx.new(|_| Boundaries {
+			input,
+			grouped: false,
+		});
+		let root = boundaries.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		boundaries
+	});
+	app.take_batches();
+
+	app.update(|cx| {
+		boundaries.update(cx, |boundaries, cx| {
+			boundaries.grouped = true;
+			cx.notify();
+		});
+	});
+
 	assert_eq!(batches(&mut app), [[""; 0]; 0]);
 }
 
