@@ -1,5 +1,5 @@
-//! The border, the corners, the shadows, the elevation, the opacity and the overflow of an element
-//! reach the host as the props of its node.
+//! The border, whether it is an overlay, the corners, the shadows, the elevation, the opacity and
+//! the overflow of an element reach the host as the props of its node.
 
 mod batches;
 mod support;
@@ -84,6 +84,25 @@ fn an_element_sends_what_it_does_with_what_overflows_it_along_each_axis() {
 		"SetProps { node: NodeId(1), props: [Set(OverflowX(Hidden))] }",
 		"SetProps { node: NodeId(2), props: [Set(OverflowY(Hidden))] }",
 		"SetProps { node: NodeId(3), props: [Set(OverflowY(Clip))] }",
+	]);
+}
+
+#[test]
+fn an_element_sends_whether_its_border_is_an_overlay_and_resets_it_once_it_is_not() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div().border_1().border_overlay().into_any_element()
+	});
+	let ops = batches::batches(&mut app).concat();
+	assert!(
+		ops.iter()
+			.any(|op| op.starts_with("SetProps") && op.contains("Set(BorderOverlay(true))")),
+		"the overlay is sent: {ops:?}"
+	);
+
+	support::show(&mut app, &screen, || div().border_1().into_any_element());
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(0), props: [Reset(BorderOverlay)] }"
 	]);
 }
 

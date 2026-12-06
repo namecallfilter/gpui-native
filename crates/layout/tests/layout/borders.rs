@@ -1,4 +1,4 @@
-//! A border takes room in a node as its padding does.
+//! A border takes room in a node as its padding does, unless it is an overlay.
 
 use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{DefiniteLength, Length, NodeId, NodeKind, Prop};
@@ -62,4 +62,53 @@ fn what_a_node_scrolls_ends_with_its_padding_and_its_border() {
 		[(NodeId(0), [400., 1048.])],
 		"the padding and the border after the child are scrolled into view as the child is"
 	);
+}
+
+/// A tree of a node 100 dp wide with a [bordered] overlay, the overlay's prop set before the
+/// border's widths or after them, around a child 50 dp tall.
+fn overlaid(overlay_first: bool) -> LayoutTree {
+	let mut tree = LayoutTree::new(2.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		set(writer, 0, [Prop::Width(Length::Dp(100.))]);
+		if overlay_first {
+			set(writer, 0, [Prop::BorderOverlay(true)]);
+			set(writer, 0, bordered());
+		} else {
+			set(writer, 0, bordered());
+			set(writer, 0, [Prop::BorderOverlay(true)]);
+		}
+		writer.create(NodeId(1), NodeKind::Container);
+		set(writer, 1, [Prop::Height(Length::Dp(50.))]);
+		children(writer, 0, [1]);
+		writer.set_root(NodeId(0));
+	});
+	tree
+}
+
+#[test]
+fn an_overlaid_border_takes_no_room_whether_it_is_set_before_or_after_its_widths() {
+	for overlay_first in [true, false] {
+		let mut tree = overlaid(overlay_first);
+		tree.compute(SCREEN, no_text);
+		assert_eq!(
+			frames(&tree),
+			[[0., 0., 200., 140.], [20., 20., 160., 100.]],
+			"the child is inside the padding alone, and the node is as tall as the child and the 			 padding, with the overlay set first: {overlay_first}"
+		);
+	}
+}
+
+#[test]
+fn a_border_that_stops_being_an_overlay_takes_its_room_again() {
+	let mut tree = overlaid(true);
+	tree.compute(SCREEN, no_text);
+	apply(&mut tree, |writer| {
+		set(writer, 0, [Prop::BorderOverlay(false)]);
+	});
+
+	tree.compute(SCREEN, no_text);
+	assert_eq!(frames(&tree), [[0., 0., 200., 148.], [
+		28., 22., 148., 100.
+	]]);
 }

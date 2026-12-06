@@ -2042,6 +2042,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? OverflowView)?.overflow?.y = value
 		}
 
+		override fun borderOverlay(value: Boolean) {
+			(view as? OverflowView)?.overflow?.borderOverlay = value
+		}
+
 		override fun listAlignment(value: Int) {
 			(view as? ListView)?.align(value)
 		}

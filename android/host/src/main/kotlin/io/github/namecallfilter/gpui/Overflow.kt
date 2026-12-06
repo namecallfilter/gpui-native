@@ -10,8 +10,8 @@ import android.view.ViewGroup
 /**
  * What the view of a node does with what it draws past its bounds, by the node's [Wire.Overflow] along each axis. A view
  * that cuts it along either axis cuts it along both, to a rectangle, as GPUI's `Style::overflow_mask` does: the view's
- * bounds, inset by its border where the border has a color, on every edge when both axes cut, and only on the edges of
- * the axis that does not when one does. The rectangle has no corners, and the view's own shadow, which its parent
+ * bounds, inset by its border where the border has a color and is not an overlay, on every edge when both axes cut, and
+ * only on the edges of the axis that does not when one does. The rectangle has no corners, and the view's own shadow, which its parent
  * draws, is not cut.
  */
 internal class Overflow(private val view: View) {
@@ -27,6 +27,13 @@ internal class Overflow(private val view: View) {
 			view.invalidate()
 		}
 
+	/** Whether the view's border is an overlay, which takes no room and so does not inset the cut. */
+	var borderOverlay = false
+		set(value) {
+			field = value
+			view.invalidate()
+		}
+
 	val cuts: Boolean get() = x != Wire.Overflow.VISIBLE || y != Wire.Overflow.VISIBLE
 
 	private val mask = RectF()
@@ -35,7 +42,7 @@ internal class Overflow(private val view: View) {
 	fun clip(canvas: Canvas) {
 		mask.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
 		val box = view.background as? Box
-		if (box != null && Color.alpha(box.borderColor) != 0) {
+		if (box != null && !borderOverlay && Color.alpha(box.borderColor) != 0) {
 			if (x == Wire.Overflow.VISIBLE || y != Wire.Overflow.VISIBLE) {
 				mask.left += box.borderWidth(Box.LEFT)
 				mask.right -= box.borderWidth(Box.RIGHT)

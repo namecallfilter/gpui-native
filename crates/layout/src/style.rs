@@ -19,6 +19,8 @@ pub(crate) enum Effect {
 	SafeArea(bool),
 	/// The prop says whether the node avoids the keyboard.
 	Keyboard(bool),
+	/// The prop says whether the node's border is an overlay, which takes no room.
+	BorderOverlay(bool),
 }
 
 /// Sets `prop` in `style` if it is a layout prop, and says which kind of prop it is.
@@ -89,6 +91,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::ImageSource(_) => return Effect::Image,
 		Prop::SafeAreaPadding(pads) => return Effect::SafeArea(pads),
 		Prop::AvoidKeyboard(avoids) => return Effect::Keyboard(avoids),
+		Prop::BorderOverlay(overlays) => return Effect::BorderOverlay(overlays),
 		Prop::Background(_)
 		| Prop::TextColor(_)
 		| Prop::Clickable(_)

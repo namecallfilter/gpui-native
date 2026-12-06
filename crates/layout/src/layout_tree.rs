@@ -60,6 +60,9 @@ struct Node {
 	/// What pads the node beyond the padding that its props give it, which its style has added to
 	/// that padding.
 	padded: Option<Padded>,
+	/// The border that the node's props give it, while it is an overlay, which its style gives no
+	/// room.
+	overlaid_border: Option<Rect<LengthPercentage>>,
 }
 
 /// What pads a node beyond the padding that its props give it.
@@ -610,6 +613,7 @@ impl LayoutTree {
 				loaded: None,
 			}),
 			padded: None,
+			overlaid_border: None,
 		});
 		self.displaced.push(id);
 		Ok(())
@@ -677,6 +681,10 @@ impl LayoutTree {
 		if let Some(padded) = node.padded {
 			style.padding = padded.own;
 		}
+		if let Some(border) = node.overlaid_border {
+			style.border = border;
+		}
+		let mut overlays_border = node.overlaid_border.is_some();
 		let mut pads_safe_area = node.padded.is_some_and(|padded| padded.safe_area);
 		let mut avoids_keyboard = node.padded.is_some_and(|padded| padded.keyboard);
 		let (mut style_changed, mut content_changed) = (false, false);
@@ -699,6 +707,10 @@ impl LayoutTree {
 					avoids_keyboard = avoids;
 					style_changed = true;
 				}
+				Effect::BorderOverlay(overlays) => {
+					overlays_border = overlays;
+					style_changed = true;
+				}
 			}
 		}
 		if let Some(image) = &mut node.image {
@@ -712,6 +724,10 @@ impl LayoutTree {
 		});
 		if let Some(padded) = node.padded {
 			style.padding = padding(padded, self.safe_area, self.keyboard);
+		}
+		node.overlaid_border = overlays_border.then_some(style.border);
+		if overlays_border {
+			style.border = Rect::zero();
 		}
 		if node.kind == NodeKind::Overlay {
 			style.size = OVERLAY_SIZE;
