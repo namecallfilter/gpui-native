@@ -1,4 +1,4 @@
-use gpui_native_wire::{self as wire, DefiniteLength, Length, Prop};
+use gpui_native_wire::{self as wire, DefiniteLength, Length, Prop, Sides};
 use taffy::{
 	AlignContent, AlignItems, Dimension, Display, FlexDirection, FlexWrap, LengthPercentage,
 	LengthPercentageAuto, Overflow, Position, Style,
@@ -15,8 +15,8 @@ pub(crate) enum Effect {
 	Content,
 	/// The prop says which image an image node shows.
 	Image,
-	/// The prop says whether the node is padded by the safe area.
-	SafeArea(bool),
+	/// The prop says at which sides the node is padded by the safe area.
+	SafeArea(Sides),
 	/// The prop says whether the node avoids the keyboard.
 	Keyboard(bool),
 	/// The prop says whether the node's border is an overlay, which takes no room.

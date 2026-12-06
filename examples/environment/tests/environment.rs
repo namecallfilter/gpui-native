@@ -31,7 +31,7 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		.expect("the app has no window yet");
 	let shown = ops(&mut app);
 	assert!(
-		shown[1].ends_with("Set(SafeAreaPadding(true))] }"),
+		shown[1].ends_with("Set(SafeAreaPadding({TOP, RIGHT, BOTTOM, LEFT}))] }"),
 		"the root is padded by the safe area: {shown:#?}"
 	);
 

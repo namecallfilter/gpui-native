@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<application>
+		<!--
+			Exported, as the app, which starts it, is another package. Opaque and as big as the screen,
+			as an activity behind one that is translucent or floats is only paused.
+		-->
+		<activity
+			android:name="io.github.namecallfilter.gpui.examples.Cover"
+			android:exported="true"
+			android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+	</application>
+</manifest>

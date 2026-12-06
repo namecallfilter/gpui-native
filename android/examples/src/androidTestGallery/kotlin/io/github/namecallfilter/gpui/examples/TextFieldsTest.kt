@@ -93,6 +93,7 @@ class TextFieldsTest {
 				assertFalse("the disabled field's input takes no touch or focus", input(activity, "Disabled").isEnabled)
 				val shown = Drawn(indicator(activity, "Disabled")).at(0, 0)
 				assertTrue("the disabled indicator is onSurface at 38%: #${Integer.toHexString(shown)}", near(shown, DISABLED))
+				assertEquals("selected text is on primary at 40%, in error too", SELECTION, input(activity, "Username").highlightColor)
 			}
 		}
 	}
@@ -282,6 +283,9 @@ class TextFieldsTest {
 
 		/** Material's baseline light `onSurfaceVariant`, an unfocused field's label and indicator, and a placeholder. */
 		const val ON_SURFACE_VARIANT = 0xff49454f.toInt()
+
+		/** Material's baseline light `primary` at 0x66 of 0xff opacity, which a field's selected text is on. */
+		const val SELECTION = 0x666750a4
 
 		/** Material's baseline light `error`. */
 		const val ERROR = 0xffb3261e.toInt()

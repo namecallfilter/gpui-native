@@ -1,7 +1,7 @@
 use std::mem;
 
 use gpui_native_wire::{
-	Batch, NodeId, NodeIds, NodeKind, Op, Prop, PropChange, PropId, Props, Rows,
+	Batch, NodeId, NodeIds, NodeKind, Op, Prop, PropChange, PropId, Props, Rows, Sides,
 };
 use taffy::{
 	AvailableSpace, Dimension, Display, ExpandedDimension, ExpandedLengthPercentage,
@@ -70,7 +70,8 @@ struct Node {
 struct Padded {
 	/// The padding that the node's props give it.
 	own: Rect<LengthPercentage>,
-	safe_area: bool,
+	/// The sides at which the safe area pads the node.
+	safe_area: Sides,
 	keyboard: bool,
 }
 
@@ -304,12 +305,12 @@ impl LayoutTree {
 			return false;
 		}
 		self.safe_area = safe_area;
-		self.pad_again(|padded| padded.safe_area)
+		self.pad_again(|padded| !padded.safe_area.is_empty())
 	}
 
 	/// Records how far up from the bottom of the host's view the keyboard covers it, in pixels,
 	/// which the nodes that avoid the keyboard add to their bottom padding where that is more than
-	/// the safe area they are padded by.
+	/// the safe area they are padded by at their bottom.
 	///
 	/// Returns whether that pads a node differently, which is when the tree is to be laid out
 	/// again.
@@ -685,7 +686,7 @@ impl LayoutTree {
 			style.border = border;
 		}
 		let mut overlays_border = node.overlaid_border.is_some();
-		let mut pads_safe_area = node.padded.is_some_and(|padded| padded.safe_area);
+		let mut pads_safe_area = node.padded.map_or(Sides::NONE, |padded| padded.safe_area);
 		let mut avoids_keyboard = node.padded.is_some_and(|padded| padded.keyboard);
 		let (mut style_changed, mut content_changed) = (false, false);
 		for prop in props {
@@ -717,7 +718,7 @@ impl LayoutTree {
 			image.styled = style.size;
 			style.size = image.size();
 		}
-		node.padded = (pads_safe_area || avoids_keyboard).then_some(Padded {
+		node.padded = (!pads_safe_area.is_empty() || avoids_keyboard).then_some(Padded {
 			own: style.padding,
 			safe_area: pads_safe_area,
 			keyboard: avoids_keyboard,
@@ -1035,13 +1036,21 @@ fn constraint(space: AvailableSpace, decided: bool) -> Constraint {
 	}
 }
 
-/// The padding of a node that `padded` pads, with the `safe_area` added at each edge if it is
-/// padded by that, and the `keyboard` at the bottom if it avoids that, where that is more.
+/// The padding of a node that `padded` pads, with the `safe_area` added at each side it is padded
+/// by that at, and the `keyboard` at the bottom if it avoids that, where that is more.
 fn padding(padded: Padded, safe_area: Insets, keyboard: f32) -> Rect<LengthPercentage> {
-	let mut insets = if padded.safe_area {
-		safe_area
-	} else {
-		Insets::default()
+	let at = |side: Sides, inset: f32| {
+		if padded.safe_area.contains(side) {
+			inset
+		} else {
+			0.
+		}
+	};
+	let mut insets = Insets {
+		top: at(Sides::TOP, safe_area.top),
+		right: at(Sides::RIGHT, safe_area.right),
+		bottom: at(Sides::BOTTOM, safe_area.bottom),
+		left: at(Sides::LEFT, safe_area.left),
 	};
 	if padded.keyboard {
 		insets.bottom = insets.bottom.max(keyboard);

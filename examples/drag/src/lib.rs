@@ -4,7 +4,9 @@
 //! and the app hears where each drag ended.
 //!
 //! The sheet opens upward, so its drag's travel is negative: moving up raises its value. It settles
-//! open or closed, or after a fling, on the side the fling moves it toward. In it, the note swipes
+//! open or closed as Compose's sheet does: on the nearer side if the finger rests before it lifts,
+//! on the side the finger moves it toward if the finger flings it at 125 dp a second or more or has
+//! moved it 56 dp from the side it left, and back on that side otherwise. In it, the note swipes
 //! sideways and springs back, and the level slider in the note has no snap points, so it stays
 //! where the finger leaves it. A finger on the slider moves it and not the note, as the innermost
 //! drag along an axis takes the touch, and one that moves up or down on either moves the sheet.
@@ -66,6 +68,11 @@ const SHEET: f32 = 320.;
 
 /// How much of the sheet shows while it is closed, in dp.
 const PEEK: f32 = 64.;
+
+/// How fast a finger flings the sheet, in dp a second, and how far it moves the sheet from the side
+/// it left to settle it on the other, in dp, as Compose's sheet has them.
+const SHEET_VELOCITY_THRESHOLD: f32 = 125.;
+const SHEET_POSITIONAL_THRESHOLD: f32 = 56.;
 
 /// How many rows the list starts with.
 const ROWS: usize = 20;
@@ -526,6 +533,8 @@ impl Screen {
 				Drag::new(Axis::Vertical, &self.sheet)
 					.travel(px(-closed))
 					.snap_points([0., 1.])
+					.velocity_threshold(SHEET_VELOCITY_THRESHOLD)
+					.positional_threshold(px(SHEET_POSITIONAL_THRESHOLD))
 					.scrolls_content_at(DragBound::End),
 			)
 	}

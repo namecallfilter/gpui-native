@@ -75,7 +75,7 @@ class FieldsTest {
 				click(it, "Colors")
 			}
 			// The host has the second set by the time it has the change of colors after it.
-			status(scenario, "Code: 12345", "Kind: Text, Editable, Enabled, Themed") { code(it).selectionStart == 2 }
+			status(scenario, "Code: 12345", "Kind: Text, Editable, Enabled, Uncolored") { code(it).selectionStart == 2 }
 		}
 	}
 
@@ -201,25 +201,19 @@ class FieldsTest {
 	}
 
 	@Test
-	fun theCodeHasTheAppsColorsAndTheThemesOnceTheAppGivesItNone() {
+	fun aCursorAndSelectionHaveTheAppsColorsAndWithoutThemTheTexts() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
+			status(scenario) { colored(other(it), TEXT, TEXT_SELECTION) && colored(code(it), CURSOR, SELECTION) }
 			// The cursor shows only while the code has focus.
 			focus(scenario)
-			status(scenario) {
-				val code = code(it)
-				code.highlightColor == SELECTION &&
-					CURSOR in drawn(code) &&
-					middleColor(code.textSelectHandle!!) == CURSOR
-			}
+			status(scenario) { CURSOR in drawn(code(it)) }
 
 			scenario.onActivity { click(it, "Colors") }
-			status(scenario, "Kind: Text, Editable, Enabled, Themed") {
-				val code = code(it)
-				val theme = EditText(it)
-				code.highlightColor == theme.highlightColor &&
-					middleColor(theme.textCursorDrawable!!) in drawn(code)
-			}
+			status(scenario, "Kind: Text, Editable, Enabled, Uncolored") { colored(code(it), TEXT, TEXT_SELECTION) && TEXT in drawn(code(it)) }
+
+			scenario.onActivity { click(it, "Colors") }
+			status(scenario, "Kind: Text, Editable, Enabled, Colored") { colored(code(it), CURSOR, SELECTION) }
 		}
 	}
 
@@ -230,7 +224,7 @@ class FieldsTest {
 			status(scenario) { code(it).currentHintTextColor == HINT && other(it).currentHintTextColor == FAINT_TEXT }
 
 			scenario.onActivity { click(it, "Colors") }
-			status(scenario, "Kind: Text, Editable, Enabled, Themed") { code(it).currentHintTextColor == FAINT_TEXT }
+			status(scenario, "Kind: Text, Editable, Enabled, Uncolored") { code(it).currentHintTextColor == FAINT_TEXT }
 
 			scenario.onActivity { click(it, "Colors") }
 			status(scenario, "Kind: Text, Editable, Enabled, Colored") { code(it).currentHintTextColor == HINT }
@@ -297,11 +291,19 @@ class FieldsTest {
 		return pixels.toSet()
 	}
 
-	/** The color that [drawable], a view's cursor or selection handle, draws in its middle. */
-	private fun middleColor(drawable: Drawable): Int {
+	/** Whether [input]'s cursor and each of its selection handles are in [cursor], and its selected text on [selection]. */
+	private fun colored(input: EditText, cursor: Int, selection: Int): Boolean {
+		val drawables = listOf(input.textCursorDrawable, input.textSelectHandle, input.textSelectHandleLeft, input.textSelectHandleRight)
+		return input.highlightColor == selection && drawables.all { cursor in drawn(it!!) }
+	}
+
+	/** The colors of the pixels that [drawable], a view's cursor or selection handle, draws 64 pixels square. */
+	private fun drawn(drawable: Drawable): Set<Int> {
 		val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
 		drawable.apply { setBounds(0, 0, 64, 64) }.draw(Canvas(bitmap))
-		return bitmap.getPixel(32, 32)
+		val pixels = IntArray(64 * 64)
+		bitmap.getPixels(pixels, 0, 64, 0, 0, 64, 64)
+		return pixels.toSet()
 	}
 
 	private fun code(activity: GpuiActivity): EditText = input(activity, "Code")
@@ -337,8 +339,14 @@ class FieldsTest {
 		/** The app's hint color. */
 		const val HINT = 0xff949ba4.toInt()
 
+		/** The app's text color, which a cursor and selection handles without a color are in. */
+		const val TEXT = 0xffdbdee1.toInt()
+
 		/** The app's text color at 0xb3 of 0xff opacity, which a hint without a color has. */
 		const val FAINT_TEXT = 0xb3dbdee1.toInt()
+
+		/** The app's text color at 0x66 of 0xff opacity, which a selection without a color is on. */
+		const val TEXT_SELECTION = 0x66dbdee1
 
 		/** The space the app puts between the code's letters, in ems. */
 		const val LETTER_SPACING = 0.1f

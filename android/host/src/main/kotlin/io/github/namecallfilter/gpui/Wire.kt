@@ -734,8 +734,9 @@ internal object Wire {
 	/**
 	 * A drag that a node declares, which moves the value [value] from [min] to [max] as the finger
 	 * moves [travel] [TravelUnit]s along [axis], by its movement or its position as [kind] says,
-	 * and settles it on one of [snapPoints] with [settle], leaving the touch to content inside the
-	 * node that scrolls while the value is at the bound [scrollsContentAt] names.
+	 * and settles it on one of [snapPoints] with [settle], as [velocityThreshold] and
+	 * [positionalThreshold] choose, leaving the touch to content inside the node that scrolls
+	 * while the value is at the bound [scrollsContentAt] names.
 	 */
 	class Drag(
 		val kind: Int,
@@ -749,6 +750,8 @@ internal object Wire {
 		val settle: Timing,
 		val scrollsContentAt: Int,
 		val presses: IntArray,
+		val velocityThreshold: Float?,
+		val positionalThreshold: Float?,
 	)
 
 	internal fun readDrag(buffer: ByteBuffer) =
@@ -764,6 +767,8 @@ internal object Wire {
 			readTiming(buffer),
 			buffer.get().toInt(),
 			IntArray(buffer.getInt()) { buffer.getInt() },
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 		)
 
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */
@@ -991,7 +996,7 @@ internal object Wire {
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
 		abstract fun bottomLeftRadius(value: Float)
-		abstract fun safeAreaPadding(value: Boolean)
+		abstract fun safeAreaPadding(value: Int)
 		abstract fun translateX(tag: Int, value: Float)
 		abstract fun translateY(tag: Int, value: Float)
 		abstract fun scaleX(value: Float)
@@ -1121,7 +1126,7 @@ internal object Wire {
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(buffer.getFloat())
-				PropId.SAFE_AREA_PADDING -> safeAreaPadding(buffer.get().toInt() != 0)
+				PropId.SAFE_AREA_PADDING -> safeAreaPadding(buffer.get().toInt())
 				PropId.TRANSLATE_X -> readLength(buffer) { tag, value -> translateX(tag, value) }
 				PropId.TRANSLATE_Y -> readLength(buffer) { tag, value -> translateY(tag, value) }
 				PropId.SCALE_X -> scaleX(buffer.getFloat())
@@ -1254,7 +1259,7 @@ internal object Wire {
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
 				PropId.BOTTOM_LEFT_RADIUS -> bottomLeftRadius(0.0f)
-				PropId.SAFE_AREA_PADDING -> safeAreaPadding(false)
+				PropId.SAFE_AREA_PADDING -> safeAreaPadding(0)
 				PropId.TRANSLATE_X -> translateX(1, 0.0f)
 				PropId.TRANSLATE_Y -> translateY(1, 0.0f)
 				PropId.SCALE_X -> scaleX(1.0f)
@@ -1386,7 +1391,7 @@ internal object Wire {
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
 			bottomLeftRadius(0.0f)
-			safeAreaPadding(false)
+			safeAreaPadding(0)
 			translateX(1, 0.0f)
 			translateY(1, 0.0f)
 			scaleX(1.0f)

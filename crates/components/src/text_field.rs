@@ -60,6 +60,9 @@ const FOCUSED_INDICATOR_THICKNESS: f32 = 2.;
 /// The opacity of a disabled text field's content and indicator.
 const DISABLED_OPACITY: f32 = 0.38;
 
+/// The opacity of the primary color that selected text is on, as upstream's theme selects text.
+const TEXT_SELECTION_BACKGROUND_OPACITY: f32 = 0.4;
+
 /// [Material Design filled text field](https://m3.material.io/components/text-fields/overview).
 ///
 /// Text fields allow users to enter text into a UI. They typically appear in forms and dialogs.
@@ -246,6 +249,7 @@ impl TextField {
 			.read_only(self.read_only)
 			.disabled(self.disabled)
 			.cursor_color(colors.cursor)
+			.selection_color(colors.selection)
 			.when(!self.single_line, TextInput::multi_line)
 			.flex_1()
 			.min_w(px(0.))
@@ -441,6 +445,7 @@ struct Colors {
 	input: Hsla,
 	placeholder: Hsla,
 	cursor: Hsla,
+	selection: Hsla,
 	/// The color of the label and the indicator.
 	accent: Hsla,
 	leading: Hsla,
@@ -454,6 +459,7 @@ impl Colors {
 		let variant = Hsla::from(scheme.on_surface_variant);
 		let primary = Hsla::from(scheme.primary);
 		let error = Hsla::from(scheme.error);
+		let selection = primary.alpha(TEXT_SELECTION_BACKGROUND_OPACITY);
 		match look {
 			Look::Disabled => {
 				let content = Hsla::from(scheme.on_surface).alpha(DISABLED_OPACITY);
@@ -461,6 +467,7 @@ impl Colors {
 					input: content,
 					placeholder: content,
 					cursor: primary,
+					selection,
 					accent: content,
 					leading: content,
 					trailing: content,
@@ -471,6 +478,7 @@ impl Colors {
 				input: scheme.on_surface.into(),
 				placeholder: variant,
 				cursor: error,
+				selection,
 				accent: error,
 				leading: variant,
 				trailing: error,
@@ -480,6 +488,7 @@ impl Colors {
 				input: scheme.on_surface.into(),
 				placeholder: variant,
 				cursor: primary,
+				selection,
 				accent: if look == Look::Focused {
 					primary
 				} else {

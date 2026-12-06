@@ -65,9 +65,13 @@ records!(f32);
 wire_struct! {
 	/// A drag that a node declares. Once a touch that comes down on the node moves past touch slop
 	/// along `axis`, the host takes the touch and moves `value` with the finger, as `kind` says,
-	/// from `min` to `max`. When the finger lifts, the host settles the value with `settle` on the
-	/// snap point that where it is, and for a movement the fling, choose, or leaves it where it is
-	/// if there are none, and tells the app where it came to rest.
+	/// from `min` to `max`. When the finger lifts, the host settles the value with `settle` on a
+	/// snap point, or leaves it where it is if there are none, and tells the app where it came to
+	/// rest. Of the snap points at or below the value and at or above it, the value settles on the
+	/// nearer if the finger lifts at rest, on the one ahead the way it moves if the finger flings
+	/// it at `velocity_threshold` or faster, and otherwise on the one ahead once the finger has
+	/// moved it `positional_threshold` past the one behind, and else on the one behind, as
+	/// Compose's anchored drags choose.
 	Drag<'text> {
 		kind: DragKind,
 		axis: Axis,
@@ -98,5 +102,14 @@ wire_struct! {
 		/// under it are no longer pressed, until the drag lets the value go. A tap that sets the
 		/// value does not press them, nor do the scrolls of content that move it.
 		presses: ValueIds<'text>,
+		/// How fast, in dp a second along `axis`, the finger leaves the value for its release to be
+		/// a fling, which is finite and above 0. `None` is Android's minimum fling velocity. A drag
+		/// that does not follow movement has `None`, as its finger lifts at rest.
+		velocity_threshold: Option<f32>,
+		/// How far, in dp along `axis`, the finger moves the value past the snap point behind it,
+		/// the way it moves, for a release that is not a fling to settle it on the one ahead, which
+		/// is finite and above 0. `None` is half the way between the two, which leaves the value on
+		/// the nearer. A drag that does not follow movement has `None`.
+		positional_threshold: Option<f32>,
 	}
 }

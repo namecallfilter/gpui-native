@@ -183,7 +183,7 @@ impl One {
 			| "Position" | "Overflow" | "Edge" | "PointerEvents" | "ListAlignment"
 			| "TextAlign" | "ObjectFit" | "InputType" | "ImeAction" | "Role" | "Toggled"
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
-			| "AnchorAlign" | "Axis" | "TravelUnit" | "DragKind" | "ContentScroll" => Kind::Code,
+			| "AnchorAlign" | "Axis" | "TravelUnit" | "DragKind" | "ContentScroll" | "Sides" => Kind::Code,
 			"u32" | "ValueId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -375,8 +375,9 @@ fn generate() -> String {
 		&[
 			"A drag that a node declares, which moves the value [value] from [min] to [max] as the finger",
 			"moves [travel] [TravelUnit]s along [axis], by its movement or its position as [kind] says,",
-			"and settles it on one of [snapPoints] with [settle], leaving the touch to content inside the",
-			"node that scrolls while the value is at the bound [scrollsContentAt] names.",
+			"and settles it on one of [snapPoints] with [settle], as [velocityThreshold] and",
+			"[positionalThreshold] choose, leaving the touch to content inside the node that scrolls",
+			"while the value is at the bound [scrollsContentAt] names.",
 		],
 		Drag::FIELDS,
 	));

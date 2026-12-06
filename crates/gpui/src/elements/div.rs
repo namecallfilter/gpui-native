@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::mem;
 use std::rc::Rc;
 
-use gpui_native_wire::ValueId;
+use gpui_native_wire::{Sides, ValueId};
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
@@ -55,7 +55,7 @@ pub struct Interactivity {
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
 	pub(crate) accessibility: Option<Box<Accessibility>>,
-	pub(crate) safe_area_padding: bool,
+	pub(crate) safe_area_padding: Sides,
 	pub(crate) transitions: Vec<(Animated, Timing)>,
 	pub(crate) entrance_style: Option<Box<StyleRefinement>>,
 	pub(crate) exit_style: Option<Box<StyleRefinement>>,

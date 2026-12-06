@@ -10,7 +10,7 @@ use std::{array, mem, thread};
 use batches::batches;
 use gpui::native::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
-	SafeAreaElement, SystemPalette, TestApp, TimedContent, TonalPalette, WindowExt,
+	SafeAreaElement, Sides, SystemPalette, TestApp, TimedContent, TonalPalette, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -267,21 +267,31 @@ fn appearance_observers_hear_only_of_a_change_of_appearance() {
 }
 
 #[test]
-fn an_element_padded_by_the_safe_area_tells_the_host_so() {
+fn an_element_padded_by_the_safe_area_tells_the_host_at_which_sides() {
 	let mut app = TestApp::new();
 	let screen = support::open(&mut app, || {
-		div().child(div().safe_area_padding()).into_any_element()
+		div()
+			.child(div().safe_area_padding())
+			.child(div().safe_area_padding_at(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT))
+			.into_any_element()
 	});
-	assert!(
-		batches(&mut app).concat().contains(
-			&"SetProps { node: NodeId(1), props: [Set(SafeAreaPadding(true))] }".to_owned()
-		),
-		"the host pads the element itself"
-	);
+	let sent = batches(&mut app).concat();
+	for padded in [
+		"SetProps { node: NodeId(1), props: [Set(SafeAreaPadding({TOP, RIGHT, BOTTOM, LEFT}))] }",
+		"SetProps { node: NodeId(2), props: [Set(SafeAreaPadding({RIGHT, BOTTOM, LEFT}))] }",
+	] {
+		assert!(
+			sent.contains(&padded.to_owned()),
+			"the host pads each element itself: {sent:#?}"
+		);
+	}
 
-	support::show(&mut app, &screen, || div().child(div()).into_any_element());
+	support::show(&mut app, &screen, || {
+		div().child(div()).child(div()).into_any_element()
+	});
 	assert_eq!(batches(&mut app).concat(), [
-		"SetProps { node: NodeId(1), props: [Reset(SafeAreaPadding)] }"
+		"SetProps { node: NodeId(1), props: [Reset(SafeAreaPadding)] }",
+		"SetProps { node: NodeId(2), props: [Reset(SafeAreaPadding)] }",
 	]);
 }
 

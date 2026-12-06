@@ -1605,7 +1605,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun bottomLeftRadius(value: Float) = set { it.bottomLeftRadius(value) }
 
-		override fun safeAreaPadding(value: Boolean) = Unit
+		override fun safeAreaPadding(value: Int) = Unit
 
 		override fun avoidKeyboard(value: Boolean) = Unit
 

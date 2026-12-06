@@ -6,8 +6,9 @@ use crate::InteractiveElement;
 pub trait KeyboardAvoidingElement: InteractiveElement {
 	/// Avoid the keyboard: how far up from the bottom of the host's view the keyboard covers it is
 	/// added to the element's own bottom padding. An element that is also
-	/// [padded by the safe area](super::SafeAreaElement::safe_area_padding) is padded at its
-	/// bottom by whichever of the two covers more.
+	/// [padded by the safe area](super::SafeAreaElement::safe_area_padding_at) at its bottom is
+	/// padded there by whichever of the two covers more, and one padded by it at other sides alone
+	/// by the keyboard alone.
 	///
 	/// The host pads it without waiting for a render: from Android 11 on in each frame as the
 	/// keyboard slides, and before that once the keyboard has moved. It adds what covers the

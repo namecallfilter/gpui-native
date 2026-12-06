@@ -172,16 +172,16 @@ impl TextInput {
 		self
 	}
 
-	/// The color of the input's cursor and of the handles that select its text, which are the
-	/// theme's unless this says otherwise.
+	/// The color of the input's cursor and of the handles that select its text, which are its text
+	/// color unless this says otherwise.
 	#[must_use]
 	pub fn cursor_color(mut self, color: impl Into<Hsla>) -> Self {
 		self.cursor_color = Some(color.into());
 		self
 	}
 
-	/// The color behind the text that is selected in the input, which is the theme's unless this
-	/// says otherwise.
+	/// The color behind the text that is selected in the input, which is its text color at 40% of
+	/// that color's opacity unless this says otherwise.
 	#[must_use]
 	pub fn selection_color(mut self, color: impl Into<Hsla>) -> Self {
 		self.selection_color = Some(color.into());

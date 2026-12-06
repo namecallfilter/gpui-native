@@ -9,7 +9,7 @@ use gpui::native::{Environment, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Div, Edges, div, px, size, svg};
 use gpui_native_components::{AlertDialog, BasicAlertDialog, DismissRequest};
-use gpui_native_wire::{DefiniteLength, Length, Overflow, Prop, Rgba};
+use gpui_native_wire::{DefiniteLength, Length, Overflow, Prop, Rgba, Sides};
 
 use crate::support::{self, Icons, frames_in};
 
@@ -73,7 +73,7 @@ fn an_alert_dialog_is_drawn_with_compose_s_tokens_over_a_scrim() {
 	// `scrim` at 0.32.
 	assert_has(&overlay, &[
 		Prop::Background(Rgba(0x0000_0052)),
-		Prop::SafeAreaPadding(true),
+		Prop::SafeAreaPadding(Sides::ALL),
 		Prop::AvoidKeyboard(true),
 	]);
 	// `surfaceContainerHigh`, `CornerExtraLarge` and 24 dp of padding.

@@ -10,6 +10,7 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
 use crate::drag::Drag;
 use crate::reader::Reader;
+use crate::sides::Sides;
 use crate::text_runs::TextRuns;
 use crate::transition::Transitions;
 use crate::value::{
@@ -215,9 +216,10 @@ props! {
 	/// the host takes back from the system and reports it on the one of those last in that order.
 	BackHandler = 75 => Option<u32> = None,
 	/// The color of a text input's cursor and of the handles that select its text. None is the
-	/// theme's.
+	/// input's text color.
 	CursorColor = 76 => Option<Rgba> = None,
-	/// The color behind the text that is selected in a text input. None is the theme's.
+	/// The color behind the text that is selected in a text input. None is the input's text color
+	/// at 40% of that color's opacity, as Material draws a selection in its handles' color.
 	SelectionColor = 77 => Option<Rgba> = None,
 	/// Whether a text input's text can be selected and copied but not edited, though the app can
 	/// set it. The on-screen keyboard does not show for it.
@@ -257,9 +259,10 @@ props! {
 	TopRightRadius = 201 => f32 = 0.,
 	BottomRightRadius = 202 => f32 = 0.,
 	BottomLeftRadius = 203 => f32 = 0.,
-	/// Whether the node is padded by the safe area: at each edge, how far the system bars and the
-	/// display cutout cover the host's view is added to the node's padding.
-	SafeAreaPadding = 204 => bool = false,
+	/// The sides at which the node is padded by the safe area: at each of them, how far the
+	/// system bars and the display cutout cover that edge of the host's view is added to the
+	/// node's padding.
+	SafeAreaPadding = 204 => Sides = Sides::NONE,
 	/// How far right of its frame a node is drawn. A fraction is of the node's own width, which
 	/// the host reads on each layout. A node's transform does not change its frame, so it does not
 	/// change the layout; a touch goes to where the node is drawn.

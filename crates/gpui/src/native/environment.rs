@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use gpui_native_wire::Sides;
+
 use crate::native::SystemPalette;
 use crate::{Edges, InteractiveElement, Pixels, Size, WindowAppearance, px, size};
 
@@ -58,7 +60,8 @@ impl Default for Environment {
 /// What this engine adds to [`InteractiveElement`]: padding by the safe area.
 pub trait SafeAreaElement: InteractiveElement {
 	/// Pad the element by the safe area: at each edge, how far the system bars and the display
-	/// cutout cover the host's view is added to the element's own padding.
+	/// cutout cover the host's view is added to the element's own padding. This is
+	/// [`safe_area_padding_at`](Self::safe_area_padding_at)`(Sides::ALL)`.
 	///
 	/// The host pads it as soon as they move, without waiting for a render. It adds what covers
 	/// the edges of its view, so the element is one that reaches those edges, such as the root.
@@ -67,8 +70,17 @@ pub trait SafeAreaElement: InteractiveElement {
 	///
 	/// See [`WindowExt::safe_area_insets`](super::WindowExt::safe_area_insets) for how far they reach.
 	#[must_use]
-	fn safe_area_padding(mut self) -> Self {
-		self.interactivity().safe_area_padding = true;
+	fn safe_area_padding(self) -> Self {
+		self.safe_area_padding_at(Sides::ALL)
+	}
+
+	/// Pad the element by the safe area at `sides` alone, as
+	/// [`safe_area_padding`](Self::safe_area_padding) pads it at all four. A bar at the bottom of
+	/// the window is padded at its left, its right and its bottom, and not at its top. The sides
+	/// replace any that an earlier call named, so `Sides::NONE` stops the padding.
+	#[must_use]
+	fn safe_area_padding_at(mut self, sides: Sides) -> Self {
+		self.interactivity().safe_area_padding = sides;
 		self
 	}
 }

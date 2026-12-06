@@ -146,18 +146,20 @@ features and font fallbacks.
   app of no change of them, so the host reads them again each time its window gains focus, as when the user
   comes back from the system's settings. Compose reads them as it shows the UI.
   `gpui::native::SafeAreaElement` gives every interactive element `safe_area_padding`, which adds the safe
-  area to the element's padding: the host pads it as soon as the safe area moves, before the app renders
-  again. An edge padded by a fraction is padded by the safe area alone where that covers it.
+  area to the element's padding, and `safe_area_padding_at`, which adds it at the given `Sides` alone, as a
+  bar at the bottom of the window takes it at its left, right and bottom: the host pads it as soon as the
+  safe area moves, before the app renders again. An edge padded by a fraction is padded by the safe area
+  alone where that covers it.
   `gpui::native::KeyboardAvoidingElement` gives every interactive element `avoid_keyboard`, which adds the
-  keyboard's inset to the element's bottom padding, or, for one also padded by the safe area, whichever of the
-  two is more. From Android 11 on the host pads it in each frame as the keyboard slides, and before that once
-  the keyboard has moved. The host's manifest gives `GpuiActivity` `adjustResize`, which no longer makes the
-  view shorter, as the view is under the keyboard, but has Android tell the view how far the keyboard covers
-  it as it slides rather than pan the window. `GpuiActivity` is not made again for a rotation, a resize, dark
-  mode, a new density or a new font scale. For a new density or font scale its view attaches again, as a new
-  activity's view does, so the host makes every view of the app again. A subclass of `GpuiActivity` gets
-  neither the keyboard's inset nor this unless its own manifest entry repeats the `windowSoftInputMode` and
-  `configChanges` of the host's.
+  keyboard's inset to the element's bottom padding, or, for one also padded by the safe area at its bottom,
+  whichever of the two is more. From Android 11 on the host pads it in each frame as the keyboard slides, and
+  before that once the keyboard has moved. The host's manifest gives `GpuiActivity` `adjustResize`, which no
+  longer makes the view shorter, as the view is under the keyboard, but has Android tell the view how far the
+  keyboard covers it as it slides rather than pan the window. `GpuiActivity` is not made again for a rotation,
+  a resize, dark mode, a new density or a new font scale. For a new density or font scale its view attaches
+  again, as a new activity's view does, so the host makes every view of the app again. A subclass of
+  `GpuiActivity` gets neither the keyboard's inset nor this unless its own manifest entry repeats the
+  `windowSoftInputMode` and `configChanges` of the host's.
 - **The system palette**, which GPUI lacks: `gpui::native::WindowExt::system_palette` is the system's tonal
   palettes from Android 12 on, and none before: accent 1, 2 and 3, neutral 1 and 2, and from Android 15 on
   error, each a `TonalPalette` with its colors at Android's shades 0 to 1000. They are the raw tones of
@@ -239,7 +241,10 @@ features and font fallbacks.
   the keyboard, and the others keep it. `read_only` lets the user select and copy its text but not edit
   it, and shows no keyboard for it. `disabled` keeps it from taking a touch or focus, and takes focus
   from it, which hides the keyboard. `cursor_color` colors its cursor and the handles that select its text,
-  and `selection_color` the color behind the selected text, which are the theme's without them. `hint_color`
+  which without it are in the input's text color, as CSS's `caret-color: auto` is, and `selection_color` the
+  color behind the selected text, which without it is the input's text color at 40% of that color's opacity,
+  as Material draws a selection in its handles' color. None of these takes the activity theme's accent, which
+  need not show on the app's own surface: an app that wants its accent there gives it. `hint_color`
   colors its hint, which without it is the input's text color at 70% of that color's opacity, as Android's
   dark Material themes draw a hint. An input is as
   wide as its text or its hint unless its style gives it a width, and its lines are as high as its line
@@ -506,6 +511,13 @@ features and font fallbacks.
   renders. `Drag::presses` has the drag press a press-linked value from when the finger takes the touch, before
   the elements under the finger are no longer pressed, until it lets its value go, so a value that the element
   presses too stays at 1 through the drag, as a slider's thumb that narrows under a finger needs.
+  A released value settles on a snap point as Compose's anchored drags choose one: the nearest if the finger
+  lifts at rest, the next if it flings the value at `Drag::velocity_threshold` or faster, and otherwise the next
+  once the finger has moved the value `Drag::positional_threshold` past the one before, as Compose's sheet does
+  at 125 dp a second and 56 dp. By default a fling is as fast as Android's minimum fling velocity, and the
+  positional threshold is half the way, which is the nearest. Content that a drag lets scroll tells the host of
+  a lift only as a fling, at Android's minimum fling velocity or faster, so after a slower lift from that
+  content the value settles at rest on the nearest snap point, where Compose's settles at the finger's speed.
   - Only content that scrolls up and down moves a value this way. Android's `HorizontalScrollView` tells
     the views around it nothing of its scrolls, so inside a horizontal drag a scroll container that scrolls
     sideways is left to the drag, which takes the touch first, whether or not the drag has content scroll.

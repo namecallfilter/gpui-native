@@ -57,7 +57,8 @@ pub(crate) struct NodeProps {
 	display_list: wire::DisplayListBuf,
 	/// Where the node's back listeners come in the order that the window's were given in.
 	back_handler: Option<u32>,
-	safe_area_padding: bool,
+	/// The sides at which the host pads the node by the safe area.
+	safe_area_padding: wire::Sides,
 	/// The least width and height of the box in which the node's view takes touches, in dp.
 	touch_target: f32,
 	transitions: wire::TransitionsBuf,
@@ -471,8 +472,9 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for a node that the host pads by the safe area if `safe_area_padding`.
-	pub(crate) fn with_safe_area_padding(mut self, safe_area_padding: bool) -> Self {
+	/// These props for a node that the host pads by the safe area at the sides
+	/// `safe_area_padding`.
+	pub(crate) fn with_safe_area_padding(mut self, safe_area_padding: wire::Sides) -> Self {
 		self.safe_area_padding = safe_area_padding;
 		self
 	}
@@ -887,7 +889,7 @@ impl Default for NodeProps {
 			reports_layout: false,
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
-			safe_area_padding: false,
+			safe_area_padding: wire::Sides::NONE,
 			touch_target: 0.,
 			transitions: wire::TransitionsBuf::default(),
 			pressed: wire::AnimatedValuesBuf::default(),
