@@ -29,7 +29,9 @@ use gpui::{
 	div, px, transparent_black,
 };
 
-use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, drawn_box, interactive_box};
+use crate::interactive::{
+	ChangeHandler, MINIMUM_INTERACTIVE_SIZE, drawn_box, interactive_box, pressed_value,
+};
 use crate::{ColorScheme, Theme, state};
 
 /// The width of a switch's track, in dp.
@@ -233,18 +235,16 @@ impl RenderOnce for Switch {
 		let container = if self.disabled {
 			container.child(thumb)
 		} else {
-			let state = window.use_keyed_state(self.id, cx, |_, cx| Press::new(motion, cx));
-			if state.read(cx).release != motion {
-				state.update(cx, |press, cx| *press = Press::new(motion, cx));
-			}
-			let press = &state.read(cx).value;
+			// Pressed at once, as upstream's thumb takes its pressed size.
+			let at_once = Timing::tween(Duration::ZERO, CubicBezier::LINEAR);
+			let press = pressed_value(self.id, at_once, motion, window, cx);
 			let toggled = !self.checked;
 			container
-				.presses(press)
+				.presses(&press)
 				.on_click(move |_, window, cx| on_change(&toggled, window, cx))
 				.child(pressed(
 					thumb,
-					press,
+					&press,
 					handle,
 					colors.thumb,
 					state::ripple(scheme.on_surface.into()),
@@ -262,27 +262,6 @@ struct Colors {
 	track: Hsla,
 	outline: Hsla,
 	thumb: Hsla,
-}
-
-/// How far a switch is pressed, from 0 to 1, and the timing it is let go with.
-///
-/// It is kept in a state of its own, which never notifies: a state is observed, and while the app
-/// observes a value the host tells it of each frame of the value.
-struct Press {
-	value: Entity<DrivenValue>,
-	release: Timing,
-}
-
-impl Press {
-	/// A switch that is pressed at once, as upstream's thumb takes its pressed size, and is let go
-	/// with `release`.
-	fn new(release: Timing, cx: &mut App) -> Self {
-		let press = Timing::tween(Duration::ZERO, CubicBezier::LINEAR);
-		Self {
-			value: cx.new(|cx| DrivenValue::pressed(press, release, cx)),
-			release,
-		}
-	}
 }
 
 /// `thumb`, the circle around a switch's thumb, `handle` dp across, with a thumb of the pressed
