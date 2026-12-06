@@ -433,6 +433,23 @@ fn the_toggle_fab_of_the_fab_menus_set_expands_its_menu_and_an_item_or_back_coll
 	assert_eq!(checked(&batch(&mut app)), Some(Toggled::False));
 }
 
+#[test]
+fn a_screen_of_the_navigator_set_pushes_and_replaces_through_the_navigator_that_it_holds() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Navigator"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Screen 1"));
+
+	app.click(parent(&chosen, button(&chosen, "Push screen 2")));
+	let pushed = batch(&mut app);
+	assert!(shows(&pushed, "Screen 2"));
+	app.click(parent(&pushed, button(&pushed, "Replace with screen 3")));
+	assert!(shows(&batch(&mut app), "Screen 3"));
+}
+
 /// The modal overlay that `bytes` makes.
 fn overlay(bytes: &[u8]) -> NodeId {
 	props(bytes)
