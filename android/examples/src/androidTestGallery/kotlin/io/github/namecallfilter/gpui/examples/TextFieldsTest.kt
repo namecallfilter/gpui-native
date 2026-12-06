@@ -164,19 +164,17 @@ class TextFieldsTest {
 	}
 
 	@Test
-	fun theLabelShrinksThroughTheScalesBetweenAsItFloats() {
+	fun theLabelShrinksThroughTheScalesBetweenAsItFloats() = withAnimators(durationScale = SLOW) {
 		show { scenario ->
-			withAnimators(durationScale = SLOW) {
-				focus(scenario, "Name")
-				val scales = ArrayList<Float>()
-				await("the label to float") {
-					val scale = onActivity(scenario) { label(it, "Name").scaleX }
-					scales += scale
-					abs(scale - FLOATED_SCALE) < 0.001f
-				}
-				// The spring overshoots the floated scale before it settles.
-				assertTrue("the label shrinks through $scales", scales.any { it < 0.99f && abs(it - FLOATED_SCALE) > 0.001f })
+			focus(scenario, "Name")
+			val scales = ArrayList<Float>()
+			await("the label to float") {
+				val scale = onActivity(scenario) { label(it, "Name").scaleX }
+				scales += scale
+				abs(scale - FLOATED_SCALE) < 0.001f
 			}
+			// The spring overshoots the floated scale before it settles.
+			assertTrue("the label shrinks through $scales", scales.any { it < 0.99f && abs(it - FLOATED_SCALE) > 0.001f })
 		}
 	}
 
