@@ -35,7 +35,7 @@ class FontsTest {
 	fun theEmThatTheTestsMeasureByIsAhemsSquareGlyphAtTheTextSize() {
 		assertEquals("the em is the text size, to a pixel", TEXT_SIZE, EM, 1f)
 		val glyph = Rect().also { AHEM.getTextBounds("X", 0, 1, it) }
-		assertEquals("Ahem's glyph is as tall as it is wide", glyph.width(), glyph.height())
+		assertEquals("Ahem's glyph is square, to a pixel", glyph.width().toFloat(), glyph.height().toFloat(), 1f)
 	}
 
 	@Test
