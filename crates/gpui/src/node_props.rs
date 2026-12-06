@@ -203,12 +203,96 @@ struct ImageProps {
 }
 
 /// How an element is pressed: the style it has while it is, the color of the ripple drawn over it
-/// then, and the driven values it presses.
+/// then, the driven values it presses, and the style and ripple it has while its group is pressed.
 #[derive(Debug, Default)]
 pub(crate) struct Press {
 	pub(crate) active_style: Option<Box<StyleRefinement>>,
 	pub(crate) ripple: Option<Hsla>,
 	pub(crate) presses: Vec<Entity<DrivenValue>>,
+	pub(crate) group_active: Option<GroupFeedback<Box<StyleRefinement>>>,
+	pub(crate) group_ripple: Option<GroupFeedback<Hsla>>,
+}
+
+/// What an element shows while the group of a name is pressed.
+#[derive(Debug)]
+pub(crate) struct GroupFeedback<T> {
+	pub(crate) group: SharedString,
+	pub(crate) shown: T,
+}
+
+/// What an element shows of a press.
+pub(crate) enum Feedback {
+	/// Its own, which with its click listeners makes it a click target.
+	Own {
+		style: Option<Box<StyleRefinement>>,
+		ripple: Option<Hsla>,
+		presses: Vec<Entity<DrivenValue>>,
+		has_click_listeners: bool,
+	},
+	/// Its group's, which Android shows while it presses the click target that the element is
+	/// in, the group's element.
+	Group {
+		style: Option<Box<StyleRefinement>>,
+		ripple: Option<Hsla>,
+	},
+}
+
+impl Press {
+	/// The style the element has while it is pressed, or while its group is.
+	pub(crate) fn pressed_style(&self) -> Option<&StyleRefinement> {
+		let group_style = self.group_active.as_ref().map(|active| &*active.shown);
+		self.active_style.as_deref().or(group_style)
+	}
+
+	/// What the element shows of a press, given whether it `has_click_listeners` and the group
+	/// that Android presses it with if it is not clickable. Also returns the names of the groups
+	/// whose feedback it leaves out because Android does not press it with them.
+	///
+	/// Feedback or click listeners of its own make it a click target, which Android does not press
+	/// with the click target it is in, so it then shows its own feedback and not its group's.
+	pub(crate) fn settle(
+		self, has_click_listeners: bool, pressed_group: Option<&SharedString>,
+	) -> (Feedback, Vec<SharedString>) {
+		let Self {
+			active_style,
+			ripple,
+			presses,
+			group_active,
+			group_ripple,
+		} = self;
+		if has_click_listeners || active_style.is_some() || ripple.is_some() || !presses.is_empty()
+		{
+			let own = Feedback::Own {
+				style: active_style,
+				ripple,
+				presses,
+				has_click_listeners,
+			};
+			return (own, Vec::new());
+		}
+		let mut dropped = Vec::new();
+		let style = GroupFeedback::shown(group_active, pressed_group, &mut dropped);
+		let ripple = GroupFeedback::shown(group_ripple, pressed_group, &mut dropped);
+		(Feedback::Group { style, ripple }, dropped)
+	}
+}
+
+impl<T> GroupFeedback<T> {
+	/// What `feedback` shows, if its group is the `pressed_group` that Android presses the element
+	/// with. If not, the group's name is added to `dropped`.
+	fn shown(
+		feedback: Option<Self>, pressed_group: Option<&SharedString>,
+		dropped: &mut Vec<SharedString>,
+	) -> Option<T> {
+		let feedback = feedback?;
+		if pressed_group == Some(&feedback.group) {
+			return Some(feedback.shown);
+		}
+		if !dropped.contains(&feedback.group) {
+			dropped.push(feedback.group);
+		}
+		None
+	}
 }
 
 impl NodeProps {
@@ -250,30 +334,35 @@ impl NodeProps {
 		}
 	}
 
-	/// These props for a node with the `style` that is pressed as `press` says: what its props that
-	/// a transition can move show while it is pressed, the ripple drawn over it then, the values it
-	/// presses, and whether the host reports clicks on it.
+	/// These props for a node with the `style` that shows `feedback` of a press: what its props
+	/// that a transition can move show while it is pressed, the ripple drawn over it then, the
+	/// values it presses, and whether the host reports clicks on it.
 	///
 	/// A node with click listeners is clickable, and one with none is clickable all the same if it
-	/// shows that it is pressed or presses a value, because Android presses only a view that is
-	/// clickable.
-	pub(crate) fn with_press(
-		mut self, press: Press, style: &Style, has_click_listeners: bool, cx: &App,
-	) -> Self {
-		let Press {
-			active_style,
-			ripple,
-			presses,
-		} = press;
-		self.pressed = active_style.map_or_default(|active| {
-			self.pressed_values(&StyleProps::lower(&style.clone().refined(*active)))
+	/// shows its own press or presses a value, because Android presses only a view that is
+	/// clickable. One that shows its group's press is not, so that Android presses it with the
+	/// click target it is in.
+	pub(crate) fn with_press(mut self, feedback: Feedback, style: &Style, cx: &App) -> Self {
+		let own = matches!(feedback, Feedback::Own { .. });
+		let (pressed_style, ripple, presses, has_click_listeners) = match feedback {
+			Feedback::Own {
+				style,
+				ripple,
+				presses,
+				has_click_listeners,
+			} => (style, ripple, presses, has_click_listeners),
+			Feedback::Group { style, ripple } => (style, ripple, Vec::new(), false),
+		};
+		self.pressed = pressed_style.map_or_default(|pressed| {
+			self.pressed_values(&StyleProps::lower(&style.clone().refined(*pressed)))
 		});
 		self.ripple = ripple.map(rgba);
 		self.presses = NamedValues::pressed(presses, cx);
 		self.clickable = has_click_listeners
-			|| self.ripple.is_some()
-			|| self.pressed.as_records() != wire::AnimatedValues::NONE
-			|| !self.presses.values().is_empty();
+			|| own
+				&& (self.ripple.is_some()
+					|| self.pressed.as_records() != wire::AnimatedValues::NONE
+					|| !self.presses.values().is_empty());
 		self
 	}
 

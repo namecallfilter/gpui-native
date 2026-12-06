@@ -17,8 +17,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
   `SharedString`, `StyledText` with `new`, `with_runs`, `with_highlights` and `with_default_highlights`,
   `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
-  `Stateful`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
-  `StatefulInteractiveElement::on_click`, `active`, `overflow_scroll`, `overflow_x_scroll`,
+  `Stateful`, `group`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
+  `StatefulInteractiveElement::on_click`, `active`, `group_active`, `overflow_scroll`, `overflow_x_scroll`,
   `overflow_y_scroll` and `track_scroll`. `img` with `ImageSource`, `Resource`, `SharedUri`, `ObjectFit` and
   `StyledImage`'s `grayscale` and `object_fit` has GPUI's signatures, and what it shows is under
   [Different](#different), as is what `svg` with `path` shows. `uniform_list`, `list`, `ListAlignment`, `ListOffset`,
@@ -117,9 +117,9 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.underline`, `text.strikethrough` | Whether the text has one. Android draws it in the color of the text and as thick as the font says, and never wavy. |
 | `text.background_color` | |
 
-Of the style given to `active`, only these are shown: the opacity, the translation, the scale, the
-rotation, the background, the border color, the corner radii, the width and the height, the padding, the
-margin and the gaps.
+Of the style given to `active` or `group_active`, only these are shown: the opacity, the translation,
+the scale, the rotation, the background, the border color, the corner radii, the width and the height, the
+padding, the margin and the gaps.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -551,7 +551,8 @@ features and font fallbacks.
 - **Ripples**, which GPUI lacks: `gpui::native::RippleElement` gives every interactive element `ripple`,
   which has Android draw its ripple in the given color over the element while it is pressed, within the
   element's corners. Like an element with an active style, one with a ripple is pressed with no click
-  listener. A touch does not press an element that scrolls.
+  listener. A touch does not press an element that scrolls. `group_ripple` has the ripple drawn while the
+  element's group is pressed instead, as **Groups** says.
 - **Boxes for touches**, which GPUI lacks: `gpui::native::TouchTargetElement` gives every interactive element
   `touch_target`, which has it take touches in a box at least that wide and tall, centered on it, where it is
   smaller, as Compose's `minimumInteractiveComponentSize` does for a small control. The box takes touches and
@@ -626,6 +627,23 @@ features and font fallbacks.
   one that is clickable, or has an active style of its own, presses that element only, where GPUI makes both
   active. An element with an active style is clickable to Android even if it has no click listener: a
   click on it runs the listeners of the elements around it.
+- **Groups:** as in GPUI, `group` names an element, and an element inside it gives `group_active` a style to
+  show while the group is pressed. `gpui::native::RippleElement::group_ripple` gives it a ripple to show then,
+  which starts where the group was touched. An element with only group feedback is no click target: Android
+  presses it with the click target it is in, so a navigation item's indicator shows the item's press. GPUI's
+  group is pressed while the mouse is down anywhere in it, and ours while Android has the group pressed, as an
+  active style says:
+  - a touch on a click target inside the group presses that target and not the group;
+  - the press ends when the finger leaves the group or something around it starts to scroll;
+  - Enter and Space press the group when it has focus;
+  - the group must be the nearest click target above the element, and the nearest element above it of that
+    name. Where another click target would press the element instead, it is sent without its group feedback
+    and a warning names the group, once. Where nothing presses it, as under a disabled item, the feedback is
+    dropped without a warning. A text input, and an element in an overlay whose group is outside the overlay,
+    show no group feedback, since Android does not press them with a view outside.
+
+  An element given an active style, a ripple, a pressed value or click listeners of its own shows its own press
+  and not its group's. `group_hover` is absent, as hover is.
 - **Scrolling:** an element that scrolls up and down is an AndroidX `NestedScrollView`, and one that
   scrolls sideways an Android `HorizontalScrollView`. Android scrolls it, flings it and draws its
   scrollbar and its edges, and the app is told how far it is scrolled
@@ -881,8 +899,9 @@ features and font fallbacks.
 
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
-- Input: every method of `InteractiveElement` but `id`, `track_focus` and the four mouse listeners, and of
-  `StatefulInteractiveElement` but `on_click`, `active`, `track_scroll` and the three that make it scroll,
+- Input: every method of `InteractiveElement` but `id`, `group`, `track_focus` and the four mouse listeners,
+  and of `StatefulInteractiveElement` but `on_click`, `active`, `group_active`, `track_scroll` and the three
+  that make it scroll,
   the methods of `Interactivity`, hover, drag and drop, the scroll wheel, the other input events,
   keystrokes, actions and key bindings.
 - Focus: tab order (`tab_index`, `tab_stop` and `tab_group`, and `Window::focus_next` and `focus_prev`),
