@@ -107,7 +107,6 @@ val lintDebug = tasks.register("lintDebug") {
 	description = "Runs lint on every example's debug variant."
 }
 
-// A test that does not compile is otherwise found only by a run on an emulator.
 val compileDebugAndroidTestKotlin = tasks.register("compileDebugAndroidTestKotlin") {
 	group = "verification"
 	description = "Compiles every example's device tests."
@@ -115,12 +114,12 @@ val compileDebugAndroidTestKotlin = tasks.register("compileDebugAndroidTestKotli
 
 androidComponents {
 	onVariants { variant ->
-		val name = variant.name.replaceFirstChar(Char::uppercase)
+		val variantName = variant.name.replaceFirstChar(Char::uppercase)
 		if (variant.buildType == "debug") {
-			lintDebug.configure { dependsOn("lint$name") }
-			compileDebugAndroidTestKotlin.configure { dependsOn("compile${name}AndroidTestKotlin") }
+			lintDebug.configure { dependsOn("lint$variantName") }
+			compileDebugAndroidTestKotlin.configure { dependsOn("compile${variantName}AndroidTestKotlin") }
 		}
-		val cargo = tasks.register<CargoNdk>("cargo$name") {
+		val cargo = tasks.register<CargoNdk>("cargo$variantName") {
 			cargoPackage = variant.flavorName
 			release = variant.buildType == "release"
 			abis = providers.gradleProperty("abis").orElse("arm64-v8a,x86_64").map { it.split(',') }
