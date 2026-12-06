@@ -84,7 +84,7 @@ fn a_radio_button_is_drawn_in_the_scheme_s_color_for_its_state_with_its_dot_if_s
 }
 
 #[test]
-fn a_radio_button_springs_to_selected_and_settles_to_unselected_with_the_theme_s_motion() {
+fn a_radio_button_springs_to_selected_and_to_unselected_with_the_theme_s_fast_spatial_motion() {
 	let transitions = |radio_button: fn() -> RadioButton| {
 		let bytes = shown(radio_button);
 		let nodes = support::props(&bytes);
@@ -104,9 +104,8 @@ fn a_radio_button_springs_to_selected_and_settles_to_unselected_with_the_theme_s
 			 {damping_ratio} }} }}]"
 		)
 	};
-	// A change moves with the transitions that the drawing had before it.
 	assert_eq!(transitions(|| listened(false)), [spring("800.0", "0.6")]);
-	assert_eq!(transitions(|| listened(true)), [spring("1600.0", "1.0")]);
+	assert_eq!(transitions(|| listened(true)), [spring("800.0", "0.6")]);
 	assert_eq!(
 		transitions(|| listened(true).disabled(true)),
 		Vec::<String>::new()

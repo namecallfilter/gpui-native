@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.roundToInt
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -225,6 +226,35 @@ class ShapesTest {
 		}
 	}
 
+	@Test
+	fun aSpringThatTakesAWidthALengthOrASizePastNothingHasItHeldAtNothing() {
+		show { scenario, frames ->
+			if (texts(scenario) { true }.any { it.text == "Swell" }) {
+				onActivity(scenario) { click(it, "Swell") }
+				SystemClock.sleep(SPRING)
+			}
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Shrink") }
+			SystemClock.sleep(SPRING)
+
+			val shrunk = onActivity(scenario) { frames.filter { it.time > clicked } }
+			assertTrue(
+				"the blue line is not drawn on the frames where the spring takes its width below nothing: ${shrunk.map { Integer.toHexString(it.line) }}",
+				shrunk.count { it.line == Color.TRANSPARENT } >= 3,
+			)
+			val past = shrunk.filter { listOf(it.pastDash, it.beforeQuad, it.besideBox, it.beforeClip).any { color -> color != Color.TRANSPARENT } }
+			assertTrue(
+				"nothing is drawn past where the dash reaches, before the corner the quad shrinks to, beside the box or before the clip: $past",
+				past.isEmpty(),
+			)
+			assertTrue(
+				"the line whose dashes and gaps the spring takes below nothing together is drawn solid, as GPUI draws a line whose dashes are all of no length: ${shrunk.map { it.zeroDash.map(Integer::toHexString) }}",
+				shrunk.any { frame -> frame.zeroDash.all { it == RED } },
+			)
+			assertEquals("the blue line is drawn 1 dp wide once the spring is at rest", BLUE, shrunk.last().line)
+		}
+	}
+
 	/** What a frame showed of the canvases, and how many times the app had woken from being blocked. */
 	private data class Shown(
 		val time: Long,
@@ -248,6 +278,18 @@ class ShapesTest {
 		val boxLow: Int,
 		/** The color at (70, 17) dp in the tile's canvas, which its quad covers however it is shifted. */
 		val tile: Int,
+		/** The color at (50, 5) dp in the spring's canvas, the middle of its blue line. */
+		val line: Int,
+		/** The color at (80, 17) dp, on the red line past where its dash reaches. */
+		val pastDash: Int,
+		/** The colors at x = 12, 30, 55 and 80 dp along the red line whose dashes and gaps shrink together. */
+		val zeroDash: List<Int>,
+		/** The color at (22, 40) dp, up and to the left of the corner that the green quad shrinks to. */
+		val beforeQuad: Int,
+		/** The color at (73, 50) dp, just left of the box with the black border. */
+		val besideBox: Int,
+		/** The color at (47, 67) dp, on the gold strip just left of where it is clipped. */
+		val beforeClip: Int,
 		val woken: Int,
 	)
 
@@ -262,7 +304,7 @@ class ShapesTest {
 			}
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
-				val (shape, box, tile) = canvases(activity)
+				val (shape, spring, box, tile) = canvases(activity)
 				val woken = find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Woken: ") == true }!!
 				val density = box.resources.displayMetrics.density
 				shape.viewTreeObserver.addOnPreDrawListener {
@@ -270,6 +312,7 @@ class ShapesTest {
 					val boxHeight = (box.height / density).roundToInt()
 					val boxDrawn = Drawn(box)
 					val shapeDrawn = Drawn(shape)
+					val springDrawn = Drawn(spring)
 					frames.add(
 						Shown(
 							time = SystemClock.uptimeMillis(),
@@ -284,6 +327,12 @@ class ShapesTest {
 							boxRight = boxDrawn.at(boxWidth * 3 / 4, 20),
 							boxLow = boxDrawn.at(boxWidth / 4, boxHeight * 3 / 4),
 							tile = Drawn(tile).at(70, 17),
+							line = springDrawn.at(50, 5),
+							pastDash = springDrawn.at(80, 17),
+							zeroDash = springDrawn.at(12 to 27, 30 to 27, 55 to 27, 80 to 27),
+							beforeQuad = springDrawn.at(22, 40),
+							besideBox = springDrawn.at(73, 50),
+							beforeClip = springDrawn.at(47, 67),
 							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
 						),
 					)
@@ -352,6 +401,9 @@ class ShapesTest {
 	private companion object {
 		/** How long the canvases' drawings take to move, in milliseconds. */
 		const val MOVE = 2000L
+
+		/** How long the spring's canvas takes to come to rest after "Shrink" or "Swell" at most, in milliseconds. */
+		const val SPRING = 4500L
 
 		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)

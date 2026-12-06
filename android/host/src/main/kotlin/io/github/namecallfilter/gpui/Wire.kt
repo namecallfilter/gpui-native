@@ -661,15 +661,16 @@ internal object Wire {
 		)
 
 	/**
-	 * What each field of each struct in a display list's commands is, in order: `n` a number and `c` a
-	 * color, each four bytes, and `b` a byte that is a code.
+	 * What each field of each struct in a display list's commands is, in order: `n` a number, `z` a number
+	 * that is held at 0 where a transition moves it below 0 and `c` a color, each four bytes, and `b` a byte
+	 * that is a code.
 	 */
 	object Fields {
-		const val STROKE = "nbbnnn"
+		const val STROKE = "zbbznn"
 		const val LINEAR_GRADIENT = "nncnnc"
-		const val CLIP_RECT = "nnnn"
+		const val CLIP_RECT = "nnzz"
 		const val TRANSFORM = "nnnnn"
-		const val QUAD = "nnnnnnnncnnnnc"
+		const val QUAD = "nnzzzzzzczzzzc"
 	}
 
 	/**

@@ -122,7 +122,7 @@ pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use display_list::{
 	ClipRect, Command, DisplayList, DisplayListBuf, FillRule, Floats, LineCap, LineJoin,
-	LinearGradient, Paint, Quad, Segment, Segments, Stroke, Transform,
+	LinearGradient, NonNegative, Paint, Quad, Segment, Segments, Stroke, Transform,
 };
 pub use drag::{ContentScroll, Drag, DragKind, SnapPoints, SnapPointsBuf, TravelUnit};
 pub use pointer_phase::PointerPhase;

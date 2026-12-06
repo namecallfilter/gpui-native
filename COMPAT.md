@@ -723,10 +723,12 @@ features and font fallbacks.
     drawing to the new one's, and each color as a background's moves, when the two match: when they have the
     same commands in the same order with the same structure, the same path verbs, fill or stroke, cap, join,
     number of dashes, kind of paint and nesting of clips and transforms. A drawing that does not match the one
-    shown, or that was drawn at another size, applies at once. Where a spring overshoots, the numbers go past
-    their ends. Every number
-    and color a canvas draws with is in what it sends the host, and two canvases that draw with the same
-    calls send the same commands.
+    shown, or that was drawn at another size, applies at once. Where a spring overshoots, a color's channels stay
+    from 0 to 1, a stroke's width and miter limit, a dash, a clip's size and a quad's size, radii and border
+    widths stay at 0 or more, and the other numbers go past their ends. A stroke held at no width is not drawn, and a
+    line whose dashes and gaps are all held at 0 is drawn solid, as one painted with dashes of no length is.
+    Every number and color a canvas draws with is in what it sends the host, and two canvases that draw with the
+    same calls send the same commands.
   - `gpui::native::driven_canvas(&value, stops, prepaint, paint)` makes a canvas whose drawing follows a driven
     value on the host, as a bound prop does. `DrawingStops` gives numbers of the value, each with what the canvas
     draws there, and the `CubicBezier` easing of each interval between neighboring stops, and panics where it is

@@ -183,7 +183,7 @@ impl One {
 			| "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" | "Axis"
 			| "TravelUnit" | "DragKind" | "ContentScroll" => Kind::Code,
 			"u32" | "ValueId" => Kind::Count,
-			"f32" => Kind::Float,
+			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
 			"&'text str" => Kind::Text,
 			"TextRuns<'text>" => Kind::TextRuns,
@@ -458,6 +458,7 @@ fn display_list() -> String {
 		let codes: String = fields
 			.iter()
 			.map(|(_, value_type)| match One::of(value_type).kind {
+				Kind::Float if *value_type == "NonNegative" => 'z',
 				Kind::Float => 'n',
 				Kind::Rgba => 'c',
 				Kind::Code => 'b',
@@ -521,8 +522,9 @@ fn display_list() -> String {
 	format!(
 		"{list}{classes}\n\
 		 \t/**\n\
-		 \t * What each field of each struct in a display list's commands is, in order: `n` a number and `c` a\n\
-		 \t * color, each four bytes, and `b` a byte that is a code.\n\
+		 \t * What each field of each struct in a display list's commands is, in order: `n` a number, `z` a number\n\
+		 \t * that is held at 0 where a transition moves it below 0 and `c` a color, each four bytes, and `b` a byte\n\
+		 \t * that is a code.\n\
 		 \t */\n\
 		 \tobject Fields {{\n\
 		 {kinds}\
