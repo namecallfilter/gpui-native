@@ -85,21 +85,21 @@ class ButtonGroupsTest {
 	}
 
 	@Test
-	fun aHeldButtonAndItsNarrowedNeighborsKeepTheirLabelsInTheirMiddles() {
+	fun aHeldButtonAndTheNeighborItWidensIntoKeepTheirContentInTheirMiddles() {
 		show { scenario ->
-			val rest = sides(scenario, FILLED)
-			val growth = min(RATIO * width(rest[1]) / 2, LIMIT * density(scenario))
-			held(scenario, "Two") {
-				awaitSides(scenario, FILLED, listOf(
-					rest[0].first to rest[0].second - growth,
-					rest[1].first - growth to rest[1].second + growth,
-					rest[2].first + growth to rest[2].second,
+			val rest = sides(scenario, MIXED)
+			val growth = min(RATIO * width(rest[0]), LIMIT * density(scenario))
+			held(scenario, "Add") {
+				awaitSides(scenario, MIXED, listOf(
+					rest[0].first to rest[0].second + growth,
+					rest[1].first + growth to rest[1].second,
+					rest[2],
 				))
 				onActivity(scenario) { activity ->
-					for (label in FILLED) {
+					for (label in MIXED) {
 						val container = onScreen(container(activity, label))
-						val text = onScreen(element(activity, label))
-						assertTrue("$label's text $text is in the middle of $container", abs(container.exactCenterX() - text.exactCenterX()) <= 2)
+						val content = onScreen(element(activity, label).parent as View)
+						assertTrue("$label's content $content is in the middle of $container", abs(container.exactCenterX() - content.exactCenterX()) <= 2)
 					}
 				}
 			}

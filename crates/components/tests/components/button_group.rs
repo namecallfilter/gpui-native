@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use gpui::native::{NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{ReadGlobal, bounds, point, px, size, svg};
+use gpui::{App, ReadGlobal, bounds, point, px, size, svg};
 use gpui_native_components::{Button, ButtonGroup, MotionScheme, Theme};
 use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{
@@ -66,11 +66,22 @@ impl Shown {
 	/// Has the host lay out each of the group's labels `width` dp wide.
 	fn lay_out_labels(&mut self, width: f32) {
 		for label in self.labels() {
-			self.app.laid_out(
-				label,
-				bounds(point(px(0.), px(0.)), size(px(width), px(20.))),
-			);
+			self.lay_out(label, width);
 		}
+	}
+
+	/// Has the host lay out the label `label` `width` dp wide.
+	fn lay_out(&mut self, label: NodeId, width: f32) {
+		self.app.laid_out(
+			label,
+			bounds(point(px(0.), px(0.)), size(px(width), px(20.))),
+		);
+		self.batches.extend(self.app.take_batches());
+	}
+
+	/// Shows the group that its `build` makes now.
+	fn refresh(&mut self) {
+		self.app.update(App::refresh_windows);
 		self.batches.extend(self.app.take_batches());
 	}
 
@@ -105,12 +116,28 @@ impl Shown {
 		labels
 	}
 
-	/// The node that each node is in.
+	/// The node that each node in the window is in.
 	fn parents(&self) -> HashMap<NodeId, NodeId> {
-		let mut parents = HashMap::new();
+		let mut children = HashMap::new();
+		let mut root = None;
 		for op in self.ops() {
-			if let Op::SetChildren { node, children } = op {
-				parents.extend(children.map(|child| (child, node)));
+			match op {
+				Op::SetChildren {
+					node,
+					children: set,
+				} => {
+					children.insert(node, set.collect::<Vec<_>>());
+				}
+				Op::SetRoot { node } => root = Some(node),
+				_ => {}
+			}
+		}
+		let mut parents = HashMap::new();
+		let mut nodes = vec![root.expect("the window has a root")];
+		while let Some(node) = nodes.pop() {
+			for &child in children.get(&node).into_iter().flatten() {
+				parents.insert(child, node);
+				nodes.push(child);
 			}
 		}
 		parents
@@ -135,10 +162,14 @@ impl Shown {
 
 	/// The buttons' containers, in the group's order, and the value that each presses, if any.
 	fn buttons(&self) -> Vec<(NodeId, Option<ValueId>)> {
+		let parents = self.parents();
 		let mut buttons: Vec<(NodeId, Option<ValueId>)> = self
 			.props()
 			.into_iter()
-			.filter(|(_, props)| props.contains(&Prop::AccessibilityRole(Some(Role::Button))))
+			.filter(|(node, props)| {
+				parents.contains_key(node)
+					&& props.contains(&Prop::AccessibilityRole(Some(Role::Button)))
+			})
 			.map(|(node, props)| {
 				let pressed = props.iter().find_map(|prop| match prop {
 					Prop::PressValues(values) => values.iter().next(),
@@ -161,7 +192,7 @@ impl Shown {
 			.collect()
 	}
 
-	/// Where the host lays out each button's container and its content, as `[x, y, width,
+	/// Where the host lays out each button's container and its label, as `[x, y, width,
 	/// height]` in the group's row, while the values in `pressed` are at 1 and the rest at 0, with
 	/// each label `label` dp wide.
 	fn frames(&self, pressed: &[ValueId], label: f32) -> Vec<([f32; 4], [f32; 4])> {
@@ -189,7 +220,7 @@ impl Shown {
 			tree.show(*node, *prop);
 		}
 		let screen = gpui_native_layout::Size {
-			width: Some(400.),
+			width: Some(1000.),
 			height: Some(800.),
 		};
 		tree.compute(screen, |_, _| gpui_native_layout::Size {
@@ -219,7 +250,7 @@ impl Shown {
 		self.buttons()
 			.into_iter()
 			.zip(labels)
-			.map(|((container, _), label)| (in_row(container), in_row(parents[&label])))
+			.map(|((container, _), label)| (in_row(container), in_row(label)))
 			.collect()
 	}
 }
@@ -277,13 +308,25 @@ fn a_group_puts_its_buttons_in_a_row_12_dp_apart_each_as_wide_as_the_button_alon
 
 #[test]
 fn before_the_host_lays_out_its_labels_a_group_s_buttons_are_as_wide_as_they_are_after() {
-	let mut shown = Shown::new(filled(&["A", "Three"]));
+	let mut shown = Shown::new(|| {
+		ButtonGroup::new()
+			.button(Button::outlined("a", "A"))
+			.button(Button::filled("three", "Three"))
+	});
 	let before = shown.frames(&[], 10.);
 	shown.lay_out_labels(10.);
 	assert_eq!(before, shown.frames(&[], 10.));
-	assert_eq!(containers(&before), [[0., 4., 58., 40.], [
+	// An outlined button's outline is in its least width.
+	assert_eq!(containers(&before), [[0., 3., 58., 42.], [
 		70., 4., 58., 40.
 	]]);
+}
+
+#[test]
+fn before_the_host_lays_out_its_labels_a_group_s_pressed_button_does_not_widen() {
+	let shown = Shown::new(filled(&["One", "Two"]));
+	let pressed = presses(&shown);
+	assert_eq!(shown.frames(&pressed[..1], 88.), shown.frames(&[], 88.));
 }
 
 #[test]
@@ -313,15 +356,39 @@ fn a_pressed_button_at_an_end_widens_into_its_one_neighbor_and_one_between_into_
 }
 
 #[test]
-fn a_pressed_button_and_its_narrowed_neighbors_keep_their_labels_in_their_middles() {
-	let shown = Shown::laid_out(filled(&["One", "Two", "Three"]), 80.);
-	let pressed = presses(&shown);
-	for press in &pressed {
-		for (container, label) in shown.frames(&[*press], 80.) {
+fn a_pressed_button_between_two_widens_into_each_by_no_more_than_16_dp() {
+	let shown = Shown::laid_out(filled(&["One", "Two", "Three"]), 200.);
+	let middle = presses(&shown)[1];
+	// Each button is 232 dp wide, and half of 15% of that is 17.4 dp.
+	assert_eq!(containers(&shown.frames(&[middle], 200.)), [
+		[0., 4., 216., 40.],
+		[228., 4., 264., 40.],
+		[504., 4., 216., 40.]
+	]);
+}
+
+#[test]
+fn a_pressed_button_and_its_narrowed_neighbors_keep_their_content_in_their_middles() {
+	let shown = Shown::laid_out(
+		|| {
+			ButtonGroup::new()
+				.button(Button::filled("add", "Add").icon(svg().path("add.svg")))
+				.button(Button::filled("two", "Two"))
+				.button(Button::filled("three", "Three"))
+		},
+		48.,
+	);
+	// The icon and the 8 dp after it are before the label, so the label is half as far past the
+	// middle.
+	let past_middle = [14., 0., 0.];
+	for press in presses(&shown) {
+		let frames = shown.frames(&[press], 48.);
+		for ((container, label), past) in frames.into_iter().zip(past_middle) {
 			let middle = |frame: [f32; 4]| frame[0] + frame[2] / 2.;
-			assert!(
-				(middle(container) - middle(label)).abs() < 1e-3,
-				"the label {label:?} is in the middle of {container:?}"
+			assert_eq!(
+				middle(label) - middle(container),
+				past,
+				"the label {label:?} is {past} dp past the middle of {container:?}"
 			);
 		}
 	}
@@ -398,6 +465,41 @@ fn a_button_alone_in_a_group_does_not_widen() {
 	assert_eq!(containers(&shown.frames(&pressed, 80.)), [[
 		0., 4., 112., 40.
 	]]);
+}
+
+#[test]
+fn a_group_s_button_keeps_the_width_of_its_label_when_it_moves_in_the_row() {
+	let swapped = Rc::new(Cell::new(false));
+	let mut shown = Shown::new({
+		let swapped = Rc::clone(&swapped);
+		move || {
+			let zero = Button::filled("zero", "Zero");
+			let one = Button::filled("one", "One");
+			let buttons = if swapped.get() {
+				[one, zero]
+			} else {
+				[zero, one]
+			};
+			ButtonGroup::new().buttons(buttons)
+		}
+	});
+	let one = shown.labels()[1];
+	shown.lay_out(one, 88.);
+	swapped.set(true);
+	shown.refresh();
+	let [one, zero] = presses(&shown)[..] else {
+		panic!("two buttons press values");
+	};
+	// One, 120 dp wide, is first now, and widens into Zero by 16 dp. Zero, whose label the host
+	// has not laid out, does not widen.
+	assert_eq!(containers(&shown.frames(&[one], 88.)), [
+		[0., 4., 136., 40.],
+		[148., 4., 104., 40.]
+	]);
+	assert_eq!(containers(&shown.frames(&[zero], 88.)), [
+		[0., 4., 120., 40.],
+		[132., 4., 120., 40.]
+	]);
 }
 
 #[test]

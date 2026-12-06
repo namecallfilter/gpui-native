@@ -262,6 +262,7 @@ impl Button {
 			label: self.label,
 			style: self.style,
 			disabled: self.disabled,
+			outline: colors.outline.map_or(0., |_| OUTLINED_OUTLINE_WIDTH),
 		}
 	}
 }
@@ -297,11 +298,25 @@ pub(crate) struct Drawn {
 	/// The style that the app gives the button.
 	pub(crate) style: StyleRefinement,
 	pub(crate) disabled: bool,
+	/// The width of the button's outline, or 0 where it has none, in dp.
+	outline: f32,
 }
 
 impl Drawn {
+	/// The space at each side between the button's outline and its content where its label is
+	/// `label` dp wide: its leading space, or more where the button would be narrower than its
+	/// least width.
+	pub(crate) fn side_space(&self, label: f32) -> f32 {
+		LEADING_SPACE.max((MIN_WIDTH - self.content_width(label)) / 2. - self.outline)
+	}
+
+	/// How wide the button is where its label is `label` dp wide.
+	pub(crate) fn width(&self, label: f32) -> f32 {
+		self.content_width(label) + 2. * (self.side_space(label) + self.outline)
+	}
+
 	/// How wide the button's icon and label are where its label is `label` dp wide.
-	pub(crate) fn content_width(&self, label: f32) -> f32 {
+	fn content_width(&self, label: f32) -> f32 {
 		let icon = if self.icon.is_some() {
 			ICON_SIZE + ICON_LABEL_SPACE
 		} else {
