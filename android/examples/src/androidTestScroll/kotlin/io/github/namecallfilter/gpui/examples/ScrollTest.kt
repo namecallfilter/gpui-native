@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -156,6 +157,21 @@ class ScrollTest {
 	}
 
 	@Test
+	fun aDragOnABoxThatScrollsWhatFitsInItScrollsTheBoxAroundIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			tap(start.named("To the end"))
+			val inner = saying(scenario, rows(scenario).end).named("Inner row")
+			val above = Text("", Rect(inner.bounds).apply { offset(0, -height()) })
+			val scrolled = boxScrolled(scenario)
+
+			val down = drag(inner, above)
+			assertTrue("the box around the inner box moved with the finger", boxScrolled(scenario) > scrolled)
+			touch(above, MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	@Test
 	fun aFingerOnChipsThatAreScrolledIsOnTheChipUnderIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val start = started(scenario)
@@ -271,7 +287,8 @@ class ScrollTest {
 						// touch is made from here.
 						rows.post {
 							val content = rows.getChildAt(0) as ViewGroup
-							val last = content.getChildAt(content.childCount - 1)
+							val views = (0 until content.childCount).map(content::getChildAt)
+							val last = views.last { it !is NestedScrollView }
 							val at = IntArray(2).also(last::getLocationInWindow)
 							val now = SystemClock.uptimeMillis()
 							for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
@@ -330,6 +347,15 @@ class ScrollTest {
 	}
 
 	private fun List<Text>.named(text: String): Text = first { it.text == text }
+
+	/**
+	 * How far the box around the inner box is scrolled, in pixels. The scroll views around the inner row are the inner box,
+	 * the box and the rows.
+	 */
+	private fun boxScrolled(scenario: ActivityScenario<GpuiActivity>): Int = onActivity(scenario) { activity ->
+		val around = generateSequence(element(activity, "Inner row").parent) { it.parent }
+		around.filterIsInstance<NestedScrollView>().elementAt(1).scrollY
+	}
 
 	/** The first view of [type] in or under [view], top to bottom. */
 	private fun <V : View> find(view: View, type: Class<V>): V? {

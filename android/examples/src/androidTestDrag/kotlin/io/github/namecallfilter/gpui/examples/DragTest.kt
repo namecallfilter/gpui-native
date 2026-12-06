@@ -226,6 +226,50 @@ class DragTest {
 	}
 
 	@Test
+	fun aTapOnARowIsAClickThoughTheRowsComeToScrollWhileTheFingerIsDown() {
+		show { scenario ->
+			val earlier = Finger(text(scenario, "Row 2"))
+			onActivity(scenario) { click(it, "Few") }
+			until(scenario, "the rows no longer scroll") { !rows(it).canScrollVertically(1) }
+			earlier.lift()
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: Row 2" } }
+
+			val finger = Finger(text(scenario, "Row 3"))
+			onActivity(scenario) { click(it, "Reset") }
+			until(scenario, "the rows scroll again") { rows(it).canScrollVertically(1) }
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: nothing" } }
+			finger.moveBy(0f, 1f)
+			finger.lift()
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: Row 3" } }
+		}
+	}
+
+	@Test
+	fun aSecondFingerScrollsTheRowsThatComeToScrollAfterTheFirstLifts() {
+		show { scenario ->
+			few(scenario)
+			val down = SystemClock.uptimeMillis()
+			val first = text(scenario, "Row 1").bounds.let { Point(it.exactCenterX(), it.exactCenterY()) }
+			val other = text(scenario, "Row 3").bounds.let { Point(it.exactCenterX(), it.exactCenterY()) }
+			send(MotionEvent.ACTION_DOWN, down, 0 to first)
+			send(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to first, 1 to other)
+			send(MotionEvent.ACTION_POINTER_UP, down, 0 to first, 1 to other)
+			onActivity(scenario) { click(it, "Reset") }
+			until(scenario, "the rows scroll again") { rows(it).canScrollVertically(1) }
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: nothing" } }
+
+			other.y -= SLOP + 40f * DP
+			send(MotionEvent.ACTION_MOVE, down, 1 to other)
+			other.y -= 40f * DP
+			send(MotionEvent.ACTION_MOVE, down, 1 to other)
+			assertTrue("the second finger scrolls the rows", onActivity(scenario) { rows(it).scrollY } > 0)
+			send(MotionEvent.ACTION_UP, down, 1 to other)
+			SystemClock.sleep(300)
+			assertEquals("the second finger clicks no row", "Clicked: nothing", line(scenario, "Clicked: "))
+		}
+	}
+
+	@Test
 	fun aRowFollowsTheFingerWhileTheAppThreadIsBlockedAndOneSwipedPastHalfwayIsDismissedWithNoClick() {
 		show { scenario ->
 			val ends = ends(scenario)
