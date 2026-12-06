@@ -186,16 +186,19 @@ internal fun press(activity: Activity, code: Int, meta: Int = 0) {
 }
 
 /**
- * Takes the window of [scenario]'s activity out of touch mode, where only a view that a touch can
- * focus takes focus, with no key. The window hears of it some time after Android has.
+ * Takes the window of [scenario]'s activity out of touch mode, where only a view that a touch can focus takes focus,
+ * as a key would. `Instrumentation.setInTouchMode` does not: before Android 13 it tells only the window manager, and a
+ * window that is shown hears of it only as it next gains focus.
  */
 internal fun <A : Activity> leaveTouchMode(scenario: ActivityScenario<A>) {
-	InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-	val deadline = SystemClock.uptimeMillis() + 10_000
-	while (onActivity(scenario) { it.window.decorView.isInTouchMode }) {
-		check(SystemClock.uptimeMillis() < deadline) { "the window stayed in touch mode" }
-		SystemClock.sleep(16)
+	val inTouchMode = onActivity(scenario) { activity ->
+		val window = activity.window.decorView
+		// It also asks focus for the view it is called on: the view that has focus keeps it, and asked of the window,
+		// focus goes to the view that leaving touch mode gave it.
+		(window.findFocus() ?: window).requestFocusFromTouch()
+		window.isInTouchMode
 	}
+	check(!inTouchMode) { "the window stayed in touch mode" }
 }
 
 /**
