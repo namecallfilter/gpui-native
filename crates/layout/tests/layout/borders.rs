@@ -94,21 +94,53 @@ fn an_overlaid_border_takes_no_room_whether_it_is_set_before_or_after_its_widths
 		assert_eq!(
 			frames(&tree),
 			[[0., 0., 200., 140.], [20., 20., 160., 100.]],
-			"the child is inside the padding alone, and the node is as tall as the child and the 			 padding, with the overlay set first: {overlay_first}"
+			"the child is inside the padding alone, and the node is as tall as the child and the \n			 padding, with the overlay set first: {overlay_first}"
 		);
 	}
 }
 
 #[test]
-fn a_border_that_stops_being_an_overlay_takes_its_room_again() {
+fn a_border_that_stops_being_an_overlay_takes_the_room_of_its_widths_then() {
 	let mut tree = overlaid(true);
 	tree.compute(SCREEN, no_text);
 	apply(&mut tree, |writer| {
+		set(writer, 0, [Prop::BorderLeftWidth(8.)]);
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		frames(&tree),
+		[[0., 0., 200., 140.], [20., 20., 160., 100.]],
+		"a width set while the border is an overlay takes no room"
+	);
+
+	apply(&mut tree, |writer| {
 		set(writer, 0, [Prop::BorderOverlay(false)]);
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		frames(&tree),
+		[[0., 0., 200., 148.], [36., 22., 140., 100.]],
+		"the border takes the room of its widths as they are now"
+	);
+}
+
+#[test]
+fn what_a_node_scrolls_ends_with_its_padding_inside_an_overlaid_border() {
+	let mut tree = LayoutTree::new(2.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::ScrollY);
+		set(writer, 0, [
+			Prop::Height(Length::Dp(100.)),
+			Prop::BorderOverlay(true),
+		]);
+		set(writer, 0, bordered());
+		writer.create(NodeId(1), NodeKind::Container);
+		set(writer, 1, [Prop::Height(Length::Dp(500.))]);
+		children(writer, 0, [1]);
+		writer.set_root(NodeId(0));
 	});
 
 	tree.compute(SCREEN, no_text);
-	assert_eq!(frames(&tree), [[0., 0., 200., 148.], [
-		28., 22., 148., 100.
-	]]);
+	assert_eq!(frames(&tree)[1], [20., 20., 360., 1000.]);
+	assert_eq!(content_sizes(&tree), [(NodeId(0), [400., 1040.])]);
 }

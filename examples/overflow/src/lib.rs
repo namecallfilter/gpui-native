@@ -8,8 +8,8 @@
 //! under the row, has the parent of "Moved cut" show what overflows it, and the next hide it again.
 //!
 //! The second row, which wraps, is six gray parents 56 by 40 dp, each with a 4 dp border, black at
-//! half its opacity, and a red child that reaches 8 dp past each of its edges. "Visible" shows the
-//! child past it. The others cut it off, both ways, as GPUI does: "Both", whose overflow is hidden,
+//! half its opacity, and a red child that reaches 8 dp past each of its edges, or 12 dp in the last.
+//! "Visible" shows the child past it. The others cut it off, both ways, as GPUI does: "Both", whose overflow is hidden,
 //! inside its border, "Across", whose overflow is hidden only across, inside its top and bottom
 //! border, "Down", whose overflow is hidden only down, inside its left and right border, and "Clear",
 //! whose border has no color and whose overflow is hidden, at its bounds. "Overlay", whose border
@@ -145,8 +145,8 @@ fn parent() -> Div {
 }
 
 /// A gray parent 56 by 40 dp with a border of [`SHADE`], styled by `style`, and a red child labelled
-/// `label` that reaches 8 dp past each of its edges: its insets are from inside the border, unless
-/// the border is an overlay.
+/// `label` that reaches 8 dp past each of its edges, as its insets are from inside the border, or
+/// 12 dp if the border is an overlay, which takes no room.
 fn cutting(label: &'static str, style: impl FnOnce(Div) -> Div) -> Div {
 	let parent = div()
 		.relative()

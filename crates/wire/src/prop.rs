@@ -304,8 +304,8 @@ props! {
 	/// [`OverflowX`](Self::OverflowX) says.
 	OverflowY = 216 => Overflow = Overflow::Visible,
 	/// Whether the node's border is an overlay: it is drawn as a border is, over what the node
-	/// shows, but takes no room in layout, so the node's padding starts at its edges, and it does
-	/// not inset the node's overflow cut.
+	/// shows, but takes no room in layout, so the node's padding starts at its edges and what it
+	/// scrolls ends with its padding, and it does not inset the node's overflow cut.
 	BorderOverlay = 217 => bool = false,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.

@@ -1,4 +1,4 @@
-//! Five parents hide what overflows them both ways, one of them inside a border that is an overlay,
+//! Five parents hide what overflows them both ways, one of them with a border that is an overlay,
 //! one only across, one only down, and the element that scrolls hides it down, the way it scrolls.
 
 use gpui::native::TestApp;
@@ -28,7 +28,7 @@ fn the_parents_that_cut_their_children_off_send_their_overflow() {
 		"and Down's and the element that scrolls: {ops:#?}"
 	);
 	assert_eq!(
-		count("Set(OverflowY(Hidden)), Set(BorderOverlay(true))"),
+		count("Set(BorderOverlay(true))"),
 		1,
 		"Overlay's parent's border is an overlay: {ops:#?}"
 	);

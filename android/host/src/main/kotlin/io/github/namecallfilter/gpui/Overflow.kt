@@ -11,8 +11,8 @@ import android.view.ViewGroup
  * What the view of a node does with what it draws past its bounds, by the node's [Wire.Overflow] along each axis. A view
  * that cuts it along either axis cuts it along both, to a rectangle, as GPUI's `Style::overflow_mask` does: the view's
  * bounds, inset by its border where the border has a color and is not an overlay, on every edge when both axes cut, and
- * only on the edges of the axis that does not when one does. The rectangle has no corners, and the view's own shadow, which its parent
- * draws, is not cut.
+ * only on the edges of the axis that does not when one does. The rectangle has no corners, and the view's own shadow,
+ * which its parent draws, is not cut.
  */
 internal class Overflow(private val view: View) {
 	var x = Wire.Overflow.VISIBLE
