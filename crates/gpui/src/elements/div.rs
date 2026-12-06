@@ -13,11 +13,11 @@ use crate::listeners::{ElementListener, Listeners};
 use crate::native::{
 	Accessibility, Animated, Drag, DrivenValue, ElementBinding, NamedValues, Timing,
 };
-use crate::node_props::Press;
+use crate::node_props::{GroupFeedback, Press};
 use crate::{
 	AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, IntoElement, MouseButton,
 	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point,
-	StyleRefinement, Styled, Window, point, px,
+	SharedString, StyleRefinement, Styled, Window, point, px,
 };
 
 /// Construct a new [`Div`] element.
@@ -38,16 +38,18 @@ pub struct Div {
 	children: Vec<AnyElement>,
 }
 
-/// The interactivity state of an element: what identifies it between renders, its style, how it
-/// is pressed, its event listeners, the handle that tracks how far it is scrolled, the handle that
-/// tracks whether it has focus, what it tells accessibility services, whether it is padded by the
-/// safe area or avoids the keyboard, the least size of the box it takes touches in, the transitions
-/// of its props, the style its entrance starts from, the style its exit goes to, the props that
-/// follow driven values, its drag, and the driven value that the system's back gesture moves.
+/// The interactivity state of an element: what identifies it between renders, its style, the
+/// group it names, how it is pressed, its event listeners, the handle that tracks how far it is
+/// scrolled, the handle that tracks whether it has focus, what it tells accessibility services,
+/// whether it is padded by the safe area or avoids the keyboard, the least size of the box it
+/// takes touches in, the transitions of its props, the style its entrance starts from, the style
+/// its exit goes to, the props that follow driven values, its drag, and the driven value that the
+/// system's back gesture moves.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
 	pub(crate) base_style: Box<StyleRefinement>,
+	pub(crate) group: Option<SharedString>,
 	pub(crate) press: Press,
 	pub(crate) listeners: Listeners,
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
@@ -83,6 +85,19 @@ pub trait InteractiveElement: Sized {
 	fn id(mut self, id: impl Into<ElementId>) -> Stateful<Self> {
 		self.interactivity().element_id = Some(id.into());
 		Stateful { element: self }
+	}
+
+	/// Assign this element to a group of elements that can be styled together.
+	///
+	/// The elements inside it show the style and the ripple that
+	/// [`group_active`](StatefulInteractiveElement::group_active) and
+	/// [`group_ripple`](crate::native::RippleElement::group_ripple) give them for its name while
+	/// it is pressed, as those say. Android presses it as
+	/// [`active`](StatefulInteractiveElement::active) says, and only if it is clickable.
+	#[must_use]
+	fn group(mut self, group: impl Into<SharedString>) -> Self {
+		self.interactivity().group = Some(group.into());
+		self
 	}
 
 	/// Track the focus state of the given focus handle on this element.
@@ -193,6 +208,30 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	#[must_use]
 	fn active(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
 		self.interactivity().press.active_style = Some(Box::new(f(StyleRefinement::default())));
+		self
+	}
+
+	/// Set the given styles to be applied when this element's group is active.
+	///
+	/// The group is the nearest element around this one that [`group`](InteractiveElement::group)
+	/// names `group_name`. It is active while Android has it pressed, as
+	/// [`active`](Self::active) says, and Android shows that press on this element if the group is
+	/// the nearest clickable element around it. Where it is not, the element is sent without these
+	/// styles, and a warning names the group.
+	///
+	/// An active style, a ripple, a pressed value or click listeners of the element's own make it
+	/// clickable, and it then shows its own press and not its group's.
+	///
+	/// Of the given styles, those that [`active`](Self::active) shows are shown.
+	#[must_use]
+	fn group_active(
+		mut self, group_name: impl Into<SharedString>,
+		f: impl FnOnce(StyleRefinement) -> StyleRefinement,
+	) -> Self {
+		self.interactivity().press.group_active = Some(GroupFeedback {
+			group: group_name.into(),
+			shown: Box::new(f(StyleRefinement::default())),
+		});
 		self
 	}
 

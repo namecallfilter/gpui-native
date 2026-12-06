@@ -30,7 +30,8 @@ use crate::node_props::NodeProps;
 use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, Interactivity,
-	ListScrollEvent, ListState, Pixels, Point, ScrollHandle, Size, Style, TextStyle, Window,
+	ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size, Style, TextStyle,
+	Window,
 };
 
 /// The node tree as the host has it after the last batch.
@@ -89,6 +90,10 @@ struct Node {
 	input: Option<InputNode>,
 	/// Present on an overlay.
 	overlay: Option<Overlay>,
+	/// The group that the element names.
+	group: Option<SharedString>,
+	/// The groups whose feedback the element left out at a commit, which a warning named.
+	warned_groups: Vec<SharedString>,
 }
 
 /// A view as it was last rendered.
@@ -97,6 +102,9 @@ struct RenderedView {
 	view: AnyView,
 	/// The text style the view inherited, which the text it shows was resolved with.
 	text: InheritedText,
+	/// The group that Android presses the elements of the view with, which decided whether they
+	/// show their group's press.
+	pressed_group: Option<SharedString>,
 	/// The entities that rendering the view read or updated, its own among them. The view is
 	/// rendered again when one of them notifies.
 	accessed_entities: FxHashSet<EntityId>,
@@ -149,8 +157,33 @@ struct Commit<'update> {
 #[derive(Clone, Copy)]
 struct Inherited<'update> {
 	text: &'update InheritedText,
+	around: Around<'update>,
+}
+
+/// The nodes around an element that it takes something from other than its text style.
+#[derive(Clone, Copy, Default)]
+struct Around<'update> {
 	/// The nearest node around the element that the host reports events on.
 	event_target: Option<NodeId>,
+	/// The group that Android presses the element with if the element is not clickable: that of
+	/// the nearest clickable element around it, if that is the nearest element of its group.
+	pressed_group: Option<&'update SharedString>,
+}
+
+impl<'update> Around<'update> {
+	/// What is around the elements inside an element that is `clickable` or not and names
+	/// `group`, if this is what is around that element.
+	fn inside(self, clickable: bool, group: Option<&'update SharedString>) -> Self {
+		let pressed_group = if clickable {
+			group
+		} else {
+			self.pressed_group.filter(|&pressed| Some(pressed) != group)
+		};
+		Self {
+			pressed_group,
+			..self
+		}
+	}
 }
 
 /// An element that no component stands for.
@@ -256,7 +289,7 @@ impl Tree {
 			entering: true,
 		};
 		let root = Content::Element(Lowered::View(root), &self.text);
-		let new_root = commit.place(self.root, root, None);
+		let new_root = commit.place(self.root, root, Around::default());
 		if self.root != Some(new_root) {
 			self.root = Some(new_root);
 			writer.set_root(new_root);
@@ -515,12 +548,12 @@ impl Commit<'_> {
 	/// `existing` is a node the caller found to [show](Node::shows) the element, if there is one.
 	/// For [`Content::Kept`] it is the node whose content is kept.
 	fn place(
-		&mut self, existing: Option<NodeId>, content: Content<'_>, event_target: Option<NodeId>,
+		&mut self, existing: Option<NodeId>, content: Content<'_>, around: Around<'_>,
 	) -> NodeId {
 		if let (Some(id), Content::Kept) = (existing, &content) {
 			let mut views = self.nodes.get(id).views.iter();
 			if views.all(|view| self.is_up_to_date(view)) {
-				self.keep(id, event_target);
+				self.keep(id, around);
 				return id;
 			}
 		}
@@ -529,7 +562,7 @@ impl Commit<'_> {
 		let shown = existing.map(|id| mem::take(&mut self.nodes.get_mut(id).views));
 		let mut shown = shown.unwrap_or_default().into_iter().rev();
 		let mut views = Vec::with_capacity(shown.len());
-		let id = self.place_inside(existing, &mut shown, content, event_target, &mut views);
+		let id = self.place_inside(existing, &mut shown, content, around, &mut views);
 		self.nodes.get_mut(id).views = views;
 		if let Some(existing) = existing
 			&& existing != id
@@ -545,15 +578,15 @@ impl Commit<'_> {
 	/// out.
 	fn place_inside(
 		&mut self, existing: Option<NodeId>, shown: &mut impl Iterator<Item = RenderedView>,
-		content: Content<'_>, event_target: Option<NodeId>, views: &mut Vec<RenderedView>,
+		content: Content<'_>, around: Around<'_>, views: &mut Vec<RenderedView>,
 	) -> NodeId {
 		// The view that the content is: as the node shows it, or as it is to be rendered because
-		// the node does not show it with the text style it now inherits, with the states that its
-		// elements keep if the node shows it with another text style.
+		// the node does not show it with the text style it now inherits or with the group it is
+		// now pressed with, with the states that its elements keep if the node shows it.
 		let view = match content {
 			Content::Element(Lowered::Node(element), text) => {
 				let existing = existing.filter(|&id| self.nodes.get(id).fits(&element));
-				let inherited = Inherited { text, event_target };
+				let inherited = Inherited { text, around };
 				return self.reconcile(existing, element, inherited);
 			}
 			Content::Element(Lowered::View(view), text) => {
@@ -561,7 +594,13 @@ impl Commit<'_> {
 				// one of this app's.
 				self.cx.assert_valid_context(&view.entity);
 				match shown.next() {
-					Some(shown) if shown.view == view && shown.text == *text => Ok(shown),
+					Some(shown)
+						if shown.view == view
+							&& shown.text == *text
+							&& shown.pressed_group.as_ref() == around.pressed_group =>
+					{
+						Ok(shown)
+					}
 					Some(shown) if shown.view == view => Err((view, text.clone(), shown.states)),
 					_ => Err((view, text.clone(), ElementStates::default())),
 				}
@@ -569,7 +608,7 @@ impl Commit<'_> {
 			Content::Kept => {
 				let Some(shown) = shown.next() else {
 					let id = existing.expect("content that is kept is that of a node");
-					self.keep(id, event_target);
+					self.keep(id, around);
 					return id;
 				};
 				Ok(shown)
@@ -577,7 +616,7 @@ impl Commit<'_> {
 		};
 		let (view, text, states) = match view {
 			Ok(up_to_date) if self.is_up_to_date(&up_to_date) => {
-				let id = self.place_inside(existing, shown, Content::Kept, event_target, views);
+				let id = self.place_inside(existing, shown, Content::Kept, around, views);
 				views.push(up_to_date);
 				return id;
 			}
@@ -595,13 +634,14 @@ impl Commit<'_> {
 		self.window.start_render(view.entity_id(), states);
 		let element = view.render(self.window, self.cx);
 		let content = Content::Element(self.lower(element), &text);
-		let id = self.place_inside(existing, shown, content, event_target, views);
+		let id = self.place_inside(existing, shown, content, around, views);
 		let states = self.window.end_render();
 		let reads_focus = self.window.focus_state().end_reads(reads_around);
 		let accessed = self.cx.take_accessed_entities();
 		views.push(RenderedView {
 			view,
 			text,
+			pressed_group: around.pressed_group.cloned(),
 			accessed_entities: accessed.entities,
 			read_entities: accessed.read,
 			reads_focus,
@@ -618,17 +658,20 @@ impl Commit<'_> {
 
 	/// Keeps the node and what is in it as they are, apart from the views in it that are to be
 	/// rendered again.
-	fn keep(&mut self, id: NodeId, mut event_target: Option<NodeId>) {
-		let is_target = self
+	fn keep(&mut self, id: NodeId, around: Around<'_>) {
+		let node = self.nodes.get(id);
+		let group = node.group.clone();
+		let mut around = around.inside(node.props.clickable(), group.as_ref());
+		if self
 			.event_targets
-			.insert_shared(id, self.shown, id, event_target);
-		if is_target {
-			event_target = Some(id);
+			.insert_shared(id, self.shown, id, around.event_target)
+		{
+			around.event_target = Some(id);
 		}
 		let mut changed = false;
 		for index in 0..self.nodes.get(id).children.len() {
 			let child = self.nodes.get(id).children[index];
-			let placed = self.place(Some(child), Content::Kept, event_target);
+			let placed = self.place(Some(child), Content::Kept, around);
 			if placed != child {
 				self.nodes.get_mut(id).children[index] = placed;
 				changed = true;
@@ -643,7 +686,7 @@ impl Commit<'_> {
 		for at in 0..rows {
 			let held = self.nodes.get(id).list().rows.iter().nth(at);
 			let (row, node) = held.expect("a list that is kept keeps its rows");
-			let placed = self.place(Some(node), Content::Kept, event_target);
+			let placed = self.place(Some(node), Content::Kept, around);
 			if placed != node {
 				self.nodes.get_mut(id).list_mut().rows.set(row, placed);
 				self.writer.list_rows(id, row, &[placed]);
@@ -835,6 +878,7 @@ impl Commit<'_> {
 		let Interactivity {
 			element_id,
 			base_style,
+			group,
 			press,
 			listeners,
 			tracked_scroll_handle,
@@ -853,7 +897,7 @@ impl Commit<'_> {
 		let bindings = bindings.into_iter().map(|binding| {
 			binding.lower(
 				&base_style,
-				press.active_style.as_deref(),
+				press.pressed_style(),
 				entrance_style.as_deref(),
 				exit_style.as_deref(),
 				&transitions,
@@ -875,10 +919,12 @@ impl Commit<'_> {
 			.filter(|_| existing.is_none() && self.entering)
 			.map(|entrance| style.clone().refined(*entrance));
 		let exit_style = exit_style.map(|exit| style.clone().refined(*exit));
+		let (feedback, dropped) =
+			press.settle(!listeners.click.is_empty(), inherited.around.pressed_group);
 		let props = self
 			.default_props
 			.with_container(&style, listeners.pointer_events())
-			.with_press(press, &style, !listeners.click.is_empty(), self.cx);
+			.with_press(feedback, &style, self.cx);
 		let props = match &tracked_scroll_handle {
 			Some(handle) if kind.scrolls() => props.with_scroll_link(handle.scroll_link()),
 			_ => props,
@@ -918,6 +964,8 @@ impl Commit<'_> {
 			overlay: kind == NodeKind::Overlay,
 		};
 		self.target(id, target, &mut inherited);
+		self.grouped(id, group.as_ref(), dropped);
+		inherited.around = inherited.around.inside(clickable, group.as_ref());
 		let element_id = self.nodes.get(id).element_id.clone();
 		self.window.start_element(element_id);
 		inside(self, id, inherited);
@@ -935,8 +983,25 @@ impl Commit<'_> {
 			|| target.overlay
 		{
 			self.event_targets
-				.insert(id, target, inherited.event_target);
-			inherited.event_target = Some(id);
+				.insert(id, target, inherited.around.event_target);
+			inherited.around.event_target = Some(id);
+		}
+	}
+
+	/// Records on the node `id` the `group` that its element names, and warns once of each group
+	/// in `dropped`, whose feedback the element leaves out.
+	fn grouped(&mut self, id: NodeId, group: Option<&SharedString>, dropped: Vec<SharedString>) {
+		let node = self.nodes.get_mut(id);
+		node.group = group.cloned();
+		for name in dropped {
+			if !node.warned_groups.contains(&name) {
+				log::warn!(
+					"an element is sent without its feedback for the group `{name}`: Android \
+					 presses it with the nearest click target around it, and that is not the \
+					 nearest element of the group"
+				);
+				node.warned_groups.push(name);
+			}
 		}
 	}
 
@@ -1003,7 +1068,7 @@ impl Commit<'_> {
 				let content = Content::Element(element, inherited.text);
 				let entering = self.entering;
 				self.entering &= had.is_some();
-				let node = self.place(existing, content, inherited.event_target);
+				let node = self.place(existing, content, inherited.around);
 				self.entering = entering;
 				rows.set(row, node);
 				if had == Some(node) {
@@ -1056,6 +1121,8 @@ impl Commit<'_> {
 			canvas: (kind == NodeKind::Canvas).then(Canvas::default),
 			input: None,
 			overlay: None,
+			group: None,
+			warned_groups: Vec::new(),
 		});
 		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;
@@ -1102,7 +1169,7 @@ impl Commit<'_> {
 					old[index]
 				});
 			let content = Content::Element(child, inherited.text);
-			new.push(self.place(existing, content, inherited.event_target));
+			new.push(self.place(existing, content, inherited.around));
 		}
 
 		let unused = iter::zip(&old, reused).filter(|(_, reused)| !reused);

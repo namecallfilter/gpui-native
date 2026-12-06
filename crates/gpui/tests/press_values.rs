@@ -6,26 +6,37 @@ mod batches;
 
 use batches::batches;
 use gpui::native::{
-	AttachmentId, DrivenElement, DrivenValue, Environment, HostEvent, TestApp, Timing, ValueId,
+	AttachmentId, DrivenElement, DrivenValue, Environment, HostEvent, RippleElement, TestApp,
+	Timing, ValueId,
 };
 use gpui::prelude::*;
-use gpui::{Entity, Window, WindowOptions, div, px};
+use gpui::{Entity, Window, WindowOptions, div, px, rgba};
 
-/// Shows two boxes, of which the first `pressing` press the value, each twice.
+/// Shows two boxes in a group, of which the first `pressing` press the value, each twice. If
+/// `grouped`, the group is a click target, and the boxes that press the value also give a ripple
+/// to show while it is pressed.
 struct Screen {
 	value: Option<Entity<DrivenValue>>,
 	pressing: usize,
+	grouped: bool,
 }
 
 impl Render for Screen {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-		div().children((0..2).map(|index| {
+		let boxes = div().children((0..2).map(|index| {
 			let button = div().size(px(10.));
 			match &self.value {
-				Some(value) if index < self.pressing => button.presses(value).presses(value),
+				Some(value) if index < self.pressing => button
+					.presses(value)
+					.presses(value)
+					.when(self.grouped, |button| {
+						button.group_ripple("boxes", rgba(0x0000_0080))
+					}),
 				_ => button,
 			}
-		}))
+		}));
+		let boxes = boxes.id("boxes").group("boxes");
+		boxes.when(self.grouped, |boxes| boxes.on_click(|_, _, _| {}))
 	}
 }
 
@@ -37,6 +48,7 @@ fn open(
 		let screen = cx.new(|_| Screen {
 			value: Some(value.clone()),
 			pressing,
+			grouped: false,
 		});
 		let root = screen.clone();
 		cx.open_window(WindowOptions::default(), |_, _| root)
@@ -90,6 +102,26 @@ fn a_value_is_given_to_the_host_before_the_nodes_that_press_it_and_goes_with_its
 		"SetProps { node: NodeId(1), props: [Reset(Clickable), Reset(PressValues)] }",
 		"DeleteValue { value: ValueId(0) }",
 	]);
+}
+
+#[test]
+fn a_node_that_presses_a_value_stays_clickable_and_shows_its_own_press_and_not_its_group_s() {
+	let mut app = TestApp::new();
+	let (screen, _value) = open(&mut app, pressed, 0);
+	batches(&mut app);
+
+	update(&mut app, &screen, |screen| {
+		screen.pressing = 1;
+		screen.grouped = true;
+	});
+	let ops = batches(&mut app).concat();
+	assert_eq!(
+		ops.last().map(String::as_str),
+		Some(
+			"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(PressValues([ValueId(0)]))] }"
+		),
+		"{ops:?}"
+	);
 }
 
 #[test]
