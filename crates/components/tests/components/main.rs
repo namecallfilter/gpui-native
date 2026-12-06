@@ -24,5 +24,6 @@ mod split_button;
 mod support;
 mod switch;
 mod tab_row;
+mod text_field;
 mod theme;
 mod toggle_button;

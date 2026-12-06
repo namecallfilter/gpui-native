@@ -44,8 +44,8 @@ const TEXT_FIELD_PADDING: f32 = 16.;
 /// The space above a field's minimized label and below its input, in dp.
 const WITH_LABEL_VERTICAL_PADDING: f32 = 8.;
 
-/// The width and height of a leading or trailing icon, in dp, which is centered in a box of the
-/// least interactive size.
+/// The width of a leading or trailing icon as Material sizes one, in dp. The room on each side of
+/// it in its box counts toward the padding beside the box.
 const ICON_SIZE: f32 = 24.;
 
 /// The space between a text field's container and its supporting text, in dp.
@@ -75,6 +75,9 @@ const DISABLED_OPACITY: f32 = 0.38;
 /// A text field takes up a box at least 280 dp wide and 48 dp tall. Its container fills the box's
 /// width, is at least 56 dp tall and grows with the text, and its supporting text is under it.
 /// The style the app gives the text field is the box's, as [the crate's docs](crate) say.
+///
+/// An icon is any element, centered over the input in a box 48 dp wide. A text in an icon's place
+/// is in Material's icon color, and an `svg` is in its own text color, as GPUI's are.
 ///
 /// An accessibility service reads the field as one edit box: its text, and its label and its
 /// supporting text as the input's label. The supporting text of a field in error is the input's
@@ -172,8 +175,8 @@ impl TextField {
 	}
 
 	/// Whether the text field's current value is in error. If so, the label, the indicator, the
-	/// trailing icon's color and the supporting text are displayed in the error color, and the
-	/// supporting text is what accessibility services read as the error.
+	/// supporting text and a text in the trailing icon's place are displayed in the error color,
+	/// and the supporting text is what accessibility services read as the error.
 	pub fn error(mut self, error: bool) -> Self {
 		self.error = error;
 		self
@@ -283,12 +286,11 @@ impl RenderOnce for TextField {
 			(false, false, false) => Look::Unfocused,
 		};
 		let colors = Colors::of(&scheme, look);
+		let line = f32::from(typography.body_large.line_height) * window.font_scale();
 		let minimized_line = f32::from(typography.body_small.line_height) * window.font_scale();
-		// An icon is centered in a box of the least interactive size, which takes this much of the
-		// padding beside it.
 		let icon_padding = (MINIMUM_INTERACTIVE_SIZE - ICON_SIZE) / 2.;
 		let beside = |icon: &Option<AnyElement>| match icon {
-			Some(_) => TEXT_FIELD_PADDING - icon_padding,
+			Some(_) => MINIMUM_INTERACTIVE_SIZE + TEXT_FIELD_PADDING - icon_padding,
 			None => TEXT_FIELD_PADDING,
 		};
 		let (top, bottom) = match self.label {
@@ -305,19 +307,23 @@ impl RenderOnce for TextField {
 			left: px(beside(&self.leading_icon)),
 		};
 		let input = self.input(padding, &colors, focused, typography);
-		let label_start = padding.left
-			+ px(self
-				.leading_icon
-				.as_ref()
-				.map_or(0., |_| MINIMUM_INTERACTIVE_SIZE));
+		let floated_middle = WITH_LABEL_VERTICAL_PADDING + minimized_line / 2.;
+		let rest = if self.single_line {
+			(MIN_HEIGHT.max(top + line + bottom) - line) / 2.
+		} else {
+			floated_middle
+		};
+		let rise = rest + line / 2. - floated_middle;
 		let label = self.label.map(|label| {
 			div()
 				.absolute()
-				.top(px(WITH_LABEL_VERTICAL_PADDING + minimized_line / 2.))
-				.left(label_start)
+				.top(px(rest))
+				.left(padding.left)
+				.right(padding.right)
+				.truncate()
 				.text_color(colors.accent)
 				.type_style(typography.body_large)
-				.map(|label| shrink(label, minimized, typography))
+				.map(|label| shrink(label, minimized, rise, typography))
 				.transition(Animated::Translate, theme.motion.fast_spatial)
 				.transition(Animated::Scale, theme.motion.fast_spatial)
 				.transition(Animated::TextColor, theme.motion.fast_effects)
@@ -331,14 +337,14 @@ impl RenderOnce for TextField {
 			.min_h(px(MIN_HEIGHT))
 			.rounded_t(theme.shapes.extra_small)
 			.bg(scheme.surface_container_highest)
-			.children(
-				self.leading_icon
-					.map(|leading| icon_box(leading, colors.leading)),
-			)
 			.child(input)
 			.children(
+				self.leading_icon
+					.map(|leading| icon_box(leading, colors.leading).left_0()),
+			)
+			.children(
 				self.trailing_icon
-					.map(|trailing| icon_box(trailing, colors.trailing)),
+					.map(|trailing| icon_box(trailing, colors.trailing).right_0()),
 			)
 			.children(label)
 			.child(indicator(focused, look, colors.accent, &theme.motion));
@@ -363,11 +369,15 @@ impl RenderOnce for TextField {
 	}
 }
 
-/// The box that `icon` is centered in, in `color`, as wide as the least interactive size.
+/// The box that `icon` is centered in, as wide as the least interactive size and as tall as the
+/// container, over the input's padding, so that a tap on it that the icon does not take focuses
+/// the input. A text in it is in `color`.
 fn icon_box(icon: AnyElement, color: Hsla) -> Div {
 	div()
+		.absolute()
+		.top_0()
+		.bottom_0()
 		.flex()
-		.flex_none()
 		.items_center()
 		.justify_center()
 		.w(px(MINIMUM_INTERACTIVE_SIZE))
@@ -376,10 +386,10 @@ fn icon_box(icon: AnyElement, color: Hsla) -> Div {
 }
 
 /// The indicator line along the bottom of the container of a field that looks as `look` says,
-/// thicker while it is `focused`, in `color`, which moves with `motion` unless the field is
-/// disabled.
+/// thicker while it is `focused` unless it is disabled, in `color`, which moves with `motion`
+/// unless the field is disabled.
 fn indicator(focused: bool, look: Look, color: Hsla, motion: &MotionScheme) -> Div {
-	let thickness = if focused {
+	let thickness = if focused && look != Look::Disabled {
 		FOCUSED_INDICATOR_THICKNESS
 	} else {
 		UNFOCUSED_INDICATOR_THICKNESS
@@ -400,19 +410,19 @@ fn indicator(focused: bool, look: Look, color: Hsla, motion: &MotionScheme) -> D
 
 /// Draws `label`, laid out where the label of an empty field that is not focused is, smaller and
 /// higher if it is `minimized`: scaled about its middle from `body_large` to `body_small`, moved
-/// back by half of what its width loses, and up by half of its height, which puts its middle in
-/// the middle of the minimized label's line.
-fn shrink(label: Div, minimized: bool, typography: &Typography) -> Div {
+/// back by half of what its width loses, and up by `rise` dp, which puts its middle in the middle
+/// of the minimized label's line.
+fn shrink(label: Div, minimized: bool, rise: f32, typography: &Typography) -> Div {
 	let shrunk = f32::from(typography.body_small.size) / f32::from(typography.body_large.size);
 	let (scale, x, y) = if minimized {
-		(shrunk, -(1. - shrunk) / 2., -0.5)
+		(shrunk, -(1. - shrunk) / 2., -rise)
 	} else {
 		(1., 0., 0.)
 	};
 	label
 		.scale(scale)
 		.translate_x(relative(x))
-		.translate_y(relative(y))
+		.translate_y(px(y))
 }
 
 /// What a text field's colors follow, as upstream's colors take it: whether the field is

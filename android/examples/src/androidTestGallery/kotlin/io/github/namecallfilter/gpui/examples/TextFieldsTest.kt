@@ -49,11 +49,11 @@ class TextFieldsTest {
 			assertNull("PIN, with no supporting text, tells no error", node(scenario, "PIN").error)
 
 			onActivity(scenario) { activity ->
-				for (label in LABELS) {
+				for (text in LABELS + SUPPORTING) {
 					assertEquals(
-						"$label's drawn label is hidden from services",
+						"$text's drawn text is hidden from services",
 						View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
-						label(activity, label).importantForAccessibility,
+						element(activity, text).importantForAccessibility,
 					)
 				}
 			}
@@ -108,6 +108,8 @@ class TextFieldsTest {
 			await("Email to show its placeholder in onSurfaceVariant") {
 				onActivity(scenario) { input(it, "Email").hint.toString() == "name@example.com" && input(it, "Email").currentHintTextColor == ON_SURFACE_VARIANT }
 			}
+			focus(scenario, "Name")
+			await("Email to hide its placeholder once it loses focus") { onActivity(scenario) { input(it, "Email").hint.toString() == "" } }
 		}
 	}
 
@@ -121,6 +123,19 @@ class TextFieldsTest {
 			await("the search to empty and its clear button to go") {
 				onActivity(scenario) { search(it).text.isEmpty() && clear(it) == null }
 			}
+		}
+	}
+
+	@Test
+	fun aTapOnTheSearchsIconFocusesTheSearch() {
+		show { scenario ->
+			assertFalse(onActivity(scenario) { search(it).isFocused })
+			val (x, y) = onActivity(scenario) { activity ->
+				val container = onScreen(search(activity).parent as View)
+				container.left + (ICON_BOX / 2 * activity.resources.displayMetrics.density).toInt() to container.centerY()
+			}
+			tap(x, y)
+			await("the search to take focus") { onActivity(scenario) { search(it).isFocused } }
 		}
 	}
 
@@ -234,7 +249,7 @@ class TextFieldsTest {
 					abs(drawn.translationX - x) <= 1 &&
 					abs(drawn.translationY - y) <= 1 &&
 					color == accent &&
-					abs(bar.height - indicator * density) <= 1 &&
+					abs(bar.height - indicator * density) < density / 2 &&
 					barColor == accent
 				looks to "scale ${drawn.scaleX}, moved ${drawn.translationX}, ${drawn.translationY} at ${drawn.width}x${drawn.height}, " +
 					"text #${color?.let(Integer::toHexString)}, indicator ${bar.height} px #${Integer.toHexString(barColor)}"
@@ -256,6 +271,9 @@ class TextFieldsTest {
 
 		/** The supporting texts of the fields that have one. */
 		val SUPPORTING = listOf("Letters and digits only")
+
+		/** The width of the box an icon is centered in, in dp. */
+		const val ICON_BOX = 48
 
 		/** How large a floated label is beside one at rest: `bodySmall`'s size over `bodyLarge`'s. */
 		const val FLOATED_SCALE = 0.75f
