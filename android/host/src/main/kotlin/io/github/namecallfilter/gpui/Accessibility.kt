@@ -69,7 +69,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			if (important) View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
 		// A screen reader would otherwise stop at the texts in a view that is neither clickable nor
 		// labelled, and not tell what the view is.
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) view.isScreenReaderFocusable = describes
+		view.isScreenReaderFocusable = describes
 		if (!relabelled) notifyAccessibilityChange(view, AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED)
 	}
 
@@ -86,7 +86,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			Wire.Role.SLIDER -> info.className = SeekBar::class.java.name
 			Wire.Role.PROGRESS_INDICATOR -> info.className = ProgressBar::class.java.name
 			Wire.Role.IMAGE -> info.className = ImageView::class.java.name
-			Wire.Role.HEADING -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.isHeading = true
+			Wire.Role.HEADING -> info.isHeading = true
 		}
 		checked?.let { checked ->
 			info.isCheckable = true

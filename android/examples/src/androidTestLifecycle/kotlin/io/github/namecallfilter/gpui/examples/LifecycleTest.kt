@@ -3,7 +3,6 @@ package io.github.namecallfilter.gpui.examples
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.content.Intent
-import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
@@ -13,7 +12,6 @@ import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -26,8 +24,6 @@ import org.junit.runner.RunWith
 class LifecycleTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-	// UiAutomation adopts the shell's permissions from Android 10 on.
-	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
 	@Test
 	fun anActivityMadeAfterAndroidDestroyedTheLastFindsWhatItShowedWhereItWas() {
 		val note = "kept ${SystemClock.uptimeMillis() % 1000}"

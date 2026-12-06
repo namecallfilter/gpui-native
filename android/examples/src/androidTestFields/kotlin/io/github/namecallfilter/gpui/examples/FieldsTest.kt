@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
-import android.os.Build
 import android.os.SystemClock
 import android.text.InputType
 import android.text.method.PasswordTransformationMethod
@@ -160,7 +159,8 @@ class FieldsTest {
 			status(scenario) {
 				val code = code(it)
 				code.highlightColor == SELECTION &&
-					(Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || CURSOR in drawn(code) && middleColor(code.textSelectHandle!!) == CURSOR)
+					CURSOR in drawn(code) &&
+					middleColor(code.textSelectHandle!!) == CURSOR
 			}
 
 			scenario.onActivity { click(it, "Colors") }
@@ -168,7 +168,7 @@ class FieldsTest {
 				val code = code(it)
 				val theme = EditText(it)
 				code.highlightColor == theme.highlightColor &&
-					(Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || middleColor(theme.textCursorDrawable!!) in drawn(code))
+					middleColor(theme.textCursorDrawable!!) in drawn(code)
 			}
 		}
 	}
