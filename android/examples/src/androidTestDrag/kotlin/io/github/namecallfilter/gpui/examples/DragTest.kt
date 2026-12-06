@@ -376,6 +376,7 @@ class DragTest {
 			finger.moveBy(150f * DP, 0f)
 			finger.moveBy(20f * DP, 0f)
 			assertEquals("the row stays in place across once the rows took the touch", 0f, onActivity(scenario) { element(it, "Row 2").translationX })
+			finger.rest()
 			finger.lift()
 			SystemClock.sleep(300)
 			assertEquals("no drag ended", ends, ends(scenario))
@@ -777,6 +778,7 @@ class DragTest {
 			assertEquals("where the open sheet does not take the move", 0f, sheetY(scenario))
 			up.moveBy(120f * DP, 0f)
 			assertEquals("and keeps the touch as the finger moves sideways", 0f, onActivity(scenario) { element(it, "Item 1").translationX })
+			up.rest()
 			up.lift()
 			// A finger that comes down while the list's end is still stretched catches the stretch, and lets it go as it moves
 			// down before the sheet moves.
