@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use gpui::native::{DragEnded, NodeId, RangeAction, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{div, px};
+use gpui::{App, div, px};
 use gpui_native_components::Slider;
 use gpui_native_wire::{
 	Batch, Command, DisplayList, Drawings, Mapping, NodeKind, Op, Prop, Rgba, Timing, TimingKind,
@@ -135,17 +135,18 @@ fn shapes(list: &DisplayList<'_>) -> Vec<Shape> {
 }
 
 /// What `drawings` show at `number`, as the host moves each number of the drawing straight between
-/// the two ends of the interval that `number` is in. Each interval's ends are the same shapes in
-/// the same colors, moved.
+/// the two ends of the interval that `number` is in, the later of two at the stop between them.
+/// Each interval's ends are the same shapes in the same colors, moved.
 fn at(drawings: &Drawings<'_>, number: f32) -> Vec<Shape> {
 	let mut start = drawings.start();
 	let mut shown = None;
 	let mut last = Vec::new();
 	for interval in drawings.intervals() {
 		let easing = interval.easing;
-		assert!(
-			easing.x1 == easing.y1 && easing.x2 == easing.y2,
-			"the drawing moves straight: {easing:?}"
+		assert_eq!(
+			[easing.x1, easing.x2],
+			[easing.y1, easing.y2],
+			"the drawing moves straight"
 		);
 		let (from, to) = (shapes(&interval.from), shapes(&interval.to));
 		let same = from.len() == to.len() && iter::zip(&from, &to).all(|(a, b)| a.color == b.color);
@@ -153,7 +154,7 @@ fn at(drawings: &Drawings<'_>, number: f32) -> Vec<Shape> {
 			same,
 			"the ends of an interval are the same shapes: {from:?} and {to:?}"
 		);
-		if shown.is_none() && number <= interval.end {
+		if shown.is_none() && number < interval.end {
 			let moved = ((number - start) / (interval.end - start)).max(0.);
 			let lerp = |a: f32, b: f32| a + (b - a) * moved;
 			let shapes = iter::zip(&from, &to).map(|(a, b)| Shape {
@@ -177,18 +178,7 @@ fn at(drawings: &Drawings<'_>, number: f32) -> Vec<Shape> {
 fn drawn(slider: impl Fn() -> Slider + 'static, width: f32, number: f32) -> Vec<Vec<Shape>> {
 	let mut app = TestApp::new();
 	support::open(&mut app, move || slider().into_any_element());
-	let added = added(&mut app);
-	let batch = Batch::parse(&added).expect("the engine writes well-formed batches");
-	let canvases: Vec<NodeId> = batch
-		.ops()
-		.filter_map(|op| match op {
-			Op::Create {
-				node,
-				kind: NodeKind::Canvas,
-			} => Some(node),
-			_ => None,
-		})
-		.collect();
+	let canvases = canvases(&added(&mut app));
 	for &canvas in &canvases {
 		app.canvas_size(canvas, width, 44.);
 	}
@@ -239,6 +229,13 @@ fn listened(value: f32) -> Slider {
 	Slider::new("volume", "Volume", value).on_change(|_, _, _| {})
 }
 
+/// A slider from -1 to 1 at `value`, labelled "Balance", that the app listens to.
+fn balanced(value: f32) -> Slider {
+	Slider::new("balance", "Balance", value)
+		.range(-1.0..=1.)
+		.on_change(|_, _, _| {})
+}
+
 /// A slider from 0 to 100 at `value` with four stops, labelled "Level", that the app listens to.
 fn stepped(value: f32) -> Slider {
 	Slider::new("level", "Level", value)
@@ -249,7 +246,7 @@ fn stepped(value: f32) -> Slider {
 
 /// A slider that `slider` makes at the app's value, in an app that is told each change and takes
 /// it if `takes`, and renders again.
-struct App {
+struct Listening {
 	app: TestApp,
 	value: Rc<Cell<f32>>,
 	told: Rc<RefCell<Vec<f32>>>,
@@ -257,9 +254,11 @@ struct App {
 	node: NodeId,
 	/// The value that the slider's thumb follows.
 	moved: ValueId,
+	/// The value that a finger on the slider presses.
+	pressed: ValueId,
 }
 
-impl App {
+impl Listening {
 	fn open(value: f32, takes: bool, slider: fn(f32) -> Slider) -> Self {
 		let mut app = TestApp::new();
 		let value = Rc::new(Cell::new(value));
@@ -281,16 +280,23 @@ impl App {
 		});
 		let bytes = added(&mut app);
 		let (node, _) = support::with_role(&bytes, Role::Slider);
-		let moved = created(&bytes)
-			.into_iter()
-			.find_map(|(value, source)| (source == ValueSource::Free).then_some(value))
-			.expect("the slider makes a free value");
+		let created = created(&bytes);
+		let made = |made: fn(&ValueSource) -> bool| {
+			created
+				.iter()
+				.find_map(|&(value, _, ref source)| made(source).then_some(value))
+		};
+		let moved =
+			made(|source| *source == ValueSource::Free).expect("the slider makes a free value");
+		let pressed = made(|source| matches!(source, ValueSource::Pressed { .. }))
+			.expect("the slider makes a pressed value");
 		Self {
 			app,
 			value,
 			told,
 			node,
 			moved,
+			pressed,
 		}
 	}
 
@@ -313,14 +319,33 @@ impl App {
 	}
 }
 
-/// The values that `bytes` creates, and what moves each.
-fn created(bytes: &[u8]) -> Vec<(ValueId, ValueSource)> {
+/// The values that `bytes` creates, the number each starts at, and what moves each.
+fn created(bytes: &[u8]) -> Vec<(ValueId, f32, ValueSource)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let created = batch.ops().filter_map(|op| match op {
-		Op::CreateValue { value, source, .. } => Some((value, source)),
+		Op::CreateValue {
+			value,
+			number,
+			source,
+		} => Some((value, number, source)),
 		_ => None,
 	});
 	created.collect()
+}
+
+/// The canvases that `bytes` creates.
+fn canvases(bytes: &[u8]) -> Vec<NodeId> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	batch
+		.ops()
+		.filter_map(|op| match op {
+			Op::Create {
+				node,
+				kind: NodeKind::Canvas,
+			} => Some(node),
+			_ => None,
+		})
+		.collect()
 }
 
 /// The drag that `bytes` declares, as text.
@@ -334,16 +359,13 @@ fn drag(bytes: &[u8]) -> String {
 fn a_slider_is_as_wide_as_its_parent_in_a_box_48_dp_tall_and_takes_touches_2_dp_in_from_its_ends() {
 	let bytes = shown(|| div().w(px(320.)).child(listened(0.5)));
 	let framed = frames(&bytes, 0.);
+	let framed_at = |node: NodeId| framed[usize::try_from(node.0).expect("a node id is small") - 1];
 	let (node, _) = support::with_role(&bytes, Role::Slider);
 	assert_eq!(framed[1], [0., 0., 320., 48.], "the box");
 	assert_eq!(framed[2], [0., 0., 320., 48.], "the slider in it");
-	assert_eq!(
-		framed[usize::try_from(node.0).expect("a node id is small") - 1],
-		[2., 0., 316., 48.],
-		"what takes touches"
-	);
-	let canvases: Vec<&[f32; 4]> = framed.iter().filter(|frame| frame[3] == 44.).collect();
-	assert_eq!(canvases, [&[0., 2., 320., 44.]; 2], "each canvas");
+	assert_eq!(framed_at(node), [2., 0., 316., 48.], "what takes touches");
+	let canvases: Vec<[f32; 4]> = canvases(&bytes).into_iter().map(framed_at).collect();
+	assert_eq!(canvases, [[0., 2., 320., 44.]; 2], "each canvas");
 
 	let sized = frames(
 		&shown(|| div().w(px(320.)).child(listened(0.5).w(px(200.)))),
@@ -400,17 +422,35 @@ fn a_slider_draws_its_track_apart_from_its_thumb_with_a_dot_at_its_end() {
 }
 
 #[test]
-fn a_value_outside_the_range_is_drawn_at_the_end_it_is_past() {
-	let [after, end] = inactive(2., 400., SECONDARY_CONTAINER, PRIMARY);
-	assert_shapes(&drawn(|| listened(-1.), 400., -1.)[0], &[
-		after,
-		end,
-		thumb(2., 4., PRIMARY),
-	]);
-	assert_shapes(&drawn(|| listened(2.), 400., 2.)[0], &[
-		active(398., PRIMARY),
-		thumb(398., 4., PRIMARY),
-	]);
+fn a_slider_takes_a_value_outside_its_range_as_the_end_it_is_past_and_one_between_stops_as_the_nearest_stop()
+ {
+	for (slider, value, described) in [
+		(listened(-1.), 0., "0.0"),
+		(listened(2.), 1., "1.0"),
+		(stepped(100. / 3.), 40., "40.0"),
+		(stepped(30.), 20., "20.0"),
+	] {
+		let slider = RefCell::new(Some(slider));
+		let bytes = shown(move || slider.borrow_mut().take().expect("shown once"));
+		let thumb = created(&bytes)
+			.into_iter()
+			.find_map(|(_, number, source)| (source == ValueSource::Free).then_some(number));
+		assert_eq!(thumb, Some(value), "where the thumb is");
+		let (_, props) = support::with_role(&bytes, Role::Slider);
+		let told = props.iter().find_map(|prop| match prop {
+			Prop::ValueRange(Some(range)) => Some(range.value),
+			_ => None,
+		});
+		assert_eq!(
+			told,
+			Some(value),
+			"the value accessibility services are told"
+		);
+		assert!(
+			props.contains(&Prop::StateDescription(described)),
+			"{described} is not in {props:?}"
+		);
+	}
 }
 
 #[test]
@@ -464,7 +504,7 @@ fn a_pressed_slider_narrows_its_thumb_to_2_dp_at_once() {
 		})
 		.expect("the slider presses a value");
 	assert!(
-		created(&bytes).contains(&(pressed[0], ValueSource::Pressed {
+		created(&bytes).contains(&(pressed[0], 0., ValueSource::Pressed {
 			press: AT_ONCE,
 			release: AT_ONCE
 		})),
@@ -526,14 +566,16 @@ fn a_disabled_slider_is_drawn_in_on_surface_takes_no_touches_or_actions_and_is_t
 
 #[test]
 fn a_slider_is_told_a_slider_with_its_label_its_range_and_its_value_to_two_decimals() {
-	for (slider, min, max, value, described) in [
-		(listened(0.5), 0., 1., 0.5, "0.5"),
-		(listened(1.), 0., 1., 1., "1.0"),
-		(listened(1. / 3.), 0., 1., 1. / 3., "0.33"),
-		(stepped(100. / 3.), 0., 100., 100. / 3., "33.33"),
-		(stepped(40.), 0., 100., 40., "40.0"),
+	for (slider, label, min, max, value, described) in [
+		(listened(0.5), "Volume", 0., 1., 0.5, "0.5"),
+		(listened(1.), "Volume", 0., 1., 1., "1.0"),
+		(listened(1. / 3.), "Volume", 0., 1., 1. / 3., "0.33"),
+		(stepped(40.), "Level", 0., 100., 40., "40.0"),
+		(balanced(0.125), "Balance", -1., 1., 0.125, "0.13"),
+		(balanced(-0.125), "Balance", -1., 1., -0.125, "-0.12"),
+		(balanced(-0.003), "Balance", -1., 1., -0.003, "0.0"),
+		(balanced(-0.), "Balance", -1., 1., -0., "0.0"),
 	] {
-		let label = if max == 1. { "Volume" } else { "Level" };
 		let slider = RefCell::new(Some(slider));
 		let bytes = shown(move || slider.borrow_mut().take().expect("shown once"));
 		let (_, props) = support::with_role(&bytes, Role::Slider);
@@ -568,7 +610,7 @@ fn a_finger_puts_a_slider_s_value_where_it_is_or_on_the_nearest_stop() {
 #[test]
 fn the_app_is_told_each_value_that_a_finger_moves_a_slider_to_and_the_thumb_goes_to_the_app_s_value_when_the_drag_ends()
  {
-	let mut taken = App::open(0.3, true, listened);
+	let mut taken = Listening::open(0.3, true, listened);
 	taken.app.value_changed(taken.moved, 0.6);
 	taken.app.value_changed(taken.moved, 0.7);
 	taken.app.drag_ended(taken.moved, DragEnded::Settled {
@@ -583,7 +625,7 @@ fn the_app_is_told_each_value_that_a_finger_moves_a_slider_to_and_the_thumb_goes
 		"the thumb is where the app's value is"
 	);
 
-	let mut kept = App::open(0.3, false, listened);
+	let mut kept = Listening::open(0.3, false, listened);
 	kept.app.value_changed(kept.moved, 0.6);
 	kept.app.value_changed(kept.moved, 0.7);
 	assert_eq!(kept.told(), [0.6, 0.7]);
@@ -602,9 +644,9 @@ fn the_app_is_told_each_value_that_a_finger_moves_a_slider_to_and_the_thumb_goes
 
 #[test]
 fn a_change_of_the_app_s_value_moves_the_thumb() {
-	let mut app = App::open(0.3, true, listened);
+	let mut app = Listening::open(0.3, true, listened);
 	app.value.set(0.8);
-	app.app.update(|cx| cx.refresh_windows());
+	app.app.update(App::refresh_windows);
 	assert_eq!(app.set(), [0.8]);
 	assert_eq!(
 		app.told(),
@@ -614,17 +656,32 @@ fn a_change_of_the_app_s_value_moves_the_thumb() {
 }
 
 #[test]
+fn a_change_of_the_app_s_value_while_a_finger_is_on_the_slider_moves_the_thumb_once_it_lifts() {
+	let mut app = Listening::open(0.3, true, listened);
+	app.app.value_changed(app.pressed, 1.);
+	app.value.set(0.8);
+	app.app.update(App::refresh_windows);
+	assert_eq!(
+		app.set(),
+		[] as [f32; 0],
+		"the host would have the app's value take the thumb from the finger"
+	);
+	app.app.value_changed(app.pressed, 0.);
+	assert_eq!(app.set(), [0.8]);
+}
+
+#[test]
 fn an_accessibility_service_sets_the_value_on_the_nearest_stop_and_moves_it_a_stop_or_a_twentieth()
 {
-	let mut level = App::open(40., true, stepped);
+	let mut level = Listening::open(40., true, stepped);
 	for action in [
 		RangeAction::Set(26.),
 		RangeAction::Set(30.),
-		RangeAction::Set(40.),
 		RangeAction::Increment,
 		RangeAction::Set(500.),
 		RangeAction::Increment,
 		RangeAction::Decrement,
+		RangeAction::Set(80.),
 	] {
 		let node = level.node;
 		level.app.range_action(node, action);
@@ -634,7 +691,7 @@ fn an_accessibility_service_sets_the_value_on_the_nearest_stop_and_moves_it_a_st
 	// where it can go tells the app nothing.
 	assert_eq!(level.told(), [20., 40., 60., 100., 80.]);
 
-	let mut volume = App::open(0.5, true, listened);
+	let mut volume = Listening::open(0.5, true, listened);
 	for action in [
 		RangeAction::Increment,
 		RangeAction::Decrement,

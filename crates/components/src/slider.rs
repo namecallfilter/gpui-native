@@ -29,7 +29,7 @@ use gpui::{
 	Window, div, point, px, quad, relative, size, transparent_black,
 };
 
-use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, interactive_box, pressed_value};
+use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, Theme};
 
 /// The height of a slider's track, in dp.
@@ -65,8 +65,8 @@ const DISABLED_ACTIVE_OPACITY: f32 = 0.38;
 /// The opacity of a disabled slider's track after its thumb and of the stops up to the thumb.
 const DISABLED_INACTIVE_OPACITY: f32 = 0.12;
 
-/// How many parts of the range of a slider without stops an increment or a decrement that an
-/// accessibility service asks for moves it by one of, as Android's own sliders do.
+/// An increment or a decrement that an accessibility service asks for moves a slider without
+/// stops by its range over this, as Android's own sliders do.
 const ACCESSIBILITY_PARTS: f32 = 20.;
 
 /// [Material Design slider](https://m3.material.io/components/sliders).
@@ -75,9 +75,8 @@ const ACCESSIBILITY_PARTS: f32 = 20.;
 ///
 /// A slider is as wide as its parent and 48 dp tall, unless the app's style sizes it, as [the
 /// crate's docs](crate) say of a component's box. Its track, 16 dp tall, runs along its middle from
-/// 2 dp in from each end: from the start to the
-/// thumb in the primary color, and from the thumb to the end in the secondary container color,
-/// with a dot at the end. The thumb is a bar 4 dp wide and 44 dp tall, with 6 dp of the track left
+/// 2 dp in from each end: from the start to the thumb in the primary color, and from the thumb to
+/// the end in the secondary container color, with a dot at the end. The thumb is a bar 4 dp wide and 44 dp tall, with 6 dp of the track left
 /// out on either side of it, and it narrows to 2 dp while the slider is pressed. A slider with
 /// [stops](Self::steps) has a dot on each, in the color of the other part of the track.
 ///
@@ -121,13 +120,17 @@ impl Slider {
 	/// accessibility services read as `label` once it is given [`Slider::on_change`]. It keeps
 	/// where its thumb is, and whether it is pressed, with [`Window::use_keyed_state`] by its `id`.
 	///
-	/// A value outside the range is shown at the end it is past.
+	/// The slider takes a value outside its range as the end it is past, and one between the stops
+	/// of a slider with [stops](Self::steps) as the nearest stop, the lower of two as near.
 	///
 	/// # Panics
 	///
 	/// Panics if `value` is not a finite number.
 	pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, value: f32) -> Self {
-		assert!(value.is_finite(), "a slider's value is a finite number");
+		assert!(
+			value.is_finite(),
+			"a slider's value is a finite number, not {value}"
+		);
 		Self {
 			id: id.into(),
 			label: label.into(),
@@ -145,11 +148,13 @@ impl Slider {
 	///
 	/// # Panics
 	///
-	/// Panics if the range's ends are not finite numbers, or its start is not below its end.
+	/// Panics if the range's start is not below its end, or the two are not finite numbers a
+	/// finite distance apart.
 	pub fn range(mut self, range: RangeInclusive<f32>) -> Self {
 		assert!(
-			range.start().is_finite() && range.end().is_finite() && range.start() < range.end(),
-			"a slider's range is of finite numbers, its start below its end"
+			range.start() < range.end() && (range.end() - range.start()).is_finite(),
+			"a slider's range goes up from a finite number to one a finite distance above it, not \
+			 {range:?}"
 		);
 		self.range = range;
 		self
@@ -158,6 +163,11 @@ impl Slider {
 	/// If more than 0, the number of stops evenly spaced between the ends of the range, which are
 	/// the only values the slider takes besides its ends. With 4, a slider from 0 to 10 takes 0,
 	/// 2, 4, 6, 8 and 10. With 0, which is the default, it takes any value in the range.
+	///
+	/// # Panics
+	///
+	/// A slider with [`Slider::on_change`] that is not disabled panics when it renders if two of
+	/// its stops are the same `f32`, in a range too narrow for them.
 	pub fn steps(mut self, steps: u16) -> Self {
 		self.steps = steps;
 		self
@@ -221,7 +231,7 @@ impl RenderOnce for Slider {
 			steps: self.steps,
 			colors: self.colors(&scheme),
 		};
-		let value = self.value;
+		let value = track.snapped(self.value);
 		let state = window.use_keyed_state(self.id.clone(), cx, |window, cx| {
 			Position::new(value, window, cx)
 		});
@@ -234,9 +244,7 @@ impl RenderOnce for Slider {
 		style.refine(&self.style);
 		let slider = div().relative().w_full().h(px(MINIMUM_INTERACTIVE_SIZE));
 		let slider = if enabled {
-			// Narrowed at once, as upstream's thumb takes its pressed width.
-			let at_once = Timing::tween(Duration::ZERO, CubicBezier::LINEAR);
-			let press = pressed_value(self.id.clone(), at_once, at_once, window, cx);
+			let press = state.read(cx).press.clone();
 			let drag = if track.steps == 0 {
 				Drag::position(Axis::Horizontal, &moved)
 			} else {
@@ -252,7 +260,7 @@ impl RenderOnce for Slider {
 				.size_full()
 				.bind(&press, Bound::hidden_at(0.))
 				.child(drawing(&moved, track, PRESSED_THUMB_WIDTH));
-			let touch = touch(&self.id, &self.label, value, track, self.disabled)
+			let touch = touch(self.id, self.label, value, track, self.disabled)
 				.presses(&press)
 				.drag(drag.bounds(track.start..=track.end).presses(&press))
 				.on_range_action(move |action, window, cx| {
@@ -264,7 +272,7 @@ impl RenderOnce for Slider {
 		} else {
 			let slider = slider.child(drawing(&moved, track, THUMB_WIDTH));
 			if listens {
-				slider.child(touch(&self.id, &self.label, value, track, self.disabled))
+				slider.child(touch(self.id, self.label, value, track, self.disabled))
 			} else {
 				slider
 			}
@@ -276,10 +284,10 @@ impl RenderOnce for Slider {
 /// The element that takes a slider's touches and tells accessibility services of it, over its
 /// track from end to end.
 fn touch(
-	id: &ElementId, label: &SharedString, value: f32, track: Track, disabled: bool,
+	id: ElementId, label: SharedString, value: f32, track: Track, disabled: bool,
 ) -> Stateful<Div> {
 	div()
-		.id(id.clone())
+		.id(id)
 		.absolute()
 		.top_0()
 		.bottom_0()
@@ -287,7 +295,7 @@ fn touch(
 		.right(px(THUMB_WIDTH / 2.))
 		.accessibility(|a| {
 			a.role(Role::Slider)
-				.label(label.clone())
+				.label(label)
 				.range(track.start..=track.end, value)
 				.state_description(state_description(value))
 				.disabled(disabled)
@@ -295,10 +303,19 @@ fn touch(
 }
 
 /// What accessibility services read as the state of a slider at `value`, as Compose's
-/// `formatForSemantics` writes it: the value to two decimals as Kotlin writes a `Float`, which
-/// always has a decimal point, as Rust's `Debug` does.
+/// `formatForSemantics` writes it: the value in hundredths, rounded half up and with no negative
+/// zero as Kotlin's `roundToInt` gives them, as Kotlin writes a `Float`, which always has a
+/// decimal point, as Rust's `Debug` does.
 fn state_description(value: f32) -> SharedString {
-	format!("{:?}", (value * 100.).round() / 100.).into()
+	let hundredths = value * 100.;
+	let floor = hundredths.floor();
+	let rounded = if hundredths - floor < 0.5 {
+		floor
+	} else {
+		floor + 1.
+	};
+	// Adding 0 turns a negative zero into 0.
+	format!("{:?}", (rounded + 0.) / 100.).into()
 }
 
 /// The fractions of a slider's range at its start, at its `steps` stops and at its end.
@@ -309,20 +326,25 @@ fn fractions(steps: u16) -> impl DoubleEndedIterator<Item = f32> {
 		.chain(iter::once(1.))
 }
 
-/// Where a slider's thumb is, on a value that a finger moves on the host, and the app's listener
-/// of its changes.
+/// Where a slider's thumb is, on a value that a finger moves on the host, whether the slider is
+/// pressed, and the app's listener of its changes.
 ///
-/// The thumb is at the app's value, but while a finger moves it, when it follows the finger until
-/// the drag ends.
+/// The thumb is at the app's value, but from when a finger touches the slider until it lifts and
+/// a drag it made ends, when it follows the finger. The host has the app's command of the value
+/// take it over from a finger's drag, so a command waits for the finger.
 struct Position {
 	value: Entity<DrivenValue>,
+	press: Entity<DrivenValue>,
 	/// The number that the app was last told of, or that the thumb was last put at.
 	told: f32,
 	/// Whether a finger has moved the thumb in a drag that has not ended.
 	dragging: bool,
+	/// Whether a finger is on the slider, as the host last told.
+	pressed: bool,
 	on_change: Option<ChangeHandler<f32>>,
 	_moves: Subscription,
 	_ends: Subscription,
+	_presses: Subscription,
 }
 
 impl Position {
@@ -340,13 +362,23 @@ impl Position {
 			position.dragging = false;
 			cx.notify();
 		});
+		// Narrowed at once, as upstream's thumb takes its pressed width.
+		let at_once = Timing::tween(Duration::ZERO, CubicBezier::LINEAR);
+		let press = cx.new(|cx| DrivenValue::pressed(at_once, at_once, cx));
+		let presses = cx.observe_in(&press, window, |position, press, _, cx| {
+			position.pressed = press.read(cx).number() > 0.;
+			cx.notify();
+		});
 		Self {
 			value: driven,
+			press,
 			told: value,
 			dragging: false,
+			pressed: false,
 			on_change: None,
 			_moves: moves,
 			_ends: ends,
+			_presses: presses,
 		}
 	}
 
@@ -356,14 +388,13 @@ impl Position {
 		&mut self, value: f32, on_change: Option<ChangeHandler<f32>>, cx: &mut Context<Self>,
 	) -> Entity<DrivenValue> {
 		self.on_change = on_change;
-		if !self.dragging && !self.is_told(value) {
+		if !self.dragging && !self.pressed && !self.is_told(value) {
 			self.told = value;
 			self.value.update(cx, |moved, cx| moved.set(value, cx));
 		}
 		self.value.clone()
 	}
 
-	/// Tells the app's listener that the slider is to have `value`.
 	fn tell(&self, value: f32, window: &mut Window, cx: &mut App) {
 		if let Some(on_change) = &self.on_change {
 			on_change(&value, window, cx);
@@ -390,7 +421,6 @@ struct Colors {
 	inactive_stop: Hsla,
 }
 
-/// A slider's range, stops and colors.
 #[derive(Clone, Copy)]
 struct Track {
 	start: f32,
@@ -405,6 +435,13 @@ struct Track {
 struct Place {
 	fraction: f32,
 	thumb: f32,
+}
+
+/// The first of `values` nearest to `value`.
+fn nearest(values: impl Iterator<Item = f32>, value: f32) -> f32 {
+	values
+		.min_by(|a, b| (a - value).abs().total_cmp(&(b - value).abs()))
+		.expect("a slider has values at the ends of its range")
 }
 
 /// A canvas of a slider's drawing that follows `value`, with a thumb `thumb_width` dp wide.
@@ -430,7 +467,6 @@ fn drawing(value: &Entity<DrivenValue>, track: Track, thumb_width: f32) -> impl 
 }
 
 impl Track {
-	/// The values at the start of the range, at its stops and at its end.
 	fn values(self) -> impl DoubleEndedIterator<Item = f32> {
 		let parts = f32::from(self.steps) + 1.;
 		(0..=self.steps)
@@ -440,6 +476,17 @@ impl Track {
 
 	fn value(self, fraction: f32) -> f32 {
 		self.start + (self.end - self.start) * fraction
+	}
+
+	/// The value that the slider takes for the app's `value`, as Compose's `SliderState` takes
+	/// it: in the range, and on the nearest stop, the lower of two as near.
+	fn snapped(self, value: f32) -> f32 {
+		let value = value.clamp(self.start, self.end);
+		if self.steps == 0 {
+			value
+		} else {
+			nearest(self.values(), value)
+		}
 	}
 
 	/// The value that an accessibility service asks for with `action` of the slider at `value`,
@@ -457,14 +504,11 @@ impl Track {
 			_ => return None,
 		};
 		let asked = asked.clamp(self.start, self.end);
-		// Compose takes the higher of two stops as near as each other.
+		// Compose's `setProgress` takes the higher of two stops as near as each other.
 		let asked = if self.steps == 0 {
 			asked
 		} else {
-			self.values()
-				.rev()
-				.min_by(|a, b| (a - asked).abs().total_cmp(&(b - asked).abs()))
-				.expect("a slider has values at the ends of its range")
+			nearest(self.values().rev(), asked)
 		};
 		#[expect(
 			clippy::float_cmp,

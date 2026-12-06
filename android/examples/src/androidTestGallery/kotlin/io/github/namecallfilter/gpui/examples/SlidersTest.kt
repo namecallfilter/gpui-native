@@ -77,13 +77,14 @@ class SlidersTest {
 		inBaseline(::show) { scenario ->
 			val track = track(scenario, SLIDER)
 			awaitThumb(track, x(track, 0.5f), 4f)
-			val down = SystemClock.uptimeMillis()
-			val finger = at(track, 0.25f)
-			touch(finger, MotionEvent.ACTION_DOWN, down)
+			val finger = Finger(x(track, 0.25f), track.exactCenterY())
 			awaitThumb(track, x(track, 0.5f), 2f)
-			touch(finger, MotionEvent.ACTION_UP, down)
-			changed(scenario, 1, SLIDER) { abs(it - 0.25f) <= 0.01f }
-			awaitThumb(track, x(track, 0.25f), 4f)
+			finger.moveBy(TOUCH_SLOP * 0.75f)
+			finger.lift()
+			// The line has the value to two decimals, and the finger came down more than 0.01 before it lifted.
+			val lifted = (finger.x - track.left) / track.width()
+			changed(scenario, 1, SLIDER) { abs(it - lifted) <= 0.006f }
+			awaitThumb(track, finger.x, 4f)
 		}
 	}
 
@@ -105,6 +106,8 @@ class SlidersTest {
 				awaitThumb(track, finger.x, 2f)
 			}
 			assertTrue("the thumb followed while the app thread was blocked", SystemClock.uptimeMillis() - clicked < 3_000)
+			val line = texts(scenario) { true }.first { it.text.startsWith("Changes") }.text
+			assertEquals("the app thread was blocked", "Changes: 0", line)
 			finger.lift()
 
 			val at = (finger.x - track.left) / track.width()
@@ -307,7 +310,10 @@ class SlidersTest {
 		/** How many pixels a dp is on the screen the tests run on. */
 		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 
+		/** Android's touch slop, in pixels. */
+		val TOUCH_SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop.toFloat()
+
 		/** Further than Android's touch slop, in pixels. */
-		val SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop * 1.5f
+		val SLOP = TOUCH_SLOP * 1.5f
 	}
 }
