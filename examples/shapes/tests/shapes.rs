@@ -4,12 +4,13 @@
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
-// The root is node 0, and the shape's canvas node 1. The box and its canvas follow, then the
-// tile's canvas, the line that counts how often the app has woken, and then the "Turn", "Block",
-// "Star", "Stretch", "Grow", "Shift", "Snap" and "Space" buttons, each with its label.
-const SHAPE: NodeId = NodeId(1);
-const STAR: NodeId = NodeId(10);
-const SPACE: NodeId = NodeId(20);
+// The root is node 0, and the row of the shape's and the spring's canvases node 1, with the shape's
+// canvas node 2 and the spring's node 3. The box and its canvas follow, then the tile's canvas, the
+// line that counts how often the app has woken, and then the "Turn", "Block", "Star", "Stretch",
+// "Grow", "Shift", "Snap", "Shrink" and "Space" buttons, each with its label.
+const SHAPE: NodeId = NodeId(2);
+const STAR: NodeId = NodeId(12);
+const SPACE: NodeId = NodeId(24);
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
@@ -31,7 +32,7 @@ fn the_canvases_move_their_drawings_and_the_app_sends_only_the_new_one() {
 	assert_eq!(
 		shown.iter().filter(|op| op.contains(transition)).count(),
 		3,
-		"each canvas moves its drawing: {shown:#?}"
+		"the shape's, the box's and the tile's canvases move their drawings: {shown:#?}"
 	);
 
 	app.click(STAR);
@@ -57,7 +58,7 @@ fn a_click_on_space_adds_a_node_with_no_props() {
 	let [created, children] = &spaced[..] else {
 		panic!("a click on Space creates a node and sets the root's children: {spaced:#?}");
 	};
-	assert_eq!(created, "Create { node: NodeId(22), kind: Container }");
+	assert_eq!(created, "Create { node: NodeId(26), kind: Container }");
 	assert!(
 		children.starts_with("SetChildren { node: NodeId(0), "),
 		"{children}"

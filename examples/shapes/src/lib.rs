@@ -9,9 +9,14 @@
 //! lowers it, whose canvas fills the left half of its top 40 dp: the canvas is drawn again at each
 //! size, and a drawing made at another size replaces the one shown at once. "Shift" shifts a tile
 //! that draws a stripe in a gradient, a dashed line and a quad in a clip and under a move, and the
-//! clip, the move, the gradient, the dashes and the quad move with the rest of its drawing. "Space"
-//! adds an empty box below the buttons, a node with no props, which takes no transition away from
-//! the bar. A line says how many times the app has woken from being blocked.
+//! clip, the move, the gradient, the dashes and the quad move with the rest of its drawing. "Shrink"
+//! shrinks, on a spring that overshoots, a blue line to 1 dp wide, a red line's one dash, a green
+//! quad and its round corners, a box's black border and a gold strip's clip to nothing, and another
+//! red line's dashes to nothing and the gaps between them to 1 dp, and "Swell" swells them back. The
+//! host holds each at nothing where the spring would take it past, and draws the line whose dashes
+//! and gaps it holds at nothing solid, as GPUI draws a line whose dashes are all of no length.
+//! "Space" adds an empty box below the buttons, a node with no props, which takes no transition away
+//! from the bar. A line says how many times the app has woken from being blocked.
 
 use std::ops::Range;
 use std::thread;
@@ -22,9 +27,9 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, ContentMask, Corners, Div, Edges, PathBuilder, Pixels, Point, Result,
-	Size, Stateful, Window, WindowHandle, WindowOptions, canvas, div, linear_color_stop,
-	linear_gradient, point, px, rgb, size, white,
+	App, Application, BorderStyle, Bounds, ClickEvent, ContentMask, Corners, Div, Edges,
+	PathBuilder, Pixels, Point, Result, Size, Stateful, Window, WindowHandle, WindowOptions,
+	canvas, div, linear_color_stop, linear_gradient, outline, point, px, rgb, size, white,
 };
 
 fn main() {
@@ -39,6 +44,7 @@ const RED: u32 = 0xff_0000;
 const BLUE: u32 = 0x00_00ff;
 const GOLD: u32 = 0xff_cc00;
 const GREEN: u32 = 0x00_aa00;
+const BLACK: u32 = 0x00_0000;
 
 /// The side of the shape's canvas, and the width of the tile's, in dp.
 const SIDE: f32 = 100.;
@@ -48,6 +54,9 @@ const FILLED: f32 = 40.;
 
 /// The height of the tile's canvas, in dp.
 const TILE: f32 = 40.;
+
+/// The height of the spring's canvas, in dp.
+const SPRUNG: f32 = 75.;
 
 /// How long the canvases' drawings take to move.
 const MOVE: Duration = Duration::from_secs(2);
@@ -105,6 +114,8 @@ pub struct Shapes {
 	/// Which sides of the box "Stretch" and "Grow" have doubled.
 	doubled: Size<bool>,
 	shifted: bool,
+	/// Whether "Shrink" has shrunk what the spring's canvas draws.
+	shrunk: bool,
 	/// How many empty boxes "Space" has added.
 	spaces: usize,
 	woken: u32,
@@ -122,22 +133,6 @@ impl Render for Shapes {
 			shapes.snaps = !shapes.snaps;
 			shapes.shape = shapes.shape.turned();
 			cx.notify();
-		});
-		let block = cx.listener(|_: &mut Self, _, _, cx| {
-			let timers = cx.background_executor().clone();
-			cx.spawn(async move |shapes, cx| {
-				// A render that a click just before asked for reaches the host first.
-				timers.timer(Duration::from_millis(50)).await;
-				thread::sleep(BLOCKED);
-				// Nothing is woken once the window is gone.
-				shapes
-					.update(cx, |shapes, cx| {
-						shapes.woken += 1;
-						cx.notify();
-					})
-					.ok();
-			})
-			.detach();
 		});
 		let star = cx.listener(|shapes: &mut Self, _, _, cx| {
 			shapes.shape = if shapes.shape == Shape::Star {
@@ -160,6 +155,10 @@ impl Render for Shapes {
 			shapes.shifted = !shapes.shifted;
 			cx.notify();
 		});
+		let spring = cx.listener(|shapes: &mut Self, _, _, cx| {
+			shapes.shrunk = !shapes.shrunk;
+			cx.notify();
+		});
 		let space = cx.listener(|shapes: &mut Self, _, _, cx| {
 			shapes.spaces += 1;
 			cx.notify();
@@ -173,14 +172,20 @@ impl Render for Shapes {
 			.bg(white())
 			.text_xs()
 			.child(
-				canvas(
-					|_, _, _| (),
-					move |bounds, (), window, _| shape.paint(bounds, window),
-				)
-				.size(px(SIDE))
-				.when(!self.snaps, |canvas| {
-					canvas.transition(Animated::Drawing, moved)
-				}),
+				div()
+					.flex()
+					.gap_x(px(16.))
+					.child(
+						canvas(
+							|_, _, _| (),
+							move |bounds, (), window, _| shape.paint(bounds, window),
+						)
+						.size(px(SIDE))
+						.when(!self.snaps, |canvas| {
+							canvas.transition(Animated::Drawing, moved)
+						}),
+					)
+					.child(spring_canvas(self.shrunk)),
 			)
 			.child(
 				div()
@@ -203,12 +208,13 @@ impl Render for Shapes {
 			)
 			.child(format!("Woken: {}", self.woken))
 			.child(button("turn", "Turn").on_click(turn))
-			.child(button("block", "Block").on_click(block))
+			.child(button("block", "Block").on_click(cx.listener(block)))
 			.child(button("star", "Star").on_click(star))
 			.child(button("stretch", "Stretch").on_click(stretch))
 			.child(button("grow", "Grow").on_click(grow))
 			.child(button("shift", "Shift").on_click(shift))
 			.child(button("snap", if self.snaps { "Glide" } else { "Snap" }).on_click(snap))
+			.child(button("shrink", if self.shrunk { "Swell" } else { "Shrink" }).on_click(spring))
 			.child(button("space", "Space").on_click(space))
 			.children((0..self.spaces).map(|_| div()))
 	}
@@ -268,6 +274,79 @@ fn tile(shifted: bool, bounds: Bounds<Pixels>, window: &mut Window) {
 	});
 }
 
+/// Blocks the app's thread for [`BLOCKED`], a moment after "Block" is clicked, and then counts
+/// that the app woke.
+fn block(_: &mut Shapes, _: &ClickEvent, _: &mut Window, cx: &mut Context<Shapes>) {
+	let timers = cx.background_executor().clone();
+	cx.spawn(async move |shapes, cx| {
+		// A render that a click just before asked for reaches the host first.
+		timers.timer(Duration::from_millis(50)).await;
+		thread::sleep(BLOCKED);
+		// Nothing is woken once the window is gone.
+		shapes
+			.update(cx, |shapes, cx| {
+				shapes.woken += 1;
+				cx.notify();
+			})
+			.ok();
+	})
+	.detach();
+}
+
+/// The spring's canvas, [`SIDE`] by [`SPRUNG`], whose drawing [`springs`] paints and an underdamped
+/// spring moves.
+fn spring_canvas(shrunk: bool) -> impl IntoElement {
+	canvas(
+		|_, _, _| (),
+		move |bounds, (), window, _| springs(shrunk, bounds, window),
+	)
+	.w(px(SIDE))
+	.h(px(SPRUNG))
+	.transition(Animated::Drawing, Timing::spring(200., 0.2))
+}
+
+/// Paints the spring's canvas in `bounds`, [`SIDE`] by [`SPRUNG`]: three lines from x = 10 dp to
+/// 90 dp, a blue one 10 dp wide along y = 5.5 dp and red ones 4 dp wide along y = 17.5 dp and
+/// 27.5 dp, the first dashed with one dash 40 dp long and the second with dashes 1 dp long 100 dp
+/// apart; a green quad from (25, 43) dp, 40 by 15 dp with corners 7 dp round; a box 20 dp square
+/// from (75, 40) dp with a black border 10 dp wide; and a gold strip from x = 10 dp to 90 dp and
+/// y = 62 dp to 72 dp, clipped to the 40 dp of it from x = 50 dp. Shrunk, the blue line is 1 dp
+/// wide, the dashes 1 dp apart, and the dashes, the quad, its corners, the border and the clip's
+/// width are of no size.
+fn springs(shrunk: bool, bounds: Bounds<Pixels>, window: &mut Window) {
+	let unless_shrunk = |from: f32| if shrunk { 0. } else { from };
+	let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
+	let line = |width: f32, dashes: &[f32], y: f32, color: u32, window: &mut Window| {
+		let dashes: Vec<Pixels> = dashes.iter().copied().map(px).collect();
+		let mut line = PathBuilder::stroke(px(width)).dash_array(&dashes);
+		line.move_to(at(10., y));
+		line.line_to(at(90., y));
+		let line = line.build().expect("the lines have finite ends");
+		window.paint_path(line, rgb(color));
+	};
+	line(if shrunk { 1. } else { 10. }, &[], 5.5, BLUE, window);
+	line(4., &[unless_shrunk(40.), 100.], 17.5, RED, window);
+	let apart = if shrunk { 1. } else { 100. };
+	line(4., &[unless_shrunk(1.), apart], 27.5, RED, window);
+
+	let quad = Bounds::new(
+		at(25., 43.),
+		size(px(unless_shrunk(40.)), px(unless_shrunk(15.))),
+	);
+	window
+		.paint_quad(gpui::fill(quad, rgb(GREEN)).corner_radii(Corners::all(px(unless_shrunk(7.)))));
+
+	let boxed = Bounds::new(at(75., 40.), size(px(20.), px(20.)));
+	let boxed = outline(boxed, rgb(BLACK), BorderStyle::default());
+	window.paint_quad(boxed.border_widths(Edges::all(px(unless_shrunk(10.)))));
+
+	let clip = Bounds::new(at(50., 62.), size(px(unless_shrunk(40.)), px(10.)));
+	window.with_content_mask(Some(ContentMask { bounds: clip }), |window| {
+		let strip = Bounds::new(at(10., 62.), size(px(80.), px(10.)));
+		window.paint_quad(gpui::fill(strip, rgb(GOLD)));
+	});
+}
+
 /// Strokes the part of the line from `from` to `to` that `trim` gives, as fractions of the way
 /// along, 10 dp thick in `color`.
 fn bar(from: Point<Pixels>, to: Point<Pixels>, trim: Range<f32>, color: u32, window: &mut Window) {
@@ -310,6 +389,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Shapes>> {
 			snaps: false,
 			doubled: size(false, false),
 			shifted: false,
+			shrunk: false,
 			spaces: 0,
 			woken: 0,
 		})

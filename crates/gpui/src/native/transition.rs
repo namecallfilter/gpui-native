@@ -57,8 +57,10 @@ pub enum Animated {
 	/// order with the same structure, the same path verbs, fill or stroke, cap, join, number of
 	/// dashes, kind of paint and nesting of clips and transforms. A drawing that does not match
 	/// the one shown, or that was drawn at another size, applies at once. Where a spring
-	/// overshoots, a color's channels stay from 0 to 1, and the numbers go past their ends. An
-	/// element that is not a canvas has no drawing for it to move.
+	/// overshoots, a color's channels stay from 0 to 1, a stroke's width and miter limit, a
+	/// dash, a clip's size and a quad's size, radii and border widths stay at 0 or more, and the
+	/// other numbers go past their ends. An element that is not a canvas has no drawing for it to
+	/// move.
 	Drawing,
 }
 

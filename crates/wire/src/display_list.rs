@@ -68,14 +68,18 @@ wire_enum! {
 	}
 }
 
+/// A number of a drawing that means nothing below 0, such as a width or a radius: a host draws one
+/// that a transition moves below 0 at 0.
+pub type NonNegative = f32;
+
 wire_struct! {
 	/// How an outline is stroked, apart from its dashes. Lengths are in dp.
 	Stroke {
-		width: f32,
+		width: NonNegative,
 		cap: LineCap,
 		join: LineJoin,
 		/// How far a miter can reach from its corner, in halves of the width.
-		miter_limit: f32,
+		miter_limit: NonNegative,
 		/// The fraction of the outline's length, over all of its subpaths, that the stroke starts
 		/// at.
 		trim_start: f32,
@@ -102,8 +106,8 @@ wire_struct! {
 	ClipRect {
 		x: f32,
 		y: f32,
-		width: f32,
-		height: f32,
+		width: NonNegative,
+		height: NonNegative,
 	}
 }
 
@@ -129,17 +133,17 @@ wire_struct! {
 	Quad {
 		x: f32,
 		y: f32,
-		width: f32,
-		height: f32,
-		top_left_radius: f32,
-		top_right_radius: f32,
-		bottom_right_radius: f32,
-		bottom_left_radius: f32,
+		width: NonNegative,
+		height: NonNegative,
+		top_left_radius: NonNegative,
+		top_right_radius: NonNegative,
+		bottom_right_radius: NonNegative,
+		bottom_left_radius: NonNegative,
 		background: Rgba,
-		border_top_width: f32,
-		border_right_width: f32,
-		border_bottom_width: f32,
-		border_left_width: f32,
+		border_top_width: NonNegative,
+		border_right_width: NonNegative,
+		border_bottom_width: NonNegative,
+		border_left_width: NonNegative,
 		border_color: Rgba,
 	}
 }
@@ -193,7 +197,8 @@ pub enum Command<'list> {
 		segments: Segments<'list>,
 	},
 	/// Strokes the outline, solid or in dashes: lengths in dp that are drawn and left out in
-	/// turn, starting with one that is drawn, and over again.
+	/// turn, starting with one that is drawn, and over again. A host holds each dash at 0 as it
+	/// does a [`NonNegative`].
 	Stroke {
 		stroke: Stroke,
 		dashes: Floats<'list>,

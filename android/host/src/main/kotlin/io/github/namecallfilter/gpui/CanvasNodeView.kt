@@ -13,6 +13,7 @@ import android.view.View
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * The view of a canvas node. It draws its display list scaled from the size the list was drawn for to its own, and
@@ -182,7 +183,7 @@ private class StepReader(commands: ByteArray, private val places: Places?) {
 		}
 		Wire.DrawCommand.STROKE -> {
 			val stroke = struct(Wire.Fields.STROKE) { Wire.readStroke(it) }
-			val dashes = FloatArray(buffer.getInt()) { number() }
+			val dashes = FloatArray(buffer.getInt()) { dash() }
 			val paint = paint()
 			paint.style = Paint.Style.STROKE
 			paint.strokeWidth = stroke.width
@@ -198,7 +199,9 @@ private class StepReader(commands: ByteArray, private val places: Places?) {
 			}
 			paint.strokeMiter = stroke.miterLimit
 			if (dashes.isNotEmpty()) paint.pathEffect = DashPathEffect(dashes, 0f)
-			Step.Draw(trimmed(path(), stroke.trimStart, stroke.trimEnd), paint)
+			val path = path()
+			// Android draws a stroke of no width a pixel wide, where GPUI draws none.
+			Step.Draw(if (stroke.width > 0f) trimmed(path, stroke.trimStart, stroke.trimEnd) else Path(), paint)
 		}
 		Wire.DrawCommand.CLIP -> {
 			val rect = struct(Wire.Fields.CLIP_RECT) { Wire.readClipRect(it) }
@@ -226,6 +229,12 @@ private class StepReader(commands: ByteArray, private val places: Places?) {
 
 	private fun number(): Float {
 		places?.number(buffer.position())
+		return buffer.getFloat()
+	}
+
+	/** Reads the length of a dash, which [places] has held at 0 or more. */
+	private fun dash(): Float {
+		places?.atLeastZero(buffer.position())
 		return buffer.getFloat()
 	}
 
@@ -301,7 +310,7 @@ private fun trimmed(path: Path, start: Float, end: Float): Path {
  * color four: its alpha, and its red, green and blue each times its alpha.
  */
 private class Places {
-	/** The offset of each number and color in the commands, times two, plus one for a color. */
+	/** The offset of each number and color in the commands, times four, plus [NUMBER], [AT_LEAST_ZERO] or [COLOR]. */
 	private var places = IntArray(16)
 	private var size = 0
 
@@ -311,9 +320,12 @@ private class Places {
 	/** The channels of a color, as it is read or written. */
 	private val colorChannels = FloatArray(4)
 
-	fun number(offset: Int) = add(offset shl 1, 1)
+	fun number(offset: Int) = add(offset shl 2 or NUMBER, 1)
 
-	fun color(offset: Int) = add(offset shl 1 or 1, 4)
+	/** Adds a number that [write] holds at 0 or more. */
+	fun atLeastZero(offset: Int) = add(offset shl 2 or AT_LEAST_ZERO, 1)
+
+	fun color(offset: Int) = add(offset shl 2 or COLOR, 4)
 
 	/** Adds the numbers and colors of a struct at [offset] whose fields [fields] gives, as [Wire.Fields] does. */
 	fun struct(offset: Int, fields: String) {
@@ -321,6 +333,7 @@ private class Places {
 		for (field in fields) {
 			when (field) {
 				'n' -> number(at)
+				'z' -> atLeastZero(at)
 				'c' -> color(at)
 			}
 			at += if (field == 'b') 1 else 4
@@ -337,7 +350,7 @@ private class Places {
 	fun structure(commands: ByteArray): ByteArray {
 		val structure = commands.copyOf()
 		for (index in 0 until size) {
-			val offset = places[index] shr 1
+			val offset = places[index] shr 2
 			structure.fill(0, offset, offset + 4)
 		}
 		return structure
@@ -348,8 +361,8 @@ private class Places {
 		val buffer = ByteBuffer.wrap(commands).order(ByteOrder.LITTLE_ENDIAN)
 		var channel = 0
 		for (index in 0 until size) {
-			val offset = places[index] shr 1
-			if (places[index] and 1 == 0) {
+			val offset = places[index] shr 2
+			if (places[index] and KIND != COLOR) {
 				into[channel++] = buffer.getFloat(offset)
 			} else {
 				channels(argb(buffer.getInt(offset)), colorChannels)
@@ -359,19 +372,30 @@ private class Places {
 		}
 	}
 
-	/** Writes into [commands] the numbers and colors whose channels [value] has. */
+	/** Writes into [commands] the numbers and colors whose channels [value] has, with each number that has a limit held at it. */
 	fun write(value: FloatArray, commands: ByteArray) {
 		val buffer = ByteBuffer.wrap(commands).order(ByteOrder.LITTLE_ENDIAN)
 		var channel = 0
 		for (index in 0 until size) {
-			val offset = places[index] shr 1
-			if (places[index] and 1 == 0) {
-				buffer.putFloat(offset, value[channel++])
-			} else {
-				value.copyInto(colorChannels, 0, channel, channel + 4)
-				buffer.putInt(offset, rgba(color(colorChannels)))
-				channel += 4
+			val offset = places[index] shr 2
+			when (places[index] and KIND) {
+				NUMBER -> buffer.putFloat(offset, value[channel++])
+				AT_LEAST_ZERO -> buffer.putFloat(offset, max(value[channel++], 0f))
+				else -> {
+					value.copyInto(colorChannels, 0, channel, channel + 4)
+					buffer.putInt(offset, rgba(color(colorChannels)))
+					channel += 4
+				}
 			}
 		}
+	}
+
+	private companion object {
+		const val NUMBER = 0
+		const val AT_LEAST_ZERO = 1
+		const val COLOR = 2
+
+		/** The bits of a place that say what is there. */
+		const val KIND = 3
 	}
 }
