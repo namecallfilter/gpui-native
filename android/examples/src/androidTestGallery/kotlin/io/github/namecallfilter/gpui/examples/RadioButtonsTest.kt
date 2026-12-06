@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,7 +18,8 @@ import kotlin.math.abs
 /**
  * Taps and reads the gallery's radio buttons: a group of three, of which the app selects the one tapped, at first the
  * first, a disabled one unselected and selected, two selectable list items whose radio buttons are only drawn, and a
- * line that counts the clicks and names what was clicked last.
+ * line that counts the clicks and names what was clicked last. The five radio buttons are one selectable group, and the
+ * list items another in it.
  */
 @RunWith(AndroidJUnit4::class)
 class RadioButtonsTest {
@@ -101,6 +103,41 @@ class RadioButtonsTest {
 		}
 	}
 
+	@Test
+	fun aServiceReadsEachRadioButtonAtItsPlaceInTheirColumnWhichTheListItemsGroupInItDoesNotAddTo() = asAScreenReader {
+		show { _ ->
+			val labels = SELECTED.keys.toList()
+			awaitItems(labels, labels.mapIndexed { index, label -> place(index, 0, SELECTED.getValue(label), labels.size, 1) }, ::place)
+		}
+	}
+
+	@Test
+	fun aServiceReadsEachListItemAsARadioButtonCheckedWhileChosenAtItsPlaceInTheirColumn() = asAScreenReader {
+		show { scenario ->
+			awaitChosen(0)
+			tap(texts(scenario) { texts -> texts.any { it.text == "Second item" } }.first { it.text == "Second item" })
+			awaitChosen(1)
+		}
+	}
+
+	/**
+	 * Waits until a service reads each list item as a radio button, checked, and neither clickable nor offering a click,
+	 * if it is the one at [chosen], and the other as one that is not checked and is clickable, at its place in one column
+	 * of the two.
+	 */
+	private fun awaitChosen(chosen: Int) {
+		val expected = ITEMS.indices.map {
+			"android.widget.RadioButton, checkable true, checked ${it == chosen}, clickable ${it != chosen}, " +
+				"offers a click ${it != chosen}, ${place(it, 0, it == chosen, ITEMS.size, 1)}"
+		}
+		awaitItems(ITEMS, expected, ::told)
+	}
+
+	/** What a service reads of a list item: what it is, whether it is checkable, checked and clickable, and its place. */
+	private fun told(item: AccessibilityNodeInfo): String =
+		"${item.className}, checkable ${item.isCheckable}, checked ${item.isChecked}, clickable ${item.isClickable}, " +
+			"offers a click ${AccessibilityAction.ACTION_CLICK in item.actionList}, ${place(item)}"
+
 	/** Shows the gallery's radio buttons, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -134,6 +171,9 @@ class RadioButtonsTest {
 	}
 
 	private companion object {
+		/** The texts of the selectable list items, in order. */
+		val ITEMS = listOf("First item", "Second item")
+
 		/** Whether each radio button starts selected, by its label. */
 		val SELECTED = linkedMapOf(
 			"Red" to true,

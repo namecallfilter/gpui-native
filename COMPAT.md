@@ -299,12 +299,13 @@ features and font fallbacks.
   - A hidden element's view is not important for accessibility, and neither is what is in it
     (`IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`), whatever else the element tells: a service neither
     finds it nor reaches it. It is still drawn and still takes a touch.
-  - A selectable group is a `CollectionInfo` of its children that can be selected, in order, and
-    each of those children a `CollectionItemInfo` of its place among them and whether it is selected, as
-    Compose's `selectableGroup` is told. They are one row where their middles are farther apart across than
-    down, added up from each to the next, and one column otherwise. The group is important for accessibility
-    but no stop for a screen reader. Its items are its own children, where Compose's are the nearest nodes
-    under it that tell services anything.
+  - A selectable group is a `CollectionInfo` of its items, and each item a `CollectionItemInfo` of its place
+    among them and whether it is selected, as Compose's `selectableGroup` is told. Its items are the nearest
+    nodes under it that tell services anything and can be selected, in order, as Compose's are: an element
+    that tells them nothing, such as the box around a list item's container, is passed through, and one that
+    scrolls, is a list or is a live region is not. They are one row where their middles are farther apart
+    across than down, added up from each to the next, and one column otherwise. The group is important for
+    accessibility but no stop for a screen reader.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list

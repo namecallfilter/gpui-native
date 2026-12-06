@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui
 
+import android.graphics.PointF
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -86,7 +87,8 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		// A view that Android would leave out of what it tells services is told of if it describes
 		// itself, as one with a content description is. A pane is too, as Android makes it, so that
 		// the event of its title being cleared, sent above, still reaches services, and so is a
-		// selectable group, which services read the count of its items from.
+		// selectable group, which services read the count of its items from: from API 29 to 34
+		// Android leaves out a view whose only claim is its delegate, as a group's is.
 		view.importantForAccessibility = when {
 			hidden -> View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
 			describes || paneTitle.isNotEmpty() || selectableGroup -> View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -267,7 +269,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 
 	/** Tells services that [host], a selectable group, is one row or one column of its items, as Compose does. */
 	private fun tellGroup(host: View, info: AccessibilityNodeInfo) {
-		val items = items((host as? ParentView)?.content ?: return)
+		val items = items(host as? ParentView ?: return)
 		if (items.isEmpty()) return
 		val row = isRow(items)
 		val count = items.size
@@ -278,11 +280,8 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 
 	/** Tells services the place of [host], which can be [selected], among the items of the selectable group it is in. */
 	private fun tellItem(host: View, info: AccessibilityNodeInfo, selected: Boolean) {
-		val content = host.parent as? ViewGroup ?: return
-		// The view of a node that scrolls holds its children's views in a view of their own.
-		val group = (content as? ParentView ?: content.parent as? ParentView)?.takeIf { it.content === content } ?: return
-		if (group.accessibility?.selectableGroup != true) return
-		val items = items(content)
+		val group = groupOf(host) ?: return
+		val items = items(group)
 		val index = items.indexOf(host)
 		if (index < 0) return
 		val row = isRow(items)
@@ -310,9 +309,39 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	}
 }
 
-/** The items of a selectable group whose children's views [content] holds: those that can be selected, in order. */
-private fun items(content: ViewGroup): List<View> =
-	(0 until content.childCount).map(content::getChildAt).filter { (it as? InteractiveView)?.accessibility?.selected != null }
+/** The view of the nearest node above [view] that tells services anything, if that node is a selectable group. */
+private fun groupOf(view: View): ParentView? {
+	var parent = view.parent
+	while (parent is View) {
+		if (tells(parent)) return (parent as? ParentView)?.takeIf { it.accessibility?.selectableGroup == true }
+		parent = parent.parent
+	}
+	return null
+}
+
+/**
+ * The items of the selectable group [group]: the nearest nodes under it that tell services anything and can be selected,
+ * in order.
+ */
+private fun items(group: ParentView): List<View> =
+	told(group.content).filter { (it as? InteractiveView)?.accessibility?.selected != null }
+
+/**
+ * The views of the nearest nodes under the views that [content] holds that tell services anything, in order, as
+ * Compose's semantics have them: a node that tells nothing is passed through.
+ */
+private fun told(content: ViewGroup): List<View> =
+	(0 until content.childCount).map(content::getChildAt).flatMap { child ->
+		if (child is ParentView && !tells(child)) told(child.content) else listOf(child)
+	}
+
+/**
+ * Whether [view] tells services anything of itself, as a node of Compose's semantics does: what its element tells them,
+ * that it scrolls or is a list, or that it is a live region.
+ */
+private fun tells(view: View): Boolean =
+	(view as? InteractiveView)?.accessibility?.isEmpty == false || view is ScrollNode || view is ListView ||
+		view.accessibilityLiveRegion != View.ACCESSIBILITY_LIVE_REGION_NONE
 
 /**
  * Whether [items] lie along a row rather than down a column: whether their middles are farther apart across than down,
@@ -321,9 +350,14 @@ private fun items(content: ViewGroup): List<View> =
 private fun isRow(items: List<View>): Boolean {
 	var across = 0f
 	var down = 0f
-	for ((item, next) in items.zipWithNext()) {
-		across += abs(next.x + next.width / 2f - item.x - item.width / 2f)
-		down += abs(next.y + next.height / 2f - item.y - item.height / 2f)
+	// Items can be under boxes that tell services nothing, at different depths, so their middles are compared in the window.
+	val middles = items.map { item ->
+		val inWindow = IntArray(2).also(item::getLocationInWindow)
+		PointF(inWindow[0] + item.width / 2f, inWindow[1] + item.height / 2f)
+	}
+	for ((middle, next) in middles.zipWithNext()) {
+		across += abs(next.x - middle.x)
+		down += abs(next.y - middle.y)
 	}
 	return items.size < 2 || down < across
 }

@@ -172,11 +172,12 @@ impl Accessibility {
 		self
 	}
 
-	/// Makes the element a group of the children of it that are given [`selected`](Self::selected),
-	/// as a row of tabs is. Services are told how many those children are, in one row or one column
-	/// as their middles lie, and each of them its place among them, which a screen reader says as
-	/// "2 of 3". On Android these are the collection info of the element's node and the collection
-	/// item info of each of those children's.
+	/// Makes the element a group of the elements in it that are given [`selected`](Self::selected),
+	/// as a row of tabs is: the nearest ones that tell services anything, passing through those that
+	/// tell them nothing. Services are told how many those elements are, in one row or one column as
+	/// their middles lie, and each of them its place among them, which a screen reader says as "2 of
+	/// 3". On Android these are the collection info of the element's node and the collection item
+	/// info of each of those elements' nodes.
 	pub fn selectable_group(mut self) -> Self {
 		self.selectable_group = true;
 		self
