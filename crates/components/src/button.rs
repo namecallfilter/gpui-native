@@ -210,12 +210,19 @@ impl Button {
 		self
 	}
 
+	/// A button of this one's kind with the id `id` and no label, disabled where this one is, for a
+	/// split button's trailing button.
+	pub(crate) fn alike(&self, id: impl Into<ElementId>) -> Self {
+		Self::new(id, self.variant, "").disabled(self.disabled)
+	}
+
 	/// What this button draws.
 	pub(crate) fn drawn(self, window: &mut Window, cx: &mut App) -> Drawn {
 		let theme = Theme::global(cx);
 		let colors = self
 			.variant
 			.colors(&theme.colors.scheme(window), self.disabled);
+		let full_corner = full_corner(theme.typography.label_large, window.font_scale());
 		let container = div()
 			.id(self.id.clone())
 			.flex()
@@ -226,10 +233,7 @@ impl Button {
 			.gap_x(px(ICON_LABEL_SPACE))
 			.min_h(px(CONTAINER_HEIGHT))
 			.py(px(VERTICAL_PADDING))
-			.rounded(full_corner(
-				theme.typography.label_large,
-				window.font_scale(),
-			))
+			.rounded(full_corner)
 			.bg(colors.container)
 			.elevation(px(self.variant.elevation(self.disabled)))
 			.when_some(colors.outline, |container, outline| {
@@ -262,7 +266,8 @@ impl Button {
 			label: self.label,
 			style: self.style,
 			disabled: self.disabled,
-			outline: colors.outline.map_or(0., |_| OUTLINED_OUTLINE_WIDTH),
+			colors,
+			full_corner,
 		}
 	}
 }
@@ -298,8 +303,9 @@ pub(crate) struct Drawn {
 	/// The style that the app gives the button.
 	pub(crate) style: StyleRefinement,
 	pub(crate) disabled: bool,
-	/// The width of the button's outline, or 0 where it has none, in dp.
-	outline: f32,
+	pub(crate) colors: Colors,
+	/// The radius of the container's corners, half its height.
+	pub(crate) full_corner: Pixels,
 }
 
 impl Drawn {
@@ -307,12 +313,17 @@ impl Drawn {
 	/// `label` dp wide: its leading space, or more where the button would be narrower than its
 	/// least width.
 	pub(crate) fn side_space(&self, label: f32) -> f32 {
-		LEADING_SPACE.max((MIN_WIDTH - self.content_width(label)) / 2. - self.outline)
+		LEADING_SPACE.max((MIN_WIDTH - self.content_width(label)) / 2. - self.outline())
 	}
 
 	/// How wide the button is where its label is `label` dp wide.
 	pub(crate) fn width(&self, label: f32) -> f32 {
-		self.content_width(label) + 2. * (self.side_space(label) + self.outline)
+		self.content_width(label) + 2. * (self.side_space(label) + self.outline())
+	}
+
+	/// The width of the button's outline, or 0 where it has none, in dp.
+	fn outline(&self) -> f32 {
+		self.colors.outline.map_or(0., |_| OUTLINED_OUTLINE_WIDTH)
 	}
 
 	/// How wide the button's icon and label are where its label is `label` dp wide.
@@ -335,9 +346,9 @@ fn full_corner(label: TypeStyle, font_scale: f32) -> Pixels {
 }
 
 /// The colors of a button.
-struct Colors {
-	container: Hsla,
-	content: Hsla,
+pub(crate) struct Colors {
+	pub(crate) container: Hsla,
+	pub(crate) content: Hsla,
 	outline: Option<Hsla>,
 }
 
