@@ -1812,6 +1812,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.TRANSLATE_Y -> into[0] = translations[node]?.y ?: 0f
 				Wire.PropId.BACKGROUND -> channels(box?.color ?: Color.TRANSPARENT, into)
 				Wire.PropId.BORDER_COLOR -> channels(box?.borderColor ?: Color.TRANSPARENT, into)
+				Wire.PropId.TEXT_COLOR -> channels(textColor(view), into)
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					into[0] = (box?.radius(corner(prop)) ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.ELEVATION -> into[0] = (box?.elevation ?: 0f) / resources.displayMetrics.density
@@ -1842,12 +1843,25 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				}
 				Wire.PropId.BACKGROUND -> box { it.color = color(value) }
 				Wire.PropId.BORDER_COLOR -> box { it.borderColor = color(value) }
+				Wire.PropId.TEXT_COLOR -> when (val view = view) {
+					is TextNodeView -> view.color(color(value))
+					is SvgNodeView -> view.color(color(value))
+					is TextInputView -> view.color(color(value))
+				}
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
 				Wire.PropId.ELEVATION -> box { it.elevation = pixels(max(value[0], 0f)) }
 				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).show(value)
 				else -> showLayout(prop, lengths().tag(prop), value[0])
 			}
+		}
+
+		/** The color of the text, svg or text input that [view] shows, or none if it shows none of them. */
+		private fun textColor(view: View): Int = when (view) {
+			is TextNodeView -> view.color
+			is SvgNodeView -> view.color
+			is TextInputView -> view.color
+			else -> Color.TRANSPARENT
 		}
 
 		/** The corner of a box that the radius [prop] is of. */
@@ -1900,13 +1914,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? TextNodeView)?.text(value)
 		}
 
-		override fun textColor(rgba: Int) {
-			when (val view = view) {
-				is TextNodeView -> view.color(argb(rgba))
-				is SvgNodeView -> view.color(argb(rgba))
-				is TextInputView -> view.color(argb(rgba))
-			}
-		}
+		override fun textColor(rgba: Int) = set { it.textColor(rgba) }
 
 		override fun textSize(value: Float) {
 			when (val view = view) {

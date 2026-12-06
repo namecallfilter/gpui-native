@@ -36,6 +36,11 @@ pub enum Animated {
 	Background,
 	/// The color of the element's border.
 	BorderColor,
+	/// The color that the element's text style gives: that of the texts and text inputs in the
+	/// element that take their color from it, and an svg's own. A text or input in an element
+	/// that gives a text color of its own moves as that element's transitions say. A run of
+	/// styled text in a color of its own changes at once.
+	TextColor,
 	/// The radius of each of the element's corners, which never goes below 0 while a spring
 	/// overshoots.
 	CornerRadii,
@@ -75,6 +80,7 @@ impl Animated {
 			Self::Rotation => &[PropId::Rotation],
 			Self::Background => &[PropId::Background],
 			Self::BorderColor => &[PropId::BorderColor],
+			Self::TextColor => &[PropId::TextColor],
 			Self::CornerRadii => &[
 				PropId::TopLeftRadius,
 				PropId::TopRightRadius,

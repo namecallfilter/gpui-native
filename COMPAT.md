@@ -117,9 +117,9 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.underline`, `text.strikethrough` | Whether the text has one. Android draws it in the color of the text and as thick as the font says, and never wavy. |
 | `text.background_color` | |
 
-Of the style given to `active`, only what a transition can move is shown: the opacity, the translation,
-the scale, the rotation, the background, the border color, the corner radii, the width and the height,
-the padding, the margin and the gaps.
+Of the style given to `active`, only these are shown: the opacity, the translation, the scale, the
+rotation, the background, the border color, the corner radii, the width and the height, the padding, the
+margin and the gaps.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -343,16 +343,19 @@ features and font fallbacks.
 - **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element and
   every canvas `transition`, which has the host move one of the ways it is drawn or laid out, an `Animated`, to
   each new value over time: its opacity, its translation, its scale, its rotation, its background, its border
-  color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
-  or a canvas's drawing, as said under Canvases. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
+  color, its text color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
+  or a canvas's drawing, as said under Canvases. The text color is given on the element whose text style
+  gives it, and moves the texts and text inputs in it that take their color from it, and an svg's own: a
+  text or input in an element that gives a text color of its own moves as that element's transitions say,
+  and a run of styled text in a color of its own changes at once. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
   of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
   stay from 0 to 1, and a radius, an elevation, a size, a padding and a gap stay at 0 or more, where a margin does not. A color moves through its alpha and its red, green and
   blue each times its alpha, so a color that goes to or from transparent keeps its own and only fades. A
   prop that goes back to the value it has with no style of its own, as when its style is removed, moves
-  there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a color to
-  transparent, and a radius, an elevation, a padding, a margin or a gap to 0. The values an element is created with
+  there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a background
+  or border color to transparent, a text color to the one that the text takes from around the element, and a radius, an elevation, a padding, a margin or a gap to 0. The values an element is created with
   apply at once, as does each change while the system's animations are off, a change of a translation, a
   size, a padding, a margin or a gap from a length to a fraction or back, unless it is drawn at 0 or goes
   to 0, which is a length in either, and a change to or from `auto`. A change in the same render as a change of the element's transitions is moved
@@ -399,8 +402,8 @@ features and font fallbacks.
   holds a finger, and back to 0 with `release` once none does. `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
   on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
   panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
-  `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
-  or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
+  `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background, border or text
+  color, or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
   value is at that number. A color between stops is mixed as a transition moves one, through its alpha and
   its red, green and blue each times its alpha. A binding without stops, or with a stop's number not above
@@ -711,8 +714,9 @@ features and font fallbacks.
   - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
     which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches.
   - The host's manifest asks for the `INTERNET` permission, which an app that uses the host then has.
-- **SVGs:** an `svg` shows an asset of the app's `AssetSource` in its own text color, as in GPUI, scaled to
-  the element's width and in the element's middle.
+- **SVGs:** an `svg` shows an asset of the app's `AssetSource` in its own text color, as in GPUI, or in the
+  color that a binding of its text color gives it, scaled to the element's width and in the element's
+  middle.
   - The app thread keeps each asset it has loaded, by path, and asks again for one that it could not load
     each time the element is rendered, as GPUI asks each time it paints the element. The host renders an SVG
     on the main thread at the element's width in pixels, where GPUI renders it at twice that and scales it

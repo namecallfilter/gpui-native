@@ -762,6 +762,7 @@ internal object Wire {
 		abstract fun paddingBottom(tag: Int, value: Float)
 		abstract fun paddingLeft(tag: Int, value: Float)
 		abstract fun background(rgba: Int)
+		abstract fun textColor(rgba: Int)
 		abstract fun marginTop(tag: Int, value: Float)
 		abstract fun marginRight(tag: Int, value: Float)
 		abstract fun marginBottom(tag: Int, value: Float)
@@ -791,6 +792,7 @@ internal object Wire {
 				PropId.PADDING_BOTTOM -> readLength(buffer) { tag, value -> paddingBottom(tag, value) }
 				PropId.PADDING_LEFT -> readLength(buffer) { tag, value -> paddingLeft(tag, value) }
 				PropId.BACKGROUND -> background(buffer.getInt())
+				PropId.TEXT_COLOR -> textColor(buffer.getInt())
 				PropId.MARGIN_TOP -> readLength(buffer) { tag, value -> marginTop(tag, value) }
 				PropId.MARGIN_RIGHT -> readLength(buffer) { tag, value -> marginRight(tag, value) }
 				PropId.MARGIN_BOTTOM -> readLength(buffer) { tag, value -> marginBottom(tag, value) }
@@ -822,6 +824,7 @@ internal object Wire {
 		override fun paddingBottom(tag: Int, value: Float) = Unit
 		override fun paddingLeft(tag: Int, value: Float) = Unit
 		override fun background(rgba: Int) = Unit
+		override fun textColor(rgba: Int) = Unit
 		override fun marginTop(tag: Int, value: Float) = Unit
 		override fun marginRight(tag: Int, value: Float) = Unit
 		override fun marginBottom(tag: Int, value: Float) = Unit

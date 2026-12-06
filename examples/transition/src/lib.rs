@@ -2,8 +2,9 @@
 //! that a tween moves across its stage by four times its width, slowly at first, as it turns from
 //! red to blue, a box that a spring moves across its stage, overshooting, as it fades in, and a box
 //! that a tween turns blue and grows while it is pressed, and a box whose background a tween fades
-//! out and back in its own color. One button moves the first two boxes and takes the last one's
-//! background away or gives it back, and another does so and then blocks the app's thread for two seconds. Two more change, a while after they are
+//! out and back in its own color. One button moves the first two boxes, takes the last one's
+//! background away or gives it back and turns a text and a text input below the buttons from red to
+//! blue or back, and another does so and then blocks the app's thread for two seconds. Two more change, a while after they are
 //! clicked, the pressed box's own color, from green to orange and back, and its color while it is
 //! pressed, from blue to purple and back, so that a test can hold the box as they do. Lines say
 //! where the boxes are going, how many times the app has woken from being blocked, and what the two
@@ -14,11 +15,13 @@
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{Animated, CubicBezier, StyledExt, Timing, TransitionElement};
+use gpui::native::{
+	Animated, CubicBezier, StyledExt, TextInputState, Timing, TransitionElement, text_input,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Result, Window, WindowHandle, WindowOptions, div, px, relative, rgb,
-	transparent_black, white,
+	App, Application, Div, Entity, FontWeight, Result, Window, WindowHandle, WindowOptions, div,
+	px, relative, rgb, transparent_black, white,
 };
 
 fn main() {
@@ -48,6 +51,9 @@ const TWEEN: Duration = Duration::from_secs(1);
 /// How long the app's thread is blocked for, after it has sent the render that moves the boxes.
 const BLOCKED: Duration = Duration::from_secs(2);
 
+/// How large the text that turns from red to blue is, in dp.
+const TINTED: f32 = 32.;
+
 /// How many times its size the pressed box is drawn while it is pressed.
 const PRESSED_SCALE: f32 = 1.25;
 
@@ -56,9 +62,11 @@ const PRESSED_SCALE: f32 = 1.25;
 const CHANGE_DELAY: Duration = Duration::from_secs(2);
 
 /// The app's one screen.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Transitions {
 	moved: bool,
+	/// The input that turns from red to blue with the text beside it.
+	input: Entity<TextInputState>,
 	woken: u32,
 	/// Whether the pressed box is orange, and not green, while it is not pressed.
 	recolored: bool,
@@ -91,6 +99,22 @@ impl Transitions {
 				.ok();
 		})
 		.detach();
+	}
+
+	/// A text and a text input that a tween turns from red to blue as the boxes move, and back.
+	fn tinted(&self) -> Div {
+		div()
+			.flex()
+			.gap_x(px(16.))
+			.text_size(px(TINTED))
+			.font_weight(FontWeight::BOLD)
+			.text_color(rgb(if self.moved { BLUE } else { RED }))
+			.transition(
+				Animated::TextColor,
+				Timing::tween(TWEEN, CubicBezier::LINEAR),
+			)
+			.child(div().child("Tinted"))
+			.child(text_input(&self.input).w(px(120.)))
 	}
 }
 
@@ -188,6 +212,7 @@ impl Render for Transitions {
 						});
 					})),
 			)
+			.child(self.tinted())
 	}
 }
 
@@ -215,6 +240,12 @@ fn labelled(label: &'static str, color: u32) -> Div {
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Transitions>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Transitions::default())
+		cx.new(|cx| Transitions {
+			moved: false,
+			input: cx.new(TextInputState::new),
+			woken: 0,
+			recolored: false,
+			repressed: false,
+		})
 	})
 }

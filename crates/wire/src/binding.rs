@@ -474,6 +474,7 @@ fn takes_stops(prop: PropId) -> bool {
 			| PropId::ScaleY
 			| PropId::Rotation
 			| PropId::Background
+			| PropId::TextColor
 			| PropId::BorderColor
 			| PropId::TopLeftRadius
 			| PropId::TopRightRadius
