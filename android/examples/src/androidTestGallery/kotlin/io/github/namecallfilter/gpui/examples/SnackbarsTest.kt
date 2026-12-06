@@ -92,7 +92,7 @@ class SnackbarsTest {
 	/** Shows the gallery's snackbars, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Snackbars")
+			choose("Snackbars")
 			texts(scenario) { texts -> texts.any { it.text == "Result: nothing yet" } }
 			check(scenario)
 		}
