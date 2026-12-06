@@ -136,7 +136,6 @@ impl RenderOnce for RadioButton {
 		} else {
 			0.
 		};
-		let timing = theme.motion.fast_spatial;
 		let drawing = canvas(
 			|_, _, _| (),
 			move |bounds, (), window, _| {
@@ -161,7 +160,7 @@ impl RenderOnce for RadioButton {
 		.flex_none()
 		.size(px(ICON_SIZE))
 		.when(!self.disabled, |drawing| {
-			drawing.transition(Animated::Drawing, timing)
+			drawing.transition(Animated::Drawing, theme.motion.fast_spatial)
 		});
 		let Some(on_click) = self.on_click else {
 			return drawn_box(&self.style, RADIO_BUTTON_PADDING)
