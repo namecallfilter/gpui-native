@@ -663,14 +663,23 @@ class TextTest {
 	private fun dp(value: Int): Int =
 		(value * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density).roundToInt()
 
-	/** Scrolls the text at [index] into sight, and waits until the window has drawn it there. */
+	/**
+	 * Scrolls the text at [index] into sight, clear of the system bars, and waits until the window has drawn it there.
+	 * The window is drawn under the bars, and with three-button navigation Android draws a scrim over what is under
+	 * the navigation bar.
+	 */
+	@Suppress("DEPRECATION")
 	private fun drawnInSight(scenario: ActivityScenario<GpuiActivity>, index: Int) {
 		val drawn = CountDownLatch(1)
 		val listener = ViewTreeObserver.OnDrawListener { drawn.countDown() }
 		scenario.onActivity { activity ->
 			activity.window.decorView.viewTreeObserver.addOnDrawListener(listener)
 			val text = views(activity)[index]
-			text.requestRectangleOnScreen(Rect(0, 0, text.width, text.height), true)
+			val bars = text.rootWindowInsets
+			text.requestRectangleOnScreen(
+				Rect(0, -bars.systemWindowInsetTop, text.width, text.height + bars.systemWindowInsetBottom),
+				true,
+			)
 			text.invalidate()
 		}
 		assertTrue("the window draws the text", drawn.await(5, TimeUnit.SECONDS))
