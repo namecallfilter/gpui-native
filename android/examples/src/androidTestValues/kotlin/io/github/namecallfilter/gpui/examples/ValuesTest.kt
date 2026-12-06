@@ -221,19 +221,24 @@ class ValuesTest {
 	}
 
 	@Test
-	fun aSpinnerStandsStillWhileTheActivityIsStopped() {
+	fun aSpinnerStandsStillWhileTheActivityIsStoppedAndGoesOnFromThereOnceItStartsAgain() {
 		show { scenario ->
 			animations(on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
-			scenario.moveToState(Lifecycle.State.CREATED)
-			val stopped = onActivity(scenario) { element(it, "Spinner").rotation }
-			SystemClock.sleep(300)
-			assertEquals("the spinner stands still", stopped, onActivity(scenario) { element(it, "Spinner").rotation })
+			// Were the loop's time to pass while the activity is stopped, the spinner would go on from as far further round
+			// as the activity was stopped for, which is close to a whole number of turns for one of the two stops at most.
+			for (stop in listOf(1_250L, 1_500L)) {
+				scenario.moveToState(Lifecycle.State.CREATED)
+				val stopped = onActivity(scenario) { element(it, "Spinner").rotation }
+				SystemClock.sleep(stop)
+				assertEquals("the spinner stands still", stopped, onActivity(scenario) { element(it, "Spinner").rotation })
 
-			scenario.moveToState(Lifecycle.State.RESUMED)
-			SystemClock.sleep(300)
-			assertNotEquals("the spinner turns again", stopped, onActivity(scenario) { element(it, "Spinner").rotation })
+				scenario.moveToState(Lifecycle.State.RESUMED)
+				until("the spinner turns again") { element(it, "Spinner").rotation != stopped }
+				val turned = (onActivity(scenario) { element(it, "Spinner").rotation } - stopped + 360f) % 360f
+				assertTrue("the spinner went on  degrees round from where it stood", turned < 60f)
+			}
 		}
 	}
 
