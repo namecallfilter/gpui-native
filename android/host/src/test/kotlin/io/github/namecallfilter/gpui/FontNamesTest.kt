@@ -7,8 +7,9 @@ import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
 
 /**
- * A font file names the family of each of its faces in the face's `name` table, and the host reads that table and the
- * directories that lead to it, nothing else, checking each offset and length against what holds it.
+ * A font file names the family of each of its faces in the face's `name` table and gives its width in its `OS/2` table,
+ * and the host reads those tables and the directories that lead to them, nothing else, checking each offset and length
+ * against what holds it.
  */
 class FontNamesTest {
 	@Test
@@ -16,6 +17,20 @@ class FontNamesTest {
 		val black = face(name(windows(FAMILY, "Lato Black"), windows(TYPOGRAPHIC_FAMILY, "Lato")))
 		assertEquals(listOf("Lato"), families(fontFile(black)))
 		assertEquals(listOf("Ahem"), families(fontFile(face(name(windows(FAMILY, "Ahem"))))))
+	}
+
+	@Test
+	fun aFaceIsOfTheWidthClassItsOs2TableGivesAndElseOfNormalWidth() {
+		val name = name(windows(FAMILY, "Ahem"))
+		assertEquals(listOf(3), widths(fontFile(face(name, os2 = os2(width = 3)))))
+		assertEquals("with no OS/2 table", listOf(5), widths(fontFile(face(name))))
+		for (width in listOf(0, 10)) {
+			assertEquals("of width class $width", listOf(5), widths(fontFile(face(name, os2 = os2(width = width)))))
+		}
+		// The file ends where its OS/2 table does, before a width class would.
+		val short = fontFile(listOf("name" to name, "OS/2" to os2(width = 3).copyOf(6)))
+		val end = ByteBuffer.wrap(short).getInt(record(short, 0, "OS/2") + 8) + 6
+		assertEquals("with an OS/2 table that ends before its width class", listOf(5), widths(short.copyOf(end)))
 	}
 
 	@Test
@@ -41,6 +56,8 @@ class FontNamesTest {
 	fun eachFaceOfACollectionIsOfTheFamilyItNames() {
 		val collection = fontFile(face(name(windows(FAMILY, "One"))), face(name(windows(FAMILY, "Two"))))
 		assertEquals(listOf("One", "Two"), families(collection))
+		val wide = fontFile(face(name(windows(FAMILY, "One")), os2 = os2(width = 7)), face(name(windows(FAMILY, "Two"))))
+		assertEquals(listOf(7, 5), widths(wide))
 
 		// The second face's directory points at the first face's name table, as a collection's faces may share tables.
 		val shared = ByteBuffer.wrap(collection.copyOf())
@@ -49,29 +66,34 @@ class FontNamesTest {
 	}
 
 	@Test
-	fun onlyTheHeaderTheTableDirectoryAndTheNameTableAreRead() {
+	fun onlyTheHeaderTheTableDirectoryTheNameTableAndTheWidthClassAreRead() {
 		val name = name(windows(FAMILY, "Ahem"))
-		val file = fontFile(face(name, glyphs = ByteArray(100_000)))
+		val file = fontFile(face(name, glyphs = ByteArray(100_000), os2 = os2(width = 3)))
 		val reads = mutableListOf<Pair<Long, Int>>()
 		val bytes = fontBytes(ByteBuffer.wrap(file))
-		val names = familyNames { offset, length ->
+		val faces = fontFaces { offset, length ->
 			reads += offset to length
 			bytes.read(offset, length)
 		}
-		assertEquals(listOf("Ahem"), names)
+		assertEquals(listOf(FontFace("Ahem", 3)), faces)
+		val os2At = ByteBuffer.wrap(file).getInt(record(file, 0, "OS/2") + 8).toLong()
 		val nameAt = ByteBuffer.wrap(file).getInt(nameRecord(file, 0) + 8).toLong()
-		assertEquals(listOf(0L to 12, 12L to 2 * 16, nameAt to name.size), reads)
+		assertEquals(listOf(0L to 12, 12L to 3 * 16, os2At to 8, nameAt to name.size), reads)
 	}
 
 	@Test
 	fun aStreamIsReadOnceFromItsStartToItsEnd() {
-		val collection = fontFile(face(name(windows(FAMILY, "One"))), face(name(windows(FAMILY, "Two"))))
+		// The first face's OS/2 table comes after its name table, and the second's before it.
+		val collection = fontFile(
+			listOf("name" to name(windows(FAMILY, "One")), "OS/2" to os2(width = 3)),
+			listOf("OS/2" to os2(width = 7), "name" to name(windows(FAMILY, "Two"))),
+		)
 		var opened = 0
-		val names = StreamFontBytes {
+		val faces = StreamFontBytes {
 			opened++
 			ByteArrayInputStream(collection)
-		}.use { familyNames(it) }
-		assertEquals(listOf("One", "Two"), names)
+		}.use { fontFaces(it) }
+		assertEquals(listOf(FontFace("One", 3), FontFace("Two", 7)), faces)
 		assertEquals("the file is opened once", 1, opened)
 	}
 
@@ -85,6 +107,10 @@ class FontNamesTest {
 		}
 		val collection = fontFile(face(name(windows(FAMILY, "One"))), face(name(windows(FAMILY, "Two"))))
 		assertThrows(UnreadableFont::class.java) { families(collection.copyOf(16)) }
+
+		val wide = fontFile(face(name(windows(FAMILY, "Ahem")), os2 = os2(width = 3)))
+		val os2At = ByteBuffer.wrap(wide).getInt(record(wide, 0, "OS/2") + 8)
+		assertThrows("a file cut in the width class", UnreadableFont::class.java) { families(wide.copyOf(os2At + 7)) }
 	}
 
 	@Test
@@ -151,9 +177,12 @@ class FontNamesTest {
 		return table.array()
 	}
 
-	/** A face's tables by tag: a `glyf` table of [glyphs], if any, before its `name` table, [name]. */
-	private fun face(name: ByteArray, glyphs: ByteArray? = null) =
-		listOfNotNull(glyphs?.let { "glyf" to it }, "name" to name)
+	/** An `OS/2` table of version 0, of [width] class. */
+	private fun os2(width: Int): ByteArray = ByteBuffer.allocate(78).putShort(6, width.toShort()).array()
+
+	/** A face's tables by tag: a `glyf` table of [glyphs] and an `OS/2` table, [os2], if any, before its `name` table, [name]. */
+	private fun face(name: ByteArray, glyphs: ByteArray? = null, os2: ByteArray? = null) =
+		listOfNotNull(glyphs?.let { "glyf" to it }, os2?.let { "OS/2" to it }, "name" to name)
 
 	/** A font file of [faces], each a list of its tables, which is a collection if [collection]. */
 	private fun fontFile(vararg faces: List<Pair<String, ByteArray>>, collection: Boolean = faces.size > 1): ByteArray {
@@ -179,14 +208,21 @@ class FontNamesTest {
 	private fun padded(size: Int) = (size + 3) / 4 * 4
 
 	/** Where the directory record of the `name` table of [face] is in [file], as [fontFile] lays it out. */
-	private fun nameRecord(file: ByteArray, face: Int): Int {
+	private fun nameRecord(file: ByteArray, face: Int): Int = record(file, face, "name")
+
+	/** Where the directory record of the table tagged [tag] of [face] is in [file], as [fontFile] lays it out. */
+	private fun record(file: ByteArray, face: Int, tag: String): Int {
 		val buffer = ByteBuffer.wrap(file)
 		val at = if (buffer.getInt(0) == 0x74746366) buffer.getInt(12 + 4 * face) else 0
 		val records = (0 until buffer.getShort(at + 4).toInt()).map { at + 12 + 16 * it }
-		return records.first { buffer.getInt(it) == 0x6e616d65 }
+		return records.first { buffer.getInt(it) == ByteBuffer.wrap(tag.toByteArray(Charsets.US_ASCII)).getInt() }
 	}
 
-	private fun families(file: ByteArray) = familyNames(fontBytes(ByteBuffer.wrap(file)))
+	private fun families(file: ByteArray) = faces(file).map { it.family }
+
+	private fun widths(file: ByteArray) = faces(file).map { it.width }
+
+	private fun faces(file: ByteArray) = fontFaces(fontBytes(ByteBuffer.wrap(file)))
 
 	private companion object {
 		const val FAMILY = 1

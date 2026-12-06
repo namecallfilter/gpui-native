@@ -14,16 +14,27 @@ which uv 0.12.5 fetches into a folder of its own:
 uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf Ahem-Bold.ttf Ahem Bold 700 2
 ```
 
+`Ahem-Condensed.ttf` is a face of the same family at weight 400 whose `usWidthClass` is 3,
+condensed, and whose glyphs are three times as wide, so that text drawn in it is told apart from
+text in Ahem. Its subfamily is Condensed and its full name Ahem Condensed. Its path comes before
+`Ahem.ttf`'s, so it would be the family's regular font if the host did not draw a family in its
+fonts of normal width alone. It is made by the same script and tools:
+
+```sh
+uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf Ahem-Condensed.ttf Ahem Condensed 400 3 3
+```
+
 with this as `make_ahem_face.py`, which makes the faces under `examples/fonts/fonts/` too:
 
 ```python
-"""Makes a face from Ahem: of the family and style given, at the weight given, with each advance as many times as wide."""
+"""Makes a face from Ahem: of the family and style given, at the weight given, with each advance as many times as wide,
+and of the width class given, if one is."""
 
 import sys
 
 from fontTools.ttLib import TTFont
 
-source, target, family, style, weight, scale = sys.argv[1:]
+source, target, family, style, weight, scale, *width = sys.argv[1:]
 weight, scale = int(weight), int(scale)
 font = TTFont(source, recalcTimestamp=False)
 metrics = font["hmtx"].metrics
@@ -32,6 +43,8 @@ for glyph, (advance, left_side_bearing) in metrics.items():
 font["hhea"].advanceWidthMax = max(advance for advance, _ in metrics.values())
 os2 = font["OS/2"]
 os2.usWeightClass = weight
+if width:
+    os2.usWidthClass = int(width[0])
 if weight >= 700:
     # fsSelection: BOLD (bit 5) set, REGULAR (bit 6) cleared.
     os2.fsSelection = (os2.fsSelection | 1 << 5) & ~(1 << 6)
@@ -86,4 +99,5 @@ The same commands make the same files each time, whose SHA-256s are:
 | --- | --- |
 | `Ahem-Bold.ttf` | `5ba4648eeb10abfee9a995edc8649921889fb69687ce8c8052be2f2325e612b1` |
 | `Ahem-Broken.ttf` | `6f6f5db9fd91d1cd6e50fc67112acd053527eb1f6c479a441d21dbb96c33a645` |
+| `Ahem-Condensed.ttf` | `84de1494aea9be598fea18d12a463a27aee0d01536f48329109bc31a3e958731` |
 | `Ahem-NoCmap.ttf` | `319995a54752bf53674479834cc10873f0db9122581a0ef7f7e1f8538256d0af` |

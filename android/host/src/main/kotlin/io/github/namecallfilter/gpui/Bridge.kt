@@ -274,7 +274,7 @@ internal object Bridge {
 		}
 		mainThread.post {
 			Fonts.add(fonts)
-			host?.fontsAdded(fonts.mapTo(HashSet()) { it.first })
+			host?.fontsAdded(fonts.mapTo(HashSet()) { it.first.family })
 		}
 		return null
 	}
