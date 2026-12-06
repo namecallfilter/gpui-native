@@ -14,7 +14,7 @@ use gpui::native::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{App, div, px, svg};
 use gpui_native_components::{ShortNavigationBar, ShortNavigationBarItem};
-use gpui_native_layout::{LayoutTree, Size};
+use gpui_native_layout::{Insets, LayoutTree, Size};
 use gpui_native_wire::{Batch, Prop, Rgba};
 
 use crate::support::{self, Icons};
@@ -32,11 +32,12 @@ const DIMMED: Rgba = Rgba(0x4945_4f61);
 /// On surface at the opacity of a pressed state layer.
 const RIPPLE: Rgba = Rgba(0x1d1b_201a);
 
-/// A window that shows the bar that `build` makes in a parent 360 dp wide, and the batches it has
-/// sent the host.
+/// A window that shows the bar that `build` makes in a parent 360 dp wide, the batches it has sent
+/// the host, and the safe area that the host has.
 struct Shown {
 	app: TestApp,
 	batches: Vec<Vec<u8>>,
+	safe_area: Insets,
 }
 
 impl Shown {
@@ -51,9 +52,19 @@ impl Shown {
 		support::open(&mut app, move || {
 			div().w(px(WIDTH)).child(build()).into_any_element()
 		});
+		let safe_area = Insets {
+			top: environment.safe_area.top.into(),
+			right: environment.safe_area.right.into(),
+			bottom: environment.safe_area.bottom.into(),
+			left: environment.safe_area.left.into(),
+		};
 		app.environment_changed(environment);
 		let batches = app.take_batches();
-		Self { app, batches }
+		Self {
+			app,
+			batches,
+			safe_area,
+		}
 	}
 
 	/// The props that the batches set each node, the last of each kind.
@@ -72,7 +83,8 @@ impl Shown {
 	}
 
 	/// The frame of each node under the window's root, in the order the nodes were made, as
-	/// `[x, y, width, height]` in the node it is in, where every text is `text` dp wide and tall.
+	/// `[x, y, width, height]` in the node it is in, as the host lays them out with its safe area,
+	/// where every text is `text` dp wide and tall.
 	fn frames(&self, text: (f32, f32)) -> Vec<[f32; 4]> {
 		let mut tree = LayoutTree::new(1.);
 		for bytes in &self.batches {
@@ -80,6 +92,7 @@ impl Shown {
 			tree.apply(&batch)
 				.expect("the engine sends a well-formed tree");
 		}
+		tree.set_safe_area(self.safe_area);
 		let screen = Size {
 			width: Some(400.),
 			height: Some(800.),

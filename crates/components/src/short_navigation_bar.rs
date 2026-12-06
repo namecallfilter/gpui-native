@@ -19,8 +19,8 @@
 use std::fmt;
 
 use gpui::native::{
-	Accessibility, AccessibleElement, Animated, RippleElement, Role, Timing, TransitionElement,
-	WindowExt,
+	Accessibility, AccessibleElement, Animated, RippleElement, Role, SafeAreaElement, Sides,
+	Timing, TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -127,7 +127,6 @@ impl RenderOnce for ShortNavigationBar {
 		let scheme = theme.colors.scheme(window);
 		let motion = theme.motion.default_spatial;
 		let ripple = state::ripple(scheme.on_surface.into());
-		let insets = window.safe_area_insets();
 		let items = self
 			.items
 			.into_iter()
@@ -136,9 +135,7 @@ impl RenderOnce for ShortNavigationBar {
 		bar.style().refine(&self.style);
 		bar.child(
 			div()
-				.pl(insets.left)
-				.pr(insets.right)
-				.pb(insets.bottom)
+				.safe_area_padding_at(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT)
 				.child(
 					div()
 						.flex()
