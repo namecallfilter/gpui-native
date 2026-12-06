@@ -198,6 +198,32 @@ class DragTest {
 	}
 
 	@Test
+	fun aFingerThatTakesTheLevelFromTheGlideHasTheAppToldOfEachLevelOnce() {
+		animations(on = true)
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			onActivity(scenario) { click(it, "Glide") }
+			until(scenario, "the level glides") { level(it).translationX > -level(it).width * 0.9f }
+			val track = bounds(scenario) { level(it).parent as View }
+			val finger = Finger(track.exactCenterX(), track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			finger.rest()
+			val held = onActivity(scenario) { 1f + level(it).translationX / level(it).width }
+			assertTrue("the finger took the level on its way: $held", held > 0.1f && held < 0.9f)
+			texts(scenario) { texts ->
+				texts.any { it.text.startsWith("Level: ") && abs(it.text.removePrefix("Level: ").substringBefore(',').toFloat() - held) < 0.006f }
+			}
+			SystemClock.sleep(300)
+			assertEquals("the app was told the level the finger holds once", "told again 0", line(scenario, "Level: ").substringAfter(", "))
+
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Level settled at ${"%.2f".format(held)}")
+			assertEquals("the app was told the level the finger left once", "told again 0", line(scenario, "Level: ").substringAfter(", "))
+		}
+	}
+
+	@Test
 	fun theNoteAndTheLevelSliderTakeAMoveSidewaysAndTheSheetOneUpOrDown() {
 		show { scenario ->
 			open(scenario)
