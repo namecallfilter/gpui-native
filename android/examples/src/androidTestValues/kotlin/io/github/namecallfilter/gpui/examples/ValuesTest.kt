@@ -255,18 +255,21 @@ class ValuesTest {
 			animations(on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			until("the spinner turns") { elementOrNull(it, "Stop") != null }
-			// Were the loop's time to pass while the activity is stopped, the spinner would go on from as far further round
-			// as the activity was stopped for, which is close to a whole number of turns for one of the two stops at most.
-			for (stop in listOf(1_250L, 1_500L)) {
-				val stopped = whileStopped {
+			// The spinner turns once a second. Were the loop's time to pass while the activity is stopped, it would go on from
+			// as far further round as the activity was stopped for, and the two stops are half a turn apart, so for one of
+			// them it would go on at least half a turn. The loop stands once the activity has stopped, which can be 200 ms
+			// after the last frame, so the spinner goes on a little from where it was last drawn.
+			for (stop in listOf(1_250L, 1_750L)) {
+				val (stopped, first) = whileStopped {
 					val standing = onActivity(scenario) { element(it, "Spinner").rotation }
 					SystemClock.sleep(stop)
 					assertEquals("the spinner stands still", standing, onActivity(scenario) { element(it, "Spinner").rotation })
-					standing
+					// It is read as it is first drawn turned: a read once the activity is resumed would add how long resuming took.
+					standing to onActivity(scenario) { firstTurn(it, standing) }
 				}
-				until("the spinner turns again") { element(it, "Spinner").rotation != stopped }
-				val turned = (onActivity(scenario) { element(it, "Spinner").rotation } - stopped + 360f) % 360f
-				assertTrue("the spinner went on $turned degrees round from where it stood", turned < 60f)
+				until("the spinner turns again") { !first[0].isNaN() }
+				val turned = (first[0] - stopped + 360f) % 360f
+				assertTrue("the spinner went on $turned degrees round from where it stood", turned < 150f)
 			}
 		}
 	}
@@ -651,6 +654,15 @@ class ValuesTest {
 	private fun tints(activity: GpuiActivity): List<Int?> =
 		listOf(Drawn(element(activity, "Tinted")).opaque()) +
 			listOf("Bluing", "Reddening").map { Drawn(element(activity, it)).at(TINT / 2, TINT / 2) }
+
+	/** Keeps the first rotation other than [from] that the spinner is drawn at from here on, in its one element. */
+	private fun firstTurn(activity: GpuiActivity, from: Float): FloatArray = FloatArray(1) { Float.NaN }.also { first ->
+		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+			val rotation = element(activity, "Spinner").rotation
+			if (first[0].isNaN() && rotation != from) first[0] = rotation
+			true
+		}
+	}
 
 	private fun renders(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { true }.first { it.text.startsWith("Renders: ") }.text.removePrefix("Renders: ").toInt()
