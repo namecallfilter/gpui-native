@@ -1,12 +1,17 @@
 package io.github.namecallfilter.gpui
 
 import android.animation.ValueAnimator
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
+import android.view.Choreographer
 
 /**
  * Android's animator duration scale, which developer options and the accessibility setting that removes animations
@@ -40,10 +45,11 @@ internal object DurationScale {
 			setting = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f).coerceIn(0f, 20f)
 		}
 		read()
+		val flip = Flip(changed)
 		val observer = object : ContentObserver(main) {
 			override fun onChange(selfChange: Boolean) {
 				read()
-				changed()
+				flip.lookFor()
 			}
 		}
 		resolver.registerContentObserver(
@@ -51,6 +57,56 @@ internal object DurationScale {
 			false,
 			observer,
 		)
-		return AutoCloseable { resolver.unregisterContentObserver(observer) }
+		val app = context.applicationContext
+		val batterySaver = object : BroadcastReceiver() {
+			override fun onReceive(context: Context, intent: Intent) = flip.lookFor()
+		}
+		app.registerReceiver(batterySaver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), null, main)
+		return AutoCloseable {
+			resolver.unregisterContentObserver(observer)
+			app.unregisterReceiver(batterySaver)
+			flip.stop()
+		}
+	}
+}
+
+/**
+ * Below Android 13, tells of each change of the setting or of battery saver, and of animators turning on or off after
+ * it. The window manager pushes the scale to the process some time after either, and tells the process of nothing, so
+ * after each this looks at each frame for animators to turn on or off, until they do or for [LIMIT] at most.
+ */
+private class Flip(private val changed: () -> Unit) : Choreographer.FrameCallback {
+	private val choreographer = Choreographer.getInstance()
+
+	/** Whether animators were on as the last change was told, and when, in [System.nanoTime]'s time. */
+	private var enabled = false
+	private var since = 0L
+
+	/** Tells of a change, and looks for animators to turn on or off after it, in place of any look before. */
+	fun lookFor() {
+		enabled = ValueAnimator.areAnimatorsEnabled()
+		changed()
+		since = System.nanoTime()
+		choreographer.removeFrameCallback(this)
+		choreographer.postFrameCallback(this)
+	}
+
+	fun stop() = choreographer.removeFrameCallback(this)
+
+	override fun doFrame(frameTimeNanos: Long) {
+		when {
+			ValueAnimator.areAnimatorsEnabled() != enabled -> changed()
+			frameTimeNanos - since < LIMIT -> choreographer.postFrameCallback(this)
+		}
+	}
+
+	private companion object {
+		/**
+		 * On CI's Android 10 emulator, the window manager's push came 2 to 17 ms after the setting changed, where it came
+		 * after the change at all, and before battery saver's change each time. A flip from on to off that the look
+		 * misses is righted by the next frame that reads the scale, but one from off to on leaves a looping value
+		 * standing, so the look errs long.
+		 */
+		const val LIMIT = 2_000_000_000L
 	}
 }

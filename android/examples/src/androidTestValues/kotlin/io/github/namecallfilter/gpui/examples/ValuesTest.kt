@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.animation.ValueAnimator
 import android.os.Build
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Printer
 import android.view.KeyEvent
@@ -22,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,13 +38,34 @@ class ValuesTest {
 	/** The system's animator duration scale before the test, which it puts back after. */
 	private lateinit var scale: String
 
+	/**
+	 * Battery saver's policy and whether it was on before the test, which it puts back after, and whether the test
+	 * changed them or the battery's state.
+	 */
+	private lateinit var batterySaverPolicy: String
+	private var powerSave = false
+	private var batterySaver = false
+
 	@Before
 	fun rememberAnimations() {
 		scale = shell("settings get global animator_duration_scale").trim()
+		batterySaverPolicy = shell("settings get global battery_saver_constants").trim()
+		powerSave = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(PowerManager::class.java).isPowerSaveMode
 	}
 
 	@After
 	fun restoreAnimations() {
+		if (batterySaver) {
+			shell("cmd power set-mode ${if (powerSave) 1 else 0}")
+			shell("dumpsys battery reset")
+			shell(
+				if (batterySaverPolicy == "null") {
+					"settings delete global battery_saver_constants"
+				} else {
+					"settings put global battery_saver_constants $batterySaverPolicy"
+				},
+			)
+		}
 		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
 	}
 
@@ -236,6 +259,10 @@ class ValuesTest {
 		}
 	}
 
+	/**
+	 * Five times over, as below Android 13 the process can hear of the setting before the window manager turns its
+	 * animators on.
+	 */
 	@Test
 	fun aSpinnerStandsAtAWholeTurnWhileAnimationsAreOffAndTurnsWhileTheyAreOn() {
 		// The host that the test shows starts the spinner's value while animations are off.
@@ -243,13 +270,31 @@ class ValuesTest {
 		show { scenario ->
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
+			repeat(5) {
+				awaitStandsAtAWholeTurn(scenario)
+				animations(on = true)
+				awaitTurns()
+				animations(on = false)
+			}
 			awaitStandsAtAWholeTurn(scenario)
+		}
+	}
 
+	/**
+	 * Battery saver turns animators off without a change to the setting, and on again once it is off. The spinner starts
+	 * in battery saver, as reading the screen while it turns can wait for an idle main thread that never comes.
+	 */
+	@Test
+	fun aSpinnerStandsAtAWholeTurnInBatterySaverAndTurnsAgainOnceItIsOff() {
+		show { scenario ->
 			animations(on = true)
-			texts(scenario) { texts -> texts.any { it.text.startsWith("Turned: ") && it.text != "Turned: 1.00" } }
-
-			animations(on = false)
+			batterySaver(on = true)
+			onActivity(scenario) { click(it, "Spin") }
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			awaitStandsAtAWholeTurn(scenario)
+
+			batterySaver(on = false)
+			awaitTurns()
 		}
 	}
 
@@ -436,6 +481,33 @@ class ValuesTest {
 		while (ValueAnimator.getDurationScale() != scale) {
 			check(SystemClock.uptimeMillis() < deadline) { "the scale is still ${ValueAnimator.getDurationScale()}" }
 			SystemClock.sleep(16)
+		}
+	}
+
+	/** Waits until the spinner turns: until the app is told of a number other than the whole turn it stands at. */
+	private fun awaitTurns() = until("the spinner turns") { turned(it) != "Turned: 1.00" }
+
+	/**
+	 * Turns battery saver [on], with a policy that turns animators off in it, or off, and waits until this process sees
+	 * animators turned off or on. Android keeps battery saver off while the device charges, so the test tells it the
+	 * battery is unplugged first. A device whose window manager keeps animators on in battery saver whatever the policy
+	 * says skips the test.
+	 */
+	private fun batterySaver(on: Boolean) {
+		batterySaver = true
+		if (on) {
+			// Android 10 names the policy's key `animation_disabled`, and later Android `disable_animation`.
+			shell("settings put global battery_saver_constants animation_disabled=true,disable_animation=true")
+			shell("dumpsys battery unplug")
+		}
+		shell("cmd power set-mode ${if (on) 1 else 0}")
+		if (on) {
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (ValueAnimator.areAnimatorsEnabled() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(16)
+			val policy = shell("dumpsys power").lines().filter { "animation" in it }
+			assumeTrue("animators stay on in battery saver, whose policy has $policy", !ValueAnimator.areAnimatorsEnabled())
+		} else {
+			awaitAnimators(true)
 		}
 	}
 
