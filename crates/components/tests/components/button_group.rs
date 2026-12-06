@@ -254,18 +254,24 @@ fn a_group_puts_its_buttons_in_a_row_12_dp_apart_each_as_wide_as_the_button_alon
 		70., 4., 58., 40.
 	]]);
 	assert_eq!(frames[0].1[0], 24.);
-	// A button with an icon has it 8 dp before its label.
+	// A button with an icon has it 8 dp before its label, and widens by 15% of its width with them
+	// both.
 	let with_icon = Shown::laid_out(
 		|| {
 			ButtonGroup::new()
 				.button(Button::tonal("add", "Add").icon(svg().path("add.svg")))
 				.button(Button::tonal("edit", "Edit"))
 		},
-		30.,
+		40.,
 	);
-	assert_eq!(containers(&with_icon.frames(&[], 30.)), [
-		[0., 4., 90., 40.],
-		[102., 4., 62., 40.]
+	assert_eq!(containers(&with_icon.frames(&[], 40.)), [
+		[0., 4., 100., 40.],
+		[112., 4., 72., 40.]
+	]);
+	let add = presses(&with_icon)[0];
+	assert_eq!(containers(&with_icon.frames(&[add], 40.)), [
+		[0., 4., 115., 40.],
+		[127., 4., 57., 40.]
 	]);
 }
 

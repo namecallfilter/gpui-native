@@ -138,11 +138,9 @@ impl RenderOnce for ButtonGroup {
 					.flex()
 					.items_center()
 					.gap_x(px(ICON_LABEL_SPACE))
-					.when(presses.len() > 1, |content| {
-						sides(content, 0., Some((press, own.before.midpoint(own.after))))
-					})
 					.children(drawn.icon)
 					.child(label);
+				let content = sides(content, 0., Some((press, own.before.midpoint(own.after))));
 				let container = drawn
 					.container
 					.when(!drawn.disabled, |container| container.presses(press))
