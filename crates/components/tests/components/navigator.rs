@@ -116,6 +116,11 @@ fn id(text: &str) -> u32 {
 /// Reports that each animation that `ops` start completes at its target, as the host does once it
 /// ends, or at once with animations off.
 fn complete(app: &mut TestApp, ops: &[String]) {
+	settle(app, ops, Settled::Completed);
+}
+
+/// Reports that each animation that `ops` start settles as `settled` makes of its target.
+fn settle(app: &mut TestApp, ops: &[String], settled: impl Fn(f32) -> Settled) {
 	for op in ops {
 		let Some(animation) = op.strip_prefix("AnimateValue { value: ValueId(") else {
 			continue;
@@ -131,7 +136,7 @@ fn complete(app: &mut TestApp, ops: &[String]) {
 		let value = ValueId(id(animation));
 		let token = field("token: ").parse().expect("a token is a number");
 		let target = field("target: ").parse().expect("a target is a number");
-		app.value_settled(value, token, Settled::Completed(target));
+		app.value_settled(value, token, settled(target));
 	}
 }
 
@@ -394,6 +399,25 @@ fn a_replace_covers_the_top_screen_and_unmounts_it_once_the_new_one_is_in() {
 		props_of(&ops, first.node).contains(&bind(third.value, "HiddenAt(0.0)")),
 		"{ops:#?}"
 	);
+}
+
+#[test]
+fn a_pop_while_a_replace_moves_the_new_screen_in_unmounts_it_only_once_it_is_out() {
+	let mut app = TestApp::new();
+	let (navigator, _) = open(&mut app);
+	pushed(&mut app, &navigator, "Second");
+	let replaced = change(&mut app, &navigator, |navigator, cx| {
+		navigator.replace(cx.new(|_| Page("Third")), cx);
+	});
+	let third = mounted(&replaced);
+
+	let popped = change(&mut app, &navigator, Navigator::pop);
+	settle(&mut app, &replaced, |_| Settled::Interrupted(0.5));
+	let ops = support::ops(&mut app);
+	assert!(!deletes(&ops, third.node), "{ops:#?}");
+
+	complete(&mut app, &popped);
+	assert!(deletes(&support::ops(&mut app), third.node));
 }
 
 #[test]
