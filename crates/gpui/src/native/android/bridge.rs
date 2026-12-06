@@ -73,6 +73,11 @@ struct Screen {
 	font_scale: jfloat,
 	/// How many times as long as its own an animation takes, or 0 while animations are off.
 	duration_scale: jfloat,
+	/// How many milliseconds UI with controls that hides itself stays at least, as the user or an
+	/// accessibility service asked, or 0 where none asked.
+	interactive_timeout: jint,
+	/// How many milliseconds UI with only text or icons that hides itself stays at least, or 0.
+	non_interactive_timeout: jint,
 	/// How far the system bars and the display cutout cover the view at each edge.
 	safe_area: Insets,
 	/// How far up from the bottom of the view the keyboard covers it.
@@ -94,6 +99,8 @@ impl Screen {
 			} else {
 				0.
 			},
+			interactive_ui_timeout: millis(self.interactive_timeout),
+			non_interactive_ui_timeout: millis(self.non_interactive_timeout),
 			safe_area: Edges {
 				top: dp(self.safe_area.top),
 				right: dp(self.safe_area.right),
@@ -109,6 +116,11 @@ impl Screen {
 			system_palette: self.palette,
 		}
 	}
+}
+
+/// The duration of `millis` milliseconds, which the host reads as the longer of a timeout and 0.
+fn millis(millis: jint) -> Duration {
+	Duration::from_millis(u64::try_from(millis).expect("the host reads no timeout below 0"))
 }
 
 /// The system palette whose colors `colors` holds, as the host's `systemPalette` reads them, if
@@ -127,8 +139,9 @@ fn system_palette(env: &Env<'_>, colors: &JIntArray<'_>) -> Result<Option<Box<Sy
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_attach<'local>(
 	mut env: EnvUnowned<'local>, class: JClass<'local>, width: jfloat, height: jfloat,
-	density: jfloat, font_scale: jfloat, duration_scale: jfloat, top: jfloat, right: jfloat,
-	bottom: jfloat, left: jfloat, keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
+	density: jfloat, font_scale: jfloat, duration_scale: jfloat, interactive_timeout: jint,
+	non_interactive_timeout: jint, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
+	keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
 		let screen = Screen {
@@ -137,6 +150,8 @@ pub fn native_attach<'local>(
 			density,
 			font_scale,
 			duration_scale,
+			interactive_timeout,
+			non_interactive_timeout,
 			safe_area: Insets {
 				top,
 				right,
@@ -276,8 +291,8 @@ pub fn native_back<'local>(
 }
 
 /// Tells the app that an accessibility service asked for `action`, the code of an
-/// [`AccessibilityAction`], on the range of the view of `node` when `seq` was the last batch
-/// applied. `value` is the value to set, which is read only for a set.
+/// [`AccessibilityAction`], on the view of `node` when `seq` was the last batch applied. `value`
+/// is the value to set, which is read only for a set.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_accessibility_action<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, action: jint,
@@ -289,18 +304,25 @@ pub fn native_accessibility_action<'local>(
 		.expect(
 			"the host has the accessibility actions of the wire version it checked when it loaded",
 		);
-	let action = match action {
-		AccessibilityAction::SetValue => RangeAction::Set(value),
-		AccessibilityAction::Increment => RangeAction::Increment,
-		AccessibilityAction::Decrement => RangeAction::Decrement,
-	};
+	let seq = BatchSeq(seq.cast_unsigned());
+	let node = NodeId(node.cast_unsigned());
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached().id;
-		main.send(HostEvent::AccessibilityAction {
+		let range = |action| HostEvent::RangeAction {
 			attachment,
-			seq: BatchSeq(seq.cast_unsigned()),
-			node: NodeId(node.cast_unsigned()),
+			seq,
+			node,
 			action,
+		};
+		main.send(match action {
+			AccessibilityAction::SetValue => range(RangeAction::Set(value)),
+			AccessibilityAction::Increment => range(RangeAction::Increment),
+			AccessibilityAction::Decrement => range(RangeAction::Decrement),
+			AccessibilityAction::Dismiss => HostEvent::DismissAction {
+				attachment,
+				seq,
+				node,
+			},
 		});
 	});
 }
@@ -509,9 +531,10 @@ pub fn native_drag_ended<'local>(
 
 /// Tells the app that the host's view is `width` by `height` pixels at `density` pixels to the dp,
 /// that the host draws text `font_scale` times its size and animations `duration_scale` times as
-/// long as their own, that the system bars and the display cutout cover the view `top`, `right`,
-/// `bottom` and `left` pixels in from its edges and the keyboard `keyboard` pixels up from its
-/// bottom, and whether the system is in dark mode.
+/// long as their own, that UI that hides itself stays at least `interactive_timeout`
+/// milliseconds with controls and `non_interactive_timeout` without, that the system bars and the
+/// display cutout cover the view `top`, `right`, `bottom` and `left` pixels in from its edges
+/// and the keyboard `keyboard` pixels up from its bottom, and whether the system is in dark mode.
 /// `palette` is the colors of the system's palette, as the host's `systemPalette` reads them, or
 /// null where it has none.
 ///
@@ -520,8 +543,9 @@ pub fn native_drag_ended<'local>(
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_environment<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
-	density: jfloat, font_scale: jfloat, duration_scale: jfloat, top: jfloat, right: jfloat,
-	bottom: jfloat, left: jfloat, keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
+	density: jfloat, font_scale: jfloat, duration_scale: jfloat, interactive_timeout: jint,
+	non_interactive_timeout: jint, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
+	keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
 		let screen = Screen {
@@ -530,6 +554,8 @@ pub fn native_environment<'local>(
 			density,
 			font_scale,
 			duration_scale,
+			interactive_timeout,
+			non_interactive_timeout,
 			safe_area: Insets {
 				top,
 				right,

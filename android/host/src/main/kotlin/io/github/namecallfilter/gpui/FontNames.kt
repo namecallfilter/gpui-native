@@ -66,14 +66,21 @@ internal class StreamFontBytes(private val open: () -> InputStream) :
 }
 
 /**
- * The family of each face in a font file, as its `name` table names it: the typographic family where it names one, and
- * its family otherwise. A collection has a face for each of its fonts, and any other file one. Only the file's header,
- * each face's table directory and each face's `name` table are read, in the order they are in the file.
+ * A face of a font file: the [family] that its `name` table names, the typographic family where it names one and its
+ * family otherwise, and the [width] class of its `OS/2` table, from 1, ultra-condensed, to 9, ultra-expanded.
+ */
+internal data class FontFace(val family: String, val width: Int)
+
+/**
+ * Each face in a font file. A collection has a face for each of its fonts, and any other file one. Only the file's
+ * header, each face's table directory, each face's `name` table and the start of its `OS/2` table are read, in the order
+ * they are in the file. A face is of normal width, 5, where it has no `OS/2` table, one too short to hold a width class,
+ * or a width class out of 1 to 9.
  *
  * @throws UnreadableFont if the file is not a font, a face has no `name` table or one that names no family, or anything
  * that the file says is in it is not.
  */
-internal fun familyNames(file: FontBytes): List<String> {
+internal fun fontFaces(file: FontBytes): List<FontFace> {
 	val header = exactly(file, 0, 12)
 	val faces = if (header.getInt(0) == COLLECTION) {
 		val count = header.getInt(8)
@@ -83,29 +90,45 @@ internal fun familyNames(file: FontBytes): List<String> {
 	} else {
 		longArrayOf(0)
 	}
-	val tables = faces.indices.sortedBy { faces[it] }.associateWith { face ->
+	val directories = faces.indices.sortedBy { faces[it] }.associateWith { face ->
 		val at = faces[face]
-		nameTable(file, at, if (at == 0L) header else exactly(file, at, 12))
+		directory(file, at, if (at == 0L) header else exactly(file, at, 12))
 	}
-	val families = tables.values.distinct().sortedBy { it.offset }.associateWith {
-		family(exactly(file, it.offset, it.length))
+	val families = HashMap<Table, String>()
+	val widths = HashMap<Table, Int>()
+	val tables = directories.values.flatMap { listOfNotNull(it.name, it.os2) }.distinct().sortedBy { it.offset }
+	for (table in tables) {
+		val bytes = exactly(file, table.offset, table.length)
+		when (table.tag) {
+			NAME -> families[table] = family(bytes)
+			else -> widths[table] = u16(bytes, WIDTH_CLASS).takeIf { it in 1..9 } ?: NORMAL_WIDTH
+		}
 	}
-	return faces.indices.map { families.getValue(tables.getValue(it)) }
+	return faces.indices.map { face ->
+		val directory = directories.getValue(face)
+		FontFace(families.getValue(directory.name), directory.os2?.let(widths::getValue) ?: NORMAL_WIDTH)
+	}
 }
 
-/** Where a face's `name` table is in the file. */
-private data class NameTable(val offset: Long, val length: Int)
+/** Where a table of a face is in the file, and as much of it as is read. */
+private data class Table(val tag: Int, val offset: Long, val length: Int)
 
-/** The `name` table of the face whose offset table, [offsetTable], is at [at]. */
-private fun nameTable(file: FontBytes, at: Long, offsetTable: ByteBuffer): NameTable {
+/** Where a face's `name` table and its `OS/2` table, if it has one, are. */
+private class Directory(val name: Table, val os2: Table?)
+
+/** The tables of the face whose offset table, [offsetTable], is at [at]. */
+private fun directory(file: FontBytes, at: Long, offsetTable: ByteBuffer): Directory {
 	if (offsetTable.getInt(0) !in FACE_VERSIONS) throw UnreadableFont("there is no font at byte $at")
 	val count = u16(offsetTable, 4)
 	val directory = exactly(file, at + 12, count * 16)
-	val record = (0 until count).map { it * 16 }.firstOrNull { directory.getInt(it) == NAME }
+	val records = (0 until count).map { it * 16 }
+	val name = records.firstOrNull { directory.getInt(it) == NAME }
 		?: throw UnreadableFont("the font at byte $at has no name table")
-	val length = directory.getInt(record + 12).toUInt().toLong()
+	val length = directory.getInt(name + 12).toUInt().toLong()
 	if (length > MAX_NAME_TABLE) throw UnreadableFont("the font at byte $at has a name table of $length bytes")
-	return NameTable(directory.getInt(record + 8).toUInt().toLong(), length.toInt())
+	val os2 = records.firstOrNull { directory.getInt(it) == OS2 && directory.getInt(it + 12).toUInt() >= WIDTH_END.toUInt() }
+		?.let { Table(OS2, directory.getInt(it + 8).toUInt().toLong(), WIDTH_END) }
+	return Directory(Table(NAME, directory.getInt(name + 8).toUInt().toLong(), length.toInt()), os2)
 }
 
 /** The family that the `name` table [table] names, from the record that [rank] puts first. */
@@ -180,6 +203,16 @@ private const val COLLECTION = 0x74746366
 
 /** `name`. */
 private const val NAME = 0x6e616d65
+
+/** `OS/2`. */
+private const val OS2 = 0x4f532f32
+
+/** Where `usWidthClass` is in an `OS/2` table, after its version, `xAvgCharWidth` and `usWeightClass`. */
+private const val WIDTH_CLASS = 6
+
+private const val WIDTH_END = WIDTH_CLASS + 2
+
+internal const val NORMAL_WIDTH = 5
 
 /** The versions of a face's offset table: TrueType outlines, CFF outlines (`OTTO`), and Apple's TrueType (`true`). */
 private val FACE_VERSIONS = intArrayOf(0x00010000, 0x4f54544f, 0x74727565)

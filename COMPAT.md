@@ -108,7 +108,7 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.color`, `text.font_size` | |
 | `text.font_weight` | The nearest weight that Android has for the family. |
 | `text.font_style` | `Oblique` is drawn as `Italic`. |
-| `text.font_family` | A family the device has, such as `sans-serif`, `serif` or `monospace`, or a family of fonts that the app brings in its APK as `.ttf`, `.otf` or `.ttc` files under `assets/fonts/`, the one place the host reads them from: it does not read `res/font`. The host reads them on the main thread before its first view is laid out, and each font in a file is of the family that it names, its typographic family where it names one. A file that the host cannot read as a font is left out with a warning in the log that names it, and so is a font that Android cannot build or make a family of, as the font's family is first drawn. On an emulator, reading two small fonts took a median of 9.0 ms in a release build (3.0 to 62 ms over 13 cold starts) and 168 ms in a debug build (100 to 457 ms over 8), and with a 32 MB collection stored beside them 6.5 ms in release (2.1 to 26 ms over 13) and 126 ms in debug (90 to 529 ms over 8). What costs is a large font left compressed, as AGP compresses a `.ttf` by default: it is inflated to read its names and again to draw it, which took 0.3 to 0.7 s each for that collection in a debug build. An app should store its fonts uncompressed (`androidResources { noCompress += listOf("ttf", "otf", "ttc") }`), and the host names those it finds compressed in one warning in the log as it starts. A variable font is drawn at the weight asked for along its `wght` axis on the API 37 emulator it was measured on. On Android 15 and earlier it is drawn as its default instance, which Android makes bold at 600 and above, as minikin sets a font's axes to the style asked for only from Android 16's source on. A family of the app's is drawn in its own fonts alone, where the device has a family of the same name too. Of two of its fonts of one weight and style, the one whose path comes first is drawn, as upstream draws the first of two fonts added to a family. A font's width is not read, so the same holds of two fonts that differ only in width, such as a condensed face of the family, where upstream picks the normal width. A family is the app's too once the app adds fonts of it with `add_fonts`, as **Fonts** under [Different](#different) says. Any other family is drawn in the device's default family. |
+| `text.font_family` | A family the device has, such as `sans-serif`, `serif` or `monospace`, or a family of fonts that the app brings in its APK as `.ttf`, `.otf` or `.ttc` files under `assets/fonts/`, the one place the host reads them from: it does not read `res/font`. The host reads them on the main thread before its first view is laid out, and each font in a file is of the family that it names, its typographic family where it names one. A file that the host cannot read as a font is left out with a warning in the log that names it, and so is a font that Android cannot build or make a family of, as the font's family is first drawn. On an emulator, reading two small fonts took a median of 9.0 ms in a release build (3.0 to 62 ms over 13 cold starts) and 168 ms in a debug build (100 to 457 ms over 8), and with a 32 MB collection stored beside them 6.5 ms in release (2.1 to 26 ms over 13) and 126 ms in debug (90 to 529 ms over 8). What costs is a large font left compressed, as AGP compresses a `.ttf` by default: it is inflated to read its names and again to draw it, which took 0.3 to 0.7 s each for that collection in a debug build. An app should store its fonts uncompressed (`androidResources { noCompress += listOf("ttf", "otf", "ttc") }`), and the host names those it finds compressed in one warning in the log as it starts. A variable font is drawn at the weight asked for along its `wght` axis on the API 37 emulator it was measured on. On Android 15 and earlier it is drawn as its default instance, which Android makes bold at 600 and above, as minikin sets a font's axes to the style asked for only from Android 16's source on. A family of the app's is drawn in its own fonts alone, where the device has a family of the same name too. It is drawn only in its fonts of one width, by each font's `OS/2` `usWidthClass`, normal where a font gives none from 1 to 9: its fonts of normal width where it has any, else its widest narrower than normal, else its narrowest wider, as upstream picks a width before a weight and style ([font-kit's `find_best_match`](https://github.com/servo/font-kit/blob/master/src/matching.rs), after [CSS Fonts 3 § 5.2](https://drafts.csswg.org/css-fonts-3/#font-style-matching)). So a family of condensed and normal fonts is drawn in its normal ones, even at a weight that only a condensed one has. Of two of its fonts of one width, weight and style, the one whose path comes first is drawn, as upstream draws the first of two fonts added to a family. A family is the app's too once the app adds fonts of it with `add_fonts`, as **Fonts** under [Different](#different) says. Any other family is drawn in the device's default family. |
 | `text.line_height` | |
 | `text.text_align` | `Left` is the side a paragraph starts from and `Right` the side it ends at, so they are the other way around for text that is read right to left. |
 | `text.white_space` | |
@@ -139,7 +139,12 @@ features and font fallbacks.
   adds `font_scale`, `safe_area_insets`, how far the system bars and the display cutout cover the host's view
   at each edge, and `keyboard_inset`, how far up from its bottom the keyboard covers it. The host measures
   them against its own view, which `GpuiActivity` draws edge to edge, under the system bars, the display
-  cutout and the keyboard. It adds `animator_duration_scale` too, Android's animator duration scale.
+  cutout and the keyboard. It adds `animator_duration_scale` too, Android's animator duration scale, and
+  `recommended_timeout`, which does what Android's `AccessibilityManager.getRecommendedTimeoutMillis` does with
+  the timeouts that the user or an accessibility service asked for, for UI with controls and for UI with text
+  or icons. The host reads them again each time they change from Android 13 on. Before that Android tells an
+  app of no change of them, so the host reads them again each time its window gains focus, as when the user
+  comes back from the system's settings. Compose reads them as it shows the UI.
   `gpui::native::SafeAreaElement` gives every interactive element `safe_area_padding`, which adds the safe
   area to the element's padding: the host pads it as soon as the safe area moves, before the app renders
   again. An edge padded by a fraction is padded by the safe area alone where that covers it.
@@ -247,8 +252,9 @@ features and font fallbacks.
   `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
   role, whether it is checked, selected, expanded or disabled, a range with its value, a state description, a
   live region, a pane title, an error, whether it is hidden and whether it is a selectable group, and
-  `on_range_action`, which a service's set or step of that range reaches. A click that a service makes is a
-  click whose `source` is `ClickSource::Accessibility`. On Android each is what the element's view tells in
+  `on_range_action`, which a service's set or step of that range reaches, and `on_dismiss_action`, which
+  a service's dismiss of the element reaches. A click that a service makes is a click whose `source` is
+  `ClickSource::Accessibility`. On Android each is what the element's view tells in
   its `AccessibilityNodeInfo`:
   - The label is the view's content description, which a service reads in place of the text in the element.
     A labelled text input that is not a password keeps exactly what it holds as its node's text, since a
@@ -290,6 +296,12 @@ features and font fallbacks.
     engine gives none of its own: a service makes a percentage of a range itself.
   - A live region is the view's polite or assertive live region. A change of a text in it, of its label or of
     its state is told to services, as Android's own views tell them.
+  - A dismiss listener gives the node `ACTION_DISMISS`, which reaches the listeners as a `DismissAction`,
+    as Compose's `dismiss` semantics is told. It has no label of its own, so a screen reader names it in
+    the user's language, where Compose's can be given one. It is offered while the element is disabled
+    too, as a range action is, where Compose offers it only on an enabled node. The view is important for
+    accessibility, since from API 29 to 34 Android leaves out a view whose only claim is its delegate, but it
+    is no stop for a screen reader for the action alone.
   - A pane title is the view's accessibility pane title. Android tells services that the pane appeared, with
     its title, when the view is shown or given the title, and that it went when the view goes, is hidden or
     loses the title.
@@ -309,9 +321,9 @@ features and font fallbacks.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list
-  takes only a label, a live region and a pane title: Android's list tells services of itself. A range action,
-  like a click, reaches the listeners of the views the host had when it was made: those of the element alone,
-  from the first added, until one stops the propagation.
+  takes only a label, a live region and a pane title: Android's list tells services of itself. A range action
+  or a dismiss, like a click, reaches the listeners of the views the host had when it was made: those of the
+  element alone, from the first added, until one stops the propagation.
 - **Layout:** the host lays elements out after the render, so an element knows its bounds only if it asks.
   `gpui::native::MeasuredElement` gives every interactive element `on_layout`, whose listener the host's
   report of the element's frame reaches once it has laid the element out, and again whenever the frame
@@ -683,7 +695,7 @@ features and font fallbacks.
   such as one with no `cmap` table, is its error, and then none of the fonts given with it is added. Text in
   a family that gains a font is drawn in it: text that the app shows in the same
   turn from its first frame, and text that the host shows already once each text or input in the family is
-  measured again, with the list row that holds it. Of two fonts of one family in one weight and style, the
+  measured again, with the list row that holds it. Of two fonts of one family in one width, weight and style, the
   one added first is drawn, as upstream draws the first of two that match, and the APK's come before any
   that the app adds. Fonts that the app adds do not reach text in an SVG, which is not drawn. A host that
   draws no text, as a headless test's, adds them to nothing, as upstream does with no platform to draw text.

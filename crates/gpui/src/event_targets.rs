@@ -101,6 +101,17 @@ impl EventTargets {
 			.expect("the host reported a range action on a node that was not adjustable then")
 	}
 
+	/// The listeners of `node`, which an accessibility service asked to dismiss.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it. A host reports a dismiss only on the nodes it was
+	/// told are dismissable, so that is a bug in the host.
+	pub(crate) fn dismissed(&self, node: NodeId) -> &Listeners {
+		self.listeners_with(node, |listeners| !listeners.dismiss_action.is_empty())
+			.expect("the host reported a dismiss on a node that was not dismissable then")
+	}
+
 	/// The listeners of `node`, whose frame the host reported.
 	///
 	/// # Panics

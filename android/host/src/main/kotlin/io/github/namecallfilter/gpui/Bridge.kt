@@ -21,6 +21,8 @@ internal object Bridge {
 		density: Float,
 		fontScale: Float,
 		durationScale: Float,
+		interactiveTimeout: Int,
+		nonInteractiveTimeout: Int,
 		top: Float,
 		right: Float,
 		bottom: Float,
@@ -64,8 +66,8 @@ internal object Bridge {
 
 	/**
 	 * Tells the app that an accessibility service asked for [action], a [Wire.AccessibilityAction], on
-	 * the range of the view of [node] when batch [seq] was the last applied. [value] is the value to
-	 * set, which is read only for a set.
+	 * the view of [node] when batch [seq] was the last applied. [value] is the value to set, which is
+	 * read only for a set.
 	 */
 	@JvmStatic
 	external fun nativeAccessibilityAction(seq: Int, node: Int, action: Int, value: Float)
@@ -142,11 +144,12 @@ internal object Bridge {
 
 	/**
 	 * Tells the app that the host's view is [width] by [height] pixels at [density] pixels to the dp, that the host
-	 * draws text [fontScale] times its size and animations [durationScale] times as long as their own, that the system
-	 * bars and the display cutout cover the view [top], [right], [bottom] and [left] pixels in from its edges and the
-	 * keyboard [keyboard] pixels up from its bottom, and whether the system is [dark]. [palette] is the system's tonal
-	 * palettes as [systemPalette] reads them, or null where it has none. A host whose density or font scale changes
-	 * attaches again instead.
+	 * draws text [fontScale] times its size and animations [durationScale] times as long as their own, that UI that hides
+	 * itself stays at least [interactiveTimeout] milliseconds with controls and [nonInteractiveTimeout] without, as the
+	 * user or an accessibility service asked, that the system bars and the display cutout cover the view [top],
+	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, and
+	 * whether the system is [dark]. [palette] is the system's tonal palettes as [systemPalette] reads them, or null where
+	 * it has none. A host whose density or font scale changes attaches again instead.
 	 *
 	 * Returns whether that pads a node differently, which the host's next [nativeLayout] does.
 	 */
@@ -157,6 +160,8 @@ internal object Bridge {
 		density: Float,
 		fontScale: Float,
 		durationScale: Float,
+		interactiveTimeout: Int,
+		nonInteractiveTimeout: Int,
 		top: Float,
 		right: Float,
 		bottom: Float,
@@ -269,7 +274,7 @@ internal object Bridge {
 		}
 		mainThread.post {
 			Fonts.add(fonts)
-			host?.fontsAdded(fonts.mapTo(HashSet()) { it.first })
+			host?.fontsAdded(fonts.mapTo(HashSet()) { it.first.family })
 		}
 		return null
 	}

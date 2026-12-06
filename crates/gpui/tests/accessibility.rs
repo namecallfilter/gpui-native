@@ -1,5 +1,6 @@
 //! What an element tells accessibility services reaches the host as the props of its node, and
-//! what a service asks of an element's range reaches the element's own listeners.
+//! what a service asks of an element, a change of its range or a dismiss, reaches the element's own
+//! listeners.
 
 mod batches;
 mod support;
@@ -8,7 +9,8 @@ use std::mem;
 
 use batches::batches;
 use gpui::native::{
-	Accessibility, AccessibleElement, LiveRegion, NodeId, RangeAction, Role, TestApp, Toggled,
+	Accessibility, AccessibleElement, DismissAction, LiveRegion, NodeId, RangeAction, Role,
+	TestApp, Toggled,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Window, WindowOptions, div};
@@ -203,9 +205,9 @@ impl Render for Adjusted {
 }
 
 /// A listener that logs `name`.
-fn log(
+fn log<E: 'static>(
 	name: &'static str, cx: &Context<Adjusted>,
-) -> impl Fn(&RangeAction, &mut Window, &mut App) + 'static {
+) -> impl Fn(&E, &mut Window, &mut App) + 'static {
 	cx.listener(move |adjusted, _, _, _| adjusted.log.push(name))
 }
 
@@ -321,4 +323,107 @@ fn a_range_action_on_a_view_with_no_listener_for_one_is_a_host_bug() {
 			.into_any_element()
 	});
 	app.range_action(NodeId(0), RangeAction::Increment);
+}
+
+/// A snackbar in node 1, which a service can dismiss until it is dismissed.
+struct Snackbar {
+	dismissed: bool,
+}
+
+impl Render for Snackbar {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let dismiss = cx.listener(|snackbar: &mut Self, _: &DismissAction, _, cx| {
+			snackbar.dismissed = true;
+			cx.notify();
+		});
+		div().child(
+			div()
+				.accessibility(|a| a.label("Saved"))
+				.when(!self.dismissed, |snackbar| {
+					snackbar.on_dismiss_action(dismiss)
+				}),
+		)
+	}
+}
+
+#[test]
+fn an_element_with_a_dismiss_listener_is_dismissable_and_a_dismiss_runs_it() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		cx.open_window(WindowOptions::default(), |_, cx| {
+			cx.new(|_| Snackbar { dismissed: false })
+		})
+		.expect("the app has no window yet");
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(AccessibilityLabel(\"Saved\")), \
+		 Set(Dismissable(true))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+
+	app.dismiss_action(NodeId(1));
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(Dismissable)] }"
+	]]);
+}
+
+#[test]
+fn a_dismiss_reaches_the_elements_own_listeners_until_one_stops_its_propagation() {
+	let mut app = TestApp::new();
+	let adjusted = open(&mut app, |cx| {
+		let stop = cx.listener(|adjusted: &mut Adjusted, _: &DismissAction, _, cx| {
+			adjusted.log.push("stop");
+			cx.stop_propagation();
+		});
+		let sheet = div()
+			.on_dismiss_action(log("first", cx))
+			.on_dismiss_action(stop)
+			.on_dismiss_action(log("after", cx));
+		div()
+			.on_dismiss_action(log("outer", cx))
+			.child(sheet)
+			.into_any_element()
+	});
+	app.dismiss_action(NodeId(1));
+	assert_eq!(logged(&mut app, &adjusted), ["first", "stop"]);
+}
+
+#[test]
+fn a_dismiss_of_a_view_that_an_outstanding_batch_deletes_still_reaches_its_listeners() {
+	let mut app = TestApp::new();
+	let adjusted = open(&mut app, |cx| {
+		div()
+			.child(div().on_dismiss_action(log("sheet", cx)))
+			.into_any_element()
+	});
+	app.hold_acknowledgements();
+	app.update(|cx| {
+		adjusted.update(cx, |adjusted, cx| {
+			adjusted.build = |_| div().into_any_element();
+			cx.notify();
+		});
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetChildren { node: NodeId(0), children: [] }",
+		"Delete { node: NodeId(1) }",
+	]]);
+
+	app.dismiss_action(NodeId(1));
+	assert_eq!(logged(&mut app, &adjusted), ["sheet"]);
+}
+
+#[test]
+#[should_panic(expected = "a node that was not dismissable")]
+fn a_dismiss_of_a_view_with_no_listener_for_one_is_a_host_bug() {
+	let mut app = TestApp::new();
+	open(&mut app, |cx| {
+		div()
+			.accessibility(|a| a.range(0.0..=1.0, 0.0))
+			.on_range_action(log("range", cx))
+			.into_any_element()
+	});
+	app.dismiss_action(NodeId(0));
 }

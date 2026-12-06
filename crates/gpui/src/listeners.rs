@@ -2,7 +2,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use gpui_native_wire::PointerEvents;
 
-use crate::native::{BackEvent, RangeAction};
+use crate::native::{BackEvent, DismissAction, RangeAction};
 use crate::{
 	App, Bounds, ClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Window,
 };
@@ -38,6 +38,7 @@ pub(crate) struct Listeners {
 	/// Those for a mouse that comes up when it is not over the element.
 	pub(crate) mouse_up_out: Vec<ElementListener<MouseUpEvent>>,
 	pub(crate) range_action: Vec<ElementListener<RangeAction>>,
+	pub(crate) dismiss_action: Vec<ElementListener<DismissAction>>,
 	pub(crate) layout: Vec<ElementListener<Bounds<Pixels>>>,
 	pub(crate) back: Vec<ElementListener<BackEvent>>,
 	/// Those of an overlay for a touch outside it.
@@ -54,6 +55,7 @@ impl Listeners {
 			mouse_up,
 			mouse_up_out,
 			range_action,
+			dismiss_action,
 			layout,
 			back,
 			click_outside,
@@ -64,6 +66,7 @@ impl Listeners {
 			&& mouse_up.is_empty()
 			&& mouse_up_out.is_empty()
 			&& range_action.is_empty()
+			&& dismiss_action.is_empty()
 			&& layout.is_empty()
 			&& back.is_empty()
 			&& click_outside.is_empty()
