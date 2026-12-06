@@ -204,12 +204,15 @@ impl DrivenValue {
 	/// the app thread is free. A gesture moves it only if it starts with the value at 0: toward 1
 	/// as it comes from the left edge of the screen, and toward -1 from the right. Once the gesture
 	/// completes, the host settles the value at 1 or -1 with `settle`, and then the element's back
-	/// listeners run. Once the gesture is cancelled, the host settles the value at 0, and no
-	/// listener runs. The value stays where a completed gesture settles it, so the app removes the
-	/// element or sets the value to 0 again.
+	/// listeners run, told that it [settled](super::BackEvent::settled) the value, whose
+	/// [number](Self::number) is then 1 or -1 whether or not the app observes it, unless the host
+	/// had yet to apply a command the app gave the value. Once the gesture is cancelled, the host
+	/// settles the value at 0, and no listener runs. The value stays where a completed gesture
+	/// settles it, so the app removes the element or sets the value to 0 again.
 	///
 	/// A gesture that starts with the value elsewhere, the back button, and back on a version of
-	/// Android without the gesture run the listeners at once and leave the value where it is.
+	/// Android without the gesture run the listeners at once, told that nothing settled the value,
+	/// and leave the value where it is.
 	///
 	/// The app sets and animates the value as it does a [free](Self::free) one, so that a button
 	/// can play the motion of a completed gesture. A command that reaches the host during a gesture,

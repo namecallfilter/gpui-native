@@ -183,8 +183,8 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 
 	/**
 	 * Ends the back gesture that holds [value], if one still does, and settles the value at [target] with its timing.
-	 * Calls [settled] once the value gets there, unless another writer takes it over first or [cancelBack] cancels the
-	 * gesture. Returns whether a gesture held the value.
+	 * If [settled] is given, tells the app the value's number once it gets there and then calls [settled], unless another
+	 * writer takes it over first or [cancelBack] cancels the gesture. Returns whether a gesture held the value.
 	 */
 	fun endBack(value: Int, target: Float, settled: (() -> Unit)?): Boolean {
 		val moved = values[value] ?: return false
@@ -442,17 +442,15 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	}
 
 	/**
-	 * Ends [animation] of [value], whose id is [id], at its target, and tells the app if it is the app's animation or a
-	 * drag's settle.
+	 * Ends [animation] of [value], whose id is [id], at its target, and tells the app if it is the app's animation, a
+	 * drag's settle or the settle of a completed back gesture. The app hears where a back gesture settled the value
+	 * before it hears of the back that follows, whether or not it observes the value.
 	 */
 	private fun arrive(id: Int, value: Value, animation: Animation) {
 		value.animation = null
 		animation.settled?.let { settled ->
-			// The app hears where an observed value is before it hears of what follows.
-			if (value.untold()) {
-				value.told = value.number
-				host.report(id, value.number)
-			}
+			value.told = value.number
+			host.report(id, value.number)
 			settled()
 		}
 		if (animation.token == null && animation.snap == null) return

@@ -977,8 +977,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/**
 	 * Reports back on the node that it goes to, at the end of a predictive back gesture if
 	 * [gesture], and returns whether there was one. A gesture that moves a value settles it first, and then reports
-	 * back on the node it started on, or reports nothing if another writer took the value over or the gesture was
-	 * cancelled.
+	 * back on the node it started on as one that settled its value, or reports nothing if another writer took the value
+	 * over or the gesture was cancelled.
 	 */
 	internal fun back(gesture: Boolean): Boolean {
 		backStart = null
@@ -988,13 +988,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			backSettle = moving
 			val held = drivenValues.endBack(moving.value, moving.side) {
 				if (backSettle === moving) backSettle = null
-				Bridge.nativeBack(applied, moving.node, true)
+				Bridge.nativeBack(applied, moving.node, gesture = true, settled = true)
 			}
 			if (!held) backSettle = null
 			return true
 		}
 		val node = backNode() ?: return false
-		Bridge.nativeBack(applied, node, gesture)
+		Bridge.nativeBack(applied, node, gesture, settled = false)
 		return true
 	}
 

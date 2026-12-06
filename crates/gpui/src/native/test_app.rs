@@ -13,7 +13,9 @@ use gpui_native_wire::{
 };
 
 use crate::executor::send_task;
-use crate::native::{DragEnded, Engine, Environment, Host, HostEvent, RangeAction, Settled};
+use crate::native::{
+	BackEvent, DragEnded, Engine, Environment, Host, HostEvent, RangeAction, Settled,
+};
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, Pixels};
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
@@ -194,12 +196,33 @@ impl TestApp {
 	}
 
 	/// Takes back for `node`, as the host has it, which is as the last batch reported applied left
-	/// it, at the end of a predictive back gesture if `gesture`.
+	/// it, at the end of a predictive back gesture if `gesture`, which settled no back value.
 	///
 	/// # Panics
 	///
 	/// Panics if no host is attached, or the node has no listener for back in that batch.
 	pub fn back(&mut self, node: NodeId, gesture: bool) {
+		self.send_back(node, BackEvent {
+			gesture,
+			settled: false,
+		});
+	}
+
+	/// Takes back for `node`, as the host has it, at the end of a predictive back gesture that
+	/// moved the node's back value and settled it. The host tells the app the value's number
+	/// first, which a test does with [`value_changed`](Self::value_changed).
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no listener for back in that batch.
+	pub fn settled_back(&mut self, node: NodeId) {
+		self.send_back(node, BackEvent {
+			gesture: true,
+			settled: true,
+		});
+	}
+
+	fn send_back(&mut self, node: NodeId, BackEvent { gesture, settled }: BackEvent) {
 		let attached = self
 			.attached
 			.as_ref()
@@ -209,6 +232,7 @@ impl TestApp {
 			seq: attached.applied,
 			node,
 			gesture,
+			settled,
 		});
 	}
 
