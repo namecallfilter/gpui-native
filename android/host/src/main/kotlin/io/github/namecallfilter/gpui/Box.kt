@@ -119,6 +119,8 @@ internal class Box : Drawable() {
 	private val innerCorners = FloatArray(8)
 	private val outline = Path()
 	private val border = Path()
+	private val gap = Path()
+	private val gapped = Path()
 	private val rect = RectF()
 
 	/** The size that [outline], [border] and each shadow's shape are for, until [changed]. */
@@ -177,23 +179,20 @@ internal class Box : Drawable() {
 		if (Color.alpha(borderColor) == 0 || borderWidths.all { it == 0f }) return
 		shape(width, height)
 		borderPaint.color = borderColor
-		if (gapLength <= 0f) {
-			canvas.drawPath(border, borderPaint)
-			return
-		}
-		val saved = canvas.save()
-		cutGap(canvas, width, height)
-		canvas.drawPath(border, borderPaint)
-		canvas.restoreToCount(saved)
+		canvas.drawPath(if (gapLength > 0f) cutGap(width, height) else border, borderPaint)
 	}
 
 	/**
-	 * Cuts the gap in the border out of what [canvas] draws next, for a box [width] by [height] shaped for that size. The
-	 * gap cuts across its edge's width, [HAIRLINE] past it, and where it reaches a corner, across the corner's arc,
-	 * which ends as far in as the corner's radius or the edge's width, whichever is more. It never cuts the straight part
-	 * of another edge, which starts past the corner's radius and past that edge's width.
+	 * The border of a box [width] by [height] shaped for that size, with its gap cut out. The gap cuts across its edge's
+	 * width, [HAIRLINE] past it, and where it reaches a corner, across the corner's arc, which ends as far in as the
+	 * corner's radius or the edge's width, whichever is more. It never cuts the straight part of another edge, which
+	 * starts past the corner's radius and past that edge's width.
+	 *
+	 * The gap is cut out of the border's path, not clipped out of what the canvas draws, as a clip of a shape the GPU has
+	 * not drawn yet can take programs of its own, which an emulator compiled for about a fifth of a second on the first
+	 * frame that drew it.
 	 */
-	private fun cutGap(canvas: Canvas, width: Float, height: Float) {
+	private fun cutGap(width: Float, height: Float): Path {
 		val edge = gapEdge
 		val horizontal = edge == TOP || edge == BOTTOM
 		val along = if (horizontal) width else height
@@ -210,19 +209,22 @@ internal class Box : Drawable() {
 		val from = gapStart
 		val to = gapStart + gapLength
 		val across = borderWidths[edge]
-		cut(canvas, width, height, from, min(to, straightFrom), max(across, firstArc))
-		cut(canvas, width, height, max(from, straightFrom), min(to, straightTo), across + HAIRLINE)
-		cut(canvas, width, height, max(from, straightTo), to, max(across, lastArc))
+		gap.rewind()
+		cut(width, height, from, min(to, straightFrom), max(across, firstArc))
+		cut(width, height, max(from, straightFrom), min(to, straightTo), across + HAIRLINE)
+		cut(width, height, max(from, straightTo), to, max(across, lastArc))
+		check(gapped.op(border, gap, Path.Op.DIFFERENCE)) { "the gap is cut out of the border" }
+		return gapped
 	}
 
-	/** Cuts out of what [canvas] draws next the gap's edge from [from] to [to] along it, [depth] in from the edge. */
-	private fun cut(canvas: Canvas, width: Float, height: Float, from: Float, to: Float, depth: Float) {
+	/** Adds to [gap] the gap's edge from [from] to [to] along it, [depth] in from the edge. */
+	private fun cut(width: Float, height: Float, from: Float, to: Float, depth: Float) {
 		if (to <= from) return
 		when (gapEdge) {
-			TOP -> canvas.clipOutRect(from, 0f, to, depth)
-			RIGHT -> canvas.clipOutRect(width - depth, from, width, to)
-			BOTTOM -> canvas.clipOutRect(from, height - depth, to, height)
-			else -> canvas.clipOutRect(0f, from, depth, to)
+			TOP -> gap.addRect(from, 0f, to, depth, Path.Direction.CW)
+			RIGHT -> gap.addRect(width - depth, from, width, to, Path.Direction.CW)
+			BOTTOM -> gap.addRect(from, height - depth, to, height, Path.Direction.CW)
+			else -> gap.addRect(0f, from, depth, to, Path.Direction.CW)
 		}
 	}
 
