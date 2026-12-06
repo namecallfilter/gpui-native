@@ -189,8 +189,10 @@ fn a_checked_trailing_button_is_round_under_the_pressed_state_layer_and_told_che
 
 #[test]
 fn a_split_button_s_trailing_button_takes_the_leading_button_s_kind() {
+	/// Makes a leading button of one kind.
+	type Kind = fn() -> Button;
 	// Each kind with the props that set it apart.
-	let kinds: [(fn() -> Button, &[&str]); 4] = [
+	let kinds: [(Kind, &[&str]); 4] = [
 		(|| Button::filled("s", "S"), &["Background"]),
 		(|| Button::tonal("s", "S"), &["Background"]),
 		(|| Button::elevated("s", "S"), &["Background", "Elevation"]),
