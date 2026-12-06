@@ -211,9 +211,36 @@ internal fun <A : Activity> leaveTouchMode(scenario: ActivityScenario<A>) {
  */
 internal fun insets(view: View, types: Int): Insets = rootInsets(view).getInsets(types)
 
-/** Hides the keyboard from the window of [activity]. */
-internal fun hideKeyboard(activity: Activity) =
-	WindowCompat.getInsetsController(activity.window, activity.window.decorView).hide(WindowInsetsCompat.Type.ime())
+/**
+ * Takes the focus from what has it in [scenario]'s activity and hides the keyboard, until neither comes back for focus
+ * that the app gives the activity, and waits until a touch can no longer land on the keyboard.
+ */
+internal fun <A : Activity> unfocus(scenario: ActivityScenario<A>) {
+	await("nothing to have focus and the keyboard to be down") {
+		onActivity(scenario) { activity ->
+			val window = activity.window.decorView
+			WindowCompat.getInsetsController(activity.window, window).hide(WindowInsetsCompat.Type.ime())
+			window.findFocus()?.clearFocus()
+			window.findFocus() == null && !keyboardShown(window)
+		}
+	}
+	await("the keyboard's window to take touches no more") { !keyboardWindowShown() }
+}
+
+/**
+ * Whether the input dispatcher lists the keyboard app's window as shown, and so sends it the touches that land on it.
+ * It does while the window slides away, after the window's insets and the keyboard app say the keyboard is gone, and a
+ * tap there is refused, as it goes to another app.
+ */
+internal fun keyboardWindowShown(): Boolean {
+	val windows = shell("dumpsys input").lines().filter { DISPATCHED_WINDOW.containsMatchIn(it) }
+	// Android 10 tells a window's visibility as `visible=true`, and Android 17 as an `inputConfig=` without `NOT_VISIBLE`.
+	check(windows.any { "visible=" in it || "inputConfig=" in it }) { "dumpsys input tells no window's visibility: $windows" }
+	return windows.any { "InputMethod" in it && ("visible=true" in it || "inputConfig=" in it && "NOT_VISIBLE" !in it) }
+}
+
+/** The start of a line of `dumpsys input` about a window that the input dispatcher sends touches to. */
+private val DISPATCHED_WINDOW = Regex("""^\s*\d+: name=""")
 
 private fun rootInsets(view: View): WindowInsetsCompat =
 	checkNotNull(ViewCompat.getRootWindowInsets(view)) { "$view is in no window" }

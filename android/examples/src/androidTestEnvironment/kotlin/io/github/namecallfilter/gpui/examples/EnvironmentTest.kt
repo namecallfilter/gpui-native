@@ -8,7 +8,6 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.InputMethodManager
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
@@ -96,7 +95,7 @@ class EnvironmentTest {
 				keyboardShown(view) && keyboard > 0 && view.height == height && status.shows("Keyboard", keyboard / view.density)
 			}
 
-			scenario.onActivity { hideKeyboard(it) }
+			unfocus(scenario)
 			awaitStatus(scenario) { activity, status -> !keyboardShown(gpuiView(activity)) && status.shows("Keyboard", 0f) }
 		}
 	}
@@ -298,7 +297,7 @@ class EnvironmentTest {
 				keyboardShown(view) && keyboard > 0 && status.shows("Keyboard", keyboard / view.density)
 			}
 
-			scenario.onActivity { hideKeyboard(it) }
+			unfocus(scenario)
 			awaitStatus(scenario) { activity, status -> !keyboardShown(gpuiView(activity)) && status.shows("Keyboard", 0f) }
 		}
 	}
@@ -415,16 +414,6 @@ class EnvironmentTest {
 	/** Taps the text input, which brings the keyboard up. */
 	private fun <A : Activity> showKeyboard(scenario: ActivityScenario<A>) {
 		tap(texts(scenario) { texts -> texts.any { it.text == HINT } }.first { it.text == HINT })
-	}
-
-	/**
-	 * Takes focus from the text input and hides the keyboard. The app keeps the input's focus, and gives it to the
-	 * next test's activity, whose keyboard it would bring up.
-	 */
-	private fun hideKeyboard(activity: Activity) {
-		val view = gpuiView(activity)
-		view.findFocus()?.clearFocus()
-		activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(view.windowToken, 0)
 	}
 
 	private fun textHeight(texts: List<Text>): Int = texts.first { it.text.startsWith("Scale: ") }.bounds.height()

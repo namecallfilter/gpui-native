@@ -83,7 +83,7 @@ class OverlayTest {
 			// Back goes to the keyboard while it is up. It is sent through Android, which hands it to
 			// the app's back callbacks. A keyboard app that is hidden before it has shown its window
 			// takes Back as it shows it.
-			until("the keyboard app showed its window", ::keyboardAppShown)
+			until("the keyboard app showed its window", ::keyboardWindowShown)
 			scenario.onActivity { activity ->
 				activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(gpuiView(activity).windowToken, 0)
 			}
@@ -399,20 +399,11 @@ class OverlayTest {
 				elementOrNull(activity, LOW_MENU_ITEM) == null
 		}
 		scenario.onActivity { rows(it).scrollTo(0, 0) }
-		// The keyboard can come up for focus the app gave the activity after it is first hidden.
-		until(scenario, "nothing has focus") { activity ->
-			val view = gpuiView(activity)
-			hideKeyboard(activity)
-			view.findFocus()?.clearFocus()
-			view.findFocus() == null && !keyboardShown(view)
-		}
+		unfocus(scenario)
 	}
 
 	/** Taps the field whose hint is [hint] and waits until it has focus and the keyboard is up. */
 	private fun focus(scenario: ActivityScenario<GpuiActivity>, hint: String) {
-		// The keyboard app's window stays a while after the window's insets say the keyboard is gone, and a tap that
-		// lands on it is refused, as it is another app's.
-		until("the keyboard app's window is gone before $hint is tapped") { !keyboardAppShown() }
 		val bounds = onActivity(scenario) { activity -> Rect().also { field(activity, hint).getGlobalVisibleRect(it) } }
 		tap(Text(hint, bounds))
 		until(scenario, "$hint took focus and brought the keyboard up") { activity -> field(activity, hint).isFocused && keyboardShown(gpuiView(activity)) }
@@ -554,9 +545,6 @@ class OverlayTest {
 			SystemClock.sleep(16)
 		}
 	}
-
-	/** Whether the keyboard app shows its window, as it tells `dumpsys`, which can be after the window's insets show it. */
-	private fun keyboardAppShown(): Boolean = "mWindowVisible=true" in shell("dumpsys input_method")
 
 	private fun gpuiView(activity: GpuiActivity): GpuiView = find(activity.findViewById(android.R.id.content)) { it is GpuiView } as GpuiView
 

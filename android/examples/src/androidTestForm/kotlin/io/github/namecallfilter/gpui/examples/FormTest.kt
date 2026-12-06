@@ -22,7 +22,7 @@ class FormTest {
 	@Test
 	fun aFieldLowInAFormAtItsStartKeepsTheFocusAboveTheKeyboard() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			unfocused(scenario)
+			unfocus(scenario)
 			scrolled(scenario) { list(it).scrollBy(0, -TOP) }
 			tapLowestField(scenario)
 		}
@@ -31,23 +31,10 @@ class FormTest {
 	@Test
 	fun aFieldLowInAScrolledFormKeepsTheFocusAboveTheKeyboard() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			unfocused(scenario)
+			unfocus(scenario)
 			scrolled(scenario) { list(it).scrollBy(0, -TOP) }
 			scrolled(scenario) { list(it).run { scrollBy(0, getChildAt(0).height * 3 / 2) } }
 			tapLowestField(scenario)
-		}
-	}
-
-	/**
-	 * Takes the focus from what has it and hides the keyboard, until neither comes back for focus that the app gives
-	 * the activity.
-	 */
-	private fun unfocused(scenario: ActivityScenario<GpuiActivity>) {
-		until(scenario, { "nothing has the focus and the keyboard is down" }) { activity ->
-			val view = activity.window.decorView
-			hideKeyboard(activity)
-			view.findFocus()?.clearFocus()
-			view.findFocus() == null && !keyboardShown(view)
 		}
 	}
 
