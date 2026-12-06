@@ -261,21 +261,25 @@ fn a_member_in_an_overlay_and_a_text_input_are_sent_without_the_group_feedback()
 	assert_eq!(batches(&mut app), [[""; 0]; 0]);
 }
 
-/// A pill of the shade given, which shows the press of the group `item`.
+/// A pill of the shade given, which shows the press of the group `item`, with how many times it
+/// was rendered.
 struct Pill {
 	shade: u32,
+	renders: usize,
 }
 
 impl Render for Pill {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		self.renders += 1;
 		in_group(div().id("pill"), "item").bg(rgb(self.shade))
 	}
 }
 
 /// An item that is node 1, which is a click target if `clickable`, with the view of a pill in it
-/// whose node is node 2.
+/// whose node is node 2, and its label after the pill.
 struct Item {
 	clickable: bool,
+	label: &'static str,
 	pill: Entity<Pill>,
 }
 
@@ -283,16 +287,20 @@ impl Render for Item {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
 		let item = div().id("item").group("item");
 		let item = item.when(self.clickable, |item| item.on_click(|_, _, _| {}));
-		div().child(item.child(self.pill.clone()))
+		div().child(item.child(self.pill.clone()).child(self.label))
 	}
 }
 
 /// Opens a window on an item with a pill, and drops the batch that creates it.
 fn open_item(app: &mut TestApp) -> (Entity<Item>, Entity<Pill>) {
 	let (item, pill) = app.update(|cx| {
-		let pill = cx.new(|_| Pill { shade: 0x58_65f2 });
+		let pill = cx.new(|_| Pill {
+			shade: 0x58_65f2,
+			renders: 0,
+		});
 		let item = cx.new(|_| Item {
 			clickable: true,
+			label: "Home",
 			pill: pill.clone(),
 		});
 		let root = item.clone();
@@ -319,6 +327,30 @@ fn a_member_in_a_view_rendered_on_its_own_keeps_the_group_feedback() {
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(2), props: [Set(Background(Rgba(0x333333ff)))] }"
 	]]);
+}
+
+#[test]
+fn a_render_of_the_group_that_leaves_it_the_click_target_leaves_a_member_s_view_as_it_is() {
+	let mut app = TestApp::new();
+	let (item, pill) = open_item(&mut app);
+	let renders = |app: &mut TestApp| app.update(|cx| pill.read(cx).renders);
+	let rendered = renders(&mut app);
+
+	app.update(|cx| {
+		item.update(cx, |item, cx| {
+			item.label = "Home, 1 new";
+			cx.notify();
+		});
+	});
+
+	assert_eq!(batches(&mut app), [[
+		r#"SetProps { node: NodeId(3), props: [Set(Text("Home, 1 new"))] }"#
+	]]);
+	assert_eq!(
+		renders(&mut app),
+		rendered,
+		"the pill's view is rendered again"
+	);
 }
 
 #[test]

@@ -204,7 +204,9 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	/// finger on an element inside this one that is itself clickable or has an active style
 	/// presses that element and not this one.
 	///
-	/// Of the given styles only the background is shown.
+	/// Of the given styles only these are shown: the opacity, the translation, the scale, the
+	/// rotation, the background, the border color, the corner radii, the width and the height, the
+	/// padding, the margin and the gaps.
 	#[must_use]
 	fn active(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
 		self.interactivity().press.active_style = Some(Box::new(f(StyleRefinement::default())));
