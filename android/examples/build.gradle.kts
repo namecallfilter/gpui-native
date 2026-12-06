@@ -100,8 +100,15 @@ abstract class CargoNdk : DefaultTask() {
 	}
 }
 
+// AGP's `lint` runs on one variant, and each example's tests are in its own variant alone.
+val lintDebug = tasks.register("lintDebug") {
+	group = "verification"
+	description = "Runs lint on every example's debug variant."
+}
+
 androidComponents {
 	onVariants { variant ->
+		if (variant.buildType == "debug") lintDebug.configure { dependsOn("lint${variant.name.replaceFirstChar(Char::uppercase)}") }
 		val cargo = tasks.register<CargoNdk>("cargo${variant.name.replaceFirstChar(Char::uppercase)}") {
 			cargoPackage = variant.flavorName
 			release = variant.buildType == "release"
