@@ -336,13 +336,23 @@ class ScrollTest {
 
 	/**
 	 * The texts in sight once the app says that the rows are scrolled by [scrolled] pixels, which it
-	 * says in dp, and the rows are.
+	 * says in dp, and the rows are scrolled by that much in the same visit that reads the texts.
 	 */
 	private fun saying(scenario: ActivityScenario<GpuiActivity>, scrolled: Int): List<Text> {
 		val density = onActivity(scenario) { it.resources.displayMetrics.density }
-		return texts(scenario) { texts ->
-			val said = texts.firstOrNull()?.text?.removePrefix("Scrolled ")?.toIntOrNull() ?: return@texts false
-			abs(said - scrolled / density) <= 1 && rows(scenario).scrolled == scrolled
+		var seen: Int? = null
+		val atScrolled = { activity: GpuiActivity ->
+			// The rows are out of the window while it attaches them again.
+			val rows = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)
+			rows?.scrollY?.also { seen = it } == scrolled
+		}
+		try {
+			return texts(scenario, atScrolled) { texts ->
+				val said = texts.firstOrNull()?.text?.removePrefix("Scrolled ")?.toIntOrNull() ?: return@texts false
+				abs(said - scrolled / density) <= 1
+			}
+		} catch (late: IllegalStateException) {
+			throw IllegalStateException("the rows were last seen scrolled by $seen px, waiting for $scrolled: ${late.message}", late)
 		}
 	}
 
