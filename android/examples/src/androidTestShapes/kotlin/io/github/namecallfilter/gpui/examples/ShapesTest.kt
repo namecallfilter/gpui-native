@@ -127,7 +127,7 @@ class ShapesTest {
 			}
 			// The app reads this click once the block ends, about halfway through the turn.
 			SystemClock.sleep(300)
-			onActivity(scenario) { click(it, "Star") }
+			now { click(it, "Star") }
 			awaitFrame(scenario, frames) { it.center == GOLD }
 			// A turn that went on moving would be on its way for no longer than this.
 			SystemClock.sleep(MOVE)

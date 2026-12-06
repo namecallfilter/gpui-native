@@ -51,12 +51,13 @@ class ValuesTest {
 		show { scenario ->
 			animations(on = true)
 			val slides = slides(scenario)
+			onActivity(scenario) { click(it, "Slide in") }
+			// The app renders the slide only once the host has applied the batch before it, such as the one that turning
+			// animations on sends, so the app thread is blocked once the slide is on its way.
+			await("the panel is on its way in") { panel, _ -> panel.visibility == View.VISIBLE && panel.translationX < panel.width }
 			val clicked = SystemClock.uptimeMillis()
-			onActivity(scenario) {
-				click(it, "Slide in")
-				click(it, "Block")
-			}
-			// The app takes the clicks, sends the slide, and then sleeps for two seconds, which the slide takes too.
+			// The app sleeps for two seconds, which the slide takes too.
+			now { click(it, "Block") }
 			val width = now { element(it, "Panel").width.toFloat() }
 			val shown = ArrayList<Float>()
 			val across = ArrayList<Float>()
