@@ -60,7 +60,8 @@ fn a_node_padded_by_the_safe_area_at_some_sides_adds_it_at_those_alone() {
 	assert_eq!(
 		frames(&tree),
 		[[0., 0., 400., 70.], [6., 20., 394., 20.]],
-		"the child is below its parent's own 20 pixels alone, and right of the cutout, and the 		 root reaches 30 pixels below it"
+		"the child is below its parent's own 20 pixels alone, and right of the cutout, and the \
+		 root reaches 30 pixels below it"
 	);
 	assert!(
 		!tree.set_safe_area(Insets { top: 100., ..BARS }),

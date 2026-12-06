@@ -76,7 +76,8 @@ pub trait SafeAreaElement: InteractiveElement {
 
 	/// Pad the element by the safe area at `sides` alone, as
 	/// [`safe_area_padding`](Self::safe_area_padding) pads it at all four. A bar at the bottom of
-	/// the window is padded at its left, its right and its bottom, and not at its top.
+	/// the window is padded at its left, its right and its bottom, and not at its top. The sides
+	/// replace any that an earlier call named, so `Sides::NONE` stops the padding.
 	#[must_use]
 	fn safe_area_padding_at(mut self, sides: Sides) -> Self {
 		self.interactivity().safe_area_padding = sides;

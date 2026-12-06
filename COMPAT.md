@@ -152,14 +152,14 @@ features and font fallbacks.
   alone where that covers it.
   `gpui::native::KeyboardAvoidingElement` gives every interactive element `avoid_keyboard`, which adds the
   keyboard's inset to the element's bottom padding, or, for one also padded by the safe area at its bottom,
-  whichever of the two is more. From Android 11 on the host pads it in each frame as the keyboard slides, and before that once
-  the keyboard has moved. The host's manifest gives `GpuiActivity` `adjustResize`, which no longer makes the
-  view shorter, as the view is under the keyboard, but has Android tell the view how far the keyboard covers
-  it as it slides rather than pan the window. `GpuiActivity` is not made again for a rotation, a resize, dark
-  mode, a new density or a new font scale. For a new density or font scale its view attaches again, as a new
-  activity's view does, so the host makes every view of the app again. A subclass of `GpuiActivity` gets
-  neither the keyboard's inset nor this unless its own manifest entry repeats the `windowSoftInputMode` and
-  `configChanges` of the host's.
+  whichever of the two is more. From Android 11 on the host pads it in each frame as the keyboard slides, and
+  before that once the keyboard has moved. The host's manifest gives `GpuiActivity` `adjustResize`, which no
+  longer makes the view shorter, as the view is under the keyboard, but has Android tell the view how far the
+  keyboard covers it as it slides rather than pan the window. `GpuiActivity` is not made again for a rotation,
+  a resize, dark mode, a new density or a new font scale. For a new density or font scale its view attaches
+  again, as a new activity's view does, so the host makes every view of the app again. A subclass of
+  `GpuiActivity` gets neither the keyboard's inset nor this unless its own manifest entry repeats the
+  `windowSoftInputMode` and `configChanges` of the host's.
 - **The system palette**, which GPUI lacks: `gpui::native::WindowExt::system_palette` is the system's tonal
   palettes from Android 12 on, and none before: accent 1, 2 and 3, neutral 1 and 2, and from Android 15 on
   error, each a `TonalPalette` with its colors at Android's shades 0 to 1000. They are the raw tones of

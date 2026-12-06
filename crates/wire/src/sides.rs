@@ -5,9 +5,9 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
 use crate::value::Value;
 
-/// A set of a node's sides, sent as one byte with a bit for each side.
+/// A set of a node's sides, sent as one byte with a bit for each side: 1 for the top, 2 for the
+/// right, 4 for the bottom and 8 for the left.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[must_use]
 pub struct Sides(u8);
 
 impl Sides {
