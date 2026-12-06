@@ -108,6 +108,8 @@ class DragsTest {
 		assertEquals(0f, valueVelocity(400f, 200f, 0f, 1f, 1f), 0f)
 		assertEquals(0f, valueVelocity(-400f, 200f, 0f, 1f, 0f), 0f)
 		assertEquals("one flung back from a bound moves", -2f, valueVelocity(-400f, 200f, 0f, 1f, 1f), 0f)
+		val held = valueVelocity(400f, 200f, 0f, 1f, 1f)
+		assertEquals("one flung on at its bound settles there", 1, snapPoint(floatArrayOf(0f, 1f), 1f, held, true, null))
 	}
 
 	@Test

@@ -492,6 +492,7 @@ class ValuesTest {
 			awaitShown(scenario, RED, 1, 1) { element(it, "Squeezed") }
 			onActivity(scenario) { click(it, "Hook") }
 			awaitSqueezed(0.5f, "Right is held after \"Hook\"")
+			until("the box is laid out where the pressed value puts it") { abs(apart(it) - (resting + PUSH)) < 1f }
 			touch(right, MotionEvent.ACTION_CANCEL, down)
 			awaitSqueezed(1f, "Right is let go")
 		}

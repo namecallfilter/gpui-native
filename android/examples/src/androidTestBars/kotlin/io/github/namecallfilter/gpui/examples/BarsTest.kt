@@ -85,19 +85,80 @@ class BarsTest {
 		}
 	}
 
+	@Test
+	fun aPageThatTracksNoHandleMovesNoValueAsItScrolls() {
+		show { scenario ->
+			untrack(scenario)
+			val texts = texts(scenario) { true }
+			drag(texts.named("Line 4"), texts.named("Line 3"))
+			val (scrolled, alpha) = rested(scenario)
+			assertTrue("the page is scrolled $scrolled dp", scrolled > 0f)
+			assertEquals("the header stays in", 1f, alpha, 0f)
+		}
+	}
+
+	@Test
+	fun aPageThatTracksItsHandleAgainHasTheHeaderAsFadedAsItIsScrolled() {
+		show { scenario ->
+			untrack(scenario)
+			val texts = texts(scenario) { true }
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Block") }
+			SystemClock.sleep(300)
+			// The app takes this click once the block ends, before it hears that the page scrolled, so it asks for no
+			// jump of the page to where its handle was.
+			onActivity(scenario) { click(it, "Track") }
+			drag(texts.named("Line 4"), texts.named("Line 3"))
+			val scrolled = rested(scenario).scrolled
+			assertTrue("the drag ended while the app thread was blocked", SystemClock.uptimeMillis() - clicked < BLOCK)
+			texts(scenario) { texts -> texts.any { it.text == "Untrack" } }
+			val (at, alpha) = onActivity(scenario) { page(it).scrollY / density(it) to element(it, "Header").alpha }
+			assertEquals("the page stays where the drag left it", scrolled, at, 0f)
+			assertEquals("the header is as faded as the page is scrolled", 1f - minOf(scrolled, FADE) / FADE, alpha, 0.01f)
+		}
+	}
+
+	@Test
+	fun theToolBarSlidesOutAsFarAsThePageIsScrolled() {
+		show { scenario ->
+			val (step, slid) = onActivity(scenario) {
+				val page = page(it)
+				val bar = Math.round(BAR * density(it))
+				// Down further than the bar slides and back up takes the bar all the way in, wherever it was.
+				page.scrollBy(0, 2 * bar)
+				page.scrollBy(0, -2 * bar)
+				page.scrollBy(0, bar / 4)
+				bar / 4 to element(it, "Tools").translationY
+			}
+			assertEquals("the tool bar is out by as many pixels as the page scrolled", step.toFloat(), slid, 0.5f)
+		}
+	}
+
 	/**
-	 * Shows the app's screen, with the page at its top and the list's messages in sight, to [check] once the app has been
-	 * told so: the host tells it of the page's offset after the page gets there, and the app's line changes then. A new
-	 * host is given the list with no rows, and asks the app for those it shows once it has laid the list out.
+	 * Shows the app's screen, with the page tracking its handle and at its top and the list's messages in sight, to [check]
+	 * once the app has been told so: the host tells it of the page's offset after the page gets there, and the app's line
+	 * changes then. A new host is given the list with no rows, and asks the app for those it shows once it has laid the
+	 * list out.
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario) { texts -> texts.any { it.text == "Top" } && texts.any { it.text.startsWith("Message ") } }
+			val texts = texts(scenario) { texts -> texts.any { it.text == "Top" } && texts.any { it.text.startsWith("Message ") } }
+			// A test that failed after it untracked the page left it so.
+			if (texts.any { it.text == "Track" }) {
+				onActivity(scenario) { click(it, "Track") }
+				texts(scenario) { texts -> texts.any { it.text == "Untrack" } }
+			}
 			onActivity(scenario) { click(it, "Top") }
 			await(scenario, "the page is at its top") { page(it).scrollY == 0 && element(it, "Header").alpha == 1f }
 			texts(scenario) { texts -> texts.any { it.text.startsWith("Scrolled: 0,") } }
 			check(scenario)
 		}
+	}
+
+	/** Has the page stop tracking its handle, and waits for the app to show it has. */
+	private fun untrack(scenario: ActivityScenario<GpuiActivity>) {
+		onActivity(scenario) { click(it, "Untrack") }
+		texts(scenario) { texts -> texts.any { it.text == "Track" } }
 	}
 
 	/** Adds a message at the top of the list, and waits for the host to have laid the list out with it. */
