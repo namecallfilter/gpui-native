@@ -196,16 +196,23 @@ class ChatTest {
 	 * The texts in sight with the log as it starts: at the last of the messages it starts with, and
 	 * none coming. The app keeps its state from one activity to the next, so the log is as the test
 	 * before left it until it is reset.
+	 *
+	 * A log that is already as it starts is not reset. The screen would read the same before the
+	 * reset as after it, so the test could go on before the reset's batch comes, and that batch
+	 * leaves every row a blank until the app gives the rows that the list then asks for.
 	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		tap(texts(scenario) { it.size >= 5 }[RESET])
-		return shown(scenario) { texts ->
-			texts.count == START &&
-				texts[STREAM].text == "Stream" &&
-				texts.rows.last().text == "Message ${START - 1}" &&
-				texts.none { it.text == "Latest" }
-		}
+		val before = shown(scenario) { it.size >= 5 }
+		if (atItsStart(before)) return before
+		tap(before[RESET])
+		return shown(scenario, ::atItsStart)
 	}
+
+	private fun atItsStart(texts: List<Text>): Boolean =
+		texts.count == START &&
+			texts[STREAM].text == "Stream" &&
+			texts.rows.last().text == "Message ${START - 1}" &&
+			texts.none { it.text == "Latest" }
 
 	/**
 	 * The texts in sight once [ready] accepts them and the log has messages in sight, each of which
