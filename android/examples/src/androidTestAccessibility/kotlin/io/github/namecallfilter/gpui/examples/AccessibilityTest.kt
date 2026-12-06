@@ -436,6 +436,28 @@ class AccessibilityTest {
 	}
 
 	@Test
+	fun theFocusEventOfAViewAroundALabelledPasswordGetsNeitherItsCharactersNorADescriptionFromIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "Ada", hidden = true)
+			val told = toldAround(scenario)
+			assertEquals(null, told.description)
+			assertEquals("Around", told.text.first())
+			assertFalse("the event tells the name in ${told.text}", told.text.any { it.contains("Ada") })
+		}
+	}
+
+	@Test
+	fun theFocusEventOfAViewAroundAnEmptyLabelledInputKeepsItsOwnTextAndGetsTheLabelAndHint() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "")
+			val told = toldAround(scenario)
+			assertEquals(null, told.description)
+			assertEquals("Around", told.text.first())
+			assertTrue("the event tells no label in ${told.text}", "Name, First and last" in told.text)
+		}
+	}
+
+	@Test
 	fun aSelectionInANameInputWithTextIsToldWithoutItsLabel() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startName(scenario, required = false, name = "Ada")
@@ -704,9 +726,23 @@ class AccessibilityTest {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		servicesOn(scenario)
 		automation.waitForIdle(500, 10_000)
-		val event = automation.executeAndWaitForEvent(act, { it.eventType == type }, 10_000)
+		val app = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+		val event = automation.executeAndWaitForEvent(act, { it.eventType == type && it.packageName == app }, 10_000)
 		return Told(event.text.map { it.toString() }, event.contentDescription?.toString())
 	}
+
+	/**
+	 * What an input focus event of the view around the name input tells, which the view sends with the text "Around",
+	 * as a pane does with its title, before the views in it add theirs.
+	 */
+	private fun toldAround(scenario: ActivityScenario<GpuiActivity>): Told =
+		onActivity(scenario) { activity ->
+			@Suppress("DEPRECATION") // Its replacement, a constructor, came in API 30.
+			val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_FOCUSED)
+			event.text.add("Around")
+			(nameInput(activity).parent as View).dispatchPopulateAccessibilityEvent(event)
+			Told(event.text.map { it.toString() }, event.contentDescription?.toString())
+		}
 
 	/** What the input focus event tells as the app focuses the name input. */
 	private fun toldAsTheAppFocuses(scenario: ActivityScenario<GpuiActivity>): Told =
