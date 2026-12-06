@@ -2,7 +2,9 @@
 //! laid out on its own, in the space the root is laid out in.
 
 use gpui_native_layout::{ApplyError, Insets, LayoutTree};
-use gpui_native_wire::{AlignContent, Display, FlexDirection, Length, NodeId, NodeKind, Prop};
+use gpui_native_wire::{
+	AlignContent, Display, FlexDirection, Length, NodeId, NodeKind, Prop, Sides,
+};
 
 use crate::support::{SCREEN, apply, children, content_sizes, frames, no_text, set, try_apply};
 
@@ -68,7 +70,7 @@ fn an_overlay_is_padded_by_the_safe_area_and_avoids_the_keyboard_as_the_root_doe
 	let mut tree = declared();
 	apply(&mut tree, |writer| {
 		set(writer, 2, [
-			Prop::SafeAreaPadding(true),
+			Prop::SafeAreaPadding(Sides::ALL),
 			Prop::AvoidKeyboard(true),
 			Prop::Display(Display::Flex),
 			Prop::FlexDirection(FlexDirection::Column),

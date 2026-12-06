@@ -8,8 +8,8 @@ use gpui_native_wire::{
 	Drag, DragKind, DrawingsBuf, Easing, FillRule, FlexWrap, Header, InlineImage, Interval, Length,
 	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op,
 	Paint, PointerPhase, Position, Prop, PropChange, PropId, Quad, Repeat, Rgba, Role, Rows,
-	Segment, SnapPointsBuf, StopsBuf, Stroke, TextRun, TextRunsBuf, Timing, TimingKind, Toggled,
-	Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
+	Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, TextRun, TextRunsBuf, Timing, TimingKind,
+	Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
 	ValueSource, WIRE_VERSION,
 };
 
@@ -722,12 +722,19 @@ fn the_layout_report_prop_has_the_pinned_bytes() {
 #[test]
 fn the_safe_area_padding_prop_has_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
-	writer.set_props(NodeId(3), [PropChange::Set(Prop::SafeAreaPadding(true))]);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::SafeAreaPadding(
+		Sides::ALL,
+	))]);
+	let sides = Sides::LEFT | Sides::RIGHT | Sides::BOTTOM;
+	writer.set_props(NodeId(4), [PropChange::Set(Prop::SafeAreaPadding(sides))]);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
-		204, 0, 1, // SafeAreaPadding = true
+		204, 0, 15, // SafeAreaPadding: the top 1, the right 2, the bottom 4 and the left 8
+		0, 0,
+		3, 4, 0, 0, 0,
+		204, 0, 14, // SafeAreaPadding: the right, the bottom and the left
 		0, 0,
 	]);
 }
@@ -1161,7 +1168,7 @@ fn another_wire_version_is_rejected() {
 #[test]
 fn unknown_codes_are_rejected_where_they_occur() {
 	let unknown = |type_name, code| DecodeErrorKind::UnknownCode { type_name, code };
-	let cases: [(&[u8], usize, DecodeErrorKind); 25] = [
+	let cases: [(&[u8], usize, DecodeErrorKind); 26] = [
 		(&[0, 0, 0, 0, 0], 12, unknown("OpCode", 0)),
 		(&[1, 0, 0, 0, 0, 200], 17, unknown("NodeKind", 200)),
 		(&[3, 0, 0, 0, 0, 0xff, 0x7f], 17, unknown("PropId", 0x7fff)),
@@ -1170,6 +1177,7 @@ fn unknown_codes_are_rejected_where_they_occur() {
 		// A padding is never automatic.
 		(&[3, 0, 0, 0, 0, 6, 0, 0], 19, unknown("DefiniteLength", 0)),
 		(&[3, 0, 0, 0, 0, 14, 0, 2], 19, unknown("bool", 2)),
+		(&[3, 0, 0, 0, 0, 204, 0, 16], 19, unknown("Sides", 16)),
 		(&[3, 0, 0, 0, 0, 16, 0, 3], 19, unknown("PointerEvents", 3)),
 		(&[3, 0, 0, 0, 0, 18, 0, 2], 19, unknown("ListAlignment", 2)),
 		(&[3, 0, 0, 0, 0, 23, 0, 3], 19, unknown("TextAlign", 3)),
