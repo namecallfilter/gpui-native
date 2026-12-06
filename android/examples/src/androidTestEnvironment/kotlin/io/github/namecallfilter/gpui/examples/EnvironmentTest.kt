@@ -133,9 +133,18 @@ class EnvironmentTest {
 			val activity = onActivity(scenario) { it }
 
 			automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
-			awaitStatus(scenario) { current, status ->
-				val view = gpuiView(current)
-				view.width > view.height && status.shows("Viewport", view.width / view.density, view.height / view.density)
+			try {
+				awaitStatus(scenario) { current, status ->
+					val view = gpuiView(current)
+					view.width > view.height && status.shows("Viewport", view.width / view.density, view.height / view.density)
+				}
+			} catch (late: IllegalStateException) {
+				val seen = onActivity(scenario) { current ->
+					val view = gpuiView(current)
+					"the view at ${view.width} by ${view.height} px at density ${view.density}, its display turned " +
+						"${view.display?.rotation?.times(90)} degrees, and the activity in ${current.resources.configuration}"
+				}
+				throw IllegalStateException("$seen; ${late.message}", late)
 			}
 
 			scenario.onActivity { assertSame("the activity is not made again", activity, it) }
