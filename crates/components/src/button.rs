@@ -24,8 +24,8 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, Rgba, SharedString, StyleRefinement, Svg,
-	Window, div, px, transparent_black,
+	App, ClickEvent, Div, ElementId, Hsla, Pixels, ReadGlobal, Rgba, SharedString, Stateful,
+	StyleRefinement, Svg, Window, div, px, transparent_black,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
@@ -35,13 +35,13 @@ use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 const CONTAINER_HEIGHT: f32 = 40.;
 
 /// The least width of a button, in dp.
-const MIN_WIDTH: f32 = 58.;
+pub(crate) const MIN_WIDTH: f32 = 58.;
 
 /// The space between a button's container and its content at the start, in dp.
-const LEADING_SPACE: f32 = 16.;
+pub(crate) const LEADING_SPACE: f32 = 16.;
 
 /// The space between a button's container and its content at the end, in dp.
-const TRAILING_SPACE: f32 = 16.;
+pub(crate) const TRAILING_SPACE: f32 = 16.;
 
 /// The space between a button's container and its content at the top and the bottom, in dp.
 const VERTICAL_PADDING: f32 = 10.;
@@ -50,7 +50,7 @@ const VERTICAL_PADDING: f32 = 10.;
 const ICON_SIZE: f32 = 20.;
 
 /// The space between a button's icon and its label, in dp.
-const ICON_LABEL_SPACE: f32 = 8.;
+pub(crate) const ICON_LABEL_SPACE: f32 = 8.;
 
 /// The width of an outlined button's outline, in dp.
 const OUTLINED_OUTLINE_WIDTH: f32 = 1.;
@@ -209,22 +209,15 @@ impl Button {
 		self.disabled = disabled;
 		self
 	}
-}
 
-impl Styled for Button {
-	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.style
-	}
-}
-
-impl RenderOnce for Button {
-	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+	/// What this button draws.
+	pub(crate) fn drawn(self, window: &mut Window, cx: &mut App) -> Drawn {
 		let theme = Theme::global(cx);
 		let colors = self
 			.variant
 			.colors(&theme.colors.scheme(window), self.disabled);
 		let container = div()
-			.id(self.id)
+			.id(self.id.clone())
 			.flex()
 			.flex_grow()
 			.min_w(px(0.))
@@ -232,8 +225,6 @@ impl RenderOnce for Button {
 			.justify_center()
 			.gap_x(px(ICON_LABEL_SPACE))
 			.min_h(px(CONTAINER_HEIGHT))
-			.pl(px(LEADING_SPACE))
-			.pr(px(TRAILING_SPACE))
 			.py(px(VERTICAL_PADDING))
 			.rounded(full_corner(
 				theme.typography.label_large,
@@ -258,16 +249,80 @@ impl RenderOnce for Button {
 					.when_some(self.on_click, |container, on_click| {
 						container.on_click(on_click)
 					})
-			})
-			.when_some(self.icon, |container, icon| {
-				container.child(
-					icon.flex_none()
-						.size(px(ICON_SIZE))
-						.text_color(colors.content),
-				)
-			})
-			.child(div().min_w(px(0.)).child(self.label));
-		interactive_box(&self.style, MIN_WIDTH, window).child(container)
+			});
+		let icon = self.icon.map(|icon| {
+			icon.flex_none()
+				.size(px(ICON_SIZE))
+				.text_color(colors.content)
+		});
+		Drawn {
+			id: self.id,
+			container,
+			icon,
+			label: self.label,
+			style: self.style,
+			disabled: self.disabled,
+			outline: colors.outline.map_or(0., |_| OUTLINED_OUTLINE_WIDTH),
+		}
+	}
+}
+
+impl Styled for Button {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
+impl RenderOnce for Button {
+	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let drawn = self.drawn(window, cx);
+		let container = drawn
+			.container
+			.pl(px(LEADING_SPACE))
+			.pr(px(TRAILING_SPACE))
+			.children(drawn.icon)
+			.child(div().min_w(px(0.)).child(drawn.label));
+		interactive_box(&drawn.style, MIN_WIDTH, window).child(container)
+	}
+}
+
+/// What a button draws, for a button group to lay out.
+pub(crate) struct Drawn {
+	/// The button's id, which is its container's.
+	pub(crate) id: ElementId,
+	/// The button's container, with no padding at its sides and nothing in it.
+	pub(crate) container: Stateful<Div>,
+	/// The button's icon, at its size and in the color of its content.
+	pub(crate) icon: Option<Svg>,
+	pub(crate) label: SharedString,
+	/// The style that the app gives the button.
+	pub(crate) style: StyleRefinement,
+	pub(crate) disabled: bool,
+	/// The width of the button's outline, or 0 where it has none, in dp.
+	outline: f32,
+}
+
+impl Drawn {
+	/// The space at each side between the button's outline and its content where its label is
+	/// `label` dp wide: its leading space, or more where the button would be narrower than its
+	/// least width.
+	pub(crate) fn side_space(&self, label: f32) -> f32 {
+		LEADING_SPACE.max((MIN_WIDTH - self.content_width(label)) / 2. - self.outline)
+	}
+
+	/// How wide the button is where its label is `label` dp wide.
+	pub(crate) fn width(&self, label: f32) -> f32 {
+		self.content_width(label) + 2. * (self.side_space(label) + self.outline)
+	}
+
+	/// How wide the button's icon and label are where its label is `label` dp wide.
+	fn content_width(&self, label: f32) -> f32 {
+		let icon = if self.icon.is_some() {
+			ICON_SIZE + ICON_LABEL_SPACE
+		} else {
+			0.
+		};
+		icon + label
 	}
 }
 

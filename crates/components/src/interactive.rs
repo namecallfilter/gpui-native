@@ -14,11 +14,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The box that a component takes up, and the listener of a component that the app toggles.
+//! The box that a component takes up, the listener of a component that the app toggles, and the
+//! value that a component's presses drive.
 
+use gpui::native::{DrivenValue, Timing};
 use gpui::prelude::*;
 use gpui::{
-	App, DefiniteLength, Div, Length, Pixels, Refineable, StyleRefinement, Window, div, px,
+	App, DefiniteLength, Div, ElementId, Entity, Length, Pixels, Refineable, StyleRefinement,
+	Window, div, px,
 };
 
 /// A listener of a change of a component that the app toggles, which takes the state that the
@@ -56,6 +59,37 @@ pub(crate) fn drawn_box(style: &StyleRefinement, padding: f32) -> Div {
 	let mut drawn = div().flex().items_center().justify_center().p(px(padding));
 	drawn.style().refine(style);
 	drawn
+}
+
+/// The [pressed](DrivenValue::pressed) value of the component whose id is `id`, which is pressed
+/// with `press` and let go with `release`. It is made again when either changes, so that a new
+/// theme reaches the press too.
+pub(crate) fn pressed_value(
+	id: impl Into<ElementId>, press: Timing, release: Timing, window: &mut Window, cx: &mut App,
+) -> Entity<DrivenValue> {
+	let state = window.use_keyed_state(id, cx, |_, cx| Press::new(press, release, cx));
+	if state.read(cx).timings != (press, release) {
+		state.update(cx, |state, cx| *state = Press::new(press, release, cx));
+	}
+	state.read(cx).value.clone()
+}
+
+/// A component's pressed value and the timings it is pressed and let go with.
+///
+/// It is kept in a state of its own, which never notifies: a state is observed, and while the app
+/// observes a value the host tells it of each frame of the value.
+struct Press {
+	value: Entity<DrivenValue>,
+	timings: (Timing, Timing),
+}
+
+impl Press {
+	fn new(press: Timing, release: Timing, cx: &mut App) -> Self {
+		Self {
+			value: cx.new(|cx| DrivenValue::pressed(press, release, cx)),
+			timings: (press, release),
+		}
+	}
 }
 
 /// The least size of the box along an axis where the app's style gives it `app` and the component

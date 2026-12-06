@@ -2,6 +2,7 @@
 
 mod badge;
 mod button;
+mod button_group;
 mod card;
 mod checkbox;
 mod chip;
