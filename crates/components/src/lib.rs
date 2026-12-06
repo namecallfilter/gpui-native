@@ -78,6 +78,7 @@ mod connected_button_group;
 mod dialog;
 mod divider;
 mod floating_action_button;
+mod floating_action_button_menu;
 mod icon_button;
 mod interactive;
 mod linear_progress_indicator;
@@ -107,6 +108,10 @@ pub use connected_button_group::ConnectedButtonGroup;
 pub use dialog::{AlertDialog, BasicAlertDialog, DismissRequest};
 pub use divider::Divider;
 pub use floating_action_button::{ExtendedFloatingActionButton, FloatingActionButton};
+pub use floating_action_button_menu::{
+	FloatingActionButtonMenu, FloatingActionButtonMenuItem, HorizontalAlignment,
+	ToggleFloatingActionButton,
+};
 pub use icon_button::IconButton;
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use list_item::ListItem;

@@ -73,9 +73,11 @@ each kind of chip, flat and elevated, selected or not and disabled, filled, elev
 outlined cards, clicked or not, disabled and of a size that the app gives them, checkboxes,
 checked or not and disabled, and one that a toggleable list item shows, radio buttons, a group
 that the app selects from, disabled ones, and ones that selectable list items show,
-switches, checked or not and disabled, and one that a toggleable list item shows, and an alert
+switches, checked or not and disabled, and one that a toggleable list item shows, an alert
 dialog, one with an icon and a basic dialog of the app's own content, which a tap outside or back
-asks the app to close, with a line that says what closed the last,
+asks the app to close, with a line that says what closed the last, and a toggleable FAB that
+expands and collapses a FAB menu of three items, which back and a click on an item collapse too,
+with a line that says which item was clicked last,
 under buttons that give the app
 Material's baseline colors or the system's,
 `examples/presence` is a row of cards that rise and

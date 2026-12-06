@@ -33,6 +33,7 @@ mod chips;
 mod colors;
 mod dialogs;
 mod dividers;
+mod fab_menus;
 mod fabs;
 mod icon_buttons;
 mod linear_progress;
@@ -71,15 +72,17 @@ const SECTIONS: &[Section] = &[
 	radio_buttons::SECTION,
 	switches::SECTION,
 	dialogs::SECTION,
+	fab_menus::SECTION,
 ];
 
 /// The icons that the sets show, by path.
-const ICONS: [(&str, &str); 2] = [
+const ICONS: [(&str, &str); 3] = [
 	("icons/add.svg", include_str!("../assets/icons/add.svg")),
 	(
 		"icons/arrow_down.svg",
 		include_str!("../assets/icons/arrow_down.svg"),
 	),
+	("icons/close.svg", include_str!("../assets/icons/close.svg")),
 ];
 
 /// The app's assets: its icons.
