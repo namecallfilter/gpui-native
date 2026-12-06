@@ -170,8 +170,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The layer above the root's view that shows the overlays. */
 	private val overlays = Overlays(context, this).also { addView(it) }
 
-	/** What takes back from Android while a back handler is shown, from Android 13 on. */
-	private val backCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(this) else null
+	/** Takes back from Android while a back handler is shown, given whether one is, from Android 13 on. */
+	private val takeBack = takeBackFor(this)
 
 	/**
 	 * Whether the Activity this view is in is resumed. The view hears of the resumes and pauses of
@@ -535,7 +535,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		rowLists.clear()
 		frameWaits = false
 		root = null
-		backCallback?.update(false)
+		takeBack?.invoke(false)
 	}
 
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
@@ -737,7 +737,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * started on.
 	 */
 	internal fun backHandlersChanged() {
-		backCallback?.update(backNode() != null)
+		takeBack?.invoke(backNode() != null)
 		cancelBackWhere { !handlesBack(it) }
 	}
 
