@@ -49,8 +49,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `listener` and `processor`. `WeakEntity::update` and `read_with` return an error once the entity is released, and
   `Flatten` is what gives them one `Result` in every context.
 - **Observation:** `App::observe`, `subscribe`, `observe_release`, `defer` and `notify`,
-  `Context::observe`, `observe_self`, `subscribe`, `subscribe_self`, `emit`, `on_release` and
-  `observe_release`, `EventEmitter` and `Subscription`.
+  `Context::observe`, `observe_in`, `observe_self`, `subscribe`, `subscribe_in`, `subscribe_self`, `emit`,
+  `on_release` and `observe_release`, `EventEmitter` and `Subscription`.
 - **Globals:** `Global`, `ReadGlobal`, `UpdateGlobal`, `App::global`, `try_global`, `global_mut`,
   `default_global`, `set_global`, `has_global`, `remove_global` and `observe_global`,
   `Context::observe_global`, and `BorrowAppContext` with `set_global`, `update_global` and
@@ -817,7 +817,7 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Views: `AnyView::cached`, because every view is kept as GPUI keeps a cached one, `AnyView::downgrade` with
   `AnyWeakView`, and `EmptyView`.
 - Observation: `observe_new`, `Context::on_drop`, the quit and restart callbacks, and the variants that
-  are given the window (`observe_in`, `subscribe_in`, `observe_global_in`, `defer_in` and the like).
+  are given the window (`observe_global_in`, `defer_in` and the like).
 - Globals: `AppContext::read_global` and `App::clear_globals`.
 - Async: `AsyncWindowContext`, `spawn_in` and whatever else is given the window, `AsyncApp::open_window`,
   and `BackgroundExecutor`'s `block`, `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`,

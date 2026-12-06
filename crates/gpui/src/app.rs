@@ -1059,7 +1059,7 @@ impl App {
 	}
 
 	/// Runs `f` with the window and what the host shows for it, or returns `None` if the app has
-	/// not opened its window.
+	/// not opened its window or the window is leased.
 	fn with_presentation<R>(
 		&mut self, f: impl FnOnce(&mut Presentation, &mut App) -> R,
 	) -> Option<R> {

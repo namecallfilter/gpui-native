@@ -87,6 +87,32 @@ impl<'app, T: 'static> Context<'app, T> {
 		})
 	}
 
+	/// Observe another entity for changes to its state, as tracked by [`Context::notify`].
+	///
+	/// The callback is given the app's window, as the effects of a turn are flushed once its
+	/// listeners have returned. If the window is not there then, the callback is not called and
+	/// the subscription ends, as in GPUI.
+	pub fn observe_in<V2>(
+		&mut self, observed: &Entity<V2>, _window: &mut Window,
+		mut on_notify: impl FnMut(&mut T, Entity<V2>, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription
+	where
+		V2: 'static,
+	{
+		let this = self.weak_entity();
+		self.app.observe_internal(observed, move |observed, cx| {
+			cx.with_presentation(|presentation, cx| {
+				this.upgrade().is_some_and(|this| {
+					this.update(cx, |this, cx| {
+						on_notify(this, observed, presentation.window_mut(), cx);
+					});
+					true
+				})
+			})
+			.unwrap_or(false)
+		})
+	}
+
 	/// Observe changes to ourselves.
 	pub fn observe_self(
 		&mut self, mut on_event: impl FnMut(&mut T, &mut Context<T>) + 'static,
@@ -115,6 +141,35 @@ impl<'app, T: 'static> Context<'app, T> {
 				false
 			}
 		})
+	}
+
+	/// Subscribe to events emitted by another entity.
+	///
+	/// The callback is invoked with a reference to the current view, a handle to the emitting
+	/// entity, the event, the app's window and the context for the entity, as the effects of a
+	/// turn are flushed once its listeners have returned. If the window is not there then, the
+	/// callback is not called and the subscription ends, as in GPUI.
+	pub fn subscribe_in<Emitter, Evt>(
+		&mut self, emitter: &Entity<Emitter>, _window: &Window,
+		mut on_event: impl FnMut(&mut T, &Entity<Emitter>, &Evt, &mut Window, &mut Context<T>) + 'static,
+	) -> Subscription
+	where
+		Emitter: EventEmitter<Evt>,
+		Evt: 'static,
+	{
+		let this = self.weak_entity();
+		self.app
+			.subscribe_internal(emitter, move |emitter, event, cx| {
+				cx.with_presentation(|presentation, cx| {
+					this.upgrade().is_some_and(|this| {
+						this.update(cx, |this, cx| {
+							on_event(this, &emitter, event, presentation.window_mut(), cx);
+						});
+						true
+					})
+				})
+				.unwrap_or(false)
+			})
 	}
 
 	/// Subscribe to an event type from ourself.
