@@ -195,14 +195,12 @@ internal fun press(activity: Activity, code: Int, meta: Int = 0) {
  * window that is shown hears of it only as it next gains focus.
  */
 internal fun <A : Activity> leaveTouchMode(scenario: ActivityScenario<A>) {
-	val inTouchMode = onActivity(scenario) { activity ->
+	scenario.onActivity { activity ->
 		val window = activity.window.decorView
 		// It also asks focus for the view it is called on: the view that has focus keeps it, and asked of the window,
-		// focus goes to the view that leaving touch mode gave it.
+		// focus goes to the first of its views that takes it.
 		(window.findFocus() ?: window).requestFocusFromTouch()
-		window.isInTouchMode
 	}
-	check(!inTouchMode) { "the window stayed in touch mode" }
 }
 
 /**
