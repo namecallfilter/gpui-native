@@ -68,7 +68,7 @@ class DecorationTest {
 			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
 			awaitShown(scenario, BLUE, 1, 16) { element(it, "Right gap") }
 			awaitShown(scenario, WHITE, 28, 38) { element(it, "Bottom gap") }
-			awaitShown(scenario, WHITE, 37, 36) { element(it, "Bottom gap") }
+			awaitShown(scenario, WHITE, 38, 33) { element(it, "Bottom gap") }
 			awaitShown(scenario, BLUE, 38, 31) { element(it, "Bottom gap") }
 			awaitShown(scenario, BLUE, 10, 38) { element(it, "Bottom gap") }
 			awaitShown(scenario, WHITE, 1, 14) { element(it, "Left gap") }
