@@ -240,14 +240,24 @@ features and font fallbacks.
   style, its color, size, weight, style, family, line height and alignment are used. It draws no background of
   its own. It tracks its state's focus handle unless it is given another. The keyboard shows when the app
   focuses an input, and hides when the app moves focus to an element that is not one or blurs. A new Activity
-  shows each input with its state's text, and focuses the one that had focus.
+  shows each input with its state's text, and focuses the one that had focus. An input with an accessibility
+  label has the typed text followed by the label as its node's text, as the accessibility section says.
 - **Accessibility:** GPUI tells accessibility services nothing of an element. Here
   `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
   role, whether it is checked, selected, expanded or disabled, a range with its value, a state description, a
-  live region and a pane title, and `on_range_action`, which a service's set or step of that range reaches. A
-  click that a service makes is a click whose `source` is `ClickSource::Accessibility`. On Android each is
-  what the element's view tells in its `AccessibilityNodeInfo`:
+  live region, a pane title, an error and whether it is hidden, and `on_range_action`, which a service's set
+  or step of that range reaches. A click that a service makes is a click whose `source` is
+  `ClickSource::Accessibility`. On Android each is what the element's view tells in its
+  `AccessibilityNodeInfo`:
   - The label is the view's content description, which a service reads in place of the text in the element.
+    A text input's label is read with its text instead, as Material's `TextInputLayout` has it, since
+    TalkBack reads an input's content description and hint text only while it has no text: the node's
+    text is the typed text and the label, or, while the input is empty, the label and the input's hint,
+    with ", " between them. A password's label is its node's content description, as its text is told
+    only as a count of its characters. So a tool that reads a labelled input's node, such as a test or
+    a password manager, finds the typed text followed by the label as its text. The typed text comes
+    first, so the selection that a service is told or sets is in it, and a text that a service sets
+    is the input's text alone.
   - A role is the class name of the widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`,
     `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name: a
     selected one is not clickable and offers no click, and one that becomes selected sends
@@ -273,6 +283,11 @@ features and font fallbacks.
   - A pane title is the view's accessibility pane title. Android tells services that the pane appeared, with
     its title, when the view is shown or given the title, and that it went when the view goes, is hidden or
     loses the title.
+  - An error makes the node's content not valid, and one that is not empty is the node's error, which a
+    service reads with the node. The view itself tells services of a change of it.
+  - A hidden element's view is not important for accessibility, and neither is what is in it
+    (`IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`), whatever else the element tells: a service neither
+    finds it nor reaches it. It is still drawn and still takes a touch.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list
