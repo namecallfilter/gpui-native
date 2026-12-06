@@ -42,7 +42,7 @@ internal object Fonts {
 			}
 			faces.forEachIndexed { index, family ->
 				families.getOrPut(family, ::Family).add("assets/$path") {
-					Font.Builder(assets, path).setTtcIndex(index).build()
+					drawable(Font.Builder(assets, path).setTtcIndex(index))
 				}
 			}
 		}
@@ -66,13 +66,13 @@ internal object Fonts {
 			flip()
 		}
 		try {
-			familyNames(fontBytes(buffer)).mapIndexed { face, family -> family to Font.Builder(buffer).setTtcIndex(face).build() }
+			familyNames(fontBytes(buffer)).mapIndexed { face, family -> family to drawable(Font.Builder(buffer).setTtcIndex(face)) }
 		} catch (e: UnreadableFont) {
 			throw UnreadableFont("font $index: ${e.message}")
 		} catch (e: IOException) {
 			throw UnreadableFont("font $index: ${e.message}")
 		} catch (e: IllegalArgumentException) {
-			// What Android throws for a font whose name table reads but that it cannot build.
+			// What Android throws for a font whose name table reads but that it cannot build, or make a family of.
 			throw UnreadableFont("font $index: ${e.message}")
 		}
 	}
@@ -129,7 +129,7 @@ internal object Fonts {
 				} catch (e: IOException) {
 					Log.w(TAG, "$source could not be read as a font", e)
 				} catch (e: IllegalArgumentException) {
-					// What Android throws for a font whose name table reads but that it cannot build.
+					// What Android throws for a font whose name table reads but that it cannot build, or make a family of.
 					Log.w(TAG, "$source could not be read as a font", e)
 				}
 			}
@@ -142,6 +142,14 @@ internal object Fonts {
 				.also { faces = it }
 		}
 	}
+
+	/**
+	 * The font that [builder] builds, once Android has made a family of it alone too. Android builds a font that has no
+	 * `cmap` table, and throws only as it makes a family whose font nearest 400 and upright is such a font.
+	 *
+	 * @throws IllegalArgumentException if Android cannot build the font, or make the family.
+	 */
+	private fun drawable(builder: Font.Builder): Font = builder.build().also { FontFamily.Builder(it).build() }
 
 	/** Where under the APK's assets the fonts it brings are. */
 	private const val ASSETS = "fonts"

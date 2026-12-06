@@ -12,12 +12,14 @@ uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face
 uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf AhemWide.ttf Ahem Regular 400 3
 ```
 
-`AhemNeverBroken.ttf` is `AhemNever.ttf` with its `head` table, which every font has, renamed
-`hexd`, so that its `name` table still reads and Android cannot build it. It is made by the
+`AhemNeverBroken.ttf` and `AhemNeverNoCmap.ttf` are `AhemNever.ttf` with one table renamed, so that
+its `name` table still reads, as `Ahem-Broken.ttf` and `Ahem-NoCmap.ttf` there are `Ahem.ttf`:
+Android cannot build the first, and cannot make a family of the second. They are made by the
 `break_face.py` that the `README.md` there gives, run where `AhemNever.ttf` is:
 
 ```sh
-uv run --no-project --python 3.12 python break_face.py AhemNever.ttf AhemNeverBroken.ttf
+uv run --no-project --python 3.12 python break_face.py AhemNever.ttf AhemNeverBroken.ttf head hexd
+uv run --no-project --python 3.12 python break_face.py AhemNever.ttf AhemNeverNoCmap.ttf cmap cmaq
 ```
 
 The same commands make the same files each time, whose SHA-256s are:
@@ -28,4 +30,5 @@ The same commands make the same files each time, whose SHA-256s are:
 | `AhemLate.ttf` | `47a80378b46c1f671a4f9b69ad066e4e62e69f1bc5cf232cbcb701da226c9120` |
 | `AhemNever.ttf` | `8a57f6435f40f017ce54e823d4d683a21e5f3b7d8a75beaf351dd691193f93b2` |
 | `AhemNeverBroken.ttf` | `8f8ee470e1c7151a4e345e6de3ea066d4b298326fa37f0e19a54794c6a8d28aa` |
+| `AhemNeverNoCmap.ttf` | `a7fde12435145912a71ec09de61d4679dda5a5a44ae5b4da5198ae58f06c4141` |
 | `AhemWide.ttf` | `4c4b7e184222f0b41aec30b57d1598da43fcca4d6737c4180e11f6b89b5feace` |
