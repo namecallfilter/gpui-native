@@ -261,8 +261,8 @@ props! {
 	TranslateX = 205 => DefiniteLength = DefiniteLength::Dp(0.),
 	/// How far down from its frame a node is drawn. A fraction is of the node's own height.
 	TranslateY = 206 => DefiniteLength = DefiniteLength::Dp(0.),
-	/// How many times its width a node is drawn, about its center, or, if the node is a child of an
-	/// anchored overlay, about the point of the overlay's content that
+	/// How many times its width a node is drawn, about its center, or, if the node is an anchored
+	/// overlay or a child of one, about the point of the overlay's content that
 	/// [`AnchorSide`](Self::AnchorSide) says.
 	ScaleX = 207 => f32 = 1.,
 	/// How many times its height a node is drawn, about the point that [`ScaleX`](Self::ScaleX)
@@ -331,13 +331,13 @@ props! {
 	/// the overlay's edge margins, as Compose places a menu. Along each axis it goes to the first
 	/// place in a list that fits, or, if none does, to the last moved the least way inside the
 	/// margins, or centered in the area if it is too long for that. Across the side, the list is
-	/// against the side, against the opposite side, centered on the anchor's top or left edge, and
-	/// against the edge of the area nearer the anchor. Along it, the list is lined up as
-	/// [`AnchorAlign`](Self::AnchorAlign) says, lined up by the other end if that is the start or
-	/// the end, and against the edge of the area nearer the anchor.
+	/// against the side, against the opposite side, for the top and bottom centered on the anchor's
+	/// top edge, and against the edge of the area nearer the anchor. Along it, the list is lined up
+	/// as [`AnchorAlign`](Self::AnchorAlign) says, lined up by the other end if that is the start
+	/// or the end, and against the edge of the area nearer the anchor.
 	///
-	/// The overlay's children scale and turn about the point of the content that faces the anchor:
-	/// along each axis, the content's edge nearer the anchor, or the middle of where the two
+	/// The overlay and its children scale and turn about the point of the content that faces the
+	/// anchor: along each axis, the content's edge nearer the anchor, or the middle of where the two
 	/// overlap.
 	AnchorSide = 503 => Option<AnchorSide> = None,
 	/// How an anchored overlay's content lines up with the node it is declared in, where it fits,

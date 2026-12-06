@@ -10,34 +10,48 @@ import org.junit.Test
 class AnchorPlacementTest {
 	private val area = AnchorArea(0f, 1000f, 48f)
 
+	private companion object {
+		const val TOP = Wire.AnchorSide.TOP
+		const val BOTTOM = Wire.AnchorSide.BOTTOM
+	}
+
 	@Test
 	fun contentThatFitsAgainstItsSideGoesThere() {
-		assertEquals(140f, AnchorPlacement.across(true, 100f, 140f, 200f, area))
-		assertEquals(400f, AnchorPlacement.across(false, 600f, 640f, 200f, area))
+		assertEquals(140f, AnchorPlacement.across(BOTTOM, 100f, 140f, 200f, area))
+		assertEquals(400f, AnchorPlacement.across(TOP, 600f, 640f, 200f, area))
 	}
 
 	@Test
 	fun contentThatDoesNotFitAgainstItsSideGoesAgainstTheOpposite() {
-		assertEquals(700f, AnchorPlacement.across(true, 900f, 940f, 200f, area))
-		assertEquals(140f, AnchorPlacement.across(false, 100f, 140f, 200f, area))
+		assertEquals(700f, AnchorPlacement.across(BOTTOM, 900f, 940f, 200f, area))
+		assertEquals(140f, AnchorPlacement.across(TOP, 100f, 140f, 200f, area))
 	}
 
 	@Test
 	fun contentThatFitsAgainstNeitherSideIsCenteredOnTheAnchorsStart() {
-		assertEquals(125f, AnchorPlacement.across(true, 400f, 440f, 550f, area))
+		assertEquals(125f, AnchorPlacement.across(BOTTOM, 400f, 440f, 550f, area))
+	}
+
+	@Test
+	fun contentLeftOrRightOfTheAnchorGoesToTheOppositeSideOrElseTheNearerEdge() {
+		val area = AnchorArea(0f, 1000f, 8f)
+		assertEquals(740f, AnchorPlacement.across(Wire.AnchorSide.RIGHT, 900f, 940f, 160f, area))
+		assertEquals(140f, AnchorPlacement.across(Wire.AnchorSide.LEFT, 100f, 140f, 160f, area))
+		assertEquals("not centered on the anchor's left", 8f, AnchorPlacement.across(Wire.AnchorSide.RIGHT, 400f, 440f, 600f, area))
+		assertEquals(100f, AnchorPlacement.across(BOTTOM, 400f, 440f, 600f, area))
 	}
 
 	@Test
 	fun contentThatFitsNowhereGoesInsideTheMarginAtTheEdgeNearerTheAnchor() {
 		val area = AnchorArea(0f, 1000f, 10f)
-		assertEquals(890f, AnchorPlacement.across(true, 20f, 990f, 100f, area))
-		assertEquals(10f, AnchorPlacement.across(true, 5f, 960f, 100f, area))
+		assertEquals(890f, AnchorPlacement.across(BOTTOM, 20f, 990f, 100f, area))
+		assertEquals(10f, AnchorPlacement.across(BOTTOM, 5f, 960f, 100f, area))
 	}
 
 	@Test
 	fun contentTooLongForTheAreaLessItsMarginsIsCenteredInIt() {
-		assertEquals(25f, AnchorPlacement.across(true, 100f, 140f, 950f, area))
-		assertEquals(125f, AnchorPlacement.across(true, 200f, 240f, 950f, AnchorArea(100f, 1100f, 48f)))
+		assertEquals(25f, AnchorPlacement.across(BOTTOM, 100f, 140f, 950f, area))
+		assertEquals(125f, AnchorPlacement.across(BOTTOM, 200f, 240f, 950f, AnchorArea(100f, 1100f, 48f)))
 	}
 
 	@Test
@@ -50,7 +64,7 @@ class AnchorPlacementTest {
 	}
 
 	@Test
-	fun centeredContentThatDoesNotFitGoesInsideTheMarginAtTheNearerEdge() {
+	fun centeredContentIsCenteredOnTheAnchorOrElseInsideTheMarginAtTheNearerEdge() {
 		val area = AnchorArea(0f, 1000f, 8f)
 		assertEquals(20f, AnchorPlacement.along(Wire.AnchorAlign.CENTER, 100f, 140f, 200f, area))
 		assertEquals(8f, AnchorPlacement.along(Wire.AnchorAlign.CENTER, 0f, 40f, 200f, area))

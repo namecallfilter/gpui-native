@@ -41,6 +41,8 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	private val anchor = RectF()
 	private val content = RectF()
 	private val area = RectF()
+	private val areaX = AnchorArea()
+	private val areaY = AnchorArea()
 
 	init {
 		clipChildren = false
@@ -166,8 +168,8 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 
 	/**
 	 * Moves what each anchored overlay that is shown shows against the view it is declared in, where that view is drawn,
-	 * inside the safe area and above the keyboard as [AnchorPlacement] places it, and has its children scale and turn
-	 * about the point of it that faces that view.
+	 * inside the safe area and above the keyboard as [AnchorPlacement] places it, and has the overlay and its children
+	 * scale and turn about the point of it that faces that view.
 	 */
 	fun follow() {
 		for (index in 0 until childCount) {
@@ -177,6 +179,7 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 			if (side == null || !drawnBounds(overlay.declaredIn!!, anchor) || !childBounds(shown, content)) {
 				shown.translationX = 0f
 				shown.translationY = 0f
+				overlay.resetPivot()
 				for (child in 0 until shown.childCount) shown.getChildAt(child).resetPivot()
 				continue
 			}
@@ -184,28 +187,28 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 			gpui.anchorArea(area)
 			area.offset(-overlay.left.toFloat(), -overlay.top.toFloat())
 			val density = resources.displayMetrics.density
-			val across = AnchorArea(area.left, area.right, overlay.edgeMarginX * density)
-			val down = AnchorArea(area.top, area.bottom, overlay.edgeMarginY * density)
+			areaX.set(area.left, area.right, overlay.edgeMarginX * density)
+			areaY.set(area.top, area.bottom, overlay.edgeMarginY * density)
 			val width = content.width()
 			val height = content.height()
 			val align = overlay.anchorAlign
 			val x: Float
 			val y: Float
 			if (side == Wire.AnchorSide.TOP || side == Wire.AnchorSide.BOTTOM) {
-				x = AnchorPlacement.along(align, anchor.left, anchor.right, width, across)
-				y = AnchorPlacement.across(side == Wire.AnchorSide.BOTTOM, anchor.top, anchor.bottom, height, down)
+				x = AnchorPlacement.along(align, anchor.left, anchor.right, width, areaX)
+				y = AnchorPlacement.across(side, anchor.top, anchor.bottom, height, areaY)
 			} else {
-				x = AnchorPlacement.across(side == Wire.AnchorSide.RIGHT, anchor.left, anchor.right, width, across)
-				y = AnchorPlacement.along(align, anchor.top, anchor.bottom, height, down)
+				x = AnchorPlacement.across(side, anchor.left, anchor.right, width, areaX)
+				y = AnchorPlacement.along(align, anchor.top, anchor.bottom, height, areaY)
 			}
 			shown.translationX = x - content.left
 			shown.translationY = y - content.top
-			val pivotX = content.left + AnchorPlacement.pivot(x, x + width, anchor.left, anchor.right)
-			val pivotY = content.top + AnchorPlacement.pivot(y, y + height, anchor.top, anchor.bottom)
+			overlay.pivotX = x + AnchorPlacement.pivot(x, x + width, anchor.left, anchor.right)
+			overlay.pivotY = y + AnchorPlacement.pivot(y, y + height, anchor.top, anchor.bottom)
 			for (child in 0 until shown.childCount) {
 				val view = shown.getChildAt(child)
-				view.pivotX = pivotX - view.left
-				view.pivotY = pivotY - view.top
+				view.pivotX = overlay.pivotX - shown.translationX - view.left
+				view.pivotY = overlay.pivotY - shown.translationY - view.top
 			}
 		}
 	}
@@ -299,8 +302,10 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	/** A [Wire.AnchorAlign]. */
 	var anchorAlign = Wire.AnchorAlign.START
 
-	/** How far in dp what it shows is kept inside the safe area across, and down. */
+	/** How far in dp what it shows is kept inside the left and right of the area it is placed in. */
 	var edgeMarginX = 0f
+
+	/** How far in dp what it shows is kept inside the top and bottom of the area it is placed in. */
 	var edgeMarginY = 0f
 
 	/** Where it comes in the order the app mounted overlays in. */
@@ -375,52 +380,75 @@ internal class OverlayContent(context: Context) : ViewGroup(context) {
 		drawShadows(canvas, child)
 		return super.drawChild(canvas, child, drawingTime)
 	}
-
-	// An anchored overlay sets the pivot of what it shows, which a view that leaves it scales and turns about no longer.
-	override fun onViewRemoved(child: View) {
-		super.onViewRemoved(child)
-		child.resetPivot()
-	}
 }
 
 /** The span along one axis from [start] to [end] that anchored content is kept [margin] inside of. */
-internal class AnchorArea(val start: Float, val end: Float, val margin: Float) {
-	/** Where content [size] long starts at the edge of the area nearer the middle of the anchor from [anchorStart] to [anchorEnd]. */
-	fun nearerEdge(anchorStart: Float, anchorEnd: Float, size: Float): Float =
-		if (anchorStart + anchorEnd < start + end) start else end - size
+internal class AnchorArea(var start: Float = 0f, var end: Float = 0f, var margin: Float = 0f) {
+	fun set(start: Float, end: Float, margin: Float) {
+		this.start = start
+		this.end = end
+		this.margin = margin
+	}
+
+	/** Whether content [size] long that starts at [at] is inside the margins. */
+	fun fits(at: Float, size: Float): Boolean = at >= start + margin && at + size <= end - margin
+
+	/**
+	 * Where content [size] long starts that goes last to the edge nearer the middle of the anchor from [anchorStart] to
+	 * [anchorEnd]: there if it fits, or else moved the least way inside the margins, or centered in the area if it is at
+	 * least as long as the area less its margins.
+	 */
+	fun nearerEdge(anchorStart: Float, anchorEnd: Float, size: Float): Float = when {
+		size >= end - start - 2 * margin -> start + (end - start - size) / 2
+		anchorStart + anchorEnd < start + end -> start + margin
+		else -> end - margin - size
+	}
 }
 
 /**
  * Where an anchored overlay's content goes along one axis, as Compose's `DropdownMenuPositionProvider` places a menu: at
- * the first of its candidate starts that keeps it inside the margins of the area, or else centered in the area if it is
- * at least as long as the area less its margins, or else at the last candidate moved inside them.
+ * the first of the places listed for it that is inside the margins of the area, or else at the last, the area's edge
+ * nearer the anchor, as [AnchorArea.nearerEdge] places it.
  */
 internal object AnchorPlacement {
 	/**
-	 * Where content [size] long starts across the side of the anchor from [anchorStart] to [anchorEnd] that it is placed
-	 * against: the side [after] the anchor, its right or bottom, or the side before it. It goes to the other side, or
-	 * centered on the anchor's start, or to the area's edge nearer the anchor, where it does not fit there.
+	 * Where content [size] long starts across the [Wire.AnchorSide] [side] of the anchor from [anchorStart] to
+	 * [anchorEnd]: against that side, against the opposite side, for the top and bottom centered on the anchor's top,
+	 * and at the area's edge nearer the anchor, as Compose's `MenuAnchorPosition`s `Above`, `Below`, `Left` and
+	 * `Right` list them.
 	 */
-	fun across(after: Boolean, anchorStart: Float, anchorEnd: Float, size: Float, area: AnchorArea): Float {
+	fun across(side: Int, anchorStart: Float, anchorEnd: Float, size: Float, area: AnchorArea): Float {
+		val after = side == Wire.AnchorSide.RIGHT || side == Wire.AnchorSide.BOTTOM
 		val beside = if (after) anchorEnd else anchorStart - size
 		val opposite = if (after) anchorStart - size else anchorEnd
 		val centered = anchorStart - size / 2
-		return first(size, area, beside, opposite, centered, area.nearerEdge(anchorStart, anchorEnd, size))
+		val vertical = side == Wire.AnchorSide.TOP || side == Wire.AnchorSide.BOTTOM
+		return when {
+			area.fits(beside, size) -> beside
+			area.fits(opposite, size) -> opposite
+			vertical && area.fits(centered, size) -> centered
+			else -> area.nearerEdge(anchorStart, anchorEnd, size)
+		}
 	}
 
 	/**
-	 * Where content [size] long starts along the side of the anchor from [anchorStart] to [anchorEnd], lined up with the
-	 * anchor as the [Wire.AnchorAlign] [align] says. Content lined up by its start or its end is lined up by the other,
-	 * or goes to the area's edge nearer the anchor, where it does not fit, and centered content goes to that edge.
+	 * Where content [size] long starts along the side of the anchor from [anchorStart] to [anchorEnd]: lined up with the
+	 * anchor as the [Wire.AnchorAlign] [align] says, lined up by its other end if that is its start or its end, and at
+	 * the area's edge nearer the anchor.
 	 */
 	fun along(align: Int, anchorStart: Float, anchorEnd: Float, size: Float, area: AnchorArea): Float {
-		val edge = area.nearerEdge(anchorStart, anchorEnd, size)
 		val start = anchorStart
 		val end = anchorEnd - size
-		return when (align) {
-			Wire.AnchorAlign.START -> first(size, area, start, end, edge)
-			Wire.AnchorAlign.CENTER -> first(size, area, (anchorStart + anchorEnd - size) / 2, edge)
-			else -> first(size, area, end, start, edge)
+		val lined = when (align) {
+			Wire.AnchorAlign.START -> start
+			Wire.AnchorAlign.CENTER -> (anchorStart + anchorEnd - size) / 2
+			else -> end
+		}
+		val other = if (align == Wire.AnchorAlign.START) end else start
+		return when {
+			area.fits(lined, size) -> lined
+			align != Wire.AnchorAlign.CENTER && area.fits(other, size) -> other
+			else -> area.nearerEdge(anchorStart, anchorEnd, size)
 		}
 	}
 
@@ -433,12 +461,5 @@ internal object AnchorPlacement {
 		start >= anchorEnd -> 0f
 		end <= anchorStart -> end - start
 		else -> (max(anchorStart, start) + min(anchorEnd, end)) / 2 - start
-	}
-
-	private fun first(size: Float, area: AnchorArea, vararg candidates: Float): Float {
-		val low = area.start + area.margin
-		val high = area.end - area.margin - size
-		for (candidate in candidates) if (candidate in low..high) return candidate
-		return if (high < low) area.start + (area.end - area.start - size) / 2 else candidates.last().coerceIn(low, high)
 	}
 }

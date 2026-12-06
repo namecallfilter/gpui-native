@@ -247,13 +247,20 @@ class OverlayTest {
 			}
 
 			// The menu is wider than the button, so it meets the button along the whole of the button's top.
-			val (pivot, middle) = onActivity(scenario) { activity ->
+			// The menu's overlay, which an exit of the whole menu scales, scales about the same point.
+			val (pivots, middle) = onActivity(scenario) { activity ->
 				val menu = element(activity, LOW_MENU_ITEM)
+				val overlay = (menu.parent as View).parent as View
 				val button = drawn(element(activity, "Low menu"))
-				val (x, y) = onScreen(menu)
-				PointF(x + menu.pivotX, y + menu.pivotY) to PointF(button.exactCenterX(), button.top.toFloat())
+				val pivots = listOf(menu, overlay).map { view ->
+					val (x, y) = onScreen(view)
+					PointF(x + view.pivotX, y + view.pivotY)
+				}
+				pivots to PointF(button.exactCenterX(), button.top.toFloat())
 			}
-			assertTrue("the low menu scales about $pivot, not $middle", abs(pivot.x - middle.x) <= 1 && abs(pivot.y - middle.y) <= 1)
+			for (pivot in pivots) {
+				assertTrue("the low menu scales about $pivots, not $middle", abs(pivot.x - middle.x) <= 1 && abs(pivot.y - middle.y) <= 1)
+			}
 
 			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 			until(scenario, "back closed the low menu") { elementOrNull(it, LOW_MENU_ITEM) == null }
