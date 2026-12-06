@@ -5,9 +5,10 @@
 //! a storage line that tells its state, a section that expands into a pane that services tell of
 //! as it appears and goes, a button that would expand a confirmation but is disabled for now, an
 //! input of a name that services know by its label unless a checkbox takes it away, and that a
-//! checkbox focuses, which is in error while a name is required and there is none, not valid while it is too long and can be hidden as a password is, a backup line
-//! that is red and tells services why, a preview of a card that services do not see, and a status
-//! line that services read out when it changes.
+//! checkbox focuses, which is in error while a name is required and there is none, not valid
+//! while it is too long and can be hidden as a password is, a backup line that is red and tells
+//! services why, a preview of a card that services do not see, and a status line that services
+//! read out when it changes.
 
 use std::ops::RangeInclusive;
 
