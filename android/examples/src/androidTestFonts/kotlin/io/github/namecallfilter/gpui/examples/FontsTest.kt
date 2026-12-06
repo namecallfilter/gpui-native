@@ -29,7 +29,8 @@ import kotlin.math.abs
  *
  * The app outlives each test's activity, and fonts stay added for as long as it runs, so each test that adds fonts adds
  * a family of its own, but for the regular face of Ahem that "Add fonts" adds and the one the app brings is drawn in
- * place of. Each such test runs once in its process: run again, it would find its family added.
+ * place of. Each such test runs once in its process: run again, it would find its family added. The line that says what
+ * the last button added stays too, so a test waits for the line that its own button shows.
  */
 @RunWith(AndroidJUnit4::class)
 class FontsTest {
@@ -154,9 +155,7 @@ class FontsTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Never" } }
 			onActivity(scenario) { click(it, "Add unreadable") }
-			val texts = texts(scenario) { texts -> texts.any { it.text.startsWith("Added: none") } }
-			val added = texts.first { it.text.startsWith("Added: none") }.text
-			assertTrue("the error names the font it could not read: $added", added.startsWith("Added: none, font 1: "))
+			val texts = texts(scenario) { texts -> texts.any { it.text.startsWith("Added: none, font 1: ") } }
 			assertEquals("Ahem Never, whose font was readable", default("Never"), width(texts, "Never"), SLACK)
 		}
 	}
@@ -166,9 +165,7 @@ class FontsTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Never" } }
 			onActivity(scenario) { click(it, "Add without cmap") }
-			val texts = texts(scenario) { texts -> texts.any { it.text.startsWith("Added: none") } }
-			val added = texts.first { it.text.startsWith("Added: none") }.text
-			assertTrue("the error names the font: $added", added.startsWith("Added: none, font 0: "))
+			val texts = texts(scenario) { texts -> texts.any { it.text.startsWith("Added: none, font 0: ") } }
 			assertEquals("Ahem Never, still in the device's default", default("Never"), width(texts, "Never"), SLACK)
 		}
 	}
