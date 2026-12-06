@@ -215,9 +215,10 @@ props! {
 	/// the host takes back from the system and reports it on the one of those last in that order.
 	BackHandler = 75 => Option<u32> = None,
 	/// The color of a text input's cursor and of the handles that select its text. None is the
-	/// theme's.
+	/// input's text color.
 	CursorColor = 76 => Option<Rgba> = None,
-	/// The color behind the text that is selected in a text input. None is the theme's.
+	/// The color behind the text that is selected in a text input. None is the input's text color
+	/// at 40% of that color's opacity, as Material draws a selection in its handles' color.
 	SelectionColor = 77 => Option<Rgba> = None,
 	/// Whether a text input's text can be selected and copied but not edited, though the app can
 	/// set it. The on-screen keyboard does not show for it.

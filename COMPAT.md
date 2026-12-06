@@ -239,7 +239,10 @@ features and font fallbacks.
   the keyboard, and the others keep it. `read_only` lets the user select and copy its text but not edit
   it, and shows no keyboard for it. `disabled` keeps it from taking a touch or focus, and takes focus
   from it, which hides the keyboard. `cursor_color` colors its cursor and the handles that select its text,
-  and `selection_color` the color behind the selected text, which are the theme's without them. `hint_color`
+  which without it are in the input's text color, as CSS's `caret-color: auto` is, and `selection_color` the
+  color behind the selected text, which without it is the input's text color at 40% of that color's opacity,
+  as Material draws a selection in its handles' color. None of these takes the activity theme's accent, which
+  need not show on the app's own surface: an app that wants its accent there gives it. `hint_color`
   colors its hint, which without it is the input's text color at 70% of that color's opacity, as Android's
   dark Material themes draw a hint. An input is as
   wide as its text or its hint unless its style gives it a width, and its lines are as high as its line

@@ -110,7 +110,7 @@ fn the_buttons_change_what_the_input_takes_and_its_colors() {
 	]);
 	assert_eq!(
 		texts.last().map(String::as_str),
-		Some("Kind: Text, Read only, Disabled, Themed")
+		Some("Kind: Text, Read only, Disabled, Uncolored")
 	);
 
 	app.click(START_OVER);

@@ -119,7 +119,7 @@ impl Render for Fields {
 		let colors = if settings.colored {
 			"Colored"
 		} else {
-			"Themed"
+			"Uncolored"
 		};
 		div()
 			.flex()
