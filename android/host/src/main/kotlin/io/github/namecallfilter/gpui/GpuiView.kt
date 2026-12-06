@@ -2048,6 +2048,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun paneTitle(value: String) = described { it.paneTitle = value }
 
+		override fun accessibilityError(value: String?) = described(ERROR_CHANGE) { it.error = value }
+
+		override fun accessibilityHidden(value: Boolean) = described { it.hidden = value }
+
 		/** What tells services nothing, for the next view that tells them something. */
 		private var spareAccessibility = NodeAccessibility(this@GpuiView)
 

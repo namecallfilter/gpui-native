@@ -41,11 +41,18 @@ pub struct Accessibility {
 	pub(crate) state_description: SharedString,
 	pub(crate) live_region: LiveRegion,
 	pub(crate) pane_title: SharedString,
+	pub(crate) error: Option<SharedString>,
+	pub(crate) hidden: bool,
 }
 
 impl Accessibility {
 	/// What a service reads for the element in place of the text in it, which is the view's
 	/// content description. An empty label is none.
+	///
+	/// A [text input](crate::native::text_input)'s label is read with the text in it, as Material's
+	/// text fields have it: on Android the node's text is the typed text followed by the label, or,
+	/// while the input is empty, the label followed by the input's hint. A password's text is told
+	/// only as a count of its characters, so its label is its node's content description.
 	pub fn label(mut self, label: impl Into<SharedString>) -> Self {
 		self.label = label.into();
 		self
@@ -139,6 +146,23 @@ impl Accessibility {
 		self.pane_title = pane_title.into();
 		self
 	}
+
+	/// Tells the element as one whose value is not valid, with `error` as what a service reads of
+	/// why, as Compose's `error` semantics has it. An empty error tells only that the value is not
+	/// valid. On Android the node is content-invalid and `error` is its error.
+	pub fn error(mut self, error: impl Into<SharedString>) -> Self {
+		self.error = Some(error.into());
+		self
+	}
+
+	/// Keeps the element and what is in it from accessibility services, which neither read them
+	/// nor move to them, whatever else the element tells them, as Compose's
+	/// `clearAndSetSemantics {}` does. On Android the view's importance for accessibility is
+	/// `IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`.
+	pub fn hidden(mut self) -> Self {
+		self.hidden = true;
+		self
+	}
 }
 
 impl Default for Accessibility {
@@ -155,6 +179,8 @@ impl Default for Accessibility {
 			state_description: SharedString::default(),
 			live_region: LiveRegion::Off,
 			pane_title: SharedString::default(),
+			error: None,
+			hidden: false,
 		}
 	}
 }

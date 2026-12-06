@@ -40,8 +40,12 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	var adjustable = false
 	var paneTitle = ""
 
+	/** Whether the node's value is not valid, and why, if the error is not empty. */
+	var error: String? = null
+	var hidden = false
+
 	/** Whether this tells services nothing that Android does not tell of a view. */
-	val isEmpty: Boolean get() = !describes && !clickable && !adjustable && paneTitle.isEmpty()
+	val isEmpty: Boolean get() = !describes && !clickable && !adjustable && paneTitle.isEmpty() && error == null && !hidden
 
 	private val describes: Boolean
 		get() = label.isNotEmpty() || role != null || checked != null || selected || expanded != null || disabled ||
@@ -49,7 +53,8 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 
 	/** Makes [view] tell services what this says, and tells them that it changed in the way [changeType] says. */
 	fun applyTo(view: View, changeType: Int) {
-		val description = label.ifEmpty { null }
+		// A text input's label is in its node, as nameInput puts it.
+		val description = label.ifEmpty { null }?.takeIf { view !is TextInputView }
 		val relabelled = view.contentDescription?.toString() != description
 		// Android tells services of a new content description.
 		if (relabelled) view.contentDescription = description
@@ -66,12 +71,14 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		// A view that Android would leave out of what it tells services is told of if it describes
 		// itself, as one with a content description is. A pane is too, as Android makes it, so that
 		// the event of its title being cleared, sent above, still reaches services.
-		val important = describes || paneTitle.isNotEmpty()
-		view.importantForAccessibility =
-			if (important) View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+		view.importantForAccessibility = when {
+			hidden -> View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+			describes || paneTitle.isNotEmpty() -> View.IMPORTANT_FOR_ACCESSIBILITY_YES
+			else -> View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+		}
 		// A screen reader would otherwise stop at the texts in a view that is neither clickable nor
 		// labelled, and not tell what the view is.
-		view.isScreenReaderFocusable = describes
+		view.isScreenReaderFocusable = describes && !hidden
 		if (!relabelled) notifyAccessibilityChange(view, changeType)
 	}
 
@@ -117,6 +124,11 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			if (clickable) info.addAction(if (expanded) AccessibilityAction.ACTION_COLLAPSE else AccessibilityAction.ACTION_EXPAND)
 		}
 		if (disabled) info.isEnabled = false
+		if (host is TextInputView && label.isNotEmpty()) nameInput(host, info)
+		error?.let { error ->
+			info.isContentInvalid = true
+			if (error.isNotEmpty()) info.error = error
+		}
 		// Before API 30, which has no state description, the compat node puts it in the node's extras,
 		// as Compose's does.
 		if (stateDescription.isNotEmpty()) AccessibilityNodeInfoCompat.wrap(info).stateDescription = stateDescription
@@ -181,6 +193,30 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		if (own == null) super.onInitializeAccessibilityEvent(host, event) else own.onInitializeAccessibilityEvent(host, event)
 	}
 
+	/**
+	 * Names [input] by the label, as Material's `TextInputLayout` names its input. TalkBack reads an edit box's content
+	 * description only while it has no text, which an input that shows its hint has, and its hint text only while it is
+	 * empty and shows no hint, so the label is in the node's text: after the text the user typed, or before the hint.
+	 * TalkBack versions that read the hint text beside the text would read the label twice, so there is none beside
+	 * typed text. A password is told only as a count of its characters, so its label is its content description.
+	 */
+	private fun nameInput(input: TextInputView, info: AccessibilityNodeInfo) {
+		if (info.isPassword) {
+			info.contentDescription = label
+			return
+		}
+		val text = input.text.toString()
+		if (text.isEmpty()) {
+			val name = listOfNotNull(label, input.hint?.toString()?.ifEmpty { null }).joinToString(", ")
+			info.text = name
+			info.hintText = name
+		} else {
+			info.text = "$text, $label"
+			info.hintText = null
+		}
+		info.isShowingHintText = text.isEmpty()
+	}
+
 	/** The delegate that [view] has of its own, which this tells services what it does beside. */
 	private fun own(view: View): AccessibilityDelegateCompat? = (view as? ScrollYView)?.scrollAccessibility
 
@@ -207,14 +243,15 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
  * Tells accessibility services that what [view] tells them of itself changed in the way
  * [changeType], an `AccessibilityEvent.CONTENT_CHANGE_TYPE_`, says, as Android's own views do with
  * a method that it keeps to itself: a view that is a live region tells of the change itself, and
- * any other has the views around it do so. A view tells of a change of its state description
- * itself, as `View.setStateDescription` does, so that the change is not merged with the others in
- * the window and keeps the view as its source.
+ * any other has the views around it do so. A view tells of a change of its state description or
+ * its error itself, as `View.setStateDescription` does, so that the change is not merged with the
+ * others in the window and keeps the view as its source.
  */
 internal fun notifyAccessibilityChange(view: View, changeType: Int) {
 	if (!view.context.getSystemService(AccessibilityManager::class.java).isEnabled) return
 	if (view.accessibilityLiveRegion == View.ACCESSIBILITY_LIVE_REGION_NONE &&
-		changeType != AccessibilityEventCompat.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION
+		changeType != AccessibilityEventCompat.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION &&
+		changeType != ERROR_CHANGE
 	) {
 		view.parent?.notifySubtreeAccessibilityStateChanged(view, view, changeType)
 	} else {
@@ -224,3 +261,7 @@ internal fun notifyAccessibilityChange(view: View, changeType: Int) {
 		view.sendAccessibilityEventUnchecked(event)
 	}
 }
+
+/** The change of a node's error, which is also one of whether its value is valid. */
+internal const val ERROR_CHANGE =
+	AccessibilityEventCompat.CONTENT_CHANGE_TYPE_ERROR or AccessibilityEventCompat.CONTENT_CHANGE_TYPE_CONTENT_INVALID
