@@ -30,6 +30,8 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 		render()
 	}
 
+	val color: Int get() = paint.color
+
 	fun color(argb: Int) {
 		paint.color = argb
 		invalidate()

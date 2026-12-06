@@ -21,9 +21,13 @@
 //! far further from the buttons, where the value no longer moves it. "Hook" has "Right" press it
 //! again, and "Hide" and "Show" take "Right" away and bring it back.
 //!
+//! Last, a text and two icons change color as the panel comes in: the text and the first icon from
+//! red to blue, and the second icon from blue to red.
+//!
 //! The scrim, the panel, the bar, the spinner and the squeezed box each have a label, by which the
 //! example's tests find them, in a color that cannot be seen.
 
+use std::borrow::Cow;
 use std::thread;
 use std::time::Duration;
 
@@ -33,12 +37,31 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, DefiniteLength, Div, Entity, Result, Stateful, Window, WindowHandle,
-	WindowOptions, black, div, px, relative, rgb, transparent_black, white,
+	App, Application, AssetSource, DefiniteLength, Div, Entity, FontWeight, Result, SharedString,
+	Stateful, Window, WindowHandle, WindowOptions, black, div, px, relative, rgb, svg,
+	transparent_black, white,
 };
 
+/// An icon that is covered all over.
+const SQUARE: &str = "icons/square.svg";
+
+/// The example's assets: its icon.
+#[derive(Debug)]
+pub struct Icons;
+
+impl AssetSource for Icons {
+	fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+		let square = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>"#;
+		Ok((path == SQUARE).then_some(Cow::Borrowed(square.as_bytes())))
+	}
+
+	fn list(&self, _path: &str) -> Result<Vec<SharedString>> {
+		Ok(vec![SQUARE.into()])
+	}
+}
+
 fn main() {
-	Application::new().run(|cx| {
+	Application::new().with_assets(Icons).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
@@ -61,6 +84,9 @@ const BAR: f32 = 8.;
 /// How wide and tall the spinner is, in dp.
 const SPINNER: f32 = 48.;
 
+/// How wide and tall each icon is, and how large the text beside them, in dp.
+const TINT: f32 = 32.;
+
 /// How much further from the buttons the squeezed box is while they are held, in dp.
 const PUSH: f32 = 16.;
 
@@ -76,6 +102,8 @@ pub struct Values {
 	turned: Entity<DrivenValue>,
 	/// How far "Left" or "Right" is pressed in, from 0 for up to 1 for held.
 	pressed: Entity<DrivenValue>,
+	/// A view of its own, which the renders of each turn of the spinner keep as it is.
+	tints: Entity<Tints>,
 	right_presses: bool,
 	right_shown: bool,
 	spinning: bool,
@@ -278,6 +306,42 @@ impl Render for Values {
 					.on_click(|_, _, _| thread::sleep(Duration::from_secs(2))),
 			)
 			.child(self.squeeze(cx))
+			.child(self.tints.clone())
+	}
+}
+
+/// A text and two icons in colors that follow how far the panel is in.
+#[derive(Debug)]
+struct Tints {
+	shown: Entity<DrivenValue>,
+}
+
+impl Render for Tints {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let shown = &self.shown;
+		let icon = |label, from, to| {
+			labelled(label).relative().size(px(TINT)).child(
+				svg()
+					.path(SQUARE)
+					.absolute()
+					.top_0()
+					.left_0()
+					.size_full()
+					.bind(shown, Bound::text_color([(0., rgb(from)), (1., rgb(to))])),
+			)
+		};
+		div()
+			.flex()
+			.gap_x(px(16.))
+			.child(
+				div()
+					.text_size(px(TINT))
+					.font_weight(FontWeight::BOLD)
+					.bind(shown, Bound::text_color([(0., rgb(RED)), (1., rgb(BLUE))]))
+					.child("Tinted"),
+			)
+			.child(icon("Bluing", RED, BLUE))
+			.child(icon("Reddening", BLUE, RED))
 	}
 }
 
@@ -297,18 +361,26 @@ fn labelled(label: &'static str) -> Div {
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Values>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|cx| Values {
-			shown: cx.new(|cx| DrivenValue::free(0., cx)),
-			turned: cx.new(|cx| DrivenValue::looping(Duration::from_secs(1), Repeat::Restart, cx)),
-			pressed: cx.new(|cx| {
-				DrivenValue::pressed(Timing::spring(800., 1.), Timing::spring(200., 1.), cx)
-			}),
-			right_presses: true,
-			right_shown: true,
-			spinning: false,
-			renders: 0,
-			slides: 0,
-			slid: None,
+		cx.new(|cx| {
+			let shown = cx.new(|cx| DrivenValue::free(0., cx));
+			let tints = cx.new(|_| Tints {
+				shown: shown.clone(),
+			});
+			Values {
+				shown,
+				tints,
+				turned: cx
+					.new(|cx| DrivenValue::looping(Duration::from_secs(1), Repeat::Restart, cx)),
+				pressed: cx.new(|cx| {
+					DrivenValue::pressed(Timing::spring(800., 1.), Timing::spring(200., 1.), cx)
+				}),
+				right_presses: true,
+				right_shown: true,
+				spinning: false,
+				renders: 0,
+				slides: 0,
+				slid: None,
+			}
 		})
 	})
 }
