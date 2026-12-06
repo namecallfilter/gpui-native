@@ -36,8 +36,8 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		/** Has the view of [node] hidden or not, as the prop Hidden does. */
 		fun hide(node: Int, hidden: Boolean)
 
-		/** Measures the translation [prop] of [node] in the unit [tag] from here on. */
-		fun translateIn(node: Int, prop: Int, tag: Int)
+		/** Measures the length [prop] of [node], a translation or a layout prop, in the unit [tag] from here on. */
+		fun measureIn(node: Int, prop: Int, tag: Int)
 
 		/** Whether the view of [node] and each view it is in are visible. */
 		fun isShown(node: Int): Boolean
@@ -686,7 +686,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		val channels = channelCount(prop)
 		val inputs = FloatArray(count)
 		val outputs = FloatArray(count * channels)
-		// A translation's stops are in one unit, apart from those at 0, which is the same in either.
+		// A length's stops are in one unit, apart from those at 0, which is the same in either.
 		var tag = Wire.LengthTag.DP
 		for (index in 0 until count) {
 			inputs[index] = buffer.getFloat()
@@ -694,7 +694,9 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 			stop.channels.copyInto(outputs, index * channels)
 			if (stop.channels[0] != 0f) tag = stop.tag
 		}
-		if (prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y) host.translateIn(node, prop, tag)
+		if (prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y || LayoutLengths.has(prop)) {
+			host.measureIn(node, prop, tag)
+		}
 		return Stops(node, prop, value, inputs, outputs)
 	}
 }

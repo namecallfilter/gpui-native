@@ -503,12 +503,25 @@ impl ValueIds {
 /// and the prop's value there, linear between them and clamped outside them, or as visibility.
 ///
 /// Each constructor that takes stops panics if there are none, or if a stop's number is not a
-/// finite number above the one before, and a translation's if they are in two units: lengths
-/// and fractions of the element's size. A translation of 0 is in either.
+/// finite number above the one before, and one that takes lengths if they are in two units:
+/// lengths and fractions. A length of 0 is in either.
+///
+/// A layout prop that a value drives is laid out again on each frame the value moves, with what
+/// is laid out around the element.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Bound {
 	prop: BoundProp,
 	mapping: MappingBuf,
+}
+
+/// One edge of an element, along which [`Bound::padding`] and [`Bound::margin`] drive its
+/// padding or margin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Edge {
+	Top,
+	Right,
+	Bottom,
+	Left,
 }
 
 /// A prop that a value can drive.
@@ -523,6 +536,11 @@ enum BoundProp {
 	Background,
 	BorderColor,
 	CornerRadius(Corner),
+	Width,
+	Height,
+	Padding(Edge),
+	Margin(Edge),
+	Gap(Axis),
 	Hidden,
 	/// A canvas's drawing, which no style gives.
 	Drawing,
@@ -625,6 +643,80 @@ impl Bound {
 		Self::stops(BoundProp::CornerRadius(corner), stops)
 	}
 
+	/// The element's width, as [`w`](crate::Styled::w) gives it, which never goes below 0.
+	#[must_use]
+	pub fn width(stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>) -> Self {
+		let stops = stops
+			.into_iter()
+			.map(|(at, width)| (at, wire::Prop::Width(definite_length(width.into()).into())));
+		Self::stops(BoundProp::Width, stops)
+	}
+
+	/// The element's height, as [`h`](crate::Styled::h) gives it, which never goes below 0.
+	#[must_use]
+	pub fn height(stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>) -> Self {
+		let stops = stops.into_iter().map(|(at, height)| {
+			(
+				at,
+				wire::Prop::Height(definite_length(height.into()).into()),
+			)
+		});
+		Self::stops(BoundProp::Height, stops)
+	}
+
+	/// The element's padding along one edge, which never goes below 0.
+	#[must_use]
+	pub fn padding(
+		edge: Edge, stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>,
+	) -> Self {
+		let stops = stops.into_iter().map(|(at, padding)| {
+			let padding = definite_length(padding.into());
+			let prop = match edge {
+				Edge::Top => wire::Prop::PaddingTop(padding),
+				Edge::Right => wire::Prop::PaddingRight(padding),
+				Edge::Bottom => wire::Prop::PaddingBottom(padding),
+				Edge::Left => wire::Prop::PaddingLeft(padding),
+			};
+			(at, prop)
+		});
+		Self::stops(BoundProp::Padding(edge), stops)
+	}
+
+	/// The element's margin along one edge.
+	#[must_use]
+	pub fn margin(
+		edge: Edge, stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>,
+	) -> Self {
+		let stops = stops.into_iter().map(|(at, margin)| {
+			let margin = definite_length(margin.into()).into();
+			let prop = match edge {
+				Edge::Top => wire::Prop::MarginTop(margin),
+				Edge::Right => wire::Prop::MarginRight(margin),
+				Edge::Bottom => wire::Prop::MarginBottom(margin),
+				Edge::Left => wire::Prop::MarginLeft(margin),
+			};
+			(at, prop)
+		});
+		Self::stops(BoundProp::Margin(edge), stops)
+	}
+
+	/// The gap between the element's children along `axis`, as [`gap_x`](crate::Styled::gap_x)
+	/// and [`gap_y`](crate::Styled::gap_y) give it, which never goes below 0.
+	#[must_use]
+	pub fn gap(
+		axis: Axis, stops: impl IntoIterator<Item = (f32, impl Into<DefiniteLength>)>,
+	) -> Self {
+		let stops = stops.into_iter().map(|(at, gap)| {
+			let gap = definite_length(gap.into());
+			let prop = match axis {
+				Axis::Horizontal => wire::Prop::ColumnGap(gap),
+				Axis::Vertical => wire::Prop::RowGap(gap),
+			};
+			(at, prop)
+		});
+		Self::stops(BoundProp::Gap(axis), stops)
+	}
+
 	/// Whether the element is hidden, as [`invisible`](crate::Styled::invisible) hides it: while
 	/// the value is at `number`, and not otherwise.
 	///
@@ -672,6 +764,18 @@ impl BoundProp {
 			Self::CornerRadius(Corner::TopRight) => style.corner_radii.top_right.is_some(),
 			Self::CornerRadius(Corner::BottomRight) => style.corner_radii.bottom_right.is_some(),
 			Self::CornerRadius(Corner::BottomLeft) => style.corner_radii.bottom_left.is_some(),
+			Self::Width => style.size.width.is_some(),
+			Self::Height => style.size.height.is_some(),
+			Self::Padding(Edge::Top) => style.padding.top.is_some(),
+			Self::Padding(Edge::Right) => style.padding.right.is_some(),
+			Self::Padding(Edge::Bottom) => style.padding.bottom.is_some(),
+			Self::Padding(Edge::Left) => style.padding.left.is_some(),
+			Self::Margin(Edge::Top) => style.margin.top.is_some(),
+			Self::Margin(Edge::Right) => style.margin.right.is_some(),
+			Self::Margin(Edge::Bottom) => style.margin.bottom.is_some(),
+			Self::Margin(Edge::Left) => style.margin.left.is_some(),
+			Self::Gap(Axis::Horizontal) => style.gap.width.is_some(),
+			Self::Gap(Axis::Vertical) => style.gap.height.is_some(),
 			Self::Hidden => style.visibility.is_some(),
 			Self::Drawing => false,
 		}

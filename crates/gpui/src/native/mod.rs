@@ -49,7 +49,7 @@ pub use drag::{Drag, DragBound, DragEnded};
 pub use drawing::{StrokeTrim, Transform, TransformedDrawing};
 pub(crate) use driven_canvas::DrivenPaint;
 pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas};
-pub use driven_value::{Bound, DrivenElement, DrivenValue, Settled};
+pub use driven_value::{Bound, DrivenElement, DrivenValue, Edge, Settled};
 pub(crate) use driven_value::{Command, ElementBinding, NamedValues, NodeBinding, ValueIds};
 pub(crate) use engine::Engine;
 pub use environment::{Environment, SafeAreaElement};

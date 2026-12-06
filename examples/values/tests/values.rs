@@ -5,11 +5,12 @@
 use gpui::native::{NodeId, Settled, TestApp, ValueId};
 use gpui_native_wire::Batch;
 
-// The root is node 0, the stage, the scrim and the panel follow, each with its label after it, then
-// the line that counts renders, and then the buttons, each with its label after it.
+// The root is node 0, the stage, the scrim, the panel and the bar follow, each with its label after
+// it, then the line that counts renders, and then the buttons, each with its label after it.
 const PANEL: NodeId = NodeId(4);
-const HALF: NodeId = NodeId(9);
-const SLIDE: NodeId = NodeId(13);
+const BAR: NodeId = NodeId(6);
+const HALF: NodeId = NodeId(11);
+const SLIDE: NodeId = NodeId(15);
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
@@ -44,6 +45,7 @@ fn the_scrim_and_the_panel_follow_one_value_that_a_click_moves_without_a_render(
 		3,
 		"the panel's translation, background and visibility follow it"
 	);
+	assert_eq!(bound(BAR.0), 1, "the bar's width follows it");
 
 	for op in [
 		"CreateValue { value: ValueId(1), number: 0.0, source: Looping { period: 1000.0, repeat: \

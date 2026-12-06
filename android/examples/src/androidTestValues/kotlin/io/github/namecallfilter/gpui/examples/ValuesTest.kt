@@ -8,12 +8,15 @@ import android.util.Printer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import org.junit.After
@@ -26,9 +29,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The scrim and the panel follow the one value that the buttons set and animate, the spinner turns on a looping value,
- * and the squeezed box follows the value that two buttons press. The app outlives the activities of earlier tests, so each test closes the panel and stops the spinner before it
- * starts.
+ * The scrim, the panel and the bar follow the one value that the buttons set and animate, the spinner turns on a looping
+ * value, and the squeezed box follows the value that two buttons press. The app outlives the activities of earlier
+ * tests, so each test closes the panel and stops the spinner before it starts.
  */
 @RunWith(AndroidJUnit4::class)
 class ValuesTest {
@@ -56,18 +59,26 @@ class ValuesTest {
 				click(it, "Block")
 			}
 			// The app takes the clicks, sends the slide, and then sleeps for two seconds, which the slide takes too.
-			val width = onActivity(scenario) { element(it, "Panel").width.toFloat() }
+			val width = now { element(it, "Panel").width.toFloat() }
 			val shown = ArrayList<Float>()
+			val across = ArrayList<Float>()
 			while (SystemClock.uptimeMillis() < clicked + 1_000) {
 				SystemClock.sleep(200)
-				shown += onActivity(scenario) { element(it, "Panel").translationX }
+				now {
+					shown += element(it, "Panel").translationX
+					across += barAcross(it)
+				}
 			}
-			assertEquals("the app thread is blocked, so the app hears of no end", "Slides: $slides", slidesLine(scenario))
+			assertTrue("the app thread is blocked, so the app hears of no end", now { elementOrNull(it, "Slides: $slides") != null })
 			assertTrue("the panel is drawn on its way in: $shown of $width", shown.all { it > 0f && it < width })
 			assertTrue("the panel gets ever further in: $shown", shown.zipWithNext().all { (earlier, later) -> later < earlier })
+			// Frames on a busy emulator can be further apart than the readings.
+			assertTrue("the bar is laid out on its way across: $across", across.all { it > 0f && it < 1f })
+			assertTrue("the bar grows: $across", across.zipWithNext().all { (earlier, later) -> later >= earlier } && across.last() > across.first())
 
 			texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
-			await(scenario, "the panel is in") { panel, scrim -> panel.translationX == 0f && scrim.alpha == 0.5f }
+			await("the panel is in") { panel, scrim -> panel.translationX == 0f && scrim.alpha == 0.5f }
+			assertEquals("the bar is all the way across", 1f, onActivity(scenario, ::barAcross), 0.005f)
 		}
 	}
 
@@ -77,16 +88,16 @@ class ValuesTest {
 			animations(on = true)
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
-			await(scenario, "the panel is on its way in") { panel, _ ->
+			await("the panel is on its way in") { panel, _ ->
 				panel.visibility == View.VISIBLE && panel.translationX < panel.width * 0.75f
 			}
-			onActivity(scenario) { click(it, "Half") }
+			now { click(it, "Half") }
 
 			val prefix = "Slides: ${slides + 1}, interrupted at "
 			val line = texts(scenario) { texts -> texts.any { it.text.startsWith(prefix) } }.first { it.text.startsWith(prefix) }.text
 			val at = line.removePrefix(prefix).toFloat()
 			assertTrue("the slide stopped on its way in: $line", at > 0.2f && at < 1f)
-			await(scenario, "the set has the panel half in") { panel, _ -> abs(panel.translationX - panel.width * 0.5f) < 0.5f }
+			await("the set has the panel half in") { panel, _ -> abs(panel.translationX - panel.width * 0.5f) < 0.5f }
 		}
 	}
 
@@ -97,7 +108,7 @@ class ValuesTest {
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
 			texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
-			await(scenario, "the panel is in") { panel, scrim -> panel.translationX == 0f && scrim.alpha == 0.5f }
+			await("the panel is in") { panel, scrim -> panel.translationX == 0f && scrim.alpha == 0.5f }
 		}
 	}
 
@@ -107,7 +118,7 @@ class ValuesTest {
 			animations(on = true)
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
-			await(scenario, "the panel is on its way in") { panel, _ ->
+			await("the panel is on its way in") { panel, _ ->
 				panel.visibility == View.VISIBLE && panel.translationX > panel.width * 0.25f
 			}
 			scenario.recreate()
@@ -130,10 +141,12 @@ class ValuesTest {
 	fun aSetMovesEachPropThatFollowsTheValueWithNoRender() {
 		show { scenario ->
 			val renders = renders(scenario)
+			assertEquals("the bar is laid out with no width while the panel is out", 0f, onActivity(scenario, ::barAcross), 0f)
 			onActivity(scenario) { click(it, "Half") }
-			await(scenario, "the panel is half in, over a scrim at a quarter") { panel, scrim ->
+			await("the panel is half in, over a scrim at a quarter") { panel, scrim ->
 				panel.visibility == View.VISIBLE && abs(panel.translationX - panel.width * 0.5f) < 0.5f && abs(scrim.alpha - 0.25f) < 0.01f
 			}
+			until("the bar is half across the stage") { abs(barAcross(it) - 0.5f) < 0.01f }
 
 			val drawn = onActivity(scenario) { Drawn(element(it, "Panel")).at(100, 100) }
 			assertTrue(
@@ -153,7 +166,7 @@ class ValuesTest {
 				assertFalse("accessibility services are not shown the panel", panel.createAccessibilityNodeInfo().isVisibleToUser)
 				click(activity, "Open")
 			}
-			await(scenario, "the panel is in, over a scrim at a half") { panel, scrim ->
+			await("the panel is in, over a scrim at a half") { panel, scrim ->
 				panel.visibility == View.VISIBLE && panel.translationX == 0f && scrim.alpha == 0.5f
 			}
 			assertTrue(
@@ -163,7 +176,7 @@ class ValuesTest {
 
 			// Back is sent through Android, which hands it to the app's back callbacks.
 			InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-			await(scenario, "back closed the panel") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
+			await("back closed the panel") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
 			assertEquals("back went to the panel, not to the Activity", Lifecycle.State.RESUMED, scenario.state)
 		}
 	}
@@ -260,15 +273,18 @@ class ValuesTest {
 	fun aHeldButtonSqueezesTheBoxAndLetsItOutWhileTheAppThreadIsBlocked() {
 		show { scenario ->
 			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val resting = now(::apart)
 			val clicked = SystemClock.uptimeMillis()
 			onActivity(scenario) { click(it, "Block") }
 			// The app takes the click, and then sleeps.
 			SystemClock.sleep(300)
 			val down = SystemClock.uptimeMillis()
 			touch(left, MotionEvent.ACTION_DOWN, down)
-			awaitSqueezed(scenario, 0.5f, "Left is held")
+			awaitSqueezed(0.5f, "Left is held")
+			assertEquals("the box is laid out further from the buttons", resting + PUSH, now(::apart), 1f)
 			touch(left, MotionEvent.ACTION_UP, down)
-			awaitSqueezed(scenario, 1f, "Left is lifted")
+			awaitSqueezed(1f, "Left is lifted")
+			assertEquals("the box is laid out where it was", resting, now(::apart), 1f)
 			assertTrue("the press ended while the app thread was blocked", SystemClock.uptimeMillis() - clicked < 2_000)
 		}
 	}
@@ -282,13 +298,13 @@ class ValuesTest {
 			val down = SystemClock.uptimeMillis()
 			fingers(MotionEvent.ACTION_DOWN, down, left)
 			fingers(second(MotionEvent.ACTION_POINTER_DOWN), down, left, right)
-			awaitSqueezed(scenario, 0.5f, "both are held")
+			awaitSqueezed(0.5f, "both are held")
 			fingers(MotionEvent.ACTION_POINTER_UP, down, left, right)
 			// The box would be most of the way back out by now if Left's lift let it go.
 			SystemClock.sleep(300)
 			assertEquals("Right is still held", 0.5f, onActivity(scenario) { element(it, "Squeezed").scaleX }, 0.01f)
 			fingers(MotionEvent.ACTION_UP, down, right)
-			awaitSqueezed(scenario, 1f, "neither is held")
+			awaitSqueezed(1f, "neither is held")
 		}
 	}
 
@@ -299,9 +315,9 @@ class ValuesTest {
 				val right = texts(scenario) { texts -> texts.any { it.text == "Right" } }.first { it.text == "Right" }
 				val down = SystemClock.uptimeMillis()
 				touch(right, MotionEvent.ACTION_DOWN, down)
-				awaitSqueezed(scenario, 0.5f, "Right is held")
+				awaitSqueezed(0.5f, "Right is held")
 				onActivity(scenario) { click(it, stop) }
-				awaitSqueezed(scenario, 1f, "Right is held after \"$stop\"")
+				awaitSqueezed(1f, "Right is held after \"$stop\"")
 				touch(right, MotionEvent.ACTION_CANCEL, down)
 				onActivity(scenario) { click(it, undo) }
 			}
@@ -313,18 +329,21 @@ class ValuesTest {
 		show { scenario ->
 			animations(on = false)
 			val right = texts(scenario) { true }.first { it.text == "Right" }
+			val resting = now(::apart)
 			val down = SystemClock.uptimeMillis()
 			touch(right, MotionEvent.ACTION_DOWN, down)
-			awaitSqueezed(scenario, 0.5f, "Right is held")
-			// The box goes back out at once, while the props that round Right's corners are yet to be read.
+			awaitSqueezed(0.5f, "Right is held")
+			// The box goes back out at once, while the props that round Right's corners, and the box's own margin, are yet
+			// to be read.
 			onActivity(scenario) { click(it, "Unhook") }
-			awaitSqueezed(scenario, 1f, "Right is held after \"Unhook\"")
+			awaitSqueezed(1f, "Right is held after \"Unhook\"")
+			until("the box is laid out where its own margin puts it") { abs(apart(it) - (resting + PUSH / 2)) < 1f }
 			awaitShown(scenario, WHITE, 1, 1) { element(it, "Right") }
 			awaitShown(scenario, RED, 1, 1) { element(it, "Squeezed") }
 			onActivity(scenario) { click(it, "Hook") }
-			awaitSqueezed(scenario, 0.5f, "Right is held after \"Hook\"")
+			awaitSqueezed(0.5f, "Right is held after \"Hook\"")
 			touch(right, MotionEvent.ACTION_CANCEL, down)
-			awaitSqueezed(scenario, 1f, "Right is let go")
+			awaitSqueezed(1f, "Right is let go")
 		}
 	}
 
@@ -335,10 +354,10 @@ class ValuesTest {
 			val left = texts(scenario) { true }.first { it.text == "Left" }
 			val down = SystemClock.uptimeMillis()
 			touch(left, MotionEvent.ACTION_DOWN, down)
-			awaitSqueezed(scenario, 0.5f, "Left is held")
+			awaitSqueezed(0.5f, "Left is held")
 			texts(scenario) { texts -> texts.any { it.text == "Pressed: 1.00" } }
 			touch(left, MotionEvent.ACTION_UP, down)
-			awaitSqueezed(scenario, 1f, "Left is lifted")
+			awaitSqueezed(1f, "Left is lifted")
 			texts(scenario) { texts -> texts.any { it.text == "Pressed: 0.00" } }
 		}
 	}
@@ -350,12 +369,12 @@ class ValuesTest {
 			val left = texts(scenario) { true }.first { it.text == "Left" }
 			val down = SystemClock.uptimeMillis()
 			touch(left, MotionEvent.ACTION_DOWN, down)
-			awaitSqueezed(scenario, 0.5f, "Left is held")
+			awaitSqueezed(0.5f, "Left is held")
 			texts(scenario) { texts -> texts.any { it.text == "Pressed: 1.00" } }
 			// The activity loses focus as it goes, which lifts Left, and the app is told of the box on its way out until
 			// the host detaches.
 			scenario.recreate()
-			awaitSqueezed(scenario, 1f, "nothing is held on the new host")
+			awaitSqueezed(1f, "nothing is held on the new host")
 			texts(scenario) { texts -> texts.any { it.text == "Pressed: 0.00" } }
 			touch(left, MotionEvent.ACTION_CANCEL, down)
 		}
@@ -374,7 +393,7 @@ class ValuesTest {
 				for (other in listOf("Stop", "Hook", "Show")) if (texts.any { text -> text.text == other }) click(it, other)
 			}
 			texts(scenario) { texts -> texts.any { it.text == "Unhook" } && texts.any { it.text == "Hide" } }
-			await(scenario, "the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
+			await("the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
 			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 			awaitTold(scenario)
 			try {
@@ -450,22 +469,52 @@ class ValuesTest {
 	}
 
 	/** Waits until [shows] accepts the panel and the scrim, and fails with [what] if they are not so in ten seconds. */
-	private fun await(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (panel: View, scrim: View) -> Boolean) =
-		until(scenario, what) { shows(element(it, "Panel"), element(it, "Scrim")) }
+	private fun await(what: String, shows: (panel: View, scrim: View) -> Boolean) =
+		until(what) { shows(element(it, "Panel"), element(it, "Scrim")) }
 
 	/** Waits until the squeezed box is drawn at [scale] of its width, and fails with [what] if it is not in ten seconds. */
-	private fun awaitSqueezed(scenario: ActivityScenario<GpuiActivity>, scale: Float, what: String) =
-		until(scenario, "the box is at $scale of its width as $what") { activity ->
+	private fun awaitSqueezed(scale: Float, what: String) =
+		until("the box is at $scale of its width as $what") { activity ->
 			elementOrNull(activity, "Squeezed")?.let { abs(it.scaleX - scale) < 0.01f } ?: false
 		}
 
 	/** Waits until [shows] accepts the activity, and fails with [what] if it does not in ten seconds. */
-	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (GpuiActivity) -> Boolean) {
+	private fun until(what: String, shows: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!onActivity(scenario, shows)) {
+		while (!now(shows)) {
 			check(SystemClock.uptimeMillis() < deadline) { "never shown: $what" }
 			SystemClock.sleep(16)
 		}
+	}
+
+	/** How much of the stage's width the bar is laid out across, from 0 to 1. */
+	private fun barAcross(activity: GpuiActivity): Float {
+		val bar = element(activity, "Bar")
+		return bar.width.toFloat() / (bar.parent as View).width
+	}
+
+	/** How far the squeezed box is laid out from the button beside it, in dp. */
+	private fun apart(activity: GpuiActivity): Float {
+		val box = element(activity, "Squeezed")
+		val row = box.parent as ViewGroup
+		val beside = row.getChildAt(row.indexOfChild(box) - 1)
+		return (box.left - beside.right) / activity.resources.displayMetrics.density
+	}
+
+	/**
+	 * What [read] reads of the resumed activity on the main thread, without waiting for the thread to be idle as
+	 * [onActivity] does: a layout prop that follows a moving value has it lay the screen out on every frame, which on a
+	 * slow device leaves it no idle time until the value stops.
+	 */
+	private fun <T> now(read: (GpuiActivity) -> T): T {
+		var result: Result<T>? = null
+		InstrumentationRegistry.getInstrumentation().runOnMainSync {
+			// What the main thread throws would end the process, where this test thread fails only the test.
+			result = runCatching {
+				read(ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single() as GpuiActivity)
+			}
+		}
+		return result!!.getOrThrow()
 	}
 
 	private fun renders(scenario: ActivityScenario<GpuiActivity>): Int =
@@ -483,5 +532,8 @@ class ValuesTest {
 
 		/** An animator duration scale that has animations take ten times as long. */
 		const val SLOW = 10f
+
+		/** How much further from the buttons, in dp, the box is laid out while they are held. */
+		const val PUSH = 16f
 	}
 }

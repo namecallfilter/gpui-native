@@ -36,6 +36,13 @@ internal class LayoutLengths {
 		return change
 	}
 
+	/** Has the view show [prop] in the unit [tag] from here on, as a binding's lengths are, a length of 0 as well. */
+	fun bindIn(prop: Int, tag: Int) {
+		val index = index(prop)
+		tags[index] = tag
+		targetTags[index] = tag
+	}
+
 	/** Records that a batch has given the layout [length] of [prop] in the unit [tag]. */
 	fun laidOut(prop: Int, tag: Int, length: Float) {
 		val index = index(prop)
@@ -68,12 +75,21 @@ internal class LayoutLengths {
 		return true
 	}
 
+	/** Gives the layout of [node] what its view shows of each prop, as [layOut] does, and returns whether it gave it any. */
+	fun layOutAll(node: Int): Boolean {
+		var changed = false
+		for (prop in PROPS) changed = layOut(node, prop) or changed
+		return changed
+	}
+
 	companion object {
 		/** Where in the arrays the width, the height, the padding, the margin and the gaps are. */
 		private const val PADDING = 2
 		private const val MARGIN = 6
 		private const val GAP = 10
 		private const val COUNT = 12
+
+		private val PROPS = (Wire.PropId.WIDTH..Wire.PropId.PADDING_LEFT) + (Wire.PropId.MARGIN_TOP..Wire.PropId.ROW_GAP)
 
 		/** Whether [prop] is a layout prop that a transition can move. */
 		fun has(prop: Int): Boolean =

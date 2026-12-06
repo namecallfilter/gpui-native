@@ -351,8 +351,10 @@ impl LayoutTree {
 	/// it auto. A prop bound to a value stays bound.
 	///
 	/// A host shows each step of a layout prop that it moves on its own, as a transition does,
-	/// this way. A batch that sets or resets the prop replaces what was shown, the batch that gives
-	/// it the target it moves to as well, so the host shows its step again after each such batch.
+	/// this way, and each value of one that is bound to a value. A batch that sets or resets the
+	/// prop replaces what was shown, the batch that gives it the target it moves to as well, so the
+	/// host shows its step again after each such batch. A batch that binds it keeps what the layout
+	/// has until the host shows the binding's value.
 	///
 	/// The node can be gone: while a host gives a batch to its views, the view of a node that the
 	/// batch deletes can still show a prop.
@@ -656,7 +658,7 @@ impl LayoutTree {
 			props.filter_map(|change| match change {
 				PropChange::Set(prop) => Some(prop),
 				PropChange::Reset(prop) => Some(prop.default_value()),
-				// The props that a value drives are drawn, not laid out.
+				// A bound prop is drawn, or shown by the host as its value moves.
 				PropChange::Bind(_) => None,
 			}),
 		);

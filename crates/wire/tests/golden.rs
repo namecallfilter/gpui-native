@@ -1730,6 +1730,40 @@ fn a_binding_is_the_prop_id_with_the_bind_bit_the_value_and_its_stops() {
 	]);
 }
 
+#[test]
+fn a_layout_prop_is_bound_through_stops_of_lengths() {
+	let width = stops([
+		(0.0, Prop::Width(Length::Dp(0.0))),
+		(1.0, Prop::Width(Length::Fraction(0.5))),
+	]);
+	let padding = stops([(0.0, Prop::PaddingTop(DefiniteLength::Dp(8.0)))]);
+	let margin = stops([(0.0, Prop::MarginLeft(Length::Dp(-1.0)))]);
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [
+		bind(7, &width),
+		bind(7, &padding),
+		bind(7, &margin),
+	]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		4, 0x40, 7, 0, 0, 0, 2, 0, 0, 0,                   // Width bound to 7, two stops
+		0x00, 0x00, 0x00, 0x00, 1, 0x00, 0x00, 0x00, 0x00, // Dp(0.0) at 0.0
+		0x00, 0x00, 0x80, 0x3f, 2, 0x00, 0x00, 0x00, 0x3f, // Fraction(0.5) at 1.0
+		6, 0x40, 7, 0, 0, 0, 1, 0, 0, 0,                   // PaddingTop bound to 7, one stop
+		0x00, 0x00, 0x00, 0x00, 1, 0x00, 0x00, 0x00, 0x41, // Dp(8.0) at 0.0
+		43, 0x40, 7, 0, 0, 0, 1, 0, 0, 0,                  // MarginLeft bound to 7, one stop
+		0x00, 0x00, 0x00, 0x00, 1, 0x00, 0x00, 0x80, 0xbf, // Dp(-1.0) at 0.0
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), ["SetProps { node: NodeId(3), props: [\
+		 Bind(Binding { value: ValueId(7), mapping: Stops([(0.0, Width(Dp(0.0))), \
+		 (1.0, Width(Fraction(0.5)))]) }), \
+		 Bind(Binding { value: ValueId(7), mapping: Stops([(0.0, PaddingTop(Dp(8.0)))]) }), \
+		 Bind(Binding { value: ValueId(7), mapping: Stops([(0.0, MarginLeft(Dp(-1.0)))]) })] }"]);
+}
+
 /// The ops of a `SetProps` of node 3 that has the one entry `entry`.
 fn set_props(entry: &[u8]) -> Vec<u8> {
 	[&[3, 3, 0, 0, 0][..], entry, &[0, 0]].concat()
@@ -1749,15 +1783,15 @@ fn an_entry_that_is_both_a_reset_and_a_binding_is_rejected() {
 
 #[test]
 fn a_binding_of_a_prop_that_no_value_drives_is_rejected() {
-	// Width is a layout prop, which no value drives yet.
+	// No transition moves FlexGrow, so no value drives it.
 	let ops = set_props(&[
-		4, 0x40, 7, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0x80, 0x3f,
+		3, 0x40, 7, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x80, 0x3f,
 	]);
 	assert_eq!(parse_error(HEADER_BYTES, &ops), DecodeError {
 		offset: 12 + 5,
 		kind: DecodeErrorKind::UnknownCode {
 			type_name: "PropChange",
-			code: 0x4004,
+			code: 0x4003,
 		},
 	});
 }
@@ -1795,6 +1829,23 @@ fn stops_that_no_engine_writes_are_rejected() {
 		parse_error(HEADER_BYTES, &set_props(&translations)),
 		stops_malformed,
 		"a length in dp and then a fraction"
+	);
+	let widths = [
+		&[4, 0x40, 7, 0, 0, 0, 2, 0, 0, 0][..],
+		&[0, 0, 0, 0, 2, 0, 0, 0x80, 0x3f],
+		&[0, 0, 0x80, 0x3f, 1, 0, 0, 0x80, 0x3f],
+	]
+	.concat();
+	assert_eq!(
+		parse_error(HEADER_BYTES, &set_props(&widths)),
+		stops_malformed,
+		"a width as a fraction and then in dp"
+	);
+	let auto = [&[5, 0x40, 7, 0, 0, 0, 1, 0, 0, 0][..], &[0, 0, 0, 0, 0]].concat();
+	assert_eq!(
+		parse_error(HEADER_BYTES, &set_props(&auto)),
+		stops_malformed,
+		"an auto height"
 	);
 	let hidden_at_nan = [&[69, 0x40, 7, 0, 0, 0][..], &nan].concat();
 	assert_eq!(
@@ -1840,9 +1891,15 @@ fn a_length_of_0_is_a_stop_in_either_unit() {
 }
 
 #[test]
-#[should_panic = "no value drives Width through stops"]
+#[should_panic = "every stop of Height is in one unit, and none is auto"]
+fn stops_are_built_of_lengths_that_are_not_auto() {
+	let _ = StopsBuf::new(0.0, Prop::Height(Length::Auto));
+}
+
+#[test]
+#[should_panic = "no value drives FlexGrow through stops"]
 fn stops_are_built_only_for_a_prop_that_a_value_drives() {
-	let _ = StopsBuf::new(0.0, Prop::Width(Length::Dp(1.0)));
+	let _ = StopsBuf::new(0.0, Prop::FlexGrow(1.0));
 }
 
 #[test]
