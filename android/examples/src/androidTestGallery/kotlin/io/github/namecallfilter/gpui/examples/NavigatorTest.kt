@@ -105,7 +105,7 @@ class NavigatorTest {
 		show { scenario ->
 			var started = SystemClock.uptimeMillis()
 			tap(text(scenario, "Push screen 2"))
-			val entered = midway(scenario, 2, under = 1) { activity ->
+			val entered = midway(2, under = 1) { activity ->
 				val screen = screen(activity, 2)
 				screen != null && screen.scaleX == 1f && screen.alpha == 1f && !title(activity, 1)!!.isShown
 			}
@@ -115,7 +115,7 @@ class NavigatorTest {
 
 			started = SystemClock.uptimeMillis()
 			tap(text(scenario, "Pop screen 2"))
-			val left = midway(scenario, 2, under = 1) { activity -> title(activity, 2) == null }
+			val left = midway(2, under = 1) { activity -> title(activity, 2) == null }
 			val popped = SystemClock.uptimeMillis() - started
 			check(left.any(Seen::partway)) { "screen 2 was never seen part of the way out over screen 1: $left" }
 			check(popped >= MOTION) { "the pop took $popped ms" }
@@ -195,15 +195,17 @@ class NavigatorTest {
 	 * Waits until [done] holds of the activity, and returns how screen [number] was seen on the way, each time it or screen
 	 * [under] changed.
 	 */
-	private fun midway(scenario: ActivityScenario<GpuiActivity>, number: Int, under: Int, done: (GpuiActivity) -> Boolean): List<Seen> {
+	private fun midway(number: Int, under: Int, done: (GpuiActivity) -> Boolean): List<Seen> {
 		val seen = mutableListOf<Seen>()
-		until(scenario, "screen $number to finish moving") { activity ->
-			val screen = screen(activity, number)
-			if (screen != null) {
-				val now = Seen(screen.scaleX, screen.alpha, title(activity, under)!!.isShown)
-				if (seen.lastOrNull() != now) seen += now
+		await("screen $number to finish moving") {
+			now { activity ->
+				val screen = screen(activity, number)
+				if (screen != null) {
+					val current = Seen(screen.scaleX, screen.alpha, title(activity, under)!!.isShown)
+					if (seen.lastOrNull() != current) seen += current
+				}
+				done(activity)
 			}
-			done(activity)
 		}
 		return seen
 	}
