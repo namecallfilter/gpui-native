@@ -314,33 +314,28 @@ fn spring_canvas(shrunk: bool) -> impl IntoElement {
 /// wide, the dashes 1 dp apart, and the dashes, the quad, its corners, the border and the clip's
 /// width are of no size.
 fn springs(shrunk: bool, bounds: Bounds<Pixels>, window: &mut Window) {
-	let unless_shrunk = |from: f32| if shrunk { 0. } else { from };
+	let unless_shrunk = |from: f32| px(if shrunk { 0. } else { from });
 	let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
-	let line = |width: f32, dashes: &[f32], y: f32, color: u32, window: &mut Window| {
-		let dashes: Vec<Pixels> = dashes.iter().copied().map(px).collect();
-		let mut line = PathBuilder::stroke(px(width)).dash_array(&dashes);
+	let line = |width: Pixels, dashes: &[Pixels], y: f32, color: u32, window: &mut Window| {
+		let mut line = PathBuilder::stroke(width).dash_array(dashes);
 		line.move_to(at(10., y));
 		line.line_to(at(90., y));
 		let line = line.build().expect("the lines have finite ends");
 		window.paint_path(line, rgb(color));
 	};
-	line(if shrunk { 1. } else { 10. }, &[], 5.5, BLUE, window);
-	line(4., &[unless_shrunk(40.), 100.], 17.5, RED, window);
-	let apart = if shrunk { 1. } else { 100. };
-	line(4., &[unless_shrunk(1.), apart], 27.5, RED, window);
+	line(px(if shrunk { 1. } else { 10. }), &[], 5.5, BLUE, window);
+	line(px(4.), &[unless_shrunk(40.), px(100.)], 17.5, RED, window);
+	let apart = px(if shrunk { 1. } else { 100. });
+	line(px(4.), &[unless_shrunk(1.), apart], 27.5, RED, window);
 
-	let quad = Bounds::new(
-		at(25., 43.),
-		size(px(unless_shrunk(40.)), px(unless_shrunk(15.))),
-	);
-	window
-		.paint_quad(gpui::fill(quad, rgb(GREEN)).corner_radii(Corners::all(px(unless_shrunk(7.)))));
+	let quad = Bounds::new(at(25., 43.), size(unless_shrunk(40.), unless_shrunk(15.)));
+	window.paint_quad(gpui::fill(quad, rgb(GREEN)).corner_radii(Corners::all(unless_shrunk(7.))));
 
 	let boxed = Bounds::new(at(75., 40.), size(px(20.), px(20.)));
 	let boxed = outline(boxed, rgb(BLACK), BorderStyle::default());
-	window.paint_quad(boxed.border_widths(Edges::all(px(unless_shrunk(10.)))));
+	window.paint_quad(boxed.border_widths(Edges::all(unless_shrunk(10.))));
 
-	let clip = Bounds::new(at(50., 62.), size(px(unless_shrunk(40.)), px(10.)));
+	let clip = Bounds::new(at(50., 62.), size(unless_shrunk(40.), px(10.)));
 	window.with_content_mask(Some(ContentMask { bounds: clip }), |window| {
 		let strip = Bounds::new(at(10., 62.), size(px(80.), px(10.)));
 		window.paint_quad(gpui::fill(strip, rgb(GOLD)));
