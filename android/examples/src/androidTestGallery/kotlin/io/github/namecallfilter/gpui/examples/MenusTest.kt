@@ -28,12 +28,33 @@ class MenusTest {
 		inBaseline(::show) { scenario ->
 			open(scenario, "Show menu", "Add")
 			awaitShown(scenario, SURFACE_CONTAINER, 12, 2) { menu(it, "Add") }
-			val (left, top) = onActivity(scenario) { activity ->
-				val menu = onScreen(menu(activity, "Add"))
-				val anchor = onScreen(anchor(activity, "Show menu"))
-				menu.left - anchor.left to menu.top - anchor.bottom
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (true) {
+				val (left, top) = onActivity(scenario) { activity ->
+					val menu = onScreen(menu(activity, "Add"))
+					val anchor = onScreen(anchor(activity, "Show menu"))
+					menu.left - anchor.left to menu.top - anchor.bottom
+				}
+				if (abs(left) <= 1 && abs(top) <= 1) break
+				check(SystemClock.uptimeMillis() < deadline) {
+					"the menu is $left pixels right of its button's start and $top below its bottom"
+				}
+				SystemClock.sleep(50)
 			}
-			assertTrue("the menu is $left pixels right of its button's start and $top below its bottom", abs(left) <= 1 && abs(top) <= 1)
+		}
+	}
+
+	@Test
+	fun anItemWhoseTextIsTooLongIs280DpWideAndWrapsIt() {
+		show { scenario ->
+			open(scenario, "Show menu", LINK)
+			val (width, lines) = onActivity(scenario) { activity ->
+				val density = activity.resources.displayMetrics.density
+				val text = element(activity, LINK)
+				item(activity, LINK).width / density to text.height / density
+			}
+			assertEquals(280f, width, 1f)
+			assertTrue("the text is $lines dp tall, which is less than two lines", lines >= 40)
 		}
 	}
 
@@ -87,6 +108,14 @@ class MenusTest {
 				check(SystemClock.uptimeMillis() < deadline) { "the menu never scrolls to its last item" }
 				val items = texts(scenario) { true }.filter { it.text.startsWith("Item ") }
 				fling(items[items.size - 2], items.first())
+			}
+			// A touch while the column still flings stops the fling, and is no tap.
+			val top = { onActivity(scenario) { onScreen(element(it, "Item $LONG_ITEMS")).top } }
+			while (true) {
+				val before = top()
+				SystemClock.sleep(100)
+				if (top() == before) break
+				check(SystemClock.uptimeMillis() < deadline) { "the menu never stops scrolling" }
 			}
 			tap(text(scenario, "Item $LONG_ITEMS"))
 			texts(scenario) { texts -> texts.any { it.text == "Picked: Item $LONG_ITEMS" } && texts.none { it.text == "Item 1" } }
@@ -158,8 +187,11 @@ class MenusTest {
 		/** How many items the long menu has. */
 		const val LONG_ITEMS = 30
 
+		/** The text of the item that is too long for one line. */
+		const val LINK = "Copy a link that anyone who has it can open"
+
 		/** The items of the menu with icons. */
-		val ITEMS = setOf("Add", "Remove", "Sort", "Archive")
+		val ITEMS = setOf("Add", "Remove", "Sort", "Archive", LINK)
 
 		/** Material's baseline light `surfaceContainer`, a menu's container. */
 		const val SURFACE_CONTAINER = 0xfff3edf7.toInt()

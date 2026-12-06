@@ -62,8 +62,12 @@ fn menu(items: impl IntoIterator<Item = DropdownMenuItem>) -> AnyElement {
 fn a_menu_is_drawn_with_compose_s_tokens_below_the_start_of_its_anchor() {
 	let bytes = shown_in(&window(), || {
 		menu([
-			DropdownMenuItem::new("edit", "Edit").leading_icon(svg().path("add.svg")),
-			DropdownMenuItem::new("share", "Share").trailing_icon(svg().path("add.svg")),
+			DropdownMenuItem::new("edit", "Edit")
+				.leading_icon(svg().path("add.svg"))
+				.on_click(|_, _, _| {}),
+			DropdownMenuItem::new("share", "Share")
+				.trailing_icon(svg().path("add.svg"))
+				.on_click(|_, _, _| {}),
 		])
 	});
 
@@ -229,20 +233,26 @@ fn a_touch_outside_the_menu_or_back_asks_the_app_to_dismiss_it_and_its_items_do_
 }
 
 #[test]
-fn a_disabled_item_takes_no_click_and_is_on_surface_at_0_38() {
+fn a_disabled_item_or_one_with_no_listener_takes_no_click_and_does_not_ripple() {
 	let bytes = shown_in(&window(), || {
-		menu([DropdownMenuItem::new("edit", "Edit")
-			.leading_icon(svg().path("add.svg"))
-			.on_click(|_, _, _| {})
-			.disabled(true)])
+		menu([
+			DropdownMenuItem::new("edit", "Edit")
+				.leading_icon(svg().path("add.svg"))
+				.on_click(|_, _, _| {})
+				.disabled(true),
+			DropdownMenuItem::new("share", "Share"),
+		])
 	});
-	let item = node_with(&bytes, &Prop::Disabled(true));
-	assert!(
-		!item
-			.iter()
-			.any(|prop| matches!(prop, Prop::Clickable(true) | Prop::Ripple(Some(_)))),
-		"{item:#?}"
-	);
+	let pressed = support::props(&bytes)
+		.into_values()
+		.filter(|props| {
+			props
+				.iter()
+				.any(|prop| matches!(prop, Prop::Clickable(true) | Prop::Ripple(Some(_))))
+		})
+		.count();
+	assert_eq!(pressed, 0);
+	node_with(&bytes, &Prop::Disabled(true));
 	let text = node_with(&bytes, &Prop::Text("Edit"));
 	assert_has(&text, &[Prop::TextColor(Rgba(0x1d1b_2061))]);
 	assert_eq!(
@@ -269,14 +279,19 @@ fn a_menu_grows_from_80_percent_as_it_fades_in_and_shrinks_as_it_fades_out() {
 	let ops = support::ops(&mut app);
 	let enters: Vec<&String> = ops.iter().filter(|op| op.starts_with("Enter")).collect();
 	assert_eq!(enters.len(), 1, "{ops:#?}");
-	assert!(
-		enters[0].contains("[Opacity(0.0), ScaleX(0.8), ScaleY(0.8)]"),
-		"{enters:#?}"
-	);
 	let overlay = ops
 		.iter()
 		.find(|op| op.contains("OverlayModal(true)"))
 		.expect("the menu is shown");
+	let node = overlay
+		.split(", props")
+		.next()
+		.expect("an op names its node first")
+		.trim_start_matches("SetProps { ");
+	assert!(
+		enters[0].contains(node) && enters[0].contains("[Opacity(0.0), ScaleX(0.8), ScaleY(0.8)]"),
+		"the overlay, {node}, enters: {enters:#?}"
+	);
 	// The theme's `fast_spatial` and `fast_effects`, expressive.
 	let spring = |stiffness: &str, damping_ratio: &str| {
 		format!(

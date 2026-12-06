@@ -72,8 +72,8 @@ const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 ///
 /// A dropdown menu uses the position of the element it is declared in, its anchor, to position
 /// itself on screen. Commonly a menu is declared in a div with a sibling, such as a button, that
-/// is used as the anchor. A menu by itself does not take up any space in the layout, as it is
-/// shown in a layer above the window's content.
+/// opens it, so the div around the button is the anchor. A menu by itself does not take up any
+/// space in the layout, as it is shown in a layer above the window's content.
 ///
 /// The menu's children are typically [`DropdownMenuItem`]s, as well as custom content. Using
 /// `DropdownMenuItem`s results in a menu that matches the Material specification for menus. The
@@ -91,7 +91,8 @@ const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 /// the system's back asks the app to dismiss it, and the app does so by no longer rendering it. It
 /// takes input focus from the element that has it, and gives it back when it goes. It grows from
 /// 80% of its size and fades in as it appears, and shrinks and fades out as it goes, about the
-/// point of it that faces its anchor. Accessibility services see only the menu while it is shown.
+/// point of it that faces its anchor. A touch while it shrinks goes to what is beneath it. Each time
+/// it is shown, its column is scrolled to the top. Accessibility services see only the menu while it is shown.
 #[derive(IntoElement)]
 #[must_use]
 pub struct DropdownMenu {
@@ -111,7 +112,7 @@ impl fmt::Debug for DropdownMenu {
 impl DropdownMenu {
 	/// A menu of the children that it is given, which calls `on_dismiss_request` when the user
 	/// tries to dismiss it by clicking outside or pressing the back button. Its `id` keeps where
-	/// its column is scrolled to.
+	/// its column is scrolled to while it is shown.
 	pub fn new(
 		id: impl Into<ElementId>,
 		on_dismiss_request: impl Fn(&DismissRequest, &mut Window, &mut App) + 'static,
@@ -186,8 +187,8 @@ impl RenderOnce for DropdownMenu {
 /// An item is its text, in the theme's `label_large`, between optional leading and trailing
 /// icons, which the item sizes and colors. It is at least 112 and at most 280 dp wide, and at
 /// least 48 dp tall, and stretches across the menu. Its text wraps where it is too long for that.
-/// Accessibility services read its text, and offer to click it once it is given
-/// [`on_click`](Self::on_click).
+/// It is pressed with a ripple, and accessibility services read its text and offer to click it,
+/// once it is given [`on_click`](Self::on_click).
 #[derive(IntoElement)]
 #[must_use]
 pub struct DropdownMenuItem {
@@ -278,10 +279,13 @@ impl RenderOnce for DropdownMenuItem {
 			.px(px(ITEM_PADDING))
 			.type_style(theme.typography.label_large)
 			.accessibility(|a| a.disabled(self.disabled))
-			.when(!self.disabled, |item| {
-				item.ripple(state::ripple(scheme.on_surface.into()))
-					.when_some(self.on_click, StatefulInteractiveElement::on_click)
-			})
+			.when_some(
+				self.on_click.filter(|_| !self.disabled),
+				|item, on_click| {
+					item.ripple(state::ripple(scheme.on_surface.into()))
+						.on_click(on_click)
+				},
+			)
 			.when_some(self.leading_icon, |item, leading| item.child(icon(leading)))
 			.child(
 				div()

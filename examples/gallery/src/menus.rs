@@ -1,6 +1,6 @@
-//! Buttons that open a dropdown menu below them, one with icons and a disabled item and one of
-//! more items than fit, and a dialog whose button opens a menu of its own, with lines under them
-//! that say which item was picked last and what was closed last and how.
+//! Buttons that open a dropdown menu below them, one with icons, a disabled item and an item too
+//! long for one line, and one of more items than fit, and a dialog whose button opens a menu of its
+//! own, with lines under them that say which item was picked last and what was closed last and how.
 
 use gpui::prelude::*;
 use gpui::{
@@ -57,6 +57,7 @@ impl Render for Menus {
 			item("remove", "Remove", cx).leading_icon(svg().path("icons/close.svg")),
 			item("sort", "Sort", cx).trailing_icon(svg().path("icons/arrow_down.svg")),
 			item("archive", "Archive", cx).disabled(true),
+			item("link", "Copy a link that anyone who has it can open", cx),
 		];
 		let long = (1..=LONG_ITEMS)
 			.map(|number| item(number, format!("Item {number}"), cx))
