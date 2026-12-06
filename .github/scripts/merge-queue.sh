@@ -6,6 +6,7 @@ shopt -s inherit_errexit
 
 readonly RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 merged=false
+testing=
 
 next_ready() {
 	local ready pr labeled
@@ -22,7 +23,8 @@ next_ready() {
 # A watcher of a pull request hears of a check on its head commit, and of no label or comment.
 status() {
 	gh api --silent --method POST "repos/$GITHUB_REPOSITORY/statuses/$1" \
-		-f context=merge-queue -f state="$2" -f description="$3" -f target_url="$RUN_URL"
+		-f context=merge-queue -f state="$2" -f description="$3" -f target_url="$RUN_URL" ||
+		echo "::warning::the merge-queue status of $1 is not set to $2"
 }
 
 eject() {
@@ -32,6 +34,7 @@ eject() {
 Fix it, then label the pull request \`ready\` again. The queue's run: $RUN_URL"
 	status "$(gh pr view "$1" --json headRefOid --jq .headRefOid)" failure \
 		"Taken out of the merge queue: see the comment on the pull request"
+	testing=
 }
 
 process() {
@@ -48,6 +51,7 @@ process() {
 	git fetch --quiet origin master "+refs/pull/$pr/head:refs/remotes/pull/$pr"
 	head=$(git rev-parse "refs/remotes/pull/$pr")
 	status "$head" pending "The checks run on its merge with master"
+	testing=$head
 	base=$(git rev-parse --short origin/master)
 	git checkout --quiet --force --detach origin/master
 	if ! git merge --quiet --no-ff --no-edit "$head"; then
@@ -84,6 +88,7 @@ $(tail -n 20 <<<"$refused")
 	fi
 	merged=true
 	status "$head" success "Merged"
+	testing=
 
 	git fetch --quiet origin master
 	if [[ $(git rev-parse 'origin/master^{tree}') != "$tested" ]]; then
@@ -111,10 +116,19 @@ $(tail -n 20 <<<"$refused")
 	done
 }
 
+stopped() {
+	if [[ -n $testing ]]; then
+		status "$testing" failure "The merge queue's run stopped before it was done with this"
+	fi
+	# A merge made with a workflow's token starts no workflow, so master's run is started here.
+	if [[ $merged == true ]]; then
+		gh workflow run ci.yml --ref master
+	fi
+}
+
 main() {
 	local pr
-	# A merge made with a workflow's token starts no workflow, so master's run is started here.
-	trap 'if [[ $merged == true ]]; then gh workflow run ci.yml --ref master; fi' EXIT
+	trap stopped EXIT
 	git config user.name merge-queue
 	git config user.email merge-queue@users.noreply.github.com
 
