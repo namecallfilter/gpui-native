@@ -66,9 +66,11 @@ pub trait AnimationExt {
 	/// Render this component or element with an animation.
 	///
 	/// The view that renders it is rendered again for each frame the host draws until the
-	/// animation ends, and the time that has passed is the time of that frame, so each frame
-	/// waits for the app's thread. The animation starts at the first frame the host draws after
-	/// the render that shows it.
+	/// animation ends, and the time that has passed is the time of that frame divided by the
+	/// animator duration scale, so each frame waits for the app's thread. The animation starts at
+	/// the first frame the host draws after the render that shows it. While the scale is 0 it
+	/// stands at its end and asks for no frames. See
+	/// [`WindowExt::animator_duration_scale`](crate::native::WindowExt::animator_duration_scale).
 	fn with_animation(
 		self, id: impl Into<ElementId>, animation: Animation,
 		animator: impl Fn(Self, f32) -> Self + 'static,
@@ -189,7 +191,8 @@ enum Run {
 	Waiting,
 	/// It started at this time of the window's animation clock.
 	Since(Duration),
-	/// It stands at the end of the last of its animations, where a scale of 0 put it.
+	/// It stands at the end of the last of its animations, or of one of no duration that repeats,
+	/// where a scale of 0 put it.
 	Ended,
 }
 
@@ -270,14 +273,14 @@ impl RenderAnimation {
 
 	/// Renders the element standing still while animations are off: at the end of the last of its
 	/// animations, or of the run of the one that repeats, which starts its next run at the next
-	/// new frame once they are on.
+	/// new frame once they are on unless it has no duration.
 	fn stand(self, state: &mut AnimationState) -> (AnyElement, bool) {
 		let last = self.animations.len() - 1;
 		while state.animation_ix < last && self.animations[state.animation_ix].oneshot {
 			state.animation_ix += 1;
 		}
 		let animation = &self.animations[state.animation_ix];
-		state.run = if animation.oneshot {
+		state.run = if animation.oneshot || animation.duration.is_zero() {
 			Run::Ended
 		} else {
 			Run::Waiting

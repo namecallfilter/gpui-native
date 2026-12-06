@@ -59,6 +59,14 @@ fn fading_twice() -> AnyElement {
 		.into_any_element()
 }
 
+/// The box faded in by an animation of no duration that repeats, which stands at its end.
+fn faded_in_at_once() -> AnyElement {
+	let animation = Animation::new(Duration::ZERO).repeat();
+	div()
+		.child(dot().with_animation("fade", animation, Styled::opacity))
+		.into_any_element()
+}
+
 /// A host's view with animations taking `scale` times as long as their own.
 fn scaled(scale: f32) -> Environment {
 	Environment {
@@ -210,4 +218,38 @@ fn a_scale_of_0_stands_a_repeating_animation_at_the_end_of_its_run_until_the_sca
 	app.take_batches();
 	app.frame(START + SECOND * 8 / 4);
 	assert_eq!(batches(&mut app), [[set_opacity(0.25), ASK.to_owned()]]);
+}
+
+#[test]
+fn a_scale_of_0_in_the_middle_of_a_chain_ends_it_at_the_end_of_its_last_animation() {
+	let (mut app, _) = opened_at(1., fading_twice);
+	app.frame(START);
+	app.frame(START + SECOND / 4);
+	app.take_batches();
+
+	app.environment_changed(scaled(0.));
+	assert_eq!(batches(&mut app), [[FADED_IN]]);
+
+	app.environment_changed(scaled(1.));
+	app.frame(START + SECOND / 2);
+	assert_eq!(
+		batches(&mut app),
+		Vec::<Vec<String>>::new(),
+		"the chain stays at its end once the scale is above 0 again"
+	);
+}
+
+#[test]
+fn a_repeating_animation_of_no_duration_stays_at_its_end_once_the_scale_is_above_0_again() {
+	let (mut app, _) = opened_at(0., faded_in_at_once);
+	app.frame(START);
+	app.take_batches();
+
+	app.environment_changed(scaled(1.));
+	app.frame(START + SECOND);
+	assert_eq!(
+		batches(&mut app),
+		Vec::<Vec<String>>::new(),
+		"the box stays faded in, and no frame is asked for"
+	);
 }

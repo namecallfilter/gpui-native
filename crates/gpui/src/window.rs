@@ -103,7 +103,9 @@ impl AnimationFrames {
 			Some(before) if scale > 0. => {
 				// A host's frame times never go back.
 				let since = told.saturating_sub(before.told).as_secs_f64() / f64::from(scale);
-				before.time + Duration::from_secs_f64(since)
+				// A scale near 0 moves the clock past the end of any animation.
+				let since = Duration::try_from_secs_f64(since).unwrap_or(Duration::MAX);
+				before.time.saturating_add(since)
 			}
 			Some(before) => before.time,
 			None => told,

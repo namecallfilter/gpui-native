@@ -139,19 +139,20 @@ features and font fallbacks.
   adds `font_scale`, `safe_area_insets`, how far the system bars and the display cutout cover the host's view
   at each edge, and `keyboard_inset`, how far up from its bottom the keyboard covers it. The host measures
   them against its own view, which `GpuiActivity` draws edge to edge, under the system bars, the display
-  cutout and the keyboard. `gpui::native::SafeAreaElement` gives every interactive element
-  `safe_area_padding`, which adds the safe area to the element's padding: the host pads it as soon as the
-  safe area moves, before the app renders again. An edge padded by a fraction is padded by the safe area
-  alone where that covers it. `gpui::native::KeyboardAvoidingElement` gives every interactive element
-  `avoid_keyboard`, which adds the keyboard's inset to the element's bottom padding, or, for one also padded
-  by the safe area, whichever of the two is more. From Android 11 on the host pads it in each frame as the
-  keyboard slides, and before that once the keyboard has moved. The host's manifest gives `GpuiActivity`
-  `adjustResize`, which no longer makes the view shorter, as the view is under the keyboard, but has Android
-  tell the view how far the keyboard covers it as it slides rather than pan the window. `GpuiActivity` is not
-  made again for a rotation, a resize, dark mode, a new density or a new font scale. For a new density or font
-  scale its view attaches again, as a new activity's view does, so the host makes every view of the app again.
-  A subclass of `GpuiActivity` gets neither the keyboard's inset nor this unless its own manifest entry
-  repeats the `windowSoftInputMode` and `configChanges` of the host's.
+  cutout and the keyboard. It adds `animator_duration_scale` too, Android's animator duration scale.
+  `gpui::native::SafeAreaElement` gives every interactive element `safe_area_padding`, which adds the safe
+  area to the element's padding: the host pads it as soon as the safe area moves, before the app renders
+  again. An edge padded by a fraction is padded by the safe area alone where that covers it.
+  `gpui::native::KeyboardAvoidingElement` gives every interactive element `avoid_keyboard`, which adds the
+  keyboard's inset to the element's bottom padding, or, for one also padded by the safe area, whichever of the
+  two is more. From Android 11 on the host pads it in each frame as the keyboard slides, and before that once
+  the keyboard has moved. The host's manifest gives `GpuiActivity` `adjustResize`, which no longer makes the
+  view shorter, as the view is under the keyboard, but has Android tell the view how far the keyboard covers
+  it as it slides rather than pan the window. `GpuiActivity` is not made again for a rotation, a resize, dark
+  mode, a new density or a new font scale. For a new density or font scale its view attaches again, as a new
+  activity's view does, so the host makes every view of the app again. A subclass of `GpuiActivity` gets
+  neither the keyboard's inset nor this unless its own manifest entry repeats the `windowSoftInputMode` and
+  `configChanges` of the host's.
 - **The system palette**, which GPUI lacks: `gpui::native::WindowExt::system_palette` is the system's tonal
   palettes from Android 12 on, and none before: accent 1, 2 and 3, neutral 1 and 2, and from Android 15 on
   error, each a `TonalPalette` with its colors at Android's shades 0 to 1000. They are the raw tones of
@@ -451,7 +452,7 @@ features and font fallbacks.
   once the scale is above 0. `Window::request_animation_frame` on its own is not scaled: an app that draws
   from its own clock reads `animator_duration_scale` itself. Below Android 13 the host hears only of changes
   of the scale's setting, so battery saver, which turns animations off without changing it, reaches
-  `with_animation` only once the host tells the app of another change of its environment.
+  `with_animation` only with the host's next report of its view, which the next layout in its window makes.
 - **Animation frames:** `with_animation` renders the view it is in again for each frame that the host
   draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives it,
   since the frame the animation started at, divided by the animator duration scale, and not the time the
