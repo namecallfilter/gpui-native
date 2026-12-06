@@ -1,6 +1,7 @@
 //! The theme and the components that take their style from it, through the headless host.
 
 mod badge;
+mod bottom_sheet;
 mod button;
 mod button_group;
 mod card;

@@ -25,6 +25,7 @@ fn main() {
 gpui::native::android_entry!(main);
 
 mod badges;
+mod bottom_sheets;
 mod button_groups;
 mod button_sizes;
 mod buttons;
@@ -87,6 +88,7 @@ const SECTIONS: &[Section] = &[
 	navigation_bars::SECTION,
 	navigation_rails::SECTION,
 	dialogs::SECTION,
+	bottom_sheets::SECTION,
 	fab_menus::SECTION,
 	menus::SECTION,
 	snackbars::SECTION,

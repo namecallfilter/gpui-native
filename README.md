@@ -81,7 +81,11 @@ with a placeholder, one whose supporting text becomes its error, a PIN in error 
 digits, a password that a button shows and hides, a search with an icon and a button that clears it,
 a disabled one and a read-only one, an alert
 dialog, one with an icon and a basic dialog of the app's own content, which a tap outside or back
-asks the app to close, with a line that says what closed the last, a toggleable FAB that expands
+asks the app to close, with a line that says what closed the last, a modal bottom sheet taller
+than half the window, which shows partially expanded, with a list that scrolls, a button that
+hides it and one that blocks the app, and a short one, which a drag down, a tap outside, back or
+the drag handle asks the app to close, with a line that says what closed the last, a toggleable
+FAB that expands
 and collapses a FAB menu of three items, which back and a click on an item collapse too, with a
 line that says which item was clicked last, dropdown menus below the buttons that open them, one
 with icons, a disabled item and an item too long for one line, one of more items than fit, which
