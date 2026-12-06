@@ -11,6 +11,10 @@ pub struct Environment {
 	pub scale_factor: f32,
 	/// How many times its size the host draws text, as the user set in the system's settings.
 	pub font_scale: f32,
+	/// How many times as long as its own an animation takes, from 0 to 20, as Android's animator
+	/// duration scale has it: the scale that developer options set, and 0 while the user has
+	/// removed animations or battery saver is on.
+	pub animator_duration_scale: f32,
 	/// How far the system bars and the display cutout cover the host's view at each edge.
 	pub safe_area: Edges<Pixels>,
 	/// How far up from the bottom of the host's view the keyboard covers it.
@@ -23,12 +27,14 @@ pub struct Environment {
 
 impl Default for Environment {
 	/// The environment of a view that no host has told of: empty, at one device pixel to the pixel,
-	/// with text at its size, nothing over it, light, and with no system palette.
+	/// with text at its size, animations at their own durations, nothing over it, light, and with
+	/// no system palette.
 	fn default() -> Self {
 		Self {
 			viewport_size: size(px(0.), px(0.)),
 			scale_factor: 1.,
 			font_scale: 1.,
+			animator_duration_scale: 1.,
 			safe_area: Edges::default(),
 			keyboard_inset: px(0.),
 			appearance: WindowAppearance::Light,

@@ -3,7 +3,7 @@ use crate::native::SystemPalette;
 use crate::{Edges, Pixels, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, what covers the host's view,
-/// how large the system draws text, and the system's color palette.
+/// how large the system draws text, how long animations take and the system's color palette.
 ///
 /// The host measures what covers its view against the view itself. The host's `GpuiActivity`
 /// draws its view edge to edge, under the system bars, the display cutout and the keyboard.
@@ -44,6 +44,15 @@ pub trait WindowExt: Sealed {
 	/// Every view is rendered again when it changes.
 	fn font_scale(&self) -> f32;
 
+	/// How many times as long as its own an animation takes, as Android's animator duration scale
+	/// has it, or 0 while animations are off.
+	/// [`with_animation`](crate::AnimationExt::with_animation) follows it, and so does all that the
+	/// host animates. An app that times its own frames with
+	/// [`request_animation_frame`](Window::request_animation_frame) reads it itself.
+	///
+	/// Every view is rendered again when it changes.
+	fn animator_duration_scale(&self) -> f32;
+
 	/// The system's color palette, which Android has from Android 12 on. The host reads it again
 	/// as an Activity shows the window and on each change of the configuration, as when the
 	/// wallpaper or the user's colors change.
@@ -74,6 +83,10 @@ impl WindowExt for Window {
 
 	fn font_scale(&self) -> f32 {
 		self.environment().font_scale
+	}
+
+	fn animator_duration_scale(&self) -> f32 {
+		self.environment().animator_duration_scale
 	}
 
 	fn system_palette(&self) -> Option<&SystemPalette> {

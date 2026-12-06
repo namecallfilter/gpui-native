@@ -139,19 +139,20 @@ features and font fallbacks.
   adds `font_scale`, `safe_area_insets`, how far the system bars and the display cutout cover the host's view
   at each edge, and `keyboard_inset`, how far up from its bottom the keyboard covers it. The host measures
   them against its own view, which `GpuiActivity` draws edge to edge, under the system bars, the display
-  cutout and the keyboard. `gpui::native::SafeAreaElement` gives every interactive element
-  `safe_area_padding`, which adds the safe area to the element's padding: the host pads it as soon as the
-  safe area moves, before the app renders again. An edge padded by a fraction is padded by the safe area
-  alone where that covers it. `gpui::native::KeyboardAvoidingElement` gives every interactive element
-  `avoid_keyboard`, which adds the keyboard's inset to the element's bottom padding, or, for one also padded
-  by the safe area, whichever of the two is more. From Android 11 on the host pads it in each frame as the
-  keyboard slides, and before that once the keyboard has moved. The host's manifest gives `GpuiActivity`
-  `adjustResize`, which no longer makes the view shorter, as the view is under the keyboard, but has Android
-  tell the view how far the keyboard covers it as it slides rather than pan the window. `GpuiActivity` is not
-  made again for a rotation, a resize, dark mode, a new density or a new font scale. For a new density or font
-  scale its view attaches again, as a new activity's view does, so the host makes every view of the app again.
-  A subclass of `GpuiActivity` gets neither the keyboard's inset nor this unless its own manifest entry
-  repeats the `windowSoftInputMode` and `configChanges` of the host's.
+  cutout and the keyboard. It adds `animator_duration_scale` too, Android's animator duration scale.
+  `gpui::native::SafeAreaElement` gives every interactive element `safe_area_padding`, which adds the safe
+  area to the element's padding: the host pads it as soon as the safe area moves, before the app renders
+  again. An edge padded by a fraction is padded by the safe area alone where that covers it.
+  `gpui::native::KeyboardAvoidingElement` gives every interactive element `avoid_keyboard`, which adds the
+  keyboard's inset to the element's bottom padding, or, for one also padded by the safe area, whichever of the
+  two is more. From Android 11 on the host pads it in each frame as the keyboard slides, and before that once
+  the keyboard has moved. The host's manifest gives `GpuiActivity` `adjustResize`, which no longer makes the
+  view shorter, as the view is under the keyboard, but has Android tell the view how far the keyboard covers
+  it as it slides rather than pan the window. `GpuiActivity` is not made again for a rotation, a resize, dark
+  mode, a new density or a new font scale. For a new density or font scale its view attaches again, as a new
+  activity's view does, so the host makes every view of the app again. A subclass of `GpuiActivity` gets
+  neither the keyboard's inset nor this unless its own manifest entry repeats the `windowSoftInputMode` and
+  `configChanges` of the host's.
 - **The system palette**, which GPUI lacks: `gpui::native::WindowExt::system_palette` is the system's tonal
   palettes from Android 12 on, and none before: accent 1, 2 and 3, neutral 1 and 2, and from Android 15 on
   error, each a `TonalPalette` with its colors at Android's shades 0 to 1000. They are the raw tones of
@@ -434,27 +435,34 @@ features and font fallbacks.
     that accessibility services and a mouse wheel make, as Android's nested scrolling has them.
 - **Android's animator duration scale**, which developer options and the accessibility setting that removes
   animations set, times all that the host animates: transitions, entrances and exits, an active style,
-  `animate_to`, press-linked values and looping values. Time passes for them at the real rate divided by the
-  scale, for a tween and a spring alike. A change of the scale takes effect on the next frame and starts nothing
-  again, where Compose starts an infinite transition again. While the scale is 0, a change that would move
-  applies at once and is told of as it would be at its end, and a looping value stands at 1, which each
+  `animate_to`, press-linked values and looping values, and `with_animation` too, which reads the scale that
+  the host tells of as `WindowExt::animator_duration_scale`. Time passes for them at the real rate divided by
+  the scale, for a tween and a spring alike. A change of the scale takes effect on the next frame and starts
+  nothing again, where Compose starts an infinite transition again. While the scale is 0, a change that would
+  move applies at once and is told of as it would be at its end, and a looping value stands at 1, which each
   indeterminate indicator of `gpui-native-components` draws as a still picture: the loading indicator stands
-  still, where Compose's jumps to its next shape every 650 ms. The fling of a drag's content that moves the value
-  on is Android's own and does not follow the scale, and the settle after it does.
+  still, where Compose's jumps to its next shape every 650 ms. The fling of a drag's content that moves the
+  value on is Android's own and does not follow the scale, and the settle after it does. While the scale is 0,
+  a `with_animation` stands at its end and asks for no frames: one that runs once, or a chain, at the end of
+  its last animation, and one that repeats at the end of its run, which starts its next run at the next frame
+  once the scale is above 0. `Window::request_animation_frame` on its own is not scaled: an app that draws
+  from its own clock reads `animator_duration_scale` itself. Below Android 13 the host hears only of changes
+  of the scale's setting, so battery saver, which turns animations off without changing it, reaches
+  `with_animation` only with the host's next report of its view, which the next layout in its window makes.
 - **Animation frames:** `with_animation` renders the view it is in again for each frame that the host
-  draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives
-  it, since the frame the animation started at, not the time the render runs at. An animation starts at the
-  first frame after the render that shows it: at the frame a render is for, or, for a render between
-  frames, at the next frame, and until then it shows its start. The host is asked for a frame in a batch
-  and tells of it once it has applied that batch, so a frame waits for the app's thread: while that thread
-  is blocked an animation stands still, and the frame after shows it where the time says. While the
-  Activity is stopped the host tells of no frame, and it tells of the first one once it is started again.
-  An animation keeps its state by the ids of the elements it is in within its view and its own id, so two
-  animations with one id in elements with other ids each keep their own, and two with the same ids share
-  one, as in GPUI. One that a render does not show, or whose view does not keep its place, is forgotten,
+  draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives it,
+  since the frame the animation started at, divided by the animator duration scale, and not the time the
+  render runs at. An animation starts at the first frame after the render that shows it: at the frame a render
+  is for, or, for a render between frames, at the next frame, and until then it shows its start. The host is
+  asked for a frame in a batch and tells of it once it has applied that batch, so a frame waits for the app's
+  thread: while that thread is blocked an animation stands still, and the frame after shows it where the time
+  says. While the Activity is stopped the host tells of no frame, and it tells of the first one once it is
+  started again. An animation keeps its state by the ids of the elements it is in within its view and its own
+  id, so two animations with one id in elements with other ids each keep their own, and two with the same ids
+  share one, as in GPUI. One that a render does not show, or whose view does not keep its place, is forgotten,
   and starts again when a render shows it. An animation of no duration ends at its first frame.
-  `Window::request_animation_frame` takes `&mut self`, where GPUI's takes `&self`, and renders again for
-  the next frame the view that is being rendered, or the window's root view if none is.
+  `Window::request_animation_frame` takes `&mut self`, where GPUI's takes `&self`, and renders again for the
+  next frame the view that is being rendered, or the window's root view if none is.
 - **Back**, which GPUI lacks: `gpui::native::BackHandlingElement` gives every interactive element `on_back`,
   which makes it a back handler. Back goes to the handler that was given its first back listener last, of
   those that are not hidden and are in no hidden element, and a handler keeps its place in that order while it

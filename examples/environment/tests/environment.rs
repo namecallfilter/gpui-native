@@ -37,6 +37,7 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		viewport_size: size(px(400.), px(800.)),
 		scale_factor: 2.5,
 		font_scale: 1.3,
+		animator_duration_scale: 1.,
 		safe_area: Edges {
 			top: px(24.),
 			right: px(0.),

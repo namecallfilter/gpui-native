@@ -52,14 +52,35 @@ class AnimationTest {
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			onActivity(scenario) { click(it, "Stop") }
 			await(scenario) { elementOrNull(it, "Spinner") == null }
-			val frames = record(scenario, 1_800, during = { click(it, "Fade") }) { elementOrNull(it, "Fade box")?.alpha ?: -1f }
-			val fading = frames.map { it.value }.dropWhile { it < 0f || it > 0.05f }
-			assertTrue("the box fades in on frame after frame: $frames", fading.count { it > 0.05f && it < 0.95f } >= 5)
-			assertTrue("the box only fades in: $frames", fading.zipWithNext().all { (earlier, later) -> later >= earlier })
-			assertEquals("the box ends faded in: $frames", 1f, fading.last())
+			withAnimators {
+				val frames = record(scenario, 1_800, during = { click(it, "Fade") }) { elementOrNull(it, "Fade box")?.alpha ?: -1f }
+				val fading = frames.map { it.value }.dropWhile { it < 0f || it > 0.05f }
+				assertTrue("the box fades in on frame after frame: $frames", fading.count { it > 0.05f && it < 0.95f } >= 5)
+				assertTrue("the box only fades in: $frames", fading.zipWithNext().all { (earlier, later) -> later >= earlier })
+				assertEquals("the box ends faded in: $frames", 1f, fading.last())
+				val rendered = renders(scenario)
+				SystemClock.sleep(500)
+				assertEquals("the screen is not rendered again once nothing on it moves", rendered, renders(scenario))
+			}
+		}
+	}
+
+	@Test
+	fun whileAnimatorsAreOffTheSpinnerStandsStillAndTheScreenIsRenderedNoMoreUntilTheyAreOnAgain() {
+		spinning { scenario ->
+			shell("settings put global animator_duration_scale 0")
+			awaitAnimators(on = false)
+			// A frame that was asked for before the app heard of the scale can still come.
+			SystemClock.sleep(300)
 			val rendered = renders(scenario)
-			SystemClock.sleep(500)
-			assertEquals("the screen is not rendered again once nothing on it moves", rendered, renders(scenario))
+			val still = record(scenario, 700) { element(it, "Spinner").rotation }
+			assertEquals("the spinner stands still: $still", 1, changes(still).size)
+			assertEquals("the screen is not rendered while animators are off", rendered, renders(scenario))
+
+			shell("settings put global animator_duration_scale 1")
+			awaitAnimators(on = true)
+			val turning = record(scenario, 1_000) { element(it, "Spinner").rotation }
+			assertTrue("the spinner turns again once animators are on: $turning", changes(turning).size >= 10)
 		}
 	}
 
@@ -80,15 +101,20 @@ class AnimationTest {
 	/** What a frame showed of what a test reads, at the frame's time in nanoseconds. */
 	private data class Frame(val time: Long, val value: Float)
 
-	/** Shows the app with its spinner turning, to [check]. */
+	/**
+	 * Shows the app with its spinner turning, with animators on, to [check]. They are on only inside the scenario, which
+	 * launches and closes with the spinner standing still where they are off.
+	 */
 	private fun spinning(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
-			onActivity(scenario) { click(it, "Spin") }
-			await(scenario) { elementOrNull(it, "Spinner") != null }
-			// While the Activity starts, the app's thread can take longer to render a frame.
-			SystemClock.sleep(1_000)
-			check(scenario)
+			withAnimators {
+				texts(scenario) { texts -> texts.any { it.text == "Spin" } }
+				onActivity(scenario) { click(it, "Spin") }
+				await(scenario) { elementOrNull(it, "Spinner") != null }
+				// While the Activity starts, the app's thread can take longer to render a frame.
+				SystemClock.sleep(1_000)
+				check(scenario)
+			}
 		}
 	}
 

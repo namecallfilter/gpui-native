@@ -20,15 +20,19 @@ use gpui::{
 
 const TEXT: NodeId = NodeId(1);
 /// What [`Screen`] shows in [`phone`].
-const ON_THE_PHONE: &str =
-	"400px by 800px at 2.5 with text at 1.3, Dark, 24px/0px/48px/0px with the keyboard at 300px";
+const ON_THE_PHONE: &str = concat!(
+	"400px by 800px at 2.5 with text at 1.3 and animations at 0.5, Dark, ",
+	"24px/0px/48px/0px with the keyboard at 300px"
+);
 
-/// A phone in portrait, in dark mode, drawn under its system bars with the keyboard up.
+/// A phone in portrait, in dark mode, with animations taking half as long as their own, drawn
+/// under its system bars with the keyboard up.
 fn phone() -> Environment {
 	Environment {
 		viewport_size: size(px(400.), px(800.)),
 		scale_factor: 2.5,
 		font_scale: 1.3,
+		animator_duration_scale: 0.5,
 		safe_area: Edges {
 			top: px(24.),
 			right: px(0.),
@@ -55,11 +59,12 @@ impl Render for Screen {
 		let viewport = window.viewport_size();
 		let safe_area = window.safe_area_insets();
 		let text = format!(
-			"{} by {} at {} with text at {}, {:?}, {}/{}/{}/{} with the keyboard at {}",
+			"{} by {} at {} with text at {} and animations at {}, {:?}, {}/{}/{}/{} with the keyboard at {}",
 			viewport.width,
 			viewport.height,
 			window.scale_factor(),
 			window.font_scale(),
+			window.animator_duration_scale(),
 			window.appearance(),
 			safe_area.top,
 			safe_area.right,

@@ -20,6 +20,7 @@ internal object Bridge {
 		height: Float,
 		density: Float,
 		fontScale: Float,
+		durationScale: Float,
 		top: Float,
 		right: Float,
 		bottom: Float,
@@ -141,10 +142,11 @@ internal object Bridge {
 
 	/**
 	 * Tells the app that the host's view is [width] by [height] pixels at [density] pixels to the dp, that the host
-	 * draws text [fontScale] times its size, that the system bars and the display cutout cover the view [top],
-	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, and
-	 * whether the system is [dark]. [palette] is the system's tonal palettes as [systemPalette] reads them, or null
-	 * where it has none. A host whose density or font scale changes attaches again instead.
+	 * draws text [fontScale] times its size and animations [durationScale] times as long as their own, that the system
+	 * bars and the display cutout cover the view [top], [right], [bottom] and [left] pixels in from its edges and the
+	 * keyboard [keyboard] pixels up from its bottom, and whether the system is [dark]. [palette] is the system's tonal
+	 * palettes as [systemPalette] reads them, or null where it has none. A host whose density or font scale changes
+	 * attaches again instead.
 	 *
 	 * Returns whether that pads a node differently, which the host's next [nativeLayout] does.
 	 */
@@ -154,6 +156,7 @@ internal object Bridge {
 		height: Float,
 		density: Float,
 		fontScale: Float,
+		durationScale: Float,
 		top: Float,
 		right: Float,
 		bottom: Float,

@@ -114,6 +114,10 @@ name = "animation"
 required-features = ["test-support"]
 
 [[test]]
+name = "animation_scale"
+required-features = ["test-support"]
+
+[[test]]
 name = "keyed_state"
 required-features = ["test-support"]
 
