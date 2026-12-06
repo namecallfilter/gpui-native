@@ -414,11 +414,12 @@ features and font fallbacks.
     it as of any other change, once a frame while the app observes the value, and the end of the animation
     is the last it tells of.
   - `number` is the last number the app set or the host told of. The host tells the app of its own changes
-    only while the app observes the value: while it has an `observe` of it, or once a view read it in a
-    render, until the value is released. The engine keeps every entity a render read, not only those of
-    the last render, so a value read in one render is reported while it moves from then on, and each
-    report is a turn on the app thread: a running looping value that the app observes is one each frame. Bind props to a value, and read its number in a render only where
-    the text or the tree changes with it.
+    only while the app observes the value: while it has an `observe` of it, or while a view that the window
+    shows read it in its last render. A render that only sets or animates the value updates it and does
+    not observe it, though the view is rendered again when the value notifies, as under Views. Each
+    report is a turn on the app thread: a running looping value that the app observes is one each frame.
+    Bind props to a value, and read its number in a render only where the text or the tree changes with
+    it.
 - **Drags that the host runs**, which GPUI lacks: `gpui::native::DrivenElement::drag` has the host move a
   free value with a finger on the element, as a `gpui::native::Drag` says, whether or not the app thread is
   free, and settle it on a snap point when the finger lifts, after which the value emits `DragEnded`.

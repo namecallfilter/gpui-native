@@ -97,6 +97,9 @@ struct RenderedView {
 	/// The entities that rendering the view read or updated, its own among them. The view is
 	/// rendered again when one of them notifies.
 	accessed_entities: FxHashSet<EntityId>,
+	/// Those of `accessed_entities` that rendering the view read, which the app observes while
+	/// the view is shown.
+	read_entities: FxHashSet<EntityId>,
 	/// Whether rendering the view asked about focus or the window's activation. The view is
 	/// rendered again when either changes.
 	reads_focus: bool,
@@ -257,6 +260,7 @@ impl Tree {
 		}
 		self.nodes
 			.delete(&mut self.removed, writer, &mut focus_moves);
+		cx.set_read_entities(self.nodes.read_entities());
 		let shown = mem::replace(&mut self.event_targets, event_targets);
 		focus_moves.apply(
 			&mut self.nodes,
@@ -598,11 +602,12 @@ impl Commit<'_> {
 		let id = self.place_inside(existing, shown, content, event_target, views);
 		let states = self.window.end_render();
 		let reads_focus = self.window.focus_state().end_reads(reads_around);
-		let accessed_entities = self.cx.take_accessed_entities();
+		let accessed = self.cx.take_accessed_entities();
 		views.push(RenderedView {
 			view,
 			text_style,
-			accessed_entities,
+			accessed_entities: accessed.entities,
+			read_entities: accessed.read,
 			reads_focus,
 			states,
 		});
@@ -1290,6 +1295,12 @@ impl Nodes {
 		self.slots[slot_index(id)]
 			.as_mut()
 			.expect("an id the tree holds names a live node")
+	}
+
+	/// The entities that the views the nodes show read in their last renders.
+	fn read_entities(&self) -> impl Iterator<Item = EntityId> {
+		let views = self.slots.iter().flatten().flat_map(|node| &node.views);
+		views.flat_map(|view| view.read_entities.iter().copied())
 	}
 
 	fn insert(&mut self, node: Node) -> NodeId {

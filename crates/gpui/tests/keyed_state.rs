@@ -351,3 +351,15 @@ fn a_state_is_dropped_once_its_view_is_no_longer_shown() {
 		"the state of a view that is still alive is deleted with its node"
 	);
 }
+
+#[test]
+fn a_driven_value_kept_as_a_state_is_observed_by_its_view() {
+	let mut app = TestApp::new();
+	open(&mut app, faded);
+	assert!(
+		batches::batches(&mut app)
+			.concat()
+			.contains(&"ObserveValue { value: ValueId(0), observed: true }".to_owned()),
+		"the view observes its state, so the host reports each frame of the value"
+	);
+}

@@ -34,8 +34,8 @@ use crate::{
 ///
 /// [`number`](Self::number) is the last number the app was told or set. The host tells the app of
 /// its own changes to the number only while the app observes the value: while it has an
-/// [`observe`](Context::observe) of it, or once a view read it in a render, until the value is
-/// released.
+/// [`observe`](Context::observe) of it, or while a view that the window shows read it in its last
+/// render. A render that only sets or animates the value does not observe it.
 #[derive(Debug)]
 pub struct DrivenValue {
 	id: ValueId,

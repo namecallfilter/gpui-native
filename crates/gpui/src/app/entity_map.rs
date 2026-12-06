@@ -48,8 +48,17 @@ pub(crate) struct EntityMap {
 	/// One record for each view that is being rendered, the innermost last: the entities read or
 	/// updated since its render began, apart from those in the record of a view inside it.
 	// In a `RefCell` because `read` is given the app by shared reference.
-	accessed_entities: RefCell<Vec<FxHashSet<EntityId>>>,
+	accessed_entities: RefCell<Vec<Accessed>>,
 	ref_counts: Arc<RwLock<EntityRefCounts>>,
+}
+
+/// The entities that code read or updated while a record of them was kept.
+#[derive(Debug, Default)]
+pub(crate) struct Accessed {
+	/// The entities read or updated.
+	pub(crate) entities: FxHashSet<EntityId>,
+	/// The entities read, which updating an entity does not do.
+	pub(crate) read: FxHashSet<EntityId>,
 }
 
 // Handles are `Send` and can be cloned and dropped on any thread, so the counts are shared and
@@ -91,7 +100,7 @@ impl EntityMap {
 	#[track_caller]
 	pub(crate) fn lease<T: 'static>(&mut self, entity_id: EntityId) -> Box<T> {
 		if let Some(accessed) = self.accessed_entities.get_mut().last_mut() {
-			accessed.insert(entity_id);
+			accessed.entities.insert(entity_id);
 		}
 		self.entities
 			.remove(entity_id)
@@ -107,7 +116,8 @@ impl EntityMap {
 	#[track_caller]
 	pub(crate) fn read<T: 'static>(&self, entity: &Entity<T>) -> &T {
 		if let Some(accessed) = self.accessed_entities.borrow_mut().last_mut() {
-			accessed.insert(entity.entity_id);
+			accessed.entities.insert(entity.entity_id);
+			accessed.read.insert(entity.entity_id);
 		}
 		self.read_untracked(entity)
 	}
@@ -126,7 +136,7 @@ impl EntityMap {
 	/// Starts a record of the entities that are read or updated from here on. An entity goes to
 	/// the record that was started last and is not yet taken.
 	pub(crate) fn record_accessed(&mut self) {
-		self.accessed_entities.get_mut().push(FxHashSet::default());
+		self.accessed_entities.get_mut().push(Accessed::default());
 	}
 
 	/// Ends the record that was started last and returns it.
@@ -134,7 +144,7 @@ impl EntityMap {
 	/// # Panics
 	///
 	/// Panics if no record is being kept.
-	pub(crate) fn take_accessed(&mut self) -> FxHashSet<EntityId> {
+	pub(crate) fn take_accessed(&mut self) -> Accessed {
 		self.accessed_entities
 			.get_mut()
 			.pop()

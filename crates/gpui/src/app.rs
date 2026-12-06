@@ -24,7 +24,7 @@ use anyhow::bail;
 pub use async_context::AsyncApp;
 use collections::{FxHashMap, FxHashSet};
 pub use context::Context;
-use entity_map::EntityMap;
+use entity_map::{Accessed, EntityMap};
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
 use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, ValueId};
 
@@ -201,6 +201,9 @@ pub struct App {
 	/// The entities that the render of a view has read or updated, and that are not released. A
 	/// `notify` of any other entity leaves the window as it is.
 	tracked_entities: FxHashSet<EntityId>,
+	/// The entities that the views the window shows read in their last renders, which the app
+	/// observes.
+	read_entities: FxHashSet<EntityId>,
 	/// Those of `tracked_entities` that notified since the window was last rendered. The next
 	/// render is of the views that read or updated one of them when they were last rendered.
 	pub(crate) notified: FxHashSet<EntityId>,
@@ -275,6 +278,7 @@ impl App {
 			activity_resumed: false,
 			render_state: RenderState::UpToDate,
 			tracked_entities: FxHashSet::default(),
+			read_entities: FxHashSet::default(),
 			notified: FxHashSet::default(),
 			propagate_event: true,
 			pending_effects: VecDeque::new(),
@@ -1091,9 +1095,16 @@ impl App {
 		self.entities.read_untracked(entity)
 	}
 
-	/// Whether a `notify` of the entity reaches anything: an observer, or a view that read it.
+	/// Whether the app observes the entity: it has an observer, or a view that the window shows
+	/// read it in its last render. A view that only updated it does not observe it.
 	pub(crate) fn is_observed(&self, entity: EntityId) -> bool {
-		self.tracked_entities.contains(&entity) || self.observers.has_subscribers(entity)
+		self.read_entities.contains(&entity) || self.observers.has_subscribers(entity)
+	}
+
+	/// Makes `read` the entities that the views the window shows read in their last renders.
+	pub(crate) fn set_read_entities(&mut self, read: impl IntoIterator<Item = EntityId>) {
+		self.read_entities.clear();
+		self.read_entities.extend(read);
 	}
 
 	/// Starts a record of the entities that are read or updated from here on, for the view that
@@ -1109,9 +1120,9 @@ impl App {
 	/// # Panics
 	///
 	/// Panics if no record is being kept.
-	pub(crate) fn take_accessed_entities(&mut self) -> FxHashSet<EntityId> {
+	pub(crate) fn take_accessed_entities(&mut self) -> Accessed {
 		let accessed = self.entities.take_accessed();
-		self.tracked_entities.extend(&accessed);
+		self.tracked_entities.extend(&accessed.entities);
 		accessed
 	}
 
