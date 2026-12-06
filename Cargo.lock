@@ -378,6 +378,7 @@ dependencies = [
 name = "gpui-native-components"
 version = "0.0.0"
 dependencies = [
+ "futures-channel",
  "gpui-native",
  "gpui-native-layout",
  "gpui-native-wire",

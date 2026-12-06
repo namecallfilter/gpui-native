@@ -1,0 +1,516 @@
+// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Snackbar.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SnackbarHost.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/SnackbarTokens.kt`.
+//
+// Copyright 2021 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Material's snackbars.
+
+use std::collections::VecDeque;
+use std::time::Duration;
+use std::{fmt, iter};
+
+use futures_channel::oneshot;
+use gpui::native::{
+	AccessibleElement, Animated, KeyboardAvoidingElement, LiveRegion, SafeAreaElement, StyledExt,
+	TimedContent, TransitionElement, WindowExt, overlay,
+};
+use gpui::prelude::*;
+use gpui::{
+	App, AsyncApp, ElementId, Entity, ReadGlobal, SharedString, Svg, Task, WeakEntity, Window, div,
+	px,
+};
+
+use crate::{Button, IconButton, Theme, TypeStyleExt};
+
+/// How long a [`SnackbarDuration::Short`] snackbar is shown.
+const SHORT: Duration = Duration::from_secs(4);
+
+/// How long a [`SnackbarDuration::Long`] snackbar is shown.
+const LONG: Duration = Duration::from_secs(10);
+
+/// The greatest width of what a snackbar's container holds, in dp.
+const CONTENT_MAX_WIDTH: f32 = 600.;
+
+/// The space between a snackbar's container and the edges of the window's safe area, in dp.
+const MARGIN: f32 = 12.;
+
+/// The space between the start of a snackbar's container and its message, in dp.
+const START_PADDING: f32 = 16.;
+
+/// The space at the end of a snackbar's container, and after its message, in dp, where it has no
+/// dismiss button.
+const END_SPACE: f32 = 8.;
+
+/// The space above and below a snackbar's message, in dp.
+const MESSAGE_VERTICAL_PADDING: f32 = 14.;
+
+/// The least height of a snackbar's container, in dp.
+const MIN_HEIGHT: f32 = 48.;
+
+/// How far a snackbar's container is above what is beneath it, in dp.
+const ELEVATION: f32 = 6.;
+
+/// How many times its size a snackbar is drawn as it starts to appear and as it finishes going.
+const HIDDEN_SCALE: f32 = 0.8;
+
+/// The state of a [`SnackbarHost`]: the snackbar that it shows, and those that wait to be shown
+/// after it.
+///
+/// The app keeps the state in an entity, and gives the entity to the host that it renders. It
+/// shows a snackbar with [`show`](Self::show). At most one snackbar is shown at a time, and those
+/// that the app shows meanwhile wait in a queue, each until those before it go.
+#[derive(Debug, Default)]
+pub struct SnackbarHostState {
+	/// The snackbar that is shown, if one is.
+	current: Option<Snackbar>,
+	/// The snackbars to show after it, the first to show first.
+	queue: VecDeque<Snackbar>,
+	/// The id of the next snackbar that the app shows.
+	next_id: u64,
+}
+
+/// A snackbar that the app shows.
+#[derive(Debug)]
+struct Snackbar {
+	id: SnackbarId,
+	visuals: SnackbarVisuals,
+	/// Takes what ended the snackbar to the task that [`SnackbarHostState::show`] returned.
+	result: oneshot::Sender<SnackbarResult>,
+}
+
+/// A snackbar's id, which no other snackbar of its state has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SnackbarId(u64);
+
+impl SnackbarHostState {
+	/// Shows a snackbar of `visuals`, or queues it to be shown once those shown before it go.
+	///
+	/// The returned task finishes with what ended the snackbar:
+	/// [`SnackbarResult::ActionPerformed`] once the user taps its action, and
+	/// [`SnackbarResult::Dismissed`] once the user dismisses it, its time is up or the state is
+	/// dropped. Dropping the task before it finishes takes the snackbar off the screen or out of
+	/// the queue, so an app that does not wait for the result
+	/// [detaches](Task::detach) the task.
+	pub fn show(
+		&mut self, visuals: SnackbarVisuals, cx: &mut Context<Self>,
+	) -> Task<SnackbarResult> {
+		let id = SnackbarId(self.next_id);
+		self.next_id += 1;
+		let (result, receiver) = oneshot::channel();
+		self.queue.push_back(Snackbar {
+			id,
+			visuals,
+			result,
+		});
+		if self.current.is_none() {
+			self.show_next(cx);
+		}
+		cx.spawn(async move |state, cx| {
+			let mut withdrawal = Withdrawal {
+				state,
+				id,
+				cx: cx.clone(),
+				ended: false,
+			};
+			let result = receiver.await;
+			withdrawal.ended = true;
+			// The snackbar goes without a result only with the state.
+			result.unwrap_or(SnackbarResult::Dismissed)
+		})
+	}
+
+	/// Shows the first snackbar of the queue whose task is not dropped, or none, in place of the
+	/// one that is shown.
+	fn show_next(&mut self, cx: &mut Context<Self>) {
+		// A dropped task withdraws its snackbar in a turn of its own, which may not have come yet.
+		self.current =
+			iter::from_fn(|| self.queue.pop_front()).find(|queued| !queued.result.is_canceled());
+		cx.notify();
+	}
+
+	/// Ends the snackbar `id` with `result`, if it has not ended, and shows the next in its place.
+	fn answer(&mut self, id: SnackbarId, result: SnackbarResult, cx: &mut Context<Self>) {
+		if let Some(snackbar) = self.remove(id, cx) {
+			// The app no longer waits for the result once it drops the task.
+			let _ = snackbar.result.send(result);
+		}
+	}
+
+	/// Takes the snackbar `id` off the screen, and shows the next in its place, or out of the
+	/// queue.
+	fn remove(&mut self, id: SnackbarId, cx: &mut Context<Self>) -> Option<Snackbar> {
+		if let Some(shown) = self.current.take_if(|shown| shown.id == id) {
+			self.show_next(cx);
+			return Some(shown);
+		}
+		let queued = self.queue.iter().position(|queued| queued.id == id)?;
+		self.queue.remove(queued)
+	}
+}
+
+/// Takes a snackbar off the screen or out of the queue once the task that waits for its result
+/// is dropped before the snackbar ends.
+struct Withdrawal {
+	state: WeakEntity<SnackbarHostState>,
+	id: SnackbarId,
+	cx: AsyncApp,
+	/// Whether the snackbar has ended, and so is gone already.
+	ended: bool,
+}
+
+impl Drop for Withdrawal {
+	fn drop(&mut self) {
+		if self.ended {
+			return;
+		}
+		let state = self.state.clone();
+		let id = self.id;
+		// A task can be dropped while the app is being updated, so the snackbar goes in a turn of
+		// its own.
+		self.cx
+			.spawn(async move |cx| {
+				// Nothing is left to withdraw once the state is gone.
+				let _ = state.update(cx, |state, cx| state.remove(id, cx));
+			})
+			.detach();
+	}
+}
+
+/// What a snackbar shows, and for how long.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
+pub struct SnackbarVisuals {
+	message: SharedString,
+	action_label: Option<SharedString>,
+	with_dismiss_action: bool,
+	duration: Option<SnackbarDuration>,
+}
+
+impl SnackbarVisuals {
+	/// A snackbar that shows `message`, with no action, for [`SnackbarDuration::Short`].
+	pub fn new(message: impl Into<SharedString>) -> Self {
+		Self {
+			message: message.into(),
+			action_label: None,
+			with_dismiss_action: false,
+			duration: None,
+		}
+	}
+
+	/// Shows an action labelled `label`, which ends the snackbar with
+	/// [`SnackbarResult::ActionPerformed`]. A snackbar with an action is shown for
+	/// [`SnackbarDuration::Indefinite`] unless it is given another [`duration`](Self::duration).
+	pub fn action_label(mut self, label: impl Into<SharedString>) -> Self {
+		self.action_label = Some(label.into());
+		self
+	}
+
+	/// Whether the snackbar shows a button that dismisses it, which its host draws as its
+	/// [`dismiss_action`](SnackbarHost::dismiss_action) says. One is recommended for better
+	/// accessibility on a snackbar that is shown for [`SnackbarDuration::Indefinite`].
+	pub fn with_dismiss_action(mut self, with_dismiss_action: bool) -> Self {
+		self.with_dismiss_action = with_dismiss_action;
+		self
+	}
+
+	/// Shows the snackbar for `duration`.
+	pub fn duration(mut self, duration: SnackbarDuration) -> Self {
+		self.duration = Some(duration);
+		self
+	}
+
+	/// How long the snackbar is shown in `window` before it is dismissed, or `None` if it is
+	/// shown until the user acts on it: its duration, made longer as the user's accessibility
+	/// timeouts ask for UI with text and icons, and with controls where it has an action.
+	fn timeout(&self, window: &Window) -> Option<Duration> {
+		let has_action = self.action_label.is_some();
+		let duration = self.duration.unwrap_or(if has_action {
+			SnackbarDuration::Indefinite
+		} else {
+			SnackbarDuration::Short
+		});
+		let timeout = match duration {
+			SnackbarDuration::Short => SHORT,
+			SnackbarDuration::Long => LONG,
+			SnackbarDuration::Indefinite => return None,
+		};
+		let content = TimedContent {
+			icons: true,
+			text: true,
+			controls: has_action,
+		};
+		Some(window.recommended_timeout(timeout, content))
+	}
+}
+
+/// How long a snackbar is shown before it is dismissed by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SnackbarDuration {
+	/// 4 seconds.
+	Short,
+	/// 10 seconds.
+	Long,
+	/// Until the user acts on the snackbar or dismisses it.
+	Indefinite,
+}
+
+/// What ended a snackbar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SnackbarResult {
+	/// The user dismissed the snackbar, or its time was up.
+	Dismissed,
+	/// The user tapped the snackbar's action.
+	ActionPerformed,
+}
+
+/// [Material Design snackbar](https://m3.material.io/components/snackbar/overview) host, which
+/// shows the snackbars of a [`SnackbarHostState`].
+///
+/// Snackbars inform users of a process that an app has performed or will perform. They appear
+/// temporarily, towards the bottom of the screen. They shouldn't interrupt the user experience, and
+/// they don't require user input to disappear. A snackbar can contain a single action. "Dismiss"
+/// or "cancel" actions are optional.
+///
+/// The host shows a snackbar in an overlay, at the bottom of the window's safe area and above the
+/// on-screen keyboard, 12 dp inside them and centered across. The snackbar is its message, in the
+/// theme's `body_medium`, before its action and its dismiss button, in an `inverse_surface`
+/// container 6 dp above what is beneath it. The container is as wide as there is room for, up to
+/// 600 dp and its padding, and at least 48 dp tall, and the message wraps where it is too long for
+/// a line. A touch beside the snackbar goes to what is beneath it.
+///
+/// A snackbar fades in and grows from 80% of its size as it appears, and fades out and shrinks as
+/// it goes, while the next one appears in its place. It is dismissed once it has been shown for its
+/// [`SnackbarDuration`], or for longer where the user's accessibility timeouts ask for it, as
+/// [`WindowExt::recommended_timeout`] gives for UI with text and icons, and with controls where
+/// the snackbar has an action. Accessibility services are told of the snackbar politely, as of a
+/// live region, as it appears, and are offered to dismiss it.
+///
+/// The host keeps the timer of the snackbar that it shows with [`Window::use_keyed_state`] by its
+/// `id`, inside which are the ids of the snackbar's elements.
+///
+/// # Panics
+///
+/// Panics when it shows a snackbar that asks for a dismiss button, unless it was given one with
+/// [`dismiss_action`](Self::dismiss_action).
+///
+/// # Examples
+///
+/// ```
+/// use gpui::prelude::*;
+/// use gpui::{ClickEvent, Entity, Window, div};
+/// use gpui_native_components::{
+/// 	Button, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
+/// };
+///
+/// struct Inbox {
+/// 	snackbars: Entity<SnackbarHostState>,
+/// 	archived: bool,
+/// }
+///
+/// impl Render for Inbox {
+/// 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+/// 		let archive = cx.listener(|inbox: &mut Self, _: &ClickEvent, _, cx| {
+/// 			inbox.archived = true;
+/// 			cx.notify();
+/// 			let visuals = SnackbarVisuals::new("Message archived").action_label("Undo");
+/// 			let shown = inbox
+/// 				.snackbars
+/// 				.update(cx, |snackbars, cx| snackbars.show(visuals, cx));
+/// 			cx.spawn(async move |inbox, cx| {
+/// 				if shown.await == SnackbarResult::ActionPerformed {
+/// 					// Nothing is put back once the inbox is gone.
+/// 					let _ = inbox.update(cx, |inbox, cx| {
+/// 						inbox.archived = false;
+/// 						cx.notify();
+/// 					});
+/// 				}
+/// 			})
+/// 			.detach();
+/// 		});
+/// 		div()
+/// 			.size_full()
+/// 			.child(Button::filled("archive", "Archive").on_click(archive))
+/// 			.child(SnackbarHost::new("snackbars", self.snackbars.clone()))
+/// 	}
+/// }
+/// ```
+#[derive(IntoElement)]
+#[must_use]
+pub struct SnackbarHost {
+	id: ElementId,
+	state: Entity<SnackbarHostState>,
+	dismiss_button: Option<DismissButton>,
+}
+
+/// What a host draws the button that dismisses a snackbar with.
+struct DismissButton {
+	label: SharedString,
+	icon: Svg,
+}
+
+impl fmt::Debug for SnackbarHost {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("SnackbarHost")
+			.field("id", &self.id)
+			.field("state", &self.state)
+			.finish_non_exhaustive()
+	}
+}
+
+impl SnackbarHost {
+	/// A host that shows the snackbars of `state`.
+	pub fn new(id: impl Into<ElementId>, state: Entity<SnackbarHostState>) -> Self {
+		Self {
+			id: id.into(),
+			state,
+			dismiss_button: None,
+		}
+	}
+
+	/// Draws the button that dismisses a snackbar, where the snackbar's visuals ask for one, as a
+	/// standard icon button of `icon`, which accessibility services read as `label`. Upstream's
+	/// is a close icon, labelled "Dismiss" in the user's language.
+	pub fn dismiss_action(mut self, label: impl Into<SharedString>, icon: Svg) -> Self {
+		self.dismiss_button = Some(DismissButton {
+			label: label.into(),
+			icon,
+		});
+		self
+	}
+}
+
+/// Dismisses the snackbar that a host shows once its time is up, as upstream's `LaunchedEffect`
+/// keyed on the snackbar does.
+#[derive(Default)]
+struct Timer {
+	/// The snackbar that the host shows, if one.
+	snackbar: Option<SnackbarId>,
+	/// Dismisses it when its time is up, unless it is shown until the user acts on it. Dropping
+	/// the task stops the timer.
+	_due: Option<Task<()>>,
+}
+
+impl RenderOnce for SnackbarHost {
+	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let Self {
+			id,
+			state,
+			dismiss_button,
+		} = self;
+		let shown = state
+			.read(cx)
+			.current
+			.as_ref()
+			.map(|shown| (shown.id, shown.visuals.clone()));
+		let timer = window.use_keyed_state(id.clone(), cx, |_, _| Timer::default());
+		let shown_id = shown.as_ref().map(|(id, _)| *id);
+		if timer.read(cx).snackbar != shown_id {
+			let timeout = shown
+				.as_ref()
+				.and_then(|(id, visuals)| Some((*id, visuals.timeout(window)?)));
+			let weak_state = state.downgrade();
+			timer.update(cx, |timer, cx| {
+				let due = timeout.map(|(id, timeout)| {
+					cx.spawn(async move |_, cx| {
+						cx.background_executor().timer(timeout).await;
+						// Nothing is left to dismiss once the state is gone.
+						let _ = weak_state.update(cx, |state, cx| {
+							state.answer(id, SnackbarResult::Dismissed, cx);
+						});
+					})
+				});
+				*timer = Timer {
+					snackbar: shown_id,
+					_due: due,
+				};
+			});
+		}
+		let theme = Theme::global(cx);
+		let scheme = theme.colors.scheme(window);
+		let snackbar = shown.map(|(snackbar, visuals)| {
+			let dismiss_button = visuals.with_dismiss_action.then(|| {
+				dismiss_button.expect(
+					"the host of a snackbar with a dismiss button is given its dismiss action",
+				)
+			});
+			let end = if dismiss_button.is_some() {
+				0.
+			} else {
+				END_SPACE
+			};
+			div()
+				.id(ElementId::Integer(snackbar.0))
+				.flex()
+				.items_center()
+				.w_full()
+				.max_w(px(CONTENT_MAX_WIDTH + START_PADDING + end))
+				.min_h(px(MIN_HEIGHT))
+				.pl(px(START_PADDING))
+				.pr(px(end))
+				.rounded(theme.shapes.extra_small)
+				.bg(scheme.inverse_surface)
+				.elevation(px(ELEVATION))
+				.text_color(scheme.inverse_on_surface)
+				.type_style(theme.typography.body_medium)
+				.transition(Animated::Opacity, theme.motion.fast_effects)
+				.transition(Animated::Scale, theme.motion.fast_spatial)
+				.entrance(|style| style.opacity(0.).scale(HIDDEN_SCALE))
+				.exit(|style| style.opacity(0.).scale(HIDDEN_SCALE))
+				.accessibility(|a| a.live_region(LiveRegion::Polite))
+				.on_dismiss_action(answer(&state, snackbar, SnackbarResult::Dismissed))
+				.child(
+					div()
+						.flex_1()
+						.min_w(px(0.))
+						.py(px(MESSAGE_VERTICAL_PADDING))
+						.pr(px(end))
+						.child(visuals.message),
+				)
+				.when_some(visuals.action_label, |container, label| {
+					container.child(
+						Button::text("action", label)
+							.content_color(scheme.inverse_primary.into())
+							.flex_none()
+							.on_click(answer(&state, snackbar, SnackbarResult::ActionPerformed)),
+					)
+				})
+				.when_some(dismiss_button, |container, dismiss| {
+					container.child(
+						IconButton::standard("dismiss", dismiss.label, dismiss.icon)
+							.content_color(scheme.inverse_on_surface.into())
+							.flex_none()
+							.on_click(answer(&state, snackbar, SnackbarResult::Dismissed)),
+					)
+				})
+		});
+		overlay()
+			.id(id)
+			.safe_area_padding()
+			.avoid_keyboard()
+			.p(px(MARGIN))
+			.flex()
+			.flex_col()
+			.justify_end()
+			.items_center()
+			.children(snackbar)
+	}
+}
+
+/// A listener that ends the snackbar `id` of `state` with `result`.
+fn answer<E: 'static>(
+	state: &Entity<SnackbarHostState>, id: SnackbarId, result: SnackbarResult,
+) -> impl Fn(&E, &mut Window, &mut App) + 'static {
+	let state = state.clone();
+	move |_, _, cx| state.update(cx, |state, cx| state.answer(id, result, cx))
+}

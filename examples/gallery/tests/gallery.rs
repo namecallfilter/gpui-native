@@ -513,6 +513,33 @@ fn a_screen_of_the_navigator_set_pushes_and_replaces_through_the_navigator_that_
 	assert!(shows(&batch(&mut app), "Screen 3"));
 }
 
+#[test]
+fn the_action_or_the_dismiss_button_of_a_snackbar_of_the_snackbars_set_says_it_ended_it() {
+	let mut app = TestApp::with_assets(gallery::Icons);
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Snackbars"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Result: nothing yet"));
+	let show = parent(&chosen, button(&chosen, "Show snackbar with action"));
+
+	app.click(show);
+	let shown = batch(&mut app);
+	assert!(shows(&shown, "Draft deleted"));
+	app.click(parent(&shown, button(&shown, "Undo")));
+	assert!(shown_since(&mut app, "Result: Action performed"));
+	app.click(show);
+	let shown = batch(&mut app);
+	app.click(labelled(&shown, "Dismiss"));
+	assert!(shown_since(&mut app, "Result: Dismissed"));
+}
+
+/// Whether a batch submitted since the last call shows `text`.
+fn shown_since(app: &mut TestApp, text: &str) -> bool {
+	app.take_batches().iter().any(|bytes| shows(bytes, text))
+}
+
 /// The modal overlay that `bytes` makes.
 fn overlay(bytes: &[u8]) -> NodeId {
 	props(bytes)

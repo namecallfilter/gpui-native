@@ -1,0 +1,453 @@
+//! A snackbar host shows its state's snackbars one at a time, in order, at the bottom of the
+//! window, drawn with Compose's tokens and the theme's colors, and each snackbar tells the app what
+//! ended it: its action, a dismiss or its time. Dropping its task takes it away.
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use gpui::native::{Environment, NodeId, Role, TestApp};
+use gpui::prelude::*;
+use gpui::{Entity, Task, px, size, svg};
+use gpui_native_components::{
+	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
+};
+use gpui_native_layout::{LayoutTree, Size};
+use gpui_native_wire::{
+	Batch, DefiniteLength, Length, LiveRegion, NodeKind, Op, Prop, PropChange, Rgba,
+};
+
+use crate::support::{self, Icons};
+
+/// The light baseline scheme's `inverse_surface`.
+const INVERSE_SURFACE: Rgba = Rgba(0x322f_35ff);
+
+/// The light baseline scheme's `inverse_on_surface`.
+const INVERSE_ON_SURFACE: Rgba = Rgba(0xf5ef_f7ff);
+
+/// The light baseline scheme's `inverse_primary`.
+const INVERSE_PRIMARY: Rgba = Rgba(0xd0bc_ffff);
+
+/// A window `width` dp wide and 800 dp tall, with nothing over it.
+fn window(width: f32) -> Environment {
+	Environment {
+		viewport_size: size(px(width), px(800.)),
+		..Environment::default()
+	}
+}
+
+/// An app whose window, of `environment`, shows a host of a new state's snackbars, which draws a
+/// dismiss button where one is asked for, and the state.
+fn open(environment: &Environment) -> (TestApp, Entity<SnackbarHostState>) {
+	let mut app = TestApp::with_assets(Icons);
+	app.environment_changed(environment.clone());
+	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
+	let host = state.clone();
+	support::open(&mut app, move || {
+		SnackbarHost::new("snackbars", host.clone())
+			.dismiss_action("Dismiss", svg().path("add.svg"))
+			.into_any_element()
+	});
+	(app, state)
+}
+
+/// Shows a snackbar of `visuals` in `state`.
+fn show(
+	app: &mut TestApp, state: &Entity<SnackbarHostState>, visuals: SnackbarVisuals,
+) -> Task<SnackbarResult> {
+	app.update(|cx| state.update(cx, |state, cx| state.show(visuals, cx)))
+}
+
+/// A snackbar of `message` that is shown until the user acts on it.
+fn indefinite(message: &'static str) -> SnackbarVisuals {
+	SnackbarVisuals::new(message).duration(SnackbarDuration::Indefinite)
+}
+
+/// What the host's overlay shows, as the batches that the engine has sent so far leave it.
+#[derive(Default)]
+struct Shown {
+	overlay: Option<NodeId>,
+	children: HashMap<NodeId, Vec<NodeId>>,
+	texts: HashMap<NodeId, String>,
+	/// Each text that a node has been given, in order.
+	every_text: Vec<String>,
+	labels: HashMap<NodeId, String>,
+	buttons: Vec<NodeId>,
+	live: Vec<NodeId>,
+}
+
+impl Shown {
+	/// Takes in the batches that the engine has sent since the last call.
+	fn update(&mut self, app: &mut TestApp) {
+		for bytes in app.take_batches() {
+			let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+			for op in batch.ops() {
+				match op {
+					Op::Create {
+						node,
+						kind: NodeKind::Overlay,
+					} => self.overlay = Some(node),
+					Op::Delete { node } => self.delete(node),
+					Op::SetChildren { node, children } => {
+						self.children.insert(node, children.collect());
+					}
+					Op::SetProps { node, props } => {
+						for change in props {
+							self.set(node, change);
+						}
+					}
+					_ => {}
+				}
+			}
+		}
+	}
+
+	/// Takes in a change of a prop of `node` that tells what it shows.
+	fn set(&mut self, node: NodeId, change: PropChange<'_>) {
+		match change {
+			PropChange::Set(Prop::Text(text)) => {
+				self.texts.insert(node, text.to_owned());
+				self.every_text.push(text.to_owned());
+			}
+			PropChange::Set(Prop::AccessibilityLabel(label)) => {
+				self.labels.insert(node, label.to_owned());
+			}
+			PropChange::Set(Prop::AccessibilityRole(Some(Role::Button))) => self.buttons.push(node),
+			PropChange::Set(Prop::LiveRegion(LiveRegion::Polite)) => self.live.push(node),
+			_ => {}
+		}
+	}
+
+	/// Forgets what `node` showed, as the host deletes it, so that a node that takes its id
+	/// starts afresh.
+	fn delete(&mut self, node: NodeId) {
+		self.children.remove(&node);
+		self.texts.remove(&node);
+		self.labels.remove(&node);
+		self.buttons.retain(|button| *button != node);
+		self.live.retain(|live| *live != node);
+	}
+
+	/// `node` and the nodes in it, each before the nodes in it.
+	fn nodes_in(&self, node: Option<NodeId>) -> Vec<NodeId> {
+		let mut nodes = Vec::new();
+		let mut next: Vec<NodeId> = node.into_iter().collect();
+		while let Some(node) = next.pop() {
+			assert!(!nodes.contains(&node), "{node:?} is in two places");
+			nodes.push(node);
+			next.extend(self.children.get(&node).into_iter().flatten().rev());
+		}
+		nodes
+	}
+
+	/// The texts in the overlay, in order.
+	fn texts(&self) -> Vec<&str> {
+		let nodes = self.nodes_in(self.overlay).into_iter();
+		nodes
+			.filter_map(|node| self.texts.get(&node).map(String::as_str))
+			.collect()
+	}
+
+	/// The button in the overlay that shows `text`, or that services read as `text`.
+	fn button(&self, text: &str) -> NodeId {
+		let in_overlay = self.nodes_in(self.overlay);
+		let shows = |button: &&NodeId| {
+			self.nodes_in(Some(**button)).iter().any(|node| {
+				self.texts.get(node).is_some_and(|shown| shown == text)
+					|| self.labels.get(node).is_some_and(|label| label == text)
+			})
+		};
+		*self
+			.buttons
+			.iter()
+			.filter(|button| in_overlay.contains(button))
+			.find(shows)
+			.unwrap_or_else(|| panic!("no button in the overlay shows {text}"))
+	}
+
+	/// The snackbar in the overlay, which is a live region.
+	fn snackbar(&self) -> NodeId {
+		let in_overlay = self.nodes_in(self.overlay);
+		let mut live = self.live.iter().filter(|node| in_overlay.contains(node));
+		let snackbar = *live.next().expect("a snackbar is shown");
+		assert!(live.next().is_none(), "one snackbar is shown");
+		snackbar
+	}
+}
+
+/// The node that `bytes` sets `prop` of, and all that it sets.
+fn node_with<'bytes>(bytes: &'bytes [u8], prop: &Prop<'_>) -> (NodeId, Vec<Prop<'bytes>>) {
+	let mut nodes = support::props(bytes)
+		.into_iter()
+		.filter(|(_, props)| props.contains(prop));
+	let node = nodes
+		.next()
+		.unwrap_or_else(|| panic!("no node has {prop:?}"));
+	assert!(nodes.next().is_none(), "one node has {prop:?}");
+	node
+}
+
+/// Asserts that `props` holds each of `wanted`.
+fn assert_has(props: &[Prop<'_>], wanted: &[Prop<'_>]) {
+	for prop in wanted {
+		assert!(props.contains(prop), "{prop:?} is not in {props:#?}");
+	}
+}
+
+/// The batches that showing a snackbar of `visuals` sends the host, in a window of
+/// `environment`: the one that adds the host, and then the one that shows the snackbar.
+fn shown_in(environment: &Environment, visuals: SnackbarVisuals) -> Vec<Vec<u8>> {
+	let (mut app, state) = open(environment);
+	let mut sent = app.take_batches();
+	let _shown = show(&mut app, &state, visuals);
+	sent.push(support::batch(&mut app));
+	sent
+}
+
+/// The frame of the snackbar that `sent` shows, laid out in a window of `environment` where
+/// every text is 100 dp wide and 20 dp tall.
+fn snackbar_frame(sent: &[Vec<u8>], environment: &Environment) -> [f32; 4] {
+	let mut tree = LayoutTree::new(1.);
+	for bytes in sent {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		tree.apply(&batch)
+			.expect("the engine sends a well-formed tree");
+	}
+	let last = sent.last().expect("a batch shows the snackbar");
+	let (snackbar, _) = node_with(last, &Prop::LiveRegion(LiveRegion::Polite));
+	let screen = Size {
+		width: Some(environment.viewport_size.width.into()),
+		height: Some(environment.viewport_size.height.into()),
+	};
+	tree.compute(screen, |_, _| Size {
+		width: 100.,
+		height: 20.,
+	});
+	let (_, frame) = tree
+		.frames()
+		.find(|(node, _)| *node == snackbar)
+		.expect("the snackbar is laid out");
+	[frame.x, frame.y, frame.width, frame.height]
+}
+
+#[test]
+fn a_snackbar_is_drawn_with_compose_s_tokens_in_a_live_region_that_services_can_dismiss() {
+	let (mut app, state) = open(&window(400.));
+	app.take_batches();
+	let _shown = show(
+		&mut app,
+		&state,
+		SnackbarVisuals::new("Draft deleted")
+			.action_label("Undo")
+			.with_dismiss_action(true),
+	);
+	let bytes = support::batch(&mut app);
+
+	let (_, snackbar) = node_with(&bytes, &Prop::LiveRegion(LiveRegion::Polite));
+	assert_has(&snackbar, &[
+		Prop::Background(INVERSE_SURFACE),
+		Prop::TopLeftRadius(4.),
+		Prop::TopRightRadius(4.),
+		Prop::BottomRightRadius(4.),
+		Prop::BottomLeftRadius(4.),
+		Prop::Elevation(6.),
+		Prop::MinHeight(Length::Dp(48.)),
+		Prop::PaddingLeft(DefiniteLength::Dp(16.)),
+		Prop::Dismissable(true),
+	]);
+	let (_, message) = node_with(&bytes, &Prop::Text("Draft deleted"));
+	assert_has(&message, &[
+		Prop::TextColor(INVERSE_ON_SURFACE),
+		Prop::TextSize(14.),
+		Prop::LineHeight(20. / 14.),
+	]);
+	let (_, action) = node_with(&bytes, &Prop::Text("Undo"));
+	assert_has(&action, &[
+		Prop::TextColor(INVERSE_PRIMARY),
+		Prop::TextSize(14.),
+	]);
+	let (dismiss, _) = node_with(&bytes, &Prop::AccessibilityLabel("Dismiss"));
+	let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+	let icon = support::children(batch.ops())[&dismiss][0];
+	assert_has(&support::props(&bytes)[&icon], &[Prop::TextColor(
+		INVERSE_ON_SURFACE,
+	)]);
+}
+
+#[test]
+fn a_snackbar_is_centered_12_dp_inside_the_bottom_of_the_window_and_at_most_600_dp_and_its_padding_wide()
+ {
+	let message = || indefinite("Draft saved");
+	let narrow = window(400.);
+	assert_eq!(snackbar_frame(&shown_in(&narrow, message()), &narrow), [
+		12., 740., 376., 48.
+	]);
+	let wide = window(1000.);
+	assert_eq!(snackbar_frame(&shown_in(&wide, message()), &wide), [
+		188., 740., 624., 48.
+	]);
+	assert_eq!(
+		snackbar_frame(&shown_in(&wide, message().with_dismiss_action(true)), &wide),
+		[192., 740., 616., 48.]
+	);
+}
+
+#[test]
+fn a_snackbar_fades_in_growing_from_80_percent_of_its_size_and_goes_shrinking_and_fading_out() {
+	let (mut app, state) = open(&window(400.));
+	app.take_batches();
+	let _shown = show(&mut app, &state, indefinite("Draft saved"));
+	let ops = support::ops(&mut app);
+	let snackbar = ops
+		.iter()
+		.find(|op| op.contains("LiveRegion(Polite)"))
+		.expect("the snackbar is shown");
+	let node = snackbar
+		.split(", props")
+		.next()
+		.expect("an op names its node first")
+		.trim_start_matches("SetProps { ");
+	let enters: Vec<&String> = ops.iter().filter(|op| op.starts_with("Enter")).collect();
+	assert_eq!(enters.len(), 1, "{ops:#?}");
+	assert!(
+		enters[0].contains(node) && enters[0].contains("[Opacity(0.0), ScaleX(0.8), ScaleY(0.8)]"),
+		"the snackbar, {node}, enters: {enters:#?}"
+	);
+	// The theme's `fast_spatial` and `fast_effects`, expressive.
+	let spring = |stiffness: &str, damping_ratio: &str| {
+		format!(
+			"timing: Timing {{ kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
+			 stiffness: {stiffness}, damping_ratio: {damping_ratio} }}"
+		)
+	};
+	for wanted in [
+		"Exit([Opacity(0.0), ScaleX(0.8), ScaleY(0.8)])".to_owned(),
+		format!("prop: ScaleX, {}", spring("800.0", "0.6")),
+		format!("prop: ScaleY, {}", spring("800.0", "0.6")),
+		format!("prop: Opacity, {}", spring("3800.0", "1.0")),
+	] {
+		assert!(snackbar.contains(&wanted), "{wanted} is not in {snackbar}");
+	}
+}
+
+#[test]
+fn snackbars_are_shown_one_at_a_time_in_order_and_each_tells_the_app_what_ended_it() {
+	let (mut app, state) = open(&window(400.));
+	let mut shown = Shown::default();
+	let undone = show(
+		&mut app,
+		&state,
+		SnackbarVisuals::new("Draft deleted").action_label("Undo"),
+	);
+	let closed = show(
+		&mut app,
+		&state,
+		indefinite("Draft saved").with_dismiss_action(true),
+	);
+	let dismissed = show(&mut app, &state, indefinite("Draft sent"));
+	shown.update(&mut app);
+	assert_eq!(shown.texts(), ["Draft deleted", "Undo"]);
+
+	app.click(shown.button("Undo"));
+	shown.update(&mut app);
+	assert_eq!(shown.texts(), ["Draft saved"]);
+	assert_eq!(app.block_on(undone), SnackbarResult::ActionPerformed);
+
+	app.click(shown.button("Dismiss"));
+	shown.update(&mut app);
+	assert_eq!(shown.texts(), ["Draft sent"]);
+	assert_eq!(app.block_on(closed), SnackbarResult::Dismissed);
+
+	app.dismiss_action(shown.snackbar());
+	shown.update(&mut app);
+	assert!(shown.texts().is_empty(), "{:?} is shown", shown.texts());
+	assert_eq!(app.block_on(dismissed), SnackbarResult::Dismissed);
+}
+
+#[test]
+fn dropping_the_task_of_a_snackbar_takes_it_off_the_screen_or_out_of_the_queue() {
+	let (mut app, state) = open(&window(400.));
+	let mut shown = Shown::default();
+	let first = show(&mut app, &state, indefinite("First"));
+	let second = show(&mut app, &state, indefinite("Second"));
+	let third = show(&mut app, &state, indefinite("Third"));
+	let _fourth = show(&mut app, &state, indefinite("Fourth"));
+	shown.update(&mut app);
+	assert_eq!(shown.texts(), ["First"]);
+
+	app.update(|_| {
+		drop(first);
+		drop(second);
+	});
+	shown.update(&mut app);
+	assert_eq!(shown.texts(), ["Third"]);
+	assert!(
+		!shown.every_text.iter().any(|text| text == "Second"),
+		"the snackbar whose task is dropped is shown: {:?}",
+		shown.every_text
+	);
+
+	drop(third);
+	app.run_until_parked();
+	shown.update(&mut app);
+	assert_eq!(shown.texts(), ["Fourth"]);
+}
+
+#[test]
+fn a_snackbar_is_dismissed_once_its_time_is_up_or_the_longer_timeout_of_ui_with_text() {
+	let environment = Environment {
+		non_interactive_ui_timeout: Duration::from_millis(4500),
+		interactive_ui_timeout: Duration::from_secs(9),
+		..window(400.)
+	};
+	let (mut app, state) = open(&environment);
+	let mut shown = Shown::default();
+	let start = Instant::now();
+	let saved = show(&mut app, &state, SnackbarVisuals::new("Draft saved"));
+	assert_eq!(app.block_on(saved), SnackbarResult::Dismissed);
+	let shown_for = start.elapsed();
+	assert!(
+		(Duration::from_millis(4500)..Duration::from_secs(9)).contains(&shown_for),
+		"the snackbar is shown for {shown_for:?}"
+	);
+	shown.update(&mut app);
+	assert!(shown.texts().is_empty(), "{:?} is shown", shown.texts());
+}
+
+#[test]
+fn a_snackbar_with_an_action_stays_for_the_longer_timeout_of_ui_with_controls() {
+	let environment = Environment {
+		interactive_ui_timeout: Duration::from_millis(4500),
+		..window(400.)
+	};
+	let (mut app, state) = open(&environment);
+	let start = Instant::now();
+	let deleted = show(
+		&mut app,
+		&state,
+		SnackbarVisuals::new("Draft deleted")
+			.action_label("Undo")
+			.duration(SnackbarDuration::Short),
+	);
+	assert_eq!(app.block_on(deleted), SnackbarResult::Dismissed);
+	let shown_for = start.elapsed();
+	assert!(
+		shown_for >= Duration::from_millis(4500),
+		"the snackbar is shown for {shown_for:?}"
+	);
+}
+
+#[test]
+#[should_panic(expected = "is given its dismiss action")]
+fn a_host_that_is_given_no_dismiss_action_panics_on_a_snackbar_that_asks_for_one() {
+	let mut app = TestApp::new();
+	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
+	let host = state.clone();
+	support::open(&mut app, move || {
+		SnackbarHost::new("snackbars", host.clone()).into_any_element()
+	});
+	let _shown = show(
+		&mut app,
+		&state,
+		indefinite("Draft saved").with_dismiss_action(true),
+	);
+}

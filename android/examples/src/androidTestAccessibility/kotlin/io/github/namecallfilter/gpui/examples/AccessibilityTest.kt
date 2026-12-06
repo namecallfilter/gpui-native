@@ -8,7 +8,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityNodeInfo.RangeInfo
@@ -777,15 +776,6 @@ class AccessibilityTest {
 		arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
 		arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
 		return input.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, arguments)
-	}
-
-	/** Waits until the app's process hears that an accessibility service is on, as the tests' own is. */
-	private fun servicesOn(scenario: ActivityScenario<GpuiActivity>) {
-		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!onActivity(scenario) { it.getSystemService(AccessibilityManager::class.java).isEnabled }) {
-			check(SystemClock.uptimeMillis() < deadline) { "the app never heard that a service is on" }
-			SystemClock.sleep(16)
-		}
 	}
 
 	/** The node of the element whose only child is the text [label] that the tests' own service sees, once it sees one. */

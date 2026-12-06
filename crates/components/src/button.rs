@@ -96,6 +96,7 @@ pub struct Button {
 	icon: Option<Svg>,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
+	content_color: Option<Hsla>,
 	style: StyleRefinement,
 }
 
@@ -211,6 +212,7 @@ impl Button {
 			icon: None,
 			on_click: None,
 			disabled: false,
+			content_color: None,
 			style: StyleRefinement::default(),
 		}
 	}
@@ -243,6 +245,12 @@ impl Button {
 		self
 	}
 
+	/// Draws this button's content, and its ripple, in `color` rather than in its kind's color.
+	pub(crate) fn content_color(mut self, color: Hsla) -> Self {
+		self.content_color = Some(color);
+		self
+	}
+
 	/// A button of this one's kind and size with the id `id` and no label, disabled where this one
 	/// is, for a split button's trailing button.
 	pub(crate) fn alike(&self, id: impl Into<ElementId>) -> Self {
@@ -259,9 +267,10 @@ impl Button {
 	/// What this button draws.
 	pub(crate) fn drawn(self, window: &mut Window, cx: &mut App) -> Drawn {
 		let theme = Theme::global(cx);
-		let colors = self
+		let mut colors = self
 			.kind
 			.colors(&theme.colors.scheme(window), self.disabled);
+		colors.content = self.content_color.unwrap_or(colors.content);
 		let metrics = Metrics::new(self.size, theme);
 		let full_corner = metrics.full_corner(window.font_scale());
 		let (corner, motion) = match self.kind {
