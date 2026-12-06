@@ -147,6 +147,7 @@ internal object Wire {
 		const val DRAG = 83
 		const val BACK_VALUE = 84
 		const val STATE_DESCRIPTION = 85
+		const val SELECTABLE_GROUP = 86
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -951,6 +952,7 @@ internal object Wire {
 		abstract fun drag(value: Drag?)
 		abstract fun backValue(value: Int?)
 		abstract fun stateDescription(value: String)
+		abstract fun selectableGroup(value: Boolean)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -982,7 +984,7 @@ internal object Wire {
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
 		abstract fun checked(value: Int?)
-		abstract fun selected(value: Boolean)
+		abstract fun selected(value: Boolean?)
 		abstract fun expanded(value: Boolean?)
 		abstract fun disabled(value: Boolean)
 		abstract fun valueRange(value: ValueRange?)
@@ -1075,6 +1077,7 @@ internal object Wire {
 				PropId.DRAG -> drag(if (buffer.get().toInt() != 0) readDrag(buffer) else null)
 				PropId.BACK_VALUE -> backValue(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.STATE_DESCRIPTION -> stateDescription(readString(buffer))
+				PropId.SELECTABLE_GROUP -> selectableGroup(buffer.get().toInt() != 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1106,7 +1109,7 @@ internal object Wire {
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
-				PropId.SELECTED -> selected(buffer.get().toInt() != 0)
+				PropId.SELECTED -> selected(if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null)
 				PropId.EXPANDED -> expanded(if (buffer.get().toInt() != 0) buffer.get().toInt() != 0 else null)
 				PropId.DISABLED -> disabled(buffer.get().toInt() != 0)
 				PropId.VALUE_RANGE -> valueRange(if (buffer.get().toInt() != 0) readValueRange(buffer) else null)
@@ -1202,6 +1205,7 @@ internal object Wire {
 				PropId.DRAG -> drag(null)
 				PropId.BACK_VALUE -> backValue(null)
 				PropId.STATE_DESCRIPTION -> stateDescription("")
+				PropId.SELECTABLE_GROUP -> selectableGroup(false)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1233,7 +1237,7 @@ internal object Wire {
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
 				PropId.CHECKED -> checked(null)
-				PropId.SELECTED -> selected(false)
+				PropId.SELECTED -> selected(null)
 				PropId.EXPANDED -> expanded(null)
 				PropId.DISABLED -> disabled(false)
 				PropId.VALUE_RANGE -> valueRange(null)
@@ -1328,6 +1332,7 @@ internal object Wire {
 			drag(null)
 			backValue(null)
 			stateDescription("")
+			selectableGroup(false)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
@@ -1359,7 +1364,7 @@ internal object Wire {
 			accessibilityLabel("")
 			accessibilityRole(null)
 			checked(null)
-			selected(false)
+			selected(null)
 			expanded(null)
 			disabled(false)
 			valueRange(null)

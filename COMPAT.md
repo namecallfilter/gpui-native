@@ -246,10 +246,10 @@ features and font fallbacks.
 - **Accessibility:** GPUI tells accessibility services nothing of an element. Here
   `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
   role, whether it is checked, selected, expanded or disabled, a range with its value, a state description, a
-  live region, a pane title, an error and whether it is hidden, and `on_range_action`, which a service's set
-  or step of that range reaches. A click that a service makes is a click whose `source` is
-  `ClickSource::Accessibility`. On Android each is what the element's view tells in its
-  `AccessibilityNodeInfo`:
+  live region, a pane title, an error, whether it is hidden and whether it is a selectable group, and
+  `on_range_action`, which a service's set or step of that range reaches. A click that a service makes is a
+  click whose `source` is `ClickSource::Accessibility`. On Android each is what the element's view tells in
+  its `AccessibilityNodeInfo`:
   - The label is the view's content description, which a service reads in place of the text in the element.
     A labelled text input that is not a password keeps exactly what it holds as its node's text, since a
     screen reader measures an edit box by its node's text to select all of it, move the cursor to its end
@@ -267,8 +267,8 @@ features and font fallbacks.
     `TYPE_VIEW_SELECTED`, as a view does, where a node of another role sends a content change.
   - Checked makes the node checkable, and checked or not. From API 36 on, one that is checked in part is told
     so. Before that it is told as not checked.
-  - Selected is the node's `isSelected`. Disabled makes it not enabled, though its listeners still run for
-    what a service asks of it.
+  - Selected, true or false, makes the node one that can be selected, and true is its `isSelected`. Disabled
+    makes it not enabled, though its listeners still run for what a service asks of it.
   - Expanded gives a clickable element the action that collapses it or the one that expands it, either of
     which is a click, and is refused while the element is already as it asks. From API 36 on the node's
     expanded state is told too.
@@ -292,6 +292,12 @@ features and font fallbacks.
   - A hidden element's view is not important for accessibility, and neither is what is in it
     (`IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`), whatever else the element tells: a service neither
     finds it nor reaches it. It is still drawn and still takes a touch.
+  - A selectable group is a `CollectionInfo` of its children that can be selected, in order, and
+    each of those children a `CollectionItemInfo` of its place among them and whether it is selected, as
+    Compose's `selectableGroup` is told. They are one row where their middles are farther apart across than
+    down, added up from each to the next, and one column otherwise. The group is important for accessibility
+    but no stop for a screen reader. Its items are its own children, where Compose's are the nearest nodes
+    under it that tell services anything.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list

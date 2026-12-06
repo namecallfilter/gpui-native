@@ -245,6 +245,10 @@ props! {
 	/// What an accessibility service reads as the node's state, in place of what it would make of
 	/// its `Checked` or `ValueRange`. An empty one is none.
 	StateDescription = 85 => &'text str = "",
+	/// Whether the node is a group of the children of it that have `Selected`, as a row of tabs
+	/// is. Accessibility services are told how many those children are, in one row or one column
+	/// as their middles lie, and each of them its place among them.
+	SelectableGroup = 86 => bool = false,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.
@@ -363,8 +367,9 @@ props! {
 	AccessibilityRole = 601 => Option<Role> = None,
 	/// Whether the node is checked, if it is something that can be.
 	Checked = 602 => Option<Toggled> = None,
-	/// Whether the node is the one chosen of those beside it, as a tab is.
-	Selected = 603 => bool = false,
+	/// Whether the node is the one chosen of those beside it, as a tab is, if it is something that
+	/// can be.
+	Selected = 603 => Option<bool> = None,
 	/// Whether what the node shows and hides is shown, if it is something that can be.
 	Expanded = 604 => Option<bool> = None,
 	/// Whether the node does nothing for now, which an accessibility service tells the user.

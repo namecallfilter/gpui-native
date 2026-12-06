@@ -18,7 +18,7 @@
 
 use std::fmt;
 
-use gpui::native::{Animated, StyledExt, TransitionElement};
+use gpui::native::{Accessibility, AccessibleElement, Animated, StyledExt, TransitionElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Bounds, Entity, Hsla, Pixels, ReadGlobal, StyleRefinement, Window, div, px, relative,
@@ -183,6 +183,7 @@ impl RenderOnce for TabRow {
 				.relative()
 				.flex()
 				.w_full()
+				.accessibility(Accessibility::selectable_group)
 				.children(tabs)
 				.child(Divider::horizontal().absolute().bottom_0().left_0())
 				.children(indicator),

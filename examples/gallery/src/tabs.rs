@@ -1,12 +1,12 @@
 //! Rows of tabs, each of which selects the tab clicked, at first the first: a primary row, a
 //! primary row with an icon above each tab's text, a secondary row, a primary row with an icon
 //! before each tab's text whose last tab is disabled, and a secondary row whose unselected tabs are
-//! in the theme's on surface variant color. A line under them counts the clicks and says which tab
-//! was clicked last.
+//! in the theme's on surface variant color, which a button under them gives a fourth tab and takes it
+//! from. A line under them counts the clicks and says which tab was clicked last.
 
 use gpui::prelude::*;
 use gpui::{AnyView, App, ReadGlobal, Window, div, px, svg};
-use gpui_native_components::{Tab, TabRow, Theme};
+use gpui_native_components::{Button, Tab, TabRow, Theme};
 
 use crate::Section;
 
@@ -36,14 +36,16 @@ const LEADING: [(&str, &str); 3] = [
 	(DISABLED, "icons/close.svg"),
 ];
 
-/// The texts of the tabs whose unselected ones are in on surface variant.
-const VARIANT: [&str; 3] = ["Day", "Week", "Month"];
+/// The texts of the tabs whose unselected ones are in on surface variant, of which the last is shown
+/// only while the button adds it.
+const VARIANT: [&str; 4] = ["Day", "Week", "Month", "Year"];
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	cx.new(|_| Tabs {
 		selected: [0; 5],
 		clicks: 0,
 		clicked: None,
+		year: false,
 	})
 	.into()
 }
@@ -55,6 +57,8 @@ struct Tabs {
 	clicks: u32,
 	/// The text of the tab clicked last.
 	clicked: Option<&'static str>,
+	/// Whether the last row shows its fourth tab.
+	year: bool,
 }
 
 /// `tabs`, each with its text, as the row at `row` shows them, each of which selects itself when it
@@ -89,9 +93,23 @@ impl Render for Tabs {
 			(text, tab.disabled(text == DISABLED))
 		});
 		let leading = selecting(3, leading, cx);
-		let in_variant =
-			VARIANT.map(|text| (text, Tab::new(text, text).unselected_content_color(variant)));
+		let shown = if self.year {
+			VARIANT.len()
+		} else {
+			VARIANT.len() - 1
+		};
+		let in_variant = VARIANT[..shown]
+			.iter()
+			.map(|&text| (text, Tab::new(text, text).unselected_content_color(variant)));
 		let in_variant = selecting(4, in_variant, cx);
+		let year = Button::text("year", if self.year { "Remove Year" } else { "Add Year" })
+			.on_click(cx.listener(|tabs, _, _, cx| {
+				tabs.year = !tabs.year;
+				if !tabs.year {
+					tabs.selected[4] = tabs.selected[4].min(VARIANT.len() - 2);
+				}
+				cx.notify();
+			}));
 		let line = match self.clicked {
 			Some(text) => format!("Clicks: {}, the last on {text}", self.clicks),
 			None => "Clicks: 0".to_owned(),
@@ -105,6 +123,7 @@ impl Render for Tabs {
 			.child(TabRow::secondary(self.selected[2]).tabs(secondary))
 			.child(TabRow::primary(self.selected[3]).tabs(leading))
 			.child(TabRow::secondary(self.selected[4]).tabs(in_variant))
+			.child(year)
 			.child(line)
 	}
 }

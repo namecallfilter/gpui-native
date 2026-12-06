@@ -8,8 +8,10 @@ import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,7 +24,8 @@ import kotlin.math.max
 /**
  * Taps and reads the gallery's tabs: a primary row, a primary row with an icon above each tab's text, a secondary row,
  * a primary row with an icon before each tab's text whose last tab is disabled, and another secondary row, each with
- * its first tab selected, over a line that counts the clicks and names the tab clicked last.
+ * its first tab selected. Under them are a button that gives the last row a fourth tab, "Year", and takes it away, and
+ * a line that counts the clicks and names the tab clicked last.
  */
 @RunWith(AndroidJUnit4::class)
 class TabsTest {
@@ -38,6 +41,17 @@ class TabsTest {
 			val disabled = onActivity(scenario) { tab(it, "Disabled").createAccessibilityNodeInfo() }
 			assertFalse("the disabled tab is not selected", disabled.isSelected)
 			assertFalse("the disabled tab is told it is disabled", disabled.isEnabled)
+		}
+	}
+
+	@Test
+	fun aServiceReadsEachTabsPlaceInItsRowWhichFollowsATabAddedAndTakenAway() = asAScreenReader {
+		show { scenario ->
+			awaitPlaces(listOf("Day", "Week", "Month"))
+			tap(text(scenario, "Add Year"))
+			awaitPlaces(listOf("Day", "Week", "Month", "Year"))
+			tap(text(scenario, "Remove Year"))
+			awaitPlaces(listOf("Day", "Week", "Month"))
 		}
 	}
 
@@ -152,6 +166,41 @@ class TabsTest {
 			SystemClock.sleep(50)
 		}
 	}
+
+	/**
+	 * Waits until a service reads the tabs whose texts are [labels], whose first is selected, as one row of those tabs in
+	 * that order, which a screen reader says as "2 of 3". The service is the tests' own, which hears of a change a little
+	 * after it is made.
+	 */
+	private fun awaitPlaces(labels: List<String>) {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		val expected = labels.mapIndexed { index, label -> place(label, 0, index, index == 0, 1, labels.size) }
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			val root = automation.rootInActiveWindow
+			val read = labels.map { label ->
+				val tab = root?.let { find(it, label) } ?: return@map "$label: not read"
+				val item = tab.collectionItemInfo
+				val row = tab.parent?.collectionInfo
+				place(label, item?.rowIndex, item?.columnIndex, item?.isSelected, row?.rowCount, row?.columnCount)
+			}
+			if (read == expected) return
+			check(SystemClock.uptimeMillis() < deadline) { "a service reads $read, not $expected" }
+			SystemClock.sleep(50)
+		}
+	}
+
+	/** What a service reads of the tab [label]: its row and column, whether it is selected, and the size of its row. */
+	private fun place(label: String, row: Int?, column: Int?, selected: Boolean?, rows: Int?, columns: Int?): String =
+		"$label: row $row, column $column, selected $selected, of $rows by $columns"
+
+	/** The node, at or under [node], of the element whose only child is the text [label]. */
+	private fun find(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? =
+		if (node.childCount == 1 && node.getChild(0)?.text?.toString() == label) {
+			node
+		} else {
+			(0 until node.childCount).firstNotNullOfOrNull { index -> node.getChild(index)?.let { find(it, label) } }
+		}
 
 	/** Waits for the line that says the tabs were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {

@@ -34,7 +34,7 @@ pub struct Accessibility {
 	pub(crate) label: SharedString,
 	pub(crate) role: Option<Role>,
 	pub(crate) checked: Option<Toggled>,
-	pub(crate) selected: bool,
+	pub(crate) selected: Option<bool>,
 	pub(crate) expanded: Option<bool>,
 	pub(crate) disabled: bool,
 	pub(crate) range: Option<ValueRange>,
@@ -43,6 +43,7 @@ pub struct Accessibility {
 	pub(crate) pane_title: SharedString,
 	pub(crate) error: Option<SharedString>,
 	pub(crate) hidden: bool,
+	pub(crate) selectable_group: bool,
 }
 
 impl Accessibility {
@@ -77,9 +78,10 @@ impl Accessibility {
 		self
 	}
 
-	/// Whether the element is the one chosen of those beside it, as a tab is.
+	/// Whether the element is the one chosen of those beside it, as a tab is, which makes it
+	/// something that can be.
 	pub fn selected(mut self, selected: bool) -> Self {
-		self.selected = selected;
+		self.selected = Some(selected);
 		self
 	}
 
@@ -164,6 +166,16 @@ impl Accessibility {
 		self.hidden = true;
 		self
 	}
+
+	/// Makes the element a group of the children of it that are given [`selected`](Self::selected),
+	/// as a row of tabs is. Services are told how many those children are, in one row or one column
+	/// as their middles lie, and each of them its place among them, which a screen reader says as
+	/// "2 of 3". On Android these are the collection info of the element's node and the collection
+	/// item info of each of those children's.
+	pub fn selectable_group(mut self) -> Self {
+		self.selectable_group = true;
+		self
+	}
 }
 
 impl Default for Accessibility {
@@ -173,7 +185,7 @@ impl Default for Accessibility {
 			label: SharedString::default(),
 			role: None,
 			checked: None,
-			selected: false,
+			selected: None,
 			expanded: None,
 			disabled: false,
 			range: None,
@@ -182,6 +194,7 @@ impl Default for Accessibility {
 			pane_title: SharedString::default(),
 			error: None,
 			hidden: false,
+			selectable_group: false,
 		}
 	}
 }
