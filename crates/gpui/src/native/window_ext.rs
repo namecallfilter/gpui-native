@@ -1,9 +1,12 @@
+use std::time::Duration;
+
 use crate::element::seal::Sealed;
 use crate::native::SystemPalette;
 use crate::{Edges, Pixels, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, what covers the host's view,
-/// how large the system draws text, how long animations take and the system's color palette.
+/// how large the system draws text, how long animations take, how long UI that hides itself stays
+/// and the system's color palette.
 ///
 /// The host measures what covers its view against the view itself. The host's `GpuiActivity`
 /// draws its view edge to edge, under the system bars, the display cutout and the keyboard.
@@ -53,6 +56,17 @@ pub trait WindowExt: Sealed {
 	/// Every view is rendered again when it changes.
 	fn animator_duration_scale(&self) -> f32;
 
+	/// How long UI that hides itself after `timeout` and shows what `content` says stays instead,
+	/// as Android's `AccessibilityManager.getRecommendedTimeoutMillis` has it: the longest of
+	/// `timeout` and the timeouts that the user asked in Android's accessibility settings, or an
+	/// accessibility service asked for them, for UI that shows that.
+	///
+	/// The host reads those timeouts as an Activity shows the window, and again each time the
+	/// window gains focus, as when the user comes back from the system's settings. Every view is
+	/// rendered again when they change.
+	#[must_use]
+	fn recommended_timeout(&self, timeout: Duration, content: TimedContent) -> Duration;
+
 	/// The system's color palette, which Android has from Android 12 on. The host reads it again
 	/// as an Activity shows the window and on each change of the configuration, as when the
 	/// wallpaper or the user's colors change.
@@ -60,6 +74,18 @@ pub trait WindowExt: Sealed {
 	/// Every view is rendered again when it changes.
 	#[must_use]
 	fn system_palette(&self) -> Option<&SystemPalette>;
+}
+
+/// What UI that hides itself after a while shows, which decides the timeouts that the user asked
+/// for that it stays for. See [`WindowExt::recommended_timeout`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TimedContent {
+	/// Text or icons alone, which the user reads, as Android's `FLAG_CONTENT_TEXT` and
+	/// `FLAG_CONTENT_ICONS` say. It stays for the timeout of UI without controls.
+	Text,
+	/// Controls beside text or icons, which the user acts on, as `FLAG_CONTENT_CONTROLS` adds. It
+	/// stays for the longer of the timeouts of UI with and without controls.
+	TextAndControls,
 }
 
 impl Sealed for Window {}
@@ -87,6 +113,15 @@ impl WindowExt for Window {
 
 	fn animator_duration_scale(&self) -> f32 {
 		self.environment().animator_duration_scale
+	}
+
+	fn recommended_timeout(&self, timeout: Duration, content: TimedContent) -> Duration {
+		let environment = self.environment();
+		let timeout = timeout.max(environment.non_interactive_ui_timeout);
+		match content {
+			TimedContent::Text => timeout,
+			TimedContent::TextAndControls => timeout.max(environment.interactive_ui_timeout),
+		}
 	}
 
 	fn system_palette(&self) -> Option<&SystemPalette> {

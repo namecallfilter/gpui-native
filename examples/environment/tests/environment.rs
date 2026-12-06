@@ -1,6 +1,8 @@
 //! The example shows what the host tells it of its view and its screen, and counts the changes of
 //! appearance.
 
+use std::time::Duration;
+
 use gpui::native::{Environment, TestApp};
 use gpui::{Edges, WindowAppearance, px, size};
 use gpui_native_wire::Batch;
@@ -38,6 +40,8 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		scale_factor: 2.5,
 		font_scale: 1.3,
 		animator_duration_scale: 1.,
+		interactive_ui_timeout: Duration::from_secs(30),
+		non_interactive_ui_timeout: Duration::from_secs(10),
 		safe_area: Edges {
 			top: px(24.),
 			right: px(0.),
@@ -57,7 +61,8 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		white_text(4, "Appearance: Dark, changed 1 times"),
 		white_text(5, "Safe area: 24.00 0.00 48.00 0.00"),
 		white_text(6, "Keyboard: 300.00"),
-		"SetProps { node: NodeId(7), props: [Set(TextColor(Rgba(0xffffffff)))] }".to_owned(),
+		white_text(7, "Timeouts: 10.00 s to read, 30.00 s to act"),
+		"SetProps { node: NodeId(8), props: [Set(TextColor(Rgba(0xffffffff)))] }".to_owned(),
 	]);
 
 	app.environment_changed(Environment {

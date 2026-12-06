@@ -10,7 +10,7 @@ use std::{array, mem, thread};
 use batches::batches;
 use gpui::native::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
-	SafeAreaElement, SystemPalette, TestApp, TonalPalette, WindowExt,
+	SafeAreaElement, SystemPalette, TestApp, TimedContent, TonalPalette, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -22,17 +22,22 @@ const TEXT: NodeId = NodeId(1);
 /// What [`Screen`] shows in [`phone`].
 const ON_THE_PHONE: &str = concat!(
 	"400px by 800px at 2.5 with text at 1.3 and animations at 0.5, Dark, ",
-	"24px/0px/48px/0px with the keyboard at 300px"
+	"24px/0px/48px/0px with the keyboard at 300px, timeouts 10s/30s"
 );
+/// How long the UI that [`Screen`] shows the timeouts of stays unless the user asked for longer.
+const TIMEOUT: Duration = Duration::from_secs(4);
 
-/// A phone in portrait, in dark mode, with animations taking half as long as their own, drawn
-/// under its system bars with the keyboard up.
+/// A phone in portrait, in dark mode, with animations taking half as long as their own, UI that
+/// hides itself kept 10 s or, with controls, 30 s, drawn under its system bars with the keyboard
+/// up.
 fn phone() -> Environment {
 	Environment {
 		viewport_size: size(px(400.), px(800.)),
 		scale_factor: 2.5,
 		font_scale: 1.3,
 		animator_duration_scale: 0.5,
+		interactive_ui_timeout: Duration::from_secs(30),
+		non_interactive_ui_timeout: Duration::from_secs(10),
 		safe_area: Edges {
 			top: px(24.),
 			right: px(0.),
@@ -59,7 +64,8 @@ impl Render for Screen {
 		let viewport = window.viewport_size();
 		let safe_area = window.safe_area_insets();
 		let text = format!(
-			"{} by {} at {} with text at {} and animations at {}, {:?}, {}/{}/{}/{} with the keyboard at {}",
+			"{} by {} at {} with text at {} and animations at {}, {:?}, {}/{}/{}/{} with the keyboard at {}, \
+			 timeouts {:?}/{:?}",
 			viewport.width,
 			viewport.height,
 			window.scale_factor(),
@@ -71,6 +77,8 @@ impl Render for Screen {
 			safe_area.bottom,
 			safe_area.left,
 			window.keyboard_inset(),
+			window.recommended_timeout(TIMEOUT, TimedContent::Text),
+			window.recommended_timeout(TIMEOUT, TimedContent::TextAndControls),
 		);
 		div().child(text).child(self.inner.clone())
 	}
@@ -134,6 +142,34 @@ fn a_window_opened_after_the_host_told_of_its_environment_starts_in_it() {
 		shown.iter().any(|op| op.contains(&text)),
 		"the first render reads the environment: {shown:#?}"
 	);
+}
+
+#[test]
+fn ui_that_hides_itself_stays_for_the_longest_of_its_own_timeout_and_each_the_user_asked_for() {
+	let mut app = TestApp::new();
+	open(&mut app);
+	let shown = batches(&mut app).concat();
+	assert!(
+		shown.iter().any(|op| op.contains("timeouts 4s/4s")),
+		"UI stays for its own timeout where the user asked for none: {shown:#?}"
+	);
+
+	// The first is the timeout of UI without controls and the second of UI with them, which UI
+	// with controls and text stays for too.
+	for (timeouts, stays) in [([2, 6], "4s/6s"), ([10, 5], "10s/10s"), ([0, 30], "4s/30s")] {
+		app.environment_changed(Environment {
+			non_interactive_ui_timeout: Duration::from_secs(timeouts[0]),
+			interactive_ui_timeout: Duration::from_secs(timeouts[1]),
+			..Environment::default()
+		});
+		let shown = batches(&mut app).concat();
+		assert!(
+			shown
+				.iter()
+				.any(|op| op.contains(&format!("timeouts {stays}"))),
+			"UI stays {stays} where the user asked for {timeouts:?}: {shown:#?}"
+		);
+	}
 }
 
 #[test]

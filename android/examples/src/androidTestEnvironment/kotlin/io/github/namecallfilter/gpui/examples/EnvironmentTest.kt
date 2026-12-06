@@ -9,7 +9,9 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -34,10 +36,14 @@ class EnvironmentTest {
 	private var navigation: String? = null
 	private var navigationMode = 0
 
+	/** The user's accessibility timeouts before the test, by their settings' names, which it puts back after. */
+	private lateinit var timeouts: Map<String, String>
+
 	@Before
 	fun noteTheDevice() {
 		nightMode = shell("cmd uimode night").substringAfter("Night mode: ").trim()
 		fontScale = shell("settings get system font_scale").trim()
+		timeouts = TIMEOUTS.associateWith { shell("settings get secure $it").trim() }
 		density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()
 		navigation = navigation()
 		navigationMode = navigationMode()
@@ -47,6 +53,7 @@ class EnvironmentTest {
 	fun restoreTheDevice() {
 		shell("cmd uimode night $nightMode")
 		shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
+		putTimeoutsBack()
 		shell(density?.let { "wm density $it" } ?: "wm density reset")
 		if (navigation() != navigation) {
 			shell(navigation?.let { "cmd overlay enable-exclusive --category $it" } ?: "cmd overlay disable $THREE_BUTTONS")
@@ -131,6 +138,29 @@ class EnvironmentTest {
 			}
 
 			scenario.onActivity { assertSame("the activity is not made again", activity, it) }
+		}
+	}
+
+	/**
+	 * Android tells an app of no change of the user's accessibility timeouts, which they change in the system's settings,
+	 * so the view reads them again each time its window gains focus.
+	 */
+	@Test
+	fun theUsersAccessibilityTimeoutsReachTheAppWhenItsWindowGainsFocusAgain() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val before = onActivity(scenario) { recommended(it) }
+			awaitStatus(scenario) { _, status -> status.shows("Timeouts", *before.toFloatArray()) }
+
+			shell("settings put secure $NON_INTERACTIVE_TIMEOUT 10000")
+			shell("settings put secure $INTERACTIVE_TIMEOUT 30000")
+			awaitTimeouts(scenario, listOf(10f, 30f))
+			refocus(scenario)
+			awaitStatus(scenario) { _, status -> status.shows("Timeouts", 10f, 30f) }
+
+			putTimeoutsBack()
+			awaitTimeouts(scenario, before)
+			refocus(scenario)
+			awaitStatus(scenario) { _, status -> status.shows("Timeouts", *before.toFloatArray()) }
 		}
 	}
 
@@ -393,6 +423,35 @@ class EnvironmentTest {
 
 	private val View.density: Float get() = resources.displayMetrics.density
 
+	/**
+	 * How many seconds the screen's UI that would hide itself after 4 seconds stays with text alone and with controls,
+	 * as Android recommends from the user's accessibility timeouts as [activity]'s process has them.
+	 */
+	private fun recommended(activity: Activity): List<Float> {
+		val accessibility = activity.getSystemService(AccessibilityManager::class.java)
+		val text = AccessibilityManager.FLAG_CONTENT_TEXT
+		return listOf(text, text or AccessibilityManager.FLAG_CONTENT_CONTROLS).map { flags ->
+			accessibility.getRecommendedTimeoutMillis(4_000, flags) / 1_000f
+		}
+	}
+
+	/** Waits until the app's process has the user's accessibility timeouts that make the screen's UI stay [seconds]. */
+	private fun awaitTimeouts(scenario: ActivityScenario<GpuiActivity>, seconds: List<Float>) {
+		await("the process to hear of the timeouts that make $seconds") { onActivity(scenario) { recommended(it) } == seconds }
+	}
+
+	/** Takes window focus from the activity, by an activity of the test's process in front of it, and gives it back. */
+	private fun refocus(scenario: ActivityScenario<GpuiActivity>) {
+		scenario.moveToState(Lifecycle.State.STARTED)
+		scenario.moveToState(Lifecycle.State.RESUMED)
+	}
+
+	private fun putTimeoutsBack() {
+		for ((name, value) in timeouts) {
+			shell(if (value == "null") "settings delete secure $name" else "settings put secure $name $value")
+		}
+	}
+
 	private fun shell(command: String): String =
 		ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
 
@@ -404,5 +463,9 @@ class EnvironmentTest {
 		const val NAVIGATION = "com.android.internal.systemui.navbar."
 		const val THREE_BUTTONS = "${NAVIGATION}threebutton"
 		const val THREE_BUTTON_MODE = 0
+
+		const val NON_INTERACTIVE_TIMEOUT = "accessibility_non_interactive_ui_timeout_ms"
+		const val INTERACTIVE_TIMEOUT = "accessibility_interactive_ui_timeout_ms"
+		val TIMEOUTS = listOf(NON_INTERACTIVE_TIMEOUT, INTERACTIVE_TIMEOUT)
 	}
 }

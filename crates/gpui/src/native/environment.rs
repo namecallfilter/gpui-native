@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::native::SystemPalette;
 use crate::{Edges, InteractiveElement, Pixels, Size, WindowAppearance, px, size};
 
@@ -15,6 +17,14 @@ pub struct Environment {
 	/// duration scale has it: the scale that developer options set, and 0 while the user has
 	/// removed animations or battery saver is on.
 	pub animator_duration_scale: f32,
+	/// How long UI with controls that hides itself after a while stays at least, as the user
+	/// asked in Android's accessibility settings or an accessibility service asked for them, and
+	/// zero where none asked. [`WindowExt::recommended_timeout`](super::WindowExt::recommended_timeout)
+	/// follows it.
+	pub interactive_ui_timeout: Duration,
+	/// How long UI that hides itself after a while and has only text or icons stays at least, as
+	/// the user or a service asked, and zero where none asked.
+	pub non_interactive_ui_timeout: Duration,
 	/// How far the system bars and the display cutout cover the host's view at each edge.
 	pub safe_area: Edges<Pixels>,
 	/// How far up from the bottom of the host's view the keyboard covers it.
@@ -27,14 +37,16 @@ pub struct Environment {
 
 impl Default for Environment {
 	/// The environment of a view that no host has told of: empty, at one device pixel to the pixel,
-	/// with text at its size, animations at their own durations, nothing over it, light, and with
-	/// no system palette.
+	/// with text at its size, animations at their own durations, UI that hides itself at its own
+	/// timeout, nothing over it, light, and with no system palette.
 	fn default() -> Self {
 		Self {
 			viewport_size: size(px(0.), px(0.)),
 			scale_factor: 1.,
 			font_scale: 1.,
 			animator_duration_scale: 1.,
+			interactive_ui_timeout: Duration::ZERO,
+			non_interactive_ui_timeout: Duration::ZERO,
 			safe_area: Edges::default(),
 			keyboard_inset: px(0.),
 			appearance: WindowAppearance::Light,

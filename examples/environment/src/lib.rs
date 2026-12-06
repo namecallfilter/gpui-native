@@ -1,14 +1,17 @@
 //! A gpui-native app that shows what its host tells it of its view and its screen: the view's
 //! size, the density, the font scale, whether the system is in dark mode and how many times that
-//! changed, how far the system bars and the display cutout cover the view at each edge, and how
-//! far the keyboard does, which the text input at the bottom brings up. Sizes are in pixels, which
-//! are Android's dp. The screen is dark while the system is.
+//! changed, how far the system bars and the display cutout cover the view at each edge, how far
+//! the keyboard does, which the text input at the bottom brings up, and how long UI that would hide
+//! itself after 4 seconds stays as the user's accessibility settings ask, with text alone and with
+//! controls. Sizes are in pixels, which are Android's dp. The screen is dark while the system is.
 //!
 //! Its root is padded by the safe area, so in an activity that draws it under the system bars
 //! the text keeps clear of them.
 
+use std::time::Duration;
+
 use gpui::native::{
-	KeyboardAvoidingElement, SafeAreaElement, TextInputState, WindowExt, text_input,
+	KeyboardAvoidingElement, SafeAreaElement, TextInputState, TimedContent, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -23,6 +26,10 @@ fn main() {
 }
 
 gpui::native::android_entry!(main);
+
+/// The timeout that the screen shows how long the user's settings make it: that of Compose's short
+/// snackbar.
+const TIMEOUT: Duration = Duration::from_secs(4);
 
 /// The app's one screen.
 pub struct Status {
@@ -71,6 +78,15 @@ impl Render for Status {
 			.child(format!(
 				"Keyboard: {:.2}",
 				f32::from(window.keyboard_inset())
+			))
+			.child(format!(
+				"Timeouts: {:.2} s to read, {:.2} s to act",
+				window
+					.recommended_timeout(TIMEOUT, TimedContent::Text)
+					.as_secs_f32(),
+				window
+					.recommended_timeout(TIMEOUT, TimedContent::TextAndControls)
+					.as_secs_f32()
 			))
 			.child(
 				text_input(&self.input)

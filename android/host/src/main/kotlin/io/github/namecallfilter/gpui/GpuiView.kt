@@ -30,6 +30,7 @@ import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsAnimation
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.RequiresApi
 import androidx.core.view.accessibility.AccessibilityEventCompat
@@ -386,7 +387,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		keyboardPadded = environment.keyboard
 		attachment = with(environment) {
 			Bridge.nativeAttach(
-				width, height, density, fontScale, durationScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray(),
+				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
+				top, right, bottom, left, keyboard, dark, palette?.toIntArray(),
 			)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
@@ -405,7 +407,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
 		super.onWindowFocusChanged(hasWindowFocus)
-		if (attachment != null) Bridge.nativeWindowActive(hasWindowFocus)
+		if (attachment == null) return
+		Bridge.nativeWindowActive(hasWindowFocus)
+		// Android tells an app of no change of the user's accessibility timeouts, which they change in the system's
+		// settings, out of this window.
+		if (hasWindowFocus) reportAndLayOut()
 	}
 
 	override fun onConfigurationChanged(newConfig: Configuration) {
@@ -432,7 +438,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		this.environment = environment
 		return with(environment) {
 			Bridge.nativeEnvironment(
-				width, height, density, fontScale, durationScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray(),
+				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
+				top, right, bottom, left, keyboard, dark, palette?.toIntArray(),
 			)
 		}
 	}
@@ -441,6 +448,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun environment(): Environment {
 		val configuration = resources.configuration
 		val dark = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+		val accessibility = context.getSystemService(AccessibilityManager::class.java)
 		val insets = rootWindowInsets
 		val bars: IntArray
 		val keyboard: Int
@@ -485,6 +493,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			density = resources.displayMetrics.density,
 			fontScale = configuration.fontScale,
 			durationScale = DurationScale.current(),
+			interactiveTimeout = accessibility.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_CONTROLS),
+			nonInteractiveTimeout = accessibility.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_TEXT),
 			top = fromTop(bars[1]),
 			right = fromRight(bars[2]),
 			bottom = fromWindowBottom(bars[3]),
@@ -2322,6 +2332,8 @@ private data class Environment(
 	val density: Float,
 	val fontScale: Float,
 	val durationScale: Float,
+	val interactiveTimeout: Int,
+	val nonInteractiveTimeout: Int,
 	val top: Float,
 	val right: Float,
 	val bottom: Float,
