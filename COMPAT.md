@@ -498,6 +498,13 @@ features and font fallbacks.
   renders. `Drag::presses` has the drag press a press-linked value from when the finger takes the touch, before
   the elements under the finger are no longer pressed, until it lets its value go, so a value that the element
   presses too stays at 1 through the drag, as a slider's thumb that narrows under a finger needs.
+  A released value settles on a snap point as Compose's anchored drags choose one: the nearest if the finger
+  lifts at rest, the next if it flings the value at `Drag::velocity_threshold` or faster, and otherwise the next
+  once the finger has moved the value `Drag::positional_threshold` past the one before, as Compose's sheet does
+  at 125 dp a second and 56 dp. By default a fling is as fast as Android's minimum fling velocity, and the
+  positional threshold is half the way, which is the nearest. Content that a drag lets scroll tells the host of
+  a lift only as a fling, at Android's minimum fling velocity or faster, so after a slower lift from that
+  content the value settles at rest on the nearest snap point, where Compose's settles at the finger's speed.
   - Only content that scrolls up and down moves a value this way. Android's `HorizontalScrollView` tells
     the views around it nothing of its scrolls, so inside a horizontal drag a scroll container that scrolls
     sideways is left to the drag, which takes the touch first, whether or not the drag has content scroll.

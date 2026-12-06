@@ -263,6 +263,8 @@ fn drag(writer: &mut BatchWriter, node: u32, value: u32, scrolls_content_at: Con
 		settle: spring(),
 		scrolls_content_at,
 		presses: ValueIds::NONE,
+		velocity_threshold: None,
+		positional_threshold: None,
 	}))]);
 }
 
