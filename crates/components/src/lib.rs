@@ -46,8 +46,8 @@
 //! `minimumInteractiveComponentSize` has it. What the component draws, such as a button's
 //! container, 40 dp tall at its small size, is centered in the box and fills its width, unless it
 //! is a size of its own, as an icon button's container, 40 dp square at its small size, is, or
-//! fills the box, as a card's container does. It takes touches in at least 48 dp around it, which is all of the box unless the box is
-//! made bigger.
+//! fills the box, as a card's container does. It takes touches in at least 48 dp around it, which
+//! is all of the box unless the box is made bigger.
 //!
 //! The style that the app gives the component through [`Styled`](gpui::Styled) is the box's:
 //! - The box's width and flex, and its place in its parent, size and place what the component

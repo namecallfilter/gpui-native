@@ -416,7 +416,7 @@ fn a_button_s_corners_are_half_its_height_where_the_font_scale_makes_its_label_t
 }
 
 #[test]
-fn a_button_of_each_size_is_as_tall_and_padded_as_compose_s_tokens_with_its_icon_and_spacing() {
+fn a_button_of_each_size_is_as_tall_and_padded_as_compose_s_defaults_with_its_icon_and_spacing() {
 	// The box, the container, the icon and the label, 30 dp wide, of a tonal button with an icon.
 	for (size, laid_out) in [
 		(ButtonSize::ExtraSmall, [

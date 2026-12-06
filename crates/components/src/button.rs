@@ -437,8 +437,9 @@ pub(crate) struct Metrics {
 }
 
 impl Metrics {
-	/// What a button of `size` has in `theme`. An extra small button's icon is 4 dp from its label,
-	/// as upstream's `ExtraSmallIconSpacing` has it, where its token says 8 dp.
+	/// What a button of `size` has in `theme`. An extra small button's content is 12 dp from its
+	/// start and end, and its icon 4 dp from its label, as upstream's `ExtraSmallContentPadding`
+	/// and `ExtraSmallIconSpacing` have them, where its tokens say 16 dp and 8 dp.
 	fn new(size: ButtonSize, theme: &Theme) -> Self {
 		let typography = &theme.typography;
 		let shapes = &theme.shapes;
