@@ -100,6 +100,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::AnchorSide(_)
 		| Prop::AnchorAlign(_)
 		| Prop::OverlayOrder(_)
+		| Prop::OverlayEdgeMarginX(_)
+		| Prop::OverlayEdgeMarginY(_)
 		| Prop::PointerEvents(_)
 		| Prop::ListAlignment(_)
 		| Prop::TextAlign(_)

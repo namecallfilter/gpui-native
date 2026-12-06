@@ -261,12 +261,15 @@ props! {
 	TranslateX = 205 => DefiniteLength = DefiniteLength::Dp(0.),
 	/// How far down from its frame a node is drawn. A fraction is of the node's own height.
 	TranslateY = 206 => DefiniteLength = DefiniteLength::Dp(0.),
-	/// How many times its width a node is drawn, about its center.
+	/// How many times its width a node is drawn, about its center, or, if the node is a child of an
+	/// anchored overlay, about the point of the overlay's content that
+	/// [`AnchorSide`](Self::AnchorSide) says.
 	ScaleX = 207 => f32 = 1.,
-	/// How many times its height a node is drawn, about its center.
+	/// How many times its height a node is drawn, about the point that [`ScaleX`](Self::ScaleX)
+	/// says.
 	ScaleY = 208 => f32 = 1.,
-	/// How far a node is turned about its center, in degrees clockwise. A node is scaled, then
-	/// turned, then moved by its translation.
+	/// How far a node is turned about the point that [`ScaleX`](Self::ScaleX) says, in degrees
+	/// clockwise. A node is scaled, then turned, then moved by its translation.
 	Rotation = 209 => f32 = 0.,
 	/// How the node's props move to each new value that a later batch gives them. A prop that has
 	/// no transition takes its new value at once, as every prop does while the system's settings
@@ -320,14 +323,35 @@ props! {
 	/// reported as a click outside it, and what is beneath it takes no touch, no key and no
 	/// focus, and is hidden from accessibility services.
 	OverlayModal = 502 => bool = false,
-	/// Which side of the node it is declared in an overlay's content is placed against. None is
-	/// an overlay that is not anchored, whose content is where its layout puts it.
+	/// Which side of the node it is declared in, its anchor, an overlay's content is placed
+	/// against. None is an overlay that is not anchored, whose content is where its layout puts
+	/// it.
+	///
+	/// The content is kept inside the window's safe area, above the keyboard, and inside that by
+	/// the overlay's edge margins, as Compose places a menu. Along each axis it goes to the first
+	/// place in a list that fits, or, if none does, to the last moved the least way inside the
+	/// margins, or centered in the area if it is too long for that. Across the side, the list is
+	/// against the side, against the opposite side, centered on the anchor's top or left edge, and
+	/// against the edge of the area nearer the anchor. Along it, the list is lined up as
+	/// [`AnchorAlign`](Self::AnchorAlign) says, lined up by the other end if that is the start or
+	/// the end, and against the edge of the area nearer the anchor.
+	///
+	/// The overlay's children scale and turn about the point of the content that faces the anchor:
+	/// along each axis, the content's edge nearer the anchor, or the middle of where the two
+	/// overlap.
 	AnchorSide = 503 => Option<AnchorSide> = None,
-	/// How an anchored overlay's content lines up with the node it is declared in.
+	/// How an anchored overlay's content lines up with the node it is declared in, where it fits,
+	/// as [`AnchorSide`](Self::AnchorSide) says.
 	AnchorAlign = 504 => AnchorAlign = AnchorAlign::Start,
 	/// Where an overlay comes in the order that the window's overlays were mounted in. One that
 	/// comes later is shown above one that comes earlier.
 	OverlayOrder = 505 => u32 = 0,
+	/// How far inside the left and right edges of the area that
+	/// [`AnchorSide`](Self::AnchorSide) says an anchored overlay's content is kept, in dp.
+	OverlayEdgeMarginX = 506 => f32 = 0.,
+	/// How far inside the top and bottom edges of the area that
+	/// [`AnchorSide`](Self::AnchorSide) says an anchored overlay's content is kept, in dp.
+	OverlayEdgeMarginY = 507 => f32 = 0.,
 	/// What an accessibility service reads for the node in place of what is in it. An empty one is
 	/// none, and the service reads what is in the node.
 	AccessibilityLabel = 600 => &'text str = "",

@@ -171,6 +171,8 @@ internal object Wire {
 		const val ANCHOR_SIDE = 503
 		const val ANCHOR_ALIGN = 504
 		const val OVERLAY_ORDER = 505
+		const val OVERLAY_EDGE_MARGIN_X = 506
+		const val OVERLAY_EDGE_MARGIN_Y = 507
 		const val ACCESSIBILITY_LABEL = 600
 		const val ACCESSIBILITY_ROLE = 601
 		const val CHECKED = 602
@@ -970,6 +972,8 @@ internal object Wire {
 		abstract fun anchorSide(value: Int?)
 		abstract fun anchorAlign(value: Int)
 		abstract fun overlayOrder(value: Int)
+		abstract fun overlayEdgeMarginX(value: Float)
+		abstract fun overlayEdgeMarginY(value: Float)
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
 		abstract fun checked(value: Int?)
@@ -1090,6 +1094,8 @@ internal object Wire {
 				PropId.ANCHOR_SIDE -> anchorSide(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.ANCHOR_ALIGN -> anchorAlign(buffer.get().toInt())
 				PropId.OVERLAY_ORDER -> overlayOrder(buffer.getInt())
+				PropId.OVERLAY_EDGE_MARGIN_X -> overlayEdgeMarginX(buffer.getFloat())
+				PropId.OVERLAY_EDGE_MARGIN_Y -> overlayEdgeMarginY(buffer.getFloat())
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
@@ -1213,6 +1219,8 @@ internal object Wire {
 				PropId.ANCHOR_SIDE -> anchorSide(null)
 				PropId.ANCHOR_ALIGN -> anchorAlign(0)
 				PropId.OVERLAY_ORDER -> overlayOrder(0)
+				PropId.OVERLAY_EDGE_MARGIN_X -> overlayEdgeMarginX(0.0f)
+				PropId.OVERLAY_EDGE_MARGIN_Y -> overlayEdgeMarginY(0.0f)
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
 				PropId.CHECKED -> checked(null)
@@ -1335,6 +1343,8 @@ internal object Wire {
 			anchorSide(null)
 			anchorAlign(0)
 			overlayOrder(0)
+			overlayEdgeMarginX(0.0f)
+			overlayEdgeMarginY(0.0f)
 			accessibilityLabel("")
 			accessibilityRole(null)
 			checked(null)

@@ -12,7 +12,7 @@ use gpui::native::{
 	overlay,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ClickEvent, Div, Entity, FocusHandle, Window, WindowOptions, div};
+use gpui::{AnyElement, App, ClickEvent, Div, Entity, FocusHandle, Window, WindowOptions, div, px};
 
 type Act = fn(&mut Page, &mut Window, &mut Context<Page>);
 
@@ -145,6 +145,7 @@ fn an_overlay_is_a_child_of_the_element_it_is_declared_in_and_goes_with_it() {
 		overlay()
 			.modal()
 			.anchor(AnchorSide::Bottom, AnchorAlign::End)
+			.edge_margin(px(8.), px(48.))
 			.child("Menu")
 			.into_any_element()
 	});
@@ -168,6 +169,8 @@ fn an_overlay_is_a_child_of_the_element_it_is_declared_in_and_goes_with_it() {
 		"Set(AnchorSide(Some(Bottom)))",
 		"Set(AnchorAlign(End))",
 		"Set(OverlayOrder(1))",
+		"Set(OverlayEdgeMarginX(8.0))",
+		"Set(OverlayEdgeMarginY(48.0))",
 		"Set(Focusable(true))",
 	] {
 		assert!(props.contains(prop), "{prop} is not in {props}");

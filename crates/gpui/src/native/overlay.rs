@@ -5,7 +5,7 @@ use crate::element::{ElementKind, NodeElement};
 use crate::listeners::ElementListener;
 use crate::{
 	AnyElement, App, ClickEvent, Element, InteractiveElement, Interactivity, IntoElement,
-	ParentElement, StyleRefinement, Styled, Window,
+	ParentElement, Pixels, Size, StyleRefinement, Styled, Window,
 };
 
 /// An element whose children the host shows in a layer above the window's content, such as a
@@ -16,6 +16,7 @@ pub struct Overlay {
 	pub(crate) children: Vec<AnyElement>,
 	pub(crate) modal: bool,
 	pub(crate) anchor: Option<Anchor>,
+	pub(crate) edge_margin: Size<Pixels>,
 }
 
 /// Where an anchored overlay's children are placed against the element it is declared in.
@@ -87,6 +88,7 @@ pub fn overlay() -> Overlay {
 		children: Vec::new(),
 		modal: false,
 		anchor: None,
+		edge_margin: Size::default(),
 	}
 }
 
@@ -113,15 +115,38 @@ impl Overlay {
 	}
 
 	/// Place the overlay's children against `side` of the element the overlay is declared in,
-	/// lined up with that element by `align`.
+	/// lined up with that element by `align`, where they fit.
 	///
 	/// The children are laid out in the overlay as for one that is not anchored, and then moved
 	/// together until the box around them is against the element where the element is drawn,
-	/// through what scrolls it and how it is moved, scaled and turned, and moved again to keep
-	/// that box in the host's view. They follow the element on any frame that it moves in.
+	/// through what scrolls it and how it is moved, scaled and turned. They follow the element on
+	/// any frame that it moves in.
+	///
+	/// The box is kept inside the window's safe area, above the on-screen keyboard, and inside that
+	/// by the [`edge_margin`](Self::edge_margin), as Compose places a menu. Where it does not fit
+	/// against `side`, it goes against the opposite side, then centered on the element's top or
+	/// left edge, then against the edge of the area nearer the element. Where it does not fit lined
+	/// up by its start or its end, it is lined up by the other, then against the nearer edge, and
+	/// where it does not fit centered, against the nearer edge. Where it fits nowhere, it is moved
+	/// the least way inside the margins, or centered in the area if it is too big for them.
+	///
+	/// The children are scaled and turned about the point of the box that faces the element: along
+	/// each axis, the box's edge nearer the element, or the middle of where the two overlap. So a
+	/// menu that scales in grows out of what opened it.
 	#[must_use]
 	pub fn anchor(mut self, side: AnchorSide, align: AnchorAlign) -> Self {
 		self.anchor = Some(Anchor { side, align });
+		self
+	}
+
+	/// Keep an [`anchor`](Self::anchor)ed overlay's children `x` inside the left and right edges
+	/// of the area they are placed in, and `y` inside its top and bottom edges.
+	#[must_use]
+	pub fn edge_margin(mut self, x: Pixels, y: Pixels) -> Self {
+		self.edge_margin = Size {
+			width: x,
+			height: y,
+		};
 		self
 	}
 
