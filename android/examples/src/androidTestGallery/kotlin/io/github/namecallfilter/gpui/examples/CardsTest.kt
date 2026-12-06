@@ -34,9 +34,9 @@ class CardsTest {
 	@Test
 	fun anElevatedCardCastsAShadowUnderItsContainerEvenDisabledAndAFilledOneDoesNot() {
 		inBaseline(::show) { scenario ->
-			awaitShown(scenario, SURFACE, INSIDE, under(scenario, "Filled"), tolerance = 2) { container(it, "Filled") }
+			awaitShown(scenario, SURFACE, ACROSS, under(scenario, "Filled"), tolerance = 2) { container(it, "Filled") }
 			for (card in listOf("Elevated", "Disabled elevated")) {
-				awaitScreen(scenario, INSIDE, under(scenario, card), "a shadow on the surface", { container(it, card) }) { shown ->
+				awaitScreen(scenario, ACROSS, under(scenario, card), "a shadow on $card's surface", { container(it, card) }) { shown ->
 					(0 until 24 step 8).all { (shown shr it and 0xff) <= (SURFACE shr it and 0xff) - SHADED }
 				}
 			}
@@ -142,6 +142,9 @@ class CardsTest {
 
 		/** The dp down from a card's top to a point on the straight part of its left edge. */
 		const val EDGE = 24
+
+		/** The dp across from a card's left to a point under the straight part of its bottom edge. */
+		const val ACROSS = 24
 
 		/** How much darker than the surface each channel of a shadow cast on it is, at the least. */
 		const val SHADED = 4
