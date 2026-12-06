@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.app.AlertDialog
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.text.method.PasswordTransformationMethod
 import android.view.Choreographer
@@ -346,9 +347,14 @@ class InputTest {
 		return window.height - covered - (16 * activity.resources.displayMetrics.density).roundToInt()
 	}
 
-	/** Checks that [bottoms], where the bottom of a button was in each frame, went from [from] to [to] in steps, and only that way. */
+	/**
+	 * Checks that [bottoms], where the bottom of a button was in each frame, went from [from] to [to] only that way, and in
+	 * steps from Android 11 on, before which the host pads the button once the keyboard has moved.
+	 */
 	private fun checkMovedWithTheKeyboard(bottoms: List<Int>, from: Int, to: Int) {
-		check(bottoms.any { it in min(from, to) + 2 until max(from, to) - 1 }) { "the button never moved with the keyboard: $bottoms" }
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			check(bottoms.any { it in min(from, to) + 2 until max(from, to) - 1 }) { "the button never moved with the keyboard: $bottoms" }
+		}
 		val way = (to - from).sign
 		check(bottoms.zipWithNext().all { (before, after) -> (after - before) * way >= -1 }) { "the button went back: $bottoms" }
 	}
