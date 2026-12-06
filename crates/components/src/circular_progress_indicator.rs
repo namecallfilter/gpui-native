@@ -181,7 +181,7 @@ fn indeterminate(
 		.then((1., LEAST_SWEEP), SHRINKING);
 	let canvas = driven_canvas(
 		turning,
-		sweeps,
+		|_| sweeps,
 		|_, end, _, _| *end.stop,
 		move |bounds, sweep, window, _| window.paint_path(arc(bounds, 0., sweep), indicator),
 	);

@@ -1,5 +1,5 @@
 //! A canvas bound to a driven value reaches the host as a binding of its drawing: each end of each
-//! interval between its stops, drawn by its closures at the canvas's size.
+//! interval between the stops that it builds from its size, drawn by its closures at that size.
 
 mod batches;
 
@@ -10,8 +10,8 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Canvas, Entity, Path, PathBuilder, Pixels, Window, WindowOptions, div, point,
-	px, rgb,
+	AnyElement, App, Canvas, Entity, Path, PathBuilder, Pixels, Size, Window, WindowOptions, div,
+	point, px, rgb,
 };
 use gpui_native_wire::{
 	DisplayListBuf, DrawingsBuf, Easing, FillRule, Interval, Paint, Rgba, Segment,
@@ -29,20 +29,24 @@ impl Render for Screen {
 	}
 }
 
-fn open(app: &mut TestApp, build: fn(&Entity<DrivenValue>) -> AnyElement) {
+fn open(app: &mut TestApp, build: fn(&Entity<DrivenValue>) -> AnyElement) -> Entity<DrivenValue> {
 	app.update(|cx| {
 		let value = cx.new(|cx| DrivenValue::free(0., cx));
-		let screen = cx.new(|_| Screen { value, build });
+		let screen = cx.new(|_| Screen {
+			value: value.clone(),
+			build,
+		});
 		cx.open_window(WindowOptions::default(), |_, _| screen)
 			.expect("the app has no window yet");
-	});
+		value
+	})
 }
 
-/// A canvas whose value moves it through red bars at the numbers -1, 1 and 3, 10, 20 and 30 wide.
-/// Each end of an interval is drawn as tall as its neighbor is wide.
-fn bars(value: &Entity<DrivenValue>) -> Canvas<Path<Pixels>> {
-	let stops = DrawingStops::new((-1., 10.), (1., 20.), CubicBezier::EASE)
-		.then((3., 30.), CubicBezier::LINEAR);
+/// A canvas whose value moves it through red bars, as wide as the stops that `stops` builds from
+/// the canvas's size. Each end of an interval is drawn as tall as its neighbor is wide.
+fn bars(
+	value: &Entity<DrivenValue>, stops: impl 'static + FnOnce(Size<Pixels>) -> DrawingStops<f32>,
+) -> Canvas<Path<Pixels>> {
 	driven_canvas(
 		value,
 		stops,
@@ -62,45 +66,79 @@ fn bars(value: &Entity<DrivenValue>) -> Canvas<Path<Pixels>> {
 	)
 }
 
-/// What [`bars`] sends for a canvas 40 by 30.
-fn sent() -> String {
-	let bar = |width: f32, height: f32| {
-		let mut list = DisplayListBuf::new(40., 30.);
+/// Bars at the numbers -1, 1 and 3, 10, 20 and 30 wide, whatever the canvas's size.
+fn three_bars(value: &Entity<DrivenValue>) -> Canvas<Path<Pixels>> {
+	bars(value, |_| {
+		DrawingStops::new((-1., 10.), (1., 20.), CubicBezier::EASE)
+			.then((3., 30.), CubicBezier::LINEAR)
+	})
+}
+
+/// Two bars, 10 and 20 wide, at 0 and at a fortieth of the canvas's width, which the host reports
+/// before the canvas builds them.
+fn bars_to_a_fortieth(value: &Entity<DrivenValue>) -> Canvas<Path<Pixels>> {
+	bars(value, |size| {
+		assert!(
+			size.width > px(0.),
+			"the canvas builds its stops once the host reports its size"
+		);
+		let fortieth = f32::from(size.width) / 40.;
+		DrawingStops::new((0., 10.), (fortieth, 20.), CubicBezier::LINEAR)
+	})
+}
+
+const EASE: Easing = Easing {
+	x1: 0.25,
+	y1: 0.1,
+	x2: 0.25,
+	y2: 1.,
+};
+
+const LINEAR: Easing = Easing {
+	x1: 0.,
+	y1: 0.,
+	x2: 1.,
+	y2: 1.,
+};
+
+/// The binding to the value 0 of what [`bars`] sends for a canvas `width` by 30 whose first stop
+/// is at `first`: each of `intervals` is its easing, the widths of the bars at its ends, and the
+/// number at its end.
+fn sent(width: f32, first: f32, intervals: &[(Easing, [f32; 2], f32)]) -> String {
+	let bar = |wide: f32, tall: f32| {
+		let mut list = DisplayListBuf::new(width, 30.);
 		list.fill(FillRule::EvenOdd, Paint::Solid(Rgba(0xff00_00ff)), &[
 			Segment::MoveTo { x: 0., y: 0. },
-			Segment::LineTo { x: width, y: 0. },
-			Segment::LineTo {
-				x: width,
-				y: height,
-			},
-			Segment::LineTo { x: 0., y: height },
+			Segment::LineTo { x: wide, y: 0. },
+			Segment::LineTo { x: wide, y: tall },
+			Segment::LineTo { x: 0., y: tall },
 			Segment::Close,
 		]);
 		list
 	};
-	let mut drawings = DrawingsBuf::new(-1., Interval {
-		easing: Easing {
-			x1: 0.25,
-			y1: 0.1,
-			x2: 0.25,
-			y2: 1.,
-		},
-		from: bar(10., 20.).as_list(),
-		to: bar(20., 10.).as_list(),
-		end: 1.,
-	});
-	drawings.push(Interval {
-		easing: Easing {
-			x1: 0.,
-			y1: 0.,
-			x2: 1.,
-			y2: 1.,
-		},
-		from: bar(20., 30.).as_list(),
-		to: bar(30., 20.).as_list(),
-		end: 3.,
-	});
-	bound(&drawings)
+	let mut drawings: Option<DrawingsBuf> = None;
+	for &(easing, [from, to], end) in intervals {
+		let (first_end, second_end) = (bar(from, to), bar(to, from));
+		let interval = Interval {
+			easing,
+			from: first_end.as_list(),
+			to: second_end.as_list(),
+			end,
+		};
+		match &mut drawings {
+			Some(drawings) => drawings.push(interval),
+			None => drawings = Some(DrawingsBuf::new(first, interval)),
+		}
+	}
+	bound(&drawings.expect("a canvas has at least one interval"))
+}
+
+/// What [`three_bars`] sends for a canvas 40 by 30.
+fn three_bars_sent() -> String {
+	sent(40., -1., &[
+		(EASE, [10., 20.], 1.),
+		(LINEAR, [20., 30.], 3.),
+	])
 }
 
 /// The binding of a canvas's drawing to the value 0 as `drawings`.
@@ -112,14 +150,14 @@ fn bound(drawings: &DrawingsBuf) -> String {
 fn a_canvas_bound_to_a_value_binds_each_end_of_each_interval_drawn_beside_its_neighbor() {
 	let mut app = TestApp::new();
 	open(&mut app, |value| {
-		bars(value).w(px(40.)).h(px(30.)).into_any_element()
+		three_bars(value).w(px(40.)).h(px(30.)).into_any_element()
 	});
 	assert_eq!(batches(&mut app).concat(), [
 		"CreateValue { value: ValueId(0), number: 0.0, source: Free }",
 		"Create { node: NodeId(0), kind: Canvas }",
 		&format!(
 			"SetProps {{ node: NodeId(0), props: [Set(Width(Dp(40.0))), Set(Height(Dp(30.0))), {}] }}",
-			sent()
+			three_bars_sent()
 		),
 		"SetRoot { node: NodeId(0) }",
 	]);
@@ -130,17 +168,12 @@ fn a_canvas_bound_to_a_value_and_sized_by_layout_follows_it_blank_until_the_host
 {
 	let mut app = TestApp::new();
 	open(&mut app, |value| {
-		let bars = bars(value).size_full();
+		let bars = three_bars(value).size_full();
 		div().w(px(40.)).h(px(30.)).child(bars).into_any_element()
 	});
 	let blank = DisplayListBuf::default();
 	let blank = DrawingsBuf::new(0., Interval {
-		easing: Easing {
-			x1: 0.,
-			y1: 0.,
-			x2: 1.,
-			y2: 1.,
-		},
+		easing: LINEAR,
 		from: blank.as_list(),
 		to: blank.as_list(),
 		end: 1.,
@@ -162,8 +195,41 @@ fn a_canvas_bound_to_a_value_and_sized_by_layout_follows_it_blank_until_the_host
 	app.canvas_size(NodeId(1), 40., 30.);
 	assert_eq!(batches(&mut app).concat(), [format!(
 		"SetProps {{ node: NodeId(1), props: [{}] }}",
-		sent()
+		three_bars_sent()
 	)]);
+}
+
+#[test]
+fn a_canvas_builds_its_stops_once_the_host_reports_its_size_and_again_at_a_new_one() {
+	let mut app = TestApp::new();
+	let value = open(&mut app, |value| {
+		let bars = bars_to_a_fortieth(value).size_full();
+		div().w(px(40.)).h(px(30.)).child(bars).into_any_element()
+	});
+	batches(&mut app);
+	app.canvas_size(NodeId(1), 40., 30.);
+	let at = |width: f32, fortieth: f32| {
+		let drawings = sent(width, 0., &[(LINEAR, [10., 20.], fortieth)]);
+		format!("SetProps {{ node: NodeId(1), props: [{drawings}] }}")
+	};
+	assert_eq!(batches(&mut app).concat(), [at(40., 1.)]);
+
+	app.update(|cx| {
+		value.update(cx, |value, cx| {
+			value.animate_to(1., Timing::spring(16., 1.), cx).detach();
+		});
+	});
+	let moving = batches(&mut app).concat();
+	assert!(
+		matches!(&moving[..], [op] if op.starts_with("AnimateValue { value: ValueId(0)")),
+		"the value moves: {moving:?}"
+	);
+	app.canvas_size(NodeId(1), 80., 30.);
+	assert_eq!(
+		batches(&mut app).concat(),
+		[at(80., 2.)],
+		"the new drawings are all that is sent, so the value goes on with its move"
+	);
 }
 
 #[test]
@@ -172,7 +238,7 @@ fn a_canvas_bound_to_a_value_and_sized_by_layout_follows_it_blank_until_the_host
 fn a_debug_build_panics_on_a_canvas_bound_to_a_value_with_a_transition_of_its_drawing() {
 	let mut app = TestApp::new();
 	open(&mut app, |value| {
-		bars(value)
+		three_bars(value)
 			.w(px(40.))
 			.h(px(30.))
 			.transition(Animated::Drawing, Timing::spring(16., 0.4))
@@ -196,4 +262,42 @@ fn drawing_stops_at_one_number_are_refused_where_they_are_built() {
 #[should_panic = "each stop's number is finite and above the one before"]
 fn drawing_stops_that_are_not_finite_are_refused_where_they_are_built() {
 	let _ = DrawingStops::new((0., ()), (f32::INFINITY, ()), CubicBezier::LINEAR);
+}
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn stops_out_of_order_that_a_canvas_builds_from_its_size_are_refused_where_they_are_built() {
+	let mut app = TestApp::new();
+	open(&mut app, |value| {
+		let stops = |size: Size<Pixels>| {
+			DrawingStops::new((f32::from(size.width), 10.), (0., 20.), CubicBezier::LINEAR)
+		};
+		bars(value, stops).w(px(40.)).h(px(30.)).into_any_element()
+	});
+}
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn stops_at_one_number_that_a_canvas_builds_from_its_size_are_refused_where_they_are_built() {
+	let mut app = TestApp::new();
+	open(&mut app, |value| {
+		let stops = |size: Size<Pixels>| {
+			let width = f32::from(size.width);
+			DrawingStops::new((width, 10.), (width, 20.), CubicBezier::LINEAR)
+		};
+		bars(value, stops).w(px(40.)).h(px(30.)).into_any_element()
+	});
+}
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn stops_not_finite_that_a_canvas_builds_from_its_size_are_refused_where_they_are_built() {
+	let mut app = TestApp::new();
+	open(&mut app, |value| {
+		let stops = |size: Size<Pixels>| {
+			let past = f32::from(size.width) * f32::INFINITY;
+			DrawingStops::new((0., 10.), (past, 20.), CubicBezier::LINEAR)
+		};
+		bars(value, stops).w(px(40.)).h(px(30.)).into_any_element()
+	});
 }
