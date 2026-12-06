@@ -1,6 +1,7 @@
 //! A screen as large as what is in it, inside a 12 dp margin, that casts a blue shadow 6 dp past
 //! its edges. On it are boxes that their styles decorate: a box with a rounded border, a border
-//! over what reaches under it, a round box and a box with one corner rounder than half its height,
+//! over what reaches under it, beside boxes whose rounded borders have a gap along the right, the
+//! bottom and the left edge, the bottom one's running past its edge's end, a round box and a box with one corner rounder than half its height,
 //! which cut what is in them, beside a button that raises and lowers a box below. Then, in a gray
 //! area, boxes with a shadow under them, a shadow grown past its box, a blurred shadow, a shadow
 //! drawn past the area, a box with nothing but a shadow, a box and its shadow faded to half, which a
@@ -10,15 +11,16 @@
 //! scrolls a green band and a box under it, and a list whose rows cast their shadows into the
 //! margins under them.
 //!
-//! Each box shows its label, by which the example's tests find it.
+//! Each box shows its label, by which the example's tests find it, but for those with a gap, whose
+//! labels, in a color that cannot be seen, would reach over their borders.
 
 use std::ops::Range;
 
-use gpui::native::SafeAreaElement;
+use gpui::native::{Edge, SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, BoxShadow, ClickEvent, Div, Result, Window, WindowHandle, WindowOptions,
-	black, div, point, px, rgb, uniform_list, white,
+	black, div, point, px, rgb, transparent_black, uniform_list, white,
 };
 
 fn main() {
@@ -73,22 +75,7 @@ impl Render for Boxes {
 					.rounded(px(16.))
 					.bg(rgb(GRAY)),
 			)
-			.child(
-				labelled("Over")
-					.w(px(100.))
-					.h(px(40.))
-					.border(px(6.))
-					.border_color(rgb(RED))
-					.child(
-						div()
-							.absolute()
-							.top(px(-10.))
-							.right(px(-10.))
-							.bottom(px(-10.))
-							.left(px(-10.))
-							.bg(rgb(GREEN)),
-					),
-			)
+			.child(over_and_gapped())
 			.child(
 				div()
 					.flex()
@@ -201,6 +188,46 @@ impl Boxes {
 /// A box with the text `label` in it.
 fn labelled(label: &'static str) -> Div {
 	div().child(label)
+}
+
+/// A row of a box with a border that a child is drawn over, and boxes with a gap in their border
+/// along each edge but the top.
+fn over_and_gapped() -> Div {
+	div()
+		.flex()
+		.gap_x(px(16.))
+		.child(
+			labelled("Over")
+				.w(px(100.))
+				.h(px(40.))
+				.border(px(6.))
+				.border_color(rgb(RED))
+				.child(
+					div()
+						.absolute()
+						.top(px(-10.))
+						.right(px(-10.))
+						.bottom(px(-10.))
+						.left(px(-10.))
+						.bg(rgb(GREEN)),
+				),
+		)
+		.child(gapped("Right gap", Edge::Right, 8., 16.))
+		.child(gapped("Bottom gap", Edge::Bottom, 24., 40.))
+		.child(gapped("Left gap", Edge::Left, 0., 20.))
+}
+
+/// A box 40 dp square with the text `label` in it, in no color, and a blue border 4 dp wide with
+/// corners of 8 dp, which has a gap `length` dp long along `edge`, `start` dp from its left or top
+/// end.
+fn gapped(label: &'static str, edge: Edge, start: f32, length: f32) -> Div {
+	labelled(label)
+		.size(px(40.))
+		.border(px(4.))
+		.border_color(rgb(BLUE))
+		.rounded(px(8.))
+		.border_gap(edge, px(start), px(length))
+		.text_color(transparent_black())
 }
 
 /// An 80 dp square with the text `label` in it, filled by a green box that reaches its edges.

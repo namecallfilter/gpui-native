@@ -27,13 +27,6 @@ internal class Overflow(private val view: View) {
 			view.invalidate()
 		}
 
-	/** Whether the view's border is an overlay, which takes no room and so does not inset the cut. */
-	var borderOverlay = false
-		set(value) {
-			field = value
-			view.invalidate()
-		}
-
 	val cuts: Boolean get() = x != Wire.Overflow.VISIBLE || y != Wire.Overflow.VISIBLE
 
 	private val mask = RectF()
@@ -42,7 +35,7 @@ internal class Overflow(private val view: View) {
 	fun clip(canvas: Canvas) {
 		mask.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
 		val box = view.background as? Box
-		if (box != null && !borderOverlay && Color.alpha(box.borderColor) != 0) {
+		if (box != null && !box.borderOverlay && Color.alpha(box.borderColor) != 0) {
 			if (x == Wire.Overflow.VISIBLE || y != Wire.Overflow.VISIBLE) {
 				mask.left += box.borderWidth(Box.LEFT)
 				mask.right -= box.borderWidth(Box.RIGHT)

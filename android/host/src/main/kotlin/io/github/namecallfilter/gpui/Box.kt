@@ -46,6 +46,34 @@ internal class Box : Drawable() {
 			invalidateSelf()
 		}
 
+	/** Whether the border is an overlay, which takes no room in layout and so does not inset what the view cuts. */
+	var borderOverlay = false
+		set(value) {
+			field = value
+			invalidateSelf()
+		}
+
+	/** The edge whose border has the gap, as a [Wire.Edge], which is also the edge's index here. */
+	var gapEdge = TOP
+		set(value) {
+			field = value
+			invalidateSelf()
+		}
+
+	/** How far along its edge, from the edge's left or top end, the gap in the border starts. */
+	var gapStart = 0f
+		set(value) {
+			field = value
+			invalidateSelf()
+		}
+
+	/** How long the gap in the border is, which is none while it is 0. */
+	var gapLength = 0f
+		set(value) {
+			field = value
+			invalidateSelf()
+		}
+
 	/** The shadows, the one drawn first first. */
 	var shadows = emptyList<Shadow>()
 		set(value) {
@@ -71,7 +99,8 @@ internal class Box : Drawable() {
 	/** Whether the box has every value that a new node's box has, which draws nothing. */
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onPressed == null && borderColor == Color.TRANSPARENT &&
-			shadows.isEmpty() && elevation == 0f && radii.all { it == 0f } && borderWidths.all { it == 0f }
+			shadows.isEmpty() && elevation == 0f && radii.all { it == 0f } && borderWidths.all { it == 0f } &&
+			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f
 
 	/**
 	 * Whether the view's outline is its box with its corners, which cuts what the view shows to them.
@@ -90,6 +119,8 @@ internal class Box : Drawable() {
 	private val innerCorners = FloatArray(8)
 	private val outline = Path()
 	private val border = Path()
+	private val gap = Path()
+	private val gapped = Path()
 	private val rect = RectF()
 
 	/** The size that [outline], [border] and each shadow's shape are for, until [changed]. */
@@ -148,7 +179,53 @@ internal class Box : Drawable() {
 		if (Color.alpha(borderColor) == 0 || borderWidths.all { it == 0f }) return
 		shape(width, height)
 		borderPaint.color = borderColor
-		canvas.drawPath(border, borderPaint)
+		canvas.drawPath(if (gapLength > 0f) cutGap(width, height) else border, borderPaint)
+	}
+
+	/**
+	 * The border of a box [width] by [height] shaped for that size, with its gap cut out. The gap cuts across its edge's
+	 * width, and where it reaches a corner, across the corner's arc, which ends as far in as the corner's radius or the
+	 * edge's width, whichever is more. It never cuts the straight part of another edge, which starts past the corner's
+	 * radius and past that edge's width.
+	 *
+	 * The gap is cut out of the border's path, not clipped out of what the canvas draws, as a clip of a shape the GPU has
+	 * not drawn yet can take programs of its own, which an emulator compiled for about a fifth of a second on the first
+	 * frame that drew it.
+	 */
+	private fun cutGap(width: Float, height: Float): Path {
+		val edge = gapEdge
+		val horizontal = edge == TOP || edge == BOTTOM
+		val along = if (horizontal) width else height
+		val (first, last) = when (edge) {
+			TOP -> TOP_LEFT to TOP_RIGHT
+			RIGHT -> TOP_RIGHT to BOTTOM_RIGHT
+			BOTTOM -> BOTTOM_LEFT to BOTTOM_RIGHT
+			else -> TOP_LEFT to BOTTOM_LEFT
+		}
+		val firstArc = corners[2 * first]
+		val lastArc = corners[2 * last]
+		val straightFrom = max(firstArc, borderWidths[if (horizontal) LEFT else TOP])
+		val straightTo = along - max(lastArc, borderWidths[if (horizontal) RIGHT else BOTTOM])
+		val from = gapStart
+		val to = gapStart + gapLength
+		val across = borderWidths[edge]
+		gap.rewind()
+		cut(width, height, from, min(to, straightFrom), max(across, firstArc))
+		cut(width, height, max(from, straightFrom), min(to, straightTo), across)
+		cut(width, height, max(from, straightTo), to, max(across, lastArc))
+		check(gapped.op(border, gap, Path.Op.DIFFERENCE)) { "the gap is cut out of the border" }
+		return gapped
+	}
+
+	/** Adds to [gap] the gap's edge from [from] to [to] along it, [depth] in from the edge. */
+	private fun cut(width: Float, height: Float, from: Float, to: Float, depth: Float) {
+		if (to <= from) return
+		when (gapEdge) {
+			TOP -> gap.addRect(from, 0f, to, depth, Path.Direction.CW)
+			RIGHT -> gap.addRect(width - depth, from, width, to, Path.Direction.CW)
+			BOTTOM -> gap.addRect(from, height - depth, to, height, Path.Direction.CW)
+			else -> gap.addRect(0f, from, depth, to, Path.Direction.CW)
+		}
 	}
 
 	/**
@@ -225,10 +302,10 @@ internal class Box : Drawable() {
 		const val BOTTOM_RIGHT = 2
 		const val BOTTOM_LEFT = 3
 
-		const val TOP = 0
-		const val RIGHT = 1
-		const val BOTTOM = 2
-		const val LEFT = 3
+		const val TOP = Wire.Edge.TOP
+		const val RIGHT = Wire.Edge.RIGHT
+		const val BOTTOM = Wire.Edge.BOTTOM
+		const val LEFT = Wire.Edge.LEFT
 	}
 }
 

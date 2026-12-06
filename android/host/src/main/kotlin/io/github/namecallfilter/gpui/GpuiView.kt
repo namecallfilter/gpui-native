@@ -1587,13 +1587,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			view.foreground = rgba?.let { RippleDrawable(ColorStateList.valueOf(argb(it)), null, ColorDrawable(Color.WHITE)) }
 		}
 
-		override fun borderTopWidth(value: Float) = box { it.setBorderWidth(Box.TOP, pixels(value)) }
+		override fun borderTopWidth(value: Float) = set { it.borderTopWidth(value) }
 
-		override fun borderRightWidth(value: Float) = box { it.setBorderWidth(Box.RIGHT, pixels(value)) }
+		override fun borderRightWidth(value: Float) = set { it.borderRightWidth(value) }
 
-		override fun borderBottomWidth(value: Float) = box { it.setBorderWidth(Box.BOTTOM, pixels(value)) }
+		override fun borderBottomWidth(value: Float) = set { it.borderBottomWidth(value) }
 
-		override fun borderLeftWidth(value: Float) = box { it.setBorderWidth(Box.LEFT, pixels(value)) }
+		override fun borderLeftWidth(value: Float) = set { it.borderLeftWidth(value) }
 
 		override fun borderColor(rgba: Int) = set { it.borderColor(rgba) }
 
@@ -1822,11 +1822,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		private fun moveTo(value: AnimatedValue) = moveTo(value.prop, value.tag, value.channels)
 
-		/** Shows [channels] of [prop], in the unit [tag] if it is a length, moved there by the node's transition for it if it has one. */
+		/**
+		 * Shows [channels] of [prop], in the unit [tag] if it is a length, moved there by the node's transition for it if it
+		 * has one. The width of a border that takes room changes at once, as its layout does.
+		 */
 		private fun moveTo(prop: Int, tag: Int, channels: FloatArray) {
 			when {
 				prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y -> translate(prop, tag, channels)
 				LayoutLengths.has(prop) -> moveLayout(prop, tag, channels)
+				prop in BORDER_WIDTHS && (view.background as? Box)?.borderOverlay != true -> {
+					transitions.stop(node, prop)
+					show(prop, channels)
+				}
 				!transitions.move(node, prop, channels) -> show(prop, channels)
 			}
 		}
@@ -1861,6 +1868,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					into[0] = (box?.radius(corner(prop)) ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.ELEVATION -> into[0] = (box?.elevation ?: 0f) / resources.displayMetrics.density
+				in BORDER_WIDTHS -> into[0] = (box?.borderWidth(edge(prop)) ?: 0f) / resources.displayMetrics.density
+				Wire.PropId.BORDER_GAP_START -> into[0] = (box?.gapStart ?: 0f) / resources.displayMetrics.density
+				Wire.PropId.BORDER_GAP_LENGTH -> into[0] = (box?.gapLength ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).drawing.channels(into)
 				else -> into[0] = layoutLengths[node]?.length(prop) ?: 0f
 			}
@@ -1869,7 +1879,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		/**
 		 * Shows [value], the channels of [prop], on the node's view, or lays it out with it if [prop] is a layout prop. A
 		 * spring that overshoots does not take a value past its limits: opacity stays from 0 to 1, a color's channels too,
-		 * and a radius does not go below 0, nor does an elevation, a size, a padding or a gap.
+		 * and a radius does not go below 0, nor does an elevation, a border's width, its gap's start and length, a size, a
+		 * padding or a gap.
 		 */
 		fun show(prop: Int, value: FloatArray) {
 			when (prop) {
@@ -1896,6 +1907,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
 				Wire.PropId.ELEVATION -> box { it.elevation = pixels(max(value[0], 0f)) }
+				in BORDER_WIDTHS -> box { it.setBorderWidth(edge(prop), pixels(max(value[0], 0f))) }
+				Wire.PropId.BORDER_GAP_START -> box { it.gapStart = pixels(max(value[0], 0f)) }
+				Wire.PropId.BORDER_GAP_LENGTH -> box { it.gapLength = pixels(max(value[0], 0f)) }
 				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).show(value)
 				else -> showLayout(prop, lengths().tag(prop), value[0])
 			}
@@ -1907,6 +1921,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			is SvgNodeView -> view.color
 			is TextInputView -> view.color
 			else -> Color.TRANSPARENT
+		}
+
+		/** The edge of a box that the border width [prop] is of. */
+		private fun edge(prop: Int): Int = when (prop) {
+			Wire.PropId.BORDER_TOP_WIDTH -> Box.TOP
+			Wire.PropId.BORDER_RIGHT_WIDTH -> Box.RIGHT
+			Wire.PropId.BORDER_BOTTOM_WIDTH -> Box.BOTTOM
+			Wire.PropId.BORDER_LEFT_WIDTH -> Box.LEFT
+			else -> throw IllegalArgumentException("$prop is no border width")
 		}
 
 		/** The corner of a box that the radius [prop] is of. */
@@ -2154,9 +2177,28 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? OverflowView)?.overflow?.y = value
 		}
 
+		/**
+		 * A border that stops being an overlay takes room, so each of its widths that is moving goes at once to where it is
+		 * going, as [moveTo] has a width of such a border do. A batch gives a node's widths before this, so a batch that
+		 * takes the overlay away has them stop here, and one that makes the border an overlay has [moveTo] change them at
+		 * once, as the border still takes room then.
+		 */
 		override fun borderOverlay(value: Boolean) {
-			(view as? OverflowView)?.overflow?.borderOverlay = value
+			box { it.borderOverlay = value }
+			if (value) return
+			val target = FloatArray(1)
+			for (prop in BORDER_WIDTHS) {
+				if (!transitions.target(node, prop, target)) continue
+				transitions.stop(node, prop)
+				show(prop, target)
+			}
 		}
+
+		override fun borderGapEdge(value: Int) = box { it.gapEdge = value }
+
+		override fun borderGapStart(value: Float) = set { it.borderGapStart(value) }
+
+		override fun borderGapLength(value: Float) = set { it.borderGapLength(value) }
 
 		override fun listAlignment(value: Int) {
 			(view as? ListView)?.align(value)
@@ -2262,6 +2304,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	companion object {
 		private const val NO_NODE = -1
+
+		private val BORDER_WIDTHS = Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH
 
 		/** The factories of native views, by the name each is registered as. They belong to the main thread. */
 		private val nativeViews = HashMap<String, (Context) -> View>()

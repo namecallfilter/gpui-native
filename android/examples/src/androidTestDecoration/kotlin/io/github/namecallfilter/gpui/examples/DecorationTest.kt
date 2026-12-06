@@ -56,6 +56,28 @@ class DecorationTest {
 		}
 	}
 
+	/**
+	 * A gap leaves no ink along its edge, whichever edge it is on, and takes the arc of a corner it reaches, but no
+	 * straight part of another edge. The bottom box's gap runs past its edge's right end, and the left box's starts at its
+	 * edge's top end.
+	 */
+	@Test
+	fun aGapInABorderTakesItsEdgeAndTheArcOfACornerItReachesButNotTheOtherEdge() {
+		show { scenario ->
+			awaitShown(scenario, WHITE, 38, 16) { element(it, "Right gap") }
+			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
+			awaitShown(scenario, BLUE, 1, 16) { element(it, "Right gap") }
+			awaitShown(scenario, WHITE, 28, 38) { element(it, "Bottom gap") }
+			awaitShown(scenario, WHITE, 38, 33) { element(it, "Bottom gap") }
+			awaitShown(scenario, BLUE, 38, 31) { element(it, "Bottom gap") }
+			awaitShown(scenario, BLUE, 10, 38) { element(it, "Bottom gap") }
+			awaitShown(scenario, WHITE, 1, 14) { element(it, "Left gap") }
+			awaitShown(scenario, WHITE, 1, 6) { element(it, "Left gap") }
+			awaitShown(scenario, BLUE, 8, 1) { element(it, "Left gap") }
+			awaitShown(scenario, BLUE, 1, 24) { element(it, "Left gap") }
+		}
+	}
+
 	@Test
 	fun roundedCornersCutWhatIsInTheirBox() {
 		show { scenario ->
@@ -238,7 +260,7 @@ class DecorationTest {
 		}
 
 	private companion object {
-		const val BOXES = 16
+		const val BOXES = 19
 
 		/** How far a color can be from what is drawn where an edge or a half covers part of a pixel. */
 		const val ANTIALIASED = 2

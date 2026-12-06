@@ -169,6 +169,9 @@ internal object Wire {
 		const val ACCESSIBILITY_ERROR = 218
 		const val ACCESSIBILITY_HIDDEN = 219
 		const val HINT_COLOR = 220
+		const val BORDER_GAP_EDGE = 221
+		const val BORDER_GAP_START = 222
+		const val BORDER_GAP_LENGTH = 223
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -249,6 +252,13 @@ internal object Wire {
 		const val VISIBLE = 0
 		const val CLIP = 1
 		const val HIDDEN = 2
+	}
+
+	object Edge {
+		const val TOP = 0
+		const val RIGHT = 1
+		const val BOTTOM = 2
+		const val LEFT = 3
 	}
 
 	object PointerEvents {
@@ -777,6 +787,10 @@ internal object Wire {
 		abstract fun marginLeft(tag: Int, value: Float)
 		abstract fun columnGap(tag: Int, value: Float)
 		abstract fun rowGap(tag: Int, value: Float)
+		abstract fun borderTopWidth(value: Float)
+		abstract fun borderRightWidth(value: Float)
+		abstract fun borderBottomWidth(value: Float)
+		abstract fun borderLeftWidth(value: Float)
 		abstract fun borderColor(rgba: Int)
 		abstract fun opacity(value: Float)
 		abstract fun topLeftRadius(value: Float)
@@ -789,6 +803,8 @@ internal object Wire {
 		abstract fun scaleY(value: Float)
 		abstract fun rotation(value: Float)
 		abstract fun elevation(value: Float)
+		abstract fun borderGapStart(value: Float)
+		abstract fun borderGapLength(value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -807,6 +823,10 @@ internal object Wire {
 				PropId.MARGIN_LEFT -> readLength(buffer) { tag, value -> marginLeft(tag, value) }
 				PropId.COLUMN_GAP -> readLength(buffer) { tag, value -> columnGap(tag, value) }
 				PropId.ROW_GAP -> readLength(buffer) { tag, value -> rowGap(tag, value) }
+				PropId.BORDER_TOP_WIDTH -> borderTopWidth(buffer.getFloat())
+				PropId.BORDER_RIGHT_WIDTH -> borderRightWidth(buffer.getFloat())
+				PropId.BORDER_BOTTOM_WIDTH -> borderBottomWidth(buffer.getFloat())
+				PropId.BORDER_LEFT_WIDTH -> borderLeftWidth(buffer.getFloat())
 				PropId.BORDER_COLOR -> borderColor(buffer.getInt())
 				PropId.OPACITY -> opacity(buffer.getFloat())
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
@@ -819,6 +839,8 @@ internal object Wire {
 				PropId.SCALE_Y -> scaleY(buffer.getFloat())
 				PropId.ROTATION -> rotation(buffer.getFloat())
 				PropId.ELEVATION -> elevation(buffer.getFloat())
+				PropId.BORDER_GAP_START -> borderGapStart(buffer.getFloat())
+				PropId.BORDER_GAP_LENGTH -> borderGapLength(buffer.getFloat())
 				else -> throw IllegalArgumentException("prop $id is not one that a transition can move")
 			}
 		}
@@ -839,6 +861,10 @@ internal object Wire {
 		override fun marginLeft(tag: Int, value: Float) = Unit
 		override fun columnGap(tag: Int, value: Float) = Unit
 		override fun rowGap(tag: Int, value: Float) = Unit
+		override fun borderTopWidth(value: Float) = Unit
+		override fun borderRightWidth(value: Float) = Unit
+		override fun borderBottomWidth(value: Float) = Unit
+		override fun borderLeftWidth(value: Float) = Unit
 		override fun borderColor(rgba: Int) = Unit
 		override fun opacity(value: Float) = Unit
 		override fun topLeftRadius(value: Float) = Unit
@@ -851,6 +877,8 @@ internal object Wire {
 		override fun scaleY(value: Float) = Unit
 		override fun rotation(value: Float) = Unit
 		override fun elevation(value: Float) = Unit
+		override fun borderGapStart(value: Float) = Unit
+		override fun borderGapLength(value: Float) = Unit
 	}
 
 	/** Values of props that a transition can move, [size] of them, each a prop's id and its value. */
@@ -985,6 +1013,9 @@ internal object Wire {
 		abstract fun accessibilityError(value: String?)
 		abstract fun accessibilityHidden(value: Boolean)
 		abstract fun hintColor(rgba: Int?)
+		abstract fun borderGapEdge(value: Int)
+		abstract fun borderGapStart(value: Float)
+		abstract fun borderGapLength(value: Float)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1112,6 +1143,9 @@ internal object Wire {
 				PropId.ACCESSIBILITY_ERROR -> accessibilityError(if (buffer.get().toInt() != 0) readString(buffer) else null)
 				PropId.ACCESSIBILITY_HIDDEN -> accessibilityHidden(buffer.get().toInt() != 0)
 				PropId.HINT_COLOR -> hintColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.BORDER_GAP_EDGE -> borderGapEdge(buffer.get().toInt())
+				PropId.BORDER_GAP_START -> borderGapStart(buffer.getFloat())
+				PropId.BORDER_GAP_LENGTH -> borderGapLength(buffer.getFloat())
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1242,6 +1276,9 @@ internal object Wire {
 				PropId.ACCESSIBILITY_ERROR -> accessibilityError(null)
 				PropId.ACCESSIBILITY_HIDDEN -> accessibilityHidden(false)
 				PropId.HINT_COLOR -> hintColor(null)
+				PropId.BORDER_GAP_EDGE -> borderGapEdge(0)
+				PropId.BORDER_GAP_START -> borderGapStart(0.0f)
+				PropId.BORDER_GAP_LENGTH -> borderGapLength(0.0f)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1371,6 +1408,9 @@ internal object Wire {
 			accessibilityError(null)
 			accessibilityHidden(false)
 			hintColor(null)
+			borderGapEdge(0)
+			borderGapStart(0.0f)
+			borderGapLength(0.0f)
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

@@ -57,7 +57,7 @@ fn an_element_sends_a_transition_for_each_prop_it_moves_and_the_last_one_given_w
 }
 
 /// Each kind of transition that a div can have, with a stiffness of its own and the props it moves.
-const KINDS: [(Animated, f32, &[&str]); 11] = [
+const KINDS: [(Animated, f32, &[&str]); 13] = [
 	(Animated::Opacity, 100., &["Opacity"]),
 	(Animated::Translate, 200., &["TranslateX", "TranslateY"]),
 	(Animated::Scale, 300., &["ScaleX", "ScaleY"]),
@@ -84,6 +84,16 @@ const KINDS: [(Animated, f32, &[&str]); 11] = [
 		"MarginLeft",
 	]),
 	(Animated::Gap, 1100., &["ColumnGap", "RowGap"]),
+	(Animated::BorderWidths, 1200., &[
+		"BorderTopWidth",
+		"BorderRightWidth",
+		"BorderBottomWidth",
+		"BorderLeftWidth",
+	]),
+	(Animated::BorderGap, 1300., &[
+		"BorderGapStart",
+		"BorderGapLength",
+	]),
 ];
 
 #[test]
@@ -191,6 +201,36 @@ fn an_active_style_sends_what_the_props_a_transition_can_move_show_pressed_where
 		"SetProps { node: NodeId(0), props: [Reset(Opacity), \
 		 Set(Pressed([PaddingTop(Dp(16.0)), PaddingRight(Dp(16.0)), PaddingBottom(Dp(16.0)), \
 		 PaddingLeft(Dp(16.0)), ScaleX(0.9), ScaleY(0.9)]))] }"
+	]);
+}
+
+#[test]
+fn an_active_style_sends_the_border_widths_it_shows_pressed_only_of_a_border_overlay() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		div()
+			.child(div().id("taking").border_1().active(Styled::border_4))
+			.child(
+				div()
+					.id("overlaid")
+					.border_1()
+					.border_overlay()
+					.active(Styled::border_4),
+			)
+			.into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(BorderTopWidth(1.0)), Set(BorderRightWidth(1.0)), \
+		 Set(BorderBottomWidth(1.0)), Set(BorderLeftWidth(1.0))] }",
+		"Create { node: NodeId(2), kind: Container }",
+		"SetProps { node: NodeId(2), props: [Set(Clickable(true)), Set(BorderTopWidth(1.0)), \
+		 Set(BorderRightWidth(1.0)), Set(BorderBottomWidth(1.0)), Set(BorderLeftWidth(1.0)), \
+		 Set(Pressed([BorderTopWidth(4.0), BorderRightWidth(4.0), BorderBottomWidth(4.0), \
+		 BorderLeftWidth(4.0)])), Set(BorderOverlay(true))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2)] }",
+		"SetRoot { node: NodeId(0) }",
 	]);
 }
 

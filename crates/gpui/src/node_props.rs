@@ -6,8 +6,8 @@ use refineable::Refineable;
 
 use crate::color::BackgroundTag;
 use crate::native::{
-	Accessibility, Anchor, Animated, DrivenValue, InlineImage, NamedValues, NodeBinding, NodeDrag,
-	TextInput, Timing,
+	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, NamedValues, NodeBinding,
+	NodeDrag, TextInput, Timing,
 };
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
@@ -155,6 +155,9 @@ struct StyleProps {
 	overflow_x: wire::Overflow,
 	overflow_y: wire::Overflow,
 	border_overlay: bool,
+	border_gap_edge: wire::Edge,
+	border_gap_start: f32,
+	border_gap_length: f32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -368,11 +371,22 @@ impl NodeProps {
 	}
 
 	/// What these props that a transition can move show while the node has the style `pressed`,
-	/// where that is not their own value.
+	/// where that is not their own value, but for the widths of a border that takes room, which
+	/// the host does not lay out again while the node is pressed.
 	fn pressed_values(&self, pressed: &StyleProps) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
 		for (own, pressed) in iter::zip(self.props(), self.props_with_style(pressed)) {
-			if let Some(value) = wire::AnimatedProp::new(pressed).filter(|_| own != pressed) {
+			let laid_out = !self.style.border_overlay
+				&& matches!(
+					pressed.id(),
+					wire::PropId::BorderTopWidth
+						| wire::PropId::BorderRightWidth
+						| wire::PropId::BorderBottomWidth
+						| wire::PropId::BorderLeftWidth
+				);
+			if let Some(value) =
+				wire::AnimatedProp::new(pressed).filter(|_| own != pressed && !laid_out)
+			{
 				values.push(&value);
 			}
 		}
@@ -668,7 +682,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 123] {
+	fn props(&self) -> [Prop<'_>; 126] {
 		self.props_with_style(&self.style)
 	}
 
@@ -677,7 +691,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 123] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 126] {
 		let Self {
 			style: _,
 			text,
@@ -811,6 +825,9 @@ impl NodeProps {
 			Prop::AccessibilityError(accessibility.error.as_ref().map(SharedString::as_ref)),
 			Prop::AccessibilityHidden(accessibility.hidden),
 			Prop::HintColor(input.hint_color),
+			Prop::BorderGapEdge(style.border_gap_edge),
+			Prop::BorderGapStart(style.border_gap_start),
+			Prop::BorderGapLength(style.border_gap_length),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -968,6 +985,9 @@ impl StyleProps {
 			overflow_x: overflow(style.overflow.x),
 			overflow_y: overflow(style.overflow.y),
 			border_overlay: style.border_overlay,
+			border_gap_edge: edge(style.border_gap_edge),
+			border_gap_start: dp(style.border_gap_start),
+			border_gap_length: dp(style.border_gap_length),
 		}
 	}
 }
@@ -1110,6 +1130,15 @@ fn overflow(overflow: Overflow) -> wire::Overflow {
 		Overflow::Visible => wire::Overflow::Visible,
 		Overflow::Clip => wire::Overflow::Clip,
 		Overflow::Hidden | Overflow::Scroll => wire::Overflow::Hidden,
+	}
+}
+
+fn edge(edge: Edge) -> wire::Edge {
+	match edge {
+		Edge::Top => wire::Edge::Top,
+		Edge::Right => wire::Edge::Right,
+		Edge::Bottom => wire::Edge::Bottom,
+		Edge::Left => wire::Edge::Left,
 	}
 }
 

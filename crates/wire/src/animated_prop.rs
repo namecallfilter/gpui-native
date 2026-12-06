@@ -27,6 +27,8 @@ impl<'text> AnimatedProp<'text> {
 		PropId::ScaleY,
 		PropId::Rotation,
 		PropId::Elevation,
+		PropId::BorderGapStart,
+		PropId::BorderGapLength,
 	];
 	/// The props that a transition can move, in id order.
 	pub const IDS: &[PropId] = &[
@@ -44,6 +46,10 @@ impl<'text> AnimatedProp<'text> {
 		PropId::MarginLeft,
 		PropId::ColumnGap,
 		PropId::RowGap,
+		PropId::BorderTopWidth,
+		PropId::BorderRightWidth,
+		PropId::BorderBottomWidth,
+		PropId::BorderLeftWidth,
 		PropId::BorderColor,
 		PropId::Opacity,
 		PropId::TopLeftRadius,
@@ -56,6 +62,8 @@ impl<'text> AnimatedProp<'text> {
 		PropId::ScaleY,
 		PropId::Rotation,
 		PropId::Elevation,
+		PropId::BorderGapStart,
+		PropId::BorderGapLength,
 	];
 
 	/// `prop`, if a transition can move it.

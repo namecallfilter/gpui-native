@@ -352,6 +352,16 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// An edge of a node's box.
+	pub enum Edge {
+		Top = 0,
+		Right = 1,
+		Bottom = 2,
+		Left = 3,
+	}
+}
+
+wire_enum! {
 	/// How a node is placed in its parent.
 	pub enum Position {
 		/// Where its parent lays it out, moved by its insets.

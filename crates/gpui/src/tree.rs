@@ -23,10 +23,10 @@ use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
-	Accessibility, DrivenValue, ElementBinding, InputNode, NamedValues, NodeBinding,
-	Overlay as OverlayElement,
+	Accessibility, Animated, DrivenValue, ElementBinding, InputNode, NamedValues, NodeBinding,
+	Overlay as OverlayElement, Timing,
 };
-use crate::node_props::NodeProps;
+use crate::node_props::{NodeProps, dp};
 use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, Interactivity,
@@ -94,6 +94,8 @@ struct Node {
 	group: Option<SharedString>,
 	/// The groups whose feedback the element left out at a commit, which a warning named.
 	warned_groups: Vec<SharedString>,
+	/// Whether a warning said that the element moves the widths of a border that takes room.
+	warned_border_widths: bool,
 }
 
 /// A view as it was last rendered.
@@ -909,6 +911,10 @@ impl Commit<'_> {
 	/// `of_kind` adds to those props for an element of that kind, given the text style the
 	/// element has, and then has `inside` place what the element holds in that node. Returns the
 	/// node.
+	#[expect(
+		clippy::too_many_lines,
+		reason = "one step for each part of the interactivity that it takes apart"
+	)]
 	fn interactive(
 		&mut self, existing: Option<NodeId>, kind: NodeKind, interactivity: Interactivity,
 		of_kind: impl FnOnce(NodeProps, &TextStyle) -> NodeProps, inherited: Inherited<'_>,
@@ -992,6 +998,7 @@ impl Commit<'_> {
 		let clickable = props.clickable();
 		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance));
 		let id = self.node(existing, kind, element_id, props);
+		self.warn_of_moved_border_widths(id, &style, &transitions);
 		if let Some(entrance) = entrance
 			&& entrance.as_records() != AnimatedValues::NONE
 		{
@@ -1053,6 +1060,32 @@ impl Commit<'_> {
 				node.warned_groups.push(name);
 			}
 		}
+	}
+
+	/// Warns once of the node `id` if its element, whose style is `style`, has `transitions` move
+	/// the widths of a border that takes room in layout, which change at once.
+	fn warn_of_moved_border_widths(
+		&mut self, id: NodeId, style: &Style, transitions: &[(Animated, Timing)],
+	) {
+		let node = self.nodes.get_mut(id);
+		let widths = &style.border_widths;
+		let takes_room = !style.border_overlay
+			&& [widths.top, widths.right, widths.bottom, widths.left]
+				.into_iter()
+				.any(|width| dp(width) != 0.);
+		if node.warned_border_widths
+			|| !takes_room
+			|| !transitions
+				.iter()
+				.any(|&(animated, _)| animated == Animated::BorderWidths)
+		{
+			return;
+		}
+		log::warn!(
+			"an element moves the widths of a border that takes room in layout, which change at \
+			 once: `Animated::BorderWidths` moves only those of a border overlay"
+		);
+		node.warned_border_widths = true;
 	}
 
 	/// Where the back listeners of an element whose node is `existing` come in the order that the
@@ -1173,6 +1206,7 @@ impl Commit<'_> {
 			overlay: None,
 			group: None,
 			warned_groups: Vec::new(),
+			warned_border_widths: false,
 		});
 		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use gpui::native::{
 	Animated, AttachmentId, Bound, DragEnded, DrivenElement, DrivenValue, Edge, Environment,
-	HostEvent, Repeat, Settled, TestApp, Timing, TransitionElement, ValueId,
+	HostEvent, Repeat, Settled, StyledExt, TestApp, Timing, TransitionElement, ValueId,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Axis, Entity, Subscription, Window, WindowOptions, div, px, relative};
@@ -321,6 +321,65 @@ fn each_layout_prop_is_bound_to_a_value_through_stops_of_lengths() {
 		"SetProps {{ node: NodeId(0), props: [{}] }}",
 		bound.join(", ")
 	)]);
+}
+
+#[test]
+fn the_gap_in_a_border_is_bound_to_a_value_through_stops_of_lengths_along_the_edge_its_style_gives()
+{
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.border_gap_edge(Edge::Bottom)
+			.bind(
+				value,
+				Bound::border_gap_start([(0., px(2.)), (1., px(16.))]),
+			)
+			.bind(
+				value,
+				Bound::border_gap_length([(0., px(0.)), (1., px(40.))]),
+			)
+			.into_any_element()
+	});
+	let props: Vec<String> = batches::batches(&mut app)
+		.concat()
+		.into_iter()
+		.filter(|op| op.starts_with("SetProps"))
+		.collect();
+	assert_eq!(props, [
+		"SetProps { node: NodeId(0), props: [Set(BorderGapEdge(Bottom)), Bind(Binding { value: \
+		 ValueId(0), mapping: Stops([(0.0, BorderGapStart(2.0)), (1.0, BorderGapStart(16.0))]) \
+		 }), Bind(Binding { value: ValueId(0), mapping: Stops([(0.0, BorderGapLength(0.0)), \
+		 (1.0, BorderGapLength(40.0))]) })] }"
+	]);
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic = "the element's BorderGapStart is bound to a value, so its style gives it no other value"]
+fn a_debug_build_panics_on_a_bound_gap_start_that_the_style_gives() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.border_gap(Edge::Top, px(4.), px(8.))
+			.bind(value, Bound::border_gap_start([(0., px(8.))]))
+			.into_any_element()
+	});
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic = "the element's BorderGapLength is bound to a value, so its style gives it no other value"]
+fn a_debug_build_panics_on_a_bound_gap_length_that_the_style_gives() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.border_gap(Edge::Top, px(4.), px(8.))
+			.bind(value, Bound::border_gap_length([(0., px(8.))]))
+			.into_any_element()
+	});
 }
 
 #[test]

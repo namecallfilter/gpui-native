@@ -118,8 +118,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.background_color` | |
 
 Of the style given to `active` or `group_active`, only these are shown: the opacity, the translation,
-the scale, the rotation, the background, the border color, the corner radii, the width and the height, the
-padding, the margin and the gaps.
+the scale, the rotation, the background, the border color, the widths of a border overlay, the gap in a
+border, the corner radii, the width and the height, the padding, the margin and the gaps.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -362,11 +362,20 @@ features and font fallbacks.
   border is drawn as any other is, inside the element's bounds and over what is in it, with the same widths,
   color and corners, and its color moves and binds as one's does. An element whose overflow is hidden cuts
   what is in it at its bounds, not inside the overlay, which is drawn over what is cut.
+- **Border gaps**, which GPUI lacks: `gpui::native::StyledExt::border_gap(edge, start, length)` leaves a gap
+  `length` long in an element's border along one `gpui::native::Edge`, `start` from the edge's left or top end
+  whichever way the element's text runs, as the notch of an outlined text field's label does. The gap cuts the
+  border across that edge's width and across the arc of a corner it reaches, but never across the straight part
+  of another edge. A start or a length below 0 is 0. `Animated::BorderGap` moves the start and the length, and
+  `Bound::border_gap_start` and `Bound::border_gap_length` bind them, along the edge that `border_gap_edge` gives.
 - **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element and
   every canvas `transition`, which has the host move one of the ways it is drawn or laid out, an `Animated`, to
   each new value over time: its opacity, its translation, its scale, its rotation, its background, its border
-  color, its text color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
-  or a canvas's drawing, as said under Canvases. The text color is given on the element whose text style
+  color, its border's widths, the gap in its border, its text color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
+  or a canvas's drawing, as said under Canvases. A border that takes room in the layout, which is not an
+  overlay, changes width at once, as does one in a render that makes it an overlay or takes that away, and
+  the engine logs a warning, once for each element, that gives a border that takes room a transition of its
+  widths. The text color is given on the element whose text style
   gives it, and moves the texts and text inputs in it that take their color from it, and an svg's own: a
   text or input in an element that gives a text color, a transition of it or a binding of it moves only as
   that element's transition or binding says, and changes at once with neither, and a run of styled text in
@@ -374,11 +383,13 @@ features and font fallbacks.
   of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
-  stay from 0 to 1, and a radius, an elevation, a size, a padding and a gap stay at 0 or more, where a margin does not. A color moves through its alpha and its red, green and
+  stay from 0 to 1, and a radius, an elevation, a border's width, the start and length of its gap, a size, a
+  padding and a gap stay at 0 or more, where a margin does not. A color moves through its alpha and its red, green and
   blue each times its alpha, so a color that goes to or from transparent keeps its own and only fades. A
   prop that goes back to the value it has with no style of its own, as when its style is removed, moves
   there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a background
-  or border color to transparent, a text color to the one that the text takes from around the element, and a radius, an elevation, a padding, a margin or a gap to 0. The values an element is created with
+  or border color to transparent, a text color to the one that the text takes from around the element, and a
+  radius, an elevation, a border's width, the start or length of its gap, a padding, a margin or a gap to 0. The values an element is created with
   apply at once, as does each change while the system's animations are off, a change of a translation, a
   size, a padding, a margin or a gap from a length to a fraction or back, unless it is drawn at 0 or goes
   to 0, which is a length in either, and a change to or from `auto`. A change in the same render as a change of the element's transitions is moved
@@ -391,8 +402,8 @@ features and font fallbacks.
   maximum sizes, the flex basis and the insets are not moved, and an element's coming and going only by its
   entrance and its exit.
 - **Entrances**, which GPUI lacks: `TransitionElement::entrance` gives an element a style that a render that
-  adds it starts it from. Its opacity, translation, scale, rotation, background, border color, corner radii and
-  elevation start where that style has them, and move to its own as its transitions move them, on the host's frames.
+  adds it starts it from. Its opacity, translation, scale, rotation, background, border color, corner radii,
+  elevation and the start and length of its border's gap start where that style has them, and move to its own as its transitions move them, on the host's frames.
   One that has no transition starts at its own value, as does a translation that the entrance gives in
   another unit than its own, unless one of the two is 0, and its layout is never moved. The window's first
   render runs no entrance, nor does a new Activity's, nor a list's row that the list had no node for, as one
@@ -426,7 +437,7 @@ features and font fallbacks.
   on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
   panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
   `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background, border or text
-  color, or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
+  color, a corner's radius, or the start or length of the gap in its border, through stops that give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
   value is at that number. A color between stops is mixed as a transition moves one, through its alpha and
   its red, green and blue each times its alpha. A binding without stops, or with a stop's number not above
