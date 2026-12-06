@@ -240,8 +240,9 @@ features and font fallbacks.
   style, its color, size, weight, style, family, line height and alignment are used. It draws no background of
   its own. It tracks its state's focus handle unless it is given another. The keyboard shows when the app
   focuses an input, and hides when the app moves focus to an element that is not one or blurs. A new Activity
-  shows each input with its state's text, and focuses the one that had focus. An input's node has exactly the
-  input's text as its text, and an accessibility label is told beside it, as the accessibility section says.
+  shows each input with its state's text, and focuses the one that had focus. A labelled input that is not a
+  password has exactly the input's text as its node's text, and the label is told beside it, as the
+  accessibility section says.
 - **Accessibility:** GPUI tells accessibility services nothing of an element. Here
   `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
   role, whether it is checked, selected, expanded or disabled, a range with its value, a state description, a
@@ -250,9 +251,9 @@ features and font fallbacks.
   `ClickSource::Accessibility`. On Android each is what the element's view tells in its
   `AccessibilityNodeInfo`:
   - The label is the view's content description, which a service reads in place of the text in the element.
-    A text input's node keeps exactly what the input holds as its text, since a screen reader measures an
-    edit box by its node's text to select all of it, move the cursor to its end and insert into it. Its
-    label is told elsewhere in the node:
+    A labelled text input that is not a password keeps exactly what it holds as its node's text, since a
+    screen reader measures an edit box by its node's text to select all of it, move the cursor to its end
+    and insert into it. An input's label is told elsewhere in the node:
     - while the input is empty, in its hint text, followed by the input's own hint with ", " between them;
     - once it has text, in its tooltip text, which the view does not have, so no tooltip shows on screen;
     - for a password, in its content description, which a screen reader reads before the count of its
