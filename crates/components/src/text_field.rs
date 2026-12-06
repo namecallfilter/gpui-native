@@ -445,7 +445,6 @@ struct Colors {
 	input: Hsla,
 	placeholder: Hsla,
 	cursor: Hsla,
-	/// The color behind selected text.
 	selection: Hsla,
 	/// The color of the label and the indicator.
 	accent: Hsla,

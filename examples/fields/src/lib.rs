@@ -43,7 +43,8 @@ pub const SELECTION: u32 = 0x5865_f266;
 /// The input's hint color while it has the app's colors.
 pub const HINT: u32 = 0x94_9ba4;
 
-/// The color of the app's text, which a hint without a color of its own is drawn in, fainter.
+/// The color of the app's text, which an input without colors of its own draws its cursor and
+/// handles in, and its hint and selection in, fainter.
 pub const TEXT: u32 = 0xdb_dee1;
 
 /// The app's one screen.
