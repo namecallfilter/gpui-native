@@ -94,6 +94,8 @@ struct Node {
 	group: Option<SharedString>,
 	/// The groups whose feedback the element left out at a commit, which a warning named.
 	warned_groups: Vec<SharedString>,
+	/// The group whose focus style the element left out at a commit, which a warning named.
+	warned_focus_group: Option<SharedString>,
 }
 
 /// A view as it was last rendered.
@@ -105,6 +107,9 @@ struct RenderedView {
 	/// The group that Android presses the elements of the view with, which decided whether they
 	/// show their group's press.
 	pressed_group: Option<SharedString>,
+	/// The group of the element that Android focuses in place of the elements of the view, which
+	/// decided whether they show their group's focus.
+	focused_group: Option<SharedString>,
 	/// The entities that rendering the view read or updated, its own among them. The view is
 	/// rendered again when one of them notifies.
 	accessed_entities: FxHashSet<EntityId>,
@@ -166,7 +171,10 @@ struct Around<'update> {
 	/// The nearest node around the element that the host reports events on.
 	event_target: Option<NodeId>,
 	/// What Android presses the element with if the element is not clickable.
-	pressed_with: PressedWith<'update>,
+	pressed_with: Nearest<'update>,
+	/// What Android focuses in the element's place if it does not focus the element, whose state
+	/// the element's view can take.
+	focused_with: Nearest<'update>,
 }
 
 impl<'update> Around<'update> {
@@ -176,49 +184,55 @@ impl<'update> Around<'update> {
 	fn at(self, kind: NodeKind) -> Self {
 		if matches!(kind, NodeKind::Overlay | NodeKind::TextInput) {
 			return Self {
-				pressed_with: PressedWith::Nothing,
+				pressed_with: Nearest::Nothing,
+				focused_with: Nearest::Nothing,
 				..self
 			};
 		}
 		self
 	}
 
-	/// What is around the elements inside an element that is `clickable` or not and names
+	/// What is around the elements inside an element whose node has `props` and that names
 	/// `group`, if this is what is around that element.
-	fn inside(self, clickable: bool, group: Option<&'update SharedString>) -> Self {
-		let pressed_with = match self.pressed_with {
-			_ if clickable => PressedWith::ClickTarget { group },
-			PressedWith::ClickTarget { group: pressed } if pressed == group => {
-				PressedWith::ClickTarget { group: None }
-			}
-			pressed_with => pressed_with,
-		};
+	fn inside(self, props: &NodeProps, group: Option<&'update SharedString>) -> Self {
 		Self {
-			pressed_with,
+			pressed_with: self.pressed_with.inside(props.clickable(), group),
+			focused_with: self.focused_with.inside(props.focus_target(), group),
 			..self
 		}
 	}
 }
 
-/// What Android presses an element with if the element is not clickable.
+/// The nearest element around an element that Android presses, or focuses, in its place if it
+/// does not press or focus the element itself.
 #[derive(Clone, Copy, Default, PartialEq)]
-enum PressedWith<'update> {
-	/// Nothing: no clickable element around it presses it.
+enum Nearest<'update> {
+	/// Nothing: no such element is around it.
 	#[default]
 	Nothing,
-	/// The nearest clickable element around it, which is in the `group` given if it is the
-	/// nearest element of that group.
-	ClickTarget {
+	/// The nearest such element around it, which is in the `group` given if it is the nearest
+	/// element of that group.
+	Target {
 		group: Option<&'update SharedString>,
 	},
 }
 
-impl<'update> PressedWith<'update> {
-	/// The group that Android presses the element with.
+impl<'update> Nearest<'update> {
+	/// What this is for the elements inside an element that is a `target` or not and names
+	/// `group`, if this is what it is for that element.
+	fn inside(self, target: bool, group: Option<&'update SharedString>) -> Self {
+		match self {
+			_ if target => Self::Target { group },
+			Self::Target { group: nearest } if nearest == group => Self::Target { group: None },
+			nearest => nearest,
+		}
+	}
+
+	/// The group of the element that Android presses or focuses in the element's place.
 	fn group(self) -> Option<&'update SharedString> {
 		match self {
 			Self::Nothing => None,
-			Self::ClickTarget { group } => group,
+			Self::Target { group } => group,
 		}
 	}
 }
@@ -635,7 +649,8 @@ impl Commit<'_> {
 					Some(shown)
 						if shown.view == view
 							&& shown.text == *text
-							&& shown.pressed_group.as_ref() == around.pressed_with.group() =>
+							&& shown.pressed_group.as_ref() == around.pressed_with.group()
+							&& shown.focused_group.as_ref() == around.focused_with.group() =>
 					{
 						Ok(shown)
 					}
@@ -680,6 +695,7 @@ impl Commit<'_> {
 			view,
 			text,
 			pressed_group: around.pressed_with.group().cloned(),
+			focused_group: around.focused_with.group().cloned(),
 			accessed_entities: accessed.entities,
 			read_entities: accessed.read,
 			reads_focus,
@@ -700,7 +716,7 @@ impl Commit<'_> {
 		let node = self.nodes.get(id);
 		let group = node.group.clone();
 		let around = around.at(node.kind);
-		let mut around = around.inside(node.props.clickable(), group.as_ref());
+		let mut around = around.inside(&node.props, group.as_ref());
 		if self
 			.event_targets
 			.insert_shared(id, self.shown, id, around.event_target)
@@ -731,6 +747,7 @@ impl Commit<'_> {
 				self.writer.list_rows(id, row, &[placed]);
 			}
 		}
+		self.follow_focus_inside(id);
 	}
 
 	/// Returns the node that now shows `element`: `existing`, which the caller found to be a node
@@ -932,11 +949,13 @@ impl Commit<'_> {
 			bindings,
 			drag,
 			back_value,
+			focus,
 		} = interactivity;
+		let states = [press.pressed_style(), focus.focused_style()];
 		let bindings = bindings.into_iter().map(|binding| {
 			binding.lower(
 				&base_style,
-				press.pressed_style(),
+				states.into_iter().flatten(),
 				entrance_style.as_deref(),
 				exit_style.as_deref(),
 				&transitions,
@@ -989,7 +1008,9 @@ impl Commit<'_> {
 			.with_back_handler(self.back_handler(existing, &listeners))
 			.with_back_value(self.back_value(back_value, &listeners))
 			.with_exit(exit_style.as_ref());
-		let clickable = props.clickable();
+		let focused_group = inherited.around.focused_with.group();
+		let kept = existing.map(|id| &self.nodes.get(id).props);
+		let (props, dropped_focus) = props.with_focus(focus, kind, focused_group, &style, kept);
 		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance));
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(entrance) = entrance
@@ -1002,18 +1023,48 @@ impl Commit<'_> {
 		}
 		let target = EventTarget {
 			listeners,
-			clickable,
+			clickable: self.nodes.get(id).props.clickable(),
 			focus: tracked_focus_handle.as_ref().map(FocusHandle::downgrade),
 			overlay: kind == NodeKind::Overlay,
 		};
 		self.target(id, target, &mut inherited);
-		self.grouped(id, group.clone(), dropped, inherited.around.pressed_with);
-		inherited.around = inherited.around.inside(clickable, group.as_ref());
-		let element_id = self.nodes.get(id).element_id.clone();
-		self.window.start_element(element_id);
-		inside(self, id, inherited);
-		self.window.end_element();
+		self.grouped(id, group.clone(), dropped, dropped_focus, inherited.around);
+		self.place_held(id, group.as_ref(), inherited, inside);
 		id
+	}
+
+	/// Has `inside` place what the element of the node `id` holds, in the element's scope, with
+	/// what is around it given that the element names `group` and what is `inherited` around the
+	/// element itself.
+	fn place_held<'update>(
+		&mut self, id: NodeId, group: Option<&'update SharedString>, inherited: Inherited<'update>,
+		inside: impl FnOnce(&mut Self, NodeId, Inherited<'_>),
+	) {
+		let node = self.nodes.get(id);
+		let around = inherited.around.inside(&node.props, group);
+		self.window.start_element(node.element_id.clone());
+		inside(self, id, Inherited {
+			around,
+			..inherited
+		});
+		self.window.end_element();
+		self.follow_focus_inside(id);
+	}
+
+	/// Has the node `id` show focus through its view if a node in it does, now that what is in it
+	/// is placed: its view then takes its parent's state, or goes without Android's default
+	/// highlight if Android focuses it.
+	fn follow_focus_inside(&mut self, id: NodeId) {
+		let node = self.nodes.get(id);
+		let shown_inside = node
+			.inside()
+			.any(|inner| self.nodes.get(inner).props.duplicates_parent_state());
+		if shown_inside == node.props.focus_shown_inside() {
+			return;
+		}
+		let kind = node.kind;
+		let props = node.props.clone().with_focus_shown_inside(shown_inside);
+		self.node(Some(id), kind, None, props);
 	}
 
 	/// Has the host report events on `id` as `target` says, and the elements inside it find it as
@@ -1032,15 +1083,26 @@ impl Commit<'_> {
 	}
 
 	/// Records on the node `id` the `group` that its element names, and warns once of each group
-	/// in `dropped`, whose feedback the element leaves out, if Android presses the element with
-	/// another click target, as `pressed_with` says.
+	/// whose feedback the element leaves out: each in `dropped` if Android presses the element
+	/// with another click target, and `dropped_focus` if Android focuses another element in its
+	/// place, as `around` says.
 	fn grouped(
 		&mut self, id: NodeId, group: Option<SharedString>, dropped: Vec<SharedString>,
-		pressed_with: PressedWith<'_>,
+		dropped_focus: Option<SharedString>, around: Around<'_>,
 	) {
 		let node = self.nodes.get_mut(id);
 		node.group = group;
-		if pressed_with == PressedWith::Nothing {
+		if around.focused_with != Nearest::Nothing && dropped_focus != node.warned_focus_group {
+			if let Some(name) = &dropped_focus {
+				log::warn!(
+					"an element is sent without its focus style for the group `{name}`: Android \
+					 focuses the nearest element around it that it can focus, and that is not \
+					 the nearest element of the group"
+				);
+			}
+			node.warned_focus_group = dropped_focus;
+		}
+		if around.pressed_with == Nearest::Nothing {
 			return;
 		}
 		for name in dropped {
@@ -1152,9 +1214,10 @@ impl Commit<'_> {
 		if let Some(id) = existing {
 			let node = self.nodes.get_mut(id);
 			if node.props != props {
-				self.values.create(props.values(), self.writer, self.cx);
-				let changes = props.changes_from(&node.props, self.default_props);
-				self.writer.set_props(id, changes);
+				if let Some(changes) = props.changes_from(&node.props, self.default_props) {
+					self.values.create(props.values(), self.writer, self.cx);
+					self.writer.set_props(id, changes);
+				}
 				node.props = props;
 			}
 			return id;
@@ -1173,12 +1236,12 @@ impl Commit<'_> {
 			overlay: None,
 			group: None,
 			warned_groups: Vec::new(),
+			warned_focus_group: None,
 		});
 		self.writer.create(id, kind);
 		let props = &self.nodes.get(id).props;
-		if props != self.default_props {
+		if let Some(changes) = props.changes_from(self.default_props, self.default_props) {
 			self.values.create(props.values(), self.writer, self.cx);
-			let changes = props.changes_from(self.default_props, self.default_props);
 			self.writer.set_props(id, changes);
 		}
 		id
@@ -1288,10 +1351,10 @@ impl Renumber<'_> {
 			.expect("a node is in the tree once");
 		let new_id = self.nodes.insert_slot();
 		self.writer.create(new_id, node.kind);
-		if node.props != *self.default_props {
-			let changes = node
-				.props
-				.changes_from(self.default_props, self.default_props);
+		if let Some(changes) = node
+			.props
+			.changes_from(self.default_props, self.default_props)
+		{
 			self.writer.set_props(new_id, changes);
 		}
 		let is_target =

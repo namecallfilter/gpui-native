@@ -880,6 +880,36 @@ fn pressed_values_are_their_number_and_then_each_prop_and_its_value() {
 }
 
 #[test]
+fn the_focus_props_have_the_pinned_bytes() {
+	let mut focused = AnimatedValuesBuf::default();
+	focused.push(&AnimatedProp::new(Prop::Background(Rgba(0x1122_3344))).expect("it moves"));
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[
+			Prop::Focused(focused.as_records()),
+			Prop::DuplicatesParentState(true),
+			Prop::DefaultFocusHighlight(false),
+		]
+		.map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		87, 0, 1, 0, 0, 0,                  // Focused
+		10, 0, 0x44, 0x33, 0x22, 0x11,      // Background
+		88, 0, 1,                           // DuplicatesParentState = true
+		89, 0, 0,                           // DefaultFocusHighlight = false
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(Focused([Background(Rgba(0x11223344))])), \
+		 Set(DuplicatesParentState(true)), Set(DefaultFocusHighlight(false))] }"
+	]);
+}
+
+#[test]
 fn enter_is_its_code_the_node_and_the_values_its_props_start_from() {
 	let mut from = AnimatedValuesBuf::default();
 	from.push(&AnimatedProp::new(Prop::Opacity(0.)).expect("a transition can move it"));

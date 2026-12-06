@@ -252,6 +252,22 @@ props! {
 	/// those nodes are, in one row or one column as their middles lie, and each of them its place
 	/// among them.
 	SelectableGroup = 86 => bool = false,
+	/// What the node's props that a transition can move show while its view's focus is visible,
+	/// in place of their own values, which they go back to when it is not: while the view has
+	/// focus out of touch mode, as after a keyboard moves focus to it. A view that takes its
+	/// parent's state, as [`DuplicatesParentState`](Self::DuplicatesParentState) says, has focus
+	/// while the view it takes it from does. While the view is pressed, what
+	/// [`Pressed`](Self::Pressed) shows is shown over these. They move to and from these
+	/// values as `Pressed`'s do, and a batch can give the node its own value of a prop before or
+	/// after these, as the prop's id is lower or higher.
+	Focused = 87 => AnimatedValues<'text> = AnimatedValues::NONE,
+	/// Whether the node's view takes its parent's state in place of its own, as Android's
+	/// `duplicateParentState` makes it: whether it is pressed, focused, hovered, selected,
+	/// activated and enabled, as its box, its ripple and [`Focused`](Self::Focused) see them.
+	DuplicatesParentState = 88 => bool = false,
+	/// Whether Android draws its default highlight over the node's view while the view has focus
+	/// out of touch mode.
+	DefaultFocusHighlight = 89 => bool = true,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

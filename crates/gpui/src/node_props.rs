@@ -20,7 +20,7 @@ use crate::{
 /// sp.
 pub(crate) const REM_SIZE: Pixels = px(16.);
 
-/// The value of every wire prop of one node.
+/// The value of every wire prop of one node, and what decides how it shows focus.
 ///
 /// A node of any kind has every prop, as it does on the host: the ones its element does not set
 /// stay at their defaults.
@@ -65,6 +65,7 @@ pub(crate) struct NodeProps {
 	/// What the node's props that a transition can move show while it is pressed, where that is
 	/// not their own value.
 	pressed: wire::AnimatedValuesBuf,
+	focus: FocusProps,
 	/// Where the node's props that are drawn and not laid out go when it is removed, where that is
 	/// not their own value.
 	exit: wire::AnimatedValuesBuf,
@@ -78,6 +79,38 @@ pub(crate) struct NodeProps {
 	/// The value that the system's back gesture moves while back goes to the node.
 	back_value: NamedValues,
 	overlay: OverlayProps,
+}
+
+/// How a node shows focus.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct FocusProps {
+	/// What the node's props that a transition can move show while focus is visible, where that
+	/// is not their own value: its own focus if it is a `target`, and the focus of the target it
+	/// is in if not.
+	shown: wire::AnimatedValuesBuf,
+	/// Whether Android focuses the node's view itself.
+	target: bool,
+	/// Whether a node inside this one shows focus through this one's view: that of this node if
+	/// it is a target, and that of the target it is in if not.
+	shown_inside: bool,
+}
+
+impl FocusProps {
+	fn shows(&self) -> bool {
+		self.shown.as_records() != wire::AnimatedValues::NONE || self.shown_inside
+	}
+
+	/// Whether the node's view takes its parent's state, as a view between the one that shows
+	/// focus and the target whose focus it shows does.
+	fn duplicates_parent_state(&self) -> bool {
+		!self.target && self.shows()
+	}
+
+	/// Whether Android draws its default highlight over the node's view while it has focus,
+	/// which it does unless the view's focus is shown otherwise.
+	fn default_highlight(&self) -> bool {
+		!self.target || !self.shows()
+	}
 }
 
 /// What the host shows of an overlay node, which is the defaults on a node of another kind.
@@ -214,6 +247,41 @@ pub(crate) struct Press {
 	pub(crate) group_ripple: Option<GroupFeedback<Hsla>>,
 }
 
+/// How an element shows focus: the style it has while its own focus is visible, and the style
+/// it has while its group's is.
+#[derive(Debug, Default)]
+pub(crate) struct Focus {
+	pub(crate) visible_style: Option<Box<StyleRefinement>>,
+	pub(crate) group: Option<GroupFeedback<Box<StyleRefinement>>>,
+}
+
+impl Focus {
+	/// The style the element has while its focus, or its group's, is visible.
+	pub(crate) fn focused_style(&self) -> Option<&StyleRefinement> {
+		let group_style = self.group.as_ref().map(|group| &*group.shown);
+		self.visible_style.as_deref().or(group_style)
+	}
+
+	/// The style the element has while focus is visible, given whether Android focuses it as a
+	/// `target`, and if not, the group of the target that it is in, `focused_group`. A target
+	/// shows its own focus, and an element that is not one shows its group's if the group is that
+	/// target. Also returns the name of the group whose style it leaves out because it does not.
+	pub(crate) fn settle(
+		self, target: bool, focused_group: Option<&SharedString>,
+	) -> (Option<Box<StyleRefinement>>, Option<SharedString>) {
+		let Self {
+			visible_style,
+			group,
+		} = self;
+		if target {
+			return (visible_style, None);
+		}
+		let mut dropped = Vec::new();
+		let style = GroupFeedback::shown(group, focused_group, &mut dropped);
+		(style, dropped.pop())
+	}
+}
+
 /// What an element shows while the group of a name is pressed.
 #[derive(Debug)]
 pub(crate) struct GroupFeedback<T> {
@@ -307,6 +375,7 @@ impl NodeProps {
 			clickable: self.clickable,
 			ripple: self.ripple,
 			pressed: self.pressed.clone(),
+			focus: self.focus.clone(),
 			exit: wire::AnimatedValuesBuf::default(),
 			text: self.text.clone(),
 			pointer_events,
@@ -355,7 +424,7 @@ impl NodeProps {
 			Feedback::Group { style, ripple } => (style, ripple, Vec::new(), false),
 		};
 		self.pressed = pressed_style.map_or_default(|pressed| {
-			self.pressed_values(&StyleProps::lower(&style.clone().refined(*pressed)))
+			self.shown_values(&StyleProps::lower(&style.clone().refined(*pressed)))
 		});
 		self.ripple = ripple.map(rgba);
 		self.presses = NamedValues::pressed(presses, cx);
@@ -367,16 +436,65 @@ impl NodeProps {
 		self
 	}
 
-	/// What these props that a transition can move show while the node has the style `pressed`,
+	/// What these props that a transition can move show while the node has the style `shown`,
 	/// where that is not their own value.
-	fn pressed_values(&self, pressed: &StyleProps) -> wire::AnimatedValuesBuf {
+	fn shown_values(&self, shown: &StyleProps) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
-		for (own, pressed) in iter::zip(self.props(), self.props_with_style(pressed)) {
-			if let Some(value) = wire::AnimatedProp::new(pressed).filter(|_| own != pressed) {
+		for (own, there) in iter::zip(self.props(), self.props_with_style(shown)) {
+			if let Some(value) = wire::AnimatedProp::new(there).filter(|_| own != there) {
 				values.push(&value);
 			}
 		}
 		values
+	}
+
+	/// These props for a node of `kind` whose element has the style `style` and shows `focus`,
+	/// where Android focuses the element of `focused_group` in its place if it does not focus the
+	/// node's view. Android focuses the view if the node is clickable, can take input focus or
+	/// scrolls, or is a list or a text input. A node inside it shows focus through its view if one did in
+	/// the node it had before, `kept`, and Android focuses both or neither. Also returns the name
+	/// of the group whose focus style it leaves out.
+	pub(crate) fn with_focus(
+		mut self, focus: Focus, kind: wire::NodeKind, focused_group: Option<&SharedString>,
+		style: &Style, kept: Option<&Self>,
+	) -> (Self, Option<SharedString>) {
+		let target = self.clickable
+			|| self.focusable
+			|| kind.scrolls()
+			|| matches!(kind, wire::NodeKind::List | wire::NodeKind::TextInput);
+		let (focused, dropped) = focus.settle(target, focused_group);
+		self.focus = FocusProps {
+			shown: focused.map_or_default(|focused| {
+				self.shown_values(&StyleProps::lower(&style.clone().refined(*focused)))
+			}),
+			target,
+			shown_inside: kept
+				.is_some_and(|kept| kept.focus.target == target && kept.focus.shown_inside),
+		};
+		(self, dropped)
+	}
+
+	/// These props for a node in which a node shows focus through its view if `shown_inside`.
+	pub(crate) fn with_focus_shown_inside(mut self, shown_inside: bool) -> Self {
+		self.focus.shown_inside = shown_inside;
+		self
+	}
+
+	/// Whether Android focuses the node's view itself, rather than a view around it whose focus
+	/// it can show.
+	pub(crate) fn focus_target(&self) -> bool {
+		self.focus.target
+	}
+
+	/// Whether a node inside this one shows focus through this one's view.
+	pub(crate) fn focus_shown_inside(&self) -> bool {
+		self.focus.shown_inside
+	}
+
+	/// Whether the node's view takes its parent's state, through which it or a node inside it
+	/// shows the focus of the target it is in.
+	pub(crate) fn duplicates_parent_state(&self) -> bool {
+		self.focus.duplicates_parent_state()
 	}
 
 	/// The values in `style` of these props that are drawn and not laid out, where those are not
@@ -631,6 +749,7 @@ impl NodeProps {
 			touch_target: self.touch_target,
 			transitions: self.transitions.clone(),
 			pressed: self.pressed.clone(),
+			focus: self.focus.clone(),
 			exit: self.exit.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			bindings: self.bindings.clone(),
@@ -643,18 +762,21 @@ impl NodeProps {
 	}
 
 	/// The entries of the `SetProps` that takes a node from `old` to these props, in prop id
-	/// order. A prop that is back at its value in `default` is reset.
+	/// order, or `None` if no wire prop changes, as where only what decides how the node shows
+	/// focus does. A prop that is back at its value in `default` is reset.
 	pub(crate) fn changes_from<'new>(
 		&'new self, old: &Self, default: &Self,
-	) -> impl Iterator<Item = PropChange<'new>> {
+	) -> Option<impl Iterator<Item = PropChange<'new>>> {
 		let others = iter::zip(old.entries(), default.props());
-		iter::zip(self.entries(), others)
+		let mut changes = iter::zip(self.entries(), others)
 			.filter(|(new, (old, _))| new != old)
 			.map(|(new, (_, default))| match new {
 				Entry::Bound(binding) => binding.change(),
 				Entry::Fixed(new) if new == default => PropChange::Reset(new.id()),
 				Entry::Fixed(new) => PropChange::Set(new),
 			})
+			.peekable();
+		changes.peek().is_some().then_some(changes)
 	}
 
 	/// What gives each wire prop its value, in prop id order.
@@ -668,7 +790,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 123] {
+	fn props(&self) -> [Prop<'_>; 126] {
 		self.props_with_style(&self.style)
 	}
 
@@ -677,7 +799,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 123] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 126] {
 		let Self {
 			style: _,
 			text,
@@ -700,6 +822,7 @@ impl NodeProps {
 			touch_target,
 			transitions,
 			pressed,
+			focus,
 			exit,
 			avoids_keyboard,
 			bindings: _,
@@ -790,6 +913,9 @@ impl NodeProps {
 			Prop::BackValue(back_value.ids().iter().next()),
 			Prop::StateDescription(&accessibility.state_description),
 			Prop::SelectableGroup(accessibility.selectable_group),
+			Prop::Focused(focus.shown.as_records()),
+			Prop::DuplicatesParentState(focus.duplicates_parent_state()),
+			Prop::DefaultFocusHighlight(focus.default_highlight()),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -876,6 +1002,7 @@ impl Default for NodeProps {
 			touch_target: 0.,
 			transitions: wire::TransitionsBuf::default(),
 			pressed: wire::AnimatedValuesBuf::default(),
+			focus: FocusProps::default(),
 			exit: wire::AnimatedValuesBuf::default(),
 			avoids_keyboard: false,
 			bindings: Vec::new(),

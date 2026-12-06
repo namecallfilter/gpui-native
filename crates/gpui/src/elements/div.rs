@@ -13,7 +13,7 @@ use crate::listeners::{ElementListener, Listeners};
 use crate::native::{
 	Accessibility, Animated, Drag, DrivenValue, ElementBinding, NamedValues, Timing,
 };
-use crate::node_props::{GroupFeedback, Press};
+use crate::node_props::{Focus, GroupFeedback, Press};
 use crate::{
 	AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, IntoElement, MouseButton,
 	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point,
@@ -51,6 +51,7 @@ pub struct Interactivity {
 	pub(crate) base_style: Box<StyleRefinement>,
 	pub(crate) group: Option<SharedString>,
 	pub(crate) press: Press,
+	pub(crate) focus: Focus,
 	pub(crate) listeners: Listeners,
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
@@ -92,7 +93,9 @@ pub trait InteractiveElement: Sized {
 	/// The elements inside it show the style and the ripple that
 	/// [`group_active`](StatefulInteractiveElement::group_active) and
 	/// [`group_ripple`](crate::native::RippleElement::group_ripple) give them for its name while
-	/// it is pressed, as those say. Android presses it as
+	/// it is pressed, and the style that
+	/// [`group_focus`](crate::native::GroupFocusElement::group_focus) gives them while its focus
+	/// is visible, as those say. Android presses it as
 	/// [`active`](StatefulInteractiveElement::active) says, and only if it is clickable.
 	#[must_use]
 	fn group(mut self, group: impl Into<SharedString>) -> Self {
@@ -108,6 +111,22 @@ pub trait InteractiveElement: Sized {
 	#[must_use]
 	fn track_focus(mut self, focus_handle: &FocusHandle) -> Self {
 		self.interactivity().tracked_focus_handle = Some(focus_handle.clone());
+		self
+	}
+
+	/// Set the given styles to be applied when this element is focused via keyboard navigation.
+	///
+	/// They are shown while the element's view has focus out of touch mode, as after a keyboard
+	/// moves focus to it. Android focuses the view of an element that tracks a handle, is
+	/// clickable or scrolls, and of a text input; another element is sent without these styles.
+	/// Android does not draw its own focus highlight over an element that has these styles. While
+	/// the element is pressed, its active style is shown over them.
+	///
+	/// Of the given styles, those that [`active`](StatefulInteractiveElement::active) shows are
+	/// shown.
+	#[must_use]
+	fn focus_visible(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
+		self.interactivity().focus.visible_style = Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 

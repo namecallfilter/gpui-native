@@ -364,7 +364,7 @@ internal class OverlayView(context: Context, override val node: Int, private val
 }
 
 /** What an overlay shows: the views of its children, which `GpuiView.place` places. */
-internal class OverlayContent(context: Context) : ViewGroup(context) {
+internal class OverlayContent(context: Context) : NodeContent(context) {
 	init {
 		clipChildren = false
 	}

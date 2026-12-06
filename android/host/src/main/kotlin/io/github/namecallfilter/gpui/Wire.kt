@@ -148,6 +148,9 @@ internal object Wire {
 		const val BACK_VALUE = 84
 		const val STATE_DESCRIPTION = 85
 		const val SELECTABLE_GROUP = 86
+		const val FOCUSED = 87
+		const val DUPLICATES_PARENT_STATE = 88
+		const val DEFAULT_FOCUS_HIGHLIGHT = 89
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -964,6 +967,9 @@ internal object Wire {
 		abstract fun backValue(value: Int?)
 		abstract fun stateDescription(value: String)
 		abstract fun selectableGroup(value: Boolean)
+		abstract fun focused(value: AnimatedValues)
+		abstract fun duplicatesParentState(value: Boolean)
+		abstract fun defaultFocusHighlight(value: Boolean)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1091,6 +1097,9 @@ internal object Wire {
 				PropId.BACK_VALUE -> backValue(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.STATE_DESCRIPTION -> stateDescription(readString(buffer))
 				PropId.SELECTABLE_GROUP -> selectableGroup(buffer.get().toInt() != 0)
+				PropId.FOCUSED -> focused(readAnimatedValues(buffer))
+				PropId.DUPLICATES_PARENT_STATE -> duplicatesParentState(buffer.get().toInt() != 0)
+				PropId.DEFAULT_FOCUS_HIGHLIGHT -> defaultFocusHighlight(buffer.get().toInt() != 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1221,6 +1230,9 @@ internal object Wire {
 				PropId.BACK_VALUE -> backValue(null)
 				PropId.STATE_DESCRIPTION -> stateDescription("")
 				PropId.SELECTABLE_GROUP -> selectableGroup(false)
+				PropId.FOCUSED -> focused(AnimatedValues.NONE)
+				PropId.DUPLICATES_PARENT_STATE -> duplicatesParentState(false)
+				PropId.DEFAULT_FOCUS_HIGHLIGHT -> defaultFocusHighlight(true)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1350,6 +1362,9 @@ internal object Wire {
 			backValue(null)
 			stateDescription("")
 			selectableGroup(false)
+			focused(AnimatedValues.NONE)
+			duplicatesParentState(false)
+			defaultFocusHighlight(true)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
