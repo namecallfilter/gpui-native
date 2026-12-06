@@ -44,6 +44,7 @@ mod navigator;
 mod progress;
 mod radio_buttons;
 mod shapes;
+mod sliders;
 mod split_buttons;
 mod switches;
 mod toggle_buttons;
@@ -72,6 +73,7 @@ const SECTIONS: &[Section] = &[
 	checkboxes::SECTION,
 	radio_buttons::SECTION,
 	switches::SECTION,
+	sliders::SECTION,
 	dialogs::SECTION,
 	fab_menus::SECTION,
 	navigator::SECTION,

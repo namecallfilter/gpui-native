@@ -74,7 +74,9 @@ each kind of chip, flat and elevated, selected or not and disabled, filled, elev
 outlined cards, clicked or not, disabled and of a size that the app gives them, checkboxes,
 checked or not and disabled, and one that a toggleable list item shows, radio buttons, a group
 that the app selects from, disabled ones, and ones that selectable list items show,
-switches, checked or not and disabled, and one that a toggleable list item shows, an alert
+switches, checked or not and disabled, and one that a toggleable list item shows, sliders, one
+with stops, one that the app does not move and a disabled one, with a line that says what was
+changed last and a button that blocks the app, an alert
 dialog, one with an icon and a basic dialog of the app's own content, which a tap outside or back
 asks the app to close, with a line that says what closed the last, a toggleable FAB that expands
 and collapses a FAB menu of three items, which back and a click on an item collapse too, with a

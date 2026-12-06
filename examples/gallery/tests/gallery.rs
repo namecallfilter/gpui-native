@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use gpui::native::{NodeId, TestApp};
+use gpui::native::{NodeId, RangeAction, TestApp};
 use gpui_native_wire::{Batch, Command, Op, Paint, Prop, PropChange, Rgba, Segment, Toggled};
 
 /// The color of the gallery's text, Material's `on_surface`, which is the same in each light
@@ -368,6 +368,36 @@ fn a_click_on_a_switch_or_the_list_item_of_the_switches_set_says_what_it_changed
 	assert!(shows(
 		&batch(&mut app),
 		"Changes: 2, the last to checked on Item with a switch"
+	));
+}
+
+#[test]
+fn an_accessibility_service_moving_a_slider_of_the_sliders_set_says_what_it_changed() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Sliders"));
+	let chosen = app.take_batches().remove(0);
+	assert!(shows(&chosen, "Changes: 0"));
+
+	app.range_action(labelled(&chosen, "Slider"), RangeAction::Set(0.25));
+	assert!(shows(
+		&app.take_batches().remove(0),
+		"Changes: 1, the last to 0.25 on Slider"
+	));
+	app.range_action(
+		labelled(&chosen, "Slider with stops"),
+		RangeAction::Increment,
+	);
+	assert!(shows(
+		&batch(&mut app),
+		"Changes: 2, the last to 60.00 on Slider with stops"
+	));
+	app.range_action(labelled(&chosen, "Unmoved slider"), RangeAction::Increment);
+	assert!(shows(
+		&batch(&mut app),
+		"Changes: 3, the last to 0.35 on Unmoved slider"
 	));
 }
 
