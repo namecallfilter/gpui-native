@@ -168,6 +168,7 @@ internal object Wire {
 		const val BORDER_OVERLAY = 217
 		const val ACCESSIBILITY_ERROR = 218
 		const val ACCESSIBILITY_HIDDEN = 219
+		const val HINT_COLOR = 220
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -978,6 +979,7 @@ internal object Wire {
 		abstract fun borderOverlay(value: Boolean)
 		abstract fun accessibilityError(value: String?)
 		abstract fun accessibilityHidden(value: Boolean)
+		abstract fun hintColor(rgba: Int?)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1104,6 +1106,7 @@ internal object Wire {
 				PropId.BORDER_OVERLAY -> borderOverlay(buffer.get().toInt() != 0)
 				PropId.ACCESSIBILITY_ERROR -> accessibilityError(if (buffer.get().toInt() != 0) readString(buffer) else null)
 				PropId.ACCESSIBILITY_HIDDEN -> accessibilityHidden(buffer.get().toInt() != 0)
+				PropId.HINT_COLOR -> hintColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1233,6 +1236,7 @@ internal object Wire {
 				PropId.BORDER_OVERLAY -> borderOverlay(false)
 				PropId.ACCESSIBILITY_ERROR -> accessibilityError(null)
 				PropId.ACCESSIBILITY_HIDDEN -> accessibilityHidden(false)
+				PropId.HINT_COLOR -> hintColor(null)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1361,6 +1365,7 @@ internal object Wire {
 			borderOverlay(false)
 			accessibilityError(null)
 			accessibilityHidden(false)
+			hintColor(null)
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

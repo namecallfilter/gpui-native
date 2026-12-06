@@ -42,6 +42,7 @@ fn changes(app: &mut TestApp) -> (Vec<String>, Vec<String>) {
 						| PropId::InputDisabled
 						| PropId::CursorColor
 						| PropId::SelectionColor
+						| PropId::HintColor
 				);
 				if node == CODE && set_by_buttons {
 					input.push(format!("{change:?}"));
@@ -68,6 +69,7 @@ fn the_buttons_change_what_the_input_takes_and_its_colors() {
 	assert_eq!(input, [
 		set(Prop::CursorColor(Some(Rgba(fields::CURSOR << 8 | 0xff)))),
 		set(Prop::SelectionColor(Some(Rgba(fields::SELECTION)))),
+		set(Prop::HintColor(Some(Rgba(fields::HINT << 8 | 0xff)))),
 	]);
 	assert!(
 		texts.contains(&"Kind: Text, Editable, Enabled, Colored".to_owned()),
@@ -104,6 +106,7 @@ fn the_buttons_change_what_the_input_takes_and_its_colors() {
 		set(Prop::InputDisabled(true)),
 		reset(PropId::CursorColor),
 		reset(PropId::SelectionColor),
+		reset(PropId::HintColor),
 	]);
 	assert_eq!(
 		texts.last().map(String::as_str),
@@ -116,5 +119,6 @@ fn the_buttons_change_what_the_input_takes_and_its_colors() {
 		set(Prop::SelectionColor(Some(Rgba(fields::SELECTION)))),
 		reset(PropId::ReadOnly),
 		reset(PropId::InputDisabled),
+		set(Prop::HintColor(Some(Rgba(fields::HINT << 8 | 0xff)))),
 	]);
 }

@@ -105,6 +105,7 @@ pub struct TextInput {
 	pub(crate) interactivity: Interactivity,
 	pub(crate) state: Entity<TextInputState>,
 	pub(crate) hint: SharedString,
+	pub(crate) hint_color: Option<Hsla>,
 	pub(crate) multi_line: bool,
 	pub(crate) input_type: InputType,
 	pub(crate) ime_action: ImeAction,
@@ -121,6 +122,7 @@ pub fn text_input(state: &Entity<TextInputState>) -> TextInput {
 		interactivity: Interactivity::default(),
 		state: state.clone(),
 		hint: SharedString::default(),
+		hint_color: None,
 		multi_line: false,
 		input_type: InputType::Text,
 		ime_action: ImeAction::Done,
@@ -136,6 +138,14 @@ impl TextInput {
 	#[must_use]
 	pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
 		self.hint = hint.into();
+		self
+	}
+
+	/// The color of the input's hint, which is its text color at 70% of that color's opacity
+	/// unless this says otherwise.
+	#[must_use]
+	pub fn hint_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.hint_color = Some(color.into());
 		self
 	}
 
