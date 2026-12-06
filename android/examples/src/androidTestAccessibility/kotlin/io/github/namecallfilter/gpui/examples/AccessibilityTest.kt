@@ -1,13 +1,11 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
@@ -344,22 +342,22 @@ class AccessibilityTest {
 	@Test
 	fun aServiceSelectsAllOfALabelledInputMovesToItsEndAndInsertsByItsNodeText() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			startName(scenario, required = true, name = "Ada")
+			startName(scenario, required = false, name = "Augusta Ada King")
 			// A screen reader selects all, moves to the end and inserts by the length and the text of the node.
 			val text = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo().text.toString() }
 			assertTrue(onActivity(scenario) { select(nameInput(it), 0, text.length) })
-			assertEquals(listOf(0, 3), onActivity(scenario) { listOf(nameInput(it).selectionStart, nameInput(it).selectionEnd) })
+			assertEquals(listOf(0, 16), onActivity(scenario) { listOf(nameInput(it).selectionStart, nameInput(it).selectionEnd) })
 			assertTrue(onActivity(scenario) { select(nameInput(it), text.length, text.length) })
-			assertEquals(listOf(3, 3), onActivity(scenario) { listOf(nameInput(it).selectionStart, nameInput(it).selectionEnd) })
+			assertEquals(listOf(16, 16), onActivity(scenario) { listOf(nameInput(it).selectionStart, nameInput(it).selectionEnd) })
 
 			val arguments = Bundle()
 			arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "$text Byron")
 			assertTrue(onActivity(scenario) { nameInput(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments) })
-			assertEquals("Ada Byron", onActivity(scenario) { nameInput(it).text.toString() })
-			// The app hears the name with no label in it, which would make it too long.
+			assertEquals("Augusta Ada King Byron", onActivity(scenario) { nameInput(it).text.toString() })
+			// The app hears the name, which is now too long.
 			await("the app to hear the name") {
 				val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
-				input.text?.toString() == "Ada Byron" && !input.isContentInvalid
+				input.text?.toString() == "Augusta Ada King Byron" && input.isContentInvalid
 			}
 		}
 	}
@@ -382,14 +380,17 @@ class AccessibilityTest {
 			}
 			val down = SystemClock.uptimeMillis()
 			touch(letter, MotionEvent.ACTION_DOWN, down)
-			// A finger held this long has made a long press, which shows a view's tooltip at once.
-			SystemClock.sleep(ViewConfiguration.getLongPressTimeout() * 2L)
-			val windows = shell("dumpsys window windows")
+			// A long press shows a view's tooltip if it has one, and selects the word under the finger if not.
+			// Android titles a tooltip's window Tooltip.
+			var windows = ""
+			await("a long press") {
+				windows = shell("dumpsys window windows")
+				" Tooltip}" in windows || onActivity(scenario) { nameInput(it).hasSelection() }
+			}
 			touch(letter, MotionEvent.ACTION_UP, down)
 
-			assertTrue("the long press selected nothing", onActivity(scenario) { nameInput(it).hasSelection() })
-			// Android titles a tooltip's window Tooltip.
 			assertFalse("a tooltip shows", " Tooltip}" in windows)
+			assertTrue("the long press selected nothing", onActivity(scenario) { nameInput(it).hasSelection() })
 		}
 	}
 
@@ -485,7 +486,6 @@ class AccessibilityTest {
 
 	@Test
 	fun theCardPreviewAndTheButtonInItAreNotSeenByServices() {
-		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			shown(scenario, "Card preview")
 			val preview = onActivity(scenario) { element(it, "Card preview") }
@@ -496,19 +496,9 @@ class AccessibilityTest {
 			assertFalse(onActivity(scenario) { button.isScreenReaderFocusable })
 			servicesOn(scenario)
 
-			// A screen reader sees only the views that are important for accessibility.
-			val info = automation.serviceInfo
-			val flags = info.flags
-			info.flags = flags and AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS.inv()
-			automation.serviceInfo = info
-			try {
-				val seen = accessibleTexts()
-				assertTrue("a service finds the texts around the preview in $seen", "Require name" in seen)
-				assertFalse("a service finds the preview in $seen", "Card preview" in seen || "Try it" in seen)
-			} finally {
-				info.flags = flags
-				automation.serviceInfo = info
-			}
+			val seen = asAScreenReader { accessibleTexts() }
+			assertTrue("a service finds the texts around the preview in $seen", "Require name" in seen)
+			assertFalse("a service finds the preview in $seen", "Card preview" in seen || "Try it" in seen)
 		}
 	}
 
