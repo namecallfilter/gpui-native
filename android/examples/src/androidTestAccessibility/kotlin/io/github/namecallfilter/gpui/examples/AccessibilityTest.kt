@@ -250,9 +250,8 @@ class AccessibilityTest {
 			scenario.onActivity { click(it, "Imperial") }
 			shown(scenario, "Status: Units Imperial")
 			assertEquals(listOf(false, true), onActivity(scenario) { units(it) })
-			// A unit that is no longer chosen does not describe itself, and Android decides again whether it
-			// is told of.
-			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, onActivity(scenario) { element(it, "Metric").importantForAccessibility })
+			// A unit that is no longer chosen can still be, so it is still checkable and describes itself.
+			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, onActivity(scenario) { element(it, "Metric").importantForAccessibility })
 			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, onActivity(scenario) { element(it, "Imperial").importantForAccessibility })
 		}
 	}
@@ -821,9 +820,17 @@ class AccessibilityTest {
 			),
 		)
 
-	/** Whether each of the metric and the imperial units is told as the one chosen. */
+	/**
+	 * Whether each of the metric and the imperial units is told as the one chosen: checked, as Compose tells an element
+	 * that can be selected and is not a tab, and so checkable and never selected.
+	 */
 	private fun units(activity: GpuiActivity): List<Boolean> =
-		listOf("Metric", "Imperial").map { element(activity, it).createAccessibilityNodeInfo().isSelected }
+		listOf("Metric", "Imperial").map { unit ->
+			val info = element(activity, unit).createAccessibilityNodeInfo()
+			assertTrue("$unit is checkable", info.isCheckable)
+			assertFalse("$unit is told as checked and not as selected", info.isSelected)
+			isChecked(info)
+		}
 
 	/** Checks that the tab [chosen] is told as selected and offers no click, and the tab [other] as not and offers one. */
 	private fun assertTabs(scenario: ActivityScenario<GpuiActivity>, chosen: String, other: String) {

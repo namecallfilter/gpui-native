@@ -55,8 +55,16 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			selected == null
 
 	private val describes: Boolean
-		get() = label.isNotEmpty() || role != null || checked != null || selected == true || expanded != null ||
-			disabled || range != null || stateDescription.isNotEmpty() || error != null
+		get() = label.isNotEmpty() || role != null || toggled != null || expanded != null || disabled || range != null ||
+			stateDescription.isNotEmpty() || error != null
+
+	/**
+	 * Whether the node is told as checked: a node that can be selected and is not a tab is checkable, checked while
+	 * it is selected, whatever [checked] says, as Compose's `AndroidComposeViewAccessibilityDelegateCompat` tells
+	 * `Selected`, where only a tab is told as selected, as Android's own tabs are.
+	 */
+	private val toggled: Int?
+		get() = selected?.takeIf { role != Wire.Role.TAB }?.let { if (it) Wire.Toggled.TRUE else Wire.Toggled.FALSE } ?: checked
 
 	/** Makes [view] tell services what this says, and tells them that it changed in the way [changeType] says. */
 	fun applyTo(view: View, changeType: Int) {
@@ -105,7 +113,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			Wire.Role.IMAGE -> info.className = ImageView::class.java.name
 			Wire.Role.HEADING -> info.isHeading = true
 		}
-		checked?.let { checked ->
+		toggled?.let { checked ->
 			info.isCheckable = true
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
 				info.checked = when (checked) {
@@ -118,9 +126,9 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 				info.isChecked = checked == Wire.Toggled.TRUE
 			}
 		}
-		if (selected == true) info.isSelected = true
-		// A chosen tab cannot be chosen again, so Compose offers no click on it.
-		if (role == Wire.Role.TAB && selected == true) {
+		if (role == Wire.Role.TAB && selected == true) info.isSelected = true
+		// A chosen tab or radio button cannot be chosen again, so Compose offers no click on it.
+		if ((role == Wire.Role.TAB || role == Wire.Role.RADIO_BUTTON) && selected == true) {
 			info.isClickable = false
 			info.removeAction(AccessibilityAction.ACTION_CLICK)
 		}

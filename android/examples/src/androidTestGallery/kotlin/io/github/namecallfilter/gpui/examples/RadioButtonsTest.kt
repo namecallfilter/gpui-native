@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -57,7 +58,11 @@ class RadioButtonsTest {
 				assertTrue("$label is checkable", info.isCheckable)
 				assertEquals("$label is told checked if it is selected", selected, info.isChecked)
 				val enabled = !label.startsWith("Disabled")
-				assertEquals("$label is enabled and clickable unless disabled", enabled to enabled, info.isEnabled to info.isClickable)
+				assertEquals(
+					"$label is enabled unless disabled, and clickable and offers a click unless disabled or selected",
+					listOf(enabled, enabled && !selected, enabled && !selected),
+					listOf(info.isEnabled, info.isClickable, AccessibilityAction.ACTION_CLICK in info.actionList),
+				)
 				val bounds = Rect().also { info.getBoundsInScreen(it) }
 				assertTrue("$label's bounds are 48 dp square: $bounds", listOf(bounds.width(), bounds.height()).all { abs(it - 48 * density) <= 1 })
 			}

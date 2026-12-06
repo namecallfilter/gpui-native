@@ -267,13 +267,15 @@ features and font fallbacks.
     A service that reads only a node's text, content description and hint text does not get the label
     of an input that has text.
   - A role is the class name of the widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`,
-    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name: a
-    selected one is not clickable and offers no click, and one that becomes selected sends
+    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name. A
+    selected tab or radio button is not clickable and offers no click, and a tab that becomes selected sends
     `TYPE_VIEW_SELECTED`, as a view does, where a node of another role sends a content change.
   - Checked makes the node checkable, and checked or not. From API 36 on, one that is checked in part is told
     so. Before that it is told as not checked.
-  - Selected, true or false, makes the node one that can be selected, and true is its `isSelected`. Disabled
-    makes it not enabled, though its listeners still run for what a service asks of it.
+  - Selected, true or false, makes a tab's node one that can be selected, and true is its `isSelected`. It
+    makes any other node checkable, and checked while selected, in place of what checked says, as Compose
+    tells `selected`: of Android's own widgets only a tab is told as selected. Disabled makes the node
+    not enabled, though its listeners still run for what a service asks of it.
   - Expanded gives a clickable element the action that collapses it or the one that expands it, either of
     which is a click, and is refused while the element is already as it asks. From API 36 on the node's
     expanded state is told too.

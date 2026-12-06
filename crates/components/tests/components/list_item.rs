@@ -450,8 +450,9 @@ fn a_disabled_list_item_takes_no_clicks_and_is_told_disabled() {
 	);
 }
 
-/// The role and the checked state that `item`'s container tells accessibility services.
-fn told(item: fn() -> ListItem) -> (Option<Role>, Option<Toggled>) {
+/// The role, the checked state and whether it is selected that `item`'s container tells
+/// accessibility services.
+fn told(item: fn() -> ListItem) -> (Option<Role>, Option<Toggled>, Option<bool>) {
 	let bytes = shown(item);
 	let nodes = support::props(&bytes);
 	let (_, props) = container(&nodes);
@@ -463,30 +464,37 @@ fn told(item: fn() -> ListItem) -> (Option<Role>, Option<Toggled>) {
 		Prop::Checked(checked) => *checked,
 		_ => None,
 	});
-	(role, checked)
+	let selected = props.iter().find_map(|prop| match prop {
+		Prop::Selected(selected) => *selected,
+		_ => None,
+	});
+	(role, checked, selected)
 }
 
 #[test]
 fn a_selectable_list_item_is_told_a_radio_button_and_a_toggleable_one_a_checkbox() {
-	assert_eq!(told(|| ListItem::new("item", "Headline")), (None, None));
+	assert_eq!(
+		told(|| ListItem::new("item", "Headline")),
+		(None, None, None)
+	);
 	assert_eq!(
 		told(|| ListItem::new("item", "Headline").on_click(|_, _, _| {})),
-		(None, None)
+		(None, None, None)
 	);
 	assert_eq!(
 		told(|| ListItem::selectable("item", "Headline", true)),
-		(Some(Role::RadioButton), Some(Toggled::True))
+		(Some(Role::RadioButton), None, Some(true))
 	);
 	assert_eq!(
 		told(|| ListItem::selectable("item", "Headline", false)),
-		(Some(Role::RadioButton), Some(Toggled::False))
+		(Some(Role::RadioButton), None, Some(false))
 	);
 	assert_eq!(
 		told(|| ListItem::toggleable("item", "Headline", true)),
-		(Some(Role::Checkbox), Some(Toggled::True))
+		(Some(Role::Checkbox), Some(Toggled::True), None)
 	);
 	assert_eq!(
 		told(|| ListItem::toggleable("item", "Headline", false)),
-		(Some(Role::Checkbox), Some(Toggled::False))
+		(Some(Role::Checkbox), Some(Toggled::False), None)
 	);
 }

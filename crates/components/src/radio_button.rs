@@ -179,7 +179,7 @@ impl RenderOnce for RadioButton {
 			.accessibility(|a| {
 				a.role(Role::RadioButton)
 					.label(self.label)
-					.checked(self.selected)
+					.selected(self.selected)
 					.disabled(self.disabled)
 			})
 			.when(!self.disabled, |container| {
