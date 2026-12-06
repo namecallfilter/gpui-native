@@ -911,6 +911,10 @@ impl Commit<'_> {
 	/// `of_kind` adds to those props for an element of that kind, given the text style the
 	/// element has, and then has `inside` place what the element holds in that node. Returns the
 	/// node.
+	#[expect(
+		clippy::too_many_lines,
+		reason = "one step for each part of the interactivity that it takes apart"
+	)]
 	fn interactive(
 		&mut self, existing: Option<NodeId>, kind: NodeKind, interactivity: Interactivity,
 		of_kind: impl FnOnce(NodeProps, &TextStyle) -> NodeProps, inherited: Inherited<'_>,

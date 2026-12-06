@@ -75,30 +75,7 @@ impl Render for Boxes {
 					.rounded(px(16.))
 					.bg(rgb(GRAY)),
 			)
-			.child(
-				div()
-					.flex()
-					.gap_x(px(16.))
-					.child(
-						labelled("Over")
-							.w(px(100.))
-							.h(px(40.))
-							.border(px(6.))
-							.border_color(rgb(RED))
-							.child(
-								div()
-									.absolute()
-									.top(px(-10.))
-									.right(px(-10.))
-									.bottom(px(-10.))
-									.left(px(-10.))
-									.bg(rgb(GREEN)),
-							),
-					)
-					.child(gapped("Right gap", Edge::Right, 8., 16.))
-					.child(gapped("Bottom gap", Edge::Bottom, 24., 40.))
-					.child(gapped("Left gap", Edge::Left, 0., 20.)),
-			)
+			.child(over_and_gapped())
 			.child(
 				div()
 					.flex()
@@ -211,6 +188,33 @@ impl Boxes {
 /// A box with the text `label` in it.
 fn labelled(label: &'static str) -> Div {
 	div().child(label)
+}
+
+/// A row of a box with a border that a child is drawn over, and boxes with a gap in their border
+/// along each edge but the top.
+fn over_and_gapped() -> Div {
+	div()
+		.flex()
+		.gap_x(px(16.))
+		.child(
+			labelled("Over")
+				.w(px(100.))
+				.h(px(40.))
+				.border(px(6.))
+				.border_color(rgb(RED))
+				.child(
+					div()
+						.absolute()
+						.top(px(-10.))
+						.right(px(-10.))
+						.bottom(px(-10.))
+						.left(px(-10.))
+						.bg(rgb(GREEN)),
+				),
+		)
+		.child(gapped("Right gap", Edge::Right, 8., 16.))
+		.child(gapped("Bottom gap", Edge::Bottom, 24., 40.))
+		.child(gapped("Left gap", Edge::Left, 0., 20.))
 }
 
 /// A box 40 dp square with the text `label` in it, in no color, and a blue border 4 dp wide with

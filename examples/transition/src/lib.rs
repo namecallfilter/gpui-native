@@ -112,6 +112,37 @@ impl Transitions {
 		.detach();
 	}
 
+	/// The outlined box and the bordered box, whose border widths `bounce` moves, on a stage with
+	/// room around the outlined box, where its outline never draws.
+	fn outlines(&self, bounce: Timing) -> Div {
+		let moved = self.moved;
+		let outlined = div()
+			.w(px(3. * SIZE))
+			.h(px(SIZE))
+			.rounded(px(8.))
+			.border_color(rgb(BLUE))
+			.border_overlay()
+			.when(!moved, Styled::border_4)
+			.border_gap(Edge::Top, px(if moved { GAP_START } else { 0. }), px(GAP))
+			.text_color(transparent_black())
+			.child("Outlined")
+			.transition(Animated::BorderWidths, bounce)
+			.transition(Animated::BorderGap, bounce);
+		let bordered = div()
+			.size(px(SIZE))
+			.border_color(rgb(BLUE))
+			.when(moved, StyledExt::border_overlay)
+			.when(!moved, Styled::border_4)
+			.text_color(transparent_black())
+			.child("Bordered")
+			.transition(Animated::BorderWidths, bounce);
+		stage()
+			.gap_x(px(16.))
+			.p(px(8.))
+			.child(outlined)
+			.child(bordered)
+	}
+
 	/// A text and a text input that a tween turns from red to blue as the boxes move, and back.
 	fn tinted(&self) -> Div {
 		div()
@@ -159,26 +190,6 @@ impl Render for Transitions {
 				Animated::Background,
 				Timing::tween(TWEEN, CubicBezier::LINEAR),
 			);
-		let outlined = div()
-			.w(px(3. * SIZE))
-			.h(px(SIZE))
-			.rounded(px(8.))
-			.border_color(rgb(BLUE))
-			.border_overlay()
-			.when(!moved, |outlined| outlined.border_4())
-			.border_gap(Edge::Top, px(if moved { GAP_START } else { 0. }), px(GAP))
-			.text_color(transparent_black())
-			.child("Outlined")
-			.transition(Animated::BorderWidths, bounce)
-			.transition(Animated::BorderGap, bounce);
-		let bordered = div()
-			.size(px(SIZE))
-			.border_color(rgb(BLUE))
-			.when(moved, |bordered| bordered.border_overlay())
-			.when(!moved, |bordered| bordered.border_4())
-			.text_color(transparent_black())
-			.child("Bordered")
-			.transition(Animated::BorderWidths, bounce);
 		let pressed_color = if self.repressed { PURPLE } else { BLUE };
 		let pressed = labelled("Pressed", if self.recolored { ORANGE } else { GREEN })
 			.id("pressed")
@@ -213,14 +224,7 @@ impl Render for Transitions {
 			.child(stage().child(sprung))
 			.child(stage().child(pressed))
 			.child(stage().child(faded))
-			// The stage has room around the outlined box, where its outline never draws.
-			.child(
-				stage()
-					.gap_x(px(16.))
-					.p(px(8.))
-					.child(outlined)
-					.child(bordered),
-			)
+			.child(self.outlines(bounce))
 			.child(format!("Moved: {}", yes_or_no(moved)))
 			.child(format!("Woken: {}", self.woken))
 			.child(format!("Recolored: {}", yes_or_no(self.recolored)))

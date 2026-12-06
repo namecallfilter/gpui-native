@@ -209,18 +209,13 @@ fn an_active_style_sends_the_border_widths_it_shows_pressed_only_of_a_border_ove
 	let mut app = TestApp::new();
 	support::open(&mut app, || {
 		div()
-			.child(
-				div()
-					.id("taking")
-					.border_1()
-					.active(|style| style.border_4()),
-			)
+			.child(div().id("taking").border_1().active(Styled::border_4))
 			.child(
 				div()
 					.id("overlaid")
 					.border_1()
 					.border_overlay()
-					.active(|style| style.border_4()),
+					.active(Styled::border_4),
 			)
 			.into_any_element()
 	});
