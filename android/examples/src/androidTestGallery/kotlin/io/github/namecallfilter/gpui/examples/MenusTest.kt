@@ -3,7 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
-import android.view.WindowInsets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -96,7 +96,7 @@ class MenusTest {
 			open(scenario, "Show long menu", "Item 1")
 			val (menu, safe) = onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
-				val insets = content.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				val insets = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 				val area = onScreen(content)
 				area.top += insets.top
 				area.bottom -= insets.bottom
