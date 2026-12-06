@@ -5,14 +5,20 @@ mod batches;
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	Animated, AttachmentId, Bound, DragEnded, DrivenElement, DrivenValue, Edge, Environment,
-	HostEvent, Repeat, Settled, StyledExt, TestApp, Timing, TransitionElement, ValueId,
+	self, Animated, AttachmentId, BatchSeq, Bound, DragEnded, DrivenElement, DrivenValue, Edge,
+	Environment, Host, HostEvent, NodeId, PointerPhase, Repeat, Settled, StyledExt, TestApp,
+	Timing, TransitionElement, ValueId,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Axis, Entity, Subscription, Window, WindowOptions, div, px, relative};
+use gpui::{
+	AnyElement, App, Application, Axis, Corner, Entity, MouseButton, Subscription, Window,
+	WindowOptions, black, div, px, relative, white,
+};
 
 /// Shows what `build` makes of the value it holds, and counts its renders.
 struct Screen {
@@ -103,6 +109,15 @@ fn number(app: &mut TestApp, value: &Entity<DrivenValue>) -> f32 {
 
 fn renders(app: &mut TestApp, screen: &Entity<Screen>) -> usize {
 	app.update(|cx| screen.read(cx).renders)
+}
+
+/// The `SetProps` ops of the batches sent since the last were taken.
+fn set_props(app: &mut TestApp) -> Vec<String> {
+	batches::batches(app)
+		.concat()
+		.into_iter()
+		.filter(|op| op.starts_with("SetProps"))
+		.collect()
 }
 
 /// Has the screen show what `build` makes of the value it holds, or of none if `drop`, from the
@@ -373,11 +388,7 @@ fn each_layout_prop_is_bound_to_a_value_through_stops_of_lengths() {
 			.bind(value, Bound::gap(Axis::Vertical, [(0., px(11.))]))
 			.into_any_element()
 	});
-	let props: Vec<String> = batches::batches(&mut app)
-		.concat()
-		.into_iter()
-		.filter(|op| op.starts_with("SetProps"))
-		.collect();
+	let props = set_props(&mut app);
 	let bound = [
 		"Width(Fraction(0.5))",
 		"Height(Dp(1.0))",
@@ -417,16 +428,73 @@ fn the_gap_in_a_border_is_bound_to_a_value_through_stops_of_lengths_along_the_ed
 			)
 			.into_any_element()
 	});
-	let props: Vec<String> = batches::batches(&mut app)
-		.concat()
-		.into_iter()
-		.filter(|op| op.starts_with("SetProps"))
-		.collect();
-	assert_eq!(props, [
+	assert_eq!(set_props(&mut app), [
 		"SetProps { node: NodeId(0), props: [Set(BorderGapEdge(Bottom)), Bind(Binding { value: \
 		 ValueId(0), mapping: Stops([(0.0, BorderGapStart(2.0)), (1.0, BorderGapStart(16.0))]) \
 		 }), Bind(Binding { value: ValueId(0), mapping: Stops([(0.0, BorderGapLength(0.0)), \
 		 (1.0, BorderGapLength(40.0))]) })] }"
+	]);
+}
+
+#[test]
+fn each_drawn_prop_is_bound_to_a_value_through_stops() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		let mut element = div()
+			.bind(value, Bound::background([(0., black())]))
+			.bind(value, Bound::border_color([(0., white())]))
+			.bind(value, Bound::opacity([(0., 0.5)]));
+		let corners = [
+			Corner::TopLeft,
+			Corner::TopRight,
+			Corner::BottomRight,
+			Corner::BottomLeft,
+		];
+		for (corner, radius) in corners.into_iter().zip([1., 2., 3., 4.]) {
+			element = element.bind(value, Bound::corner_radius(corner, [(0., px(radius))]));
+		}
+		element
+			.bind(value, Bound::translate_x([(0., px(5.))]))
+			.bind(value, Bound::translate_y([(0., px(6.))]))
+			.bind(value, Bound::scale_x([(0., 7.)]))
+			.bind(value, Bound::scale_y([(0., 8.)]))
+			.bind(value, Bound::rotate([(0., 9.)]))
+			.into_any_element()
+	});
+	let bound = [
+		"Background(Rgba(0x000000ff))",
+		"BorderColor(Rgba(0xffffffff))",
+		"Opacity(0.5)",
+		"TopLeftRadius(1.0)",
+		"TopRightRadius(2.0)",
+		"BottomRightRadius(3.0)",
+		"BottomLeftRadius(4.0)",
+		"TranslateX(Dp(5.0))",
+		"TranslateY(Dp(6.0))",
+		"ScaleX(7.0)",
+		"ScaleY(8.0)",
+		"Rotation(9.0)",
+	]
+	.map(|prop| format!("Bind(Binding {{ value: ValueId(0), mapping: Stops([(0.0, {prop})]) }})"));
+	assert_eq!(set_props(&mut app), [format!(
+		"SetProps {{ node: NodeId(0), props: [{}] }}",
+		bound.join(", ")
+	)]);
+}
+
+#[test]
+fn a_bound_opacity_is_kept_from_0_to_1() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.bind(value, Bound::opacity([(0., -0.5), (1., 1.5)]))
+			.into_any_element()
+	});
+	assert_eq!(set_props(&mut app), [
+		"SetProps { node: NodeId(0), props: [Bind(Binding { value: ValueId(0), mapping: \
+		 Stops([(0.0, Opacity(0.0)), (1.0, Opacity(1.0))]) })] }"
 	]);
 }
 
@@ -440,11 +508,7 @@ fn a_later_binding_of_a_prop_replaces_the_one_before() {
 			.bind(value, Bound::hidden_at(1.))
 			.into_any_element()
 	});
-	let props: Vec<String> = batches::batches(&mut app)
-		.concat()
-		.into_iter()
-		.filter(|op| op.starts_with("SetProps"))
-		.collect();
+	let props = set_props(&mut app);
 	assert_eq!(props, [
 		"SetProps { node: NodeId(0), props: [Bind(Binding { value: ValueId(0), mapping: HiddenAt(1.0) })] }"
 	]);
@@ -666,6 +730,12 @@ fn a_binding_whose_stops_are_out_of_order_is_refused_where_it_is_built() {
 }
 
 #[test]
+#[should_panic = "an element is hidden at a finite number"]
+fn an_element_hidden_at_no_number_is_refused_where_it_is_built() {
+	let _ = Bound::hidden_at(f32::NAN);
+}
+
+#[test]
 #[cfg(debug_assertions)]
 #[should_panic = "the element's ScaleY is bound to a value, so no transition moves it"]
 fn a_debug_build_panics_on_a_bound_prop_that_a_transition_moves() {
@@ -785,6 +855,13 @@ fn a_looping_value_with_no_period_is_refused_where_it_is_made() {
 		|cx| DrivenValue::looping(Duration::ZERO, Repeat::Restart, cx),
 		faded,
 	);
+}
+
+#[test]
+#[should_panic = "a driven value is a finite number"]
+fn a_free_value_at_no_number_is_refused_where_it_is_made() {
+	let mut app = TestApp::new();
+	open(&mut app, f32::NAN, faded);
 }
 
 const ANIMATE_TO_1: &str = "AnimateValue { value: ValueId(0), token: 1, target: 1.0, timing: Timing { \
@@ -934,21 +1011,36 @@ fn a_host_that_attaches_is_given_an_animation_that_no_host_was_given_and_not_one
 		attachment: AttachmentId(1),
 	});
 	assert_eq!(completed.get(), Some(Settled::Completed(1.)));
-
-	let waiting = animate(&mut app, &value, 0.);
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		environment: Environment::default(),
 	});
-	assert_eq!(batches::batches(&mut app).concat(), [
-		"CreateValue { value: ValueId(0), number: 1.0, source: Free }",
-		"Create { node: NodeId(0), kind: Container }",
-		&format!(
+	let attached = [
+		"CreateValue { value: ValueId(0), number: 1.0, source: Free }".to_owned(),
+		"Create { node: NodeId(0), kind: Container }".to_owned(),
+		format!(
 			"SetProps {{ node: NodeId(0), props: [Set(Width(Dp(10.0))), Set(Height(Dp(10.0))), {BIND_FADE}] }}"
 		),
-		"SetRoot { node: NodeId(0) }",
-		&ANIMATE_TO_1.replace("token: 1, target: 1.0", "token: 2, target: 0.0"),
-	]);
+		"SetRoot { node: NodeId(0) }".to_owned(),
+	];
+	assert_eq!(batches::batches(&mut app).concat(), attached);
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(2),
+	});
+	let waiting = animate(&mut app, &value, 0.);
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(3),
+		environment: Environment::default(),
+	});
+	assert_eq!(
+		batches::batches(&mut app).concat(),
+		[&attached[..], &[ANIMATE_TO_1.replace(
+			"token: 1, target: 1.0",
+			"token: 2, target: 0.0"
+		)]]
+		.concat()
+	);
 	assert_eq!(waiting.get(), None);
 }
 
@@ -1143,5 +1235,111 @@ fn a_host_that_attaches_is_told_that_the_app_observes_a_value_a_shown_view_read(
 		ops.last().map(String::as_str),
 		Some("ObserveValue { value: ValueId(0), observed: true }"),
 		"{ops:?}"
+	);
+}
+
+struct ChannelHost(Sender<Vec<u8>>);
+
+impl Host for ChannelHost {
+	fn submit(&mut self, batch: Vec<u8>) {
+		self.0.send(batch).expect("the test outlives the app");
+	}
+}
+
+/// A pad whose opacity follows a value, which logs the value's number at each render. A mouse
+/// down on it waits at the gate, so the test decides what is on the app's queue when the app comes
+/// back to it.
+struct Gated {
+	value: Entity<DrivenValue>,
+	log: Sender<String>,
+	gate: Receiver<()>,
+}
+
+impl Render for Gated {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let number = self.value.read(cx).number();
+		self.log
+			.send(format!("rendered at {number}"))
+			.expect("the test outlives the app");
+		div().bind(&self.value, fade()).on_mouse_down(
+			MouseButton::Left,
+			cx.listener(|gated, _, _, _| {
+				gated
+					.log
+					.send("down".to_owned())
+					.expect("the test outlives the app");
+				gated.gate.recv().expect("the test opens the gate");
+			}),
+		)
+	}
+}
+
+#[test]
+fn an_app_that_is_behind_is_told_of_the_last_number_of_a_value_that_it_missed() {
+	const ATTACHMENT: AttachmentId = AttachmentId(1);
+	const WAIT: Duration = Duration::from_secs(60);
+
+	let (batch_sender, batches) = mpsc::channel();
+	let (log_sender, log) = mpsc::channel();
+	let (gate_sender, gate) = mpsc::channel();
+	let (event_sender, queue) = native::event_queue();
+	let app_thread = thread::spawn(move || {
+		native::connect(ChannelHost(batch_sender), queue);
+		Application::new().run(|cx| {
+			cx.open_window(WindowOptions::default(), |_, cx| {
+				let value = cx.new(|cx| DrivenValue::free(0., cx));
+				cx.new(|_| Gated {
+					value,
+					log: log_sender,
+					gate,
+				})
+			})
+			.expect("the app has no window yet");
+		});
+	});
+	let send = |event| {
+		event_sender
+			.send(event)
+			.expect("the app runs until the events end");
+	};
+	let moved = |number| HostEvent::ValueChanged {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+		value: ValueId(0),
+		number,
+	};
+	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");
+
+	send(HostEvent::Attached {
+		attachment: ATTACHMENT,
+		environment: Environment::default(),
+	});
+	assert_eq!(logged(), "rendered at 0");
+	batches
+		.recv_timeout(WAIT)
+		.expect("the app shows its window to the host");
+	send(HostEvent::Applied {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+	});
+	send(HostEvent::Pointer {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+		node: Some(NodeId(0)),
+		phase: PointerPhase::Down,
+		x: 0.,
+		y: 0.,
+	});
+	assert_eq!(logged(), "down");
+	send(moved(0.25));
+	send(moved(0.5));
+	gate_sender.send(()).expect("the app waits at the gate");
+	assert_eq!(logged(), "rendered at 0.5");
+
+	drop(event_sender);
+	app_thread.join().expect("the app does not panic");
+	assert!(
+		log.try_recv().is_err(),
+		"the app renders once for the numbers it missed"
 	);
 }
