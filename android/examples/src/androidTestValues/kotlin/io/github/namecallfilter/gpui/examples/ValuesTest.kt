@@ -16,6 +16,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import org.junit.After
@@ -143,19 +146,30 @@ class ValuesTest {
 			await("the panel is on its way in") { panel, _ ->
 				panel.visibility == View.VISIBLE && panel.translationX > panel.width * 0.25f
 			}
-			scenario.recreate()
-
-			val deadline = SystemClock.uptimeMillis() + 10_000
-			var first: Float? = null
-			while (first == null) {
-				check(SystemClock.uptimeMillis() < deadline) { "the new host never shows the panel" }
-				SystemClock.sleep(16)
-				first = onActivity(scenario) { activity ->
-					elementOrNull(activity, "Panel")?.takeIf { it.visibility == View.VISIBLE }?.translationX
+			// Each frame of the new host is read as it is drawn: reads that wait for the main thread to be idle would wait
+			// out a slide that the new host ran again, as the bar that follows the value is laid out on each of its frames.
+			val old = onActivity(scenario) { it }
+			val drawn = ArrayList<Float>()
+			val watch = ActivityLifecycleCallback { activity, stage ->
+				if (stage == Stage.RESUMED && activity !== old) {
+					activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+						elementOrNull(activity as GpuiActivity, "Panel")?.takeIf { it.visibility == View.VISIBLE }?.let {
+							drawn += it.translationX
+						}
+						true
+					}
 				}
 			}
-			assertEquals("the new host shows the panel in from the start", 0f, first)
-			texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
+			ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(watch)
+			try {
+				scenario.recreate()
+				texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
+			} finally {
+				ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(watch)
+			}
+			val panel = now { drawn.toList() }
+			assertTrue("the new host draws the panel", panel.isNotEmpty())
+			assertEquals("the new host draws the panel in from its first frame", listOf(0f), panel.distinct())
 		}
 	}
 
@@ -279,6 +293,40 @@ class ValuesTest {
 	 * animators on.
 	 */
 	@Test
+	fun aSpinnerStandsStillWhileItIsHiddenAndGoesOnFromThereOnceItIsShown() {
+		show { scenario ->
+			animations(on = true)
+			onActivity(scenario) { click(it, "Spin") }
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
+			// As with a stopped activity, the two waits are half a turn apart, so were the loop's time to pass while the
+			// spinner is hidden, it would go on at least half a turn for one of them.
+			for (hidden in listOf(1_250L, 1_750L)) {
+				onActivity(scenario) { click(it, "Stop") }
+				texts(scenario) { texts -> texts.any { it.text == "Spin" } }
+				val stood = onActivity(scenario) { element(it, "Spinner").rotation }
+				SystemClock.sleep(hidden)
+				val first = onActivity(scenario) { firstTurn(it, stood) }
+				onActivity(scenario) { click(it, "Spin") }
+				until("the spinner turns again") { !first[0].isNaN() }
+				val turned = (first[0] - stood + 360f) % 360f
+				assertTrue("the spinner went on $turned degrees round from where it stood", turned < 150f)
+			}
+		}
+	}
+
+	@Test
+	fun aNewHostStartsTheHiddenSpinnerAtNoTurnWhateverTheAppLastHeard() {
+		animations(on = false)
+		show { scenario ->
+			awaitStandsAtAWholeTurn(scenario)
+			animations(on = true)
+			scenario.recreate()
+			texts(scenario) { texts -> texts.any { it.text == "Turned: 0.00" } }
+			assertEquals("the spinner stands at no turn", 0f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
+		}
+	}
+
+	@Test
 	fun aSpinnerStandsAtAWholeTurnWhileAnimationsAreOffAndTurnsWhileTheyAreOn() {
 		// The host that the test shows starts the spinner's value while animations are off.
 		animations(on = false)
@@ -351,6 +399,43 @@ class ValuesTest {
 			awaitSqueezed(1f, "Left is lifted")
 			assertEquals("the box is laid out where it was", resting, now(::apart), 1f)
 			assertTrue("the press ended while the app thread was blocked", SystemClock.uptimeMillis() - clicked < 2_000)
+		}
+	}
+
+	@Test
+	fun aLetGoBoxComesToRestOnFramesAndNotWithAJump() {
+		show { scenario ->
+			animations(on = true)
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			awaitSqueezed(0.5f, "Left is held")
+			val drawn = now(::squeezes)
+			touch(left, MotionEvent.ACTION_UP, down)
+			awaitSqueezed(1f, "Left is lifted")
+			// The last tenth of the way out takes the spring about 0.2 s.
+			val scales = now { drawn.toList() }
+			assertTrue("the box is drawn on the last of its way out, at $scales", scales.any { it > 0.95f && it < 0.995f })
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	fun aButtonLetGoWhileTheBoxMovesInHasItGoOnInAtTheSpeedItHad() {
+		show { scenario ->
+			animations(on = true)
+			scale(SLOW)
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			// The press's spring has the box a little under halfway in and still going fast, ten times as slowly as it
+			// would at a scale of 1. Let go, the box goes on in for about half a second before the other spring turns it.
+			SystemClock.sleep(500)
+			touch(left, MotionEvent.ACTION_UP, down)
+			val lifted = now { element(it, "Squeezed").scaleX }
+			SystemClock.sleep(150)
+			val after = now { element(it, "Squeezed").scaleX }
+			assertTrue("the box went from $lifted of its width to $after", after < lifted)
 		}
 	}
 
@@ -672,6 +757,14 @@ class ValuesTest {
 		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
 			val rotation = element(activity, "Spinner").rotation
 			if (first[0].isNaN() && rotation != from) first[0] = rotation
+			true
+		}
+	}
+
+	/** Keeps how much of its width the squeezed box is drawn at in each frame from here on. */
+	private fun squeezes(activity: GpuiActivity): List<Float> = ArrayList<Float>().also { scales ->
+		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+			scales += element(activity, "Squeezed").scaleX
 			true
 		}
 	}
