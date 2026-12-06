@@ -136,14 +136,7 @@ impl RenderOnce for RadioButton {
 		} else {
 			0.
 		};
-		// A change moves with the transitions that the drawing had before it, so each state has the
-		// timing of the change away from it. The default effects do not overshoot, so a shrinking
-		// dot stops at no size, where the host would draw a dot of the size it overshot by.
-		let timing = if self.selected {
-			theme.motion.default_effects
-		} else {
-			theme.motion.fast_spatial
-		};
+		let timing = theme.motion.fast_spatial;
 		let drawing = canvas(
 			|_, _, _| (),
 			move |bounds, (), window, _| {
