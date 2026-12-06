@@ -387,7 +387,10 @@ class ScrollTest {
 		val down = SystemClock.uptimeMillis()
 		touch(from, MotionEvent.ACTION_DOWN, down)
 		for (step in 1..steps) {
-			SystemClock.sleep(8)
+			// Android extrapolates a move that comes 20 ms or less after the one before by up to half
+			// the step between them, and holds it there while the finger rests. That can carry the
+			// dragged text under its scroll view's edge, where its bounds are clipped.
+			SystemClock.sleep(25)
 			val x = from.bounds.exactCenterX() + (to.bounds.exactCenterX() - from.bounds.exactCenterX()) * step / steps
 			val y = from.bounds.exactCenterY() + (to.bounds.exactCenterY() - from.bounds.exactCenterY()) * step / steps
 			val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x, y, 0)
