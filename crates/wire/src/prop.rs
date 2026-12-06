@@ -395,6 +395,9 @@ props! {
 	/// The title of the pane that the node is. Accessibility services are told when the pane
 	/// appears, with its title, and when it goes. An empty one is none, and the node is no pane.
 	PaneTitle = 612 => &'text str = "",
+	/// Whether an accessibility service can dismiss the node, which the host reports and does not
+	/// do itself.
+	Dismissable = 613 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

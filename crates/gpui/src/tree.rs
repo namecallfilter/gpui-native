@@ -890,6 +890,7 @@ impl Commit<'_> {
 				accessibility.map_or_else(Accessibility::default, |given| *given),
 				adjustable,
 			)
+			.with_dismissable(!listeners.dismiss_action.is_empty())
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_safe_area_padding(safe_area_padding)
 			.with_touch_target(touch_target)

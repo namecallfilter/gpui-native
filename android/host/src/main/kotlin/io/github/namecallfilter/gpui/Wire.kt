@@ -190,6 +190,7 @@ internal object Wire {
 		const val DISPLAY_LIST = 610
 		const val LETTER_SPACING = 611
 		const val PANE_TITLE = 612
+		const val DISMISSABLE = 613
 	}
 
 	object LengthTag {
@@ -347,6 +348,7 @@ internal object Wire {
 		const val SET_VALUE = 0
 		const val INCREMENT = 1
 		const val DECREMENT = 2
+		const val DISMISS = 3
 	}
 
 	object DrawCommand {
@@ -999,6 +1001,7 @@ internal object Wire {
 		abstract fun displayList(value: DisplayList)
 		abstract fun letterSpacing(value: Float)
 		abstract fun paneTitle(value: String)
+		abstract fun dismissable(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1125,6 +1128,7 @@ internal object Wire {
 				PropId.DISPLAY_LIST -> displayList(readDisplayList(buffer))
 				PropId.LETTER_SPACING -> letterSpacing(buffer.getFloat())
 				PropId.PANE_TITLE -> paneTitle(readString(buffer))
+				PropId.DISMISSABLE -> dismissable(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1254,6 +1258,7 @@ internal object Wire {
 				PropId.DISPLAY_LIST -> displayList(DisplayList.NONE)
 				PropId.LETTER_SPACING -> letterSpacing(0.0f)
 				PropId.PANE_TITLE -> paneTitle("")
+				PropId.DISMISSABLE -> dismissable(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1382,6 +1387,7 @@ internal object Wire {
 			displayList(DisplayList.NONE)
 			letterSpacing(0.0f)
 			paneTitle("")
+			dismissable(false)
 		}
 	}
 
