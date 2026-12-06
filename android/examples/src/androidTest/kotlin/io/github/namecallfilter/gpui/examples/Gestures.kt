@@ -13,6 +13,11 @@ import org.junit.Assume.assumeTrue
 /**
  * Runs [test] in an activity on a device that navigates by gestures, once the window has the edges that a back gesture
  * starts at. A device that navigates by buttons, as CI's emulator does, navigates by gestures for [test] only.
+ *
+ * SystemUI cancels an edge swipe that it has not started a back gesture with a long press after the finger went down,
+ * which it can be too slow to do on a busy device. A run in which an [EdgeFinger] lifts with no back gesture tested
+ * nothing, so [test] runs again in a new activity, up to [ATTEMPTS] runs in all. A failure with every edge swipe taken
+ * fails the test at once.
  */
 internal fun byGestures(test: (ActivityScenario<GpuiActivity>) -> Unit) {
 	val mode = navigationMode()
@@ -20,12 +25,22 @@ internal fun byGestures(test: (ActivityScenario<GpuiActivity>) -> Unit) {
 	assumeTrue("the device can navigate by gestures", OVERLAYS.getValue(GESTURAL) in shell("cmd overlay list"))
 	try {
 		navigateBy(GESTURAL)
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			await("the window to have the edges that a back gesture starts at") {
-				onActivity(scenario) { it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemGestures()).left > 0 }
+		var dropped: Throwable? = null
+		repeat(ATTEMPTS) {
+			try {
+				ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+					await("the window to have the edges that a back gesture starts at") {
+						onActivity(scenario) { it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemGestures()).left > 0 }
+					}
+					test(scenario)
+				}
+				return
+			} catch (failure: Throwable) {
+				if (failure !is SwipeDropped && failure.suppressed.none { it is SwipeDropped }) throw failure
+				dropped = failure
 			}
-			test(scenario)
 		}
+		throw AssertionError("each of $ATTEMPTS runs had an edge swipe that SystemUI started no back gesture with", dropped)
 	} finally {
 		navigateBy(mode)
 	}
@@ -42,6 +57,9 @@ private fun navigationMode(): String = shell("settings get secure navigation_mod
 /** What `navigation_mode` is with gesture navigation. */
 private const val GESTURAL = "2"
 
+/** How many times [byGestures] runs a test whose edge swipes SystemUI drops. */
+private const val ATTEMPTS = 3
+
 /** The overlay that has SystemUI navigate by each value of `navigation_mode`: three buttons, two, or gestures. */
 private val OVERLAYS = mapOf(
 	"0" to "com.android.internal.systemui.navbar.threebutton",
@@ -51,7 +69,8 @@ private val OVERLAYS = mapOf(
 
 /**
  * A finger that touches the screen at its edge on the right if [fromRight], or else on the left, halfway down, as a back
- * gesture starts, and lifts as it closes. Its events reach SystemUI as a user's do.
+ * gesture starts, and lifts as it closes. Its events reach SystemUI as a user's do. It throws [SwipeDropped] as it closes
+ * if SystemUI started no back gesture with it.
  */
 internal class EdgeFinger(private val scenario: ActivityScenario<GpuiActivity>, private val fromRight: Boolean) : AutoCloseable {
 	private val width: Int
@@ -73,10 +92,6 @@ internal class EdgeFinger(private val scenario: ActivityScenario<GpuiActivity>, 
 	 * with it, and not for a swipe it cancels first; only the main thread reads it.
 	 */
 	private var cancelled = false
-
-	/** Whether SystemUI started a back gesture with the finger, once it has lifted. */
-	val taken: Boolean
-		get() = onActivity(scenario) { cancelled }
 
 	init {
 		val (width, height) = onActivity(scenario) { activity ->
@@ -108,7 +123,11 @@ internal class EdgeFinger(private val scenario: ActivityScenario<GpuiActivity>, 
 
 	override fun close() {
 		send(MotionEvent.ACTION_UP)
-		scenario.onActivity { it.window.callback = callback }
+		val taken = onActivity(scenario) { activity ->
+			activity.window.callback = callback
+			cancelled
+		}
+		if (!taken) throw SwipeDropped()
 	}
 
 	private fun send(action: Int) {
@@ -123,3 +142,6 @@ internal class EdgeFinger(private val scenario: ActivityScenario<GpuiActivity>, 
 		const val STEPS = 20
 	}
 }
+
+/** What an [EdgeFinger] throws as it lifts if SystemUI started no back gesture with it. */
+private class SwipeDropped : Exception("SystemUI started no back gesture with the edge swipe")
