@@ -9,22 +9,37 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.ceil
 
 /**
- * Taps and reads the gallery's cards: a filled and an outlined card that are not clicked, a filled and an outlined
- * card that are, a disabled card of each kind, a card 180 dp wide and 100 dp tall that a box in the primary container
- * color fills, and a line that counts the clicks and names the card clicked last.
+ * Taps and reads the gallery's cards: a filled, an elevated and an outlined card that are not clicked, one of each kind
+ * that is, a disabled card of each kind, a card 180 dp wide and 100 dp tall that a box in the primary container color
+ * fills, and a line that counts the clicks and names the card clicked last.
  */
 @RunWith(AndroidJUnit4::class)
 class CardsTest {
 	@Test
-	fun aFilledCardIsInItsContainerColorAndAnOutlinedOneHasAnOutline() {
+	fun eachCardIsInItsContainerColorAndAnOutlinedOneHasAnOutline() {
 		inBaseline(::show) { scenario ->
 			awaitShown(scenario, SURFACE_CONTAINER_HIGHEST, INSIDE, INSIDE) { container(it, "Filled") }
+			awaitShown(scenario, SURFACE_CONTAINER_LOW, INSIDE, INSIDE) { container(it, "Elevated") }
 			awaitShown(scenario, SURFACE, INSIDE, INSIDE) { container(it, "Outlined") }
 			awaitShown(scenario, OUTLINE_VARIANT, 0, EDGE) { container(it, "Outlined") }
 			awaitShown(scenario, DISABLED_FILLED, INSIDE, INSIDE) { container(it, "Disabled filled") }
+			awaitShown(scenario, SURFACE, INSIDE, INSIDE) { container(it, "Disabled elevated") }
 			awaitShown(scenario, DISABLED_OUTLINE, 0, EDGE) { container(it, "Disabled outlined") }
+		}
+	}
+
+	@Test
+	fun anElevatedCardCastsAShadowUnderItsContainerEvenDisabledAndAFilledOneDoesNot() {
+		inBaseline(::show) { scenario ->
+			awaitShown(scenario, SURFACE, INSIDE, under(scenario, "Filled"), tolerance = 2) { container(it, "Filled") }
+			for (card in listOf("Elevated", "Disabled elevated")) {
+				awaitScreen(scenario, INSIDE, under(scenario, card), "a shadow on the surface", { container(it, card) }) { shown ->
+					(0 until 24 step 8).all { (shown shr it and 0xff) <= (SURFACE shr it and 0xff) - SHADED }
+				}
+			}
 		}
 	}
 
@@ -53,10 +68,13 @@ class CardsTest {
 	fun aTapOnACardClicksItIfItIsClickedAndNotDisabled() {
 		show { scenario ->
 			tap(text(scenario, "Filled"))
+			tap(text(scenario, "Elevated"))
 			tap(text(scenario, "Disabled filled"))
+			tap(text(scenario, "Disabled elevated"))
 			tap(text(scenario, "Disabled outlined"))
 			tap(text(scenario, "Clickable outlined"))
-			texts(scenario) { texts -> texts.any { it.text == "Clicks: 1, the last on Clickable outlined" } }
+			tap(text(scenario, "Clickable elevated"))
+			texts(scenario) { texts -> texts.any { it.text == "Clicks: 2, the last on Clickable elevated" } }
 		}
 	}
 
@@ -89,11 +107,22 @@ class CardsTest {
 	/** The container of the card titled [card], which holds the content that holds the element of that title. */
 	private fun container(activity: GpuiActivity, card: String): View = element(activity, card).parent.parent as View
 
+	/** The dp down from the top of the container of the card titled [card] to the first dp under it. */
+	private fun under(scenario: ActivityScenario<GpuiActivity>, card: String): Int = onActivity(scenario) { activity ->
+		ceil(container(activity, card).height / activity.resources.displayMetrics.density).toInt()
+	}
+
 	private companion object {
 		/** Material's baseline light `surfaceContainerHighest`, a filled card's container. */
 		const val SURFACE_CONTAINER_HIGHEST = 0xffe6e0e9.toInt()
 
-		/** Material's baseline light `surface`, which the gallery and an outlined card are drawn on. */
+		/** Material's baseline light `surfaceContainerLow`, an elevated card's container. */
+		const val SURFACE_CONTAINER_LOW = 0xfff7f2fa.toInt()
+
+		/**
+		 * Material's baseline light `surface`, which the gallery, an outlined card and a disabled elevated card are drawn
+		 * on.
+		 */
 		const val SURFACE = 0xfffef7ff.toInt()
 
 		/** Material's baseline light `outlineVariant`, an outlined card's outline. */
@@ -113,5 +142,8 @@ class CardsTest {
 
 		/** The dp down from a card's top to a point on the straight part of its left edge. */
 		const val EDGE = 24
+
+		/** How much darker than the surface each channel of a shadow cast on it is, at the least. */
+		const val SHADED = 4
 	}
 }

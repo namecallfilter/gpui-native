@@ -66,9 +66,9 @@ to all of the way, a quarter at a time, and an indeterminate one, loading indica
 half and all of the way and indeterminate, bare and contained, a divider across a column and
 one down a row, badges with no content, with a number and with a long one over icons and an icon
 button, list items of one, two and three lines, selectable, toggleable and disabled,
-each kind of chip, flat and elevated, selected or not and disabled, filled and outlined
-cards, clicked or not, disabled and of a size that the app gives them, checkboxes, checked
-or not and disabled, and one that a toggleable list item shows, radio buttons, a group
+each kind of chip, flat and elevated, selected or not and disabled, filled, elevated and
+outlined cards, clicked or not, disabled and of a size that the app gives them, checkboxes,
+checked or not and disabled, and one that a toggleable list item shows, radio buttons, a group
 that the app selects from, disabled ones, and ones that selectable list items show, and
 switches, checked or not and disabled, and one that a toggleable list item shows,
 under buttons that give the app

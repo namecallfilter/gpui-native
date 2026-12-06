@@ -92,6 +92,46 @@ fn an_outlined_card_is_drawn_with_compose_s_tokens() {
 			"{prop:?} in {props:#?}"
 		);
 	}
+	assert!(
+		!props.iter().any(|prop| prop.starts_with("Elevation")),
+		"an outlined card has no shadow: {props:#?}"
+	);
+}
+
+#[test]
+fn an_elevated_card_is_drawn_with_compose_s_tokens_and_is_1_dp_up_even_disabled() {
+	let props = drawn(|| Card::elevated("card"));
+	for prop in [
+		Prop::Background(Rgba(0xf7f2_faff)),
+		Prop::TextColor(Rgba(0x1d1b_20ff)),
+		Prop::Elevation(1.),
+		Prop::TopLeftRadius(12.),
+		Prop::TopRightRadius(12.),
+		Prop::BottomRightRadius(12.),
+		Prop::BottomLeftRadius(12.),
+	] {
+		assert!(
+			props.contains(&format!("{prop:?}")),
+			"{prop:?} in {props:#?}"
+		);
+	}
+	assert!(
+		!props.iter().any(|prop| prop.starts_with("Border")),
+		"an elevated card has no outline: {props:#?}"
+	);
+	let disabled = drawn(|| Card::elevated("card").disabled(true));
+	// `surface`, as upstream's `surface` at 0.38 over `surface` is, and `onSurface` at 0.38.
+	for prop in [
+		Prop::Background(Rgba(0xfef7_ffff)),
+		Prop::TextColor(Rgba(0x1d1b_2061)),
+		Prop::Elevation(1.),
+		Prop::Disabled(true),
+	] {
+		assert!(
+			disabled.contains(&format!("{prop:?}")),
+			"{prop:?} in {disabled:#?}"
+		);
+	}
 }
 
 #[test]
