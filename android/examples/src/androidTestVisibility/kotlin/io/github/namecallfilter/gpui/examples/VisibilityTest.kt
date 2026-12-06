@@ -33,20 +33,23 @@ class VisibilityTest {
 	}
 
 	@Test
-	fun aTouchOnAHiddenBoxClicksNothingInIt() {
+	fun aTouchOnAHiddenBoxReachesNothingInIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val hidden = hide(scenario, true)
-			val (middleClicks, firstClicks) = clicks(hidden)
+			val (clicks, downs, firstClicks) = counts(hidden)
 			// The app hears of the touches in turn, so it has heard of the first once it has heard of
 			// the second.
 			tap(hidden[MIDDLE])
 			tap(hidden[FIRST])
-			awaitStatus(scenario, "Middle hidden, clicked $middleClicks times, First clicked ${firstClicks + 1} times")
+			awaitStatus(scenario, "Middle hidden, clicked $clicks times, down on $downs times, First clicked ${firstClicks + 1} times")
 			val visibility = onActivity(scenario) { middle(it).visibility }
 			assertEquals("the middle box stays hidden when the click lays it out in another display", View.INVISIBLE, visibility)
 
 			tap(hide(scenario, false)[MIDDLE])
-			awaitStatus(scenario, "Middle shown, clicked ${middleClicks + 1} times, First clicked ${firstClicks + 1} times")
+			awaitStatus(
+				scenario,
+				"Middle shown, clicked ${clicks + 1} times, down on ${downs + 1} times, First clicked ${firstClicks + 1} times",
+			)
 		}
 	}
 
@@ -111,10 +114,14 @@ class VisibilityTest {
 		return texts(scenario) { it.size == TEXTS && it[STATUS].text.startsWith(state) }
 	}
 
-	/** How many times the middle box and the first box have been clicked, as [texts] say. */
-	private fun clicks(texts: List<Text>): Pair<Int, Int> {
-		val (middle, first) = Regex("""clicked (\d+) times, First clicked (\d+) times""").find(texts[STATUS].text)!!.destructured
-		return middle.toInt() to first.toInt()
+	/**
+	 * How many times the middle box has been clicked, a finger has gone down on it and the first box has been clicked, as
+	 * [texts] say.
+	 */
+	private fun counts(texts: List<Text>): Triple<Int, Int, Int> {
+		val pattern = Regex("""clicked (\d+) times, down on (\d+) times, First clicked (\d+) times""")
+		val (clicks, downs, first) = pattern.find(texts[STATUS].text)!!.destructured
+		return Triple(clicks.toInt(), downs.toInt(), first.toInt())
 	}
 
 	private fun awaitStatus(scenario: ActivityScenario<GpuiActivity>, status: String) {

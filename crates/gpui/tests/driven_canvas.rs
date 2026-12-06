@@ -185,3 +185,15 @@ fn a_debug_build_panics_on_a_canvas_bound_to_a_value_with_a_transition_of_its_dr
 fn drawing_stops_out_of_order_are_refused_where_they_are_built() {
 	let _ = DrawingStops::new((1., ()), (0., ()), CubicBezier::LINEAR);
 }
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn drawing_stops_at_one_number_are_refused_where_they_are_built() {
+	let _ = DrawingStops::new((0., ()), (0., ()), CubicBezier::LINEAR);
+}
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn drawing_stops_that_are_not_finite_are_refused_where_they_are_built() {
+	let _ = DrawingStops::new((0., ()), (f32::INFINITY, ()), CubicBezier::LINEAR);
+}

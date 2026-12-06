@@ -164,6 +164,67 @@ class ShapesTest {
 		}
 	}
 
+	@Test
+	fun aDrawingMadeAtAnotherHeightReplacesTheOneShownAtOnce() {
+		show { scenario, frames ->
+			val short = awaitFrame(scenario, frames) { it.boxLeft == GREEN }.boxHeight < 60
+			val height = if (short) 80 else 40
+			// The canvas fills its left half for its top 40 dp, which is all of the short box and half of the tall one.
+			val low = if (short) Color.TRANSPARENT else GREEN
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Grow") }
+			// Until the drawing made at the new height comes, the one made at the old height is drawn scaled to it.
+			val grown = awaitFrame(scenario, frames) { it.boxHeight == height && it.boxLeft == GREEN && it.boxLow == low }
+			assertTrue(
+				"the drawing made at the new height is drawn sooner than one moved from the old would be: ${grown.time - clicked} ms",
+				grown.time - clicked < MOVE,
+			)
+		}
+	}
+
+	@Test
+	fun aDrawingThatChangesItsClipMoveGradientDashesAndQuadStillMoves() {
+		show { scenario, frames ->
+			val from = awaitFrame(scenario, frames) { it.tile == RED || it.tile == BLUE }.tile
+			val to = if (from == RED) BLUE else RED
+			val clicked = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Shift") }
+			awaitFrame(scenario, frames) { it.tile == to }
+
+			// A drawing that did not match the one shown, as it would if any of those were taken for its structure,
+			// would replace it at once.
+			val shifted = onActivity(scenario) { frames.filter { it.time > clicked } }
+			assertTrue(
+				"the tile's quad is drawn in colors between red and blue on its way: $shifted",
+				shifted.count { it.tile.isColorBetween(from, to) } >= 5,
+			)
+		}
+	}
+
+	@Test
+	fun aNodeAddedWithNoPropsTakesNoTransitionAwayFromTheBar() {
+		show { scenario, frames ->
+			val from = barColor(scenario, frames)
+			val to = if (from == RED) BLUE else RED
+			val views = onActivity(scenario) { count(it.findViewById(android.R.id.content)) }
+			onActivity(scenario) { click(it, "Space") }
+			texts(scenario, { count(it.findViewById(android.R.id.content)) > views }) { true }
+
+			// The bar's canvas is the first node whose props change after the empty box is added.
+			val turned = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Turn") }
+			awaitFrame(scenario, frames) { it.center == to }
+			val back = SystemClock.uptimeMillis()
+			onActivity(scenario) { click(it, "Turn") }
+			awaitFrame(scenario, frames) { it.center == from }
+
+			val there = onActivity(scenario) { frames.filter { it.time in turned until back } }
+			assertTrue("the bar moves on its way there: $there", there.count { it.center.isColorBetween(from, to) } >= 5)
+			val again = onActivity(scenario) { frames.filter { it.time > back } }
+			assertTrue("the bar moves on its way back: $again", again.count { it.center.isColorBetween(from, to) } >= 5)
+		}
+	}
+
 	/** What a frame showed of the canvases, and how many times the app had woken from being blocked. */
 	private data class Shown(
 		val time: Long,
@@ -177,11 +238,16 @@ class ShapesTest {
 		val far: Int,
 		/** The color at (50, 5) dp, which the standing bar would cover if it were drawn whole. */
 		val top: Int,
-		/** The width of the box's canvas, in dp. */
+		/** The width and the height of the box's canvas, in dp. */
 		val boxWidth: Int,
-		/** The colors a quarter and three quarters of the way across the box's canvas. */
+		val boxHeight: Int,
+		/** The colors 20 dp down, a quarter and three quarters of the way across the box's canvas. */
 		val boxLeft: Int,
 		val boxRight: Int,
+		/** The color a quarter of the way across the box's canvas and three quarters of the way down. */
+		val boxLow: Int,
+		/** The color at (70, 17) dp in the tile's canvas, which its quad covers however it is shifted. */
+		val tile: Int,
 		val woken: Int,
 	)
 
@@ -196,11 +262,12 @@ class ShapesTest {
 			}
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
-				val (shape, box) = canvases(activity)
+				val (shape, box, tile) = canvases(activity)
 				val woken = find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Woken: ") == true }!!
 				val density = box.resources.displayMetrics.density
 				shape.viewTreeObserver.addOnPreDrawListener {
 					val boxWidth = (box.width / density).roundToInt()
+					val boxHeight = (box.height / density).roundToInt()
 					val boxDrawn = Drawn(box)
 					val shapeDrawn = Drawn(shape)
 					frames.add(
@@ -212,8 +279,11 @@ class ShapesTest {
 							far = shapeDrawn.at(80, 50),
 							top = shapeDrawn.at(50, 5),
 							boxWidth = boxWidth,
+							boxHeight = boxHeight,
 							boxLeft = boxDrawn.at(boxWidth / 4, 20),
 							boxRight = boxDrawn.at(boxWidth * 3 / 4, 20),
+							boxLow = boxDrawn.at(boxWidth / 4, boxHeight * 3 / 4),
+							tile = Drawn(tile).at(70, 17),
 							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
 						),
 					)
@@ -253,6 +323,9 @@ class ShapesTest {
 	}
 
 	private fun View.text(): String? = createAccessibilityNodeInfo().text?.toString()
+
+	/** How many views [view] and the views in it are. */
+	private fun count(view: View): Int = 1 + if (view is ViewGroup) (0 until view.childCount).sumOf { count(view.getChildAt(it)) } else 0
 
 	/** The last frame drawn, once it is one that [shows] accepts, and fails if none is in ten seconds. */
 	private fun awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>, shows: (Shown) -> Boolean): Shown {
