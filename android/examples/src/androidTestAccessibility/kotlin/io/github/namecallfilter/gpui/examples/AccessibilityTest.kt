@@ -384,13 +384,13 @@ class AccessibilityTest {
 		}
 	}
 
-	// TalkBack reads an input focus event by its text, not by the node.
+	// TalkBack reads an input focus event by its content description, or by its text if it has none, and not by the node.
 
 	@Test
 	fun anEmptyNameInputThatTheAppFocusesTellsItsLabelAndHintAsItTakesFocus() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startName(scenario, required = false, name = "")
-			assertEquals(listOf("Name, First and last"), focusText(scenario) { scenario.onActivity { click(it, "Edit name") } })
+			assertEquals(Told(listOf("Name, First and last"), null), toldAsTheAppFocuses(scenario))
 		}
 	}
 
@@ -399,20 +399,50 @@ class AccessibilityTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startName(scenario, required = false, name = "")
 			val point = firstLetter(scenario)
-			val text = focusText(scenario) {
+			val told = told(scenario, AccessibilityEvent.TYPE_VIEW_FOCUSED) {
 				val down = SystemClock.uptimeMillis()
 				touch(point, MotionEvent.ACTION_DOWN, down)
 				touch(point, MotionEvent.ACTION_UP, down)
 			}
-			assertEquals(listOf("Name, First and last"), text)
+			assertEquals(Told(listOf("Name, First and last"), null), told)
 		}
 	}
 
 	@Test
-	fun aNameInputWithTextThatTheAppFocusesTellsItsTextAloneAsItTakesFocus() {
+	fun aNameInputWithTextThatTheAppFocusesTellsItsTextAndLabelAsItTakesFocus() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startName(scenario, required = false, name = "Ada")
-			assertEquals(listOf("Ada"), focusText(scenario) { scenario.onActivity { click(it, "Edit name") } })
+			assertEquals(Told(listOf("Ada"), "Ada, Name"), toldAsTheAppFocuses(scenario))
+		}
+	}
+
+	@Test
+	fun aHiddenNameThatTheAppFocusesTellsItsLabelAndNotItsTextAsItTakesFocus() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "Ada", hidden = true)
+			val told = toldAsTheAppFocuses(scenario)
+			assertEquals("Name", told.description)
+			assertFalse("the event tells the name in ${told.text}", told.text.any { it.contains("Ada") })
+		}
+	}
+
+	@Test
+	fun anUnlabelledNameInputWithTextTellsItsTextAloneAsItTakesFocus() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			// A name this long is not valid, so the input tells that, and has its own node, without a label.
+			startName(scenario, required = false, name = "Augusta Ada King Byron", labelled = false)
+			assertEquals(Told(listOf("Augusta Ada King Byron"), null), toldAsTheAppFocuses(scenario))
+		}
+	}
+
+	@Test
+	fun aSelectionInANameInputWithTextIsToldWithoutItsLabel() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "Ada")
+			val told = told(scenario, AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
+				check(onActivity(scenario) { select(nameInput(it), 0, 3) }) { "the input took no selection" }
+			}
+			assertEquals(Told(listOf("Ada"), null), told)
 		}
 	}
 
@@ -600,23 +630,34 @@ class AccessibilityTest {
 
 	/**
 	 * Takes focus from the input of a name, whose keyboard would cover it, requires a name or not, as [required] says,
-	 * and hides it or not, as [hidden] says, by clicks on the checkboxes, and gives the input [name], as the user would
-	 * type it, and waits until the app has shown them all.
+	 * hides it or not, as [hidden] says, and labels it or not, as [labelled] says, by clicks on the checkboxes, and gives
+	 * the input [name], as the user would type it, and waits until the app has shown them all.
 	 */
-	private fun startName(scenario: ActivityScenario<GpuiActivity>, required: Boolean, name: String, hidden: Boolean = false) {
+	private fun startName(
+		scenario: ActivityScenario<GpuiActivity>,
+		required: Boolean,
+		name: String,
+		hidden: Boolean = false,
+		labelled: Boolean = true,
+	) {
 		shown(scenario, "Require name")
 		setCheckbox(scenario, "Edit name", false, "Editing name")
 		await("the keyboard to go") { !onActivity(scenario) { keyboardShown(nameInput(it)) } }
 		setCheckbox(scenario, "Require name", required, "Name required")
 		setCheckbox(scenario, "Hide name", hidden, "Name hidden")
+		setCheckbox(scenario, "Label name", labelled, "Name label")
 		scenario.onActivity { nameInput(it).setText(name) }
-		val label = if (required) "Name (required)" else "Name"
+		val label = when {
+			!labelled -> null
+			required -> "Name (required)"
+			else -> "Name"
+		}
 		val invalid = required && name.isEmpty() || name.length > 20
 		await("the name input as the app has it") {
 			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
 			val named = when {
 				hidden -> input.isPassword && input.contentDescription?.toString() == label
-				name.isEmpty() -> input.text.isNullOrEmpty() && input.hintText?.toString() == "$label, First and last"
+				name.isEmpty() -> input.text.isNullOrEmpty() && input.hintText?.toString() == listOfNotNull(label, "First and last").joinToString(", ")
 				else -> input.text?.toString() == name && input.tooltipText?.toString() == label
 			}
 			named && input.isContentInvalid == invalid
@@ -655,14 +696,21 @@ class AccessibilityTest {
 		}
 	}
 
-	/** The text of the input focus event that [focus] makes. */
-	private fun focusText(scenario: ActivityScenario<GpuiActivity>, focus: () -> Unit): List<String> {
+	/** What an event tells: its text and its content description. */
+	private data class Told(val text: List<String>, val description: String?)
+
+	/** What the first event of [type] that [act] makes tells. */
+	private fun told(scenario: ActivityScenario<GpuiActivity>, type: Int, act: () -> Unit): Told {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		servicesOn(scenario)
 		automation.waitForIdle(500, 10_000)
-		val event = automation.executeAndWaitForEvent(focus, { it.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED }, 10_000)
-		return event.text.map { it.toString() }
+		val event = automation.executeAndWaitForEvent(act, { it.eventType == type }, 10_000)
+		return Told(event.text.map { it.toString() }, event.contentDescription?.toString())
 	}
+
+	/** What the input focus event tells as the app focuses the name input. */
+	private fun toldAsTheAppFocuses(scenario: ActivityScenario<GpuiActivity>): Told =
+		told(scenario, AccessibilityEvent.TYPE_VIEW_FOCUSED) { scenario.onActivity { click(it, "Edit name") } }
 
 	/** Whether [node], or a node under it, has the tooltip text [tooltip]. */
 	private fun tooltipped(node: AccessibilityNodeInfo, tooltip: String): Boolean =
