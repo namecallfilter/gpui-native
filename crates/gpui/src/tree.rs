@@ -785,6 +785,7 @@ impl Commit<'_> {
 			children,
 			modal,
 			anchor,
+			edge_margin,
 		} = element;
 		let kept = existing.and_then(|id| self.nodes.get(id).overlay.as_ref());
 		let kept_order = kept.map(Overlay::order);
@@ -796,7 +797,8 @@ impl Commit<'_> {
 				.get_or_insert_with(|| kept_handle.unwrap_or_else(FocusHandle::new))
 				.clone()
 		});
-		let shown = |props: NodeProps, _: &TextStyle| props.with_overlay(modal, anchor, order);
+		let shown =
+			|props: NodeProps, _: &TextStyle| props.with_overlay(modal, anchor, edge_margin, order);
 		let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
 			commit.reconcile_children(id, children, inherited);
 		};

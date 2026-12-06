@@ -1,16 +1,20 @@
 //! A gpui-native app with overlays: a modal dialog over a text field, a menu anchored to a button
 //! in rows that scroll, a snackbar that is not modal, a box that a button hides, which declares an
-//! overlay of its own, and a list with a row whose button has a menu of its own. A transform draws
-//! that button a little right of where it is laid out.
+//! overlay of its own, a list with a row whose button has a menu of its own, and a button at the
+//! bottom right with a menu too. A transform draws the list's button a little right of where it is
+//! laid out.
 //!
 //! The dialog takes every touch, the keys and focus while it is open, and gives focus back when it
 //! closes. Its own background is the scrim, with no child under it: a touch there is outside the
 //! dialog and closes it, as back and its Close button do. Its card is at the bottom, and its field
-//! stays above the keyboard. The menu follows the button as the rows scroll, kept inside the
-//! window, and back closes it. A touch beside the snackbar reaches the box beneath it, which counts
-//! it, and one on the snackbar does not. The box's overlay is shown only while the box is. The
-//! list's menu opens against another side of where its button is drawn each time, follows the row
-//! as the list scrolls, and is shown only while the row is.
+//! stays above the keyboard. The menu follows the button as the rows scroll, kept 48 dp inside the
+//! top and bottom of the safe area and 8 dp inside its sides, as Compose keeps a menu, and back
+//! closes it. The low menu is placed under its button and lined up by its start, where it does
+//! not fit, so it opens above the button, lined up by its end, kept inside the same margins and
+//! above the keyboard. A touch beside the snackbar reaches the box beneath it, which counts it, and
+//! one on the snackbar does not. The box's overlay is shown only while the box is. The list's menu
+//! opens against another side of where its button is drawn each time, follows the row as the list
+//! scrolls, and is shown only while the row is.
 //!
 //! The lines at the top say what is open, how the dialog last closed, how many times the menu was
 //! picked from, how many touches reached the box beneath and what the dialog's field holds. The
@@ -65,6 +69,7 @@ enum Part {
 	Snackbar,
 	Box,
 	ListMenu,
+	LowMenu,
 }
 
 /// The app's one screen.
@@ -97,6 +102,9 @@ impl Render for Screen {
 			cx.notify();
 		});
 		let note = self.note.read(cx).text().clone();
+		let low_menu_button = button("low menu", "Low menu")
+			.on_click(toggle(Part::LowMenu))
+			.children(self.is_open(Part::LowMenu).then(|| low_menu(cx)));
 		div()
 			.flex()
 			.flex_col()
@@ -157,6 +165,7 @@ impl Render for Screen {
 					.on_click(count_beneath)
 					.child(format!("Beneath: {}", self.beneath)),
 			)
+			.child(div().flex().justify_end().child(low_menu_button))
 			.when(self.is_open(Part::Snackbar), |screen| {
 				screen.child(snackbar())
 			})
@@ -294,6 +303,7 @@ fn menu(cx: &Context<Screen>) -> AnyElement {
 	let close = cx.listener(|screen: &mut Screen, _, _, cx| screen.shut(Part::Menu, cx));
 	overlay()
 		.anchor(AnchorSide::Bottom, AnchorAlign::Start)
+		.edge_margin(px(8.), px(48.))
 		.on_back(close)
 		.child(
 			div()
@@ -303,6 +313,24 @@ fn menu(cx: &Context<Screen>) -> AnyElement {
 				.bg(rgb(GREEN))
 				.on_click(pick)
 				.child("Menu item"),
+		)
+		.into_any_element()
+}
+
+/// The menu of the button at the bottom right, placed as the menu is, which is wider than the
+/// button and closed with back.
+fn low_menu(cx: &Context<Screen>) -> AnyElement {
+	let close = cx.listener(|screen: &mut Screen, _, _, cx| screen.shut(Part::LowMenu, cx));
+	overlay()
+		.anchor(AnchorSide::Bottom, AnchorAlign::Start)
+		.edge_margin(px(8.), px(48.))
+		.on_back(close)
+		.child(
+			div()
+				.w(px(160.))
+				.p(px(12.))
+				.bg(rgb(GREEN))
+				.child("Low menu item"),
 		)
 		.into_any_element()
 }
