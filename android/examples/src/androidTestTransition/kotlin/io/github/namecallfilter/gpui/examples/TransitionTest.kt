@@ -70,11 +70,11 @@ class TransitionTest {
 	fun aTweenRecolorsTheTextAndTheInputThatTakeTheirColorFromItsElement() {
 		show(animations = true) { scenario, frames ->
 			val (from, to) = colors(ends(scenario).first)
-			val start = onActivity(scenario) { frames.size }
-			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { it.tintedColor == to && it.inputColor == to }
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { it.tintedColor == to && it.inputColor == to }
 
-			val shown = onActivity(scenario) { frames.drop(start) }
+			val shown = now { frames.drop(start) }
 			assertTrue("the text is drawn in colors between red and blue on its way: $shown", shown.any { it.tintedColor?.isColorBetween(from, to) == true })
 			assertTrue("the input is in colors between red and blue on its way: $shown", shown.any { it.inputColor.isColorBetween(from, to) })
 		}
