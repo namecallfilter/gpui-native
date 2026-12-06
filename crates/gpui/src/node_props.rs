@@ -183,6 +183,7 @@ struct TextProps {
 #[derive(Debug, Clone, PartialEq)]
 struct InputProps {
 	hint: SharedString,
+	hint_color: Option<wire::Rgba>,
 	multi_line: bool,
 	input_type: wire::InputType,
 	ime_action: wire::ImeAction,
@@ -471,6 +472,7 @@ impl NodeProps {
 		self.text = TextProps::lower(StyledText::new(""), style);
 		self.input = InputProps {
 			hint: input.hint.clone(),
+			hint_color: input.hint_color.map(rgba),
 			multi_line: input.multi_line,
 			input_type: input.input_type,
 			ime_action: input.ime_action,
@@ -575,7 +577,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 122] {
+	fn props(&self) -> [Prop<'_>; 123] {
 		self.props_with_style(&self.style)
 	}
 
@@ -584,7 +586,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 122] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 123] {
 		let Self {
 			style: _,
 			text,
@@ -717,6 +719,7 @@ impl NodeProps {
 			Prop::BorderOverlay(style.border_overlay),
 			Prop::AccessibilityError(accessibility.error.as_ref().map(SharedString::as_ref)),
 			Prop::AccessibilityHidden(accessibility.hidden),
+			Prop::HintColor(input.hint_color),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -762,6 +765,7 @@ impl Default for NodeProps {
 			svg: SharedString::default(),
 			input: InputProps {
 				hint: SharedString::default(),
+				hint_color: None,
 				multi_line: false,
 				input_type: wire::InputType::Text,
 				ime_action: wire::ImeAction::Done,

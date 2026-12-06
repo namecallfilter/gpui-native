@@ -2203,6 +2203,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? TextInputView)?.hint(value)
 		}
 
+		override fun hintColor(rgba: Int?) {
+			(view as? TextInputView)?.hintColor(rgba?.let { argb(it) })
+		}
+
 		override fun multiLine(value: Boolean) {
 			(view as? TextInputView)?.multiLine(value)
 		}
