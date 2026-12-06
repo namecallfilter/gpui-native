@@ -47,16 +47,19 @@ class FabMenusTest {
 	}
 
 	@Test
-	fun theFabTurnsFromPrimaryContainerToPrimaryWhileTheItemsAreInPrimaryContainer() {
+	fun theFabTurnsFromPrimaryContainerToPrimaryAndItsIconFromOnPrimaryContainerToOnPrimaryWhileTheItemsAreInPrimaryContainer() {
 		inBaseline(::show) { scenario ->
 			awaitShown(scenario, PRIMARY_CONTAINER, 8, 28) { described(it, FAB) }
+			awaitShown(scenario, ON_PRIMARY_CONTAINER, ICON_MIDDLE, ICON_MIDDLE) { described(it, FAB) }
 			tap(onScreen(scenario, FAB))
 			expanded(scenario)
 			awaitShown(scenario, PRIMARY, 8, 28) { described(it, FAB) }
+			awaitShown(scenario, ON_PRIMARY, ICON_MIDDLE, ICON_MIDDLE) { described(it, FAB) }
 			for (item in ITEMS) awaitShown(scenario, PRIMARY_CONTAINER, 12, 28) { pill(it, item) }
 			tap(onScreen(scenario, FAB))
 			collapsed(scenario)
 			awaitShown(scenario, PRIMARY_CONTAINER, 8, 28) { described(it, FAB) }
+			awaitShown(scenario, ON_PRIMARY_CONTAINER, ICON_MIDDLE, ICON_MIDDLE) { described(it, FAB) }
 		}
 	}
 
@@ -115,5 +118,17 @@ class FabMenusTest {
 
 		/** Material's baseline light `primaryContainer`, the unchecked FAB's container and each item's. */
 		const val PRIMARY_CONTAINER = 0xffeaddff.toInt()
+
+		/** Material's baseline light `onPrimary`, the checked FAB's icon. */
+		const val ON_PRIMARY = 0xffffffff.toInt()
+
+		/** Material's baseline light `onPrimaryContainer`, the unchecked FAB's icon. */
+		const val ON_PRIMARY_CONTAINER = 0xff21005d.toInt()
+
+		/**
+		 * The dp across and down the 56 dp FAB at its middle, which is in a stroke of both the plus it shows unchecked and the
+		 * cross it shows checked.
+		 */
+		const val ICON_MIDDLE = 28
 	}
 }
