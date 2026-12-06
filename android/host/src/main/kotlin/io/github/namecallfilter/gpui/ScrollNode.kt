@@ -86,12 +86,14 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	// Android's `ScrollView` leaves a touch to the views in it while it has nothing to scroll, where `NestedScrollView`
-	// takes any that moves past touch slop. `NestedScrollView` starts and ends following a touch on the down, up and
-	// cancel it is given, so it is given each, or it would measure a move from the down of a touch before.
+	// takes any that moves past touch slop. `NestedScrollView` starts and ends following a touch, and moves from a finger
+	// that lifts to another, on the down, up, cancel and pointer up it is given, so it is given each, or it would measure
+	// a move from the down of a touch before or follow a finger that has lifted.
 	override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
 		val scrolls = canScrollVertically(-1) || canScrollVertically(1)
 		return when (ev.actionMasked) {
-			MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> super.onInterceptTouchEvent(ev) && scrolls
+			MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+				super.onInterceptTouchEvent(ev) && scrolls
 			else -> scrolls && super.onInterceptTouchEvent(ev)
 		}
 	}
