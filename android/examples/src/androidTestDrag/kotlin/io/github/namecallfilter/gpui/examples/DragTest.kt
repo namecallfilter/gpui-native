@@ -767,6 +767,7 @@ class DragTest {
 			few(scenario)
 			open(scenario)
 			val ends = ends(scenario)
+			val ended = line(scenario, "Ended ")
 			val pulls = onActivity(scenario) { activity -> Pulls().also { items(activity).edgeEffectFactory = it } }
 			val up = Finger(text(scenario, "Item 1"))
 			up.moveBy(0f, -SLOP)
@@ -780,6 +781,7 @@ class DragTest {
 			// A finger that comes down while the list's end is still stretched catches the stretch, and lets it go as it moves
 			// down before the sheet moves.
 			until(scenario, "the list's end is back from its stretch") { pulls.released }
+			assertEquals("the app heard of no drag's end as the list's drag ended", ended, line(scenario, "Ended "))
 
 			val down = Finger(text(scenario, "Item 1"))
 			down.moveBy(0f, SLOP)
@@ -787,6 +789,7 @@ class DragTest {
 			down.moveBy(0f, 60f * DP)
 			assertEquals("a move down closes the sheet", start + 60f * DP, sheetY(scenario), 1.5f)
 			down.rest()
+			assertEquals("the app heard of no drag's end before the finger on the sheet lifts", ended, line(scenario, "Ended "))
 			down.lift()
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
 		}
@@ -950,9 +953,21 @@ class DragTest {
 	/** How many drags the app has heard the end of. */
 	private fun ends(scenario: ActivityScenario<GpuiActivity>): Int = line(scenario, "Ended ").removePrefix("Ended ").substringBefore(':').toInt()
 
-	/** Waits until the app has heard of [count] drags' ends, the last of which it shows as [ended]. */
+	/**
+	 * Waits until the app has heard of [count] drags' ends, the last of which it shows as [ended], and fails with each line
+	 * of ends it showed meanwhile if it does not in ten seconds.
+	 */
 	private fun awaitEnded(scenario: ActivityScenario<GpuiActivity>, count: Int, ended: String) {
-		texts(scenario) { texts -> texts.any { it.text == "Ended $count: $ended" } }
+		val awaited = "Ended $count: $ended"
+		val shown = LinkedHashSet<String>()
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			val line = texts(scenario) { true }.firstOrNull { it.text.startsWith("Ended ") }?.text
+			if (line == awaited) return
+			line?.let(shown::add)
+			check(SystemClock.uptimeMillis() < deadline) { "the app showed $shown where it should show \"$awaited\"" }
+			SystemClock.sleep(16)
+		}
 	}
 
 	/** Where the view of [find] is on the screen. */
