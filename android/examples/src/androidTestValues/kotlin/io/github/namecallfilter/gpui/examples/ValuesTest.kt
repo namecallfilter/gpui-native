@@ -226,18 +226,22 @@ class ValuesTest {
 			animations(on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
-			// Were the loop's time to pass while the activity is stopped, the spinner would go on from as far further round
-			// as the activity was stopped for, which is close to a whole number of turns for one of the two stops at most.
-			for (stop in listOf(1_250L, 1_500L)) {
+			// The spinner turns once a second. Were the loop's time to pass while the activity is stopped, it would go on from
+			// as far further round as the activity was stopped for, and the two stops are half a turn apart, so for one of
+			// them it would go on at least half a turn. The loop stands once the activity has stopped, which can be 200 ms
+			// after the last frame, so the spinner goes on a little from where it was last drawn.
+			for (stop in listOf(1_250L, 1_750L)) {
 				scenario.moveToState(Lifecycle.State.CREATED)
 				val stopped = onActivity(scenario) { element(it, "Spinner").rotation }
 				SystemClock.sleep(stop)
 				assertEquals("the spinner stands still", stopped, onActivity(scenario) { element(it, "Spinner").rotation })
 
+				// It is read as it is first drawn turned: a read once the activity is resumed would add how long resuming took.
+				val first = onActivity(scenario) { firstTurn(it, stopped) }
 				scenario.moveToState(Lifecycle.State.RESUMED)
-				until("the spinner turns again") { element(it, "Spinner").rotation != stopped }
-				val turned = (onActivity(scenario) { element(it, "Spinner").rotation } - stopped + 360f) % 360f
-				assertTrue("the spinner went on  degrees round from where it stood", turned < 60f)
+				until("the spinner turns again") { !first[0].isNaN() }
+				val turned = (first[0] - stopped + 360f) % 360f
+				assertTrue("the spinner went on $turned degrees round from where it stood", turned < 150f)
 			}
 		}
 	}
@@ -561,6 +565,15 @@ class ValuesTest {
 		val row = box.parent as ViewGroup
 		val beside = row.getChildAt(row.indexOfChild(box) - 1)
 		return (box.left - beside.right) / activity.resources.displayMetrics.density
+	}
+
+	/** Keeps the first rotation other than [from] that the spinner is drawn at from here on, in its one element. */
+	private fun firstTurn(activity: GpuiActivity, from: Float): FloatArray = FloatArray(1) { Float.NaN }.also { first ->
+		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+			val rotation = element(activity, "Spinner").rotation
+			if (first[0].isNaN() && rotation != from) first[0] = rotation
+			true
+		}
 	}
 
 	private fun renders(scenario: ActivityScenario<GpuiActivity>): Int =
