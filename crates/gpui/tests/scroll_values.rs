@@ -8,7 +8,8 @@ use batches::batches;
 use gpui::native::{AttachmentId, DrivenValue, Environment, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{
-	Axis, Entity, ListAlignment, ListState, ScrollHandle, Window, WindowOptions, div, list, px,
+	Axis, Entity, ListAlignment, ListState, ScrollHandle, Window, WindowOptions, div, list, point,
+	px,
 };
 
 const CREATE_OFFSET: &str =
@@ -220,4 +221,37 @@ fn a_movement_range_out_of_order_is_refused_where_the_value_is_made() {
 	app.update(|cx| {
 		cx.new(|cx| DrivenValue::scroll_movement(&handle, Axis::Vertical, 1.0..=0.0, cx))
 	});
+}
+
+#[test]
+fn an_offset_value_starts_at_how_far_its_handle_is_scrolled() {
+	let mut app = TestApp::new();
+	let handle = ScrollHandle::new();
+	handle.set_offset(point(px(0.), px(-30.)));
+	let offset =
+		app.update(|cx| cx.new(|cx| DrivenValue::scroll_offset(&handle, Axis::Vertical, cx)));
+	assert_eq!(app.update(|cx| offset.read(cx).number()), 30.);
+}
+
+/// An element that tracks the handle and does not scroll.
+struct Still(ScrollHandle);
+
+impl Render for Still {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div().id("still").h(px(100.)).track_scroll(&self.0)
+	}
+}
+
+#[test]
+fn an_element_that_does_not_scroll_names_no_values_of_the_handle_it_tracks() {
+	let mut app = TestApp::new();
+	let handle = ScrollHandle::new();
+	let _offset =
+		app.update(|cx| cx.new(|cx| DrivenValue::scroll_offset(&handle, Axis::Vertical, cx)));
+	app.update(|cx| {
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Still(handle)))
+			.expect("the app has no window yet");
+	});
+	let ops = batches(&mut app).concat();
+	assert!(ops.iter().all(|op| !op.contains("Value")), "{ops:?}");
 }
