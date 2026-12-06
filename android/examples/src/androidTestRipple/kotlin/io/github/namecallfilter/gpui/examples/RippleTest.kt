@@ -17,7 +17,9 @@ import org.junit.runner.RunWith
  * Reads the screen while a finger holds each box down, since a view draws its ripple only while it
  * is pressed. Each box with a ripple is 160 by 80 dp. Where a box has a corner of 40 dp, the dp at
  * 14, 14 from its top left is inside the corner, and the dp at 6, 6 is outside it, where what is
- * behind the box shows. The ripple is black at half, so it darkens what it is over.
+ * behind the box shows. The ripple is black at half, so it darkens what it is over. The pill in the
+ * item is 56 by 32 dp with corners of 16 dp, so the dp at 6, 16 is inside it and the dp at 1, 1 is
+ * outside it, where the item shows.
  */
 @RunWith(AndroidJUnit4::class)
 class RippleTest {
@@ -71,38 +73,68 @@ class RippleTest {
 		}
 	}
 
+	@Test
+	fun aGroupRippleShowsWhileATouchAwayFromItPressesTheGroup() {
+		show { scenario ->
+			whilePressed(scenario, "Clicked ${clicks(scenario)}", box = "Pill") { shown ->
+				assertDarkened(BLUE, shown.at(6, 16))
+				assertEquals(GRAY, shown.at(1, 1))
+			}
+		}
+	}
+
+	@Test
+	fun aTapOnAMemberOfAGroupClicksTheGroupOnce() {
+		show { scenario ->
+			val before = clicks(scenario)
+			tap(texts(scenario) { true }.single { it.text == "Pill" })
+			texts(scenario) { texts -> texts.any { it.text == "Clicked ${before + 1}" } }
+			SystemClock.sleep(300)
+			assertEquals("the item is clicked again", before + 1, clicks(scenario))
+		}
+	}
+
 	/** Shows the app's boxes, once each has been laid out and the window shown, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario) { it.size == BOXES }
+			texts(scenario) { it.size == TEXTS }
 			check(scenario)
 		}
 	}
 
 	/**
-	 * Holds a finger down on the middle of the box labelled [label], gives [read] what the screen
-	 * shows of the box once that has changed and then stopped changing, and lifts the finger. A box
-	 * in one that scrolls is pressed a little after the finger goes down.
+	 * Holds a finger down on the middle of the text [label], gives [read] what the screen shows of the box labelled
+	 * [box] once that has changed and then stopped changing, and lifts the finger. A box in one that scrolls is pressed
+	 * a little after the finger goes down.
 	 */
-	private fun whilePressed(scenario: ActivityScenario<GpuiActivity>, label: String, read: (Drawn) -> Unit) {
+	private fun whilePressed(
+		scenario: ActivityScenario<GpuiActivity>,
+		label: String,
+		box: String = label,
+		read: (Drawn) -> Unit,
+	) {
 		val text = texts(scenario) { true }.single { it.text == label }
-		val unpressed = shown(scenario, label)
+		val unpressed = shown(scenario, box)
 		val down = SystemClock.uptimeMillis()
 		touch(text, MotionEvent.ACTION_DOWN, down)
 		try {
 			var last = unpressed
 			while (true) {
 				SystemClock.sleep(50)
-				val now = shown(scenario, label)
+				val now = shown(scenario, box)
 				if (!now.sameAs(unpressed) && now.sameAs(last)) break
 				last = now
-				check(SystemClock.uptimeMillis() < down + 10_000) { "$label did not settle pressed" }
+				check(SystemClock.uptimeMillis() < down + 10_000) { "$box did not settle pressed" }
 			}
 			read(Drawn(last, onActivity(scenario) { it.resources.displayMetrics.density }))
 		} finally {
 			touch(text, MotionEvent.ACTION_UP, down)
 		}
 	}
+
+	/** How many times the item says it was clicked, which the app keeps from one test to the next. */
+	private fun clicks(scenario: ActivityScenario<GpuiActivity>): Int =
+		texts(scenario) { true }.single { it.text.startsWith("Clicked ") }.text.removePrefix("Clicked ").toInt()
 
 	/** Asserts that [color] is [base] darkened. */
 	private fun assertDarkened(base: Int, color: Int) {
@@ -123,7 +155,7 @@ class RippleTest {
 	}
 
 	private companion object {
-		const val BOXES = 5
+		const val TEXTS = 7
 
 		val BLUE = 0xff3b6ea5.toInt()
 		val GREEN = 0xff30a050.toInt()
