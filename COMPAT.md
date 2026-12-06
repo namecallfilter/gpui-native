@@ -173,7 +173,8 @@ features and font fallbacks.
   whether the status bar's icons are dark. The autofill suggestions follow the system's dark mode instead. An
   element takes no color from the theme but how dark its shadow is, as elevation says. So an app gives its
   Activity a theme as light or as dark as its surface. `GpuiActivity` is not made again for dark mode, so the
-  status bar's icons keep the shade that a theme that follows dark mode gave them when the Activity was made.
+  status bar's icons keep the shade that a theme that follows dark mode gave them when the Activity was made
+  (#351).
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
   compares each render with the views the host has. A child with an id is matched with the sibling that had
   it, a child that is a view with the sibling that showed that view, and the children that are neither are
