@@ -366,18 +366,8 @@ class AccessibilityTest {
 	fun aLongPressOnALabelledInputShowsNoTooltip() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startName(scenario, required = false, name = "Ada")
-			scenario.onActivity { activity ->
-				val input = nameInput(activity)
-				input.requestRectangleOnScreen(Rect(0, 0, input.width, input.height), true)
-			}
 			// The first letter of the name, which a long press selects the word of.
-			val letter = onActivity(scenario) { activity ->
-				val input = nameInput(activity)
-				val shown = Rect()
-				check(input.getGlobalVisibleRect(shown)) { "the input is not on screen" }
-				val x = shown.left + input.totalPaddingLeft + 1
-				Text("A", Rect(x, shown.centerY(), x, shown.centerY()))
-			}
+			val letter = firstLetter(scenario)
 			val down = SystemClock.uptimeMillis()
 			touch(letter, MotionEvent.ACTION_DOWN, down)
 			// A long press shows a view's tooltip if it has one, and selects the word under the finger if not.
@@ -391,6 +381,38 @@ class AccessibilityTest {
 
 			assertFalse("a tooltip shows", " Tooltip}" in windows)
 			assertTrue("the long press selected nothing", onActivity(scenario) { nameInput(it).hasSelection() })
+		}
+	}
+
+	// TalkBack reads an input focus event by its text, not by the node.
+
+	@Test
+	fun anEmptyNameInputThatTheAppFocusesTellsItsLabelAndHintAsItTakesFocus() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "")
+			assertEquals(listOf("Name, First and last"), focusText(scenario) { scenario.onActivity { click(it, "Edit name") } })
+		}
+	}
+
+	@Test
+	fun anEmptyNameInputThatATapFocusesTellsItsLabelAndHintAsItTakesFocus() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "")
+			val point = firstLetter(scenario)
+			val text = focusText(scenario) {
+				val down = SystemClock.uptimeMillis()
+				touch(point, MotionEvent.ACTION_DOWN, down)
+				touch(point, MotionEvent.ACTION_UP, down)
+			}
+			assertEquals(listOf("Name, First and last"), text)
+		}
+	}
+
+	@Test
+	fun aNameInputWithTextThatTheAppFocusesTellsItsTextAloneAsItTakesFocus() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "Ada")
+			assertEquals(listOf("Ada"), focusText(scenario) { scenario.onActivity { click(it, "Edit name") } })
 		}
 	}
 
@@ -577,11 +599,14 @@ class AccessibilityTest {
 	}
 
 	/**
-	 * Requires a name or not, as [required] says, and hides it or not, as [hidden] says, by clicks on the checkboxes,
-	 * and gives the input [name], as the user would type it, and waits until the app has shown them all.
+	 * Takes focus from the input of a name, whose keyboard would cover it, requires a name or not, as [required] says,
+	 * and hides it or not, as [hidden] says, by clicks on the checkboxes, and gives the input [name], as the user would
+	 * type it, and waits until the app has shown them all.
 	 */
 	private fun startName(scenario: ActivityScenario<GpuiActivity>, required: Boolean, name: String, hidden: Boolean = false) {
 		shown(scenario, "Require name")
+		setCheckbox(scenario, "Edit name", false, "Editing name")
+		await("the keyboard to go") { !onActivity(scenario) { keyboardShown(nameInput(it)) } }
 		setCheckbox(scenario, "Require name", required, "Name required")
 		setCheckbox(scenario, "Hide name", hidden, "Name hidden")
 		scenario.onActivity { nameInput(it).setText(name) }
@@ -613,6 +638,30 @@ class AccessibilityTest {
 		if (view is EditText) return view
 		if (view !is ViewGroup) return null
 		return (0 until view.childCount).firstNotNullOfOrNull { firstInput(view.getChildAt(it)) }
+	}
+
+	/** Where the first letter of the name input is on screen, or its hint's while it is empty. */
+	private fun firstLetter(scenario: ActivityScenario<GpuiActivity>): Text {
+		scenario.onActivity { activity ->
+			val input = nameInput(activity)
+			input.requestRectangleOnScreen(Rect(0, 0, input.width, input.height), true)
+		}
+		return onActivity(scenario) { activity ->
+			val input = nameInput(activity)
+			val shown = Rect()
+			check(input.getGlobalVisibleRect(shown)) { "the input is not on screen" }
+			val x = shown.left + input.totalPaddingLeft + 1
+			Text(input.text.toString(), Rect(x, shown.centerY(), x, shown.centerY()))
+		}
+	}
+
+	/** The text of the input focus event that [focus] makes. */
+	private fun focusText(scenario: ActivityScenario<GpuiActivity>, focus: () -> Unit): List<String> {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		servicesOn(scenario)
+		automation.waitForIdle(500, 10_000)
+		val event = automation.executeAndWaitForEvent(focus, { it.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED }, 10_000)
+		return event.text.map { it.toString() }
 	}
 
 	/** Whether [node], or a node under it, has the tooltip text [tooltip]. */
