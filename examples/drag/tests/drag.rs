@@ -24,8 +24,10 @@ fn the_sheet_opens_upward_and_a_row_swiped_off_to_one_side_is_dismissed() {
 		shown.iter().any(|op| op.contains(
 			"Drag { kind: Movement, axis: Vertical, value: ValueId(0), min: 0.0, max: 1.0, \
 			 travel_unit: Dp, travel: -256.0, snap_points: [0.0, 1.0]"
-		) && op.contains("scrolls_content_at: End")),
-		"moving up raises the sheet's value, and its list scrolls once it is open: {shown:#?}"
+		) && op.contains("scrolls_content_at: End")
+			&& op.contains("velocity_threshold: Some(125.0), positional_threshold: Some(56.0)")),
+		"moving up raises the sheet's value, its list scrolls once it is open, and it settles \
+		 as Compose's sheet does: {shown:#?}"
 	);
 	assert!(
 		shown

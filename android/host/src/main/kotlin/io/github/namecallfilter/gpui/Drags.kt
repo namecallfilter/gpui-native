@@ -319,7 +319,9 @@ internal class Drags(context: Context, private val host: Host, private val value
 		if (this.held === held) this.held = null
 		val drag = held.drag
 		val velocity = valueVelocity(speed, held.travel, drag.min, drag.max, held.number)
-		val snap = snapPoint(drag.snapPoints, held.number, velocity, abs(speed) >= minFling)
+		val flung = abs(speed) >= (drag.velocityThreshold?.let { it * density } ?: minFling)
+		val threshold = drag.positionalThreshold?.let { valueDistance(it * density, held.travel, drag.min, drag.max) }
+		val snap = snapPoint(drag.snapPoints, held.number, velocity, flung, threshold)
 		val target = if (snap == NO_SNAP) held.number else drag.snapPoints[snap]
 		values.release(drag.value, snap, target, velocity, drag.settle)
 	}
@@ -405,7 +407,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 		fun follow(at: Float) {
 			val drag = drag
 			val number = (start + (at - anchor) / travel * (drag.max - drag.min)).coerceIn(drag.min, drag.max)
-			val step = if (drag.kind == Wire.DragKind.STEPS) snapPoint(drag.snapPoints, number, 0f, false) else NO_SNAP
+			val step = if (drag.kind == Wire.DragKind.STEPS) snapPoint(drag.snapPoints, number, 0f, false, null) else NO_SNAP
 			moveTo(if (step == NO_SNAP) number else drag.snapPoints[step])
 		}
 
@@ -468,13 +470,29 @@ internal fun valueVelocity(speed: Float, travel: Float, min: Float, max: Float, 
 }
 
 /**
- * The index in [snapPoints], which ascend, of the one that a value released at [number], moving [velocity] a second,
- * settles on: if it was [flung], the first beyond the number in the direction it moves, or the last that way if none is
- * beyond it, and if not, the nearest. [NO_SNAP] if there are none.
+ * How far a value from [min] to [max] moves while the finger moves [distance] pixels, either way, along a [travel] of
+ * pixels that takes it across its bounds.
  */
-internal fun snapPoint(snapPoints: FloatArray, number: Float, velocity: Float, flung: Boolean): Int = when {
-	snapPoints.isEmpty() -> NO_SNAP
-	flung && velocity > 0 -> snapPoints.indexOfFirst { it > number }.takeIf { it >= 0 } ?: snapPoints.lastIndex
-	flung && velocity < 0 -> snapPoints.indexOfLast { it < number }.takeIf { it >= 0 } ?: 0
-	else -> snapPoints.indices.minBy { abs(snapPoints[it] - number) }
+internal fun valueDistance(distance: Float, travel: Float, min: Float, max: Float): Float = distance / abs(travel) * (max - min)
+
+/**
+ * The index in [snapPoints], which ascend, of the one that a value released at [number], moving [velocity] a second,
+ * settles on, as Compose's anchored drags choose it, of the last at or below the number and the first at or above it:
+ * the nearer if the value is at rest, the lower of two as near; the one ahead the way it moves if it was [flung]; and
+ * otherwise the one ahead if the number is [threshold] or further past the one behind, or half the way between the two
+ * if [threshold] is null, and else the one behind. The one there is if the number has snap points on one side of it
+ * only, and [NO_SNAP] if there are none.
+ */
+internal fun snapPoint(snapPoints: FloatArray, number: Float, velocity: Float, flung: Boolean, threshold: Float?): Int {
+	if (snapPoints.isEmpty()) return NO_SNAP
+	val below = snapPoints.indexOfLast { it <= number }
+	val above = snapPoints.indexOfFirst { it >= number }
+	if (below < 0) return above
+	if (above < 0) return below
+	if (velocity == 0f) return if (number - snapPoints[below] <= snapPoints[above] - number) below else above
+	val behind = if (velocity > 0) below else above
+	val ahead = if (velocity > 0) above else below
+	if (flung) return ahead
+	val past = abs(number - snapPoints[behind])
+	return if (past >= (threshold ?: ((snapPoints[above] - snapPoints[below]) / 2))) ahead else behind
 }

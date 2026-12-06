@@ -4,38 +4,65 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * A released drag settles on the nearest snap point, or after a fling on the next one the fling moves it toward, at the
- * speed the finger moved it, and of the drags under a finger, the one along the axis the finger moves further along
- * takes the touch. A drag that follows position puts its value where the finger is along the view.
+ * A drag released at rest settles on the nearest snap point, one flung on the next the fling moves it toward, and one
+ * released moving on the one ahead once it is past its positional threshold, half the way by default, at the speed the
+ * finger moved it. Of the drags under a finger, the one along the axis the finger moves further along takes the touch.
+ * A drag that follows position puts its value where the finger is along the view.
  */
 class DragsTest {
 	@Test
-	fun aValueReleasedWithNoFlingSettlesOnTheNearestSnapPoint() {
+	fun aValueReleasedMovingWithNoThresholdSettlesOnTheNearestSnapPoint() {
 		val points = floatArrayOf(0f, 0.5f, 1f)
-		assertEquals(0, snapPoint(points, 0.2f, 3f, false))
-		assertEquals(1, snapPoint(points, 0.3f, -3f, false))
-		assertEquals(2, snapPoint(points, 1f, 0f, false))
+		assertEquals(0, snapPoint(points, 0.2f, 3f, false, null))
+		assertEquals(1, snapPoint(points, 0.3f, -3f, false, null))
+		assertEquals("halfway, the one it moves toward", 1, snapPoint(points, 0.25f, 3f, false, null))
+		assertEquals(0, snapPoint(points, 0.25f, -3f, false, null))
 	}
 
 	@Test
-	fun aFlungValueSettlesOnTheNextSnapPointInTheFlingsDirection() {
-		val points = floatArrayOf(0f, 0.5f, 1f)
-		assertEquals("one just past a snap point goes on to the next", 1, snapPoint(points, 0.05f, 3f, true))
-		assertEquals("one on a snap point goes on to the next", 2, snapPoint(points, 0.5f, 3f, true))
-		assertEquals(1, snapPoint(points, 0.95f, -3f, true))
-		assertEquals(0, snapPoint(points, 0.5f, -3f, true))
-	}
-
-	@Test
-	fun aValueFlungPastTheLastSnapPointThatWaySettlesOnIt() {
+	fun aValueReleasedMovingSettlesOnTheSnapPointAheadOnceItIsThePositionalThresholdPastTheOneBehind() {
 		val points = floatArrayOf(0f, 1f)
-		assertEquals(1, snapPoint(points, 1f, 3f, true))
-		assertEquals(0, snapPoint(points, 0f, -3f, true))
+		assertEquals(0, snapPoint(points, 0.15f, 3f, false, 0.2f))
+		assertEquals("at the threshold", 1, snapPoint(points, 0.2f, 3f, false, 0.2f))
+		assertEquals(1, snapPoint(points, 0.85f, -3f, false, 0.2f))
+		assertEquals("moving back", 0, snapPoint(points, 0.75f, -3f, false, 0.2f))
+	}
+
+	@Test
+	fun aValueReleasedAtRestSettlesOnTheNearestSnapPointWhateverTheThreshold() {
+		val points = floatArrayOf(0f, 0.5f, 1f)
+		assertEquals(0, snapPoint(points, 0.2f, 0f, false, 0.1f))
+		assertEquals(2, snapPoint(points, 0.8f, 0f, true, 0.1f))
+		assertEquals("halfway, the lower", 0, snapPoint(points, 0.25f, 0f, false, null))
+		assertEquals(2, snapPoint(points, 1f, 0f, false, null))
+	}
+
+	@Test
+	fun aFlungValueSettlesOnTheSnapPointAheadOfItInTheFlingsDirection() {
+		val points = floatArrayOf(0f, 0.5f, 1f)
+		assertEquals("one just past a snap point goes on to the next", 1, snapPoint(points, 0.05f, 3f, true, 0.4f))
+		assertEquals("one on a snap point stays there", 1, snapPoint(points, 0.5f, 3f, true, null))
+		assertEquals(1, snapPoint(points, 0.95f, -3f, true, null))
+		assertEquals(1, snapPoint(points, 0.5f, -3f, true, null))
+	}
+
+	@Test
+	fun aValueWithSnapPointsOnOneSideOnlySettlesOnTheNearestThere() {
+		val points = floatArrayOf(0.25f, 0.75f)
+		assertEquals(0, snapPoint(points, 0.1f, -3f, true, null))
+		assertEquals(1, snapPoint(points, 0.9f, 3f, false, null))
+		assertEquals(0, snapPoint(points, 0.1f, 3f, false, 0.5f))
 	}
 
 	@Test
 	fun aDragWithNoSnapPointsSettlesOnNone() {
-		assertEquals(NO_SNAP, snapPoint(FloatArray(0), 0.4f, 3f, true))
+		assertEquals(NO_SNAP, snapPoint(FloatArray(0), 0.4f, 3f, true, null))
+	}
+
+	@Test
+	fun aPositionalThresholdIsAsFarAsTheFingerMovesTheValueEitherWay() {
+		assertEquals(0.2f, valueDistance(56f, 280f, 0f, 1f), 1e-6f)
+		assertEquals("along a negative travel", 0.4f, valueDistance(56f, -280f, -1f, 1f), 1e-6f)
 	}
 
 	@Test

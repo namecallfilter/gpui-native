@@ -102,8 +102,8 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { kind: Movement, axis: Vertical, \
 		 value: ValueId(0), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: 1.0, snap_points: \
 		 [], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-		 stiffness: 700.0, damping_ratio: 0.9 }, scrolls_content_at: Never, presses: [] })))] \
-		 }",
+		 stiffness: 700.0, damping_ratio: 0.9 }, scrolls_content_at: Never, presses: [], \
+		 velocity_threshold: None, positional_threshold: None })))] }",
 	]);
 
 	update(&mut app, &screen, |screen| {
@@ -120,7 +120,7 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		 value: ValueId(0), min: -1.0, max: 1.0, travel_unit: Dp, travel: -200.0, snap_points: \
 		 [-1.0, 0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: \
 		 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0 }, scrolls_content_at: Never, presses: \
-		 [] })))] }",
+		 [], velocity_threshold: None, positional_threshold: None })))] }",
 	]);
 
 	update(&mut app, &screen, |screen| {
@@ -245,6 +245,82 @@ fn a_drag_in_steps_follows_position_and_its_steps_are_its_snap_points() {
 }
 
 #[test]
+fn a_drag_s_thresholds_reach_the_host_in_dp() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app, None);
+
+	update(&mut app, &screen, |screen| {
+		screen.drag = Some(|value| {
+			vertical(value)
+				.velocity_threshold(125.)
+				.positional_threshold(px(56.))
+		});
+	});
+	let ops = batches(&mut app).concat();
+	assert!(
+		ops.iter()
+			.any(|op| op
+				.contains("velocity_threshold: Some(125.0), positional_threshold: Some(56.0) }")),
+		"{ops:?}"
+	);
+}
+
+/// Panics as `threshold` gives a threshold to a drag along the vertical axis that `drag` makes.
+fn give_threshold(drag: fn(&Entity<DrivenValue>) -> Drag, threshold: fn(Drag) -> Drag) {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let value = cx.new(|cx| DrivenValue::free(0., cx));
+		let _ = threshold(drag(&value));
+	});
+}
+
+#[test]
+#[should_panic(
+	expected = "only a drag that follows the finger's movement has a velocity threshold"
+)]
+fn a_position_drag_with_a_velocity_threshold_panics() {
+	give_threshold(
+		|value| Drag::position(Axis::Vertical, value),
+		|drag| drag.velocity_threshold(125.),
+	);
+}
+
+#[test]
+#[should_panic(
+	expected = "only a drag that follows the finger's movement has a positional threshold"
+)]
+fn a_drag_in_steps_with_a_positional_threshold_panics() {
+	give_threshold(
+		|value| Drag::steps(Axis::Vertical, value, [0., 1.]),
+		|drag| drag.positional_threshold(px(56.)),
+	);
+}
+
+#[test]
+#[should_panic(expected = "a drag's velocity threshold is a finite number above 0")]
+fn a_drag_with_a_velocity_threshold_of_0_panics() {
+	give_threshold(vertical, |drag| drag.velocity_threshold(0.));
+}
+
+#[test]
+#[should_panic(expected = "a drag's velocity threshold is a finite number above 0")]
+fn a_drag_with_an_infinite_velocity_threshold_panics() {
+	give_threshold(vertical, |drag| drag.velocity_threshold(f32::INFINITY));
+}
+
+#[test]
+#[should_panic(expected = "a drag's positional threshold is a finite length above 0")]
+fn a_drag_with_a_negative_positional_threshold_panics() {
+	give_threshold(vertical, |drag| drag.positional_threshold(px(-56.)));
+}
+
+#[test]
+#[should_panic(expected = "a drag's positional threshold is a finite length above 0")]
+fn a_drag_with_a_positional_threshold_that_is_not_a_number_panics() {
+	give_threshold(vertical, |drag| drag.positional_threshold(px(f32::NAN)));
+}
+
+#[test]
 fn a_drag_names_the_values_it_presses_once_the_host_has_them() {
 	let mut app = TestApp::new();
 	app.update(|cx| {
@@ -261,7 +337,7 @@ fn a_drag_names_the_values_it_presses_once_the_host_has_them() {
 		.position(|op| op.starts_with("CreateValue { value: ValueId(1)") && op.contains("Pressed"));
 	let named = ops
 		.iter()
-		.position(|op| op.contains("scrolls_content_at: Never, presses: [ValueId(1)] }"));
+		.position(|op| op.contains("scrolls_content_at: Never, presses: [ValueId(1)], "));
 	assert!(
 		matches!((created, named), (Some(created), Some(named)) if created < named),
 		"the host is given the value that the drag presses before the drag names it, once: {ops:#?}"

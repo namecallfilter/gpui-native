@@ -11,7 +11,7 @@ use gpui_native_wire::{
 use super::driven_value::{NamedValues, wire_axis};
 use super::{DrivenValue, Timing};
 use crate::node_props::definite_length;
-use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, relative};
+use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, Pixels, relative};
 
 /// A drag that an element declares with [`DrivenElement::drag`](super::DrivenElement::drag). Once
 /// a touch that comes down on the element moves past Android's touch slop, further along the
@@ -20,7 +20,8 @@ use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, relative};
 /// finger, whether or not the app thread is free: as far as the finger moves for a drag that
 /// [`new`](Self::new) makes, to where the finger is for one that [`position`](Self::position)
 /// makes, or to the step nearest to it for one that [`steps`](Self::steps) makes. When the finger
-/// lifts, the host settles the value on a snap point, and the value emits [`DragEnded`].
+/// lifts, the host settles the value on a [snap point](Self::snap_points), and the value emits
+/// [`DragEnded`].
 ///
 /// The value follows the finger that started the drag, measured in the window, so an element
 /// that the value moves still moves with the finger one to one. Moving right or down raises the
@@ -39,6 +40,8 @@ pub struct Drag {
 	settle: Timing,
 	scrolls_content_at: Option<DragBound>,
 	presses: Vec<Entity<DrivenValue>>,
+	velocity_threshold: Option<f32>,
+	positional_threshold: Option<Pixels>,
 }
 
 /// A bound of a [`Drag`]'s value, as [`Drag::scrolls_content_at`] names one.
@@ -64,6 +67,8 @@ impl Drag {
 			settle: Timing::spring(SETTLE_STIFFNESS, SETTLE_DAMPING_RATIO),
 			scrolls_content_at: None,
 			presses: Vec::new(),
+			velocity_threshold: None,
+			positional_threshold: None,
 		}
 	}
 
@@ -140,9 +145,18 @@ impl Drag {
 		self
 	}
 
-	/// Has the host settle the value, when the finger lifts, on the snap point nearest to where it
-	/// is, or on the next one in the direction of a fling, which a [position](Self::position) drag
-	/// does not have. Without snap points the value stays where the finger left it.
+	/// Has the host settle the value, when the finger lifts, on one of `snap_points`, as Compose's
+	/// anchored drags choose one, from the snap points at or below the value and at or above it:
+	///
+	/// - The nearer, if the finger lifts at rest, as it always does from a
+	///   [position](Self::position) drag.
+	/// - The one ahead, the way the value moves, if the finger flings it at the
+	///   [velocity threshold](Self::velocity_threshold) or faster.
+	/// - Otherwise, the one ahead if the finger has moved the value the
+	///   [positional threshold](Self::positional_threshold) past the one behind, which by default is
+	///   the nearer, and else the one behind.
+	///
+	/// Without snap points the value stays where the finger left it.
 	///
 	/// # Panics
 	///
@@ -197,6 +211,51 @@ impl Drag {
 	/// scrolls panics when it is shown.
 	pub fn scrolls_content_at(mut self, bound: DragBound) -> Self {
 		self.scrolls_content_at = Some(bound);
+		self
+	}
+
+	/// Has a release at `dp_per_second` or faster along the axis fling the value, so that it
+	/// settles on the snap point ahead of it, the way it moves, as Compose's `velocityThreshold`
+	/// has it. The default is Android's minimum fling velocity, 50 dp a second unless the phone
+	/// sets another. Compose's sheet has 125.
+	///
+	/// # Panics
+	///
+	/// Panics if the drag is not one that [`new`](Self::new) makes, as the finger lifts from
+	/// any other at rest, or `dp_per_second` is not a finite number above 0.
+	pub fn velocity_threshold(mut self, dp_per_second: f32) -> Self {
+		assert!(
+			self.kind == DragKind::Movement,
+			"only a drag that follows the finger's movement has a velocity threshold"
+		);
+		assert!(
+			dp_per_second.is_finite() && dp_per_second > 0.,
+			"a drag's velocity threshold is a finite number above 0"
+		);
+		self.velocity_threshold = Some(dp_per_second);
+		self
+	}
+
+	/// Has a release that does not fling the value settle it on the snap point ahead of it, the
+	/// way it moves, once the finger has moved it `threshold` past the one behind, and on the one
+	/// behind before that, as Compose's `positionalThreshold` has it. The default is half the way
+	/// between the two, which leaves the value on the nearer. Compose's sheet has 56 dp. A finger
+	/// that lifts at rest leaves the value on the nearer all the same.
+	///
+	/// # Panics
+	///
+	/// Panics if the drag is not one that [`new`](Self::new) makes, as the finger lifts from
+	/// any other at rest, or `threshold` is not a finite length above 0.
+	pub fn positional_threshold(mut self, threshold: Pixels) -> Self {
+		assert!(
+			self.kind == DragKind::Movement,
+			"only a drag that follows the finger's movement has a positional threshold"
+		);
+		assert!(
+			f32::from(threshold).is_finite() && threshold > Pixels::ZERO,
+			"a drag's positional threshold is a finite length above 0"
+		);
+		self.positional_threshold = Some(threshold);
 		self
 	}
 
@@ -270,6 +329,8 @@ impl Drag {
 			settle: self.settle.to_wire(),
 			scrolls_content_at,
 			presses: NamedValues::pressed(self.presses, cx),
+			velocity_threshold: self.velocity_threshold,
+			positional_threshold: self.positional_threshold.map(f32::from),
 			value: self.value,
 		}
 	}
@@ -302,6 +363,8 @@ pub(crate) struct NodeDrag {
 	settle: wire::Timing,
 	scrolls_content_at: ContentScroll,
 	presses: NamedValues,
+	velocity_threshold: Option<f32>,
+	positional_threshold: Option<f32>,
 }
 
 impl NodeDrag {
@@ -324,6 +387,8 @@ impl NodeDrag {
 			settle: self.settle,
 			scrolls_content_at: self.scrolls_content_at,
 			presses: self.presses.ids(),
+			velocity_threshold: self.velocity_threshold,
+			positional_threshold: self.positional_threshold,
 		}
 	}
 }

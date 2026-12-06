@@ -80,7 +80,7 @@ class DragTest {
 	}
 
 	@Test
-	fun aSheetLetGoWithNoFlingSettlesOnTheNearestSnapPoint() {
+	fun aSheetLetGoAtRestSettlesOnTheNearestSnapPointThoughItIsPastItsPositionalThreshold() {
 		show { scenario ->
 			val ends = ends(scenario)
 			val finger = Finger(text(scenario, "Sheet"))
@@ -90,6 +90,25 @@ class DragTest {
 			finger.lift()
 			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
 			until(scenario, "the sheet is closed") { sheetY(it) == closed(it) }
+		}
+	}
+
+	@Test
+	fun aSheetLetGoMovingOpensOnlyOnceMoved56DpOrFlungAt125DpASecond() {
+		show { scenario ->
+			var ends = ends(scenario)
+			/** Moves the sheet up [dp] from closed at [dpPerSecond], lets it go still moving, and waits until it [settled]. */
+			fun letGo(dp: Float, dpPerSecond: Float, settled: String) {
+				val finger = Finger(text(scenario, "Sheet"))
+				finger.moveBy(0f, -SLOP)
+				val step = dpPerSecond * Finger.DRIFT_STEP / 1000
+				finger.drift(0f, -step * DP, (dp / step).roundToInt())
+				ends += 1
+				awaitEnded(scenario, ends, settled)
+			}
+			letGo(40f, 40f, "Sheet settled on 0 at 0.00")
+			letGo(20f, 100f, "Sheet settled on 0 at 0.00")
+			letGo(60f, 40f, "Sheet settled on 1 at 1.00")
 		}
 	}
 
@@ -1208,6 +1227,26 @@ class DragTest {
 			inject(event(MotionEvent.ACTION_UP, down, time + 16, 0 to at))
 		}
 
+		/**
+		 * Moves by ([dx], [dy]) [steps] times and lifts, still moving, as a finger that lets go slowly does: [DRIFT_STEP]
+		 * milliseconds apart in the events' times, which Android does not resample and does not take for a finger that
+		 * stopped, and no sooner than then, so that the events are never ahead of the clock.
+		 */
+		fun drift(dx: Float, dy: Float, steps: Int) {
+			var time = SystemClock.uptimeMillis()
+			fun next(action: Int) {
+				time += DRIFT_STEP
+				SystemClock.sleep(maxOf(0L, time - SystemClock.uptimeMillis()))
+				inject(event(action, down, time, 0 to at))
+			}
+			repeat(steps) {
+				at.x += dx
+				at.y += dy
+				next(MotionEvent.ACTION_MOVE)
+			}
+			next(MotionEvent.ACTION_UP)
+		}
+
 		/** Holds still for long enough that Android sees the finger stopped, so that it lifts with no speed. */
 		fun rest() {
 			SystemClock.sleep(150)
@@ -1217,6 +1256,11 @@ class DragTest {
 		fun lift() = send(MotionEvent.ACTION_UP, down, 0 to at)
 
 		fun cancel() = send(MotionEvent.ACTION_CANCEL, down, 0 to at)
+
+		companion object {
+			/** How many milliseconds apart the events of a [drift] are. */
+			const val DRIFT_STEP = 25L
+		}
 	}
 
 	private companion object {
