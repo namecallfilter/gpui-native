@@ -89,14 +89,14 @@ class FabMenusTest {
 		}
 	}
 
-	/** Waits until no item is shown. */
+	/** Waits until no item is shown, where the menu still lays them out. */
 	private fun collapsed(scenario: ActivityScenario<GpuiActivity>) {
-		texts(scenario) { texts -> texts.none { it.text in ITEMS } }
+		texts(scenario, { activity -> ITEMS.none { elementOrNull(activity, it)?.isShown == true } }) { true }
 	}
 
-	/** Whether the item [item], its pill and the layer that cuts the pill to the part shown are moved by nothing and opaque. */
+	/** Whether the item [item] is shown, and it, its pill and the layer that cuts the pill to the part shown are moved by nothing and opaque. */
 	private fun settled(activity: GpuiActivity, item: String): Boolean {
-		val content = elementOrNull(activity, item) ?: return false
+		val content = elementOrNull(activity, item)?.takeIf(View::isShown) ?: return false
 		return generateSequence(content) { it.parent as? View }.take(3).all { it.translationX == 0f && it.alpha == 1f }
 	}
 

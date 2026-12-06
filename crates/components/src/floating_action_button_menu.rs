@@ -23,8 +23,8 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, Corner, Div, ElementId, Entity, Hsla, ReadGlobal, SharedString,
-	StyleRefinement, Svg, Window, div, px, relative,
+	AnyElement, App, ClickEvent, Corner, Div, ElementId, Entity, Hsla, Pixels, ReadGlobal,
+	SharedString, Stateful, StyleRefinement, Svg, Window, div, px, relative,
 };
 
 use crate::interactive::ChangeHandler;
@@ -109,7 +109,8 @@ impl HorizontalAlignment {
 /// The menu is its items above its button, typically a [`ToggleFloatingActionButton`] that the app
 /// checks while the menu is expanded. While it is expanded the items appear one after another
 /// from the bottom, each growing from the side the items are at as it fades in, and they go the
-/// same way, from the top, when it is not. A menu that is not expanded is its button alone. The
+/// same way, from the top, when it is not. A menu that is not expanded shows its button alone, and
+/// is as wide as its widest item, which it lays out but does not show, as upstream's is. The
 /// menu is laid out where the app puts it, typically at the bottom right of the screen, with no
 /// scrim and no handling of back: an app that wants back to close it gives an element around it a
 /// back listener while it is expanded.
@@ -194,22 +195,19 @@ impl RenderOnce for FloatingActionButtonMenu {
 		state.update(cx, |stagger, cx| stagger.go_to(target, timing, cx));
 		let Stagger { value, shown, .. } = state.read(cx);
 		let alignment = self.horizontal_alignment;
-		let items = shown.then(|| {
-			let items = self.items.into_iter().zip((0..count).rev());
-			// The id keeps the button's view as the items come and go before it.
-			alignment
-				.align(div().flex().flex_col().gap_y(px(ITEM_SPACING)))
-				.id("items")
-				.mb(px(MENU_PADDING_BOTTOM))
-				.children(items.map(|(item, from_bottom)| {
-					item.render_in(f32::from(from_bottom), alignment, value, &look)
-				}))
-		});
+		let items = self.items.into_iter().zip((0..count).rev());
+		let column = alignment
+			.align(div().flex().flex_col().gap_y(px(ITEM_SPACING)))
+			.when(*shown, |column| column.mb(px(MENU_PADDING_BOTTOM)))
+			.when(!*shown, |column| column.h(px(0.)).invisible())
+			.children(items.map(|(item, from_bottom)| {
+				item.render_in(f32::from(from_bottom), alignment, value, &look)
+			}));
 		let menu = alignment
 			.align(div().flex().flex_col())
 			.px(px(MENU_PADDING_HORIZONTAL))
 			.pb(px(BUTTON_PADDING_BOTTOM))
-			.children(items)
+			.child(column)
 			.child(self.button);
 		let mut root = div().flex().flex_col();
 		root.style().refine(&self.style);
@@ -218,8 +216,8 @@ impl RenderOnce for FloatingActionButtonMenu {
 }
 
 /// How many of a FAB menu's items are shown, which the host moves toward all of them while the
-/// menu is expanded and toward none while it is not, and whether the items are rendered: from when
-/// it moves toward any of them until it gets to none.
+/// menu is expanded and toward none while it is not, and whether the items are shown at all: from
+/// when it moves toward any of them until it gets to none.
 struct Stagger {
 	value: Entity<DrivenValue>,
 	target: u16,
@@ -296,7 +294,8 @@ impl fmt::Debug for FloatingActionButtonMenuItem {
 
 impl FloatingActionButtonMenuItem {
 	/// An item with `text`, the label displayed inside it, and `icon`, which the item sizes and
-	/// colors.
+	/// colors. Its `id` tells it apart from the menu's other items, which keeps its views as items
+	/// are added or removed around it.
 	pub fn new(id: impl Into<ElementId>, text: impl Into<SharedString>, icon: Svg) -> Self {
 		Self {
 			id: id.into(),
@@ -323,7 +322,7 @@ impl FloatingActionButtonMenuItem {
 	fn render_in(
 		self, from_bottom: f32, alignment: HorizontalAlignment, stagger: &Entity<DrivenValue>,
 		look: &ItemLook,
-	) -> Div {
+	) -> Stateful<Div> {
 		let shown = from_bottom + 1.;
 		let hidden_by = |fraction: f32| {
 			Bound::translate_x([(from_bottom, relative(fraction)), (shown, relative(0.))])
@@ -343,7 +342,7 @@ impl FloatingActionButtonMenuItem {
 			.child(self.icon.flex_none().size(px(ITEM_ICON_SIZE)))
 			.child(self.text);
 		let container = div()
-			.id(self.id)
+			.id("pill")
 			.flex()
 			.rounded_full()
 			.overflow_hidden()
@@ -355,6 +354,7 @@ impl FloatingActionButtonMenuItem {
 			.bind(stagger, hidden_by(-1.))
 			.child(content);
 		div()
+			.id(self.id)
 			.flex()
 			.rounded_full()
 			.overflow_hidden()
@@ -500,10 +500,8 @@ impl RenderOnce for ToggleFloatingActionButton {
 		let progress = &state.read(cx).progress;
 		let size = self.size.container();
 		let radius = self.size.corner_radius();
-		let corner = |corner| {
-			Bound::corner_radius(corner, [(0., px(radius)), (1., px(CHECKED_CORNER_RADIUS))])
-		};
-		let icon_size = [(0., px(self.size.icon())), (1., px(CHECKED_ICON_SIZE))];
+		let corner = |corner| Bound::corner_radius(corner, lerped(radius, CHECKED_CORNER_RADIUS));
+		let icon_size = lerped(self.size.icon(), CHECKED_ICON_SIZE);
 		let swapped = ICON_SWAP.next_up();
 		let icon = |icon: Svg, color: Hsla, opacity: [(f32, f32); 2]| {
 			icon.absolute()
@@ -524,7 +522,7 @@ impl RenderOnce for ToggleFloatingActionButton {
 				(ICON_SWAP, 0.),
 				(swapped, 1.),
 			]));
-		let container_size = [(0., px(size)), (1., px(CHECKED_SIZE))];
+		let container_size = lerped(size, CHECKED_SIZE);
 		let container = div()
 			.id(self.id)
 			.flex()
@@ -589,6 +587,14 @@ impl Toggle {
 			})
 			.detach();
 	}
+}
+
+/// Stops that move a length from `unchecked` dp to `checked` dp as a toggleable FAB's progress goes
+/// from 0 to 1, and on past either as far as a spring carries the progress, less than a whole step,
+/// as upstream's `lerp` of a `Dp` does.
+fn lerped(unchecked: f32, checked: f32) -> [(f32, Pixels); 2] {
+	let step = checked - unchecked;
+	[(-1., px(unchecked - step)), (2., px(checked + step))]
 }
 
 /// How far a toggleable FAB that is `checked` or not is checked.

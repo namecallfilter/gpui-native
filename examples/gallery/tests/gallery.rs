@@ -404,7 +404,12 @@ fn the_toggle_fab_of_the_fab_menus_set_expands_its_menu_and_an_item_or_back_coll
 	let opened = batch(&mut app);
 	app.click(button(&opened, "FAB menus"));
 	let chosen = batch(&mut app);
-	assert!(!shows(&chosen, "Download"), "the menu is collapsed");
+	assert!(
+		props(&chosen)
+			.values()
+			.any(|props| props.contains(&Prop::Hidden(true))),
+		"the items are hidden"
+	);
 	let set = button(&chosen, "Clicked: nothing yet");
 	let toggle = labelled(&chosen, "Menu");
 	let checked = |bytes: &[u8]| {
@@ -418,7 +423,7 @@ fn the_toggle_fab_of_the_fab_menus_set_expands_its_menu_and_an_item_or_back_coll
 	app.click(toggle);
 	let expanded = batch(&mut app);
 	assert_eq!(checked(&expanded), Some(Toggled::True));
-	app.click(parent(&expanded, button(&expanded, "Download")));
+	app.click(parent(&chosen, button(&chosen, "Download")));
 	let clicked = batch(&mut app);
 	assert!(shows(&clicked, "Clicked: Download"));
 	assert_eq!(checked(&clicked), Some(Toggled::False));

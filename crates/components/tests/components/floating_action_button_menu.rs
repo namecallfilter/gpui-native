@@ -21,8 +21,8 @@ use gpui_native_components::{
 	ToggleFloatingActionButton,
 };
 use gpui_native_wire::{
-	Batch, DefiniteLength, Length, Mapping, Op, Prop, Rgba, Timing, TimingKind, Toggled, ValueId,
-	ValueSource,
+	Batch, DefiniteLength, Length, Mapping, Op, Prop, PropChange, PropId, Rgba, Timing, TimingKind,
+	Toggled, ValueId, ValueSource,
 };
 
 use crate::support::{self, ADD, Icons, frames};
@@ -112,6 +112,42 @@ fn animations(bytes: &[u8]) -> Vec<(ValueId, u32, f32, Timing)> {
 	animations.collect()
 }
 
+/// The values that `bytes` has the host tell the app of, or stop telling it of.
+fn observed(bytes: &[u8]) -> Vec<(ValueId, bool)> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let observed = batch.ops().filter_map(|op| match op {
+		Op::ObserveValue { value, observed } => Some((value, observed)),
+		_ => None,
+	});
+	observed.collect()
+}
+
+/// Whether each node that `bytes` hides or shows is hidden.
+fn hides(bytes: &[u8]) -> Vec<bool> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let mut hides = Vec::new();
+	for op in batch.ops() {
+		if let Op::SetProps { props, .. } = op {
+			hides.extend(props.filter_map(|change| match change {
+				PropChange::Set(Prop::Hidden(hidden)) => Some(hidden),
+				PropChange::Reset(PropId::Hidden) => Some(false),
+				_ => None,
+			}));
+		}
+	}
+	hides
+}
+
+/// How many nodes `bytes` creates and how many it deletes.
+fn made(bytes: &[u8]) -> (usize, usize) {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let created = batch
+		.ops()
+		.filter(|op| matches!(op, Op::Create { .. }))
+		.count();
+	(created, deleted(bytes))
+}
+
 /// How many nodes `bytes` deletes.
 fn deleted(bytes: &[u8]) -> usize {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -192,13 +228,14 @@ fn a_menu_s_button_is_at_the_side_of_its_items_it_is_given() {
 }
 
 #[test]
-fn a_menu_that_is_not_expanded_is_its_button_alone_in_the_app_s_style() {
+fn a_menu_that_is_not_expanded_shows_its_button_alone_as_wide_as_its_items_in_the_app_s_style() {
 	let bytes = shown(|| menu(false, HorizontalAlignment::End).mt(px(8.)));
-	assert_eq!(frames(&bytes, 40.), [
-		[0., 8., 88., 72.],
-		[0., 0., 88., 72.],
-		[16., 0., 56., 56.]
-	]);
+	let frames = frames(&bytes, 40.);
+	assert_eq!(frames[..3], [[0., 8., 152., 72.], [0., 0., 152., 72.], [
+		16., 0., 120., 0.
+	]]);
+	assert_eq!(frames[18], [80., 0., 56., 56.]);
+	assert_eq!(hides(&bytes), [true], "the items' column is hidden");
 }
 
 #[test]
@@ -288,7 +325,7 @@ fn an_item_grows_from_the_side_the_items_are_at_and_its_content_stays_where_it_i
 }
 
 #[test]
-fn the_menu_s_value_moves_to_all_its_items_or_none_with_slow_effects_and_its_items_leave_at_none() {
+fn the_menu_s_value_moves_to_all_its_items_or_none_with_slow_effects_and_its_items_hide_at_none() {
 	let expanded = Rc::new(Cell::new(false));
 	let mut app = opened({
 		let expanded = Rc::clone(&expanded);
@@ -299,28 +336,29 @@ fn the_menu_s_value_moves_to_all_its_items_or_none_with_slow_effects_and_its_ite
 	app.update(App::refresh_windows);
 	let bytes = support::batch(&mut app);
 	assert_eq!(animations(&bytes), [(ValueId(0), 1, 3., SLOW_EFFECTS)]);
+	assert_eq!(observed(&bytes), [], "the app is not told of each frame");
 	assert_eq!(
-		item_stops(&bytes).len(),
-		3,
-		"the items are added as the value moves to them"
+		hides(&bytes),
+		[false],
+		"the items are shown as the value moves to them"
 	);
 	app.value_settled(ValueId(0), 1, Settled::Completed(3.));
 	expanded.set(false);
 	app.update(App::refresh_windows);
 	let bytes = support::batch(&mut app);
 	assert_eq!(animations(&bytes), [(ValueId(0), 2, 0., SLOW_EFFECTS)]);
-	assert_eq!(
-		deleted(&bytes),
-		0,
-		"the items stay as the value moves from them"
+	assert!(
+		hides(&bytes).is_empty(),
+		"the items are shown as the value moves from them"
 	);
 	app.value_settled(ValueId(0), 2, Settled::Completed(0.));
 	let bytes = support::batch(&mut app);
 	assert_eq!(
-		deleted(&bytes),
-		16,
-		"the items' column and the five nodes of each item leave once the value is at none"
+		hides(&bytes),
+		[true],
+		"the items are hidden once the value is at none"
 	);
+	assert_eq!(made(&bytes), (0, 0), "and stay laid out");
 }
 
 #[test]
@@ -338,9 +376,56 @@ fn a_menu_expanded_again_before_its_items_left_keeps_them() {
 	app.update(App::refresh_windows);
 	let bytes = support::batch(&mut app);
 	assert_eq!(animations(&bytes), [(ValueId(0), 2, 3., SLOW_EFFECTS)]);
-	app.value_settled(ValueId(0), 1, Settled::Interrupted(1.5));
+	// The collapse got to none on the host before the host had the command to expand.
+	app.value_settled(ValueId(0), 1, Settled::Completed(0.));
 	app.value_settled(ValueId(0), 2, Settled::Completed(3.));
 	assert_eq!(app.take_batches(), Vec::<Vec<u8>>::new(), "the items stay");
+}
+
+#[test]
+fn an_item_added_to_an_expanded_menu_is_shown_as_the_value_moves_on_to_it() {
+	let more = Rc::new(Cell::new(false));
+	let mut app = opened({
+		let more = Rc::clone(&more);
+		move || {
+			menu(true, HorizontalAlignment::End).when(more.get(), |menu| menu.item(item("Archive")))
+		}
+	});
+	support::batch(&mut app);
+	more.set(true);
+	app.update(App::refresh_windows);
+	let bytes = support::batch(&mut app);
+	assert_eq!(animations(&bytes), [(ValueId(0), 1, 4., SLOW_EFFECTS)]);
+}
+
+#[test]
+fn an_item_taken_from_a_menu_leaves_the_views_of_the_others_as_they_are() {
+	let fewer = Rc::new(Cell::new(false));
+	let mut app = opened({
+		let fewer = Rc::clone(&fewer);
+		move || {
+			let texts = if fewer.get() {
+				&["Edit", "Delete"][..]
+			} else {
+				&["Share", "Edit", "Delete"]
+			};
+			FloatingActionButtonMenu::new("menu", true, div().size(px(56.)))
+				.items(texts.iter().copied().map(item))
+		}
+	});
+	support::batch(&mut app);
+	fewer.set(true);
+	app.update(App::refresh_windows);
+	let bytes = support::batch(&mut app);
+	assert_eq!(made(&bytes), (0, 5), "the five nodes of Share leave");
+	let nodes = support::props(&bytes);
+	assert!(
+		!nodes
+			.values()
+			.flatten()
+			.any(|prop| matches!(prop, Prop::Text(_))),
+		"the others keep their texts: {nodes:?}"
+	);
 }
 
 #[test]
@@ -408,7 +493,6 @@ fn a_toggle_fab_moves_from_a_square_of_its_size_in_primary_container_to_a_56_dp_
 		let bytes = shown(move || toggle(size, false));
 		assert_eq!(frames(&bytes, 0.)[0], [0., 0., container, container]);
 		let (fab, _) = labelled(&bytes);
-		let dp = |dp: f32| Length::Dp(dp);
 		let bound = stops(&bytes);
 		let of = |node: NodeId| -> Vec<Stops<'_>> {
 			bound
@@ -417,33 +501,24 @@ fn a_toggle_fab_moves_from_a_square_of_its_size_in_primary_container_to_a_56_dp_
 				.map(|(_, stops)| stops.clone())
 				.collect()
 		};
+		// The line through `unchecked` at 0 and `checked` at 1, from a whole step before 0 to one
+		// past 1, which a spring that overshoots either moves the length along.
+		let line = |unchecked: f32, checked: f32, prop: fn(f32) -> Prop<'static>| {
+			let step = checked - unchecked;
+			vec![(-1., prop(unchecked - step)), (2., prop(checked + step))]
+		};
 		let swap = 0.5_f32.next_up();
 		assert_eq!(of(fab), [
-			vec![(0., Prop::Width(dp(container))), (1., Prop::Width(dp(56.)))],
-			vec![
-				(0., Prop::Height(dp(container))),
-				(1., Prop::Height(dp(56.)))
-			],
+			line(container, 56., |dp| Prop::Width(Length::Dp(dp))),
+			line(container, 56., |dp| Prop::Height(Length::Dp(dp))),
 			vec![
 				(0., Prop::Background(PRIMARY_CONTAINER)),
 				(1., Prop::Background(PRIMARY))
 			],
-			vec![
-				(0., Prop::TopLeftRadius(radius)),
-				(1., Prop::TopLeftRadius(28.))
-			],
-			vec![
-				(0., Prop::TopRightRadius(radius)),
-				(1., Prop::TopRightRadius(28.))
-			],
-			vec![
-				(0., Prop::BottomRightRadius(radius)),
-				(1., Prop::BottomRightRadius(28.))
-			],
-			vec![
-				(0., Prop::BottomLeftRadius(radius)),
-				(1., Prop::BottomLeftRadius(28.))
-			],
+			line(radius, 28., Prop::TopLeftRadius),
+			line(radius, 28., Prop::TopRightRadius),
+			line(radius, 28., Prop::BottomRightRadius),
+			line(radius, 28., Prop::BottomLeftRadius),
 		]);
 		let rest: Vec<Stops<'_>> = bound
 			.iter()
@@ -451,8 +526,8 @@ fn a_toggle_fab_moves_from_a_square_of_its_size_in_primary_container_to_a_56_dp_
 			.map(|(_, stops)| stops.clone())
 			.collect();
 		assert_eq!(rest, [
-			vec![(0., Prop::Width(dp(icon))), (1., Prop::Width(dp(20.)))],
-			vec![(0., Prop::Height(dp(icon))), (1., Prop::Height(dp(20.)))],
+			line(icon, 20., |dp| Prop::Width(Length::Dp(dp))),
+			line(icon, 20., |dp| Prop::Height(Length::Dp(dp))),
 			vec![(0.5, Prop::Opacity(1.)), (swap, Prop::Opacity(0.))],
 			vec![(0.5, Prop::Opacity(0.)), (swap, Prop::Opacity(1.))],
 		]);
@@ -502,12 +577,9 @@ fn a_toggle_fab_s_value_moves_with_fast_spatial_to_where_checked_puts_it() {
 	assert_eq!(created(&bytes)[..], [(ValueId(0), 0., ValueSource::Free)]);
 	checked.set(true);
 	app.update(App::refresh_windows);
-	assert_eq!(animations(&support::batch(&mut app)), [(
-		ValueId(0),
-		1,
-		1.,
-		FAST_SPATIAL
-	)]);
+	let bytes = support::batch(&mut app);
+	assert_eq!(observed(&bytes), [], "the app is not told of each frame");
+	assert_eq!(animations(&bytes), [(ValueId(0), 1, 1., FAST_SPATIAL)]);
 	checked.set(false);
 	app.update(App::refresh_windows);
 	assert_eq!(animations(&support::batch(&mut app)), [(
