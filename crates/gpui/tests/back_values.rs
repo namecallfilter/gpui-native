@@ -1,12 +1,13 @@
 //! A driven value that the system's back gesture moves is given to the host before the node of the
 //! back handler that names it, and the app moves it with commands as it does a free one. A value
 //! dropped with its handler goes after the handler's node, so that the host cancels the handler's
-//! gesture first.
+//! gesture first. A back says whether the gesture settled the value, which has the number the host
+//! told it by then.
 
 mod batches;
 
 use batches::batches;
-use gpui::native::{BackHandlingElement, DrivenValue, TestApp, Timing};
+use gpui::native::{BackEvent, BackHandlingElement, DrivenValue, NodeId, TestApp, Timing, ValueId};
 use gpui::prelude::*;
 use gpui::{Entity, Window, WindowOptions, div, px};
 
@@ -15,12 +16,18 @@ use gpui::{Entity, Window, WindowOptions, div, px};
 struct Screen {
 	value: Option<Entity<DrivenValue>>,
 	page: bool,
+	/// Whether each back the page took settled its value, and the value's number then.
+	heard: Vec<(bool, Option<f32>)>,
 }
 
 impl Render for Screen {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let heard = cx.listener(|screen: &mut Self, event: &BackEvent, _, cx| {
+			let number = screen.value.as_ref().map(|value| value.read(cx).number());
+			screen.heard.push((event.settled, number));
+		});
 		div().when(self.page, |root| {
-			let page = div().size(px(10.)).on_back(|_, _, _| {});
+			let page = div().size(px(10.)).on_back(heard);
 			root.child(match &self.value {
 				Some(value) => page.back_value(value),
 				None => page,
@@ -37,6 +44,7 @@ fn open(
 		let screen = cx.new(|_| Screen {
 			value: Some(value.clone()),
 			page: true,
+			heard: Vec::new(),
 		});
 		let root = screen.clone();
 		cx.open_window(WindowOptions::default(), |_, _| root)
@@ -61,6 +69,9 @@ fn update(app: &mut TestApp, screen: &Entity<Screen>, change: impl FnOnce(&mut S
 const CREATE: &str = "CreateValue { value: ValueId(0), number: 0.0, source: Back { settle: Timing \
                       { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
                       stiffness: 400.0, damping_ratio: 1.0 } } }";
+
+/// The node of the page.
+const PAGE_NODE: NodeId = NodeId(1);
 
 /// The end of the props of the page, which handles back first and names the value.
 const PAGE: &str = "Set(BackHandler(Some(1))), Set(BackValue(Some(ValueId(0))))] }";
@@ -103,6 +114,27 @@ fn the_app_sets_and_animates_a_back_value() {
 		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: \
 		 1.0 } }"
 	]);
+}
+
+#[test]
+fn a_back_says_whether_it_settled_the_value_which_has_the_hosts_number_though_unobserved() {
+	let mut app = TestApp::new();
+	let (screen, _value) = open(&mut app, back);
+	batches(&mut app);
+
+	app.back(PAGE_NODE, true);
+	app.value_changed(ValueId(0), -1.);
+	app.settled_back(PAGE_NODE);
+
+	assert_eq!(app.update(|cx| screen.read(cx).heard.clone()), [
+		(false, Some(0.)),
+		(true, Some(-1.))
+	]);
+	let ops = batches(&mut app).concat();
+	assert!(
+		!ops.iter().any(|op| op.starts_with("ObserveValue")),
+		"telling the app where a gesture settled the value does not observe it: {ops:?}"
+	);
 }
 
 #[test]

@@ -57,10 +57,10 @@ internal object Bridge {
 
 	/**
 	 * Tells the app that the host took back for [node] when batch [seq] was the last applied, at the
-	 * end of a predictive back gesture if [gesture].
+	 * end of a predictive back gesture if [gesture], which settled the node's back value if [settled].
 	 */
 	@JvmStatic
-	external fun nativeBack(seq: Int, node: Int, gesture: Boolean)
+	external fun nativeBack(seq: Int, node: Int, gesture: Boolean, settled: Boolean)
 
 	/**
 	 * Tells the app that an accessibility service asked for [action], a [Wire.AccessibilityAction], on

@@ -17,10 +17,16 @@
 //! the veil at 0. The page takes no back while the veil hides it, and a back gesture that slides it
 //! goes nowhere once the veil hides it, but one that slides it off and so hides it goes to it.
 //!
+//! A button opens a card, above the sheet, that slides in as a navigator's screen does, and that
+//! the back gesture slides off as it does the sheet. Back closes the card at once if a gesture has
+//! slid it all the way off, and otherwise slides it off first, as after the back button or a
+//! gesture that starts while the card slides in. Nothing the app shows reads how far the card is
+//! slid off, so the app is not told as it moves, but is told where a gesture settles it.
+//!
 //! The lines at the top say how many pages are open, what took the last back and how, what the
 //! guard, the hidden page, the row list and the sheet are, how far the sheet is slid off, which
-//! the app is told as it moves, and what the veiled page is. Each button shows its label, by which
-//! the example's tests find it.
+//! the app is told as it moves, and what the veiled page and the card are. Each button shows its
+//! label, by which the example's tests find it.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -49,6 +55,9 @@ const PAGE: u32 = 0xdd_e4ee;
 /// How long the sheet takes to slide off once a back gesture completes, or the button slides it.
 const SLIDE: Duration = Duration::from_millis(400);
 
+/// How long the card takes to slide in.
+const PUSH: Duration = Duration::from_secs(2);
+
 /// How tall a row of a list is. A list shows a blank of 48 dp for each row that the app has yet to
 /// give it, and asks for rows by how many of those are in sight. With rows no shorter, no more are
 /// in sight once the rows come, so the list holds all it wants from the first rows it is given.
@@ -76,6 +85,8 @@ pub struct Pages {
 	/// What took the last back and how.
 	last_back: SharedString,
 	veiled: VeiledPage,
+	/// How far the card is slid off, as `slid` is the sheet, while the card is open.
+	card: Option<Entity<DrivenValue>>,
 }
 
 /// The veiled page, and the values that move it.
@@ -179,6 +190,8 @@ impl Pages {
 		});
 		let veil = cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| pages.move_veil(1., cx));
 		let unveil = cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| pages.move_veil(0., cx));
+		let toggle_card =
+			cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| pages.toggle_card(cx));
 		div()
 			.flex()
 			.flex_wrap()
@@ -193,6 +206,7 @@ impl Pages {
 			.child(button("veiled-page", "Veiled page").on_click(toggle_veiled_page))
 			.child(button("veil", "Veil").on_click(veil))
 			.child(button("unveil", "Unveil").on_click(unveil))
+			.child(button("card-button", "Card").on_click(toggle_card))
 	}
 
 	/// Slides the sheet off to the right, as a back gesture from the left does, and closes it
@@ -214,6 +228,64 @@ impl Pages {
 		self.sheet = false;
 		self.slid.update(cx, |slid, cx| slid.set(0., cx));
 		cx.notify();
+	}
+
+	/// The card, slid off as `slid` says, which back closes once a gesture has slid it off, and
+	/// otherwise slides off first.
+	fn card(slid: &Entity<DrivenValue>, cx: &mut Context<Self>) -> Stateful<Div> {
+		let close = cx.listener(|pages: &mut Self, event: &BackEvent, _, cx| {
+			if !event.settled {
+				pages.last_back = format!("card {}", how(*event)).into();
+				pages.slide_card_off(cx);
+			} else if let Some(slid) = pages.card.take() {
+				pages.last_back = format!("card settled at {:.2}", slid.read(cx).number()).into();
+			}
+			cx.notify();
+		});
+		div()
+			.id("card")
+			.p(px(8.))
+			.bg(rgb(PAGE))
+			.child("Card that slides in")
+			.on_back(close)
+			.back_value(slid)
+			.bind(
+				slid,
+				Bound::translate_x([(-1., relative(-1.)), (1., relative(1.))]),
+			)
+	}
+
+	/// Opens the card if it is closed, sliding it in from the right, and closes it if not.
+	fn toggle_card(&mut self, cx: &mut Context<Self>) {
+		if self.card.take().is_none() {
+			let slid = cx.new(|cx| DrivenValue::back(slide(), cx));
+			slid.update(cx, |slid, cx| {
+				slid.set(1., cx);
+				slid.animate_to(0., push(), cx).detach();
+			});
+			self.card = Some(slid);
+		}
+		cx.notify();
+	}
+
+	/// Slides the card off to the right and closes it once it is off.
+	fn slide_card_off(&mut self, cx: &mut Context<Self>) {
+		let Some(slid) = &self.card else {
+			return;
+		};
+		let slid = slid.update(cx, |slid, cx| slid.animate_to(1., slide(), cx));
+		cx.spawn(async move |pages, cx| {
+			if let Settled::Completed(_) = slid.await {
+				// Nothing is changed once the window is gone.
+				pages
+					.update(cx, |pages, cx| {
+						pages.card = None;
+						cx.notify();
+					})
+					.ok();
+			}
+		})
+		.detach();
 	}
 }
 
@@ -251,6 +323,7 @@ impl Render for Pages {
 			.child(line("Sheet", self.sheet))
 			.child(format!("Slid: {:.2}", self.slid.read(cx).number()))
 			.child(line("Veiled page", self.veiled.open))
+			.child(line("Card", self.card.is_some()))
 			.child(Self::buttons(cx))
 			.when(self.row_list, |root| {
 				let rows = cx.processor(|_, rows, _, cx| back_rows("Row", rows, cx));
@@ -285,6 +358,9 @@ impl Render for Pages {
 			})
 			.when(self.veiled.open, |root| root.child(self.veiled_page(cx)))
 			.when(self.sheet, |root| root.child(self.sheet(cx)))
+			.when_some(self.card.as_ref(), |root, slid| {
+				root.child(Self::card(slid, cx))
+			})
 	}
 }
 
@@ -316,8 +392,18 @@ fn slide() -> Timing {
 	Timing::tween(SLIDE, CubicBezier::EASE_OUT)
 }
 
+fn push() -> Timing {
+	Timing::tween(PUSH, CubicBezier::EASE_OUT)
+}
+
 fn how(event: BackEvent) -> &'static str {
-	if event.gesture { "gesture" } else { "at once" }
+	if event.settled {
+		"settled"
+	} else if event.gesture {
+		"gesture"
+	} else {
+		"at once"
+	}
 }
 
 /// A button with the text `label` in it.
@@ -325,7 +411,7 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 	div().id(id).p(px(8.)).bg(rgb(GREEN)).child(label)
 }
 
-/// Opens the app's window, with no page or sheet open, the guard off and the veil at 0.
+/// Opens the app's window, with no page, sheet or card open, the guard off and the veil at 0.
 ///
 /// # Errors
 ///
@@ -345,6 +431,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Pages>> {
 				slid: cx.new(|cx| DrivenValue::back(slide(), cx)),
 				veil: cx.new(|cx| DrivenValue::free(0., cx)),
 			},
+			card: None,
 		})
 	})
 }

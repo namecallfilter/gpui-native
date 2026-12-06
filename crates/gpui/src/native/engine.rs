@@ -144,8 +144,9 @@ impl Engine {
 				seq,
 				node,
 				gesture,
+				settled,
 			} => self.on_views(attachment, seq, |app, shown| {
-				app.back(node, BackEvent { gesture }, shown);
+				app.back(node, BackEvent { gesture, settled }, shown);
 			}),
 			HostEvent::Pointer {
 				attachment,

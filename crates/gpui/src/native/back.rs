@@ -12,6 +12,13 @@ pub struct BackEvent {
 	/// Android 14 on, rather than coming at once: from the back button, or from a gesture that
 	/// Android shows no progress of.
 	pub gesture: bool,
+	/// Whether the gesture moved the element's [back value](BackHandlingElement::back_value) and
+	/// the host settled it at 1 or -1, which the value's number is by the time the listeners run,
+	/// whether or not the app observes it, unless the host had yet to apply a command the app gave
+	/// the value. A back that leaves the value where it was has this false: one from the back
+	/// button, from a version of Android without the gesture, or from a gesture that started with
+	/// the value away from 0 and so did not move it.
+	pub settled: bool,
 }
 
 /// What this engine adds to [`InteractiveElement`]: the system's back.

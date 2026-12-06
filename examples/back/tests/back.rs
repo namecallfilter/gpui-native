@@ -4,13 +4,13 @@
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
-// The root is node 0, and the eight lines are nodes 1 to 8. The buttons are in a row, node 9,
-// each in a node of its own that its label follows. The first page opened is node 30 and the
-// second node 32.
+// The root is node 0, and the nine lines are nodes 1 to 9. The buttons are in a row, node 10,
+// each in a node of its own that its label follows. The first page opened is node 33 and the
+// second node 35.
 const ROOT: NodeId = NodeId(0);
-const OPEN: NodeId = NodeId(10);
-const GUARD: NodeId = NodeId(12);
-const SECOND_PAGE: NodeId = NodeId(32);
+const OPEN: NodeId = NodeId(11);
+const GUARD: NodeId = NodeId(13);
+const SECOND_PAGE: NodeId = NodeId(35);
 
 /// The ops of the batches submitted since the last call, as text.
 fn ops(app: &mut TestApp) -> Vec<String> {
@@ -46,9 +46,9 @@ fn back_closes_the_last_page_opened_and_the_guard_asks_before_it_leaves() {
 	assert_eq!(ops(&mut app), [
 		text(1, "Pages: 1"),
 		text(2, "Last back: page 2 at once"),
-		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2), NodeId(3), NodeId(4), NodeId(5), NodeId(6), NodeId(7), NodeId(8), NodeId(9), NodeId(30)] }".to_owned(),
+		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2), NodeId(3), NodeId(4), NodeId(5), NodeId(6), NodeId(7), NodeId(8), NodeId(9), NodeId(10), NodeId(33)] }".to_owned(),
 		format!("Delete {{ node: {SECOND_PAGE:?} }}"),
-		"Delete { node: NodeId(33) }".to_owned(),
+		"Delete { node: NodeId(36) }".to_owned(),
 	]);
 
 	app.click(GUARD);

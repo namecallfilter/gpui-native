@@ -485,7 +485,9 @@ features and font fallbacks.
   sight counts as shown while the list is. Only the handler's own listeners run, from the first added,
   until one stops the propagation, with a `BackEvent` whose `gesture` says whether back came at the end of a
   predictive back gesture or at once, as from a key or a button. Before Android 14, which shows an app no
-  gesture's progress, it is always at once. As with a click, the listeners are those of the views the host
+  gesture's progress, it is always at once. A handler can name a `DrivenValue::back` value with
+  `back_value`, which the gesture then moves on the host, and the event's `settled` says whether the gesture
+  moved it and the host settled it at 1 or -1 before the listeners run. As with a click, the listeners are those of the views the host
   had. While no handler is shown, Android handles back as it would without the app, which leaves the
   Activity. From Android 13 on the host takes back from its window only while a handler is shown, which needs
   `android:enableOnBackInvokedCallback="true"` in the manifest. Before that the Activity hears of back in

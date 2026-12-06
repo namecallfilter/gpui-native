@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.Window
 import android.view.WindowInsets
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -14,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -187,7 +189,7 @@ class BackTest {
 				finger.moveTo(1 / 3f)
 				await("the veiled page to follow the finger") { (veiledSlid(scenario) ?: 0f) > 0 }
 			}
-			await(scenario, "Pages: $pages", "Last back: veiled page gesture")
+			await(scenario, "Pages: $pages", "Last back: veiled page settled")
 		}
 	}
 
@@ -213,6 +215,70 @@ class BackTest {
 
 			back()
 			await(scenario, "Pages: 0", "Last back: veiled page at once", hidden = "Hidden page: open")
+		}
+	}
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureThatSlidesTheCardOffSaysItSettledItAtTheNumberTheAppHasThoughNothingObservesIt() = withAnimators {
+		byGestures { scenario ->
+			val pages = reset(scenario)
+			for (fromRight in listOf(false, true)) {
+				val side = if (fromRight) -1 else 1
+				val (width, drawn) = openCard(scenario, pages)
+				await("the card to slide in") { onActivity(scenario) { drawn.last() } == 0f }
+				EdgeFinger(scenario, fromRight).use { finger ->
+					finger.moveTo(1 / 3f)
+					awaitFollowed(scenario, drawn, side)
+				}
+				await(scenario, "Pages: $pages", "Last back: card settled at ${if (fromRight) "-1.00" else "1.00"}")
+				val last = onActivity(scenario) { drawn.filterNotNull().last() }
+				assertEquals("the card was all the way off the side the gesture came from as back closed it", side * width, last, 1f)
+			}
+		}
+	}
+
+	@Test
+	fun theBackKeySlidesTheCardOffAndThenClosesIt() = withAnimators {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val pages = reset(scenario)
+			val (width, drawn) = openCard(scenario, pages)
+			await("the card to slide in") { onActivity(scenario) { drawn.last() } == 0f }
+			back()
+			await(scenario, "Pages: $pages", "Last back: card at once")
+			val last = onActivity(scenario) { drawn.filterNotNull().last() }
+			assertEquals("the app slid the card all the way off to the right before it closed it", width, last, 1f)
+		}
+	}
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureThatStartsWhileTheCardSlidesInMovesNothingAndTheAppSlidesTheCardOff() = withAnimators {
+		byGestures { scenario ->
+			val pages = reset(scenario)
+			// SystemUI cancels an edge swipe that it has not started a back gesture with a long press after the finger went
+			// down, which it can be too slow to do while the app animates. Back then goes nowhere, so the test closes the
+			// card and tries again.
+			repeat(ATTEMPTS) {
+				val (width, drawn) = openCard(scenario, pages)
+				val finger = EdgeFinger(scenario, fromRight = true)
+				finger.use {
+					it.moveTo(1 / 3f)
+					// The gesture started while the card slid in, so it does not move the card, which slides in all the
+					// way under the held finger.
+					await("the card to slide in under the held finger") { onActivity(scenario) { drawn.last() } == 0f }
+				}
+				if (finger.taken) {
+					await(scenario, "Pages: $pages", "Last back: card gesture")
+					val positions = onActivity(scenario) { drawn.filterNotNull() }
+					assertTrue("the gesture from the right never moved the card left: $positions", positions.all { it >= 0f })
+					assertEquals("the app slid the card all the way off to the right before it closed it", width, positions.last(), 1f)
+					return@byGestures
+				}
+				scenario.onActivity { click(it, "Card") }
+				await(scenario, "Pages: $pages")
+			}
+			fail("SystemUI started a back gesture with none of $ATTEMPTS edge swipes")
 		}
 	}
 
@@ -332,15 +398,30 @@ class BackTest {
 	private fun openSheet(scenario: ActivityScenario<GpuiActivity>, pages: Int): Pair<Float, List<Float?>> {
 		scenario.onActivity { click(it, "Sheet") }
 		await(scenario, "Pages: $pages", sheet = "Sheet: open")
+		return drawn(scenario, SHEET_TEXT)
+	}
+
+	/** Opens the card, as [openSheet] opens the sheet, and returns what [openSheet] does of the card. */
+	private fun openCard(scenario: ActivityScenario<GpuiActivity>, pages: Int): Pair<Float, List<Float?>> {
+		scenario.onActivity { click(it, "Card") }
+		await(scenario, "Pages: $pages", card = "Card: open")
+		return drawn(scenario, CARD_TEXT)
+	}
+
+	/**
+	 * Returns how wide the element that shows [text] is and where it is drawn along x, now and in each frame from then on,
+	 * or null in a frame without it, which only the main thread reads.
+	 */
+	private fun drawn(scenario: ActivityScenario<GpuiActivity>, text: String): Pair<Float, List<Float?>> {
 		val drawn = ArrayList<Float?>()
 		val width = onActivity(scenario) { activity ->
-			val sheet = element(activity, SHEET_TEXT)
-			drawn.add(sheet.translationX)
+			val element = element(activity, text)
+			drawn.add(element.translationX)
 			activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
-				drawn.add(elementOrNull(activity, SHEET_TEXT)?.translationX)
+				drawn.add(elementOrNull(activity, text)?.translationX)
 				true
 			}
-			sheet.width.toFloat()
+			element.width.toFloat()
 		}
 		return width to drawn
 	}
@@ -356,14 +437,14 @@ class BackTest {
 			finger.moveTo(1 / 3f)
 			awaitFollowed(scenario, drawn, side)
 		}
-		await(scenario, "Pages: $pages", "Last back: sheet gesture")
+		await(scenario, "Pages: $pages", "Last back: sheet settled")
 		val last = onActivity(scenario) { drawn.filterNotNull().last() }
 		assertEquals("the sheet was all the way off the side the gesture came from as back closed it", side * width, last, 1f)
 	}
 
-	/** Waits until the sheet, drawn where [drawn] says, has been drawn moved toward [side], 1 for the right or -1 for the left. */
+	/** Waits until what a gesture slides, drawn where [drawn] says, has been drawn moved toward [side], 1 for the right or -1 for the left. */
 	private fun awaitFollowed(scenario: ActivityScenario<GpuiActivity>, drawn: List<Float?>, side: Int) {
-		await("the sheet to follow the finger") { (onActivity(scenario) { drawn.lastOrNull() } ?: 0f) * side > 0 }
+		await("what the gesture slides to follow the finger") { (onActivity(scenario) { drawn.lastOrNull() } ?: 0f) * side > 0 }
 	}
 
 	/**
@@ -416,10 +497,10 @@ class BackTest {
 	}
 
 	/**
-	 * Turns the guard off and closes the hidden page, the row list, the sheet and the veiled page if
-	 * they are not so already, and returns how many pages are open once they are. The app keeps its
-	 * pages, its guard, its hidden page, its row list, its sheet and its veiled page from one test's
-	 * activity to the next.
+	 * Turns the guard off and closes the hidden page, the row list, the sheet, the veiled page and
+	 * the card if they are not so already, and returns how many pages are open once they are. The app
+	 * keeps its pages, its guard, its hidden page, its row list, its sheet, its veiled page and its
+	 * card from one test's activity to the next.
 	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>): Int {
 		val texts = texts(scenario) { it.size >= LINES }
@@ -428,18 +509,20 @@ class BackTest {
 		if (texts[ROW_LIST].text != "Row list: closed") scenario.onActivity { click(it, "Row list") }
 		if (texts[SHEET].text != "Sheet: closed") scenario.onActivity { click(it, "Sheet") }
 		if (texts[VEILED].text != "Veiled page: closed") scenario.onActivity { click(it, "Veiled page") }
+		if (texts[CARD].text != "Card: closed") scenario.onActivity { click(it, "Card") }
 		val lines = texts(scenario) {
 			it.size >= LINES &&
 				it[GUARD].text == "Guard: off" &&
 				it[HIDDEN].text == "Hidden page: closed" &&
 				it[ROW_LIST].text == "Row list: closed" &&
 				it[SHEET].text == "Sheet: closed" &&
-				it[VEILED].text == "Veiled page: closed"
+				it[VEILED].text == "Veiled page: closed" &&
+				it[CARD].text == "Card: closed"
 		}
 		return lines[PAGES].text.removePrefix("Pages: ").toInt()
 	}
 
-	/** Waits until the app's lines say [pages], [guard], [hidden], [sheet] and [veiled], and [lastBack] if it is not null. */
+	/** Waits until the app's lines say [pages], [guard], [hidden], [sheet], [veiled] and [card], and [lastBack] if it is not null. */
 	private fun await(
 		scenario: ActivityScenario<GpuiActivity>,
 		pages: String,
@@ -448,6 +531,7 @@ class BackTest {
 		hidden: String = "Hidden page: closed",
 		sheet: String = "Sheet: closed",
 		veiled: String = "Veiled page: closed",
+		card: String = "Card: closed",
 	) {
 		texts(scenario) {
 			it.size >= LINES &&
@@ -456,7 +540,8 @@ class BackTest {
 				it[GUARD].text == guard &&
 				it[HIDDEN].text == hidden &&
 				it[SHEET].text == sheet &&
-				it[VEILED].text == veiled
+				it[VEILED].text == veiled &&
+				it[CARD].text == card
 		}
 	}
 
@@ -487,7 +572,7 @@ class BackTest {
 
 	private companion object {
 		/** The lines at the top of the app, which the texts start with. */
-		const val LINES = 8
+		const val LINES = 9
 		const val PAGES = 0
 		const val LAST_BACK = 1
 		const val GUARD = 2
@@ -496,12 +581,19 @@ class BackTest {
 		const val SHEET = 5
 		const val SLID = 6
 		const val VEILED = 7
+		const val CARD = 8
 
 		/** What the sheet shows. */
 		const val SHEET_TEXT = "Sheet that back slides off"
 
 		/** What the veiled page shows. */
 		const val VEILED_TEXT = "Page behind the veil"
+
+		/** What the card shows. */
+		const val CARD_TEXT = "Card that slides in"
+
+		/** How many edge swipes a test makes before it gives up on SystemUI starting a back gesture with one. */
+		const val ATTEMPTS = 3
 
 		/** What `navigation_mode` is with gesture navigation. */
 		const val GESTURAL = "2"
@@ -519,18 +611,46 @@ class BackTest {
  * A finger that touches the screen at its edge on the right if [fromRight], or else on the left, halfway down, as a back
  * gesture starts, and lifts as it closes. Its events reach SystemUI as a user's do.
  */
-private class EdgeFinger(scenario: ActivityScenario<GpuiActivity>, private val fromRight: Boolean) : AutoCloseable {
+private class EdgeFinger(private val scenario: ActivityScenario<GpuiActivity>, private val fromRight: Boolean) : AutoCloseable {
 	private val width: Int
 	private val y: Float
-	private val down = SystemClock.uptimeMillis()
+
+	// SystemUI cancels an edge swipe that it has not started a back gesture with a long press after the finger went down,
+	// so the finger goes down only once the main thread, which can be slow to run onActivity while the app animates, has
+	// answered.
+	private val down: Long
 
 	/** How far the finger is from the edge, as a part of the screen's width. */
 	private var across = 0f
 
+	/** The callback of the app's window before the finger's, which the main thread puts back as the finger lifts. */
+	private lateinit var callback: Window.Callback
+
+	/**
+	 * Whether the app's window has had the finger's touch cancelled, which SystemUI does once it starts a back gesture
+	 * with it, and not for a swipe it cancels first; only the main thread reads it.
+	 */
+	private var cancelled = false
+
+	/** Whether SystemUI started a back gesture with the finger, once it has lifted. */
+	val taken: Boolean
+		get() = onActivity(scenario) { cancelled }
+
 	init {
-		val (width, height) = onActivity(scenario) { it.window.decorView.width to it.window.decorView.height }
+		val (width, height) = onActivity(scenario) { activity ->
+			val window = activity.window
+			callback = window.callback
+			window.callback = object : Window.Callback by callback {
+				override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+					if (event.actionMasked == MotionEvent.ACTION_CANCEL) cancelled = true
+					return callback.dispatchTouchEvent(event)
+				}
+			}
+			window.decorView.width to window.decorView.height
+		}
 		this.width = width
 		y = height / 2f
+		down = SystemClock.uptimeMillis()
 		send(MotionEvent.ACTION_DOWN)
 	}
 
@@ -544,7 +664,10 @@ private class EdgeFinger(scenario: ActivityScenario<GpuiActivity>, private val f
 		}
 	}
 
-	override fun close() = send(MotionEvent.ACTION_UP)
+	override fun close() {
+		send(MotionEvent.ACTION_UP)
+		scenario.onActivity { it.window.callback = callback }
+	}
 
 	private fun send(action: Int) {
 		val x = if (fromRight) width - 2 - across * width else 1 + across * width
