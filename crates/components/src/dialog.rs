@@ -1,0 +1,345 @@
+// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AlertDialog.kt`, `compose/material3/material3/src/androidMain/kotlin/androidx/compose/material3/AndroidAlertDialog.android.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/DialogTokens.kt`.
+//
+// Copyright 2021 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Material's dialogs.
+
+use std::fmt;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui::native::{
+	AccessibleElement, Animated, BackHandlingElement, CubicBezier, KeyboardAvoidingElement,
+	SafeAreaElement, StyledExt, Timing, TransitionElement, overlay,
+};
+use gpui::prelude::*;
+use gpui::{AlignSelf, AnyElement, App, Div, Hsla, ReadGlobal, SharedString, Svg, Window, div, px};
+
+use crate::{Theme, TypeStyleExt};
+
+/// The least width of a dialog, in dp.
+const MIN_WIDTH: f32 = 280.;
+
+/// The greatest width of a dialog, in dp.
+const MAX_WIDTH: f32 = 560.;
+
+/// The space between an alert dialog's container and its content, in dp.
+const PADDING: f32 = 24.;
+
+/// The size of an alert dialog's icon, in dp.
+const ICON_SIZE: f32 = 24.;
+
+/// The space under an alert dialog's icon and under its title, in dp.
+const ICON_AND_TITLE_SPACE: f32 = 16.;
+
+/// The space under an alert dialog's text, in dp.
+const TEXT_SPACE: f32 = 24.;
+
+/// The space between an alert dialog's buttons along a row, in dp. Where they wrap, there is none
+/// between the rows, as upstream's 8 dp less the 8 dp that the buttons' 48 dp boxes add around
+/// their containers leaves none.
+const BUTTONS_SPACE: f32 = 8.;
+
+/// The opacity of the scrim, as `ScrimTokens.ContainerOpacity` has it for a modal bottom sheet.
+const SCRIM_OPACITY: f32 = 0.32;
+
+/// How far below its place a dialog starts as it appears, in dp, as Android's
+/// `popup_enter_animation_from_y_delta` has a dialog window start.
+const ENTER_RISE: f32 = 20.;
+
+/// How long a dialog takes to fade in and rise as it appears, and to fade out as it goes: Android's
+/// `config_activityDefaultDur`, which `popup_enter_material` takes.
+const ENTER_DURATION: Duration = Duration::from_millis(220);
+
+/// How a dialog fades in and rises: Android's `standard` interpolator.
+const ENTER_EASING: CubicBezier = CubicBezier::new(0.2, 0., 0., 1.);
+
+/// What asks for a dialog to be dismissed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DismissRequest {
+	/// A touch outside the dialog.
+	ClickOutside,
+	/// The system's back.
+	Back,
+}
+
+type DismissHandler = Rc<dyn Fn(&DismissRequest, &mut Window, &mut App)>;
+
+/// [Material Design basic dialog](https://m3.material.io/components/dialogs/overview).
+///
+/// Dialogs provide important prompts in a user flow. They can require an action, communicate
+/// information, or help users accomplish a task.
+///
+/// The dialog will position its buttons, typically [`Button::text`](crate::Button::text)s, based
+/// on the available space. By default it will try to place them horizontally next to each other
+/// and fall back to vertical placement if not enough space is available.
+///
+/// - See [`BasicAlertDialog`] for a dialog of any content.
+///
+/// The dialog is shown while it is rendered, over the window's content and a scrim that dims it,
+/// and takes all input while it is: a touch outside it or the system's back asks the app to
+/// dismiss it, and the app does so by no longer rendering it. It takes input focus from the
+/// element that has it, and gives it back when it goes. It is between 280 and 560 dp wide, in the
+/// middle of the window and inside its safe area, above the keyboard. It fades in as it rises
+/// 20 dp into place, and fades out.
+///
+/// Accessibility services see only the dialog while it is shown. They are told it is a pane,
+/// titled with its title or the pane title that the app gives it, and when it appears and when it
+/// goes.
+#[derive(IntoElement)]
+#[must_use]
+pub struct AlertDialog {
+	on_dismiss_request: DismissHandler,
+	confirm_button: AnyElement,
+	dismiss_button: Option<AnyElement>,
+	icon: Option<Svg>,
+	title: Option<SharedString>,
+	text: Option<AnyElement>,
+	pane_title: Option<SharedString>,
+}
+
+impl fmt::Debug for AlertDialog {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("AlertDialog")
+			.field("title", &self.title)
+			.field("pane_title", &self.pane_title)
+			.finish_non_exhaustive()
+	}
+}
+
+impl AlertDialog {
+	/// An alert dialog with `confirm_button`, which calls `on_dismiss_request` when the user tries
+	/// to dismiss it by clicking outside or pressing the back button. It is not called when the
+	/// dismiss button is clicked.
+	///
+	/// `confirm_button` is the button which is meant to confirm a proposed action, thus resolving
+	/// what triggered the dialog. The dialog does not set up any events for this button so they
+	/// need to be set up by the caller.
+	pub fn new(
+		on_dismiss_request: impl Fn(&DismissRequest, &mut Window, &mut App) + 'static,
+		confirm_button: impl IntoElement,
+	) -> Self {
+		Self {
+			on_dismiss_request: Rc::new(on_dismiss_request),
+			confirm_button: confirm_button.into_any_element(),
+			dismiss_button: None,
+			icon: None,
+			title: None,
+			text: None,
+			pane_title: None,
+		}
+	}
+
+	/// The button which is meant to dismiss the dialog. The dialog does not set up any events for
+	/// this button so they need to be set up by the caller.
+	pub fn dismiss_button(mut self, dismiss_button: impl IntoElement) -> Self {
+		self.dismiss_button = Some(dismiss_button.into_any_element());
+		self
+	}
+
+	/// The icon that will appear above the [title](Self::title) or above the
+	/// [text](Self::text), in case a title was not provided. The dialog gives it its size and its
+	/// color.
+	pub fn icon(mut self, icon: Svg) -> Self {
+		self.icon = Some(icon);
+		self
+	}
+
+	/// The title, which should specify the purpose of the dialog. The title is not mandatory,
+	/// because there may be sufficient information inside the [text](Self::text). It is also the
+	/// dialog's pane title, unless the app gives it [another](Self::pane_title).
+	pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+		self.title = Some(title.into());
+		self
+	}
+
+	/// The text which presents the details regarding the dialog's purpose. Text in it is in the
+	/// dialog's text color and type style.
+	pub fn text(mut self, text: impl IntoElement) -> Self {
+		self.text = Some(text.into_any_element());
+		self
+	}
+
+	/// The title of the pane that accessibility services are told the dialog is, in place of its
+	/// [title](Self::title). A dialog without a title should be given one.
+	pub fn pane_title(mut self, pane_title: impl Into<SharedString>) -> Self {
+		self.pane_title = Some(pane_title.into());
+		self
+	}
+}
+
+impl RenderOnce for AlertDialog {
+	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let theme = Theme::global(cx);
+		let scheme = theme.colors.scheme(window);
+		let typography = &theme.typography;
+		let centered = self.icon.is_some();
+		let icon = self.icon.map(|icon| {
+			aligned(div().pb(px(ICON_AND_TITLE_SPACE)), AlignSelf::Center).child(
+				icon.flex_none()
+					.size(px(ICON_SIZE))
+					.text_color(scheme.secondary),
+			)
+		});
+		let title = self.title.clone().map(|title| {
+			let align = if centered {
+				AlignSelf::Center
+			} else {
+				AlignSelf::Start
+			};
+			aligned(div().pb(px(ICON_AND_TITLE_SPACE)), align)
+				.text_color(scheme.on_surface)
+				.type_style(typography.headline_small)
+				.child(title)
+		});
+		let text = self.text.map(|text| {
+			aligned(div(), AlignSelf::Start)
+				.flex_shrink()
+				.min_h(px(0.))
+				.overflow_hidden()
+				.pb(px(TEXT_SPACE))
+				.text_color(scheme.on_surface_variant)
+				.type_style(typography.body_medium)
+				.child(text)
+		});
+		// The confirm button comes before the dismiss button when they wrap, but after it when
+		// they are side by side.
+		let buttons = div()
+			.flex()
+			.flex_row_reverse()
+			.flex_wrap()
+			.gap_x(px(BUTTONS_SPACE))
+			.child(self.confirm_button)
+			.children(self.dismiss_button);
+		let content = div()
+			.flex()
+			.flex_col()
+			.min_h(px(0.))
+			.p(px(PADDING))
+			.rounded(theme.shapes.extra_large)
+			.bg(scheme.surface_container_high)
+			.children(icon)
+			.children(title)
+			.children(text)
+			.child(
+				aligned(div(), AlignSelf::End)
+					.text_color(scheme.primary)
+					.type_style(typography.label_large)
+					.child(buttons),
+			);
+		let pane_title = self.pane_title.or(self.title).unwrap_or_default();
+		BasicAlertDialog {
+			pane_title,
+			on_dismiss_request: self.on_dismiss_request,
+			children: vec![content.into_any_element()],
+		}
+	}
+}
+
+/// [Basic alert dialog dialog](https://m3.material.io/components/dialogs/overview).
+///
+/// Dialogs provide important prompts in a user flow. They can require an action, communicate
+/// information, or help users accomplish a task.
+///
+/// This basic alert dialog expects an arbitrary content that is defined by the caller, as its
+/// children. Note that your content will need to define its own styling.
+///
+/// By default, the displayed dialog has the minimum height and width that the Material Design
+/// spec defines. Its children are laid out in a column that is between 280 and 560 dp wide, which
+/// stretches them across it.
+///
+/// It is shown, takes input and focus, and tells accessibility services of itself as an
+/// [`AlertDialog`] does, with the pane title that the app gives it.
+#[derive(IntoElement)]
+#[must_use]
+pub struct BasicAlertDialog {
+	pane_title: SharedString,
+	on_dismiss_request: DismissHandler,
+	children: Vec<AnyElement>,
+}
+
+impl fmt::Debug for BasicAlertDialog {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("BasicAlertDialog")
+			.field("pane_title", &self.pane_title)
+			.finish_non_exhaustive()
+	}
+}
+
+impl BasicAlertDialog {
+	/// A dialog of the children that it is given, which accessibility services are told is a pane
+	/// titled `pane_title`, and which calls `on_dismiss_request` when the user tries to dismiss it
+	/// by clicking outside or pressing the back button.
+	pub fn new(
+		pane_title: impl Into<SharedString>,
+		on_dismiss_request: impl Fn(&DismissRequest, &mut Window, &mut App) + 'static,
+	) -> Self {
+		Self {
+			pane_title: pane_title.into(),
+			on_dismiss_request: Rc::new(on_dismiss_request),
+			children: Vec::new(),
+		}
+	}
+}
+
+impl ParentElement for BasicAlertDialog {
+	fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+		self.children.extend(elements);
+	}
+}
+
+impl RenderOnce for BasicAlertDialog {
+	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let scrim = Hsla::from(Theme::global(cx).colors.scheme(window).scrim).alpha(SCRIM_OPACITY);
+		let pane_title = self.pane_title;
+		let enter = Timing::tween(ENTER_DURATION, ENTER_EASING);
+		let on_click_outside = Rc::clone(&self.on_dismiss_request);
+		let on_back = self.on_dismiss_request;
+		overlay()
+			.modal()
+			.safe_area_padding()
+			.avoid_keyboard()
+			.flex()
+			.items_center()
+			.justify_center()
+			.bg(scrim)
+			.transition(Animated::Opacity, enter)
+			.entrance(|style| style.opacity(0.))
+			.exit(|style| style.opacity(0.))
+			.on_click_outside(move |_, window, cx| {
+				on_click_outside(&DismissRequest::ClickOutside, window, cx);
+			})
+			.on_back(move |_, window, cx| on_back(&DismissRequest::Back, window, cx))
+			.child(
+				div()
+					.flex()
+					.flex_col()
+					.min_w(px(MIN_WIDTH))
+					.max_w(px(MAX_WIDTH))
+					.max_h_full()
+					.accessibility(|a| a.pane_title(pane_title))
+					.transition(Animated::Translate, enter)
+					.entrance(|style| style.translate_y(px(ENTER_RISE)))
+					.children(self.children),
+			)
+	}
+}
+
+/// `element`, placed across its parent's column as `align` says.
+fn aligned(mut element: Div, align: AlignSelf) -> Div {
+	element.style().align_self = Some(align);
+	element
+}

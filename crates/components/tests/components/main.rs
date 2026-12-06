@@ -7,6 +7,7 @@ mod card;
 mod checkbox;
 mod chip;
 mod circular_progress_indicator;
+mod dialog;
 mod divider;
 mod floating_action_button;
 mod icon_button;

@@ -31,6 +31,7 @@ mod cards;
 mod checkboxes;
 mod chips;
 mod colors;
+mod dialogs;
 mod dividers;
 mod fabs;
 mod icon_buttons;
@@ -65,6 +66,7 @@ const SECTIONS: &[Section] = &[
 	checkboxes::SECTION,
 	radio_buttons::SECTION,
 	switches::SECTION,
+	dialogs::SECTION,
 ];
 
 /// The icons that the sets show, by path.
