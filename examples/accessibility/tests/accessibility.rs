@@ -6,11 +6,12 @@ use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0, and the heading is node 1. Each control is in a node of its own, and its
 // label follows it.
-const REMEMBER: NodeId = NodeId(3);
-const VOLUME: NodeId = NodeId(13);
-const TEXT_SIZE: NodeId = NodeId(16);
-const IMPERIAL: NodeId = NodeId(26);
-const ADVANCED: NodeId = NodeId(31);
+const PRIVACY: NodeId = NodeId(6);
+const REMEMBER: NodeId = NodeId(8);
+const VOLUME: NodeId = NodeId(18);
+const TEXT_SIZE: NodeId = NodeId(21);
+const IMPERIAL: NodeId = NodeId(31);
+const ADVANCED: NodeId = NodeId(36);
 
 /// The texts and the states set by the batches submitted since the last call, in the order they
 /// were set.
@@ -107,8 +108,15 @@ fn a_service_steps_the_text_size_by_one_up_to_its_end() {
 }
 
 #[test]
-fn clicks_check_the_checkbox_choose_the_units_and_expand_the_section() {
+fn clicks_choose_the_tab_check_the_checkbox_choose_the_units_and_expand_the_section() {
 	let mut app = open();
+	app.click(PRIVACY);
+	assert_eq!(changes(&mut app), [
+		"Selected reset",
+		"Selected(true)",
+		"Status: Tab Privacy"
+	]);
+
 	app.click(REMEMBER);
 	assert_eq!(changes(&mut app), [
 		"Checked(Some(True))",

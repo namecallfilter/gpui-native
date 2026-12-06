@@ -54,7 +54,8 @@ impl Accessibility {
 	/// What the element is, which a service tells the user and which decides what it offers to do
 	/// with it. On Android a role is the class name of the view's accessibility node, that of the
 	/// widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`, `SeekBar`,
-	/// `ProgressBar` and `ImageView`. A heading is a node that is one.
+	/// `ProgressBar` and `ImageView`. A heading is a node that is one. A tab has no class name: a
+	/// selected one is not offered a click, and one that becomes selected tells services so.
 	pub fn role(mut self, role: Role) -> Self {
 		self.role = Some(role);
 		self

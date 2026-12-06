@@ -104,6 +104,11 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			}
 		}
 		if (selected) info.isSelected = true
+		// A chosen tab cannot be chosen again, so Compose offers no click on it.
+		if (role == Wire.Role.TAB && selected) {
+			info.isClickable = false
+			info.removeAction(AccessibilityAction.ACTION_CLICK)
+		}
 		expanded?.let { expanded ->
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
 				info.expandedState =

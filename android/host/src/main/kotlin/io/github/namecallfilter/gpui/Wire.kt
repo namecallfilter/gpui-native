@@ -324,6 +324,7 @@ internal object Wire {
 		const val PROGRESS_INDICATOR = 5
 		const val IMAGE = 6
 		const val HEADING = 7
+		const val TAB = 8
 	}
 
 	object Toggled {

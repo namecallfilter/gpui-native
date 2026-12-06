@@ -255,6 +255,37 @@ class AccessibilityTest {
 	}
 
 	@Test
+	fun theChosenTabIsSelectedAndOffersNoClickWhereTheOtherOffersOne() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startGeneral(scenario)
+			assertTabs(scenario, chosen = "General", other = "Privacy")
+
+			assertTrue(onActivity(scenario) { element(it, "Privacy").performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null) })
+			shown(scenario, "Status: Tab Privacy")
+			assertTabs(scenario, chosen = "Privacy", other = "General")
+		}
+	}
+
+	@Test
+	fun aTabThatBecomesChosenTellsServicesItWasSelected() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startGeneral(scenario)
+			servicesOn(scenario)
+			automation.waitForIdle(500, 5_000)
+
+			automation.executeAndWaitForEvent(
+				{ scenario.onActivity { click(it, "Privacy") } },
+				{ event ->
+					val source = event.source
+					event.eventType == AccessibilityEvent.TYPE_VIEW_SELECTED && source != null && shows(source, "Privacy")
+				},
+				5_000,
+			)
+		}
+	}
+
+	@Test
 	fun theStatusLineIsALiveRegionThatTellsServicesWhenItsTextChanges() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -340,6 +371,12 @@ class AccessibilityTest {
 		texts(scenario) { texts -> texts.none { it.text == "Developer options" } }
 	}
 
+	private fun startGeneral(scenario: ActivityScenario<GpuiActivity>) {
+		shown(scenario, "Settings")
+		scenario.onActivity { click(it, "General") }
+		shown(scenario, "Status: Tab General")
+	}
+
 	private fun startMetric(scenario: ActivityScenario<GpuiActivity>) {
 		shown(scenario, "Settings")
 		scenario.onActivity { click(it, "Metric") }
@@ -409,6 +446,19 @@ class AccessibilityTest {
 	/** Whether each of the metric and the imperial units is told as the one chosen. */
 	private fun units(activity: GpuiActivity): List<Boolean> =
 		listOf("Metric", "Imperial").map { element(activity, it).createAccessibilityNodeInfo().isSelected }
+
+	/** Checks that the tab [chosen] is told as selected and offers no click, and the tab [other] as not and offers one. */
+	private fun assertTabs(scenario: ActivityScenario<GpuiActivity>, chosen: String, other: String) {
+		for ((tab, selected) in listOf(chosen to true, other to false)) {
+			val info = onActivity(scenario) { element(it, tab).createAccessibilityNodeInfo() }
+			assertEquals(
+				"$tab is selected, clickable and offers a click",
+				listOf(selected, !selected, !selected),
+				listOf(info.isSelected, info.isClickable, AccessibilityAction.ACTION_CLICK in info.actionList),
+			)
+			assertFalse("$tab is told as selected and not as checked", info.isCheckable)
+		}
+	}
 
 	private fun assertRange(value: Float, info: AccessibilityNodeInfo) {
 		val range = checkNotNull(info.rangeInfo) { "the slider tells no range" }

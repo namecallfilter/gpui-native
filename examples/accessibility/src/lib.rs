@@ -1,4 +1,4 @@
-//! A gpui-native app that tells accessibility services what its elements are: a heading, a
+//! A gpui-native app that tells accessibility services what its elements are: a heading, tabs, a
 //! checkbox, a checkbox for notifications that is checked when all of them are on and in part when
 //! some are, a slider that a service can set and step and that is told as muted or full at its
 //! ends, sample text that scrolls in a box that is a slider of the text's size, a choice of units,
@@ -34,6 +34,13 @@ const TEXT_SIZES: RangeInclusive<f32> = 12.0..=24.0;
 /// How far a step that a service asks for moves the text size.
 const TEXT_SIZE_STEP: f32 = 1.;
 
+/// What a tab shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Page {
+	General,
+	Privacy,
+}
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Settings {
@@ -45,6 +52,8 @@ pub struct Settings {
 	/// In [`TEXT_SIZES`].
 	text_size: f32,
 	imperial: bool,
+	/// The chosen tab.
+	page: Page,
 	advanced: bool,
 	/// What was last changed.
 	status: SharedString,
@@ -91,6 +100,13 @@ impl Render for Settings {
 					.text_xl()
 					.accessibility(|a| a.role(Role::Heading))
 					.child("Settings"),
+			)
+			.child(
+				div()
+					.flex()
+					.gap_2()
+					.child(self.tab("general", "General", Page::General, cx))
+					.child(self.tab("privacy", "Privacy", Page::Privacy, cx)),
 			)
 			.child(remember)
 			.child(self.notifications(cx))
@@ -245,6 +261,22 @@ impl Settings {
 			.on_click(toggle)
 	}
 
+	/// The tab `label`, which shows `page`.
+	fn tab(
+		&self, id: &'static str, label: &'static str, page: Page, cx: &mut Context<Self>,
+	) -> Stateful<Div> {
+		let choose = cx.listener(move |settings: &mut Self, _: &ClickEvent, _, cx| {
+			settings.page = page;
+			settings.status = format!("Tab {label}").into();
+			cx.notify();
+		});
+		let chosen = self.page == page;
+		button(id, label)
+			.when(chosen, |tab| tab.bg(rgb(0x58_65f2)))
+			.accessibility(|a| a.role(Role::Tab).selected(chosen))
+			.on_click(choose)
+	}
+
 	/// The button that chooses the units `label`, which are imperial if `imperial`.
 	fn unit(
 		&self, id: &'static str, label: &'static str, imperial: bool, cx: &mut Context<Self>,
@@ -297,6 +329,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Settings>> {
 			volume: 50.,
 			text_size: 16.,
 			imperial: false,
+			page: Page::General,
 			advanced: false,
 			status: "nothing changed yet".into(),
 		})
