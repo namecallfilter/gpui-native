@@ -23,12 +23,14 @@ internal object Fonts {
 	/**
 	 * Registers the faces of each `.ttf`, `.otf` and `.ttc` file under the APK's `assets/fonts/`, once, in the order of
 	 * their paths, by the families that they name. A file that is not a font the host can read is left out, with a
-	 * warning in the log.
+	 * warning in the log, and one warning names the fonts that the APK holds compressed.
 	 */
 	fun readAssets(assets: AssetManager) {
 		if (assetsRead) return
 		assetsRead = true
+		val compressed = mutableListOf<String>()
 		for (path in fontFiles(assets, ASSETS)) {
+			if (!stored(assets, path)) compressed += "assets/$path"
 			val faces = try {
 				StreamFontBytes { assets.open(path) }.use { familyNames(it) }
 			} catch (e: UnreadableFont) {
@@ -43,6 +45,14 @@ internal object Fonts {
 					Font.Builder(assets, path).setTtcIndex(index).build()
 				}
 			}
+		}
+		if (compressed.isNotEmpty()) {
+			Log.w(
+				TAG,
+				"${compressed.joinToString()}: the APK holds these fonts compressed, so each is inflated to read its names " +
+					"and again to draw it. Store fonts uncompressed: androidResources { noCompress += listOf(\"ttf\", " +
+					"\"otf\", \"ttc\") }",
+			)
 		}
 	}
 
@@ -140,6 +150,14 @@ internal object Fonts {
 	private val EXTENSIONS = setOf("ttf", "otf", "ttc")
 
 	private fun key(weight: Int, slant: Int) = weight * 2 + slant
+
+	/** Whether the APK holds the asset at [path] uncompressed, as only such an asset opens by file descriptor. */
+	private fun stored(assets: AssetManager, path: String): Boolean = try {
+		assets.openFd(path).close()
+		true
+	} catch (e: IOException) {
+		false
+	}
 
 	/** The font files in [directory] of [assets] and in each directory under it, in the order of their paths. */
 	private fun fontFiles(assets: AssetManager, directory: String): List<String> =
