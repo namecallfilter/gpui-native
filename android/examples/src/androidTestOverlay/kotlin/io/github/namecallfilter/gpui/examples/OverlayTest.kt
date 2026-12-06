@@ -410,6 +410,9 @@ class OverlayTest {
 
 	/** Taps the field whose hint is [hint] and waits until it has focus and the keyboard is up. */
 	private fun focus(scenario: ActivityScenario<GpuiActivity>, hint: String) {
+		// The keyboard app's window stays a while after the window's insets say the keyboard is gone, and a tap that
+		// lands on it is refused, as it is another app's.
+		until("the keyboard app's window is gone before $hint is tapped") { !keyboardAppShown() }
 		val bounds = onActivity(scenario) { activity -> Rect().also { field(activity, hint).getGlobalVisibleRect(it) } }
 		tap(Text(hint, bounds))
 		until(scenario, "$hint took focus and brought the keyboard up") { activity -> field(activity, hint).isFocused && keyboardShown(gpuiView(activity)) }
