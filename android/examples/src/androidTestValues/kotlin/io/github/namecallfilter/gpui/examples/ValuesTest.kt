@@ -225,15 +225,14 @@ class ValuesTest {
 		show { scenario ->
 			animations(on = true)
 			onActivity(scenario) { click(it, "Spin") }
-			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
-			scenario.moveToState(Lifecycle.State.CREATED)
-			val stopped = onActivity(scenario) { element(it, "Spinner").rotation }
-			SystemClock.sleep(300)
-			assertEquals("the spinner stands still", stopped, onActivity(scenario) { element(it, "Spinner").rotation })
-
-			scenario.moveToState(Lifecycle.State.RESUMED)
-			SystemClock.sleep(300)
-			assertNotEquals("the spinner turns again", stopped, onActivity(scenario) { element(it, "Spinner").rotation })
+			until("the spinner turns") { elementOrNull(it, "Stop") != null }
+			val stopped = whileStopped {
+				val standing = onActivity(scenario) { element(it, "Spinner").rotation }
+				SystemClock.sleep(300)
+				assertEquals("the spinner stands still", standing, onActivity(scenario) { element(it, "Spinner").rotation })
+				standing
+			}
+			until("the spinner turns again") { element(it, "Spinner").rotation != stopped }
 		}
 	}
 
