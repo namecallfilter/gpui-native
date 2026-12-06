@@ -66,17 +66,17 @@ const ENTER_DURATION: Duration = Duration::from_millis(220);
 /// How a dialog fades in and rises: Android's `standard` interpolator.
 const ENTER_EASING: CubicBezier = CubicBezier::new(0.2, 0., 0., 1.);
 
-/// What asks for a dialog to be dismissed.
+/// What asks for a dialog or a menu to be dismissed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DismissRequest {
-	/// A touch outside the dialog.
+	/// A touch outside the dialog or the menu.
 	ClickOutside,
 	/// The system's back.
 	Back,
 }
 
-type DismissHandler = Rc<dyn Fn(&DismissRequest, &mut Window, &mut App)>;
+pub(crate) type DismissHandler = Rc<dyn Fn(&DismissRequest, &mut Window, &mut App)>;
 
 /// [Material Design basic dialog](https://m3.material.io/components/dialogs/overview).
 ///
