@@ -840,7 +840,7 @@ pub trait DrivenElement: InteractiveElement {
 	/// Panics when the element renders if `value` is not [`pressed`](DrivenValue::pressed).
 	#[must_use]
 	fn presses(mut self, value: &Entity<DrivenValue>) -> Self {
-		let presses = &mut self.interactivity().presses;
+		let presses = &mut self.interactivity().press.presses;
 		if !presses.contains(value) {
 			presses.push(value.clone());
 		}
