@@ -336,7 +336,8 @@ fn a_completed_back_gesture_only_unmounts_the_top_screen() {
 	let second = pushed(&mut app, &navigator, "Second");
 	let third = pushed(&mut app, &navigator, "Third");
 
-	app.back(third.node, true);
+	app.value_changed(third.value, 1.);
+	app.settled_back(third.node);
 	let ops = support::ops(&mut app);
 	assert!(deletes(&ops, third.node), "{ops:#?}");
 	assert!(
@@ -354,7 +355,8 @@ fn a_completed_back_gesture_while_a_screen_moves_out_unmounts_both() {
 	let third = pushed(&mut app, &navigator, "Third");
 	change(&mut app, &navigator, Navigator::pop);
 
-	app.back(second.node, true);
+	app.value_changed(second.value, 1.);
+	app.settled_back(second.node);
 	let ops = support::ops(&mut app);
 	assert!(deletes(&ops, second.node), "{ops:#?}");
 	assert!(deletes(&ops, third.node), "{ops:#?}");
@@ -379,7 +381,7 @@ fn a_back_that_the_host_took_for_a_screen_that_a_push_has_covered_since_unmounts
 	let push = Batch::parse(&push).expect("the engine writes well-formed batches");
 	let third = mounted(&push.ops().map(|op| format!("{op:?}")).collect::<Vec<_>>());
 
-	app.back(second.node, true);
+	app.settled_back(second.node);
 	let Header { attachment, seq } = push.header();
 	app.send(HostEvent::Applied { attachment, seq });
 	let ops = support::ops(&mut app);
@@ -388,18 +390,20 @@ fn a_back_that_the_host_took_for_a_screen_that_a_push_has_covered_since_unmounts
 }
 
 #[test]
-fn back_without_a_gesture_moves_the_top_screen_out_and_then_unmounts_it() {
-	let mut app = TestApp::new();
-	let (navigator, _) = open(&mut app);
-	let second = pushed(&mut app, &navigator, "Second");
+fn a_back_that_settled_no_value_moves_the_top_screen_out_and_then_unmounts_it() {
+	for gesture in [false, true] {
+		let mut app = TestApp::new();
+		let (navigator, _) = open(&mut app);
+		let second = pushed(&mut app, &navigator, "Second");
 
-	app.back(second.node, false);
-	let ops = support::ops(&mut app);
-	assert!(animates(&ops, second.value, "1.0"), "{ops:#?}");
-	assert!(!deletes(&ops, second.node), "{ops:#?}");
+		app.back(second.node, gesture);
+		let ops = support::ops(&mut app);
+		assert!(animates(&ops, second.value, "1.0"), "{ops:#?}");
+		assert!(!deletes(&ops, second.node), "{ops:#?}");
 
-	complete(&mut app, &ops);
-	assert!(deletes(&support::ops(&mut app), second.node));
+		complete(&mut app, &ops);
+		assert!(deletes(&support::ops(&mut app), second.node));
+	}
 }
 
 #[test]

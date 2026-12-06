@@ -55,8 +55,9 @@ const SETTLE_DAMPING_RATIO: f32 = 1.;
 /// push puts the screen on top dismissed and moves it in over 700 ms; a pop moves the top screen
 /// out over 700 ms and then unmounts it. While the stack has more than one screen, the top screen
 /// takes the system's back, which pops it, and Android's predictive back gesture moves its value
-/// with the finger. A completed gesture has already moved the screen out, so it is only unmounted.
-/// With one screen on the stack, back is left to the system.
+/// with the finger. A completed gesture that has moved the screen out has it only unmounted; a
+/// gesture that starts while the screen moves in leaves its value alone, and pops it as the back
+/// key does. With one screen on the stack, back is left to the system.
 ///
 /// A screen that moves out, of a pop or of a replace, still takes touches until it is unmounted. A
 /// change to the stack while it moves out unmounts it at once.
@@ -225,8 +226,8 @@ impl Navigator {
 	}
 
 	/// Pops the top screen, whose value is `screen`, for a back, or only unmounts it where a back
-	/// gesture has moved it out. A back that the host took for a screen that a change has covered
-	/// since unmounts that screen.
+	/// gesture has moved it out and the host has settled it there. A back that the host took for a
+	/// screen that a change has covered since unmounts that screen.
 	fn back(&mut self, screen: EntityId, event: BackEvent, cx: &mut Context<Self>) {
 		if self.top.dismissed.entity_id() != screen {
 			self.below
@@ -234,7 +235,7 @@ impl Navigator {
 			cx.notify();
 			return;
 		}
-		if !event.gesture {
+		if !event.settled {
 			self.pop(cx);
 			return;
 		}

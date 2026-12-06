@@ -110,14 +110,14 @@ class NavigatorTest {
 				screen != null && screen.scaleX == 1f && screen.alpha == 1f && !title(activity, 1)!!.isShown
 			}
 			val pushed = SystemClock.uptimeMillis() - started
-			check(entered) { "screen 2 was never seen part of the way in over screen 1" }
+			check(entered.any(Seen::partway)) { "screen 2 was never seen part of the way in over screen 1: $entered" }
 			check(pushed >= MOTION) { "the push took $pushed ms" }
 
 			started = SystemClock.uptimeMillis()
 			tap(text(scenario, "Pop screen 2"))
 			val left = midway(scenario, 2, under = 1) { activity -> title(activity, 2) == null }
 			val popped = SystemClock.uptimeMillis() - started
-			check(left) { "screen 2 was never seen part of the way out over screen 1" }
+			check(left.any(Seen::partway)) { "screen 2 was never seen part of the way out over screen 1: $left" }
 			check(popped >= MOTION) { "the pop took $popped ms" }
 			awaitTop(scenario, listOf(1))
 		}
@@ -192,19 +192,27 @@ class NavigatorTest {
 	}
 
 	/**
-	 * Waits until [done] holds of the activity, and returns whether screen [number] was seen on the way, scaled and faded
-	 * part of the way between shown and dismissed, over screen [under] shown.
+	 * Waits until [done] holds of the activity, and returns how screen [number] was seen on the way, each time it or screen
+	 * [under] changed.
 	 */
-	private fun midway(scenario: ActivityScenario<GpuiActivity>, number: Int, under: Int, done: (GpuiActivity) -> Boolean): Boolean {
-		var seen = false
+	private fun midway(scenario: ActivityScenario<GpuiActivity>, number: Int, under: Int, done: (GpuiActivity) -> Boolean): List<Seen> {
+		val seen = mutableListOf<Seen>()
 		until(scenario, "screen $number to finish moving") { activity ->
 			val screen = screen(activity, number)
-			if (screen != null && screen.scaleX > DISMISSED_SCALE && screen.scaleX < 1f && screen.alpha > 0f && screen.alpha < 1f) {
-				seen = seen || title(activity, under)!!.isShown
+			if (screen != null) {
+				val now = Seen(screen.scaleX, screen.alpha, title(activity, under)!!.isShown)
+				if (seen.lastOrNull() != now) seen += now
 			}
 			done(activity)
 		}
 		return seen
+	}
+
+	/** A moving screen's scale and opacity, and whether the screen under it was shown. */
+	private data class Seen(val scale: Float, val alpha: Float, val underShown: Boolean) {
+		/** Whether the screen was scaled and faded part of the way between shown and dismissed, over the one under it. */
+		val partway: Boolean
+			get() = scale > DISMISSED_SCALE && scale < 1f && alpha > 0f && alpha < 1f && underShown
 	}
 
 	/** Taps the note on screen [number] and waits until it has focus. */
