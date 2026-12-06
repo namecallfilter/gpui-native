@@ -1,0 +1,198 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.View
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.abs
+
+/**
+ * Taps and reads the gallery's toggle buttons: a filled one with an icon, a tonal, an elevated and an outlined one, and
+ * a tonal one that is disabled, then a connected group of filled toggle buttons to choose one of and a connected group
+ * of outlined ones to choose any of, over lines that name the toggle buttons that are checked, the one chosen in the
+ * first group and those chosen in the second.
+ */
+@RunWith(AndroidJUnit4::class)
+class ToggleButtonsTest {
+	@Test
+	fun aTapOnAToggleButtonChecksItAnotherUnchecksItAndOneOnTheDisabledOneDoesNothing() {
+		show { scenario ->
+			tap(text(scenario, DISABLED))
+			tap(text(scenario, "Bold"))
+			line(scenario, "Checked: Bold")
+			tap(text(scenario, "Strikethrough"))
+			line(scenario, "Checked: Bold, Strikethrough")
+			tap(text(scenario, "Bold"))
+			line(scenario, "Checked: Strikethrough")
+		}
+	}
+
+	@Test
+	fun aTapInAGroupChoosesTheOneToChooseOneOfAndAnyOfTheOthers() {
+		show { scenario ->
+			tap(text(scenario, "Month"))
+			line(scenario, "View: Month")
+			tap(text(scenario, "Month"))
+			tap(text(scenario, "Week"))
+			line(scenario, "View: Week")
+			tap(text(scenario, "Gym"))
+			line(scenario, "Filters: Gym")
+			tap(text(scenario, "Work"))
+			line(scenario, "Filters: Work, Gym")
+			tap(text(scenario, "Gym"))
+			line(scenario, "Filters: Work")
+		}
+	}
+
+	@Test
+	fun aCheckedToggleButtonsCornersSquareAndAnUncheckedOnesRoundAgain() {
+		inBaseline(::show) { scenario ->
+			awaitShown(scenario, SURFACE, CORNER, CORNER, tolerance = 2) { container(it, "Italic") }
+			tap(text(scenario, "Italic"))
+			awaitShown(scenario, SECONDARY, CORNER, CORNER, tolerance = 2) { container(it, "Italic") }
+			tap(text(scenario, "Italic"))
+			awaitShown(scenario, SURFACE, CORNER, CORNER, tolerance = 2) { container(it, "Italic") }
+		}
+	}
+
+	@Test
+	fun aGroupsButtonsRoundLessWhereTheyMeetUnlessTheyAreChecked() {
+		inBaseline(::show) { scenario ->
+			val width = onActivity(scenario) { activity ->
+				(container(activity, "Day").width / activity.resources.displayMetrics.density).toInt()
+			}
+			// Day is chosen at first, so its corners are all full and Week's are rounded less where it meets Day.
+			awaitShown(scenario, SURFACE, INNER, INNER, tolerance = 2) { container(it, "Day") }
+			awaitShown(scenario, SURFACE, width - INNER - 1, INNER, tolerance = 2) { container(it, "Day") }
+			awaitShown(scenario, SURFACE_CONTAINER, INNER, INNER, tolerance = 2) { container(it, "Week") }
+			tap(text(scenario, "Week"))
+			line(scenario, "View: Week")
+			awaitShown(scenario, SURFACE, INNER, INNER, tolerance = 2) { container(it, "Week") }
+			awaitShown(scenario, SURFACE_CONTAINER, width - INNER - 1, INNER, tolerance = 2) { container(it, "Day") }
+			awaitShown(scenario, SURFACE, INNER, INNER, tolerance = 2) { container(it, "Day") }
+		}
+	}
+
+	@Test
+	fun aGroupsButtonsAre2DpApartAndAsTallAsEachOtherAndTheFirstGroupsAsWide() {
+		show { scenario ->
+			onActivity(scenario) { activity ->
+				val density = activity.resources.displayMetrics.density
+				for (group in listOf(VIEWS, FILTERS)) {
+					val containers = group.map { onScreen(container(activity, it)) }
+					for ((before, after) in containers.zipWithNext()) {
+						assertTrue("$group's buttons are 2 dp apart: $before, $after", abs(after.left - before.right - 2 * density) <= 1)
+						assertEquals("$group's buttons are as tall as each other", before.top to before.bottom, after.top to after.bottom)
+					}
+				}
+				val widths = VIEWS.map { container(activity, it).width }
+				assertTrue("$VIEWS are as wide as each other: $widths", widths.max() - widths.min() <= 1)
+			}
+		}
+	}
+
+	@Test
+	fun anOutlinedToggleButtonKeepsItsSizeAndPlaceWhenItIsChecked() {
+		show { scenario ->
+			val unchecked = onActivity(scenario) { activity -> FILTERS.map { onScreen(container(activity, it)) } }
+			tap(text(scenario, "Food"))
+			line(scenario, "Filters: Food")
+			val checked = onActivity(scenario) { activity -> FILTERS.map { onScreen(container(activity, it)) } }
+			assertEquals("checking Food moves no button of its group", unchecked, checked)
+		}
+	}
+
+	@Test
+	fun accessibilityServicesAreToldEachToggleButtonIsACheckboxAndWhetherItIsChecked() {
+		show { scenario ->
+			for (label in TOGGLES + VIEWS + FILTERS) {
+				val info = onActivity(scenario) { activity -> container(activity, label).createAccessibilityNodeInfo() }
+				val enabled = label != DISABLED
+				assertEquals("android.widget.CheckBox", info.className)
+				assertEquals("$label is enabled and clickable unless disabled", enabled to enabled, info.isEnabled to info.isClickable)
+				assertTrue("$label is checkable", info.isCheckable)
+				assertEquals("$label is told checked if it is", label == "Day", info.isChecked)
+			}
+			tap(text(scenario, "Underline"))
+			awaitTrue(scenario, "the checked toggle button is told checked") { activity ->
+				container(activity, "Underline").createAccessibilityNodeInfo().isChecked
+			}
+		}
+	}
+
+	/** Shows the gallery's toggle buttons, chosen anew, to [check]. */
+	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose(scenario, "Toggle buttons")
+			line(scenario, "Checked: none")
+			check(scenario)
+		}
+	}
+
+	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
+		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
+
+	/** The container of the toggle button labelled [label], which holds the element of that label. */
+	private fun container(activity: GpuiActivity, label: String): View = element(activity, label).parent as View
+
+	/** Waits for the gallery to show [line]. */
+	private fun line(scenario: ActivityScenario<GpuiActivity>, line: String) {
+		texts(scenario) { texts -> texts.any { it.text == line } }
+	}
+
+	/** Where [view] is on the screen. */
+	private fun onScreen(view: View): Rect {
+		val at = IntArray(2).also(view::getLocationOnScreen)
+		return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
+	}
+
+	/** Waits until [holds] holds of the activity, and fails, saying it waited for [what], if it does not in ten seconds. */
+	private fun awaitTrue(scenario: ActivityScenario<GpuiActivity>, what: String, holds: (GpuiActivity) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (!onActivity(scenario, holds)) {
+			check(SystemClock.uptimeMillis() < deadline) { "never $what" }
+			SystemClock.sleep(50)
+		}
+	}
+
+	private companion object {
+		/** The labels of the toggle buttons on their own, in the order the gallery shows them. */
+		val TOGGLES = listOf("Bold", "Italic", "Underline", "Strikethrough", "Disabled")
+
+		/** The label of the disabled toggle button. */
+		const val DISABLED = "Disabled"
+
+		/** The toggle buttons of the group to choose one of. */
+		val VIEWS = listOf("Day", "Week", "Month")
+
+		/** The toggle buttons of the group to choose any of. */
+		val FILTERS = listOf("Work", "Food", "Gym")
+
+		/** Material's baseline light `surface`, which the gallery is drawn on. */
+		const val SURFACE = 0xfffef7ff.toInt()
+
+		/** Material's baseline light `surface_container`, an unchecked filled toggle button's container. */
+		const val SURFACE_CONTAINER = 0xfff3edf7.toInt()
+
+		/** Material's baseline light `secondary`, a checked tonal toggle button's container. */
+		const val SECONDARY = 0xff625b71.toInt()
+
+		/**
+		 * The dp across and down from a toggle button's top left at which its container is drawn while its corners there
+		 * are 12 dp, checked, and not while they are 20 dp, unchecked.
+		 */
+		const val CORNER = 4
+
+		/**
+		 * The dp across and down from a corner of a button in a group at which its container is drawn while the corner is
+		 * 8 dp, where it meets another, and not while it is 20 dp.
+		 */
+		const val INNER = 3
+	}
+}

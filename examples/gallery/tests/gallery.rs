@@ -248,6 +248,34 @@ fn a_click_on_a_split_button_of_the_split_buttons_set_says_which_it_was_or_opens
 }
 
 #[test]
+fn a_click_on_a_toggle_button_of_the_toggle_buttons_set_checks_it_or_chooses_it() {
+	let mut app = TestApp::with_assets(gallery::Icons);
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Toggle buttons"));
+	let chosen = batch(&mut app);
+	assert!(
+		shows(&chosen, "Checked: none")
+			&& shows(&chosen, "View: Day")
+			&& shows(&chosen, "Filters: none")
+	);
+
+	// A toggle button holds its label in an element of its own.
+	let toggle = |label| parent(&chosen, button(&chosen, label));
+	app.click(toggle("Italic"));
+	assert!(shows(&batch(&mut app), "Checked: Italic"));
+	app.click(toggle("Month"));
+	assert!(shows(&batch(&mut app), "View: Month"));
+	app.click(toggle("Gym"));
+	assert!(shows(&batch(&mut app), "Filters: Gym"));
+	app.click(toggle("Work"));
+	assert!(shows(&batch(&mut app), "Filters: Work, Gym"));
+	app.click(toggle("Gym"));
+	assert!(shows(&batch(&mut app), "Filters: Work"));
+}
+
+#[test]
 fn a_click_on_an_icon_button_of_the_icon_buttons_set_says_which_it_was() {
 	let mut app = TestApp::with_assets(gallery::Icons);
 	app.update(gallery::open)

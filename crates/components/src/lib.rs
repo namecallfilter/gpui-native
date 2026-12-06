@@ -14,8 +14,10 @@
 //!   Material fills with any content takes an `impl IntoElement`. A component that lays out any
 //!   number of elements, as a card does in a column, takes them as its children through
 //!   [`ParentElement`](gpui::ParentElement), as a div does. A button group, which lays out its
-//!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`], and a
-//!   split button takes its leading button in [`SplitButton::new`].
+//!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`], as a
+//!   connected button group does with [`ConnectedButtonGroup::button`] and
+//!   [`ConnectedButtonGroup::buttons`], and a split button takes its leading button in
+//!   [`SplitButton::new`].
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
 //!   for now, look so, and tell accessibility services so.
 //! - A component that is on or off, or checked, is told its state by the app, and tells the app
@@ -72,6 +74,7 @@ mod checkbox;
 mod chip;
 mod circular_progress_indicator;
 mod color;
+mod connected_button_group;
 mod dialog;
 mod divider;
 mod floating_action_button;
@@ -89,6 +92,7 @@ mod split_button;
 mod state;
 mod switch;
 mod theme;
+mod toggle_button;
 mod typography;
 
 pub use badge::{Badge, BadgedBox};
@@ -99,6 +103,7 @@ pub use checkbox::Checkbox;
 pub use chip::{AssistChip, FilterChip, InputChip, SuggestionChip};
 pub use circular_progress_indicator::CircularProgressIndicator;
 pub use color::ColorScheme;
+pub use connected_button_group::ConnectedButtonGroup;
 pub use dialog::{AlertDialog, BasicAlertDialog, DismissRequest};
 pub use divider::Divider;
 pub use floating_action_button::{ExtendedFloatingActionButton, FloatingActionButton};
@@ -113,4 +118,5 @@ pub use shape::Shapes;
 pub use split_button::SplitButton;
 pub use switch::Switch;
 pub use theme::{Colors, Theme};
+pub use toggle_button::ToggleButton;
 pub use typography::{TypeStyle, TypeStyleExt, Typography};
