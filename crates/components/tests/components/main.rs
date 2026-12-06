@@ -29,3 +29,4 @@ mod tab_row;
 mod text_field;
 mod theme;
 mod toggle_button;
+mod wide_navigation_rail;

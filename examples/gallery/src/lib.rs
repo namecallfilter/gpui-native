@@ -43,6 +43,7 @@ mod loading;
 mod menus;
 mod morphs;
 mod navigation_bars;
+mod navigation_rails;
 mod navigator;
 mod progress;
 mod radio_buttons;
@@ -84,6 +85,7 @@ const SECTIONS: &[Section] = &[
 	text_fields::SECTION,
 	tabs::SECTION,
 	navigation_bars::SECTION,
+	navigation_rails::SECTION,
 	dialogs::SECTION,
 	fab_menus::SECTION,
 	menus::SECTION,
@@ -92,13 +94,14 @@ const SECTIONS: &[Section] = &[
 ];
 
 /// The icons that the sets show, by path.
-const ICONS: [(&str, &str); 6] = [
+const ICONS: [(&str, &str); 7] = [
 	("icons/add.svg", include_str!("../assets/icons/add.svg")),
 	(
 		"icons/arrow_down.svg",
 		include_str!("../assets/icons/arrow_down.svg"),
 	),
 	("icons/close.svg", include_str!("../assets/icons/close.svg")),
+	("icons/menu.svg", include_str!("../assets/icons/menu.svg")),
 	(
 		"icons/search.svg",
 		include_str!("../assets/icons/search.svg"),
