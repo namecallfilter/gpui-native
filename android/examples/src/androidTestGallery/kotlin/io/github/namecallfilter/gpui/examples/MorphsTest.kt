@@ -20,7 +20,7 @@ class MorphsTest {
 	fun eachMorphStartsAsItsFirstShapeEndsAsItsSecondAndIsNeitherHalfway() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose(scenario, "Morphs")
-			val canvases = awaitDrawn(scenario, MORPHS * ROW, MIDDLE)
+			val canvases = awaitDrawn(MORPHS * ROW, MIDDLE)
 			canvases.chunked(ROW).forEachIndexed { index, row ->
 				val covers = row.map { canvas -> GRID.map { (x, y) -> Color.alpha(canvas.at(x, y)) >= 0x80 } }
 				val (first, second) = covers.first() to covers.last()

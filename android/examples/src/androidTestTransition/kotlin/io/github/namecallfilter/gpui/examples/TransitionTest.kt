@@ -21,7 +21,8 @@ import org.junit.runner.RunWith
 
 /**
  * Reads what each frame shows of the example's boxes as the host draws it. The app outlives the activities of earlier
- * tests, so a test reads where the boxes are before it moves them.
+ * tests, so a test reads where the boxes are before it moves them. A test reads the activity [now], as one that waited
+ * for an idle main thread would wait while a box moves, until it stops.
  */
 @RunWith(AndroidJUnit4::class)
 class TransitionTest {
@@ -45,10 +46,10 @@ class TransitionTest {
 			val (from, to) = ends(scenario)
 			val woken = woken(scenario)
 			val clicked = SystemClock.uptimeMillis()
-			onActivity(scenario) { click(it, "Move and block") }
+			now { click(it, "Move and block") }
 			texts(scenario) { texts -> texts.any { it.text == "Woken: ${woken + 1}" } }
 
-			val blocked = onActivity(scenario) { frames.filter { it.woken == woken } }
+			val blocked = now { frames.filter { it.woken == woken } }
 			val between = blocked.filter { it.time > clicked + 200 && it.tweenedX.isBetween(from, to) }
 			assertTrue("the box is drawn on its way while the app is blocked: $blocked", between.size >= 5)
 			assertTrue(
@@ -69,11 +70,11 @@ class TransitionTest {
 	fun aTweenMovesItsBoxAlongItsEasing() {
 		show(animations = true) { scenario, frames ->
 			settle(scenario, frames)
-			val start = onActivity(scenario) { frames.size }
-			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { abs(it.tweenedX - MOVED) < 0.5f }
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { abs(it.tweenedX - MOVED) < 0.5f }
 
-			val shown = onActivity(scenario) { frames.drop(start) }
+			val shown = now { frames.drop(start) }
 			val moving = shown.indexOfFirst { it.tweenedX > 0f }
 			assertTrue("the box is drawn where it was before it moves: $shown", moving > 0)
 			val began = shown[moving - 1].time
@@ -94,9 +95,9 @@ class TransitionTest {
 			val woken = woken(scenario)
 			val moved = !says(scenario, "Moved")
 			val box = texts(scenario) { true }.first { it.text == "Pressed" }
-			onActivity(scenario) { click(it, "Move and block") }
+			now { click(it, "Move and block") }
 			// The app's thread is blocked a moment after the render that the click asks for is sent.
-			awaitFrame(scenario, frames) { it.moved == moved }
+			awaitFrame(frames) { it.moved == moved }
 			SystemClock.sleep(300)
 			val down = SystemClock.uptimeMillis()
 			touch(box, MotionEvent.ACTION_DOWN, down)
@@ -106,7 +107,7 @@ class TransitionTest {
 				touch(box, MotionEvent.ACTION_UP, down)
 			}
 
-			val blocked = onActivity(scenario) { frames.filter { it.woken == woken && it.time > down } }
+			val blocked = now { frames.filter { it.woken == woken && it.time > down } }
 			assertTrue(
 				"the box is drawn on its way to its pressed color while the app is blocked: $blocked",
 				blocked.count { it.pressedColor.isColorBetween(own, pressed) } >= 5,
@@ -131,17 +132,17 @@ class TransitionTest {
 			val from = pressedColor(repressed)
 			val to = pressedColor(!repressed)
 			val box = texts(scenario) { true }.first { it.text == "Pressed" }
-			onActivity(scenario) { click(it, "Repress in a while") }
+			now { click(it, "Repress in a while") }
 			val down = SystemClock.uptimeMillis()
 			touch(box, MotionEvent.ACTION_DOWN, down)
 			try {
-				awaitFrame(scenario, frames) { it.repressed != repressed && it.pressedColor == to }
+				awaitFrame(frames) { it.repressed != repressed && it.pressedColor == to }
 			} finally {
 				touch(box, MotionEvent.ACTION_UP, down)
 			}
-			awaitFrame(scenario, frames) { it.pressedColor == own && it.pressedScale == 1f }
+			awaitFrame(frames) { it.pressedColor == own && it.pressedScale == 1f }
 
-			val changed = onActivity(scenario) { frames.filter { it.time > down }.dropWhile { it.repressed == repressed } }
+			val changed = now { frames.filter { it.time > down }.dropWhile { it.repressed == repressed } }
 			val held = changed.take(changed.indexOfFirst { it.pressedColor == to } + 1)
 			assertTrue("the box goes from its old pressed color to its new one: $held", held.all { it.pressedColor.isColorFrom(from, to) })
 			assertTrue("the box is drawn on its way: $held", held.count { it.pressedColor.isColorBetween(from, to) } >= 5)
@@ -157,21 +158,21 @@ class TransitionTest {
 			val recolored = says(scenario, "Recolored")
 			val to = ownColor(!recolored)
 			val box = texts(scenario) { true }.first { it.text == "Pressed" }
-			onActivity(scenario) { click(it, "Recolor in a while") }
+			now { click(it, "Recolor in a while") }
 			val down = SystemClock.uptimeMillis()
 			touch(box, MotionEvent.ACTION_DOWN, down)
 			val released: Long
 			try {
-				awaitFrame(scenario, frames) { it.recolored != recolored }
+				awaitFrame(frames) { it.recolored != recolored }
 				// Long enough for a tween to the new color to be seen, if one were started.
 				SystemClock.sleep(TWEEN)
 			} finally {
 				released = SystemClock.uptimeMillis()
 				touch(box, MotionEvent.ACTION_UP, down)
 			}
-			awaitFrame(scenario, frames) { it.pressedColor == to && it.pressedScale == 1f }
+			awaitFrame(frames) { it.pressedColor == to && it.pressedScale == 1f }
 
-			val changed = onActivity(scenario) { frames.filter { it.time > down }.dropWhile { it.recolored == recolored } }
+			val changed = now { frames.filter { it.time > down }.dropWhile { it.recolored == recolored } }
 			val held = changed.filter { it.time < released }
 			assertTrue("the box keeps its pressed color while it is held: $held", held.all { it.pressedColor == pressed })
 			val back = changed.filter { it.time > released }
@@ -185,13 +186,13 @@ class TransitionTest {
 	fun aChangeWhileTheBoxMovesStartsFromWhereTheBoxIs() {
 		show(animations = true) { scenario, frames ->
 			settle(scenario, frames)
-			val start = onActivity(scenario) { frames.size }
-			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { it.tweenedX > MOVED * 0.2f }
-			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { !it.moved && it.tweenedX == 0f }
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { it.tweenedX > MOVED * 0.2f }
+			now { click(it, "Move") }
+			awaitFrame(frames) { !it.moved && it.tweenedX == 0f }
 
-			val shown = onActivity(scenario) { frames.drop(start) }
+			val shown = now { frames.drop(start) }
 			val back = shown.drop(turn(shown))
 			val turned = back.first().tweenedX
 			assertTrue("the box is turned back before it gets where it was going: $shown", turned < MOVED - 0.5f)
@@ -204,15 +205,15 @@ class TransitionTest {
 	fun aSpringTurnedBackOnItsWayKeepsGoingTheWayItWasGoingAtFirst() {
 		show(animations = true) { scenario, frames ->
 			settle(scenario, frames)
-			val start = onActivity(scenario) { frames.size }
-			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { it.moved && it.sprungX > 1f }
-			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { !it.moved }
-			val turned = onActivity(scenario) { frames.drop(start).let { it[turn(it)].sprungX } }
-			awaitFrame(scenario, frames) { it.sprungX < turned - 1f }
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { it.moved && it.sprungX > 1f }
+			now { click(it, "Move") }
+			awaitFrame(frames) { !it.moved }
+			val turned = now { frames.drop(start).let { it[turn(it)].sprungX } }
+			awaitFrame(frames) { it.sprungX < turned - 1f }
 
-			val shown = onActivity(scenario) { frames.drop(start) }
+			val shown = now { frames.drop(start) }
 			val turn = turn(shown)
 			assertTrue("the box was on its way out when it was turned back: $shown", turned > shown[turn - 1].sprungX)
 			assertTrue(
@@ -226,12 +227,12 @@ class TransitionTest {
 	fun aSpringOvershootsWhereItMovesTheBoxButKeepsItsOpacityAtMostOne() {
 		show(animations = true) { scenario, frames ->
 			settle(scenario, frames)
-			val start = onActivity(scenario) { frames.size }
-			onActivity(scenario) { click(it, "Move") }
+			val start = now { frames.size }
+			now { click(it, "Move") }
 			// The spring has overshot and is on its way back.
-			awaitFrame(scenario, frames) { it.sprungX < MOVED + 10 && frames.drop(start).any { frame -> frame.sprungX > MOVED + 20 } }
+			awaitFrame(frames) { it.sprungX < MOVED + 10 && frames.drop(start).any { frame -> frame.sprungX > MOVED + 20 } }
 
-			val shown = onActivity(scenario) { frames.drop(start) }
+			val shown = now { frames.drop(start) }
 			assertTrue("the opacity never goes above 1: $shown", shown.all { it.sprungAlpha <= 1f })
 			val farthest = shown.maxBy { it.sprungX }
 			assertEquals("the opacity stays at 1 where its spring overshoots: $shown", 1f, farthest.sprungAlpha)
@@ -243,11 +244,11 @@ class TransitionTest {
 		shell("settings put global animator_duration_scale 0")
 		show(animations = false) { scenario, frames ->
 			val (from, to) = ends(scenario)
-			val start = onActivity(scenario) { frames.size }
-			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { abs(it.tweenedX - to) < 0.5f }
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { abs(it.tweenedX - to) < 0.5f }
 
-			val shown = onActivity(scenario) { frames.drop(start) }
+			val shown = now { frames.drop(start) }
 			assertTrue(
 				"each frame draws the boxes where they were or where they go: $shown",
 				shown.all { frame -> listOf(frame.tweenedX, frame.sprungX).all { abs(it - from) < 0.5f || abs(it - to) < 0.5f } },
@@ -262,11 +263,11 @@ class TransitionTest {
 	fun aBackgroundTakenAwayOrGivenBackFadesInItsOwnColor() {
 		show(animations = true) { scenario, frames ->
 			val to = if (says(scenario, "Moved")) RED else Color.TRANSPARENT
-			val start = onActivity(scenario) { frames.size }
-			onActivity(scenario) { click(it, "Move") }
-			awaitFrame(scenario, frames) { it.fadedColor == to }
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { it.fadedColor == to }
 
-			val fading = onActivity(scenario) { frames.drop(start) }
+			val fading = now { frames.drop(start) }
 			assertTrue("the box is drawn on its way: $fading", fading.count { Color.alpha(it.fadedColor) in 1..254 } >= 5)
 			assertTrue(
 				"the box stays red as it fades: $fading",
@@ -283,19 +284,19 @@ class TransitionTest {
 			val to = ownColor(!recolored)
 			val pressed = pressedColor(says(scenario, "Repressed"))
 			val box = texts(scenario) { true }.first { it.text == "Pressed" }
-			onActivity(scenario) { click(it, "Recolor in a while") }
-			awaitFrame(scenario, frames) { it.recolored != recolored }
+			now { click(it, "Recolor in a while") }
+			awaitFrame(frames) { it.recolored != recolored }
 			val down = SystemClock.uptimeMillis()
 			touch(box, MotionEvent.ACTION_DOWN, down)
 			try {
-				awaitFrame(scenario, frames) { it.pressedColor == pressed }
+				awaitFrame(frames) { it.pressedColor == pressed }
 			} finally {
 				touch(box, MotionEvent.ACTION_UP, down)
 			}
 
-			val pressedAt = onActivity(scenario) { frames.first { it.time > down }.pressedColor }
+			val pressedAt = now { frames.first { it.time > down }.pressedColor }
 			assertTrue("the box is pressed on its way to its new color: $pressedAt", pressedAt != to)
-			awaitFrame(scenario, frames) { it.pressedColor == to && it.pressedScale == 1f }
+			awaitFrame(frames) { it.pressedColor == to && it.pressedScale == 1f }
 		}
 	}
 
@@ -311,14 +312,14 @@ class TransitionTest {
 			val down = SystemClock.uptimeMillis()
 			touch(box, MotionEvent.ACTION_DOWN, down)
 			try {
-				awaitFrame(scenario, frames) { it.pressedColor == pressed }
+				awaitFrame(frames) { it.pressedColor == pressed }
 			} finally {
 				touch(box, MotionEvent.ACTION_UP, down)
 			}
-			awaitFrame(scenario, frames) { it.pressedColor == own && it.pressedScale == 1f }
+			awaitFrame(frames) { it.pressedColor == own && it.pressedScale == 1f }
 
-			onActivity(scenario) { click(it, "Recolor in a while") }
-			awaitFrame(scenario, frames) { it.recolored != recolored && it.pressedColor == to }
+			now { click(it, "Recolor in a while") }
+			awaitFrame(frames) { it.recolored != recolored && it.pressedColor == to }
 		}
 	}
 
@@ -329,7 +330,7 @@ class TransitionTest {
 			texts(scenario) { it.size == TEXTS }
 			awaitAnimators(true)
 			val pressed = pressedColor(says(scenario, "Repressed"))
-			onActivity(scenario) { reattach(it) }
+			now { reattach(it) }
 			val box = texts(scenario) { it.size == TEXTS }.first { it.text == "Pressed" }
 			val down = SystemClock.uptimeMillis()
 			touch(box, MotionEvent.ACTION_DOWN, down)
@@ -350,15 +351,15 @@ class TransitionTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { it.size == TEXTS }
 			awaitAnimators(true)
-			if (!says(scenario, "Moved")) onActivity(scenario) { click(it, "Move") }
-			awaitTweenedX(scenario) { abs(it - MOVED) < 0.5f }
-			onActivity(scenario) { click(it, "Move") }
-			awaitTweenedX(scenario) { it > 0f && it < MOVED - 1f }
-			onActivity(scenario) { reattach(it) }
+			if (!says(scenario, "Moved")) now { click(it, "Move") }
+			awaitTweenedX { abs(it - MOVED) < 0.5f }
+			now { click(it, "Move") }
+			awaitTweenedX { it > 0f && it < MOVED - 1f }
+			now { reattach(it) }
 
 			val box = texts(scenario) { it.size == TEXTS }.first { it.text == "Pressed" }
 			val drawn = ArrayList<Float>()
-			onActivity(scenario) { activity ->
+			now { activity ->
 				val tweened = element(activity, "Tweened")
 				tweened.viewTreeObserver.addOnPreDrawListener {
 					drawn.add(tweened.translationX)
@@ -372,7 +373,7 @@ class TransitionTest {
 			} finally {
 				touch(box, MotionEvent.ACTION_UP, down)
 			}
-			val shown = onActivity(scenario) { drawn.toList() }
+			val shown = now { drawn.toList() }
 			assertTrue("frames are drawn while the box is pressed: $shown", shown.isNotEmpty())
 			assertTrue("the box is drawn where it was going in each frame: $shown", shown.all { it == 0f })
 		}
@@ -406,7 +407,7 @@ class TransitionTest {
 			texts(scenario) { it.size == TEXTS }
 			awaitAnimators(animations)
 			val frames = ArrayList<Shown>()
-			onActivity(scenario) { activity ->
+			now { activity ->
 				val tweened = element(activity, "Tweened")
 				val sprung = element(activity, "Sprung")
 				val pressed = element(activity, "Pressed")
@@ -453,8 +454,8 @@ class TransitionTest {
 	 */
 	private fun settle(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>) {
 		if (ends(scenario).first == 0f) return
-		onActivity(scenario) { click(it, "Move") }
-		awaitFrame(scenario, frames) { it.tweenedX == 0f && it.sprungAlpha == 0.5f }
+		now { click(it, "Move") }
+		awaitFrame(frames) { it.tweenedX == 0f && it.sprungAlpha == 0.5f }
 	}
 
 	/** Where in [shown] the first frame is that was drawn after "Move" sent the boxes back, once it had moved them. */
@@ -486,10 +487,10 @@ class TransitionTest {
 	 * Waits until the tweened box is drawn where [accepts] accepts, in dp right of where it is laid out, and fails if it
 	 * is not in ten seconds.
 	 */
-	private fun awaitTweenedX(scenario: ActivityScenario<GpuiActivity>, accepts: (Float) -> Boolean) {
+	private fun awaitTweenedX(accepts: (Float) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
-			val x = onActivity(scenario) { activity ->
+			val x = now { activity ->
 				val tweened = element(activity, "Tweened")
 				tweened.translationX / tweened.resources.displayMetrics.density
 			}
@@ -500,10 +501,10 @@ class TransitionTest {
 	}
 
 	/** Waits until a frame that [shows] accepts is drawn, and fails if none is in ten seconds. */
-	private fun awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>, shows: (Shown) -> Boolean) {
+	private fun awaitFrame(frames: List<Shown>, shows: (Shown) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!onActivity(scenario) { frames.lastOrNull()?.let(shows) == true }) {
-			check(SystemClock.uptimeMillis() < deadline) { "no frame showed it: ${onActivity(scenario) { frames.takeLast(5) }}" }
+		while (!now { frames.lastOrNull()?.let(shows) == true }) {
+			check(SystemClock.uptimeMillis() < deadline) { "no frame showed it: ${now { frames.takeLast(5) }}" }
 			SystemClock.sleep(16)
 		}
 	}
