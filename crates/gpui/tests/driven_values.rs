@@ -223,15 +223,84 @@ fn a_prop_that_is_bound_has_no_other_value_until_it_is_unbound() {
 	);
 }
 
-#[test]
+/// For each prop that can be bound, a debug build panics on an element that binds it and whose
+/// style gives it a value, with "the element's {prop:?} is bound to a value, so its style gives it
+/// no other value". The style gives no other prop a value.
 #[cfg(debug_assertions)]
-#[should_panic = "the element's Opacity is bound to a value, so its style gives it no other value"]
-fn a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value() {
-	let mut app = TestApp::new();
-	open(&mut app, 0., |value| {
-		let value = value.expect("the screen holds a value");
-		div().opacity(0.5).bind(value, fade()).into_any_element()
-	});
+mod a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value {
+	use gpui::native::{Bound, DrivenElement, Edge, StyledExt, TestApp};
+	use gpui::prelude::*;
+	use gpui::{Axis, Corner, Div, div, px};
+
+	use super::open;
+
+	macro_rules! panics {
+		($($test:ident: $prop:literal, $style:expr, $bound:expr;)*) => {$(
+			#[test]
+			#[should_panic(expected = $prop)]
+			fn $test() {
+				let mut app = TestApp::new();
+				open(&mut app, 0., |value| {
+					let value = value.expect("the screen holds a value");
+					let style: fn(Div) -> Div = $style;
+					style(div()).bind(value, $bound).into_any_element()
+				});
+			}
+		)*};
+	}
+
+	panics! {
+		opacity: "Opacity", |this| this.opacity(0.5),
+			Bound::opacity([(0., 1.)]);
+		translate_x: "TranslateX", |this| this.translate_x(px(1.)),
+			Bound::translate_x([(0., px(2.))]);
+		translate_y: "TranslateY", |this| this.translate_y(px(1.)),
+			Bound::translate_y([(0., px(2.))]);
+		scale_x: "ScaleX", |this| this.scale_x(2.),
+			Bound::scale_x([(0., 1.)]);
+		scale_y: "ScaleY", |this| this.scale_y(2.),
+			Bound::scale_y([(0., 1.)]);
+		rotate: "Rotate", |this| this.rotate(90.),
+			Bound::rotate([(0., 0.)]);
+		background: "Background", |this| this.bg(gpui::red()),
+			Bound::background([(0., gpui::blue())]);
+		border_color: "BorderColor", |this| this.border_color(gpui::red()),
+			Bound::border_color([(0., gpui::blue())]);
+		top_left_radius: "CornerRadius(TopLeft)", |this| this.rounded_tl(px(1.)),
+			Bound::corner_radius(Corner::TopLeft, [(0., px(2.))]);
+		top_right_radius: "CornerRadius(TopRight)", |this| this.rounded_tr(px(1.)),
+			Bound::corner_radius(Corner::TopRight, [(0., px(2.))]);
+		bottom_right_radius: "CornerRadius(BottomRight)", |this| this.rounded_br(px(1.)),
+			Bound::corner_radius(Corner::BottomRight, [(0., px(2.))]);
+		bottom_left_radius: "CornerRadius(BottomLeft)", |this| this.rounded_bl(px(1.)),
+			Bound::corner_radius(Corner::BottomLeft, [(0., px(2.))]);
+		width: "Width", |this| this.w(px(1.)),
+			Bound::width([(0., px(2.))]);
+		height: "Height", |this| this.h(px(1.)),
+			Bound::height([(0., px(2.))]);
+		padding_top: "Padding(Top)", |this| this.pt(px(1.)),
+			Bound::padding(Edge::Top, [(0., px(2.))]);
+		padding_right: "Padding(Right)", |this| this.pr(px(1.)),
+			Bound::padding(Edge::Right, [(0., px(2.))]);
+		padding_bottom: "Padding(Bottom)", |this| this.pb(px(1.)),
+			Bound::padding(Edge::Bottom, [(0., px(2.))]);
+		padding_left: "Padding(Left)", |this| this.pl(px(1.)),
+			Bound::padding(Edge::Left, [(0., px(2.))]);
+		margin_top: "Margin(Top)", |this| this.mt(px(1.)),
+			Bound::margin(Edge::Top, [(0., px(2.))]);
+		margin_right: "Margin(Right)", |this| this.mr(px(1.)),
+			Bound::margin(Edge::Right, [(0., px(2.))]);
+		margin_bottom: "Margin(Bottom)", |this| this.mb(px(1.)),
+			Bound::margin(Edge::Bottom, [(0., px(2.))]);
+		margin_left: "Margin(Left)", |this| this.ml(px(1.)),
+			Bound::margin(Edge::Left, [(0., px(2.))]);
+		column_gap: "Gap(Horizontal)", |this| this.gap_x(px(1.)),
+			Bound::gap(Axis::Horizontal, [(0., px(2.))]);
+		row_gap: "Gap(Vertical)", |this| this.gap_y(px(1.)),
+			Bound::gap(Axis::Vertical, [(0., px(2.))]);
+		hidden: "Hidden", |this| this.invisible(),
+			Bound::hidden_at(0.5);
+	}
 }
 
 #[test]
@@ -321,20 +390,6 @@ fn each_layout_prop_is_bound_to_a_value_through_stops_of_lengths() {
 		"SetProps {{ node: NodeId(0), props: [{}] }}",
 		bound.join(", ")
 	)]);
-}
-
-#[test]
-#[cfg(debug_assertions)]
-#[should_panic = "the element's Padding(Left) is bound to a value, so its style gives it no other value"]
-fn a_debug_build_panics_on_a_bound_layout_prop_that_the_style_gives_a_value() {
-	let mut app = TestApp::new();
-	open(&mut app, 0., |value| {
-		let value = value.expect("the screen holds a value");
-		div()
-			.pl(px(4.))
-			.bind(value, Bound::padding(Edge::Left, [(0., px(8.))]))
-			.into_any_element()
-	});
 }
 
 #[test]
