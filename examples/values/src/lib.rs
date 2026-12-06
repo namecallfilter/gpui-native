@@ -1,7 +1,8 @@
 //! A panel that slides in over a stage as one driven value goes from 0 to 1, turning from red to
-//! blue, with a scrim over the stage that darkens as it comes. The panel is hidden while the value
-//! is at 0, and back closes it while it is shown. A bar along the bottom of the stage grows with the
-//! value from nothing to the stage's whole width, laid out again on each frame the value moves.
+//! blue, with a scrim over the stage that darkens as the panel goes from a quarter in to three
+//! quarters in. The panel is hidden while the value is at 0, and back closes it while it is shown.
+//! A bar along the bottom of the stage grows with the value from nothing to the stage's whole
+//! width, laid out again on each frame the value moves.
 //! Buttons set the value to 0, 0.5 and 1, and a line says how many times the app has rendered,
 //! which the buttons leave as it is.
 //!
@@ -179,7 +180,7 @@ impl Values {
 			.left_0()
 			.size_full()
 			.bg(black())
-			.bind(shown, Bound::opacity([(0., 0.), (1., 0.5)]));
+			.bind(shown, Bound::opacity([(0.25, 0.), (0.75, 0.5)]));
 		let out: DefiniteLength = relative(1.);
 		let panel = labelled("Panel")
 			.absolute()

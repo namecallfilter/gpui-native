@@ -141,6 +141,12 @@ class ValuesTest {
 		show { scenario ->
 			val renders = renders(scenario)
 			assertEquals("the bar is laid out with no width while the panel is out", 0f, onActivity(scenario, ::barAcross), 0f)
+			assertEquals(
+				"the scrim is clear while the panel is out, short of where it starts to darken",
+				0f,
+				onActivity(scenario) { element(it, "Scrim").alpha },
+				0f,
+			)
 			onActivity(scenario) { click(it, "Half") }
 			await("the panel is half in, over a scrim at a quarter") { panel, scrim ->
 				panel.visibility == View.VISIBLE && abs(panel.translationX - panel.width * 0.5f) < 0.5f && abs(scrim.alpha - 0.25f) < 0.01f
