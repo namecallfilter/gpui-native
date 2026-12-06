@@ -10,6 +10,7 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
 use crate::drag::Drag;
 use crate::reader::Reader;
+use crate::sides::Sides;
 use crate::text_runs::TextRuns;
 use crate::transition::Transitions;
 use crate::value::{
@@ -258,9 +259,10 @@ props! {
 	TopRightRadius = 201 => f32 = 0.,
 	BottomRightRadius = 202 => f32 = 0.,
 	BottomLeftRadius = 203 => f32 = 0.,
-	/// Whether the node is padded by the safe area: at each edge, how far the system bars and the
-	/// display cutout cover the host's view is added to the node's padding.
-	SafeAreaPadding = 204 => bool = false,
+	/// The sides at which the node is padded by the safe area: at each of them, how far the
+	/// system bars and the display cutout cover that edge of the host's view is added to the
+	/// node's padding.
+	SafeAreaPadding = 204 => Sides = Sides::NONE,
 	/// How far right of its frame a node is drawn. A fraction is of the node's own width, which
 	/// the host reads on each layout. A node's transform does not change its frame, so it does not
 	/// change the layout; a touch goes to where the node is drawn.

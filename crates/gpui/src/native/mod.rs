@@ -55,7 +55,7 @@ pub(crate) use engine::Engine;
 pub use environment::{Environment, SafeAreaElement};
 pub use gpui_native_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase,
-	Repeat, Role, Toggled, ValueId,
+	Repeat, Role, Sides, Toggled, ValueId,
 };
 pub use host::{Fonts, Host};
 pub use host_event::HostEvent;

@@ -146,11 +146,13 @@ features and font fallbacks.
   app of no change of them, so the host reads them again each time its window gains focus, as when the user
   comes back from the system's settings. Compose reads them as it shows the UI.
   `gpui::native::SafeAreaElement` gives every interactive element `safe_area_padding`, which adds the safe
-  area to the element's padding: the host pads it as soon as the safe area moves, before the app renders
-  again. An edge padded by a fraction is padded by the safe area alone where that covers it.
+  area to the element's padding, and `safe_area_padding_at`, which adds it at the given `Sides` alone, as a
+  bar at the bottom of the window takes it at its left, right and bottom: the host pads it as soon as the
+  safe area moves, before the app renders again. An edge padded by a fraction is padded by the safe area
+  alone where that covers it.
   `gpui::native::KeyboardAvoidingElement` gives every interactive element `avoid_keyboard`, which adds the
-  keyboard's inset to the element's bottom padding, or, for one also padded by the safe area, whichever of the
-  two is more. From Android 11 on the host pads it in each frame as the keyboard slides, and before that once
+  keyboard's inset to the element's bottom padding, or, for one also padded by the safe area at its bottom,
+  whichever of the two is more. From Android 11 on the host pads it in each frame as the keyboard slides, and before that once
   the keyboard has moved. The host's manifest gives `GpuiActivity` `adjustResize`, which no longer makes the
   view shorter, as the view is under the keyboard, but has Android tell the view how far the keyboard covers
   it as it slides rather than pan the window. `GpuiActivity` is not made again for a rotation, a resize, dark

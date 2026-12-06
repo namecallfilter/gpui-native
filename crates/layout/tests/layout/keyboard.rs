@@ -4,6 +4,7 @@
 use gpui_native_layout::{Insets, LayoutTree};
 use gpui_native_wire::{
 	DefiniteLength, Display, FlexDirection, Length, NodeId, NodeKind, Prop, PropChange, PropId,
+	Sides,
 };
 
 use crate::support::{SCREEN, apply, children, frames, no_text, set};
@@ -83,10 +84,40 @@ fn a_node_that_avoids_the_keyboard_adds_it_to_its_bottom_padding() {
 }
 
 #[test]
+fn a_node_padded_by_the_safe_area_at_other_sides_than_its_bottom_is_padded_there_by_the_keyboard_alone()
+ {
+	let mut tree = avoiding_root();
+	apply(&mut tree, |writer| {
+		set(writer, 0, [Prop::SafeAreaPadding(
+			Sides::TOP | Sides::RIGHT | Sides::LEFT,
+		)]);
+	});
+	tree.set_safe_area(BARS);
+	assert_eq!(
+		filled(&mut tree),
+		780.,
+		"the keyboard is down, and the bars are not added at the bottom"
+	);
+
+	assert!(tree.set_keyboard(300.), "the root is padded anew");
+	assert_eq!(filled(&mut tree), 480., "the keyboard is up");
+
+	tree.set_keyboard(10.);
+	assert_eq!(
+		filled(&mut tree),
+		770.,
+		"a keyboard that the bars cover more than still pads the bottom"
+	);
+
+	tree.set_keyboard(0.);
+	assert_eq!(filled(&mut tree), 780., "the keyboard is down again");
+}
+
+#[test]
 fn a_node_also_padded_by_the_safe_area_is_padded_at_its_bottom_by_what_covers_more() {
 	let mut tree = avoiding_root();
 	apply(&mut tree, |writer| {
-		set(writer, 0, [Prop::SafeAreaPadding(true)]);
+		set(writer, 0, [Prop::SafeAreaPadding(Sides::ALL)]);
 	});
 	tree.set_safe_area(BARS);
 	assert_eq!(filled(&mut tree), 750., "the keyboard is down");

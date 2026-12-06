@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use gpui_native_wire::Sides;
+
 use crate::native::SystemPalette;
 use crate::{Edges, InteractiveElement, Pixels, Size, WindowAppearance, px, size};
 
@@ -67,8 +69,16 @@ pub trait SafeAreaElement: InteractiveElement {
 	///
 	/// See [`WindowExt::safe_area_insets`](super::WindowExt::safe_area_insets) for how far they reach.
 	#[must_use]
-	fn safe_area_padding(mut self) -> Self {
-		self.interactivity().safe_area_padding = true;
+	fn safe_area_padding(self) -> Self {
+		self.safe_area_padding_at(Sides::ALL)
+	}
+
+	/// Pad the element by the safe area at `sides` alone, as
+	/// [`safe_area_padding`](Self::safe_area_padding) pads it at all four. A bar at the bottom of
+	/// the window is padded at its left, its right and its bottom, and not at its top.
+	#[must_use]
+	fn safe_area_padding_at(mut self, sides: Sides) -> Self {
+		self.interactivity().safe_area_padding = sides;
 		self
 	}
 }

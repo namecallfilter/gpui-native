@@ -2,7 +2,7 @@
 //! host's view to its own padding.
 
 use gpui_native_layout::{Insets, LayoutTree};
-use gpui_native_wire::{DefiniteLength, Length, NodeId, NodeKind, Prop, PropChange, PropId};
+use gpui_native_wire::{DefiniteLength, Length, NodeId, NodeKind, Prop, PropChange, PropId, Sides};
 
 use crate::support::{SCREEN, apply, children, frames, no_text, set};
 
@@ -20,7 +20,7 @@ fn padded_root() -> LayoutTree {
 	apply(&mut tree, |writer| {
 		writer.create(NodeId(0), NodeKind::Container);
 		set(writer, 0, [
-			Prop::SafeAreaPadding(true),
+			Prop::SafeAreaPadding(Sides::ALL),
 			Prop::PaddingTop(DefiniteLength::Dp(10.)),
 		]);
 		writer.create(NodeId(1), NodeKind::Container);
@@ -43,6 +43,28 @@ fn a_node_padded_by_the_safe_area_adds_it_to_its_own_padding() {
 		[[0., 0., 400., 120.], [6., 70., 394., 20.]],
 		"the child is below the bars and its parent's own 20 pixels, and right of the cutout, and \
 		 the root is as tall as both paddings and the child, whatever the keyboard covers"
+	);
+}
+
+#[test]
+fn a_node_padded_by_the_safe_area_at_some_sides_adds_it_at_those_alone() {
+	let mut tree = padded_root();
+	apply(&mut tree, |writer| {
+		set(writer, 0, [Prop::SafeAreaPadding(
+			Sides::RIGHT | Sides::BOTTOM | Sides::LEFT,
+		)]);
+	});
+	tree.set_safe_area(BARS);
+
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		frames(&tree),
+		[[0., 0., 400., 70.], [6., 20., 394., 20.]],
+		"the child is below its parent's own 20 pixels alone, and right of the cutout, and the 		 root reaches 30 pixels below it"
+	);
+	assert!(
+		!tree.set_safe_area(Insets { top: 100., ..BARS }),
+		"a safe area that moves at no side the root is padded at pads nothing anew"
 	);
 }
 

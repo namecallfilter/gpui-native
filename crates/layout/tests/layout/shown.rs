@@ -4,7 +4,7 @@
 use gpui_native_layout::{ApplyError, Insets, LayoutTree, Size};
 use gpui_native_wire::{
 	Binding, DefiniteLength, Display, Length, MappingBuf, NodeId, NodeKind, Prop, PropChange,
-	PropId, StopsBuf, ValueId, ValueSource,
+	PropId, Sides, StopsBuf, ValueId, ValueSource,
 };
 
 use crate::lists::list;
@@ -81,7 +81,7 @@ fn a_batch_that_sets_or_resets_the_same_prop_replaces_what_was_shown() {
 fn a_shown_padding_is_the_nodes_own_and_the_safe_area_adds_to_it() {
 	let mut tree = row();
 	apply(&mut tree, |writer| {
-		set(writer, 0, [Prop::SafeAreaPadding(true)]);
+		set(writer, 0, [Prop::SafeAreaPadding(Sides::ALL)]);
 	});
 	let bars = Insets {
 		top: 50.,

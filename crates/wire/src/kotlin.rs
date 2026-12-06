@@ -181,7 +181,7 @@ impl One {
 			| "Position" | "Overflow" | "PointerEvents" | "ListAlignment" | "TextAlign"
 			| "ObjectFit" | "InputType" | "ImeAction" | "Role" | "Toggled" | "LiveRegion"
 			| "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide" | "AnchorAlign" | "Axis"
-			| "TravelUnit" | "DragKind" | "ContentScroll" => Kind::Code,
+			| "TravelUnit" | "DragKind" | "ContentScroll" | "Sides" => Kind::Code,
 			"u32" | "ValueId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
