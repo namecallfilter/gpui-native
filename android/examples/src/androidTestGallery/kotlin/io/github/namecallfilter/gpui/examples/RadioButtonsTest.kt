@@ -150,8 +150,8 @@ class RadioButtonsTest {
 		/** Material's baseline light `onSurface` at 38% over `surface`, a disabled radio button. */
 		const val DISABLED = 0xffa8a3aa.toInt()
 
-		/** The dp across from a radio button's left to a point in its ring. */
-		const val RING = 0
+		/** The dp across from a radio button's left to the middle of its ring's 2 dp stroke, away from its antialiased edges. */
+		const val RING = 1
 
 		/** The dp across from a radio button's left to a point between its ring and its dot. */
 		const val GAP = 3
