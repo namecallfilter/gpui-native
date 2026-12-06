@@ -232,8 +232,8 @@ impl SnackbarVisuals {
 		self
 	}
 
-	/// Whether the snackbar shows a button that dismisses it, which its host draws as its
-	/// [`dismiss_action`](SnackbarHost::dismiss_action) says. One is recommended for better
+	/// Whether the snackbar shows a button that dismisses it, which its host draws with the label
+	/// and icon given to [`SnackbarHost::new`]. One is recommended for better
 	/// accessibility on a snackbar that is shown for [`SnackbarDuration::Indefinite`].
 	pub fn with_dismiss_action(mut self, with_dismiss_action: bool) -> Self {
 		self.with_dismiss_action = with_dismiss_action;
