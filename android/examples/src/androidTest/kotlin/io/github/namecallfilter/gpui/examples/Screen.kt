@@ -14,6 +14,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -325,6 +326,15 @@ internal fun <T> asAScreenReader(block: () -> T): T {
 	} finally {
 		info.flags = flags
 		automation.serviceInfo = info
+	}
+}
+
+/** Waits until the app's process hears that an accessibility service is on, as the tests' own is. */
+internal fun servicesOn(scenario: ActivityScenario<GpuiActivity>) {
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (!onActivity(scenario) { it.getSystemService(AccessibilityManager::class.java).isEnabled }) {
+		check(SystemClock.uptimeMillis() < deadline) { "the app never heard that a service is on" }
+		SystemClock.sleep(16)
 	}
 }
 

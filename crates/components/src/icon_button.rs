@@ -72,6 +72,7 @@ pub struct IconButton {
 	icon: Svg,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
+	content_color: Option<Hsla>,
 	style: StyleRefinement,
 }
 
@@ -154,6 +155,7 @@ impl IconButton {
 			icon,
 			on_click: None,
 			disabled: false,
+			content_color: None,
 			style: StyleRefinement::default(),
 		}
 	}
@@ -185,6 +187,12 @@ impl IconButton {
 		self.disabled = disabled;
 		self
 	}
+
+	/// Draws this icon button's icon, and its ripple, in `color` rather than in its kind's color.
+	pub(crate) fn content_color(mut self, color: Hsla) -> Self {
+		self.content_color = Some(color);
+		self
+	}
 }
 
 impl Styled for IconButton {
@@ -196,9 +204,10 @@ impl Styled for IconButton {
 impl RenderOnce for IconButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
-		let colors = self
+		let mut colors = self
 			.variant
 			.colors(&theme.colors.scheme(window), self.disabled);
+		colors.content = self.content_color.unwrap_or(colors.content);
 		let metrics = Metrics::new(self.size, theme);
 		let height = self.size.container_height();
 		let container = div()

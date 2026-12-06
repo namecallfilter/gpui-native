@@ -98,6 +98,7 @@ mod progress;
 mod radio_button;
 mod shape;
 mod slider;
+mod snackbar;
 mod split_button;
 mod state;
 mod switch;
@@ -136,6 +137,9 @@ pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding
 pub use radio_button::RadioButton;
 pub use shape::Shapes;
 pub use slider::Slider;
+pub use snackbar::{
+	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
+};
 pub use split_button::SplitButton;
 pub use switch::Switch;
 pub use tab::Tab;

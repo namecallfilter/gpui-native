@@ -47,6 +47,7 @@ mod progress;
 mod radio_buttons;
 mod shapes;
 mod sliders;
+mod snackbars;
 mod split_buttons;
 mod switches;
 mod tabs;
@@ -84,6 +85,7 @@ const SECTIONS: &[Section] = &[
 	dialogs::SECTION,
 	fab_menus::SECTION,
 	menus::SECTION,
+	snackbars::SECTION,
 	navigator::SECTION,
 ];
 

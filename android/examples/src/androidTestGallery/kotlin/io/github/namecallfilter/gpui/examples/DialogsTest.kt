@@ -4,7 +4,6 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityManager
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -142,15 +141,6 @@ class DialogsTest {
 	/** The view of the dialog titled [title], which is the pane of that title. */
 	private fun pane(activity: GpuiActivity, title: String): View =
 		views(activity.findViewById(android.R.id.content)).single { it.accessibilityPaneTitle?.toString() == title }
-
-	/** Waits until the app's process hears that an accessibility service is on, as the tests' own is. */
-	private fun servicesOn(scenario: ActivityScenario<GpuiActivity>) {
-		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!onActivity(scenario) { it.getSystemService(AccessibilityManager::class.java).isEnabled }) {
-			check(SystemClock.uptimeMillis() < deadline) { "the app never heard that a service is on" }
-			SystemClock.sleep(16)
-		}
-	}
 
 	/** Whether [event] tells that the pane titled [title] changed as [change] says. */
 	private fun paneChanged(event: AccessibilityEvent, change: Int, title: String): Boolean =
