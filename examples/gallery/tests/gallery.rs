@@ -417,6 +417,24 @@ fn an_accessibility_service_moving_a_slider_of_the_sliders_set_says_what_it_chan
 }
 
 #[test]
+fn a_click_on_a_tab_of_the_tabs_set_selects_it_and_says_which_it_was() {
+	let mut app = TestApp::new();
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Tabs"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Clicks: 0"));
+
+	// The text is in the tab's content, which is in the tab.
+	let trips = parent(&chosen, button(&chosen, "Trips"));
+	app.click(trips);
+	let bytes = batch(&mut app);
+	assert!(shows(&bytes, "Clicks: 1, the last on Trips"));
+	assert!(props(&bytes)[&trips].contains(&Prop::Selected(true)));
+}
+
+#[test]
 fn a_button_of_a_dialog_of_the_dialogs_set_a_tap_outside_it_or_back_says_it_closed_it() {
 	let mut app = TestApp::new();
 	app.update(gallery::open)
