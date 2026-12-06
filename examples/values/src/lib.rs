@@ -18,11 +18,11 @@
 //! At the bottom, "Left" and "Right" press one value, which squeezes a box beside them to half its
 //! width and moves it further from them on a spring while either is held, and puts it back on a
 //! slower one once neither is, whether or not the app thread is free. A line reads the value.
-//! "Unhook" has "Right" stop pressing the value, which rounds its corners and leaves the box half as
-//! far further from the buttons, where the value no longer moves it. "Hook" has "Right" press it
-//! again, and "Hide" and "Show" take "Right" away and bring it back. "Follow press" has the bar
-//! grow with the value that the buttons press in place of the panel's, and "Follow panel" has it
-//! grow with the panel's again.
+//! "Unhook" has "Right" stop pressing the value, which rounds its corners and moves the box over two
+//! seconds to half as far further from the buttons, where the value no longer moves it. "Hook" has
+//! "Right" press it again, and "Hide" and "Show" take "Right" away and bring it back. "Follow press"
+//! has the bar grow with the value that the buttons press in place of the panel's, and "Follow
+//! panel" has it grow with the panel's again.
 //!
 //! The scrim, the panel, the bar, the spinner and the squeezed box each have a label, by which the
 //! example's tests find them, in a color that cannot be seen.
@@ -31,8 +31,8 @@ use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue, Edge, Repeat, Settled,
-	Timing,
+	Animated, BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue, Edge, Repeat,
+	Settled, Timing, TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -153,7 +153,12 @@ impl Values {
 										Bound::margin(Edge::Left, [(0., px(0.)), (1., px(PUSH))]),
 									)
 								},
-								|squeezed| squeezed.ml(px(PUSH / 2.)),
+								|squeezed| {
+									squeezed.ml(px(PUSH / 2.)).transition(
+										Animated::Margin,
+										Timing::tween(SLIDE, CubicBezier::LINEAR),
+									)
+								},
 							),
 					),
 			)
