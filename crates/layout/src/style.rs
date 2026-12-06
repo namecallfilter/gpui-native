@@ -144,6 +144,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ValueRange(_)
 		| Prop::Adjustable(_)
 		| Prop::LiveRegion(_)
+		| Prop::PaneTitle(_)
 		| Prop::ReportsLayout(_)
 		| Prop::DisplayList(_) => return Effect::None,
 	}

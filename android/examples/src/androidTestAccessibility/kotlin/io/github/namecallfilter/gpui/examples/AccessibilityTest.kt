@@ -243,6 +243,27 @@ class AccessibilityTest {
 		}
 	}
 
+	@Test
+	fun theExpandedSectionIsAPaneThatTellsServicesWhenItAppearsAndGoes() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startCollapsed(scenario)
+			servicesOn(scenario)
+
+			val appeared = automation.executeAndWaitForEvent(
+				{ scenario.onActivity { click(it, "Advanced") } },
+				{ paneChanged(it, AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_APPEARED) },
+				5_000,
+			)
+			assertEquals("Advanced settings", appeared.source?.paneTitle?.toString())
+			automation.executeAndWaitForEvent(
+				{ scenario.onActivity { click(it, "Advanced") } },
+				{ paneChanged(it, AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED) },
+				5_000,
+			)
+		}
+	}
+
 	/** Waits until the app shows [text]. */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, text: String) {
 		texts(scenario) { texts -> texts.any { it.text == text } }
@@ -298,6 +319,12 @@ class AccessibilityTest {
 			SystemClock.sleep(16)
 		}
 	}
+
+	/** Whether [event] tells that the pane titled Advanced settings changed as [change] says. */
+	private fun paneChanged(event: AccessibilityEvent, change: Int): Boolean =
+		event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+			event.contentChangeTypes and change != 0 &&
+			event.text.map { it.toString() } == listOf("Advanced settings")
 
 	/** Whether [node], or a node under it, is the element whose only child is the text [label]. */
 	private fun holds(node: AccessibilityNodeInfo, label: String): Boolean =

@@ -673,6 +673,7 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 			})),
 			Prop::Adjustable(true),
 			Prop::LiveRegion(LiveRegion::Assertive),
+			Prop::PaneTitle("Menu"),
 		]
 		.map(PropChange::Set),
 	);
@@ -692,6 +693,8 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 		0x00, 0x00, 0x00, 0x3f,               // at 0.5
 		0x5f, 0x02, 1,                        // Adjustable = true
 		0x60, 0x02, 2,                        // LiveRegion = Assertive
+		0x64, 0x02, 4, 0, 0, 0,               // PaneTitle = "Menu"
+		b'M', b'e', b'n', b'u',
 		0, 0,
 	]);
 }

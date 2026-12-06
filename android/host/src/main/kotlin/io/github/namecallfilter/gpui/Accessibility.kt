@@ -22,9 +22,9 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 
 /**
  * What the view of a node tells accessibility services of itself, as the node's props say, beside
- * what Android tells of the view. A list takes only the label: it tells services of itself. A
- * vertical scroll container has a delegate of its own, which tells them of its scrolls, and this
- * tells them what that does, and more.
+ * what Android tells of the view. A list takes only the label and the pane title: it tells services
+ * of itself. A vertical scroll container has a delegate of its own, which tells them of its
+ * scrolls, and this tells them what that does, and more.
  */
 internal class NodeAccessibility(private val gpui: GpuiView) : View.AccessibilityDelegate() {
 	var clickable = false
@@ -36,9 +36,10 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	var disabled = false
 	var range: Wire.ValueRange? = null
 	var adjustable = false
+	var paneTitle = ""
 
 	/** Whether this tells services nothing that Android does not tell of a view. */
-	val isEmpty: Boolean get() = !describes && !clickable && !adjustable
+	val isEmpty: Boolean get() = !describes && !clickable && !adjustable && paneTitle.isEmpty()
 
 	private val describes: Boolean
 		get() = label.isNotEmpty() || role != null || checked != null || selected || expanded != null || disabled ||
@@ -50,6 +51,9 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		val relabelled = view.contentDescription?.toString() != description
 		// Android tells services of a new content description.
 		if (relabelled) view.contentDescription = description
+		// Android tells services that a pane appeared or went as its view is attached, detached,
+		// shown or hidden, or given or cleared its title.
+		view.accessibilityPaneTitle = paneTitle.ifEmpty { null }
 		if (view is ListView) return
 		val own = own(view)
 		when {
@@ -58,9 +62,11 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			else -> view.accessibilityDelegate = null
 		}
 		// A view that Android would leave out of what it tells services is told of if it describes
-		// itself, as one with a content description is.
+		// itself, as one with a content description is. A pane is too, as Android makes it, so that
+		// the event of its title being cleared, sent above, still reaches services.
+		val important = describes || paneTitle.isNotEmpty()
 		view.importantForAccessibility =
-			if (describes) View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+			if (important) View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
 		// A screen reader would otherwise stop at the texts in a view that is neither clickable nor
 		// labelled, and not tell what the view is.
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) view.isScreenReaderFocusable = describes

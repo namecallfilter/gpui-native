@@ -1982,6 +1982,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 		}
 
+		override fun paneTitle(value: String) = described { it.paneTitle = value }
+
 		/** What tells services nothing, for the next view that tells them something. */
 		private var spareAccessibility = NodeAccessibility(this@GpuiView)
 
