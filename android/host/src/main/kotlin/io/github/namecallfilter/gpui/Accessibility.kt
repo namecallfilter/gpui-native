@@ -198,9 +198,36 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		}
 	}
 
+	/**
+	 * Tells the label of a [TextInputView] with text in its input focus event. TalkBack reads that event by its content
+	 * description, or its text if it has none, and not by the node, and that is all it tells of an input that the app moves
+	 * focus to. The event keeps the text as its text, where a service takes it from, and has the text and the label as its
+	 * content description, or the label alone for a password, whose text is not told. Only the view that sends an event
+	 * initializes it, where the views inside one populate it too.
+	 */
 	override fun onInitializeAccessibilityEvent(host: View, event: AccessibilityEvent) {
 		val own = own(host)
 		if (own == null) super.onInitializeAccessibilityEvent(host, event) else own.onInitializeAccessibilityEvent(host, event)
+		if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED &&
+			host is TextInputView &&
+			label.isNotEmpty() &&
+			host.text.isNotEmpty()
+		) {
+			event.contentDescription = if (event.isPassword) label else "${host.text}, $label"
+		}
+	}
+
+	/**
+	 * Tells the label of an empty [TextInputView] in the events it populates, its own and those of a view around it, by
+	 * its label and hint in place of the hint that the input itself tells.
+	 */
+	override fun onPopulateAccessibilityEvent(host: View, event: AccessibilityEvent) {
+		val told = event.text.size
+		val own = own(host)
+		if (own == null) super.onPopulateAccessibilityEvent(host, event) else own.onPopulateAccessibilityEvent(host, event)
+		if (host !is TextInputView || label.isEmpty() || host.text.isNotEmpty()) return
+		event.text.subList(told, event.text.size).clear()
+		event.text.add(inputHint(host))
 	}
 
 	/**
@@ -216,12 +243,16 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			info.isPassword -> info.contentDescription = label
 			input.text.isEmpty() -> {
 				info.text = ""
-				info.hintText = listOfNotNull(label, input.hint?.toString()?.ifEmpty { null }).joinToString(", ")
+				info.hintText = inputHint(input)
 				info.isShowingHintText = false
 			}
 			else -> info.tooltipText = label
 		}
 	}
+
+	/** What an empty [input] tells in place of its hint: the label, then the hint. */
+	private fun inputHint(input: TextInputView): String =
+		listOfNotNull(label, input.hint?.toString()?.ifEmpty { null }).joinToString(", ")
 
 	/** The delegate that [view] has of its own, which this tells services what it does beside. */
 	private fun own(view: View): AccessibilityDelegateCompat? = (view as? ScrollYView)?.scrollAccessibility

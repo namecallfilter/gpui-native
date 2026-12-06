@@ -53,8 +53,10 @@ impl Accessibility {
 	/// A labelled [text input](crate::native::text_input) that is not a password keeps exactly
 	/// what it holds as its node's text, which a screen reader measures to select and edit it. On
 	/// Android its label is the node's hint text, followed by the input's own hint, while it is
-	/// empty, and the node's tooltip text once it has text, and a password's label is its node's
-	/// content description.
+	/// empty, as it is in the text of the view's events, and the node's tooltip text once it has
+	/// text, and a password's label is its node's content description. Once it has text, the
+	/// content description of its input focus event is its text and label, or a password's label
+	/// alone, since a screen reader that does not move its own focus to it reads only that event.
 	pub fn label(mut self, label: impl Into<SharedString>) -> Self {
 		self.label = label.into();
 		self

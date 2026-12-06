@@ -4,10 +4,11 @@
 //! ends, sample text that scrolls in a box that is a slider of the text's size, a choice of units,
 //! a storage line that tells its state, a section that expands into a pane that services tell of
 //! as it appears and goes, a button that would expand a confirmation but is disabled for now, an
-//! input of a name that services know by its label, which is in error while a name is required and
-//! there is none, not valid while it is too long and can be hidden as a password is, a backup line
-//! that is red and tells services why, a preview of a card that services do not see, and a status
-//! line that services read out when it changes.
+//! input of a name that services know by its label unless a checkbox takes it away, and that a
+//! checkbox focuses, which is in error while a name is required and there is none, not valid
+//! while it is too long and can be hidden as a password is, a backup line that is red and tells
+//! services why, a preview of a card that services do not see, and a status line that services
+//! read out when it changes.
 
 use std::ops::RangeInclusive;
 
@@ -75,10 +76,11 @@ struct Name {
 	state: Entity<TextInputState>,
 	required: bool,
 	hidden: bool,
+	labelled: bool,
 }
 
 impl Render for Settings {
-	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let toggle_remember = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
 			settings.remember = !settings.remember;
 			let remember = if settings.remember { "on" } else { "off" };
@@ -151,7 +153,14 @@ impl Render for Settings {
 						.child("Developer options"),
 				)
 			}))
-			.child(delete)
+			.child(
+				div()
+					.flex()
+					.gap_2()
+					.child(delete)
+					.child(self.edit_name(window, cx))
+					.child(self.label_name(cx)),
+			)
 			.child(self.name(cx))
 			.child(div().flex().gap_2().child(backup()).child(card_preview()))
 			.child(
@@ -164,6 +173,41 @@ impl Render for Settings {
 }
 
 impl Settings {
+	/// The checkbox that is checked while the name input has focus, and that focuses or blurs it.
+	fn edit_name(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
+		let toggle_editing = cx.listener(|settings: &mut Self, _: &ClickEvent, window, cx| {
+			let input = settings.name.state.read(cx).focus_handle().clone();
+			let editing = !input.is_focused(window);
+			if editing {
+				input.focus(window);
+			} else {
+				window.blur();
+			}
+			let editing = if editing { "on" } else { "off" };
+			settings.status = format!("Editing name {editing}").into();
+			cx.notify();
+		});
+		let editing = self.name.state.read(cx).focus_handle().is_focused(window);
+		button("edit-name", "Edit name")
+			.when(editing, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+			.accessibility(|a| a.role(Role::Checkbox).checked(editing))
+			.on_click(toggle_editing)
+	}
+
+	/// The checkbox that gives the name input its label, or takes it away.
+	fn label_name(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+		let labelled = self.name.labelled;
+		button("label-name", "Label name")
+			.when(labelled, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+			.accessibility(|a| a.role(Role::Checkbox).checked(labelled))
+			.on_click(cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
+				settings.name.labelled = !settings.name.labelled;
+				let labelled = if settings.name.labelled { "on" } else { "off" };
+				settings.status = format!("Name label {labelled}").into();
+				cx.notify();
+			}))
+	}
+
 	/// The input of a name, beside the checkboxes that require one and hide it.
 	fn name(&self, cx: &mut Context<Self>) -> Div {
 		let toggle_required = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
@@ -188,7 +232,11 @@ impl Settings {
 		} else {
 			None
 		};
-		let label = if required { "Name (required)" } else { "Name" };
+		let label = match (self.name.labelled, required) {
+			(false, _) => None,
+			(true, true) => Some("Name (required)"),
+			(true, false) => Some("Name"),
+		};
 		div()
 			.flex()
 			.gap_2()
@@ -200,7 +248,10 @@ impl Settings {
 					.hint("First and last")
 					.when(hidden, |input| input.input_type(InputType::Password))
 					.accessibility(|a| {
-						let a = a.label(label);
+						let a = match label {
+							Some(label) => a.label(label),
+							None => a,
+						};
 						match error {
 							Some(error) => a.error(error),
 							None => a,
@@ -441,6 +492,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Settings>> {
 				state: cx.new(TextInputState::new),
 				required: false,
 				hidden: false,
+				labelled: true,
 			},
 		})
 	})

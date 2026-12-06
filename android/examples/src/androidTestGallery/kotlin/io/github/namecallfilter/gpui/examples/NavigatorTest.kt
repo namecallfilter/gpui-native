@@ -4,7 +4,6 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
-import android.view.WindowInsets
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -237,8 +236,6 @@ class NavigatorTest {
 		views(activity.findViewById(android.R.id.content)).filterIsInstance<EditText>().single {
 			it.hint?.toString() == "Note on screen $number"
 		}
-
-	private fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
 
 	/** Waits until [condition] holds of the activity, which is [what]. */
 	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) =
