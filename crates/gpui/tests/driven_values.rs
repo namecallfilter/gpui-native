@@ -8,8 +8,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::native::{
-	Animated, AttachmentId, Bound, DrivenElement, DrivenValue, Edge, Environment, HostEvent,
-	Repeat, Settled, TestApp, Timing, TransitionElement, ValueId,
+	Animated, AttachmentId, Bound, DragEnded, DrivenElement, DrivenValue, Edge, Environment,
+	HostEvent, Repeat, Settled, TestApp, Timing, TransitionElement, ValueId,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Axis, Entity, Subscription, Window, WindowOptions, div, px, relative};
@@ -401,6 +401,54 @@ fn the_host_tells_of_a_value_while_the_app_observes_it() {
 	assert_eq!(batches::batches(&mut app), [[
 		"ObserveValue { value: ValueId(0), observed: false }"
 	]]);
+}
+
+/// Counts the notifications of `value` from here on.
+fn count_notifications(
+	app: &mut TestApp, value: &Entity<DrivenValue>,
+) -> (Rc<Cell<u32>>, Subscription) {
+	let notified = Rc::new(Cell::new(0));
+	let subscription = app.update(|cx| {
+		let notified = Rc::clone(&notified);
+		cx.observe(value, move |_, _| notified.set(notified.get() + 1))
+	});
+	(notified, subscription)
+}
+
+#[test]
+fn the_host_telling_of_the_number_the_app_has_notifies_no_one() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	let (notified, _subscription) = count_notifications(&mut app, &value);
+
+	app.value_changed(ValueId(0), 0.5);
+	app.value_changed(ValueId(0), 0.5);
+	assert_eq!(notified.get(), 1, "the observer hears of 0.5 once");
+}
+
+#[test]
+fn a_drag_that_ends_at_the_number_the_app_has_is_heard_of_with_no_notification() {
+	let mut app = TestApp::new();
+	let (_screen, value) = open(&mut app, 0., faded);
+	let (notified, _observation) = count_notifications(&mut app, &value);
+	let ended = Rc::new(Cell::new(None));
+	let _subscription: Subscription = app.update(|cx| {
+		let ended = Rc::clone(&ended);
+		cx.subscribe(&value, move |_, drag: &DragEnded, _| ended.set(Some(*drag)))
+	});
+
+	app.value_changed(ValueId(0), 0.5);
+	let settled = DragEnded::Settled {
+		snap: None,
+		number: 0.5,
+	};
+	app.drag_ended(ValueId(0), settled);
+	assert_eq!(
+		ended.get(),
+		Some(settled),
+		"the subscriber hears the drag end"
+	);
+	assert_eq!(notified.get(), 1, "the observer hears of 0.5 once");
 }
 
 #[test]
