@@ -116,10 +116,9 @@ private class Flip(
 
 	private companion object {
 		/**
-		 * On CI's Android 10 emulator, the window manager's push came 1 to 22 ms after the setting changed, where it came
-		 * after the change at all, and before battery saver's change each time. A flip from on to off that the look
-		 * misses is righted by the next frame that reads the scale, but one from off to on leaves a looping value
-		 * standing, so the look errs long.
+		 * On CI's Android 10 emulator, the window manager's push came 1 to 22 ms after the setting or battery saver
+		 * changed, where it came after the change at all. A flip from on to off that the look misses is righted by the
+		 * next frame that reads the scale, but one from off to on leaves a looping value standing, so the look errs long.
 		 */
 		const val LIMIT = 2_000_000_000L
 	}
