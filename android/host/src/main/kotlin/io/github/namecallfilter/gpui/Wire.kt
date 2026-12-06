@@ -727,6 +727,7 @@ internal object Wire {
 		val snapPoints: FloatArray,
 		val settle: Timing,
 		val scrollsContentAt: Int,
+		val presses: IntArray,
 	)
 
 	internal fun readDrag(buffer: ByteBuffer) =
@@ -741,6 +742,7 @@ internal object Wire {
 			FloatArray(buffer.getInt()) { buffer.getFloat() },
 			readTiming(buffer),
 			buffer.get().toInt(),
+			IntArray(buffer.getInt()) { buffer.getInt() },
 		)
 
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */

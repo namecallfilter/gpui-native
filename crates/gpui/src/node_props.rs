@@ -369,7 +369,7 @@ impl NodeProps {
 		bound
 			.chain(self.scroll_link.values())
 			.chain(self.presses.values())
-			.chain(self.drag.as_ref().map(NodeDrag::value))
+			.chain(self.drag.iter().flat_map(NodeDrag::values))
 			.chain(self.back_value.values())
 	}
 

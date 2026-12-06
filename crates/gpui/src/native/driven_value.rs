@@ -184,8 +184,9 @@ impl DrivenValue {
 	}
 
 	/// A value that the host moves to 1 with `press` while an element that
-	/// [presses](DrivenElement::presses) it is pressed, and back to 0 with `release` once none is,
-	/// whether or not the app thread is free. A press that comes before the value is back at 0, or a
+	/// [presses](DrivenElement::presses) it is pressed, or a drag that [presses](Drag::presses) it
+	/// holds a finger, and back to 0 with `release` once none does, whether or not the app thread
+	/// is free. A press that comes before the value is back at 0, or a
 	/// release before it gets to 1, moves it on from where it is, and a spring keeps its speed.
 	/// Each move takes as long as its timing says times Android's animator duration scale, and
 	/// while the scale is 0, as when Android's settings turn animations off, the value jumps. It
@@ -430,7 +431,7 @@ pub(crate) struct NamedValues {
 }
 
 impl NamedValues {
-	/// The values that an element [presses](DrivenElement::presses).
+	/// The values that an element or a drag [presses](DrivenElement::presses).
 	///
 	/// # Panics
 	///
@@ -441,7 +442,7 @@ impl NamedValues {
 			let pressed = cx.read_untracked(&value);
 			assert!(
 				matches!(pressed.source, ValueSource::Pressed { .. }),
-				"an element presses only a value that `DrivenValue::pressed` made"
+				"an element or a drag presses only a value that `DrivenValue::pressed` made"
 			);
 			let id = pressed.id;
 			named.push(value, id);

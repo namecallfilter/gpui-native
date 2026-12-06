@@ -102,7 +102,8 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { kind: Movement, axis: Vertical, \
 		 value: ValueId(0), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: 1.0, snap_points: \
 		 [], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-		 stiffness: 700.0, damping_ratio: 0.9 }, scrolls_content_at: Never })))] }",
+		 stiffness: 700.0, damping_ratio: 0.9 }, scrolls_content_at: Never, presses: [] })))] \
+		 }",
 	]);
 
 	update(&mut app, &screen, |screen| {
@@ -118,7 +119,8 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		"SetProps { node: NodeId(1), props: [Set(Drag(Some(Drag { kind: Position, axis: Vertical, \
 		 value: ValueId(0), min: -1.0, max: 1.0, travel_unit: Dp, travel: -200.0, snap_points: \
 		 [-1.0, 0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: \
-		 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0 }, scrolls_content_at: Never })))] }",
+		 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0 }, scrolls_content_at: Never, presses: \
+		 [] })))] }",
 	]);
 
 	update(&mut app, &screen, |screen| {
@@ -240,6 +242,44 @@ fn a_drag_in_steps_follows_position_and_its_steps_are_its_snap_points() {
 		)),
 		"{ops:?}"
 	);
+}
+
+#[test]
+fn a_drag_names_the_values_it_presses_once_the_host_has_them() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let value = cx.new(|cx| DrivenValue::free(0., cx));
+		let pressed = cx
+			.new(|cx| DrivenValue::pressed(Timing::spring(400., 1.), Timing::spring(400., 1.), cx));
+		let drag = vertical(&value).presses(&pressed).presses(&pressed);
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Dragging(drag)))
+			.expect("the app has no window yet");
+	});
+	let ops = batches(&mut app).concat();
+	let created = ops
+		.iter()
+		.position(|op| op.starts_with("CreateValue { value: ValueId(1)") && op.contains("Pressed"));
+	let named = ops
+		.iter()
+		.position(|op| op.contains("scrolls_content_at: Never, presses: [ValueId(1)] }"));
+	assert!(
+		matches!((created, named), (Some(created), Some(named)) if created < named),
+		"the host is given the value that the drag presses before the drag names it, once: {ops:#?}"
+	);
+}
+
+#[test]
+#[should_panic(
+	expected = "an element or a drag presses only a value that `DrivenValue::pressed` made"
+)]
+fn a_drag_that_presses_a_value_that_presses_do_not_move_panics() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let value = cx.new(|cx| DrivenValue::free(0., cx));
+		let drag = vertical(&value).presses(&value);
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Dragging(drag)))
+			.expect("the app has no window yet");
+	});
 }
 
 #[test]

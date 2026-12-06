@@ -38,8 +38,8 @@ fn the_sheet_opens_upward_and_a_row_swiped_off_to_one_side_is_dismissed() {
 		shown.iter().any(|op| op.contains(
 			"Drag { kind: Steps, axis: Horizontal, value: ValueId(4), min: 0.0, max: 1.0, \
 			 travel_unit: OwnSize, travel: 1.0, snap_points: [0.0, 0.25, 0.5, 0.75, 1.0]"
-		)),
-		"the brightness moves in quarters: {shown:#?}"
+		) && op.contains("presses: [ValueId(")),
+		"the brightness moves in quarters, and its drag presses a value: {shown:#?}"
 	);
 
 	app.drag_ended(ROW_1, DragEnded::Settled {

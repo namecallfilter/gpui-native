@@ -27,7 +27,8 @@ internal const val NO_DRAG = -1
  * maps it from where the finger came down in the node, and a finger that lifts before it moves past slop sets the value
  * of each such drag it may start. A drag in steps keeps the value on the snap point nearest to where it would follow
  * position. When that finger lifts, or the touch is cancelled, the value settles on the snap point that [snapPoint]
- * chooses, after a fling only for a drag that follows movement.
+ * chooses, after a fling only for a drag that follows movement. The drag presses the values it names from when the
+ * finger takes the touch until it lets its value go.
  *
  * A drag whose value lets content in its node scroll at a bound, as a sheet that holds a list does once it is open, does
  * not take a touch that comes down on content in its node that scrolls along its axis: a list, whether or not its rows
@@ -108,7 +109,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	private fun redeclare(held: Held?, node: Int, drag: Wire.Drag?) {
 		if (held == null || held.node != node || !held.holding) return
-		if (drag?.value == held.drag.value) held.drag = drag else release(held, 0f)
+		if (drag?.value == held.drag.value) held.redeclare(drag) else release(held, 0f)
 	}
 
 	/** Forgets [node], which is gone. */
@@ -194,7 +195,8 @@ internal class Drags(context: Context, private val host: Host, private val value
 		val drag = declared[candidate.node] ?: return
 		taken = true
 		host.take()
-		hold(candidate, drag, horizontal, at)
+		// The host's view takes the touch from the views under the finger after this, so a value they press too stays pressed.
+		hold(candidate, drag, horizontal, at).press()
 	}
 
 	/**
@@ -313,7 +315,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	/** Settles the value that [held] moves, which the finger left at [speed] pixels a second along its axis. */
 	private fun release(held: Held, speed: Float) {
-		held.holding = false
+		held.stop()
 		if (this.held === held) this.held = null
 		val drag = held.drag
 		val velocity = valueVelocity(speed, held.travel, drag.min, drag.max, held.number)
@@ -371,6 +373,34 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 		/** Whether the drag still moves the value, until it is released or another writer takes the value over. */
 		var holding = true
+			private set
+
+		/**
+		 * The values that the drag presses while it holds its value, from when the finger took the touch: none for a tap
+		 * or nested scrolls.
+		 */
+		private var pressed: IntArray? = null
+
+		fun press() {
+			pressed = drag.presses.also { values.press(it, true) }
+		}
+
+		/** Moves and presses as [drag], of the same value, says from here on. */
+		fun redeclare(drag: Wire.Drag) {
+			this.drag = drag
+			val pressed = pressed ?: return
+			// Pressing before releasing leaves a value that the drag still presses where it is going.
+			values.press(drag.presses, true)
+			values.press(pressed, false)
+			this.pressed = drag.presses
+		}
+
+		/** Stops moving the value, and pressing what the drag presses. */
+		fun stop() {
+			holding = false
+			pressed?.let { values.press(it, false) }
+			pressed = null
+		}
 
 		fun follow(at: Float) {
 			val drag = drag
@@ -385,7 +415,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 		}
 
 		override fun lost() {
-			holding = false
+			stop()
 			if (held === this) held = null
 		}
 	}
