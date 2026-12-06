@@ -53,5 +53,33 @@ for record in font["name"].names:
 font.save(target)
 ```
 
-The same command makes the same file each time, whose SHA-256 is
-`5ba4648eeb10abfee9a995edc8649921889fb69687ce8c8052be2f2325e612b1`.
+
+`Ahem-Broken.ttf` is `Ahem.ttf` with its `head` table, which every font has, renamed `hexd`, so
+that its `name` table still reads, naming it Ahem, and Android cannot build it. It is made by the
+same Python, where `Ahem.ttf` is:
+
+```sh
+uv run --no-project --python 3.12 python break_face.py Ahem.ttf Ahem-Broken.ttf
+```
+
+with this as `break_face.py`:
+
+```python
+"""Renames a font's head table, which a font must have, so that its name table still reads and Android cannot build it."""
+
+import sys
+
+source, target = sys.argv[1:]
+font = bytearray(open(source, "rb").read())
+tables = int.from_bytes(font[4:6], "big")
+entry = next(12 + 16 * index for index in range(tables) if font[12 + 16 * index : 16 + 16 * index] == b"head")
+font[entry : entry + 4] = b"hexd"
+open(target, "wb").write(font)
+```
+
+The same commands make the same files each time, whose SHA-256s are:
+
+| File | SHA-256 |
+| --- | --- |
+| `Ahem-Bold.ttf` | `5ba4648eeb10abfee9a995edc8649921889fb69687ce8c8052be2f2325e612b1` |
+| `Ahem-Broken.ttf` | `6f6f5db9fd91d1cd6e50fc67112acd053527eb1f6c479a441d21dbb96c33a645` |
