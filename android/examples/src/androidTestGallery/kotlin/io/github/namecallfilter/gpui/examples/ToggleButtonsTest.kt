@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import androidx.test.core.app.ActivityScenario
@@ -98,11 +97,16 @@ class ToggleButtonsTest {
 	}
 
 	@Test
-	fun anOutlinedToggleButtonKeepsItsSizeAndPlaceWhenItIsChecked() {
-		show { scenario ->
+	fun aCheckedOutlinedToggleButtonShowsNoOutlineAndKeepsItsSizeAndPlace() {
+		inBaseline(::show) { scenario ->
+			val middle = onActivity(scenario) { activity ->
+				(container(activity, "Food").width / activity.resources.displayMetrics.density).toInt() / 2
+			}
+			awaitShown(scenario, OUTLINE_VARIANT, middle, 0, tolerance = 2) { container(it, "Food") }
 			val unchecked = onActivity(scenario) { activity -> FILTERS.map { onScreen(container(activity, it)) } }
 			tap(text(scenario, "Food"))
 			line(scenario, "Filters: Food")
+			awaitShown(scenario, INVERSE_SURFACE, middle, 0, tolerance = 2) { container(it, "Food") }
 			val checked = onActivity(scenario) { activity -> FILTERS.map { onScreen(container(activity, it)) } }
 			assertEquals("checking Food moves no button of its group", unchecked, checked)
 		}
@@ -146,12 +150,6 @@ class ToggleButtonsTest {
 		texts(scenario) { texts -> texts.any { it.text == line } }
 	}
 
-	/** Where [view] is on the screen. */
-	private fun onScreen(view: View): Rect {
-		val at = IntArray(2).also(view::getLocationOnScreen)
-		return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
-	}
-
 	/** Waits until [holds] holds of the activity, and fails, saying it waited for [what], if it does not in ten seconds. */
 	private fun awaitTrue(scenario: ActivityScenario<GpuiActivity>, what: String, holds: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
@@ -179,6 +177,12 @@ class ToggleButtonsTest {
 
 		/** Material's baseline light `surface_container`, an unchecked filled toggle button's container. */
 		const val SURFACE_CONTAINER = 0xfff3edf7.toInt()
+
+		/** Material's baseline light `outline_variant`, an unchecked outlined toggle button's outline. */
+		const val OUTLINE_VARIANT = 0xffcac4d0.toInt()
+
+		/** Material's baseline light `inverse_surface`, a checked outlined toggle button's container. */
+		const val INVERSE_SURFACE = 0xff322f35.toInt()
 
 		/** Material's baseline light `secondary`, a checked tonal toggle button's container. */
 		const val SECONDARY = 0xff625b71.toInt()

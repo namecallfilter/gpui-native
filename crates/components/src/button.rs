@@ -519,6 +519,7 @@ impl Variant {
 
 impl Toggle {
 	/// The colors of this toggle button in `scheme`, disabled or not.
+	///
 	/// A checked outlined toggle button keeps its outline, transparent, so that it keeps its size.
 	fn colors(self, scheme: &ColorScheme, disabled: bool) -> Colors {
 		let Self { variant, checked } = self;

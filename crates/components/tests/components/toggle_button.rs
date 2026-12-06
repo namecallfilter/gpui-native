@@ -91,9 +91,10 @@ fn a_disabled_toggle_button_takes_its_kind_s_disabled_colors() {
 	let disabled = |kind: Kind, checked| move || kind(checked).disabled(true);
 	let filled = |checked| ToggleButton::filled("t", "T", checked);
 	let tonal = |checked| ToggleButton::tonal("t", "T", checked);
+	let elevated = |checked| ToggleButton::elevated("t", "T", checked);
 	let outlined = |checked| ToggleButton::outlined("t", "T", checked);
 	for checked in [false, true] {
-		for kind in [filled, tonal] {
+		for kind in [filled, tonal, elevated] {
 			assert_eq!(colors(disabled(kind, checked)), [
 				some(0x1d1b_201a),
 				some(0x4945_4f61),

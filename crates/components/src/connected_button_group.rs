@@ -36,8 +36,9 @@ const INNER_PRESSED_CORNER: f32 = 4.;
 ///
 /// A connected button group puts toggle buttons in a row, 2 dp apart, to choose from: one of them,
 /// or any of them, as the app checks them. The row's ends are full, and the corners where two
-/// buttons meet are 8 dp, and 4 dp while either button is pressed. A checked button's corners are
-/// all full. The corners move with the theme's `fast_spatial`, as a toggle button's do.
+/// buttons meet are 8 dp, and 4 dp on a button while it is pressed. A checked button's corners are
+/// all full but where it meets another while it is pressed. A lone button is full all round,
+/// pressed or not. The corners move with the theme's `fast_spatial`, as a toggle button's do.
 ///
 /// The group lays its buttons out itself, so it takes them with [`button`](Self::button) and
 /// [`buttons`](Self::buttons) rather than as children. The style that the app gives the group is
