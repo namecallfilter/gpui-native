@@ -198,6 +198,32 @@ class DragTest {
 	}
 
 	@Test
+	fun aFingerThatTakesTheLevelFromTheGlideHasTheAppToldOfEachLevelOnce() {
+		animations(on = true)
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val track = bounds(scenario) { level(it).parent as View }
+			onActivity(scenario) { click(it, "Glide") }
+			until("the level glides") { now { level(it).translationX > -level(it).width * 0.9f } }
+			val finger = Finger(track.exactCenterX(), track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			finger.rest()
+			val held = onActivity(scenario) { 1f + level(it).translationX / level(it).width }
+			assertTrue("the finger took the level on its way: $held", held > 0.1f && held < 0.9f)
+			texts(scenario) { texts ->
+				texts.any { it.text.startsWith("Level: ") && abs(it.text.removePrefix("Level: ").substringBefore(',').toFloat() - held) < 0.006f }
+			}
+			SystemClock.sleep(300)
+			assertEquals("the app was told the level the finger holds once", "told again 0", line(scenario, "Level: ").substringAfter(", "))
+
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Level settled at ${"%.2f".format(held)}")
+			assertEquals("the app was told the level the finger left once", "told again 0", line(scenario, "Level: ").substringAfter(", "))
+		}
+	}
+
+	@Test
 	fun theNoteAndTheLevelSliderTakeAMoveSidewaysAndTheSheetOneUpOrDown() {
 		show { scenario ->
 			open(scenario)
@@ -1071,9 +1097,13 @@ class DragTest {
 	}
 
 	/** Waits until [shows] accepts the activity, and fails with [what] if it does not in ten seconds. */
-	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (GpuiActivity) -> Boolean) {
+	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (GpuiActivity) -> Boolean) =
+		until(what) { onActivity(scenario, shows) }
+
+	/** Waits until [shown] says so, and fails with [what] if it does not in ten seconds. */
+	private fun until(what: String, shown: () -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!onActivity(scenario, shows)) {
+		while (!shown()) {
 			check(SystemClock.uptimeMillis() < deadline) { "never shown: $what" }
 			SystemClock.sleep(16)
 		}

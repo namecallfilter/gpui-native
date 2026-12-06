@@ -395,8 +395,17 @@ impl DrivenValue {
 		}
 	}
 
-	/// Records that the host moved the value to `number`.
+	/// Records that the host moved the value to `number`, which notifies the views that read the
+	/// value if it had another number.
 	pub(crate) fn told(&mut self, number: f32, cx: &mut Context<Self>) {
+		#[expect(
+			clippy::float_cmp,
+			reason = "only a number that differs at all changes what a view that reads the value renders"
+		)]
+		let unchanged = self.number == number;
+		if unchanged {
+			return;
+		}
 		self.number = number;
 		cx.notify();
 	}
