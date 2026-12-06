@@ -94,14 +94,13 @@ pub enum SheetValue {
 ///
 /// The app keeps the state in an entity, which it gives to the sheet it renders, and moves the
 /// sheet with [`show`](Self::show), [`hide`](Self::hide), [`expand`](Self::expand) and
-/// [`partial_expand`](Self::partial_expand). The state starts [hidden](SheetValue::Hidden), and a
-/// sheet that is rendered while the state is hidden shows itself once the host has laid it out.
+/// [`partial_expand`](Self::partial_expand), whose tasks it need not wait for: the state hears
+/// where each motion ends either way. The state starts [hidden](SheetValue::Hidden), and a sheet
+/// that is rendered while the state is hidden shows itself once the host has laid it out.
 ///
-/// The state's value is how far the sheet is shown, as a part of its height: 0 when it is
-/// hidden, 1 when it is expanded, and in between when it is partially expanded, where half the
-/// window's height of it is shown, or all of it if it is no taller than that. A sheet no taller
-/// than half the window has no partially expanded value, and is expanded where it would be
-/// partially expanded.
+/// A partially expanded sheet shows half the window's height of itself. A sheet no taller than
+/// half the window has no partially expanded value, and is expanded where it would be partially
+/// expanded, as is a sheet that the host has yet to lay out.
 pub struct SheetState {
 	skip_partially_expanded: bool,
 	/// How far the sheet is shown.
@@ -243,6 +242,9 @@ impl SheetState {
 
 	/// Hides the bottom sheet with the theme's `fast_effects` motion. The returned task finishes
 	/// as [`expand`](Self::expand)'s does.
+	///
+	/// A hidden sheet still takes all input while the app renders it, so the app stops rendering
+	/// it once the task finishes with the sheet not [visible](Self::is_visible).
 	pub fn hide(&mut self, cx: &mut Context<Self>) -> Task<()> {
 		let motion = Theme::global(cx).motion.fast_effects;
 		self.animate(SheetValue::Hidden, motion, None, cx)
@@ -319,7 +321,9 @@ impl SheetState {
 		self.motions
 	}
 
-	/// Records where the motion `motion` to `value` ended, unless a later command took over.
+	/// Records where the motion `motion` to `value` ended, unless a later command took over: at
+	/// `value` if it got there, and else at the value before, as a finger that takes the sheet
+	/// leaves it until the drag ends.
 	fn arrived(
 		&mut self, motion: u32, value: SheetValue, settled: Settled, cx: &mut Context<Self>,
 	) {
@@ -329,6 +333,7 @@ impl SheetState {
 		if let Settled::Completed(_) = settled {
 			self.current = value;
 		}
+		self.target = self.current;
 		if let Some(request) = self.dismissing.take()
 			&& self.current == SheetValue::Hidden
 		{
@@ -337,18 +342,15 @@ impl SheetState {
 		cx.notify();
 	}
 
-	/// Records where a drag of the sheet ended.
+	/// Records the value that a drag of the sheet settled it on.
 	fn dragged(&mut self, ended: DragEnded, cx: &mut Context<Self>) {
-		let DragEnded::Settled {
-			snap: Some(snap), ..
-		} = ended
-		else {
+		let DragEnded::Settled { number, .. } = ended else {
 			// A command took the sheet from the finger, and its motion's end tells where it is.
 			return;
 		};
-		let value = if snap == 0 {
+		let value = if number <= 0. {
 			SheetValue::Hidden
-		} else if snap + 1 == self.snap_points().len() {
+		} else if number >= 1. {
 			SheetValue::Expanded
 		} else {
 			SheetValue::PartiallyExpanded
@@ -364,9 +366,8 @@ impl SheetState {
 	/// Records the size the host laid the sheet out at in a window `window_height` tall, and
 	/// shows the sheet if it is to show itself.
 	fn laid_out(&mut self, size: Size<Pixels>, window_height: Pixels, cx: &mut Context<Self>) {
-		let visible = (window_height / 2.).min(size.height);
-		let partial = Some(visible / size.height)
-			.filter(|partial| !self.skip_partially_expanded && *partial < 1.);
+		let partial = Some(window_height / 2. / size.height)
+			.filter(|partial| !self.skip_partially_expanded && *partial > 0. && *partial < 1.);
 		let moved = partial != self.partial;
 		self.size = Some(size);
 		self.window_height = window_height;
@@ -389,7 +390,8 @@ impl SheetState {
 		cx.notify();
 	}
 
-	/// How far the sheet is shown at `value`.
+	/// How far the sheet is shown at `value`: all of it where it would be partially expanded if
+	/// it has no partially expanded value.
 	fn number(&self, value: SheetValue) -> f32 {
 		match value {
 			SheetValue::Hidden => 0.,
@@ -505,11 +507,12 @@ impl ModalBottomSheet {
 		self
 	}
 
-	/// Shows the visual marker on top of the sheet, which accessibility services read as `label`,
-	/// and which a click expands a partially expanded sheet with, hides an expanded one with and
-	/// then asks the app to dismiss it, and shows a hidden one with. Services are offered to
-	/// expand a partially expanded sheet, and to dismiss the sheet, which hides it and then asks
-	/// the app to dismiss it.
+	/// Shows the visual marker on top of the sheet, which accessibility services read as `label`.
+	///
+	/// A click on it expands a partially expanded sheet, hides an expanded one and then asks the
+	/// app to dismiss it, and shows a hidden one. Services are offered to expand a partially
+	/// expanded sheet, and to dismiss the sheet, which hides it and then asks the app to dismiss
+	/// it.
 	pub fn drag_handle(mut self, label: impl Into<SharedString>) -> Self {
 		self.drag_handle_label = Some(label.into());
 		self

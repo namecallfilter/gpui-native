@@ -417,10 +417,15 @@ fn a_hide_that_is_interrupted_or_that_the_app_asked_for_asks_nothing() {
 	let mut shown = Showing::settled(600.);
 	shown.app.click_outside(shown.overlay);
 	let ops = support::ops(&mut shown.app);
-	shown.settle(&ops, |_| Settled::Interrupted(0.5));
+	// A finger takes the hiding sheet.
+	let ops = shown.settle(&ops, |_| Settled::Interrupted(0.5));
 	assert_eq!(
 		shown.values(),
-		(SheetValue::PartiallyExpanded, SheetValue::Hidden)
+		(SheetValue::PartiallyExpanded, SheetValue::PartiallyExpanded)
+	);
+	assert!(
+		props_of(&ops, shown.overlay).contains("Set(Background(Rgba(0x00000052)))"),
+		"the scrim shows again under the sheet that the finger holds: {ops:#?}"
 	);
 	assert_eq!(shown.requests(), NO_REQUESTS);
 
@@ -601,6 +606,23 @@ fn a_sheet_rendered_again_after_it_is_dismissed_shows_itself_again() {
 	shown.sheet = NodeId(id(sheet, "SetProps { node: NodeId("));
 	let ops = shown.lay_out(600.);
 	assert!(moves_to(shown.motion(&ops), "0.6666667", SHOW), "{ops:#?}");
+}
+
+#[test]
+fn a_sheet_in_a_window_with_no_height_has_no_partially_expanded_value() {
+	let mut shown = Showing::open(600.);
+	shown.app.environment_changed(Environment {
+		viewport_size: size(px(WIDTH), px(0.)),
+		..Environment::default()
+	});
+	support::ops(&mut shown.app);
+	let ops = shown.lay_out(600.);
+	assert!(moves_to(shown.motion(&ops), "1.0", SHOW), "{ops:#?}");
+	let ops = shown.settle(&ops, Settled::Completed);
+	assert!(
+		props_of(&ops, shown.sheet).contains("snap_points: [0.0, 1.0]"),
+		"{ops:#?}"
+	);
 }
 
 #[test]

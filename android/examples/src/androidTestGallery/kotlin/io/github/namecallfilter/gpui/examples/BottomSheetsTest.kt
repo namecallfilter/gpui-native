@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -29,7 +30,7 @@ class BottomSheetsTest {
 	@Test
 	fun theSheetFollowsTheFingerWhileTheAppThreadIsBlockedAndAFlingUpExpandsIt() {
 		show { scenario ->
-			open(scenario, "Show bottom sheet", ::partiallyExpanded)
+			open(scenario, "Show bottom sheet", ::awaitPartiallyExpanded)
 			val clicked = SystemClock.uptimeMillis()
 			tap(text(scenario, "Block"))
 			// The app takes the click, and then sleeps for three seconds.
@@ -45,14 +46,14 @@ class BottomSheetsTest {
 			}
 			assertTrue("the sheet followed while the app thread was blocked", SystemClock.uptimeMillis() - clicked < 3_000)
 			finger.fling(-8f * DP, 3)
-			awaitTop("the sheet that the finger flings up expands", ::expanded)
+			awaitExpanded("the sheet that the finger flings up expands")
 		}
 	}
 
 	@Test
 	fun aListAtItsTopDragsTheSheetUpToExpandedDownFromThereAndAwayToClose() {
 		show { scenario ->
-			open(scenario, "Show bottom sheet", ::partiallyExpanded)
+			open(scenario, "Show bottom sheet", ::awaitPartiallyExpanded)
 			val first = onActivity(scenario) { firstItem(it) }
 
 			var finger = Finger(text(scenario, "Item 3"))
@@ -63,7 +64,7 @@ class BottomSheetsTest {
 			assertEquals("a move up on the list moves the sheet up", start - (from - finger.y), top(scenario), NESTED)
 			assertEquals("and does not scroll the list", first, onActivity(scenario) { firstItem(it) }, 1f)
 			finger.fling(-8f * DP, 3)
-			awaitTop("the sheet that the list flings up expands", ::expanded)
+			awaitExpanded("the sheet that the list flings up expands")
 			assertEquals("and the list does not fling", first, onActivity(scenario) { firstItem(it) }, 1f)
 
 			finger = Finger(text(scenario, "Item 3"))
@@ -75,12 +76,12 @@ class BottomSheetsTest {
 			assertEquals("and does not scroll the list", first, onActivity(scenario) { firstItem(it) }, 1f)
 			finger.rest()
 			finger.lift()
-			awaitTop("the sheet that the finger lets go of at rest settles on the nearest value", ::expanded)
+			awaitExpanded("the sheet that the finger lets go of at rest settles on the nearest value")
 
 			finger = Finger(text(scenario, "Item 3"))
 			finger.moveBy(SLOP)
 			finger.fling(20f * DP, 4)
-			awaitTop("the sheet that the list flings down partially expands", ::partiallyExpanded)
+			awaitPartiallyExpanded("the sheet that the list flings down partially expands")
 
 			finger = Finger(text(scenario, "Item 3"))
 			finger.moveBy(SLOP)
@@ -92,30 +93,35 @@ class BottomSheetsTest {
 	@Test
 	fun backMovesAnExpandedSheetToPartiallyExpandedAndThenClosesIt() {
 		show { scenario ->
-			open(scenario, "Show bottom sheet", ::partiallyExpanded)
+			open(scenario, "Show bottom sheet", ::awaitPartiallyExpanded)
 			tap(handle(scenario))
-			awaitTop("the drag handle expands the sheet", ::expanded)
+			awaitExpanded("the drag handle expands the sheet")
 
 			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-			awaitTop("back partially expands the sheet", ::partiallyExpanded)
+			awaitPartiallyExpanded("back partially expands the sheet")
 			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 			closed(scenario, "back")
 		}
 	}
 
 	@Test
-	fun aTapOnTheScrimAboveTheSheetItsDragHandleWhileItIsExpandedAndHideCloseIt() {
+	fun aTapOnTheScrimAboveASheetItsDragHandleWhileItIsExpandedAndHideCloseIt() {
 		show { scenario ->
-			open(scenario, "Show bottom sheet", ::partiallyExpanded)
-			val (x, y) = onActivity(scenario) { activity -> handleView(activity)!!.let { onScreen(it).centerX() to onScreen(it).top / 2 } }
-			tap(x, y)
+			open(scenario, "Show bottom sheet", ::awaitPartiallyExpanded)
+			tapAbove(scenario)
 			closed(scenario, "a tap outside")
 
-			open(scenario, "Show short sheet", ::expanded)
+			open(scenario, "Show bottom sheet", ::awaitPartiallyExpanded)
+			tap(handle(scenario))
+			awaitExpanded("the drag handle expands the sheet")
 			tap(handle(scenario))
 			closed(scenario, "the drag handle")
 
-			open(scenario, "Show bottom sheet", ::partiallyExpanded)
+			open(scenario, "Show short sheet", ::awaitExpanded)
+			tapAbove(scenario)
+			closed(scenario, "a tap outside")
+
+			open(scenario, "Show bottom sheet", ::awaitPartiallyExpanded)
 			tap(text(scenario, "Hide"))
 			closed(scenario, "Hide")
 		}
@@ -130,10 +136,16 @@ class BottomSheetsTest {
 		}
 	}
 
-	/** Taps the button labelled [button] and waits until the sheet it shows is where [at] says. */
-	private fun open(scenario: ActivityScenario<GpuiActivity>, button: String, at: (GpuiActivity) -> Float) {
+	/** Taps the button labelled [button] and waits until the sheet it shows rests, as [rest] waits for it. */
+	private fun open(scenario: ActivityScenario<GpuiActivity>, button: String, rest: (String) -> Unit) {
 		tap(text(scenario, button))
-		awaitTop("$button shows a sheet", at)
+		rest("$button shows a sheet")
+	}
+
+	/** Taps the scrim halfway between the top of the screen and the top of the shown sheet. */
+	private fun tapAbove(scenario: ActivityScenario<GpuiActivity>) {
+		val (x, y) = onActivity(scenario) { activity -> onScreen(checkNotNull(handleView(activity))).let { it.centerX() to it.top / 2 } }
+		tap(x, y)
 	}
 
 	/** Waits until the line says [by] closed the sheet last, and no sheet is shown. */
@@ -141,23 +153,37 @@ class BottomSheetsTest {
 		texts(scenario, { handleView(it) == null }) { texts -> texts.any { it.text == "Closed by: $by" } }
 	}
 
-	/** Waits until a sheet is shown where [at] says, which is [what]. It reads the activity [now], as the sheet moves. */
-	private fun awaitTop(what: String, at: (GpuiActivity) -> Float) =
-		await(what) { now { activity -> handleView(activity)?.let { abs(onScreen(it).top - at(activity)) <= 1.5f } ?: false } }
+	/** Waits until the shown sheet rests partially expanded, half the window up from its bottom, which is [what]. */
+	private fun awaitPartiallyExpanded(what: String) =
+		awaitRest(what, expandable = true) { activity ->
+			val content = activity.findViewById<View>(android.R.id.content)
+			onScreen(content).bottom - content.height / 2f
+		}
+
+	/** Waits until the shown sheet rests expanded, all of it up from the window's bottom, which is [what]. */
+	private fun awaitExpanded(what: String) =
+		awaitRest(what, expandable = false) { activity ->
+			onScreen(activity.findViewById(android.R.id.content)).bottom - pane(activity).height.toFloat()
+		}
+
+	/**
+	 * Waits until the top of the shown sheet is where [top] says, which is [what], and the app has the sheet there: its
+	 * drag handle offers to expand it if [expandable], as it does once the app has the sheet partially expanded and not
+	 * before. The app declares the sheet's drag once it has the sheet shown, so a touch before then would miss it. It reads
+	 * the activity [now], as the sheet moves.
+	 */
+	private fun awaitRest(what: String, expandable: Boolean, top: (GpuiActivity) -> Float) =
+		await(what) {
+			now { activity ->
+				val handle = handleView(activity) ?: return@now false
+				val offered = AccessibilityAction.ACTION_EXPAND in handle.createAccessibilityNodeInfo().actionList
+				abs(onScreen(handle).top - top(activity)) <= 1.5f && offered == expandable
+			}
+		}
 
 	/** Where the top of the shown sheet is on the screen, in pixels. */
 	private fun top(scenario: ActivityScenario<GpuiActivity>): Float =
 		onActivity(scenario) { activity -> onScreen(checkNotNull(handleView(activity)) { "no sheet is shown" }).top.toFloat() }
-
-	/** Where the top of a sheet that is partially expanded is on the screen: half the window up from its bottom. */
-	private fun partiallyExpanded(activity: GpuiActivity): Float {
-		val content = activity.findViewById<View>(android.R.id.content)
-		return onScreen(content).bottom - content.height / 2f
-	}
-
-	/** Where the top of the shown sheet is on the screen while it is expanded: all of it up from the window's bottom. */
-	private fun expanded(activity: GpuiActivity): Float =
-		onScreen(activity.findViewById(android.R.id.content)).bottom - pane(activity).height.toFloat()
 
 	/** How far below the top of the shown sheet its list's first item is, in pixels. */
 	private fun firstItem(activity: GpuiActivity): Float =
