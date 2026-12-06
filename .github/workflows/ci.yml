@@ -135,6 +135,16 @@ jobs:
             adb shell wm density
             adb shell "dumpsys window displays | grep -E 'type=(statusBars|navigationBars) frame' | sort -u"
             ./gradlew :examples:connectedAndroidTest -Pabis=x86_64 --continue
+      # The job's log has each failure's message and no more. Gradle keeps the emulator's log from the
+      # start of each test to its end, which says what the host and System UI did in a test that failed.
+      # A job that reaches its time limit is cancelled. A run's second attempt cannot upload under the
+      # first one's name.
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-results-${{ github.run_attempt }}
+          path: android/examples/build/outputs/androidTest-results
+          retention-days: 14
       # Saved after failed device tests too: a run on the emulator seldom passes every one of them.
       - if: (success() || failure()) && steps.release.outcome == 'success' && github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
