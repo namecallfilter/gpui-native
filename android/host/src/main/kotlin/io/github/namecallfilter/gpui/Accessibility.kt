@@ -45,11 +45,11 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	var hidden = false
 
 	/** Whether this tells services nothing that Android does not tell of a view. */
-	val isEmpty: Boolean get() = !describes && !clickable && !adjustable && paneTitle.isEmpty() && error == null && !hidden
+	val isEmpty: Boolean get() = !describes && !clickable && !adjustable && paneTitle.isEmpty() && !hidden
 
 	private val describes: Boolean
 		get() = label.isNotEmpty() || role != null || checked != null || selected || expanded != null || disabled ||
-			range != null || stateDescription.isNotEmpty()
+			range != null || stateDescription.isNotEmpty() || error != null
 
 	/** Makes [view] tell services what this says, and tells them that it changed in the way [changeType] says. */
 	fun applyTo(view: View, changeType: Int) {
@@ -194,27 +194,23 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	}
 
 	/**
-	 * Names [input] by the label, as Material's `TextInputLayout` names its input. TalkBack reads an edit box's content
-	 * description only while it has no text, which an input that shows its hint has, and its hint text only while it is
-	 * empty and shows no hint, so the label is in the node's text: after the text the user typed, or before the hint.
-	 * TalkBack versions that read the hint text beside the text would read the label twice, so there is none beside
-	 * typed text. A password is told only as a count of its characters, so its label is its content description.
+	 * Names [input] by the label, and leaves the node's text exactly what the input holds: a screen reader measures an edit
+	 * box by its node's text to select all of it, move the cursor to its end and insert into it. TalkBack reads the hint
+	 * text of an edit box that is empty and does not show its hint as its text, and the tooltip text of any node, so the
+	 * label is the hint text, before the input's own hint, while the input is empty, and the tooltip text once it has
+	 * text. The view has no tooltip, so none shows on a long press or a hover. TalkBack reads a password as its content
+	 * description and a count of its characters, so a password's label is its content description.
 	 */
 	private fun nameInput(input: TextInputView, info: AccessibilityNodeInfo) {
-		if (info.isPassword) {
-			info.contentDescription = label
-			return
+		when {
+			info.isPassword -> info.contentDescription = label
+			input.text.isEmpty() -> {
+				info.text = ""
+				info.hintText = listOfNotNull(label, input.hint?.toString()?.ifEmpty { null }).joinToString(", ")
+				info.isShowingHintText = false
+			}
+			else -> info.tooltipText = label
 		}
-		val text = input.text.toString()
-		if (text.isEmpty()) {
-			val name = listOfNotNull(label, input.hint?.toString()?.ifEmpty { null }).joinToString(", ")
-			info.text = name
-			info.hintText = name
-		} else {
-			info.text = "$text, $label"
-			info.hintText = null
-		}
-		info.isShowingHintText = text.isEmpty()
 	}
 
 	/** The delegate that [view] has of its own, which this tells services what it does beside. */

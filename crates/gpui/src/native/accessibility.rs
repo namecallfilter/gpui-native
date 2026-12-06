@@ -49,10 +49,10 @@ impl Accessibility {
 	/// What a service reads for the element in place of the text in it, which is the view's
 	/// content description. An empty label is none.
 	///
-	/// A [text input](crate::native::text_input)'s label is read with the text in it, as Material's
-	/// text fields have it: on Android the node's text is the typed text followed by the label, or,
-	/// while the input is empty, the label followed by the input's hint. A password's text is told
-	/// only as a count of its characters, so its label is its node's content description.
+	/// A [text input](crate::native::text_input)'s node keeps exactly what the input holds as its
+	/// text, which a screen reader measures to select and edit it. On Android its label is the
+	/// node's hint text, followed by the input's own hint, while it is empty, and the node's tooltip
+	/// text once it has text, and a password's label is its node's content description.
 	pub fn label(mut self, label: impl Into<SharedString>) -> Self {
 		self.label = label.into();
 		self
