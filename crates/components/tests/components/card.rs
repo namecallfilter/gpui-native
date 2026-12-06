@@ -161,6 +161,13 @@ fn a_disabled_card_is_drawn_in_compose_s_disabled_colors() {
 			"{prop:?} in {outlined:#?}"
 		);
 	}
+	assert!(
+		!filled
+			.iter()
+			.chain(&outlined)
+			.any(|prop| prop.starts_with("Elevation")),
+		"a disabled filled or outlined card has no shadow: {filled:#?} {outlined:#?}"
+	);
 }
 
 /// The frames of the box that `card` takes up in a column that does not stretch it, of its

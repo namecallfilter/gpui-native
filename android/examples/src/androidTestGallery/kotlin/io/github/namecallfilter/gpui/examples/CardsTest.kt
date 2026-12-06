@@ -36,7 +36,8 @@ class CardsTest {
 		inBaseline(::show) { scenario ->
 			awaitShown(scenario, SURFACE, ACROSS, under(scenario, "Filled"), tolerance = 2) { container(it, "Filled") }
 			for (card in listOf("Elevated", "Disabled elevated")) {
-				awaitScreen(scenario, ACROSS, under(scenario, card), "a shadow on $card's surface", { container(it, card) }) { shown ->
+				val wanted = "a shadow on $card's surface"
+				awaitScreen(scenario, ACROSS, under(scenario, card), wanted, { container(it, card) }) { shown ->
 					(0 until 24 step 8).all { (shown shr it and 0xff) <= (SURFACE shr it and 0xff) - SHADED }
 				}
 			}
@@ -107,9 +108,12 @@ class CardsTest {
 	/** The container of the card titled [card], which holds the content that holds the element of that title. */
 	private fun container(activity: GpuiActivity, card: String): View = element(activity, card).parent.parent as View
 
-	/** The dp down from the top of the container of the card titled [card] to the first dp under it. */
+	/**
+	 * The fewest dp down from the top of the container of the card titled [card] to a dp whose middle, where the screen
+	 * is read, is under the container: within a dp of its bottom edge.
+	 */
 	private fun under(scenario: ActivityScenario<GpuiActivity>, card: String): Int = onActivity(scenario) { activity ->
-		ceil(container(activity, card).height / activity.resources.displayMetrics.density).toInt()
+		ceil(container(activity, card).height / activity.resources.displayMetrics.density - 0.5f).toInt()
 	}
 
 	private companion object {

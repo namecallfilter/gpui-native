@@ -14,7 +14,7 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The width of each card in the rows, in dp, so that three fit across a phone.
+/// The width of each card in the rows, in dp.
 const WIDTH: f32 = 112.;
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
