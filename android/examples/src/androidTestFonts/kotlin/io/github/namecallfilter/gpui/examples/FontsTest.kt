@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.app.Activity
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Process
 import android.text.TextPaint
@@ -30,6 +31,13 @@ import kotlin.math.abs
  */
 @RunWith(AndroidJUnit4::class)
 class FontsTest {
+	@Test
+	fun theEmThatTheTestsMeasureByIsAhemsSquareGlyphAtTheTextSize() {
+		assertEquals("the em is the text size, to a pixel", TEXT_SIZE, EM, 1f)
+		val glyph = Rect().also { AHEM.getTextBounds("X", 0, 1, it) }
+		assertEquals("Ahem's glyph is as tall as it is wide", glyph.width(), glyph.height())
+	}
+
 	@Test
 	fun aFamilyThatTheAppBringsIsDrawnInItsFonts() {
 		assertEquals(7 * EM, widths().getValue("Regular"), SLACK)
@@ -168,13 +176,18 @@ class FontsTest {
 		val TEXT_SIZE = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 20f, app.resources.displayMetrics)
 
 		/**
+		 * Ahem at the example's text size, as the test builds it from the APK's font: a typeface that cannot be built falls
+		 * back to the device's default.
+		 */
+		val AHEM = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+			textSize = TEXT_SIZE
+			typeface = Typeface.Builder(app.assets, "fonts/Ahem.ttf").build()
+		}
+
+		/**
 		 * How wide one of Ahem's glyphs is drawn at the example's text size, in pixels: Android draws a hinted font at a
 		 * whole number of pixels, so this is the text size rounded.
 		 */
-		val EM = TextPaint(Paint.ANTI_ALIAS_FLAG).run {
-			textSize = TEXT_SIZE
-			typeface = Typeface.Builder(app.assets, "fonts/Ahem.ttf").build()
-			measureText("X")
-		}
+		val EM = AHEM.measureText("X")
 	}
 }
