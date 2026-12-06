@@ -46,6 +46,12 @@ android {
 			isMinifyEnabled = true
 		}
 	}
+
+	// The tests run on Android 10 as well as the newest, so lint checks their calls to the platform against minSdk.
+	lint {
+		checkOnly += "NewApi"
+		checkTestSources = true
+	}
 }
 
 dependencies {
