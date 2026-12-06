@@ -1,7 +1,8 @@
 //! A gpui-native app that tells accessibility services what its elements are: a heading, a
 //! checkbox, a checkbox for notifications that is checked when all of them are on and in part when
 //! some are, a slider that a service can set and step, sample text that scrolls in a box that is a
-//! slider of the text's size, a choice of units, a section that expands, a button that would expand
+//! slider of the text's size, a choice of units, a section that expands into a pane that services
+//! tell of as it appears and goes, a button that would expand
 //! a confirmation but is disabled for now, and a status line that services read out when it
 //! changes.
 
@@ -124,7 +125,12 @@ impl Render for Settings {
 					.child(self.unit("imperial", "Imperial", true, cx)),
 			)
 			.child(div().pt_2().child(advanced).when(self.advanced, |section| {
-				section.child(div().p_4().child("Developer options"))
+				section.child(
+					div()
+						.p_4()
+						.accessibility(|a| a.pane_title("Advanced settings"))
+						.child("Developer options"),
+				)
 			}))
 			.child(delete)
 			.child(

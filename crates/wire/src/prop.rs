@@ -345,6 +345,9 @@ props! {
 	/// The space added between the letters of a text, as a multiple of its `TextSize`, as
 	/// Android's ems are.
 	LetterSpacing = 611 => f32 = 0.,
+	/// The title of the pane that the node is, which an accessibility service tells the user when
+	/// the pane appears and when it goes. An empty one is none, and the node is no pane.
+	PaneTitle = 612 => &'text str = "",
 }
 
 pub(crate) const END: u16 = 0;

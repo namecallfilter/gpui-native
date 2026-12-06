@@ -27,6 +27,7 @@ fn an_element_sends_what_it_tells_accessibility_services() {
 					.disabled(true)
 					.range(0.0..=10.0, 4.0)
 					.live_region(LiveRegion::Polite)
+					.pane_title("Network")
 			})
 			.into_any_element()
 	});
@@ -35,7 +36,7 @@ fn an_element_sends_what_it_tells_accessibility_services() {
 		"SetProps { node: NodeId(0), props: [Set(AccessibilityLabel(\"Wi-Fi\")), \
 		 Set(AccessibilityRole(Some(Switch))), Set(Checked(Some(Mixed))), Set(Selected(true)), \
 		 Set(Expanded(Some(false))), Set(Disabled(true)), Set(ValueRange(Some(ValueRange { min: \
-		 0.0, max: 10.0, value: 4.0 }))), Set(LiveRegion(Polite))] }",
+		 0.0, max: 10.0, value: 4.0 }))), Set(LiveRegion(Polite)), Set(PaneTitle(\"Network\"))] }",
 		"SetRoot { node: NodeId(0) }",
 	]]);
 }
@@ -45,14 +46,14 @@ fn a_change_of_state_sends_only_what_changed_and_a_state_given_up_is_reset() {
 	let mut app = TestApp::new();
 	let screen = support::open(&mut app, || {
 		div()
-			.accessibility(|a| a.label("Remember me").checked(false))
+			.accessibility(|a| a.label("Remember me").checked(false).pane_title("Sign in"))
 			.into_any_element()
 	});
 	app.take_batches();
 
 	support::show(&mut app, &screen, || {
 		div()
-			.accessibility(|a| a.label("Remember me").checked(true))
+			.accessibility(|a| a.label("Remember me").checked(true).pane_title("Sign in"))
 			.into_any_element()
 	});
 	assert_eq!(batches(&mut app), [[
@@ -61,7 +62,8 @@ fn a_change_of_state_sends_only_what_changed_and_a_state_given_up_is_reset() {
 
 	support::show(&mut app, &screen, || div().into_any_element());
 	assert_eq!(batches(&mut app), [[
-		"SetProps { node: NodeId(0), props: [Reset(AccessibilityLabel), Reset(Checked)] }"
+		"SetProps { node: NodeId(0), props: [Reset(AccessibilityLabel), Reset(Checked), \
+		 Reset(PaneTitle)] }"
 	]]);
 }
 
