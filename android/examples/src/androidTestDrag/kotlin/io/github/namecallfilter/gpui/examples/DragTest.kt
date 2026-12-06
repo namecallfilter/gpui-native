@@ -226,6 +226,25 @@ class DragTest {
 	}
 
 	@Test
+	fun aTapOnARowIsAClickThoughTheRowsComeToScrollWhileTheFingerIsDown() {
+		show { scenario ->
+			val earlier = Finger(text(scenario, "Row 2"))
+			onActivity(scenario) { click(it, "Few") }
+			until(scenario, "the rows no longer scroll") { !rows(it).canScrollVertically(1) }
+			earlier.lift()
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: Row 2" } }
+
+			val finger = Finger(text(scenario, "Row 3"))
+			onActivity(scenario) { click(it, "Reset") }
+			until(scenario, "the rows scroll again") { rows(it).canScrollVertically(1) }
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: nothing" } }
+			finger.moveBy(0f, 1f)
+			finger.lift()
+			texts(scenario) { texts -> texts.any { it.text == "Clicked: Row 3" } }
+		}
+	}
+
+	@Test
 	fun aRowFollowsTheFingerWhileTheAppThreadIsBlockedAndOneSwipedPastHalfwayIsDismissedWithNoClick() {
 		show { scenario ->
 			val ends = ends(scenario)
