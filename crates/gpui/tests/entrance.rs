@@ -8,7 +8,8 @@ use std::ops::Range;
 
 use batches::batches;
 use gpui::native::{
-	AttachmentId, BatchSeq, Environment, HostEvent, NodeId, StyledExt, TestApp, TransitionElement,
+	AttachmentId, BatchSeq, Edge, Environment, HostEvent, NodeId, StyledExt, TestApp,
+	TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{AnyElement, Div, Entity, Window, WindowOptions, div, px, uniform_list};
@@ -70,6 +71,30 @@ fn an_entrance_leaves_each_prop_it_does_not_set_where_the_element_has_it() {
 		"Create { node: NodeId(1), kind: Container }",
 		"SetProps { node: NodeId(1), props: [Set(Rotation(45.0))] }",
 		"Enter { node: NodeId(1), from: [ScaleX(0.5), ScaleY(0.5)] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+	]);
+}
+
+#[test]
+fn an_entrance_starts_the_gap_in_a_border_from_where_it_has_it() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, empty);
+	app.take_batches();
+
+	support::show(&mut app, &screen, || {
+		div()
+			.child(
+				div()
+					.border_gap(Edge::Top, px(12.), px(40.))
+					.entrance(|style| style.border_gap(Edge::Top, px(32.), px(0.))),
+			)
+			.into_any_element()
+	});
+	assert_eq!(ops(&mut app), [
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(BorderGapStart(12.0)), \
+		 Set(BorderGapLength(40.0))] }",
+		"Enter { node: NodeId(1), from: [BorderGapStart(32.0), BorderGapLength(0.0)] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 	]);
 }

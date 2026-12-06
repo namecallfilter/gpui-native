@@ -139,12 +139,18 @@ fn an_element_that_moves_the_widths_of_a_border_that_takes_room_is_warned_of_onc
 			.transition(Animated::BorderWidths, Timing::spring(400., 0.5))
 			.into_any_element()
 	});
-	let mut overlaid = TestApp::new();
-	support::open(&mut overlaid, || {
+	let mut unwarned = TestApp::new();
+	support::open(&mut unwarned, || {
+		let spring = Timing::spring(400., 0.5);
 		div()
-			.border_1()
-			.border_overlay()
-			.transition(Animated::BorderWidths, Timing::spring(400., 0.5))
+			.child(
+				div()
+					.border_1()
+					.border_overlay()
+					.transition(Animated::BorderWidths, spring),
+			)
+			.child(div().border_1().transition(Animated::Opacity, spring))
+			.child(div().transition(Animated::BorderWidths, spring))
 			.into_any_element()
 	});
 

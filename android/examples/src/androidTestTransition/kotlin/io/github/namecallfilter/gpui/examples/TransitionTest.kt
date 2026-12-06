@@ -338,6 +338,64 @@ class TransitionTest {
 		}
 	}
 
+	/**
+	 * Until "Move" slides it along, the outlined box's gap is at the left end of its top edge, where it leaves no ink,
+	 * and takes the arc of the top left corner too, but none of the left edge below it, and leaves the top edge's ink
+	 * past it.
+	 */
+	@Test
+	fun aGapAtTheEndOfAnEdgeTakesTheArcOfItsCornerButNotTheOtherEdge() {
+		show(animations = true) { scenario, frames ->
+			settle(scenario, frames)
+			val gap = now { outlined(element(it, "Outlined").parent as View).gapPoints }
+			assertEquals("the gap leaves no ink in its edge or the corner's arc, and the other ink: $gap", listOf(GRAY, GRAY, BLUE, BLUE), gap)
+		}
+	}
+
+	/**
+	 * "Move" narrows the outlined box's outline to nothing and slides its gap along its top edge, and back, on the spring
+	 * that moves the sprung box, which overshoots. The spring would take the outline's widths below 0 on the way out,
+	 * and the gap's start on the way back, and each is drawn at 0 there: the outline draws nothing outside the box, and
+	 * the gap never ends before its length from the edge's end.
+	 */
+	@Test
+	fun aSpringMovesABordersWidthsAndItsGapOnTheirWayButNotBelow0() {
+		show(animations = true) { scenario, frames ->
+			settle(scenario, frames)
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			// The spring has overshot and is on its way back.
+			awaitFrame(frames) { it.sprungX < MOVED + 10 && frames.drop(start).any { frame -> frame.sprungX > MOVED + 20 } }
+			val back = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { it.sprungX > -10 && frames.drop(back).any { frame -> frame.sprungX < -20 } }
+
+			val out = now { frames.subList(start, back).map { it.outlined } }
+			val returned = now { frames.drop(back).map { it.outlined } }
+			assertTrue("the outline is drawn narrowing: $out", out.any { it.borderWidth in 1 until BORDER })
+			assertTrue("the outline draws nothing outside the box: $out", out.all { frame -> frame.outside.all { it == GRAY } })
+			assertTrue("the gap is drawn sliding back: $returned", returned.any { it.gapEnd in GAP + 1 until GAP_START + GAP })
+			assertTrue("the outline is drawn wider than it goes, where the spring overshoots: $returned", returned.any { it.borderWidth > BORDER })
+			assertTrue("the gap never ends before its length from the edge's end: $returned", returned.all { it.gapEnd >= GAP - 1 })
+		}
+	}
+
+	/** "Move" takes the bordered box's border away at once, though the box has a transition of its border's widths. */
+	@Test
+	fun aBorderThatTakesRoomChangesWidthAtOnce() {
+		show(animations = true) { scenario, frames ->
+			settle(scenario, frames)
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			// The spring that the border would move on has overshot and is on its way back.
+			awaitFrame(frames) { it.sprungX < MOVED + 10 && frames.drop(start).any { frame -> frame.sprungX > MOVED + 20 } }
+
+			val shown = now { frames.drop(start).map { it.outlined.borderedWidth } }
+			assertTrue("the border is drawn as wide as it was or as it goes, and no width between: $shown", shown.all { it == BORDER || it == 0 })
+			assertEquals("the border is taken away: $shown", 0, shown.last())
+		}
+	}
+
 	/** The view is sent the screen again when it is put back in its window, and the box looks pressed while it is. */
 	@Test
 	fun aBoxLooksPressedWhileItIsOnceTheViewIsAttachedAgain() {
@@ -396,7 +454,8 @@ class TransitionTest {
 
 	/**
 	 * What a frame showed: where each box was drawn, in dp from where it is laid out, and how, whether "Moved" said yes,
-	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes, and the colors of the tinted text and input.
+	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes, the colors of the tinted text and input, and
+	 * how the outlined box was drawn.
 	 */
 	private data class Shown(
 		val time: Long,
@@ -413,6 +472,20 @@ class TransitionTest {
 		val repressed: Boolean,
 		val tintedColor: Int?,
 		val inputColor: Int,
+		val outlined: Outlined,
+	)
+
+	/**
+	 * How the outlined box was drawn: how many dp in from its bottom edge its outline is, up to 6, where the last dp of
+	 * its top edge with no ink ends before the top right corner, the colors at [GAP_POINTS] and those at [OUTSIDE], and
+	 * how many dp in from its left edge the bordered box beside it has ink, up to 6.
+	 */
+	private data class Outlined(
+		val borderWidth: Int,
+		val gapEnd: Int,
+		val gapPoints: List<Int>,
+		val outside: List<Int>,
+		val borderedWidth: Int,
 	)
 
 	/**
@@ -430,6 +503,7 @@ class TransitionTest {
 				val pressed = element(activity, "Pressed")
 				val faded = element(activity, "Faded")
 				val tinted = element(activity, "Tinted")
+				val outlinedStage = element(activity, "Outlined").parent as View
 				val content = activity.findViewById<View>(android.R.id.content)
 				val input = find(content) { it is EditText } as EditText
 				val moved = find(content) { it.text()?.startsWith("Moved: ") == true }!!
@@ -454,6 +528,7 @@ class TransitionTest {
 							repressed = repressed.text() == "Repressed: yes",
 							tintedColor = Drawn(tinted).opaque(),
 							inputColor = input.currentTextColor,
+							outlined = outlined(outlinedStage),
 						),
 					)
 					true
@@ -461,6 +536,19 @@ class TransitionTest {
 			}
 			check(scenario, frames)
 		}
+	}
+
+	/** How the outlined box in [stage], its stage, is drawn now. */
+	private fun outlined(stage: View): Outlined {
+		val drawn = Drawn(stage)
+		fun at(x: Int, y: Int) = drawn.at(INSET + x, INSET + y)
+		return Outlined(
+			borderWidth = (0 until 6).takeWhile { at(OUTLINED_WIDTH / 2, OUTLINED_HEIGHT - 1 - it) != GRAY }.size,
+			gapEnd = (0 until OUTLINED_WIDTH - CORNER).lastOrNull { at(it, 0) == GRAY }?.plus(1) ?: 0,
+			gapPoints = GAP_POINTS.map { (x, y) -> at(x, y) },
+			outside = OUTSIDE.map { (x, y) -> at(x, y) },
+			borderedWidth = (0 until 6).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) != GRAY }.size,
+		)
 	}
 
 	/** Where the boxes are drawn, in dp right of where they are laid out, and where "Move" takes them. */
@@ -558,10 +646,36 @@ class TransitionTest {
 	}
 
 	private companion object {
-		const val TEXTS = 14
+		const val TEXTS = 16
 
 		/** How far right of where it is laid out "Move" draws each box, in dp. */
 		const val MOVED = 160f
+
+		/** How far in from its stage's top left the outlined box is, and how wide and tall it is, in dp. */
+		const val INSET = 8
+		const val OUTLINED_WIDTH = 120
+		const val OUTLINED_HEIGHT = 40
+
+		/** How far right of the outlined box's left edge the bordered box's is, in dp. */
+		const val BORDERED_X = OUTLINED_WIDTH + 16
+
+		/** The radius of the outlined box's corners, and how wide its outline and the bordered box's border are until "Move" takes them away, in dp. */
+		const val CORNER = 8
+		const val BORDER = 4
+
+		/** How long the outlined box's gap is, and how far along its top edge from the edge's end "Move" slides it, in dp. */
+		const val GAP = 40
+		const val GAP_START = 60
+
+		/**
+		 * Points of the outlined box, in dp from its top left, where its gap at the end of its top edge leaves no ink, in
+		 * the edge and in the arc of the top left corner, and leaves the ink of the left edge just below the arc and of
+		 * the top edge just past the gap.
+		 */
+		val GAP_POINTS = listOf(20 to 1, 1 to 6, 1 to CORNER, GAP + 4 to 1)
+
+		/** Points just outside the outlined box, left of it and above it, in dp from its top left. */
+		val OUTSIDE = listOf(-1 to OUTLINED_HEIGHT / 2, OUTLINED_WIDTH / 2 to -1)
 
 		/** How long a tween takes, in milliseconds. */
 		const val TWEEN = 1000L
@@ -572,6 +686,7 @@ class TransitionTest {
 		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)
 
+		val GRAY = 0xffdddddd.toInt()
 		val RED = 0xffc03030.toInt()
 		val BLUE = 0xff3b6ea5.toInt()
 		val GREEN = 0xff30a050.toInt()
