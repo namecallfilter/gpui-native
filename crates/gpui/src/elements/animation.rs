@@ -174,12 +174,23 @@ pub(crate) struct RenderAnimation {
 	render: Box<dyn FnOnce(usize, f32) -> AnyElement>,
 }
 
-/// Which of an element's animations runs, and the time of the frame it started at, once the host
-/// has drawn one since.
+/// Which of an element's animations runs, and where it is in its run.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct AnimationState {
-	start: Option<Duration>,
+	run: Run,
 	animation_ix: usize,
+}
+
+/// Where an element's running animation is.
+#[derive(Debug, Clone, Copy, Default)]
+enum Run {
+	/// It starts at the next new frame, and shows its start until then.
+	#[default]
+	Waiting,
+	/// It started at this time of the window's animation clock.
+	Since(Duration),
+	/// It stands at the end of the last of its animations, where a scale of 0 put it.
+	Ended,
 }
 
 impl RenderAnimation {
@@ -189,51 +200,63 @@ impl RenderAnimation {
 	/// its first run.
 	///
 	/// An animation that has not started starts at `frame` if `frame` is new, and is rendered at
-	/// its start until then.
+	/// its start until then. While `scale`, the animator duration scale, is 0, it stands still at
+	/// once.
 	///
 	/// # Panics
 	///
 	/// Panics if the element has no animations.
 	pub(crate) fn render(
-		self, state: &mut AnimationState, frame: Option<DrawnFrame>,
+		self, state: &mut AnimationState, frame: Option<DrawnFrame>, scale: f32,
 	) -> (AnyElement, bool) {
 		assert!(
 			!self.animations.is_empty(),
 			"`with_animations` is given at least one animation"
 		);
+		if scale == 0. {
+			return self.stand(state);
+		}
+		let last = self.animations.len() - 1;
 		let animation_ix = state.animation_ix;
 		let animation = &self.animations[animation_ix];
-		if state.start.is_none() {
-			state.start = frame.filter(|frame| frame.new).map(|frame| frame.time);
+		if let (Run::Waiting, Some(frame)) = (state.run, frame.filter(|frame| frame.new)) {
+			state.run = Run::Since(frame.time);
 		}
 		let mut delta = 0.;
 		let mut done = false;
-		if let (Some(start), Some(frame)) = (state.start, frame) {
-			// A host's frame times never go back.
-			let elapsed = frame.time.saturating_sub(start);
-			// Upstream's time since the start is never zero, so there an animation of no duration
-			// is past its end when it is first rendered.
-			delta = if animation.duration.is_zero() {
-				f32::INFINITY
-			} else {
-				elapsed.as_secs_f32() / animation.duration.as_secs_f32()
-			};
-			if delta > 1.0 {
-				if animation.oneshot {
-					if animation_ix >= self.animations.len() - 1 {
-						done = true;
-					} else {
-						state.start = Some(frame.time);
-						state.animation_ix += 1;
-					}
-					delta = 1.0;
-				} else if animation.duration.is_zero() {
-					done = true;
-					delta = 1.0;
+		match (state.run, frame) {
+			(Run::Ended, _) => {
+				delta = 1.0;
+				done = true;
+			}
+			(Run::Since(start), Some(frame)) => {
+				// The animation clock never goes back.
+				let elapsed = frame.time.saturating_sub(start);
+				// Upstream's time since the start is never zero, so there an animation of no
+				// duration is past its end when it is first rendered.
+				delta = if animation.duration.is_zero() {
+					f32::INFINITY
 				} else {
-					delta %= 1.0;
+					elapsed.as_secs_f32() / animation.duration.as_secs_f32()
+				};
+				if delta > 1.0 {
+					if animation.oneshot {
+						if animation_ix >= last {
+							done = true;
+						} else {
+							state.run = Run::Since(frame.time);
+							state.animation_ix += 1;
+						}
+						delta = 1.0;
+					} else if animation.duration.is_zero() {
+						done = true;
+						delta = 1.0;
+					} else {
+						delta %= 1.0;
+					}
 				}
 			}
+			(Run::Waiting | Run::Since(_), _) => {}
 		}
 		let delta = (animation.easing)(delta);
 
@@ -243,6 +266,26 @@ impl RenderAnimation {
 		);
 
 		((self.render)(animation_ix, delta), done)
+	}
+
+	/// Renders the element standing still while animations are off: at the end of the last of its
+	/// animations, or of the run of the one that repeats, which starts its next run at the next
+	/// new frame once they are on.
+	fn stand(self, state: &mut AnimationState) -> (AnyElement, bool) {
+		let last = self.animations.len() - 1;
+		while state.animation_ix < last && self.animations[state.animation_ix].oneshot {
+			state.animation_ix += 1;
+		}
+		let animation = &self.animations[state.animation_ix];
+		state.run = if animation.oneshot {
+			Run::Ended
+		} else {
+			Run::Waiting
+		};
+		(
+			(self.render)(state.animation_ix, (animation.easing)(1.0)),
+			true,
+		)
 	}
 }
 

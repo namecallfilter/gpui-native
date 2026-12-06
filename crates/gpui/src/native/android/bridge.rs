@@ -71,6 +71,8 @@ struct Screen {
 	height: jfloat,
 	density: jfloat,
 	font_scale: jfloat,
+	/// How many times as long as its own an animation takes, or 0 while animations are off.
+	duration_scale: jfloat,
 	/// How far the system bars and the display cutout cover the view at each edge.
 	safe_area: Insets,
 	/// How far up from the bottom of the view the keyboard covers it.
@@ -86,6 +88,7 @@ impl Screen {
 			viewport_size: crate::size(dp(self.width), dp(self.height)),
 			scale_factor: self.density,
 			font_scale: self.font_scale,
+			animator_duration_scale: self.duration_scale,
 			safe_area: Edges {
 				top: dp(self.safe_area.top),
 				right: dp(self.safe_area.right),
@@ -119,8 +122,8 @@ fn system_palette(env: &Env<'_>, colors: &JIntArray<'_>) -> Result<Option<Box<Sy
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_attach<'local>(
 	mut env: EnvUnowned<'local>, class: JClass<'local>, width: jfloat, height: jfloat,
-	density: jfloat, font_scale: jfloat, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
-	keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
+	density: jfloat, font_scale: jfloat, duration_scale: jfloat, top: jfloat, right: jfloat,
+	bottom: jfloat, left: jfloat, keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
 		let screen = Screen {
@@ -128,6 +131,7 @@ pub fn native_attach<'local>(
 			height,
 			density,
 			font_scale,
+			duration_scale,
 			safe_area: Insets {
 				top,
 				right,
@@ -497,9 +501,10 @@ pub fn native_drag_ended<'local>(
 }
 
 /// Tells the app that the host's view is `width` by `height` pixels at `density` pixels to the dp,
-/// that the host draws text `font_scale` times its size, that the system bars and the display
-/// cutout cover the view `top`, `right`, `bottom` and `left` pixels in from its edges and the
-/// keyboard `keyboard` pixels up from its bottom, and whether the system is in dark mode.
+/// that the host draws text `font_scale` times its size and animations `duration_scale` times as
+/// long as their own, that the system bars and the display cutout cover the view `top`, `right`,
+/// `bottom` and `left` pixels in from its edges and the keyboard `keyboard` pixels up from its
+/// bottom, and whether the system is in dark mode.
 /// `palette` is the colors of the system's palette, as the host's `systemPalette` reads them, or
 /// null where it has none.
 ///
@@ -508,8 +513,8 @@ pub fn native_drag_ended<'local>(
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_environment<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
-	density: jfloat, font_scale: jfloat, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
-	keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
+	density: jfloat, font_scale: jfloat, duration_scale: jfloat, top: jfloat, right: jfloat,
+	bottom: jfloat, left: jfloat, keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
 		let screen = Screen {
@@ -517,6 +522,7 @@ pub fn native_environment<'local>(
 			height,
 			density,
 			font_scale,
+			duration_scale,
 			safe_area: Insets {
 				top,
 				right,

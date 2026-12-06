@@ -86,12 +86,35 @@ struct AnimationFrames {
 pub(crate) struct DrawnFrame {
 	/// When the host drew the frame, as Android's `Choreographer` tells: since an arbitrary point
 	/// that stays the same while the app's process runs.
+	told: Duration,
+	/// How much time had passed for animations when the host drew the frame: since the first
+	/// frame the window was told of, each frame adds the time since the frame before it divided by
+	/// the animator duration scale it was drawn at, and none while the scale is 0.
 	pub(crate) time: Duration,
 	/// Whether the window has made no batch since the host drew the frame.
 	pub(crate) new: bool,
 }
 
 impl AnimationFrames {
+	/// Records that the host drew a frame at `told`, while animations took `scale` times as long as
+	/// their own.
+	fn drawn(&mut self, told: Duration, scale: f32) {
+		let time = match self.drawn {
+			Some(before) if scale > 0. => {
+				// A host's frame times never go back.
+				let since = told.saturating_sub(before.told).as_secs_f64() / f64::from(scale);
+				before.time + Duration::from_secs_f64(since)
+			}
+			Some(before) => before.time,
+			None => told,
+		};
+		self.drawn = Some(DrawnFrame {
+			told,
+			time,
+			new: true,
+		});
+	}
+
 	/// Records that a host attached, which has been asked for no frame, and whose first batch is
 	/// for no new frame.
 	fn attached(&mut self) {
@@ -262,7 +285,8 @@ impl Window {
 		let rendering = rendering.expect("an element is rendered by a view");
 		let key = rendering.key::<AnimationState>(&self.element_ids, animation.id.clone());
 		let mut state = rendering.get(&key).copied().unwrap_or_default();
-		let (element, done) = animation.render(&mut state, self.frames.drawn);
+		let scale = self.environment.animator_duration_scale;
+		let (element, done) = animation.render(&mut state, self.frames.drawn, scale);
 		rendering.insert(key, state);
 		if !done {
 			self.request_animation_frame();
@@ -274,7 +298,8 @@ impl Window {
 	/// again for it.
 	pub(crate) fn frame_drawn(&mut self, time: Duration) -> FxHashSet<EntityId> {
 		self.frames.awaited = false;
-		self.frames.drawn = Some(DrawnFrame { time, new: true });
+		self.frames
+			.drawn(time, self.environment.animator_duration_scale);
 		mem::take(&mut self.frames.asked)
 	}
 

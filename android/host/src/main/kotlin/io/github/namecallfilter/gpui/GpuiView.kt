@@ -86,8 +86,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	// What covers this view is measured against where the view is, which a layout of any view in the window can
 	// move. A node that it pads differently is laid out again before the frame is drawn.
-	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener {
-		if (attachment == null) return@OnGlobalLayoutListener
+	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener { reportAndLayOut() }
+
+	/**
+	 * Tells the app of this view and its screen if they changed, pads the nodes that avoid the keyboard by where it is,
+	 * and lays the nodes out again if either pads a node differently.
+	 */
+	private fun reportAndLayOut() {
+		if (attachment == null) return
 		val reported = reportEnvironment()
 		val padded = padKeyboard(keyboardMoving ?: environment!!.keyboard)
 		val root = root
@@ -325,12 +331,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	}, drivenValues)
 
-	/** Wakes the driven values each time the duration scale changes while the view is in a window, to run their loops. */
+	/**
+	 * Wakes the driven values each time the duration scale changes while the view is in a window, to run their loops,
+	 * and tells the app of the scale. Below Android 13 [DurationScale] follows the setting only once a watch has read
+	 * it, so the watch starts before the view attaches.
+	 */
 	private lateinit var scaleWatch: AutoCloseable
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
-		scaleWatch = DurationScale.watch(context, drivenValues::wake)
+		scaleWatch = DurationScale.watch(context) {
+			drivenValues.wake()
+			reportAndLayOut()
+		}
 		attach()
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
@@ -347,7 +360,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		this.environment = environment
 		keyboardPadded = environment.keyboard
 		attachment = with(environment) {
-			Bridge.nativeAttach(width, height, density, fontScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray())
+			Bridge.nativeAttach(
+				width, height, density, fontScale, durationScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray(),
+			)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
 		if (resumed) Bridge.nativeActivityResumed(true)
@@ -391,7 +406,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (environment == this.environment) return false
 		this.environment = environment
 		return with(environment) {
-			Bridge.nativeEnvironment(width, height, density, fontScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray())
+			Bridge.nativeEnvironment(
+				width, height, density, fontScale, durationScale, top, right, bottom, left, keyboard, dark, palette?.toIntArray(),
+			)
 		}
 	}
 
@@ -442,6 +459,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			height = height.toFloat(),
 			density = resources.displayMetrics.density,
 			fontScale = configuration.fontScale,
+			durationScale = DurationScale.current(),
 			top = fromTop(bars[1]),
 			right = fromRight(bars[2]),
 			bottom = fromWindowBottom(bars[3]),
@@ -2207,6 +2225,7 @@ private data class Environment(
 	val height: Float,
 	val density: Float,
 	val fontScale: Float,
+	val durationScale: Float,
 	val top: Float,
 	val right: Float,
 	val bottom: Float,
