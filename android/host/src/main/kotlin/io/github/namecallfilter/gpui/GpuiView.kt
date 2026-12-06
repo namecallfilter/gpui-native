@@ -218,6 +218,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	init {
 		clipChildren = false
+		Fonts.readAssets(context.assets)
 		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
 	}

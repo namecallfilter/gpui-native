@@ -108,7 +108,7 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.color`, `text.font_size` | |
 | `text.font_weight` | The nearest weight that Android has for the family. |
 | `text.font_style` | `Oblique` is drawn as `Italic`. |
-| `text.font_family` | A family the device has, such as `sans-serif`, `serif` or `monospace`. Any other is drawn in the device's default family. |
+| `text.font_family` | A family the device has, such as `sans-serif`, `serif` or `monospace`, or a family of fonts that the app brings in its APK as `.ttf`, `.otf` or `.ttc` files under `assets/fonts/`, the one place the host reads them from: it does not read `res/font`. The host reads them before its first view is laid out, and each font in a file is of the family that it names, its typographic family where it names one. A family of the app's is drawn in its own fonts alone, where the device has a family of the same name too. Of two of its fonts of one weight and style, the one whose path comes first is drawn, as upstream draws the first of two fonts added to a family. Any other family is drawn in the device's default family. |
 | `text.line_height` | |
 | `text.text_align` | `Left` is the side a paragraph starts from and `Right` the side it ends at, so they are the other way around for text that is read right to left. |
 | `text.white_space` | |
