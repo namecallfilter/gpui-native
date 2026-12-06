@@ -54,7 +54,7 @@ const LATE: &[u8] = include_bytes!("../fonts/AhemLate.ttf");
 /// A face of "Ahem Never" whose glyphs are three times as wide as the text's size.
 const NEVER: &[u8] = include_bytes!("../fonts/AhemNever.ttf");
 
-/// A face of "Ahem Never" whose `name` table reads and whose `maxp` table, which every font has,
+/// A face of "Ahem Never" whose `name` table reads and whose `head` table, which every font has,
 /// is renamed, so Android cannot build it.
 const BROKEN: &[u8] = include_bytes!("../fonts/AhemNeverBroken.ttf");
 
