@@ -87,11 +87,11 @@ class DecorationTest {
 	/**
 	 * The middles of the second and the sixth dp past the left edge of a shadow blurred with a standard deviation of
 	 * 4 dp may be any gray from what API 29 draws there to what API 37 draws, out of [GRAY]'s 221, and a few levels
-	 * past them. API 37 draws the edge blurred by a Gaussian: 143 and 202 at density 1, and 139 and 203 at density
+	 * past them. API 37 draws the edge blurred by a Gaussian: 143 and 202 at density 1, and 140 and 203 at density
 	 * 2.625, where the pixels read are a little off the middles. API 29 draws the same blur about half a pixel further
 	 * out: 130 and 195 at density 1. A standard deviation of 3.5 dp draws 147 and 208, and one of 5 dp 137 and 191,
 	 * which only the sixth dp tells from what the two versions draw. The blur taken as Android's radius, a standard
-	 * deviation of 2.81 dp at density 1, draws 155 and 215.
+	 * deviation of 2.81 dp at density 1, draws 156 and 215.
 	 */
 	@Test
 	fun aBlurredShadowFadesOverThreeOfItsStandardDeviations() {
