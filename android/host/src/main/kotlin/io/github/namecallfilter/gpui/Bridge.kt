@@ -255,6 +255,25 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeLayoutRow(row: Int, width: Float, host: GpuiView, frames: FloatArray): Float
 
+	/**
+	 * Called with the fonts that the app adds, on the thread that adds them, each the bytes of a font file: builds each font
+	 * in them, and has the main thread register them before the batches submitted after this. Returns why one of them could
+	 * not be read, with none of them registered, or null.
+	 */
+	@JvmStatic
+	fun addFonts(files: Array<ByteArray>): String? {
+		val fonts = try {
+			Fonts.build(files)
+		} catch (e: UnreadableFont) {
+			return e.message
+		}
+		mainThread.post {
+			Fonts.add(fonts)
+			host?.fontsAdded(fonts.mapTo(HashSet()) { it.first })
+		}
+		return null
+	}
+
 	/** Called on the app thread with each batch. */
 	@JvmStatic
 	fun submit(batch: ByteArray) {

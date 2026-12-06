@@ -10,7 +10,7 @@ pub trait RippleElement: InteractiveElement {
 	/// A touch does not press an element that scrolls.
 	#[must_use]
 	fn ripple(mut self, color: impl Into<Hsla>) -> Self {
-		self.interactivity().ripple = Some(color.into());
+		self.interactivity().press.ripple = Some(color.into());
 		self
 	}
 }

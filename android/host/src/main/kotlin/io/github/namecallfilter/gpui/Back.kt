@@ -8,6 +8,13 @@ import android.window.OnBackInvokedDispatcher
 import androidx.annotation.RequiresApi
 
 /**
+ * [BackCallback.update] for [gpui], or null before Android 13: lint follows this check, and not one held in a field's
+ * value.
+ */
+internal fun takeBackFor(gpui: GpuiView): ((Boolean) -> Unit)? =
+	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(gpui)::update else null
+
+/**
  * Takes back from Android for [gpui] while it wants it, from Android 13 on: there an Activity whose
  * manifest sets `android:enableOnBackInvokedCallback` hears of back only through callbacks, which
  * the predictive back gesture asks before it starts whether one takes it.

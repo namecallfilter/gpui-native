@@ -7,12 +7,14 @@ import android.graphics.fonts.FontFamily
 import android.graphics.fonts.FontStyle
 import android.util.Log
 import java.io.IOException
+import java.nio.ByteBuffer
 
 /**
- * The font families that the app brings, by the names that their fonts give them, which the main thread alone reads and
- * changes. A family of the app's is drawn in place of the device's family of the same name, in its own fonts alone, as
- * upstream GPUI draws a family that an app adds. Of two fonts of one family in one style, the one brought first is
- * drawn.
+ * The font families that the app brings in its APK and adds as it runs, by the names that their fonts give them, which
+ * the main thread alone reads and changes. A family of the app's is drawn in place of the device's family of the same
+ * name, in its own fonts alone, as upstream GPUI draws a family that an app adds. Of two fonts of one family in one
+ * style, the one brought first is drawn: the APK's are read as the first view is made, before the app starts, and the
+ * ones it adds come after them, in the order it adds them.
  */
 internal object Fonts {
 	private val families = HashMap<String, Family>()
@@ -40,7 +42,7 @@ internal object Fonts {
 			}
 			faces.forEachIndexed { index, family ->
 				families.getOrPut(family, ::Family).add("assets/$path") {
-					Font.Builder(assets, path).setTtcIndex(index).build()
+					drawable(Font.Builder(assets, path).setTtcIndex(index))
 				}
 			}
 		}
@@ -52,6 +54,32 @@ internal object Fonts {
 					"\"otf\", \"ttc\") }",
 			)
 		}
+	}
+
+	/**
+	 * Builds each font in each of [files], the bytes of a font or of a collection of them, with the family that it names,
+	 * in order. Throws [UnreadableFont] if one is not a font the host can read.
+	 */
+	fun build(files: Array<ByteArray>): List<Pair<String, Font>> = files.withIndex().flatMap { (index, bytes) ->
+		val buffer = ByteBuffer.allocateDirect(bytes.size).apply {
+			put(bytes)
+			flip()
+		}
+		try {
+			familyNames(fontBytes(buffer)).mapIndexed { face, family -> family to drawable(Font.Builder(buffer).setTtcIndex(face)) }
+		} catch (e: UnreadableFont) {
+			throw UnreadableFont("font $index: ${e.message}")
+		} catch (e: IOException) {
+			throw UnreadableFont("font $index: ${e.message}")
+		} catch (e: IllegalArgumentException) {
+			// What Android throws for a font whose name table reads but that it cannot build, or make a family of.
+			throw UnreadableFont("font $index: ${e.message}")
+		}
+	}
+
+	/** Registers [fonts], each of the family it is with, after the fonts that the family has. */
+	fun add(fonts: List<Pair<String, Font>>) {
+		for ((family, font) in fonts) families.getOrPut(family, ::Family).add("an added font") { font }
 	}
 
 	/**
@@ -101,7 +129,7 @@ internal object Fonts {
 				} catch (e: IOException) {
 					Log.w(TAG, "$source could not be read as a font", e)
 				} catch (e: IllegalArgumentException) {
-					// What Android throws for a font whose name table reads but that it cannot build.
+					// What Android throws for a font whose name table reads but that it cannot build, or make a family of.
 					Log.w(TAG, "$source could not be read as a font", e)
 				}
 			}
@@ -114,6 +142,14 @@ internal object Fonts {
 				.also { faces = it }
 		}
 	}
+
+	/**
+	 * The font that [builder] builds, once Android has made a family of it alone too. Android builds a font that has no
+	 * `cmap` table, and throws only as it makes a family whose font nearest 400 and upright is such a font.
+	 *
+	 * @throws IllegalArgumentException if Android cannot build the font, or make the family.
+	 */
+	private fun drawable(builder: Font.Builder): Font = builder.build().also { FontFamily.Builder(it).build() }
 
 	/** Where under the APK's assets the fonts it brings are. */
 	private const val ASSETS = "fonts"

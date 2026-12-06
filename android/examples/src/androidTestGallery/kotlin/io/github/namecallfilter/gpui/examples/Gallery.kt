@@ -5,7 +5,9 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 
 /**
@@ -77,3 +79,48 @@ internal fun awaitDrawn(count: Int, x: Int, y: Int = x): List<Drawn> {
 		SystemClock.sleep(50)
 	}
 }
+
+/**
+ * Waits until the tests' own service reads [expected] of the items of selectable groups whose texts are [labels], in
+ * order: what [read] makes of each item's node. In [asAScreenReader], the service reads the nodes that a screen reader
+ * does. It hears of a change a little after it is made.
+ */
+internal fun awaitItems(labels: List<String>, expected: List<String>, read: (AccessibilityNodeInfo) -> String) {
+	val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (true) {
+		val items = automation.rootInActiveWindow?.let(::items).orEmpty()
+		val got = labels.map { label -> items[label]?.let(read) ?: "not read" }
+		if (got == expected) return
+		check(SystemClock.uptimeMillis() < deadline) { "a service reads ${labels.zip(got)}, not ${labels.zip(expected)}" }
+		SystemClock.sleep(50)
+	}
+}
+
+/**
+ * What a service reads of [item]'s place in its group, which a screen reader says as "2 of 3": the group is the nearest
+ * node above it that is a collection, as TalkBack finds it, since a node that tells nothing can be between them.
+ */
+internal fun place(item: AccessibilityNodeInfo): String {
+	val place = item.collectionItemInfo
+	val group = generateSequence(item.parent) { it.parent }.firstNotNullOfOrNull { it.collectionInfo }
+	return place(place?.rowIndex, place?.columnIndex, place?.isSelected, group?.rowCount, group?.columnCount)
+}
+
+/** An item's place at [row] and [column], selected or not, in a group of [rows] by [columns]. */
+internal fun place(row: Int?, column: Int?, selected: Boolean?, rows: Int?, columns: Int?): String =
+	"row $row, column $column, selected $selected, of $rows by $columns"
+
+/**
+ * The nodes at or under [root] that are told their place in a group, by the first text or content description at or
+ * under each.
+ */
+private fun items(root: AccessibilityNodeInfo): Map<String, AccessibilityNodeInfo> =
+	nodes(root)
+		.filter { it.collectionItemInfo != null }
+		.mapNotNull { item -> nodes(item).firstNotNullOfOrNull { it.text ?: it.contentDescription }?.let { "$it" to item } }
+		.distinctBy { it.first }
+		.toMap()
+
+private fun nodes(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
+	listOf(node) + (0 until node.childCount).flatMap { index -> node.getChild(index)?.let(::nodes).orEmpty() }

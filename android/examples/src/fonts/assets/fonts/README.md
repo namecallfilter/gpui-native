@@ -14,7 +14,7 @@ which uv 0.12.5 fetches into a folder of its own:
 uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf Ahem-Bold.ttf Ahem Bold 700 2
 ```
 
-with this as `make_ahem_face.py`:
+with this as `make_ahem_face.py`, which makes the faces under `examples/fonts/fonts/` too:
 
 ```python
 """Makes a face from Ahem: of the family and style given, at the weight given, with each advance as many times as wide."""
@@ -54,26 +54,29 @@ font.save(target)
 ```
 
 
-`Ahem-Broken.ttf` is `Ahem.ttf` with its `head` table, which every font has, renamed `hexd`, so
-that its `name` table still reads, naming it Ahem, and Android cannot build it. It is made by the
-same Python, where `Ahem.ttf` is:
+`Ahem-Broken.ttf` and `Ahem-NoCmap.ttf` are `Ahem.ttf` with one table renamed, so that its `name`
+table still reads, naming it Ahem, and Android fails on the font. `Ahem-Broken.ttf` has its `head`
+table, which every font has, renamed `hexd`, and Android cannot build it. `Ahem-NoCmap.ttf` has its
+`cmap` table, which maps characters to glyphs, renamed `cmaq`: Android builds it, and cannot make a
+family of it, which would have no characters. Each is made by the same Python, where `Ahem.ttf` is:
 
 ```sh
-uv run --no-project --python 3.12 python break_face.py Ahem.ttf Ahem-Broken.ttf
+uv run --no-project --python 3.12 python break_face.py Ahem.ttf Ahem-Broken.ttf head hexd
+uv run --no-project --python 3.12 python break_face.py Ahem.ttf Ahem-NoCmap.ttf cmap cmaq
 ```
 
 with this as `break_face.py`:
 
 ```python
-"""Renames a font's head table, which a font must have, so that its name table still reads and Android cannot build it."""
+"""Renames one of a font's tables, so that its name table still reads and Android fails on the font."""
 
 import sys
 
-source, target = sys.argv[1:]
+source, target, table, renamed = sys.argv[1:]
 font = bytearray(open(source, "rb").read())
 tables = int.from_bytes(font[4:6], "big")
-entry = next(12 + 16 * index for index in range(tables) if font[12 + 16 * index : 16 + 16 * index] == b"head")
-font[entry : entry + 4] = b"hexd"
+entry = next(12 + 16 * index for index in range(tables) if font[12 + 16 * index : 16 + 16 * index] == table.encode())
+font[entry : entry + 4] = renamed.encode()
 open(target, "wb").write(font)
 ```
 
@@ -83,3 +86,4 @@ The same commands make the same files each time, whose SHA-256s are:
 | --- | --- |
 | `Ahem-Bold.ttf` | `5ba4648eeb10abfee9a995edc8649921889fb69687ce8c8052be2f2325e612b1` |
 | `Ahem-Broken.ttf` | `6f6f5db9fd91d1cd6e50fc67112acd053527eb1f6c479a441d21dbb96c33a645` |
+| `Ahem-NoCmap.ttf` | `319995a54752bf53674479834cc10873f0db9122581a0ef7f7e1f8538256d0af` |

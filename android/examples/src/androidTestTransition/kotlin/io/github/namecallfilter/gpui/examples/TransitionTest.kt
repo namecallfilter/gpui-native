@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AnimationUtils
+import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -62,6 +63,20 @@ class TransitionTest {
 				"the box is drawn in colors between red and blue while the app is blocked: $between",
 				between.any { it.tweenedColor.isColorBetween(fromColor, toColor) },
 			)
+		}
+	}
+
+	@Test
+	fun aTweenRecolorsTheTextAndTheInputThatTakeTheirColorFromItsElement() {
+		show(animations = true) { scenario, frames ->
+			val (from, to) = colors(ends(scenario).first)
+			val start = onActivity(scenario) { frames.size }
+			onActivity(scenario) { click(it, "Move") }
+			awaitFrame(scenario, frames) { it.tintedColor == to && it.inputColor == to }
+
+			val shown = onActivity(scenario) { frames.drop(start) }
+			assertTrue("the text is drawn in colors between red and blue on its way: $shown", shown.any { it.tintedColor?.isColorBetween(from, to) == true })
+			assertTrue("the input is in colors between red and blue on its way: $shown", shown.any { it.inputColor.isColorBetween(from, to) })
 		}
 	}
 
@@ -381,7 +396,7 @@ class TransitionTest {
 
 	/**
 	 * What a frame showed: where each box was drawn, in dp from where it is laid out, and how, whether "Moved" said yes,
-	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes.
+	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes, and the colors of the tinted text and input.
 	 */
 	private data class Shown(
 		val time: Long,
@@ -396,6 +411,8 @@ class TransitionTest {
 		val woken: Int,
 		val recolored: Boolean,
 		val repressed: Boolean,
+		val tintedColor: Int?,
+		val inputColor: Int,
 	)
 
 	/**
@@ -412,7 +429,9 @@ class TransitionTest {
 				val sprung = element(activity, "Sprung")
 				val pressed = element(activity, "Pressed")
 				val faded = element(activity, "Faded")
+				val tinted = element(activity, "Tinted")
 				val content = activity.findViewById<View>(android.R.id.content)
+				val input = find(content) { it is EditText } as EditText
 				val moved = find(content) { it.text()?.startsWith("Moved: ") == true }!!
 				val woken = find(content) { it.text()?.startsWith("Woken: ") == true }!!
 				val recolored = find(content) { it.text()?.startsWith("Recolored: ") == true }!!
@@ -433,6 +452,8 @@ class TransitionTest {
 							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
 							recolored = recolored.text() == "Recolored: yes",
 							repressed = repressed.text() == "Repressed: yes",
+							tintedColor = Drawn(tinted).opaque(),
+							inputColor = input.currentTextColor,
 						),
 					)
 					true
@@ -537,7 +558,7 @@ class TransitionTest {
 	}
 
 	private companion object {
-		const val TEXTS = 12
+		const val TEXTS = 14
 
 		/** How far right of where it is laid out "Move" draws each box, in dp. */
 		const val MOVED = 160f

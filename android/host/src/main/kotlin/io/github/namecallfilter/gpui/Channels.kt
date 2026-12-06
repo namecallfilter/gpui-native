@@ -64,6 +64,8 @@ internal class ChannelReader : Wire.AnimatedPropReader() {
 
 	override fun borderColor(rgba: Int) = readColor(Wire.PropId.BORDER_COLOR, rgba)
 
+	override fun textColor(rgba: Int) = readColor(Wire.PropId.TEXT_COLOR, rgba)
+
 	override fun opacity(value: Float) = readNumber(Wire.PropId.OPACITY, value)
 
 	override fun topLeftRadius(value: Float) = readNumber(Wire.PropId.TOP_LEFT_RADIUS, value)
@@ -123,7 +125,10 @@ internal fun unitChange(tag: Int, length: Float, targetTag: Int, target: Float):
 }
 
 /** How many channels a value of [prop], a prop that a transition can move, has. */
-internal fun channelCount(prop: Int): Int = if (prop == Wire.PropId.BACKGROUND || prop == Wire.PropId.BORDER_COLOR) 4 else 1
+internal fun channelCount(prop: Int): Int = when (prop) {
+	Wire.PropId.BACKGROUND, Wire.PropId.BORDER_COLOR, Wire.PropId.TEXT_COLOR -> 4
+	else -> 1
+}
 
 /** Reads into [into] the channels of the color [argb]: its alpha, then its red, green and blue each times its alpha. */
 internal fun channels(argb: Int, into: FloatArray) {

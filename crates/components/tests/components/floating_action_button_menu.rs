@@ -525,29 +525,56 @@ fn a_toggle_fab_moves_from_a_square_of_its_size_in_primary_container_to_a_56_dp_
 			.filter(|(node, _)| *node != fab)
 			.map(|(_, stops)| stops.clone())
 			.collect();
+		// Each icon moves from on_primary_container to on_primary all the way, as upstream's
+		// `animateIcon` moves its icon's.
+		let tint = vec![
+			(0., Prop::TextColor(ON_PRIMARY_CONTAINER)),
+			(1., Prop::TextColor(ON_PRIMARY)),
+		];
 		assert_eq!(rest, [
 			line(icon, 20., |dp| Prop::Width(Length::Dp(dp))),
 			line(icon, 20., |dp| Prop::Height(Length::Dp(dp))),
+			tint.clone(),
 			vec![(0.5, Prop::Opacity(1.)), (swap, Prop::Opacity(0.))],
+			tint,
 			vec![(0.5, Prop::Opacity(0.)), (swap, Prop::Opacity(1.))],
 		]);
 	}
-	let bytes = shown(|| toggle(ToggleFloatingActionButton::new, true));
-	let nodes = support::props(&bytes);
-	let colors: Vec<Rgba> = nodes
-		.values()
-		.filter(|props| props.contains(&Prop::SvgDocument(ADD)))
-		.flat_map(|props| {
-			props.iter().filter_map(|prop| match prop {
-				Prop::TextColor(color) => Some(*color),
-				_ => None,
-			})
+}
+
+#[test]
+fn a_toggle_fab_tints_icons_given_a_color_of_their_own() {
+	let bytes = shown(|| {
+		ToggleFloatingActionButton::new(
+			"menu",
+			"Menu",
+			false,
+			add().text_color(gpui::red()),
+			add().text_color(gpui::red()),
+		)
+	});
+	let icons: Vec<NodeId> = support::props(&bytes)
+		.into_iter()
+		.filter(|(_, props)| props.contains(&Prop::SvgDocument(ADD)))
+		.map(|(node, props)| {
+			assert!(
+				!props.iter().any(|prop| matches!(prop, Prop::TextColor(_))),
+				"the icon has no color but its tint: {props:?}"
+			);
+			node
 		})
 		.collect();
-	assert!(
-		colors.contains(&ON_PRIMARY_CONTAINER) && colors.contains(&ON_PRIMARY),
-		"the icon is in on_primary_container and the checked icon in on_primary: {colors:?}"
-	);
+	assert_eq!(icons.len(), 2);
+	let tint = vec![
+		(0., Prop::TextColor(ON_PRIMARY_CONTAINER)),
+		(1., Prop::TextColor(ON_PRIMARY)),
+	];
+	for icon in icons {
+		assert!(
+			stops(&bytes).contains(&(icon, tint.clone())),
+			"the icon is tinted"
+		);
+	}
 }
 
 #[test]

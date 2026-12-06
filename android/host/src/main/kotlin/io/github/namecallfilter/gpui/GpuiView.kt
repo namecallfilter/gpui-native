@@ -170,8 +170,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The layer above the root's view that shows the overlays. */
 	private val overlays = Overlays(context, this).also { addView(it) }
 
-	/** What takes back from Android while a back handler is shown, from Android 13 on. */
-	private val backCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) BackCallback(this) else null
+	/** Takes back from Android while a back handler is shown, given whether one is, from Android 13 on. */
+	private val takeBack = takeBackFor(this)
 
 	/**
 	 * Whether the Activity this view is in is resumed. The view hears of the resumes and pauses of
@@ -535,7 +535,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		rowLists.clear()
 		frameWaits = false
 		root = null
-		backCallback?.update(false)
+		takeBack?.invoke(false)
 	}
 
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
@@ -737,7 +737,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * started on.
 	 */
 	internal fun backHandlersChanged() {
-		backCallback?.update(backNode() != null)
+		takeBack?.invoke(backNode() != null)
 		cancelBackWhere { !handlesBack(it) }
 	}
 
@@ -1309,7 +1309,20 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		drivenValues.scrolled(node, dx / density, dy / density)
 	}
 
-	/** Has the next layout measure the native view node [node] again: what its view shows has changed. */
+	/**
+	 * Draws each text node and text input in [families], which gained fonts, in them: the next layout measures each again,
+	 * and so does the list whose row holds one.
+	 */
+	internal fun fontsAdded(families: Set<String>) {
+		for ((node, view) in nodes.withIndex()) {
+			if (view is TextNodeView && view.fontsAdded(families) || view is TextInputView && view.fontsAdded(families)) {
+				measureAgain(node)
+				view.requestLayout()
+			}
+		}
+	}
+
+	/** Has the next layout measure the node [node] again: what its view shows has changed. */
 	internal fun measureAgain(node: Int) {
 		if (attachment != null) Bridge.nativeMeasureAgain(node)
 	}
@@ -1812,6 +1825,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.TRANSLATE_Y -> into[0] = translations[node]?.y ?: 0f
 				Wire.PropId.BACKGROUND -> channels(box?.color ?: Color.TRANSPARENT, into)
 				Wire.PropId.BORDER_COLOR -> channels(box?.borderColor ?: Color.TRANSPARENT, into)
+				Wire.PropId.TEXT_COLOR -> channels(textColor(view), into)
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					into[0] = (box?.radius(corner(prop)) ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.ELEVATION -> into[0] = (box?.elevation ?: 0f) / resources.displayMetrics.density
@@ -1842,12 +1856,25 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				}
 				Wire.PropId.BACKGROUND -> box { it.color = color(value) }
 				Wire.PropId.BORDER_COLOR -> box { it.borderColor = color(value) }
+				Wire.PropId.TEXT_COLOR -> when (val view = view) {
+					is TextNodeView -> view.color(color(value))
+					is SvgNodeView -> view.color(color(value))
+					is TextInputView -> view.color(color(value))
+				}
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
 				Wire.PropId.ELEVATION -> box { it.elevation = pixels(max(value[0], 0f)) }
 				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).show(value)
 				else -> showLayout(prop, lengths().tag(prop), value[0])
 			}
+		}
+
+		/** The color of the text, svg or text input that [view] shows, or none if it shows none of them. */
+		private fun textColor(view: View): Int = when (view) {
+			is TextNodeView -> view.color
+			is SvgNodeView -> view.color
+			is TextInputView -> view.color
+			else -> Color.TRANSPARENT
 		}
 
 		/** The corner of a box that the radius [prop] is of. */
@@ -1900,13 +1927,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? TextNodeView)?.text(value)
 		}
 
-		override fun textColor(rgba: Int) {
-			when (val view = view) {
-				is TextNodeView -> view.color(argb(rgba))
-				is SvgNodeView -> view.color(argb(rgba))
-				is TextInputView -> view.color(argb(rgba))
-			}
-		}
+		override fun textColor(rgba: Int) = set { it.textColor(rgba) }
 
 		override fun textSize(value: Float) {
 			when (val view = view) {

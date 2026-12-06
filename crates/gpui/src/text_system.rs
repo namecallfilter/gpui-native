@@ -11,14 +11,17 @@ mod font_fallbacks;
 mod font_features;
 
 use core::fmt;
+use std::borrow::Cow;
 use std::fmt::{Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use derive_more::{Add, FromStr, Sub};
 pub use font_fallbacks::*;
 pub use font_features::*;
 use serde::{Deserialize, Serialize};
 
+use crate::native::Fonts;
 use crate::{Hsla, SharedString, StrikethroughStyle, UnderlineStyle};
 
 /// The degree of blackness or stroke thickness of a font. This value ranges from 100.0 to 900.0,
@@ -165,5 +168,35 @@ impl Font {
 	pub fn italic(mut self) -> Self {
 		self.style = FontStyle::Italic;
 		self
+	}
+}
+
+/// The app's text system, which [`App::text_system`](crate::App::text_system) returns. The host
+/// lays text out and draws it; this adds the fonts that it draws text in.
+pub struct TextSystem {
+	fonts: Arc<dyn Fonts>,
+}
+
+impl TextSystem {
+	pub(crate) fn new(fonts: Arc<dyn Fonts>) -> Self {
+		Self { fonts }
+	}
+
+	/// Adds `fonts`, each the bytes of a TrueType or OpenType font or a collection of them, to the
+	/// families that their data names, as upstream GPUI does. Text in those families that the app
+	/// shows in the same turn is drawn in them, and text it showed before is laid out again in
+	/// them.
+	///
+	/// # Errors
+	///
+	/// Returns an error, and adds none of `fonts`, if any is not a font the host can read.
+	pub fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> anyhow::Result<()> {
+		self.fonts.add(fonts)
+	}
+}
+
+impl Debug for TextSystem {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("TextSystem").finish_non_exhaustive()
 	}
 }

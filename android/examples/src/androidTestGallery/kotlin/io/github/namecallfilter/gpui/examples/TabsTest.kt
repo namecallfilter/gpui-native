@@ -8,10 +8,8 @@ import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -169,38 +167,10 @@ class TabsTest {
 
 	/**
 	 * Waits until a service reads the tabs whose texts are [labels], whose first is selected, as one row of those tabs in
-	 * that order, which a screen reader says as "2 of 3". The service is the tests' own, which hears of a change a little
-	 * after it is made.
+	 * that order.
 	 */
-	private fun awaitPlaces(labels: List<String>) {
-		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-		val expected = labels.mapIndexed { index, label -> place(label, 0, index, index == 0, 1, labels.size) }
-		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (true) {
-			val root = automation.rootInActiveWindow
-			val read = labels.map { label ->
-				val tab = root?.let { find(it, label) } ?: return@map "$label: not read"
-				val item = tab.collectionItemInfo
-				val row = tab.parent?.collectionInfo
-				place(label, item?.rowIndex, item?.columnIndex, item?.isSelected, row?.rowCount, row?.columnCount)
-			}
-			if (read == expected) return
-			check(SystemClock.uptimeMillis() < deadline) { "a service reads $read, not $expected" }
-			SystemClock.sleep(50)
-		}
-	}
-
-	/** What a service reads of the tab [label]: its row and column, whether it is selected, and the size of its row. */
-	private fun place(label: String, row: Int?, column: Int?, selected: Boolean?, rows: Int?, columns: Int?): String =
-		"$label: row $row, column $column, selected $selected, of $rows by $columns"
-
-	/** The node, at or under [node], of the element whose only child is the text [label]. */
-	private fun find(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? =
-		if (node.childCount == 1 && node.getChild(0)?.text?.toString() == label) {
-			node
-		} else {
-			(0 until node.childCount).firstNotNullOfOrNull { index -> node.getChild(index)?.let { find(it, label) } }
-		}
+	private fun awaitPlaces(labels: List<String>) =
+		awaitItems(labels, labels.indices.map { place(0, it, it == 0, 1, labels.size) }, ::place)
 
 	/** Waits for the line that says the tabs were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {

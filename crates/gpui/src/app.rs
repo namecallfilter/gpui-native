@@ -40,7 +40,7 @@ use crate::window::{Presentation, Rendered};
 use crate::{
 	AssetSource, BackgroundExecutor, Bounds, ClickEvent, FocusHandle, ForegroundExecutor, Global,
 	Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render,
-	SharedString, Subscription, Task, Window, WindowHandle, WindowOptions,
+	SharedString, Subscription, Task, TextSystem, Window, WindowHandle, WindowOptions,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -184,6 +184,7 @@ pub struct App {
 	background_executor: BackgroundExecutor,
 	foreground_executor: ForegroundExecutor,
 	asset_source: Arc<dyn AssetSource>,
+	text_system: Arc<TextSystem>,
 	svg_renderer: SvgRenderer,
 	entities: EntityMap,
 	window: WindowSlot,
@@ -263,7 +264,7 @@ impl App {
 	/// `this` is the cell that the caller puts the app in.
 	pub(crate) fn new_app(
 		this: Weak<RefCell<App>>, foreground_executor: ForegroundExecutor,
-		asset_source: Arc<dyn AssetSource>,
+		asset_source: Arc<dyn AssetSource>, text_system: Arc<TextSystem>,
 	) -> Self {
 		Self {
 			this,
@@ -271,6 +272,7 @@ impl App {
 			foreground_executor,
 			svg_renderer: SvgRenderer::new(Arc::clone(&asset_source)),
 			asset_source,
+			text_system,
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
 			window_active: false,
@@ -443,6 +445,12 @@ impl App {
 	#[must_use]
 	pub fn asset_source(&self) -> &Arc<dyn AssetSource> {
 		&self.asset_source
+	}
+
+	/// Returns the text system, which adds the fonts that text can be drawn in.
+	#[must_use]
+	pub fn text_system(&self) -> &Arc<TextSystem> {
+		&self.text_system
 	}
 
 	/// Returns the text of the SVG asset at `path`, as [`SvgRenderer::document`] says.

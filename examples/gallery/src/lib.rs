@@ -40,6 +40,7 @@ mod icon_buttons;
 mod linear_progress;
 mod list_items;
 mod loading;
+mod menus;
 mod morphs;
 mod navigator;
 mod progress;
@@ -80,6 +81,7 @@ const SECTIONS: &[Section] = &[
 	tabs::SECTION,
 	dialogs::SECTION,
 	fab_menus::SECTION,
+	menus::SECTION,
 	navigator::SECTION,
 ];
 

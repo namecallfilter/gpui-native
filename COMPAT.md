@@ -102,13 +102,13 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `border_widths` | A border takes room in the layout and is drawn over what is in the element, as in GPUI, unless it is an overlay, as [Border overlays](#different) says. What an element scrolls, and what a list shows, pass under its border, where GPUI cuts what it scrolls inside a border that has a color, as an element whose overflow is hidden here does. |
 | `border_color` | A dashed `border_style` is drawn solid. |
 | `corner_radii` | A radius larger than half the shorter side of the element is drawn as that half, as in GPUI. The corners cut what is in the element, which GPUI paints past them, and an image or an SVG is cut to the corners of its element, where GPUI rounds the corners of the image as it is fitted. |
-| `box_shadow` | Drawn by the host under the element, in their order, each the element's box with its corners moved by its offset and grown by its spread, and blurred with a standard deviation of its blur radius, as in GPUI. A shadow is drawn past the element's parent, as anything in the parent is, and cut off only where an ancestor cuts off what is in it: one whose overflow is hidden, one that scrolls, a list, one with rounded corners, to its rounded box, and one that is faded. |
+| `box_shadow` | Drawn by the host under the element, in their order, each the element's box with its corners moved by its offset and grown by its spread, and blurred with a standard deviation of its blur radius, as in GPUI. Android 10 draws the blurred edge about half a pixel further out than Android 17 does, as measured at density 1: 1.5 dp past the edge of a shadow blurred by 4 dp, the shadow covers 41% of what is under it, where Android 17 covers 35%. A shadow is drawn past the element's parent, as anything in the parent is, and cut off only where an ancestor cuts off what is in it: one whose overflow is hidden, one that scrolls, a list, one with rounded corners, to its rounded box, and one that is faded. |
 | `opacity` | The element and what is in it are faded as one picture, where GPUI fades each thing it paints, so where they overlap, what is under shows through each. The picture is the element's size, so while an opacity between 0 and 1 fades it, what is drawn past the element is cut off. Its shadows are faded on their own, and show through it, as in GPUI. An opacity past 0 or 1 is that end. |
 | `visibility` | An invisible element keeps its place in the layout, and it and what is in it are not drawn, take no touch and are not seen by accessibility services, as with Android's `View.INVISIBLE`. They take no focus either: making the element invisible takes focus from what in it has it, and focusing a handle that something in it tracks takes focus from every view, as `blur` does, where GPUI focuses the handle. |
 | `text.color`, `text.font_size` | |
 | `text.font_weight` | The nearest weight that Android has for the family. |
 | `text.font_style` | `Oblique` is drawn as `Italic`. |
-| `text.font_family` | A family the device has, such as `sans-serif`, `serif` or `monospace`, or a family of fonts that the app brings in its APK as `.ttf`, `.otf` or `.ttc` files under `assets/fonts/`, the one place the host reads them from: it does not read `res/font`. The host reads them on the main thread before its first view is laid out, and each font in a file is of the family that it names, its typographic family where it names one. On an emulator, reading two small fonts took a median of 9.0 ms in a release build (3.0 to 62 ms over 13 cold starts) and 168 ms in a debug build (100 to 457 ms over 8), and with a 32 MB collection stored beside them 6.5 ms in release (2.1 to 26 ms over 13) and 126 ms in debug (90 to 529 ms over 8). What costs is a large font left compressed, as AGP compresses a `.ttf` by default: it is inflated to read its names and again to draw it, which took 0.3 to 0.7 s each for that collection in a debug build. An app should store its fonts uncompressed (`androidResources { noCompress += listOf("ttf", "otf", "ttc") }`), and the host names those it finds compressed in one warning in the log as it starts. A variable font is drawn at the weight asked for along its `wght` axis on the API 37 emulator it was measured on. On Android 15 and earlier it is drawn as its default instance, which Android makes bold at 600 and above, as minikin sets a font's axes to the style asked for only from Android 16's source on. A family of the app's is drawn in its own fonts alone, where the device has a family of the same name too. Of two of its fonts of one weight and style, the one whose path comes first is drawn, as upstream draws the first of two fonts added to a family. A font's width is not read, so the same holds of two fonts that differ only in width, such as a condensed face of the family, where upstream picks the normal width. Any other family is drawn in the device's default family. |
+| `text.font_family` | A family the device has, such as `sans-serif`, `serif` or `monospace`, or a family of fonts that the app brings in its APK as `.ttf`, `.otf` or `.ttc` files under `assets/fonts/`, the one place the host reads them from: it does not read `res/font`. The host reads them on the main thread before its first view is laid out, and each font in a file is of the family that it names, its typographic family where it names one. A file that the host cannot read as a font is left out with a warning in the log that names it, and so is a font that Android cannot build or make a family of, as the font's family is first drawn. On an emulator, reading two small fonts took a median of 9.0 ms in a release build (3.0 to 62 ms over 13 cold starts) and 168 ms in a debug build (100 to 457 ms over 8), and with a 32 MB collection stored beside them 6.5 ms in release (2.1 to 26 ms over 13) and 126 ms in debug (90 to 529 ms over 8). What costs is a large font left compressed, as AGP compresses a `.ttf` by default: it is inflated to read its names and again to draw it, which took 0.3 to 0.7 s each for that collection in a debug build. An app should store its fonts uncompressed (`androidResources { noCompress += listOf("ttf", "otf", "ttc") }`), and the host names those it finds compressed in one warning in the log as it starts. A variable font is drawn at the weight asked for along its `wght` axis on the API 37 emulator it was measured on. On Android 15 and earlier it is drawn as its default instance, which Android makes bold at 600 and above, as minikin sets a font's axes to the style asked for only from Android 16's source on. A family of the app's is drawn in its own fonts alone, where the device has a family of the same name too. Of two of its fonts of one weight and style, the one whose path comes first is drawn, as upstream draws the first of two fonts added to a family. A font's width is not read, so the same holds of two fonts that differ only in width, such as a condensed face of the family, where upstream picks the normal width. A family is the app's too once the app adds fonts of it with `add_fonts`, as **Fonts** under [Different](#different) says. Any other family is drawn in the device's default family. |
 | `text.line_height` | |
 | `text.text_align` | `Left` is the side a paragraph starts from and `Right` the side it ends at, so they are the other way around for text that is read right to left. |
 | `text.white_space` | |
@@ -117,9 +117,9 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.underline`, `text.strikethrough` | Whether the text has one. Android draws it in the color of the text and as thick as the font says, and never wavy. |
 | `text.background_color` | |
 
-Of the style given to `active`, only what a transition can move is shown: the opacity, the translation,
-the scale, the rotation, the background, the border color, the corner radii, the width and the height,
-the padding, the margin and the gaps.
+Of the style given to `active`, only these are shown: the opacity, the translation, the scale, the
+rotation, the background, the border color, the corner radii, the width and the height, the padding, the
+margin and the gaps.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -267,13 +267,15 @@ features and font fallbacks.
     A service that reads only a node's text, content description and hint text does not get the label
     of an input that has text.
   - A role is the class name of the widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`,
-    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name: a
-    selected one is not clickable and offers no click, and one that becomes selected sends
+    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name. A
+    selected tab or radio button is not clickable and offers no click, and a tab that becomes selected sends
     `TYPE_VIEW_SELECTED`, as a view does, where a node of another role sends a content change.
   - Checked makes the node checkable, and checked or not. From API 36 on, one that is checked in part is told
     so. Before that it is told as not checked.
-  - Selected, true or false, makes the node one that can be selected, and true is its `isSelected`. Disabled
-    makes it not enabled, though its listeners still run for what a service asks of it.
+  - Selected, true or false, makes a tab's node one that can be selected, and true is its `isSelected`. It
+    makes any other node checkable, and checked while selected, in place of what checked says, as Compose
+    tells `selected`: of Android's own widgets only a tab is told as selected. Disabled makes the node
+    not enabled, though its listeners still run for what a service asks of it.
   - Expanded gives a clickable element the action that collapses it or the one that expands it, either of
     which is a click, and is refused while the element is already as it asks. From API 36 on the node's
     expanded state is told too.
@@ -297,12 +299,13 @@ features and font fallbacks.
   - A hidden element's view is not important for accessibility, and neither is what is in it
     (`IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`), whatever else the element tells: a service neither
     finds it nor reaches it. It is still drawn and still takes a touch.
-  - A selectable group is a `CollectionInfo` of its children that can be selected, in order, and
-    each of those children a `CollectionItemInfo` of its place among them and whether it is selected, as
-    Compose's `selectableGroup` is told. They are one row where their middles are farther apart across than
-    down, added up from each to the next, and one column otherwise. The group is important for accessibility
-    but no stop for a screen reader. Its items are its own children, where Compose's are the nearest nodes
-    under it that tell services anything.
+  - A selectable group is a `CollectionInfo` of its items, and each item a `CollectionItemInfo` of its place
+    among them and whether it is selected, as Compose's `selectableGroup` is told. Its items are the nearest
+    nodes under it that tell services anything and can be selected, in order, as Compose's are: an element
+    that tells them nothing, such as the box around a list item's container, is passed through, and one that
+    scrolls, is a list or is a live region is not. They are one row where their middles are farther apart
+    across than down, added up from each to the next, and one column otherwise. The group is important for
+    accessibility but no stop for a screen reader.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list
@@ -343,16 +346,20 @@ features and font fallbacks.
 - **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element and
   every canvas `transition`, which has the host move one of the ways it is drawn or laid out, an `Animated`, to
   each new value over time: its opacity, its translation, its scale, its rotation, its background, its border
-  color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
-  or a canvas's drawing, as said under Canvases. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
+  color, its text color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
+  or a canvas's drawing, as said under Canvases. The text color is given on the element whose text style
+  gives it, and moves the texts and text inputs in it that take their color from it, and an svg's own: a
+  text or input in an element that gives a text color, a transition of it or a binding of it moves only as
+  that element's transition or binding says, and changes at once with neither, and a run of styled text in
+  a color of its own changes at once. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
   of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
   stay from 0 to 1, and a radius, an elevation, a size, a padding and a gap stay at 0 or more, where a margin does not. A color moves through its alpha and its red, green and
   blue each times its alpha, so a color that goes to or from transparent keeps its own and only fades. A
   prop that goes back to the value it has with no style of its own, as when its style is removed, moves
-  there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a color to
-  transparent, and a radius, an elevation, a padding, a margin or a gap to 0. The values an element is created with
+  there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a background
+  or border color to transparent, a text color to the one that the text takes from around the element, and a radius, an elevation, a padding, a margin or a gap to 0. The values an element is created with
   apply at once, as does each change while the system's animations are off, a change of a translation, a
   size, a padding, a margin or a gap from a length to a fraction or back, unless it is drawn at 0 or goes
   to 0, which is a length in either, and a change to or from `auto`. A change in the same render as a change of the element's transitions is moved
@@ -399,8 +406,8 @@ features and font fallbacks.
   holds a finger, and back to 0 with `release` once none does. `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
   on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
   panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
-  `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background or border color,
-  or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
+  `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background, border or text
+  color, or a corner's radius, through stops that give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
   value is at that number. A color between stops is mixed as a transition moves one, through its alpha and
   its red, green and blue each times its alpha. A binding without stops, or with a stop's number not above
@@ -670,6 +677,16 @@ features and font fallbacks.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
+- **Fonts:** `cx.text_system().add_fonts(...)` takes font bytes. The typeface is built from the buffer. Family
+  names come from the font data. Fonts bundled in the APK are registered at startup. `add_fonts` builds each
+  font, and a family of it alone, before it returns, so a font that Android cannot read or make a family of,
+  such as one with no `cmap` table, is its error, and then none of the fonts given with it is added. Text in
+  a family that gains a font is drawn in it: text that the app shows in the same
+  turn from its first frame, and text that the host shows already once each text or input in the family is
+  measured again, with the list row that holds it. Of two fonts of one family in one weight and style, the
+  one added first is drawn, as upstream draws the first of two that match, and the APK's come before any
+  that the app adds. Fonts that the app adds do not reach text in an SVG, which is not drawn. A host that
+  draws no text, as a headless test's, adds them to nothing, as upstream does with no platform to draw text.
 - **Line height:** a line height in pixels or rems is kept as a multiple of the font size, so it grows with
   the text under the system font scale, which Android does not apply evenly to every size. It is rounded
   to a device pixel and not to a `px`.
@@ -714,8 +731,9 @@ features and font fallbacks.
   - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
     which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches.
   - The host's manifest asks for the `INTERNET` permission, which an app that uses the host then has.
-- **SVGs:** an `svg` shows an asset of the app's `AssetSource` in its own text color, as in GPUI, scaled to
-  the element's width and in the element's middle.
+- **SVGs:** an `svg` shows an asset of the app's `AssetSource` in its own text color, as in GPUI, or in the
+  color that a binding of its text color gives it, scaled to the element's width and in the element's
+  middle.
   - The app thread keeps each asset it has loaded, by path, and asks again for one that it could not load
     each time the element is rendered, as GPUI asks each time it paints the element. The host renders an SVG
     on the main thread at the element's width in pixels, where GPUI renders it at twice that and scales it
@@ -890,6 +908,6 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Layout: grid.
 - Assets: the `Asset` trait with `App::fetch_asset` and `remove_asset` and `Window::use_asset` and
   `get_asset`, `ImageId`, `RenderImage` and the image caches.
-- The text system, menus, the clipboard and the other platform services.
+- The text system but `add_fonts`, menus, the clipboard and the other platform services.
 - `Window`'s other methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
   `VisualContext` and the `gpui::test` macro.
