@@ -82,8 +82,12 @@ private class Flip(private val changed: () -> Unit) : Choreographer.FrameCallbac
 	private var enabled = false
 	private var since = 0L
 
+	/** Whether the watch has ended. A change already queued on the main thread for the setting's observer comes after. */
+	private var stopped = false
+
 	/** Tells of a change, and looks for animators to turn on or off after it, in place of any look before. */
 	fun lookFor() {
+		if (stopped) return
 		enabled = ValueAnimator.areAnimatorsEnabled()
 		changed()
 		since = System.nanoTime()
@@ -91,7 +95,10 @@ private class Flip(private val changed: () -> Unit) : Choreographer.FrameCallbac
 		choreographer.postFrameCallback(this)
 	}
 
-	fun stop() = choreographer.removeFrameCallback(this)
+	fun stop() {
+		stopped = true
+		choreographer.removeFrameCallback(this)
+	}
 
 	override fun doFrame(frameTimeNanos: Long) {
 		when {
