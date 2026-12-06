@@ -55,8 +55,8 @@ pub trait StyledExt: Styled {
 	/// its place among its siblings all the same, so one after it is drawn over it and its shadow,
 	/// and its parent cuts the shadow where the parent ends, as it cuts anything in it.
 	///
-	/// Android draws the shadow from Android 10 on, and only on a canvas that the GPU draws, as a
-	/// window's is, and not on one that draws into a bitmap.
+	/// Android draws the shadow only on a canvas that the GPU draws, as a window's is, and not on
+	/// one that draws into a bitmap.
 	#[must_use]
 	fn elevation(mut self, elevation: Pixels) -> Self {
 		self.style().elevation = Some(elevation);

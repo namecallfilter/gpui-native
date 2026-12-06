@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui
 
-import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
@@ -9,14 +8,11 @@ import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.RenderNode
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
-import androidx.annotation.RequiresApi
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -57,7 +53,7 @@ internal class Box : Drawable() {
 			changed = true
 		}
 
-	/** How far above its parent the box is, which casts a shadow under it from Android 10 on. */
+	/** How far above its parent the box is, which casts a shadow under it. */
 	var elevation = 0f
 
 	/** Whether the box casts any shadow, which the view's parent draws. */
@@ -157,11 +153,11 @@ internal class Box : Drawable() {
 
 	/**
 	 * Draws the shadows of a box [width] by [height] whose view is drawn with [alpha]: the one that its [elevation] casts,
-	 * on a canvas that the GPU draws from Android 10 on, and then [shadows].
+	 * on a canvas that the GPU draws, and then [shadows].
 	 */
 	fun drawShadows(canvas: Canvas, width: Float, height: Float, alpha: Float) {
 		shape(width, height)
-		if (elevation > 0f && canvas.isHardwareAccelerated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+		if (elevation > 0f && canvas.isHardwareAccelerated) {
 			val caster = caster ?: ShadowCaster().also { caster = it }
 			outline(caster.outline)
 			caster.draw(canvas, width.toInt(), height.toInt(), elevation, alpha)
@@ -170,7 +166,6 @@ internal class Box : Drawable() {
 	}
 
 	/** Gives [to] the box's shape, at the size it was shaped for last, with each of its corners. */
-	@RequiresApi(Build.VERSION_CODES.Q)
 	private fun outline(to: Outline) {
 		when {
 			hasOneRadius -> to.setRoundRect(0, 0, shapedWidth.toInt(), shapedHeight.toInt(), corners[0])
@@ -241,7 +236,7 @@ internal class Box : Drawable() {
  * A shadow of a box: the box moved by [dx] and [dy] and grown by [spread] on each side, with the
  * box's corners, blurred with a standard deviation of [blur], all in pixels.
  */
-internal class Shadow(private val color: Int, val dx: Float, val dy: Float, private val blur: Float, val spread: Float) {
+internal class Shadow(private val color: Int, val dx: Float, val dy: Float, blur: Float, val spread: Float) {
 	private val path = Path()
 
 	// Android takes a blur as a radius, which it turns into a standard deviation as 0.57735 times
@@ -250,71 +245,16 @@ internal class Shadow(private val color: Int, val dx: Float, val dy: Float, priv
 		if (blur > 0.5f) maskFilter = BlurMaskFilter((blur - 0.5f) / 0.57735f, BlurMaskFilter.Blur.NORMAL)
 	}
 
-	/**
-	 * The shadow blurred into an alpha-only bitmap, on a version of Android that blurs only in
-	 * software. Past its corners and the reach of the blur from each end, a shadow is the same along
-	 * its length, so the bitmap is of a shadow no longer than that, and its middle column and row are
-	 * stretched over the rest.
-	 */
-	private var mask: Bitmap? = null
-	private val maskPaint = Paint(Paint.FILTER_BITMAP_FLAG)
-
-	/** The edges of the three columns and the three rows of [mask], and where each is drawn. */
-	private val maskXs = IntArray(4)
-	private val maskYs = IntArray(4)
-	private val drawnXs = FloatArray(4)
-	private val drawnYs = FloatArray(4)
-	private val from = Rect()
-	private val to = RectF()
-
 	fun shape(rect: RectF, corners: FloatArray) {
 		path.rewind()
-		mask = null
-		if (rect.isEmpty) return
-		path.addRoundRect(rect, corners, Path.Direction.CW)
-		if (paint.maskFilter == null || Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return
-		// A blur reaches about three standard deviations past the shape.
-		val reach = ceil(3 * blur)
-		val end = ceil(corners.max() + reach)
-		val width = min(rect.width(), 2 * end + 1)
-		val height = min(rect.height(), 2 * end + 1)
-		val mask = Bitmap.createBitmap(ceil(width + 2 * reach).toInt(), ceil(height + 2 * reach).toInt(), Bitmap.Config.ALPHA_8)
-		to.set(reach, reach, reach + width, reach + height)
-		val shape = Path().apply { addRoundRect(to, corners, Path.Direction.CW) }
-		paint.color = Color.BLACK
-		Canvas(mask).drawPath(shape, paint)
-		cut(maskXs, drawnXs, mask.width, rect.left - reach, rect.width() - width)
-		cut(maskYs, drawnYs, mask.height, rect.top - reach, rect.height() - height)
-		this.mask = mask
-	}
-
-	/** Cuts a side of [mask] [length] long, drawn from [start], at its middle, which is drawn [stretch] longer. */
-	private fun cut(edges: IntArray, drawn: FloatArray, length: Int, start: Float, stretch: Float) {
-		edges[0] = 0
-		edges[1] = length / 2
-		edges[2] = length / 2 + 1
-		edges[3] = length
-		for (index in edges.indices) drawn[index] = start + edges[index] + if (index >= 2) stretch else 0f
+		if (!rect.isEmpty) path.addRoundRect(rect, corners, Path.Direction.CW)
 	}
 
 	fun draw(canvas: Canvas, alpha: Float) {
 		if (path.isEmpty) return
-		val mask = mask
-		val paint = if (mask == null) paint else maskPaint
 		paint.color = color
 		paint.alpha = (paint.alpha * alpha).roundToInt()
-		if (mask == null) {
-			canvas.drawPath(path, paint)
-			return
-		}
-		// The paint's color is drawn where an alpha-only bitmap covers.
-		for (column in 0 until 3) {
-			for (row in 0 until 3) {
-				from.set(maskXs[column], maskYs[row], maskXs[column + 1], maskYs[row + 1])
-				to.set(drawnXs[column], drawnYs[row], drawnXs[column + 1], drawnYs[row + 1])
-				canvas.drawBitmap(mask, from, to, paint)
-			}
-		}
+		canvas.drawPath(path, paint)
 	}
 }
 
@@ -323,7 +263,6 @@ internal class Shadow(private val color: Int, val dx: Float, val dy: Float, priv
  * box's outline and nothing in it, at the box's height. `disableZ` right after the node has Android draw it and its
  * shadow there, under the view drawn next, and not after the parent's other views, as it would a raised view.
  */
-@RequiresApi(Build.VERSION_CODES.Q)
 private class ShadowCaster {
 	private val node = RenderNode("shadow")
 

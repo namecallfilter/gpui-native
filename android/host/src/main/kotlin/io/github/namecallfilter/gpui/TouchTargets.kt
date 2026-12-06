@@ -2,7 +2,6 @@ package io.github.namecallfilter.gpui
 
 import android.graphics.Rect
 import android.graphics.Region
-import android.os.Build
 import android.util.ArrayMap
 import android.view.MotionEvent
 import android.view.TouchDelegate
@@ -10,7 +9,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo.TouchDelegateInfo
-import androidx.annotation.RequiresApi
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -65,7 +63,6 @@ internal class TouchTargets(private val parent: ViewGroup, private val gpui: Gpu
 		return null
 	}
 
-	@RequiresApi(Build.VERSION_CODES.Q)
 	override fun getTouchDelegateInfo(): TouchDelegateInfo {
 		val targets = ArrayMap<Region, View>()
 		val bounds = Rect(parent.scrollX, parent.scrollY, parent.scrollX + parent.width, parent.scrollY + parent.height)

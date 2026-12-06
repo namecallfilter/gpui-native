@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
-import android.os.Build
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -16,7 +15,6 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
-import androidx.annotation.RequiresApi
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -59,8 +57,8 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	/** The theme's color behind selected text. */
 	private val themeHighlight = highlightColor
 
-	/** The theme's cursor and selection handles, from Android 10 on, where a view can be given others. */
-	private val themeCursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Cursor(this) else null
+	/** The theme's cursor and selection handles. */
+	private val themeCursor = Cursor(this)
 
 	/** How far in from each edge the node's padding and border reach, in pixels. */
 	private val insets = Rect()
@@ -201,7 +199,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	fun cursorColor(argb: Int?) {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) themeCursor!!.give(this, argb)
+		themeCursor.give(this, argb)
 	}
 
 	fun imeAction(value: Int) {
@@ -293,10 +291,9 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	}
 
 	/**
-	 * The cursor and the selection handles that a view was made with, from Android 10 on. Android
+	 * The cursor and the selection handles that a view was made with. Android
 	 * draws the first cursor that a view is given, so the view is given one that shows another.
 	 */
-	@RequiresApi(Build.VERSION_CODES.Q)
 	private class Cursor(view: TextView) {
 		private val cursor = view.textCursorDrawable
 		private val shownCursor = cursor?.let { InsetDrawable(it, 0) }

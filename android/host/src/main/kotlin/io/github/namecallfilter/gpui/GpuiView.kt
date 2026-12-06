@@ -417,7 +417,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				// inset has the bars without it. Where the keyboard is up, the bottom inset reaches its top.
 				@Suppress("DEPRECATION")
 				val bottom = minOf(insets.systemWindowInsetBottom, insets.stableInsetBottom)
-				val cutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) insets.displayCutout else null
+				val cutout = insets.displayCutout
 				@Suppress("DEPRECATION")
 				bars = intArrayOf(
 					maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),

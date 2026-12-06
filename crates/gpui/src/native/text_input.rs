@@ -163,7 +163,7 @@ impl TextInput {
 	}
 
 	/// The color of the input's cursor and of the handles that select its text, which are the
-	/// theme's unless this says otherwise. Before Android 10 they are always the theme's.
+	/// theme's unless this says otherwise.
 	#[must_use]
 	pub fn cursor_color(mut self, color: impl Into<Hsla>) -> Self {
 		self.cursor_color = Some(color.into());

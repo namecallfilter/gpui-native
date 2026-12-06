@@ -213,8 +213,8 @@ props! {
 	/// given in, if it has one. While a node that is not hidden and is in no hidden node has one,
 	/// the host takes back from the system and reports it on the one of those last in that order.
 	BackHandler = 75 => Option<u32> = None,
-	/// The color of a text input's cursor and of the handles that select its text, from Android
-	/// 10 on. None is the theme's.
+	/// The color of a text input's cursor and of the handles that select its text. None is the
+	/// theme's.
 	CursorColor = 76 => Option<Rgba> = None,
 	/// The color behind the text that is selected in a text input. None is the theme's.
 	SelectionColor = 77 => Option<Rgba> = None,
@@ -290,7 +290,7 @@ props! {
 	/// How far above its parent a node's box is, in dp, which casts a shadow under the box, past
 	/// it, from the box's corners, as a light above the window lights it. The node is drawn in its
 	/// place among its siblings all the same, and takes touches there. Less than 0 is 0. A host on
-	/// Android draws the shadow from Android 10 on, and only on a canvas that the GPU draws.
+	/// Android draws the shadow only on a canvas that the GPU draws.
 	Elevation = 214 => f32 = 0.,
 	/// What the node does with what is in it past its left and right edges. A node that cuts off
 	/// what is past its edges along either axis cuts it along both, at its bounds, as GPUI's

@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.os.Build
 import android.text.Layout
 import android.text.SpannableString
 import android.text.Spanned
@@ -335,11 +334,9 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 			loading = null
 		}
 
-		override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int =
-			if (hidden(text, start)) 0 else width
+		override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int = width
 
 		override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-			if (hidden(text, start)) return
 			val image = drawable ?: return
 			val scale = min(width.toFloat() / image.intrinsicWidth, height.toFloat() / image.intrinsicHeight)
 			val drawnWidth = (image.intrinsicWidth * scale).roundToInt()
@@ -353,26 +350,14 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 
 	private fun pixels(dp: Float): Int = (dp * resources.displayMetrics.density).roundToInt()
 
-	// Before Android 10 a line measures and draws a replacement span that its ellipsis hides, in
-	// the text that the ellipsis has replaced its character in.
-	private fun hidden(text: CharSequence?, start: Int): Boolean = text != null && text[start] != OBJECT_REPLACEMENT[0]
-
 	private companion object {
 		const val OBJECT_REPLACEMENT = "\uFFFC"
 	}
 }
 
 /** The typeface of the font [family] in [weight], italic or not. */
-internal fun typeface(family: String, weight: Float, italic: Boolean): Typeface {
-	val regular = Typeface.create(family, Typeface.NORMAL)
-	return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-		Typeface.create(regular, weight.toInt().coerceIn(1, 1000), italic)
-	} else {
-		// Before API 28 a typeface can be asked for as bold or not, and in no other weight.
-		val bold = if (weight >= 600) Typeface.BOLD else Typeface.NORMAL
-		Typeface.create(regular, bold or if (italic) Typeface.ITALIC else Typeface.NORMAL)
-	}
-}
+internal fun typeface(family: String, weight: Float, italic: Boolean): Typeface =
+	Typeface.create(Typeface.create(family, Typeface.NORMAL), weight.toInt().coerceIn(1, 1000), italic)
 
 /** Gives [paint] what [run] has of another color and of other lines than the text's own. */
 private fun restyle(paint: TextPaint, run: Wire.TextRun) {

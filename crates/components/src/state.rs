@@ -22,7 +22,7 @@ use gpui::{Hsla, Rgba};
 const PRESSED_STATE_LAYER_OPACITY: f32 = 0.1;
 
 /// The ripple over a component whose content is `content`: the content color at the opacity of
-/// the pressed state layer, as Compose's ripple is from Android 9 on.
+/// the pressed state layer, as Compose's ripple is.
 pub(crate) fn ripple(content: Hsla) -> Hsla {
 	content.alpha(PRESSED_STATE_LAYER_OPACITY)
 }
