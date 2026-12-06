@@ -2,11 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.Build
 import android.os.SystemClock
-import android.view.InputDevice
 import android.view.KeyEvent
-import android.view.MotionEvent
-import android.view.Window
-import android.view.WindowInsets
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,7 +12,6 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -476,27 +471,6 @@ class BackTest {
 	private fun lastBack(scenario: ActivityScenario<GpuiActivity>): String = texts(scenario) { it.size >= LINES }[LAST_BACK].text
 
 	/**
-	 * Runs [test] in an activity on a device that navigates by gestures, once the window has the edges that a back gesture
-	 * starts at. A device that navigates by buttons, as CI's emulator does, navigates by gestures for [test] only.
-	 */
-	private fun byGestures(test: (ActivityScenario<GpuiActivity>) -> Unit) {
-		val mode = navigationMode()
-		assumeTrue("the device navigates by a mode it can come back to", mode in OVERLAYS)
-		assumeTrue("the device can navigate by gestures", OVERLAYS.getValue(GESTURAL) in shell("cmd overlay list"))
-		try {
-			navigateBy(GESTURAL)
-			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-				await("the window to have the edges that a back gesture starts at") {
-					onActivity(scenario) { it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemGestures()).left > 0 }
-				}
-				test(scenario)
-			}
-		} finally {
-			navigateBy(mode)
-		}
-	}
-
-	/**
 	 * Turns the guard off and closes the hidden page, the row list, the sheet, the veiled page and
 	 * the card if they are not so already, and returns how many pages are open once they are. The app
 	 * keeps its pages, its guard, its hidden page, its row list, its sheet, its veiled page and its
@@ -554,14 +528,6 @@ class BackTest {
 		await("the activity to be $state, where it is ${scenario.state}") { scenario.state == state }
 	}
 
-	/** Has SystemUI navigate by [mode], a value of `navigation_mode`, and waits until it does. */
-	private fun navigateBy(mode: String) {
-		shell("cmd overlay enable-exclusive --category ${OVERLAYS.getValue(mode)}")
-		await("SystemUI to navigate by mode $mode") { navigationMode() == mode }
-	}
-
-	private fun navigationMode(): String = shell("settings get secure navigation_mode").trim()
-
 	private fun await(what: String, done: () -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!done()) {
@@ -594,90 +560,5 @@ class BackTest {
 
 		/** How many edge swipes a test makes before it gives up on SystemUI starting a back gesture with one. */
 		const val ATTEMPTS = 3
-
-		/** What `navigation_mode` is with gesture navigation. */
-		const val GESTURAL = "2"
-
-		/** The overlay that has SystemUI navigate by each value of `navigation_mode`: three buttons, two, or gestures. */
-		val OVERLAYS = mapOf(
-			"0" to "com.android.internal.systemui.navbar.threebutton",
-			"1" to "com.android.internal.systemui.navbar.twobutton",
-			GESTURAL to "com.android.internal.systemui.navbar.gestural",
-		)
-	}
-}
-
-/**
- * A finger that touches the screen at its edge on the right if [fromRight], or else on the left, halfway down, as a back
- * gesture starts, and lifts as it closes. Its events reach SystemUI as a user's do.
- */
-private class EdgeFinger(private val scenario: ActivityScenario<GpuiActivity>, private val fromRight: Boolean) : AutoCloseable {
-	private val width: Int
-	private val y: Float
-
-	// SystemUI cancels an edge swipe that it has not started a back gesture with a long press after the finger went down,
-	// so the finger goes down only once the main thread, which can be slow to run onActivity while the app animates, has
-	// answered.
-	private val down: Long
-
-	/** How far the finger is from the edge, as a part of the screen's width. */
-	private var across = 0f
-
-	/** The callback of the app's window before the finger's, which the main thread puts back as the finger lifts. */
-	private lateinit var callback: Window.Callback
-
-	/**
-	 * Whether the app's window has had the finger's touch cancelled, which SystemUI does once it starts a back gesture
-	 * with it, and not for a swipe it cancels first; only the main thread reads it.
-	 */
-	private var cancelled = false
-
-	/** Whether SystemUI started a back gesture with the finger, once it has lifted. */
-	val taken: Boolean
-		get() = onActivity(scenario) { cancelled }
-
-	init {
-		val (width, height) = onActivity(scenario) { activity ->
-			val window = activity.window
-			callback = window.callback
-			window.callback = object : Window.Callback by callback {
-				override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-					if (event.actionMasked == MotionEvent.ACTION_CANCEL) cancelled = true
-					return callback.dispatchTouchEvent(event)
-				}
-			}
-			window.decorView.width to window.decorView.height
-		}
-		this.width = width
-		y = height / 2f
-		down = SystemClock.uptimeMillis()
-		send(MotionEvent.ACTION_DOWN)
-	}
-
-	/** Moves the finger to [to] of the screen's width from the edge, in steps a frame apart. */
-	fun moveTo(to: Float) {
-		val from = across
-		for (step in 1..STEPS) {
-			across = from + (to - from) * step / STEPS
-			send(MotionEvent.ACTION_MOVE)
-			SystemClock.sleep(16)
-		}
-	}
-
-	override fun close() {
-		send(MotionEvent.ACTION_UP)
-		scenario.onActivity { it.window.callback = callback }
-	}
-
-	private fun send(action: Int) {
-		val x = if (fromRight) width - 2 - across * width else 1 + across * width
-		val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
-		event.source = InputDevice.SOURCE_TOUCHSCREEN
-		InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
-		event.recycle()
-	}
-
-	private companion object {
-		const val STEPS = 20
 	}
 }
