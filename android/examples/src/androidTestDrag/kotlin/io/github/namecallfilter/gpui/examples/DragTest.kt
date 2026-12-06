@@ -789,7 +789,8 @@ class DragTest {
 			down.moveBy(0f, 60f * DP)
 			assertEquals("a move down closes the sheet", start + 60f * DP, sheetY(scenario), 1.5f)
 			down.rest()
-			assertEquals("the app heard of no drag's end before the finger on the sheet lifts", ended, line(scenario, "Ended "))
+			val heard = line(scenario, "Ended ")
+			assertEquals("the app heard of no drag's end before the finger on the sheet lifts, with the sheet ${sheetY(scenario)} px down", ended, heard)
 			down.lift()
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
 		}
