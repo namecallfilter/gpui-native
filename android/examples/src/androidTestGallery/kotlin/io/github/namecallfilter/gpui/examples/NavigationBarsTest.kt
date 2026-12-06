@@ -12,7 +12,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -97,11 +96,14 @@ class NavigationBarsTest {
 			onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
 				val safe = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+				assertTrue("the system bars cover the bottom of the window", safe.bottom > 0)
 				for (label in listOf("Add", "New")) {
 					// The row of items is in what pads it, in the bar.
 					val row = item(activity, label).parent as View
 					val bar = row.parent.parent as View
-					assertEquals("$label's bar reaches ${safe.bottom} px below its items", row.height + safe.bottom, bar.height)
+					// The bar is laid out in dp, which can round a pixel away from the safe area's.
+					val below = bar.height - row.height
+					assertTrue("$label's bar reaches $below px below its items, not ${safe.bottom}", abs(below - safe.bottom) <= 1)
 				}
 			}
 		}

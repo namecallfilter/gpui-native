@@ -33,9 +33,6 @@ use crate::{ColorScheme, Theme, TypeStyleExt, Typography, state};
 /// The least height of the bar, in dp.
 const CONTAINER_HEIGHT: f32 = 64.;
 
-/// The least width and height of an item, in dp.
-const MIN_ITEM_SIZE: f32 = 48.;
-
 /// The size of an item's icon, in dp.
 const ICON_SIZE: f32 = 24.;
 
@@ -322,8 +319,7 @@ impl ShortNavigationBarItem {
 			.items_center()
 			.justify_center()
 			.flex_1()
-			.min_w(px(MIN_ITEM_SIZE))
-			.min_h(px(MIN_ITEM_SIZE))
+			.min_w(px(0.))
 			.when(top, |item| item.py(px(TOP_ITEM_VERTICAL_PADDING)))
 			.accessibility(|a| a.role(Role::Tab).selected(selected).disabled(disabled))
 			.when(!disabled, |item| {

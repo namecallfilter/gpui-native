@@ -172,6 +172,19 @@ fn a_bar_shares_its_width_among_its_items_each_with_its_icon_in_a_56_by_32_dp_in
 }
 
 #[test]
+fn an_item_takes_its_share_of_the_bar_where_that_is_less_than_48_dp() {
+	let shown = Shown::new(|| {
+		ShortNavigationBar::new().items(items(&["1", "2", "3", "4", "5", "6", "7", "8"], 0))
+	});
+	let frames = shown.frames((30., 16.));
+	assert_eq!(
+		frames[60],
+		[315., 0., 45., 64.],
+		"the last of eight items in 360 dp"
+	);
+}
+
+#[test]
 fn a_bar_is_as_tall_as_its_tallest_item_where_that_is_more_than_64_dp() {
 	let shown = Shown::new(|| ShortNavigationBar::new().items(items(&["One", "Two"], 0)));
 	// A label of two lines makes each item 6, 32, 4, 32 and 6 dp tall.
