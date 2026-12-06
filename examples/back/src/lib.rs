@@ -10,9 +10,17 @@
 //! and a gesture that is cancelled slides it back. Another button slides the sheet off to the right
 //! as a gesture does and closes it, with no back.
 //!
+//! A button opens a veiled page, which the back gesture slides as it does the sheet, and which
+//! hides once it is slid all the way off to the right. The page is in a box that a value the host
+//! moves, the veil, hides at 1: a button has the host move the veil to 1, and another back to 0.
+//! The app reads neither value, so it renders nothing as the host moves them. Opening the page puts
+//! the veil at 0. The page takes no back while the veil hides it, and a back gesture that slides it
+//! goes nowhere once the veil hides it, but one that slides it off and so hides it goes to it.
+//!
 //! The lines at the top say how many pages are open, what took the last back and how, what the
-//! guard, the hidden page, the row list and the sheet are, and how far the sheet is slid off, which
-//! the app is told as it moves. Each button shows its label, by which the example's tests find it.
+//! guard, the hidden page, the row list and the sheet are, how far the sheet is slid off, which
+//! the app is told as it moves, and what the veiled page is. Each button shows its label, by which
+//! the example's tests find it.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -67,6 +75,17 @@ pub struct Pages {
 	slid: Entity<DrivenValue>,
 	/// What took the last back and how.
 	last_back: SharedString,
+	veiled: VeiledPage,
+}
+
+/// The veiled page, and the values that move it.
+#[derive(Debug)]
+struct VeiledPage {
+	open: bool,
+	/// How far the page is slid, as `Pages::slid` is for the sheet.
+	slid: Entity<DrivenValue>,
+	/// Hides the box the page is in at 1.
+	veil: Entity<DrivenValue>,
 }
 
 impl Pages {
@@ -89,30 +108,41 @@ impl Pages {
 			)
 	}
 
-	/// Slides the sheet off to the right, as a back gesture from the left does, and closes it
-	/// once it is off.
-	fn slide_sheet(&mut self, cx: &mut Context<Self>) {
-		let slid = self
-			.slid
-			.update(cx, |slid, cx| slid.animate_to(1., slide(), cx));
-		cx.spawn(async move |pages, cx| {
-			if let Settled::Completed(_) = slid.await {
-				// Nothing is changed once the window is gone.
-				pages.update(cx, Self::close_sheet).ok();
-			}
-		})
-		.detach();
+	/// The veiled page, which the back gesture slides and hides once it has slid it all the way off
+	/// to the right, and back closes, in the box that the veil hides.
+	fn veiled_page(&self, cx: &mut Context<Self>) -> Div {
+		let close = cx.listener(|pages: &mut Self, event: &BackEvent, _, cx| {
+			pages.veiled.open = false;
+			pages.veiled.slid.update(cx, |slid, cx| slid.set(0., cx));
+			pages.last_back = format!("veiled page {}", how(*event)).into();
+			cx.notify();
+		});
+		let VeiledPage { slid, veil, .. } = &self.veiled;
+		let page = div()
+			.id("veiled page")
+			.p(px(8.))
+			.bg(rgb(PAGE))
+			.child("Page behind the veil")
+			.on_back(close)
+			.back_value(slid)
+			.bind(
+				slid,
+				Bound::translate_x([(-1., relative(-1.)), (1., relative(1.))]),
+			)
+			.bind(slid, Bound::hidden_at(1.));
+		div().child(page).bind(veil, Bound::hidden_at(1.))
 	}
 
-	fn close_sheet(&mut self, cx: &mut Context<Self>) {
-		self.sheet = false;
-		self.slid.update(cx, |slid, cx| slid.set(0., cx));
-		cx.notify();
+	/// Has the host move the veil to `number` on its own frames.
+	fn move_veil(&mut self, number: f32, cx: &mut Context<Self>) {
+		self.veiled
+			.veil
+			.update(cx, |veil, cx| veil.animate_to(number, slide(), cx))
+			.detach();
 	}
-}
 
-impl Render for Pages {
-	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	/// The row of buttons, each of which shows its label.
+	fn buttons(cx: &mut Context<Self>) -> Div {
 		let open_page = cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| {
 			pages.open += 1;
 			cx.notify();
@@ -140,6 +170,55 @@ impl Render for Pages {
 		let slide_sheet =
 			cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| pages.slide_sheet(cx));
 		let leave = |_: &ClickEvent, window: &mut Window, _: &mut App| window.finish_activity();
+		let toggle_veiled_page = cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| {
+			pages.veiled.open = !pages.veiled.open;
+			if pages.veiled.open {
+				pages.veiled.veil.update(cx, |veil, cx| veil.set(0., cx));
+			}
+			cx.notify();
+		});
+		let veil = cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| pages.move_veil(1., cx));
+		let unveil = cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| pages.move_veil(0., cx));
+		div()
+			.flex()
+			.flex_wrap()
+			.gap(px(8.))
+			.child(button("open", "Open page").on_click(open_page))
+			.child(button("guard", "Guard").on_click(toggle_guard))
+			.child(button("hidden", "Hidden page").on_click(toggle_hidden_page))
+			.child(button("row-list", "Row list").on_click(toggle_row_list))
+			.child(button("sheet-button", "Sheet").on_click(toggle_sheet))
+			.child(button("slide-sheet", "Slide sheet").on_click(slide_sheet))
+			.child(button("leave", "Leave").on_click(leave))
+			.child(button("veiled-page", "Veiled page").on_click(toggle_veiled_page))
+			.child(button("veil", "Veil").on_click(veil))
+			.child(button("unveil", "Unveil").on_click(unveil))
+	}
+
+	/// Slides the sheet off to the right, as a back gesture from the left does, and closes it
+	/// once it is off.
+	fn slide_sheet(&mut self, cx: &mut Context<Self>) {
+		let slid = self
+			.slid
+			.update(cx, |slid, cx| slid.animate_to(1., slide(), cx));
+		cx.spawn(async move |pages, cx| {
+			if let Settled::Completed(_) = slid.await {
+				// Nothing is changed once the window is gone.
+				pages.update(cx, Self::close_sheet).ok();
+			}
+		})
+		.detach();
+	}
+
+	fn close_sheet(&mut self, cx: &mut Context<Self>) {
+		self.sheet = false;
+		self.slid.update(cx, |slid, cx| slid.set(0., cx));
+		cx.notify();
+	}
+}
+
+impl Render for Pages {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let guard = cx.listener(|pages: &mut Self, event: &BackEvent, window, cx| {
 			if pages.guard == Guard::Asked {
 				window.finish_activity();
@@ -171,13 +250,8 @@ impl Render for Pages {
 			.child(line("Row list", self.row_list))
 			.child(line("Sheet", self.sheet))
 			.child(format!("Slid: {:.2}", self.slid.read(cx).number()))
-			.child(button("open", "Open page").on_click(open_page))
-			.child(button("guard", "Guard").on_click(toggle_guard))
-			.child(button("hidden", "Hidden page").on_click(toggle_hidden_page))
-			.child(button("row-list", "Row list").on_click(toggle_row_list))
-			.child(button("sheet-button", "Sheet").on_click(toggle_sheet))
-			.child(button("slide-sheet", "Slide sheet").on_click(slide_sheet))
-			.child(button("leave", "Leave").on_click(leave))
+			.child(line("Veiled page", self.veiled.open))
+			.child(Self::buttons(cx))
 			.when(self.row_list, |root| {
 				let rows = cx.processor(|_, rows, _, cx| back_rows("Row", rows, cx));
 				root.child(uniform_list("rows", 20, rows).h(px(96.)))
@@ -209,6 +283,7 @@ impl Render for Pages {
 						.on_back(took),
 				)
 			})
+			.when(self.veiled.open, |root| root.child(self.veiled_page(cx)))
 			.when(self.sheet, |root| root.child(self.sheet(cx)))
 	}
 }
@@ -250,7 +325,7 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 	div().id(id).p(px(8.)).bg(rgb(GREEN)).child(label)
 }
 
-/// Opens the app's window, with no page or sheet open and the guard off.
+/// Opens the app's window, with no page or sheet open, the guard off and the veil at 0.
 ///
 /// # Errors
 ///
@@ -265,6 +340,11 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Pages>> {
 			sheet: false,
 			slid: cx.new(|cx| DrivenValue::back(slide(), cx)),
 			last_back: "none".into(),
+			veiled: VeiledPage {
+				open: false,
+				slid: cx.new(|cx| DrivenValue::back(slide(), cx)),
+				veil: cx.new(|cx| DrivenValue::free(0., cx)),
+			},
 		})
 	})
 }

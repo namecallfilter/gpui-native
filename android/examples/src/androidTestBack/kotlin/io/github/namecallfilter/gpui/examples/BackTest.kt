@@ -152,6 +152,70 @@ class BackTest {
 		}
 	}
 
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureWhosePageAValueHidesBeforeItEndsGoesNowhere() = withAnimators {
+		byGestures { scenario ->
+			// Back would go to the page beneath once the veiled page is hidden.
+			val pages = reset(scenario) + 1
+			scenario.onActivity { click(it, "Open page") }
+			scenario.onActivity { click(it, "Veiled page") }
+			await(scenario, "Pages: $pages", veiled = "Veiled page: open")
+			val lastBack = lastBack(scenario)
+			EdgeFinger(scenario, fromRight = false).use { finger ->
+				finger.moveTo(1 / 3f)
+				await("the veiled page to follow the finger") { (veiledSlid(scenario) ?: 0f) > 0 }
+				scenario.onActivity { click(it, "Veil") }
+				awaitShown(scenario, VEILED_TEXT, shown = false)
+				finger.moveTo(1 / 2f)
+			}
+			// Had the gesture gone on, the page would slide all the way off and close.
+			await("the veiled page to be back where it rests") { veiledSlid(scenario) == 0f }
+			await(scenario, "Pages: $pages", lastBack, veiled = "Veiled page: open")
+		}
+	}
+
+	// A gesture whose value hides the page it slides as it settles has settled before the page is hidden.
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureThatSlidesItsPageOffAndSoHidesItGoesToIt() = withAnimators {
+		byGestures { scenario ->
+			val pages = reset(scenario)
+			scenario.onActivity { click(it, "Veiled page") }
+			await(scenario, "Pages: $pages", veiled = "Veiled page: open")
+			EdgeFinger(scenario, fromRight = false).use { finger ->
+				finger.moveTo(1 / 3f)
+				await("the veiled page to follow the finger") { (veiledSlid(scenario) ?: 0f) > 0 }
+			}
+			await(scenario, "Pages: $pages", "Last back: veiled page gesture")
+		}
+	}
+
+	@Test
+	fun aPageThatAValueHidesTakesNoBack() = withAnimators {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			openVeiledPageAndVeil(scenario)
+
+			back()
+			awaitLeft(scenario)
+		}
+	}
+
+	@Test
+	fun aPageThatAValueShowsTakesBack() = withAnimators {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			openVeiledPageAndVeil(scenario)
+			// A batch while the page is hidden leaves back to Android.
+			scenario.onActivity { click(it, "Hidden page") }
+			await(scenario, "Pages: 0", hidden = "Hidden page: open", veiled = "Veiled page: open")
+			scenario.onActivity { click(it, "Unveil") }
+			awaitShown(scenario, VEILED_TEXT, shown = true)
+
+			back()
+			await(scenario, "Pages: 0", "Last back: veiled page at once", hidden = "Hidden page: open")
+		}
+	}
+
 	@Test
 	fun theBackKeyClosesTheSheetWithNoSlide() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -302,6 +366,32 @@ class BackTest {
 		await("the sheet to follow the finger") { (onActivity(scenario) { drawn.lastOrNull() } ?: 0f) * side > 0 }
 	}
 
+	/**
+	 * Closes every page, opens the veiled page as the only one that takes back, and has a value that the host moves hide it.
+	 * Returns once the host has hidden it, with no batch from the app since.
+	 */
+	private fun openVeiledPageAndVeil(scenario: ActivityScenario<GpuiActivity>) {
+		var pages = reset(scenario)
+		while (pages > 0) {
+			back()
+			pages -= 1
+			await(scenario, "Pages: $pages")
+		}
+		scenario.onActivity { click(it, "Veiled page") }
+		await(scenario, "Pages: 0", veiled = "Veiled page: open")
+		scenario.onActivity { click(it, "Veil") }
+		awaitShown(scenario, VEILED_TEXT, shown = false)
+	}
+
+	/** Where the veiled page is drawn along x, or null if it is closed. */
+	private fun veiledSlid(scenario: ActivityScenario<GpuiActivity>): Float? =
+		onActivity(scenario) { elementOrNull(it, VEILED_TEXT)?.translationX }
+
+	/** Waits until the element whose text is [label] is [shown], or hidden. */
+	private fun awaitShown(scenario: ActivityScenario<GpuiActivity>, label: String, shown: Boolean) {
+		await("$label to be ${if (shown) "shown" else "hidden"}") { onActivity(scenario) { element(it, label).isShown } == shown }
+	}
+
 	private fun lastBack(scenario: ActivityScenario<GpuiActivity>): String = texts(scenario) { it.size >= LINES }[LAST_BACK].text
 
 	/**
@@ -326,9 +416,10 @@ class BackTest {
 	}
 
 	/**
-	 * Turns the guard off and closes the hidden page, the row list and the sheet if they are not so
-	 * already, and returns how many pages are open once they are. The app keeps its pages, its
-	 * guard, its hidden page, its row list and its sheet from one test's activity to the next.
+	 * Turns the guard off and closes the hidden page, the row list, the sheet and the veiled page if
+	 * they are not so already, and returns how many pages are open once they are. The app keeps its
+	 * pages, its guard, its hidden page, its row list, its sheet and its veiled page from one test's
+	 * activity to the next.
 	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>): Int {
 		val texts = texts(scenario) { it.size >= LINES }
@@ -336,17 +427,19 @@ class BackTest {
 		if (texts[HIDDEN].text != "Hidden page: closed") scenario.onActivity { click(it, "Hidden page") }
 		if (texts[ROW_LIST].text != "Row list: closed") scenario.onActivity { click(it, "Row list") }
 		if (texts[SHEET].text != "Sheet: closed") scenario.onActivity { click(it, "Sheet") }
+		if (texts[VEILED].text != "Veiled page: closed") scenario.onActivity { click(it, "Veiled page") }
 		val lines = texts(scenario) {
 			it.size >= LINES &&
 				it[GUARD].text == "Guard: off" &&
 				it[HIDDEN].text == "Hidden page: closed" &&
 				it[ROW_LIST].text == "Row list: closed" &&
-				it[SHEET].text == "Sheet: closed"
+				it[SHEET].text == "Sheet: closed" &&
+				it[VEILED].text == "Veiled page: closed"
 		}
 		return lines[PAGES].text.removePrefix("Pages: ").toInt()
 	}
 
-	/** Waits until the app's lines say [pages], [guard], [hidden] and [sheet], and [lastBack] if it is not null. */
+	/** Waits until the app's lines say [pages], [guard], [hidden], [sheet] and [veiled], and [lastBack] if it is not null. */
 	private fun await(
 		scenario: ActivityScenario<GpuiActivity>,
 		pages: String,
@@ -354,6 +447,7 @@ class BackTest {
 		guard: String = "Guard: off",
 		hidden: String = "Hidden page: closed",
 		sheet: String = "Sheet: closed",
+		veiled: String = "Veiled page: closed",
 	) {
 		texts(scenario) {
 			it.size >= LINES &&
@@ -361,7 +455,8 @@ class BackTest {
 				(lastBack == null || it[LAST_BACK].text == lastBack) &&
 				it[GUARD].text == guard &&
 				it[HIDDEN].text == hidden &&
-				it[SHEET].text == sheet
+				it[SHEET].text == sheet &&
+				it[VEILED].text == veiled
 		}
 	}
 
@@ -392,7 +487,7 @@ class BackTest {
 
 	private companion object {
 		/** The lines at the top of the app, which the texts start with. */
-		const val LINES = 7
+		const val LINES = 8
 		const val PAGES = 0
 		const val LAST_BACK = 1
 		const val GUARD = 2
@@ -400,9 +495,13 @@ class BackTest {
 		const val ROW_LIST = 4
 		const val SHEET = 5
 		const val SLID = 6
+		const val VEILED = 7
 
 		/** What the sheet shows. */
 		const val SHEET_TEXT = "Sheet that back slides off"
+
+		/** What the veiled page shows. */
+		const val VEILED_TEXT = "Page behind the veil"
 
 		/** What `navigation_mode` is with gesture navigation. */
 		const val GESTURAL = "2"

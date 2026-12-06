@@ -145,6 +145,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The completed back gesture whose value settles, until back goes to its node once the value has settled. */
 	private var backSettle: BackGesture? = null
 
+	/** Whether [backHandlersChanged] is posted to run once a value that hid or showed a node has moved. */
+	private var backHandlersPosted = false
+
 	/** The list that each node that shows a row of one is given to. */
 	private val rowLists = SparseArray<ListView>()
 
@@ -293,7 +296,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun draw(node: Int, drawing: Drawing, value: FloatArray?) =
 			(nodes[node] as CanvasNodeView).follow(drawing, value)
 
-		override fun hide(node: Int, hidden: Boolean) = propsOf(node) { this.hidden(hidden) }
+		override fun hide(node: Int, hidden: Boolean) {
+			if (this@GpuiView.hidden[node] == hidden) return
+			propsOf(node) { this.hidden(hidden) }
+			// After the frame or event that moved the value: a back gesture whose value hides its own node as it settles
+			// has settled by then, and goes to the node.
+			if (backHandlersPosted) return
+			backHandlersPosted = true
+			post {
+				backHandlersPosted = false
+				backHandlersChanged()
+			}
+		}
 
 		override fun measureIn(node: Int, prop: Int, tag: Int) {
 			if (LayoutLengths.has(prop)) {
@@ -704,8 +718,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	internal fun scrolled() = overlays.follow()
 
 	/**
-	 * Takes back from the window or leaves it, as a back handler is shown or not now that a batch or a frame changed what
-	 * is shown, and cancels the back gesture under way or settling if back can no longer go to the node it started on.
+	 * Takes back from the window or leaves it, as a back handler is shown or not now that a batch, a frame or a value
+	 * changed what is shown, and cancels the back gesture under way or settling if back can no longer go to the node it
+	 * started on.
 	 */
 	internal fun backHandlersChanged() {
 		backCallback?.update(backNode() != null)
