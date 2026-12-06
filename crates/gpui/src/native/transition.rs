@@ -59,8 +59,9 @@ pub enum Animated {
 	/// the one shown, or that was drawn at another size, applies at once. Where a spring
 	/// overshoots, a color's channels stay from 0 to 1, a stroke's width and miter limit, a
 	/// dash, a clip's size and a quad's size, radii and border widths stay at 0 or more, and the
-	/// other numbers go past their ends. An element that is not a canvas has no drawing for it to
-	/// move.
+	/// other numbers go past their ends. A stroke held at no width is not drawn, and a line whose
+	/// dashes and gaps are all held at 0 is drawn solid, as one painted with dashes of no length is.
+	/// An element that is not a canvas has no drawing for it to move.
 	Drawing,
 }
 
