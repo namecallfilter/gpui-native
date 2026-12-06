@@ -90,6 +90,24 @@ fn pushed(app: &mut TestApp, navigator: &Entity<Navigator>, name: &'static str) 
 	shown
 }
 
+/// Pushes a page named `name` with the host's acknowledgements held, so that the host takes events
+/// for what it showed before the push, and returns its screen and the header of the batch that
+/// pushes it, which the host acknowledges once it has applied it.
+fn push_unapplied(
+	app: &mut TestApp, navigator: &Entity<Navigator>, name: &'static str,
+) -> (Shown, Header) {
+	app.hold_acknowledgements();
+	app.update(|cx| {
+		navigator.update(cx, |navigator, cx| {
+			navigator.push(cx.new(|_| Page(name)), cx);
+		});
+	});
+	let push = app.take_batches().pop().expect("a push sends a batch");
+	let push = Batch::parse(&push).expect("the engine writes well-formed batches");
+	let ops: Vec<String> = push.ops().map(|op| format!("{op:?}")).collect();
+	(mounted(&ops), push.header())
+}
+
 /// The screen whose value `ops` create, and the node that they fade with it.
 fn mounted(ops: &[String]) -> Shown {
 	let value = ops
@@ -367,26 +385,33 @@ fn a_completed_back_gesture_while_a_screen_moves_out_unmounts_both() {
 }
 
 #[test]
-fn a_back_that_the_host_took_for_a_screen_that_a_push_has_covered_since_unmounts_that_screen() {
+fn a_completed_back_gesture_for_a_screen_that_a_push_has_covered_since_unmounts_that_screen() {
 	let mut app = TestApp::new();
 	let (navigator, _) = open(&mut app);
 	let second = pushed(&mut app, &navigator, "Second");
-	app.hold_acknowledgements();
-	app.update(|cx| {
-		navigator.update(cx, |navigator, cx| {
-			navigator.push(cx.new(|_| Page("Third")), cx);
-		});
-	});
-	let push = app.take_batches().pop().expect("a push sends a batch");
-	let push = Batch::parse(&push).expect("the engine writes well-formed batches");
-	let third = mounted(&push.ops().map(|op| format!("{op:?}")).collect::<Vec<_>>());
+	let (third, Header { attachment, seq }) = push_unapplied(&mut app, &navigator, "Third");
 
+	app.value_changed(second.value, 1.);
 	app.settled_back(second.node);
-	let Header { attachment, seq } = push.header();
 	app.send(HostEvent::Applied { attachment, seq });
 	let ops = support::ops(&mut app);
 	assert!(deletes(&ops, second.node), "{ops:#?}");
 	assert!(!deletes(&ops, third.node), "{ops:#?}");
+}
+
+#[test]
+fn any_other_back_for_a_screen_that_a_push_has_covered_since_pops_the_new_screen() {
+	let mut app = TestApp::new();
+	let (navigator, _) = open(&mut app);
+	let second = pushed(&mut app, &navigator, "Second");
+	let (third, Header { attachment, seq }) = push_unapplied(&mut app, &navigator, "Third");
+
+	app.back(second.node, false);
+	app.send(HostEvent::Applied { attachment, seq });
+	let ops = support::ops(&mut app);
+	assert!(animates(&ops, third.value, "1.0"), "{ops:#?}");
+	assert!(!deletes(&ops, second.node), "{ops:#?}");
+	assert!(takes_back(&ops, second), "{ops:#?}");
 }
 
 #[test]

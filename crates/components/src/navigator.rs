@@ -57,7 +57,9 @@ const SETTLE_DAMPING_RATIO: f32 = 1.;
 /// takes the system's back, which pops it, and Android's predictive back gesture moves its value
 /// with the finger. A completed gesture that has moved the screen out has it only unmounted; a
 /// gesture that starts while the screen moves in leaves its value alone, and pops it as the back
-/// key does. With one screen on the stack, back is left to the system.
+/// key does. A back that the host took before a change to the stack reached it pops the screen on
+/// top now, unless it is a completed gesture, which unmounts the screen it moved out. With one
+/// screen on the stack, back is left to the system.
 ///
 /// A screen that moves out, of a pop or of a replace, still takes touches until it is unmounted. A
 /// change to the stack while it moves out unmounts it at once.
@@ -225,23 +227,21 @@ impl Navigator {
 		.detach();
 	}
 
-	/// Pops the top screen, whose value is `screen`, for a back, or only unmounts it where a back
-	/// gesture has moved it out and the host has settled it there. A back that the host took for a
-	/// screen that a change has covered since unmounts that screen.
-	fn back(&mut self, screen: EntityId, event: BackEvent, cx: &mut Context<Self>) {
-		if self.top.dismissed.entity_id() != screen {
-			self.below
-				.retain(|below| below.dismissed.entity_id() != screen);
-			cx.notify();
-			return;
-		}
+	/// Pops the top screen for a back that settled no value. A back gesture that has moved the
+	/// screen whose value is `dismissed` out, and that the host has settled there, only unmounts
+	/// that screen, which a push may have covered since the host took the back.
+	fn back(&mut self, dismissed: EntityId, event: BackEvent, cx: &mut Context<Self>) {
 		if !event.settled {
 			self.pop(cx);
-			return;
-		}
-		if let Some(next) = self.below.pop() {
-			self.top = next;
-			self.going = None;
+		} else if self.top.dismissed.entity_id() == dismissed {
+			if let Some(next) = self.below.pop() {
+				self.top = next;
+				self.going = None;
+				cx.notify();
+			}
+		} else {
+			self.below
+				.retain(|below| below.dismissed.entity_id() != dismissed);
 			cx.notify();
 		}
 	}
