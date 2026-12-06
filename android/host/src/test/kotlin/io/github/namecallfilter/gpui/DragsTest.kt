@@ -34,6 +34,7 @@ class DragsTest {
 		assertEquals(0, snapPoint(points, 0.2f, 0f, false, 0.1f))
 		assertEquals(2, snapPoint(points, 0.8f, 0f, true, 0.1f))
 		assertEquals("halfway, the lower", 0, snapPoint(points, 0.25f, 0f, false, null))
+		assertEquals("flung, but held at a bound", 0, snapPoint(points, 0.2f, 0f, true, null))
 		assertEquals(2, snapPoint(points, 1f, 0f, false, null))
 	}
 
@@ -41,9 +42,16 @@ class DragsTest {
 	fun aFlungValueSettlesOnTheSnapPointAheadOfItInTheFlingsDirection() {
 		val points = floatArrayOf(0f, 0.5f, 1f)
 		assertEquals("one just past a snap point goes on to the next", 1, snapPoint(points, 0.05f, 3f, true, 0.4f))
-		assertEquals("one on a snap point stays there", 1, snapPoint(points, 0.5f, 3f, true, null))
+		assertEquals("one on a snap point, as a value held at a bound is, goes on to the next", 2, snapPoint(points, 0.5f, 3f, true, null))
 		assertEquals(1, snapPoint(points, 0.95f, -3f, true, null))
-		assertEquals(1, snapPoint(points, 0.5f, -3f, true, null))
+		assertEquals(0, snapPoint(points, 0.5f, -3f, true, null))
+	}
+
+	@Test
+	fun aValueFlungPastTheLastSnapPointThatWaySettlesOnIt() {
+		val points = floatArrayOf(0f, 1f)
+		assertEquals(1, snapPoint(points, 1f, 3f, true, null))
+		assertEquals(0, snapPoint(points, 0f, -3f, true, null))
 	}
 
 	@Test

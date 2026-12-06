@@ -477,14 +477,20 @@ internal fun valueDistance(distance: Float, travel: Float, min: Float, max: Floa
 
 /**
  * The index in [snapPoints], which ascend, of the one that a value released at [number], moving [velocity] a second,
- * settles on, as Compose's anchored drags choose it, of the last at or below the number and the first at or above it:
- * the nearer if the value is at rest, the lower of two as near; the one ahead the way it moves if it was [flung]; and
- * otherwise the one ahead if the number is [threshold] or further past the one behind, or half the way between the two
- * if [threshold] is null, and else the one behind. The one there is if the number has snap points on one side of it
+ * settles on, as Compose's anchored drags choose it: if it was [flung], the first beyond the number the way it moves, or
+ * the last that way if none is; at rest, the nearest; and otherwise, of the last at or below the number and the first at
+ * or above it, the one ahead if the number is [threshold] or further past the one behind, or half the way between the
+ * two if [threshold] is null, and else the one behind. The one there is if the number has snap points on one side of it
  * only, and [NO_SNAP] if there are none.
+ *
+ * Two ties differ from Compose's. At rest, of two as near, it is the lower, where Compose's is the one declared last. A
+ * value flung from on a snap point goes on to the next, where Compose's stays: a finger that moves back from past a bound
+ * moves Compose's value off it at once, and holds this one at the bound until the finger is back there.
  */
 internal fun snapPoint(snapPoints: FloatArray, number: Float, velocity: Float, flung: Boolean, threshold: Float?): Int {
 	if (snapPoints.isEmpty()) return NO_SNAP
+	if (flung && velocity > 0) return snapPoints.indexOfFirst { it > number }.takeIf { it >= 0 } ?: snapPoints.lastIndex
+	if (flung && velocity < 0) return snapPoints.indexOfLast { it < number }.takeIf { it >= 0 } ?: 0
 	val below = snapPoints.indexOfLast { it <= number }
 	val above = snapPoints.indexOfFirst { it >= number }
 	if (below < 0) return above
@@ -492,7 +498,6 @@ internal fun snapPoint(snapPoints: FloatArray, number: Float, velocity: Float, f
 	if (velocity == 0f) return if (number - snapPoints[below] <= snapPoints[above] - number) below else above
 	val behind = if (velocity > 0) below else above
 	val ahead = if (velocity > 0) above else below
-	if (flung) return ahead
 	val past = abs(number - snapPoints[behind])
 	return if (past >= (threshold ?: ((snapPoints[above] - snapPoints[below]) / 2))) ahead else behind
 }
