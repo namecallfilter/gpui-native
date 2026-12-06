@@ -10,7 +10,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -42,8 +41,7 @@ class BackTest {
 		scenario.onActivity { click(it, "Open page") }
 		await(scenario, "Pages: ${pages + 2}")
 
-		val (width, height) = onActivity(scenario) { it.window.decorView.width to it.window.decorView.height }
-		shell("input swipe 1 ${height / 2} ${width / 2} ${height / 2} 300")
+		EdgeFinger(scenario, fromRight = false).use { it.moveTo(1 / 2f) }
 		await(scenario, "Pages: ${pages + 1}", "Last back: page ${pages + 2} gesture")
 		back()
 		await(scenario, "Pages: $pages", "Last back: page ${pages + 1} at once")
@@ -250,29 +248,17 @@ class BackTest {
 	fun aBackGestureThatStartsWhileTheCardSlidesInMovesNothingAndTheAppSlidesTheCardOff() = withAnimators {
 		byGestures { scenario ->
 			val pages = reset(scenario)
-			// SystemUI cancels an edge swipe that it has not started a back gesture with a long press after the finger went
-			// down, which it can be too slow to do while the app animates. Back then goes nowhere, so the test closes the
-			// card and tries again.
-			repeat(ATTEMPTS) {
-				val (width, drawn) = openCard(scenario, pages)
-				val finger = EdgeFinger(scenario, fromRight = true)
-				finger.use {
-					it.moveTo(1 / 3f)
-					// The gesture started while the card slid in, so it does not move the card, which slides in all the
-					// way under the held finger.
-					await("the card to slide in under the held finger") { onActivity(scenario) { drawn.last() } == 0f }
-				}
-				if (finger.taken) {
-					await(scenario, "Pages: $pages", "Last back: card gesture")
-					val positions = onActivity(scenario) { drawn.filterNotNull() }
-					assertTrue("the gesture from the right never moved the card left: $positions", positions.all { it >= 0f })
-					assertEquals("the app slid the card all the way off to the right before it closed it", width, positions.last(), 1f)
-					return@byGestures
-				}
-				scenario.onActivity { click(it, "Card") }
-				await(scenario, "Pages: $pages")
+			val (width, drawn) = openCard(scenario, pages)
+			EdgeFinger(scenario, fromRight = true).use { finger ->
+				finger.moveTo(1 / 3f)
+				// The gesture started while the card slid in, so it does not move the card, which slides in all the way
+				// under the held finger.
+				await("the card to slide in under the held finger") { onActivity(scenario) { drawn.last() } == 0f }
 			}
-			fail("SystemUI started a back gesture with none of $ATTEMPTS edge swipes")
+			await(scenario, "Pages: $pages", "Last back: card gesture")
+			val positions = onActivity(scenario) { drawn.filterNotNull() }
+			assertTrue("the gesture from the right never moved the card left: $positions", positions.all { it >= 0f })
+			assertEquals("the app slid the card all the way off to the right before it closed it", width, positions.last(), 1f)
 		}
 	}
 
@@ -548,8 +534,5 @@ class BackTest {
 
 		/** What the card shows. */
 		const val CARD_TEXT = "Card that slides in"
-
-		/** How many edge swipes a test makes before it gives up on SystemUI starting a back gesture with one. */
-		const val ATTEMPTS = 3
 	}
 }
