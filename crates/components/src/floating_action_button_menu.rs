@@ -412,9 +412,9 @@ impl ToggleSize {
 /// color, and its icon the checked icon, 20 dp square and in the color on primary. While it is not,
 /// its container is in the primary container color, with corners of 16, 20 or 28 dp, and its icon
 /// is the other icon, in the color on primary container. It moves from one to the other with the
-/// theme's fast spatial motion, its icon changing halfway, at the top right of a box of its
-/// unchecked size, so that it shrinks toward that corner as it is checked. It keeps how far it is
-/// checked with [`Window::use_keyed_state`] by its `id`.
+/// theme's fast spatial motion, its icon's size and color all the way and the icon itself halfway,
+/// at the top right of a box of its unchecked size, so that it shrinks toward that corner as it is
+/// checked. It keeps how far it is checked with [`Window::use_keyed_state`] by its `id`.
 ///
 /// An accessibility service reads its label, and is told whether it is checked.
 #[derive(IntoElement)]
@@ -503,10 +503,13 @@ impl RenderOnce for ToggleFloatingActionButton {
 		let corner = |corner| Bound::corner_radius(corner, lerped(radius, CHECKED_CORNER_RADIUS));
 		let icon_size = lerped(self.size.icon(), CHECKED_ICON_SIZE);
 		let swapped = ICON_SWAP.next_up();
-		let icon = |icon: Svg, color: Hsla, opacity: [(f32, f32); 2]| {
+		let icon = |icon: Svg, opacity: [(f32, f32); 2]| {
 			icon.absolute()
 				.size_full()
-				.text_color(color)
+				.bind(
+					progress,
+					Bound::text_color([(0., scheme.on_primary_container), (1., scheme.on_primary)]),
+				)
 				.bind(progress, Bound::opacity(opacity))
 		};
 		let icons = div()
@@ -514,14 +517,8 @@ impl RenderOnce for ToggleFloatingActionButton {
 			.flex_none()
 			.bind(progress, Bound::width(icon_size))
 			.bind(progress, Bound::height(icon_size))
-			.child(icon(self.icon, scheme.on_primary_container.into(), [
-				(ICON_SWAP, 1.),
-				(swapped, 0.),
-			]))
-			.child(icon(self.checked_icon, scheme.on_primary.into(), [
-				(ICON_SWAP, 0.),
-				(swapped, 1.),
-			]));
+			.child(icon(self.icon, [(ICON_SWAP, 1.), (swapped, 0.)]))
+			.child(icon(self.checked_icon, [(ICON_SWAP, 0.), (swapped, 1.)]));
 		let container_size = lerped(size, CHECKED_SIZE);
 		let container = div()
 			.id(self.id)
