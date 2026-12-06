@@ -293,6 +293,7 @@ impl Button {
 			.when_some(colors.outline, |container, outline| {
 				container
 					.border(px(OUTLINED_OUTLINE_WIDTH))
+					.border_overlay()
 					.border_color(outline)
 			})
 			.text_color(colors.content)
@@ -386,21 +387,16 @@ impl Drawn {
 		interactive_box(&self.style, self.least_width, window).child(container)
 	}
 
-	/// The space at each side between the button's outline and its content where its label is
+	/// The space at each side between the button's edge and its content where its label is
 	/// `label` dp wide: its leading space, or more where the button would be narrower than its
 	/// least width.
 	pub(crate) fn side_space(&self, label: f32) -> f32 {
-		LEADING_SPACE.max((MIN_WIDTH - self.content_width(label)) / 2. - self.outline())
+		LEADING_SPACE.max((MIN_WIDTH - self.content_width(label)) / 2.)
 	}
 
 	/// How wide the button is where its label is `label` dp wide.
 	pub(crate) fn width(&self, label: f32) -> f32 {
-		self.content_width(label) + 2. * (self.side_space(label) + self.outline())
-	}
-
-	/// The width of the button's outline, or 0 where it has none, in dp.
-	fn outline(&self) -> f32 {
-		self.colors.outline.map_or(0., |_| OUTLINED_OUTLINE_WIDTH)
+		self.content_width(label) + 2. * self.side_space(label)
 	}
 
 	/// How wide the button's icon and label are where its label is `label` dp wide.
@@ -520,7 +516,8 @@ impl Variant {
 impl Toggle {
 	/// The colors of this toggle button in `scheme`, disabled or not.
 	///
-	/// A checked outlined toggle button keeps its outline, transparent, so that it keeps its size.
+	/// A checked outlined toggle button keeps its outline, transparent, so that the outline fades
+	/// out rather than going at once.
 	fn colors(self, scheme: &ColorScheme, disabled: bool) -> Colors {
 		let Self { variant, checked } = self;
 		let color = Hsla::from;

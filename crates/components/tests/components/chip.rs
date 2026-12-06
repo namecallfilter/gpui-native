@@ -108,13 +108,14 @@ fn an_assist_chip_is_drawn_with_compose_s_tokens_in_a_box_48_dp_tall() {
 	let (node, props) = container(&nodes);
 	for prop in [
 		Prop::MinHeight(Length::Dp(32.)),
-		Prop::PaddingLeft(DefiniteLength::Dp(7.)),
-		Prop::PaddingRight(DefiniteLength::Dp(7.)),
+		Prop::PaddingLeft(DefiniteLength::Dp(8.)),
+		Prop::PaddingRight(DefiniteLength::Dp(8.)),
 		Prop::BorderTopWidth(1.),
 		Prop::BorderRightWidth(1.),
 		Prop::BorderBottomWidth(1.),
 		Prop::BorderLeftWidth(1.),
 		Prop::BorderColor(Rgba(0xcac4_d0ff)),
+		Prop::BorderOverlay(true),
 		Prop::TouchTarget(48.),
 		Prop::Ripple(Some(Rgba(0x1d1b_201a))),
 		Prop::Clickable(true),
@@ -548,8 +549,8 @@ fn a_selected_chip_s_corners_are_half_its_height_where_the_font_scale_makes_its_
 	let bytes = support::batch(&mut app);
 	let set: Vec<Prop<'_>> = support::props(&bytes).into_values().flatten().collect();
 	assert!(
-		set.contains(&Prop::TopLeftRadius(21.)),
-		"a line 40 dp tall and the outline 1 dp above and below it: {set:?}"
+		set.contains(&Prop::TopLeftRadius(20.)),
+		"a line 40 dp tall, which the outline takes no room around: {set:?}"
 	);
 }
 

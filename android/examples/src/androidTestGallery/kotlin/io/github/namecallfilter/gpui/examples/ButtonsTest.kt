@@ -101,6 +101,21 @@ class ButtonsTest {
 	}
 
 	@Test
+	fun eachKindOfButtonOutlinedOrNotIs40DpTallWithItsLabel16DpIn() {
+		show { scenario ->
+			onActivity(scenario) { activity ->
+				val density = activity.resources.displayMetrics.density
+				for (kind in KINDS) {
+					val container = onScreen(container(activity, kind))
+					val label = onScreen(element(activity, kind))
+					assertTrue("$kind's container is 40 dp tall: $container", abs(container.height() - 40 * density) < density / 2)
+					assertTrue("$kind's label is 16 dp in: $label in $container", abs(label.left - container.left - 16 * density) < density / 2)
+				}
+			}
+		}
+	}
+
+	@Test
 	fun aButtonsLabelWrapsInAParentNarrowerThanItsLine() {
 		show { scenario ->
 			val label = text(scenario, WRAPPED).bounds

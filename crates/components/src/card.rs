@@ -175,7 +175,10 @@ impl RenderOnce for Card {
 				container.elevation(px(ELEVATED_CONTAINER_ELEVATION))
 			})
 			.when_some(colors.outline, |container, outline| {
-				container.border(px(OUTLINE_WIDTH)).border_color(outline)
+				container
+					.border(px(OUTLINE_WIDTH))
+					.border_overlay()
+					.border_color(outline)
 			})
 			.text_color(colors.content)
 			.accessibility(|a| a.disabled(self.disabled))
