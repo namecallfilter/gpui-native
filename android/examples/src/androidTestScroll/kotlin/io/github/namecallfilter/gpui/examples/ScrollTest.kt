@@ -157,17 +157,17 @@ class ScrollTest {
 	}
 
 	@Test
-	fun aDragOnABoxThatScrollsWhatFitsInItScrollsTheRows() {
+	fun aDragOnABoxThatScrollsWhatFitsInItScrollsTheBoxAroundIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val start = started(scenario)
 			tap(start.named("To the end"))
-			val end = rows(scenario).end
-			val inner = saying(scenario, end).named("Inner row")
-			val below = Text("", Rect(inner.bounds).apply { offset(0, height()) })
+			val inner = saying(scenario, rows(scenario).end).named("Inner row")
+			val above = Text("", Rect(inner.bounds).apply { offset(0, -height()) })
+			val scrolled = boxScrolled(scenario)
 
-			val down = drag(inner, below)
-			assertTrue("the rows moved with the finger", rows(scenario).scrolled < end)
-			touch(below, MotionEvent.ACTION_UP, down)
+			val down = drag(inner, above)
+			assertTrue("the box around the inner box moved with the finger", boxScrolled(scenario) > scrolled)
+			touch(above, MotionEvent.ACTION_UP, down)
 		}
 	}
 
@@ -347,6 +347,15 @@ class ScrollTest {
 	}
 
 	private fun List<Text>.named(text: String): Text = first { it.text == text }
+
+	/**
+	 * How far the box around the inner box is scrolled, in pixels. The scroll views around the inner row are the inner box,
+	 * the box and the rows.
+	 */
+	private fun boxScrolled(scenario: ActivityScenario<GpuiActivity>): Int = onActivity(scenario) { activity ->
+		val around = generateSequence(element(activity, "Inner row").parent) { it.parent }
+		around.filterIsInstance<NestedScrollView>().elementAt(1).scrollY
+	}
 
 	/** The first view of [type] in or under [view], top to bottom. */
 	private fun <V : View> find(view: View, type: Class<V>): V? {
