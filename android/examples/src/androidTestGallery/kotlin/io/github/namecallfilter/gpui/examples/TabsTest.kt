@@ -73,11 +73,11 @@ class TabsTest {
 			val expected = { tab: Rect, content: Rect -> under(tab, max(content.width().toFloat(), least)) }
 			val from = awaitIndicator(scenario, "Flights", expected)
 			tap(text(scenario, "Explore"))
-			val to = onActivity(scenario) { activity -> expected(onScreen(tab(activity, "Explore")), onScreen(element(activity, "Explore"))) }
+			val to = now { activity -> expected(onScreen(tab(activity, "Explore")), onScreen(element(activity, "Explore"))) }
 			val centers = ArrayList<Float>()
 			val deadline = SystemClock.uptimeMillis() + 10_000
 			while (true) {
-				val sides = onActivity(scenario) { activity -> sides(onScreen(bar(activity, "Flights"))) }
+				val sides = now { activity -> sides(onScreen(bar(activity, "Flights"))) }
 				centers += (sides.first + sides.second) / 2
 				if (near(sides, to)) break
 				check(SystemClock.uptimeMillis() < deadline) { "the indicator went through $centers and is not at $to" }
