@@ -29,12 +29,15 @@ fn an_element_sends_what_it_tells_accessibility_services() {
 					.state_description("Some on")
 					.live_region(LiveRegion::Polite)
 					.pane_title("Network")
+					.error("No connection")
+					.hidden()
 			})
 			.into_any_element()
 	});
 	assert_eq!(batches(&mut app), [[
 		"Create { node: NodeId(0), kind: Container }",
 		"SetProps { node: NodeId(0), props: [Set(StateDescription(\"Some on\")), \
+		 Set(AccessibilityError(Some(\"No connection\"))), Set(AccessibilityHidden(true)), \
 		 Set(AccessibilityLabel(\"Wi-Fi\")), Set(AccessibilityRole(Some(Switch))), \
 		 Set(Checked(Some(Mixed))), Set(Selected(true)), Set(Expanded(Some(false))), \
 		 Set(Disabled(true)), Set(ValueRange(Some(ValueRange { min: 0.0, max: 10.0, value: 4.0 \
@@ -65,17 +68,21 @@ fn a_change_of_state_sends_only_what_changed_and_a_state_given_up_is_reset() {
 					.checked(true)
 					.state_description("Remembered")
 					.pane_title("Sign in")
+					.error("")
+					.hidden()
 			})
 			.into_any_element()
 	});
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(0), props: [Set(StateDescription(\"Remembered\")), \
+		 Set(AccessibilityError(Some(\"\"))), Set(AccessibilityHidden(true)), \
 		 Set(Checked(Some(True)))] }"
 	]]);
 
 	support::show(&mut app, &screen, || div().into_any_element());
 	assert_eq!(batches(&mut app), [[
-		"SetProps { node: NodeId(0), props: [Reset(StateDescription), Reset(AccessibilityLabel), \
+		"SetProps { node: NodeId(0), props: [Reset(StateDescription), \
+		 Reset(AccessibilityError), Reset(AccessibilityHidden), Reset(AccessibilityLabel), \
 		 Reset(Checked), Reset(PaneTitle)] }"
 	]]);
 }

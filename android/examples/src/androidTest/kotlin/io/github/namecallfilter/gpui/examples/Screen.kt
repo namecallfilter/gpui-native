@@ -236,6 +236,18 @@ internal fun reattach(activity: Activity) {
 	content.addView(view)
 }
 
+/** The texts that accessibility services find in the active window, from its root down. */
+internal fun accessibleTexts(): Set<String> {
+	val texts = HashSet<String>()
+	InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow?.let { collectAccessible(it, texts) }
+	return texts
+}
+
+private fun collectAccessible(node: AccessibilityNodeInfo, texts: MutableSet<String>) {
+	node.text?.let { texts.add(it.toString()) }
+	for (index in 0 until node.childCount) node.getChild(index)?.let { collectAccessible(it, texts) }
+}
+
 /** Waits until [done], which is [what]. */
 internal fun await(what: String, done: () -> Boolean) {
 	val deadline = SystemClock.uptimeMillis() + 10_000

@@ -10,7 +10,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
-import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.core.widget.NestedScrollView
@@ -553,18 +552,6 @@ class OverlayTest {
 			check(SystemClock.uptimeMillis() < deadline) { "waited for $what, and they see $texts" }
 			SystemClock.sleep(16)
 		}
-	}
-
-	/** The texts that accessibility services find in the active window, from its root down. */
-	private fun accessibleTexts(): Set<String> {
-		val texts = HashSet<String>()
-		instrumentation.uiAutomation.rootInActiveWindow?.let { collect(it, texts) }
-		return texts
-	}
-
-	private fun collect(node: AccessibilityNodeInfo, texts: MutableSet<String>) {
-		node.text?.let { texts.add(it.toString()) }
-		for (index in 0 until node.childCount) node.getChild(index)?.let { collect(it, texts) }
 	}
 
 	private fun keyboardShown(activity: GpuiActivity): Boolean = gpuiView(activity).rootWindowInsets.isVisible(WindowInsets.Type.ime())

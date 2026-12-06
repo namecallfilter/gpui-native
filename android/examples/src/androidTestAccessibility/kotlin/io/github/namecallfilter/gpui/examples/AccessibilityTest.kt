@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -12,6 +13,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityNodeInfo.RangeInfo
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.SeekBar
 import androidx.core.view.accessibility.AccessibilityEventCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -310,6 +312,165 @@ class AccessibilityTest {
 	}
 
 	@Test
+	fun theNameInputIsKnownByItsLabelBeforeItsHintAndAfterTheTypedText() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "")
+			val empty = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
+			assertEquals(
+				listOf("Name, First and last", "Name, First and last", "true", null),
+				listOf(empty.text?.toString(), empty.hintText?.toString(), empty.isShowingHintText.toString(), empty.contentDescription),
+			)
+			assertEquals(null, onActivity(scenario) { nameInput(it).contentDescription })
+
+			startName(scenario, required = false, name = "Ada")
+			val typed = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
+			assertEquals(
+				listOf("Ada, Name", null, "false", null),
+				listOf(typed.text?.toString(), typed.hintText?.toString(), typed.isShowingHintText.toString(), typed.contentDescription),
+			)
+			assertFalse(typed.isContentInvalid)
+		}
+	}
+
+	@Test
+	fun aSelectionThatAServiceSetsIsInTheTypedTextOfALabelledInput() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "Ada Lovelace")
+			val arguments = Bundle()
+			arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 4)
+			arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, 12)
+			assertTrue(onActivity(scenario) { nameInput(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, arguments) })
+
+			assertEquals(listOf(4, 12), onActivity(scenario) { listOf(nameInput(it).selectionStart, nameInput(it).selectionEnd) })
+			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
+			val text = checkNotNull(input.text) { "the input tells no text" }
+			assertEquals("Lovelace", text.substring(input.textSelectionStart, input.textSelectionEnd))
+		}
+	}
+
+	@Test
+	fun aTextThatAServiceSetsInALabelledInputIsTheNameAlone() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = true, name = "")
+			val arguments = Bundle()
+			arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Grace")
+			assertTrue(onActivity(scenario) { nameInput(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments) })
+
+			assertEquals("Grace", onActivity(scenario) { nameInput(it).text.toString() })
+			// The app hears the name: it is no longer missing, nor too long, as it would be with the label in it.
+			await("the app to hear the name") {
+				val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
+				!input.isContentInvalid && input.text?.toString() == "Grace, Name (required)"
+			}
+		}
+	}
+
+	@Test
+	fun aHiddenNameIsKnownByItsLabelAndItsTextIsNotTold() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "Ada", hidden = true)
+			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
+			assertTrue(input.isPassword)
+			assertEquals("Name", input.contentDescription?.toString())
+			assertFalse("the node tells the name in ${input.text}", input.text?.contains("Ada") == true)
+			assertFalse("the node tells the label in ${input.text}", input.text?.contains("Name") == true)
+			assertEquals(null, onActivity(scenario) { nameInput(it).contentDescription })
+		}
+	}
+
+	@Test
+	fun aChangeOfOnlyTheNameInputsLabelIsToldToServices() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "Ada")
+			servicesOn(scenario)
+			// Android holds a change back for a moment and gives the views that change meanwhile one source,
+			// the view that holds them all, so the change of the typed text is let go first. The checkbox
+			// beside the input changes too, and a change of its own would have only the checkbox as its source.
+			automation.waitForIdle(500, 10_000)
+
+			automation.executeAndWaitForEvent(
+				{ scenario.onActivity { click(it, "Require name") } },
+				{ event ->
+					val source = event.source
+					event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+						source != null &&
+						holdsText(source, "Ada, Name (required)")
+				},
+				5_000,
+			)
+			assertFalse(onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo().isContentInvalid })
+		}
+	}
+
+	@Test
+	fun aRequiredNameThatIsEmptiedIsInErrorAndTheInputTellsServicesSoItself() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = true, name = "Ada")
+			servicesOn(scenario)
+
+			val event = automation.executeAndWaitForEvent(
+				{ scenario.onActivity { nameInput(it).setText("") } },
+				{ event ->
+					event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+						event.contentChangeTypes and AccessibilityEventCompat.CONTENT_CHANGE_TYPE_ERROR != 0
+				},
+				5_000,
+			)
+			// The input sends the change itself. Merged with other changes, its source could be a view around the input,
+			// and a service reads the error of the source, which that view has none of.
+			assertEquals(
+				AccessibilityEventCompat.CONTENT_CHANGE_TYPE_ERROR or AccessibilityEventCompat.CONTENT_CHANGE_TYPE_CONTENT_INVALID,
+				event.contentChangeTypes,
+			)
+			assertEquals("Name (required), First and last", event.source?.text?.toString())
+			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
+			assertTrue(input.isContentInvalid)
+			assertEquals("Enter a name", input.error?.toString())
+		}
+	}
+
+	@Test
+	fun aNameTooLongIsNotValidAndHasNoErrorText() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startName(scenario, required = false, name = "Ada Augusta King, Countess of Lovelace")
+			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
+			assertTrue(input.isContentInvalid)
+			assertEquals(null, input.error)
+		}
+	}
+
+	@Test
+	fun theCardPreviewAndTheButtonInItAreNotSeenByServices() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shown(scenario, "Card preview")
+			val preview = onActivity(scenario) { element(it, "Card preview") }
+			val button = onActivity(scenario) { element(it, "Try it") }
+			// The preview is hidden and tells nothing else, and its button is hidden too, and labelled.
+			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, onActivity(scenario) { preview.importantForAccessibility })
+			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, onActivity(scenario) { button.importantForAccessibility })
+			assertFalse(onActivity(scenario) { button.isScreenReaderFocusable })
+			servicesOn(scenario)
+
+			// A screen reader sees only the views that are important for accessibility.
+			val info = automation.serviceInfo
+			val flags = info.flags
+			info.flags = flags and AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS.inv()
+			automation.serviceInfo = info
+			try {
+				val seen = accessibleTexts()
+				assertTrue("a service finds the texts around the preview in $seen", "Require name" in seen)
+				assertFalse("a service finds the preview in $seen", "Card preview" in seen || "Try it" in seen)
+			} finally {
+				info.flags = flags
+				automation.serviceInfo = info
+			}
+		}
+	}
+
+	@Test
 	fun theExpandedSectionIsAPaneThatTellsServicesWhenItAppearsAndGoes() {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -382,6 +543,50 @@ class AccessibilityTest {
 		scenario.onActivity { click(it, "Metric") }
 		shown(scenario, "Status: Units Metric")
 	}
+
+	/**
+	 * Requires a name or not, as [required] says, and hides it or not, as [hidden] says, by clicks on the checkboxes,
+	 * and gives the input [name], as the user would type it, and waits until the app has shown them all.
+	 */
+	private fun startName(scenario: ActivityScenario<GpuiActivity>, required: Boolean, name: String, hidden: Boolean = false) {
+		shown(scenario, "Require name")
+		setCheckbox(scenario, "Require name", required, "Name required")
+		setCheckbox(scenario, "Hide name", hidden, "Name hidden")
+		scenario.onActivity { nameInput(it).setText(name) }
+		val label = if (required) "Name (required)" else "Name"
+		val invalid = required && name.isEmpty() || name.length > 20
+		await("the name input as the app has it") {
+			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
+			val named = when {
+				hidden -> input.isPassword && input.contentDescription?.toString() == label
+				name.isEmpty() -> input.text?.toString() == "$label, First and last"
+				else -> input.text?.toString() == "$name, $label"
+			}
+			named && input.isContentInvalid == invalid
+		}
+	}
+
+	/** Checks the checkbox [label] or not, as [on] says, by a click that the status line then tells of as [status]. */
+	private fun setCheckbox(scenario: ActivityScenario<GpuiActivity>, label: String, on: Boolean, status: String) {
+		if (isChecked(onActivity(scenario) { element(it, label).createAccessibilityNodeInfo() }) == on) return
+		scenario.onActivity { click(it, label) }
+		shown(scenario, "Status: $status ${if (on) "on" else "off"}")
+	}
+
+	/** The view of the input of a name, the app's only text input. */
+	private fun nameInput(activity: GpuiActivity): EditText =
+		checkNotNull(firstInput(activity.findViewById(android.R.id.content))) { "the app shows no text input" }
+
+	private fun firstInput(view: View): EditText? {
+		if (view is EditText) return view
+		if (view !is ViewGroup) return null
+		return (0 until view.childCount).firstNotNullOfOrNull { firstInput(view.getChildAt(it)) }
+	}
+
+	/** Whether [node], or a node under it, has the text [text]. */
+	private fun holdsText(node: AccessibilityNodeInfo, text: String): Boolean =
+		node.text?.toString() == text ||
+			(0 until node.childCount).any { index -> node.getChild(index)?.let { holdsText(it, text) } == true }
 
 	/** Waits until the app's process hears that an accessibility service is on, as the tests' own is. */
 	private fun servicesOn(scenario: ActivityScenario<GpuiActivity>) {
