@@ -220,16 +220,18 @@ fn a_click_on_the_trailing_button_tells_the_app_it_is_to_be_checked_or_not() {
 	assert_eq!((clicks.get(), changed.get()), (1, None));
 }
 
+/// A split button whose leading button is a disabled filled "Save", and whose trailing button is
+/// `checked`.
+fn disabled(checked: bool) -> SplitButton {
+	let leading = Button::filled("save", "Save")
+		.disabled(true)
+		.on_click(|_, _, _| {});
+	split(leading, checked)
+}
+
 #[test]
 fn a_disabled_leading_button_disables_the_trailing_button_too() {
-	let mut app = TestApp::with_assets(Icons);
-	support::open(&mut app, || {
-		let leading = Button::filled("save", "Save")
-			.disabled(true)
-			.on_click(|_, _, _| {});
-		split(leading, false).into_any_element()
-	});
-	let [(_, leading), (_, trailing)] = buttons(&support::batch(&mut app));
+	let [(_, leading), (_, trailing)] = buttons(&shown(|| disabled(false)));
 	for props in [&leading, &trailing] {
 		assert_has(props, &["Disabled(true)", "Background(Rgba(0x1d1b201a))"]);
 		assert!(
@@ -239,6 +241,9 @@ fn a_disabled_leading_button_disables_the_trailing_button_too() {
 			"a disabled button is not pressed and takes no clicks: {props:?}"
 		);
 	}
+	// The layer is a tenth of the disabled content's color, which is itself translucent.
+	let [(_, _), (_, checked)] = buttons(&shown(|| disabled(true)));
+	assert_has(&checked, &["Background(Rgba(0x29272d22))", "TopLeftRadius(20.0)"]);
 }
 
 #[test]

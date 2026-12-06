@@ -150,7 +150,6 @@ impl RenderOnce for SplitButton {
 			.when(!leading.disabled, |container| {
 				container.active(|style| {
 					style
-						.rounded(px(full))
 						.rounded_tr(px(INNER_PRESSED_CORNER))
 						.rounded_br(px(INNER_PRESSED_CORNER))
 				})
@@ -177,7 +176,6 @@ impl RenderOnce for SplitButton {
 				container
 					.active(|style| {
 						style
-							.rounded(px(full))
 							.rounded_tl(px(INNER_PRESSED_CORNER))
 							.rounded_bl(px(INNER_PRESSED_CORNER))
 							.pl(px(pressed_start))
