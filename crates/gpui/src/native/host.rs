@@ -1,3 +1,6 @@
+use std::borrow::Cow;
+use std::sync::Arc;
+
 /// Whatever shows the app: it owns the native views and receives every change to them.
 ///
 /// A host is attached and detached with [`HostEvent`](crate::native::HostEvent)s, and is sent
@@ -14,4 +17,32 @@ pub trait Host {
 	/// A batch can reach a host after it detached, and names the attachment it was written for,
 	/// so that the host can drop it.
 	fn submit(&mut self, batch: Vec<u8>);
+
+	/// Returns where [`TextSystem::add_fonts`](crate::TextSystem::add_fonts) adds fonts, which the
+	/// app asks for once, as it starts. A host that draws no text has fonts added to nothing, as
+	/// upstream GPUI does with no platform to draw text.
+	fn fonts(&self) -> Arc<dyn Fonts> {
+		Arc::new(NoFonts)
+	}
+}
+
+/// The fonts that a host draws text in, which an app adds to from any thread.
+pub trait Fonts: Send + Sync {
+	/// Adds `fonts`, each the bytes of a TrueType or OpenType font or a collection of them, to the
+	/// families that their data names. A batch sent after this returns draws text in those
+	/// families in them, and text the host has drawn in a family that gains a font is laid out
+	/// again in it.
+	///
+	/// # Errors
+	///
+	/// Returns an error, and adds none of `fonts`, if any is not a font the host can read.
+	fn add(&self, fonts: Vec<Cow<'static, [u8]>>) -> anyhow::Result<()>;
+}
+
+struct NoFonts;
+
+impl Fonts for NoFonts {
+	fn add(&self, _fonts: Vec<Cow<'static, [u8]>>) -> anyhow::Result<()> {
+		Ok(())
+	}
 }

@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.app.Activity
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -17,11 +18,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /**
  * The app brings Ahem, each of whose glyphs is a square as wide as the text's size, and a bold face of it whose glyphs
- * are twice as wide, so how wide a text is says which of the two faces it is drawn in, or that it is drawn in neither.
- * It brings a face of Ahem whose names read but that Android cannot build too.
+ * are twice as wide, and adds families whose glyphs are three times as wide as it runs, so how wide a text is says which
+ * face it is drawn in, or that it is drawn in none of them.
+ * It brings two faces of Ahem whose names read but that Android cannot draw too: one it cannot build, and one it builds
+ * but cannot make a family of.
+ *
+ * The app outlives each test's activity, and fonts stay added for as long as it runs, so each test that adds fonts adds
+ * a family of its own, but for the regular face of Ahem that "Add fonts" adds and the one the app brings is drawn in
+ * place of. Each such test runs once in its process: run again, it would find its family added. The line that says what
+ * the last button added stays too, so a test waits for the line that its own button shows.
  */
 @RunWith(AndroidJUnit4::class)
 class FontsTest {
@@ -60,7 +69,7 @@ class FontsTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Unknown" } }
 			val (hint, width) = onActivity(scenario) {
-				val input = checkNotNull(input(it.findViewById(android.R.id.content))) { "the app shows no input" }
+				val input = input(it, "Hint")
 				input.hint.toString() to input.paint.measureText(input.hint.toString())
 			}
 			assertEquals(hint.length * EM, width, SLACK)
@@ -69,10 +78,7 @@ class FontsTest {
 
 	@Test
 	fun aFamilyThatNeitherTheAppNorTheDeviceHasIsDrawnInTheDevicesDefault() {
-		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
-		paint.textSize = TEXT_SIZE
-		paint.typeface = Typeface.DEFAULT
-		assertEquals(paint.measureText("Unknown"), widths().getValue("Unknown"), SLACK)
+		assertEquals(default("Unknown"), widths().getValue("Unknown"), SLACK)
 	}
 
 	@Test
@@ -92,13 +98,76 @@ class FontsTest {
 	}
 
 	@Test
-	fun aFontWhoseNamesReadButThatAndroidCannotBuildIsLeftOutWithAWarning() {
+	fun aFontWhoseNamesReadButThatAndroidCannotBuildOrMakeAFamilyOfIsLeftOutWithAWarning() {
 		assertEquals("Regular, in the family's other regular font", 7 * EM, widths().getValue("Regular"), SLACK)
 		val warnings = shell("logcat -d --pid=${Process.myPid()} -s gpui:W").lines()
 		assertTrue(
 			"a warning names the font that Android cannot build: $warnings",
 			warnings.any { "assets/fonts/Ahem-Broken.ttf could not be read as a font" in it },
 		)
+		assertTrue(
+			"a warning names the font that Android cannot make a family of: $warnings",
+			warnings.any { "assets/fonts/Ahem-NoCmap.ttf could not be read as a font" in it },
+		)
+	}
+
+	@Test
+	fun fontsAddedInTheTurnThatShowsTextInThemDrawItFromItsFirstFrame() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Never" } }
+			val first = onActivity(scenario) { activity ->
+				FloatArray(1) { Float.NaN }.also { first ->
+					activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+						val early = elementOrNull(activity, "Early") as ViewGroup?
+						if (early != null && first[0].isNaN()) first[0] = early.getChildAt(0).width.toFloat()
+						true
+					}
+				}
+			}
+			onActivity(scenario) { click(it, "Add early") }
+			await("a frame that draws the line in Ahem Early") { !onActivity(scenario) { first[0] }.isNaN() }
+			assertEquals(5 * 3 * EM, first[0], SLACK)
+		}
+	}
+
+	@Test
+	fun textInAFamilyThatGainsFontsIsDrawnInThemOnceTheyAreAdded() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val before = texts(scenario) { texts -> texts.any { it.text == "Row" } }
+			assertEquals("Late before its font is added", default("Late"), width(before, "Late"), SLACK)
+			onActivity(scenario) { click(it, "Add fonts") }
+			val after = texts(scenario) { texts ->
+				texts.any { it.text == "Added: fonts" } && abs(width(texts, "Late") - 4 * 3 * EM) <= SLACK
+			}
+			assertEquals("3 regular glyphs and 4 of Ahem Late", (3 + 4 * 3) * EM, width(after, "RunLate"), SLACK)
+			assertEquals("a list's row", 3 * 3 * EM, width(after, "Row"), SLACK)
+			val (hint, heights) = onActivity(scenario) {
+				input(it, "Later").paint.measureText("Later") to (input(it, "Hint").height to input(it, "Later").height)
+			}
+			assertEquals("an input's hint", 5 * 3 * EM, hint, SLACK)
+			assertEquals("an input measured again as tall as one in Ahem", heights.first, heights.second)
+			assertEquals("the regular face that the app brings, before the one it adds", 7 * EM, width(after, "Regular"), SLACK)
+		}
+	}
+
+	@Test
+	fun fontsOfWhichOneIsUnreadableAreNoneOfThemAdded() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Never" } }
+			onActivity(scenario) { click(it, "Add unreadable") }
+			val texts = texts(scenario) { texts -> texts.any { it.text.startsWith("Added: none, font 1: ") } }
+			assertEquals("Ahem Never, whose font was readable", default("Never"), width(texts, "Never"), SLACK)
+		}
+	}
+
+	@Test
+	fun aFontThatAndroidBuildsButCannotMakeAFamilyOfIsNotAdded() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Never" } }
+			onActivity(scenario) { click(it, "Add without cmap") }
+			val texts = texts(scenario) { texts -> texts.any { it.text.startsWith("Added: none, font 0: ") } }
+			assertEquals("Ahem Never, still in the device's default", default("Never"), width(texts, "Never"), SLACK)
+		}
 	}
 
 	/** How wide each text is, in pixels, by its text. */
@@ -106,9 +175,22 @@ class FontsTest {
 		texts(scenario) { texts -> texts.any { it.text == "Unknown" } }.associate { it.text to it.bounds.width().toFloat() }
 	}
 
-	private fun input(view: View): EditText? = when (view) {
-		is EditText -> view
-		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { input(view.getChildAt(it)) }
+	/** How wide [text] is, in pixels, in the device's default family at the example's text size. */
+	private fun default(text: String): Float {
+		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+		paint.textSize = TEXT_SIZE
+		paint.typeface = Typeface.DEFAULT
+		return paint.measureText(text)
+	}
+
+	private fun width(texts: List<Text>, text: String): Float = texts.first { it.text == text }.bounds.width().toFloat()
+
+	private fun input(activity: Activity, hint: String): EditText =
+		checkNotNull(input(activity.findViewById(android.R.id.content), hint)) { "the app shows no input with the hint $hint" }
+
+	private fun input(view: View, hint: String): EditText? = when (view) {
+		is EditText -> view.takeIf { it.hint?.toString() == hint }
+		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { input(view.getChildAt(it), hint) }
 		else -> null
 	}
 

@@ -57,7 +57,7 @@ pub use gpui_native_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase,
 	Repeat, Role, Toggled, ValueId,
 };
-pub use host::Host;
+pub use host::{Fonts, Host};
 pub use host_event::HostEvent;
 pub use inline_image::{InlineImage, StyledTextExt};
 pub use keyboard::KeyboardAvoidingElement;

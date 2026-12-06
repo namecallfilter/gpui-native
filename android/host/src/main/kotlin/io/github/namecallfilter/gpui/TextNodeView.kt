@@ -233,6 +233,13 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		}
 	}
 
+	/** Has the text drawn again in [families], which gained fonts, if it is in one of them, and returns whether it is. */
+	fun fontsAdded(families: Set<String>): Boolean {
+		if (family !in families && runs.none { it.fontFamily in families }) return false
+		fontChanged()
+		return true
+	}
+
 	private fun fontChanged() {
 		paint.typeface = typeface(family, weight, italic)
 		contentChanged()

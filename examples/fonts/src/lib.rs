@@ -1,15 +1,30 @@
-//! Text in a family of fonts that the app brings in its APK, under `assets/fonts/`: Ahem, a font
-//! for tests whose glyphs are squares as wide as the text's size, and a bold face of it whose
-//! glyphs are twice as wide. Lines ask for the family at weights 400, 500, 600 and 700, and in
-//! italic, which it has no face of. A text gives its parts the family's fonts by runs, an input
-//! and its hint are in the family, and a line asks for a family that neither the app nor the
-//! device has.
+//! Text in families of fonts that the app brings in its APK, under `assets/fonts/`, and that it
+//! adds to its text system as it runs, each made from Ahem, a font for tests whose glyphs are
+//! squares as wide as the text's size.
+//!
+//! The APK brings Ahem and a bold face of it whose glyphs are twice as wide. Lines ask for the
+//! family at weights 400, 500, 600 and 700, and in italic, which it has no face of. A text gives
+//! its parts the family's fonts by runs, an input and its hint are in the family, and a line asks
+//! for a family that neither the app nor the device has.
+//!
+//! Each button adds fonts of a family of its own, as fonts stay added for as long as the app
+//! runs. "Add early" adds "Ahem Early", whose glyphs are three times as wide, and shows a line in
+//! it in the same turn. "Add fonts" adds "Ahem Late", whose glyphs are three times as wide too,
+//! which a line, a run, an input and a list's row ask for from the start, and a regular face of
+//! Ahem three times as wide, which the face that the APK brings is drawn in place of. "Add
+//! unreadable" adds "Ahem Never", which a line asks for from the start, with a face of it that
+//! Android cannot build, which adds neither. "Add without cmap" adds a face of "Ahem Never" whose
+//! `cmap` table is renamed, which Android builds but cannot make a family of, so it is not added
+//! either. A line says what the last adding did.
+
+use std::borrow::Cow;
 
 use gpui::native::{SafeAreaElement, TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Entity, FontWeight, Result, StyledText, TextRun, TextStyle, Window,
-	WindowHandle, WindowOptions, black, div, font, px, white,
+	App, Application, Div, Entity, Font, FontWeight, ListAlignment, ListState, Result,
+	SharedString, Stateful, StyledText, TextRun, TextStyle, Window, WindowHandle, WindowOptions,
+	black, div, font, list, px, rgb, white,
 };
 
 fn main() {
@@ -23,6 +38,35 @@ gpui::native::android_entry!(main);
 /// The family of the fonts that the app brings.
 const AHEM: &str = "Ahem";
 
+/// The family of [`EARLY`].
+const AHEM_EARLY: &str = "Ahem Early";
+
+/// The family of [`LATE`].
+const AHEM_LATE: &str = "Ahem Late";
+
+/// The family of [`NEVER`].
+const AHEM_NEVER: &str = "Ahem Never";
+
+/// A face of "Ahem Early" whose glyphs are three times as wide as the text's size.
+const EARLY: &[u8] = include_bytes!("../fonts/AhemEarly.ttf");
+
+/// A face of "Ahem Late" whose glyphs are three times as wide as the text's size.
+const LATE: &[u8] = include_bytes!("../fonts/AhemLate.ttf");
+
+/// A face of "Ahem Never" whose glyphs are three times as wide as the text's size.
+const NEVER: &[u8] = include_bytes!("../fonts/AhemNever.ttf");
+
+/// A face of "Ahem Never" whose `name` table reads and whose `head` table, which every font has,
+/// is renamed, so Android cannot build it.
+const BROKEN: &[u8] = include_bytes!("../fonts/AhemNeverBroken.ttf");
+
+/// A face of "Ahem Never" whose `cmap` table, which maps characters to glyphs, is renamed, so
+/// Android builds it but cannot make a family of it.
+const NO_CMAP: &[u8] = include_bytes!("../fonts/AhemNeverNoCmap.ttf");
+
+/// A regular face of Ahem whose glyphs are three times as wide as the text's size.
+const WIDE: &[u8] = include_bytes!("../fonts/AhemWide.ttf");
+
 /// The size of the text, in dp, which is how wide each glyph of Ahem's regular face is.
 const SIZE: f32 = 20.;
 
@@ -30,16 +74,35 @@ const SIZE: f32 = 20.;
 #[derive(Debug)]
 pub struct Fonts {
 	input: Entity<TextInputState>,
+	late_input: Entity<TextInputState>,
+	rows: ListState,
+	/// Whether "Ahem Early" is added.
+	early: bool,
+	/// What the last adding of fonts did.
+	added: SharedString,
+}
+
+impl Fonts {
+	fn add(&mut self, fonts: Vec<Cow<'static, [u8]>>, cx: &mut Context<Self>) {
+		self.added = match cx.text_system().add_fonts(fonts) {
+			Ok(()) => "Added: fonts".into(),
+			Err(error) => format!("Added: none, {error}").into(),
+		};
+		cx.notify();
+	}
 }
 
 impl Render for Fonts {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let weights = [
 			("Regular", FontWeight::NORMAL),
 			("Medium", FontWeight::MEDIUM),
 			("Semibold", FontWeight::SEMIBOLD),
 			("Bold", FontWeight::BOLD),
 		];
+		let row = cx.processor(|_: &mut Self, _, _, _| {
+			line("Row").font_family(AHEM_LATE).into_any_element()
+		});
 		div()
 			.flex()
 			.flex_col()
@@ -54,31 +117,75 @@ impl Render for Fonts {
 				weights.map(|(text, weight)| line(text).font_family(AHEM).font_weight(weight)),
 			)
 			.child(line("Italic").font_family(AHEM).italic())
+			.child(div().flex().child(runs("RunBold", font(AHEM).bold())))
+			.child(text_input(&self.input).hint("Hint").font_family(AHEM))
+			.child(line("Unknown").font_family("No such family"))
 			.child(
 				div()
 					.flex()
-					.child(StyledText::new("RunBold").with_runs(vec![
-						TextRun {
-							font: font(AHEM),
-							..TextStyle::default().to_run(3)
+					.flex_wrap()
+					.gap(px(8.))
+					.child(button("Add early").on_click(cx.listener(
+						|fonts: &mut Self, _, _, cx| {
+							fonts.add(vec![Cow::Borrowed(EARLY)], cx);
+							fonts.early = true;
 						},
-						TextRun {
-							font: font(AHEM).bold(),
-							..TextStyle::default().to_run(4)
+					)))
+					.child(button("Add fonts").on_click(cx.listener(
+						|fonts: &mut Self, _, _, cx| {
+							fonts.add(vec![Cow::Borrowed(LATE), Cow::Borrowed(WIDE)], cx);
 						},
-					])),
+					)))
+					.child(button("Add unreadable").on_click(cx.listener(
+						|fonts: &mut Self, _, _, cx| {
+							fonts.add(vec![Cow::Borrowed(NEVER), Cow::Borrowed(BROKEN)], cx);
+						},
+					)))
+					.child(button("Add without cmap").on_click(cx.listener(
+						|fonts: &mut Self, _, _, cx| {
+							fonts.add(vec![Cow::Borrowed(NO_CMAP)], cx);
+						},
+					))),
 			)
-			.child(text_input(&self.input).hint("Hint").font_family(AHEM))
-			.child(line("Unknown").font_family("No such family"))
+			.child(line(self.added.clone()))
+			.children(self.early.then(|| line("Early").font_family(AHEM_EARLY)))
+			.child(line("Late").font_family(AHEM_LATE))
+			.child(div().flex().child(runs("RunLate", font(AHEM_LATE))))
+			.child(
+				text_input(&self.late_input)
+					.hint("Later")
+					.font_family(AHEM_LATE),
+			)
+			.child(list(self.rows.clone(), row).h(px(SIZE * 2.)))
+			.child(line("Never").font_family(AHEM_NEVER))
 	}
 }
 
 /// A line of `text`, as wide as the text.
-fn line(text: &'static str) -> Div {
-	div().flex().child(text)
+fn line(text: impl Into<SharedString>) -> Div {
+	div().flex().child(text.into())
 }
 
-/// Opens the app's window, with the input empty.
+/// `text`, whose first three characters are in Ahem's regular face and the rest in `rest`.
+fn runs(text: &'static str, rest: Font) -> StyledText {
+	StyledText::new(text).with_runs(vec![
+		TextRun {
+			font: font(AHEM),
+			..TextStyle::default().to_run(3)
+		},
+		TextRun {
+			font: rest,
+			..TextStyle::default().to_run(text.len() - 3)
+		},
+	])
+}
+
+/// A button that shows `label`.
+fn button(label: &'static str) -> Stateful<Div> {
+	div().id(label).p(px(8.)).bg(rgb(0x00dd_dddd)).child(label)
+}
+
+/// Opens the app's window, with the inputs empty and nothing added since the app started.
 ///
 /// # Errors
 ///
@@ -87,6 +194,10 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Fonts>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|cx| Fonts {
 			input: cx.new(TextInputState::new),
+			late_input: cx.new(TextInputState::new),
+			rows: ListState::new(1, ListAlignment::Top, px(0.)),
+			early: false,
+			added: "Added: nothing".into(),
 		})
 	})
 }
