@@ -60,7 +60,8 @@ impl Default for Environment {
 /// What this engine adds to [`InteractiveElement`]: padding by the safe area.
 pub trait SafeAreaElement: InteractiveElement {
 	/// Pad the element by the safe area: at each edge, how far the system bars and the display
-	/// cutout cover the host's view is added to the element's own padding.
+	/// cutout cover the host's view is added to the element's own padding. This is
+	/// [`safe_area_padding_at`](Self::safe_area_padding_at)`(Sides::ALL)`.
 	///
 	/// The host pads it as soon as they move, without waiting for a render. It adds what covers
 	/// the edges of its view, so the element is one that reaches those edges, such as the root.
