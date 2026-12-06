@@ -1,5 +1,5 @@
-//! Four parents hide what overflows them both ways, one only across, one only down, and the element
-//! that scrolls hides it down, the way it scrolls.
+//! Five parents hide what overflows them both ways, one of them with a border that is an overlay,
+//! one only across, one only down, and the element that scrolls hides it down, the way it scrolls.
 
 use gpui::native::TestApp;
 use gpui_native_wire::Batch;
@@ -18,13 +18,18 @@ fn the_parents_that_cut_their_children_off_send_their_overflow() {
 	let count = |prop: &str| ops.iter().filter(|op| op.contains(prop)).count();
 	assert_eq!(
 		count("Set(OverflowX(Hidden)), Set(OverflowY(Hidden))"),
-		4,
-		"Up cut's, Moved cut's, Both's and Clear's parents: {ops:#?}"
+		5,
+		"Up cut's, Moved cut's, Both's, Clear's and Overlay's parents: {ops:#?}"
 	);
-	assert_eq!(count("Set(OverflowX(Hidden))"), 5, "and Across's: {ops:#?}");
+	assert_eq!(count("Set(OverflowX(Hidden))"), 6, "and Across's: {ops:#?}");
 	assert_eq!(
 		count("Set(OverflowY(Hidden))"),
-		6,
+		7,
 		"and Down's and the element that scrolls: {ops:#?}"
+	);
+	assert_eq!(
+		count("Set(BorderOverlay(true))"),
+		1,
+		"Overlay's parent's border is an overlay: {ops:#?}"
 	);
 }

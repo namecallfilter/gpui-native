@@ -1,7 +1,8 @@
 use crate::{DefiniteLength, Pixels, Styled};
 
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
-/// drawn without changing its layout, and elevation, which casts a shadow under it.
+/// drawn without changing its layout, elevation, which casts a shadow under it, and a border that
+/// takes no room.
 ///
 /// An element is scaled and turned about its center, and then moved by its translation. A scale
 /// that is not a finite number draws nothing. A touch goes to where the element is drawn. Android gives a view no touch outside its parent, so an
@@ -60,6 +61,17 @@ pub trait StyledExt: Styled {
 	#[must_use]
 	fn elevation(mut self, elevation: Pixels) -> Self {
 		self.style().elevation = Some(elevation);
+		self
+	}
+
+	/// Make the element's border an overlay: it is drawn as a border is, inside the element's
+	/// bounds and over what is in it, with the same widths, color and corners, but it takes no room
+	/// in layout, so the element's padding starts at its edges and what it scrolls ends with its
+	/// padding, as Compose's `Modifier.border` has it. An element whose overflow is hidden cuts what
+	/// is in it at its bounds, not inside the overlay, which is drawn over what is cut.
+	#[must_use]
+	fn border_overlay(mut self) -> Self {
+		self.style().border_overlay = Some(true);
 		self
 	}
 

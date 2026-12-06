@@ -185,7 +185,8 @@ props! {
 	InsetBottom = 60 => Length = Length::Auto,
 	InsetLeft = 61 => Length = Length::Auto,
 	/// The width of the border along the top edge of a node's box, in dp. A border takes room in
-	/// layout as padding does, and is drawn over what the node shows.
+	/// layout as padding does, unless it is an [overlay](Self::BorderOverlay), and is drawn over
+	/// what the node shows.
 	BorderTopWidth = 62 => f32 = 0.,
 	BorderRightWidth = 63 => f32 = 0.,
 	BorderBottomWidth = 64 => f32 = 0.,
@@ -294,13 +295,18 @@ props! {
 	Elevation = 214 => f32 = 0.,
 	/// What the node does with what is in it past its left and right edges. A node that cuts off
 	/// what is past its edges along either axis cuts it along both, at its bounds, as GPUI's
-	/// content mask does. Where its border has a color, the cut is inset by the border's widths: on
-	/// every edge when both axes cut, and only on the edges of the axis that does not when one
-	/// does, as in GPUI. The cut is a rectangle, and it does not cut the node's own shadow.
+	/// content mask does. Where its border has a color and is not an
+	/// [overlay](Self::BorderOverlay), the cut is inset by the border's widths: on every edge when
+	/// both axes cut, and only on the edges of the axis that does not when one does, as in GPUI. The
+	/// cut is a rectangle, and it does not cut the node's own shadow.
 	OverflowX = 215 => Overflow = Overflow::Visible,
 	/// What the node does with what is in it past its top and bottom edges, as
 	/// [`OverflowX`](Self::OverflowX) says.
 	OverflowY = 216 => Overflow = Overflow::Visible,
+	/// Whether the node's border is an overlay: it is drawn as a border is, over what the node
+	/// shows, but takes no room in layout, so the node's padding starts at its edges and what it
+	/// scrolls ends with its padding, and it does not inset the node's overflow cut.
+	BorderOverlay = 217 => bool = false,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

@@ -148,6 +148,7 @@ struct StyleProps {
 	elevation: f32,
 	overflow_x: wire::Overflow,
 	overflow_y: wire::Overflow,
+	border_overlay: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -536,7 +537,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 114] {
+	fn props(&self) -> [Prop<'_>; 115] {
 		self.props_with_style(&self.style)
 	}
 
@@ -545,7 +546,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 114] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 115] {
 		let Self {
 			style: _,
 			text,
@@ -672,6 +673,7 @@ impl NodeProps {
 			Prop::Elevation(style.elevation),
 			Prop::OverflowX(style.overflow_x),
 			Prop::OverflowY(style.overflow_y),
+			Prop::BorderOverlay(style.border_overlay),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -821,6 +823,7 @@ impl StyleProps {
 			elevation: style.elevation.into(),
 			overflow_x: overflow(style.overflow.x),
 			overflow_y: overflow(style.overflow.y),
+			border_overlay: style.border_overlay,
 		}
 	}
 }

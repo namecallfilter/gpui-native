@@ -60,6 +60,11 @@ class OverflowTest {
 				awaitScreen(scenario, 10, 28, "in $label's left border", { element(it, label) }, if (left) ::red else ::gray)
 				awaitScreen(scenario, 36, 10, "in $label's top border", { element(it, label) }, if (top) ::red else ::gray)
 			}
+			// An overlay takes no room from the child, which is 12 dp past its parent's edges, and does not inset the cut.
+			awaitScreen(scenario, 8, 28, "past Overlay's left", { element(it, "Overlay") }, ::white)
+			awaitScreen(scenario, 40, 8, "past Overlay's top", { element(it, "Overlay") }, ::white)
+			awaitScreen(scenario, 14, 28, "in Overlay's left border", { element(it, "Overlay") }, ::red)
+			awaitScreen(scenario, 40, 14, "in Overlay's top border", { element(it, "Overlay") }, ::red)
 		}
 	}
 

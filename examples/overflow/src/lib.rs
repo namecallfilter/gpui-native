@@ -7,12 +7,14 @@
 //! parent whose overflow is hidden, which cuts them off where the area ends. A click on "Toggle cut",
 //! under the row, has the parent of "Moved cut" show what overflows it, and the next hide it again.
 //!
-//! The second row is five gray parents 56 by 40 dp, each with a 4 dp border, black at half its
-//! opacity, and a red child that reaches 8 dp past each of its edges. "Visible" shows the child past
-//! it. The others cut it off, both ways, as GPUI does: "Both", whose overflow is hidden, inside its
-//! border, "Across", whose overflow is hidden only across, inside its top and bottom border, "Down",
-//! whose overflow is hidden only down, inside its left and right border, and "Clear", whose border
-//! has no color and whose overflow is hidden, at its bounds.
+//! The second row, which wraps, is six gray parents 56 by 40 dp, each with a 4 dp border, black at
+//! half its opacity, and a red child that reaches 8 dp past each of its edges, or 12 dp in the last.
+//! "Visible" shows the child past it. The others cut it off, both ways, as GPUI does: "Both", whose overflow is hidden,
+//! inside its border, "Across", whose overflow is hidden only across, inside its top and bottom
+//! border, "Down", whose overflow is hidden only down, inside its left and right border, and "Clear",
+//! whose border has no color and whose overflow is hidden, at its bounds. "Overlay", whose border
+//! is an overlay and whose overflow is hidden, cuts it at its bounds too, and the child, which its
+//! border takes no room from, reaches 12 dp past each edge.
 //!
 //! Then a blue band, "Scroll band", with a gray element that scrolls under it, and last a blue band,
 //! "List band", with a gray list under it. Each is scrolled 20 dp down, so that half of its first row
@@ -98,6 +100,7 @@ impl Render for Overflow {
 			.child(
 				div()
 					.flex()
+					.flex_wrap()
 					.gap(px(24.))
 					.child(cutting("Visible", |parent| parent))
 					.child(cutting("Both", Div::overflow_hidden))
@@ -105,6 +108,9 @@ impl Render for Overflow {
 					.child(cutting("Down", Div::overflow_y_hidden))
 					.child(cutting("Clear", |parent| {
 						parent.overflow_hidden().border_color(rgba(0))
+					}))
+					.child(cutting("Overlay", |parent| {
+						parent.overflow_hidden().border_overlay()
 					})),
 			)
 			.child(
@@ -139,7 +145,8 @@ fn parent() -> Div {
 }
 
 /// A gray parent 56 by 40 dp with a border of [`SHADE`], styled by `style`, and a red child labelled
-/// `label` that reaches 8 dp past each of its edges: its insets are from inside the border.
+/// `label` that reaches 8 dp past each of its edges, as its insets are from inside the border, or
+/// 12 dp if the border is an overlay, which takes no room.
 fn cutting(label: &'static str, style: impl FnOnce(Div) -> Div) -> Div {
 	let parent = div()
 		.relative()
