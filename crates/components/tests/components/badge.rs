@@ -1,24 +1,17 @@
 //! A badge is a dot of the theme's error color, or a pill of it around its content, and a badged
 //! box is as big as its anchor and draws the badge over the anchor's top right corner.
 
-use gpui::native::TestApp;
 use gpui::prelude::*;
 use gpui::{div, px};
 use gpui_native_components::{Badge, BadgedBox};
 use gpui_native_wire::{Prop, Rgba};
 
-use crate::support;
+use crate::support::{self, shown};
 
 /// Material's baseline light error color.
 const ERROR: Rgba = Rgba(0xb326_1eff);
 /// Material's baseline light on error color.
 const ON_ERROR: Rgba = Rgba(0xffff_ffff);
-
-fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
-	let mut app = TestApp::new();
-	support::open(&mut app, move || build().into_any_element());
-	support::batch(&mut app)
-}
 
 /// The frames of what `build` makes, as [`support::frames`] gives them, with each text
 /// `text_width` dp wide.
