@@ -439,7 +439,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		animation.token?.let { host.settled(id, it, done, value.number) }
 		animation.snap?.let { host.dragEnded(id, !done, if (done) it else NO_SNAP, value.number) }
 		// The app takes the number from a drag's end only if it settled. It takes it from a settle unless a later command
-		// of its own is on the way, which moves the value and so tells the app where it is again.
+		// of its own is on the way, which tells it where the value is when that command moves it or settles, as in `arrive`.
 		if (animation.token != null || (animation.snap != null && done)) value.told = value.number
 		return animation.motion
 	}
