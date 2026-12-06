@@ -84,14 +84,27 @@ class DecorationTest {
 		}
 	}
 
+	/**
+	 * The middles of the second and the sixth dp past the left edge of a shadow blurred with a standard deviation of
+	 * 4 dp may be any gray, out of [GRAY]'s 221, from what API 29 draws there to what API 37 draws, and a few levels
+	 * past them. API 37 blurs the edge by a Gaussian, and API 29 draws the same blur about half a pixel further out.
+	 * At density 2.625 the pixels read are a little off the middles. Wrong standard deviations fall outside the
+	 * ranges: the narrowest at both dp, and the others at the sixth.
+	 *
+	 * | Blur                                                          | Density 1 | Density 2.625 |
+	 * |---------------------------------------------------------------|-----------|---------------|
+	 * | API 37                                                        | 143, 202  | 140, 203      |
+	 * | API 29                                                        | 130, 195  | not measured  |
+	 * | Taken as Android's radius: 2.81 dp at density 1, 2.5 at 2.625 | 156, 215  | 156, 218      |
+	 * | 3.5 dp                                                        | 147, 208  | 143, 208      |
+	 * | 5 dp                                                          | 137, 191  | 134, 191      |
+	 */
 	@Test
 	fun aBlurredShadowFadesOverThreeOfItsStandardDeviations() {
 		show { scenario ->
-			// A Gaussian blur with a standard deviation of 4 dp covers 35% of the middle of the second
-			// dp past an edge, and 8% of the middle of the sixth.
-			awaitShown(scenario, gray(0x8f), -2, 20, BLURRED) { element(it, "Blurred") }
-			awaitShown(scenario, gray(0xca), -6, 20, BLURRED) { element(it, "Blurred") }
-			awaitShown(scenario, GRAY, -14, 20, BLURRED) { element(it, "Blurred") }
+			awaitGray(scenario, 127..146, -2, 20) { element(it, "Blurred") }
+			awaitGray(scenario, 193..206, -6, 20) { element(it, "Blurred") }
+			awaitShown(scenario, GRAY, -14, 20, tolerance = 2) { element(it, "Blurred") }
 		}
 	}
 
@@ -218,19 +231,17 @@ class DecorationTest {
 	/** The box with a border that scrolls the box labelled "Bordered". */
 	private fun bordered(activity: GpuiActivity): View = element(activity, "Bordered").parent.parent as View
 
-	private fun gray(level: Int): Int = Color.rgb(level, level, level)
+	/** Waits until the screen shows a gray whose level is in [levels], where [awaitShown] would wait for its color. */
+	private fun awaitGray(scenario: ActivityScenario<GpuiActivity>, levels: IntRange, x: Int, y: Int, view: (GpuiActivity) -> View) =
+		awaitScreen(scenario, x, y, "a gray of $levels, #${levels.first.toString(16)} to #${levels.last.toString(16)},", view) { shown ->
+			(0 until 24 step 8).all { (shown shr it and 0xff) in levels }
+		}
 
 	private companion object {
 		const val BOXES = 16
 
 		/** How far a color can be from what is drawn where an edge or a half covers part of a pixel. */
 		const val ANTIALIASED = 2
-
-		/**
-		 * How far a blurred edge can be from a Gaussian one in the middle of a dp: the pixel read
-		 * there is up to half a pixel from it, and a blur on the GPU is near a Gaussian one.
-		 */
-		const val BLURRED = 12
 
 		val WHITE = Color.WHITE
 		val GRAY = 0xffdddddd.toInt()
