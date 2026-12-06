@@ -107,10 +107,19 @@ val lintDebug = tasks.register("lintDebug") {
 	description = "Runs lint on every example's debug variant."
 }
 
+val compileDebugAndroidTestKotlin = tasks.register("compileDebugAndroidTestKotlin") {
+	group = "verification"
+	description = "Compiles every example's device tests."
+}
+
 androidComponents {
 	onVariants { variant ->
-		if (variant.buildType == "debug") lintDebug.configure { dependsOn("lint${variant.name.replaceFirstChar(Char::uppercase)}") }
-		val cargo = tasks.register<CargoNdk>("cargo${variant.name.replaceFirstChar(Char::uppercase)}") {
+		val variantName = variant.name.replaceFirstChar(Char::uppercase)
+		if (variant.buildType == "debug") {
+			lintDebug.configure { dependsOn("lint$variantName") }
+			compileDebugAndroidTestKotlin.configure { dependsOn("compile${variantName}AndroidTestKotlin") }
+		}
+		val cargo = tasks.register<CargoNdk>("cargo$variantName") {
 			cargoPackage = variant.flavorName
 			release = variant.buildType == "release"
 			abis = providers.gradleProperty("abis").orElse("arm64-v8a,x86_64").map { it.split(',') }
