@@ -1,0 +1,447 @@
+//! A button group puts its buttons in a row 12 dp apart. While one is pressed, it widens by 15% of
+//! its width into its neighbors, at most 16 dp into each, and they narrow by as much, with the
+//! theme's fast spatial motion. A button widens once the host has laid its label out.
+
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gpui::native::{NodeId, Role, TestApp};
+use gpui::prelude::*;
+use gpui::{ReadGlobal, bounds, point, px, size, svg};
+use gpui_native_components::{Button, ButtonGroup, MotionScheme, Theme};
+use gpui_native_layout::LayoutTree;
+use gpui_native_wire::{
+	Batch, Mapping, NodeKind, Op, Prop, PropChange, Timing, TimingKind, ValueId, ValueSource,
+};
+
+use crate::support::{self, Icons};
+
+/// The theme's fast spatial motion.
+const FAST_SPATIAL: Timing = Timing {
+	kind: TimingKind::Spring,
+	duration: 0.,
+	x1: 0.,
+	y1: 0.,
+	x2: 0.,
+	y2: 0.,
+	stiffness: 800.,
+	damping_ratio: 0.6,
+};
+
+/// A group of filled buttons labelled `labels`, which do nothing when clicked.
+fn filled(labels: &'static [&'static str]) -> impl Fn() -> ButtonGroup + 'static {
+	move || {
+		ButtonGroup::new().buttons(
+			labels
+				.iter()
+				.map(|&label| Button::filled(label, label).on_click(|_, _, _| {})),
+		)
+	}
+}
+
+/// A window that shows the group that `build` makes, and the batches it has sent the host.
+struct Shown {
+	app: TestApp,
+	batches: Vec<Vec<u8>>,
+}
+
+impl Shown {
+	/// Shows the group that `build` makes, before the host lays out its labels.
+	fn new(build: impl Fn() -> ButtonGroup + 'static) -> Self {
+		let mut app = TestApp::with_assets(Icons);
+		support::open(&mut app, move || build().into_any_element());
+		let batches = app.take_batches();
+		Self { app, batches }
+	}
+
+	/// Shows the group that `build` makes, once the host has laid out each of its labels `label`
+	/// dp wide.
+	fn laid_out(build: impl Fn() -> ButtonGroup + 'static, label: f32) -> Self {
+		let mut shown = Self::new(build);
+		shown.lay_out_labels(label);
+		shown
+	}
+
+	/// Has the host lay out each of the group's labels `width` dp wide.
+	fn lay_out_labels(&mut self, width: f32) {
+		for label in self.labels() {
+			self.app.laid_out(
+				label,
+				bounds(point(px(0.), px(0.)), size(px(width), px(20.))),
+			);
+		}
+		self.batches.extend(self.app.take_batches());
+	}
+
+	/// Each op of the batches, in order.
+	fn ops(&self) -> impl Iterator<Item = Op<'_>> {
+		self.batches.iter().flat_map(|bytes| {
+			Batch::parse(bytes)
+				.expect("the engine writes well-formed batches")
+				.ops()
+		})
+	}
+
+	/// The nodes that hold the buttons' labels, in the group's order.
+	fn labels(&self) -> Vec<NodeId> {
+		let texts: Vec<NodeId> = self
+			.ops()
+			.filter_map(|op| match op {
+				Op::Create {
+					node,
+					kind: NodeKind::Text,
+				} => Some(node),
+				_ => None,
+			})
+			.collect();
+		let mut labels: Vec<NodeId> = self
+			.parents()
+			.into_iter()
+			.filter(|(child, _)| texts.contains(child))
+			.map(|(_, parent)| parent)
+			.collect();
+		labels.sort();
+		labels
+	}
+
+	/// The node that each node is in.
+	fn parents(&self) -> HashMap<NodeId, NodeId> {
+		let mut parents = HashMap::new();
+		for op in self.ops() {
+			if let Op::SetChildren { node, children } = op {
+				parents.extend(children.map(|child| (child, node)));
+			}
+		}
+		parents
+	}
+
+	/// The props that the batches set each node, the last of each kind.
+	fn props(&self) -> HashMap<NodeId, Vec<Prop<'_>>> {
+		let mut nodes: HashMap<NodeId, Vec<Prop<'_>>> = HashMap::new();
+		for op in self.ops() {
+			if let Op::SetProps { node, props } = op {
+				let set = nodes.entry(node).or_default();
+				for change in props {
+					if let PropChange::Set(prop) = change {
+						set.retain(|kept| kept.id() != prop.id());
+						set.push(prop);
+					}
+				}
+			}
+		}
+		nodes
+	}
+
+	/// The buttons' containers, in the group's order, and the value that each presses, if any.
+	fn buttons(&self) -> Vec<(NodeId, Option<ValueId>)> {
+		let mut buttons: Vec<(NodeId, Option<ValueId>)> = self
+			.props()
+			.into_iter()
+			.filter(|(_, props)| props.contains(&Prop::AccessibilityRole(Some(Role::Button))))
+			.map(|(node, props)| {
+				let pressed = props.iter().find_map(|prop| match prop {
+					Prop::PressValues(values) => values.iter().next(),
+					_ => None,
+				});
+				(node, pressed)
+			})
+			.collect();
+		buttons.sort_by_key(|(node, _)| *node);
+		buttons
+	}
+
+	/// The values that the batches create, and what moves each.
+	fn created(&self) -> Vec<(ValueId, ValueSource)> {
+		self.ops()
+			.filter_map(|op| match op {
+				Op::CreateValue { value, source, .. } => Some((value, source)),
+				_ => None,
+			})
+			.collect()
+	}
+
+	/// Where the host lays out each button's container and its content, as `[x, y, width,
+	/// height]` in the group's row, while the values in `pressed` are at 1 and the rest at 0, with
+	/// each label `label` dp wide.
+	fn frames(&self, pressed: &[ValueId], label: f32) -> Vec<([f32; 4], [f32; 4])> {
+		let mut tree = LayoutTree::new(1.);
+		let mut bound = HashMap::new();
+		for bytes in &self.batches {
+			let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+			tree.apply(&batch)
+				.expect("the engine sends a well-formed tree");
+			for (node, binding) in support::bindings(bytes) {
+				let Mapping::Stops(stops) = binding.mapping else {
+					panic!("a group binds props to stops: {binding:?}");
+				};
+				let stops: Vec<(f32, Prop<'_>)> = stops.iter().collect();
+				assert_eq!(
+					stops.iter().map(|(at, _)| *at).collect::<Vec<_>>(),
+					[0., 1.],
+					"a pressed prop has a stop at 0 and at 1"
+				);
+				let (_, shown) = stops[usize::from(pressed.contains(&binding.value))];
+				bound.insert((node, shown.id()), shown);
+			}
+		}
+		for ((node, _), prop) in &bound {
+			tree.show(*node, *prop);
+		}
+		let screen = gpui_native_layout::Size {
+			width: Some(400.),
+			height: Some(800.),
+		};
+		tree.compute(screen, |_, _| gpui_native_layout::Size {
+			width: label,
+			height: 20.,
+		});
+		let frames: HashMap<NodeId, [f32; 4]> = tree
+			.frames()
+			.map(|(node, frame)| (node, [frame.x, frame.y, frame.width, frame.height]))
+			.collect();
+		let parents = self.parents();
+		let (row, _) = self.buttons()[0];
+		let row = parents[&parents[&row]];
+		// A frame's origin is in the node it is in, so a node's place in the row adds up those of
+		// the nodes between.
+		let in_row = |node: NodeId| {
+			let mut frame = frames[&node];
+			let mut parent = parents[&node];
+			while parent != row {
+				frame[0] += frames[&parent][0];
+				frame[1] += frames[&parent][1];
+				parent = parents[&parent];
+			}
+			frame
+		};
+		let labels = self.labels();
+		self.buttons()
+			.into_iter()
+			.zip(labels)
+			.map(|((container, _), label)| (in_row(container), in_row(parents[&label])))
+			.collect()
+	}
+}
+
+/// The containers' frames of `frames`.
+fn containers(frames: &[([f32; 4], [f32; 4])]) -> Vec<[f32; 4]> {
+	frames.iter().map(|(container, _)| *container).collect()
+}
+
+/// The pressed values of `shown`'s buttons, in the group's order.
+fn presses(shown: &Shown) -> Vec<ValueId> {
+	shown
+		.buttons()
+		.into_iter()
+		.map(|(_, pressed)| pressed.expect("an enabled button presses a value"))
+		.collect()
+}
+
+#[test]
+fn a_group_puts_its_buttons_in_a_row_12_dp_apart_each_as_wide_as_the_button_alone() {
+	let shown = Shown::laid_out(filled(&["One", "Two", "Three"]), 30.);
+	// 16 dp at each side of a label 30 dp wide.
+	assert_eq!(containers(&shown.frames(&[], 30.)), [
+		[0., 4., 62., 40.],
+		[74., 4., 62., 40.],
+		[148., 4., 62., 40.]
+	]);
+	// A button is at least 58 dp wide, and its label is in its middle.
+	let short = Shown::laid_out(filled(&["A", "B"]), 10.);
+	let frames = short.frames(&[], 10.);
+	assert_eq!(containers(&frames), [[0., 4., 58., 40.], [
+		70., 4., 58., 40.
+	]]);
+	assert_eq!(frames[0].1[0], 24.);
+	// A button with an icon has it 8 dp before its label.
+	let with_icon = Shown::laid_out(
+		|| {
+			ButtonGroup::new()
+				.button(Button::tonal("add", "Add").icon(svg().path("add.svg")))
+				.button(Button::tonal("edit", "Edit"))
+		},
+		30.,
+	);
+	assert_eq!(containers(&with_icon.frames(&[], 30.)), [
+		[0., 4., 90., 40.],
+		[102., 4., 62., 40.]
+	]);
+}
+
+#[test]
+fn before_the_host_lays_out_its_labels_a_group_s_buttons_are_as_wide_as_they_are_after() {
+	let mut shown = Shown::new(filled(&["A", "Three"]));
+	let before = shown.frames(&[], 10.);
+	shown.lay_out_labels(10.);
+	assert_eq!(before, shown.frames(&[], 10.));
+	assert_eq!(containers(&before), [[0., 4., 58., 40.], [
+		70., 4., 58., 40.
+	]]);
+}
+
+#[test]
+fn a_pressed_button_at_an_end_widens_into_its_one_neighbor_and_one_between_into_both() {
+	let shown = Shown::laid_out(filled(&["One", "Two", "Three"]), 88.);
+	let [first, middle, last] = presses(&shown)[..] else {
+		panic!("three buttons press values");
+	};
+	// Each button is 120 dp wide, and 15% of that is 18 dp, more than the 16 dp that a neighbor
+	// narrows by at most.
+	assert_eq!(containers(&shown.frames(&[first], 88.)), [
+		[0., 4., 136., 40.],
+		[148., 4., 104., 40.],
+		[264., 4., 120., 40.]
+	]);
+	assert_eq!(containers(&shown.frames(&[last], 88.)), [
+		[0., 4., 120., 40.],
+		[132., 4., 104., 40.],
+		[248., 4., 136., 40.]
+	]);
+	// One between widens by half as much into each, 9 dp.
+	assert_eq!(containers(&shown.frames(&[middle], 88.)), [
+		[0., 4., 111., 40.],
+		[123., 4., 138., 40.],
+		[273., 4., 111., 40.]
+	]);
+}
+
+#[test]
+fn a_pressed_button_and_its_narrowed_neighbors_keep_their_labels_in_their_middles() {
+	let shown = Shown::laid_out(filled(&["One", "Two", "Three"]), 80.);
+	let pressed = presses(&shown);
+	for press in &pressed {
+		for (container, label) in shown.frames(&[*press], 80.) {
+			let middle = |frame: [f32; 4]| frame[0] + frame[2] / 2.;
+			assert!(
+				(middle(container) - middle(label)).abs() < 1e-3,
+				"the label {label:?} is in the middle of {container:?}"
+			);
+		}
+	}
+}
+
+#[test]
+fn a_group_s_buttons_are_pressed_and_let_go_with_the_theme_s_fast_spatial_motion() {
+	let shown = Shown::laid_out(filled(&["One", "Two"]), 30.);
+	let pressed = presses(&shown);
+	let source = ValueSource::Pressed {
+		press: FAST_SPATIAL,
+		release: FAST_SPATIAL,
+	};
+	assert_eq!(shown.created(), [
+		(pressed[0], source),
+		(pressed[1], source)
+	]);
+	let mut app = shown.app;
+	app.update(|cx| {
+		let theme = Theme {
+			motion: MotionScheme::standard(),
+			..Theme::global(cx).clone()
+		};
+		Theme::set(theme, cx);
+	});
+	let again = Shown {
+		batches: app.take_batches(),
+		app,
+	};
+	let standard = Timing {
+		stiffness: 1400.,
+		damping_ratio: 0.9,
+		..FAST_SPATIAL
+	};
+	let source = ValueSource::Pressed {
+		press: standard,
+		release: standard,
+	};
+	let created: Vec<ValueSource> = again
+		.created()
+		.into_iter()
+		.map(|(_, source)| source)
+		.collect();
+	assert_eq!(created, [source, source]);
+}
+
+#[test]
+fn a_disabled_button_does_not_widen_but_narrows_for_its_neighbors() {
+	let shown = Shown::laid_out(
+		|| {
+			ButtonGroup::new()
+				.button(Button::filled("back", "Back"))
+				.button(Button::filled("off", "Off").disabled(true))
+				.button(Button::filled("next", "Next"))
+		},
+		80.,
+	);
+	let buttons = shown.buttons();
+	assert_eq!(buttons[1].1, None, "a disabled button presses no value");
+	let (Some(first), Some(last)) = (buttons[0].1, buttons[2].1) else {
+		panic!("the enabled buttons press values");
+	};
+	assert_eq!(containers(&shown.frames(&[first, last], 80.)), [
+		[0., 4., 128., 40.],
+		[140., 4., 80., 40.],
+		[232., 4., 128., 40.]
+	]);
+}
+
+#[test]
+fn a_button_alone_in_a_group_does_not_widen() {
+	let shown = Shown::laid_out(filled(&["Alone"]), 80.);
+	let pressed = presses(&shown);
+	assert_eq!(containers(&shown.frames(&pressed, 80.)), [[
+		0., 4., 112., 40.
+	]]);
+}
+
+#[test]
+fn a_group_widens_its_buttons_by_the_width_of_their_labels_as_the_host_last_laid_them_out() {
+	let mut shown = Shown::laid_out(filled(&["One", "Two"]), 30.);
+	shown.lay_out_labels(80.);
+	let pressed = presses(&shown);
+	assert_eq!(containers(&shown.frames(&pressed[..1], 80.)), [
+		[0., 4., 128., 40.],
+		[140., 4., 96., 40.]
+	]);
+}
+
+#[test]
+fn a_group_s_style_is_its_row_s_and_a_button_s_style_is_its_box_s() {
+	let shown = Shown::laid_out(
+		|| {
+			ButtonGroup::new()
+				.gap_x(px(4.))
+				.button(Button::filled("one", "One").mt(px(10.)))
+				.button(Button::filled("two", "Two"))
+		},
+		30.,
+	);
+	assert_eq!(containers(&shown.frames(&[], 30.)), [
+		[0., 14., 62., 40.],
+		[66., 4., 62., 40.]
+	]);
+}
+
+#[test]
+fn a_click_on_a_group_s_button_runs_its_handler() {
+	let clicked = Rc::new(Cell::new(None));
+	let shown = Shown::laid_out(
+		{
+			let clicked = Rc::clone(&clicked);
+			move || {
+				let button = |label: &'static str| {
+					let clicked = Rc::clone(&clicked);
+					Button::filled(label, label).on_click(move |_, _, _| clicked.set(Some(label)))
+				};
+				ButtonGroup::new()
+					.button(button("One"))
+					.button(button("Two"))
+			}
+		},
+		30.,
+	);
+	let buttons = shown.buttons();
+	let mut app = shown.app;
+	app.click(buttons[1].0);
+	assert_eq!(clicked.get(), Some("Two"));
+}

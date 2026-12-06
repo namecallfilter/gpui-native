@@ -210,6 +210,23 @@ fn a_click_on_a_button_of_the_buttons_set_says_which_it_was() {
 }
 
 #[test]
+fn a_click_on_a_button_of_the_button_groups_set_says_which_it_was() {
+	let mut app = TestApp::with_assets(gallery::Icons);
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "Button groups"));
+	let chosen = batch(&mut app);
+	assert!(shows(&chosen, "Clicks: 0"));
+
+	// A group's button holds its label in its content, which is in the element that its next
+	// neighbor narrows.
+	let content = parent(&chosen, button(&chosen, "Share"));
+	app.click(parent(&chosen, parent(&chosen, content)));
+	assert!(shows(&batch(&mut app), "Clicks: 1, the last on Share"));
+}
+
+#[test]
 fn a_click_on_an_icon_button_of_the_icon_buttons_set_says_which_it_was() {
 	let mut app = TestApp::with_assets(gallery::Icons);
 	app.update(gallery::open)

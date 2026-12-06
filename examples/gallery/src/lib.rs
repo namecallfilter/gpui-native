@@ -25,6 +25,7 @@ fn main() {
 gpui::native::android_entry!(main);
 
 mod badges;
+mod button_groups;
 mod buttons;
 mod cards;
 mod checkboxes;
@@ -50,6 +51,7 @@ const SECTIONS: &[Section] = &[
 	shapes::SECTION,
 	morphs::SECTION,
 	buttons::SECTION,
+	button_groups::SECTION,
 	icon_buttons::SECTION,
 	fabs::SECTION,
 	progress::SECTION,
