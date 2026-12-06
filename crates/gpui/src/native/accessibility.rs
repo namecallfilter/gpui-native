@@ -66,7 +66,8 @@ impl Accessibility {
 	/// with it. On Android a role is the class name of the view's accessibility node, that of the
 	/// widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`, `SeekBar`,
 	/// `ProgressBar` and `ImageView`. A heading is a node that is one. A tab has no class name: a
-	/// selected one is not offered a click, and one that becomes selected tells services so.
+	/// selected one is not offered a click, and one that becomes selected tells services so. Nor
+	/// is a selected radio button offered a click.
 	pub fn role(mut self, role: Role) -> Self {
 		self.role = Some(role);
 		self
@@ -80,8 +81,10 @@ impl Accessibility {
 		self
 	}
 
-	/// Whether the element is the one chosen of those beside it, as a tab is, which makes it
-	/// something that can be.
+	/// Whether the element is the one chosen of those beside it, as a tab or a radio button is,
+	/// which makes it something that can be. On Android a tab's node is selected, and any other's
+	/// is checkable, checked while the element is selected, in place of what
+	/// [`checked`](Self::checked) says, as Compose tells them.
 	pub fn selected(mut self, selected: bool) -> Self {
 		self.selected = Some(selected);
 		self
@@ -169,11 +172,12 @@ impl Accessibility {
 		self
 	}
 
-	/// Makes the element a group of the children of it that are given [`selected`](Self::selected),
-	/// as a row of tabs is. Services are told how many those children are, in one row or one column
-	/// as their middles lie, and each of them its place among them, which a screen reader says as
-	/// "2 of 3". On Android these are the collection info of the element's node and the collection
-	/// item info of each of those children's.
+	/// Makes the element a group of the elements in it that are given [`selected`](Self::selected),
+	/// as a row of tabs is: the nearest ones that tell services anything, passing through those that
+	/// tell them nothing. Services are told how many those elements are, in one row or one column as
+	/// their middles lie, and each of them its place among them, which a screen reader says as "2 of
+	/// 3". On Android these are the collection info of the element's node and the collection item
+	/// info of each of those elements' nodes.
 	pub fn selectable_group(mut self) -> Self {
 		self.selectable_group = true;
 		self

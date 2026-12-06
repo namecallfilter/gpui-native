@@ -11,7 +11,7 @@ use gpui::native::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Svg, div, px, svg};
 use gpui_native_components::{AssistChip, FilterChip, InputChip, SuggestionChip};
-use gpui_native_wire::{DefiniteLength, Length, Prop, Rgba, Toggled};
+use gpui_native_wire::{DefiniteLength, Length, Prop, Rgba};
 
 use crate::support::{self, Icons, frames};
 
@@ -681,9 +681,9 @@ fn the_app_s_style_places_and_sizes_the_box_and_the_container_fills_its_width() 
 	);
 }
 
-/// What `chip` tells accessibility services: its role, whether it is checked, and whether it is
+/// What `chip` tells accessibility services: its role, whether it is selected, and whether it is
 /// disabled.
-fn told<E: IntoElement>(chip: impl Fn() -> E + 'static) -> (Option<Role>, Option<Toggled>, bool) {
+fn told<E: IntoElement>(chip: impl Fn() -> E + 'static) -> (Option<Role>, Option<bool>, bool) {
 	let bytes = shown(chip);
 	let nodes = support::props(&bytes);
 	let (_, props) = container(&nodes);
@@ -693,7 +693,7 @@ fn told<E: IntoElement>(chip: impl Fn() -> E + 'static) -> (Option<Role>, Option
 			_ => None,
 		}),
 		find(props, |prop| match prop {
-			Prop::Checked(checked) => *checked,
+			Prop::Selected(selected) => *selected,
 			_ => None,
 		}),
 		props.contains(&Prop::Disabled(true)),
@@ -712,15 +712,15 @@ fn an_assist_or_suggestion_chip_is_told_a_button_and_a_filter_or_input_chip_a_ch
 	);
 	assert_eq!(
 		told(|| FilterChip::new("c", "C", true)),
-		(Some(Role::Checkbox), Some(Toggled::True), false)
+		(Some(Role::Checkbox), Some(true), false)
 	);
 	assert_eq!(
 		told(|| FilterChip::elevated("c", "C", false)),
-		(Some(Role::Checkbox), Some(Toggled::False), false)
+		(Some(Role::Checkbox), Some(false), false)
 	);
 	assert_eq!(
 		told(|| InputChip::new("c", "C", false).disabled(true)),
-		(Some(Role::Checkbox), Some(Toggled::False), true)
+		(Some(Role::Checkbox), Some(false), true)
 	);
 }
 

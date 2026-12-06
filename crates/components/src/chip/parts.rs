@@ -211,7 +211,7 @@ impl Parts {
 						theme.shapes.medium
 					})
 					.transition(Animated::CornerRadii, theme.motion.fast_spatial)
-					.accessibility(|a| a.role(Role::Checkbox).checked(selected).disabled(disabled))
+					.accessibility(|a| a.role(Role::Checkbox).selected(selected).disabled(disabled))
 					.when(!disabled, |container| {
 						container.active(|style| style.rounded(theme.shapes.small))
 					}),

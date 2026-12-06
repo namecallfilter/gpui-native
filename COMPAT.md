@@ -267,13 +267,15 @@ features and font fallbacks.
     A service that reads only a node's text, content description and hint text does not get the label
     of an input that has text.
   - A role is the class name of the widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`,
-    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name: a
-    selected one is not clickable and offers no click, and one that becomes selected sends
+    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name. A
+    selected tab or radio button is not clickable and offers no click, and a tab that becomes selected sends
     `TYPE_VIEW_SELECTED`, as a view does, where a node of another role sends a content change.
   - Checked makes the node checkable, and checked or not. From API 36 on, one that is checked in part is told
     so. Before that it is told as not checked.
-  - Selected, true or false, makes the node one that can be selected, and true is its `isSelected`. Disabled
-    makes it not enabled, though its listeners still run for what a service asks of it.
+  - Selected, true or false, makes a tab's node one that can be selected, and true is its `isSelected`. It
+    makes any other node checkable, and checked while selected, in place of what checked says, as Compose
+    tells `selected`: of Android's own widgets only a tab is told as selected. Disabled makes the node
+    not enabled, though its listeners still run for what a service asks of it.
   - Expanded gives a clickable element the action that collapses it or the one that expands it, either of
     which is a click, and is refused while the element is already as it asks. From API 36 on the node's
     expanded state is told too.
@@ -297,12 +299,13 @@ features and font fallbacks.
   - A hidden element's view is not important for accessibility, and neither is what is in it
     (`IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`), whatever else the element tells: a service neither
     finds it nor reaches it. It is still drawn and still takes a touch.
-  - A selectable group is a `CollectionInfo` of its children that can be selected, in order, and
-    each of those children a `CollectionItemInfo` of its place among them and whether it is selected, as
-    Compose's `selectableGroup` is told. They are one row where their middles are farther apart across than
-    down, added up from each to the next, and one column otherwise. The group is important for accessibility
-    but no stop for a screen reader. Its items are its own children, where Compose's are the nearest nodes
-    under it that tell services anything.
+  - A selectable group is a `CollectionInfo` of its items, and each item a `CollectionItemInfo` of its place
+    among them and whether it is selected, as Compose's `selectableGroup` is told. Its items are the nearest
+    nodes under it that tell services anything and can be selected, in order, as Compose's are: an element
+    that tells them nothing, such as the box around a list item's container, is passed through, and one that
+    scrolls, is a list or is a live region is not. They are one row where their middles are farther apart
+    across than down, added up from each to the next, and one column otherwise. The group is important for
+    accessibility but no stop for a screen reader.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list
