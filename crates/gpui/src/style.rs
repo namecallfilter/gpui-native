@@ -14,6 +14,7 @@ use collections::HashSet;
 use refineable::Refineable;
 use serde::{Deserialize, Serialize};
 
+use crate::native::Edge;
 use crate::{
 	AbsoluteLength, Background, BorderStyle, Bounds, Corners, CornersRefinement, CursorStyle,
 	DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks, FontFeatures,
@@ -273,6 +274,16 @@ pub struct Style {
 	/// Whether the element's border is an overlay, which is drawn as a border is but takes no room
 	/// in layout.
 	pub border_overlay: bool,
+
+	/// The edge of the element's border that has a gap of `border_gap_length`.
+	pub border_gap_edge: Edge,
+
+	/// How far along its edge, from the edge's left or top end, the gap in the element's border
+	/// starts.
+	pub border_gap_start: AbsoluteLength,
+
+	/// How long the gap in the element's border is.
+	pub border_gap_length: AbsoluteLength,
 }
 
 impl Styled for StyleRefinement {
@@ -587,6 +598,9 @@ impl Default for Style {
 			rotate: 0.,
 			elevation: Pixels::ZERO,
 			border_overlay: false,
+			border_gap_edge: Edge::default(),
+			border_gap_start: AbsoluteLength::default(),
+			border_gap_length: AbsoluteLength::default(),
 		}
 	}
 }

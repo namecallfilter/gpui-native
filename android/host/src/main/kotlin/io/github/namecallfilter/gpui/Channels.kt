@@ -88,6 +88,18 @@ internal class ChannelReader : Wire.AnimatedPropReader() {
 
 	override fun elevation(value: Float) = readNumber(Wire.PropId.ELEVATION, value)
 
+	override fun borderTopWidth(value: Float) = readNumber(Wire.PropId.BORDER_TOP_WIDTH, value)
+
+	override fun borderRightWidth(value: Float) = readNumber(Wire.PropId.BORDER_RIGHT_WIDTH, value)
+
+	override fun borderBottomWidth(value: Float) = readNumber(Wire.PropId.BORDER_BOTTOM_WIDTH, value)
+
+	override fun borderLeftWidth(value: Float) = readNumber(Wire.PropId.BORDER_LEFT_WIDTH, value)
+
+	override fun borderGapStart(value: Float) = readNumber(Wire.PropId.BORDER_GAP_START, value)
+
+	override fun borderGapLength(value: Float) = readNumber(Wire.PropId.BORDER_GAP_LENGTH, value)
+
 	private fun readNumber(prop: Int, value: Float, tag: Int = 0) {
 		this.prop = prop
 		this.tag = tag

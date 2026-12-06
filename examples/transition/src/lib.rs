@@ -1,14 +1,19 @@
 //! Boxes that the host moves to each new place and look over time, with no frame from the app: a box
 //! that a tween moves across its stage by four times its width, slowly at first, as it turns from
-//! red to blue, a box that a spring moves across its stage, overshooting, as it fades in, and a box
-//! that a tween turns blue and grows while it is pressed, and a box whose background a tween fades
-//! out and back in its own color. One button moves the first two boxes, takes the last one's
-//! background away or gives it back and turns a text and a text input below the buttons from red to
-//! blue or back, and another does so and then blocks the app's thread for two seconds. Two more change, a while after they are
-//! clicked, the pressed box's own color, from green to orange and back, and its color while it is
-//! pressed, from blue to purple and back, so that a test can hold the box as they do. Lines say
-//! where the boxes are going, how many times the app has woken from being blocked, and what the two
-//! changes have done.
+//! red to blue, a box that a spring moves across its stage, overshooting, as it fades in, a box that
+//! a tween turns blue and grows while it is pressed, a box whose background a tween fades out and
+//! back in its own color, and a box outlined in blue, with a gap at the left end of the outline's
+//! top edge, whose outline the same spring narrows to nothing as it slides the gap along the edge,
+//! beside a box whose border, which takes room, the spring would narrow too, but which goes at once,
+//! as the engine warns, and which comes back at once in a render that takes the box's overlay of no
+//! width away. One button moves the first two boxes, takes the fourth one's background away
+//! or gives it back, takes the last two's outline and border away or gives them back and turns a
+//! text and a text input below the buttons from red to blue or back, and another does so and then
+//! blocks the app's thread for two seconds. Two more change, a while after they are clicked, the
+//! pressed box's own color, from green to orange and back, and its color while it is pressed, from
+//! blue to purple and back, so that a test can hold the box as they do. Lines say where the boxes
+//! are going, how many times the app has woken from being blocked, and what the two changes have
+//! done.
 //!
 //! Each box has its label, by which the example's tests find it, in a color that cannot be seen.
 
@@ -16,7 +21,7 @@ use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	Animated, CubicBezier, StyledExt, TextInputState, Timing, TransitionElement, text_input,
+	Animated, CubicBezier, Edge, StyledExt, TextInputState, Timing, TransitionElement, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -44,6 +49,12 @@ const SIZE: f32 = 40.;
 
 /// How far right of its frame each box is drawn once moved, in dp.
 const MOVED: f32 = 160.;
+
+/// How long the gap in the outlined box's top edge is, in dp.
+const GAP: f32 = 40.;
+
+/// How far along the outlined box's top edge its gap starts once the box is moved, in dp.
+const GAP_START: f32 = 60.;
 
 /// How long the tweened box takes to move and to change color.
 const TWEEN: Duration = Duration::from_secs(1);
@@ -99,6 +110,37 @@ impl Transitions {
 				.ok();
 		})
 		.detach();
+	}
+
+	/// The outlined box and the bordered box, whose border widths `bounce` moves, on a stage with
+	/// room around the outlined box, where its outline never draws.
+	fn outlines(&self, bounce: Timing) -> Div {
+		let moved = self.moved;
+		let outlined = div()
+			.w(px(3. * SIZE))
+			.h(px(SIZE))
+			.rounded(px(8.))
+			.border_color(rgb(BLUE))
+			.border_overlay()
+			.when(!moved, Styled::border_4)
+			.border_gap(Edge::Top, px(if moved { GAP_START } else { 0. }), px(GAP))
+			.text_color(transparent_black())
+			.child("Outlined")
+			.transition(Animated::BorderWidths, bounce)
+			.transition(Animated::BorderGap, bounce);
+		let bordered = div()
+			.size(px(SIZE))
+			.border_color(rgb(BLUE))
+			.when(moved, StyledExt::border_overlay)
+			.when(!moved, Styled::border_4)
+			.text_color(transparent_black())
+			.child("Bordered")
+			.transition(Animated::BorderWidths, bounce);
+		stage()
+			.gap_x(px(16.))
+			.p(px(8.))
+			.child(outlined)
+			.child(bordered)
 	}
 
 	/// A text and a text input that a tween turns from red to blue as the boxes move, and back.
@@ -182,6 +224,7 @@ impl Render for Transitions {
 			.child(stage().child(sprung))
 			.child(stage().child(pressed))
 			.child(stage().child(faded))
+			.child(self.outlines(bounce))
 			.child(format!("Moved: {}", yes_or_no(moved)))
 			.child(format!("Woken: {}", self.woken))
 			.child(format!("Recolored: {}", yes_or_no(self.recolored)))

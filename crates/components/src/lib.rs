@@ -18,9 +18,10 @@
 //!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`], as a
 //!   connected button group does with [`ConnectedButtonGroup::button`] and
 //!   [`ConnectedButtonGroup::buttons`], a tab row does with [`TabRow::tab`] and
-//!   [`TabRow::tabs`], and a short navigation bar does with [`ShortNavigationBar::item`] and
-//!   [`ShortNavigationBar::items`]. A split button takes its leading button in
-//!   [`SplitButton::new`].
+//!   [`TabRow::tabs`], a short navigation bar does with [`ShortNavigationBar::item`] and
+//!   [`ShortNavigationBar::items`], and a wide navigation rail does with
+//!   [`WideNavigationRail::item`] and [`WideNavigationRail::items`]. A split button takes its
+//!   leading button in [`SplitButton::new`].
 //! - `button_size` takes a [`ButtonSize`], one of Material's five sizes of a button, a toggle
 //!   button or an icon button. A split button is the size of its leading button.
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
@@ -74,6 +75,7 @@
 //! what it draws, and the style that the app gives it is its own.
 
 mod badge;
+mod bottom_sheet;
 mod button;
 mod button_group;
 mod button_size;
@@ -94,6 +96,7 @@ mod list_item;
 mod loading_indicator;
 mod menu;
 mod motion;
+mod navigation_item;
 mod navigator;
 mod polygon;
 mod progress;
@@ -111,8 +114,10 @@ mod text_field;
 mod theme;
 mod toggle_button;
 mod typography;
+mod wide_navigation_rail;
 
 pub use badge::{Badge, BadgedBox};
+pub use bottom_sheet::{ModalBottomSheet, SheetState, SheetValue};
 pub use button::Button;
 pub use button_group::ButtonGroup;
 pub use button_size::ButtonSize;
@@ -152,3 +157,4 @@ pub use text_field::TextField;
 pub use theme::{Colors, Theme};
 pub use toggle_button::ToggleButton;
 pub use typography::{TypeStyle, TypeStyleExt, Typography};
+pub use wide_navigation_rail::{VerticalArrangement, WideNavigationRail, WideNavigationRailItem};

@@ -9,6 +9,7 @@ use gpui_native_wire::{
 	self as wire, Binding, DrawingsBuf, MappingBuf, PropChange, Repeat, StopsBuf, ValueId,
 	ValueIdsBuf, ValueSource,
 };
+use serde::{Deserialize, Serialize};
 
 use super::{Animated, Drag, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
@@ -529,9 +530,10 @@ pub struct Bound {
 }
 
 /// One edge of an element, along which [`Bound::padding`] and [`Bound::margin`] drive its
-/// padding or margin.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// padding or margin, and [`border_gap`](super::StyledExt::border_gap) leaves a gap in its border.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Edge {
+	#[default]
 	Top,
 	Right,
 	Bottom,
@@ -556,6 +558,8 @@ enum BoundProp {
 	Padding(Edge),
 	Margin(Edge),
 	Gap(Axis),
+	BorderGapStart,
+	BorderGapLength,
 	Hidden,
 	/// A canvas's drawing, which no style gives.
 	Drawing,
@@ -743,6 +747,31 @@ impl Bound {
 		Self::stops(BoundProp::Gap(axis), stops)
 	}
 
+	/// How far along its edge the [gap](super::StyledExt::border_gap) in the element's border
+	/// starts, which never goes below 0. The gap is along the edge that
+	/// [`border_gap_edge`](super::StyledExt::border_gap_edge) gives.
+	#[must_use]
+	pub fn border_gap_start(
+		stops: impl IntoIterator<Item = (f32, impl Into<AbsoluteLength>)>,
+	) -> Self {
+		let stops = stops
+			.into_iter()
+			.map(|(at, start)| (at, wire::Prop::BorderGapStart(dp(start.into()))));
+		Self::stops(BoundProp::BorderGapStart, stops)
+	}
+
+	/// How long the [gap](super::StyledExt::border_gap) in the element's border is, which never
+	/// goes below 0.
+	#[must_use]
+	pub fn border_gap_length(
+		stops: impl IntoIterator<Item = (f32, impl Into<AbsoluteLength>)>,
+	) -> Self {
+		let stops = stops
+			.into_iter()
+			.map(|(at, length)| (at, wire::Prop::BorderGapLength(dp(length.into()))));
+		Self::stops(BoundProp::BorderGapLength, stops)
+	}
+
 	/// Whether the element is hidden, as [`invisible`](crate::Styled::invisible) hides it: while
 	/// the value is at `number`, and not otherwise.
 	///
@@ -803,6 +832,8 @@ impl BoundProp {
 			Self::Margin(Edge::Left) => style.margin.left.is_some(),
 			Self::Gap(Axis::Horizontal) => style.gap.width.is_some(),
 			Self::Gap(Axis::Vertical) => style.gap.height.is_some(),
+			Self::BorderGapStart => style.border_gap_start.is_some(),
+			Self::BorderGapLength => style.border_gap_length.is_some(),
 			Self::Hidden => style.visibility.is_some(),
 			Self::Drawing => false,
 		}

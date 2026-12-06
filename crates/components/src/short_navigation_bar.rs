@@ -18,23 +18,18 @@
 
 use std::fmt;
 
-use gpui::native::{
-	Accessibility, AccessibleElement, Animated, RippleElement, Role, SafeAreaElement, Sides,
-	Timing, TransitionElement,
-};
+use gpui::native::{Accessibility, AccessibleElement, SafeAreaElement, Sides, Timing};
 use gpui::prelude::*;
 use gpui::{
 	App, ClickEvent, Div, ElementId, Hsla, ReadGlobal, SharedString, Stateful, StyleRefinement,
-	Svg, Window, div, px, relative,
+	Svg, Window, div, px,
 };
 
+use crate::navigation_item::{self, Grows, ICON_SIZE, NavigationItem, Parts};
 use crate::{ColorScheme, Theme, TypeStyleExt, Typography, state};
 
 /// The least height of the bar, in dp.
 const CONTAINER_HEIGHT: f32 = 64.;
-
-/// The size of an item's icon, in dp.
-const ICON_SIZE: f32 = 24.;
 
 /// The width of the indicator of an item with its icon on top, in dp.
 const TOP_INDICATOR_WIDTH: f32 = 56.;
@@ -57,12 +52,6 @@ const START_INDICATOR_SIDE_SPACE: f32 = 16.;
 
 /// The space between the icon and the label of an item with its icon at its start, in dp.
 const START_ICON_TO_LABEL: f32 = 4.;
-
-/// The opacity of a disabled item's icon and label.
-const DISABLED_OPACITY: f32 = 0.38;
-
-/// The group that an item is, whose press its indicator shows.
-const ITEM: &str = "short navigation bar item";
 
 /// [Material Design short navigation bar](https://m3.material.io/components/navigation-bar/overview).
 ///
@@ -160,16 +149,9 @@ impl RenderOnce for ShortNavigationBar {
 /// disabled, and reads it with its label.
 #[must_use]
 pub struct ShortNavigationBarItem {
-	id: ElementId,
-	label: SharedString,
-	icon: Svg,
-	selected: bool,
+	item: NavigationItem,
 	icon_position: IconPosition,
-	on_click: Option<ClickHandler>,
-	disabled: bool,
 }
-
-type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// Where a [`ShortNavigationBarItem`]'s icon is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -183,12 +165,9 @@ enum IconPosition {
 impl fmt::Debug for ShortNavigationBarItem {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.debug_struct("ShortNavigationBarItem")
-			.field("id", &self.id)
-			.field("label", &self.label)
-			.field("selected", &self.selected)
+			.field("item", &self.item)
 			.field("icon_position", &self.icon_position)
-			.field("disabled", &self.disabled)
-			.finish_non_exhaustive()
+			.finish()
 	}
 }
 
@@ -198,13 +177,8 @@ impl ShortNavigationBarItem {
 		id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Svg, selected: bool,
 	) -> Self {
 		Self {
-			id: id.into(),
-			label: label.into(),
-			icon,
-			selected,
+			item: NavigationItem::new(id, label, icon, selected),
 			icon_position: IconPosition::Top,
-			on_click: None,
-			disabled: false,
 		}
 	}
 
@@ -219,14 +193,14 @@ impl ShortNavigationBarItem {
 	pub fn on_click(
 		mut self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.on_click = Some(Box::new(handler));
+		self.item.on_click(handler);
 		self
 	}
 
 	/// Whether this item does nothing for now. A disabled item does not respond to user input, its
 	/// icon and label are dimmed, and it is disabled to accessibility services.
 	pub fn disabled(mut self, disabled: bool) -> Self {
-		self.disabled = disabled;
+		self.item.disabled(disabled);
 		self
 	}
 
@@ -236,40 +210,19 @@ impl ShortNavigationBarItem {
 		self, scheme: &ColorScheme, typography: &Typography, ripple: Hsla, motion: Timing,
 	) -> Stateful<Div> {
 		let top = self.icon_position == IconPosition::Top;
-		let unselected = Hsla::from(scheme.on_surface_variant);
-		let (icon_color, label_color) = match (self.disabled, self.selected) {
-			(true, _) => {
-				let dimmed = unselected.alpha(DISABLED_OPACITY);
-				(dimmed, dimmed)
-			}
-			(false, true) => {
-				let icon = Hsla::from(scheme.on_secondary_container);
-				(icon, if top { scheme.secondary.into() } else { icon })
-			}
-			(false, false) => (unselected, unselected),
-		};
+		let colors = self.item.colors(scheme, !top);
+		let indicator = self.item.indicator(scheme, motion, Grows::Middle);
+		let Parts { root, label, icon } = self.item.into_parts();
 		let label = div()
 			.type_style(typography.label_medium)
-			.text_color(label_color)
+			.text_color(colors.label)
 			.text_center()
-			.child(self.label);
+			.child(label);
 		let (beside, under) = if top {
 			(None, Some(label.mt(px(TOP_INDICATOR_TO_LABEL))))
 		} else {
 			(Some(label), None)
 		};
-		let indicator = div()
-			.h_full()
-			.w(if self.selected {
-				relative(1.)
-			} else {
-				px(0.).into()
-			})
-			.opacity(if self.selected { 1. } else { 0. })
-			.rounded_full()
-			.bg(scheme.secondary_container)
-			.transition(Animated::Size, motion)
-			.transition(Animated::Opacity, motion);
 		let pill = div()
 			.relative()
 			.flex()
@@ -284,44 +237,17 @@ impl ShortNavigationBarItem {
 						.gap_x(px(START_ICON_TO_LABEL))
 				}
 			})
-			.child(
-				div()
-					.absolute()
-					.inset_0()
-					.flex()
-					.justify_center()
-					.child(indicator),
-			)
-			.child(
-				self.icon
-					.flex_none()
-					.size(px(ICON_SIZE))
-					.text_color(icon_color),
-			)
+			.child(indicator)
+			.child(icon.flex_none().size(px(ICON_SIZE)).text_color(colors.icon))
 			.children(beside)
-			.child(
-				div()
-					.absolute()
-					.inset_0()
-					.rounded_full()
-					.group_ripple(ITEM, ripple),
-			);
-		let disabled = self.disabled;
-		let selected = self.selected;
-		div()
-			.id(self.id)
-			.group(ITEM)
-			.flex()
+			.child(navigation_item::ripple(ripple));
+		root.flex()
 			.flex_col()
 			.items_center()
 			.justify_center()
 			.flex_1()
 			.min_w(px(0.))
 			.when(top, |item| item.py(px(TOP_ITEM_VERTICAL_PADDING)))
-			.accessibility(|a| a.role(Role::Tab).selected(selected).disabled(disabled))
-			.when(!disabled, |item| {
-				item.when_some(self.on_click, |item, on_click| item.on_click(on_click))
-			})
 			.child(pill)
 			.children(under)
 	}

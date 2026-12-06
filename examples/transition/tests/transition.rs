@@ -1,14 +1,14 @@
 //! The example's boxes have their transitions, and a click on "Move" gives them only their targets.
-//! The tweened box is moved by a fraction of its width, and the faded box's background is taken away
-//! by a reset, and the tinted text is given its new color. The pressed box is sent what it shows
-//! while it is pressed before it is.
+//! The tweened box is moved by a fraction of its width, the faded box's background is taken away by
+//! a reset, as the outlined box's outline is by one, and the tinted text is given its new color.
+//! The pressed box is sent what it shows while it is pressed before it is.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
 // The root is node 0, each box is in its stage after it, and each has its label in a node of its
 // own. Four lines follow, and then the "Move" button.
-const MOVE: NodeId = NodeId(17);
+const MOVE: NodeId = NodeId(22);
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
@@ -32,6 +32,9 @@ fn the_boxes_move_with_their_transitions_and_the_app_sends_only_where_they_go() 
 		"Transition { prop: TextColor, timing: Timing { kind: Tween, duration: 1000.0",
 		"Transition { prop: Opacity, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: \
 		 0.0, x2: 0.0, y2: 0.0, stiffness: 16.0, damping_ratio: 0.4 } }",
+		"Transition { prop: BorderTopWidth, timing: Timing { kind: Spring",
+		"Transition { prop: BorderGapStart, timing: Timing { kind: Spring",
+		"Transition { prop: BorderGapLength, timing: Timing { kind: Spring",
 	] {
 		assert!(
 			shown.iter().any(|op| op.contains(transition)),
@@ -51,6 +54,8 @@ fn the_boxes_move_with_their_transitions_and_the_app_sends_only_where_they_go() 
 		"Set(TranslateX(Dp(160.0)))",
 		"Reset(Background)",
 		"Set(TextColor(Rgba(0x3b6ea5ff)))",
+		"Reset(BorderTopWidth)",
+		"Set(BorderGapStart(60.0))",
 	] {
 		assert!(
 			moved.iter().any(|op| op.contains(target)),

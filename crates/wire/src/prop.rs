@@ -14,9 +14,9 @@ use crate::sides::Sides;
 use crate::text_runs::TextRuns;
 use crate::transition::Transitions;
 use crate::value::{
-	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, FlexDirection,
-	FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, Overflow, PointerEvents,
-	Position, Rgba, TextAlign, Value,
+	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
+	FlexDirection, FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, Overflow,
+	PointerEvents, Position, Rgba, TextAlign, Value,
 };
 use crate::value_ids::ValueIds;
 
@@ -345,6 +345,14 @@ props! {
 	/// The color of a text input's hint. None is the input's text color at 70% of that color's
 	/// opacity, as Android's dark Material themes draw a hint.
 	HintColor = 220 => Option<Rgba> = None,
+	/// The edge of a node's box whose border has a gap of
+	/// [`BorderGapLength`](Self::BorderGapLength). There is no gap while that length is 0.
+	BorderGapEdge = 221 => Edge = Edge::Top,
+	/// How far along its edge from the edge's left or top end the gap in a node's border starts,
+	/// in dp, whichever way the node's text runs. Less than 0 is 0.
+	BorderGapStart = 222 => f32 = 0.,
+	/// How long the gap in a node's border is along its edge, in dp. Less than 0 is 0.
+	BorderGapLength = 223 => f32 = 0.,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",
