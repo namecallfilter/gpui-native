@@ -162,7 +162,7 @@ class SlidersTest {
 	/** Shows the gallery's sliders, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Sliders")
+			choose("Sliders")
 			texts(scenario) { texts -> texts.any { it.text == "Changes: 0" } }
 			check(scenario)
 		}

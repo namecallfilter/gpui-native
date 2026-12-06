@@ -146,7 +146,7 @@ class MenusTest {
 	/** Shows the gallery's menus, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Menus")
+			choose("Menus")
 			texts(scenario) { texts -> texts.any { it.text == "Closed: nothing yet" } }
 			check(scenario)
 		}

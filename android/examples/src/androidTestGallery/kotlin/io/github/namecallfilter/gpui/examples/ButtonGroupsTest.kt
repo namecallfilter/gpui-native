@@ -125,7 +125,7 @@ class ButtonGroupsTest {
 	/** Shows the gallery's button groups, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Button groups")
+			choose("Button groups")
 			texts(scenario) { texts -> texts.any { it.text == "Clicks: 0" } }
 			check(scenario)
 		}

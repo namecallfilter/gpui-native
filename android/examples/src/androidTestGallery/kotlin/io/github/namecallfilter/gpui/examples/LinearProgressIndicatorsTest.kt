@@ -20,8 +20,8 @@ import org.junit.runner.RunWith
 class LinearProgressIndicatorsTest {
 	@Test
 	fun eachDeterminateIndicatorStrokesItsProgressFromItsLeftAndItsTrackApartFromItToAStop() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Linear progress")
+		ActivityScenario.launch(GpuiActivity::class.java).use {
+			choose("Linear progress")
 			val indicators = awaitIndicators().take(PROGRESSES.size)
 			val track = indicators.first().at(WIDTH / 2, ROW)
 			val progress = indicators.last().at(WIDTH / 2, ROW)
@@ -40,9 +40,9 @@ class LinearProgressIndicatorsTest {
 	}
 
 	@Test
-	fun theIndeterminateIndicatorMovesItsLinesAcrossItsTrack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun theIndeterminateIndicatorMovesItsLinesAcrossItsTrack() = ActivityScenario.launch(GpuiActivity::class.java).use {
 		withAnimators {
-			choose(scenario, "Linear progress")
+			choose("Linear progress")
 			val indicators = awaitIndicators()
 			val track = indicators.first().at(WIDTH / 2, ROW)
 			val progress = indicators[PROGRESSES.size - 1].at(WIDTH / 2, ROW)

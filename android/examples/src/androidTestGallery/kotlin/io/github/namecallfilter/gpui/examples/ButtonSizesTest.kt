@@ -74,7 +74,7 @@ class ButtonSizesTest {
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Button sizes")
+			choose("Button sizes")
 			await("the button sizes") { onActivity(scenario) { elementOrNull(it, "Checked") != null } }
 			check(scenario)
 		}

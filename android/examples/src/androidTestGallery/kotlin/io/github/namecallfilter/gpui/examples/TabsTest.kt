@@ -114,7 +114,7 @@ class TabsTest {
 	/** Shows the gallery's tabs, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Tabs")
+			choose("Tabs")
 			texts(scenario) { texts -> texts.any { it.text == "Clicks: 0" } }
 			check(scenario)
 		}

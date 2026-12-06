@@ -18,8 +18,8 @@ import org.junit.runner.RunWith
 class MorphsTest {
 	@Test
 	fun eachMorphStartsAsItsFirstShapeEndsAsItsSecondAndIsNeitherHalfway() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Morphs")
+		ActivityScenario.launch(GpuiActivity::class.java).use {
+			choose("Morphs")
 			val canvases = awaitDrawn(MORPHS * ROW, MIDDLE)
 			canvases.chunked(ROW).forEachIndexed { index, row ->
 				val covers = row.map { canvas -> GRID.map { (x, y) -> Color.alpha(canvas.at(x, y)) >= 0x80 } }

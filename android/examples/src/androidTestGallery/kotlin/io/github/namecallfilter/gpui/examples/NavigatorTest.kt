@@ -127,7 +127,7 @@ class NavigatorTest {
 	@Test
 	fun aBackGestureScalesTheTopScreenDownOverTheOneUnderItAndPopsItOnceItCompletes() = withAnimators {
 		byGestures { scenario ->
-			choose(scenario, "Navigator")
+			choose("Navigator")
 			tap(text(scenario, "Push screen 2"))
 			awaitTop(scenario, listOf(1, 2))
 
@@ -143,7 +143,7 @@ class NavigatorTest {
 	@Test
 	fun aCancelledBackGestureLeavesTheTopScreenShownAloneAndItStillTakesBack() = withAnimators {
 		byGestures { scenario ->
-			choose(scenario, "Navigator")
+			choose("Navigator")
 			tap(text(scenario, "Push screen 2"))
 			awaitTop(scenario, listOf(1, 2))
 
@@ -164,7 +164,7 @@ class NavigatorTest {
 	/** Shows the gallery's navigator, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Navigator")
+			choose("Navigator")
 			awaitTop(scenario, listOf(1))
 			check(scenario)
 		}

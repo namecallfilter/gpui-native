@@ -119,7 +119,7 @@ class DialogsTest {
 	/** Shows the gallery's dialogs, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Dialogs")
+			choose("Dialogs")
 			texts(scenario) { texts -> texts.any { it.text == "Closed by: nothing yet" } }
 			check(scenario)
 		}

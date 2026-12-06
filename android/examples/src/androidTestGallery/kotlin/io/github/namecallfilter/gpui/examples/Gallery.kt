@@ -13,14 +13,12 @@ import io.github.namecallfilter.gpui.GpuiActivity
 /**
  * Chooses the gallery's set named [name] in its row, and waits until the views of the set shown before are gone, as
  * choosing a set makes it anew. The app outlives the activities of earlier tests, and the set they chose with it, so a
- * test chooses its own set first. It reads the chosen set [now], as one that moves on every frame, as an indicator that
- * turns does, leaves the main thread no idle time while it moves.
+ * test chooses its own set first. It reads the activity [now], as a set that moves on every frame, as an indicator that
+ * turns does, leaves the main thread no idle time while it moves, and the set shown before the chosen one can be one.
  */
-internal fun choose(scenario: ActivityScenario<GpuiActivity>, name: String) {
-	texts(scenario) { texts -> texts.any { it.text == "Baseline colors" } }
-	val shown = onActivity(scenario) { activity ->
-		views(activity.findViewById(android.R.id.content)).also { click(activity, name) }
-	}
+internal fun choose(name: String) {
+	await("the gallery's row of sets") { now { activity -> elementOrNull(activity, "Baseline colors") != null } }
+	val shown = now { activity -> views(activity.findViewById(android.R.id.content)).also { click(activity, name) } }
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (now { shown.all(View::isAttachedToWindow) }) {
 		check(SystemClock.uptimeMillis() < deadline) { "choosing $name does not make the set anew" }

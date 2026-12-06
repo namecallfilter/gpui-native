@@ -26,8 +26,8 @@ import kotlin.math.sin
 class ProgressIndicatorsTest {
 	@Test
 	fun eachDeterminateIndicatorStrokesItsProgressClockwiseFromItsTopAndItsTrackApartFromIt() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Circular progress")
+		ActivityScenario.launch(GpuiActivity::class.java).use {
+			choose("Circular progress")
 			val indicators = awaitIndicators().take(PROGRESSES.size)
 			val track = indicators.first().on(0.5f)
 			val progress = indicators.last().on(0.5f)
@@ -45,9 +45,9 @@ class ProgressIndicatorsTest {
 	}
 
 	@Test
-	fun theIndeterminateIndicatorTurnsAndGrowsAndShrinksWithNoTrack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun theIndeterminateIndicatorTurnsAndGrowsAndShrinksWithNoTrack() = ActivityScenario.launch(GpuiActivity::class.java).use {
 		withAnimators {
-			choose(scenario, "Circular progress")
+			choose("Circular progress")
 			val progress = awaitIndicators()[PROGRESSES.size - 1].on(0.5f)
 			val turns = HashSet<Float>()
 			val halfway = HashSet<Int>()
