@@ -537,7 +537,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 115] {
+	fn props(&self) -> [Prop<'_>; 116] {
 		self.props_with_style(&self.style)
 	}
 
@@ -546,7 +546,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 115] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 116] {
 		let Self {
 			style: _,
 			text,
@@ -656,6 +656,7 @@ impl NodeProps {
 			Prop::PressValues(presses.ids()),
 			Prop::Drag(drag.as_ref().map(NodeDrag::wire)),
 			Prop::BackValue(back_value.ids().iter().next()),
+			Prop::StateDescription(&accessibility.state_description),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),

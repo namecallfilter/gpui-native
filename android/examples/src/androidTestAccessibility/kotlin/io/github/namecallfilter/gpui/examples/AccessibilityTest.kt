@@ -13,6 +13,8 @@ import android.view.accessibility.AccessibilityNodeInfo.RangeInfo
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.SeekBar
+import androidx.core.view.accessibility.AccessibilityEventCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -139,6 +141,41 @@ class AccessibilityTest {
 			assertFalse(AccessibilityAction.ACTION_SCROLL_FORWARD in atEnd.actionList)
 			assertTrue(AccessibilityAction.ACTION_SCROLL_BACKWARD in atEnd.actionList)
 			assertFalse(onActivity(scenario) { volume(it).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null) })
+		}
+	}
+
+	@Test
+	fun theSliderIsToldAsMutedOrFullAtItsEndsAndServicesAreToldOfEachChange() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startAtHalf(scenario)
+			assertEquals(null, onActivity(scenario) { stateDescription(volume(it)) })
+			servicesOn(scenario)
+			automation.waitForIdle(500, 5_000)
+
+			for ((value, level) in listOf(0f to "Muted", 100f to "Full", 50f to null)) {
+				automation.executeAndWaitForEvent(
+					{ scenario.onActivity { assertTrue(setValue(volume(it), value)) } },
+					// The text in the slider changes too, and a change that Android merged with it would come from
+					// the views around the slider.
+					{ event ->
+						event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+							event.contentChangeTypes == AccessibilityEventCompat.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION &&
+							event.source?.contentDescription?.toString() == "Volume"
+					},
+					5_000,
+				)
+				assertEquals(level, onActivity(scenario) { stateDescription(volume(it)) })
+			}
+		}
+	}
+
+	@Test
+	fun aLineGivenOnlyAStateDescriptionTellsItAndIsOneStopForAScreenReader() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shown(scenario, "Settings")
+			assertEquals("Almost full", onActivity(scenario) { stateDescription(element(it, "Storage")) })
+			assertTrue(onActivity(scenario) { element(it, "Storage").createAccessibilityNodeInfo().isScreenReaderFocusable })
 		}
 	}
 
@@ -341,6 +378,10 @@ class AccessibilityTest {
 		if (view !is ViewGroup) return null
 		return (0 until view.childCount).firstNotNullOfOrNull { labelled(view.getChildAt(it), label) }
 	}
+
+	/** What [view] tells services as its state in place of what they would make of it, if it tells anything. */
+	private fun stateDescription(view: View): String? =
+		AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).stateDescription?.toString()
 
 	/** The view of the box of sample text, which scrolls and is a slider of the text's size. */
 	private fun textSize(activity: GpuiActivity): NestedScrollView =

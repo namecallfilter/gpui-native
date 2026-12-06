@@ -28,8 +28,10 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsAnimation
+import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.RequiresApi
+import androidx.core.view.accessibility.AccessibilityEventCompat
 import coil3.dispose
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -1978,6 +1980,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun valueRange(value: Wire.ValueRange?) = described { it.range = value }
 
+		override fun stateDescription(value: String) =
+			described(AccessibilityEventCompat.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION) { it.stateDescription = value }
+
 		override fun adjustable(value: Boolean) = described { it.adjustable = value }
 
 		override fun backHandler(value: Int?) {
@@ -2006,10 +2011,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private var spareAccessibility = NodeAccessibility(this@GpuiView)
 
 		/**
-		 * Changes what the node's view tells accessibility services. A view has a [NodeAccessibility]
-		 * only while it tells them something or is clickable.
+		 * Changes what the node's view tells accessibility services, and tells them that it changed in
+		 * the way [changeType], an `AccessibilityEvent.CONTENT_CHANGE_TYPE_`, says. A view has a
+		 * [NodeAccessibility] only while it tells them something or is clickable.
 		 */
-		private inline fun described(change: (NodeAccessibility) -> Unit) {
+		private inline fun described(
+			changeType: Int = AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED,
+			change: (NodeAccessibility) -> Unit,
+		) {
 			val view = view as? InteractiveView ?: return
 			val accessibility = view.accessibility ?: spareAccessibility
 			change(accessibility)
@@ -2021,7 +2030,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				view.accessibility = accessibility
 				spareAccessibility = NodeAccessibility(this@GpuiView)
 			}
-			accessibility.applyTo(view as View)
+			accessibility.applyTo(view as View, changeType)
 		}
 
 		override fun pointerEvents(value: Int) {

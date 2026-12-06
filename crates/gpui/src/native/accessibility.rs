@@ -38,6 +38,7 @@ pub struct Accessibility {
 	pub(crate) expanded: Option<bool>,
 	pub(crate) disabled: bool,
 	pub(crate) range: Option<ValueRange>,
+	pub(crate) state_description: SharedString,
 	pub(crate) live_region: LiveRegion,
 	pub(crate) pane_title: SharedString,
 }
@@ -113,6 +114,15 @@ impl Accessibility {
 		self
 	}
 
+	/// What a service reads as the element's state, in place of what it would make of whether the
+	/// element is checked or of where its value is in its range, such as a percentage. An empty
+	/// description is none. On Android it is the view's state description, and services are told
+	/// when it changes.
+	pub fn state_description(mut self, state_description: impl Into<SharedString>) -> Self {
+		self.state_description = state_description.into();
+		self
+	}
+
 	/// Whether a service tells the user of a change to the element, or to what is in it, as it
 	/// happens, wherever the user is: a change of its text, its label or its state.
 	pub fn live_region(mut self, live_region: LiveRegion) -> Self {
@@ -141,6 +151,7 @@ impl Default for Accessibility {
 			expanded: None,
 			disabled: false,
 			range: None,
+			state_description: SharedString::default(),
 			live_region: LiveRegion::Off,
 			pane_title: SharedString::default(),
 		}

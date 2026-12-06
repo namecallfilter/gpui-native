@@ -10,7 +10,7 @@ const REMEMBER: NodeId = NodeId(3);
 const VOLUME: NodeId = NodeId(13);
 const TEXT_SIZE: NodeId = NodeId(16);
 const IMPERIAL: NodeId = NodeId(26);
-const ADVANCED: NodeId = NodeId(29);
+const ADVANCED: NodeId = NodeId(31);
 
 /// The texts and the states set by the batches submitted since the last call, in the order they
 /// were set.
@@ -29,7 +29,10 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 						changes.push(format!("range at {}", range.value));
 					}
 					PropChange::Set(
-						state @ (Prop::Checked(_) | Prop::Selected(_) | Prop::Expanded(_)),
+						state @ (Prop::Checked(_)
+						| Prop::Selected(_)
+						| Prop::Expanded(_)
+						| Prop::StateDescription(_)),
 					) => changes.push(format!("{state:?}")),
 					PropChange::Reset(id) => changes.push(format!("{id:?} reset")),
 					PropChange::Set(_) | PropChange::Bind(_) => {}
@@ -80,6 +83,7 @@ fn a_service_sets_the_volume_and_steps_it_up_to_the_end() {
 		"range at 98",
 		"Volume: 98",
 		"Status: Volume 98",
+		"StateDescription(\"Full\")",
 		"range at 100",
 		"Volume: 100",
 		"Status: Volume 100"

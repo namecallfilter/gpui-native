@@ -243,10 +243,10 @@ features and font fallbacks.
   shows each input with its state's text, and focuses the one that had focus.
 - **Accessibility:** GPUI tells accessibility services nothing of an element. Here
   `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
-  role, whether it is checked, selected, expanded or disabled, a range with its value, a live region and a
-  pane title, and `on_range_action`, which a service's set or step of that range reaches. A click that a
-  service makes is a click whose `source` is `ClickSource::Accessibility`. On Android each is what the
-  element's view tells in its `AccessibilityNodeInfo`:
+  role, whether it is checked, selected, expanded or disabled, a range with its value, a state description, a
+  live region and a pane title, and `on_range_action`, which a service's set or step of that range reaches. A
+  click that a service makes is a click whose `source` is `ClickSource::Accessibility`. On Android each is
+  what the element's view tells in its `AccessibilityNodeInfo`:
   - The label is the view's content description, which a service reads in place of the text in the element.
   - A role is the class name of the widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`,
     `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one.
@@ -262,6 +262,10 @@ features and font fallbacks.
     seek bar does, in place of the scrolling of an element that scrolls. These reach the listeners as
     `RangeAction::Set`, with the value clamped to the range, and as `Increment` and `Decrement`, whose step the
     app decides. A set that gives no value, or one that is not a number, is refused.
+  - A state description is the node's state description, which a service reads in place of what it makes of
+    the node's checked state or range. AndroidX's `AccessibilityNodeInfoCompat` sets it, and puts it in the
+    node's extras before API 30. The view itself tells services of a change of it, as Android's views do. The
+    engine gives none of its own: a service makes a percentage of a range itself.
   - A live region is the view's polite or assertive live region. A change of a text in it, of its label or of
     its state is told to services, as Android's own views tell them.
   - A pane title is the view's accessibility pane title. Android tells services that the pane appeared, with
