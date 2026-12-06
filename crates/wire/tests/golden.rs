@@ -660,6 +660,7 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 	writer.set_props(
 		NodeId(3),
 		[
+			Prop::StateDescription("Half"),
 			Prop::AccessibilityLabel("Go"),
 			Prop::AccessibilityRole(Some(Role::Slider)),
 			Prop::Checked(Some(Toggled::Mixed)),
@@ -681,6 +682,8 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
+		0x55, 0x00, 4, 0, 0, 0,               // StateDescription = "Half"
+		b'H', b'a', b'l', b'f',
 		0x58, 0x02, 2, 0, 0, 0, b'G', b'o',   // AccessibilityLabel = "Go"
 		0x59, 0x02, 1, 4,                     // AccessibilityRole = Some(Slider)
 		0x5a, 0x02, 1, 2,                     // Checked = Some(Mixed)

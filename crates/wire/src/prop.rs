@@ -242,6 +242,9 @@ props! {
 	/// The driven value, a back-linked one, that the system's back gesture moves while back goes
 	/// to the node, which has a `BackHandler`, if it names one.
 	BackValue = 84 => Option<ValueId> = None,
+	/// What an accessibility service reads as the node's state, in place of what it would make of
+	/// its `Checked` or `ValueRange`. An empty one is none.
+	StateDescription = 85 => &'text str = "",
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

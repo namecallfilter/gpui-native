@@ -1,10 +1,10 @@
 //! A gpui-native app that tells accessibility services what its elements are: a heading, a
 //! checkbox, a checkbox for notifications that is checked when all of them are on and in part when
-//! some are, a slider that a service can set and step, sample text that scrolls in a box that is a
-//! slider of the text's size, a choice of units, a section that expands into a pane that services
-//! tell of as it appears and goes, a button that would expand
-//! a confirmation but is disabled for now, and a status line that services read out when it
-//! changes.
+//! some are, a slider that a service can set and step and that is told as muted or full at its
+//! ends, sample text that scrolls in a box that is a slider of the text's size, a choice of units,
+//! a storage line that tells its state, a section that expands into a pane that services tell of
+//! as it appears and goes, a button that would expand a confirmation but is disabled for now, and a
+//! status line that services read out when it changes.
 
 use std::ops::RangeInclusive;
 
@@ -58,14 +58,6 @@ impl Render for Settings {
 			settings.status = format!("Remember me {remember}").into();
 			cx.notify();
 		});
-		let adjust_volume = cx.listener(|settings: &mut Self, action: &RangeAction, _, cx| {
-			let Some(volume) = adjusted(settings.volume, *action, &VOLUMES, VOLUME_STEP) else {
-				return;
-			};
-			settings.volume = volume;
-			settings.status = format!("Volume {volume}").into();
-			cx.notify();
-		});
 		let toggle_advanced = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
 			settings.advanced = !settings.advanced;
 			let shown = if settings.advanced { "shown" } else { "hidden" };
@@ -77,19 +69,6 @@ impl Render for Settings {
 			.when(self.remember, |checkbox| checkbox.bg(rgb(0x23_a55a)))
 			.accessibility(|a| a.role(Role::Checkbox).checked(self.remember))
 			.on_click(toggle_remember);
-		let volume = self.volume;
-		let slider = div()
-			.p_4()
-			.accessibility(|a| a.role(Role::Slider).label("Volume").range(VOLUMES, volume))
-			.on_range_action(adjust_volume)
-			.child(format!("Volume: {volume}"))
-			.child(
-				div()
-					.mt_2()
-					.h_2()
-					.w(relative(volume / VOLUMES.end()))
-					.bg(rgb(0x58_65f2)),
-			);
 		let advanced = button("advanced", "Advanced")
 			.accessibility(|a| a.expanded(self.advanced))
 			.on_click(toggle_advanced);
@@ -115,7 +94,7 @@ impl Render for Settings {
 			)
 			.child(remember)
 			.child(self.notifications(cx))
-			.child(slider)
+			.child(self.volume(cx))
 			.child(self.sample(cx))
 			.child(
 				div()
@@ -123,6 +102,12 @@ impl Render for Settings {
 					.gap_2()
 					.child(self.unit("metric", "Metric", false, cx))
 					.child(self.unit("imperial", "Imperial", true, cx)),
+			)
+			.child(
+				div()
+					.p_4()
+					.accessibility(|a| a.state_description("Almost full"))
+					.child("Storage"),
 			)
 			.child(div().pt_2().child(advanced).when(self.advanced, |section| {
 				section.child(
@@ -143,6 +128,44 @@ impl Render for Settings {
 }
 
 impl Settings {
+	/// The slider of the volume, which a service sets and steps, and which is told as muted or
+	/// full at its ends.
+	fn volume(&self, cx: &mut Context<Self>) -> Div {
+		let adjust = cx.listener(|settings: &mut Self, action: &RangeAction, _, cx| {
+			let Some(volume) = adjusted(settings.volume, *action, &VOLUMES, VOLUME_STEP) else {
+				return;
+			};
+			settings.volume = volume;
+			settings.status = format!("Volume {volume}").into();
+			cx.notify();
+		});
+		let volume = self.volume;
+		let level = if volume <= *VOLUMES.start() {
+			"Muted"
+		} else if volume >= *VOLUMES.end() {
+			"Full"
+		} else {
+			""
+		};
+		div()
+			.p_4()
+			.accessibility(|a| {
+				a.role(Role::Slider)
+					.label("Volume")
+					.range(VOLUMES, volume)
+					.state_description(level)
+			})
+			.on_range_action(adjust)
+			.child(format!("Volume: {volume}"))
+			.child(
+				div()
+					.mt_2()
+					.h_2()
+					.w(relative(volume / VOLUMES.end()))
+					.bg(rgb(0x58_65f2)),
+			)
+	}
+
 	/// Sample text in the text size, in a box that scrolls it and that a service adjusts the size of
 	/// as it does the volume.
 	fn sample(&self, cx: &mut Context<Self>) -> Stateful<Div> {

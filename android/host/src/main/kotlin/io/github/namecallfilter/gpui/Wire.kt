@@ -146,6 +146,7 @@ internal object Wire {
 		const val PRESS_VALUES = 82
 		const val DRAG = 83
 		const val BACK_VALUE = 84
+		const val STATE_DESCRIPTION = 85
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -944,6 +945,7 @@ internal object Wire {
 		abstract fun pressValues(value: IntArray)
 		abstract fun drag(value: Drag?)
 		abstract fun backValue(value: Int?)
+		abstract fun stateDescription(value: String)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1063,6 +1065,7 @@ internal object Wire {
 				PropId.PRESS_VALUES -> pressValues(IntArray(buffer.getInt()) { buffer.getInt() })
 				PropId.DRAG -> drag(if (buffer.get().toInt() != 0) readDrag(buffer) else null)
 				PropId.BACK_VALUE -> backValue(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.STATE_DESCRIPTION -> stateDescription(readString(buffer))
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1185,6 +1188,7 @@ internal object Wire {
 				PropId.PRESS_VALUES -> pressValues(IntArray(0))
 				PropId.DRAG -> drag(null)
 				PropId.BACK_VALUE -> backValue(null)
+				PropId.STATE_DESCRIPTION -> stateDescription("")
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1306,6 +1310,7 @@ internal object Wire {
 			pressValues(IntArray(0))
 			drag(null)
 			backValue(null)
+			stateDescription("")
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

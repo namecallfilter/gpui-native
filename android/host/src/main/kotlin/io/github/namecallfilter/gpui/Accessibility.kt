@@ -18,6 +18,7 @@ import android.widget.SeekBar
 import android.widget.Switch
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityEventCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 
 /**
@@ -35,6 +36,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	var expanded: Boolean? = null
 	var disabled = false
 	var range: Wire.ValueRange? = null
+	var stateDescription = ""
 	var adjustable = false
 	var paneTitle = ""
 
@@ -43,10 +45,10 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 
 	private val describes: Boolean
 		get() = label.isNotEmpty() || role != null || checked != null || selected || expanded != null || disabled ||
-			range != null
+			range != null || stateDescription.isNotEmpty()
 
-	/** Makes [view] tell services what this says, and tells them that it changed. */
-	fun applyTo(view: View) {
+	/** Makes [view] tell services what this says, and tells them that it changed in the way [changeType] says. */
+	fun applyTo(view: View, changeType: Int) {
 		val description = label.ifEmpty { null }
 		val relabelled = view.contentDescription?.toString() != description
 		// Android tells services of a new content description.
@@ -70,7 +72,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		// A screen reader would otherwise stop at the texts in a view that is neither clickable nor
 		// labelled, and not tell what the view is.
 		view.isScreenReaderFocusable = describes
-		if (!relabelled) notifyAccessibilityChange(view, AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED)
+		if (!relabelled) notifyAccessibilityChange(view, changeType)
 	}
 
 	override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -110,6 +112,9 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			if (clickable) info.addAction(if (expanded) AccessibilityAction.ACTION_COLLAPSE else AccessibilityAction.ACTION_EXPAND)
 		}
 		if (disabled) info.isEnabled = false
+		// Before API 30, which has no state description, the compat node puts it in the node's extras,
+		// as Compose's does.
+		if (stateDescription.isNotEmpty()) AccessibilityNodeInfoCompat.wrap(info).stateDescription = stateDescription
 		range?.let { range ->
 			info.rangeInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 				RangeInfo(RangeInfo.RANGE_TYPE_FLOAT, range.min, range.max, range.value)
@@ -197,11 +202,15 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
  * Tells accessibility services that what [view] tells them of itself changed in the way
  * [changeType], an `AccessibilityEvent.CONTENT_CHANGE_TYPE_`, says, as Android's own views do with
  * a method that it keeps to itself: a view that is a live region tells of the change itself, and
- * any other has the views around it do so.
+ * any other has the views around it do so. A view tells of a change of its state description
+ * itself, as `View.setStateDescription` does, so that the change is not merged with the others in
+ * the window and keeps the view as its source.
  */
 internal fun notifyAccessibilityChange(view: View, changeType: Int) {
 	if (!view.context.getSystemService(AccessibilityManager::class.java).isEnabled) return
-	if (view.accessibilityLiveRegion == View.ACCESSIBILITY_LIVE_REGION_NONE) {
+	if (view.accessibilityLiveRegion == View.ACCESSIBILITY_LIVE_REGION_NONE &&
+		changeType != AccessibilityEventCompat.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION
+	) {
 		view.parent?.notifySubtreeAccessibilityStateChanged(view, view, changeType)
 	} else {
 		@Suppress("DEPRECATION") // Its replacement, a constructor, came in API 30.
