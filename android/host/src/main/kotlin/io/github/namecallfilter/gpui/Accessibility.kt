@@ -43,6 +43,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	var range: Wire.ValueRange? = null
 	var stateDescription = ""
 	var adjustable = false
+	var dismissable = false
 	var paneTitle = ""
 	var selectableGroup = false
 
@@ -52,8 +53,8 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 
 	/** Whether this tells services nothing that Android does not tell of a view. */
 	val isEmpty: Boolean
-		get() = !describes && !clickable && !adjustable && paneTitle.isEmpty() && !hidden && !selectableGroup &&
-			selected == null
+		get() = !describes && !clickable && !adjustable && !dismissable && paneTitle.isEmpty() && !hidden &&
+			!selectableGroup && selected == null
 
 	private val describes: Boolean
 		get() = label.isNotEmpty() || role != null || toggled != null || expanded != null || disabled || range != null ||
@@ -86,12 +87,13 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		}
 		// A view that Android would leave out of what it tells services is told of if it describes
 		// itself, as one with a content description is. A pane is too, as Android makes it, so that
-		// the event of its title being cleared, sent above, still reaches services, and so is a
-		// selectable group, which services read the count of its items from: from API 29 to 34
-		// Android leaves out a view whose only claim is its delegate, as a group's is.
+		// the event of its title being cleared, sent above, still reaches services, and so are a
+		// selectable group, which services read the count of its items from, and a view that they
+		// can dismiss: from API 29 to 34 Android leaves out a view whose only claim is its delegate,
+		// as theirs is.
 		view.importantForAccessibility = when {
 			hidden -> View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-			describes || paneTitle.isNotEmpty() || selectableGroup -> View.IMPORTANT_FOR_ACCESSIBILITY_YES
+			describes || paneTitle.isNotEmpty() || selectableGroup || dismissable -> View.IMPORTANT_FOR_ACCESSIBILITY_YES
 			else -> View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
 		}
 		// A screen reader would otherwise stop at the texts in a view that is neither clickable nor
@@ -143,6 +145,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			}
 			if (clickable) info.addAction(if (expanded) AccessibilityAction.ACTION_COLLAPSE else AccessibilityAction.ACTION_EXPAND)
 		}
+		if (dismissable) info.addAction(AccessibilityAction.ACTION_DISMISS)
 		if (disabled) info.isEnabled = false
 		if (host is TextInputView && label.isNotEmpty()) nameInput(host, info)
 		error?.let { error ->
@@ -195,6 +198,10 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 					return true
 				}
 			}
+		}
+		if (dismissable && action == AccessibilityNodeInfo.ACTION_DISMISS) {
+			gpui.dismissAction(node)
+			return true
 		}
 		val expanded = expanded
 		if (clickable && expanded != null) {

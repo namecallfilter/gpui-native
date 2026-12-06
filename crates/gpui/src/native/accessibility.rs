@@ -219,6 +219,12 @@ pub enum RangeAction {
 	Decrement,
 }
 
+/// An accessibility service's dismiss of an element, as a screen reader asks for when the user
+/// dismisses a snackbar or a sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DismissAction;
+
 /// What this engine adds to [`InteractiveElement`]: what an element tells accessibility services,
 /// and what it does with what they ask of it.
 ///
@@ -255,6 +261,28 @@ pub trait AccessibleElement: InteractiveElement {
 		self.interactivity()
 			.listeners
 			.range_action
+			.push(ElementListener::new(listener));
+		self
+	}
+
+	/// Bind the given callback to an accessibility service's dismiss of the element, as a screen
+	/// reader offers for a snackbar or a sheet.
+	///
+	/// An element with such a listener is offered to services as one they can dismiss, which on
+	/// Android is the node's dismiss action, and which a screen reader names in the user's
+	/// language. The listener decides what a dismiss does: the element is told the same until the
+	/// listener renders it otherwise. Only the element's own listeners run, from the first added to
+	/// the last, unless one of them calls [`App::stop_propagation`].
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_dismiss_action(
+		mut self, listener: impl Fn(&DismissAction, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity()
+			.listeners
+			.dismiss_action
 			.push(ElementListener::new(listener));
 		self
 	}

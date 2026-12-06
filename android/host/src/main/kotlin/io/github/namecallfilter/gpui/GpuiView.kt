@@ -794,6 +794,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	internal fun rangeAction(node: Int, action: Int, value: Float) =
 		Bridge.nativeAccessibilityAction(applied, node, action, value)
 
+	/** Tells the app that an accessibility service asked to dismiss the view of [node]. */
+	internal fun dismissAction(node: Int) =
+		Bridge.nativeAccessibilityAction(applied, node, Wire.AccessibilityAction.DISMISS, 0f)
+
 	/** Runs [block] as the section [name] of the system trace. */
 	private inline fun <T> traced(name: String, block: () -> T): T {
 		Trace.beginSection(name)
@@ -2047,6 +2051,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			described(AccessibilityEventCompat.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION) { it.stateDescription = value }
 
 		override fun adjustable(value: Boolean) = described { it.adjustable = value }
+
+		override fun dismissable(value: Boolean) = described { it.dismissable = value }
 
 		override fun selectableGroup(value: Boolean) = described { it.selectableGroup = value }
 

@@ -64,8 +64,8 @@ internal object Bridge {
 
 	/**
 	 * Tells the app that an accessibility service asked for [action], a [Wire.AccessibilityAction], on
-	 * the range of the view of [node] when batch [seq] was the last applied. [value] is the value to
-	 * set, which is read only for a set.
+	 * the view of [node] when batch [seq] was the last applied. [value] is the value to set, which is
+	 * read only for a set.
 	 */
 	@JvmStatic
 	external fun nativeAccessibilityAction(seq: Int, node: Int, action: Int, value: Float)
