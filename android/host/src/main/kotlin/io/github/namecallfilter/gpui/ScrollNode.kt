@@ -86,9 +86,15 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	// Android's `ScrollView` leaves a touch to the views in it while it has nothing to scroll, where `NestedScrollView`
-	// takes any that moves past touch slop.
-	override fun onInterceptTouchEvent(ev: MotionEvent) =
-		(canScrollVertically(-1) || canScrollVertically(1)) && super.onInterceptTouchEvent(ev)
+	// takes any that moves past touch slop. `NestedScrollView` starts and ends following a touch on the down, up and
+	// cancel it is given, so it is given each, or it would measure a move from the down of a touch before.
+	override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+		val scrolls = canScrollVertically(-1) || canScrollVertically(1)
+		return when (ev.actionMasked) {
+			MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> super.onInterceptTouchEvent(ev) && scrolls
+			else -> scrolls && super.onInterceptTouchEvent(ev)
+		}
+	}
 
 	// `NestedScrollView` brings its focused view into sight on a size change only if it was in sight at the old height, and
 	// with a smooth scroll. Keyboard avoidance shrinks this view on frame after frame, faster than that scroll, so it
