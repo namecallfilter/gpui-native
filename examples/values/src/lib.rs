@@ -1,7 +1,8 @@
 //! A panel that slides in over a stage as one driven value goes from 0 to 1, turning from red to
-//! blue, with a scrim over the stage that darkens as it comes. The panel is hidden while the value
-//! is at 0, and back closes it while it is shown. A bar along the bottom of the stage grows with the
-//! value from nothing to the stage's whole width, laid out again on each frame the value moves.
+//! blue, with a scrim over the stage that darkens as the panel goes from a quarter in to three
+//! quarters in. The panel is hidden while the value is at 0, and back closes it while it is shown.
+//! A bar along the bottom of the stage grows with the value from nothing to the stage's whole
+//! width, laid out again on each frame the value moves.
 //! Buttons set the value to 0, 0.5 and 1, and a line says how many times the app has rendered,
 //! which the buttons leave as it is.
 //!
@@ -16,10 +17,15 @@
 //!
 //! At the bottom, "Left" and "Right" press one value, which squeezes a box beside them to half its
 //! width and moves it further from them on a spring while either is held, and puts it back on a
-//! slower one once neither is, whether or not the app thread is free. A line reads the value.
-//! "Unhook" has "Right" stop pressing the value, which rounds its corners and leaves the box half as
-//! far further from the buttons, where the value no longer moves it. "Hook" has "Right" press it
-//! again, and "Hide" and "Show" take "Right" away and bring it back.
+//! slower one once neither is, whether or not the app thread is free. A line reads the value. The
+//! value fades "Right" to half its opacity as it goes to 1 while "Right" presses it. "Unhook" has
+//! "Right" stop pressing the value, which no longer fades it, rounds its corners, and moves the box
+//! over two seconds to half as far further from the buttons, where the value no longer moves it.
+//! While it is unhooked, "Further" moves the box over two seconds to three quarters as far, and
+//! "Nearer" moves it back.
+//! "Hook" has "Right" press it again, and "Hide" and "Show" take "Right" away and bring it back.
+//! "Follow press" has the bar grow with the value that the buttons press in place of the panel's,
+//! and "Follow panel" has it grow with the panel's again.
 //!
 //! The scrim, the panel, the bar, the spinner and the squeezed box each have a label, by which the
 //! example's tests find them, in a color that cannot be seen.
@@ -28,8 +34,8 @@ use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue, Edge, Repeat, Settled,
-	Timing,
+	Animated, BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue, Edge, Repeat,
+	Settled, Timing, TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -77,12 +83,32 @@ pub struct Values {
 	/// How far "Left" or "Right" is pressed in, from 0 for up to 1 for held.
 	pressed: Entity<DrivenValue>,
 	right_presses: bool,
+	rest: Rest,
 	right_shown: bool,
+	bar: Bar,
 	spinning: bool,
 	renders: u32,
 	/// How many slides of the panel have ended, and how the last one did.
 	slides: u32,
 	slid: Option<Settled>,
+}
+
+/// How far further from the buttons the box rests while "Right" does not press it.
+#[derive(Clone, Copy, Debug)]
+enum Rest {
+	/// Half the push.
+	Near,
+	/// Three quarters of the push.
+	Far,
+}
+
+/// The value that the bar grows with.
+#[derive(Clone, Copy, Debug)]
+enum Bar {
+	/// How far the panel is in.
+	Panel,
+	/// How far the buttons are pressed in.
+	Press,
 }
 
 impl Values {
@@ -123,7 +149,11 @@ impl Values {
 					.when(self.right_shown, |row| {
 						row.child(button("Right").when_else(
 							self.right_presses,
-							|right| right.presses(pressed),
+							|right| {
+								right
+									.presses(pressed)
+									.bind(pressed, Bound::opacity([(0., 1.), (1., 0.5)]))
+							},
 							|right| right.rounded(px(8.)),
 						))
 					})
@@ -140,46 +170,93 @@ impl Values {
 										Bound::margin(Edge::Left, [(0., px(0.)), (1., px(PUSH))]),
 									)
 								},
-								|squeezed| squeezed.ml(px(PUSH / 2.)),
+								|squeezed| {
+									squeezed
+										.ml(px(match self.rest {
+											Rest::Near => PUSH / 2.,
+											Rest::Far => PUSH * 0.75,
+										}))
+										.transition(
+											Animated::Margin,
+											Timing::tween(SLIDE, CubicBezier::LINEAR),
+										)
+								},
 							),
 					),
 			)
 			.child(format!("Pressed: {:.2}", pressed.read(cx).number()))
+			.child(self.controls(cx))
+	}
+
+	/// The buttons that hook "Right", move the box, hide "Right", and pick the value that the bar follows.
+	fn controls(&self, cx: &mut Context<Self>) -> Div {
+		div()
+			.flex()
+			.gap_x(px(16.))
 			.child(
 				div()
-					.flex()
-					.gap_x(px(16.))
-					.child(
-						div()
-							.id("hook")
-							.child(if self.right_presses { "Unhook" } else { "Hook" })
-							.on_click(cx.listener(|values: &mut Self, _, _, cx| {
-								values.right_presses = !values.right_presses;
-								cx.notify();
-							})),
-					)
-					.child(
-						div()
-							.id("hide")
-							.child(if self.right_shown { "Hide" } else { "Show" })
-							.on_click(cx.listener(|values: &mut Self, _, _, cx| {
-								values.right_shown = !values.right_shown;
-								cx.notify();
-							})),
-					),
+					.id("hook")
+					.child(if self.right_presses { "Unhook" } else { "Hook" })
+					.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+						values.right_presses = !values.right_presses;
+						cx.notify();
+					})),
+			)
+			.child(
+				div()
+					.id("further")
+					.child(match self.rest {
+						Rest::Near => "Further",
+						Rest::Far => "Nearer",
+					})
+					.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+						values.rest = match values.rest {
+							Rest::Near => Rest::Far,
+							Rest::Far => Rest::Near,
+						};
+						cx.notify();
+					})),
+			)
+			.child(
+				div()
+					.id("hide")
+					.child(if self.right_shown { "Hide" } else { "Show" })
+					.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+						values.right_shown = !values.right_shown;
+						cx.notify();
+					})),
+			)
+			.child(
+				div()
+					.id("follow")
+					.child(match self.bar {
+						Bar::Panel => "Follow press",
+						Bar::Press => "Follow panel",
+					})
+					.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+						values.bar = match values.bar {
+							Bar::Panel => Bar::Press,
+							Bar::Press => Bar::Panel,
+						};
+						cx.notify();
+					})),
 			)
 	}
 
-	/// The stage, with the scrim, the panel and the bar that follow how far the panel is in.
+	/// The stage, with the scrim and the panel that follow how far the panel is in, and the bar.
 	fn stage(&self, cx: &mut Context<Self>) -> Div {
 		let shown = &self.shown;
+		let grown = match self.bar {
+			Bar::Panel => shown,
+			Bar::Press => &self.pressed,
+		};
 		let scrim = labelled("Scrim")
 			.absolute()
 			.top_0()
 			.left_0()
 			.size_full()
 			.bg(black())
-			.bind(shown, Bound::opacity([(0., 0.), (1., 0.5)]));
+			.bind(shown, Bound::opacity([(0.25, 0.), (0.75, 0.5)]));
 		let out: DefiniteLength = relative(1.);
 		let panel = labelled("Panel")
 			.absolute()
@@ -197,7 +274,7 @@ impl Values {
 			.h(px(BAR))
 			.bg(rgb(BLUE))
 			.bind(
-				shown,
+				grown,
 				Bound::width([(0., px(0.).into()), (1., relative(1.))]),
 			);
 		div()
@@ -304,7 +381,9 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Values>> {
 				DrivenValue::pressed(Timing::spring(800., 1.), Timing::spring(200., 1.), cx)
 			}),
 			right_presses: true,
+			rest: Rest::Near,
 			right_shown: true,
+			bar: Bar::Panel,
 			spinning: false,
 			renders: 0,
 			slides: 0,
