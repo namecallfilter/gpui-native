@@ -3,7 +3,8 @@
 
 use gpui_native_layout::{ApplyError, Insets, LayoutTree, Size};
 use gpui_native_wire::{
-	DefiniteLength, Display, Length, NodeId, NodeKind, Prop, PropChange, PropId, ValueId,
+	Binding, DefiniteLength, Display, Length, MappingBuf, NodeId, NodeKind, Prop, PropChange,
+	PropId, StopsBuf, ValueId, ValueSource,
 };
 
 use crate::lists::list;
@@ -137,6 +138,30 @@ fn a_row_is_laid_out_with_what_its_node_shows() {
 	let mut tree = list(10, 0);
 	tree.show(NodeId(1), Prop::Height(Length::Dp(30.)));
 	assert_eq!(tree.compute_row(NodeId(1), 300., no_text), 30.);
+}
+
+#[test]
+fn a_bound_width_keeps_what_is_laid_out_until_the_host_shows_the_values() {
+	let mut tree = row();
+	let mut stops = StopsBuf::new(0., Prop::Width(Length::Dp(0.)));
+	stops.push(1., Prop::Width(Length::Dp(40.)));
+	let grow = MappingBuf::Stops(stops);
+	apply(&mut tree, |writer| {
+		writer.create_value(ValueId(1), 0.5, ValueSource::Free);
+		writer.set_props(NodeId(1), [PropChange::Bind(Binding {
+			value: ValueId(1),
+			mapping: grow.as_mapping(),
+		})]);
+	});
+	assert_eq!(laid_out(&mut tree)[0], [0., 0., 10., 10.]);
+
+	tree.show(NodeId(1), Prop::Width(Length::Dp(20.)));
+	apply(&mut tree, |writer| {
+		set(writer, 1, [Prop::Height(Length::Dp(20.))]);
+	});
+	assert_eq!(laid_out(&mut tree), [[0., 0., 20., 20.], [
+		20., 0., 10., 10.
+	]]);
 }
 
 #[test]

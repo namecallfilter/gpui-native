@@ -6,7 +6,7 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
 use crate::prop::{Prop, PropId};
 use crate::reader::Reader;
-use crate::value::{DefiniteLength, Value, wire_struct};
+use crate::value::{Length, Value, wire_struct};
 
 /// A prop that follows a driven value, as a [`Bind`](crate::PropChange::Bind) entry gives it. A
 /// prop that is bound has no other value until it is set or reset.
@@ -37,7 +37,7 @@ pub enum MappingBuf {
 
 /// The stops of a binding: numbers of the value, each above the one before, and the value the
 /// prop has at each. There is at least one, and a length's are all in one unit, apart from those
-/// that are 0, which is the same in either.
+/// that are 0, which is the same in either. No length is auto.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Stops<'text> {
 	prop: PropId,
@@ -54,7 +54,7 @@ pub struct StopsBuf {
 	/// The number of the last stop.
 	last: f32,
 	/// The unit of the stops' lengths, once one of them is not 0.
-	unit: Option<Discriminant<DefiniteLength>>,
+	unit: Option<Discriminant<Length>>,
 	encoded: Vec<u8>,
 }
 
@@ -257,13 +257,14 @@ impl StopsBuf {
 	///
 	/// # Panics
 	///
-	/// Panics if `output` is of another prop than the first stop's, or is a length other than 0 in
-	/// another unit than the others, or if `input` is not a finite number above the last stop's.
+	/// Panics if `output` is of another prop than the first stop's, or is auto or a length other
+	/// than 0 in another unit than the others, or if `input` is not a finite number above the last
+	/// stop's.
 	pub fn push(&mut self, input: f32, output: Prop<'_>) {
 		assert_eq!(output.id(), self.prop, "every stop is of one prop");
 		assert!(
 			is_in(&mut self.unit, output),
-			"every stop of {:?} is in one unit",
+			"every stop of {:?} is in one unit, and none is auto",
 			self.prop
 		);
 		assert!(
@@ -478,19 +479,49 @@ fn takes_stops(prop: PropId) -> bool {
 			| PropId::TopRightRadius
 			| PropId::BottomRightRadius
 			| PropId::BottomLeftRadius
+			| PropId::Width
+			| PropId::Height
+			| PropId::PaddingTop
+			| PropId::PaddingRight
+			| PropId::PaddingBottom
+			| PropId::PaddingLeft
+			| PropId::MarginTop
+			| PropId::MarginRight
+			| PropId::MarginBottom
+			| PropId::MarginLeft
+			| PropId::ColumnGap
+			| PropId::RowGap
 	)
 }
 
-/// Whether `prop`'s value is in `unit`, which a length other than 0 sets if no stop has yet.
-fn is_in(unit: &mut Option<Discriminant<DefiniteLength>>, prop: Prop<'_>) -> bool {
-	let (Prop::TranslateX(length) | Prop::TranslateY(length)) = prop else {
-		return true;
+/// Whether `prop`'s value is in `unit`, which a length other than 0 sets if no stop has yet. Auto
+/// is in no unit: there is no length between it and another.
+fn is_in(unit: &mut Option<Discriminant<Length>>, prop: Prop<'_>) -> bool {
+	let length = match prop {
+		Prop::Width(length)
+		| Prop::Height(length)
+		| Prop::MarginTop(length)
+		| Prop::MarginRight(length)
+		| Prop::MarginBottom(length)
+		| Prop::MarginLeft(length) => length,
+		Prop::PaddingTop(length)
+		| Prop::PaddingRight(length)
+		| Prop::PaddingBottom(length)
+		| Prop::PaddingLeft(length)
+		| Prop::ColumnGap(length)
+		| Prop::RowGap(length)
+		| Prop::TranslateX(length)
+		| Prop::TranslateY(length) => length.into(),
+		_ => return true,
 	};
-	if let DefiniteLength::Dp(0.0) | DefiniteLength::Fraction(0.0) = length {
-		return true;
+	match length {
+		Length::Auto => false,
+		Length::Dp(0.0) | Length::Fraction(0.0) => true,
+		Length::Dp(_) | Length::Fraction(_) => {
+			let of_length = mem::discriminant(&length);
+			*unit.get_or_insert(of_length) == of_length
+		}
 	}
-	let of_length = mem::discriminant(&length);
-	*unit.get_or_insert(of_length) == of_length
 }
 
 fn malformed(offset: usize, type_name: &'static str) -> DecodeError {

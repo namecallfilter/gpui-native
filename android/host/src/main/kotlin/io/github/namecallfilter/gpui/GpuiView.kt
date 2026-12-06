@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Trace
 import android.util.SparseArray
+import android.util.SparseBooleanArray
 import android.util.SparseIntArray
 import android.view.Choreographer
 import android.view.KeyEvent
@@ -114,6 +115,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The layout props that a transition can move of each node that has been given one that is not its default. */
 	private val layoutLengths = SparseArray<LayoutLengths>()
+
+	/** The nodes whose views have shown a layout prop while a batch is applied, which they are laid out with once it is. */
+	private val shownInBatch = SparseBooleanArray()
 
 	/** What each node that looks different while its view is pressed shows then, and whether it is. */
 	private val pressedNodes = SparseArray<PressedState>()
@@ -283,7 +287,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun hide(node: Int, hidden: Boolean) = propsOf(node) { this.hidden(hidden) }
 
-		override fun translateIn(node: Int, prop: Int, tag: Int) {
+		override fun measureIn(node: Int, prop: Int, tag: Int) {
+			if (LayoutLengths.has(prop)) {
+				val lengths = layoutLengths[node] ?: LayoutLengths().also { layoutLengths.put(node, it) }
+				return lengths.bindIn(prop, tag)
+			}
 			val translation = translations[node] ?: Translation().also { translations.put(node, it) }
 			if (prop == Wire.PropId.TRANSLATE_X) translation.xTag = tag else translation.yTag = tag
 		}
@@ -836,6 +844,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
+		for (index in 0 until shownInBatch.size()) {
+			val node = shownInBatch.keyAt(index)
+			if (layoutLengths[node]?.layOutAll(node) == true) nodes[node]!!.requestLayout()
+		}
+		shownInBatch.clear()
 		overlays.update()
 		if (focus != NO_NODE && !isShownHere(nodes[focus]!!)) {
 			findFocus()?.clearFocus()
@@ -1701,11 +1714,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (change == UnitChange.JUMP || !transitions.move(node, prop, length)) showLayout(prop, tag, length[0])
 		}
 
-		/** Has the node's view show [length] of the layout prop [prop] in the unit [tag], and lays it out with it. */
+		/**
+		 * Has the node's view show [length] of the layout prop [prop] in the unit [tag], and lays it out with it: at once, or
+		 * while a batch is applied, once all its ops are read. The batch has given the layout its props already, which
+		 * [setLayout] records as each node's are read, so a value that moves before then, as one does when the batch ends a
+		 * press, or that moves a node the batch deletes, would give the layout a length behind that record.
+		 */
 		private fun showLayout(prop: Int, tag: Int, length: Float) {
 			val lengths = lengths()
 			lengths.show(prop, tag, length)
-			if (lengths.layOut(node, prop)) view.requestLayout()
+			if (applying) shownInBatch.put(node, true) else if (lengths.layOut(node, prop)) view.requestLayout()
 		}
 
 		private fun moveTo(value: AnimatedValue) = moveTo(value.prop, value.tag, value.channels)

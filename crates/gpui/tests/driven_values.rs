@@ -8,11 +8,11 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::native::{
-	Animated, AttachmentId, Bound, DrivenElement, DrivenValue, Environment, HostEvent, Repeat,
-	Settled, TestApp, Timing, TransitionElement, ValueId,
+	Animated, AttachmentId, Bound, DrivenElement, DrivenValue, Edge, Environment, HostEvent,
+	Repeat, Settled, TestApp, Timing, TransitionElement, ValueId,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Entity, Subscription, Window, WindowOptions, div, px};
+use gpui::{AnyElement, App, Axis, Entity, Subscription, Window, WindowOptions, div, px, relative};
 
 /// Shows what `build` makes of the value it holds, and counts its renders.
 struct Screen {
@@ -262,6 +262,66 @@ fn a_debug_build_panics_on_a_bound_prop_that_the_exit_gives_a_value() {
 		div()
 			.exit(|style| style.opacity(0.))
 			.bind(value, fade())
+			.into_any_element()
+	});
+}
+
+#[test]
+fn each_layout_prop_is_bound_to_a_value_through_stops_of_lengths() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		let edges = [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left];
+		let mut element = div()
+			.bind(value, Bound::width([(0., relative(0.5))]))
+			.bind(value, Bound::height([(0., px(1.))]));
+		for (edge, padding) in edges.into_iter().zip([2., 3., 4., 5.]) {
+			element = element.bind(value, Bound::padding(edge, [(0., px(padding))]));
+		}
+		for (edge, margin) in edges.into_iter().zip([6., 7., 8., 9.]) {
+			element = element.bind(value, Bound::margin(edge, [(0., px(margin))]));
+		}
+		element
+			.bind(value, Bound::gap(Axis::Horizontal, [(0., px(10.))]))
+			.bind(value, Bound::gap(Axis::Vertical, [(0., px(11.))]))
+			.into_any_element()
+	});
+	let props: Vec<String> = batches::batches(&mut app)
+		.concat()
+		.into_iter()
+		.filter(|op| op.starts_with("SetProps"))
+		.collect();
+	let bound = [
+		"Width(Fraction(0.5))",
+		"Height(Dp(1.0))",
+		"PaddingTop(Dp(2.0))",
+		"PaddingRight(Dp(3.0))",
+		"PaddingBottom(Dp(4.0))",
+		"PaddingLeft(Dp(5.0))",
+		"MarginTop(Dp(6.0))",
+		"MarginRight(Dp(7.0))",
+		"MarginBottom(Dp(8.0))",
+		"MarginLeft(Dp(9.0))",
+		"ColumnGap(Dp(10.0))",
+		"RowGap(Dp(11.0))",
+	]
+	.map(|prop| format!("Bind(Binding {{ value: ValueId(0), mapping: Stops([(0.0, {prop})]) }})"));
+	assert_eq!(props, [format!(
+		"SetProps {{ node: NodeId(0), props: [{}] }}",
+		bound.join(", ")
+	)]);
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic = "the element's Padding(Left) is bound to a value, so its style gives it no other value"]
+fn a_debug_build_panics_on_a_bound_layout_prop_that_the_style_gives_a_value() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.pl(px(4.))
+			.bind(value, Bound::padding(Edge::Left, [(0., px(8.))]))
 			.into_any_element()
 	});
 }

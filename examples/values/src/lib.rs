@@ -1,7 +1,9 @@
 //! A panel that slides in over a stage as one driven value goes from 0 to 1, turning from red to
 //! blue, with a scrim over the stage that darkens as it comes. The panel is hidden while the value
-//! is at 0, and back closes it while it is shown. Buttons set the value to 0, 0.5 and 1, and a line
-//! says how many times the app has rendered, which the buttons leave as it is.
+//! is at 0, and back closes it while it is shown. A bar along the bottom of the stage grows with the
+//! value from nothing to the stage's whole width, laid out again on each frame the value moves.
+//! Buttons set the value to 0, 0.5 and 1, and a line says how many times the app has rendered,
+//! which the buttons leave as it is.
 //!
 //! "Slide in" animates the value to 1 over two seconds at an even speed, and a line counts the
 //! animations that have ended and says how the last one did: completed, or interrupted by a later
@@ -13,19 +15,21 @@
 //! value runs while it hides the only node bound to it.
 //!
 //! At the bottom, "Left" and "Right" press one value, which squeezes a box beside them to half its
-//! width on a spring while either is held, and lets it back out on a slower one once neither is,
-//! whether or not the app thread is free. A line reads the value. "Unhook" has "Right" stop
-//! pressing the value, which rounds its corners, and "Hook" has it press it again, and "Hide" and
-//! "Show" take "Right" away and bring it back.
+//! width and moves it further from them on a spring while either is held, and puts it back on a
+//! slower one once neither is, whether or not the app thread is free. A line reads the value.
+//! "Unhook" has "Right" stop pressing the value, which rounds its corners and leaves the box half as
+//! far further from the buttons, where the value no longer moves it. "Hook" has "Right" press it
+//! again, and "Hide" and "Show" take "Right" away and bring it back.
 //!
-//! The scrim, the panel, the spinner and the squeezed box each have a label, by which the example's
-//! tests find them, in a color that cannot be seen.
+//! The scrim, the panel, the bar, the spinner and the squeezed box each have a label, by which the
+//! example's tests find them, in a color that cannot be seen.
 
 use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue, Repeat, Settled, Timing,
+	BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue, Edge, Repeat, Settled,
+	Timing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -51,8 +55,14 @@ const STAGE: f32 = 300.;
 /// How wide and tall the panel is, in dp.
 const PANEL: f32 = 200.;
 
+/// How tall the bar is, in dp.
+const BAR: f32 = 8.;
+
 /// How wide and tall the spinner is, in dp.
 const SPINNER: f32 = 48.;
+
+/// How much further from the buttons the squeezed box is while they are held, in dp.
+const PUSH: f32 = 16.;
 
 /// How long the panel takes to slide in.
 const SLIDE: Duration = Duration::from_secs(2);
@@ -121,7 +131,17 @@ impl Values {
 						labelled("Squeezed")
 							.size(px(SPINNER))
 							.bg(rgb(RED))
-							.bind(pressed, Bound::scale_x([(0., 1.), (1., 0.5)])),
+							.bind(pressed, Bound::scale_x([(0., 1.), (1., 0.5)]))
+							.when_else(
+								self.right_presses,
+								|squeezed| {
+									squeezed.bind(
+										pressed,
+										Bound::margin(Edge::Left, [(0., px(0.)), (1., px(PUSH))]),
+									)
+								},
+								|squeezed| squeezed.ml(px(PUSH / 2.)),
+							),
 					),
 			)
 			.child(format!("Pressed: {:.2}", pressed.read(cx).number()))
@@ -149,13 +169,10 @@ impl Values {
 					),
 			)
 	}
-}
 
-impl Render for Values {
-	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		self.renders += 1;
+	/// The stage, with the scrim, the panel and the bar that follow how far the panel is in.
+	fn stage(&self, cx: &mut Context<Self>) -> Div {
 		let shown = &self.shown;
-		let turned = &self.turned;
 		let scrim = labelled("Scrim")
 			.absolute()
 			.top_0()
@@ -173,6 +190,30 @@ impl Render for Values {
 			.bind(shown, Bound::background([(0., rgb(RED)), (1., rgb(BLUE))]))
 			.bind(shown, Bound::hidden_at(0.))
 			.on_back(cx.listener(|values: &mut Self, _, _, cx| values.show(0., cx)));
+		let bar = labelled("Bar")
+			.absolute()
+			.bottom_0()
+			.left_0()
+			.h(px(BAR))
+			.bg(rgb(BLUE))
+			.bind(
+				shown,
+				Bound::width([(0., px(0.).into()), (1., relative(1.))]),
+			);
+		div()
+			.relative()
+			.size(px(STAGE))
+			.bg(rgb(GRAY))
+			.child(scrim)
+			.child(panel)
+			.child(bar)
+	}
+}
+
+impl Render for Values {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		self.renders += 1;
+		let turned = &self.turned;
 		let spinner = div().when(!self.spinning, Styled::invisible).child(
 			labelled("Spinner")
 				.size(px(SPINNER))
@@ -188,14 +229,7 @@ impl Render for Values {
 			.p(px(16.))
 			.bg(white())
 			.text_xs()
-			.child(
-				div()
-					.relative()
-					.size(px(STAGE))
-					.bg(rgb(GRAY))
-					.child(scrim)
-					.child(panel),
-			)
+			.child(self.stage(cx))
 			.child(format!("Renders: {}", self.renders))
 			.children(
 				[
