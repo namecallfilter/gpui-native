@@ -419,6 +419,21 @@ class ValuesTest {
 	}
 
 	@Test
+	fun aMarginBoundWhileItsTransitionRunsFollowsTheValueAndNotTheTransition() {
+		show { scenario ->
+			animations(on = true)
+			val resting = now(::apart)
+			onActivity(scenario) { click(it, "Unhook") }
+			texts(scenario) { texts -> texts.any { it.text == "Hook" } }
+			onActivity(scenario) { click(it, "Hook") }
+			texts(scenario) { texts -> texts.any { it.text == "Unhook" } }
+			// The margin's transition, of two seconds, would have taken the box to its own margin by now if it still ran.
+			SystemClock.sleep(2_500)
+			assertEquals("the box is laid out where the value puts it", resting, now(::apart), 1f)
+		}
+	}
+
+	@Test
 	fun aBarThatGrowsWithThePressNoLongerGrowsWithThePanel() {
 		show { scenario ->
 			onActivity(scenario) { click(it, "Follow press") }
@@ -470,18 +485,19 @@ class ValuesTest {
 	}
 
 	/**
-	 * Shows the app's screen, with the panel out, the spinner hidden and "Right" pressing the value, to [check], and
-	 * turns animations off before the screen closes. Launching and closing the screen wait for the main thread to be
-	 * idle, which a turning spinner, drawn every frame, can keep it from being, so a test turns animations on in [check].
+	 * Shows the app's screen, with the panel out, the spinner hidden, "Right" pressing the value and the bar growing
+	 * with the panel's value, to [check], and turns animations off before the screen closes. Launching and closing
+	 * the screen wait for the main thread to be idle, which a turning spinner, drawn every frame, can keep it from being,
+	 * so a test turns animations on in [check].
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val texts = texts(scenario) { texts -> texts.any { it.text == "Close" } }
 			onActivity(scenario) {
 				click(it, "Close")
-				for (other in listOf("Stop", "Hook", "Show")) if (texts.any { text -> text.text == other }) click(it, other)
+				for (other in listOf("Stop", "Hook", "Show", "Follow panel")) if (texts.any { text -> text.text == other }) click(it, other)
 			}
-			texts(scenario) { texts -> texts.any { it.text == "Unhook" } && texts.any { it.text == "Hide" } }
+			texts(scenario) { texts -> texts.any { it.text == "Unhook" } && texts.any { it.text == "Hide" } && texts.any { it.text == "Follow press" } }
 			await("the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
 			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 			awaitTold(scenario)
