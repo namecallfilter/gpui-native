@@ -189,9 +189,12 @@ impl Parts {
 			.min_h(px(CONTAINER_HEIGHT))
 			.pl(px(spacing.start))
 			.pr(px(spacing.end))
-			.border(px(OUTLINE_WIDTH))
-			.border_overlay()
-			.border_color(colors.outline)
+			.when_some(colors.outline, |container, outline| {
+				container
+					.border(px(OUTLINE_WIDTH))
+					.border_overlay()
+					.border_color(outline)
+			})
 			.bg(colors.container)
 			.elevation(px(colors.elevation))
 			.text_color(colors.label)
@@ -287,7 +290,7 @@ fn full_corner(label: TypeStyle, font_scale: f32) -> Pixels {
 /// The colors of a chip, and how far its container is above its parent, in dp.
 struct Colors {
 	container: Hsla,
-	outline: Hsla,
+	outline: Option<Hsla>,
 	label: Hsla,
 	leading: Hsla,
 	trailing: Hsla,
@@ -314,11 +317,11 @@ impl Colors {
 			transparent_black()
 		};
 		let outline = if filled {
-			transparent_black()
+			None
 		} else if disabled {
-			on_surface(DISABLED_OUTLINE_OPACITY)
+			Some(on_surface(DISABLED_OUTLINE_OPACITY))
 		} else {
-			scheme.outline_variant.into()
+			Some(scheme.outline_variant.into())
 		};
 		let content = |color: Rgba| {
 			if disabled {

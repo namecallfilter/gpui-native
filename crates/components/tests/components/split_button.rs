@@ -156,6 +156,16 @@ fn a_split_button_s_buttons_are_2_dp_apart_and_as_tall_as_each_other_in_a_box_48
 }
 
 #[test]
+fn an_outlined_split_button_is_as_large_as_a_filled_one_as_its_outlines_take_no_room() {
+	let laid_out =
+		|leading: fn() -> Button| support::frames(&shown(move || split(leading(), false)), 40.);
+	assert_eq!(
+		laid_out(|| Button::outlined("save", "Save")),
+		laid_out(|| Button::filled("save", "Save"))
+	);
+}
+
+#[test]
 fn a_checked_trailing_button_is_round_under_the_pressed_state_layer_and_told_checked() {
 	let [(..), (_, unchecked)] = buttons(&shown(|| save(false)));
 	assert_has(&unchecked, &[
