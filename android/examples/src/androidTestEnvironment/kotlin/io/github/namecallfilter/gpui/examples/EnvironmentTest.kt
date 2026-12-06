@@ -5,6 +5,7 @@ import android.app.UiAutomation
 import android.content.res.Configuration
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -20,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -34,12 +36,14 @@ class EnvironmentTest {
 	private var navigation: String? = null
 	private var navigationMode = 0
 
-	/** Whether the test turned battery saver on, which it turns off after. */
+	/** Whether battery saver was on before the test, and whether the test changed it or the battery's state. */
+	private var powerSave = false
 	private var batterySaver = false
 
 	@Before
 	fun noteTheDevice() {
 		nightMode = shell("cmd uimode night").substringAfter("Night mode: ").trim()
+		powerSave = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(PowerManager::class.java).isPowerSaveMode
 		fontScale = shell("settings get system font_scale").trim()
 		density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()
 		navigation = navigation()
@@ -50,7 +54,7 @@ class EnvironmentTest {
 	fun restoreTheDevice() {
 		shell("cmd uimode night $nightMode")
 		if (batterySaver) {
-			shell("cmd power set-mode 0")
+			shell("cmd power set-mode ${if (powerSave) 1 else 0}")
 			shell("dumpsys battery reset")
 		}
 		shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
@@ -365,17 +369,17 @@ class EnvironmentTest {
 	/**
 	 * Turns the device's night mode [on] or off. Before Android 11 the shell may not set it, as only from then does it
 	 * hold `MODIFY_DAY_NIGHT_MODE`, so the test turns battery saver on instead, which there turns night mode on too. It
-	 * tells Android the battery is unplugged first, as Android keeps battery saver off while the device charges.
+	 * tells Android the battery is unplugged first, as Android keeps battery saver off while the device charges. Night
+	 * mode that the device has on of itself, battery saver does not turn off.
 	 */
 	private fun night(on: Boolean) {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			shell("cmd uimode night ${if (on) "yes" else "no"}")
 			return
 		}
-		if (on) {
-			shell("dumpsys battery unplug")
-			batterySaver = true
-		}
+		assumeTrue("the shell may not turn off the device's night mode, $nightMode, before Android 11", nightMode == "no")
+		batterySaver = true
+		if (on) shell("dumpsys battery unplug")
 		shell("cmd power set-mode ${if (on) 1 else 0}")
 	}
 
