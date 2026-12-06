@@ -18,6 +18,7 @@ mod list_item;
 mod loading_indicator;
 mod navigator;
 mod radio_button;
+mod slider;
 mod split_button;
 mod support;
 mod switch;

@@ -22,7 +22,9 @@
 //!   for now, look so, and tell accessibility services so.
 //! - A component that is on or off, or checked, is told its state by the app, and tells the app
 //!   of a change with `on_change`, which takes a listener of the state it is to have first, as
-//!   `impl Fn(&bool, &mut Window, &mut App) + 'static`.
+//!   `impl Fn(&bool, &mut Window, &mut App) + 'static`. A slider is told its value in the same way,
+//!   and its `on_change` takes a listener of the value it is to have, as
+//!   `impl Fn(&f32, &mut Window, &mut App) + 'static`.
 //! - A progress indicator is made `determinate`, with the progress the app gives it, or
 //!   `indeterminate`, and takes the label that accessibility services read. A progress goes from 0
 //!   to 1: one under 0 is shown as 0, one over 1 as 1, and one that is not a number as 0. The
@@ -90,6 +92,7 @@ mod polygon;
 mod progress;
 mod radio_button;
 mod shape;
+mod slider;
 mod split_button;
 mod state;
 mod switch;
@@ -122,6 +125,7 @@ pub use navigator::Navigator;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use radio_button::RadioButton;
 pub use shape::Shapes;
+pub use slider::Slider;
 pub use split_button::SplitButton;
 pub use switch::Switch;
 pub use theme::{Colors, Theme};
