@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use gpui::native::{NodeId, TestApp};
-use gpui_native_wire::{Batch, Command, Op, Paint, Prop, PropChange, Rgba, Segment};
+use gpui_native_wire::{Batch, Command, Op, Paint, Prop, PropChange, Rgba, Segment, Toggled};
 
 /// The color of the gallery's text, Material's `on_surface`, which is the same in each light
 /// scheme.
@@ -394,6 +394,43 @@ fn a_button_of_a_dialog_of_the_dialogs_set_a_tap_outside_it_or_back_says_it_clos
 	let dialog = overlay(&batch(&mut app));
 	app.back(dialog, false);
 	assert!(shows(&batch(&mut app), "Closed by: back"));
+}
+
+#[test]
+fn the_toggle_fab_of_the_fab_menus_set_expands_its_menu_and_an_item_or_back_collapses_it() {
+	let mut app = TestApp::with_assets(gallery::Icons);
+	app.update(gallery::open)
+		.expect("the app has no window yet");
+	let opened = batch(&mut app);
+	app.click(button(&opened, "FAB menus"));
+	let chosen = batch(&mut app);
+	assert!(
+		props(&chosen)
+			.values()
+			.any(|props| props.contains(&Prop::Hidden(true))),
+		"the items are hidden"
+	);
+	let set = button(&chosen, "Clicked: nothing yet");
+	let toggle = labelled(&chosen, "Menu");
+	let checked = |bytes: &[u8]| {
+		props(bytes)[&toggle].iter().find_map(|prop| match prop {
+			Prop::Checked(Some(checked)) => Some(*checked),
+			_ => None,
+		})
+	};
+	assert_eq!(checked(&chosen), Some(Toggled::False));
+
+	app.click(toggle);
+	let expanded = batch(&mut app);
+	assert_eq!(checked(&expanded), Some(Toggled::True));
+	app.click(parent(&chosen, button(&chosen, "Download")));
+	let clicked = batch(&mut app);
+	assert!(shows(&clicked, "Clicked: Download"));
+	assert_eq!(checked(&clicked), Some(Toggled::False));
+	app.click(toggle);
+	assert_eq!(checked(&batch(&mut app)), Some(Toggled::True));
+	app.back(set, false);
+	assert_eq!(checked(&batch(&mut app)), Some(Toggled::False));
 }
 
 /// The modal overlay that `bytes` makes.
