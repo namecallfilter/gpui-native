@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Rect
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -173,17 +174,18 @@ class ChatTest {
 	}
 
 	/**
-	 * What the log has in sight: how many rows it has and how high it is, and where each of its slots is and whether it
-	 * shows its row or a blank.
+	 * What the log has in sight: how many rows it has and how high it is, where each of its slots
+	 * is, and whether the slot shows a blank or its row, where in the slot and whether in sight.
 	 */
 	private fun sight(activity: GpuiActivity): String {
 		val log = list(activity) as RecyclerView
-		val slots = slots(activity).joinToString { slot ->
+		val slots = slots(activity).joinToString("; ") { slot ->
 			val row = slot.getChildAt(0)
-			val shows = when {
-				row == null -> "a blank"
-				row.isLaidOut -> "its row"
-				else -> "its row, not laid out"
+			val shows = if (row == null) {
+				"a blank"
+			} else {
+				val inSight = if (row.getGlobalVisibleRect(Rect())) "in sight" else "out of sight"
+				"its row at ${row.top} to ${row.bottom} px in it, $inSight"
 			}
 			"${slot.top} to ${slot.bottom} px with $shows"
 		}
