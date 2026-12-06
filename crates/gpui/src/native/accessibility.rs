@@ -122,8 +122,8 @@ impl Accessibility {
 	}
 
 	/// The title of the pane that the element is: a part of the window that comes and goes as a
-	/// window would, such as a dialog or a sheet. A service tells the user the title when the pane
-	/// appears and when it goes, as it tells them of a new window. An empty title is none. On
+	/// window would, such as a dialog or a sheet. Services are told when the pane appears, with
+	/// its title, and when it goes, as they are told of a window. An empty title is none. On
 	/// Android it is the view's accessibility pane title.
 	pub fn pane_title(mut self, pane_title: impl Into<SharedString>) -> Self {
 		self.pane_title = pane_title.into();
@@ -168,8 +168,8 @@ pub enum RangeAction {
 /// A click that a service makes reaches the element's click listeners as one whose
 /// [`source`](crate::ClickEvent::source) is [`ClickSource::Accessibility`](crate::native::ClickSource::Accessibility).
 ///
-/// A list takes only a label, a live region and a pane title of these: Android's list describes itself to the
-/// services.
+/// A list takes only a label, a live region and a pane title of these: Android's list describes
+/// itself to the services.
 pub trait AccessibleElement: InteractiveElement {
 	/// Changes what the element tells accessibility services, which is passed to `f` and replaced
 	/// by what it returns.

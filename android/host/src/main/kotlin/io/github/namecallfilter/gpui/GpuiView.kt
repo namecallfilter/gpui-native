@@ -30,7 +30,6 @@ import android.view.WindowInsets
 import android.view.WindowInsetsAnimation
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.RequiresApi
-import androidx.core.view.ViewCompat
 import coil3.dispose
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -1983,9 +1982,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 		}
 
-		// Android tells services that a pane appeared or went as its view is attached, detached,
-		// shown or hidden, or given or cleared its title.
-		override fun paneTitle(value: String) = ViewCompat.setAccessibilityPaneTitle(view, value.ifEmpty { null })
+		override fun paneTitle(value: String) = described { it.paneTitle = value }
 
 		/** What tells services nothing, for the next view that tells them something. */
 		private var spareAccessibility = NodeAccessibility(this@GpuiView)
