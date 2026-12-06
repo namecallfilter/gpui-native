@@ -384,8 +384,9 @@ internal class TextInputView(context: Context, override val node: Int, private v
 }
 
 /**
- * How much of its text color's opacity a hint has that the app gave no color. Android's Material themes draw text in
- * their foreground at `primary_content_alpha_material_dark`, 1, and a hint at `secondary_content_alpha_material_dark`,
- * .7; the light ones at 0.87 and 0.60, which is 0.69 of the text's.
+ * How much of its text color's opacity a hint has that the app gave no color. Android's dark Material themes draw text
+ * in their foreground at `primary_content_alpha_material_dark`, 1, and a hint at `secondary_content_alpha_material_dark`,
+ * .7, on every release from Android 10. The light ones draw text at 0.87 and a hint at 0.54 on Android 10 and 0.60 since,
+ * 0.62 to 0.69 of the text's.
  */
 private const val HINT_ALPHA = 0.7f

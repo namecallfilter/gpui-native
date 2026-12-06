@@ -330,8 +330,10 @@ class FieldsTest {
 		const val CURSOR = 0xff23a55a.toInt()
 		const val SELECTION = 0x665865f2
 
-		/** The app's hint color, and its text color at 0xb3 of 0xff opacity, which a hint without a color has. */
+		/** The app's hint color. */
 		const val HINT = 0xff949ba4.toInt()
+
+		/** The app's text color at 0xb3 of 0xff opacity, which a hint without a color has. */
 		const val FAINT_TEXT = 0xb3dbdee1.toInt()
 
 		/** The space the app puts between the code's letters, in ems. */
