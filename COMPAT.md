@@ -49,8 +49,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `listener` and `processor`. `WeakEntity::update` and `read_with` return an error once the entity is released, and
   `Flatten` is what gives them one `Result` in every context.
 - **Observation:** `App::observe`, `subscribe`, `observe_release`, `defer` and `notify`,
-  `Context::observe`, `observe_self`, `subscribe`, `subscribe_self`, `emit`, `on_release` and
-  `observe_release`, `EventEmitter` and `Subscription`.
+  `Context::observe`, `observe_in`, `observe_self`, `subscribe`, `subscribe_in`, `subscribe_self`, `emit`,
+  `on_release` and `observe_release`, `EventEmitter` and `Subscription`.
 - **Globals:** `Global`, `ReadGlobal`, `UpdateGlobal`, `App::global`, `try_global`, `global_mut`,
   `default_global`, `set_global`, `has_global`, `remove_global` and `observe_global`,
   `Context::observe_global`, and `BorrowAppContext` with `set_global`, `update_global` and
