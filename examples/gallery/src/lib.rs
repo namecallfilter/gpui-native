@@ -39,6 +39,7 @@ mod icon_buttons;
 mod linear_progress;
 mod list_items;
 mod loading;
+mod menus;
 mod morphs;
 mod progress;
 mod radio_buttons;
@@ -73,6 +74,7 @@ const SECTIONS: &[Section] = &[
 	switches::SECTION,
 	dialogs::SECTION,
 	fab_menus::SECTION,
+	menus::SECTION,
 ];
 
 /// The icons that the sets show, by path.

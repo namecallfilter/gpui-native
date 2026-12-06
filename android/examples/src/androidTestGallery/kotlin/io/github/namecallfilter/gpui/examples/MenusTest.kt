@@ -1,0 +1,167 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowInsets
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.abs
+
+/**
+ * Opens and closes the gallery's dropdown menus: one with icons and a disabled item, one of more items than fit, and
+ * one in a dialog, each below the button that opens it, with lines that say which item was picked last and what was
+ * closed last and how.
+ */
+@RunWith(AndroidJUnit4::class)
+class MenusTest {
+	private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+	@Test
+	fun aMenuOpensInItsContainerColorBelowItsButtonLinedUpByItsStart() {
+		inBaseline(::show) { scenario ->
+			open(scenario, "Show menu", "Add")
+			awaitShown(scenario, SURFACE_CONTAINER, 12, 2) { menu(it, "Add") }
+			val (left, top) = onActivity(scenario) { activity ->
+				val menu = onScreen(menu(activity, "Add"))
+				val anchor = onScreen(anchor(activity, "Show menu"))
+				menu.left - anchor.left to menu.top - anchor.bottom
+			}
+			assertTrue("the menu is $left pixels right of its button's start and $top below its bottom", abs(left) <= 1 && abs(top) <= 1)
+		}
+	}
+
+	@Test
+	fun anItemPicksAndClosesTheMenuAndADisabledOneDoesNothing() {
+		show { scenario ->
+			open(scenario, "Show menu", "Add")
+			val enabled = onActivity(scenario) { activity ->
+				ITEMS.associateWith { item(activity, it).createAccessibilityNodeInfo().isEnabled }
+			}
+			assertEquals(ITEMS.associateWith { it != "Archive" }, enabled)
+			tap(text(scenario, "Archive"))
+			tap(text(scenario, "Remove"))
+			texts(scenario) { texts -> texts.any { it.text == "Picked: Remove" } && texts.none { it.text in ITEMS } }
+		}
+	}
+
+	@Test
+	fun aTapOutsideTheMenuOrBackAsksTheAppToCloseIt() {
+		show { scenario ->
+			open(scenario, "Show menu", "Add")
+			val (x, y) = onActivity(scenario) { activity ->
+				val menu = onScreen(menu(activity, "Add"))
+				val content = onScreen(activity.findViewById(android.R.id.content))
+				content.right - 1 to menu.centerY()
+			}
+			tap(x, y)
+			closed(scenario, "menu by a tap outside")
+
+			open(scenario, "Show menu", "Add")
+			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+			closed(scenario, "menu by back")
+		}
+	}
+
+	@Test
+	fun aLongMenuIsKeptInsideTheSafeAreaAndScrollsToItsLastItem() {
+		show { scenario ->
+			open(scenario, "Show long menu", "Item 1")
+			val (menu, safe) = onActivity(scenario) { activity ->
+				val content = activity.findViewById<View>(android.R.id.content)
+				val insets = content.rootWindowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+				val area = onScreen(content)
+				area.top += insets.top
+				area.bottom -= insets.bottom
+				onScreen(menu(activity, "Item 1")) to area
+			}
+			assertTrue("the menu $menu is inside the safe area $safe", menu.top >= safe.top && menu.bottom <= safe.bottom)
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (texts(scenario) { true }.none { it.text == "Item $LONG_ITEMS" }) {
+				check(SystemClock.uptimeMillis() < deadline) { "the menu never scrolls to its last item" }
+				val items = texts(scenario) { true }.filter { it.text.startsWith("Item ") }
+				fling(items[items.size - 2], items.first())
+			}
+			tap(text(scenario, "Item $LONG_ITEMS"))
+			texts(scenario) { texts -> texts.any { it.text == "Picked: Item $LONG_ITEMS" } && texts.none { it.text == "Item 1" } }
+		}
+	}
+
+	@Test
+	fun aMenuOpenedFromADialogTakesATapOutsideItAndBackBeforeTheDialog() {
+		show { scenario ->
+			open(scenario, "Show dialog with menu", DIALOG)
+			open(scenario, "Options", "Rename")
+			tap(text(scenario, DIALOG))
+			texts(scenario) { texts ->
+				texts.any { it.text == "Closed: menu by a tap outside" } && texts.none { it.text == "Rename" } &&
+					texts.any { it.text == DIALOG }
+			}
+
+			open(scenario, "Options", "Rename")
+			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+			texts(scenario) { texts ->
+				texts.any { it.text == "Closed: menu by back" } && texts.none { it.text == "Rename" } && texts.any { it.text == DIALOG }
+			}
+			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+			texts(scenario) { texts -> texts.any { it.text == "Closed: dialog by back" } && texts.none { it.text == DIALOG } }
+		}
+	}
+
+	/** Shows the gallery's menus, chosen anew, to [check]. */
+	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose(scenario, "Menus")
+			texts(scenario) { texts -> texts.any { it.text == "Closed: nothing yet" } }
+			check(scenario)
+		}
+	}
+
+	/** Taps the button labelled [button] and waits until what it opens shows [text]. */
+	private fun open(scenario: ActivityScenario<GpuiActivity>, button: String, text: String) {
+		tap(text(scenario, button))
+		texts(scenario) { texts -> texts.any { it.text == text } }
+	}
+
+	/** Waits until the line says [what] was closed last, and no item of the first menu is shown. */
+	private fun closed(scenario: ActivityScenario<GpuiActivity>, what: String) {
+		texts(scenario) { texts -> texts.any { it.text == "Closed: $what" } && texts.none { it.text in ITEMS } }
+	}
+
+	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
+		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
+
+	/** The menu item whose text is [item], which its text's box is in. */
+	private fun item(activity: GpuiActivity, item: String): View = element(activity, item).parent as View
+
+	/**
+	 * The container of the menu with the item [item], which holds the column the item scrolls in: the view that scrolls,
+	 * and in it the view of what it scrolls.
+	 */
+	private fun menu(activity: GpuiActivity, item: String): View =
+		generateSequence(item(activity, item)) { it.parent as? View }.elementAt(3)
+
+	/** The element that the menu of the button labelled [button] is declared in: the button's container and its box are in it. */
+	private fun anchor(activity: GpuiActivity, button: String): View =
+		generateSequence(element(activity, button)) { it.parent as? View }.elementAt(2)
+
+	private companion object {
+		/** The dialog's text. */
+		const val DIALOG = "What to do with the file?"
+
+		/** How many items the long menu has. */
+		const val LONG_ITEMS = 30
+
+		/** The items of the menu with icons. */
+		val ITEMS = setOf("Add", "Remove", "Sort", "Archive")
+
+		/** Material's baseline light `surfaceContainer`, a menu's container. */
+		const val SURFACE_CONTAINER = 0xfff3edf7.toInt()
+	}
+}

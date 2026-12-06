@@ -78,7 +78,10 @@ switches, checked or not and disabled, and one that a toggleable list item shows
 dialog, one with an icon and a basic dialog of the app's own content, which a tap outside or back
 asks the app to close, with a line that says what closed the last, and a toggleable FAB that
 expands and collapses a FAB menu of three items, which back and a click on an item collapse too,
-with a line that says which item was clicked last,
+with a line that says which item was clicked last, dropdown menus below the buttons that open
+them, one with icons and a disabled item, one of more items than fit, which scrolls, and one in a
+dialog, which back closes before the dialog, with lines that say which item was picked last and
+what was closed last,
 under buttons that give the app
 Material's baseline colors or the system's,
 `examples/presence` is a row of cards that rise and
