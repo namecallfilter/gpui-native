@@ -42,9 +42,9 @@ pub struct EventSender {
 
 impl EventSender {
 	/// Puts `event` on the queue. The app thread handles the queue's events in the order they
-	/// were sent, each in a turn of its own. It skips a move of the pointer that is followed at
-	/// once by another, and a scroll of a node, the rows wanted of a list or an edit of a text
-	/// input that is followed at once by another of that node.
+	/// were sent, each in a turn of its own. It skips a report of something whose latest state is
+	/// all the app needs, such as where the pointer is or how far a node is scrolled, that is
+	/// followed at once by another report of the same thing.
 	///
 	/// # Errors
 	///
@@ -100,9 +100,9 @@ impl EventQueue {
 	/// `message`, unless it reports a [`State`] that other reports of the same state follow at
 	/// once: then the last of them. An app that is behind is told where the pointer or a
 	/// scrolled node is, which rows of a list are wanted, what a text input has, the frame a node
-	/// is laid out in, the size a canvas is laid out at and the host's environment, and not each
-	/// place, row, text, frame, size or environment that has been. No other message is ever
-	/// skipped.
+	/// is laid out in, the size a canvas is laid out at, the host's environment and where a driven
+	/// value is, and not each place, row, text, frame, size, environment or number that has been.
+	/// No other message is ever skipped.
 	fn latest(&mut self, mut message: Message) -> Message {
 		while let Some(state) = State::reported_by(&message) {
 			match self.messages.try_recv() {
