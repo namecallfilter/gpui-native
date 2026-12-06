@@ -22,7 +22,10 @@ fn split(leading: Button, checked: bool) -> SplitButton {
 
 /// A split button whose leading button is a filled "Save", and whose trailing button is `checked`.
 fn save(checked: bool) -> SplitButton {
-	split(Button::filled("save", "Save").on_click(|_, _, _| {}), checked)
+	split(
+		Button::filled("save", "Save").on_click(|_, _, _| {}),
+		checked,
+	)
 }
 
 /// What `build` sends the host when it is first shown, in an app whose one icon is `add.svg`.
@@ -41,9 +44,7 @@ fn buttons(bytes: &[u8]) -> [(NodeId, Vec<String>); 2] {
 		.map(|(node, props)| (node, props.iter().map(|prop| format!("{prop:?}")).collect()))
 		.collect();
 	buttons.sort_by_key(|(node, _)| *node);
-	buttons
-		.try_into()
-		.expect("a split button is two buttons")
+	buttons.try_into().expect("a split button is two buttons")
 }
 
 /// Asserts that `props` has each of `expected`.
@@ -92,7 +93,12 @@ fn a_split_button_s_buttons_round_where_they_meet_and_further_while_pressed() {
 	]);
 	let spring = "Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
 	              stiffness: 1600.0, damping_ratio: 1.0 }";
-	for animated in ["TopLeftRadius", "BottomLeftRadius", "PaddingLeft", "PaddingRight"] {
+	for animated in [
+		"TopLeftRadius",
+		"BottomLeftRadius",
+		"PaddingLeft",
+		"PaddingRight",
+	] {
 		let transition = format!("Transition {{ prop: {animated}, timing: {spring} }}");
 		assert!(
 			prop(&trailing, "Transitions").contains(&transition),
@@ -141,13 +147,13 @@ fn a_split_button_s_buttons_are_2_dp_apart_and_as_tall_as_each_other_in_a_box_48
 
 #[test]
 fn a_checked_trailing_button_is_round_under_the_pressed_state_layer_and_told_checked() {
-	let [(_, _), (_, unchecked)] = buttons(&shown(|| save(false)));
+	let [(..), (_, unchecked)] = buttons(&shown(|| save(false)));
 	assert_has(&unchecked, &[
 		"Background(Rgba(0x6750a4ff))",
 		"Checked(Some(False))",
 		"AccessibilityLabel(\"More\")",
 	]);
-	let [(_, _), (_, checked)] = buttons(&shown(|| save(true)));
+	let [(..), (_, checked)] = buttons(&shown(|| save(true)));
 	// The primary color under a tenth of on primary, and the icon centered between corners that
 	// are alike.
 	assert_has(&checked, &[
@@ -163,7 +169,7 @@ fn a_checked_trailing_button_is_round_under_the_pressed_state_layer_and_told_che
 		 BottomLeftRadius(12.0)])",
 	]);
 	// An outlined button's container shows what is under it, so the layer is over that.
-	let [(_, _), (_, outlined)] = buttons(&shown(|| split(Button::outlined("s", "S"), true)));
+	let [(..), (_, outlined)] = buttons(&shown(|| split(Button::outlined("s", "S"), true)));
 	assert_has(&outlined, &["Background(Rgba(0x49454f1a))"]);
 }
 
@@ -194,11 +200,8 @@ fn a_click_on_the_trailing_button_tells_the_app_it_is_to_be_checked_or_not() {
 	let clicks = Rc::new(Cell::new(0));
 	let mut app = TestApp::with_assets(Icons);
 	support::open(&mut app, {
-		let (checked, changed, clicks) = (
-			Rc::clone(&checked),
-			Rc::clone(&changed),
-			Rc::clone(&clicks),
-		);
+		let (checked, changed, clicks) =
+			(Rc::clone(&checked), Rc::clone(&changed), Rc::clone(&clicks));
 		move || {
 			let (changed, clicks) = (Rc::clone(&changed), Rc::clone(&clicks));
 			let leading = Button::filled("save", "Save")
@@ -215,7 +218,11 @@ fn a_click_on_the_trailing_button_tells_the_app_it_is_to_be_checked_or_not() {
 	app.update(gpui::App::refresh_windows);
 	app.click(trailing);
 	assert_eq!(changed.take(), Some(false));
-	assert_eq!(clicks.get(), 0, "a click on the trailing button is not the leading button's");
+	assert_eq!(
+		clicks.get(),
+		0,
+		"a click on the trailing button is not the leading button's"
+	);
 	app.click(leading);
 	assert_eq!((clicks.get(), changed.get()), (1, None));
 }
@@ -235,15 +242,20 @@ fn a_disabled_leading_button_disables_the_trailing_button_too() {
 	for props in [&leading, &trailing] {
 		assert_has(props, &["Disabled(true)", "Background(Rgba(0x1d1b201a))"]);
 		assert!(
-			!props.iter().any(|prop| ["Clickable", "Ripple", "Pressed", "Transitions"]
+			!props
 				.iter()
-				.any(|name| prop.starts_with(&format!("{name}(")))),
+				.any(|prop| ["Clickable", "Ripple", "Pressed", "Transitions"]
+					.iter()
+					.any(|name| prop.starts_with(&format!("{name}(")))),
 			"a disabled button is not pressed and takes no clicks: {props:?}"
 		);
 	}
 	// The layer is a tenth of the disabled content's color, which is itself translucent.
-	let [(_, _), (_, checked)] = buttons(&shown(|| disabled(true)));
-	assert_has(&checked, &["Background(Rgba(0x29272d22))", "TopLeftRadius(20.0)"]);
+	let [(..), (_, checked)] = buttons(&shown(|| disabled(true)));
+	assert_has(&checked, &[
+		"Background(Rgba(0x29272d22))",
+		"TopLeftRadius(20.0)",
+	]);
 }
 
 #[test]

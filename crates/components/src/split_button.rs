@@ -99,9 +99,7 @@ impl fmt::Debug for SplitButton {
 impl SplitButton {
 	/// A split button whose leading button is `leading` and whose trailing button shows `icon`,
 	/// which accessibility services are told is `label`, and is `checked` or not.
-	pub fn new(
-		leading: Button, label: impl Into<SharedString>, icon: Svg, checked: bool,
-	) -> Self {
+	pub fn new(leading: Button, label: impl Into<SharedString>, icon: Svg, checked: bool) -> Self {
 		Self {
 			leading,
 			label: label.into(),
@@ -130,13 +128,12 @@ impl RenderOnce for SplitButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let motion = Theme::global(cx).motion.default_effects;
 		let checked = self.checked;
-		let trailing = self
-			.leading
-			.alike("trailing")
-			.icon(self.icon)
-			.when_some(self.on_change, |trailing, on_change| {
+		let trailing = self.leading.alike("trailing").icon(self.icon).when_some(
+			self.on_change,
+			|trailing, on_change| {
 				trailing.on_click(move |_, window, cx| on_change(&!checked, window, cx))
-			});
+			},
+		);
 		let leading = self.leading.drawn(window, cx);
 		let trailing = trailing.drawn(window, cx);
 		let full = f32::from(leading.full_corner);
@@ -184,11 +181,7 @@ impl RenderOnce for SplitButton {
 					.transition(Animated::Padding, motion)
 			})
 			.accessibility(|a| a.label(self.label).checked(checked))
-			.children(
-				trailing
-					.icon
-					.map(|icon| icon.size(px(TRAILING_ICON_SIZE))),
-			);
+			.children(trailing.icon.map(|icon| icon.size(px(TRAILING_ICON_SIZE))));
 		let buttons = div()
 			.flex()
 			.flex_grow()
@@ -207,5 +200,8 @@ impl RenderOnce for SplitButton {
 fn centered_optically(start: f32, end: f32) -> (f32, f32) {
 	let offset = (CENTER_OPTICALLY_COEFFICIENT * (start - end))
 		.clamp(-TRAILING_BUTTON_SPACE, TRAILING_BUTTON_SPACE);
-	(TRAILING_BUTTON_SPACE + offset, TRAILING_BUTTON_SPACE - offset)
+	(
+		TRAILING_BUTTON_SPACE + offset,
+		TRAILING_BUTTON_SPACE - offset,
+	)
 }
