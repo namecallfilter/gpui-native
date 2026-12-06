@@ -36,9 +36,10 @@ internal const val NO_DRAG = -1
  * fill it, or a vertical scroll container whose content is taller than it. The node's view, a [ContainerView], takes the
  * content's nested scrolls, and the value moves with them, by how far the content scrolls, as [nestedNumber] splits
  * that between the two. The value then follows whichever finger the content follows, which goes on with another finger
- * when the first lifts. When the last finger lifts, the value settles at the speed it lifts at, which a fling of the
- * content gives in place of the content flinging if the value is held away from that bound. Otherwise the content's
- * fling moves the value on with what the content does not take, until the fling ends. A finger's drag of the
+ * when the first lifts. When the content's last finger lifts with the value held away from that bound, the value settles
+ * at the speed the finger lifts at, which a fling of the content gives in place of the content flinging if the finger
+ * is fast enough. Otherwise the content's fling moves the value on with what the content does not take, until the fling
+ * ends. A finger's drag of the
  * value, or another writer that takes it over, moves it in place of the nested scrolls until they end.
  */
 internal class Drags(context: Context, private val host: Host, private val values: DrivenValues) {
@@ -85,9 +86,9 @@ internal class Drags(context: Context, private val host: Host, private val value
 	private val velocity = VelocityTracker.obtain()
 
 	/**
-	 * How fast the last finger of the touch lifted along the vertical axis, in pixels a second, from when it lifts until
-	 * the next touch comes down: the speed that the nested scrolls of content that end with the touch release their value
-	 * at.
+	 * How fast the finger that lifts in the event that the host's view passes on moved along the vertical axis, in pixels
+	 * a second, or 0 if none lifts in it: the speed that the nested scrolls of content that end with that finger release
+	 * their value at.
 	 */
 	private var lift = 0f
 
@@ -128,16 +129,17 @@ internal class Drags(context: Context, private val host: Host, private val value
 	/** Follows [event] of a touch on the host's view, in its coordinates. */
 	fun watch(event: MotionEvent) {
 		velocity.addMovement(event)
-		when (event.actionMasked) {
+		val action = event.actionMasked
+		// Content ends the nested scrolls of its touch once the event in which its last finger lifts reaches it. A view
+		// that another finger is on has the content see that finger's own touch, which can end while the host's goes on.
+		val lifting = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP
+		lift = if (lifting) speed(event.getPointerId(event.actionIndex), horizontal = false) else 0f
+		when (action) {
 			MotionEvent.ACTION_DOWN -> down(event)
 			MotionEvent.ACTION_MOVE -> move(event)
 			MotionEvent.ACTION_POINTER_DOWN -> tapping = false
 			MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == pointer) up(event, true)
-			MotionEvent.ACTION_UP -> {
-				// The content follows the one finger that is left, and ends its nested scrolls once this reaches it.
-				lift = speed(event.getPointerId(0), horizontal = false)
-				up(event, true)
-			}
+			MotionEvent.ACTION_UP -> up(event, true)
 			MotionEvent.ACTION_CANCEL -> up(event, false)
 		}
 	}
@@ -165,7 +167,6 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	private fun down(event: MotionEvent) {
 		end()
-		lift = 0f
 		host.forEachNodeAt(event.x, event.y) { node, view, x, y ->
 			val around = vertical?.let { declared[it.node] }
 			if (around != null && around.scrollsContentAt != Wire.ContentScroll.NEVER && scrollsUpAndDown(view)) vertical = null
@@ -288,14 +289,16 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	/**
 	 * Ends the nested scrolls of [type] of content in [node]'s view, and releases its value once none goes on: at the
-	 * speed the last finger lifted at if they end with the touch, and else with no fling.
+	 * speed of the finger whose lift ends them, if one does and they hold the value away from the bound where the content
+	 * scrolls, as a fling of the content would, and else with no fling.
 	 */
 	fun stopNested(node: Int, type: Int) {
 		val scroll = scrolls[node] ?: return
 		scroll.types = scroll.types and (1 shl type).inv()
 		if (scroll.types != 0) return
 		scrolls.remove(node)
-		scroll.held?.takeIf { it.holding }?.let { release(it, if (type == ViewCompat.TYPE_TOUCH) lift else 0f) }
+		val held = scroll.held?.takeIf { it.holding } ?: return
+		release(held, if (type == ViewCompat.TYPE_TOUCH && held.number != contentBound(held.drag)) lift else 0f)
 	}
 
 	private fun contentBound(drag: Wire.Drag) = if (drag.scrollsContentAt == Wire.ContentScroll.END) drag.max else drag.min

@@ -804,8 +804,33 @@ class DragTest {
 			first.y -= 30f * DP
 			send(MotionEvent.ACTION_MOVE, down, 0 to first, 1 to other)
 			send(MotionEvent.ACTION_POINTER_UP, down, 0 to first, 1 to other)
-			drift(down, 1 to other, 40f, 60f)
+			drift(down, 40f, 60f, 1 to other)
 			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aFingerThatLiftsFromTheListWhileAnotherIsOnTheScrimSettlesTheSheetAtItsSpeed() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val list = listBounds(scenario)
+			// The scrim takes the touch of a finger on it, so the list sees a touch of its own that ends as its finger lifts.
+			val scrim = onActivity(scenario) { activity ->
+				val area = Rect().also { (rows(activity).parent as View).getGlobalVisibleRect(it) }
+				val sheet = Rect().also { (element(activity, "Sheet").parent as View).getGlobalVisibleRect(it) }
+				Point(area.exactCenterX(), (area.top + sheet.top) / 2f)
+			}
+			val down = SystemClock.uptimeMillis()
+			val finger = Point(list.exactCenterX(), list.top + 16f * DP)
+			send(MotionEvent.ACTION_DOWN, down, 0 to finger)
+			finger.y += SLOP
+			send(MotionEvent.ACTION_MOVE, down, 0 to finger)
+			send(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to finger, 1 to scrim)
+			drift(down, 40f, 60f, 0 to finger, 1 to scrim)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
+			// Cancelled, the finger on the scrim does not click it.
+			send(MotionEvent.ACTION_CANCEL, down, 1 to scrim)
 		}
 	}
 
@@ -1268,7 +1293,7 @@ class DragTest {
 		}
 
 		/** Moves down [dp] at [dpPerSecond], or up if it is negative, and lifts still moving, as the one finger of a [drift]. */
-		fun drift(dpPerSecond: Float, dp: Float) = drift(down, 0 to at, dpPerSecond, dp)
+		fun drift(dpPerSecond: Float, dp: Float) = drift(down, dpPerSecond, dp, 0 to at)
 
 		/** Holds still for long enough that Android sees the finger stopped, so that it lifts with no speed. */
 		fun rest() {
@@ -1328,24 +1353,26 @@ class DragTest {
 		}
 
 		/**
-		 * Moves [finger], the one finger down of a touch that went down at [downTime], down [dp] at [dpPerSecond], or up if
-		 * it is negative, and lifts it still moving, as a finger that lets go slowly does: in moves [DRIFT_STEP]
-		 * milliseconds apart in the events' times, which Android does not resample and does not take for a finger that
-		 * stopped, and sent no sooner than then, so that the events are never ahead of the clock.
+		 * Moves the first of [fingers], which are down in a touch that went down at [downTime], down [dp] at [dpPerSecond],
+		 * or up if it is negative, and lifts it still moving, as a finger that lets go slowly does, while the others stay
+		 * where they are: in moves [DRIFT_STEP] milliseconds apart in the events' times, which Android does not resample
+		 * and does not take for a finger that stopped, and sent no sooner than then, so that the events are never ahead of
+		 * the clock.
 		 */
-		fun drift(downTime: Long, finger: Pair<Int, Point>, dpPerSecond: Float, dp: Float) {
+		fun drift(downTime: Long, dpPerSecond: Float, dp: Float, vararg fingers: Pair<Int, Point>) {
 			val step = dpPerSecond * DRIFT_STEP / 1000
 			var time = SystemClock.uptimeMillis()
 			fun next(action: Int) {
 				time += DRIFT_STEP
 				SystemClock.sleep(maxOf(0L, time - SystemClock.uptimeMillis()))
-				inject(event(action, downTime, time, finger))
+				inject(event(action, downTime, time, *fingers))
 			}
 			repeat((dp / abs(step)).roundToInt()) {
-				finger.second.y += step * DP
+				fingers[0].second.y += step * DP
 				next(MotionEvent.ACTION_MOVE)
 			}
-			next(MotionEvent.ACTION_UP)
+			// The first finger is at index 0, so a lift of it while others are down is the bare pointer up.
+			next(if (fingers.size == 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP)
 		}
 
 		/** Sends [event] through Android, as the screen does a finger's. */

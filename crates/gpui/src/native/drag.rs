@@ -199,7 +199,7 @@ impl Drag {
 	/// If the finger lifts with the value moved away from `bound`, the content does not fling,
 	/// and the value settles as it does after a drag, at the speed the finger lifts at. Otherwise
 	/// the content flings if the finger is fast enough, and its fling moves the value on with what
-	/// the content does not take, after which the value settles on the snap point nearest to it.
+	/// the content does not take, and the value then settles on the snap point nearest to it.
 	/// The scrolls that accessibility services and a mouse wheel make move the value too.
 	///
 	/// The content stretches at an end only with the movement that the value does not take.
