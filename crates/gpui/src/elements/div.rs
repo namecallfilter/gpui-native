@@ -13,10 +13,11 @@ use crate::listeners::{ElementListener, Listeners};
 use crate::native::{
 	Accessibility, Animated, Drag, DrivenValue, ElementBinding, NamedValues, Timing,
 };
+use crate::node_props::Press;
 use crate::{
-	AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, Hsla, IntoElement,
-	MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels,
-	Point, StyleRefinement, Styled, Window, point, px,
+	AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, IntoElement, MouseButton,
+	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point,
+	StyleRefinement, Styled, Window, point, px,
 };
 
 /// Construct a new [`Div`] element.
@@ -37,19 +38,17 @@ pub struct Div {
 	children: Vec<AnyElement>,
 }
 
-/// The interactivity state of an element: what identifies it between renders, its style, the
-/// style it has while it is pressed, the color of the ripple drawn over it then, its event
-/// listeners, the handle that tracks how far it is scrolled, the handle that tracks whether it has
-/// focus, what it tells accessibility services, whether it is padded by the safe area or avoids the
-/// keyboard, the least size of the box it takes touches in, the transitions of its props, the style
-/// its entrance starts from, the style its exit goes to, the props that follow driven values, the
-/// driven values it presses, its drag, and the driven value that the system's back gesture moves.
+/// The interactivity state of an element: what identifies it between renders, its style, how it
+/// is pressed, its event listeners, the handle that tracks how far it is scrolled, the handle that
+/// tracks whether it has focus, what it tells accessibility services, whether it is padded by the
+/// safe area or avoids the keyboard, the least size of the box it takes touches in, the transitions
+/// of its props, the style its entrance starts from, the style its exit goes to, the props that
+/// follow driven values, its drag, and the driven value that the system's back gesture moves.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
 	pub(crate) base_style: Box<StyleRefinement>,
-	pub(crate) active_style: Option<Box<StyleRefinement>>,
-	pub(crate) ripple: Option<Hsla>,
+	pub(crate) press: Press,
 	pub(crate) listeners: Listeners,
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
@@ -61,7 +60,6 @@ pub struct Interactivity {
 	pub(crate) avoids_keyboard: bool,
 	pub(crate) touch_target: Option<Pixels>,
 	pub(crate) bindings: Vec<ElementBinding>,
-	pub(crate) presses: Vec<Entity<DrivenValue>>,
 	pub(crate) drag: Option<Drag>,
 	pub(crate) back_value: Option<Entity<DrivenValue>>,
 }
@@ -194,7 +192,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 	/// Of the given styles only the background is shown.
 	#[must_use]
 	fn active(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-		self.interactivity().active_style = Some(Box::new(f(StyleRefinement::default())));
+		self.interactivity().press.active_style = Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 

@@ -835,8 +835,7 @@ impl Commit<'_> {
 		let Interactivity {
 			element_id,
 			base_style,
-			active_style,
-			ripple,
+			press,
 			listeners,
 			tracked_scroll_handle,
 			tracked_focus_handle,
@@ -848,14 +847,13 @@ impl Commit<'_> {
 			avoids_keyboard,
 			touch_target,
 			bindings,
-			presses,
 			drag,
 			back_value,
 		} = interactivity;
 		let bindings = bindings.into_iter().map(|binding| {
 			binding.lower(
 				&base_style,
-				active_style.as_deref(),
+				press.active_style.as_deref(),
 				entrance_style.as_deref(),
 				exit_style.as_deref(),
 				&transitions,
@@ -873,19 +871,14 @@ impl Commit<'_> {
 			.text
 			.move_node(kind, &mut transitions, &mut bindings);
 		let style = Style::default().refined(*base_style);
-		let pressed_style = active_style.map(|active| style.clone().refined(*active));
 		let entrance_style = entrance_style
 			.filter(|_| existing.is_none() && self.entering)
 			.map(|entrance| style.clone().refined(*entrance));
 		let exit_style = exit_style.map(|exit| style.clone().refined(*exit));
-		let pointer_events = listeners.pointer_events();
-		let props = self.default_props.with_container(
-			&style,
-			pressed_style.as_ref(),
-			ripple,
-			!listeners.click.is_empty(),
-			pointer_events,
-		);
+		let props = self
+			.default_props
+			.with_container(&style, listeners.pointer_events())
+			.with_press(press, &style, !listeners.click.is_empty(), self.cx);
 		let props = match &tracked_scroll_handle {
 			Some(handle) if kind.scrolls() => props.with_scroll_link(handle.scroll_link()),
 			_ => props,
@@ -903,7 +896,6 @@ impl Commit<'_> {
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
 			.with_bindings(bindings)
-			.with_presses(NamedValues::pressed(presses, self.cx))
 			.with_drag(drag.map(|drag| drag.lower(kind, self.cx)))
 			.with_back_handler(self.back_handler(existing, &listeners))
 			.with_back_value(self.back_value(back_value, &listeners))
