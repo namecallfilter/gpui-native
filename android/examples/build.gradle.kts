@@ -47,7 +47,8 @@ android {
 		}
 	}
 
-	// The tests run on Android 10 as well as the newest, so lint checks their calls to the platform against minSdk.
+	// The tests run on Android 10 as well as the newest, so lint checks their calls to the platform against minSdk. It
+	// checks nothing else, in any of the examples' sources, as the video example's own fails media3's opt-in check.
 	lint {
 		checkOnly += "NewApi"
 		checkTestSources = true
