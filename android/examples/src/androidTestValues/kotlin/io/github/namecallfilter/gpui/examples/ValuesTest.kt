@@ -250,18 +250,24 @@ class ValuesTest {
 	}
 
 	@Test
-	fun aSpinnerStandsStillWhileTheActivityIsStopped() {
+	fun aSpinnerStandsStillWhileTheActivityIsStoppedAndGoesOnFromThereOnceItStartsAgain() {
 		show { scenario ->
 			animations(on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			until("the spinner turns") { elementOrNull(it, "Stop") != null }
-			val stopped = whileStopped {
-				val standing = onActivity(scenario) { element(it, "Spinner").rotation }
-				SystemClock.sleep(300)
-				assertEquals("the spinner stands still", standing, onActivity(scenario) { element(it, "Spinner").rotation })
-				standing
+			// Were the loop's time to pass while the activity is stopped, the spinner would go on from as far further round
+			// as the activity was stopped for, which is close to a whole number of turns for one of the two stops at most.
+			for (stop in listOf(1_250L, 1_500L)) {
+				val stopped = whileStopped {
+					val standing = onActivity(scenario) { element(it, "Spinner").rotation }
+					SystemClock.sleep(stop)
+					assertEquals("the spinner stands still", standing, onActivity(scenario) { element(it, "Spinner").rotation })
+					standing
+				}
+				until("the spinner turns again") { element(it, "Spinner").rotation != stopped }
+				val turned = (onActivity(scenario) { element(it, "Spinner").rotation } - stopped + 360f) % 360f
+				assertTrue("the spinner went on $turned degrees round from where it stood", turned < 60f)
 			}
-			until("the spinner turns again") { element(it, "Spinner").rotation != stopped }
 		}
 	}
 
