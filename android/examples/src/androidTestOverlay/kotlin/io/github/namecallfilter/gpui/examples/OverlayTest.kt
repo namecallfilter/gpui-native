@@ -405,7 +405,7 @@ class OverlayTest {
 			val view = gpuiView(activity)
 			view.windowInsetsController?.hide(WindowInsets.Type.ime())
 			view.findFocus()?.clearFocus()
-			view.findFocus() == null && !keyboardShown(gpuiView(activity))
+			view.findFocus() == null && !keyboardShown(view)
 		}
 	}
 
