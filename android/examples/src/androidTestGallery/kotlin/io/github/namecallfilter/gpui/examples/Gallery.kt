@@ -32,6 +32,12 @@ internal fun choose(scenario: ActivityScenario<GpuiActivity>, name: String) {
 internal fun onScreen(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 	onActivity(scenario) { activity -> Text("", Rect().also { described(activity, label).getGlobalVisibleRect(it) }) }
 
+/** Where [view] is on the screen. */
+internal fun onScreen(view: View): Rect {
+	val at = IntArray(2).also(view::getLocationOnScreen)
+	return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
+}
+
 /** [view] and the views in it, each before the views in it. */
 internal fun views(view: View): List<View> =
 	listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()

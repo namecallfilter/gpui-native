@@ -142,12 +142,6 @@ class ButtonGroupsTest {
 
 	private fun density(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario) { it.resources.displayMetrics.density }
 
-	/** Where [view] is on the screen. */
-	private fun onScreen(view: View): Rect {
-		val at = IntArray(2).also(view::getLocationOnScreen)
-		return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
-	}
-
 	/** The left and right of the container of each button labelled one of [labels], in pixels on the screen. */
 	private fun sides(scenario: ActivityScenario<GpuiActivity>, labels: List<String>): List<Pair<Float, Float>> =
 		onActivity(scenario) { activity ->

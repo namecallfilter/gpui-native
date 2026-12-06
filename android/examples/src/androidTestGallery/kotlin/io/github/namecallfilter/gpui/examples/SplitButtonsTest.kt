@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -153,12 +152,6 @@ class SplitButtonsTest {
 	/** Waits for the line that names the split buttons that are open, [line]. */
 	private fun opened(scenario: ActivityScenario<GpuiActivity>, line: String) {
 		texts(scenario) { texts -> texts.any { it.text == line } }
-	}
-
-	/** Where [view] is on the screen. */
-	private fun onScreen(view: View): Rect {
-		val at = IntArray(2).also(view::getLocationOnScreen)
-		return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
 	}
 
 	/** Waits until [holds] holds of the activity, and fails, saying it waited for [what], if it does not in ten seconds. */

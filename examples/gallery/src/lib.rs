@@ -44,6 +44,7 @@ mod radio_buttons;
 mod shapes;
 mod split_buttons;
 mod switches;
+mod toggle_buttons;
 mod type_styles;
 
 /// The sets, in the row's order.
@@ -55,6 +56,7 @@ const SECTIONS: &[Section] = &[
 	buttons::SECTION,
 	button_groups::SECTION,
 	split_buttons::SECTION,
+	toggle_buttons::SECTION,
 	icon_buttons::SECTION,
 	fabs::SECTION,
 	progress::SECTION,
