@@ -1,4 +1,5 @@
 mod canvas;
+mod inherited_text;
 mod list;
 mod overlay;
 mod values;
@@ -9,8 +10,9 @@ use std::{iter, mem};
 use canvas::Canvas;
 use collections::{FxHashSet, HashMap};
 use gpui_native_wire::{
-	AnimatedValues, BatchWriter, DisplayListBuf, ListAlignment, NodeId, NodeKind, PropId, Rows,
+	AnimatedValues, BatchWriter, DisplayListBuf, ListAlignment, NodeId, NodeKind, Rows,
 };
+use inherited_text::InheritedText;
 use list::List;
 pub(crate) use list::ListScrolled;
 use overlay::{FocusMoves, Overlay};
@@ -21,15 +23,14 @@ use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
-	Accessibility, Animated, DrivenValue, ElementBinding, InputNode, NamedValues, NodeBinding,
-	Overlay as OverlayElement, Timing,
+	Accessibility, DrivenValue, ElementBinding, InputNode, NamedValues, NodeBinding,
+	Overlay as OverlayElement,
 };
 use crate::node_props::NodeProps;
 use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, Interactivity,
-	ListScrollEvent, ListState, Pixels, Point, ScrollHandle, Size, Style, StyleRefinement,
-	TextStyle, Window,
+	ListScrollEvent, ListState, Pixels, Point, ScrollHandle, Size, Style, TextStyle, Window,
 };
 
 /// The node tree as the host has it after the last batch.
@@ -142,75 +143,6 @@ struct Commit<'update> {
 	/// Whether a node created now runs its entrance, which one in a list's row that the list had no
 	/// node for does not.
 	entering: bool,
-}
-
-/// The text style that an element takes from the elements around it, and what moves the color
-/// it gives.
-#[derive(Clone, Debug, Default, PartialEq)]
-struct InheritedText {
-	style: TextStyle,
-	/// The transition of the color, given on the element whose text style gives it, which moves
-	/// it in the texts and text inputs that take it from there.
-	color_transition: Option<Timing>,
-	/// The binding of the color, given on that element, which those texts and inputs follow.
-	color_binding: Option<NodeBinding>,
-}
-
-impl InheritedText {
-	/// What an element whose style is `style`, whose props move as `transitions` say and follow
-	/// `bindings`, gives the elements in it in place of this, if it gives them anything else: its
-	/// text style refined in, and where it gives the color, by its style, a transition or a
-	/// binding, its own transition and binding of it.
-	fn refined(
-		&self, style: &StyleRefinement, transitions: &[(Animated, Timing)],
-		bindings: &[NodeBinding],
-	) -> Option<Self> {
-		let color_transition = transitions
-			.iter()
-			.rev()
-			.find(|&&(animated, _)| animated == Animated::TextColor)
-			.map(|&(_, timing)| timing);
-		let color_binding = bindings
-			.iter()
-			.find(|binding| binding.prop() == PropId::TextColor);
-		let gives_color = style.text.as_ref().is_some_and(|text| text.color.is_some())
-			|| color_transition.is_some()
-			|| color_binding.is_some();
-		if style.text.is_none() && !gives_color {
-			return None;
-		}
-		let mut text = self.clone();
-		if let Some(refinement) = &style.text {
-			text.style.refine(refinement);
-		}
-		if gives_color {
-			text.color_transition = color_transition;
-			text.color_binding = color_binding.cloned();
-		}
-		Some(text)
-	}
-
-	/// Adds the transition and binding of this color to those of a text input in this text,
-	/// `transitions` and `bindings`, where the input has none of its own.
-	fn move_input(
-		&self, transitions: &mut Vec<(Animated, Timing)>, bindings: &mut Vec<NodeBinding>,
-	) {
-		if !transitions
-			.iter()
-			.any(|&(animated, _)| animated == Animated::TextColor)
-		{
-			transitions.extend(
-				self.color_transition
-					.map(|timing| (Animated::TextColor, timing)),
-			);
-		}
-		if !bindings
-			.iter()
-			.any(|binding| binding.prop() == PropId::TextColor)
-		{
-			bindings.extend(self.color_binding.clone());
-		}
-	}
 }
 
 /// What an element takes from the elements around it.
@@ -737,16 +669,16 @@ impl Commit<'_> {
 				self.interactive(existing, kind, interactivity, unchanged, inherited, inside)
 			}
 			NodeElement::Text(text) => {
-				let color_transition = inherited.text.color_transition;
+				let mut transitions = Vec::new();
+				let mut bindings = Vec::new();
+				inherited
+					.text
+					.move_node(kind, &mut transitions, &mut bindings);
 				let props = self
 					.default_props
 					.with_text(text, &inherited.text.style)
-					.with_transitions(
-						color_transition
-							.map(|timing| (Animated::TextColor, timing))
-							.as_slice(),
-					)
-					.with_bindings(inherited.text.color_binding.iter().cloned().collect());
+					.with_transitions(&transitions)
+					.with_bindings(bindings);
 				self.node(existing, kind, None, props)
 			}
 			NodeElement::List {
@@ -937,9 +869,9 @@ impl Commit<'_> {
 		if let Some(text) = &refined_text {
 			inherited.text = text;
 		}
-		if kind == NodeKind::TextInput {
-			inherited.text.move_input(&mut transitions, &mut bindings);
-		}
+		inherited
+			.text
+			.move_node(kind, &mut transitions, &mut bindings);
 		let style = Style::default().refined(*base_style);
 		let pressed_style = active_style.map(|active| style.clone().refined(*active));
 		let entrance_style = entrance_style

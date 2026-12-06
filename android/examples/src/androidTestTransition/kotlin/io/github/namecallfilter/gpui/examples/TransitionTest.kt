@@ -557,7 +557,7 @@ class TransitionTest {
 	}
 
 	private companion object {
-		const val TEXTS = 13
+		const val TEXTS = 14
 
 		/** How far right of where it is laid out "Move" draws each box, in dp. */
 		const val MOVED = 160f

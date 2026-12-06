@@ -37,10 +37,10 @@ impl Render for Label {
 	}
 }
 
-/// What `build` makes of a value, an input and a view of a label.
+/// What `build` makes of a value, two inputs and a view of a label.
 struct Screen {
 	value: Entity<DrivenValue>,
-	input: Entity<TextInputState>,
+	inputs: [Entity<TextInputState>; 2],
 	label: Entity<Label>,
 	build: fn(&Screen) -> AnyElement,
 }
@@ -57,7 +57,7 @@ fn shown(build: fn(&Screen) -> AnyElement, then: &[fn(&Screen) -> AnyElement]) -
 	let screen = app.update(|cx| {
 		let screen = cx.new(|cx| Screen {
 			value: cx.new(|cx| DrivenValue::free(0., cx)),
-			input: cx.new(TextInputState::new),
+			inputs: [cx.new(TextInputState::new), cx.new(TextInputState::new)],
 			label: cx.new(|_| Label),
 			build,
 		});
@@ -110,6 +110,11 @@ fn a_text_moves_its_color_as_the_transition_of_the_element_that_gives_it_says() 
 		"[Set(Text(\"Label\")), Set(TextColor(Rgba(0xff0000ff))), \
 		 Set(Transitions([Transition {{ prop: TextColor, timing: {SPRING} }}]))] }}"
 	)]);
+	assert_eq!(
+		set_on(&shown[0], 0),
+		Vec::<&str>::new(),
+		"the element's own node has no text color to move"
+	);
 }
 
 #[test]
@@ -155,7 +160,7 @@ fn a_text_input_moves_its_color_as_the_transition_of_the_element_around_it_says(
 			div()
 				.text_color(rgb(0xff_0000))
 				.transition(Animated::TextColor, spring())
-				.child(text_input(&screen.input))
+				.child(text_input(&screen.inputs[0]))
 				.into_any_element()
 		},
 		&[],
@@ -168,6 +173,79 @@ fn a_text_input_moves_its_color_as_the_transition_of_the_element_around_it_says(
 		)),
 		"{input:?}"
 	);
+}
+
+#[test]
+fn a_text_input_follows_the_binding_of_the_element_around_it_unless_it_gives_its_own_color() {
+	let shown = shown(
+		|screen| {
+			div()
+				.bind(
+					&screen.value,
+					Bound::text_color([(0., rgb(0xff_0000)), (1., rgb(0x00_00ff))]),
+				)
+				.child(text_input(&screen.inputs[0]))
+				.child(text_input(&screen.inputs[1]).text_color(rgb(0x00_ff00)))
+				.into_any_element()
+		},
+		&[],
+	);
+	let [follows, own] = [1, 2].map(|node| set_on(&shown[0], node).concat());
+	assert!(
+		follows.contains(
+			"Bind(Binding { value: ValueId(0), mapping: Stops([(0.0, TextColor(Rgba(0xff0000ff))), \
+			 (1.0, TextColor(Rgba(0x0000ffff)))]) })"
+		),
+		"{follows}"
+	);
+	assert!(
+		own.contains("Set(TextColor(Rgba(0x00ff00ff)))") && !own.contains("Bind("),
+		"{own}"
+	);
+}
+
+#[test]
+fn an_svg_moves_its_color_only_as_its_own_transition_or_binding_says() {
+	let shown = shown(
+		|screen| {
+			div()
+				.child(
+					div()
+						.text_color(rgb(0x00_00ff))
+						.transition(Animated::TextColor, spring())
+						.child(svg().path("icons/icon.svg").text_color(rgb(0xff_0000)))
+						.child(
+							svg()
+								.path("icons/icon.svg")
+								.text_color(rgb(0xff_0000))
+								.transition(Animated::TextColor, spring()),
+						),
+				)
+				.child(
+					div()
+						.bind(
+							&screen.value,
+							Bound::text_color([(0., rgb(0xff_0000)), (1., rgb(0x00_00ff))]),
+						)
+						.child(svg().path("icons/icon.svg").text_color(rgb(0xff_0000))),
+				)
+				.into_any_element()
+		},
+		&[],
+	);
+	let svgs: Vec<Vec<&str>> = [2, 3, 5].map(|node| set_on(&shown[0], node)).into();
+	assert_eq!(svgs, [
+		vec![format!(
+			"[Set(TextColor(Rgba(0xff0000ff))), Set(SvgDocument({ICON:?}))] }}"
+		)],
+		vec![format!(
+			"[Set(TextColor(Rgba(0xff0000ff))), Set(SvgDocument({ICON:?})), \
+			 Set(Transitions([Transition {{ prop: TextColor, timing: {SPRING} }}]))] }}"
+		)],
+		vec![format!(
+			"[Set(TextColor(Rgba(0xff0000ff))), Set(SvgDocument({ICON:?}))] }}"
+		)],
+	]);
 }
 
 #[test]

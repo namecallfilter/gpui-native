@@ -346,8 +346,9 @@ features and font fallbacks.
   color, its text color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
   or a canvas's drawing, as said under Canvases. The text color is given on the element whose text style
   gives it, and moves the texts and text inputs in it that take their color from it, and an svg's own: a
-  text or input in an element that gives a text color of its own moves as that element's transitions say,
-  and a run of styled text in a color of its own changes at once. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
+  text or input in an element that gives a text color, a transition of it or a binding of it moves only as
+  that element's transition or binding says, and changes at once with neither, and a run of styled text in
+  a color of its own changes at once. A `Timing` says how: a tween, which takes a duration along a `CubicBezier` easing curve, or a spring
   of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels

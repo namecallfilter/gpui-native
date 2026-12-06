@@ -38,8 +38,9 @@ pub enum Animated {
 	BorderColor,
 	/// The color that the element's text style gives: that of the texts and text inputs in the
 	/// element that take their color from it, and an svg's own. A text or input in an element
-	/// that gives a text color of its own moves as that element's transitions say. A run of
-	/// styled text in a color of its own changes at once.
+	/// that gives a text color, a transition of it or a binding of it moves only as that element's
+	/// transition or binding says, and changes at once with neither. A run of styled text in a
+	/// color of its own changes at once.
 	TextColor,
 	/// The radius of each of the element's corners, which never goes below 0 while a spring
 	/// overshoots.
