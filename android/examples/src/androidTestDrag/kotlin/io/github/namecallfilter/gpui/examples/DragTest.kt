@@ -115,14 +115,17 @@ class DragTest {
 	@Test
 	fun aFingerOnTheListThatLetsGoMovingSlowerThan125DpASecondClosesTheOpenSheetOnlyOnceItMovedIt56Dp() {
 		show { scenario ->
-			// 80 dp a second is fast enough that the list flings and tells the sheet of it.
-			for ((dp, settled) in listOf(30f to "Sheet settled on 1 at 1.00", 60f to "Sheet settled on 0 at 0.00")) {
-				open(scenario)
-				val ends = ends(scenario)
-				val finger = Finger(text(scenario, "Item 1"))
-				finger.moveBy(0f, SLOP)
-				finger.drift(80f, dp)
-				awaitEnded(scenario, ends + 1, settled)
+			val flings = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledMinimumFlingVelocity / DP
+			assertTrue("the list flings, and tells the sheet of it, at 80 dp a second and not at 40: $flings", flings > 40f && flings <= 80f)
+			for (dpPerSecond in listOf(40f, 80f)) {
+				for ((dp, settled) in listOf(30f to "Sheet settled on 1 at 1.00", 60f to "Sheet settled on 0 at 0.00")) {
+					open(scenario)
+					val ends = ends(scenario)
+					val finger = Finger(text(scenario, "Item 1"))
+					finger.moveBy(0f, SLOP)
+					finger.drift(dpPerSecond, dp)
+					awaitEnded(scenario, ends + 1, settled)
+				}
 			}
 		}
 	}
@@ -785,6 +788,28 @@ class DragTest {
 	}
 
 	@Test
+	fun theSheetThatTheListMovesSettlesAtTheSpeedOfTheLastFingerToLiftFromIt() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val list = listBounds(scenario)
+			val down = SystemClock.uptimeMillis()
+			val first = Point(list.exactCenterX(), list.top + 16f * DP)
+			val other = Point(list.exactCenterX(), list.top + 64f * DP)
+			send(MotionEvent.ACTION_DOWN, down, 0 to first)
+			first.y += SLOP
+			send(MotionEvent.ACTION_MOVE, down, 0 to first)
+			send(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to first, 1 to other)
+			// The list follows the second finger, so the first lifts moving up fast and moves nothing.
+			first.y -= 30f * DP
+			send(MotionEvent.ACTION_MOVE, down, 0 to first, 1 to other)
+			send(MotionEvent.ACTION_POINTER_UP, down, 0 to first, 1 to other)
+			drift(down, 1 to other, 40f, 60f)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
+		}
+	}
+
+	@Test
 	fun theListShowsNoStretchAtItsTopWhereTheSheetTakesTheMove() {
 		show { scenario ->
 			open(scenario)
@@ -1242,26 +1267,8 @@ class DragTest {
 			inject(event(MotionEvent.ACTION_UP, down, time + 16, 0 to at))
 		}
 
-		/**
-		 * Moves down [dp] at [dpPerSecond], or up if it is negative, and lifts still moving, as a finger that lets go
-		 * slowly does: in moves [DRIFT_STEP] milliseconds apart in the events' times, which Android does not resample and
-		 * does not take for a finger that stopped, and sent no sooner than then, so that the events are never ahead of the
-		 * clock.
-		 */
-		fun drift(dpPerSecond: Float, dp: Float) {
-			val step = dpPerSecond * DRIFT_STEP / 1000
-			var time = SystemClock.uptimeMillis()
-			fun next(action: Int) {
-				time += DRIFT_STEP
-				SystemClock.sleep(maxOf(0L, time - SystemClock.uptimeMillis()))
-				inject(event(action, down, time, 0 to at))
-			}
-			repeat((dp / abs(step)).roundToInt()) {
-				at.y += step * DP
-				next(MotionEvent.ACTION_MOVE)
-			}
-			next(MotionEvent.ACTION_UP)
-		}
+		/** Moves down [dp] at [dpPerSecond], or up if it is negative, and lifts still moving, as the one finger of a [drift]. */
+		fun drift(dpPerSecond: Float, dp: Float) = drift(down, 0 to at, dpPerSecond, dp)
 
 		/** Holds still for long enough that Android sees the finger stopped, so that it lifts with no speed. */
 		fun rest() {
@@ -1272,11 +1279,6 @@ class DragTest {
 		fun lift() = send(MotionEvent.ACTION_UP, down, 0 to at)
 
 		fun cancel() = send(MotionEvent.ACTION_CANCEL, down, 0 to at)
-
-		companion object {
-			/** How many milliseconds apart the events of a [drift] are. */
-			const val DRIFT_STEP = 25L
-		}
 	}
 
 	private companion object {
@@ -1307,6 +1309,9 @@ class DragTest {
 		/** How opaque a slider's fill is while a finger is on it. */
 		const val PRESSED_OPACITY = 0.6f
 
+		/** How many milliseconds apart the events of a [drift] are. */
+		const val DRIFT_STEP = 25L
+
 		/** The first view of type [V] in [view], at any depth. */
 		fun <V : View> first(view: View, type: Class<V>): V? =
 			if (type.isInstance(view)) type.cast(view)
@@ -1320,6 +1325,27 @@ class DragTest {
 		fun send(action: Int, downTime: Long, vararg fingers: Pair<Int, Point>) {
 			SystemClock.sleep(25)
 			inject(event(action, downTime, SystemClock.uptimeMillis(), *fingers))
+		}
+
+		/**
+		 * Moves [finger], the one finger down of a touch that went down at [downTime], down [dp] at [dpPerSecond], or up if
+		 * it is negative, and lifts it still moving, as a finger that lets go slowly does: in moves [DRIFT_STEP]
+		 * milliseconds apart in the events' times, which Android does not resample and does not take for a finger that
+		 * stopped, and sent no sooner than then, so that the events are never ahead of the clock.
+		 */
+		fun drift(downTime: Long, finger: Pair<Int, Point>, dpPerSecond: Float, dp: Float) {
+			val step = dpPerSecond * DRIFT_STEP / 1000
+			var time = SystemClock.uptimeMillis()
+			fun next(action: Int) {
+				time += DRIFT_STEP
+				SystemClock.sleep(maxOf(0L, time - SystemClock.uptimeMillis()))
+				inject(event(action, downTime, time, finger))
+			}
+			repeat((dp / abs(step)).roundToInt()) {
+				finger.second.y += step * DP
+				next(MotionEvent.ACTION_MOVE)
+			}
+			next(MotionEvent.ACTION_UP)
 		}
 
 		/** Sends [event] through Android, as the screen does a finger's. */

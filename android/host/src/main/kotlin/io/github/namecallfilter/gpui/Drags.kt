@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
+import androidx.core.view.ViewCompat
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -35,8 +36,9 @@ internal const val NO_DRAG = -1
  * fill it, or a vertical scroll container whose content is taller than it. The node's view, a [ContainerView], takes the
  * content's nested scrolls, and the value moves with them, by how far the content scrolls, as [nestedNumber] splits
  * that between the two. The value then follows whichever finger the content follows, which goes on with another finger
- * when the first lifts. A fling of the content that the value is held away from that bound for settles the value instead,
- * and the content's fling moves the value on with what the content does not take, until the fling ends. A finger's drag of the
+ * when the first lifts. When the last finger lifts, the value settles at the speed it lifts at, which a fling of the
+ * content gives in place of the content flinging if the value is held away from that bound. Otherwise the content's
+ * fling moves the value on with what the content does not take, until the fling ends. A finger's drag of the
  * value, or another writer that takes it over, moves it in place of the nested scrolls until they end.
  */
 internal class Drags(context: Context, private val host: Host, private val values: DrivenValues) {
@@ -79,7 +81,15 @@ internal class Drags(context: Context, private val host: Host, private val value
 	private var horizontal: Candidate? = null
 	private var vertical: Candidate? = null
 
-	private var velocity: VelocityTracker? = null
+	/** Every finger of the touch, from when it comes down, whichever view takes it. */
+	private val velocity = VelocityTracker.obtain()
+
+	/**
+	 * How fast the last finger of the touch lifted along the vertical axis, in pixels a second, from when it lifts until
+	 * the next touch comes down: the speed that the nested scrolls of content that end with the touch release their value
+	 * at.
+	 */
+	private var lift = 0f
 
 	/**
 	 * Whether [pointer] has stayed within touch slop of where it came down, with no other finger, so that its lift is a
@@ -117,12 +127,17 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	/** Follows [event] of a touch on the host's view, in its coordinates. */
 	fun watch(event: MotionEvent) {
+		velocity.addMovement(event)
 		when (event.actionMasked) {
 			MotionEvent.ACTION_DOWN -> down(event)
 			MotionEvent.ACTION_MOVE -> move(event)
 			MotionEvent.ACTION_POINTER_DOWN -> tapping = false
 			MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == pointer) up(event, true)
-			MotionEvent.ACTION_UP -> up(event, true)
+			MotionEvent.ACTION_UP -> {
+				// The content follows the one finger that is left, and ends its nested scrolls once this reaches it.
+				lift = speed(event.getPointerId(0), horizontal = false)
+				up(event, true)
+			}
 			MotionEvent.ACTION_CANCEL -> up(event, false)
 		}
 	}
@@ -150,6 +165,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	private fun down(event: MotionEvent) {
 		end()
+		lift = 0f
 		host.forEachNodeAt(event.x, event.y) { node, view, x, y ->
 			val around = vertical?.let { declared[it.node] }
 			if (around != null && around.scrollsContentAt != Wire.ContentScroll.NEVER && scrollsUpAndDown(view)) vertical = null
@@ -166,13 +182,11 @@ internal class Drags(context: Context, private val host: Host, private val value
 		pointer = event.getPointerId(0)
 		downX = event.x
 		downY = event.y
-		velocity = VelocityTracker.obtain().also { it.addMovement(event) }
 	}
 
 	private fun move(event: MotionEvent) {
 		val index = event.findPointerIndex(pointer)
 		if (index < 0) return
-		velocity?.addMovement(event)
 		val x = event.getX(index)
 		val y = event.getY(index)
 		val held = held
@@ -272,13 +286,16 @@ internal class Drags(context: Context, private val host: Host, private val value
 		return true
 	}
 
-	/** Ends the nested scrolls of [type] of content in [node]'s view, and releases its value once none goes on. */
+	/**
+	 * Ends the nested scrolls of [type] of content in [node]'s view, and releases its value once none goes on: at the
+	 * speed the last finger lifted at if they end with the touch, and else with no fling.
+	 */
 	fun stopNested(node: Int, type: Int) {
 		val scroll = scrolls[node] ?: return
 		scroll.types = scroll.types and (1 shl type).inv()
 		if (scroll.types != 0) return
 		scrolls.remove(node)
-		scroll.held?.takeIf { it.holding }?.let { release(it, 0f) }
+		scroll.held?.takeIf { it.holding }?.let { release(it, if (type == ViewCompat.TYPE_TOUCH) lift else 0f) }
 	}
 
 	private fun contentBound(drag: Wire.Drag) = if (drag.scrollsContentAt == Wire.ContentScroll.END) drag.max else drag.min
@@ -290,21 +307,20 @@ internal class Drags(context: Context, private val host: Host, private val value
 	 */
 	private fun up(event: MotionEvent, lifted: Boolean) {
 		val held = held
-		val velocity = velocity
-		if (held != null && velocity != null) {
-			var speed = 0f
-			if (lifted && held.drag.kind == Wire.DragKind.MOVEMENT) {
-				velocity.addMovement(event)
-				velocity.computeCurrentVelocity(1000, maxFling)
-				speed = if (held.horizontal) velocity.getXVelocity(pointer) else velocity.getYVelocity(pointer)
-			}
-			release(held, speed)
+		if (held != null) {
+			release(held, if (lifted && held.drag.kind == Wire.DragKind.MOVEMENT) speed(pointer, held.horizontal) else 0f)
 		} else if (lifted && tapping) {
 			val index = event.findPointerIndex(pointer)
 			horizontal?.let { tap(it, true, event.getX(index)) }
 			vertical?.let { tap(it, false, event.getY(index)) }
 		}
 		end()
+	}
+
+	/** How fast [pointer] moves, or moved as it lifted, along the horizontal axis or the vertical one, in pixels a second. */
+	private fun speed(pointer: Int, horizontal: Boolean): Float {
+		velocity.computeCurrentVelocity(1000, maxFling)
+		return if (horizontal) velocity.getXVelocity(pointer) else velocity.getYVelocity(pointer)
 	}
 
 	/** Puts the value of [candidate]'s drag, if it follows position, where a tap lifted at [at] along its axis. */
@@ -332,8 +348,6 @@ internal class Drags(context: Context, private val host: Host, private val value
 		vertical = null
 		tapping = false
 		taken = false
-		velocity?.recycle()
-		velocity = null
 	}
 
 	/**

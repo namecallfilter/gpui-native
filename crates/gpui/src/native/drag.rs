@@ -197,13 +197,10 @@ impl Drag {
 	/// and scroll containers do: the last to come down, and another when that one lifts.
 	///
 	/// If the finger lifts with the value moved away from `bound`, the content does not fling,
-	/// and the value settles as it does after a drag, at the speed of the content's fling. Android's
-	/// lists and scroll containers fling only at its minimum fling velocity or faster, so after a
-	/// slower lift the value settles at rest, on the snap point nearest to it, where Compose's
-	/// settles at the finger's speed. Otherwise the content flings, and its fling moves the value
-	/// on with what the content does not take, after which the value settles on the snap point
-	/// nearest to it. The scrolls that accessibility services and a mouse wheel make move the
-	/// value too.
+	/// and the value settles as it does after a drag, at the speed the finger lifts at. Otherwise
+	/// the content flings if the finger is fast enough, and its fling moves the value on with what
+	/// the content does not take, after which the value settles on the snap point nearest to it.
+	/// The scrolls that accessibility services and a mouse wheel make move the value too.
 	///
 	/// The content stretches at an end only with the movement that the value does not take.
 	///
@@ -219,10 +216,10 @@ impl Drag {
 
 	/// Has a release at `dp_per_second` or faster along the axis fling the value, so that it
 	/// settles on the snap point ahead of it, the way it moves, as Compose's `velocityThreshold`
-	/// has it, and so does a fling of content that [`scrolls_content_at`](Self::scrolls_content_at)
-	/// lets move the value, which Android's content makes no slower than its minimum fling
-	/// velocity. That is the default, 50 dp a second unless the phone sets another. Compose's sheet
-	/// has 125.
+	/// has it, whether the finger lifts from the element or from content that
+	/// [`scrolls_content_at`](Self::scrolls_content_at) lets move the value. The default is
+	/// Android's minimum fling velocity, 50 dp a second unless the phone sets another. Compose's
+	/// sheet has 125.
 	///
 	/// # Panics
 	///
@@ -245,9 +242,7 @@ impl Drag {
 	/// way it moves, once the finger has moved it `threshold` past the one behind, and on the one
 	/// behind before that, as Compose's `positionalThreshold` has it. The default is half the way
 	/// between the two, which leaves the value on the nearer. Compose's sheet has 56 dp. A finger
-	/// that lifts at rest leaves the value on the nearer all the same, as does one that lifts from
-	/// content that [`scrolls_content_at`](Self::scrolls_content_at) lets move the value without
-	/// a fling.
+	/// that lifts at rest leaves the value on the nearer all the same.
 	///
 	/// # Panics
 	///
