@@ -16,6 +16,8 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 
 /** A text node's content and where it is on the screen. */
@@ -72,6 +74,22 @@ internal fun <A : Activity, T> onActivity(scenario: ActivityScenario<A>, read: (
 	scenario.onActivity { result = read(it) }
 	@Suppress("UNCHECKED_CAST")
 	return result as T
+}
+
+/**
+ * What [read] reads of the resumed activity on the main thread, without waiting for the thread to be idle as
+ * [onActivity] does: a screen laid out on every frame, as one with a layout prop or a text that follows a moving value
+ * is, leaves a slow device no idle time until the value stops.
+ */
+internal fun <T> now(read: (GpuiActivity) -> T): T {
+	var result: Result<T>? = null
+	InstrumentationRegistry.getInstrumentation().runOnMainSync {
+		// What the main thread throws would end the process, where this test thread fails only the test.
+		result = runCatching {
+			read(ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single() as GpuiActivity)
+		}
+	}
+	return result!!.getOrThrow()
 }
 
 /** Touches the screen at the middle of [text] and lifts, as a finger does. */
