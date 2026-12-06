@@ -228,9 +228,10 @@ fn indeterminate(root: Stateful<Div>, motion: &Motion, color: Rgba) -> Stateful<
 	let spring = Spring::new();
 	let steps = u8::try_from(motion.morphs.len()).expect("an indicator has few shapes");
 	let (morphs, scale) = (Rc::clone(&motion.morphs), motion.scale);
+	let morph_stops = shape_stops(&spring, steps);
 	let shapes = driven_canvas(
 		&motion.morphing,
-		shape_stops(&spring, steps),
+		|_| morph_stops,
 		|_, end, _, _| {
 			// An interval from one morph to the next is a wait, through which the indicator shows
 			// the first at its end.

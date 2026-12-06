@@ -206,7 +206,7 @@ impl Render for Morph {
 			.child(
 				driven_canvas(
 					&self.ring,
-					sweeps,
+					|_| sweeps,
 					|_, end, _, _| *end.stop,
 					|bounds, swept, window, _| ring(bounds, swept, window),
 				)
@@ -215,7 +215,7 @@ impl Render for Morph {
 			.child(
 				driven_canvas(
 					&self.morphed,
-					shapes,
+					|_| shapes,
 					|_, end, _, _| (*end.stop, *end.neighbor),
 					|bounds, (shape, neighbor), window, _| shape.paint(neighbor, bounds, window),
 				)

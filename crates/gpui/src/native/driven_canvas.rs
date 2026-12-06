@@ -104,30 +104,39 @@ impl<S> Copy for IntervalEnd<'_, S> {}
 /// A canvas whose drawing follows `value` on the frame the value changes, whether or not the app
 /// thread is free, as a prop bound to it does.
 ///
-/// `stops` are numbers of the value, each with what the canvas draws there. Between two
-/// neighboring stops the host moves the canvas from the drawing at one to the drawing at the
+/// `stops` builds, from the canvas's size, numbers of the value, each with what the canvas draws
+/// there, so that a stop can be where a shape that is a length from an edge comes or goes. The size
+/// can be zero along either axis, as for a canvas whose style or parent gives it no width. Between
+/// two neighboring stops the host moves the canvas from the drawing at one to the drawing at the
 /// other along the interval's easing, number by number and color by color, when the two match
 /// as [`Animated::Drawing`](super::Animated::Drawing) says. When they do not, it shows the first
 /// for the first half of the eased interval and the second for the rest. Before the first stop
 /// it shows the drawing at the first stop, and after the last stop the drawing at the last.
 ///
-/// The closures draw each end of each interval, as [`canvas`](crate::canvas)'s draw the canvas:
-/// `prepaint` is given the end, and `paint` what `prepaint` returned. Each end is drawn for its
-/// interval, so neighboring intervals need not match each other: a stop between two intervals is
-/// drawn once beside each neighbor, and a shape can morph from A into B and then from B into C. The
-/// closures run in each render of the canvas once its size is known, twice for each interval.
-/// Until then the canvas draws nothing, but follows `value` all the same, so a looping value runs
-/// from the first frame that shows the canvas.
+/// The other closures draw each end of each interval, as [`canvas`](crate::canvas)'s draw the
+/// canvas: `prepaint` is given the end, and `paint` what `prepaint` returned. Each end is drawn for
+/// its interval, so neighboring intervals need not match each other: a stop between two intervals
+/// is drawn once beside each neighbor, and a shape can morph from A into B and then from B into C.
+/// The closures run in each render of the canvas once its size is known: `stops` once, and the
+/// others twice for each interval. A render at a new size builds the stops again and sends their
+/// drawings, and a value in the middle of a move goes on moving. Until the size is known the
+/// canvas builds no stops and draws nothing, but follows `value` all the same, so a looping value
+/// runs from the first frame that shows the canvas.
 ///
-/// The canvas's drawing has no transition. A debug build panics when it renders a canvas bound to
-/// a value that has a transition of its drawing.
+/// The canvas's drawing has no transition.
+///
+/// # Panics
+///
+/// The render that builds the stops panics where [`DrawingStops`] does, on a number that is not
+/// finite or not above the one before. A debug build panics when it renders a canvas bound to a
+/// value that has a transition of its drawing.
 pub fn driven_canvas<S: 'static, T>(
-	value: &Entity<DrivenValue>, stops: DrawingStops<S>,
+	value: &Entity<DrivenValue>, stops: impl 'static + FnOnce(Size<Pixels>) -> DrawingStops<S>,
 	prepaint: impl 'static + Fn(Bounds<Pixels>, IntervalEnd<'_, S>, &mut Window, &mut App) -> T,
 	paint: impl 'static + Fn(Bounds<Pixels>, T, &mut Window, &mut App),
 ) -> Canvas<T> {
 	let record = move |size: Size<Pixels>, window: &mut Window, cx: &mut App| {
-		stops.drawings(|stop, neighbor| {
+		stops(size).drawings(|stop, neighbor| {
 			let end = IntervalEnd { stop, neighbor };
 			let paint_end = |bounds, window: &mut Window, cx: &mut App| {
 				let prepainted = prepaint(bounds, end, window, cx);

@@ -185,7 +185,7 @@ fn indeterminate(
 	root.child(
 		driven_canvas(
 			crossing,
-			drawings,
+			|_| drawings,
 			|_, end, _, _| (*end.stop, *end.neighbor),
 			move |bounds, (ends, neighbor), window, _| {
 				lines(bounds, ends, neighbor, indicator, track, window);

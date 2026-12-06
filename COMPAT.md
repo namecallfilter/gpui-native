@@ -736,13 +736,17 @@ features and font fallbacks.
     Every number and color a canvas draws with is in what it sends the host, and two canvases that draw with the
     same calls send the same commands.
   - `gpui::native::driven_canvas(&value, stops, prepaint, paint)` makes a canvas whose drawing follows a driven
-    value on the host, as a bound prop does. `DrawingStops` gives numbers of the value, each with what the canvas
-    draws there, and the `CubicBezier` easing of each interval between neighboring stops, and panics where it is
-    made on a number not above the one before. The closures run in each render of the canvas once its size is
-    known, twice for each interval: `prepaint` is given an `IntervalEnd`, the stop at that end and its neighbor at
-    the other, so a stop between two intervals is drawn once beside each and neighboring intervals need not match.
-    Until its size is known the canvas draws nothing but follows the value all the same, so a looping value runs
-    from the first frame that shows it.
+    value on the host, as a bound prop does. `stops` builds from the canvas's size the `DrawingStops`: numbers of
+    the value, each with what the canvas draws there, and the `CubicBezier` easing of each interval between
+    neighboring stops. So a stop can be where a shape a length from an edge comes or goes, as a slider's track
+    has, and the size can be zero along either axis. `DrawingStops` panics where it is made, which can be in a
+    render, on a number that is not finite or not above the one before. The closures run in each
+    render of the canvas once its size is known, `stops` once and the others twice for each interval: `prepaint`
+    is given an `IntervalEnd`, the stop at that end and its neighbor at the other, so a stop between two intervals
+    is drawn once beside each and neighboring intervals need not match. A render at a new size builds the stops
+    again and sends their drawings, and a value in the middle of a move goes on moving. Until its size is known
+    the canvas builds no stops and draws nothing but follows the value all the same, so a looping value runs from
+    the first frame that shows it.
     Within an interval the host moves the canvas from one end's drawing to the other's along the easing when the
     two match, as a transition does, and otherwise shows the first for the first half of the eased interval and the
     second for the rest, as CSS animates a property that does not interpolate. Before the first stop it shows the
