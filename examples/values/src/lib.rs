@@ -20,7 +20,9 @@
 //! slower one once neither is, whether or not the app thread is free. A line reads the value.
 //! "Unhook" has "Right" stop pressing the value, which rounds its corners and leaves the box half as
 //! far further from the buttons, where the value no longer moves it. "Hook" has "Right" press it
-//! again, and "Hide" and "Show" take "Right" away and bring it back.
+//! again, and "Hide" and "Show" take "Right" away and bring it back. "Follow press" has the bar
+//! grow with the value that the buttons press in place of the panel's, and "Follow panel" has it
+//! grow with the panel's again.
 //!
 //! Last, a text and two icons change color as the panel comes in: the text and the first icon from
 //! red to blue, and the second icon from blue to red.
@@ -107,11 +109,21 @@ pub struct Values {
 	tints: Entity<Tints>,
 	right_presses: bool,
 	right_shown: bool,
+	bar: Bar,
 	spinning: bool,
 	renders: u32,
 	/// How many slides of the panel have ended, and how the last one did.
 	slides: u32,
 	slid: Option<Settled>,
+}
+
+/// The value that the bar grows with.
+#[derive(Clone, Copy, Debug)]
+enum Bar {
+	/// How far the panel is in.
+	Panel,
+	/// How far the buttons are pressed in.
+	Press,
 }
 
 impl Values {
@@ -195,13 +207,32 @@ impl Values {
 								values.right_shown = !values.right_shown;
 								cx.notify();
 							})),
+					)
+					.child(
+						div()
+							.id("follow")
+							.child(match self.bar {
+								Bar::Panel => "Follow press",
+								Bar::Press => "Follow panel",
+							})
+							.on_click(cx.listener(|values: &mut Self, _, _, cx| {
+								values.bar = match values.bar {
+									Bar::Panel => Bar::Press,
+									Bar::Press => Bar::Panel,
+								};
+								cx.notify();
+							})),
 					),
 			)
 	}
 
-	/// The stage, with the scrim, the panel and the bar that follow how far the panel is in.
+	/// The stage, with the scrim and the panel that follow how far the panel is in, and the bar.
 	fn stage(&self, cx: &mut Context<Self>) -> Div {
 		let shown = &self.shown;
+		let grown = match self.bar {
+			Bar::Panel => shown,
+			Bar::Press => &self.pressed,
+		};
 		let scrim = labelled("Scrim")
 			.absolute()
 			.top_0()
@@ -226,7 +257,7 @@ impl Values {
 			.h(px(BAR))
 			.bg(rgb(BLUE))
 			.bind(
-				shown,
+				grown,
 				Bound::width([(0., px(0.).into()), (1., relative(1.))]),
 			);
 		div()
@@ -377,6 +408,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Values>> {
 				}),
 				right_presses: true,
 				right_shown: true,
+				bar: Bar::Panel,
 				spinning: false,
 				renders: 0,
 				slides: 0,
