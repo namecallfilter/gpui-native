@@ -24,6 +24,7 @@ import kotlin.math.abs
  * The app brings Ahem, each of whose glyphs is a square as wide as the text's size, and a bold face of it whose glyphs
  * are twice as wide, and adds families whose glyphs are three times as wide as it runs, so how wide a text is says which
  * face it is drawn in, or that it is drawn in none of them.
+ * It brings a face of Ahem whose names read but that Android cannot build too.
  *
  * The app outlives each test's activity, and fonts stay added for as long as it runs, so each test that adds fonts adds
  * a family of its own, but for the regular face of Ahem that "Add fonts" adds and the one the app brings is drawn in
@@ -80,15 +81,28 @@ class FontsTest {
 
 	@Test
 	fun theHostWarnsOnceOfTheFontsThatTheApkHoldsCompressed() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			texts(scenario) { texts -> texts.any { it.text == "Unknown" } }
-			val warnings = shell("logcat -d --pid=${Process.myPid()} -s gpui:W").lines().filter { "noCompress" in it }
-			assertEquals("one warning of compressed fonts: $warnings", 1, warnings.size)
-			assertTrue(
-				"the warning names the example's fonts, which the APK holds compressed: ${warnings[0]}",
-				"assets/fonts/Ahem.ttf" in warnings[0] && "assets/fonts/Ahem-Bold.ttf" in warnings[0],
-			)
+		// Each activity makes a view of its own, so a second view that read the fonts again would warn again.
+		repeat(2) {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				texts(scenario) { texts -> texts.any { it.text == "Unknown" } }
+			}
 		}
+		val warnings = shell("logcat -d --pid=${Process.myPid()} -s gpui:W").lines().filter { "noCompress" in it }
+		assertEquals("one warning of compressed fonts: $warnings", 1, warnings.size)
+		assertTrue(
+			"the warning names the example's fonts, which the APK holds compressed: ${warnings[0]}",
+			"assets/fonts/Ahem.ttf" in warnings[0] && "assets/fonts/Ahem-Bold.ttf" in warnings[0],
+		)
+	}
+
+	@Test
+	fun aFontWhoseNamesReadButThatAndroidCannotBuildIsLeftOutWithAWarning() {
+		assertEquals("Regular, in the family's other regular font", 7 * EM, widths().getValue("Regular"), SLACK)
+		val warnings = shell("logcat -d --pid=${Process.myPid()} -s gpui:W").lines()
+		assertTrue(
+			"a warning names the font that Android cannot build: $warnings",
+			warnings.any { "assets/fonts/Ahem-Broken.ttf could not be read as a font" in it },
+		)
 	}
 
 	@Test

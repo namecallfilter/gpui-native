@@ -128,6 +128,9 @@ internal object Fonts {
 					built += load()
 				} catch (e: IOException) {
 					Log.w(TAG, "$source could not be read as a font", e)
+				} catch (e: IllegalArgumentException) {
+					// What Android throws for a font whose name table reads but that it cannot build.
+					Log.w(TAG, "$source could not be read as a font", e)
 				}
 			}
 			waiting.clear()
