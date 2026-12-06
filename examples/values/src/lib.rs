@@ -102,6 +102,8 @@ pub struct Values {
 	turned: Entity<DrivenValue>,
 	/// How far "Left" or "Right" is pressed in, from 0 for up to 1 for held.
 	pressed: Entity<DrivenValue>,
+	/// A view of its own, which the renders of each turn of the spinner keep as it is.
+	tints: Entity<Tints>,
 	right_presses: bool,
 	right_shown: bool,
 	spinning: bool,
@@ -194,34 +196,6 @@ impl Values {
 							})),
 					),
 			)
-	}
-
-	/// A text and two icons in colors that follow how far the panel is in.
-	fn tints(&self) -> Div {
-		let shown = &self.shown;
-		let icon = |label, from, to| {
-			labelled(label).relative().size(px(TINT)).child(
-				svg()
-					.path(SQUARE)
-					.absolute()
-					.top_0()
-					.left_0()
-					.size_full()
-					.bind(shown, Bound::text_color([(0., rgb(from)), (1., rgb(to))])),
-			)
-		};
-		div()
-			.flex()
-			.gap_x(px(16.))
-			.child(
-				div()
-					.text_size(px(TINT))
-					.font_weight(FontWeight::BOLD)
-					.bind(shown, Bound::text_color([(0., rgb(RED)), (1., rgb(BLUE))]))
-					.child("Tinted"),
-			)
-			.child(icon("Bluing", RED, BLUE))
-			.child(icon("Reddening", BLUE, RED))
 	}
 
 	/// The stage, with the scrim, the panel and the bar that follow how far the panel is in.
@@ -332,7 +306,42 @@ impl Render for Values {
 					.on_click(|_, _, _| thread::sleep(Duration::from_secs(2))),
 			)
 			.child(self.squeeze(cx))
-			.child(self.tints())
+			.child(self.tints.clone())
+	}
+}
+
+/// A text and two icons in colors that follow how far the panel is in.
+#[derive(Debug)]
+struct Tints {
+	shown: Entity<DrivenValue>,
+}
+
+impl Render for Tints {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let shown = &self.shown;
+		let icon = |label, from, to| {
+			labelled(label).relative().size(px(TINT)).child(
+				svg()
+					.path(SQUARE)
+					.absolute()
+					.top_0()
+					.left_0()
+					.size_full()
+					.bind(shown, Bound::text_color([(0., rgb(from)), (1., rgb(to))])),
+			)
+		};
+		div()
+			.flex()
+			.gap_x(px(16.))
+			.child(
+				div()
+					.text_size(px(TINT))
+					.font_weight(FontWeight::BOLD)
+					.bind(shown, Bound::text_color([(0., rgb(RED)), (1., rgb(BLUE))]))
+					.child("Tinted"),
+			)
+			.child(icon("Bluing", RED, BLUE))
+			.child(icon("Reddening", BLUE, RED))
 	}
 }
 
@@ -352,18 +361,26 @@ fn labelled(label: &'static str) -> Div {
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Values>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|cx| Values {
-			shown: cx.new(|cx| DrivenValue::free(0., cx)),
-			turned: cx.new(|cx| DrivenValue::looping(Duration::from_secs(1), Repeat::Restart, cx)),
-			pressed: cx.new(|cx| {
-				DrivenValue::pressed(Timing::spring(800., 1.), Timing::spring(200., 1.), cx)
-			}),
-			right_presses: true,
-			right_shown: true,
-			spinning: false,
-			renders: 0,
-			slides: 0,
-			slid: None,
+		cx.new(|cx| {
+			let shown = cx.new(|cx| DrivenValue::free(0., cx));
+			let tints = cx.new(|_| Tints {
+				shown: shown.clone(),
+			});
+			Values {
+				shown,
+				tints,
+				turned: cx
+					.new(|cx| DrivenValue::looping(Duration::from_secs(1), Repeat::Restart, cx)),
+				pressed: cx.new(|cx| {
+					DrivenValue::pressed(Timing::spring(800., 1.), Timing::spring(200., 1.), cx)
+				}),
+				right_presses: true,
+				right_shown: true,
+				spinning: false,
+				renders: 0,
+				slides: 0,
+				slid: None,
+			}
 		})
 	})
 }
