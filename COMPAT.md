@@ -254,7 +254,9 @@ features and font fallbacks.
     A labelled text input that is not a password keeps exactly what it holds as its node's text, since a
     screen reader measures an edit box by its node's text to select all of it, move the cursor to its end
     and insert into it. An input's label is told elsewhere in the node:
-    - while the input is empty, in its hint text, followed by the input's own hint with ", " between them;
+    - while the input is empty, in its hint text, followed by the input's own hint with ", " between them,
+      and in the same words in place of the hint in the text of the view's events, which is what a screen
+      reader reads as the input takes input focus;
     - once it has text, in its tooltip text, which the view does not have, so no tooltip shows on screen;
     - for a password, in its content description, which a screen reader reads before the count of its
       characters.
