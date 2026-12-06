@@ -1,12 +1,14 @@
 //! A navigator shows the top screen of its stack. A push moves a screen in over the one it covers
-//! and a pop moves the top screen out, each over 700 ms, and the screens under those are hidden.
+//! and a pop moves the top screen out, each over 700 ms, and a screen is hidden only while the one
+//! over it is in.
 //! The top screen takes back while a screen is under it, and a completed back gesture, which has
 //! moved the screen out already, only unmounts it.
 
-use gpui::native::{NodeId, Settled, TestApp, ValueId};
+use gpui::native::{HostEvent, NodeId, Settled, TestApp, ValueId};
 use gpui::prelude::*;
 use gpui::{Entity, Window, WindowOptions, div};
 use gpui_native_components::Navigator;
+use gpui_native_wire::{Batch, Header};
 
 use crate::support;
 
@@ -248,18 +250,48 @@ fn the_top_screen_takes_back_while_a_screen_is_under_it() {
 }
 
 #[test]
-fn the_screens_under_the_one_beneath_the_top_are_hidden() {
+fn each_screen_is_hidden_only_while_the_one_over_it_is_in() {
 	let mut app = TestApp::new();
 	let (navigator, first) = open(&mut app);
-	let second = pushed(&mut app, &navigator, "Second");
-	let (third, ops) = push(&mut app, &navigator, "Third");
+	let (second, mut ops) = push(&mut app, &navigator, "Second");
+	let (third, pushed_over) = push(&mut app, &navigator, "Third");
+	ops.extend(pushed_over);
 
+	let props = props_of(&ops, first.node);
 	assert!(
-		props_of(&ops, first.node).contains("Set(Hidden(true))"),
-		"{ops:#?}"
+		props.contains(&bind(second.value, "HiddenAt(0.0)")),
+		"{props}"
+	);
+	assert!(
+		!props.contains("Set(Hidden(true))"),
+		"the first screen shows while the second moves: {props}"
 	);
 	assert!(
 		props_of(&ops, second.node).contains(&bind(third.value, "HiddenAt(0.0)")),
+		"{ops:#?}"
+	);
+}
+
+#[test]
+fn a_view_on_the_stack_twice_takes_back_only_where_it_is_on_top() {
+	let mut app = TestApp::new();
+	let (navigator, _) = open(&mut app);
+	let page = app.update(|cx| cx.new(|_| Page("Again")));
+	let again = change(&mut app, &navigator, |navigator, cx| {
+		navigator.push(page.clone(), cx);
+	});
+	let below = mounted(&again);
+	complete(&mut app, &again);
+	support::ops(&mut app);
+
+	let ops = change(&mut app, &navigator, |navigator, cx| {
+		navigator.push(page, cx);
+	});
+	let top = mounted(&ops);
+	assert_ne!(top.node, below.node);
+	assert!(takes_back(&ops, top), "{ops:#?}");
+	assert!(
+		props_of(&ops, below.node).contains("Reset(BackHandler), Reset(BackValue)"),
 		"{ops:#?}"
 	);
 }
@@ -312,6 +344,47 @@ fn a_completed_back_gesture_only_unmounts_the_top_screen() {
 		"{ops:#?}"
 	);
 	assert!(takes_back(&ops, second), "{ops:#?}");
+}
+
+#[test]
+fn a_completed_back_gesture_while_a_screen_moves_out_unmounts_both() {
+	let mut app = TestApp::new();
+	let (navigator, first) = open(&mut app);
+	let second = pushed(&mut app, &navigator, "Second");
+	let third = pushed(&mut app, &navigator, "Third");
+	change(&mut app, &navigator, Navigator::pop);
+
+	app.back(second.node, true);
+	let ops = support::ops(&mut app);
+	assert!(deletes(&ops, second.node), "{ops:#?}");
+	assert!(deletes(&ops, third.node), "{ops:#?}");
+	assert!(
+		props_of(&ops, first.node).contains("Reset(Hidden)"),
+		"{ops:#?}"
+	);
+}
+
+#[test]
+fn a_back_that_the_host_took_for_a_screen_that_a_push_has_covered_since_unmounts_that_screen() {
+	let mut app = TestApp::new();
+	let (navigator, _) = open(&mut app);
+	let second = pushed(&mut app, &navigator, "Second");
+	app.hold_acknowledgements();
+	app.update(|cx| {
+		navigator.update(cx, |navigator, cx| {
+			navigator.push(cx.new(|_| Page("Third")), cx);
+		});
+	});
+	let push = app.take_batches().pop().expect("a push sends a batch");
+	let push = Batch::parse(&push).expect("the engine writes well-formed batches");
+	let third = mounted(&push.ops().map(|op| format!("{op:?}")).collect::<Vec<_>>());
+
+	app.back(second.node, true);
+	let Header { attachment, seq } = push.header();
+	app.send(HostEvent::Applied { attachment, seq });
+	let ops = support::ops(&mut app);
+	assert!(deletes(&ops, second.node), "{ops:#?}");
+	assert!(!deletes(&ops, third.node), "{ops:#?}");
 }
 
 #[test]
@@ -383,10 +456,6 @@ fn a_replace_covers_the_top_screen_and_unmounts_it_once_the_new_one_is_in() {
 	);
 	assert!(
 		props_of(&ops, second.node).contains(&bind(third.value, "HiddenAt(0.0)")),
-		"{ops:#?}"
-	);
-	assert!(
-		props_of(&ops, first.node).contains("Set(Hidden(true))"),
 		"{ops:#?}"
 	);
 	assert!(takes_back(&ops, third), "{ops:#?}");

@@ -1,7 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.os.Build
-import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -526,14 +525,6 @@ class BackTest {
 
 	private fun awaitState(scenario: ActivityScenario<GpuiActivity>, state: Lifecycle.State) {
 		await("the activity to be $state, where it is ${scenario.state}") { scenario.state == state }
-	}
-
-	private fun await(what: String, done: () -> Boolean) {
-		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!done()) {
-			check(SystemClock.uptimeMillis() < deadline) { "waited ten seconds for $what" }
-			SystemClock.sleep(16)
-		}
 	}
 
 	private companion object {

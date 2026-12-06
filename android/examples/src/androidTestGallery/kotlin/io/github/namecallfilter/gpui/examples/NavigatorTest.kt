@@ -92,8 +92,8 @@ class NavigatorTest {
 			awaitTop(scenario, listOf(1))
 			val deadline = SystemClock.uptimeMillis() + 1_000
 			while (SystemClock.uptimeMillis() < deadline) {
-				check(onActivity(scenario) { !note(it, 1).isFocused && !keyboardShown(note(it, 1)) }) {
-					"the note on screen 1 took focus again as a pop showed it"
+				check(onActivity(scenario) { it.currentFocus == null && !keyboardShown(note(it, 1)) }) {
+					"a view took focus, or the keyboard showed, as a pop showed screen 1"
 				}
 				SystemClock.sleep(16)
 			}
@@ -231,13 +231,8 @@ class NavigatorTest {
 	private fun keyboardShown(view: View): Boolean = view.rootWindowInsets.isVisible(WindowInsets.Type.ime())
 
 	/** Waits until [condition] holds of the activity, which is [what]. */
-	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) {
-		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!onActivity(scenario, condition)) {
-			check(SystemClock.uptimeMillis() < deadline) { "waited ten seconds for $what" }
-			SystemClock.sleep(16)
-		}
-	}
+	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) =
+		await(what) { onActivity(scenario, condition) }
 
 	private companion object {
 		/** More screens than any test mounts. */

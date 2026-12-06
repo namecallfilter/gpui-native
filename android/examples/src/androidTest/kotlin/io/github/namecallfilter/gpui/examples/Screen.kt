@@ -218,6 +218,15 @@ internal fun reattach(activity: Activity) {
 	content.addView(view)
 }
 
+/** Waits until [done], which is [what]. */
+internal fun await(what: String, done: () -> Boolean) {
+	val deadline = SystemClock.uptimeMillis() + 10_000
+	while (!done()) {
+		check(SystemClock.uptimeMillis() < deadline) { "waited ten seconds for $what" }
+		SystemClock.sleep(16)
+	}
+}
+
 /** Waits until this process sees animators turned [on] or off, as the system's settings were last told. */
 internal fun awaitAnimators(on: Boolean) {
 	val deadline = SystemClock.uptimeMillis() + 10_000

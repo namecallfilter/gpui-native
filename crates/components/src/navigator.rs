@@ -47,19 +47,19 @@ const SETTLE_DAMPING_RATIO: f32 = 1.;
 /// The navigator shows the screen on top. The screens under it stay mounted, hidden, so that a pop
 /// shows the screen under the top as it was, with its state and how far it was scrolled. A hidden
 /// screen holds no focus, so a text field on a screen that another covers loses its focus and the
-/// keyboard, and nothing has focus once a pop shows the screen again.
+/// keyboard once the other is in, and nothing has focus once a pop shows the screen again.
 ///
 /// Each screen has a value that says how far it is dismissed, from 0, where it is shown, to 1, or
 /// -1 for a back gesture from the right edge. The screen is scaled down to 0.7 and faded out as the
-/// value goes to either end, and the screen under it is shown while the value is away from 0. A
+/// value goes to either end, and the screen under it is hidden only while the value is at 0. A
 /// push puts the screen on top dismissed and moves it in over 700 ms; a pop moves the top screen
 /// out over 700 ms and then unmounts it. While the stack has more than one screen, the top screen
 /// takes the system's back, which pops it, and Android's predictive back gesture moves its value
 /// with the finger. A completed gesture has already moved the screen out, so it is only unmounted.
 /// With one screen on the stack, back is left to the system.
 ///
-/// A change to the stack while a screen moves out, of a pop or of a replace, unmounts that screen
-/// at once.
+/// A screen that moves out, of a pop or of a replace, still takes touches until it is unmounted. A
+/// change to the stack while it moves out unmounts it at once.
 ///
 /// A screen that pushes or pops holds the navigator with a [`WeakEntity`](gpui::WeakEntity), as
 /// the navigator holds the screen, so that neither keeps the other alive.
@@ -224,8 +224,16 @@ impl Navigator {
 		.detach();
 	}
 
-	/// Pops the top screen for a back, or only unmounts it where a back gesture has moved it out.
-	fn back(&mut self, event: BackEvent, cx: &mut Context<Self>) {
+	/// Pops the top screen, whose value is `screen`, for a back, or only unmounts it where a back
+	/// gesture has moved it out. A back that the host took for a screen that a change has covered
+	/// since unmounts that screen.
+	fn back(&mut self, screen: EntityId, event: BackEvent, cx: &mut Context<Self>) {
+		if self.top.dismissed.entity_id() != screen {
+			self.below
+				.retain(|below| below.dismissed.entity_id() != screen);
+			cx.notify();
+			return;
+		}
 		if !event.gesture {
 			self.pop(cx);
 			return;
@@ -247,12 +255,10 @@ impl Render for Navigator {
 			Some(Going::Replaced(covered)) => drawn.extend([covered, top]),
 			None => drawn.push(top),
 		}
-		let uppermost = drawn.len() - 1;
-		let shows_beneath = &drawn[uppermost].dismissed;
 		let takes_back = !self.below.is_empty();
 		let scale = [(-1., DISMISSED_SCALE), (0., 1.), (1., DISMISSED_SCALE)];
 		let screens = drawn.iter().enumerate().map(|(index, screen)| {
-			let id = screen.view.entity_id();
+			let id = screen.dismissed.entity_id();
 			let shown = div()
 				.id(("screen", id.as_u64()))
 				.absolute()
@@ -263,19 +269,15 @@ impl Render for Navigator {
 				.bind(
 					&screen.dismissed,
 					Bound::opacity([(-1., 0.), (0., 1.), (1., 0.)]),
-				);
-			let shown = if index == uppermost {
-				shown
-			} else if index + 1 == uppermost {
-				shown.bind(shows_beneath, Bound::hidden_at(0.))
-			} else {
-				shown.invisible()
-			};
-			if takes_back && id == top.view.entity_id() {
+				)
+				.when_some(drawn.get(index + 1), |shown, over| {
+					shown.bind(&over.dismissed, Bound::hidden_at(0.))
+				});
+			if takes_back && id == top.dismissed.entity_id() {
 				shown
 					.on_back(
-						cx.listener(|navigator: &mut Self, event: &BackEvent, _, cx| {
-							navigator.back(*event, cx);
+						cx.listener(move |navigator: &mut Self, event: &BackEvent, _, cx| {
+							navigator.back(id, *event, cx);
 						}),
 					)
 					.back_value(&top.dismissed)

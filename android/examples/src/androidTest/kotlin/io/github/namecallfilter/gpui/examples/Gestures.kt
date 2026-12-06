@@ -39,14 +39,6 @@ private fun navigateBy(mode: String) {
 
 private fun navigationMode(): String = shell("settings get secure navigation_mode").trim()
 
-private fun await(what: String, done: () -> Boolean) {
-	val deadline = SystemClock.uptimeMillis() + 10_000
-	while (!done()) {
-		check(SystemClock.uptimeMillis() < deadline) { "waited ten seconds for $what" }
-		SystemClock.sleep(16)
-	}
-}
-
 /** What `navigation_mode` is with gesture navigation. */
 private const val GESTURAL = "2"
 
