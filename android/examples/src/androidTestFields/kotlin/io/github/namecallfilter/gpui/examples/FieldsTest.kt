@@ -143,6 +143,53 @@ class FieldsTest {
 	}
 
 	@Test
+	fun hidingAnElementThatTheFocusedCodeIsInTakesItsFocusAndTheKeyboard() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario)
+			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
+			scenario.onActivity { click(it, "Hide") }
+			until(scenario, "the hidden code gave up focus and the keyboard") { activity ->
+				val code = code(activity)
+				!code.isShown && !code.isFocused && !keyboardShown(code)
+			}
+		}
+	}
+
+	@Test
+	fun aValueThatHidesAnElementThatTheFocusedCodeIsInTakesItsFocusAndTheKeyboard() = withAnimators {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario)
+			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
+			scenario.onActivity { click(it, "Hide by value") }
+			until(scenario, "the hidden code gave up focus and the keyboard") { activity ->
+				val code = code(activity)
+				!code.isShown && !code.isFocused && !keyboardShown(code)
+			}
+		}
+	}
+
+	@Test
+	fun hidingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario)
+			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
+			scenario.onActivity { click(it, "Hide and focus other") }
+			until(scenario, "the other input took focus with the keyboard up") { activity ->
+				val other = other(activity)
+				!code(activity).isShown && other.isFocused && keyboardShown(other)
+			}
+			val deadline = SystemClock.uptimeMillis() + 1_000
+			while (SystemClock.uptimeMillis() < deadline) {
+				check(onActivity(scenario) { keyboardShown(other(it)) }) { "the keyboard went as the other input took focus" }
+				SystemClock.sleep(16)
+			}
+		}
+	}
+
+	@Test
 	fun theCodeHasTheAppsLetterSpacing() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
@@ -187,7 +234,7 @@ class FieldsTest {
 
 	private fun cleared(activity: GpuiActivity): Boolean {
 		val code = code(activity)
-		return !code.isFocused && code.text.isEmpty()
+		return !code.isFocused && code.text.isEmpty() && code.isShown && !other(activity).isFocused
 	}
 
 	/** Taps the code and waits until it has input focus. */
@@ -241,11 +288,18 @@ class FieldsTest {
 		return bitmap.getPixel(32, 32)
 	}
 
-	private fun code(activity: GpuiActivity): EditText = checkNotNull(find(activity.findViewById(android.R.id.content))) { "the app shows no code" }
+	private fun code(activity: GpuiActivity): EditText = input(activity, "Code")
 
-	private fun find(view: View): EditText? = when (view) {
-		is EditText -> view
-		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+	/** The input under the code's. */
+	private fun other(activity: GpuiActivity): EditText = input(activity, "Other")
+
+	/** The input whose hint is [hint]. */
+	private fun input(activity: GpuiActivity, hint: String): EditText =
+		checkNotNull(find(activity.findViewById(android.R.id.content), hint)) { "the app shows no input with the hint $hint" }
+
+	private fun find(view: View, hint: String): EditText? = when (view) {
+		is EditText -> view.takeIf { it.hint?.toString() == hint }
+		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), hint) }
 		else -> null
 	}
 
@@ -273,7 +327,7 @@ class FieldsTest {
 		/** The lines of status of an app that is as it starts. */
 		val START = listOf("Code: ", "Kind: Text, Editable, Enabled, Colored", "Not focused")
 
-		/** The lines of status, the code, which shows its text or its hint, and the buttons. */
-		const val TEXTS = 11
+		/** The lines of status, the code and the other input, which show their text or their hint, and the buttons. */
+		const val TEXTS = 15
 	}
 }

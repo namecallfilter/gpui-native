@@ -4,14 +4,15 @@
 use gpui::native::{InputType, NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange, PropId, Rgba};
 
-// The root is node 0 and the three lines of text are nodes 1 to 3. The input follows, then the row
-// of buttons and each button, whose label follows it.
-const CODE: NodeId = NodeId(4);
-const KIND: NodeId = NodeId(6);
-const READ_ONLY: NodeId = NodeId(8);
-const DISABLED: NodeId = NodeId(10);
-const COLORS: NodeId = NodeId(12);
-const START_OVER: NodeId = NodeId(16);
+// The root is node 0 and the three lines of text are nodes 1 to 3. The two elements that the input
+// is in follow, then the input, the other input, the row of buttons and each button, whose label
+// follows it.
+const CODE: NodeId = NodeId(6);
+const KIND: NodeId = NodeId(9);
+const READ_ONLY: NodeId = NodeId(11);
+const DISABLED: NodeId = NodeId(13);
+const COLORS: NodeId = NodeId(15);
+const START_OVER: NodeId = NodeId(19);
 
 /// The changes of the props that the buttons set of the input, and the texts shown, in the
 /// batches submitted since the last call.
