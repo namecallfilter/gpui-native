@@ -121,11 +121,21 @@ fn a_split_button_s_buttons_are_2_dp_apart_and_as_tall_as_each_other_in_a_box_48
 		[70., 0., 48., 40.],
 		[11., 9., 22., 22.],
 	]);
+	let [(_, leading), (_, trailing)] = buttons(&shown(|| save(false)));
+	for props in [leading, trailing] {
+		assert!(
+			!props.iter().any(|prop| {
+				(prop.starts_with("PaddingTop(") || prop.starts_with("PaddingBottom("))
+					&& !prop.ends_with("(Dp(0.0))")
+			}),
+			"a button is as tall as its line where that is over 40 dp: {props:?}"
+		);
+	}
 	let mut app = TestApp::with_assets(Icons);
 	support::open(&mut app, || save(false).into_any_element());
 	app.take_batches();
 	app.environment_changed(Environment {
-		font_scale: 2.,
+		font_scale: 3.,
 		..Environment::default()
 	});
 	let bytes = support::batch(&mut app);
@@ -137,7 +147,7 @@ fn a_split_button_s_buttons_are_2_dp_apart_and_as_tall_as_each_other_in_a_box_48
 	assert!(
 		set.contains(&"TopRightRadius(30.0)".to_owned())
 			&& set.contains(&"TopLeftRadius(30.0)".to_owned()),
-		"a line 40 dp tall and 20 dp of padding round both buttons' outer corners: {set:?}"
+		"a line 60 dp tall rounds both buttons' outer corners: {set:?}"
 	);
 	assert!(
 		set.contains(&"PaddingLeft(Dp(10.14))".to_owned()),
@@ -168,27 +178,39 @@ fn a_checked_trailing_button_is_round_under_the_pressed_state_layer_and_told_che
 		"Pressed([PaddingRight(Dp(13.88)), PaddingLeft(Dp(12.12)), TopLeftRadius(12.0), \
 		 BottomLeftRadius(12.0)])",
 	]);
-	// An outlined button's container shows what is under it, so the layer is over that.
+	// An outlined button's container shows what is under it, so the layer is over that, and its
+	// outline is under the layer too.
 	let [(..), (_, outlined)] = buttons(&shown(|| split(Button::outlined("s", "S"), true)));
-	assert_has(&outlined, &["Background(Rgba(0x49454f1a))"]);
+	assert_has(&outlined, &[
+		"Background(Rgba(0x49454f1a))",
+		"BorderColor(Rgba(0xbdb7c3ff))",
+	]);
 }
 
 #[test]
 fn a_split_button_s_trailing_button_takes_the_leading_button_s_kind() {
-	let kinds: [fn() -> Button; 4] = [
-		|| Button::filled("s", "S"),
-		|| Button::tonal("s", "S"),
-		|| Button::elevated("s", "S"),
-		|| Button::outlined("s", "S"),
+	// Each kind with the props that set it apart.
+	let kinds: [(fn() -> Button, &[&str]); 4] = [
+		(|| Button::filled("s", "S"), &["Background"]),
+		(|| Button::tonal("s", "S"), &["Background"]),
+		(|| Button::elevated("s", "S"), &["Background", "Elevation"]),
+		(|| Button::outlined("s", "S"), &["BorderColor"]),
 	];
-	for kind in kinds {
+	for (kind, own) in kinds {
 		let [(_, leading), (_, trailing)] = buttons(&shown(move || split(kind(), false)));
+		let of = |props: &[String], drawn: &str| {
+			let start = format!("{drawn}(");
+			props.iter().find(|prop| prop.starts_with(&start)).cloned()
+		};
 		for drawn in ["Background", "BorderColor", "Elevation", "Ripple"] {
-			let of = |props: &[String]| {
-				let start = format!("{drawn}(");
-				props.iter().find(|prop| prop.starts_with(&start)).cloned()
-			};
-			assert_eq!(of(&leading), of(&trailing), "{drawn} of {leading:?}");
+			assert_eq!(
+				of(&leading, drawn),
+				of(&trailing, drawn),
+				"{drawn} of {leading:?}"
+			);
+		}
+		for drawn in own.iter().chain(&["Ripple"]) {
+			assert!(of(&trailing, drawn).is_some(), "{drawn} in {trailing:?}");
 		}
 	}
 }
@@ -242,11 +264,9 @@ fn a_disabled_leading_button_disables_the_trailing_button_too() {
 	for props in [&leading, &trailing] {
 		assert_has(props, &["Disabled(true)", "Background(Rgba(0x1d1b201a))"]);
 		assert!(
-			!props
+			!props.iter().any(|prop| ["Clickable", "Ripple", "Pressed"]
 				.iter()
-				.any(|prop| ["Clickable", "Ripple", "Pressed", "Transitions"]
-					.iter()
-					.any(|name| prop.starts_with(&format!("{name}(")))),
+				.any(|name| prop.starts_with(&format!("{name}(")))),
 			"a disabled button is not pressed and takes no clicks: {props:?}"
 		);
 	}
@@ -256,6 +276,13 @@ fn a_disabled_leading_button_disables_the_trailing_button_too() {
 		"Background(Rgba(0x29272d22))",
 		"TopLeftRadius(20.0)",
 	]);
+	let transitions = prop(&checked, "Transitions");
+	assert!(
+		["TopLeftRadius", "PaddingLeft"]
+			.iter()
+			.all(|animated| transitions.contains(&format!("prop: {animated},"))),
+		"a disabled trailing button still moves to and from checked: {transitions}"
+	);
 }
 
 #[test]
@@ -265,4 +292,16 @@ fn the_app_s_style_places_and_sizes_the_box_and_a_width_widens_the_leading_butto
 	assert_eq!(frames[0], [0., 10., 200., 48.]);
 	assert_eq!(frames[2], [0., 0., 150., 40.]);
 	assert_eq!(frames[5], [152., 0., 48., 40.]);
+	let styled = shown(|| {
+		let leading = Button::filled("save", "Save")
+			.on_click(|_, _, _| {})
+			.mt(px(30.))
+			.w(px(300.));
+		split(leading, false)
+	});
+	assert_eq!(
+		support::frames(&styled, 40.),
+		support::frames(&shown(|| save(false)), 40.),
+		"the leading button's own style is not used"
+	);
 }

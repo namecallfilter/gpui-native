@@ -95,6 +95,7 @@ impl Render for SplitButtons {
 		div()
 			.flex()
 			.flex_col()
+			.items_start()
 			.gap_y(px(8.))
 			.children(splits)
 			.child(clicked)

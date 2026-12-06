@@ -222,7 +222,6 @@ impl Button {
 		let colors = self
 			.variant
 			.colors(&theme.colors.scheme(window), self.disabled);
-		let full_corner = full_corner(theme.typography.label_large, window.font_scale());
 		let container = div()
 			.id(self.id.clone())
 			.flex()
@@ -233,7 +232,10 @@ impl Button {
 			.gap_x(px(ICON_LABEL_SPACE))
 			.min_h(px(CONTAINER_HEIGHT))
 			.py(px(VERTICAL_PADDING))
-			.rounded(full_corner)
+			.rounded(full_corner(
+				theme.typography.label_large,
+				window.font_scale(),
+			))
 			.bg(colors.container)
 			.elevation(px(self.variant.elevation(self.disabled)))
 			.when_some(colors.outline, |container, outline| {
@@ -267,7 +269,6 @@ impl Button {
 			style: self.style,
 			disabled: self.disabled,
 			colors,
-			full_corner,
 		}
 	}
 }
@@ -291,7 +292,7 @@ impl RenderOnce for Button {
 	}
 }
 
-/// What a button draws, for a button group to lay out.
+/// What a button draws, for a button group or a split button to lay out.
 pub(crate) struct Drawn {
 	/// The button's id, which is its container's.
 	pub(crate) id: ElementId,
@@ -304,8 +305,6 @@ pub(crate) struct Drawn {
 	pub(crate) style: StyleRefinement,
 	pub(crate) disabled: bool,
 	pub(crate) colors: Colors,
-	/// The radius of the container's corners, half its height.
-	pub(crate) full_corner: Pixels,
 }
 
 impl Drawn {
@@ -349,7 +348,7 @@ fn full_corner(label: TypeStyle, font_scale: f32) -> Pixels {
 pub(crate) struct Colors {
 	pub(crate) container: Hsla,
 	pub(crate) content: Hsla,
-	outline: Option<Hsla>,
+	pub(crate) outline: Option<Hsla>,
 }
 
 impl Variant {
