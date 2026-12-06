@@ -181,7 +181,7 @@ class TextFieldsTest {
 	/** Shows the gallery's text fields, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			choose(scenario, "Text fields")
+			choose("Text fields")
 			texts(scenario) { texts -> LABELS.all { label -> texts.any { it.text == label } } }
 			check(scenario)
 		}
