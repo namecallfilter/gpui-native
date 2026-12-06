@@ -1847,7 +1847,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun hidden(value: Boolean) {
 			hidden[node] = value
+			val focused = value && view.hasFocus()
 			if (view.visibility != GONE) view.visibility = if (value) INVISIBLE else VISIBLE
+			// Android takes focus from a view that it hides, but leaves the keyboard up.
+			if (focused) keyboardFollowsFocus()
 		}
 
 		/** A box with nothing in it, for the next view that needs one. */

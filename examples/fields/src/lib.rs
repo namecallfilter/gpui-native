@@ -1,11 +1,14 @@
 //! A gpui-native app with a code that the user types in an input, under lines that say what the
-//! app has of it and whether it has focus, and buttons that change the input's kind, make it read
-//! only, disable it, take its colors off, set its code and focus it. The input spaces its letters a
-//! little apart.
+//! app has of it and whether it has focus, and over another input, and buttons that change the
+//! input's kind, make it read only, disable it, take its colors off, set its code and focus it. The
+//! input spaces its letters a little apart. More buttons hide an element that the input is in: one
+//! at once, one with a value that the host moves, and one as it focuses the other input.
+
+use std::time::Duration;
 
 use gpui::native::{
-	InputType, KeyboardAvoidingElement, SafeAreaElement, StyledExt, TextInput, TextInputState,
-	text_input,
+	Bound, CubicBezier, DrivenElement, DrivenValue, InputType, KeyboardAvoidingElement,
+	SafeAreaElement, StyledExt, TextInput, TextInputState, Timing, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -40,6 +43,11 @@ pub const SELECTION: u32 = 0x5865_f266;
 /// The app's one screen.
 pub struct Fields {
 	code: Entity<TextInputState>,
+	other: Entity<TextInputState>,
+	/// Hides an element that the code's input is in once it is at 1.
+	veil: Entity<DrivenValue>,
+	/// Whether another element that the code's input is in is hidden.
+	hidden: bool,
 	settings: Settings,
 }
 
@@ -118,57 +126,102 @@ impl Render for Fields {
 			.child(format!("Code: {}", state.text()))
 			.child(format!("Kind: {kind:?}, {edits}, {touches}, {colors}"))
 			.child(focus)
-			.child(settings.input(&self.code))
 			.child(
-				div()
-					.flex()
-					.flex_wrap()
-					.gap_2()
+				div().when(self.hidden, Styled::invisible).child(
+					div()
+						.bind(&self.veil, Bound::hidden_at(1.))
+						.child(settings.input(&self.code)),
+				),
+			)
+			.child(
+				text_input(&self.other)
+					.hint("Other")
 					.mt_4()
-					.child(button("kind", "Kind").on_click(cx.listener(
-						|fields: &mut Self, _: &ClickEvent, _, cx| {
-							fields.settings.kind = (fields.settings.kind + 1) % KINDS.len();
-							cx.notify();
-						},
-					)))
-					.child(button("read-only", "Read only").on_click(cx.listener(
-						|fields: &mut Self, _: &ClickEvent, _, cx| {
-							fields.settings.read_only = !fields.settings.read_only;
-							cx.notify();
-						},
-					)))
-					.child(button("disabled", "Disabled").on_click(cx.listener(
-						|fields: &mut Self, _: &ClickEvent, _, cx| {
-							fields.settings.disabled = !fields.settings.disabled;
-							cx.notify();
-						},
-					)))
-					.child(button("colors", "Colors").on_click(cx.listener(
-						|fields: &mut Self, _: &ClickEvent, _, cx| {
-							fields.settings.colored = !fields.settings.colored;
-							cx.notify();
-						},
-					)))
-					.child(button("set-code", "Set code").on_click(cx.listener(
-						|fields: &mut Self, _: &ClickEvent, _, cx| {
-							fields
-								.code
-								.update(cx, |code, cx| code.replace_text("12345", cx));
-						},
-					)))
-					.child(button("start-over", "Start over").on_click(cx.listener(
-						|fields: &mut Self, _: &ClickEvent, window, cx| {
-							fields.code.update(cx, |code, cx| code.replace_text("", cx));
-							fields.settings = START;
-							window.blur();
-							cx.notify();
-						},
-					)))
-					.child(button("focus", "Focus").on_click(cx.listener(
-						|fields: &mut Self, _: &ClickEvent, window, cx| {
-							fields.code.read(cx).focus_handle().focus(window);
-						},
-					))),
+					.p_2()
+					.bg(rgb(0x2b_2d31)),
+			)
+			.child(Self::buttons(cx))
+	}
+}
+
+impl Fields {
+	fn buttons(cx: &mut Context<Self>) -> Div {
+		div()
+			.flex()
+			.flex_wrap()
+			.gap_2()
+			.mt_4()
+			.child(button("kind", "Kind").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields.settings.kind = (fields.settings.kind + 1) % KINDS.len();
+					cx.notify();
+				},
+			)))
+			.child(button("read-only", "Read only").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields.settings.read_only = !fields.settings.read_only;
+					cx.notify();
+				},
+			)))
+			.child(button("disabled", "Disabled").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields.settings.disabled = !fields.settings.disabled;
+					cx.notify();
+				},
+			)))
+			.child(button("colors", "Colors").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields.settings.colored = !fields.settings.colored;
+					cx.notify();
+				},
+			)))
+			.child(button("set-code", "Set code").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields
+						.code
+						.update(cx, |code, cx| code.replace_text("12345", cx));
+				},
+			)))
+			.child(button("start-over", "Start over").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, window, cx| {
+					fields.code.update(cx, |code, cx| code.replace_text("", cx));
+					fields.veil.update(cx, |veil, cx| veil.set(0., cx));
+					fields.hidden = false;
+					fields.settings = START;
+					window.blur();
+					cx.notify();
+				},
+			)))
+			.child(button("focus", "Focus").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, window, cx| {
+					fields.code.read(cx).focus_handle().focus(window);
+				},
+			)))
+			.child(button("hide", "Hide").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields.hidden = true;
+					cx.notify();
+				},
+			)))
+			.child(
+				button("hide-by-value", "Hide by value").on_click(cx.listener(
+					|fields: &mut Self, _: &ClickEvent, _, cx| {
+						let timing = Timing::tween(Duration::from_millis(150), CubicBezier::LINEAR);
+						let hidden = fields
+							.veil
+							.update(cx, |veil, cx| veil.animate_to(1., timing, cx));
+						hidden.detach();
+					},
+				)),
+			)
+			.child(
+				button("hide-focus-other", "Hide and focus other").on_click(cx.listener(
+					|fields: &mut Self, _: &ClickEvent, window, cx| {
+						fields.hidden = true;
+						fields.other.read(cx).focus_handle().focus(window);
+						cx.notify();
+					},
+				)),
 			)
 	}
 }
@@ -191,6 +244,9 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Fields>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|cx: &mut Context<Fields>| Fields {
 			code: cx.new(TextInputState::new),
+			other: cx.new(TextInputState::new),
+			veil: cx.new(|cx| DrivenValue::free(0., cx)),
+			hidden: false,
 			settings: START,
 		})
 	})
