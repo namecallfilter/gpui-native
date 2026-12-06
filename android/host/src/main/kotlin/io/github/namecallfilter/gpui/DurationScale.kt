@@ -45,7 +45,10 @@ internal object DurationScale {
 			setting = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f).coerceIn(0f, 20f)
 		}
 		read()
-		val flip = Flip(changed)
+		val app = context.applicationContext
+		val power = app.getSystemService(PowerManager::class.java)
+		// Battery saver turns animators off or not as its policy says, which an app cannot read, so in it a look runs.
+		val flip = Flip(changed) { enabled -> !power.isPowerSaveMode && enabled == (setting != 0f) }
 		val observer = object : ContentObserver(main) {
 			override fun onChange(selfChange: Boolean) {
 				read()
@@ -57,7 +60,6 @@ internal object DurationScale {
 			false,
 			observer,
 		)
-		val app = context.applicationContext
 		val batterySaver = object : BroadcastReceiver() {
 			override fun onReceive(context: Context, intent: Intent) = flip.lookFor()
 		}
@@ -73,9 +75,13 @@ internal object DurationScale {
 /**
  * Below Android 13, tells of each change of the setting or of battery saver, and of animators turning on or off after
  * it. The window manager pushes the scale to the process some time after either, and tells the process of nothing, so
- * after each this looks at each frame for animators to turn on or off, until they do or for [LIMIT] at most.
+ * after each, unless [settled] says animators already are as it leaves them, this looks at each frame for animators to
+ * turn on or off, until they do or for [LIMIT] at most.
  */
-private class Flip(private val changed: () -> Unit) : Choreographer.FrameCallback {
+private class Flip(
+	private val changed: () -> Unit,
+	private val settled: (enabled: Boolean) -> Boolean,
+) : Choreographer.FrameCallback {
 	private val choreographer = Choreographer.getInstance()
 
 	/** Whether animators were on as the last change was told, and when, in [System.nanoTime]'s time. */
@@ -85,13 +91,14 @@ private class Flip(private val changed: () -> Unit) : Choreographer.FrameCallbac
 	/** Whether the watch has ended. A change already queued on the main thread for the setting's observer comes after. */
 	private var stopped = false
 
-	/** Tells of a change, and looks for animators to turn on or off after it, in place of any look before. */
+	/** Tells of a change, and looks for animators to turn on or off after it if they have yet to, in place of a look. */
 	fun lookFor() {
 		if (stopped) return
 		enabled = ValueAnimator.areAnimatorsEnabled()
 		changed()
-		since = System.nanoTime()
 		choreographer.removeFrameCallback(this)
+		if (settled(enabled)) return
+		since = System.nanoTime()
 		choreographer.postFrameCallback(this)
 	}
 
