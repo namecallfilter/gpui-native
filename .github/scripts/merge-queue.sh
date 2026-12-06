@@ -19,11 +19,19 @@ next_ready() {
 	done | sort | head -n 1 | cut -d ' ' -f 2
 }
 
+# A watcher of a pull request hears of a check on its head commit, and of no label or comment.
+status() {
+	gh api --silent --method POST "repos/$GITHUB_REPOSITORY/statuses/$1" \
+		-f context=merge-queue -f state="$2" -f description="$3" -f target_url="$RUN_URL"
+}
+
 eject() {
 	gh pr edit "$1" --remove-label ready
 	gh pr comment "$1" --body "Taken out of the merge queue: $2
 
 Fix it, then label the pull request \`ready\` again. The queue's run: $RUN_URL"
+	status "$(gh pr view "$1" --json headRefOid --jq .headRefOid)" failure \
+		"Taken out of the merge queue: see the comment on the pull request"
 }
 
 process() {
@@ -39,6 +47,7 @@ process() {
 
 	git fetch --quiet origin master "+refs/pull/$pr/head:refs/remotes/pull/$pr"
 	head=$(git rev-parse "refs/remotes/pull/$pr")
+	status "$head" pending "The checks run on its merge with master"
 	base=$(git rev-parse --short origin/master)
 	git checkout --quiet --force --detach origin/master
 	if ! git merge --quiet --no-ff --no-edit "$head"; then
@@ -74,6 +83,7 @@ $(tail -n 20 <<<"$refused")
 		return
 	fi
 	merged=true
+	status "$head" success "Merged"
 
 	git fetch --quiet origin master
 	if [[ $(git rev-parse 'origin/master^{tree}') != "$tested" ]]; then
