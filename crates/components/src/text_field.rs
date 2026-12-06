@@ -237,6 +237,7 @@ impl TextField {
 			.then(|| self.supporting_text.clone().unwrap_or_default());
 		text_input(&self.state)
 			.hint(hint)
+			.hint_color(colors.placeholder)
 			.input_type(self.input_type)
 			.ime_action(self.ime_action)
 			.read_only(self.read_only)
@@ -428,6 +429,7 @@ enum Look {
 struct Colors {
 	/// The color of the input text.
 	input: Hsla,
+	placeholder: Hsla,
 	cursor: Hsla,
 	/// The color of the label and the indicator.
 	accent: Hsla,
@@ -447,6 +449,7 @@ impl Colors {
 				let content = Hsla::from(scheme.on_surface).alpha(DISABLED_OPACITY);
 				Self {
 					input: content,
+					placeholder: content,
 					cursor: primary,
 					accent: content,
 					leading: content,
@@ -456,6 +459,7 @@ impl Colors {
 			}
 			Look::Error => Self {
 				input: scheme.on_surface.into(),
+				placeholder: variant,
 				cursor: error,
 				accent: error,
 				leading: variant,
@@ -464,6 +468,7 @@ impl Colors {
 			},
 			Look::Focused | Look::Unfocused => Self {
 				input: scheme.on_surface.into(),
+				placeholder: variant,
 				cursor: primary,
 				accent: if look == Look::Focused {
 					primary
