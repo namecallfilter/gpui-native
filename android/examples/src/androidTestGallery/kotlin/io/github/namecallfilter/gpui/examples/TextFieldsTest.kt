@@ -174,7 +174,8 @@ class TextFieldsTest {
 					scales += scale
 					abs(scale - FLOATED_SCALE) < 0.001f
 				}
-				assertTrue("the label shrinks through $scales", scales.any { it > FLOATED_SCALE + 0.01f && it < 0.99f })
+				// The spring overshoots the floated scale before it settles.
+				assertTrue("the label shrinks through $scales", scales.any { it < 0.99f && abs(it - FLOATED_SCALE) > 0.001f })
 			}
 		}
 	}
