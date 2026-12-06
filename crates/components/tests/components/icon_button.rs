@@ -9,7 +9,7 @@ use std::rc::Rc;
 use gpui::native::{NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{Svg, px, svg};
-use gpui_native_components::IconButton;
+use gpui_native_components::{ButtonSize, IconButton, IconButtonWidthOption};
 use gpui_native_wire::{Prop, Rgba};
 
 use crate::support::{self, ADD, Icons, frames};
@@ -199,4 +199,76 @@ fn an_icon_button_s_container_is_40_dp_square_in_the_middle_of_its_box() {
 		[30., 4., 40., 40.],
 		[8., 8., 24., 24.],
 	]);
+}
+
+#[test]
+fn an_icon_button_of_each_size_and_width_option_is_as_large_as_compose_s_tokens() {
+	// The container's width at the narrow, uniform and wide options, its height and the icon's
+	// size.
+	for (size, widths, height, icon) in [
+		(ButtonSize::ExtraSmall, [28., 32., 40.], 32., 20.),
+		(ButtonSize::Small, [32., 40., 52.], 40., 24.),
+		(ButtonSize::Medium, [48., 56., 72.], 56., 24.),
+		(ButtonSize::Large, [64., 96., 128.], 96., 32.),
+		(ButtonSize::ExtraLarge, [104., 136., 184.], 136., 40.),
+	] {
+		for (option, width) in [
+			IconButtonWidthOption::Narrow,
+			IconButtonWidthOption::Uniform,
+			IconButtonWidthOption::Wide,
+		]
+		.into_iter()
+		.zip(widths)
+		{
+			let laid_out = frames(
+				&shown(move || {
+					IconButton::tonal("add", "Add", add())
+						.button_size(size)
+						.width_option(option)
+				}),
+				0.,
+			);
+			let [_, container, shown_icon] = laid_out[..] else {
+				panic!("an icon button is a box, a container and an icon: {laid_out:?}");
+			};
+			assert_eq!(
+				[container[2], container[3], shown_icon[2], shown_icon[3]],
+				[width, height, icon, icon],
+				"{size:?}, {option:?}"
+			);
+		}
+	}
+}
+
+#[test]
+fn an_icon_button_of_each_size_is_full_and_squares_to_its_shape_while_pressed() {
+	for (size, full, pressed) in [
+		(ButtonSize::ExtraSmall, 16., 8.),
+		(ButtonSize::Small, 20., 8.),
+		(ButtonSize::Medium, 28., 12.),
+		(ButtonSize::Large, 48., 16.),
+		(ButtonSize::ExtraLarge, 68., 16.),
+	] {
+		let bytes = shown(move || {
+			IconButton::filled("add", "Add", add())
+				.button_size(size)
+				.width_option(IconButtonWidthOption::Wide)
+				.on_click(|_, _, _| {})
+		});
+		let nodes = support::props(&bytes);
+		let (_, props) = container(&nodes);
+		let set = format!("{props:?}");
+		for prop in [
+			format!(
+				"TopLeftRadius({full:?}), TopRightRadius({full:?}), BottomRightRadius({full:?}), \
+				 BottomLeftRadius({full:?})"
+			),
+			format!(
+				"Pressed([TopLeftRadius({pressed:?}), TopRightRadius({pressed:?}), \
+				 BottomRightRadius({pressed:?}), BottomLeftRadius({pressed:?})])"
+			),
+		] {
+			assert!(set.contains(&prop), "{size:?}: {prop} in {set}");
+		}
+	}
 }

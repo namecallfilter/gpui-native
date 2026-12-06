@@ -26,6 +26,7 @@ gpui::native::android_entry!(main);
 
 mod badges;
 mod button_groups;
+mod button_sizes;
 mod buttons;
 mod cards;
 mod checkboxes;
@@ -61,6 +62,7 @@ const SECTIONS: &[Section] = &[
 	split_buttons::SECTION,
 	toggle_buttons::SECTION,
 	icon_buttons::SECTION,
+	button_sizes::SECTION,
 	fabs::SECTION,
 	progress::SECTION,
 	linear_progress::SECTION,

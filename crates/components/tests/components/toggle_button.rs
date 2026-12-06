@@ -8,7 +8,7 @@ use std::rc::Rc;
 use gpui::native::{NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::svg;
-use gpui_native_components::ToggleButton;
+use gpui_native_components::{ButtonSize, ToggleButton};
 use gpui_native_wire::{Prop, Rgba};
 
 use crate::support::{self, ADD, Icons};
@@ -282,4 +282,31 @@ fn a_toggle_button_s_icon_is_before_its_label_in_the_color_of_its_content() {
 		icon.contains(&Prop::TextColor(Rgba(0xffff_ffff))),
 		"the icon is in a checked tonal toggle button's on_secondary: {icon:?}"
 	);
+}
+
+#[test]
+fn a_checked_toggle_button_of_each_size_squares_to_its_shape_and_further_while_pressed() {
+	for (size, checked, pressed) in [
+		(ButtonSize::ExtraSmall, 12., 8.),
+		(ButtonSize::Small, 12., 8.),
+		(ButtonSize::Medium, 16., 12.),
+		(ButtonSize::Large, 28., 16.),
+		(ButtonSize::ExtraLarge, 28., 16.),
+	] {
+		let (_, props) = container(&support::shown(move || {
+			ToggleButton::filled("t", "Bold", true)
+				.button_size(size)
+				.on_change(|_, _, _| {})
+		}));
+		assert_has(&props, &[
+			&format!("TopLeftRadius({checked:?})"),
+			&format!("TopRightRadius({checked:?})"),
+			&format!("BottomRightRadius({checked:?})"),
+			&format!("BottomLeftRadius({checked:?})"),
+			&format!(
+				"Pressed([TopLeftRadius({pressed:?}), TopRightRadius({pressed:?}), \
+				 BottomRightRadius({pressed:?}), BottomLeftRadius({pressed:?})])"
+			),
+		]);
+	}
 }
