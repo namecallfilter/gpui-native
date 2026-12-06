@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.Process
 import android.text.TextPaint
 import android.util.TypedValue
 import android.view.View
@@ -12,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -62,6 +64,19 @@ class FontsTest {
 		paint.textSize = TEXT_SIZE
 		paint.typeface = Typeface.DEFAULT
 		assertEquals(paint.measureText("Unknown"), widths().getValue("Unknown"), SLACK)
+	}
+
+	@Test
+	fun theHostWarnsOnceOfTheFontsThatTheApkHoldsCompressed() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Unknown" } }
+			val warnings = shell("logcat -d --pid=${Process.myPid()} -s gpui:W").lines().filter { "noCompress" in it }
+			assertEquals("one warning of compressed fonts: $warnings", 1, warnings.size)
+			assertTrue(
+				"the warning names the example's fonts, which the APK holds compressed: ${warnings[0]}",
+				"assets/fonts/Ahem.ttf" in warnings[0] && "assets/fonts/Ahem-Bold.ttf" in warnings[0],
+			)
+		}
 	}
 
 	/** How wide each text is, in pixels, by its text. */
