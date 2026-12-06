@@ -20,6 +20,8 @@ struct Screen {
 	build: fn(Option<&Entity<DrivenValue>>) -> AnyElement,
 	/// Whether the render reads the value's number.
 	read: bool,
+	/// The number that the next render animates the value to, if any.
+	animate: Option<f32>,
 	renders: usize,
 }
 
@@ -30,6 +32,14 @@ impl Render for Screen {
 			&& let Some(value) = &self.value
 		{
 			let _ = value.read(cx).number();
+		}
+		if let Some(target) = self.animate.take()
+			&& let Some(value) = &self.value
+		{
+			let animation = value.update(cx, |value, cx| {
+				value.animate_to(target, Timing::spring(400., 0.5), cx)
+			});
+			animation.detach();
 		}
 		(self.build)(self.value.as_ref())
 	}
@@ -53,6 +63,7 @@ fn open_value(
 			value: Some(value.clone()),
 			build,
 			read: false,
+			animate: None,
 			renders: 0,
 		});
 		let root = screen.clone();
@@ -842,4 +853,154 @@ fn an_animation_to_no_number_is_refused() {
 	let mut app = TestApp::new();
 	let (_screen, value) = open(&mut app, 0., faded);
 	animate(&mut app, &value, f32::NAN);
+}
+
+/// Renders the screen again, reading the value's number in the render if `read`, and animating
+/// the value to `animate` there if that is given.
+fn render_again(app: &mut TestApp, screen: &Entity<Screen>, read: bool, animate: Option<f32>) {
+	app.update(|cx| {
+		screen.update(cx, |screen, cx| {
+			screen.read = read;
+			screen.animate = animate;
+			cx.notify();
+		});
+	});
+}
+
+/// The host reports a value's frames only once told that the app observes it, so no
+/// `ObserveValue(true)` is what keeps the frames of an animation that a render gave the value from
+/// rendering the view again on each.
+#[test]
+fn a_view_that_only_commands_a_value_in_its_render_does_not_observe_it() {
+	let mut app = TestApp::new();
+	let (screen, _value) = open(&mut app, 0., faded);
+	app.take_batches();
+
+	render_again(&mut app, &screen, false, Some(1.));
+	assert_eq!(batches::batches(&mut app), [[ANIMATE_TO_1]]);
+}
+
+#[test]
+fn a_view_that_reads_a_value_and_commands_it_in_its_render_observes_it() {
+	let mut app = TestApp::new();
+	let (screen, _value) = open(&mut app, 0., faded);
+	app.take_batches();
+
+	render_again(&mut app, &screen, true, Some(1.));
+	assert_eq!(batches::batches(&mut app), [[
+		ANIMATE_TO_1,
+		"ObserveValue { value: ValueId(0), observed: true }"
+	]]);
+}
+
+#[test]
+fn a_view_that_stops_reading_a_value_stops_observing_it() {
+	let mut app = TestApp::new();
+	let (screen, _value) = open(&mut app, 0., faded);
+	app.take_batches();
+
+	render_again(&mut app, &screen, true, None);
+	assert_eq!(batches::batches(&mut app), [[
+		"ObserveValue { value: ValueId(0), observed: true }"
+	]]);
+	render_again(&mut app, &screen, false, None);
+	assert_eq!(batches::batches(&mut app), [[
+		"ObserveValue { value: ValueId(0), observed: false }"
+	]]);
+}
+
+/// Shows the screen it holds, if any.
+struct Parent {
+	child: Option<Entity<Screen>>,
+}
+
+impl Render for Parent {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div().children(self.child.clone())
+	}
+}
+
+/// Opens a window whose root view shows a screen that reads its free value in each render.
+fn open_reading_child(app: &mut TestApp) -> (Entity<Parent>, Entity<Screen>) {
+	app.update(|cx| {
+		let value = cx.new(|cx| DrivenValue::free(0., cx));
+		let child = cx.new(|_| Screen {
+			value: Some(value),
+			build: faded,
+			read: true,
+			animate: None,
+			renders: 0,
+		});
+		let parent = cx.new(|_| Parent {
+			child: Some(child.clone()),
+		});
+		let root = parent.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		(parent, child)
+	})
+}
+
+#[test]
+fn a_view_that_read_a_value_and_is_kept_while_its_parent_renders_again_still_observes_it() {
+	let mut app = TestApp::new();
+	let (parent, child) = open_reading_child(&mut app);
+	let ops = batches::batches(&mut app).concat();
+	assert!(
+		ops.contains(&"ObserveValue { value: ValueId(0), observed: true }".to_owned()),
+		"{ops:?}"
+	);
+
+	app.update(|cx| parent.update(cx, |_, cx| cx.notify()));
+	assert_eq!(
+		renders(&mut app, &child),
+		1,
+		"the parent's render keeps the child"
+	);
+	let ops = batches::batches(&mut app).concat();
+	assert!(
+		!ops.iter().any(|op| op.starts_with("ObserveValue")),
+		"{ops:?}"
+	);
+}
+
+#[test]
+fn a_view_that_read_a_value_stops_observing_it_once_it_is_no_longer_shown() {
+	let mut app = TestApp::new();
+	let (parent, _child) = open_reading_child(&mut app);
+	app.take_batches();
+
+	app.update(|cx| {
+		parent.update(cx, |parent, cx| {
+			parent.child = None;
+			cx.notify();
+		});
+	});
+	let ops = batches::batches(&mut app).concat();
+	assert!(
+		ops.contains(&"ObserveValue { value: ValueId(0), observed: false }".to_owned()),
+		"the value outlives the view, which still holds it: {ops:?}"
+	);
+}
+
+#[test]
+fn a_host_that_attaches_is_told_that_the_app_observes_a_value_a_shown_view_read() {
+	let mut app = TestApp::new();
+	let (screen, _value) = open(&mut app, 0., faded);
+	render_again(&mut app, &screen, true, None);
+	app.take_batches();
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	let ops = batches::batches(&mut app).concat();
+	assert_eq!(
+		ops.last().map(String::as_str),
+		Some("ObserveValue { value: ValueId(0), observed: true }"),
+		"{ops:?}"
+	);
 }
