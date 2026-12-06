@@ -299,6 +299,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "form"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -89,7 +89,9 @@ whose boxes overlap, one with a bar over part of its box, and one in a parent th
 `examples/elevation` is white boxes raised above a gray area, which cast shadows under them: one
 with rounded corners beside one that is not raised, one with a single rounded corner, one with a
 blue box after it drawn over it, one that rises while it is pressed, and a button that raises one
-box and moves another that is raised, and `examples/overflow` is children drawn past their parents
+box and moves another that is raised, `examples/form` is a hundred fields in the rows of a list,
+which stays above the keyboard with the field that has the focus in sight, and `examples/overflow`
+is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across
 and down, and rows scrolled half out of an element that scrolls and of a list, whose raised boxes
