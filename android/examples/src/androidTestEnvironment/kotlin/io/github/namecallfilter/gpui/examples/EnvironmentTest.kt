@@ -107,8 +107,10 @@ class EnvironmentTest {
 			val (activity, view) = onActivity(scenario) { it to gpuiView(it) }
 
 			shell("cmd uimode night yes")
+			awaitNight(scenario, Configuration.UI_MODE_NIGHT_YES)
 			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Dark, changed ${changes + 1} times" }
 			shell("cmd uimode night no")
+			awaitNight(scenario, Configuration.UI_MODE_NIGHT_NO)
 			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Light, changed ${changes + 2} times" }
 
 			scenario.onActivity {
@@ -357,6 +359,17 @@ class EnvironmentTest {
 	 * Waits until the system's resources in the app's process are for the navigation [mode]. A navigation overlay
 	 * reaches the process after `cmd overlay` returns, and makes the process's activities again.
 	 */
+	/** Waits until Android gives the activity's configuration the night mode [night], before the app can hear of it. */
+	private fun <A : Activity> awaitNight(scenario: ActivityScenario<A>, night: Int) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (onActivity(scenario) { it.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK } != night) {
+			check(SystemClock.uptimeMillis() < deadline) {
+				"the activity's configuration never took the night mode $night, where the device has ${shell("cmd uimode night").trim()}"
+			}
+			SystemClock.sleep(16)
+		}
+	}
+
 	private fun awaitNavigationMode(mode: Int) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (navigationMode() != mode) {
