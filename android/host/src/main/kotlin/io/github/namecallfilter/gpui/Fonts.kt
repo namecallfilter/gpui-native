@@ -12,9 +12,10 @@ import java.nio.ByteBuffer
 /**
  * The font families that the app brings in its APK and adds as it runs, by the names that their fonts give them, which
  * the main thread alone reads and changes. A family of the app's is drawn in place of the device's family of the same
- * name, in its own fonts alone, as upstream GPUI draws a family that an app adds. Of two fonts of one family in one
- * style, the one brought first is drawn: the APK's are read as the first view is made, before the app starts, and the
- * ones it adds come after them, in the order it adds them.
+ * name, in its own fonts alone, as upstream GPUI draws a family that an app adds, and only in its fonts of one width
+ * ([ofDrawnWidth]). Of two fonts of one family in one width and style, the one brought first is drawn: the APK's are
+ * read as the first view is made, before the app starts, and the ones it adds come after them, in the order it adds
+ * them.
  */
 internal object Fonts {
 	private val families = HashMap<String, Family>()
@@ -122,7 +123,7 @@ internal object Fonts {
 			typefaces.clear()
 		}
 
-		/** The family's fonts, the first of each style, or null if it has none that can be built. */
+		/** The family's fonts of the width drawn, the first of each style, or null if it has none that can be built. */
 		fun faces(): FontFamily? {
 			faces?.let { return it }
 			for ((source, width, load) in waiting) {
@@ -136,7 +137,7 @@ internal object Fonts {
 				}
 			}
 			waiting.clear()
-			val first = built.map { it.first }.distinctBy { key(it.style.weight, it.style.slant) }
+			val first = ofDrawnWidth(built) { it.second }.map { it.first }.distinctBy { key(it.style.weight, it.style.slant) }
 			if (first.isEmpty()) return null
 			return first.drop(1)
 				.fold(FontFamily.Builder(first[0])) { builder, font -> builder.addFont(font) }
@@ -178,4 +179,15 @@ internal object Fonts {
 			val path = "$directory/$name"
 			if (name.substringAfterLast('.').lowercase() in EXTENSIONS) listOf(path) else fontFiles(assets, path)
 		}
+}
+
+/**
+ * Those of [fonts] of the width that is drawn, by each one's [width] class: normal, 5, where any is, else the widest
+ * narrower than normal, else the narrowest wider. This is how upstream's font-kit picks a width for text of normal
+ * width, before it picks a weight and a slant (`find_best_match`, after CSS Fonts 3 § 5.2), and GPUI asks for no other.
+ */
+internal fun <T> ofDrawnWidth(fonts: List<T>, width: (T) -> Int): List<T> {
+	val widths = fonts.map(width)
+	val drawn = if (NORMAL_WIDTH in widths) NORMAL_WIDTH else widths.filter { it < NORMAL_WIDTH }.maxOrNull() ?: widths.minOrNull()
+	return fonts.filter { width(it) == drawn }
 }
