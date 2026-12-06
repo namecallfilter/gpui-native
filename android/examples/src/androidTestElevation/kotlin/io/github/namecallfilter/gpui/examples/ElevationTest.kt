@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Color
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -84,10 +85,13 @@ class ElevationTest {
 		}
 	}
 
-	/** Shows the example to [check]. */
+	/** Shows the example, once the window has drawn it, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Pressed" } }
+			// Until then the screen shows the theme's dark background, or the window fading in over it, which reads as a
+			// shadow darker than any.
+			awaitShown(scenario, Color.WHITE, MIDDLE, 2) { element(it, "Pressed") }
 			check(scenario)
 		}
 	}
