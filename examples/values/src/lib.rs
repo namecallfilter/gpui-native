@@ -17,12 +17,13 @@
 //!
 //! At the bottom, "Left" and "Right" press one value, which squeezes a box beside them to half its
 //! width and moves it further from them on a spring while either is held, and puts it back on a
-//! slower one once neither is, whether or not the app thread is free. A line reads the value.
-//! "Unhook" has "Right" stop pressing the value, which rounds its corners and moves the box over two
-//! seconds to half as far further from the buttons, where the value no longer moves it. "Hook" has
-//! "Right" press it again, and "Hide" and "Show" take "Right" away and bring it back. "Follow press"
-//! has the bar grow with the value that the buttons press in place of the panel's, and "Follow
-//! panel" has it grow with the panel's again.
+//! slower one once neither is, whether or not the app thread is free. A line reads the value. The
+//! value fades "Right" to half its opacity as it goes to 1 while "Right" presses it. "Unhook" has
+//! "Right" stop pressing the value, which no longer fades it, rounds its corners, and moves the box
+//! over two seconds to half as far further from the buttons, where the value no longer moves it.
+//! "Hook" has "Right" press it again, and "Hide" and "Show" take "Right" away and bring it back.
+//! "Follow press" has the bar grow with the value that the buttons press in place of the panel's,
+//! and "Follow panel" has it grow with the panel's again.
 //!
 //! Last, a text and two icons change color as the panel comes in: the text and the first icon from
 //! red to blue, and the second icon from blue to red.
@@ -164,7 +165,11 @@ impl Values {
 					.when(self.right_shown, |row| {
 						row.child(button("Right").when_else(
 							self.right_presses,
-							|right| right.presses(pressed),
+							|right| {
+								right
+									.presses(pressed)
+									.bind(pressed, Bound::opacity([(0., 1.), (1., 0.5)]))
+							},
 							|right| right.rounded(px(8.)),
 						))
 					})

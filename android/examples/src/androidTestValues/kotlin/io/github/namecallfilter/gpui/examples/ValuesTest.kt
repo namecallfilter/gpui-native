@@ -337,6 +337,7 @@ class ValuesTest {
 			touch(left, MotionEvent.ACTION_DOWN, down)
 			awaitSqueezed(0.5f, "Left is held")
 			assertEquals("the box is laid out further from the buttons", resting + PUSH, now(::apart), 1f)
+			assertEquals("Right is faded", 0.5f, onActivity(scenario) { element(it, "Right").alpha }, 0.01f)
 			touch(left, MotionEvent.ACTION_UP, down)
 			awaitSqueezed(1f, "Left is lifted")
 			assertEquals("the box is laid out where it was", resting, now(::apart), 1f)
@@ -403,7 +404,7 @@ class ValuesTest {
 	}
 
 	@Test
-	fun aBoxWhoseMarginTheValueNoLongerMovesStaysWhereItsOwnMarginPutsItAsTheValueMoves() {
+	fun aButtonAndABoxThatTheValueNoLongerMovesKeepTheirOwnPropsAsTheValueMoves() {
 		show { scenario ->
 			val left = texts(scenario) { true }.first { it.text == "Left" }
 			val resting = now(::apart)
@@ -413,6 +414,7 @@ class ValuesTest {
 			touch(left, MotionEvent.ACTION_DOWN, down)
 			awaitSqueezed(0.5f, "Left is held after \"Unhook\"")
 			assertEquals("the box is laid out where its own margin puts it", resting + PUSH / 2, now(::apart), 1f)
+			assertEquals("Right is drawn at its own opacity", 1f, onActivity(scenario) { element(it, "Right").alpha }, 0f)
 			touch(left, MotionEvent.ACTION_UP, down)
 			awaitSqueezed(1f, "Left is lifted")
 		}
