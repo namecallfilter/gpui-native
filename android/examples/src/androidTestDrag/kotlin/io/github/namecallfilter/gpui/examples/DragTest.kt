@@ -800,10 +800,10 @@ class DragTest {
 	}
 
 	@Test
-	fun aFlingTowardTheStartOfAListThatFitsMovesTheOpenSheetWithWhatTheListDoesNotTake() {
+	fun aFlingTowardTheStartOfAListThatFitsMovesTheOpenSheetWithWhatTheListDoesNotTake() = withAnimators(durationScale = SLOW) {
 		// The list's end stretches only with animations on, and the stretch then takes the finger's move back down, so only
-		// the list's fling reaches the sheet.
-		animations(on = true)
+		// the list's fling reaches the sheet. Animations run slowed, so the sheet settles back slowly from where the fling
+		// leaves it, and a frame draws it near there even where frames come far apart.
 		show { scenario ->
 			few(scenario)
 			open(scenario)
@@ -1223,6 +1223,12 @@ class DragTest {
 
 		/** How much of the sheet shows while it is closed, in dp. */
 		const val PEEK = 64f
+
+		/**
+		 * How many times as long as its own the sheet's settle takes where a test reads how far it went: an emulator that
+		 * draws a frame every 100 to 300 ms can draw none near the sheet's deepest at its own pace.
+		 */
+		const val SLOW = 10
 
 		/** How far down the rows are drawn while the header above them shows, in dp. */
 		const val HEADER = 96f
