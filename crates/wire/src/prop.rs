@@ -323,6 +323,9 @@ props! {
 	AccessibilityError = 218 => Option<&'text str> = None,
 	/// Whether accessibility services see neither the node nor what is in it.
 	AccessibilityHidden = 219 => bool = false,
+	/// The color of a text input's hint. None is the input's text color at 70% of that color's
+	/// opacity, as Android's Material themes draw a hint.
+	HintColor = 220 => Option<Rgba> = None,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

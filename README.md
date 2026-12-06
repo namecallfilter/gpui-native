@@ -40,7 +40,7 @@ list and a note that a new Activity
 finds where they were, under a line that says when the Activity is resumed and paused,
 `examples/environment` is what the host tells the app of its view and its screen, which its tests
 also show under the system bars, `examples/fields` is a code in an input that buttons make one of
-an email address, a number, a phone number or a web address, read only, disabled or in the theme's
+an email address, a number, a phone number or a web address, read only, disabled or without its own
 colors, and hide at once, with a value that the host moves, or as they focus another input,
 `examples/transform` is boxes drawn moved, turned and grown away from where they are laid
 out, `examples/ripple` is boxes that Android's ripple shows pressed: a round one, one with a round

@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
@@ -53,6 +54,9 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	/** Whether Enter starts a line, which it does only in an input of text of several lines. */
 	private val startsLines: Boolean
 		get() = multiLine && kindType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT
+
+	/** The color the app gave the hint, without which it is in the text's color at [HINT_ALPHA] of its opacity. */
+	private var givenHintColor: Int? = null
 
 	/** The theme's color behind selected text. */
 	private val themeHighlight = highlightColor
@@ -123,7 +127,21 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 	val color: Int get() = currentTextColor
 
-	fun color(argb: Int) = setTextColor(argb)
+	fun color(argb: Int) {
+		setTextColor(argb)
+		hintColorChanged()
+	}
+
+	fun hintColor(argb: Int?) {
+		givenHintColor = argb
+		hintColorChanged()
+	}
+
+	private fun hintColorChanged() {
+		val text = currentTextColor
+		val alpha = (Color.alpha(text) * HINT_ALPHA).roundToInt()
+		setHintTextColor(givenHintColor ?: (alpha shl 24 or (text and 0xffffff)))
+	}
 
 	fun size(sp: Float) {
 		setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
@@ -364,3 +382,10 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		setPadding(insets.left, insets.top + above, insets.right, insets.bottom + leading - above)
 	}
 }
+
+/**
+ * How much of its text color's opacity a hint has that the app gave no color. Android's Material themes draw text in
+ * their foreground at `primary_content_alpha_material_dark`, 1, and a hint at `secondary_content_alpha_material_dark`,
+ * .7; the light ones at 0.87 and 0.60, which is 0.69 of the text's.
+ */
+private const val HINT_ALPHA = 0.7f

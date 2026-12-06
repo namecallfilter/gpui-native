@@ -13,7 +13,7 @@ use gpui::native::{
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Entity, Result, Stateful, Window, WindowHandle,
-	WindowOptions, div, relative, rgb, rgba, white,
+	WindowOptions, div, relative, rgb, rgba,
 };
 
 fn main() {
@@ -39,6 +39,12 @@ pub const CURSOR: u32 = 0x23_a55a;
 
 /// The input's selection color, `0xRRGGBBAA`, while it has the app's colors.
 pub const SELECTION: u32 = 0x5865_f266;
+
+/// The input's hint color while it has the app's colors.
+pub const HINT: u32 = 0x94_9ba4;
+
+/// The color of the app's text, which a hint without a color of its own is drawn in, fainter.
+pub const TEXT: u32 = 0xdb_dee1;
 
 /// The app's one screen.
 pub struct Fields {
@@ -83,6 +89,7 @@ impl Settings {
 			input
 				.cursor_color(rgb(CURSOR))
 				.selection_color(rgba(SELECTION))
+				.hint_color(rgb(HINT))
 		} else {
 			input
 		}
@@ -122,7 +129,7 @@ impl Render for Fields {
 			.avoid_keyboard()
 			.p_4()
 			.bg(rgb(0x1e_1f22))
-			.text_color(white())
+			.text_color(rgb(TEXT))
 			.child(format!("Code: {}", state.text()))
 			.child(format!("Kind: {kind:?}, {edits}, {touches}, {colors}"))
 			.child(focus)

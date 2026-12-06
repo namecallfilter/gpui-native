@@ -219,6 +219,20 @@ class FieldsTest {
 		}
 	}
 
+	@Test
+	fun aHintHasTheAppsColorAndWithoutOneTheTextsAtSevenTenthsOfItsOpacity() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			status(scenario) { code(it).currentHintTextColor == HINT && other(it).currentHintTextColor == FAINT_TEXT }
+
+			scenario.onActivity { click(it, "Colors") }
+			status(scenario, "Kind: Text, Editable, Enabled, Themed") { code(it).currentHintTextColor == FAINT_TEXT }
+
+			scenario.onActivity { click(it, "Colors") }
+			status(scenario, "Kind: Text, Editable, Enabled, Colored") { code(it).currentHintTextColor == HINT }
+		}
+	}
+
 	/**
 	 * Starts the app over, which empties the code and shows it, takes focus from both inputs and gives
 	 * the code back the kind, edits and colors it starts with, unless it is as it starts, and waits
@@ -315,6 +329,10 @@ class FieldsTest {
 		/** The colors of the app's cursor and selection, as `0xAARRGGBB`. */
 		const val CURSOR = 0xff23a55a.toInt()
 		const val SELECTION = 0x665865f2
+
+		/** The app's hint color, and its text color at 0xb3 of 0xff opacity, which a hint without a color has. */
+		const val HINT = 0xff949ba4.toInt()
+		const val FAINT_TEXT = 0xb3dbdee1.toInt()
 
 		/** The space the app puts between the code's letters, in ems. */
 		const val LETTER_SPACING = 0.1f
