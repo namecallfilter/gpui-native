@@ -22,10 +22,28 @@ const TEXT: NodeId = NodeId(1);
 /// What [`Screen`] shows in [`phone`].
 const ON_THE_PHONE: &str = concat!(
 	"400px by 800px at 2.5 with text at 1.3 and animations at 0.5, Dark, ",
-	"24px/0px/48px/0px with the keyboard at 300px, timeouts 10s/30s"
+	"24px/0px/48px/0px with the keyboard at 300px, timeouts 10s/30s/30s"
 );
 /// How long the UI that [`Screen`] shows the timeouts of stays unless the user asked for longer.
 const TIMEOUT: Duration = Duration::from_secs(4);
+/// What the three UIs that [`Screen`] shows the timeouts of show.
+const TIMED: [TimedContent; 3] = [
+	TimedContent {
+		icons: true,
+		text: false,
+		controls: false,
+	},
+	TimedContent {
+		icons: false,
+		text: false,
+		controls: true,
+	},
+	TimedContent {
+		icons: false,
+		text: true,
+		controls: true,
+	},
+];
 
 /// A phone in portrait, in dark mode, with animations taking half as long as their own, UI that
 /// hides itself kept 10 s or, with controls, 30 s, drawn under its system bars with the keyboard
@@ -65,7 +83,7 @@ impl Render for Screen {
 		let safe_area = window.safe_area_insets();
 		let text = format!(
 			"{} by {} at {} with text at {} and animations at {}, {:?}, {}/{}/{}/{} with the keyboard at {}, \
-			 timeouts {:?}/{:?}",
+			 timeouts {:?}/{:?}/{:?}",
 			viewport.width,
 			viewport.height,
 			window.scale_factor(),
@@ -77,8 +95,9 @@ impl Render for Screen {
 			safe_area.bottom,
 			safe_area.left,
 			window.keyboard_inset(),
-			window.recommended_timeout(TIMEOUT, TimedContent::Text),
-			window.recommended_timeout(TIMEOUT, TimedContent::TextAndControls),
+			window.recommended_timeout(TIMEOUT, TIMED[0]),
+			window.recommended_timeout(TIMEOUT, TIMED[1]),
+			window.recommended_timeout(TIMEOUT, TIMED[2]),
 		);
 		div().child(text).child(self.inner.clone())
 	}
@@ -150,13 +169,18 @@ fn ui_that_hides_itself_stays_for_the_longest_of_its_own_timeout_and_each_the_us
 	open(&mut app);
 	let shown = batches(&mut app).concat();
 	assert!(
-		shown.iter().any(|op| op.contains("timeouts 4s/4s")),
+		shown.iter().any(|op| op.contains("timeouts 4s/4s/4s")),
 		"UI stays for its own timeout where the user asked for none: {shown:#?}"
 	);
 
-	// The first is the timeout of UI without controls and the second of UI with them, which UI
-	// with controls and text stays for too.
-	for (timeouts, stays) in [([2, 6], "4s/6s"), ([10, 5], "10s/10s"), ([0, 30], "4s/30s")] {
+	// The first is the timeout of UI without controls and the second of UI with them. UI with
+	// icons stays for the first, UI with controls for the second, and UI with text and controls
+	// for both.
+	for (timeouts, stays) in [
+		([2, 6], "4s/6s/6s"),
+		([10, 5], "10s/5s/10s"),
+		([0, 30], "4s/30s/30s"),
+	] {
 		app.environment_changed(Environment {
 			non_interactive_ui_timeout: Duration::from_secs(timeouts[0]),
 			interactive_ui_timeout: Duration::from_secs(timeouts[1]),

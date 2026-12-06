@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.UiAutomation
 import android.content.res.Configuration
 import android.graphics.Insets
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
@@ -142,11 +143,11 @@ class EnvironmentTest {
 	}
 
 	/**
-	 * Android tells an app of no change of the user's accessibility timeouts, which they change in the system's settings,
-	 * so the view reads them again each time its window gains focus.
+	 * From Android 13 on the view hears of each change of the user's accessibility timeouts. Before that Android tells an
+	 * app of none, and the view reads them again each time its window gains focus.
 	 */
 	@Test
-	fun theUsersAccessibilityTimeoutsReachTheAppWhenItsWindowGainsFocusAgain() {
+	fun aChangeOfTheUsersAccessibilityTimeoutsReachesTheApp() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val before = onActivity(scenario) { recommended(it) }
 			awaitStatus(scenario) { _, status -> status.shows("Timeouts", *before.toFloatArray()) }
@@ -154,12 +155,12 @@ class EnvironmentTest {
 			shell("settings put secure $NON_INTERACTIVE_TIMEOUT 10000")
 			shell("settings put secure $INTERACTIVE_TIMEOUT 30000")
 			awaitTimeouts(scenario, listOf(10f, 30f))
-			refocus(scenario)
+			refocusBelowAndroid13(scenario)
 			awaitStatus(scenario) { _, status -> status.shows("Timeouts", 10f, 30f) }
 
 			putTimeoutsBack()
 			awaitTimeouts(scenario, before)
-			refocus(scenario)
+			refocusBelowAndroid13(scenario)
 			awaitStatus(scenario) { _, status -> status.shows("Timeouts", *before.toFloatArray()) }
 		}
 	}
@@ -440,8 +441,12 @@ class EnvironmentTest {
 		await("the process to hear of the timeouts that make $seconds") { onActivity(scenario) { recommended(it) } == seconds }
 	}
 
-	/** Takes window focus from the activity, by an activity of the test's process in front of it, and gives it back. */
-	private fun refocus(scenario: ActivityScenario<GpuiActivity>) {
+	/**
+	 * Below Android 13, takes window focus from the activity, by an activity of the test's process in front of it, and
+	 * gives it back.
+	 */
+	private fun refocusBelowAndroid13(scenario: ActivityScenario<GpuiActivity>) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
 		scenario.moveToState(Lifecycle.State.STARTED)
 		scenario.moveToState(Lifecycle.State.RESUMED)
 	}

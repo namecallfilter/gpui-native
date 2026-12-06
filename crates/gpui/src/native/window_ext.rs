@@ -58,12 +58,14 @@ pub trait WindowExt: Sealed {
 
 	/// How long UI that hides itself after `timeout` and shows what `content` says stays instead,
 	/// as Android's `AccessibilityManager.getRecommendedTimeoutMillis` has it: the longest of
-	/// `timeout` and the timeouts that the user asked in Android's accessibility settings, or an
-	/// accessibility service asked for them, for UI that shows that.
+	/// `timeout` and the user's timeouts for UI that shows that. Each is the one the user set in
+	/// Android's accessibility settings or, where they set none, the longest that an accessibility
+	/// service asked for.
 	///
-	/// The host reads those timeouts as an Activity shows the window, and again each time the
-	/// window gains focus, as when the user comes back from the system's settings. Every view is
-	/// rendered again when they change.
+	/// From Android 13 on the host reads those timeouts again each time they change. Before that
+	/// Android tells of no change of them, and the host reads them again each time the window
+	/// gains focus, as when the user comes back from the system's settings. Every view is rendered
+	/// again when they change.
 	#[must_use]
 	fn recommended_timeout(&self, timeout: Duration, content: TimedContent) -> Duration;
 
@@ -76,16 +78,20 @@ pub trait WindowExt: Sealed {
 	fn system_palette(&self) -> Option<&SystemPalette>;
 }
 
-/// What UI that hides itself after a while shows, which decides the timeouts that the user asked
-/// for that it stays for. See [`WindowExt::recommended_timeout`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TimedContent {
-	/// Text or icons alone, which the user reads, as Android's `FLAG_CONTENT_TEXT` and
-	/// `FLAG_CONTENT_ICONS` say. It stays for the timeout of UI without controls.
-	Text,
-	/// Controls beside text or icons, which the user acts on, as `FLAG_CONTENT_CONTROLS` adds. It
-	/// stays for the longer of the timeouts of UI with and without controls.
-	TextAndControls,
+/// What UI that hides itself after a while shows, which picks the user's timeouts that it stays
+/// for, as the flags of Android's `getRecommendedTimeoutMillis` and the arguments of Compose's
+/// `calculateRecommendedTimeoutMillis` do. See [`WindowExt::recommended_timeout`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct TimedContent {
+	/// Whether it shows icons, as `FLAG_CONTENT_ICONS` says. With them it stays for the timeout of
+	/// UI without controls.
+	pub icons: bool,
+	/// Whether it shows text, as `FLAG_CONTENT_TEXT` says. With it it stays for the timeout of UI
+	/// without controls.
+	pub text: bool,
+	/// Whether it shows controls, as `FLAG_CONTENT_CONTROLS` says. With them it stays for the
+	/// timeout of UI with controls.
+	pub controls: bool,
 }
 
 impl Sealed for Window {}
@@ -117,11 +123,14 @@ impl WindowExt for Window {
 
 	fn recommended_timeout(&self, timeout: Duration, content: TimedContent) -> Duration {
 		let environment = self.environment();
-		let timeout = timeout.max(environment.non_interactive_ui_timeout);
-		match content {
-			TimedContent::Text => timeout,
-			TimedContent::TextAndControls => timeout.max(environment.interactive_ui_timeout),
+		let mut recommended = timeout;
+		if content.icons || content.text {
+			recommended = recommended.max(environment.non_interactive_ui_timeout);
 		}
+		if content.controls {
+			recommended = recommended.max(environment.interactive_ui_timeout);
+		}
+		recommended
 	}
 
 	fn system_palette(&self) -> Option<&SystemPalette> {

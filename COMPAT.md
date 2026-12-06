@@ -142,10 +142,11 @@ features and font fallbacks.
   cutout and the keyboard. It adds `animator_duration_scale` too, Android's animator duration scale, and
   `recommended_timeout`, which does what Android's `AccessibilityManager.getRecommendedTimeoutMillis` does with
   the timeouts that the user or an accessibility service asked for, for UI with controls and for UI with text
-  or icons alone. Android tells an app of no change of them, so the host reads them again each time its window
-  gains focus, as when the user comes back from the system's settings, where Compose reads them as it shows
-  the UI. `gpui::native::SafeAreaElement` gives every interactive element `safe_area_padding`, which adds the
-  safe area to the element's padding: the host pads it as soon as the safe area moves, before the app renders
+  or icons. The host reads them again each time they change from Android 13 on. Before that Android tells an
+  app of no change of them, so the host reads them again each time its window gains focus, as when the user
+  comes back from the system's settings. Compose reads them as it shows the UI.
+  `gpui::native::SafeAreaElement` gives every interactive element `safe_area_padding`, which adds the safe
+  area to the element's padding: the host pads it as soon as the safe area moves, before the app renders
   again. An edge padded by a fraction is padded by the safe area alone where that covers it.
   `gpui::native::KeyboardAvoidingElement` gives every interactive element `avoid_keyboard`, which adds the
   keyboard's inset to the element's bottom padding, or, for one also padded by the safe area, whichever of the

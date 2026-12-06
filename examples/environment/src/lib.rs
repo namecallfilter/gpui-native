@@ -30,6 +30,18 @@ gpui::native::android_entry!(main);
 /// The timeout that the screen shows how long the user's settings make it: that of Compose's short
 /// snackbar.
 const TIMEOUT: Duration = Duration::from_secs(4);
+/// UI with text alone.
+const TEXT: TimedContent = TimedContent {
+	icons: false,
+	text: true,
+	controls: false,
+};
+/// UI with text and controls, as a snackbar with an action is, which Compose's says has icons too.
+const TEXT_AND_CONTROLS: TimedContent = TimedContent {
+	icons: true,
+	text: true,
+	controls: true,
+};
 
 /// The app's one screen.
 pub struct Status {
@@ -81,11 +93,9 @@ impl Render for Status {
 			))
 			.child(format!(
 				"Timeouts: {:.2} s to read, {:.2} s to act",
+				window.recommended_timeout(TIMEOUT, TEXT).as_secs_f32(),
 				window
-					.recommended_timeout(TIMEOUT, TimedContent::Text)
-					.as_secs_f32(),
-				window
-					.recommended_timeout(TIMEOUT, TimedContent::TextAndControls)
+					.recommended_timeout(TIMEOUT, TEXT_AND_CONTROLS)
 					.as_secs_f32()
 			))
 			.child(

@@ -364,12 +364,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 */
 	private lateinit var scaleWatch: AutoCloseable
 
+	/** Tells the app of the user's accessibility timeouts each time they change while the view is in a window. */
+	private lateinit var timeoutsWatch: AutoCloseable
+
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		scaleWatch = DurationScale.watch(context) {
 			drivenValues.wake()
 			reportAndLayOut()
 		}
+		timeoutsWatch = watchTimeouts()
 		attach()
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
@@ -399,6 +403,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
 		scaleWatch.close()
+		timeoutsWatch.close()
 		// A view out of its window hears of no end to the keyboard's moves.
 		keyboardMoving = null
 		detach()
@@ -409,9 +414,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		super.onWindowFocusChanged(hasWindowFocus)
 		if (attachment == null) return
 		Bridge.nativeWindowActive(hasWindowFocus)
-		// Android tells an app of no change of the user's accessibility timeouts, which they change in the system's
-		// settings, out of this window.
-		if (hasWindowFocus) reportAndLayOut()
+		// Below Android 13 Android tells an app of no change of the user's accessibility timeouts, which they change in
+		// the system's settings, out of this window.
+		if (hasWindowFocus && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) reportAndLayOut()
+	}
+
+	/**
+	 * From Android 13 on, tells the app of the user's accessibility timeouts each time Android tells of a change of
+	 * the state of the accessibility services, which it does once it has the new timeouts, until the watch this
+	 * returns is closed. Below that the view reads them again as its window gains focus.
+	 */
+	private fun watchTimeouts(): AutoCloseable {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return AutoCloseable {}
+		val accessibility = context.getSystemService(AccessibilityManager::class.java)
+		val listener = AccessibilityManager.AccessibilityServicesStateChangeListener { reportAndLayOut() }
+		accessibility.addAccessibilityServicesStateChangeListener(context.mainExecutor, listener)
+		return AutoCloseable { accessibility.removeAccessibilityServicesStateChangeListener(listener) }
 	}
 
 	override fun onConfigurationChanged(newConfig: Configuration) {
