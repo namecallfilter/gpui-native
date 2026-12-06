@@ -204,6 +204,20 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	}
 
 	/**
+	 * Tells the label of an empty [TextInputView] in its events, where the input itself tells only its hint. TalkBack reads
+	 * an input focus event by its text and not by the node, and that is how it tells of an input that the app or the user
+	 * moves focus to.
+	 */
+	override fun onPopulateAccessibilityEvent(host: View, event: AccessibilityEvent) {
+		val own = own(host)
+		if (own == null) super.onPopulateAccessibilityEvent(host, event) else own.onPopulateAccessibilityEvent(host, event)
+		if (host is TextInputView && label.isNotEmpty() && host.text.isEmpty()) {
+			event.text.clear()
+			event.text.add(inputHint(host))
+		}
+	}
+
+	/**
 	 * Names [input] by the label, and leaves the node's text exactly what the input holds: a screen reader measures an edit
 	 * box by its node's text to select all of it, move the cursor to its end and insert into it. TalkBack reads the hint
 	 * text of an edit box that is empty and does not show its hint as its text, and the tooltip text of any node, so the
@@ -216,12 +230,16 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			info.isPassword -> info.contentDescription = label
 			input.text.isEmpty() -> {
 				info.text = ""
-				info.hintText = listOfNotNull(label, input.hint?.toString()?.ifEmpty { null }).joinToString(", ")
+				info.hintText = inputHint(input)
 				info.isShowingHintText = false
 			}
 			else -> info.tooltipText = label
 		}
 	}
+
+	/** What an empty [input] tells in place of its hint: the label, then the hint. */
+	private fun inputHint(input: TextInputView): String =
+		listOfNotNull(label, input.hint?.toString()?.ifEmpty { null }).joinToString(", ")
 
 	/** The delegate that [view] has of its own, which this tells services what it does beside. */
 	private fun own(view: View): AccessibilityDelegateCompat? = (view as? ScrollYView)?.scrollAccessibility
