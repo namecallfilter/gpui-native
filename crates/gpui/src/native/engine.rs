@@ -125,6 +125,13 @@ impl Engine {
 			} => self.on_views(attachment, seq, |app, shown| {
 				app.range_action(node, action, shown);
 			}),
+			HostEvent::DismissAction {
+				attachment,
+				seq,
+				node,
+			} => self.on_views(attachment, seq, |app, shown| {
+				app.dismiss_action(node, shown);
+			}),
 			HostEvent::Layout {
 				attachment,
 				seq,

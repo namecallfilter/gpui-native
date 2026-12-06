@@ -152,6 +152,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Adjustable(_)
 		| Prop::LiveRegion(_)
 		| Prop::PaneTitle(_)
+		| Prop::Dismissable(_)
 		| Prop::AccessibilityError(_)
 		| Prop::AccessibilityHidden(_)
 		| Prop::ReportsLayout(_)

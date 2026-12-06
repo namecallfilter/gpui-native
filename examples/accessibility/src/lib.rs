@@ -3,7 +3,7 @@
 //! some are, a slider that a service can set and step and that is told as muted or full at its
 //! ends, sample text that scrolls in a box that is a slider of the text's size, a choice of units,
 //! a storage line that tells its state, a section that expands into a pane that services tell of
-//! as it appears and goes, a button that would expand a confirmation but is disabled for now, an
+//! as it appears and goes and can dismiss, a button that would expand a confirmation but is disabled for now, an
 //! input of a name that services know by its label unless a checkbox takes it away, and that a
 //! checkbox focuses, which is in error while a name is required and there is none, not valid
 //! while it is too long and can be hidden as a password is, a backup line that is red and tells
@@ -13,8 +13,8 @@
 use std::ops::RangeInclusive;
 
 use gpui::native::{
-	Accessibility, AccessibleElement, InputType, LiveRegion, RangeAction, Role, SafeAreaElement,
-	TextInputState, Toggled, text_input,
+	Accessibility, AccessibleElement, DismissAction, InputType, LiveRegion, RangeAction, Role,
+	SafeAreaElement, TextInputState, Toggled, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -93,6 +93,11 @@ impl Render for Settings {
 			settings.status = format!("Advanced {shown}").into();
 			cx.notify();
 		});
+		let dismiss_advanced = cx.listener(|settings: &mut Self, _: &DismissAction, _, cx| {
+			settings.advanced = false;
+			settings.status = "Advanced dismissed".into();
+			cx.notify();
+		});
 
 		let remember = button("remember", "Remember me")
 			.when(self.remember, |checkbox| checkbox.bg(rgb(0x23_a55a)))
@@ -150,6 +155,7 @@ impl Render for Settings {
 					div()
 						.p_4()
 						.accessibility(|a| a.pane_title("Advanced settings"))
+						.on_dismiss_action(dismiss_advanced)
 						.child("Developer options"),
 				)
 			}))

@@ -596,6 +596,23 @@ class AccessibilityTest {
 		}
 	}
 
+	@Test
+	fun aScreenReaderIsOfferedTheDismissOfTheExpandedPaneWhichHidesIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startCollapsed(scenario)
+			assertTrue(onActivity(scenario) { element(it, "Advanced").performAccessibilityAction(AccessibilityNodeInfo.ACTION_EXPAND, null) })
+			shown(scenario, "Developer options")
+			servicesOn(scenario)
+
+			val pane = asAScreenReader { titled("Advanced settings") }
+			assertTrue("the pane offers its dismiss: ${pane.actionList}", AccessibilityAction.ACTION_DISMISS in pane.actionList)
+			assertTrue(pane.performAction(AccessibilityNodeInfo.ACTION_DISMISS))
+			texts(scenario) { texts ->
+				texts.none { it.text == "Developer options" } && texts.any { it.text == "Status: Advanced dismissed" }
+			}
+		}
+	}
+
 	/** Waits until the app shows [text]. */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, text: String) {
 		texts(scenario) { texts -> texts.any { it.text == text } }
@@ -768,6 +785,21 @@ class AccessibilityTest {
 			SystemClock.sleep(16)
 		}
 	}
+
+	/** The node of the pane titled [title] that the tests' own service sees, once it sees one. */
+	private fun titled(title: String): AccessibilityNodeInfo {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			automation.rootInActiveWindow?.let { root -> paneIn(root, title)?.let { return it } }
+			check(SystemClock.uptimeMillis() < deadline) { "a service never sees the pane $title" }
+			SystemClock.sleep(50)
+		}
+	}
+
+	private fun paneIn(node: AccessibilityNodeInfo, title: String): AccessibilityNodeInfo? =
+		node.takeIf { it.paneTitle?.toString() == title }
+			?: (0 until node.childCount).firstNotNullOfOrNull { index -> node.getChild(index)?.let { paneIn(it, title) } }
 
 	/** Whether [event] tells that the pane titled Advanced settings changed as [change] says. */
 	private fun paneChanged(event: AccessibilityEvent, change: Int): Boolean =

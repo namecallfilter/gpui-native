@@ -276,8 +276,8 @@ pub fn native_back<'local>(
 }
 
 /// Tells the app that an accessibility service asked for `action`, the code of an
-/// [`AccessibilityAction`], on the range of the view of `node` when `seq` was the last batch
-/// applied. `value` is the value to set, which is read only for a set.
+/// [`AccessibilityAction`], on the view of `node` when `seq` was the last batch applied. `value`
+/// is the value to set, which is read only for a set.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_accessibility_action<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, action: jint,
@@ -289,18 +289,25 @@ pub fn native_accessibility_action<'local>(
 		.expect(
 			"the host has the accessibility actions of the wire version it checked when it loaded",
 		);
-	let action = match action {
-		AccessibilityAction::SetValue => RangeAction::Set(value),
-		AccessibilityAction::Increment => RangeAction::Increment,
-		AccessibilityAction::Decrement => RangeAction::Decrement,
-	};
+	let seq = BatchSeq(seq.cast_unsigned());
+	let node = NodeId(node.cast_unsigned());
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached().id;
-		main.send(HostEvent::AccessibilityAction {
+		let range = |action| HostEvent::AccessibilityAction {
 			attachment,
-			seq: BatchSeq(seq.cast_unsigned()),
-			node: NodeId(node.cast_unsigned()),
+			seq,
+			node,
 			action,
+		};
+		main.send(match action {
+			AccessibilityAction::SetValue => range(RangeAction::Set(value)),
+			AccessibilityAction::Increment => range(RangeAction::Increment),
+			AccessibilityAction::Decrement => range(RangeAction::Decrement),
+			AccessibilityAction::Dismiss => HostEvent::DismissAction {
+				attachment,
+				seq,
+				node,
+			},
 		});
 	});
 }

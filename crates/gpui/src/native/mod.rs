@@ -39,7 +39,7 @@ mod touch_target;
 mod transition;
 mod window_ext;
 
-pub use accessibility::{Accessibility, AccessibleElement, RangeAction};
+pub use accessibility::{Accessibility, AccessibleElement, DismissAction, RangeAction};
 pub use activity::ContextExt;
 pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};

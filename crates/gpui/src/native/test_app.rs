@@ -173,6 +173,24 @@ impl TestApp {
 		});
 	}
 
+	/// Has an accessibility service dismiss the view of `node`, as the host has it, which is as the
+	/// last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node is not dismissable in that batch.
+	pub fn dismiss_action(&mut self, node: NodeId) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a dismiss is of a view of the host that is attached");
+		self.send(HostEvent::DismissAction {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+		});
+	}
+
 	/// Reports the view of `node`, as the host has it, laid out in `bounds`, in dp from the top
 	/// left of the node it is in. The host has it as the last batch reported applied left it.
 	///
@@ -652,6 +670,7 @@ impl TestApp {
 			HostEvent::Click { .. }
 			| HostEvent::OutsideClick { .. }
 			| HostEvent::AccessibilityAction { .. }
+			| HostEvent::DismissAction { .. }
 			| HostEvent::Layout { .. }
 			| HostEvent::Back { .. }
 			| HostEvent::Pointer { .. }

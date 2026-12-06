@@ -68,15 +68,17 @@ wire_struct! {
 }
 
 wire_enum! {
-	/// What an accessibility service asked of the range of a node. The host sends it with the
-	/// action as its code, and with the value that is asked for.
+	/// What an accessibility service asked of a node. The host sends it with the action as its
+	/// code, and with the value that is asked for, which only a set reads.
 	pub enum AccessibilityAction {
-		/// Set the value to the one that comes with the action.
+		/// Set the value of the node's range to the one that comes with the action.
 		SetValue = 0,
-		/// Move the value a step up.
+		/// Move the value of the node's range a step up.
 		Increment = 1,
-		/// Move the value a step down.
+		/// Move the value of the node's range a step down.
 		Decrement = 2,
+		/// Dismiss the node, as a snackbar or a sheet is dismissed.
+		Dismiss = 3,
 	}
 }
 

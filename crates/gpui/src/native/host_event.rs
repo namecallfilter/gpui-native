@@ -56,6 +56,14 @@ pub enum HostEvent {
 		node: NodeId,
 		action: RangeAction,
 	},
+	/// An accessibility service asked to dismiss the view of `node` when `seq` was the last batch
+	/// the host had applied, or 0 if it had applied none. Only a node whose `Dismissable` prop is
+	/// set is asked.
+	DismissAction {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+	},
 	/// The host laid the view of `node` out `width` by `height` dp, `x` dp right and `y` dp down
 	/// of the top left of the node it is in, before that node scrolls it, when `seq` was the last
 	/// batch the host had applied, or 0 if it had applied none.

@@ -48,6 +48,8 @@ pub(crate) struct NodeProps {
 	/// Whether the host offers accessibility services to set the node's range and to move it a
 	/// step.
 	adjustable: bool,
+	/// Whether the host offers accessibility services to dismiss the node.
+	dismissable: bool,
 	reports_layout: bool,
 	/// What the host draws on a canvas node, which is no commands on a node of another kind and
 	/// on a canvas whose size is not known yet.
@@ -226,6 +228,7 @@ impl NodeProps {
 			native_view: self.native_view.clone(),
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
+			dismissable: self.dismissable,
 			reports_layout: self.reports_layout,
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
@@ -299,6 +302,12 @@ impl NodeProps {
 	) -> Self {
 		self.accessibility = accessibility;
 		self.adjustable = adjustable;
+		self
+	}
+
+	/// These props for a node that accessibility services can dismiss if `dismissable`.
+	pub(crate) fn with_dismissable(mut self, dismissable: bool) -> Self {
+		self.dismissable = dismissable;
 		self
 	}
 
@@ -503,6 +512,7 @@ impl NodeProps {
 			native_view: self.native_view.clone(),
 			accessibility: self.accessibility.clone(),
 			adjustable: self.adjustable,
+			dismissable: self.dismissable,
 			reports_layout: self.reports_layout,
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
@@ -547,7 +557,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 121] {
+	fn props(&self) -> [Prop<'_>; 122] {
 		self.props_with_style(&self.style)
 	}
 
@@ -556,7 +566,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 121] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 122] {
 		let Self {
 			style: _,
 			text,
@@ -571,6 +581,7 @@ impl NodeProps {
 			native_view,
 			accessibility,
 			adjustable,
+			dismissable,
 			reports_layout,
 			display_list,
 			back_handler,
@@ -709,6 +720,7 @@ impl NodeProps {
 			Prop::DisplayList(display_list.as_list()),
 			Prop::LetterSpacing(text.letter_spacing),
 			Prop::PaneTitle(&accessibility.pane_title),
+			Prop::Dismissable(*dismissable),
 		]
 	}
 }
@@ -743,6 +755,7 @@ impl Default for NodeProps {
 			native_view: SharedString::default(),
 			accessibility: Accessibility::default(),
 			adjustable: false,
+			dismissable: false,
 			reports_layout: false,
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,

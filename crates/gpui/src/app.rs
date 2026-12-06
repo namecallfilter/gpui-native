@@ -31,7 +31,8 @@ use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, Valu
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
 use crate::native::{
-	BackEvent, Base, DragEnded, Environment, RangeAction, Settled, TextReport, ValueIds,
+	BackEvent, Base, DismissAction, DragEnded, Environment, RangeAction, Settled, TextReport,
+	ValueIds,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
@@ -754,6 +755,26 @@ impl App {
 			dispatch(listeners.range_action.iter(), &action, window, cx);
 		})
 		.expect("a host has views to adjust only once the app has opened its window");
+	}
+
+	/// Runs the dismiss listeners of `node`, which an accessibility service asked to dismiss, from
+	/// the first added to the last, until one of them stops its propagation.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports
+	/// dismisses only on the nodes it was told are dismissable.
+	pub(crate) fn dismiss_action(&mut self, node: NodeId, shown: Option<&EventTargets>) {
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listeners = shown.unwrap_or(rendered).dismissed(node);
+			dispatch(listeners.dismiss_action.iter(), &DismissAction, window, cx);
+		})
+		.expect("a host has views to dismiss only once the app has opened its window");
 	}
 
 	/// Runs the layout listeners of `node`, which the host laid out in `bounds`, from the first

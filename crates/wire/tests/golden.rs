@@ -676,6 +676,7 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 			Prop::Adjustable(true),
 			Prop::LiveRegion(LiveRegion::Assertive),
 			Prop::PaneTitle("Menu"),
+			Prop::Dismissable(true),
 		]
 		.map(PropChange::Set),
 	);
@@ -700,6 +701,7 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 		0x60, 0x02, 2,                        // LiveRegion = Assertive
 		0x64, 0x02, 4, 0, 0, 0,               // PaneTitle = "Menu"
 		b'M', b'e', b'n', b'u',
+		0x65, 0x02, 1,                        // Dismissable = true
 		0, 0,
 	]);
 }
@@ -910,7 +912,7 @@ fn each_prop_that_an_entrance_moves_is_one_that_a_transition_can_move() {
 }
 
 #[test]
-fn an_accessibility_action_is_one_of_three_codes() {
+fn an_accessibility_action_is_one_of_four_codes() {
 	assert_eq!(
 		AccessibilityAction::from_code(0),
 		Some(AccessibilityAction::SetValue)
@@ -923,7 +925,11 @@ fn an_accessibility_action_is_one_of_three_codes() {
 		AccessibilityAction::from_code(2),
 		Some(AccessibilityAction::Decrement)
 	);
-	assert_eq!(AccessibilityAction::from_code(3), None);
+	assert_eq!(
+		AccessibilityAction::from_code(3),
+		Some(AccessibilityAction::Dismiss)
+	);
+	assert_eq!(AccessibilityAction::from_code(4), None);
 }
 
 #[test]
