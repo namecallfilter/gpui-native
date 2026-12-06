@@ -33,8 +33,7 @@ class BarsTest {
 			// The app takes the click, and then sleeps.
 			SystemClock.sleep(300)
 			drag(texts.named("Line 4"), texts.named("Line 3"))
-			val scrolled = rested(scenario)
-			val alpha = onActivity(scenario) { element(it, "Header").alpha }
+			val (scrolled, alpha) = rested(scenario)
 			assertTrue("the page is scrolled $scrolled dp, part of the way the header fades over", scrolled > 0f && scrolled < FADE)
 			assertEquals("the header is as faded as the page is scrolled", 1f - scrolled / FADE, alpha, 0.01f)
 			assertEquals("the app thread is blocked, so the app is told of no scroll", line, line(scenario))
@@ -171,21 +170,24 @@ class BarsTest {
 		}
 	}
 
-	/** How far the page is scrolled, in dp, once it has not moved for a tenth of a second, as when a fling has ended. */
-	private fun rested(scenario: ActivityScenario<GpuiActivity>): Float {
+	/** How far the page is scrolled, in dp, and how opaque the header is, read together. */
+	private data class Rested(val scrolled: Float, val headerAlpha: Float)
+
+	/** [Rested] once neither has changed for a tenth of a second, as when a fling has ended. */
+	private fun rested(scenario: ActivityScenario<GpuiActivity>): Rested {
 		val deadline = SystemClock.uptimeMillis() + 10_000
-		var scrolled = Float.NaN
+		var last: Rested? = null
 		var since = 0L
 		while (true) {
 			val now = SystemClock.uptimeMillis()
-			val read = onActivity(scenario) { page(it).scrollY / density(it) }
-			if (read != scrolled) {
-				scrolled = read
+			val read = onActivity(scenario) { Rested(page(it).scrollY / density(it), element(it, "Header").alpha) }
+			if (read != last) {
+				last = read
 				since = now
 			} else if (now - since >= 100) {
-				return scrolled
+				return read
 			}
-			check(now < deadline) { "the page never came to rest, where it is scrolled $scrolled dp" }
+			check(now < deadline) { "the page never came to rest: $last" }
 			SystemClock.sleep(16)
 		}
 	}
