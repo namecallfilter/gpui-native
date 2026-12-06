@@ -353,6 +353,40 @@ class ValuesTest {
 	}
 
 	@Test
+	fun aBoxWhoseMarginTheValueNoLongerMovesStaysWhereItsOwnMarginPutsItAsTheValueMoves() {
+		show { scenario ->
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val resting = now(::apart)
+			onActivity(scenario) { click(it, "Unhook") }
+			until("the box is laid out where its own margin puts it") { abs(apart(it) - (resting + PUSH / 2)) < 1f }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			awaitSqueezed(0.5f, "Left is held after \"Unhook\"")
+			assertEquals("the box is laid out where its own margin puts it", resting + PUSH / 2, now(::apart), 1f)
+			touch(left, MotionEvent.ACTION_UP, down)
+			awaitSqueezed(1f, "Left is lifted")
+		}
+	}
+
+	@Test
+	fun aBarThatGrowsWithThePressNoLongerGrowsWithThePanel() {
+		show { scenario ->
+			onActivity(scenario) { click(it, "Follow press") }
+			texts(scenario) { texts -> texts.any { it.text == "Follow panel" } }
+			onActivity(scenario) { click(it, "Open") }
+			await("the panel is in") { panel, _ -> panel.visibility == View.VISIBLE && panel.translationX == 0f }
+			// The bar would be laid out across the stage by now if the panel's value still moved it.
+			SystemClock.sleep(300)
+			assertEquals("the bar is laid out with no width while nothing is pressed", 0f, now(::barAcross), 0f)
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			until("the bar is across the stage while Left is held") { abs(barAcross(it) - 1f) < 0.01f }
+			touch(left, MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	@Test
 	fun withAnimationsOffAHeldButtonSqueezesTheBoxAtOnceAndTheAppIsTold() {
 		show { scenario ->
 			animations(on = false)
