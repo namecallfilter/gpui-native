@@ -811,13 +811,17 @@ class DragTest {
 			val deepest = onActivity(scenario, ::deepest)
 			val finger = Finger(text(scenario, "Item 1"))
 			finger.moveBy(0f, -SLOP)
-			finger.moveBy(0f, -80f * DP)
+			finger.moveBy(0f, -40f * DP)
 			// Android's velocity tracker forgets the moves before one that comes over 40 ms after them, so the finger lifts at
-			// the speed of the moves after this pause alone: 12 dp each 16 ms, toward the list's start.
+			// the speed of the moves after this pause alone: 9 dp each 16 ms, toward the list's start. The sheet then moves
+			// less than halfway closed, past which it would settle closed.
 			SystemClock.sleep(50)
-			finger.fling(0f, 12f * DP, 3)
+			finger.fling(0f, 9f * DP, 3)
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
-			assertTrue("the list's fling moved the sheet down, by ${deepest[0]} px at most", deepest[0] > 0f)
+			assertTrue(
+				"the list's fling moved the sheet further down than the finger moved, by ${deepest[0]} px at most",
+				deepest[0] > 3 * 9f * DP,
+			)
 		}
 	}
 
