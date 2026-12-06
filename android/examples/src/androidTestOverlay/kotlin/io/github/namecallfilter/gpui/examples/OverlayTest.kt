@@ -70,6 +70,8 @@ class OverlayTest {
 			val note = line(scenario, "Note: ")
 			scenario.onActivity { click(it, "Open dialog") }
 			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) && !keyboardShown(gpuiView(activity)) }
+			// The note is where the keyboard was, whose window takes touches while it slides away.
+			until("the keyboard's window took touches no more") { !keyboardWindowShown() }
 
 			focus(scenario, NOTE)
 			until(scenario, "the note is above the keyboard") { activity ->
