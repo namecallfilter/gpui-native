@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
@@ -97,6 +98,44 @@ internal fun <T> now(read: (GpuiActivity) -> T): T {
 		}
 	}
 	return result!!.getOrThrow()
+}
+
+/**
+ * Stops the resumed activity for [stopped], by a [Cover] in front of it, and then resumes it, without waiting for the
+ * main thread to be idle as [ActivityScenario.moveToState] does, which a screen drawn on every frame keeps a slow device
+ * from being. The system stops an activity once the one in front of it is idle, and the cover's main thread is another
+ * process's.
+ */
+internal fun <T> whileStopped(stopped: () -> T): T {
+	val activity = now { it }
+	val context = InstrumentationRegistry.getInstrumentation().context
+	val cover = Intent(context, Cover::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+	context.startActivity(cover)
+	awaitStage(activity, Stage.STOPPED)
+	try {
+		return stopped()
+	} finally {
+		context.startActivity(cover.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+		awaitStage(activity, Stage.RESUMED)
+	}
+}
+
+/**
+ * Waits until [activity] is in [stage], which the main thread tells without waiting to be idle. A stop has taken up to
+ * 6 s on a loaded emulator, as the cover's process starts and draws, so the wait gives it five times that.
+ */
+private fun awaitStage(activity: Activity, stage: Stage) {
+	val start = SystemClock.uptimeMillis()
+	while (true) {
+		var seen: Stage? = null
+		InstrumentationRegistry.getInstrumentation().runOnMainSync {
+			seen = ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(activity)
+		}
+		if (seen == stage) return
+		val waited = SystemClock.uptimeMillis() - start
+		check(waited < 30_000) { "the activity is still $seen after $waited ms, not $stage" }
+		SystemClock.sleep(16)
+	}
 }
 
 /** Touches the screen at the middle of [text] and lifts, as a finger does. */
