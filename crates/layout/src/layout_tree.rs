@@ -46,14 +46,21 @@ pub struct LayoutTree {
 	/// Every overlay, in the order they were created.
 	overlays: Vec<NodeId>,
 	/// The props that stopped following a frame while they showed another value than their own,
-	/// with their own, which the next resolution shows.
+	/// with their own, which [`unfollow_frame_lengths`](Self::unfollow_frame_lengths) passes.
 	restores: Vec<(NodeId, Prop<'static>)>,
-	/// Reused by each resolution: the node whose frame each id names, by the root, overlay or row
-	/// it is laid out in and the id.
-	tracked: HashMap<(NodeId, FrameId), NodeId>,
+	/// The nodes whose frames an id names, in no order.
+	trackers: Vec<NodeId>,
+	/// The nodes with props that follow frames, in no order.
+	followers: Vec<NodeId>,
+	/// Reused by each batch: the node whose frame each id names, by the root, overlay or row it
+	/// is laid out in and the id.
+	named: HashMap<(NodeId, FrameId), NodeId>,
+	/// Reused by each batch: each node's props that follow a frame, by their index in its
+	/// `follows`, and the node whose frame each follows, if it follows one.
+	sources: Vec<(NodeId, usize, Option<NodeId>)>,
 	/// Reused by each resolution: each node's props that follow a frame, by their index in its
-	/// `follows`, and the length each takes, if it has one.
-	resolved: Vec<(NodeId, usize, Option<f32>)>,
+	/// `follows`, and the length each takes.
+	resolved: Vec<(NodeId, usize, f32)>,
 }
 
 /// Indexed by [`NodeId`], as the host's views are.
@@ -146,7 +153,10 @@ impl LayoutTree {
 			laid_out: Vec::new(),
 			overlays: Vec::new(),
 			restores: Vec::new(),
-			tracked: HashMap::new(),
+			trackers: Vec::new(),
+			followers: Vec::new(),
+			named: HashMap::new(),
+			sources: Vec::new(),
 			resolved: Vec::new(),
 		}
 	}
@@ -178,6 +188,10 @@ impl LayoutTree {
 	///
 	/// And at the end of the batch every node is the root, has a parent or shows a row, apart
 	/// from the nodes that the host [let go of](Self::release_row).
+	///
+	/// It then decides which frame each prop that follows one takes its length from, as
+	/// [`resolve_frame_lengths`](Self::resolve_frame_lengths) says, and keeps each prop that
+	/// stopped following one for [`unfollow_frame_lengths`](Self::unfollow_frame_lengths).
 	///
 	/// # Errors
 	///
@@ -254,6 +268,7 @@ impl LayoutTree {
 				return Err(ApplyError::Detached { node });
 			}
 		}
+		self.refollow();
 		Ok(())
 	}
 
@@ -586,6 +601,18 @@ impl LayoutTree {
 		})
 	}
 
+	/// Passes each prop that the batches applied since the last call stopped from following a
+	/// frame, while it showed another value than its own, to `shown` with its own value. A host
+	/// shows them as it shows the batch's own changes, before it lays the tree out.
+	///
+	/// Which frame a prop follows, if any, is decided as each batch is applied, from the tree
+	/// alone, as [`resolve_frame_lengths`](Self::resolve_frame_lengths) says.
+	pub fn unfollow_frame_lengths(&mut self, mut shown: impl FnMut(NodeId, Prop<'static>)) {
+		for (node, prop) in self.restores.drain(..) {
+			shown(node, prop);
+		}
+	}
+
 	/// Resolves the length of each prop that follows a frame on the nodes that were last laid out,
 	/// and passes each prop whose value changed with it to `shown`, with the value the host shows
 	/// it at from then on, as it would show a value from a batch.
@@ -593,16 +620,14 @@ impl LayoutTree {
 	/// A prop follows the frame of the node that its id names: of the nodes laid out with it, by
 	/// the same [`compute`](Self::compute) or [`compute_row`](Self::compute_row) and inside the
 	/// same root, overlay or row, the last in tree order whose
-	/// [`TrackedFrame`](PropId::TrackedFrame) is that id. It shows its own value while no node is
-	/// named. A layout prop, `Width`, shows it too unless its length can move no frame that an id
-	/// names: the prop's node or a node around it is absolutely positioned, and the nearest such
-	/// node neither is nor holds a node that an id names.
+	/// [`TrackedFrame`](PropId::TrackedFrame) is that id. A layout prop, `Width`, follows it only
+	/// where its length can move no frame that an id names: the prop's node or a node around it is
+	/// absolutely positioned, and the nearest such node neither is nor holds a node that an id
+	/// names. A prop that follows no frame shows its own value.
 	///
-	/// A prop that stopped following a frame is passed with its own value, once it showed another.
-	///
-	/// A host that shows a `Width` lays the tree out and resolves again, until a resolution shows
-	/// none. A `Width` that follows a frame moves no frame that an id names, so that is the second
-	/// resolution, or the third where the first showed a `Width`'s own value.
+	/// A host that shows a `Width` at once lays the tree out again and resolves again. That layout
+	/// moves no frame that an id names, so the second resolution shows no `Width`: only drawn
+	/// props, whose node's left edge it moved.
 	///
 	/// # Panics
 	///
@@ -613,42 +638,69 @@ impl LayoutTree {
 			nodes,
 			density,
 			laid_out,
-			restores,
-			tracked,
 			resolved,
 			..
 		} = self;
-		for (node, prop) in restores.drain(..) {
-			shown(node, prop);
+		resolved.clear();
+		for &reader in &*laid_out {
+			for (index, followed) in nodes.live(reader).frame_props.follows().iter().enumerate() {
+				if let Some(source) = followed.source {
+					let length = nodes.followed_length(taffy, reader, source, followed, *density);
+					resolved.push((reader, index, length));
+				}
+			}
 		}
-		tracked.clear();
-		for &id in &*laid_out {
-			if let Some(frame) = nodes.live(id).tracks {
-				match tracked.entry((nodes.laid_out_in(id), frame)) {
-					Entry::Vacant(entry) => {
+		for &(reader, index, length) in &*resolved {
+			if let Some(prop) = nodes.live_mut(reader).frame_props.show(index, Some(length)) {
+				shown(reader, prop);
+			}
+		}
+	}
+
+	/// Decides, once a batch is applied, which frame each prop that follows one takes its length
+	/// from, and has each that takes it from none show its own value.
+	fn refollow(&mut self) {
+		let Self {
+			taffy,
+			nodes,
+			restores,
+			trackers,
+			followers,
+			named,
+			sources,
+			..
+		} = self;
+		named.clear();
+		for &id in &*trackers {
+			let frame = nodes.live(id).tracks.expect("each tracker tracks a frame");
+			match named.entry((nodes.laid_out_in(id), frame)) {
+				Entry::Vacant(entry) => {
+					entry.insert(id);
+				}
+				Entry::Occupied(mut entry) => {
+					if nodes.precedes(*entry.get(), id) {
 						entry.insert(id);
-					}
-					Entry::Occupied(mut entry) => {
-						if nodes.precedes(*entry.get(), id) {
-							entry.insert(id);
-						}
 					}
 				}
 			}
 		}
-		resolved.clear();
-		for &reader in &*laid_out {
+		sources.clear();
+		for &reader in &*followers {
 			for (index, followed) in nodes.live(reader).frame_props.follows().iter().enumerate() {
-				let source = tracked.get(&(nodes.laid_out_in(reader), followed.frame));
-				let length = source.and_then(|&source| {
-					nodes.followed_length(taffy, tracked, reader, source, followed, *density)
-				});
-				resolved.push((reader, index, length));
+				sources.push((
+					reader,
+					index,
+					nodes.followed_source(taffy, named, reader, followed),
+				));
 			}
 		}
-		for &(reader, index, length) in &*resolved {
-			if let Some(prop) = nodes.live_mut(reader).frame_props.show(index, length) {
-				shown(reader, prop);
+		for &(reader, index, source) in &*sources {
+			if let Some(own) = nodes
+				.live_mut(reader)
+				.frame_props
+				.follow_source(index, source)
+			{
+				restores.push((reader, own));
 			}
 		}
 	}
@@ -732,6 +784,8 @@ impl LayoutTree {
 			self.overlays.retain(|&overlay| overlay != id);
 		}
 		self.restores.retain(|&(restored, _)| restored != id);
+		list(&mut self.trackers, id, false);
+		list(&mut self.followers, id, false);
 		self.taffy
 			.remove(node.taffy)
 			.expect("a live node has a taffy node");
@@ -758,6 +812,13 @@ impl LayoutTree {
 				change => node.frame_props.change(id, change, &mut self.restores)?,
 			}
 		}
+		let node = self.nodes.live(id);
+		list(&mut self.trackers, id, node.tracks.is_some());
+		list(
+			&mut self.followers,
+			id,
+			!node.frame_props.follows().is_empty(),
+		);
 		self.restyle(
 			id,
 			props.filter_map(|change| match change {
@@ -1076,14 +1137,14 @@ impl Nodes {
 		(at(a[apart]), a[apart].0) < (at(b[apart]), b[apart].0)
 	}
 
-	/// The length, in dp, that `followed`, a prop of `reader`, takes from the frame of `source`, a
-	/// node laid out with it, if it can follow it, as [`LayoutTree::resolve_frame_lengths`] says:
-	/// `named` holds each node that an id names, and all are laid out with `density` device pixels
-	/// to the dp.
-	fn followed_length(
+	/// The node whose frame `followed`, a prop of `reader`, follows, if it can follow one, as
+	/// [`LayoutTree::resolve_frame_lengths`] says: `named` holds the node that each id names, by
+	/// the root, overlay or row it is laid out in and the id.
+	fn followed_source(
 		&self, taffy: &TaffyTree<NodeId>, named: &HashMap<(NodeId, FrameId), NodeId>,
-		reader: NodeId, source: NodeId, followed: &Followed, density: f32,
-	) -> Option<f32> {
+		reader: NodeId, followed: &Followed,
+	) -> Option<NodeId> {
+		let source = *named.get(&(self.laid_out_in(reader), followed.frame))?;
 		if followed.lays_out() {
 			let style = |id: NodeId| {
 				taffy
@@ -1099,6 +1160,15 @@ impl Nodes {
 				return None;
 			}
 		}
+		Some(source)
+	}
+
+	/// The length, in dp, that `followed`, a prop of `reader`, takes from the frame of `source`, a
+	/// node laid out with it, both laid out with `density` device pixels to the dp.
+	fn followed_length(
+		&self, taffy: &TaffyTree<NodeId>, reader: NodeId, source: NodeId, followed: &Followed,
+		density: f32,
+	) -> f32 {
 		let layout = |id: NodeId| {
 			taffy
 				.layout(self.live(id).taffy)
@@ -1115,7 +1185,7 @@ impl Nodes {
 				left(source) - left(reader)
 			}
 		};
-		Some(followed.length(pixels, density))
+		followed.length(pixels, density)
 	}
 
 	/// The children of `id` that its layout holds: all but the overlays.
@@ -1219,6 +1289,18 @@ const OVERLAY_SIZE: taffy::Size<Dimension> = taffy::Size {
 
 fn slot_index(id: NodeId) -> usize {
 	usize::try_from(id.0).expect("a `u32` fits in `usize` on every supported target")
+}
+
+/// Has `id` be in `nodes` once if `listed`, and else not at all.
+fn list(nodes: &mut Vec<NodeId>, id: NodeId, listed: bool) {
+	let at = nodes.iter().position(|&node| node == id);
+	match (at, listed) {
+		(None, true) => nodes.push(id),
+		(Some(at), false) => {
+			nodes.swap_remove(at);
+		}
+		_ => {}
+	}
 }
 
 /// `compute_leaf_layout` has already set a length taffy knows as the space available, and taken

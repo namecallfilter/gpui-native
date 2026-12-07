@@ -273,25 +273,43 @@ fn laid_out<'a>(
 }
 
 /// Lays `tree` out in `screen`, with each text, native view and text input as large as `measure`
-/// says, and then shows each prop that takes its length from a frame at that length and lays the
-/// tree out again, as a host does, until no length changes. Returns those props, by node, in the
-/// order they were shown.
+/// says, as a host does: it first shows each prop that stopped following a frame at its own value,
+/// then lays the tree out, shows each prop that takes its length from a frame at that length, and
+/// lays the tree out again if one did. Returns those props, by node, in the order they were shown.
+///
+/// # Panics
+///
+/// Panics if the second layout gives a width another length, which the layout tree's rule for
+/// widths that follow frames does not let happen.
 pub fn lay_out(
 	tree: &mut LayoutTree, screen: Size<Option<f32>>,
 	measure: impl Fn(NodeId, Size<Constraint>) -> Size<f32>,
 ) -> Vec<(NodeId, Prop<'static>)> {
-	let mut resolved = Vec::new();
-	loop {
+	let mut shown = Vec::new();
+	tree.unfollow_frame_lengths(|node, prop| shown.push((node, prop)));
+	for &(node, prop) in &shown {
+		tree.show(node, prop);
+	}
+	let own = shown.len();
+	tree.compute(screen, &measure);
+	tree.resolve_frame_lengths(|node, prop| shown.push((node, prop)));
+	let first = shown.len();
+	for &(node, prop) in &shown[own..] {
+		tree.show(node, prop);
+	}
+	if first > own {
 		tree.compute(screen, &measure);
-		let shown = resolved.len();
-		tree.resolve_frame_lengths(|node, prop| resolved.push((node, prop)));
-		if resolved.len() == shown {
-			return resolved;
-		}
-		for &(node, prop) in &resolved[shown..] {
+		tree.resolve_frame_lengths(|node, prop| shown.push((node, prop)));
+		let second = &shown[first..];
+		assert!(
+			second.iter().all(|(_, prop)| prop.id() != PropId::Width),
+			"the second layout moves no frame that a width follows, but it shows {second:?}"
+		);
+		for &(node, prop) in second {
 			tree.show(node, prop);
 		}
 	}
+	shown
 }
 
 /// The value and the stops of each prop that `batches`, sent in that order, have bound, by node and

@@ -66,21 +66,23 @@ fn resolved(tree: &mut LayoutTree) -> Vec<(u32, Prop<'static>)> {
 	shown
 }
 
-/// Lays `tree` out, resolves its frame lengths and shows them, as a host does, until a resolution
-/// shows nothing, and returns what each one before it showed.
-fn settled(tree: &mut LayoutTree) -> Vec<Vec<(u32, Prop<'static>)>> {
-	let mut resolutions = Vec::new();
-	for _ in 0..4 {
+/// The props that the batches applied to `tree` stopped from following a frame.
+fn unfollowed(tree: &mut LayoutTree) -> Vec<(u32, Prop<'static>)> {
+	let mut shown = Vec::new();
+	tree.unfollow_frame_lengths(|node, prop| shown.push((node.0, prop)));
+	shown
+}
+
+/// Lays `tree` out and resolves its frame lengths twice, showing them after each, as a host does,
+/// and returns what each resolution showed.
+fn twice(tree: &mut LayoutTree) -> [Vec<(u32, Prop<'static>)>; 2] {
+	[(), ()].map(|()| {
 		let shown = resolved(tree);
-		if shown.is_empty() {
-			return resolutions;
-		}
 		for &(node, prop) in &shown {
 			tree.show(NodeId(node), prop);
 		}
-		resolutions.push(shown);
-	}
-	panic!("the lengths settle by the fourth resolution, after {resolutions:?}");
+		shown
+	})
 }
 
 #[test]
@@ -196,10 +198,10 @@ fn a_width_follows_the_frame_of_a_node_around_it() {
 		follow(writer, 3, [width_of(FrameId(9))]);
 	});
 	// The root is as wide as the tabs.
-	assert_eq!(settled(&mut tree), [vec![(
-		3,
-		Prop::Width(Length::Dp(160.))
-	)]]);
+	assert_eq!(twice(&mut tree), [
+		vec![(3, Prop::Width(Length::Dp(160.)))],
+		vec![]
+	]);
 }
 
 #[test]
@@ -213,7 +215,7 @@ fn a_left_edge_that_a_shown_width_moves_is_followed_after_the_next_layout() {
 			of_tab(PropId::TranslateX, FrameQuantity::Left),
 		]);
 	});
-	assert_eq!(settled(&mut tree), [
+	assert_eq!(twice(&mut tree), [
 		vec![
 			(3, Prop::Width(Length::Dp(100.))),
 			(3, Prop::TranslateX(DefiniteLength::Dp(-100.))),
@@ -223,7 +225,7 @@ fn a_left_edge_that_a_shown_width_moves_is_followed_after_the_next_layout() {
 }
 
 #[test]
-fn a_width_that_shows_its_own_again_can_move_a_frame_that_the_next_layout_resolves() {
+fn a_width_that_stops_following_shows_its_own_value_before_the_layout() {
 	let mut tree = tabs(true);
 	// 5, out of flow in the row 4, follows the tab 2, and 6 follows the frame of 4.
 	apply(&mut tree, |writer| {
@@ -241,21 +243,22 @@ fn a_width_that_shows_its_own_again_can_move_a_frame_that_the_next_layout_resolv
 		children(writer, 4, [5]);
 		children(writer, 0, [1, 2, 3, 4, 6]);
 	});
-	assert_eq!(settled(&mut tree), [vec![
-		(6, Prop::Width(Length::Dp(0.))),
-		(5, Prop::Width(Length::Dp(100.))),
-	]]);
-	// In flow, 5 is laid out at the width it showed, and then at its own.
+	assert_eq!(twice(&mut tree), [
+		vec![
+			(6, Prop::Width(Length::Dp(0.))),
+			(5, Prop::Width(Length::Dp(100.))),
+		],
+		vec![]
+	]);
+	// In flow, 5 could move the frame of 4, so it shows its own width before the layout and the
+	// frame of 4 does not move.
 	apply(&mut tree, |writer| {
 		set(writer, 5, [Prop::Position(Position::Relative)]);
 	});
-	assert_eq!(settled(&mut tree), [
-		vec![
-			(6, Prop::Width(Length::Dp(100.))),
-			(5, Prop::Width(Length::Auto)),
-		],
-		vec![(6, Prop::Width(Length::Dp(0.)))],
-	]);
+	let own = unfollowed(&mut tree);
+	assert_eq!(own, [(5, Prop::Width(Length::Auto))]);
+	tree.show(NodeId(5), own[0].1);
+	assert_eq!(twice(&mut tree), [vec![], vec![]]);
 }
 
 #[test]
@@ -382,11 +385,23 @@ fn a_prop_shows_its_own_value_while_no_node_tracks_its_frame_and_once_it_stops_f
 		3,
 		Prop::TranslateX(DefiniteLength::Dp(30.))
 	)]);
-	apply(&mut tree, |writer| follow(writer, 3, []));
+	apply(&mut tree, |writer| {
+		set(writer, 1, [Prop::TrackedFrame(None)]);
+		set(writer, 2, [Prop::TrackedFrame(None)]);
+	});
+	let own = [(3, Prop::TranslateX(DefiniteLength::Dp(0.)))];
+	assert_eq!(unfollowed(&mut tree), own);
+	assert_eq!(resolved(&mut tree), []);
+	apply(&mut tree, |writer| {
+		set(writer, 2, [Prop::TrackedFrame(Some(TAB))]);
+	});
 	assert_eq!(resolved(&mut tree), [(
 		3,
-		Prop::TranslateX(DefiniteLength::Dp(0.))
+		Prop::TranslateX(DefiniteLength::Dp(30.))
 	)]);
+	apply(&mut tree, |writer| follow(writer, 3, []));
+	assert_eq!(unfollowed(&mut tree), own);
+	assert_eq!(resolved(&mut tree), []);
 }
 
 #[test]
@@ -400,7 +415,12 @@ fn a_prop_that_a_batch_gives_a_value_as_it_stops_following_shows_that_value() {
 		set(writer, 3, [Prop::Width(Length::Dp(50.))]);
 		follow(writer, 3, []);
 	});
-	assert_eq!(resolved(&mut tree), [], "the host shows the batch's width");
+	assert_eq!(
+		unfollowed(&mut tree),
+		[],
+		"the host shows the batch's width"
+	);
+	assert_eq!(resolved(&mut tree), []);
 	assert_eq!(frames(&tree)[3], [0., 0., 100., 6.]);
 }
 
@@ -413,7 +433,7 @@ fn a_prop_that_stops_following_shows_the_value_that_a_batch_gave_it_before_it_fo
 	});
 	assert_eq!(resolved(&mut tree), [(3, Prop::Width(Length::Dp(100.)))]);
 	apply(&mut tree, |writer| follow(writer, 3, []));
-	assert_eq!(resolved(&mut tree), [(3, Prop::Width(Length::Dp(50.)))]);
+	assert_eq!(unfollowed(&mut tree), [(3, Prop::Width(Length::Dp(50.)))]);
 }
 
 #[test]
@@ -431,7 +451,7 @@ fn a_node_made_again_under_the_id_of_one_that_stopped_following_shows_nothing_of
 		writer.create(NodeId(3), NodeKind::Container);
 		children(writer, 0, [1, 2, 3]);
 	});
-	assert_eq!(resolved(&mut tree), []);
+	assert_eq!(unfollowed(&mut tree), []);
 }
 
 #[test]

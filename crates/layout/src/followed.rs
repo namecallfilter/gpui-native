@@ -25,6 +25,8 @@ struct Own {
 pub(crate) struct Followed {
 	prop: Following,
 	pub(crate) frame: FrameId,
+	/// The node whose frame the prop follows, if it follows one.
+	pub(crate) source: Option<NodeId>,
 	pub(crate) quantity: FrameQuantity,
 	scale: f32,
 	offset: f32,
@@ -44,6 +46,15 @@ impl FrameProps {
 	/// The props that follow a frame.
 	pub(crate) fn follows(&self) -> &[Followed] {
 		&self.follows
+	}
+
+	/// Has the prop at `index` of [`follows`](Self::follows) follow the frame of `source`, or none,
+	/// and returns its own value if it follows none and showed another.
+	pub(crate) fn follow_source(
+		&mut self, index: usize, source: Option<NodeId>,
+	) -> Option<Prop<'static>> {
+		self.follows[index].source = source;
+		source.map_or_else(|| self.show(index, None), |_| None)
 	}
 
 	/// Records that the prop at `index` of [`follows`](Self::follows) shows `length` dp, or its own
@@ -105,6 +116,7 @@ impl FrameProps {
 			follows.push(Followed {
 				prop: following,
 				frame: length.frame,
+				source: None,
 				quantity: length.quantity,
 				scale: length.scale,
 				offset: length.offset,
