@@ -213,10 +213,9 @@ class BarsTest {
 
 	/**
 	 * Shows the app's screen, with the page tracking its handle, it and the notes at their tops and the list's messages in
-	 * sight, to [check]
-	 * once the app has been told so: the host tells it of the page's offset after the page gets there, and the app's line
-	 * changes then. A new host is given the list with no rows, and asks the app for those it shows once it has laid the
-	 * list out.
+	 * sight, to [check] once the app has been told so: the host tells it of the page's offset after the page gets there,
+	 * and the app's line changes then. A new host is given the list with no rows, and asks the app for those it shows once
+	 * it has laid the list out.
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->

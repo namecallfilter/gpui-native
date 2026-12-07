@@ -85,7 +85,7 @@ pub struct Bars {
 	tools: Entity<DrivenValue>,
 	notes: ScrollHandle,
 	/// How far the notes are scrolled down from their top, which the footer's height follows.
-	footer: Entity<DrivenValue>,
+	notes_scrolled: Entity<DrivenValue>,
 	messages: ListState,
 	/// How far the list's bar is out.
 	bar: Entity<DrivenValue>,
@@ -141,7 +141,7 @@ impl Render for Bars {
 			.text_xs()
 			.child(page)
 			.child(gauge)
-			.child(notes(&self.notes, &self.footer))
+			.child(notes(&self.notes, &self.notes_scrolled))
 			.child(format!(
 				"Scrolled: {scrolled:.0}, bar out: {out:.0}, messages: {count}"
 			))
@@ -194,10 +194,10 @@ impl Render for Bars {
 	}
 }
 
-/// The notes, which track `handle`, and their footer, whose height follows `footer` as far as the
+/// The notes, which track `handle`, and their footer, whose height follows `scrolled`, how far the
 /// notes are scrolled: all the way out until they near as far as they go with it out, and in once
 /// they are there.
-fn notes(handle: &ScrollHandle, footer: &Entity<DrivenValue>) -> Div {
+fn notes(handle: &ScrollHandle, scrolled: &Entity<DrivenValue>) -> Div {
 	let end = f32::from(NOTES) * LINE - (NOTE_BOX - BAR);
 	div()
 		.flex()
@@ -219,7 +219,7 @@ fn notes(handle: &ScrollHandle, footer: &Entity<DrivenValue>) -> Div {
 				.text_color(transparent_black())
 				.child("Footer")
 				.bind(
-					footer,
+					scrolled,
 					Bound::height([(end - 2. * BAR, px(BAR)), (end, px(0.))]),
 				),
 		)
@@ -265,7 +265,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Bars>> {
 				tools: cx
 					.new(|cx| DrivenValue::scroll_movement(&page, Axis::Vertical, 0.0..=BAR, cx)),
 				bar: cx.new(|cx| DrivenValue::list_movement(&messages, 0.0..=BAR, cx)),
-				footer: cx.new(|cx| DrivenValue::scroll_offset(&notes, Axis::Vertical, cx)),
+				notes_scrolled: cx.new(|cx| DrivenValue::scroll_offset(&notes, Axis::Vertical, cx)),
 				page,
 				tracked: true,
 				notes,
