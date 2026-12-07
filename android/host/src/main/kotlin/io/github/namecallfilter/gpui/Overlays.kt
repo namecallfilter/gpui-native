@@ -103,11 +103,24 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 		return true
 	}
 
+	// Android gives a mouse's pointer and its wheel, as it gives a touch, only to a child drawn where they are.
 	override fun dispatchGenericPointerEvent(event: MotionEvent): Boolean =
-		super.dispatchGenericPointerEvent(event) || topmostModal() != null
+		modalOutside(event.x, event.y) != null || super.dispatchGenericPointerEvent(event) || topmostModal() != null
+
+	override fun onInterceptHoverEvent(event: MotionEvent): Boolean =
+		modalOutside(event.x, event.y) != null || super.onInterceptHoverEvent(event)
 
 	override fun dispatchHoverEvent(event: MotionEvent): Boolean =
 		super.dispatchHoverEvent(event) || topmostModal() != null
+
+	/**
+	 * The child that a touch at [point] in this view goes to, with [point] moved into its coordinates: the one that
+	 * [GpuiView.childAt] finds, or the topmost modal overlay where no overlay from it up is drawn, as it takes the touch.
+	 */
+	fun childAt(point: FloatArray): View? {
+		val modal = modalOutside(point[0], point[1]) ?: return gpui.childAt(this, point)
+		return modal.takeIf { gpui.toChild(this, it, point) }
+	}
 
 	/** The topmost modal overlay that is shown, if no overlay from it up is drawn at ([x], [y]) to take a touch there. */
 	private fun modalOutside(x: Float, y: Float): OverlayView? {
@@ -397,9 +410,11 @@ internal class OverlayView(context: Context, override val node: Int, private val
 
 	/**
 	 * Ends a touch that went down where this modal overlay is not drawn, which [Overlays] takes for it, and that lifts
-	 * at ([x], [y]) in [Overlays]: it is a click outside unless it lifts on one of the children where they are drawn now.
+	 * at ([x], [y]) in [Overlays]: it is a click outside if the overlay is still modal and the touch lifts on none of the
+	 * children where they are drawn now, as a touch that went down on the overlay is.
 	 */
 	fun liftedOutside(x: Float, y: Float) {
+		if (!modal) return
 		point[0] = x
 		point[1] = y
 		if (!gpui.toChild(parent as ViewGroup, this, point) || !isOnChild(point[0], point[1])) gpui.outsideClick(node)
