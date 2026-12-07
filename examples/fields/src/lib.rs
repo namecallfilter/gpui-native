@@ -240,6 +240,15 @@ impl Fields {
 					},
 				)),
 			)
+			.child(
+				button("disable-focus-other", "Disable and focus other").on_click(cx.listener(
+					|fields: &mut Self, _: &ClickEvent, window, cx| {
+						fields.settings.disabled = true;
+						fields.other.read(cx).focus_handle().focus(window);
+						cx.notify();
+					},
+				)),
+			)
 	}
 }
 
