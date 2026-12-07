@@ -1174,7 +1174,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		translations[node]?.let { translations.put(id, it) }
 		translations.remove(node)
 		// A layout prop that is moving stops: the view is laid out no more.
-		transitions.rename(node, id) { !LayoutLengths.has(it) }
+		transitions.rename(node, id) { !laysOut(it, view) }
 		still(view)
 		props.node = id
 		props.leave(to)
@@ -1186,6 +1186,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val view = exiting[id]
 		exiting.remove(id)
 		translations.remove(id)
+		layoutLengths.remove(id)
 		transitions.forget(id)
 		(view.parent as ViewGroup?)?.endViewTransition(view)
 	}
@@ -1796,11 +1797,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val lengths = layoutLengths[node] ?: if (LayoutLengths.isDefault(prop, reader.tag, length)) return else lengths()
 			lengths.laidOut(prop, reader.tag, length)
 			setRead()
-			if (laysOut(prop) && lengths.layOut(node, prop)) view.requestLayout()
+			if (laysOut(prop, view) && lengths.layOut(node, prop)) view.requestLayout()
 		}
-
-		/** Whether the layout has the length of [prop] that the node's view shows: not the width of a border overlay. */
-		private fun laysOut(prop: Int): Boolean = prop !in BORDER_WIDTHS || (view.background as? Box)?.borderOverlay != true
 
 		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths().also { layoutLengths.put(node, it) }
 
@@ -1823,7 +1821,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private fun showLayout(prop: Int, tag: Int, length: Float) {
 			val lengths = lengths()
 			lengths.show(prop, tag, length)
-			if (!laysOut(prop)) return
+			if (!laysOut(prop, view)) return
 			if (applying) shownInBatch.put(node, true) else if (lengths.layOut(node, prop)) view.requestLayout()
 		}
 
@@ -1880,7 +1878,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		/**
-		 * Shows [value], the channels of [prop], on the node's view, or lays it out with it if [prop] is a layout prop. A
+		 * Shows [value], the channels of [prop], on the node's view, and lays the view out with it if [laysOut] says so. A
 		 * spring that overshoots does not take a value past its limits: opacity stays from 0 to 1, a color's channels too,
 		 * and a radius does not go below 0, nor does an elevation, a border's width, its gap's start and length, a size, a
 		 * padding or a gap.
@@ -2317,6 +2315,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private const val NO_NODE = -1
 
 		private val BORDER_WIDTHS = Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH
+
+		/**
+		 * Whether the layout gives room to [prop] of the node whose view is [view], so that the view is laid out again as
+		 * it shows another value: a size, a padding, a margin, a gap or the width of a border that is not an overlay.
+		 */
+		private fun laysOut(prop: Int, view: View): Boolean =
+			LayoutLengths.has(prop) || prop in BORDER_WIDTHS && (view.background as? Box)?.borderOverlay != true
 
 		/** The factories of native views, by the name each is registered as. They belong to the main thread. */
 		private val nativeViews = HashMap<String, (Context) -> View>()

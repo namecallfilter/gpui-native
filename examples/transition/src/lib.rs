@@ -6,8 +6,8 @@
 //! top edge, whose outline the same spring narrows to nothing as it slides the gap along the edge,
 //! beside a box filled with white whose blue border takes room. The spring narrows that border to
 //! nothing as an overlay, which takes no room, so that the white fills the box at once, and widens it
-//! again in a render that takes the overlay away, pushing the white in as it goes. One button moves the first two boxes, takes the fourth one's background away
-//! or gives it back, takes the last two's outline and border away or gives them back and turns a
+//! again in a render that takes the overlay away, pushing the white in as it goes. One button moves
+//! the first two boxes, takes the fourth one's background away or gives it back, takes the last two's outline and border away or gives them back and turns a
 //! text and a text input below the buttons from red to blue or back, and another does so and then
 //! blocks the app's thread for two seconds. Two more change, a while after they are clicked, the
 //! pressed box's own color, from green to orange and back, and its color while it is pressed, from

@@ -3,8 +3,9 @@ package io.github.namecallfilter.gpui
 import kotlin.math.max
 
 /**
- * The layout props of a node that a transition can move, each a length in a unit as the wire tags one: what the node's
- * view shows of each, and what the layout has, which a batch gives it before the host hears of it.
+ * The layout props of a node that a transition can move, each a length in a unit as the wire tags one, and the widths
+ * of its border, in dp: what the node's view shows of each, and what the layout has, which a batch gives it before the
+ * host hears of it.
  */
 internal class LayoutLengths {
 	private val tags = IntArray(COUNT) { defaultTagAt(it) }
@@ -93,10 +94,7 @@ internal class LayoutLengths {
 		private val PROPS = (Wire.PropId.WIDTH..Wire.PropId.PADDING_LEFT) + (Wire.PropId.MARGIN_TOP..Wire.PropId.ROW_GAP) +
 			(Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH)
 
-		/**
-		 * Whether [prop] is a length in a unit that a transition can move and the layout takes: a size, a padding, a margin
-		 * or a gap. A border's width is kept here too, and is in dp alone, drawn as it moves as well as laid out.
-		 */
+		/** Whether [prop] is one of these lengths that comes in units: a size, a padding, a margin or a gap. */
 		fun has(prop: Int): Boolean =
 			prop in Wire.PropId.WIDTH..Wire.PropId.PADDING_LEFT || prop in Wire.PropId.MARGIN_TOP..Wire.PropId.ROW_GAP
 

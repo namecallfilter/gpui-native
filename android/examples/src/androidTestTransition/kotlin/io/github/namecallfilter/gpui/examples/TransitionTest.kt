@@ -384,7 +384,7 @@ class TransitionTest {
 	/**
 	 * "Move" makes the bordered box's border an overlay of no width, which takes no room, so that the white in the box
 	 * fills it at once while the spring narrows the border over it. "Move" again takes the overlay away and widens the
-	 * border, which takes room again, on the spring: on each frame the white is laid out inside the border as it is
+	 * border, which takes room again, on the spring: on each frame the white is laid out against the border as it is
 	 * drawn, from where the border was on its way.
 	 */
 	@Test
@@ -405,9 +405,10 @@ class TransitionTest {
 			val given = now { frames.drop(back).filter { !it.moved }.map { it.outlined } }
 			assertTrue("the border is drawn widening: $given", given.any { it.borderedWidth in 1 until BORDER })
 			assertTrue("the border is drawn wider than it goes, where the spring overshoots: $given", given.any { it.borderedWidth > BORDER })
+			assertTrue("the white is laid out against the border as it is drawn: $given", given.all { it.borderedInset - it.borderedWidth <= 1 })
 			assertTrue(
-				"the white is laid out inside the border as it is drawn: $given",
-				given.all { abs(it.borderedInside - (BORDERED - 2 * it.borderedWidth)) <= 2 },
+				"the white is as wide as the border leaves it: $given",
+				given.all { abs(it.borderedInside - (BORDERED - 2 * it.borderedInset)) <= 2 },
 			)
 			assertEquals("the border is given back: $given", BORDERED - 2 * BORDER, given.last().borderedInside)
 		}
@@ -495,8 +496,8 @@ class TransitionTest {
 	/**
 	 * How the outlined box was drawn: how many dp in from its bottom edge its outline is, up to 6, where the last dp of
 	 * its top edge with no ink ends before the top right corner, the colors at [GAP_POINTS] and those at [OUTSIDE], how
-	 * many dp in from its left edge the bordered box beside it has ink over the white in it, up to 8, and how wide the
-	 * white is laid out, in whole dp.
+	 * many dp in from its left edge the bordered box beside it is blue and how many it is drawn before the white in it,
+	 * up to 8 each, and how wide the white is laid out, in whole dp.
 	 */
 	private data class Outlined(
 		val borderWidth: Int,
@@ -504,6 +505,7 @@ class TransitionTest {
 		val gapPoints: List<Int>,
 		val outside: List<Int>,
 		val borderedWidth: Int,
+		val borderedInset: Int,
 		val borderedInside: Int,
 	)
 
@@ -567,7 +569,8 @@ class TransitionTest {
 			gapEnd = (0 until OUTLINED_WIDTH - CORNER).lastOrNull { at(it, 0) == GRAY }?.plus(1) ?: 0,
 			gapPoints = GAP_POINTS.map { (x, y) -> at(x, y) },
 			outside = OUTSIDE.map { (x, y) -> at(x, y) },
-			borderedWidth = (0 until 8).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) != WHITE }.size,
+			borderedWidth = (0 until 8).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) == BLUE }.size,
+			borderedInset = (0 until 8).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) != WHITE }.size,
 			borderedInside = (inside.width / inside.resources.displayMetrics.density).roundToInt(),
 		)
 	}

@@ -118,8 +118,8 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `text.background_color` | |
 
 Of the style given to `active` or `group_active`, only these are shown: the opacity, the translation,
-the scale, the rotation, the background, the border color, the widths of a border overlay, the gap in a
-border, the corner radii, the width and the height, the padding, the margin and the gaps.
+the scale, the rotation, the background, the border color, the widths of a border, the gap in a border,
+the corner radii, the width and the height, the padding, the margin and the gaps.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -415,8 +415,9 @@ features and font fallbacks.
   counts. The element's active style moves the same way as the element is pressed and let go. A change to
   the element's own value while it is pressed shows once it is let go, and a change to its active style
   while it is pressed moves to the new one. While a size, a padding, a margin, a gap or the width of a border
-  that takes room moves, the host lays its view out on each frame, so what is laid out around the element moves with it, and `on_layout` is told
-  of each frame the element is laid out in, or of the last of them if the app is behind. The minimum and
+  that takes room moves, the host lays its view out on each frame, so what is laid out around the element
+  moves with it, and `on_layout` is told of each frame the element is laid out in, or of the last of them if
+  the app is behind. The minimum and
   maximum sizes, the flex basis and the insets are not moved, and an element's coming and going only by its
   entrance and its exit.
 - **Entrances**, which GPUI lacks: `TransitionElement::entrance` gives an element a style that a render that
@@ -455,7 +456,8 @@ features and font fallbacks.
   on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
   panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
   `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background, border or text
-  color, the width of its border along an edge, a corner's radius, or the start or length of the gap in its border, through stops that give the prop at numbers of the value, linear between them and
+  color, the width of its border along an edge, a corner's radius, or the start or length of the gap in its
+  border, through stops that give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
   value is at that number. A color between stops is mixed as a transition moves one, through its alpha and
   its red, green and blue each times its alpha. A binding without stops, or with a stop's number not above
