@@ -10,7 +10,8 @@ import kotlin.math.abs
 /**
  * Looks past the bounds of the example's parents for what is in them: a shadow and a moved box drawn past a parent and
  * its grandparent, and past a faded parent, faded, a red child cut off at its parent as GPUI's content mask cuts it, and
- * rows cut where the element that scrolls them and the list begin, whose shadows fall on the next row.
+ * rows cut where the element that scrolls them and the list begin, whose shadows fall on the next row, faded once the
+ * element and the list are.
  */
 @RunWith(AndroidJUnit4::class)
 class OverflowTest {
@@ -90,6 +91,27 @@ class OverflowTest {
 	@Test
 	fun aListRowScrolledHalfOutIsCutOffWhereTheListBeginsAndCastsItsShadowOnTheNextRow() = checkRowsUnder("List band", "Row 1")
 
+	@Test
+	fun theShadowsOfRowsAreFadedOnceTheElementThatScrollsThemAndTheListAre() {
+		show { scenario ->
+			val boxes = listOf("Scrolled 1", "Row 1")
+			val full = boxes.map { box ->
+				var shown = GRAY
+				awaitScreen(scenario, 40, BELOW, "a shadow under $box", { element(it, box) }) {
+					shown = it
+					shaded(it, GRAY)
+				}
+				darkness(shown, GRAY)
+			}
+			tap(texts(scenario) { texts -> texts.any { it.text == "Toggle fade" } }.first { it.text == "Toggle fade" })
+			for ((box, dark) in boxes.zip(full)) {
+				awaitScreen(scenario, 40, BELOW, "a shadow under $box fainter than $dark darker", { element(it, box) }) {
+					darkness(it, FADED_GRAY) in FAINT..dark - FAINT
+				}
+			}
+		}
+	}
+
 	/** Checks the rows under [band], whose second row's box is labelled [second]. */
 	private fun checkRowsUnder(band: String, second: String) {
 		show { scenario ->
@@ -116,6 +138,9 @@ class OverflowTest {
 	private fun shaded(color: Int, than: Int, by: Int = SHADED): Boolean =
 		(0 until 24 step 8).all { (color shr it and 0xff) <= (than shr it and 0xff) - by }
 
+	/** How much darker [color] is than [than], a gray, in each channel, where a shadow is cast on it. */
+	private fun darkness(color: Int, than: Int): Int = (than and 0xff) - (color and 0xff)
+
 	/** Whether [color] is the red child's, under the border or not. */
 	private fun red(color: Int): Boolean = (color shr 16 and 0xff) - (color shr 8 and 0xff) >= 0x40
 
@@ -130,6 +155,9 @@ class OverflowTest {
 	private companion object {
 		const val WHITE = 0xffffffff.toInt()
 		const val GRAY = 0xffdddddd.toInt()
+
+		/** [GRAY] at half its opacity over [WHITE]. */
+		const val FADED_GRAY = 0xffeeeeee.toInt()
 		const val BLUE = 0xff3b6ea5.toInt()
 
 		/** [BLUE] at half its opacity over [WHITE]. */

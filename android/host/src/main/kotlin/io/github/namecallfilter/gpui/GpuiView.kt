@@ -1888,8 +1888,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			when (prop) {
 				Wire.PropId.OPACITY -> {
 					view.alpha = value[0].coerceIn(0f, 1f)
-					// The view's parent draws its shadows, as faded as the view is.
-					(view.parent as? View)?.invalidate()
+					fadeShadows(view)
 				}
 				Wire.PropId.SCALE_X -> transform { it.scaleX = value[0] }
 				Wire.PropId.SCALE_Y -> transform { it.scaleY = value[0] }

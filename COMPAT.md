@@ -363,9 +363,10 @@ features and font fallbacks.
   and the host casts a shadow under it from its box's corners, as Android casts a raised view's: from a light
   above the window, as dark as the Activity's theme makes shadows, and black. The element keeps its place
   among its siblings, where Android draws a raised view over them by its height and gives it their touches:
-  a sibling after it is drawn over it and its shadow. The shadow is faded, moved, scaled and turned with the
-  element, and drawn past its parent and cut off where a box shadow is. There is none on a canvas that the GPU
-  does not draw, as when a view is drawn into a bitmap. An elevation below 0 is 0.
+  a sibling after it is drawn over it and its shadow. The shadow is faded with the element and the elements it
+  is in, moved, scaled and turned with the element, and drawn past its parent and cut off where a box shadow
+  is. There is none on a canvas that the GPU does not draw, as when a view is drawn into a bitmap. An
+  elevation below 0 is 0.
 - **Border overlays**, which GPUI lacks: `gpui::native::StyledExt::border_overlay` makes an element's border
   take no room in the layout, as Compose's `Modifier.border` does, so its padding starts at its edges. The
   border is drawn as any other is, inside the element's bounds and over what is in it, with the same widths,
@@ -829,7 +830,8 @@ features and font fallbacks.
     overflows it, which cuts the view as it cuts what is in any element.
   - The box is drawn around and over the view as for any element. Opacity and the cut of rounded corners
     are not promised for what the view draws on a surface of its own, as a `SurfaceView` draws a video:
-    before Android 14 a `SurfaceView` ignores an opacity between 0 and 1.
+    before Android 14 a `SurfaceView` ignores an opacity between 0 and 1. Nor is it for a shadow that Android
+    casts for the view's own elevation, which the elements the view is in do not fade.
   - The element's mouse listeners are told of the touches on it as on any element, but the view is given
     each touch first, as in any Android view group, so the element is clicked only by a touch that the view
     does not take.

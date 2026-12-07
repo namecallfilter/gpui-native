@@ -13,6 +13,7 @@ import android.graphics.RenderNode
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
+import android.view.ViewGroup
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -405,9 +406,28 @@ internal fun drawShadows(canvas: Canvas, child: View) {
 private fun fadedBy(view: View): Float {
 	var alpha = 1f
 	var parent = view.parent
-	while (parent is NodeView) {
-		alpha *= (parent as View).alpha
+	while (parent is View && parent !is GpuiView) {
+		if (parent is NodeView) alpha *= parent.alpha
 		parent = parent.parent
 	}
 	return alpha
+}
+
+/**
+ * Has the shadows of [view] and of the views in it drawn again, as faded as its opacity now fades them. Its parent
+ * draws its own. Those that Android casts for the views in it are faded where they are drawn, by the opacity that
+ * [view] had then, and the rest by the opacity that it has as it is drawn.
+ */
+internal fun fadeShadows(view: View) {
+	(view.parent as? View)?.invalidate()
+	if (view is ViewGroup) drawCastShadowsAgain(view)
+}
+
+/** Has each view group in [group], and [group] too, that draws a shadow that Android casts draw again. */
+private fun drawCastShadowsAgain(group: ViewGroup) {
+	for (index in 0 until group.childCount) {
+		val child = group.getChildAt(index)
+		if (((child.background as? Box)?.elevation ?: 0f) > 0f) group.invalidate()
+		if (child is ViewGroup) drawCastShadowsAgain(child)
+	}
 }
