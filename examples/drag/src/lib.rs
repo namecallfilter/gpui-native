@@ -1,7 +1,7 @@
 //! A sheet at the bottom of the screen that a finger drags up to open and down to close, over a
-//! scrim that darkens as it opens, and rows in a list that scrolls, each of which a finger swipes
-//! sideways to dismiss. The host moves each with the finger, whether or not the app thread is free,
-//! and the app hears where each drag ended.
+//! scrim that darkens as it opens and keeps the pointer from the rest of the screen, and rows in a
+//! list that scrolls, each of which a finger swipes sideways to dismiss. The host moves each with
+//! the finger, whether or not the app thread is free, and the app hears where each drag ended.
 //!
 //! The sheet opens upward, so its drag's travel is negative: moving up raises its value. It settles
 //! open or closed as Compose's sheet does: on the nearer side if the finger rests before it lifts,
@@ -683,6 +683,7 @@ impl Render for Screen {
 			.bg(black())
 			.bind(&self.sheet, Bound::opacity([(0., 0.), (1., 0.4)]))
 			.bind(&self.sheet, Bound::hidden_at(0.))
+			.occlude()
 			.on_click(cx.listener(|screen: &mut Self, _, _, cx| screen.open_sheet(0., cx)));
 		let clicked = match self.clicked {
 			None => "Clicked: nothing".to_owned(),
