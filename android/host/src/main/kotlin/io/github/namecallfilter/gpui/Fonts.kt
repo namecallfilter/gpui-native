@@ -132,14 +132,16 @@ internal object Fonts {
 		}
 
 		/**
-		 * The family's fonts of the width drawn, the first of each style, or null if it has none that can be built. The
-		 * one that Android draws text of [style] in is built at the style's weight along its `wght` axis, if it has one.
+		 * The fonts to draw text of [style] in: the family's fonts of the width drawn, the first of each style, or null if
+		 * it has none that can be built. Where the one that Android draws the text in has a `wght` axis, that font alone,
+		 * built at the style's weight along the axis: at its new weight it could take the style of another of the fonts,
+		 * which a family cannot hold twice, or lose the match to one.
 		 */
 		fun faces(style: FontStyle): FontFamily? {
 			val drawn = this.drawn ?: build().also { this.drawn = it }
-			val picked = drawn.minByOrNull { (font) -> distance(font.style, style) } ?: return null
-			val fonts = drawn.map { if (it === picked) atWeight(it.first, it.second, style.weight) else it.first }
-			return fonts.drop(1).fold(FontFamily.Builder(fonts[0])) { builder, font -> builder.addFont(font) }.build()
+			val (font, face) = drawn.minByOrNull { (font) -> distance(font.style, style) } ?: return null
+			face.weights?.let { return FontFamily.Builder(atWeight(font, it, style.weight)).build() }
+			return drawn.drop(1).fold(FontFamily.Builder(drawn[0].first)) { builder, (font) -> builder.addFont(font) }.build()
 		}
 
 		/** Builds the fonts waiting, and gives the fonts built of the width drawn, the first of each style. */
@@ -169,12 +171,11 @@ internal object Fonts {
 		abs(font.weight / 100 - style.weight / 100) + if (font.slant == style.slant) 0 else 2
 
 	/**
-	 * [font], whose face is [face], built at [weight] along its `wght` axis, or at the axis's end nearest it, and given
+	 * [font] built at [weight] along its `wght` axis, whose range is [weights], or at the axis's end nearest it, and given
 	 * that weight, so that Android fakes bold where the asked weight is past the axis's end as for a font of the end's
-	 * weight. [font] itself where its face has no such axis.
+	 * weight.
 	 */
-	private fun atWeight(font: Font, face: FontFace, weight: Int): Font {
-		val weights = face.weights ?: return font
+	private fun atWeight(font: Font, weights: ClosedFloatingPointRange<Float>, weight: Int): Font {
 		val at = weight.toFloat().coerceIn(weights)
 		return Font.Builder(font.buffer)
 			.setTtcIndex(font.ttcIndex)
