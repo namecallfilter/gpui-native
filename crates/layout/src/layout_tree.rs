@@ -1,7 +1,10 @@
-use std::mem;
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::{iter, mem};
 
 use gpui_native_wire::{
-	Batch, NodeId, NodeIds, NodeKind, Op, Prop, PropChange, PropId, Props, Rows, Sides,
+	Batch, FrameId, FrameQuantity, NodeId, NodeIds, NodeKind, Op, Prop, PropChange, PropId, Props,
+	Rows, Sides,
 };
 use taffy::{
 	AvailableSpace, Dimension, Display, ExpandedDimension, ExpandedLengthPercentage,
@@ -9,6 +12,7 @@ use taffy::{
 };
 
 use crate::apply_error::ApplyError;
+use crate::followed::{self, Followed};
 use crate::geometry::{Constraint, Frame, Insets, Size};
 use crate::style::{self, Effect};
 use crate::values::Values;
@@ -41,6 +45,14 @@ pub struct LayoutTree {
 	laid_out: Vec<NodeId>,
 	/// Every overlay, in the order they were created.
 	overlays: Vec<NodeId>,
+	/// The props that stopped following a frame while they showed another value than their own,
+	/// with their own, which the next resolution shows.
+	restores: Vec<(NodeId, Prop<'static>)>,
+	/// Reused by each resolution: the node whose frame each id names.
+	tracked: HashMap<FrameId, NodeId>,
+	/// Reused by each resolution: each node's props that follow a frame, by their index in its
+	/// `follows`, and the length each takes, if it has one.
+	resolved: Vec<(NodeId, usize, Option<f32>)>,
 }
 
 /// Indexed by [`NodeId`], as the host's views are.
@@ -63,6 +75,10 @@ struct Node {
 	/// The border that the node's props give it, while it is an overlay, which its style gives no
 	/// room.
 	overlaid_border: Option<Rect<LengthPercentage>>,
+	/// The id that names the node's frame, if it has one.
+	tracks: Option<FrameId>,
+	/// The node's props that follow a frame.
+	follows: Vec<Followed>,
 }
 
 /// What pads a node beyond the padding that its props give it.
@@ -128,6 +144,9 @@ impl LayoutTree {
 			taffy_children: Vec::new(),
 			laid_out: Vec::new(),
 			overlays: Vec::new(),
+			restores: Vec::new(),
+			tracked: HashMap::new(),
+			resolved: Vec::new(),
 		}
 	}
 
@@ -566,6 +585,73 @@ impl LayoutTree {
 		})
 	}
 
+	/// Resolves the length of each prop that follows a frame on the nodes that were last laid out,
+	/// and passes each prop whose value changed with it to `shown`, with the value the host shows
+	/// it at from then on, as it would show a value from a batch.
+	///
+	/// A prop follows the frame of the node that its id names: the node whose
+	/// [`TrackedFrame`](PropId::TrackedFrame) is that id, or the last such node in tree order. It
+	/// shows its own value while no such node was laid out with it, by the same
+	/// [`compute`](Self::compute) or [`compute_row`](Self::compute_row) and inside the same root,
+	/// overlay or row. A layout prop, `Width`, shows it too unless the prop's node is out of flow,
+	/// so that its length cannot move the frame it follows: the node or a node around it is
+	/// absolutely positioned, that node is not and does not hold the node it follows, and the
+	/// node it follows is not around the prop's node either. A host that shows a layout prop's
+	/// new value at once lays the tree out again, which moves no frame that a prop follows.
+	///
+	/// A prop that stopped following a frame is passed with its own value, once it showed another.
+	///
+	/// # Panics
+	///
+	/// May panic if an earlier [`apply`](Self::apply) failed.
+	pub fn resolve_frame_lengths(&mut self, mut shown: impl FnMut(NodeId, Prop<'static>)) {
+		let Self {
+			taffy,
+			nodes,
+			density,
+			laid_out,
+			restores,
+			tracked,
+			resolved,
+			..
+		} = self;
+		for (node, prop) in restores.drain(..) {
+			if nodes.slot(node).is_some() {
+				shown(node, prop);
+			}
+		}
+		tracked.clear();
+		for &id in &*laid_out {
+			if let Some(frame) = nodes.live(id).tracks {
+				match tracked.entry(frame) {
+					Entry::Vacant(entry) => {
+						entry.insert(id);
+					}
+					Entry::Occupied(mut entry) => {
+						if nodes.precedes(*entry.get(), id) {
+							entry.insert(id);
+						}
+					}
+				}
+			}
+		}
+		resolved.clear();
+		for &reader in &*laid_out {
+			for (index, followed) in nodes.live(reader).follows.iter().enumerate() {
+				let source = tracked.get(&followed.length.frame);
+				let length = source.and_then(|&source| {
+					nodes.followed_length(taffy, reader, source, followed, *density)
+				});
+				resolved.push((reader, index, length));
+			}
+		}
+		for &(reader, index, length) in &*resolved {
+			if let Some(prop) = nodes.live_mut(reader).follows[index].show(length) {
+				shown(reader, prop);
+			}
+		}
+	}
+
 	fn layout(&self, node: &Node) -> &taffy::Layout {
 		self.taffy
 			.layout(node.taffy)
@@ -616,6 +702,8 @@ impl LayoutTree {
 			}),
 			padded: None,
 			overlaid_border: None,
+			tracks: None,
+			follows: Vec::new(),
 		});
 		self.displaced.push(id);
 		Ok(())
@@ -661,6 +749,12 @@ impl LayoutTree {
 				}
 			}
 			self.values.change(id, change)?;
+			let node = self.nodes.live_mut(id);
+			match change {
+				PropChange::Set(Prop::TrackedFrame(frame)) => node.tracks = frame,
+				PropChange::Reset(PropId::TrackedFrame) => node.tracks = None,
+				change => followed::refollow(id, &mut node.follows, change, &mut self.restores)?,
+			}
 		}
 		self.restyle(
 			id,
@@ -924,6 +1018,93 @@ impl Nodes {
 		self.0[slot_index(id)]
 			.as_mut()
 			.expect("the tree links only to nodes that exist")
+	}
+
+	/// The node that `id` is inside of, if it is inside one.
+	fn parent(&self, id: NodeId) -> Option<NodeId> {
+		match self.live(id).place {
+			Place::ChildOf(parent) | Place::RowOf(parent) | Place::OverlayOf(parent) => {
+				Some(parent)
+			}
+			Place::Nowhere => None,
+		}
+	}
+
+	/// `id` and each node around it that is laid out with it, `id` first: out to the root, or to
+	/// the overlay or the node of a row that it is inside of.
+	fn laid_out_with(&self, id: NodeId) -> impl Iterator<Item = NodeId> {
+		iter::successors(Some(id), |&id| match self.live(id).place {
+			Place::ChildOf(parent) => Some(parent),
+			Place::Nowhere | Place::RowOf(_) | Place::OverlayOf(_) => None,
+		})
+	}
+
+	/// Whether `a` comes before `b` in tree order: `a` holds `b`, or the child of the node that
+	/// holds both that `a` is inside of comes before the one `b` is inside of.
+	fn precedes(&self, a: NodeId, b: NodeId) -> bool {
+		let path = |id| {
+			let mut path: Vec<_> = iter::successors(Some(id), |&id| self.parent(id)).collect();
+			path.reverse();
+			path
+		};
+		let (a, b) = (path(a), path(b));
+		let Some(apart) = a.iter().zip(&b).position(|(a, b)| a != b) else {
+			return a.len() < b.len();
+		};
+		let Some(&holder) = apart.checked_sub(1).and_then(|at| a.get(at)) else {
+			return a[0].0 < b[0].0;
+		};
+		// A row is not a child of its list: rows come in the order of their nodes.
+		let at = |id| {
+			self.live(holder)
+				.children
+				.iter()
+				.position(|&child| child == id)
+		};
+		(at(a[apart]), a[apart].0) < (at(b[apart]), b[apart].0)
+	}
+
+	/// The length, in dp, that `followed`, a prop of `reader`, takes from the frame of `source`,
+	/// if it can follow it, as [`LayoutTree::resolve_frame_lengths`] says, both laid out with
+	/// `density` device pixels to the dp.
+	fn followed_length(
+		&self, taffy: &TaffyTree<NodeId>, reader: NodeId, source: NodeId, followed: &Followed,
+		density: f32,
+	) -> Option<f32> {
+		if self.laid_out_with(reader).last() != self.laid_out_with(source).last() {
+			return None;
+		}
+		if followed.lays_out() {
+			let style = |id: NodeId| {
+				taffy
+					.style(self.live(id).taffy)
+					.expect("a live node has a taffy node")
+			};
+			let absolute = |&id: &NodeId| style(id).position == taffy::Position::Absolute;
+			let out_of_flow = self.laid_out_with(reader).find(absolute)?;
+			if self.laid_out_with(reader).any(|id| id == source)
+				|| self.laid_out_with(source).any(|id| id == out_of_flow)
+			{
+				return None;
+			}
+		}
+		let layout = |id: NodeId| {
+			taffy
+				.layout(self.live(id).taffy)
+				.expect("a live node has a taffy node")
+		};
+		let quantity = match followed.length.quantity {
+			FrameQuantity::Width => layout(source).size.width,
+			FrameQuantity::Left => {
+				let left = |id| {
+					self.laid_out_with(id)
+						.map(|id| layout(id).location.x)
+						.sum::<f32>()
+				};
+				left(source) - left(reader)
+			}
+		};
+		Some(followed.length.scale * quantity / density + followed.length.offset)
 	}
 
 	/// The children of `id` that its layout holds: all but the overlays.

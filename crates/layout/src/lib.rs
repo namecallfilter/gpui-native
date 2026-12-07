@@ -55,6 +55,7 @@
 //! ```
 
 mod apply_error;
+mod followed;
 mod geometry;
 mod layout_tree;
 mod style;

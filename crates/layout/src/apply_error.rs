@@ -1,4 +1,4 @@
-use gpui_native_wire::{NodeId, NodeKind, ValueId};
+use gpui_native_wire::{NodeId, NodeKind, PropId, ValueId};
 use thiserror::Error;
 
 /// Why a batch does not describe a well-formed tree.
@@ -61,4 +61,9 @@ pub enum ApplyError {
 	/// Content that scrolls sideways moves no value, so only a vertical drag lets content scroll.
 	#[error("{node:?} is given a horizontal `Drag` that lets its content scroll")]
 	ContentBoundOnHorizontalDrag { node: NodeId },
+	/// Only `Width`, `TranslateX` and `BorderGapLength` take their length from a frame.
+	#[error("{node:?} is given a `FrameLength` for {prop:?}, which follows no frame")]
+	FollowsFrameUnfollowable { node: NodeId, prop: PropId },
+	#[error("{node:?} is given two `FrameLength`s for {prop:?}")]
+	FollowsFrameTwice { node: NodeId, prop: PropId },
 }
