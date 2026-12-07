@@ -126,8 +126,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val root = root
 		if ((reported || padded) && root != null) {
 			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
-			place(nodes[root]!!)
-			overlays.place()
+			placeAll(root)
 		}
 	}
 
@@ -1485,19 +1484,27 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		overlays.layout(0, 0, right - left, bottom - top)
-		val root = root ?: return
-		placeAll(root)
-		// A list or a scroll view moves the values that its scrolls move as it is placed, and such a value can move a
-		// layout prop of a node whose frame was laid out before then. The views are placed once more, and no more: a
-		// value that moves a layout prop again as they are, as it would where the new frames move the view that moves
-		// it, is laid out with the next layout, which the prop's view asks for.
-		if (shownWhilePlacing) {
-			traced("gpui:layout again") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
-			placeAll(root)
-		}
+		placeAll(root ?: return)
 	}
 
+	/**
+	 * Places the view of [root] and each view in it at the frames of the last layout, and the overlays.
+	 *
+	 * A list or a scroll view moves the values that its scrolls move as it is placed, and such a value can move a layout
+	 * prop of a node whose frame was laid out before then. The layout that the prop's view asks for then goes no further
+	 * than this view while it is being laid out, so the nodes are laid out and placed once more here, and no more: a
+	 * value that moves a layout prop again as they are, as it would where the new frames move the view that moves it,
+	 * is laid out on the next frame.
+	 */
 	private fun placeAll(root: Int) {
+		placeOnce(root)
+		if (!shownWhilePlacing) return
+		traced("gpui:layout again") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
+		placeOnce(root)
+		if (shownWhilePlacing) post { requestLayout() }
+	}
+
+	private fun placeOnce(root: Int) {
 		placing = true
 		shownWhilePlacing = false
 		place(nodes[root]!!)
