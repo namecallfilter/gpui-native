@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -345,7 +346,7 @@ class TransitionTest {
 	fun aGapAtTheEndOfAnEdgeTakesTheArcOfItsCornerButNotTheOtherEdge() {
 		show(animations = true) { scenario, frames ->
 			settle(scenario, frames)
-			val gap = now { outlined(element(it, "Outlined").parent as View).gapPoints }
+			val gap = now { outlined(element(it, "Outlined").parent as View, element(it, "Bordered")).gapPoints }
 			assertEquals("the gap leaves no ink in its edge or the corner's arc, and the other ink: $gap", listOf(GRAY, GRAY, BLUE, BLUE), gap)
 		}
 	}
@@ -379,12 +380,13 @@ class TransitionTest {
 	}
 
 	/**
-	 * "Move" takes the bordered box's border away at once, though the box has a transition of its border's widths, and
-	 * makes it an overlay of no width, and "Move" again gives the border back at once, in the render that takes the
-	 * overlay away.
+	 * "Move" makes the bordered box's border an overlay of no width, which takes no room, so that the white in the box
+	 * fills it at once while the spring narrows the border over it. "Move" again takes the overlay away and widens the
+	 * border, which takes room again, on the spring: on each frame the white is laid out against the border as it is
+	 * drawn, from where the border was on its way.
 	 */
 	@Test
-	fun aBorderThatTakesRoomChangesWidthAtOnce() {
+	fun aBorderThatTakesRoomPushesWhatIsInItInAsItsWidthsMove() {
 		show(animations = true) { scenario, frames ->
 			settle(scenario, frames)
 			val start = now { frames.size }
@@ -395,12 +397,17 @@ class TransitionTest {
 			now { click(it, "Move") }
 			awaitFrame(frames) { it.sprungX > -10 && frames.drop(back).any { frame -> frame.sprungX < -20 } }
 
-			val taken = now { frames.subList(start, back).map { it.outlined.borderedWidth } }
-			assertTrue("the border is drawn as wide as it was or as it goes, and no width between: $taken", taken.all { it == BORDER || it == 0 })
-			assertEquals("the border is taken away: $taken", 0, taken.last())
-			val given = now { frames.drop(back).map { it.outlined.borderedWidth } }
-			assertTrue("the border is drawn as wide as it was or as it goes, and no width between: $given", given.all { it == BORDER || it == 0 })
-			assertEquals("the border is given back: $given", BORDER, given.last())
+			val taken = now { frames.subList(start, back).filter { it.moved }.map { it.outlined } }
+			assertTrue("the border is drawn narrowing: $taken", taken.any { it.borderedWidth in 1 until BORDER })
+			assertTrue("the white fills the box at once: $taken", taken.all { it.borderedInside == BORDERED })
+			val given = now { frames.drop(back).filter { !it.moved }.map { it.outlined } }
+			assertTrue("the border is drawn widening: $given", given.any { it.borderedWidth in 1 until BORDER })
+			assertTrue("the white is laid out against the border as it is drawn: $given", given.all { it.borderedInset - it.borderedWidth <= 1 })
+			assertTrue(
+				"the white is pushed in past where the border goes, where the spring overshoots: $given",
+				given.any { it.borderedInside < BORDERED - 2 * BORDER },
+			)
+			assertEquals("the border is given back: $given", BORDERED - 2 * BORDER, given.last().borderedInside)
 		}
 	}
 
@@ -485,8 +492,9 @@ class TransitionTest {
 
 	/**
 	 * How the outlined box was drawn: how many dp in from its bottom edge its outline is, up to 6, where the last dp of
-	 * its top edge with no ink ends before the top right corner, the colors at [GAP_POINTS] and those at [OUTSIDE], and
-	 * how many dp in from its left edge the bordered box beside it has ink, up to 6.
+	 * its top edge with no ink ends before the top right corner, the colors at [GAP_POINTS] and those at [OUTSIDE], how
+	 * many dp in from its left edge the bordered box beside it is blue and how many it is drawn before the white in it,
+	 * up to 8 each, and how wide the white is laid out, in whole dp.
 	 */
 	private data class Outlined(
 		val borderWidth: Int,
@@ -494,6 +502,8 @@ class TransitionTest {
 		val gapPoints: List<Int>,
 		val outside: List<Int>,
 		val borderedWidth: Int,
+		val borderedInset: Int,
+		val borderedInside: Int,
 	)
 
 	/**
@@ -512,6 +522,7 @@ class TransitionTest {
 				val faded = element(activity, "Faded")
 				val tinted = element(activity, "Tinted")
 				val outlinedStage = element(activity, "Outlined").parent as View
+				val borderedInside = element(activity, "Bordered")
 				val content = activity.findViewById<View>(android.R.id.content)
 				val input = find(content) { it is EditText } as EditText
 				val moved = find(content) { it.text()?.startsWith("Moved: ") == true }!!
@@ -536,7 +547,7 @@ class TransitionTest {
 							repressed = repressed.text() == "Repressed: yes",
 							tintedColor = Drawn(tinted).opaque(),
 							inputColor = input.currentTextColor,
-							outlined = outlined(outlinedStage),
+							outlined = outlined(outlinedStage, borderedInside),
 						),
 					)
 					true
@@ -546,8 +557,8 @@ class TransitionTest {
 		}
 	}
 
-	/** How the outlined box in [stage], its stage, is drawn now. */
-	private fun outlined(stage: View): Outlined {
+	/** How the outlined box in [stage], its stage, is drawn now, beside the bordered box with [inside] in it. */
+	private fun outlined(stage: View, inside: View): Outlined {
 		val drawn = Drawn(stage)
 		fun at(x: Int, y: Int) = drawn.at(INSET + x, INSET + y)
 		return Outlined(
@@ -555,7 +566,9 @@ class TransitionTest {
 			gapEnd = (0 until OUTLINED_WIDTH - CORNER).lastOrNull { at(it, 0) == GRAY }?.plus(1) ?: 0,
 			gapPoints = GAP_POINTS.map { (x, y) -> at(x, y) },
 			outside = OUTSIDE.map { (x, y) -> at(x, y) },
-			borderedWidth = (0 until 6).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) != GRAY }.size,
+			borderedWidth = (0 until 8).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) == BLUE }.size,
+			borderedInset = (0 until 8).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) != WHITE }.size,
+			borderedInside = (inside.width / inside.resources.displayMetrics.density).roundToInt(),
 		)
 	}
 
@@ -664,8 +677,9 @@ class TransitionTest {
 		const val OUTLINED_WIDTH = 120
 		const val OUTLINED_HEIGHT = 40
 
-		/** How far right of the outlined box's left edge the bordered box's is, in dp. */
+		/** How far right of the outlined box's left edge the bordered box's is, and how wide the bordered box is, in dp. */
 		const val BORDERED_X = OUTLINED_WIDTH + 16
+		const val BORDERED = 40
 
 		/** The radius of the outlined box's corners, and how wide its outline and the bordered box's border are until "Move" takes them away, in dp. */
 		const val CORNER = 8
@@ -695,6 +709,7 @@ class TransitionTest {
 		val CHANNELS = listOf(16, 8, 0)
 
 		val GRAY = 0xffdddddd.toInt()
+		val WHITE = 0xffffffff.toInt()
 		val RED = 0xffc03030.toInt()
 		val BLUE = 0xff3b6ea5.toInt()
 		val GREEN = 0xff30a050.toInt()

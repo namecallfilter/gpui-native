@@ -50,7 +50,8 @@ pub enum Animated {
 	Elevation,
 	/// The width of the element's border along each edge, which never goes below 0 while a spring
 	/// overshoots. A border that takes room in layout, which is not an
-	/// [overlay](super::StyledExt::border_overlay), changes width at once.
+	/// [overlay](super::StyledExt::border_overlay), moves what is in the element on its way, as a
+	/// padding does.
 	BorderWidths,
 	/// Where the [gap](super::StyledExt::border_gap) in the element's border starts and how long
 	/// it is, which never go below 0 while a spring overshoots.

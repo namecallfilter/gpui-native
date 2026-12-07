@@ -205,7 +205,7 @@ fn an_active_style_sends_what_the_props_a_transition_can_move_show_pressed_where
 }
 
 #[test]
-fn an_active_style_sends_the_border_widths_it_shows_pressed_only_of_a_border_overlay() {
+fn an_active_style_sends_the_border_widths_it_shows_pressed_of_either_kind_of_border() {
 	let mut app = TestApp::new();
 	support::open(&mut app, || {
 		div()
@@ -222,8 +222,10 @@ fn an_active_style_sends_the_border_widths_it_shows_pressed_only_of_a_border_ove
 	assert_eq!(batches::batches(&mut app).concat(), [
 		"Create { node: NodeId(0), kind: Container }",
 		"Create { node: NodeId(1), kind: Container }",
-		"SetProps { node: NodeId(1), props: [Set(BorderTopWidth(1.0)), Set(BorderRightWidth(1.0)), \
-		 Set(BorderBottomWidth(1.0)), Set(BorderLeftWidth(1.0))] }",
+		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(BorderTopWidth(1.0)), \
+		 Set(BorderRightWidth(1.0)), Set(BorderBottomWidth(1.0)), Set(BorderLeftWidth(1.0)), \
+		 Set(Pressed([BorderTopWidth(4.0), BorderRightWidth(4.0), BorderBottomWidth(4.0), \
+		 BorderLeftWidth(4.0)]))] }",
 		"Create { node: NodeId(2), kind: Container }",
 		"SetProps { node: NodeId(2), props: [Set(Clickable(true)), Set(BorderTopWidth(1.0)), \
 		 Set(BorderRightWidth(1.0)), Set(BorderBottomWidth(1.0)), Set(BorderLeftWidth(1.0)), \
