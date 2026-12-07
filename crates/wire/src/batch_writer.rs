@@ -104,6 +104,13 @@ impl BatchWriter {
 		y.write(&mut self.bytes);
 	}
 
+	pub fn animate_scroll_to(&mut self, node: NodeId, x: f32, y: f32, timing: Timing) {
+		self.op(OpCode::AnimateScrollTo, node.0);
+		x.write(&mut self.bytes);
+		y.write(&mut self.bytes);
+		timing.write(&mut self.bytes);
+	}
+
 	pub fn list_splice(
 		&mut self, node: NodeId, version: u32, start: u32, removed: u32, inserted: u32,
 	) {

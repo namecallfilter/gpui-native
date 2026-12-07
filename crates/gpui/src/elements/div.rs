@@ -11,7 +11,8 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
 use crate::native::{
-	Accessibility, Animated, Drag, DrivenValue, ElementBinding, NamedValues, Timing,
+	Accessibility, Animated, Drag, DrivenValue, ElementBinding, NamedValues, ScrollHandleExt,
+	Timing,
 };
 use crate::node_props::{Focus, GroupFeedback, Press};
 use crate::{
@@ -423,8 +424,25 @@ struct ScrollHandleState {
 	/// it, or where the app has set it since.
 	offset: Point<Pixels>,
 	/// The offset the app asked for that the host has not been sent.
-	requested: Option<Point<Pixels>>,
+	requested: Option<OffsetRequest>,
 	link: NamedValues,
+}
+
+/// An offset that the app asked a [`ScrollHandle`] for.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct OffsetRequest {
+	pub(crate) offset: Point<Pixels>,
+	/// How the element scrolls there, or `None` for at once.
+	pub(crate) timing: Option<Timing>,
+}
+
+impl OffsetRequest {
+	fn at_once(offset: Point<Pixels>) -> Self {
+		Self {
+			offset,
+			timing: None,
+		}
+	}
 }
 
 /// A handle to the scrollable aspects of an element.
@@ -462,7 +480,10 @@ impl ScrollHandle {
 	/// [`offset`](Self::offset) changes when the host reports that it has.
 	pub fn scroll_to_bottom(&self) {
 		let mut state = self.0.borrow_mut();
-		state.requested = Some(point(state.offset.x, px(f32::NEG_INFINITY)));
+		state.requested = Some(OffsetRequest::at_once(point(
+			state.offset.x,
+			px(f32::NEG_INFINITY),
+		)));
 	}
 
 	/// Set the offset explicitly. The offset is the distance from the top left of the
@@ -471,7 +492,7 @@ impl ScrollHandle {
 	pub fn set_offset(&self, position: Point<Pixels>) {
 		let mut state = self.0.borrow_mut();
 		state.offset = position;
-		state.requested = Some(position);
+		state.requested = Some(OffsetRequest::at_once(position));
 	}
 
 	/// Whether the two handles are of the same element.
@@ -486,7 +507,7 @@ impl ScrollHandle {
 			offset, requested, ..
 		} = &mut *self.0.borrow_mut();
 		if *offset != shown {
-			requested.get_or_insert(*offset);
+			requested.get_or_insert(OffsetRequest::at_once(*offset));
 		}
 	}
 
@@ -495,7 +516,7 @@ impl ScrollHandle {
 	}
 
 	/// Takes the offset the app asked for, to send it to the host.
-	pub(crate) fn take_request(&self) -> Option<Point<Pixels>> {
+	pub(crate) fn take_request(&self) -> Option<OffsetRequest> {
 		self.0.borrow_mut().requested.take()
 	}
 
@@ -519,5 +540,16 @@ impl ScrollHandle {
 	/// handle, does not name.
 	pub(crate) fn has_unnamed_values(&self, named: &NamedValues) -> bool {
 		self.0.borrow().link != *named
+	}
+}
+
+impl Sealed for ScrollHandle {}
+
+impl ScrollHandleExt for ScrollHandle {
+	fn animate_to(&self, offset: Point<Pixels>, timing: Timing) {
+		self.0.borrow_mut().requested = Some(OffsetRequest {
+			offset,
+			timing: Some(timing),
+		});
 	}
 }

@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.View
 import androidx.test.core.app.ActivityScenario
@@ -10,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Taps and reads the gallery's toggle buttons: a filled one with an icon, a tonal, an elevated and an outlined one, and
@@ -126,6 +129,20 @@ class ToggleButtonsTest {
 	}
 
 	@Test
+	fun aCheckedOutlinedToggleButtonsOutlineNarrowsAsItFades() {
+		inBaseline(::show) { scenario ->
+			withAnimators(scenario, DURATION_SCALE) {
+				val edges = everyFrame({ container(it, "Food") }, ::topEdge) { click(container(it, "Food"), "Food") }
+				assertTrue(
+					"some frame draws the outline's first row of pixels and less than half as much of its second, as an outline " +
+						"under 1 dp wide does, where one that only fades draws both alike: $edges",
+					edges.any { (first, second) -> first >= INK && 2 * second <= first },
+				)
+			}
+		}
+	}
+
+	@Test
 	fun accessibilityServicesAreToldEachToggleButtonIsACheckboxAndWhetherItIsChecked() {
 		show { scenario ->
 			for (label in TOGGLES + VIEWS + FILTERS) {
@@ -157,6 +174,20 @@ class ToggleButtonsTest {
 
 	/** The container of the toggle button labelled [label], which holds the element of that label. */
 	private fun container(activity: GpuiActivity, label: String): View = element(activity, label).parent as View
+
+	/**
+	 * How far [view], drawn at [PIXELS_PER_DP], draws the first and the second row of pixels at the middle of its top edge
+	 * from what it draws 3 dp below them, in the channel that is furthest.
+	 */
+	private fun topEdge(view: View): Pair<Int, Int> {
+		val scale = PIXELS_PER_DP / view.resources.displayMetrics.density
+		val bitmap = Bitmap.createBitmap((view.width * scale).roundToInt(), (view.height * scale).roundToInt(), Bitmap.Config.ARGB_8888)
+		view.draw(Canvas(bitmap).apply { scale(scale, scale) })
+		val x = bitmap.width / 2
+		val inside = bitmap.getPixel(x, 3 * PIXELS_PER_DP)
+		val ink = { y: Int -> (0 until 24 step 8).maxOf { abs((bitmap.getPixel(x, y) shr it and 0xff) - (inside shr it and 0xff)) } }
+		return (ink(0) to ink(1)).also { bitmap.recycle() }
+	}
 
 	/** Waits for the gallery to show [line]. */
 	private fun line(scenario: ActivityScenario<GpuiActivity>, line: String) {
@@ -196,6 +227,23 @@ class ToggleButtonsTest {
 
 		/** Material's baseline light `inverse_surface`, a checked outlined toggle button's container. */
 		const val INVERSE_SURFACE = 0xff322f35.toInt()
+
+		/**
+		 * How many times as long as their own the transitions take while [aCheckedOutlinedToggleButtonsOutlineNarrowsAsItFades]
+		 * reads each frame, so that some frames are drawn while the outline is under 1 dp wide and not yet faded out, past
+		 * the gaps between a loaded emulator's frames: about 20 on an idle emulator.
+		 */
+		const val DURATION_SCALE = 20
+
+		/**
+		 * How many pixels to the dp [topEdge] draws a view at, where an outline 1 dp wide is two rows of pixels and a
+		 * narrower one less, whatever the screen's density: a screen of 1 pixel to the dp, as CI's emulator is, shows an
+		 * outline in one row, and could not tell a narrowing one from a fading one.
+		 */
+		const val PIXELS_PER_DP = 2
+
+		/** How far, in a channel, a row of the outline's pixels is drawn from what is drawn inside it for the row to be ink. */
+		const val INK = 8
 
 		/** Material's baseline light `secondary`, a checked tonal toggle button's container. */
 		const val SECONDARY = 0xff625b71.toInt()

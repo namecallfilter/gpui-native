@@ -1070,6 +1070,40 @@ fn scroll_to_is_its_code_the_node_and_two_floats() {
 }
 
 #[test]
+fn animate_scroll_to_is_its_code_the_node_two_floats_and_the_timing() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.animate_scroll_to(NodeId(9), 1., -2., Timing {
+		kind: TimingKind::Spring,
+		duration: 0.0,
+		x1: 0.0,
+		y1: 0.0,
+		x2: 0.0,
+		y2: 0.0,
+		stiffness: 400.0,
+		damping_ratio: 0.5,
+	});
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		23, 9, 0, 0, 0,
+		0x00, 0x00, 0x80, 0x3f,
+		0x00, 0x00, 0x00, 0xc0,
+		1,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0xc8, 0x43,
+		0x00, 0x00, 0x00, 0x3f,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"AnimateScrollTo { node: NodeId(9), x: 1.0, y: -2.0, timing: Timing { kind: Spring, \
+		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 0.5 } }"
+	]);
+}
+
+#[test]
 fn list_splice_is_its_code_the_node_and_four_numbers() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.list_splice(NodeId(9), 0x0102, 3, 4, 5);

@@ -21,6 +21,7 @@
 //! easing      = x1:f32 y1:f32 x2:f32 y2:f32
 //! SetChildren = count:u32 child:u32*
 //! ScrollTo    = x:f32 y:f32
+//! AnimateScrollTo = x:f32 y:f32 timing
 //! ListSplice  = version:u32 start:u32 removed:u32 inserted:u32
 //! ListRows    = start:u32 count:u32 row:u32*
 //! ListScrollTo = version:u32 row:u32 offset:f32

@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.HorizontalScrollView
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
@@ -280,6 +281,74 @@ class ScrollTest {
 	}
 
 	@Test
+	fun aGlideTakesTheChipsAndTheRowsToTheirEndsAFrameAtATime() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			withAnimators(scenario, DURATION_SCALE) {
+				val frames = everyFrame({ it.findViewById(android.R.id.content) }, ::scrolls) { click(it, "Glide to the ends") }
+
+				val ends = onActivity(scenario) { ends(it.findViewById(android.R.id.content)) }
+				for ((name, axis) in listOf("chips" to Scrolls::x, "rows" to Scrolls::y)) {
+					val moves = frames.map(axis)
+					val end = axis(ends)
+					assertEquals("the $name glide to their end, through $moves", end, moves.last())
+					assertTrue("the $name never turn back, through $moves", moves.zipWithNext().all { (from, to) -> from <= to })
+					assertTrue("the $name pass through more than a jump would, through $moves", moves.count { it in 1 until end } >= 3)
+				}
+				saying(scenario, ends.y)
+			}
+		}
+	}
+
+	@Test
+	fun aTouchStopsTheGlideOfTheRowsWhereItIs() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			withAnimators(scenario, DURATION_SCALE) {
+				var touchedAt = 0
+				val frames = everyFrame({ it.findViewById(android.R.id.content) }, ::scrolls) { activity ->
+					glide(activity) { rows ->
+						touchedAt = rows.scrollY
+						val at = IntArray(2).also(rows::getLocationInWindow)
+						val now = SystemClock.uptimeMillis()
+						for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+							val event = MotionEvent.obtain(now, now, action, at[0] + rows.width / 2f, at[1] + rows.height / 2f, 0)
+							event.source = InputDevice.SOURCE_TOUCHSCREEN
+							activity.dispatchTouchEvent(event)
+							event.recycle()
+						}
+					}
+				}
+
+				val ends = onActivity(scenario) { ends(it.findViewById(android.R.id.content)) }
+				assertTrue("the touch went down as the rows glided, at $touchedAt of ${ends.y}", touchedAt in 1 until ends.y)
+				assertEquals("the rows stay where the touch found them", touchedAt, frames.last().y)
+				saying(scenario, touchedAt)
+				assertEquals("the chips glide on to their end", ends.x, frames.last().x)
+			}
+		}
+	}
+
+	@Test
+	fun aScrollThatAnAccessibilityServiceMakesTakesOverFromAGlide() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			withAnimators(scenario, DURATION_SCALE) {
+				val frames = everyFrame({ it.findViewById(android.R.id.content) }, ::scrolls) { activity ->
+					glide(activity) { rows ->
+						check(rows.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null)) { "the rows cannot scroll back" }
+					}
+				}
+
+				val ends = onActivity(scenario) { ends(it.findViewById(android.R.id.content)) }
+				assertEquals("the rows stay where the service scrolled them back to, through ${frames.map(Scrolls::y)}", 0, frames.last().y)
+				saying(scenario, 0)
+				assertEquals("the chips glide on to their end", ends.x, frames.last().x)
+			}
+		}
+	}
+
+	@Test
 	fun aTouchRightAfterTheAppScrollsTheRowsIsOnTheRowUnderIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val start = started(scenario)
@@ -326,6 +395,36 @@ class ScrollTest {
 
 	/** How far the rows are scrolled and how far they go, in pixels. */
 	private data class Rows(val scrolled: Int, val end: Int)
+
+	/** How far the chips and the rows are scrolled, or can be, in pixels. */
+	private data class Scrolls(val x: Int, val y: Int)
+
+	/** How far the chips and the rows under [content] are scrolled. */
+	private fun scrolls(content: View): Scrolls =
+		Scrolls(find(content, HorizontalScrollView::class.java)!!.scrollX, find(content, NestedScrollView::class.java)!!.scrollY)
+
+	/**
+	 * Has the app glide the chips and the rows to their ends, and once the rows have moved, does [then] to them. A test
+	 * that reads the activity waits for what moves in it to come to rest, so [then] runs from here.
+	 */
+	private fun glide(activity: GpuiActivity, then: (NestedScrollView) -> Unit) {
+		val rows = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)!!
+		rows.viewTreeObserver.addOnScrollChangedListener(object : ViewTreeObserver.OnScrollChangedListener {
+			override fun onScrollChanged() {
+				if (rows.scrollY == 0) return
+				rows.viewTreeObserver.removeOnScrollChangedListener(this)
+				rows.post { then(rows) }
+			}
+		})
+		click(activity, "Glide to the ends")
+	}
+
+	/** How far the chips and the rows under [content] can be scrolled. */
+	private fun ends(content: View): Scrolls {
+		val chips = find(content, HorizontalScrollView::class.java)!!
+		val rows = find(content, NestedScrollView::class.java)!!
+		return Scrolls(chips.getChildAt(0).width - chips.width, rows.getChildAt(0).height - rows.height)
+	}
 
 	private fun rows(scenario: ActivityScenario<GpuiActivity>): Rows = onActivity(scenario) { activity ->
 		val rows = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)!!
@@ -416,5 +515,8 @@ class ScrollTest {
 
 	private companion object {
 		const val FOCUSED_ROW = 0xff2b2d31.toInt()
+
+		/** How many times slower than set the glides go, for frames enough to see them move in. */
+		const val DURATION_SCALE = 10
 	}
 }
