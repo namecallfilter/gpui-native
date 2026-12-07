@@ -501,7 +501,10 @@ impl WithFab {
 			(Shown::Moving { value, .. }, Some(length)) => toolbar
 				.bind(value, length_bound(axis, grown(length)))
 				.child(row),
-			(Shown::Collapsed | Shown::Moving { .. }, _) => {
+			// The box takes its length from the toolbar until the host lays the row out, so a
+			// collapsed toolbar keeps the row's length until then, hidden.
+			(Shown::Collapsed | Shown::Moving { .. }, None) => toolbar.invisible().child(row),
+			(Shown::Collapsed, Some(_)) => {
 				let toolbar = match axis {
 					Axis::Horizontal => toolbar.w(px(0.)),
 					Axis::Vertical => toolbar.h(px(0.)),
@@ -530,11 +533,13 @@ impl WithFab {
 				(Axis::Vertical, true) => holder.left_0().top_0().w(px(FAB_COLLAPSED_SIZE)),
 			})
 			.child(fab);
-		let length = row_length.unwrap_or(0.) + beside;
+		// The host tells the app how long the row is only once it lays the row out, after the
+		// first render, so until then the box takes its length from what is in it.
+		let length = row_length.map(|row| px(row + beside));
 		along(div().relative().flex().flex_none().items_center(), axis)
 			.map(|holder| match axis {
-				Axis::Horizontal => holder.w(px(length)).h(px(FAB_COLLAPSED_SIZE)),
-				Axis::Vertical => holder.w(px(FAB_COLLAPSED_SIZE)).h(px(length)),
+				Axis::Horizontal => holder.h(px(FAB_COLLAPSED_SIZE)).when_some(length, Div::w),
+				Axis::Vertical => holder.w(px(FAB_COLLAPSED_SIZE)).when_some(length, Div::h),
 			})
 			.map(|holder| match (axis, at_start) {
 				(Axis::Horizontal, false) => holder.justify_end().pr(px(beside)),

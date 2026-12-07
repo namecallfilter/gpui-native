@@ -657,6 +657,32 @@ fn a_floating_toolbar_with_a_fab_keeps_its_row_s_length_when_the_host_lays_it_ou
 }
 
 #[test]
+fn a_floating_toolbar_with_a_fab_takes_the_room_it_rests_in_before_the_host_lays_its_row_out() {
+	let vertical_at_start: Make = |expanded| with_fab_vertical(expanded).fab_at_start();
+	for make in [
+		with_fab,
+		with_fab_vertical,
+		with_fab_at_start,
+		vertical_at_start,
+	] {
+		for expanded in [true, false] {
+			let toggled = Toggled::new(make, expanded);
+			let first = &toggled.batches[0];
+			let toolbar = with_prop(first, &Prop::Occlude(true));
+			let holder = parent(first, toolbar);
+			let before = support::node_frames(&[first], 0., []);
+			let after = toggled.frames(0.);
+			assert_eq!(before[&holder], after[&holder], "expanded: {expanded}");
+			let hidden = support::props(first)[&toolbar].contains(&Prop::Hidden(true));
+			assert_eq!(
+				hidden, !expanded,
+				"the collapsed toolbar is hidden until then"
+			);
+		}
+	}
+}
+
+#[test]
 fn a_toolbar_gives_a_disabled_icon_button_its_content_color_dimmed_and_an_outlined_one_its_content_color()
  {
 	let bytes = shown(|| {
