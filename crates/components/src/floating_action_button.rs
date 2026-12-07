@@ -20,14 +20,15 @@ use std::fmt;
 
 use gpui::native::{
 	Accessibility, AccessibleElement, Bound, DrivenElement, DrivenValue, MeasuredElement,
-	RippleElement, Role, Settled, StyledExt, Timing, TouchTargetElement,
+	RippleElement, Role, StyledExt, Timing, TouchTargetElement,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, Context, Div, ElementId, Entity, Hsla, Pixels, ReadGlobal, SharedString,
-	Stateful, StyleRefinement, Svg, Task, Window, div, px,
+	App, ClickEvent, Div, ElementId, Entity, Hsla, Pixels, ReadGlobal, SharedString, Stateful,
+	StyleRefinement, Svg, Window, div, px,
 };
 
+use crate::expansion::Expansion;
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::motion::lerped;
@@ -283,12 +284,12 @@ impl RenderOnce for ExtendedFloatingActionButton {
 		// has not laid the text out.
 		expansion.update(cx, |expansion, cx| {
 			if text_width.is_some() {
-				expansion.go_to(self.expanded, timings, cx);
+				expansion.go_to(self.expanded, [timings.width, timings.alpha], cx);
 			} else {
 				expansion.jump_to(self.expanded, cx);
 			}
 		});
-		let layout = expansion.read(cx).layout(text_width);
+		let layout = Layout::of(expansion.read(cx), text_width);
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
 		let spaces = self.size.extended_spaces();
@@ -375,84 +376,23 @@ enum Layout<'a> {
 	},
 }
 
-/// Whether an extended FAB is expanded, and the values it moves by between the two.
-struct Expansion {
-	/// From 0, collapsed, to 1, expanded: the row's width.
-	width: Entity<DrivenValue>,
-	/// From 0, collapsed, to 1, expanded: the text's opacity.
-	alpha: Entity<DrivenValue>,
-	expanded: bool,
-	moving: bool,
-	/// Ends the move once both values get where they are going. A later move drops it, which stops
-	/// it.
-	settles: Option<Task<()>>,
-}
-
-impl Expansion {
-	fn new(expanded: bool, cx: &mut Context<Self>) -> Self {
-		Self {
-			width: cx.new(|cx| DrivenValue::free(progress(expanded), cx)),
-			alpha: cx.new(|cx| DrivenValue::free(progress(expanded), cx)),
-			expanded,
-			moving: false,
-			settles: None,
-		}
-	}
-
-	/// Has the host move the values to where the FAB is `expanded` or not with `timings`, unless
-	/// they are moving there, and has the FAB laid out as they move until both get there.
-	fn go_to(&mut self, expanded: bool, timings: Timings, cx: &mut Context<Self>) {
-		if expanded == self.expanded {
-			return;
-		}
-		self.expanded = expanded;
-		self.moving = true;
-		let target = progress(expanded);
-		let width = self
-			.width
-			.update(cx, |value, cx| value.animate_to(target, timings.width, cx));
-		let alpha = self
-			.alpha
-			.update(cx, |value, cx| value.animate_to(target, timings.alpha, cx));
-		self.settles = Some(cx.spawn(async move |expansion, cx| {
-			if let (Settled::Completed(_), Settled::Completed(_)) = (width.await, alpha.await) {
-				// The FAB is gone once its view is, and with it what it would lay out.
-				let _gone = expansion.update(cx, |expansion, cx| {
-					expansion.moving = false;
-					cx.notify();
-				});
-			}
-		}));
-	}
-
-	/// Puts the values where the FAB is `expanded` or not at once, unless they are there.
-	fn jump_to(&mut self, expanded: bool, cx: &mut Context<Self>) {
-		if expanded == self.expanded {
-			return;
-		}
-		self.expanded = expanded;
-		for value in [&self.width, &self.alpha] {
-			value.update(cx, |value, cx| value.set(progress(expanded), cx));
-		}
-	}
-
-	/// How the FAB is laid out, with its text `text_width` dp wide once the host has laid it out.
-	fn layout(&self, text_width: Option<f32>) -> Layout<'_> {
+impl<'a> Layout<'a> {
+	/// How an extended FAB that `expansion` moves is laid out, with its text `text_width` dp wide
+	/// once the host has laid it out.
+	fn of(expansion: &'a Expansion<2>, text_width: Option<f32>) -> Self {
 		match text_width {
-			Some(text_width) if self.moving => Layout::Moving {
-				width: &self.width,
-				alpha: &self.alpha,
-				text_width,
-			},
-			_ if self.expanded => Layout::Expanded,
-			_ => Layout::Collapsed,
+			Some(text_width) if expansion.moving() => {
+				let [width, alpha] = expansion.values();
+				Self::Moving {
+					width,
+					alpha,
+					text_width,
+				}
+			}
+			_ if expansion.expanded() => Self::Expanded,
+			_ => Self::Collapsed,
 		}
 	}
-}
-
-/// Where an extended FAB's values are while it is `expanded` or not.
-fn progress(expanded: bool) -> f32 {
-	if expanded { 1. } else { 0. }
 }
 
 /// The timings an extended FAB's row's width and its text's opacity move with.

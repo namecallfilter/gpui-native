@@ -89,6 +89,7 @@ mod color;
 mod connected_button_group;
 mod dialog;
 mod divider;
+mod expansion;
 mod floating_action_button;
 mod floating_action_button_menu;
 mod icon_button;
