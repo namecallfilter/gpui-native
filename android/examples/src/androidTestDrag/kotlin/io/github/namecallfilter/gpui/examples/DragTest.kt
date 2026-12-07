@@ -1022,10 +1022,10 @@ class DragTest {
 
 	@Test
 	fun aFastLiftUpFromRowsStretchedAtTheirTopHidesTheHeaderThoughTheStretchTakesTheirFling() {
-		// Android draws no stretch while animators are off. Before Android 12, with none at all, the rows' fling hides the
-		// header instead.
-		animations(on = true)
 		show { scenario ->
+			// Android draws no stretch while animators are off. Before Android 12, with none at all, the rows' fling hides
+			// the header instead. Android tells a process that animators turn on only once it has a window.
+			animations(on = true)
 			val ends = ends(scenario)
 			val finger = Finger(text(scenario, "Row 1"))
 			finger.moveBy(0f, SLOP)
