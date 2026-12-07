@@ -481,7 +481,7 @@ features and font fallbacks.
     value made after the element is shown moves from the next batch. The offset form follows every change
     of the offset, also a jump to where the handle asks and one that a change in the content's size makes.
     The movement form follows the user's drags and flings, what accessibility services scroll and the scrolls
-    that bring a focused view into sight, and not a jump that the handle or `ListState::scroll_to` asks for,
+    that bring a focused view into sight, and not a jump or glide that the handle or `ListState::scroll_to` asks for,
     nor a splice or a change in the content's size: a message that comes in above the messages in sight
     leaves a bar that follows the list where it is. A range whose ends are not finite numbers, or whose start is after its
     end, panics where the value is made.
@@ -719,6 +719,12 @@ features and font fallbacks.
   changes the offset of a handle notifies the view that gave the handle to its element, as GPUI does, and the
   app is not told of the others. A new Activity is scrolled to where
   the last one was. `ScrollHandle` has `new`, `offset`, `set_offset` and `scroll_to_bottom` only.
+  `gpui::native::ScrollHandleExt::animate_to`, which GPUI lacks, has the host glide the element from where it
+  is to an offset, a frame at a time, with a transition's `Timing`, as Compose's `animateScrollTo` does, and
+  say where the element is on each frame. A touch that goes down on the element stops the glide where it is,
+  as do any other scroll, such as a drag or what an accessibility service scrolls, and a later `set_offset`
+  and `scroll_to_bottom`. A later `animate_to` takes over from where the element is, and a spring at the speed
+  it has. While the system's settings turn animations off, the element goes to the offset at once.
 - **Lists:** `uniform_list` and `list` are each an Android `RecyclerView`, which scrolls and flings it
   without the app. What follows is said of `uniform_list` and holds for `list` too, apart from what is said
   of `list` after it. The
