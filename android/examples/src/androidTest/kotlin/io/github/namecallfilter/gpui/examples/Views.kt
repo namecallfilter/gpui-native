@@ -111,30 +111,36 @@ private const val STILL = 1_500L
 /** The width, in pixels, of the view that [view] picks in each frame drawn from when [start] runs, as [everyFrame] reads. */
 internal fun widths(view: (GpuiActivity) -> View, start: (GpuiActivity) -> Unit): List<Int> = everyFrame(view, View::getWidth, start)
 
-/**
- * What [read] reads of the view that [view] picks in each frame drawn from when [start] runs until the screen has stood
- * still for 1.5 s, read as each frame is about to be drawn: a view that moves is laid out on every frame, which leaves a
- * slow device no idle time to wait for.
- */
+/** What [read] reads of the view that [view] picks in each frame drawn from when [start] runs, as [frames] reads. */
 internal fun <T> everyFrame(view: (GpuiActivity) -> View, read: (View) -> T, start: (GpuiActivity) -> Unit): List<T> {
+	val watched = now(view)
+	return frames({ read(watched) }, start)
+}
+
+/**
+ * What [read] reads of the activity in each frame drawn from when [start] runs until the screen has stood still for
+ * 1.5 s, read as each frame is about to be drawn: a view that moves is laid out on every frame, which leaves a slow device
+ * no idle time to wait for.
+ */
+internal fun <T> frames(read: (GpuiActivity) -> T, start: (GpuiActivity) -> Unit): List<T> {
 	val frames = ArrayList<Pair<Long, T>>()
-	val (watched, listener) = now { activity ->
-		val watched = view(activity)
+	val (observer, listener) = now { activity ->
 		val listener = ViewTreeObserver.OnPreDrawListener {
-			frames += SystemClock.uptimeMillis() to read(watched)
+			frames += SystemClock.uptimeMillis() to read(activity)
 			true
 		}
-		watched.viewTreeObserver.addOnPreDrawListener(listener)
+		val observer = activity.window.decorView.viewTreeObserver
+		observer.addOnPreDrawListener(listener)
 		start(activity)
-		watched to listener
+		observer to listener
 	}
 	val deadline = SystemClock.uptimeMillis() + 30_000
 	while (now { frames.isEmpty() || SystemClock.uptimeMillis() - frames.last().first < STILL }) {
-		check(SystemClock.uptimeMillis() < deadline) { "the view still moves after 30 s, through ${now { frames.map { it.second } }}" }
+		check(SystemClock.uptimeMillis() < deadline) { "the screen still moves after 30 s, through ${now { frames.map { it.second } }}" }
 		SystemClock.sleep(50)
 	}
 	return now {
-		watched.viewTreeObserver.removeOnPreDrawListener(listener)
+		observer.removeOnPreDrawListener(listener)
 		frames.map { it.second }
 	}
 }
