@@ -14,7 +14,8 @@
 //! above the keyboard. A touch beside the snackbar reaches the box beneath it, which counts it, and
 //! one on the snackbar does not. The box's overlay is shown only while the box is. The list's menu
 //! opens against another side of where its button is drawn each time, follows the row as the list
-//! scrolls, and is shown only while the row is.
+//! scrolls, and is shown only while the row is. The dialog grows from 0.8 of its size as it opens,
+//! and takes every touch from its first frame.
 //!
 //! The lines at the top say what is open, how the dialog last closed, how many times the menu was
 //! picked from, how many touches reached the box beneath and what the dialog's field holds. The
@@ -22,10 +23,11 @@
 //! label, by which the example's tests find it.
 
 use std::ops::Range;
+use std::time::Duration;
 
 use gpui::native::{
-	AnchorAlign, AnchorSide, BackHandlingElement, KeyboardAvoidingElement, SafeAreaElement,
-	StyledExt, TextInputState, overlay, text_input,
+	AnchorAlign, AnchorSide, Animated, BackHandlingElement, CubicBezier, KeyboardAvoidingElement,
+	SafeAreaElement, StyledExt, TextInputState, Timing, TransitionElement, overlay, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -46,6 +48,8 @@ const PAGE: u32 = 0xdd_e4ee;
 const FIELD: u32 = 0xc8_d0dc;
 /// Black at half alpha, which dims what is beneath the dialog.
 const SCRIM: u32 = 0x0000_0080;
+/// How long the dialog takes to grow to its size as it opens.
+const DIALOG_ENTRANCE: Duration = Duration::from_millis(500);
 /// How many rows scroll, and the row the menu's button is in.
 const ROWS: u32 = 20;
 const MENU_ROW: u32 = 2;
@@ -271,6 +275,8 @@ impl Screen {
 			.flex_col()
 			.justify_end()
 			.bg(rgba(SCRIM))
+			.transition(Animated::Scale, Timing::tween(DIALOG_ENTRANCE, CubicBezier::LINEAR))
+			.entrance(|style| style.scale(0.8))
 			.on_click_outside(close("outside"))
 			.on_back(back)
 			.child(
