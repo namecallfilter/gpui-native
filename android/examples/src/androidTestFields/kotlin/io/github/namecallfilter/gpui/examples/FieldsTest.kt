@@ -124,18 +124,7 @@ class FieldsTest {
 	fun aDisabledCodeGivesUpFocusAndTakesNone() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
-			focus(scenario)
-			status(scenario, "Focused") { keyboardShown(code(it)) }
-			leaveTouchMode(scenario)
-			until(scenario, "the window left touch mode") { !code(it).isInTouchMode && code(it).isFocused }
-
-			scenario.onActivity { click(it, "Disabled") }
-			status(scenario, "Kind: Text, Editable, Disabled, Colored", "Not focused") {
-				val code = code(it)
-				!code.isEnabled && !code.isFocused
-			}
-			check(!onActivity(scenario) { other(it).isFocused }) { "the other input took focus" }
-			awaitKeyboardGone(scenario)
+			focusedCodeGivesUpFocusToNone(scenario, "Disabled")
 			tap(Text("", bounds(scenario)))
 			check(!onActivity(scenario) { code(it).isFocused }) { "a disabled code took focus" }
 
@@ -143,6 +132,14 @@ class FieldsTest {
 			status(scenario, "Kind: Text, Editable, Enabled, Colored") { code(it).isEnabled }
 			focus(scenario)
 			status(scenario, "Focused")
+		}
+	}
+
+	@Test
+	fun aCodeDisabledAsTheAppFocusesItAgainGivesUpFocusAndTheOtherInputTakesNone() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focusedCodeGivesUpFocusToNone(scenario, "Disable and refocus")
 		}
 	}
 
@@ -260,6 +257,26 @@ class FieldsTest {
 			check(SystemClock.uptimeMillis() < deadline) { "never $what" }
 			SystemClock.sleep(16)
 		}
+	}
+
+	/**
+	 * Focuses the code, leaves touch mode, where Android gives the focus of a view that it disables to another, and clicks
+	 * [button], which disables the code, and checks that the code gives up its focus and the keyboard and no input takes
+	 * them.
+	 */
+	private fun focusedCodeGivesUpFocusToNone(scenario: ActivityScenario<GpuiActivity>, button: String) {
+		focus(scenario)
+		status(scenario, "Focused") { keyboardShown(code(it)) }
+		leaveTouchMode(scenario)
+		until(scenario, "the window left touch mode") { !code(it).isInTouchMode && code(it).isFocused }
+
+		scenario.onActivity { click(it, button) }
+		status(scenario, "Kind: Text, Editable, Disabled, Colored", "Not focused") {
+			val code = code(it)
+			!code.isEnabled && !code.isFocused
+		}
+		check(!onActivity(scenario) { other(it).isFocused }) { "the other input took focus" }
+		awaitKeyboardGone(scenario)
 	}
 
 	/** Types [text] in the code as an on-screen keyboard does. */
@@ -392,6 +409,6 @@ class FieldsTest {
 		val START = listOf("Code: ", "Kind: Text, Editable, Enabled, Colored", "Not focused")
 
 		/** The lines of status, the code and the other input, which show their text or their hint, and the buttons. */
-		const val TEXTS = 17
+		const val TEXTS = 18
 	}
 }

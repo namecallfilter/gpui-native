@@ -41,8 +41,8 @@ finds where they were, under a line that says when the Activity is resumed and p
 `examples/environment` is what the host tells the app of its view and its screen, which its tests
 also show under the system bars, `examples/fields` is a code in an input that buttons make one of
 an email address, a number, a phone number or a web address, read only or disabled, either also as
-they focus another input, or without its own colors, and hide at once, with a value that the host
-moves, or as they focus another input,
+they focus another input, disabled as they focus it again, or without its own colors, and hide at
+once, with a value that the host moves, or as they focus another input,
 `examples/transform` is boxes drawn moved, turned and grown away from where they are laid
 out, `examples/ripple` is boxes that Android's ripple shows pressed: a round one, one with a round
 corner, one that an active style also colors and one in a box that scrolls, `examples/palette` is

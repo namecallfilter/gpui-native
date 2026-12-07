@@ -222,33 +222,43 @@ impl Fields {
 					},
 				)),
 			)
-			.child(
-				button("hide-focus-other", "Hide and focus other").on_click(cx.listener(
-					|fields: &mut Self, _: &ClickEvent, window, cx| {
-						fields.hidden = true;
-						fields.other.read(cx).focus_handle().focus(window);
-						cx.notify();
-					},
-				)),
-			)
-			.child(
-				button("read-only-focus-other", "Read only and focus other").on_click(cx.listener(
-					|fields: &mut Self, _: &ClickEvent, window, cx| {
-						fields.settings.read_only = true;
-						fields.other.read(cx).focus_handle().focus(window);
-						cx.notify();
-					},
-				)),
-			)
-			.child(
-				button("disable-focus-other", "Disable and focus other").on_click(cx.listener(
-					|fields: &mut Self, _: &ClickEvent, window, cx| {
-						fields.settings.disabled = true;
-						fields.other.read(cx).focus_handle().focus(window);
-						cx.notify();
-					},
-				)),
-			)
+			.children(Self::buttons_that_move_focus(cx))
+	}
+
+	/// The buttons that change the code and move focus in one turn.
+	fn buttons_that_move_focus(cx: &mut Context<Self>) -> [Stateful<Div>; 4] {
+		[
+			button("hide-focus-other", "Hide and focus other").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, window, cx| {
+					fields.hidden = true;
+					fields.other.read(cx).focus_handle().focus(window);
+					cx.notify();
+				},
+			)),
+			button("read-only-focus-other", "Read only and focus other").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, window, cx| {
+					fields.settings.read_only = true;
+					fields.other.read(cx).focus_handle().focus(window);
+					cx.notify();
+				},
+			)),
+			button("disable-focus-other", "Disable and focus other").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, window, cx| {
+					fields.settings.disabled = true;
+					fields.other.read(cx).focus_handle().focus(window);
+					cx.notify();
+				},
+			)),
+			button("disable-refocus", "Disable and refocus").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, window, cx| {
+					fields.settings.disabled = true;
+					// Focusing the handle that has focus asks nothing of the host.
+					window.blur();
+					fields.code.read(cx).focus_handle().focus(window);
+					cx.notify();
+				},
+			)),
+		]
 	}
 }
 
