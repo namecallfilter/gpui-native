@@ -31,8 +31,8 @@ use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, Valu
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
 use crate::native::{
-	BackEvent, Base, DismissAction, DragEnded, Environment, RangeAction, Settled, TextReport,
-	ValueIds,
+	BackEvent, Base, DismissAction, DragEnded, Environment, FrameIds, RangeAction, Settled,
+	TextReport, ValueIds,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
@@ -222,6 +222,7 @@ pub struct App {
 	pending_global_notifications: FxHashSet<TypeId>,
 	global_observers: SubscriberSet<TypeId, Handler>,
 	pub(crate) value_ids: ValueIds,
+	pub(crate) frame_ids: FrameIds,
 }
 
 /// What a turn does once its handlers have returned and no entity is being updated.
@@ -293,6 +294,7 @@ impl App {
 			pending_global_notifications: FxHashSet::default(),
 			global_observers: SubscriberSet::new(),
 			value_ids: ValueIds::default(),
+			frame_ids: FrameIds::default(),
 		}
 	}
 

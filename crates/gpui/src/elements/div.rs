@@ -5,14 +5,14 @@ use std::cell::RefCell;
 use std::mem;
 use std::rc::Rc;
 
-use gpui_native_wire::{Sides, ValueId};
+use gpui_native_wire::{self as wire, Sides, ValueId};
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
 use crate::native::{
-	Accessibility, Animated, Drag, DrivenValue, ElementBinding, NamedValues, ScrollHandleExt,
-	Timing,
+	Accessibility, Animated, Drag, DrivenValue, ElementBinding, FrameHandle, NamedValues,
+	ScrollHandleExt, Timing,
 };
 use crate::node_props::{Focus, GroupFeedback, Press};
 use crate::{
@@ -45,7 +45,8 @@ pub struct Div {
 /// whether it is padded by the safe area or avoids the keyboard, whether it occludes what is
 /// under it, the least size of the box it takes touches in, the transitions of its props, the
 /// style its entrance starts from, the style its exit goes to, the props that follow driven
-/// values, its drag, and the driven value that the system's back gesture moves.
+/// values, its drag, the driven value that the system's back gesture moves, the handle that names
+/// its frame, and the props that take their lengths from other frames.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -67,6 +68,8 @@ pub struct Interactivity {
 	pub(crate) bindings: Vec<ElementBinding>,
 	pub(crate) drag: Option<Drag>,
 	pub(crate) back_value: Option<Entity<DrivenValue>>,
+	pub(crate) tracked_frame: Option<FrameHandle>,
+	pub(crate) frame_lengths: Vec<wire::FrameLength>,
 }
 
 /// A trait for elements that want to use the standard GPUI event handlers that don't

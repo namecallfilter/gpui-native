@@ -7,8 +7,7 @@ use crate::apply_error::ApplyError;
 pub(crate) struct Followed {
 	pub(crate) length: FrameLength,
 	prop: Following,
-	/// The value that the batches give the prop, which it shows while it follows no frame. The
-	/// engine gives a prop that follows a frame its default.
+	/// The value that the batches give the prop, which it shows while it follows no frame.
 	own: Prop<'static>,
 	/// The value that the host was last told the prop shows.
 	shown: Prop<'static>,
