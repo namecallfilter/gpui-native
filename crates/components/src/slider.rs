@@ -483,7 +483,7 @@ fn dots(value: &Entity<DrivenValue>, track: Track) -> impl Iterator<Item = impl 
 					.into_iter()
 					.filter_map(|thumb| layout.fraction(thumb));
 				let ends = [(track.start, 0.), (track.end, 1.)];
-				let breaks = breaks.map(|fraction| (track.value(fraction), fraction));
+				let breaks = breaks.map(|at| (track.value(at), at));
 				drawing_stops(ends.into_iter().chain(breaks))
 			},
 			|_, end: IntervalEnd<'_, f32>, _, _| f32::midpoint(*end.stop, *end.neighbor),
@@ -611,7 +611,6 @@ impl Track {
 		let colors = self.colors;
 		let shown = layout.thumb(middle);
 		let thumb = place.thumb;
-		let at = |x: f32, y: f32| at(bounds, x, y);
 		let bar = |from: f32, to: f32, start: f32, end: f32, color: Hsla| {
 			let corners = Corners {
 				top_left: px(start),
@@ -622,7 +621,7 @@ impl Track {
 			let top = (THUMB_HEIGHT - TRACK_HEIGHT) / 2.;
 			let width = (to - from).max(0.);
 			fill(
-				Bounds::new(at(from, top), size(px(width), px(TRACK_HEIGHT))),
+				Bounds::new(at(bounds, from, top), size(px(width), px(TRACK_HEIGHT))),
 				corners,
 				color,
 			)
@@ -650,7 +649,7 @@ impl Track {
 			window.paint_quad(active);
 		}
 		let bounds = Bounds::new(
-			at(thumb - thumb_width / 2., 0.),
+			at(bounds, thumb - thumb_width / 2., 0.),
 			size(px(thumb_width), px(THUMB_HEIGHT)),
 		);
 		window.paint_quad(fill(

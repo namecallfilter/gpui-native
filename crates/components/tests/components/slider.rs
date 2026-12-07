@@ -519,7 +519,7 @@ fn a_slider_with_stops_has_its_thumb_and_a_dot_on_each_in_the_color_of_the_other
 fn the_drawings_that_a_slider_sends_grow_with_its_stops_not_with_their_square() {
 	let quads = |steps: u16| -> usize {
 		let (_, sent) = laid_out(move || stepped(40.).steps(steps), 400.);
-		let quads = |drawings: Drawings<'_>| -> usize {
+		let count = |drawings: Drawings<'_>| -> usize {
 			let ends = drawings
 				.intervals()
 				.map(|interval| [interval.from, interval.to]);
@@ -529,7 +529,7 @@ fn the_drawings_that_a_slider_sends_grow_with_its_stops_not_with_their_square() 
 			.iter()
 			.flat_map(|bytes| support::bindings(bytes))
 			.filter_map(|(_, binding)| match binding.mapping {
-				Mapping::Drawings(drawings) => Some(quads(drawings)),
+				Mapping::Drawings(drawings) => Some(count(drawings)),
 				_ => None,
 			});
 		drawings.sum()
