@@ -1,11 +1,20 @@
 //! A wide navigation rail, collapsed at first, whose header is a button that expands and collapses
 //! it, and each of whose items selects itself when it is clicked, at first the first. Its last item
-//! is disabled, and one label is long enough to widen the expanded rail past its least width. Beside
-//! the rail, a line counts the clicks and says which item was clicked last.
+//! is disabled, and one label is long enough to widen the expanded rail past its least width.
+//!
+//! Beside it, a modal wide navigation rail, collapsed at first, whose header is a button that
+//! expands it over the page and collapses it. Above the rails, a button that shows a modal rail
+//! that hides on collapse, a line that counts the clicks on any rail's items and says which item was
+//! clicked last, and a line that says what asked a modal rail to collapse last. Each modal rail has
+//! two items, which select themselves and collapse the rail when they are clicked, and collapses
+//! when it asks to be.
 
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px, svg};
-use gpui_native_components::{IconButton, WideNavigationRail, WideNavigationRailItem};
+use gpui_native_components::{
+	Button, DismissRequest, IconButton, ModalWideNavigationRail, WideNavigationRail,
+	WideNavigationRailItem,
+};
 
 use crate::Section;
 
@@ -25,15 +34,27 @@ const ITEMS: [(&str, &str); 4] = [
 	(DISABLED, "icons/close.svg"),
 ];
 
-/// How tall the rail is, in dp.
+/// The labels of the modal rail's items and their icons.
+const MODAL_ITEMS: [(&str, &str); 2] = [
+	("Visible", "icons/visibility.svg"),
+	("Hidden", "icons/visibility_off.svg"),
+];
+
+/// The labels of the items of the modal rail that hides on collapse, and their icons.
+const HIDING_ITEMS: [(&str, &str); 2] = [("New", "icons/add.svg"), ("Find", "icons/search.svg")];
+
+/// How tall the rails in the page are, in dp.
 const HEIGHT: f32 = 480.;
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	cx.new(|_| NavigationRails {
 		expanded: false,
 		selected: 0,
+		modal: ModalRail::default(),
+		hiding: ModalRail::default(),
 		clicks: 0,
 		clicked: None,
+		collapse_asked_by: "nothing yet",
 	})
 	.into()
 }
@@ -42,10 +63,23 @@ struct NavigationRails {
 	expanded: bool,
 	/// The selected item, by its place in the rail.
 	selected: usize,
+	/// The modal rail that collapses into the page.
+	modal: ModalRail,
+	/// The modal rail that hides on collapse.
+	hiding: ModalRail,
 	/// How many times the items were clicked.
 	clicks: u32,
 	/// The label of the item clicked last.
 	clicked: Option<&'static str>,
+	/// What asked a modal rail to collapse last.
+	collapse_asked_by: &'static str,
+}
+
+#[derive(Default)]
+struct ModalRail {
+	expanded: bool,
+	/// The selected item, by its place in the rail.
+	selected: usize,
 }
 
 impl Render for NavigationRails {
@@ -67,19 +101,94 @@ impl Render for NavigationRails {
 					cx.notify();
 				}))
 		});
+		let rail = WideNavigationRail::new("rail")
+			.expanded(self.expanded)
+			.header(header)
+			.items(items);
+		let modal_toggle = if self.modal.expanded {
+			"Collapse the modal rail"
+		} else {
+			"Expand the modal rail"
+		};
+		let modal_header =
+			IconButton::standard("modal-toggle", modal_toggle, svg().path("icons/menu.svg"))
+				.on_click(cx.listener(|rails, _, _, cx| {
+					rails.modal.expanded = !rails.modal.expanded;
+					cx.notify();
+				}));
+		let modal = self
+			.modal("modal", |rails| &mut rails.modal, MODAL_ITEMS, cx)
+			.header(modal_header)
+			.pane_title("Modal rail")
+			.scrim_label("Close the modal rail");
+		let hiding = self
+			.modal("hiding", |rails| &mut rails.hiding, HIDING_ITEMS, cx)
+			.hide_on_collapse(true)
+			.pane_title("Hiding rail")
+			.scrim_label("Close the hiding rail");
 		let line = match self.clicked {
 			Some(label) => format!("Clicks: {}, the last on {label}", self.clicks),
 			None => "Clicks: 0".to_owned(),
 		};
 		div()
 			.flex()
-			.h(px(HEIGHT))
+			.flex_col()
+			.items_start()
+			.gap_y(px(8.))
 			.child(
-				WideNavigationRail::new("rail")
-					.expanded(self.expanded)
-					.header(header)
-					.items(items),
+				Button::filled("show-hiding", "Show hiding rail").on_click(cx.listener(
+					|rails, _, _, cx| {
+						rails.hiding.expanded = true;
+						cx.notify();
+					},
+				)),
 			)
-			.child(div().p(px(16.)).child(line))
+			.child(line)
+			.child(format!("Collapse asked by: {}", self.collapse_asked_by))
+			.child(
+				div()
+					.flex()
+					.h(px(HEIGHT))
+					.child(rail)
+					.child(modal)
+					.child(hiding),
+			)
+	}
+}
+
+impl NavigationRails {
+	/// The modal rail with `id` and `items` whose state `rail` picks, which collapses when it asks
+	/// to and when one of its items is clicked.
+	fn modal(
+		&mut self, id: &'static str, rail: fn(&mut Self) -> &mut ModalRail,
+		items: [(&'static str, &'static str); 2], cx: &mut Context<Self>,
+	) -> ModalWideNavigationRail {
+		let ModalRail { expanded, selected } = *rail(self);
+		let items = items.into_iter().enumerate().map(|(index, (label, icon))| {
+			WideNavigationRailItem::new(label, label, svg().path(icon), index == selected).on_click(
+				cx.listener(move |rails, _, _, cx| {
+					*rail(rails) = ModalRail {
+						expanded: false,
+						selected: index,
+					};
+					rails.clicks += 1;
+					rails.clicked = Some(label);
+					cx.notify();
+				}),
+			)
+		});
+		let collapse = cx.listener(move |rails, request: &DismissRequest, _, cx| {
+			rails.collapse_asked_by = match request {
+				DismissRequest::ClickOutside => "a tap outside",
+				DismissRequest::Back => "back",
+				DismissRequest::Drag => "a drag",
+				_ => "something else",
+			};
+			rail(rails).expanded = false;
+			cx.notify();
+		});
+		ModalWideNavigationRail::new(id, collapse)
+			.expanded(expanded)
+			.items(items)
 	}
 }

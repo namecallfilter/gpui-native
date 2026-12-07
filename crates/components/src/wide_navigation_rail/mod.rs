@@ -16,9 +16,10 @@
 
 //! Material's wide navigation rail.
 
+mod modal;
 mod moves;
 
-use std::fmt;
+use std::{fmt, mem};
 
 use gpui::native::{
 	Accessibility, AccessibleElement, Animated, DrivenElement, DrivenValue, MeasuredElement,
@@ -26,10 +27,11 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, Context, Div, ElementId, Entity, Hsla, JustifyContent, ReadGlobal,
-	SharedString, Stateful, StyleRefinement, Svg, Task, Window, div, px,
+	AnyElement, App, ClickEvent, Context, Div, ElementId, Entity, Hsla, JustifyContent, Pixels,
+	ReadGlobal, SharedString, Stateful, StyleRefinement, Svg, Task, Window, div, px,
 };
 
+pub use self::modal::ModalWideNavigationRail;
 use self::moves::{ItemMoves, Labels, Moves, RailMoves};
 use crate::navigation_item::{self, Grows, ICON_SIZE, NavigationItem, Parts};
 use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
@@ -183,16 +185,14 @@ impl WideNavigationRail {
 		self.items.extend(items);
 		self
 	}
-}
 
-impl Styled for WideNavigationRail {
-	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.style
-	}
-}
-
-impl RenderOnce for WideNavigationRail {
-	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+	/// The rail on no surface: its header and items, padded by the window's safe area. While
+	/// `expansion` moves it, it is laid out at each step of its motion, and without one it is laid
+	/// out at rest. Its header is `header_top` below where it would be.
+	fn laid_out(
+		self, expansion: Option<&Entity<Expansion>>, header_top: Option<Pixels>,
+		window: &mut Window, cx: &mut App,
+	) -> Div {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
 		let under = theme.typography.label_medium;
@@ -209,12 +209,13 @@ impl RenderOnce for WideNavigationRail {
 			effects,
 			beside_room: widths.beside_label(),
 		};
-		let expansion = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
-			Expansion::new(self.expanded, cx)
-		});
-		let measured: Vec<(WideNavigationRailItem, Entity<LabelSizes>)> =
+		// The rail keeps the sizes of its labels and its header by its id, so that a modal rail's
+		// two rails share them.
+		let (measured, header_width): (Vec<(WideNavigationRailItem, Entity<LabelSizes>)>, _) =
 			window.with_id(self.id, |window| {
-				self.items
+				let header_width = window.use_keyed_state("header", cx, |_, _| HeaderWidth(None));
+				let measured = self
+					.items
 					.into_iter()
 					.map(|item| {
 						let sizes = window.use_keyed_state(item.item.id.clone(), cx, |_, _| {
@@ -222,29 +223,32 @@ impl RenderOnce for WideNavigationRail {
 						});
 						(item, sizes)
 					})
-					.collect()
+					.collect();
+				(measured, header_width)
 			});
 		let labels: Option<Vec<Labels>> = measured
 			.iter()
 			.map(|(_, sizes)| sizes.read(cx).measured())
 			.collect();
-		let header_width = if self.header.is_some() {
-			expansion.read(cx).header_width
+		let header_measured = if self.header.is_some() {
+			header_width.read(cx).0
 		} else {
 			Some(0.)
 		};
-		let sizes = labels.zip(header_width);
-		// The rail moves by the sizes of its labels and its header, and goes where it is going at
-		// once while the host has not laid all of them out.
-		expansion.update(cx, |expansion, cx| {
-			if sizes.is_some() {
-				expansion.go_to(self.expanded, spatial, cx);
-			} else {
-				expansion.jump_to(self.expanded, cx);
-			}
-		});
-		let moves = sizes.and_then(|(labels, header_width)| {
-			Moves::of(expansion.read(cx), labels, header_width, widths)
+		let sizes = labels.zip(header_measured);
+		let moves = expansion.and_then(|expansion| {
+			// The rail moves by the sizes of its labels and its header, and goes where it is going
+			// at once while the host has not laid all of them out.
+			expansion.update(cx, |expansion, cx| {
+				if sizes.is_some() {
+					expansion.go_to(self.expanded, spatial, cx);
+				} else {
+					expansion.jump_to(self.expanded, cx);
+				}
+			});
+			sizes.and_then(|(labels, header_width)| {
+				Moves::of(expansion.read(cx), labels, header_width, widths)
+			})
 		});
 		let layout = match &moves {
 			Some(moves) => Layout::Moving(moves),
@@ -258,7 +262,7 @@ impl RenderOnce for WideNavigationRail {
 		let centered = self.arrangement == VerticalArrangement::Center;
 		let header = self
 			.header
-			.map(|header| header_in(header, centered, expansion));
+			.map(|header| header_in(header, centered, header_top, header_width));
 		let rail = div()
 			.flex()
 			.flex_col()
@@ -269,29 +273,51 @@ impl RenderOnce for WideNavigationRail {
 			Layout::Expanded => rail.min_w(px(widths.least)).max_w(px(widths.greatest)),
 			Layout::Moving(moves) => rail.bind(&moves.value, moves.rail.width()),
 		};
-		let mut surface = div()
+		div()
 			.flex()
 			.h_full()
-			.bg(scheme.surface)
-			.safe_area_padding_at(Sides::TOP | Sides::BOTTOM | Sides::LEFT);
-		surface.style().refine(&self.style);
-		surface.child(
-			rail.children(header)
-				.child(items_column(self.arrangement, layout).children(items)),
-		)
+			.safe_area_padding_at(Sides::TOP | Sides::BOTTOM | Sides::LEFT)
+			.child(
+				rail.children(header)
+					.child(items_column(self.arrangement, layout).children(items)),
+			)
 	}
 }
 
-/// The header in the box that places it at the top of a rail, which is `centered` or not, telling
-/// `expansion` how wide it is laid out.
-fn header_in(header: AnyElement, centered: bool, expansion: Entity<Expansion>) -> Div {
+impl Styled for WideNavigationRail {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
+impl RenderOnce for WideNavigationRail {
+	fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let style = mem::take(&mut self.style);
+		let expansion = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
+			Expansion::new(self.expanded, cx)
+		});
+		let surface = Theme::global(cx).colors.scheme(window).surface;
+		let mut rail = self
+			.laid_out(Some(&expansion), None, window, cx)
+			.bg(surface);
+		rail.style().refine(&style);
+		rail
+	}
+}
+
+/// The header in the box that places it at the top of a rail, which is `centered` or not, and
+/// `top` further down if that is given, telling `width` how wide it is laid out.
+fn header_in(
+	header: AnyElement, centered: bool, top: Option<Pixels>, width: Entity<HeaderWidth>,
+) -> Div {
 	let measured = div()
 		.id("header")
+		.when_some(top, Styled::pt)
 		.on_layout(move |bounds, _, cx| {
-			let width = f32::from(bounds.size.width);
-			expansion.update(cx, |expansion, cx| {
-				if expansion.header_width != Some(width) {
-					expansion.header_width = Some(width);
+			let laid_out = Some(f32::from(bounds.size.width));
+			width.update(cx, |width, cx| {
+				if width.0 != laid_out {
+					width.0 = laid_out;
 					cx.notify();
 				}
 			});
@@ -603,15 +629,13 @@ enum Layout<'a> {
 }
 
 /// How far a rail has moved from collapsed, at 0, to expanded, at 1, which the host moves with the
-/// theme's `default_spatial` when the app expands or collapses the rail, whether it moves, and the
-/// width of its header.
+/// theme's `default_spatial` when the app expands or collapses the rail, and whether it moves.
 struct Expansion {
 	value: Entity<DrivenValue>,
 	expanded: bool,
 	moving: bool,
 	/// Ends the move once the value gets where it is going. A later move drops it, which stops it.
 	settles: Option<Task<()>>,
-	header_width: Option<f32>,
 }
 
 impl Expansion {
@@ -621,7 +645,6 @@ impl Expansion {
 			expanded,
 			moving: false,
 			settles: None,
-			header_width: None,
 		}
 	}
 
@@ -664,6 +687,9 @@ impl Expansion {
 fn progress(expanded: bool) -> f32 {
 	if expanded { 1. } else { 0. }
 }
+
+/// How wide a rail's header is laid out, in dp, once the host has laid it out.
+struct HeaderWidth(Option<f32>);
 
 /// How big an item's labels are laid out, in dp: the one under its icon and the one beside it.
 #[derive(Debug, Default)]

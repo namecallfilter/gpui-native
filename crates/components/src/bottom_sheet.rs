@@ -72,10 +72,10 @@ const PREDICTIVE_BACK_STEPS: u16 = 12;
 /// The stiffness of the spring that moves a sheet's back value back to 0, and that settles it
 /// where a gesture leaves it: that of Compose's default spring, which `Animatable.animateTo`
 /// takes.
-const BACK_SETTLE_STIFFNESS: f32 = 1500.;
+pub(crate) const BACK_SETTLE_STIFFNESS: f32 = 1500.;
 
 /// The damping ratio of the spring that moves a sheet's back value.
-const BACK_SETTLE_DAMPING_RATIO: f32 = 1.;
+pub(crate) const BACK_SETTLE_DAMPING_RATIO: f32 = 1.;
 
 /// Possible values of [`SheetState`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -760,7 +760,7 @@ impl BackScale {
 /// Stops of a back value at which a prop is `prop` of the gesture's progress, eased as upstream's
 /// `PredictiveBack.transform` eases it, at either side: points along the easing curve, between
 /// which the host moves the prop linearly.
-fn eased_stops<T>(prop: impl Fn(f32) -> T) -> impl Iterator<Item = (f32, T)> {
+pub(crate) fn eased_stops<T>(prop: impl Fn(f32) -> T) -> impl Iterator<Item = (f32, T)> {
 	let [x1, y1, x2, y2] = PREDICTIVE_BACK_EASING;
 	let points = (0..=PREDICTIVE_BACK_STEPS).map(move |step| {
 		let t = f32::from(step) / f32::from(PREDICTIVE_BACK_STEPS);
