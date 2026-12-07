@@ -7,9 +7,9 @@ import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
 
 /**
- * A font file names the family of each of its faces in the face's `name` table and gives its width in its `OS/2` table,
- * and the host reads those tables and the directories that lead to them, nothing else, checking each offset and length
- * against what holds it.
+ * A font file names the family of each of its faces in the face's `name` table, gives its width in its `OS/2` table and
+ * the weights of its weight axis in its `fvar` table, and the host reads those tables and the directories that lead to
+ * them, nothing else, checking each offset and length against what holds it.
  */
 class FontNamesTest {
 	@Test
@@ -66,19 +66,54 @@ class FontNamesTest {
 	}
 
 	@Test
-	fun onlyTheHeaderTheTableDirectoryTheNameTableAndTheWidthClassAreRead() {
+	fun aFaceHasTheWeightsOfTheWghtAxisOfItsFvarTable() {
 		val name = name(windows(FAMILY, "Ahem"))
-		val file = fontFile(face(name, glyphs = ByteArray(100_000), os2 = os2(width = 3)))
+		val axes = fvar("wdth" to 75f..125f, "wght" to 100f..900.5f)
+		assertEquals(listOf(100f..900.5f), weights(fontFile(face(name, fvar = axes))))
+		assertEquals("with no fvar table", listOf(null), weights(fontFile(face(name))))
+		assertEquals("with no wght axis", listOf(null), weights(fontFile(face(name, fvar = fvar("wdth" to 75f..125f)))))
+	}
+
+	@Test
+	fun anFvarTableThatDoesNotReadGivesNoWeightAxisWithAWarning() {
+		val name = name(windows(FAMILY, "Ahem"))
+		val wght = "wght" to 100f..900f
+		val tables = mapOf(
+			"shorter than its header" to fvar(wght).copyOf(12),
+			"whose axes reach past its end" to fvar(wght).copyOf(16 + 19),
+			"whose axes' records are too short" to fvar(wght).also { ByteBuffer.wrap(it).putShort(10, 12) },
+			"whose wght axis starts below 1" to fvar("wght" to 0f..900f),
+			"whose wght axis ends past 1000" to fvar("wght" to 100f..1001f),
+			"whose wght axis ends before it starts" to fvar("wght" to 900f..100f),
+		)
+		for ((what, table) in tables) {
+			val warnings = mutableListOf<String>()
+			val faces = fontFaces(fontBytes(ByteBuffer.wrap(fontFile(face(name, fvar = table))))) { warnings += it }
+			assertEquals(what, listOf(FontFace("Ahem", 5, null)), faces)
+			assertEquals("one warning for a table $what: $warnings", 1, warnings.size)
+		}
+	}
+
+	@Test
+	fun onlyTheHeaderTheTableDirectoryTheNameTableTheWidthClassAndTheAxesUpToTheWghtAxisAreRead() {
+		val name = name(windows(FAMILY, "Ahem"))
+		val axes = fvar("wdth" to 75f..125f, "wght" to 100f..900f, "opsz" to 8f..144f)
+		val file = fontFile(face(name, glyphs = ByteArray(100_000), os2 = os2(width = 3), fvar = axes))
 		val reads = mutableListOf<Pair<Long, Int>>()
 		val bytes = fontBytes(ByteBuffer.wrap(file))
-		val faces = fontFaces { offset, length ->
-			reads += offset to length
-			bytes.read(offset, length)
-		}
-		assertEquals(listOf(FontFace("Ahem", 3)), faces)
+		val faces = fontFaces(
+			FontBytes { offset, length ->
+				reads += offset to length
+				bytes.read(offset, length)
+			},
+			::noWarning,
+		)
+		assertEquals(listOf(FontFace("Ahem", 3, 100f..900f)), faces)
 		val os2At = ByteBuffer.wrap(file).getInt(record(file, 0, "OS/2") + 8).toLong()
+		val fvarAt = ByteBuffer.wrap(file).getInt(record(file, 0, "fvar") + 8).toLong()
 		val nameAt = ByteBuffer.wrap(file).getInt(nameRecord(file, 0) + 8).toLong()
-		assertEquals(listOf(0L to 12, 12L to 3 * 16, os2At to 8, nameAt to name.size), reads)
+		val fvarReads = listOf(fvarAt to 16, fvarAt + 16 to 16, fvarAt + 16 + 20 to 16)
+		assertEquals(listOf(0L to 12, 12L to 4 * 16, os2At to 8) + fvarReads + listOf(nameAt to name.size), reads)
 	}
 
 	@Test
@@ -92,8 +127,8 @@ class FontNamesTest {
 		val faces = StreamFontBytes {
 			opened++
 			ByteArrayInputStream(collection)
-		}.use { fontFaces(it) }
-		assertEquals(listOf(FontFace("One", 3), FontFace("Two", 7)), faces)
+		}.use { fontFaces(it, ::noWarning) }
+		assertEquals(listOf(FontFace("One", 3, null), FontFace("Two", 7, null)), faces)
 		assertEquals("the file is opened once", 1, opened)
 	}
 
@@ -180,9 +215,29 @@ class FontNamesTest {
 	/** An `OS/2` table of version 0, of [width] class. */
 	private fun os2(width: Int): ByteArray = ByteBuffer.allocate(78).putShort(6, width.toShort()).array()
 
-	/** A face's tables by tag: a `glyf` table of [glyphs] and an `OS/2` table, [os2], if any, before its `name` table, [name]. */
-	private fun face(name: ByteArray, glyphs: ByteArray? = null, os2: ByteArray? = null) =
-		listOfNotNull(glyphs?.let { "glyf" to it }, os2?.let { "OS/2" to it }, "name" to name)
+	/**
+	 * An `fvar` table of [axes], each a tag and the weights from its start to its end, where it is by default, and of no
+	 * named instances.
+	 */
+	private fun fvar(vararg axes: Pair<String, ClosedFloatingPointRange<Float>>): ByteArray {
+		val table = ByteBuffer.allocate(16 + 20 * axes.size)
+		for (field in intArrayOf(1, 0, 16, 2, axes.size, 20, 0, 4 + 4 * axes.size)) table.putShort(field.toShort())
+		for ((tag, range) in axes) {
+			table.put(tag.toByteArray(Charsets.US_ASCII))
+			for (value in floatArrayOf(range.start, range.start, range.endInclusive)) {
+				table.putInt((value * 65536).toInt())
+			}
+			table.putShort(0).putShort(256)
+		}
+		return table.array()
+	}
+
+	/**
+	 * A face's tables by tag: a `glyf` table of [glyphs], an `OS/2` table, [os2], and an `fvar` table, [fvar], if any,
+	 * before its `name` table, [name].
+	 */
+	private fun face(name: ByteArray, glyphs: ByteArray? = null, os2: ByteArray? = null, fvar: ByteArray? = null) =
+		listOfNotNull(glyphs?.let { "glyf" to it }, os2?.let { "OS/2" to it }, fvar?.let { "fvar" to it }, "name" to name)
 
 	/** A font file of [faces], each a list of its tables, which is a collection if [collection]. */
 	private fun fontFile(vararg faces: List<Pair<String, ByteArray>>, collection: Boolean = faces.size > 1): ByteArray {
@@ -222,7 +277,11 @@ class FontNamesTest {
 
 	private fun widths(file: ByteArray) = faces(file).map { it.width }
 
-	private fun faces(file: ByteArray) = fontFaces(fontBytes(ByteBuffer.wrap(file)))
+	private fun weights(file: ByteArray) = faces(file).map { it.weights }
+
+	private fun faces(file: ByteArray) = fontFaces(fontBytes(ByteBuffer.wrap(file)), ::noWarning)
+
+	private fun noWarning(warning: String): Unit = throw AssertionError("a warning: $warning")
 
 	private companion object {
 		const val FAMILY = 1
