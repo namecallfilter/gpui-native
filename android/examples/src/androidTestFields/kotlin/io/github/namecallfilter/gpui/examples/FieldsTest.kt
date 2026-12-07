@@ -179,16 +179,22 @@ class FieldsTest {
 			startOver(scenario)
 			focus(scenario)
 			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
-			scenario.onActivity { click(it, "Hide and focus other") }
+			// Whether the window has the keyboard, in each pass that lays it out or draws it from the click on.
+			val shown = ArrayList<Boolean>()
+			scenario.onActivity { activity ->
+				val window = activity.window.decorView
+				window.viewTreeObserver.addOnPreDrawListener {
+					shown.add(keyboardShown(window))
+					true
+				}
+				click(activity, "Hide and focus other")
+			}
 			until(scenario, "the other input took focus with the keyboard up") { activity ->
 				val other = other(activity)
 				!code(activity).isShown && other.isFocused && keyboardShown(other)
 			}
-			val deadline = SystemClock.uptimeMillis() + 1_000
-			while (SystemClock.uptimeMillis() < deadline) {
-				check(onActivity(scenario) { keyboardShown(other(it)) }) { "the keyboard went as the other input took focus" }
-				SystemClock.sleep(16)
-			}
+			SystemClock.sleep(1_000)
+			scenario.onActivity { check(false !in shown) { "the keyboard went as the other input took focus: $shown" } }
 		}
 	}
 
