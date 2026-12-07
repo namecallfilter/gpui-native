@@ -191,8 +191,11 @@ class TextFieldsTest {
 	/** The drawn label of the field labelled [label], whose only child is its text. */
 	private fun label(activity: GpuiActivity, label: String): View = element(activity, label)
 
-	/** The field's container, which holds its icons, its input, its label and, last, its indicator. */
-	private fun container(activity: GpuiActivity, label: String): ViewGroup = label(activity, label).parent as ViewGroup
+	/** The view that places the drawn label of the field labelled [label], and moves it up as it floats. */
+	private fun placed(activity: GpuiActivity, label: String): View = label(activity, label).parent as View
+
+	/** The field's container, which holds its icons, its input, its placed label and, last, its indicator. */
+	private fun container(activity: GpuiActivity, label: String): ViewGroup = placed(activity, label).parent as ViewGroup
 
 	private fun input(activity: GpuiActivity, label: String): EditText =
 		views(container(activity, label)).filterIsInstance<EditText>().single()
@@ -240,6 +243,7 @@ class TextFieldsTest {
 		while (true) {
 			val (looks, look) = onActivity(scenario) { activity ->
 				val drawn = label(activity, label)
+				val rise = placed(activity, label).translationY
 				val bar = indicator(activity, label)
 				val density = activity.resources.displayMetrics.density
 				val color = Drawn(text(drawn)).opaque()
@@ -247,11 +251,11 @@ class TextFieldsTest {
 				val (scale, x, y) = if (floated) Triple(FLOATED_SCALE, -(1 - FLOATED_SCALE) / 2 * drawn.width, -drawn.height / 2f) else Triple(1f, 0f, 0f)
 				val looks = abs(drawn.scaleX - scale) < 0.001f &&
 					abs(drawn.translationX - x) <= 1 &&
-					abs(drawn.translationY - y) <= 1 &&
+					abs(rise - y) <= 1 &&
 					color == accent &&
 					abs(bar.height - indicator * density) < density / 2 &&
 					barColor == accent
-				looks to "scale ${drawn.scaleX}, moved ${drawn.translationX}, ${drawn.translationY} at ${drawn.width}x${drawn.height}, " +
+				looks to "scale ${drawn.scaleX}, moved ${drawn.translationX}, $rise at ${drawn.width}x${drawn.height}, " +
 					"text #${color?.let(Integer::toHexString)}, indicator ${bar.height} px #${Integer.toHexString(barColor)}"
 			}
 			if (looks) return
