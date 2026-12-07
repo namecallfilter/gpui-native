@@ -391,9 +391,9 @@ features and font fallbacks.
   each new value over time: its opacity, its translation, its scale, its rotation, its background, its border
   color, its border's widths, the gap in its border, its text color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
   or a canvas's drawing, as said under Canvases. A border that takes room in the layout, which is not an
-  overlay, changes width at once, as does one in a render that makes it an overlay or takes that away, and
-  the engine logs a warning, once for each element, that gives a border that takes room a transition of its
-  widths. The text color is given on the element whose text style
+  overlay, moves what is in the element as its widths move, as a padding does. One that a render makes an
+  overlay takes no room from then on, and one that a render makes take room again takes the room of its
+  widths as they are drawn on their way. The text color is given on the element whose text style
   gives it, and moves the texts and text inputs in it that take their color from it, and an svg's own: a
   text or input in an element that gives a text color, a transition of it or a binding of it moves only as
   that element's transition or binding says, and changes at once with neither, and a run of styled text in
@@ -414,8 +414,8 @@ features and font fallbacks.
   by the transitions it had before. Of the transitions given for one of the ways it is drawn, the last one
   counts. The element's active style moves the same way as the element is pressed and let go. A change to
   the element's own value while it is pressed shows once it is let go, and a change to its active style
-  while it is pressed moves to the new one. While a size, a padding, a margin or a gap moves, the host lays
-  its view out on each frame, so what is laid out around the element moves with it, and `on_layout` is told
+  while it is pressed moves to the new one. While a size, a padding, a margin, a gap or the width of a border
+  that takes room moves, the host lays its view out on each frame, so what is laid out around the element moves with it, and `on_layout` is told
   of each frame the element is laid out in, or of the last of them if the app is behind. The minimum and
   maximum sizes, the flex basis and the insets are not moved, and an element's coming and going only by its
   entrance and its exit.
@@ -455,7 +455,7 @@ features and font fallbacks.
   on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
   panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
   `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background, border or text
-  color, a corner's radius, or the start or length of the gap in its border, through stops that give the prop at numbers of the value, linear between them and
+  color, the width of its border along an edge, a corner's radius, or the start or length of the gap in its border, through stops that give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
   value is at that number. A color between stops is mixed as a transition moves one, through its alpha and
   its red, green and blue each times its alpha. A binding without stops, or with a stop's number not above
