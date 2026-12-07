@@ -8,6 +8,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,6 +68,13 @@ class OutlinedTextFieldsTest {
 	}
 
 	@Test
+	fun theUpperHalfOfAMinimizedLabelShowsAboveTheContainer() {
+		show { scenario ->
+			await("the upper half of the disabled field's label to show above its container") { inkAbove(scenario, "Disabled") > 0 }
+		}
+	}
+
+	@Test
 	fun theGapOpensWithTheLabelAsItIsMinimized() = withAnimators(durationScale = SLOW) {
 		show { scenario ->
 			focus(scenario, "Name")
@@ -121,7 +129,7 @@ class OutlinedTextFieldsTest {
 	/** The view that places the drawn label of the field labelled [label], and moves it onto the outline. */
 	private fun placed(activity: GpuiActivity, label: String): View = label(activity, label).parent as View
 
-	/** The field's container, which draws its outline and holds its icons, its input and its placed label. */
+	/** The field's container, which holds its outline, its icons, its input and its placed label. */
 	private fun container(activity: GpuiActivity, label: String): ViewGroup = placed(activity, label).parent as ViewGroup
 
 	private fun input(activity: GpuiActivity, label: String): EditText =
@@ -157,6 +165,25 @@ class OutlinedTextFieldsTest {
 		val end = gapEnd(activity, label)
 		val cut = { x: Int -> Color.alpha(drawn.at(x, 0)) == 0 }
 		return Gap(cut(GAP_START + 2), cut(floor(end).toInt() - 2))
+	}
+
+	/**
+	 * How many pixels of the screen in the [ABOVE] dp above the container of the field labelled [label], between the
+	 * ends of its minimized label, differ from the screen [FAR] dp from the container's left in the same row.
+	 */
+	private fun inkAbove(scenario: ActivityScenario<GpuiActivity>, label: String): Int {
+		val (columns, rows, far) = onActivity(scenario) { activity ->
+			val density = activity.resources.displayMetrics.density
+			val (left, top) = IntArray(2).also { container(activity, label).getLocationOnScreen(it) }
+			val dp = { x: Float -> left + (x * density).toInt() }
+			Triple(dp(PADDING) until dp(gapEnd(activity, label) - GAP_PADDING), top - (ABOVE * density).toInt() until top, dp(FAR.toFloat()))
+		}
+		val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+		try {
+			return rows.sumOf { y -> columns.count { x -> screen.getPixel(x, y) != screen.getPixel(far, y) } }
+		} finally {
+			screen.recycle()
+		}
 	}
 
 	private fun node(scenario: ActivityScenario<GpuiActivity>, label: String) =
@@ -244,6 +271,9 @@ class OutlinedTextFieldsTest {
 
 		/** The room on each side of a 24 dp icon in its box, which counts toward the padding beside the box, in dp. */
 		const val ICON_INSET = 12f
+
+		/** How far above the container a minimized label's capitals reach at the least, in dp. */
+		const val ABOVE = 3f
 
 		/** A place along the outline's top edge well past any label's gap, in dp. */
 		const val FAR = 200

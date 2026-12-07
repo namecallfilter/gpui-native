@@ -360,16 +360,11 @@ impl RenderOnce for TextField {
 				Kind::Filled => container
 					.rounded_t(theme.shapes.extra_small)
 					.bg(scheme.surface_container_highest),
-				Kind::Outlined => outline(
-					container.rounded(theme.shapes.extra_small),
-					focused,
-					look,
-					colors.outline,
-					motion,
+				Kind::Outlined => container.child(
+					outline(focused, look, colors.outline, theme).when(notched, |outline| {
+						notch(outline, laid_out, minimized, theme)
+					}),
 				),
-			})
-			.when(notched, |container| {
-				notch(container, laid_out, minimized, theme)
 			})
 			.child(input)
 			.children(
@@ -493,33 +488,33 @@ fn label_text(
 		.child(label)
 }
 
-/// Draws an outline around `container`, of a field that looks as `look` says, thicker while it is
-/// `focused` unless it is disabled, in `color`, which moves with `motion` unless the field is
-/// disabled.
-fn outline(
-	container: Stateful<Div>, focused: bool, look: Look, color: Hsla, motion: &MotionScheme,
-) -> Stateful<Div> {
-	container
+/// The outline along the edges of the container of a field that looks as `look` says, thicker
+/// while it is `focused` unless it is disabled, in `color`, which moves unless the field is
+/// disabled. It is a view of its own because rounded corners cut what is in their view, and the
+/// minimized label reaches past the container's top.
+fn outline(focused: bool, look: Look, color: Hsla, theme: &Theme) -> Div {
+	div()
+		.absolute()
+		.inset_0()
+		.rounded(theme.shapes.extra_small)
 		.border(px(thickness(focused, look)))
 		.border_overlay()
 		.border_color(color)
-		.when(look != Look::Disabled, |container| {
-			container
-				.transition(Animated::BorderWidths, motion.fast_spatial)
-				.transition(Animated::BorderColor, motion.fast_effects)
+		.when(look != Look::Disabled, |outline| {
+			outline
+				.transition(Animated::BorderWidths, theme.motion.fast_spatial)
+				.transition(Animated::BorderColor, theme.motion.fast_effects)
 		})
 }
 
-/// Cuts the gap for an outlined field's label in the top of `container`'s outline, which is open
-/// around the label while it is `minimized`, once the host has laid the label out `laid_out` dp
-/// wide in `body_large`.
-fn notch(
-	container: Stateful<Div>, laid_out: Option<f32>, minimized: bool, theme: &Theme,
-) -> Stateful<Div> {
+/// Cuts the gap for an outlined field's label in the top of `outline`, which is open around the
+/// label while it is `minimized`, once the host has laid the label out `laid_out` dp wide in
+/// `body_large`.
+fn notch(outline: Div, laid_out: Option<f32>, minimized: bool, theme: &Theme) -> Div {
 	let length = laid_out.filter(|_| minimized).map_or(0., |width| {
 		width * shrunk(&theme.typography) + 2. * OUTLINED_LABEL_PADDING
 	});
-	container
+	outline
 		.border_gap(
 			Edge::Top,
 			px(TEXT_FIELD_PADDING - OUTLINED_LABEL_PADDING),
@@ -527,8 +522,8 @@ fn notch(
 		)
 		// The gap opens at once to a label laid out for the first time, as a change in the render
 		// that adds its transition is not moved by it.
-		.when(laid_out.is_some(), |container| {
-			container.transition(Animated::BorderGap, theme.motion.fast_spatial)
+		.when(laid_out.is_some(), |outline| {
+			outline.transition(Animated::BorderGap, theme.motion.fast_spatial)
 		})
 }
 

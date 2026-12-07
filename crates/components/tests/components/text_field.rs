@@ -107,7 +107,7 @@ impl Shown {
 		self.props(self.parent(self.parent(text)))
 	}
 
-	/// The props of an outlined field's container, which has a gap in its border.
+	/// The props of the node that draws an outlined field's outline, which has a gap in its border.
 	fn outlined(&self) -> Vec<Prop<'_>> {
 		self.props(self.with(|props| props.contains(&Prop::BorderGapStart(12.))))
 	}
@@ -179,8 +179,8 @@ fn an_outlined_field_s_label_is_minimized_onto_the_top_edge_at_the_start_of_its_
 				"single line {single_line}: {prop:?} is not in {label:?}"
 			);
 		}
-		let container = resting.with(|props| props.contains(&Prop::BorderGapStart(12.)));
-		let column = resting.props(resting.parent(container));
+		let outline = resting.with(|props| props.contains(&Prop::BorderGapStart(12.)));
+		let column = resting.props(resting.parent(resting.parent(outline)));
 		assert!(
 			column.contains(&Prop::PaddingTop(DefiniteLength::Dp(6.))),
 			"half a minimized line is above the container: {column:?}"
@@ -202,40 +202,40 @@ fn an_outlined_field_s_label_is_minimized_onto_the_top_edge_at_the_start_of_its_
 #[test]
 fn the_gap_in_the_outline_opens_at_once_to_a_minimized_label_laid_out_for_the_first_time() {
 	let mut shown = Shown::new(TextField::outlined, "Ada", |field| field);
-	let container = shown.outlined();
+	let outline = shown.outlined();
 	assert!(
-		!container
+		!outline
 			.iter()
 			.any(|prop| matches!(prop, Prop::BorderGapLength(length) if *length > 0.)),
-		"no gap opens before the label is laid out: {container:?}"
+		"no gap opens before the label is laid out: {outline:?}"
 	);
 	assert!(
-		!moves_gap(&container),
-		"the gap has no transition before the label is laid out: {container:?}"
+		!moves_gap(&outline),
+		"the gap has no transition before the label is laid out: {outline:?}"
 	);
 	let node = shown.with(|props| props.contains(&Prop::BorderGapStart(12.)));
 	// The label is laid out 40 dp wide in body large, so it is drawn 30 dp wide, and the gap has
 	// 4 dp more at each end.
 	shown.lay_out_label(40.);
 	let last = shown.last();
-	let container = &last[&node];
+	let outline = &last[&node];
 	assert!(
-		container.contains(&Prop::BorderGapLength(38.)),
-		"the gap opens around the minimized label: {container:?}"
+		outline.contains(&Prop::BorderGapLength(38.)),
+		"the gap opens around the minimized label: {outline:?}"
 	);
 	assert!(
-		moves_gap(container),
-		"the gap moves from then on: {container:?}"
+		moves_gap(outline),
+		"the gap moves from then on: {outline:?}"
 	);
 
 	let mut resting = Shown::new(TextField::outlined, "", |field| field);
 	let node = resting.with(|props| props.contains(&Prop::BorderGapStart(12.)));
 	resting.lay_out_label(40.);
 	let last = resting.last();
-	let container = &last[&node];
+	let outline = &last[&node];
 	assert!(
-		!container.contains(&Prop::BorderGapLength(38.)) && moves_gap(container),
-		"a label at rest leaves the outline whole: {container:?}"
+		!outline.contains(&Prop::BorderGapLength(38.)) && moves_gap(outline),
+		"a label at rest leaves the outline whole: {outline:?}"
 	);
 }
 
@@ -243,14 +243,14 @@ fn the_gap_in_the_outline_opens_at_once_to_a_minimized_label_laid_out_for_the_fi
 fn an_outlined_field_s_outline_is_one_dp_of_outline_and_in_error_or_disabled_takes_their_color() {
 	let outline = |field: fn(TextField) -> TextField| {
 		let shown = Shown::new(TextField::outlined, "", field);
-		let container = shown.outlined();
-		let color = container.iter().find_map(|prop| match prop {
+		let props = shown.outlined();
+		let color = props.iter().find_map(|prop| match prop {
 			Prop::BorderColor(color) => Some(*color),
 			_ => None,
 		});
 		assert!(
-			container.contains(&Prop::BorderTopWidth(1.)),
-			"the outline is 1 dp: {container:?}"
+			props.contains(&Prop::BorderTopWidth(1.)),
+			"the outline is 1 dp: {props:?}"
 		);
 		color
 	};
