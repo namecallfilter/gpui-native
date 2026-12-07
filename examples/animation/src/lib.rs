@@ -83,10 +83,6 @@ impl Render for Animations {
 					.children((self.fades > 0).then_some(faded)),
 			)
 			.child(format!("Renders: {}", self.renders))
-			.child(format!(
-				"Duration scale: {}",
-				window.animator_duration_scale()
-			))
 			.child(div().id("fade").child("Fade").on_click(cx.listener(
 				|this: &mut Self, _, _, cx| {
 					this.fades += 1;
@@ -111,6 +107,10 @@ impl Render for Animations {
 					cx.notify();
 				},
 			)))
+			.child(format!(
+				"Duration scale: {}",
+				window.animator_duration_scale()
+			))
 	}
 }
 
