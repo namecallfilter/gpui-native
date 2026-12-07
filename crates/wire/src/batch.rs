@@ -112,6 +112,7 @@ wire_enum! {
 		Enter = 20,
 		RequestFrame = 21,
 		SetSystemBarIcons = 22,
+		AnimateScrollTo = 23,
 		ListScrollToStart = 50,
 		CreateValue = 70,
 		DeleteValue = 71,
@@ -180,6 +181,15 @@ pub enum Op<'batch> {
 		node: NodeId,
 		x: f32,
 		y: f32,
+	},
+	/// Scrolls the node as [`ScrollTo`](Self::ScrollTo) does, but from where it is, a frame at a
+	/// time, with `timing`. The host stops it when a touch goes down on the node, the node is
+	/// scrolled otherwise, or a later op scrolls it.
+	AnimateScrollTo {
+		node: NodeId,
+		x: f32,
+		y: f32,
+		timing: Timing,
 	},
 	/// Replaces `removed` rows of the list, from the row at `start` on, with `inserted` rows that
 	/// the host has no node for, and makes `version` the list's version. The nodes that showed the
@@ -309,6 +319,12 @@ impl<'batch> Op<'batch> {
 				node,
 				x: reader.f32()?,
 				y: reader.f32()?,
+			},
+			OpCode::AnimateScrollTo => Self::AnimateScrollTo {
+				node,
+				x: reader.f32()?,
+				y: reader.f32()?,
+				timing: Timing::read(reader)?,
 			},
 			OpCode::ListSplice => Self::ListSplice {
 				node,

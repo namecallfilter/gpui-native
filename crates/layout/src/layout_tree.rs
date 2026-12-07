@@ -144,7 +144,7 @@ impl LayoutTree {
 	/// - `SetRoot` names a node that has no parent and shows no row.
 	/// - `Delete` names a node that has no parent, shows no row and is not the root. Its children
 	///   and the nodes of its rows are let go, so a host detaches them from the view it drops.
-	/// - `ScrollTo` names a node that scrolls, and `SetText` a text input.
+	/// - `ScrollTo` and `AnimateScrollTo` name a node that scrolls, and `SetText` a text input.
 	/// - `ListSplice` and `ListRows` name a list, and rows that the list has. A node that showed a
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
@@ -184,7 +184,7 @@ impl LayoutTree {
 				| Op::Enter { node, .. } => {
 					self.nodes.get(node)?;
 				}
-				Op::ScrollTo { node, .. } => {
+				Op::ScrollTo { node, .. } | Op::AnimateScrollTo { node, .. } => {
 					let kind = self.nodes.get(node)?.kind;
 					if !kind.scrolls() {
 						return Err(ApplyError::NotAScroll { node, kind });
