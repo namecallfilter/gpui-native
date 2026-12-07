@@ -728,7 +728,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return node
 	}
 
-	/** Calls [visit] with each view drawn at ([x], [y]) in this view that a touch there goes to, from the outermost in. */
+	/** Calls [visit] with each view that a touch at ([x], [y]) in this view goes to, from the outermost in. */
 	private inline fun forEachViewAt(x: Float, y: Float, visit: (View) -> Unit) {
 		pointIn[0] = x
 		pointIn[1] = y
@@ -736,7 +736,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		while (view != null) {
 			visit(view)
 			if (view !is ViewGroup) break
-			view = childAt(view, pointIn)
+			view = if (view === overlays) overlays.childAt(pointIn) else childAt(view, pointIn)
 		}
 	}
 

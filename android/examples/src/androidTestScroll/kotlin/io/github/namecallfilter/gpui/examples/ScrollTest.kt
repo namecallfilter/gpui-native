@@ -507,7 +507,7 @@ class ScrollTest {
 			val y = from.bounds.exactCenterY() + (to.bounds.exactCenterY() - from.bounds.exactCenterY()) * step / steps
 			val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x, y, 0)
 			event.source = InputDevice.SOURCE_TOUCHSCREEN
-			InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+			inject(event)
 			event.recycle()
 		}
 		return down

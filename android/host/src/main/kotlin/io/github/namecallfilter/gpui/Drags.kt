@@ -48,8 +48,8 @@ internal const val NO_DRAG = -1
 internal class Drags(context: Context, private val host: Host, private val values: DrivenValues) {
 	interface Host {
 		/**
-		 * Calls [visit] with each node whose view is drawn at ([x], [y]) in the host's view and takes a touch there, with
-		 * that view and the point in its coordinates, from the outermost in.
+		 * Calls [visit] with each node whose view a touch at ([x], [y]) in the host's view goes to, with that view and the
+		 * point in its coordinates, from the outermost in.
 		 */
 		fun forEachNodeAt(x: Float, y: Float, visit: (node: Int, view: View, x: Float, y: Float) -> Unit)
 

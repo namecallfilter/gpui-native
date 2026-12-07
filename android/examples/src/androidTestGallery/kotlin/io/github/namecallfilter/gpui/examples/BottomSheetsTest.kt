@@ -293,7 +293,7 @@ class BottomSheetsTest {
 		private fun send(action: Int, time: Long = SystemClock.uptimeMillis()) {
 			val event = MotionEvent.obtain(down, time, action, x, y, 0)
 			event.source = InputDevice.SOURCE_TOUCHSCREEN
-			InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+			inject(event)
 			event.recycle()
 		}
 	}
