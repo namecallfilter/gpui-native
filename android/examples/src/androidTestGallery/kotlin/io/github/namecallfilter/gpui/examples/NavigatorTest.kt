@@ -98,8 +98,8 @@ class NavigatorTest {
 	}
 
 	@Test
-	fun aPushScalesTheScreenUpAndFadesItInOverTheOneItCoversOver700MsAndAPopTakesItOut() = withAnimators {
-		show { scenario ->
+	fun aPushScalesTheScreenUpAndFadesItInOverTheOneItCoversOver700MsAndAPopTakesItOut() = show { scenario ->
+		withAnimators(scenario) {
 			var started = SystemClock.uptimeMillis()
 			tap(text(scenario, "Push screen 2"))
 			val entered = midway(2, under = 1) { activity ->
@@ -123,8 +123,8 @@ class NavigatorTest {
 	// Android shows a gesture's progress to a callback from Android 14 on.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureScalesTheTopScreenDownOverTheOneUnderItAndPopsItOnceItCompletes() = withAnimators {
-		byGestures { scenario ->
+	fun aBackGestureScalesTheTopScreenDownOverTheOneUnderItAndPopsItOnceItCompletes() = byGestures { scenario ->
+		withAnimators(scenario) {
 			choose("Navigator")
 			tap(text(scenario, "Push screen 2"))
 			awaitTop(scenario, listOf(1, 2))
@@ -139,8 +139,8 @@ class NavigatorTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aCancelledBackGestureLeavesTheTopScreenShownAloneAndItStillTakesBack() = withAnimators {
-		byGestures { scenario ->
+	fun aCancelledBackGestureLeavesTheTopScreenShownAloneAndItStillTakesBack() = byGestures { scenario ->
+		withAnimators(scenario) {
 			choose("Navigator")
 			tap(text(scenario, "Push screen 2"))
 			awaitTop(scenario, listOf(1, 2))

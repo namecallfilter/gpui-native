@@ -150,7 +150,7 @@ class OverlayTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
 			val beneath = line(scenario, "Beneath: ")
-			withAnimators(durationScale = SLOW) {
+			withAnimators(scenario, durationScale = SLOW) {
 				scenario.onActivity { click(it, "Open dialog") }
 				await(scenario, "Dialog: open")
 				mouse(scenario, MotionEvent.ACTION_SCROLL, -1f) { besideTheDialog(it, rows(it)) }
@@ -170,7 +170,7 @@ class OverlayTest {
 			reset(scenario)
 			scenario.onActivity { click(it, "Box") }
 			texts(scenario) { texts -> texts.any { it.text == BOX_OVERLAY } }
-			withAnimators(durationScale = SLOW) {
+			withAnimators(scenario, durationScale = SLOW) {
 				scenario.onActivity { click(it, "Open dialog") }
 				await(scenario, "Dialog: open")
 				// The box's overlay was mounted before the dialog, so it is beneath it.
@@ -186,7 +186,7 @@ class OverlayTest {
 			reset(scenario)
 			val beneath = line(scenario, "Beneath: ")
 			val count = beneath.removePrefix("Beneath: ").toInt()
-			withAnimators(durationScale = SLOW) {
+			withAnimators(scenario, durationScale = SLOW) {
 				scenario.onActivity { click(it, "Open dialog") }
 				await(scenario, "Dialog: open")
 				scenario.onActivity { click(it, "Close") }

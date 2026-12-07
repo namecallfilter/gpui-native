@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.animation.ValueAnimator
 import android.graphics.Color
 import android.os.SystemClock
 import android.view.View
@@ -26,9 +25,8 @@ class ShapesTest {
 	private lateinit var scale: String
 
 	@Before
-	fun letAnimationsRun() {
+	fun rememberAnimations() {
 		scale = shell("settings get global animator_duration_scale").trim()
-		shell("settings put global animator_duration_scale 1")
 	}
 
 	@After
@@ -297,11 +295,7 @@ class ShapesTest {
 	private fun show(check: (ActivityScenario<GpuiActivity>, MutableList<Shown>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Stretch" } }
-			val deadline = SystemClock.uptimeMillis() + 10_000
-			while (!ValueAnimator.areAnimatorsEnabled()) {
-				check(SystemClock.uptimeMillis() < deadline) { "animations are still off" }
-				SystemClock.sleep(16)
-			}
+			animations(scenario, on = true)
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
 				val (shape, spring, box, tile) = canvases(activity)

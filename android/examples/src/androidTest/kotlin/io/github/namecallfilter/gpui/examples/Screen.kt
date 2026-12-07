@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.EditorInfo
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -218,6 +219,17 @@ internal fun type(activity: Activity, text: String) {
 }
 
 /**
+ * Types [text] in [input] as an on-screen keyboard does, after the word that the keyboard composes, which a keyboard
+ * taking the input may make of the word at the cursor: Gboard does on API 29.
+ */
+internal fun commit(input: View, text: String) {
+	input.onCreateInputConnection(EditorInfo())!!.run {
+		finishComposingText()
+		commitText(text, 1)
+	}
+}
+
+/**
  * Presses the key [code] with the modifier keys [meta] held, as [type] does. Android moves focus
  * for a Tab or an arrow that the views pass on, and takes the window out of touch mode for a key,
  * in its routing of the key, which these keys skip.
@@ -386,8 +398,12 @@ internal fun await(what: String, done: () -> Boolean) {
 	}
 }
 
-/** Waits until this process sees animators turned [on] or off, as the system's settings were last told. */
-internal fun awaitAnimators(on: Boolean) {
+/**
+ * Waits until this process sees animators turned [on] or off, as the system's settings were last told. A process reads
+ * the setting once, as it first reaches the window manager, and from then on hears of a change only through a window it
+ * has shown, so a test changes the setting and waits for it only once [scenario] has shown its activity.
+ */
+internal fun awaitAnimators(scenario: ActivityScenario<GpuiActivity>, on: Boolean) {
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (ValueAnimator.areAnimatorsEnabled() != on) {
 		check(SystemClock.uptimeMillis() < deadline) { "animators are still ${if (on) "off" else "on"}" }
@@ -396,20 +412,29 @@ internal fun awaitAnimators(on: Boolean) {
 }
 
 /**
- * Runs [test] with the system's animators on, which an emulator set up for tests has off, each taking [durationScale]
- * times as long as its own, and puts their scale back after. A test that checks a looping value moves runs this inside
- * its scenario, so that where animators are off the scenario launches and closes with the loop standing still: launching
- * and closing wait for the main thread to be idle, which a loop that draws every frame can keep it from being.
+ * Turns the system's animators [on] or off, and waits until this process sees it, which it can once [scenario] has shown
+ * its activity.
  */
-internal fun withAnimators(durationScale: Int = 1, test: () -> Unit) {
+internal fun animations(scenario: ActivityScenario<GpuiActivity>, on: Boolean) {
+	shell("settings put global animator_duration_scale ${if (on) 1 else 0}")
+	awaitAnimators(scenario, on)
+}
+
+/**
+ * Runs [test] with the system's animators on, which an emulator set up for tests has off, each taking [durationScale]
+ * times as long as its own, and puts their scale back after. It does so once [scenario] has shown its activity, as
+ * [awaitAnimators] needs, so where animators are off the scenario launches and closes with any loop standing still:
+ * launching and closing wait for the main thread to be idle, which a loop that draws every frame can keep it from being.
+ */
+internal fun withAnimators(scenario: ActivityScenario<GpuiActivity>, durationScale: Int = 1, test: () -> Unit) {
 	val scale = shell("settings get global animator_duration_scale").trim()
 	shell("settings put global animator_duration_scale $durationScale")
-	awaitAnimators(on = true)
+	awaitAnimators(scenario, on = true)
 	try {
 		test()
 	} finally {
 		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
-		awaitAnimators(on = scale == "null" || scale.toFloat() != 0f)
+		awaitAnimators(scenario, on = scale == "null" || scale.toFloat() != 0f)
 	}
 }
 

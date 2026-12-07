@@ -49,8 +49,8 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureSlidesTheSheetOffTheSideItComesFromAndBackClosesItOnceItIsOff() = withAnimators {
-		byGestures { scenario ->
+	fun aBackGestureSlidesTheSheetOffTheSideItComesFromAndBackClosesItOnceItIsOff() = byGestures { scenario ->
+		withAnimators(scenario) {
 			val pages = reset(scenario)
 			for (fromRight in listOf(false, true)) {
 				val (width, drawn) = openSheet(scenario, pages)
@@ -61,8 +61,8 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aCancelledBackGestureSlidesTheSheetBackAndTheNextStartsFromThere() = withAnimators {
-		byGestures { scenario ->
+	fun aCancelledBackGestureSlidesTheSheetBackAndTheNextStartsFromThere() = byGestures { scenario ->
+		withAnimators(scenario) {
 			val pages = reset(scenario)
 			val lastBack = lastBack(scenario)
 			val (width, drawn) = openSheet(scenario, pages)
@@ -82,8 +82,8 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureWhoseSheetClosesBeforeItEndsGoesNowhere() = withAnimators {
-		byGestures { scenario ->
+	fun aBackGestureWhoseSheetClosesBeforeItEndsGoesNowhere() = byGestures { scenario ->
+		withAnimators(scenario) {
 			// Back would go to the page once the sheet is closed.
 			val pages = reset(scenario) + 1
 			scenario.onActivity { click(it, "Open page") }
@@ -109,8 +109,8 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureUnderWayAsTheAppsViewDetachesLeavesTheSheetWhereItRests() = withAnimators {
-		byGestures { scenario ->
+	fun aBackGestureUnderWayAsTheAppsViewDetachesLeavesTheSheetWhereItRests() = byGestures { scenario ->
+		withAnimators(scenario) {
 			val pages = reset(scenario)
 			val lastBack = lastBack(scenario)
 			val (width, drawn) = openSheet(scenario, pages)
@@ -128,8 +128,8 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun theAppTakesTheSheetOverFromABackGestureThatThenGoesNowhere() = withAnimators {
-		byGestures { scenario ->
+	fun theAppTakesTheSheetOverFromABackGestureThatThenGoesNowhere() = byGestures { scenario ->
+		withAnimators(scenario) {
 			val pages = reset(scenario)
 			val lastBack = lastBack(scenario)
 			val (width, drawn) = openSheet(scenario, pages)
@@ -148,8 +148,8 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureWhosePageAValueHidesBeforeItEndsGoesNowhere() = withAnimators {
-		byGestures { scenario ->
+	fun aBackGestureWhosePageAValueHidesBeforeItEndsGoesNowhere() = byGestures { scenario ->
+		withAnimators(scenario) {
 			// Back would go to the page beneath once the veiled page is hidden.
 			val pages = reset(scenario) + 1
 			scenario.onActivity { click(it, "Open page") }
@@ -171,8 +171,8 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureWhoseSheetClosesAsItSettlesGoesNowhere() = withAnimators(durationScale = SLOW) {
-		byGestures { scenario ->
+	fun aBackGestureWhoseSheetClosesAsItSettlesGoesNowhere() = byGestures { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			val pages = reset(scenario)
 			val lastBack = lastBack(scenario)
 			val (width, drawn) = openSheet(scenario, pages)
@@ -193,8 +193,8 @@ class BackTest {
 	// The host stops taking back once it shows no page that takes it, and Android calls the gesture off then.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureWhoseOnlyPageAValueHidesSlidesThePageBack() = withAnimators {
-		byGestures { scenario ->
+	fun aBackGestureWhoseOnlyPageAValueHidesSlidesThePageBack() = byGestures { scenario ->
+		withAnimators(scenario) {
 			openVeiledPageAlone(scenario)
 			val lastBack = lastBack(scenario)
 			EdgeFinger(scenario, fromRight = false).use { finger ->
@@ -211,8 +211,8 @@ class BackTest {
 	// A gesture whose value hides the page it slides as it settles has settled before the page is hidden.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureThatSlidesItsPageOffAndSoHidesItGoesToIt() = withAnimators {
-		byGestures { scenario ->
+	fun aBackGestureThatSlidesItsPageOffAndSoHidesItGoesToIt() = byGestures { scenario ->
+		withAnimators(scenario) {
 			val pages = reset(scenario)
 			scenario.onActivity { click(it, "Veiled page") }
 			await(scenario, "Pages: $pages", veiled = "Veiled page: open")
@@ -225,8 +225,8 @@ class BackTest {
 	}
 
 	@Test
-	fun aPageThatAValueHidesTakesNoBack() = withAnimators {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun aPageThatAValueHidesTakesNoBack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		withAnimators(scenario) {
 			openVeiledPageAndVeil(scenario)
 
 			back()
@@ -235,8 +235,8 @@ class BackTest {
 	}
 
 	@Test
-	fun aPageThatAValueShowsTakesBack() = withAnimators {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun aPageThatAValueShowsTakesBack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		withAnimators(scenario) {
 			openVeiledPageAndVeil(scenario)
 			// A batch while the page is hidden leaves back to Android.
 			scenario.onActivity { click(it, "Hidden page") }
@@ -251,8 +251,8 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureThatSlidesTheCardOffSaysItSettledItAtTheNumberTheAppHasThoughNothingObservesIt() = withAnimators {
-		byGestures { scenario ->
+	fun aBackGestureThatSlidesTheCardOffSaysItSettledItAtTheNumberTheAppHasThoughNothingObservesIt() = byGestures { scenario ->
+		withAnimators(scenario) {
 			val pages = reset(scenario)
 			for (fromRight in listOf(false, true)) {
 				val side = if (fromRight) -1 else 1
@@ -270,8 +270,8 @@ class BackTest {
 	}
 
 	@Test
-	fun theBackKeySlidesTheCardOffAndThenClosesIt() = withAnimators {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun theBackKeySlidesTheCardOffAndThenClosesIt() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		withAnimators(scenario) {
 			val pages = reset(scenario)
 			val (width, drawn) = openCard(scenario, pages)
 			await("the card to slide in") { onActivity(scenario) { drawn.last() } == 0f }
@@ -284,8 +284,8 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureThatStartsWhileTheCardSlidesInMovesNothingAndTheAppSlidesTheCardOff() = withAnimators {
-		byGestures { scenario ->
+	fun aBackGestureThatStartsWhileTheCardSlidesInMovesNothingAndTheAppSlidesTheCardOff() = byGestures { scenario ->
+		withAnimators(scenario) {
 			val pages = reset(scenario)
 			val (width, drawn) = openCard(scenario, pages)
 			EdgeFinger(scenario, fromRight = true).use { finger ->
