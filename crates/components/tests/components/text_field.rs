@@ -2,9 +2,12 @@
 //! multi-line one's top padding, between its icons. It is minimized into the line under a filled
 //! field's top padding, and onto an outlined field's top edge at the start of its padding, where a
 //! gap in the outline as wide as the minimized label opens once the host has laid the label out. A
-//! disabled field is drawn disabled even when it is in error.
+//! disabled field is drawn disabled even when it is in error. An icon that comes in takes a node of
+//! its own.
 
-use std::collections::HashMap;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use gpui::native::{Environment, NodeId, TestApp, TextInputState};
 use gpui::prelude::*;
@@ -29,16 +32,27 @@ const ERROR: Rgba = Rgba(0xb326_1eff);
 /// A text field's constructor.
 type Kind = fn(&'static str, &Entity<TextInputState>) -> TextField;
 
-/// A text field labelled "Name" shown at a font scale of 0.75, which makes its content shorter
-/// than its least height, and the batches it has sent the host.
+/// A text field shown at a font scale of 0.75, which makes its content shorter than its least
+/// height, and the batches it has sent the host.
 struct Shown {
 	app: TestApp,
+	state: Entity<TextInputState>,
 	batches: Vec<Vec<u8>>,
 }
 
 impl Shown {
-	/// Shows the field that `kind` makes, with `text` in it, after `field` changes it.
+	/// Shows the field that `kind` makes, labelled "Name", with `text` in it, after `field` changes
+	/// it.
 	fn new(
+		kind: Kind, text: &'static str, field: impl Fn(TextField) -> TextField + 'static,
+	) -> Self {
+		Self::unlabelled(kind, text, move |unlabelled| {
+			field(unlabelled.label("Name"))
+		})
+	}
+
+	/// Shows the field that `kind` makes, with `text` in it, after `field` changes it.
+	fn unlabelled(
 		kind: Kind, text: &'static str, field: impl Fn(TextField) -> TextField + 'static,
 	) -> Self {
 		let mut app = TestApp::new();
@@ -53,11 +67,24 @@ impl Shown {
 				state
 			})
 		});
+		let shown = state.clone();
 		support::open(&mut app, move || {
-			field(kind("name", &state).label("Name")).into_any_element()
+			field(kind("name", &shown)).into_any_element()
 		});
 		let batches = vec![support::batch(&mut app)];
-		Self { app, batches }
+		Self {
+			app,
+			state,
+			batches,
+		}
+	}
+
+	/// Puts `text` in the field, as typing does.
+	fn set_text(&mut self, text: &'static str) {
+		self.app.update(|cx| {
+			self.state.update(cx, |state, cx| state.set_text(text, cx));
+		});
+		self.batches.extend(self.app.take_batches());
 	}
 
 	/// Has the host lay out the drawn label's text `width` dp wide.
@@ -111,6 +138,13 @@ impl Shown {
 	fn outlined(&self) -> Vec<Prop<'_>> {
 		self.props(self.with(|props| props.contains(&Prop::BorderGapStart(12.))))
 	}
+}
+
+/// Whether `props` open a gap in the border.
+fn opens_gap(props: &[Prop<'_>]) -> bool {
+	props
+		.iter()
+		.any(|prop| matches!(prop, Prop::BorderGapLength(length) if *length > 0.))
 }
 
 /// Whether `props` give a transition of the border's gap.
@@ -204,9 +238,7 @@ fn the_gap_in_the_outline_opens_at_once_to_a_minimized_label_laid_out_for_the_fi
 	let mut shown = Shown::new(TextField::outlined, "Ada", |field| field);
 	let outline = shown.outlined();
 	assert!(
-		!outline
-			.iter()
-			.any(|prop| matches!(prop, Prop::BorderGapLength(length) if *length > 0.)),
+		!opens_gap(&outline),
 		"no gap opens before the label is laid out: {outline:?}"
 	);
 	assert!(
@@ -234,7 +266,7 @@ fn the_gap_in_the_outline_opens_at_once_to_a_minimized_label_laid_out_for_the_fi
 	let last = resting.last();
 	let outline = &last[&node];
 	assert!(
-		!outline.contains(&Prop::BorderGapLength(38.)) && moves_gap(outline),
+		!opens_gap(outline) && moves_gap(outline),
 		"a label at rest leaves the outline whole: {outline:?}"
 	);
 }
@@ -293,4 +325,37 @@ fn a_disabled_field_in_error_is_drawn_disabled() {
 			.any(|props| props.contains(&Prop::Background(DISABLED))),
 		"the indicator is on surface at 38%: {nodes:?}"
 	);
+}
+
+#[test]
+fn a_label_and_icons_that_come_in_take_nodes_of_their_own() {
+	// Given the node of a sibling that had their place, such as the filled field's indicator, they
+	// would be moved from what it showed by its transitions.
+	for kind in [TextField::filled as Kind, TextField::outlined] {
+		let searched = Rc::new(Cell::new(false));
+		let comes_in = Rc::clone(&searched);
+		let mut shown = Shown::unlabelled(kind, "", move |field| {
+			field.when(comes_in.get(), |field| {
+				field.label("Name").leading_icon(div()).trailing_icon(div())
+			})
+		});
+		let had: HashSet<NodeId> = support::props(&shown.batches[0]).into_keys().collect();
+		searched.set(true);
+		shown.set_text("Ada");
+		let last = shown.last();
+		// The icons' boxes are 48 dp wide, and the label is 52 dp from the left, beside one.
+		let came_in: Vec<NodeId> = last
+			.iter()
+			.filter(|(_, props)| {
+				props.contains(&Prop::Width(Length::Dp(48.)))
+					|| props.contains(&Prop::InsetLeft(Length::Dp(52.)))
+			})
+			.map(|(node, _)| *node)
+			.collect();
+		assert_eq!(came_in.len(), 3, "a label and two icons come in: {last:?}");
+		assert!(
+			came_in.iter().all(|node| !had.contains(node)),
+			"none of {came_in:?} is a node the field had, {had:?}"
+		);
+	}
 }

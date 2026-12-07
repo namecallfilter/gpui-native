@@ -25,7 +25,7 @@ use gpui::native::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Div, Edges, ElementId, Entity, Hsla, Pixels, Point, ReadGlobal, SharedString,
-	Stateful, StyleRefinement, Window, div, point, px, relative,
+	StyleRefinement, Window, div, point, px, relative,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
@@ -335,6 +335,7 @@ impl RenderOnce for TextField {
 		};
 		let label = self.label.map(|label| {
 			div()
+				.id("label")
 				.absolute()
 				.top(placement.rest)
 				.left(placement.padding.left)
@@ -367,13 +368,15 @@ impl RenderOnce for TextField {
 				),
 			})
 			.child(input)
+			// The children that come and go have ids, so that none is given the node of a sibling
+			// that had its place, and is moved by that sibling's transitions.
 			.children(
 				self.leading_icon
-					.map(|leading| icon_box(leading, colors.leading).left_0()),
+					.map(|leading| icon_box(leading, colors.leading).left_0().id("leading")),
 			)
 			.children(
 				self.trailing_icon
-					.map(|trailing| icon_box(trailing, colors.trailing).right_0()),
+					.map(|trailing| icon_box(trailing, colors.trailing).right_0().id("trailing")),
 			)
 			.children(label)
 			.when(self.kind == Kind::Filled, |container| {
@@ -470,7 +473,7 @@ impl Placement {
 fn label_text(
 	label: SharedString, minimized: bool, color: Hsla, width: Option<Entity<LaidOutWidth>>,
 	theme: &Theme,
-) -> Stateful<Div> {
+) -> Div {
 	let typography = &theme.typography;
 	let motion = &theme.motion;
 	div()
@@ -483,7 +486,6 @@ fn label_text(
 		.transition(Animated::Scale, motion.fast_spatial)
 		.transition(Animated::TextColor, motion.fast_effects)
 		.accessibility(Accessibility::hidden)
-		.id("label")
 		.when_some(width, |text, width| text.on_layout(keep_width(width)))
 		.child(label)
 }
@@ -576,8 +578,8 @@ fn indicator(focused: bool, look: Look, color: Hsla, motion: &MotionScheme) -> D
 /// what its width loses, so that it starts where it is laid out.
 fn shrink(label: Div, minimized: bool, typography: &Typography) -> Div {
 	let (scale, x) = if minimized {
-		let shrunk = shrunk(typography);
-		(shrunk, -(1. - shrunk) / 2.)
+		let scale = shrunk(typography);
+		(scale, -(1. - scale) / 2.)
 	} else {
 		(1., 0.)
 	};
