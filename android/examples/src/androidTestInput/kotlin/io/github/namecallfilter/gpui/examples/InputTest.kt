@@ -191,9 +191,9 @@ class InputTest {
 
 	@Test
 	fun aFieldTappedLowInTheFormComesIntoSightAboveTheKeyboard() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-		// A keyboard going down grows the form and moves the password, which is tapped where it was read to be.
-		resting(scenario)
 		withAnimators(scenario) {
+			// A keyboard going down grows the form and moves the password, which is tapped where it was read to be.
+			resting(scenario)
 			try {
 				// A message whose line of status wraps over more than the form's height, and the form scrolled to its end,
 				// where the password is, above the notes.
@@ -231,8 +231,8 @@ class InputTest {
 
 	@Test
 	fun theButtonsAtTheBottomStayAboveTheKeyboardWhileItMoves() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-		val resting = resting(scenario)
 		withAnimators(scenario) {
+			val resting = resting(scenario)
 			// Where the bottom of the last button is in each frame drawn.
 			val bottoms = ArrayList<Int>()
 			scenario.onActivity { activity ->
@@ -276,8 +276,8 @@ class InputTest {
 	 */
 	@Test
 	fun aViewTakenOutOfItsWindowWhileTheKeyboardGoesHasTheButtonsAboveTheBarsOnceItIsBack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-		resting(scenario)
 		withAnimators(scenario) {
+			resting(scenario)
 			focus(scenario, MESSAGE)
 			var above = 0
 			until(scenario, "the button was 16 dp above the keyboard") { activity ->
@@ -340,8 +340,7 @@ class InputTest {
 	/**
 	 * Starts the app over and waits until the last button rests 16 dp above the navigation bar, and returns where its bottom is.
 	 * The keyboard that an input with focus from the last activity asks for is let come up first: hidden before it is up,
-	 * it can still come up after. A test turns animators on after this, so that the keyboard comes and goes at the scale
-	 * the launch had.
+	 * it can still come up after.
 	 */
 	private fun resting(scenario: ActivityScenario<GpuiActivity>): Int {
 		until(scenario, "the keyboard was up for the input that has focus from the last activity") { activity ->
