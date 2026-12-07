@@ -7,8 +7,9 @@ use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
 // The root is node 0, each box is in its stage after it, and each has its label in a node of its
-// own. Four lines follow, and then the "Move" button.
-const MOVE: NodeId = NodeId(22);
+// own, which the bordered box's is in the white inside it. Four lines follow, and then the "Move"
+// button.
+const MOVE: NodeId = NodeId(23);
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();

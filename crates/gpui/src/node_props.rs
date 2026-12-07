@@ -440,22 +440,11 @@ impl NodeProps {
 	}
 
 	/// What these props that a transition can move show while the node has the style `shown`,
-	/// where that is not their own value, but for the widths of a border that takes room, which
-	/// the host does not lay out again while the node is pressed or shows focus.
+	/// where that is not their own value.
 	fn shown_values(&self, shown: &StyleProps) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
 		for (own, there) in iter::zip(self.props(), self.props_with_style(shown)) {
-			let laid_out = !self.style.border_overlay
-				&& matches!(
-					there.id(),
-					wire::PropId::BorderTopWidth
-						| wire::PropId::BorderRightWidth
-						| wire::PropId::BorderBottomWidth
-						| wire::PropId::BorderLeftWidth
-				);
-			if let Some(value) =
-				wire::AnimatedProp::new(there).filter(|_| own != there && !laid_out)
-			{
+			if let Some(value) = wire::AnimatedProp::new(there).filter(|_| own != there) {
 				values.push(&value);
 			}
 		}

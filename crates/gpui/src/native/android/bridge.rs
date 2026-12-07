@@ -745,6 +745,10 @@ pub fn native_show_layout<'local>(
 		Length::Fraction(fraction) => DefiniteLength::Fraction(fraction),
 		Length::Auto => panic!("the host shows no auto {id:?}"),
 	};
+	let dp = || match length {
+		Length::Dp(dp) => dp,
+		Length::Fraction(_) | Length::Auto => panic!("the host shows {id:?} in dp"),
+	};
 	let prop = match id {
 		PropId::Width => Prop::Width(length),
 		PropId::Height => Prop::Height(length),
@@ -758,6 +762,10 @@ pub fn native_show_layout<'local>(
 		PropId::MarginLeft => Prop::MarginLeft(length),
 		PropId::ColumnGap => Prop::ColumnGap(definite()),
 		PropId::RowGap => Prop::RowGap(definite()),
+		PropId::BorderTopWidth => Prop::BorderTopWidth(dp()),
+		PropId::BorderRightWidth => Prop::BorderRightWidth(dp()),
+		PropId::BorderBottomWidth => Prop::BorderBottomWidth(dp()),
+		PropId::BorderLeftWidth => Prop::BorderLeftWidth(dp()),
 		_ => panic!("the host shows only the layout props that a transition moves, not {id:?}"),
 	};
 	MAIN_THREAD.with_borrow_mut(|main| {
