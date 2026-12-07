@@ -72,6 +72,12 @@ jobs:
   android:
     if: github.event_name == 'schedule' || inputs.android
     runs-on: ubuntu-latest
+    # The nightly run tests on the level that the device tests are written on and on the minimum,
+    # API 29, each on its own runner. A run started by hand tests on the level it asks for.
+    strategy:
+      fail-fast: false
+      matrix:
+        api_level: ${{ fromJSON(github.event_name == 'schedule' && '["37.0", "29"]' || format('["{0}"]', inputs.api_level || '37.0')) }}
     # A run takes about 25 minutes. Device tests have stood still in one for an hour.
     timeout-minutes: 60
     env:
@@ -113,9 +119,10 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           # The image of the emulators that the device tests are written on. The emulator of the API 35
-          # default image often shows a video's frames as black, on its screen as in screenshots.
-          api-level: ${{ inputs.api_level || '37.0' }}
-          target: ${{ inputs.target || 'google_apis_ps16k' }}
+          # default image often shows a video's frames as black, on its screen as in screenshots. API 29
+          # has no image of 16 KB pages.
+          api-level: ${{ matrix.api_level }}
+          target: ${{ inputs.target || (matrix.api_level == '29' && 'google_apis' || 'google_apis_ps16k') }}
           arch: x86_64
           # Without a profile the emulator's screen is 320 px wide at density 1 and has no navigation
           # bar, so a form does not fit above the keyboard and no inset is at the bottom. A profile
@@ -141,11 +148,11 @@ jobs:
       # The job's log has each failure's message and no more. Gradle keeps the emulator's log from the
       # start of each test to its end, which says what the host and System UI did in a test that failed.
       # A job that reaches its time limit is cancelled. A run's second attempt cannot upload under the
-      # first one's name.
+      # first one's name, nor one level's job under the other's.
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: device-test-results-${{ github.run_attempt }}
+          name: device-test-results-${{ matrix.api_level }}-${{ github.run_attempt }}
           path: android/examples/build/outputs/androidTest-results
           retention-days: 14
       # Saved after failed device tests too: a run on the emulator seldom passes every one of them.
