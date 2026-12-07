@@ -34,11 +34,13 @@ class PresenceTest {
 		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
 	}
 
-	/** A new Activity is sent the whole screen, which runs no entrance, whether or not the app has rendered before. */
+	/** A new Activity is sent the whole screen, which runs no entrance, though the app rendered to the one before it. */
 	@Test
 	fun eachCardIsDrawnAsItIsFromTheFirstFrameOfAnActivity() {
-		shell("settings put global animator_duration_scale 1")
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			// The activity that the test reads is made anew once the process has heard that animators are on.
+			animations(scenario, on = true)
+			scenario.recreate()
 			val frames = ArrayList<List<Card>>()
 			onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)

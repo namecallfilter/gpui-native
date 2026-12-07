@@ -91,6 +91,9 @@ class OutlinedTextFieldsTest {
 	@Test
 	fun theGapAroundALabelMinimizedFromTheStartOpensAtOnce() = show { scenario ->
 		withAnimators(scenario, durationScale = SLOW) {
+			// The disabled field's label is minimized from the start, so the set is made anew once animators are on.
+			choose("Outlined text fields")
+			texts(scenario) { texts -> LABELS.all { label -> texts.any { it.text == label } } }
 			val gaps = ArrayList<Gap>()
 			await("the disabled field's gap to open") {
 				val gap = now { gap(it, "Disabled") }

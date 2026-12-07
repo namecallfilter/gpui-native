@@ -315,8 +315,10 @@ class ValuesTest {
 	@Test
 	fun aSpinnerStandsAtAWholeTurnWhileAnimationsAreOffAndTurnsWhileTheyAreOn() {
 		show { scenario ->
-			// The host that the test shows starts the spinner's value while animations are off.
+			// The host that the test reads starts the spinner's value while animations are off, so it is made anew once the
+			// process has heard that they are.
 			animations(scenario, on = false)
+			scenario.recreate()
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			repeat(5) {
