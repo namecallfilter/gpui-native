@@ -212,8 +212,10 @@ internal class Drags(context: Context, private val host: Host, private val value
 		if (taken) return
 		val horizontal = horizontal
 		val vertical = vertical
-		// Slop is measured in the view of a node that the finger may drag, as Android's views measure it in their own.
-		val (dx, dy) = toNode(x - downX, y - downY, (horizontal ?: vertical)?.fromHost)
+		// Slop is measured along each axis in the view of the node that the finger may drag along it, or of the other node
+		// if none, as Android's views measure it in their own.
+		val dx = along(x - downX, y - downY, (horizontal ?: vertical)?.fromHost, horizontal = true)
+		val dy = along(x - downX, y - downY, (vertical ?: horizontal)?.fromHost, horizontal = false)
 		if (abs(dx) > slop || abs(dy) > slop) tapping = false
 		val node = claimant(horizontal?.node ?: NO_DRAG, vertical?.node ?: NO_DRAG, dx, dy, slop)
 		when (node) {
@@ -349,8 +351,10 @@ internal class Drags(context: Context, private val host: Host, private val value
 	 * [fromHost] maps the host's view into, or of the host's view if it is null, in pixels a second.
 	 */
 	private fun speed(pointer: Int, fromHost: Matrix?, horizontal: Boolean): Float {
-		velocity.computeCurrentVelocity(1000, maxFling)
-		return along(velocity.getXVelocity(pointer), velocity.getYVelocity(pointer), fromHost, horizontal)
+		velocity.computeCurrentVelocity(1000)
+		val speed = along(velocity.getXVelocity(pointer), velocity.getYVelocity(pointer), fromHost, horizontal)
+		// Capped in the node's view, as Android's views cap a fling in their own.
+		return speed.coerceIn(-maxFling, maxFling)
 	}
 
 	/**
