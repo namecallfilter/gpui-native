@@ -106,9 +106,9 @@ pub(crate) fn refollow(
 	for length in lengths.iter() {
 		let prop = length.prop;
 		let following =
-			Following::of(prop).ok_or(ApplyError::FollowsFrameUnfollowable { node, prop })?;
+			Following::of(prop).ok_or(ApplyError::FrameLengthForUnsupportedProp { node, prop })?;
 		if parsed.iter().any(|&(earlier, _)| earlier == following) {
-			return Err(ApplyError::FollowsFrameTwice { node, prop });
+			return Err(ApplyError::TwoFrameLengthsForProp { node, prop });
 		}
 		parsed.push((following, length));
 	}

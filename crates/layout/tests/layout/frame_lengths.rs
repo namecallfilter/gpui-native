@@ -242,7 +242,7 @@ fn a_length_for_a_prop_that_follows_no_frame_or_a_second_one_for_a_prop_is_refus
 	});
 	assert_eq!(
 		height,
-		Err(ApplyError::FollowsFrameUnfollowable {
+		Err(ApplyError::FrameLengthForUnsupportedProp {
 			node: NodeId(3),
 			prop: PropId::Height,
 		})
@@ -254,7 +254,7 @@ fn a_length_for_a_prop_that_follows_no_frame_or_a_second_one_for_a_prop_is_refus
 	});
 	assert_eq!(
 		twice,
-		Err(ApplyError::FollowsFrameTwice {
+		Err(ApplyError::TwoFrameLengthsForProp {
 			node: NodeId(3),
 			prop: PropId::Width,
 		})

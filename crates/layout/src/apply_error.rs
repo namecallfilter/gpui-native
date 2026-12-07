@@ -62,8 +62,8 @@ pub enum ApplyError {
 	#[error("{node:?} is given a horizontal `Drag` that lets its content scroll")]
 	ContentBoundOnHorizontalDrag { node: NodeId },
 	/// Only `Width`, `TranslateX` and `BorderGapLength` take their length from a frame.
-	#[error("{node:?} is given a `FrameLength` for {prop:?}, which follows no frame")]
-	FollowsFrameUnfollowable { node: NodeId, prop: PropId },
+	#[error("{node:?} is given a `FrameLength` for {prop:?}, which takes no length from a frame")]
+	FrameLengthForUnsupportedProp { node: NodeId, prop: PropId },
 	#[error("{node:?} is given two `FrameLength`s for {prop:?}")]
-	FollowsFrameTwice { node: NodeId, prop: PropId },
+	TwoFrameLengthsForProp { node: NodeId, prop: PropId },
 }
