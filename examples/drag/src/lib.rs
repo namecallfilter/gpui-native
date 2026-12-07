@@ -27,12 +27,12 @@
 //! the finger comes down until the drag it starts ends. "Undim" has the sliders no longer dim
 //! their fills, and "Dim" has them dim again, even while a finger drags one.
 //!
-//! Lines say how many times the app has rendered, how the last drag ended, which row was last
-//! clicked, and how many refreshes there have been. "Open" and "Close" set the sheet's value,
-//! which stops a drag of it, "Reset" closes the sheet, hides the header, puts the sliders back and
-//! brings back every row and item, scrolled to the first, "Few" leaves three rows and one item,
-//! which fit, and "Block" blocks the app thread for three seconds. "Shrink", at the end of the
-//! line above the rows, draws the screen at half its size, about its middle, until "Reset".
+//! Lines say how many times the app has rendered and been reset, how the last drag ended, which row
+//! was last clicked, and how many refreshes there have been. "Open" and "Close" set the sheet's
+//! value, which stops a drag of it, "Reset" closes the sheet, hides the header, puts the sliders
+//! back and brings back every row and item, scrolled to the first, "Few" leaves three rows and one
+//! item, which fit, and "Block" blocks the app thread for three seconds. "Shrink", at the end of
+//! the line above the rows, draws the screen at half its size, about its middle, until "Reset".
 //!
 //! "Glide" moves the level slider to its end over four seconds at an even speed, and a line reads
 //! the level and counts the times the app was told the level again at the number it had, which
@@ -137,6 +137,7 @@ pub struct Screen {
 	/// The sheet's list, which shows the first of the items.
 	item_list: ListState,
 	renders: u32,
+	resets: u32,
 	/// How many drags have ended, and what the last one moved and how it ended.
 	ends: u32,
 	ended: Option<(String, DragEnded)>,
@@ -218,6 +219,7 @@ impl Screen {
 			items,
 			item_list: ListState::new(ITEMS, ListAlignment::Top, px(0.)),
 			renders: 0,
+			resets: 0,
 			ends: 0,
 			ended: None,
 			clicked: None,
@@ -273,6 +275,7 @@ impl Screen {
 		self.level_heard = None;
 		self.level_repeats = 0;
 		self.shrunk = false;
+		self.resets += 1;
 		cx.notify();
 	}
 
@@ -605,7 +608,13 @@ impl Render for Screen {
 					.flex_col()
 					.gap_y(px(8.))
 					.px(px(16.))
-					.child(format!("Renders: {}", self.renders))
+					.child(
+						div()
+							.flex()
+							.gap_x(px(16.))
+							.child(format!("Renders: {}", self.renders))
+							.child(format!("Resets: {}", self.resets)),
+					)
 					.child(self.ended_line())
 					.child(div().flex().gap_x(px(16.)).child(clicked).child(lifted))
 					.child(refreshes)
