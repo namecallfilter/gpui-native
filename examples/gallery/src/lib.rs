@@ -58,6 +58,7 @@ mod switches;
 mod tabs;
 mod text_fields;
 mod toggle_buttons;
+mod toolbars;
 mod type_styles;
 
 /// The sets, in the row's order.
@@ -90,6 +91,7 @@ const SECTIONS: &[Section] = &[
 	tabs::SECTION,
 	navigation_bars::SECTION,
 	navigation_rails::SECTION,
+	toolbars::SECTION,
 	dialogs::SECTION,
 	bottom_sheets::SECTION,
 	fab_menus::SECTION,
