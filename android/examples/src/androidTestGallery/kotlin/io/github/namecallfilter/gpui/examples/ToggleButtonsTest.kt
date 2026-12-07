@@ -262,8 +262,8 @@ class ToggleButtonsTest {
 
 		/**
 		 * How many times as long as their own the transitions take while [aCheckedOutlinedToggleButtonsOutlineNarrowsAsItFades]
-		 * reads each frame, so that the outline is under 1 dp wide and not yet faded out for about a second, past the gaps
-		 * between a loaded emulator's frames.
+		 * reads each frame, so that some frames are drawn while the outline is under 1 dp wide and not yet faded out, past
+		 * the gaps between a loaded emulator's frames: about 20 on an idle emulator, at 2 pixels to the dp and at 2.625.
 		 */
 		const val DURATION_SCALE = 20
 
