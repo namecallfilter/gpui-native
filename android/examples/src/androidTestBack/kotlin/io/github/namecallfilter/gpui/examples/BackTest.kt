@@ -182,10 +182,9 @@ class BackTest {
 				awaitFollowed(scenario, drawn, 1)
 				held = onActivity(scenario) { drawn.filterNotNull().last() }
 			}
-			await("the sheet to settle on past where the finger left it") {
-				onActivity(scenario) { drawn.lastOrNull() ?: 0f } > (held + width) / 2
-			}
-			scenario.onActivity { click(it, "Sheet") }
+			// Neither waits for the main thread to be idle, which the settle, slowed, can keep a slow device from being.
+			await("the sheet to settle on past where the finger left it") { now { drawn.lastOrNull() ?: 0f } > (held + width) / 2 }
+			now { click(it, "Sheet") }
 			await(scenario, "Pages: $pages", lastBack)
 			texts(scenario) { it.size >= LINES && it[SLID].text == "Slid: 0.00" }
 		}

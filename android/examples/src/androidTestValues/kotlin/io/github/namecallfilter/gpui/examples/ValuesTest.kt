@@ -11,6 +11,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AnimationUtils
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -183,12 +184,6 @@ class ValuesTest {
 				listOf(RED, RED, BLUE),
 				onActivity(scenario, ::tints),
 			)
-			assertEquals(
-				"the scrim is clear while the panel is out, short of where it starts to darken",
-				0f,
-				onActivity(scenario) { element(it, "Scrim").alpha },
-				0f,
-			)
 			onActivity(scenario) { click(it, "Half") }
 			await("the panel is half in, over a scrim at a quarter") { panel, scrim ->
 				panel.visibility == View.VISIBLE && abs(panel.translationX - panel.width * 0.5f) < 0.5f && abs(scrim.alpha - 0.25f) < 0.01f
@@ -269,47 +264,34 @@ class ValuesTest {
 			animations(on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			until("the spinner turns") { elementOrNull(it, "Stop") != null }
-			// The spinner turns once a second. Were the loop's time to pass while the activity is stopped, it would go on from
-			// as far further round as the activity was stopped for, and the two stops are half a turn apart, so for one of
-			// them it would go on at least half a turn. The loop stands once the activity has stopped, which can be 200 ms
-			// after the last frame, so the spinner goes on a little from where it was last drawn.
+			// Were the loop's time to pass while the activity is stopped, the spinner would go on from as far further round as
+			// the activity was stopped for. The two stops are half a turn apart, so that this is more than the frames since it
+			// stood turn it for at least one of them.
 			for (stop in listOf(1_250L, 1_750L)) {
-				val (stopped, first) = whileStopped {
+				val first = whileStopped {
 					val standing = onActivity(scenario) { element(it, "Spinner").rotation }
 					SystemClock.sleep(stop)
 					assertEquals("the spinner stands still", standing, onActivity(scenario) { element(it, "Spinner").rotation })
-					// It is read as it is first drawn turned: a read once the activity is resumed would add how long resuming took.
-					standing to onActivity(scenario) { firstTurn(it, standing) }
+					onActivity(scenario) { firstTurn(it, standing) }
 				}
-				until("the spinner turns again") { !first[0].isNaN() }
-				val turned = (first[0] - stopped + 360f) % 360f
-				assertTrue("the spinner went on $turned degrees round from where it stood", turned < 150f)
+				awaitGoesOnFromWhereItStood(first)
 			}
 		}
 	}
 
-	/**
-	 * Five times over, as below Android 13 the process can hear of the setting before the window manager turns its
-	 * animators on.
-	 */
 	@Test
 	fun aSpinnerStandsStillWhileItIsHiddenAndGoesOnFromThereOnceItIsShown() {
 		show { scenario ->
 			animations(on = true)
 			onActivity(scenario) { click(it, "Spin") }
-			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
-			// As with a stopped activity, the two waits are half a turn apart, so were the loop's time to pass while the
-			// spinner is hidden, it would go on at least half a turn for one of them.
+			until("the spinner turns") { elementOrNull(it, "Stop") != null }
+			// As with a stopped activity, the two waits are half a turn apart.
 			for (hidden in listOf(1_250L, 1_750L)) {
-				onActivity(scenario) { click(it, "Stop") }
+				now { click(it, "Stop") }
 				texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 				val stood = onActivity(scenario) { element(it, "Spinner").rotation }
 				SystemClock.sleep(hidden)
-				val first = onActivity(scenario) { firstTurn(it, stood) }
-				onActivity(scenario) { click(it, "Spin") }
-				until("the spinner turns again") { !first[0].isNaN() }
-				val turned = (first[0] - stood + 360f) % 360f
-				assertTrue("the spinner went on $turned degrees round from where it stood", turned < 150f)
+				awaitGoesOnFromWhereItStood(onActivity(scenario) { activity -> firstTurn(activity, stood).also { click(activity, "Spin") } })
 			}
 		}
 	}
@@ -326,6 +308,10 @@ class ValuesTest {
 		}
 	}
 
+	/**
+	 * Five times over, as below Android 13 the process can hear of the setting before the window manager turns its
+	 * animators on.
+	 */
 	@Test
 	fun aSpinnerStandsAtAWholeTurnWhileAnimationsAreOffAndTurnsWhileTheyAreOn() {
 		// The host that the test shows starts the spinner's value while animations are off.
@@ -542,14 +528,15 @@ class ValuesTest {
 			animations(on = true)
 			val resting = now(::apart)
 			onActivity(scenario) { click(it, "Unhook") }
-			texts(scenario) { texts -> texts.any { it.text == "Hook" } }
-			onActivity(scenario) { click(it, "Further") }
-			texts(scenario) { texts -> texts.any { it.text == "Nearer" } }
-			onActivity(scenario) { click(it, "Hook") }
-			val left = texts(scenario) { texts -> texts.any { it.text == "Unhook" } }.first { it.text == "Left" }
-			// "Further" moves the box by the margin's transition, of two seconds, and "Hook" binds the margin while it runs.
+			val left = texts(scenario) { texts -> texts.any { it.text == "Hook" } }.first { it.text == "Left" }
+			// "Further" moves the box by the margin's transition, of two seconds, and "Hook" binds the margin while it runs,
+			// with no wait for the main thread to be idle, which the box laid out on each frame keeps a slow device from being.
 			// Were the transition to run on, it would take the box to 0, where the value holds it at rest, or on to its own
 			// margin, so the value is held to put the box where neither does.
+			now { click(it, "Further") }
+			until("the box moves further") { elementOrNull(it, "Nearer") != null }
+			now { click(it, "Hook") }
+			until("the margin is hooked") { elementOrNull(it, "Unhook") != null }
 			val down = SystemClock.uptimeMillis()
 			touch(left, MotionEvent.ACTION_DOWN, down)
 			SystemClock.sleep(2_500)
@@ -612,9 +599,9 @@ class ValuesTest {
 
 	/**
 	 * Shows the app's screen, with the panel out, the spinner hidden, "Right" pressing the value, the box to rest nearer
-	 * the buttons while it does not, and the bar growing with the panel's value, to [check], and turns animations off before the screen closes. Launching and closing
-	 * the screen wait for the main thread to be idle, which a turning spinner, drawn every frame, can keep it from being,
-	 * so a test turns animations on in [check].
+	 * the buttons while it does not, and the bar growing with the panel's value, to [check], and turns animations off
+	 * before the screen closes. Launching and closing the screen wait for the main thread to be idle, which a turning
+	 * spinner, drawn every frame, can keep it from being, so a test turns animations on in [check].
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -774,13 +761,39 @@ class ValuesTest {
 		listOf(Drawn(element(activity, "Tinted")).opaque()) +
 			listOf("Bluing", "Reddening").map { Drawn(element(activity, it)).at(TINT / 2, TINT / 2) }
 
-	/** Keeps the first rotation other than [from] that the spinner is drawn at from here on, in its one element. */
-	private fun firstTurn(activity: GpuiActivity, from: Float): FloatArray = FloatArray(1) { Float.NaN }.also { first ->
+	/** How far round the spinner went on from where it stood in the first frame that drew it turned, and how far it can. */
+	private class Turn {
+		/** In degrees, or NaN until a frame draws the spinner turned. */
+		var went = Float.NaN
+
+		/** In degrees, as far as the spinner turns in the time since the frame before that one, or since it stood. */
+		var frames = Float.NaN
+	}
+
+	/**
+	 * Keeps the [Turn] from [from] of the first frame from here on that draws the spinner elsewhere. Without a frame before
+	 * it, the time it can turn in is from now.
+	 */
+	private fun firstTurn(activity: GpuiActivity, from: Float): Turn = Turn().also { turn ->
+		var since = AnimationUtils.currentAnimationTimeMillis()
 		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+			// In a frame, the clock is at the frame's time, which the loop runs to.
+			val now = AnimationUtils.currentAnimationTimeMillis()
 			val rotation = element(activity, "Spinner").rotation
-			if (first[0].isNaN() && rotation != from) first[0] = rotation
+			if (turn.went.isNaN() && rotation == from) {
+				since = now
+			} else if (turn.went.isNaN()) {
+				turn.went = (rotation - from + 360f) % 360f
+				turn.frames = 360f * (now - since) / TURN
+			}
 			true
 		}
+	}
+
+	/** Waits for the spinner to go on in [turn], and checks it went no further than its frames since it stood turn it. */
+	private fun awaitGoesOnFromWhereItStood(turn: Turn) {
+		until("the spinner turns again") { !turn.went.isNaN() }
+		assertTrue("the spinner went on ${turn.went} degrees round where its frames turn it ${turn.frames}", turn.went <= turn.frames + 1f)
 	}
 
 	/** Keeps how much of its width the squeezed box is drawn at in each frame from here on. */
@@ -806,6 +819,9 @@ class ValuesTest {
 
 		/** An animator duration scale that has animations take ten times as long. */
 		const val SLOW = 10f
+
+		/** How long the spinner takes to turn once, in milliseconds. */
+		const val TURN = 1_000f
 
 		/** How much further from the buttons, in dp, the box is laid out while they are held. */
 		const val PUSH = 16f

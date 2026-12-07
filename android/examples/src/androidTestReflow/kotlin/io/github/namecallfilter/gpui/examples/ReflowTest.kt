@@ -227,8 +227,15 @@ class ReflowTest {
 			touch(box, MotionEvent.ACTION_DOWN, down)
 			try {
 				awaitFrame(frames) { it.padding.isNear(PRESSED_PADDING) && it.top.isNear(PRESSED_TOP) }
+				val start = onMain { frames.size }
 				onMain { click(activity, "Pad") }
 				awaitFrame(frames) { it.padding.isNear(PADDING) && it.top == 0f }
+
+				val shown = onMain { frames.drop(start) }
+				assertTrue(
+					"each frame lays the box out with the pressed padding or its own: $shown",
+					shown.all { it.padding.isNear(PRESSED_PADDING) || it.padding.isNear(PADDING) },
+				)
 			} finally {
 				touch(box, MotionEvent.ACTION_UP, down)
 			}

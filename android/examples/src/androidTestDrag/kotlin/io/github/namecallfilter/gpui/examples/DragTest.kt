@@ -141,14 +141,7 @@ class DragTest {
 			// which reads the sheet as the finger lifts: a settle with animations off jumps then, and this one waits for
 			// the next frame, which the emulator can draw so late that the settle is over by then.
 			val letGo = onActivity(scenario) { activity ->
-				val down = SystemClock.uptimeMillis()
-				val at = Point(handle.bounds.exactCenterX(), handle.bounds.exactCenterY())
-				activity.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, down, down, 0 to at))
-				for (step in 1..4) {
-					at.y -= if (step == 1) SLOP else 16f * DP
-					activity.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, down, down + step * 16L, 0 to at))
-				}
-				activity.dispatchTouchEvent(event(MotionEvent.ACTION_UP, down, down + 5 * 16L, 0 to at))
+				flingUp(activity, handle)
 				sheetY(activity)
 			}
 			val closed = onActivity(scenario, ::closed)
@@ -167,14 +160,7 @@ class DragTest {
 			val handle = text(scenario, "Sheet")
 			val frames = ArrayList<Float>()
 			val letGo = onActivity(scenario) { activity ->
-				val down = SystemClock.uptimeMillis()
-				val at = Point(handle.bounds.exactCenterX(), handle.bounds.exactCenterY())
-				activity.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, down, down, 0 to at))
-				for (step in 1..4) {
-					at.y -= if (step == 1) SLOP else 16f * DP
-					activity.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, down, down + step * 16L, 0 to at))
-				}
-				activity.dispatchTouchEvent(event(MotionEvent.ACTION_UP, down, down + 5 * 16L, 0 to at))
+				flingUp(activity, handle)
 				activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
 					frames.add(sheetY(activity))
 					true
@@ -523,6 +509,11 @@ class DragTest {
 			}
 		} finally {
 			shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
+			// The next test's activity would otherwise take the change as it starts.
+			val restored = fontScale.toFloatOrNull() ?: 1f
+			until("the font scale is back") {
+				InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.fontScale == restored
+			}
 		}
 	}
 
@@ -1296,6 +1287,18 @@ class DragTest {
 
 	/** How far the finger moves the sheet from closed to open, in pixels. */
 	private fun travel(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario, ::closed)
+
+	/** Flings the sheet up from [handle], by events straight to [activity] that move it 48 dp past the slop in 64 ms. */
+	private fun flingUp(activity: GpuiActivity, handle: Text) {
+		val down = SystemClock.uptimeMillis()
+		val at = Point(handle.bounds.exactCenterX(), handle.bounds.exactCenterY())
+		activity.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, down, down, 0 to at))
+		for (step in 1..4) {
+			at.y -= if (step == 1) SLOP else 16f * DP
+			activity.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, down, down + step * 16L, 0 to at))
+		}
+		activity.dispatchTouchEvent(event(MotionEvent.ACTION_UP, down, down + 5 * 16L, 0 to at))
+	}
 
 	/** The part of the level slider that fills it as far as its value. */
 	private fun level(activity: GpuiActivity): View = element(activity, "Level")

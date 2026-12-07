@@ -143,7 +143,7 @@ class BarsTest {
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val texts = texts(scenario) { texts -> texts.any { it.text == "Top" } && texts.any { it.text.startsWith("Message ") } }
-			// A test that failed after it untracked the page left it so.
+			// A test that untracked the page can have left it so.
 			if (texts.any { it.text == "Track" }) {
 				onActivity(scenario) { click(it, "Track") }
 				texts(scenario) { texts -> texts.any { it.text == "Untrack" } }
