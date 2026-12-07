@@ -1494,9 +1494,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * prop of a node whose frame was laid out before then. The layout that the prop's view asks for then goes no further
 	 * than this view while it is being laid out, so the nodes are laid out and placed once more here, and no more: a
 	 * value that moves a layout prop again as they are, as it would where the new frames move the view that moves it,
-	 * is laid out on the next frame. Values that keep moving each other's layout props, such as a length that follows a
-	 * scroll's offset that the length clamps, are so laid out twice on each frame for as long as they move, and never more
-	 * within one.
+	 * is laid out on the next frame. Each pass that places the views so lays them out once more at most, never in a loop,
+	 * and values that keep moving each other's layout props, such as a length that follows a scroll's offset that the
+	 * length clamps, are laid out again on each frame for as long as they move.
 	 *
 	 * The request for the next frame is made as that frame starts: a scroll in this pass can have that frame's vsync
 	 * queued ahead of a message posted now, and the frame would be drawn with no layout.
