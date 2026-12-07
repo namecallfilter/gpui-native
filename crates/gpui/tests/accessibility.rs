@@ -392,6 +392,27 @@ fn a_dismiss_reaches_the_elements_own_listeners_until_one_stops_its_propagation(
 }
 
 #[test]
+fn a_dismiss_after_one_that_stopped_its_propagation_reaches_every_listener() {
+	let mut app = TestApp::new();
+	let adjusted = open(&mut app, |cx| {
+		let stop = cx.listener(|adjusted: &mut Adjusted, _: &DismissAction, _, cx| {
+			adjusted.log.push("stop");
+			cx.stop_propagation();
+		});
+		let sheet = div()
+			.on_dismiss_action(log("first", cx))
+			.on_dismiss_action(log("second", cx));
+		div()
+			.child(div().on_dismiss_action(stop))
+			.child(sheet)
+			.into_any_element()
+	});
+	app.dismiss_action(NodeId(1));
+	app.dismiss_action(NodeId(2));
+	assert_eq!(logged(&mut app, &adjusted), ["stop", "first", "second"]);
+}
+
+#[test]
 fn a_dismiss_of_a_view_that_an_outstanding_batch_deletes_still_reaches_its_listeners() {
 	let mut app = TestApp::new();
 	let adjusted = open(&mut app, |cx| {

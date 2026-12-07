@@ -223,6 +223,19 @@ fn an_animation_that_repeats_starts_again_where_it_ended() {
 }
 
 #[test]
+fn an_animation_that_repeats_is_at_its_end_at_the_frame_its_run_ends_at() {
+	let (mut app, _screen) = opened(pulsing);
+	app.frame(START);
+	app.take_batches();
+
+	app.frame(START + SECOND);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(Opacity)] }",
+		ASK
+	]]);
+}
+
+#[test]
 fn a_chain_of_animations_runs_each_from_the_frame_that_the_one_before_ended_at() {
 	let (mut app, _screen) = opened(fading_twice);
 	app.frame(START);

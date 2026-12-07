@@ -506,6 +506,29 @@ fn a_view_in_a_row_that_renders_another_kind_of_element_gives_the_row_another_no
 }
 
 #[test]
+fn a_row_that_shows_another_view_than_before_gets_another_node() {
+	let (mut app, feed) = open_labels();
+
+	app.update(|cx| {
+		let third = cx.new(|_| Label {
+			text: "third",
+			boxed: false,
+		});
+		feed.update(cx, |feed, cx| {
+			feed.labels[1] = third;
+			cx.notify();
+		});
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(4), kind: Text }",
+		"SetProps { node: NodeId(4), props: [Set(Text(\"third\"))] }",
+		"ListRows { node: NodeId(1), start: 1, rows: [NodeId(4)] }",
+		"Delete { node: NodeId(3) }",
+	]]);
+}
+
+#[test]
 fn a_click_on_a_row_runs_its_listener() {
 	let mut app = TestApp::new();
 	let feed = open(&mut app, 100, |_, rows, cx| {

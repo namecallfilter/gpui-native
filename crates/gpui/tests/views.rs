@@ -643,6 +643,33 @@ fn a_view_that_renders_a_view_shares_its_node_and_each_is_rendered_again_alone()
 }
 
 #[test]
+fn each_of_two_views_that_share_a_node_in_a_view_that_is_kept_is_rendered_again_alone() {
+	let mut app = TestApp::new();
+	let log = Log::default();
+	let (root, outer, inner) = app.update(|cx| {
+		let inner = label(cx, "inner", &log, "inner");
+		let shown = inner.clone();
+		let outer = view(cx, "outer", &log, move |_| shown.clone().into_any_element());
+		let child = outer.clone();
+		let root = view(cx, "page", &log, move |_| page("title", &[&child]));
+		(root, outer, inner)
+	});
+	open(&mut app, &log, &root);
+
+	show(&mut app, &inner, |_| {
+		div().child("changed").into_any_element()
+	});
+	assert_eq!(logged(&log), ["inner"]);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(3), props: [Set(Text(\"changed\"))] }"
+	]]);
+
+	notify(&mut app, &outer);
+	assert_eq!(logged(&log), ["outer"]);
+	assert_eq!(batches(&mut app), [[""; 0]; 0]);
+}
+
+#[test]
 fn a_view_that_renders_another_view_than_before_shows_that_view_in_the_same_node() {
 	let mut app = TestApp::new();
 	let log = Log::default();

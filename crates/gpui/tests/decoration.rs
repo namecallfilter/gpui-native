@@ -120,6 +120,26 @@ fn an_element_sends_the_gap_in_its_border() {
 }
 
 #[test]
+fn an_element_sends_each_edge_that_the_gap_in_its_border_can_be_along() {
+	let props = set_props(|| {
+		let edges = [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left];
+		div()
+			.children(edges.map(|edge| div().border_gap(edge, px(1.), px(2.))))
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(1), props: [Set(BorderGapStart(1.0)), \
+		 Set(BorderGapLength(2.0))] }",
+		"SetProps { node: NodeId(2), props: [Set(BorderGapEdge(Right)), Set(BorderGapStart(1.0)), \
+		 Set(BorderGapLength(2.0))] }",
+		"SetProps { node: NodeId(3), props: [Set(BorderGapEdge(Bottom)), Set(BorderGapStart(1.0)), \
+		 Set(BorderGapLength(2.0))] }",
+		"SetProps { node: NodeId(4), props: [Set(BorderGapEdge(Left)), Set(BorderGapStart(1.0)), \
+		 Set(BorderGapLength(2.0))] }",
+	]);
+}
+
+#[test]
 fn an_opacity_past_either_end_is_sent_as_that_end() {
 	let props = set_props(|| {
 		div()
