@@ -1,13 +1,15 @@
 //! A gpui-native app with a form whose fields are the rows of a list: a hundred of them, each
-//! under its label. The form stays above the keyboard while the keyboard is up.
+//! under its label. Beside the form is a log of entries, each with a field, that starts at its
+//! last entry, and a button that adds an entry at its end. Both stay above the keyboard while the
+//! keyboard is up.
 
 use std::ops::Range;
 
 use gpui::native::{KeyboardAvoidingElement, SafeAreaElement, TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Entity, Result, Window, WindowHandle, WindowOptions, black, div, rgb,
-	uniform_list, white,
+	AnyElement, App, Application, ClickEvent, Div, Entity, ListAlignment, ListState, Result,
+	Window, WindowHandle, WindowOptions, black, div, list, px, rgb, uniform_list, white,
 };
 
 fn main() {
@@ -21,41 +23,77 @@ gpui::native::android_entry!(main);
 /// How many rows the form's list has, each with a field.
 const ROWS: usize = 100;
 
+/// How many entries the log starts with.
+const ENTRIES: usize = 30;
+
 const FIELD: u32 = 0xdd_e4ee;
 
 /// The app's one screen.
 pub struct Form {
 	fields: Vec<Entity<TextInputState>>,
+	log: ListState,
+	/// The field of each of the log's entries.
+	entries: Vec<Entity<TextInputState>>,
 }
 
 impl Form {
 	fn render_rows(&self, rows: Range<usize>) -> Vec<Div> {
-		rows.map(|row| {
-			div()
-				.p_2()
-				.child(format!("Field {row}"))
-				.child(text_input(&self.fields[row]).p_2().bg(rgb(FIELD)))
-		})
-		.collect()
+		rows.map(|row| labelled(format!("Field {row}"), &self.fields[row]))
+			.collect()
 	}
+
+	fn render_entry(&self, entry: usize) -> AnyElement {
+		labelled(format!("Entry {entry}"), &self.entries[entry]).into_any_element()
+	}
+
+	fn add_entry(&mut self, cx: &mut Context<Self>) {
+		let end = self.entries.len();
+		self.entries.push(cx.new(TextInputState::new));
+		self.log.splice(end..end, 1);
+		cx.notify();
+	}
+}
+
+/// A row of a list: `label` over the field of `state`.
+fn labelled(label: String, state: &Entity<TextInputState>) -> Div {
+	div()
+		.p_2()
+		.child(label)
+		.child(text_input(state).p_2().bg(rgb(FIELD)))
 }
 
 impl Render for Form {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let rows = cx.processor(|form: &mut Self, rows, _, _| form.render_rows(rows));
+		let entries = cx.processor(|form: &mut Self, entry, _, _| form.render_entry(entry));
 		div()
 			.flex()
-			.flex_col()
 			.size_full()
 			.safe_area_padding()
 			.avoid_keyboard()
 			.bg(white())
 			.text_color(black())
-			.child(uniform_list("fields", ROWS, rows).flex_grow())
+			.child(
+				div()
+					.flex()
+					.flex_col()
+					.flex_1()
+					.child(
+						div()
+							.id("add")
+							.p_2()
+							.on_click(cx.listener(|form: &mut Self, _: &ClickEvent, _, cx| {
+								form.add_entry(cx);
+							}))
+							.child("Add"),
+					)
+					.child(list(self.log.clone(), entries).flex_grow()),
+			)
+			.child(uniform_list("fields", ROWS, rows).flex_1())
 	}
 }
 
-/// Opens the app's window, with every field empty.
+/// Opens the app's window, with every field empty and the log at its last entry.
 ///
 /// # Errors
 ///
@@ -64,6 +102,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Form>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|cx| Form {
 			fields: (0..ROWS).map(|_| cx.new(TextInputState::new)).collect(),
+			log: ListState::new(ENTRIES, ListAlignment::Bottom, px(0.)),
+			entries: (0..ENTRIES).map(|_| cx.new(TextInputState::new)).collect(),
 		})
 	})
 }
