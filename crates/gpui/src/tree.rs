@@ -27,7 +27,7 @@ use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
 	Accessibility, DrivenValue, ElementBinding, InputNode, NamedValues, NodeBinding,
-	Overlay as OverlayElement, TextInputState,
+	Overlay as OverlayElement, TextInputState, Timing,
 };
 use crate::node_props::NodeProps;
 use crate::window::ElementStates;
@@ -597,9 +597,13 @@ impl Tree {
 			let scroll = node.and_then(|node| node.scroll.as_mut());
 			let scroll = scroll.expect("a node that scrolls is in the tree and has its scroll");
 			let handle = scroll.handle.as_ref();
-			if let Some(offset) = handle.and_then(ScrollHandle::take_request) {
-				scroll.offset = offset;
-				scroll_to(writer, id, offset);
+			if let Some(request) = handle.and_then(ScrollHandle::take_request) {
+				// A glide is where the host says it is: a new host is scrolled to where the last
+				// one had the element, as a jump will have it.
+				if request.timing.is_none() {
+					scroll.offset = request.offset;
+				}
+				scroll_to(writer, id, request.offset, request.timing);
 			}
 		}
 	}
@@ -1072,6 +1076,7 @@ impl Commit<'_> {
 			entrance_style,
 			exit_style,
 			avoids_keyboard,
+			occludes,
 			touch_target,
 			bindings,
 			drag,
@@ -1123,6 +1128,7 @@ impl Commit<'_> {
 			.with_touch_target(touch_target)
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
+			.with_occludes(occludes)
 			.with_bindings(bindings)
 			.with_drag(drag.map(|drag| drag.lower(kind, self.cx)))
 			.with_back_handler(self.back_handler(existing, &listeners))
@@ -1145,7 +1151,7 @@ impl Commit<'_> {
 			listeners,
 			clickable: self.nodes.get(id).props.clickable(),
 			focus: tracked_focus_handle.as_ref().map(FocusHandle::downgrade),
-			overlay: kind == NodeKind::Overlay,
+			holds_events: kind == NodeKind::Overlay || occludes,
 		};
 		self.target(id, target, &mut around);
 		self.grouped(id, group.clone(), dropped, dropped_focus, around);
@@ -1219,7 +1225,7 @@ impl Commit<'_> {
 		if target.clickable
 			|| target.focus.is_some()
 			|| !target.listeners.is_empty()
-			|| target.overlay
+			|| target.holds_events
 		{
 			self.event_targets.insert(id, target, around.event_target);
 			around.event_target = Some(id);
@@ -1457,7 +1463,7 @@ impl Renumber<'_> {
 		if let Some(scroll) = &node.scroll
 			&& scroll.offset != Point::default()
 		{
-			scroll_to(self.writer, new_id, scroll.offset);
+			scroll_to(self.writer, new_id, scroll.offset, None);
 		}
 		if let Some(list) = &mut node.list {
 			list.snapshot(new_id, self.writer);
@@ -1653,10 +1659,16 @@ impl Nodes {
 	}
 }
 
-/// Writes the op that scrolls `node` to `offset`.
-fn scroll_to(writer: &mut BatchWriter, node: NodeId, offset: Point<Pixels>) {
+/// Writes the op that scrolls `node` to `offset`, with `timing` or at once.
+fn scroll_to(
+	writer: &mut BatchWriter, node: NodeId, offset: Point<Pixels>, timing: Option<Timing>,
+) {
 	let scrolled = flipped(offset);
-	writer.scroll_to(node, scrolled.x.into(), scrolled.y.into());
+	let (x, y) = (scrolled.x.into(), scrolled.y.into());
+	match timing {
+		Some(timing) => writer.animate_scroll_to(node, x, y, timing.to_wire()),
+		None => writer.scroll_to(node, x, y),
+	}
 }
 
 /// Translates between an offset as GPUI has it, which grows more negative as the content moves

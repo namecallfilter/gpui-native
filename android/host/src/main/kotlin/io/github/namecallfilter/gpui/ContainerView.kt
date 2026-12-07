@@ -26,6 +26,9 @@ internal interface InteractiveView : NodeView {
 	 * [TouchTargets] passes it the touches of where it is larger than the view.
 	 */
 	var touchTarget: Float
+
+	/** Whether this view takes every touch that starts on it and every event of a pointer over it, as [Occlusion] has it. */
+	var occludes: Boolean
 }
 
 /** The view of a node that can have children. */
@@ -68,6 +71,7 @@ internal class ContainerView(context: Context, override val node: Int, private v
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var occludes = false
 	override val content: ViewGroup get() = this
 	override val overflow = Overflow(this)
 

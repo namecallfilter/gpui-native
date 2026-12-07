@@ -16,6 +16,7 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var occludes = false
 	override val overflow = Overflow(this)
 
 	private var document = ""
