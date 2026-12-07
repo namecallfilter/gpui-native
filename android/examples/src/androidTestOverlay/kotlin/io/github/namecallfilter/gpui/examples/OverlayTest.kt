@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Color
+import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
 import android.os.SystemClock
@@ -140,6 +142,67 @@ class OverlayTest {
 			hover(scenario, beneath, MotionEvent.ACTION_HOVER_ENTER)
 			holds(scenario, "the box beneath the scrim is not hovered") { !element(it, beneath).isHovered }
 			hover(scenario, beneath, MotionEvent.ACTION_HOVER_EXIT)
+		}
+	}
+
+	@Test
+	fun aTouchAWheelAndAMouseBesideTheDialogAsItGrowsReachNothingBeneathIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			val beneath = line(scenario, "Beneath: ")
+			withAnimators(durationScale = SLOW) {
+				scenario.onActivity { click(it, "Open dialog") }
+				await(scenario, "Dialog: open")
+				mouse(scenario, MotionEvent.ACTION_SCROLL, -1f) { besideTheDialog(it, rows(it)) }
+				mouse(scenario, MotionEvent.ACTION_HOVER_ENTER, 0f) { besideTheDialog(it, element(it, beneath)) }
+				tapWhereTheDialogIsNotDrawn(scenario) { besideTheDialog(it, element(it, beneath)) }
+				await(scenario, "Dialog: closed", "Closed by: outside", beneath)
+			}
+			assertTrue("the rows beneath the dialog scrolled", onActivity(scenario) { rows(it).scrollY == 0 })
+			assertTrue("the box beneath the dialog is hovered", onActivity(scenario) { !element(it, beneath).isHovered })
+			hover(scenario, beneath, MotionEvent.ACTION_HOVER_EXIT)
+		}
+	}
+
+	@Test
+	fun aTouchOnTheBoxsOverlayAboveTheDialogAsItGrowsIsATouchOutsideTheDialog() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Box") }
+			texts(scenario) { texts -> texts.any { it.text == BOX_OVERLAY } }
+			withAnimators(durationScale = SLOW) {
+				scenario.onActivity { click(it, "Open dialog") }
+				await(scenario, "Dialog: open")
+				// The box's overlay was mounted before the dialog, so it is beneath it.
+				tapWhereTheDialogIsNotDrawn(scenario) { aboveTheDialog(it, element(it, BOX_OVERLAY)) }
+				await(scenario, "Dialog: closed", "Closed by: outside")
+			}
+		}
+	}
+
+	@Test
+	fun aTouchOnTheDialogAsItShrinksAwayReachesWhatIsBeneathIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			val beneath = line(scenario, "Beneath: ")
+			val count = beneath.removePrefix("Beneath: ").toInt()
+			withAnimators(durationScale = SLOW) {
+				scenario.onActivity { click(it, "Open dialog") }
+				await(scenario, "Dialog: open")
+				scenario.onActivity { click(it, "Close") }
+				await(scenario, "Dialog: closed", "Closed by: close")
+				val boxText = texts(scenario) { texts -> texts.any { it.text == beneath } }.first { it.text == beneath }
+				val page = onActivity(scenario) { middle(rows(it)) }
+				val screen = instrumentation.uiAutomation.takeScreenshot()
+				val shown = screen.getPixel(page.x.roundToInt(), page.y.roundToInt())
+				screen.recycle()
+				check(abs(Color.red(shown) - PAGE_RED / 2) <= 8) {
+					"the dialog's scrim does not dim the rows' page as the dialog shrinks: #${Integer.toHexString(shown)}"
+				}
+				// The count is under the dialog's scrim or its card, as the dialog is drawn now.
+				tap(boxText)
+				await(scenario, "Beneath: ${count + 1}")
+			}
 		}
 	}
 
@@ -480,23 +543,24 @@ class OverlayTest {
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 
 	/** Turns a mouse's wheel a step down over the middle of the rows. */
-	private fun wheel(scenario: ActivityScenario<GpuiActivity>) = mouse(scenario, MotionEvent.ACTION_SCROLL, -1f) { rows(it) }
+	private fun wheel(scenario: ActivityScenario<GpuiActivity>) = mouse(scenario, MotionEvent.ACTION_SCROLL, -1f) { middle(rows(it)) }
 
 	/** Moves a mouse's pointer into the middle of the element labelled [label], or out of it, as [action] says. */
-	private fun hover(scenario: ActivityScenario<GpuiActivity>, label: String, action: Int) = mouse(scenario, action, 0f) { element(it, label) }
+	private fun hover(scenario: ActivityScenario<GpuiActivity>, label: String, action: Int) =
+		mouse(scenario, action, 0f) { middle(element(it, label)) }
 
 	/**
-	 * Has a mouse make [action] over the middle of the view that [over] finds, with its wheel turned [scroll] steps up.
+	 * Has a mouse make [action] at the point in the window that [at] finds, with its wheel turned [scroll] steps up.
 	 * Android refuses a mouse's events that a test injects, so the event goes to the window's views as Android sends it
 	 * to them.
 	 */
-	private fun mouse(scenario: ActivityScenario<GpuiActivity>, action: Int, scroll: Float, over: (GpuiActivity) -> View) {
+	private fun mouse(scenario: ActivityScenario<GpuiActivity>, action: Int, scroll: Float, at: (GpuiActivity) -> PointF) {
 		scenario.onActivity { activity ->
-			val at = Rect().also { over(activity).getGlobalVisibleRect(it) }
+			val point = at(activity)
 			val pointer = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
 			val coords = MotionEvent.PointerCoords().apply {
-				x = at.exactCenterX()
-				y = at.exactCenterY()
+				x = point.x
+				y = point.y
 				setAxisValue(MotionEvent.AXIS_VSCROLL, scroll)
 			}
 			val now = SystemClock.uptimeMillis()
@@ -504,6 +568,54 @@ class OverlayTest {
 			activity.window.decorView.dispatchGenericMotionEvent(event)
 			event.recycle()
 		}
+	}
+
+	/** The middle of where [view] is seen in the window. */
+	private fun middle(view: View): PointF = Rect().also { view.getGlobalVisibleRect(it) }.let { PointF(it.exactCenterX(), it.exactCenterY()) }
+
+	/**
+	 * A point in the window 1 px inside the left of [view], halfway down it, and left of where the dialog's overlay is
+	 * drawn as it grows from its middle, so outside the overlay's bounds as they are drawn.
+	 */
+	private fun besideTheDialog(activity: GpuiActivity, view: View): PointF {
+		val drawnFrom = dialogDrawnFrom(activity).x
+		val at = Rect().also { view.getGlobalVisibleRect(it) }
+		check(at.left + 1 < drawnFrom) { "the dialog is drawn from $drawnFrom, which is not right of where $view starts, ${at.left}" }
+		return PointF(at.left + 1f, at.exactCenterY())
+	}
+
+	/**
+	 * A point in the window 1 px inside the top of [view], halfway along it, and above where the dialog's overlay is drawn
+	 * as it grows from its middle, so outside the overlay's bounds as they are drawn.
+	 */
+	private fun aboveTheDialog(activity: GpuiActivity, view: View): PointF {
+		val drawnFrom = dialogDrawnFrom(activity).y
+		val at = Rect().also { view.getGlobalVisibleRect(it) }
+		check(at.top + 1 < drawnFrom) { "the dialog is drawn from $drawnFrom, which is not below where $view starts, ${at.top}" }
+		return PointF(at.exactCenterX(), at.top + 1f)
+	}
+
+	/**
+	 * Touches the point that [at] finds where the dialog is not drawn as it grows, and lifts once [at] finds it still is
+	 * not. The dialog only grows, so the finger came down where it was not drawn.
+	 */
+	private fun tapWhereTheDialogIsNotDrawn(scenario: ActivityScenario<GpuiActivity>, at: (GpuiActivity) -> PointF) {
+		val point = onActivity(scenario, at)
+		val finger = Text("", Rect(point.x.roundToInt(), point.y.roundToInt(), point.x.roundToInt(), point.y.roundToInt()))
+		val down = SystemClock.uptimeMillis()
+		touch(finger, MotionEvent.ACTION_DOWN, down)
+		try {
+			onActivity(scenario, at)
+		} finally {
+			touch(finger, MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	/** Where in the window the top left of the dialog's overlay is drawn as it grows from its middle. */
+	private fun dialogDrawnFrom(activity: GpuiActivity): Point {
+		val growing = generateSequence(element(activity, "Dialog")) { it.parent as? View }.firstOrNull { it.scaleX < 1f }
+		val drawnFrom = IntArray(2).also { checkNotNull(growing) { "the dialog has grown" }.getLocationInWindow(it) }
+		return Point(drawnFrom[0], drawnFrom[1])
 	}
 
 	/** The line of the app's that starts with [prefix]. */
@@ -578,5 +690,11 @@ class OverlayTest {
 
 		/** How many ways the list's menu is placed against its button, in turn. */
 		const val PLACEMENTS = 4
+
+		/** How many times slower than usual animators run while the dialog scales, so a test acts while it does. */
+		const val SLOW = 20
+
+		/** The red of the example's page, which the dialog's scrim dims to about half. */
+		const val PAGE_RED = 0xdd
 	}
 }
