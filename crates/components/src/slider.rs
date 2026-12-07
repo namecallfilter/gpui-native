@@ -24,9 +24,9 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Axis, BorderStyle, Bounds, Context, Corners, Div, ElementId, Entity, Hsla, Pixels,
-	ReadGlobal, Refineable, Rgba, SharedString, Size, Stateful, StyleRefinement, Subscription,
-	Window, div, point, px, quad, relative, size, transparent_black,
+	App, Axis, BorderStyle, Bounds, Canvas, Context, Corners, Div, ElementId, Entity, Hsla,
+	PaintQuad, Pixels, Point, ReadGlobal, Refineable, Rgba, SharedString, Size, Stateful,
+	StyleRefinement, Subscription, Window, div, point, px, quad, relative, size, transparent_black,
 };
 
 use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, interactive_box};
@@ -268,9 +268,15 @@ impl RenderOnce for Slider {
 						state.update(cx, |position, cx| position.tell(asked, window, cx));
 					}
 				});
-			slider.child(wide).child(narrow).child(touch)
+			slider
+				.child(wide)
+				.child(narrow)
+				.children(dots(&moved, track))
+				.child(touch)
 		} else {
-			let slider = slider.child(drawing(&moved, track, THUMB_WIDTH));
+			let slider = slider
+				.child(drawing(&moved, track, THUMB_WIDTH))
+				.children(dots(&moved, track));
 			if listens {
 				slider.child(touch(self.id, self.label, value, track, self.disabled))
 			} else {
@@ -444,9 +450,10 @@ fn nearest(values: impl Iterator<Item = f32>, value: f32) -> f32 {
 		.expect("a slider has values at the ends of its range")
 }
 
-/// A canvas of a slider's drawing that follows `value`, with a thumb `thumb_width` dp wide.
+/// A canvas of a slider's track and thumb that follows `value`, with a thumb `thumb_width` dp
+/// wide.
 fn drawing(value: &Entity<DrivenValue>, track: Track, thumb_width: f32) -> impl IntoElement {
-	driven_canvas(
+	over_track(driven_canvas(
 		value,
 		move |canvas: Size<Pixels>| track.stops(Layout::new(canvas.width, track.steps)),
 		|_, end: IntervalEnd<'_, Place>, _, _| {
@@ -458,12 +465,59 @@ fn drawing(value: &Entity<DrivenValue>, track: Track, thumb_width: f32) -> impl 
 		move |bounds, (place, middle), window, _| {
 			track.paint(bounds, place, middle, thumb_width, window);
 		},
-	)
-	.absolute()
-	.left_0()
-	.top(px((MINIMUM_INTERACTIVE_SIZE - THUMB_HEIGHT) / 2.))
-	.w_full()
-	.h(px(THUMB_HEIGHT))
+	))
+}
+
+/// A canvas for the dot of each of a slider's stops that follows `value`, each with stops of its
+/// own where the thumb comes within 8 dp of its dot and leaves it, so that the work of drawing
+/// them grows with the number of stops, where one drawing of them all would have a stop for each
+/// dot and draw every dot at each.
+fn dots(value: &Entity<DrivenValue>, track: Track) -> impl Iterator<Item = impl IntoElement> {
+	track.dots().map(move |fraction| {
+		over_track(driven_canvas(
+			value,
+			move |canvas: Size<Pixels>| {
+				let layout = Layout::new(canvas.width, track.steps);
+				let tick = layout.tick(fraction);
+				let breaks = [tick - TRACK_GAP, tick + TRACK_GAP]
+					.into_iter()
+					.filter_map(|thumb| layout.fraction(thumb));
+				let ends = [(track.start, 0.), (track.end, 1.)];
+				let breaks = breaks.map(|fraction| (track.value(fraction), fraction));
+				drawing_stops(ends.into_iter().chain(breaks))
+			},
+			|_, end: IntervalEnd<'_, f32>, _, _| f32::midpoint(*end.stop, *end.neighbor),
+			move |bounds, middle, window, _| track.paint_dot(bounds, fraction, middle, window),
+		))
+	})
+}
+
+/// `canvas` over a slider's track, as tall as the thumb and as wide as the slider.
+fn over_track<T: 'static>(canvas: Canvas<T>) -> Canvas<T> {
+	canvas
+		.absolute()
+		.left_0()
+		.top(px((MINIMUM_INTERACTIVE_SIZE - THUMB_HEIGHT) / 2.))
+		.w_full()
+		.h(px(THUMB_HEIGHT))
+}
+
+/// Drawing stops at `stops`, numbers of a slider's value each with what is drawn there, in order
+/// and with each number once, and with the drawing moved straight between them.
+fn drawing_stops<S>(stops: impl Iterator<Item = (f32, S)>) -> DrawingStops<S> {
+	let mut stops: Vec<(f32, S)> = stops.collect();
+	stops.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+	stops.dedup_by(|(later, _), (earlier, _)| later <= earlier);
+	let mut stops = stops.into_iter();
+	let mut next = || {
+		stops
+			.next()
+			.expect("a slider's drawing has a stop at each end of its range")
+	};
+	let first = DrawingStops::new(next(), next(), CubicBezier::LINEAR);
+	stops.fold(first, |drawing, stop| {
+		drawing.then(stop, CubicBezier::LINEAR)
+	})
 }
 
 impl Track {
@@ -472,6 +526,17 @@ impl Track {
 		(0..=self.steps)
 			.map(move |step| self.start + (self.end - self.start) * f32::from(step) / parts)
 			.chain(iter::once(self.end))
+	}
+
+	/// The fractions of the range at which there are dots: at its start and at each stop between
+	/// its ends. Compose leaves out the one at the end, where the track's own dot is.
+	fn dots(self) -> impl Iterator<Item = f32> {
+		let dots = if self.steps == 0 {
+			0
+		} else {
+			usize::from(self.steps) + 1
+		};
+		fractions(self.steps).take(dots)
 	}
 
 	fn value(self, fraction: f32) -> f32 {
@@ -518,36 +583,26 @@ impl Track {
 		moved.then_some(asked)
 	}
 
-	/// The stops of the drawing in `layout`: at the ends of the range and at its stops, and
-	/// wherever a part of the track or a dot comes or goes or changes color, so that what is
-	/// drawn at the two ends of each interval is the same shapes, which the host moves between
-	/// them.
+	/// The stops of the drawing of the track and thumb in `layout`: at the ends of the range and
+	/// at its stops, and wherever a part of the track comes or goes, so that what is drawn at the
+	/// two ends of each interval is the same shapes, which the host moves between them.
 	fn stops(self, layout: Layout) -> DrawingStops<Place> {
-		let breaks = layout.breaks().filter_map(|thumb| layout.fraction(thumb));
-		let mut stops: Vec<(f32, Place)> = iter::zip(self.values(), fractions(self.steps))
+		let breaks = layout
+			.breaks()
+			.into_iter()
+			.filter_map(|thumb| layout.fraction(thumb));
+		let stops = iter::zip(self.values(), fractions(self.steps))
 			.chain(breaks.map(|fraction| (self.value(fraction), fraction)))
 			.map(|(value, fraction)| {
 				let thumb = layout.thumb(fraction);
 				(value, Place { fraction, thumb })
-			})
-			.collect();
-		stops.sort_by(|(a, _), (b, _)| a.total_cmp(b));
-		stops.dedup_by(|(later, _), (earlier, _)| later <= earlier);
-		let mut stops = stops.into_iter();
-		let mut next = || {
-			stops
-				.next()
-				.expect("a slider's drawing has a stop at each end of its range")
-		};
-		let first = DrawingStops::new(next(), next(), CubicBezier::LINEAR);
-		stops.fold(first, |drawing, stop| {
-			drawing.then(stop, CubicBezier::LINEAR)
-		})
+			});
+		drawing_stops(stops)
 	}
 
-	/// Paints the slider in `bounds` with a thumb `thumb_width` dp wide where `place` has it, and
-	/// the parts of the track and the dots that Compose draws with the thumb at `middle`, the
-	/// fraction of the range in the middle of the interval that `place` ends.
+	/// Paints the slider's track in `bounds`, with a thumb `thumb_width` dp wide where `place` has
+	/// it, and the parts of the track that Compose draws with the thumb at `middle`, the fraction
+	/// of the range in the middle of the interval that `place` ends.
 	fn paint(
 		self, bounds: Bounds<Pixels>, place: Place, middle: f32, thumb_width: f32,
 		window: &mut Window,
@@ -556,17 +611,7 @@ impl Track {
 		let colors = self.colors;
 		let shown = layout.thumb(middle);
 		let thumb = place.thumb;
-		let at = |x: f32, y: f32| bounds.origin + point(px(THUMB_WIDTH / 2. + x), px(y));
-		let fill = |bounds: Bounds<Pixels>, corners: Corners<Pixels>, color: Hsla| {
-			quad(
-				bounds,
-				corners,
-				color,
-				px(0.),
-				transparent_black(),
-				BorderStyle::default(),
-			)
-		};
+		let at = |x: f32, y: f32| at(bounds, x, y);
 		let bar = |from: f32, to: f32, start: f32, end: f32, color: Hsla| {
 			let corners = Corners {
 				top_left: px(start),
@@ -582,11 +627,6 @@ impl Track {
 				color,
 			)
 		};
-		let dot = |x: f32, color: Hsla| {
-			let origin = at(x - STOP_SIZE / 2., (THUMB_HEIGHT - STOP_SIZE) / 2.);
-			let bounds = Bounds::new(origin, size(px(STOP_SIZE), px(STOP_SIZE)));
-			fill(bounds, Corners::all(px(STOP_SIZE / 2.)), color)
-		};
 		let end = layout.length;
 		if end - (shown + TRACK_GAP) > TRACK_CORNER {
 			let inactive = bar(
@@ -597,7 +637,7 @@ impl Track {
 				colors.inactive,
 			);
 			window.paint_quad(inactive);
-			window.paint_quad(dot(end - TRACK_CORNER, colors.active));
+			window.paint_quad(dot(bounds, end - TRACK_CORNER, colors.active));
 		}
 		if shown - TRACK_GAP > TRACK_CORNER {
 			let active = bar(
@@ -609,16 +649,6 @@ impl Track {
 			);
 			window.paint_quad(active);
 		}
-		for tick in layout.ticks() {
-			if (tick - shown).abs() > TRACK_GAP {
-				let color = if tick <= shown - TRACK_GAP {
-					colors.active_stop
-				} else {
-					colors.inactive_stop
-				};
-				window.paint_quad(dot(tick, color));
-			}
-		}
 		let bounds = Bounds::new(
 			at(thumb - thumb_width / 2., 0.),
 			size(px(thumb_width), px(THUMB_HEIGHT)),
@@ -629,6 +659,48 @@ impl Track {
 			colors.thumb,
 		));
 	}
+
+	/// Paints in `bounds` the dot at `fraction` of the range as Compose draws it with the thumb at
+	/// `middle`, the fraction of the range in the middle of the interval being drawn: in the
+	/// color of the other part of the track, or not at all within 8 dp of the thumb.
+	fn paint_dot(self, bounds: Bounds<Pixels>, fraction: f32, middle: f32, window: &mut Window) {
+		let layout = Layout::new(bounds.size.width, self.steps);
+		let tick = layout.tick(fraction);
+		let shown = layout.thumb(middle);
+		if (tick - shown).abs() > TRACK_GAP {
+			let color = if tick <= shown - TRACK_GAP {
+				self.colors.active_stop
+			} else {
+				self.colors.inactive_stop
+			};
+			window.paint_quad(dot(bounds, tick, color));
+		}
+	}
+}
+
+/// The point in `bounds` `x` px along a slider's track from its start and `y` px down from the top
+/// of its thumb.
+fn at(bounds: Bounds<Pixels>, x: f32, y: f32) -> Point<Pixels> {
+	bounds.origin + point(px(THUMB_WIDTH / 2. + x), px(y))
+}
+
+/// A quad in `color` with `corners` and no border.
+fn fill(bounds: Bounds<Pixels>, corners: Corners<Pixels>, color: Hsla) -> PaintQuad {
+	quad(
+		bounds,
+		corners,
+		color,
+		px(0.),
+		transparent_black(),
+		BorderStyle::default(),
+	)
+}
+
+/// A dot 4 dp across on the middle of a slider's track in `bounds`, `x` px along it.
+fn dot(bounds: Bounds<Pixels>, x: f32, color: Hsla) -> PaintQuad {
+	let origin = at(bounds, x - STOP_SIZE / 2., (THUMB_HEIGHT - STOP_SIZE) / 2.);
+	let bounds = Bounds::new(origin, size(px(STOP_SIZE), px(STOP_SIZE)));
+	fill(bounds, Corners::all(px(STOP_SIZE / 2.)), color)
 }
 
 /// Where the parts of a slider are along its track, in px from the track's start, which is half
@@ -669,30 +741,16 @@ impl Layout {
 		(fraction > 0. && fraction < 1.).then_some(fraction)
 	}
 
-	/// Where the dots of the stops are: at the start of the range and at each stop between its
-	/// ends. Compose leaves out the one at the end, where the track's own dot is.
-	fn ticks(self) -> impl Iterator<Item = f32> {
-		let span = self.length - 2. * TRACK_CORNER;
-		let ticks = if self.steps == 0 {
-			0
-		} else {
-			usize::from(self.steps) + 1
-		};
-		fractions(self.steps)
-			.take(ticks)
-			.map(move |fraction| TRACK_CORNER + span * fraction)
+	/// Where the dot at `fraction` of the range is, one of [`Track::dots`].
+	fn tick(self, fraction: f32) -> f32 {
+		TRACK_CORNER + (self.length - 2. * TRACK_CORNER) * fraction
 	}
 
-	/// Where the middle of the thumb is when a part of the track or a dot comes or goes, or a dot
-	/// changes color.
-	fn breaks(self) -> impl Iterator<Item = f32> {
-		let ends = [
+	/// Where the middle of the thumb is when a part of the track comes or goes.
+	fn breaks(self) -> [f32; 2] {
+		[
 			TRACK_GAP + TRACK_CORNER,
 			self.length - TRACK_GAP - TRACK_CORNER,
-		];
-		let ticks = self
-			.ticks()
-			.flat_map(|tick| [tick - TRACK_GAP, tick + TRACK_GAP]);
-		ends.into_iter().chain(ticks)
+		]
 	}
 }

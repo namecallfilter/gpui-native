@@ -173,16 +173,22 @@ fn at(drawings: &Drawings<'_>, number: f32) -> Vec<Shape> {
 	shown.unwrap_or(last)
 }
 
-/// What each canvas of `slider` draws at `number`, in the order of the canvases' nodes, once the
-/// host lays them out `width` dp wide.
-fn drawn(slider: impl Fn() -> Slider + 'static, width: f32, number: f32) -> Vec<Vec<Shape>> {
+/// The canvases of `slider`, and the batches that it sends once the host lays them out `width` dp
+/// wide.
+fn laid_out(slider: impl Fn() -> Slider + 'static, width: f32) -> (Vec<NodeId>, Vec<Vec<u8>>) {
 	let mut app = TestApp::new();
 	support::open(&mut app, move || slider().into_any_element());
 	let canvases = canvases(&added(&mut app));
 	for &canvas in &canvases {
 		app.canvas_size(canvas, width, 44.);
 	}
-	let sent = app.take_batches();
+	(canvases, app.take_batches())
+}
+
+/// What each canvas of `slider` draws at `number`, in the order of the canvases' nodes, once the
+/// host lays them out `width` dp wide.
+fn drawn(slider: impl Fn() -> Slider + 'static, width: f32, number: f32) -> Vec<Vec<Shape>> {
+	let (canvases, sent) = laid_out(slider, width);
 	let mut drawn: Vec<(NodeId, Vec<Shape>)> = sent
 		.iter()
 		.flat_map(|bytes| support::bindings(bytes))
@@ -458,38 +464,64 @@ fn a_slider_with_stops_has_its_thumb_and_a_dot_on_each_in_the_color_of_the_other
 {
 	// Between the ends, the thumb and the stops are 8 dp in from the ends of the track, and there
 	// is no dot on the last stop, where the track's own dot is.
+	// The dots are drawn over the track and the thumb, on canvases after the two of the track.
 	let stops = [10., 86., 162., 238., 314.];
 	let [after, end] = inactive(162., 400., SECONDARY_CONTAINER, PRIMARY);
-	assert_shapes(&drawn(|| stepped(40.), 400., 40.)[0], &[
+	let middle = drawn(|| stepped(40.), 400., 40.);
+	assert_shapes(&middle[0], &[
 		after,
 		end,
 		active(162., PRIMARY),
+		thumb(162., 4., PRIMARY),
+	]);
+	assert_shapes(&middle[2..].concat(), &[
 		dot(stops[0], SECONDARY_CONTAINER),
 		dot(stops[1], SECONDARY_CONTAINER),
 		dot(stops[3], PRIMARY),
 		dot(stops[4], PRIMARY),
-		thumb(162., 4., PRIMARY),
 	]);
 	// At the ends, the thumb is at the end of the track, and hides the stop within 8 dp of it.
 	let [after, end] = inactive(2., 400., SECONDARY_CONTAINER, PRIMARY);
-	assert_shapes(&drawn(|| stepped(0.), 400., 0.)[0], &[
-		after,
-		end,
+	let start = drawn(|| stepped(0.), 400., 0.);
+	assert_shapes(&start[0], &[after, end, thumb(2., 4., PRIMARY)]);
+	assert_shapes(&start[2..].concat(), &[
 		dot(stops[1], PRIMARY),
 		dot(stops[2], PRIMARY),
 		dot(stops[3], PRIMARY),
 		dot(stops[4], PRIMARY),
-		thumb(2., 4., PRIMARY),
 	]);
-	assert_shapes(&drawn(|| stepped(100.), 400., 100.)[0], &[
-		active(398., PRIMARY),
+	let end = drawn(|| stepped(100.), 400., 100.);
+	assert_shapes(&end[0], &[active(398., PRIMARY), thumb(398., 4., PRIMARY)]);
+	assert_shapes(&end[2..].concat(), &[
 		dot(stops[0], SECONDARY_CONTAINER),
 		dot(stops[1], SECONDARY_CONTAINER),
 		dot(stops[2], SECONDARY_CONTAINER),
 		dot(stops[3], SECONDARY_CONTAINER),
 		dot(stops[4], SECONDARY_CONTAINER),
-		thumb(398., 4., PRIMARY),
 	]);
+}
+
+#[test]
+fn the_drawings_that_a_slider_sends_grow_with_its_stops_not_with_their_square() {
+	let quads = |steps: u16| -> usize {
+		let (_, sent) = laid_out(move || stepped(40.).steps(steps), 400.);
+		let quads = |drawings: Drawings<'_>| -> usize {
+			let ends = drawings
+				.intervals()
+				.map(|interval| [interval.from, interval.to]);
+			ends.flatten().map(|list| list.commands().count()).sum()
+		};
+		let drawings = sent
+			.iter()
+			.flat_map(|bytes| support::bindings(bytes))
+			.filter_map(|(_, binding)| match binding.mapping {
+				Mapping::Drawings(drawings) => Some(quads(drawings)),
+				_ => None,
+			});
+		drawings.sum()
+	};
+	let (few, many) = (quads(9), quads(99));
+	assert!(many < 12 * few, "{few} quads for 9 stops and {many} for 99");
 }
 
 #[test]
@@ -554,8 +586,12 @@ fn a_disabled_slider_is_drawn_in_on_surface_takes_no_touches_or_actions_and_is_t
 		thumb(200., 4., DISABLED_THUMB),
 	]);
 	let disabled = || stepped(40.).disabled(true);
-	let drawing = &drawn(disabled, 400., 40.)[0];
-	let dots: Vec<Rgba> = drawing[3..7].iter().map(|shape| shape.color).collect();
+	let drawn = drawn(disabled, 400., 40.);
+	let dots: Vec<Rgba> = drawn[1..]
+		.concat()
+		.iter()
+		.map(|shape| shape.color)
+		.collect();
 	assert_eq!(dots, [
 		DISABLED_INACTIVE,
 		DISABLED_INACTIVE,
