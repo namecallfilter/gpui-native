@@ -20,8 +20,8 @@ use std::rc::Rc;
 use std::{fmt, mem};
 
 use gpui::native::{
-	Accessibility, AccessibleElement, Animated, BackHandlingElement, Bound, Drag, DragEnded,
-	DrivenElement, DrivenValue, MeasuredElement, Timing, TransitionElement, overlay,
+	AccessibleElement, Animated, BackHandlingElement, Bound, Drag, DragEnded, DrivenElement,
+	DrivenValue, MeasuredElement, Timing, TransitionElement, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -71,15 +71,14 @@ const PREDICTIVE_BACK_MAX_SCALE_Y_DISTANCE: f32 = 48.;
 /// at 125 dp a second or faster, and else by which is nearer.
 ///
 /// The rail does not collapse itself. It asks the app to collapse it, which the app does by
-/// rendering it collapsed: on a tap on the scrim, on back, and when a drag leaves a rail that
-/// hides on collapse hidden. Android's predictive back gesture scales the expanded rail toward its
-/// edge as it moves, and a rail that the app keeps expanded after it asked goes back to where it
-/// was.
+/// rendering it collapsed: on a tap on the scrim, on back, when an accessibility service dismisses
+/// it, and when a drag leaves a rail that hides on collapse hidden. Android's predictive back
+/// gesture scales the expanded rail toward its edge as it moves, and a rail that the app keeps
+/// expanded after it asked goes back to where it was. While the rail collapses, it asks nothing.
 ///
-/// Accessibility services see only the expanded rail and the scrim while the rail is expanded,
-/// and are told the rail is a pane titled as the app gives it with
-/// [`pane_title`](Self::pane_title). They read the scrim as the app labels it with
-/// [`scrim_label`](Self::scrim_label), and can click it then.
+/// Accessibility services see only the expanded rail while the rail is expanded, and are told the
+/// rail is a pane titled as the app gives it with [`pane_title`](Self::pane_title), which they
+/// can dismiss. They do not see the scrim.
 #[derive(IntoElement)]
 #[must_use]
 pub struct ModalWideNavigationRail {
@@ -88,7 +87,6 @@ pub struct ModalWideNavigationRail {
 	hide_on_collapse: bool,
 	expanded_header_top_padding: Option<Pixels>,
 	pane_title: Option<SharedString>,
-	scrim_label: Option<SharedString>,
 }
 
 impl fmt::Debug for ModalWideNavigationRail {
@@ -101,15 +99,14 @@ impl fmt::Debug for ModalWideNavigationRail {
 				&self.expanded_header_top_padding,
 			)
 			.field("pane_title", &self.pane_title)
-			.field("scrim_label", &self.scrim_label)
 			.finish_non_exhaustive()
 	}
 }
 
 impl ModalWideNavigationRail {
 	/// A collapsed rail with no header and no items, which calls `on_collapse_request` when the
-	/// user asks to collapse it: with a tap on the scrim, back, or a drag that leaves a rail that
-	/// hides on collapse hidden.
+	/// user asks to collapse it: with a tap on the scrim, back, an accessibility service's dismiss,
+	/// or a drag that leaves a rail that hides on collapse hidden.
 	pub fn new(
 		id: impl Into<ElementId>,
 		on_collapse_request: impl Fn(&DismissRequest, &mut Window, &mut App) + 'static,
@@ -120,7 +117,6 @@ impl ModalWideNavigationRail {
 			hide_on_collapse: false,
 			expanded_header_top_padding: None,
 			pane_title: None,
-			scrim_label: None,
 		}
 	}
 
@@ -175,13 +171,6 @@ impl ModalWideNavigationRail {
 		self.pane_title = Some(pane_title.into());
 		self
 	}
-
-	/// What accessibility services read the scrim as, which they can then click to ask for the
-	/// rail to be collapsed. A scrim without a label is hidden from them.
-	pub fn scrim_label(mut self, label: impl Into<SharedString>) -> Self {
-		self.scrim_label = Some(label.into());
-		self
-	}
 }
 
 impl RenderOnce for ModalWideNavigationRail {
@@ -192,21 +181,22 @@ impl RenderOnce for ModalWideNavigationRail {
 			hide_on_collapse,
 			expanded_header_top_padding,
 			pane_title,
-			scrim_label,
 		} = self;
 		let WideNavigationRail {
 			id,
 			expanded,
-			mut header,
+			header,
 			arrangement,
-			mut items,
+			items,
 			..
 		} = rail;
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
 		let motion = theme.motion;
 		let corner = theme.shapes.large;
-		let modal = window.use_keyed_state(id.clone(), cx, Modal::new);
+		let modal = window.use_keyed_state(id.clone(), cx, |window, cx| {
+			Modal::new(Rc::clone(&on_collapse_request), window, cx)
+		});
 		let shown = modal.update(cx, |modal, cx| modal.ready(expanded, cx));
 		let (expansion, back, size) = {
 			let modal = modal.read(cx);
@@ -227,28 +217,33 @@ impl RenderOnce for ModalWideNavigationRail {
 		};
 		// The rail's content is in the layer while the rail is there, and in the layout otherwise,
 		// whose collapsed rail never changes width.
+		let (in_layout, in_layer) = if shown {
+			((None, Vec::new()), Some((header, items)))
+		} else {
+			((header, items), None)
+		};
 		let in_layout = (!hide_on_collapse).then(|| {
-			let (header, items) = if shown {
-				(None, Vec::new())
-			} else {
-				(header.take(), mem::take(&mut items))
-			};
+			let (header, items) = in_layout;
 			rail(false, header, items)
 				.laid_out(None, None, window, cx)
 				.bg(scheme.surface)
 		});
-		let in_layer = shown.then(|| {
-			let content = rail(expanded || hide_on_collapse, header, items);
+		let layer = in_layer.map(|(header, items)| {
 			let moved = (!hide_on_collapse).then_some(&expansion);
-			content.laid_out(moved, expanded_header_top_padding, window, cx)
-		});
-		let layer = in_layer.map(|content| {
+			let content = rail(expanded || hide_on_collapse, header, items).laid_out(
+				moved,
+				expanded_header_top_padding,
+				window,
+				cx,
+			);
 			let scale = size.and_then(BackScale::new);
 			let content = content.when_some(scale, |content, scale| {
 				content
 					.bind(&back, scale.content_scale_x())
 					.bind(&back, scale.content_translate_x())
 			});
+			let ask = asks(expanded, &on_collapse_request);
+			let dismissed = Rc::clone(&ask);
 			let container = div()
 				.id(id.clone())
 				.flex()
@@ -256,29 +251,25 @@ impl RenderOnce for ModalWideNavigationRail {
 				.bg(scheme.surface_container)
 				.rounded(corner)
 				.accessibility(|a| a.pane_title(pane_title.unwrap_or_default()))
+				.on_dismiss_action(move |_, window, cx| {
+					dismissed(&DismissRequest::ClickOutside, window, cx);
+				})
 				.child(content);
-			let container = backed(
-				container,
-				&modal,
-				&back,
-				scale,
-				Rc::clone(&on_collapse_request),
-			);
+			let container = backed(container, &modal, &back, scale, Rc::clone(&ask));
 			let value = &expansion.read(cx).value;
 			let slid = div().flex().h_full().when(hide_on_collapse, |slid| {
 				slides(slid, value, motion.default_spatial)
 			});
-			let scrim = scrim(
-				Hsla::from(scheme.scrim),
-				expanded,
-				motion.default_effects,
-				scrim_label,
-				Rc::clone(&on_collapse_request),
-			);
+			let scrim = Hsla::from(scheme.scrim);
 			overlay()
 				.modal()
 				.flex()
-				.child(scrim)
+				.bg(scrim.alpha(if expanded { SCRIM_OPACITY } else { 0. }))
+				.transition(Animated::Background, motion.default_effects)
+				.entrance(move |style| style.bg(scrim.alpha(0.)))
+				.on_click_outside(move |_, window, cx| {
+					ask(&DismissRequest::ClickOutside, window, cx);
+				})
 				.child(slid.child(container))
 		});
 		modal.update(cx, |modal, _| {
@@ -286,6 +277,17 @@ impl RenderOnce for ModalWideNavigationRail {
 		});
 		in_layout.unwrap_or_else(div).children(layer)
 	}
+}
+
+/// What asks the app to collapse the rail with `on_collapse_request` while the app has it
+/// `expanded`, and asks nothing while it collapses.
+fn asks(expanded: bool, on_collapse_request: &DismissHandler) -> DismissHandler {
+	let on_collapse_request = Rc::clone(on_collapse_request);
+	Rc::new(move |request, window, cx| {
+		if expanded {
+			on_collapse_request(request, window, cx);
+		}
+	})
 }
 
 /// Has `value`, from 0 to 1, slide `rail` in from off its left edge, and a finger drag it
@@ -302,31 +304,6 @@ fn slides(rail: Div, value: &Entity<DrivenValue>, settle: Timing) -> Div {
 			.settle(settle)
 			.velocity_threshold(VELOCITY_THRESHOLD),
 	)
-}
-
-/// The scrim of `color` over the window's content while the rail is in its layer, shown while
-/// the rail is `expanded` and fading in and out with `fades`, a tap on which asks for the rail to
-/// be collapsed with `on_collapse_request`. Accessibility services read it as `label`, and do not
-/// see it without one.
-fn scrim(
-	color: Hsla, expanded: bool, fades: Timing, label: Option<SharedString>,
-	on_collapse_request: DismissHandler,
-) -> Stateful<Div> {
-	div()
-		.id("scrim")
-		.absolute()
-		.inset_0()
-		.bg(color.alpha(SCRIM_OPACITY))
-		.opacity(if expanded { 1. } else { 0. })
-		.transition(Animated::Opacity, fades)
-		.entrance(|style| style.opacity(0.))
-		.map(|scrim| match label {
-			Some(label) => scrim.accessibility(|a| a.label(label)),
-			None => scrim.accessibility(Accessibility::hidden),
-		})
-		.on_click(move |_, window, cx| {
-			on_collapse_request(&DismissRequest::ClickOutside, window, cx);
-		})
 }
 
 /// Has back ask for the rail in `container` to be collapsed with `on_collapse_request`, and
@@ -367,7 +344,8 @@ struct Modal {
 	expansion: Entity<Expansion>,
 	/// How far a back gesture has moved the rail.
 	back: Entity<DrivenValue>,
-	/// The size that the host last laid out the rail in its layer at, if it has.
+	/// The size that the host last laid out the rail in its layer at while it was not collapsing,
+	/// if it has: where the rail rests expanded, or is on its way there.
 	size: Option<Size<Pixels>>,
 	/// Whether the app last rendered the rail expanded.
 	expanded: bool,
@@ -381,7 +359,9 @@ struct Modal {
 }
 
 impl Modal {
-	fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+	fn new(
+		on_collapse_request: DismissHandler, window: &mut Window, cx: &mut Context<Self>,
+	) -> Self {
 		let expansion = cx.new(|cx| Expansion::new(false, cx));
 		let settle = Timing::spring(BACK_SETTLE_STIFFNESS, BACK_SETTLE_DAMPING_RATIO);
 		let back = cx.new(|cx| DrivenValue::back(settle, cx));
@@ -396,7 +376,7 @@ impl Modal {
 			size: None,
 			expanded: false,
 			backed: false,
-			on_collapse_request: Rc::new(|_, _, _| {}),
+			on_collapse_request,
 			_moves: moves,
 			_drags: drags,
 		}
@@ -426,19 +406,22 @@ impl Modal {
 		expanded || was_shown
 	}
 
-	/// Records the size that the host laid the rail out at in its layer, and draws the rail by it
-	/// once the rail stops moving, so that a move does not render it on every frame.
+	/// Records the size that the host laid the rail out at in its layer, unless the rail is
+	/// collapsing, so that a back gesture on its next expand scales it from where it rests. Draws
+	/// the rail by it once the rail stops moving, so that a move does not render it on every frame.
 	fn laid_out(&mut self, size: Size<Pixels>, cx: &mut Context<Self>) {
-		if self.size != Some(size) {
-			self.size = Some(size);
-			if !self.expansion.read(cx).moving {
-				cx.notify();
-			}
+		let expansion = self.expansion.read(cx);
+		if !expansion.expanded || self.size == Some(size) {
+			return;
+		}
+		self.size = Some(size);
+		if !expansion.moving {
+			cx.notify();
 		}
 	}
 
 	/// Records where a drag of a rail that hides on collapse settled it, and asks the app to
-	/// collapse it if the drag left it hidden.
+	/// collapse it if the drag left hidden a rail that the app has expanded.
 	fn dragged(&mut self, ended: DragEnded, window: &mut Window, cx: &mut Context<Self>) {
 		let DragEnded::Settled { number, .. } = ended else {
 			// A command took the rail from the finger, and its motion's end tells where it is.
@@ -451,7 +434,7 @@ impl Modal {
 			expansion.settles = None;
 			cx.notify();
 		});
-		if hidden {
+		if hidden && self.expanded {
 			(self.on_collapse_request)(&DismissRequest::Drag, window, cx);
 		}
 	}

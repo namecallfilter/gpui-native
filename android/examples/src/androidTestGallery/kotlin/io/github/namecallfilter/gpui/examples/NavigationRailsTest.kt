@@ -113,27 +113,32 @@ class NavigationRailsTest {
 			now { activity -> near("the collapsed modal rail's width", 96, collapsed, activity.resources.displayMetrics.density) }
 			val expanding = paneWidths(MODAL) { toggle(it, "Expand the modal rail") }
 			val expanded = now { checkNotNull(pane(it, MODAL)).width }
-			assertTrue("the modal rail, $expanded px, is wider than its least width", expanded > now { dp(it, 220) })
+			now { activity -> near("the expanded modal rail's width, its least with its short labels", 220, expanded, activity.resources.displayMetrics.density) }
 			assertTrue("the modal rail expands from the collapsed rail's width: $expanding", abs(expanding.first() - collapsed) <= 1)
 			assertTrue("the modal rail is between its ends through $expanding", expanding.all { it in collapsed..expanded })
 			assertTrue("the modal rail only widens through $expanding", expanding.zipWithNext().all { (before, after) -> before <= after })
 			assertTrue("the modal rail widens through widths between its ends: $expanding", expanding.any { it in collapsed + 1 until expanded })
-			now { activity -> assertTrue("a scrim is over the page", described(activity, "Close the modal rail").isShown) }
 
 			val collapsing = paneWidths(MODAL) { toggle(it, "Collapse the modal rail") }
 			assertTrue("the modal rail is between its ends through $collapsing", collapsing.all { it in collapsed..expanded })
 			assertTrue("the modal rail only narrows through $collapsing", collapsing.zipWithNext().all { (before, after) -> before >= after })
 			assertTrue("the modal rail narrows through widths between its ends: $collapsing", collapsing.any { it in collapsed + 1 until expanded })
 			assertEquals("the modal rail leaves its layer as wide as the collapsed rail", collapsed, collapsing.last())
-			now { activity ->
-				assertEquals("the modal rail has left its layer", null, pane(activity, MODAL))
-				assertEquals("its items are back in the collapsed rail", collapsed, rail(activity, "Visible").width)
-			}
+			// The spring passes collapsed and comes back while the rail's width holds at its end, and the rail stays in
+			// its layer until the spring settles.
+			await("the modal rail to leave its layer") { now { pane(it, MODAL) == null } }
+			now { activity -> assertEquals("its items are back in the collapsed rail", collapsed, rail(activity, "Visible").width) }
 		}
 	}
 
 	@Test
-	fun aTapOnTheScrimBackAndAClickOnAnItemCollapseTheModalRail() = show { scenario ->
+	fun aTapOnTheRailDoesNotCollapseTheModalRailAndBackATapOnTheScrimAndAClickOnAnItemDo() = show { scenario ->
+		expand(scenario)
+		// The app hears of the tap before back, which a rail that the tap asked to collapse would not ask with.
+		tap(middle(MODAL))
+		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+		collapsed(scenario, MODAL, "back")
+
 		expand(scenario)
 		val (x, y) = now { activity ->
 			val rail = onScreen(checkNotNull(pane(activity, MODAL)))
@@ -143,11 +148,7 @@ class NavigationRailsTest {
 		collapsed(scenario, MODAL, "a tap outside")
 
 		expand(scenario)
-		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-		collapsed(scenario, MODAL, "back")
-
-		expand(scenario)
-		tap(text(scenario, "Hidden"))
+		tap(Text("", now { onScreen(item(it, "Hidden")) }))
 		texts(scenario, { pane(it, MODAL) == null }) { texts -> texts.any { it.text == "Clicks: 1, the last on Hidden" } }
 		now { activity -> assertTrue("Hidden is selected", item(activity, "Hidden").createAccessibilityNodeInfo().isSelected) }
 	}
@@ -187,6 +188,10 @@ class NavigationRailsTest {
 			finger.moveTo(1 / 3f)
 			await("the gesture to widen the modal rail and shorten it") {
 				now { activity -> checkNotNull(pane(activity, MODAL)).let { it.scaleX > 1f && it.scaleY < 1f } }
+			}
+			now { activity ->
+				val left = onScreen(checkNotNull(pane(activity, MODAL))).left
+				assertTrue("the rail scales about its left edge, at $left px", abs(left - onScreen(activity.findViewById(android.R.id.content)).left) <= 1)
 			}
 		}
 		collapsed(scenario, MODAL, "back")
@@ -229,7 +234,7 @@ class NavigationRailsTest {
 	/** Clicks the modal rail's button and waits until the rail is expanded in its layer, at least 220 dp wide. */
 	private fun expand(scenario: ActivityScenario<GpuiActivity>) {
 		now { toggle(it, "Expand the modal rail") }
-		await("the modal rail to be expanded") { now { activity -> (pane(activity, MODAL)?.width ?: 0) >= dp(activity, 220) } }
+		await("the modal rail to be expanded") { now { activity -> (pane(activity, MODAL)?.width ?: 0) >= dp(activity, 220) - 1 } }
 	}
 
 	/** Waits until the rail that hides on collapse is all in the window, at its left edge. */

@@ -119,13 +119,11 @@ impl Render for NavigationRails {
 		let modal = self
 			.modal("modal", |rails| &mut rails.modal, MODAL_ITEMS, cx)
 			.header(modal_header)
-			.pane_title("Modal rail")
-			.scrim_label("Close the modal rail");
+			.pane_title("Modal rail");
 		let hiding = self
 			.modal("hiding", |rails| &mut rails.hiding, HIDING_ITEMS, cx)
 			.hide_on_collapse(true)
-			.pane_title("Hiding rail")
-			.scrim_label("Close the hiding rail");
+			.pane_title("Hiding rail");
 		let line = match self.clicked {
 			Some(label) => format!("Clicks: {}, the last on {label}", self.clicks),
 			None => "Clicks: 0".to_owned(),

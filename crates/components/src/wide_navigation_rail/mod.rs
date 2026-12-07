@@ -671,7 +671,8 @@ impl Expansion {
 	}
 
 	/// Puts the value where the rail is `expanded` or not at once, and has the rail laid out at
-	/// rest, unless it is there.
+	/// rest, unless it is there. What observes the rail hears that it stopped, as when a move
+	/// settles.
 	fn jump_to(&mut self, expanded: bool, cx: &mut Context<Self>) {
 		if expanded == self.expanded && !self.moving {
 			return;
@@ -680,6 +681,7 @@ impl Expansion {
 		self.moving = false;
 		self.value
 			.update(cx, |value, cx| value.set(progress(expanded), cx));
+		cx.notify();
 	}
 }
 

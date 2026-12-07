@@ -1,8 +1,9 @@
 //! A modal wide navigation rail is a collapsed rail in the layout, which keeps its width. Expanded,
 //! it expands from the collapsed rail in a modal layer over a scrim, and leaves the layer once it
 //! has collapsed again. A rail that hides on collapse slides into the window instead, and a finger
-//! drags it out. A tap on the scrim, back, and a drag that hides the rail ask the app to collapse
-//! it, and a back gesture scales the rail as Compose's does.
+//! drags it out. A tap on the scrim, back, an accessibility service's dismiss and a drag that
+//! hides the rail ask the app to collapse it while it is expanded, and a back gesture scales the
+//! rail as Compose's does.
 
 use std::collections::BTreeSet;
 
@@ -21,6 +22,9 @@ const HEIGHT: f32 = 800.;
 
 /// The theme's `default_spatial` motion, which expands, collapses and slides the rail.
 const SPATIAL: &str = "stiffness: 380.0, damping_ratio: 0.8 }";
+
+/// How wide the host lays out the expanded rail in its layer, in dp.
+const RAIL: f32 = 220.;
 
 /// The spring that moves a back value back to 0: Compose's default spring.
 const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0 }";
@@ -54,7 +58,6 @@ impl Render for Rails {
 				.expanded(self.expanded)
 				.hide_on_collapse(self.hides)
 				.pane_title("Rail")
-				.scrim_label("Close rail")
 				.items(items),
 		)
 	}
@@ -103,7 +106,7 @@ impl Showing {
 			ops: Vec::new(),
 		};
 		shown.take();
-		shown.lay_out();
+		shown.lay_out(RAIL);
 		shown
 	}
 
@@ -115,9 +118,9 @@ impl Showing {
 	}
 
 	/// Has the host tell the app that each node that listens for its frame is laid out 40 by 16
-	/// dp, as each label is, but for the rail in its layer, which it lays out 220 dp wide and as
+	/// dp, as each label is, but for the rail in its layer, which it lays out `rail` dp wide and as
 	/// tall as the window. Returns what that sends the host.
-	fn lay_out(&mut self) -> Vec<String> {
+	fn lay_out(&mut self, rail_width: f32) -> Vec<String> {
 		let mut listening = BTreeSet::new();
 		for op in &self.ops {
 			if let Some(set) = op.strip_prefix("SetProps { node: NodeId(") {
@@ -134,7 +137,7 @@ impl Showing {
 		let rail = self.find("PaneTitle(\"Rail\")");
 		for node in listening {
 			let (width, height) = if Some(node) == rail {
-				(220., HEIGHT)
+				(rail_width, HEIGHT)
 			} else {
 				(40., 16.)
 			};
@@ -299,18 +302,20 @@ fn an_expanded_rail_expands_from_the_collapsed_rail_over_a_scrim_and_leaves_once
 		expand.contains("target: 1.0, ") && expand.contains(SPATIAL),
 		"{expand}"
 	);
-	let scrim = shown.node("AccessibilityLabel(\"Close rail\")");
 	assert!(
-		expanding.contains(&format!(
-			"Enter {{ node: {scrim:?}, from: [Opacity(0.0)] }}"
-		)),
+		props_of(&expanding, layer).contains("Background(Rgba(0x00000052))"),
+		"the layer dims the window: {expanding:#?}"
+	);
+	let entrance = format!("Enter {{ node: {layer:?}, from: [Background(Rgba(0x00000000))] }}");
+	assert!(
+		expanding.contains(&entrance),
 		"the scrim fades in: {expanding:#?}"
 	);
 	shown.settle(&expanding, Settled::Completed);
 
 	let collapsing = shown.change(|rails| rails.expanded = false);
 	assert!(
-		props_of(&collapsing, scrim).contains("Set(Opacity(0.0))"),
+		props_of(&collapsing, layer).contains("Reset(Background)"),
 		"the scrim fades out: {collapsing:#?}"
 	);
 	let [collapse] = animations(&collapsing)[..] else {
@@ -348,19 +353,23 @@ fn a_collapse_that_an_expand_overtakes_leaves_the_rail_in_its_layer() {
 }
 
 #[test]
-fn a_tap_on_the_scrim_and_back_ask_the_app_to_collapse_the_rail() {
+fn a_tap_on_the_scrim_back_and_a_dismiss_ask_to_collapse_the_rail_and_nothing_asks_as_it_collapses()
+{
 	let mut shown = Showing::open(false);
 	let expanding = shown.change(|rails| rails.expanded = true);
 	shown.settle(&expanding, Settled::Completed);
-	let scrim = shown.node("AccessibilityLabel(\"Close rail\")");
+	let layer = shown.node("OverlayModal(true)");
 	let rail = shown.node("PaneTitle(\"Rail\")");
-	shown.app.click(scrim);
+	shown.app.click_outside(layer);
 	shown.app.back(rail, false);
+	shown.app.dismiss_action(rail);
 	let asked = shown.take();
-	assert_eq!(shown.requests(), [
+	let requests = [
 		DismissRequest::ClickOutside,
-		DismissRequest::Back
-	]);
+		DismissRequest::Back,
+		DismissRequest::ClickOutside,
+	];
+	assert_eq!(shown.requests(), requests);
 	assert!(
 		animations(&asked).is_empty(),
 		"the rail stays until the app collapses it: {asked:#?}"
@@ -375,6 +384,14 @@ fn a_tap_on_the_scrim_and_back_ask_the_app_to_collapse_the_rail() {
 			.any(|motion| motion.contains("target: 0.0, ") && motion.contains(SPATIAL)),
 		"{collapsing:#?}"
 	);
+	shown.app.click_outside(layer);
+	shown.app.back(rail, false);
+	shown.app.dismiss_action(rail);
+	assert_eq!(
+		shown.requests(),
+		[&requests[..], &[DismissRequest::Back]].concat(),
+		"a collapsing rail asks nothing"
+	);
 }
 
 #[test]
@@ -382,7 +399,7 @@ fn a_back_gesture_scales_the_rail_toward_its_edge_and_its_layout_keeps_its_propo
 	let mut shown = Showing::open(false);
 	let expanding = shown.change(|rails| rails.expanded = true);
 	shown.settle(&expanding, Settled::Completed);
-	let laid_out = shown.lay_out();
+	let laid_out = shown.lay_out(RAIL);
 	let rail = shown.node("PaneTitle(\"Rail\")");
 	let scaled = props_of(&laid_out, rail);
 	// 24 dp of the rail's 220 at the end, wider for a gesture from the left edge, which the back
@@ -501,5 +518,24 @@ fn a_rail_that_hides_on_collapse_slides_in_and_a_drag_that_hides_it_asks_to_coll
 	assert!(
 		deletes(&hidden, layer),
 		"a rail that a drag hid leaves its layer at once: {hidden:#?}"
+	);
+}
+
+#[test]
+fn a_back_gesture_scales_a_rail_expanded_again_from_where_it_rests_and_not_from_its_collapse() {
+	let mut shown = Showing::open(false);
+	let expanding = shown.change(|rails| rails.expanded = true);
+	shown.settle(&expanding, Settled::Completed);
+	shown.lay_out(RAIL);
+	let collapsing = shown.change(|rails| rails.expanded = false);
+	shown.lay_out(100.);
+	shown.settle(&collapsing, Settled::Completed);
+
+	let expanding = shown.change(|rails| rails.expanded = true);
+	let rail = shown.node("PaneTitle(\"Rail\")");
+	let scaled = props_of(&expanding, rail);
+	assert!(
+		scaled.contains("(1.0, ScaleX(1.1090909))])"),
+		"24 dp of the rail's 220 at rest: {scaled}"
 	);
 }
