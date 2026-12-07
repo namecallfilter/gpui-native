@@ -1,5 +1,5 @@
-//! The buttons give the input its kind, make it read only, disable it and take its colors off, and
-//! the line about it says so.
+//! The buttons give the input its kind, make it read only, disable it, take its colors off and mark
+//! its selection, and the line about it says so.
 
 use gpui::native::{InputType, NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange, PropId, Rgba};
@@ -12,7 +12,8 @@ const KIND: NodeId = NodeId(9);
 const READ_ONLY: NodeId = NodeId(11);
 const DISABLED: NodeId = NodeId(13);
 const COLORS: NodeId = NodeId(15);
-const START_OVER: NodeId = NodeId(19);
+const MARK: NodeId = NodeId(17);
+const START_OVER: NodeId = NodeId(21);
 
 /// The changes of the props that the buttons set of the input, and the texts shown, in the
 /// batches submitted since the last call.
@@ -92,6 +93,15 @@ fn the_buttons_change_what_the_input_takes_and_its_colors() {
 	}
 	app.click(KIND);
 	assert_eq!(changes(&mut app).0, [reset(PropId::InputType)]);
+
+	app.click(MARK);
+	let (input, texts) = changes(&mut app);
+	assert_eq!(
+		input,
+		[set(Prop::SelectionColor(Some(Rgba(fields::MARK))))],
+		"marking changes the selection color alone"
+	);
+	assert_eq!(texts, ["Kind: Text, Editable, Enabled, Colored, marked"]);
 
 	app.click(READ_ONLY);
 	assert_eq!(
