@@ -383,6 +383,34 @@ fn a_menu_expanded_again_before_its_items_left_keeps_them() {
 }
 
 #[test]
+fn a_menu_collapsed_again_hides_its_items_only_once_its_last_collapse_gets_to_none() {
+	let expanded = Rc::new(Cell::new(true));
+	let mut app = opened({
+		let expanded = Rc::clone(&expanded);
+		move || menu(expanded.get(), HorizontalAlignment::End)
+	});
+	support::batch(&mut app);
+	for now in [false, true, false] {
+		expanded.set(now);
+		app.update(App::refresh_windows);
+		support::batch(&mut app);
+	}
+	// The first collapse got to none on the host before the host had the other two commands.
+	app.value_settled(ValueId(0), 1, Settled::Completed(0.));
+	assert_eq!(
+		app.take_batches(),
+		Vec::<Vec<u8>>::new(),
+		"the items stay while the last collapse moves them"
+	);
+	app.value_settled(ValueId(0), 3, Settled::Completed(0.));
+	assert_eq!(
+		hides(&support::batch(&mut app)),
+		[true],
+		"the items are hidden once the last collapse gets to none"
+	);
+}
+
+#[test]
 fn an_item_added_to_an_expanded_menu_is_shown_as_the_value_moves_on_to_it() {
 	let more = Rc::new(Cell::new(false));
 	let mut app = opened({
