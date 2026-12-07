@@ -453,6 +453,18 @@ fn an_element_that_scrolls_and_has_content_scroll_at_a_bound_of_its_drag_panics(
 	});
 }
 
+#[test]
+#[should_panic(expected = "only a vertical drag has content scroll at a bound")]
+fn an_element_whose_horizontal_drag_has_content_scroll_at_a_bound_panics() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let value = cx.new(|cx| DrivenValue::free(0., cx));
+		let drag = Drag::new(Axis::Horizontal, &value).scrolls_content_at(DragBound::Start);
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Dragging(drag)))
+			.expect("the app has no window yet");
+	});
+}
+
 /// Shows a box that declares a drag.
 struct Dragging(Drag);
 

@@ -537,7 +537,7 @@ features and font fallbacks.
   along the element, and `Drag::steps` puts it on the step nearest to there. `Drag::scrolls_content_at` has a list or a vertical scroll container in the element
   scroll while the value is at one of its bounds, and move the value otherwise, as a sheet that holds a list
   does; the element is one around that content, and one that is itself a list or scrolls panics when it
-  renders. `Drag::presses` has the drag press a press-linked value from when the finger takes the touch, before
+  renders, as a horizontal drag given it does: content that scrolls sideways moves no value. `Drag::presses` has the drag press a press-linked value from when the finger takes the touch, before
   the elements under the finger are no longer pressed, until it lets its value go, so a value that the element
   presses too stays at 1 through the drag, as a slider's thumb that narrows under a finger needs.
   A released value settles on a snap point as Compose's anchored drags choose one: the nearest if the finger

@@ -11,7 +11,7 @@ const REMEMBER: NodeId = NodeId(8);
 const VOLUME: NodeId = NodeId(18);
 const TEXT_SIZE: NodeId = NodeId(21);
 const IMPERIAL: NodeId = NodeId(31);
-const ADVANCED: NodeId = NodeId(36);
+const ADVANCED: NodeId = NodeId(38);
 
 /// The texts and the states set by the batches submitted since the last call, in the order they
 /// were set.

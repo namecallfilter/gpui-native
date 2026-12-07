@@ -652,10 +652,13 @@ impl LayoutTree {
 	fn set_props(&mut self, id: NodeId, props: Props<'_>) -> Result<(), ApplyError> {
 		let kind = self.nodes.get(id)?.kind;
 		for change in props.clone() {
-			if let PropChange::Set(Prop::Drag(Some(drag))) = change
-				&& !drag.scrolls_content_at.allowed_on(kind)
-			{
-				return Err(ApplyError::ContentBoundOnScroll { node: id, kind });
+			if let PropChange::Set(Prop::Drag(Some(drag))) = change {
+				if !drag.scrolls_content_at.allowed_on(kind) {
+					return Err(ApplyError::ContentBoundOnScroll { node: id, kind });
+				}
+				if !drag.scrolls_content_at.allowed_along(drag.axis) {
+					return Err(ApplyError::ContentBoundOnHorizontalDrag { node: id });
+				}
 			}
 			self.values.change(id, change)?;
 		}

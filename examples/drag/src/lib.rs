@@ -1,7 +1,7 @@
 //! A sheet at the bottom of the screen that a finger drags up to open and down to close, over a
-//! scrim that darkens as it opens, and rows in a list that scrolls, each of which a finger swipes
-//! sideways to dismiss. The host moves each with the finger, whether or not the app thread is free,
-//! and the app hears where each drag ended.
+//! scrim that darkens as it opens and keeps the pointer from the rest of the screen, and rows in a
+//! list that scrolls, each of which a finger swipes sideways to dismiss. The host moves each with
+//! the finger, whether or not the app thread is free, and the app hears where each drag ended.
 //!
 //! The sheet opens upward, so its drag's travel is negative: moving up raises its value. It settles
 //! open or closed as Compose's sheet does: on the nearer side if the finger rests before it lifts,
@@ -13,6 +13,7 @@
 //!
 //! The sheet's list of items scrolls once the sheet is open: a finger on the list opens the sheet
 //! before it scrolls the list, and scrolls the list back to its top before it closes the sheet.
+//! A mouse wheel over the list does too, except while a finger that may drag the sheet is down.
 //! Each item swipes sideways and springs back. In the same way, the rows have a header above them
 //! that a pull down at their top shows, and a push up hides before the rows scroll. The header
 //! settles shown or hidden, and the app counts each time it settles shown as a refresh. Both drags
@@ -23,16 +24,24 @@
 //! does not. The volume slider puts the volume where the finger is along it, as a tap does too,
 //! and settles it on the nearest tenth, and the app is told the volume as the finger moves it. The
 //! brightness slider moves in steps: the brightness is on the quarter nearest to the finger, as
-//! the finger moves and where a tap lands. A slider's fill dims while a finger is on it, from when
-//! the finger comes down until the drag it starts ends. "Undim" has the sliders no longer dim
-//! their fills, and "Dim" has them dim again, even while a finger drags one.
+//! the finger moves and where a tap lands. The zoom slider beside them stands on end: it puts the
+//! zoom where the finger is along it and settles it, as the volume slider does the volume. A
+//! slider's fill dims while a finger is on it, from when the finger comes down until the drag it
+//! starts ends. "Undim" has the sliders no longer dim their fills, and "Dim" has them dim again,
+//! even while a finger drags one.
 //!
 //! Lines say how many times the app has been reset, how the last drag ended, which row was last
 //! clicked, and how many refreshes there have been. "Open" and "Close" set the sheet's value,
-//! which stops a drag of it, "Reset" closes the sheet, hides the header, puts the sliders back and
-//! brings back every row and item, scrolled to the first, "Few" leaves three rows and one item,
-//! which fit, and "Block" blocks the app thread for three seconds. "Shrink", at the end of the
-//! line above the rows, draws the screen at half its size, about its middle, until "Reset".
+//! which stops a drag of it, "Reset" closes, unpins and unlocks the sheet, hides the header, puts
+//! the sliders back and brings back every row and item, scrolled to the first, "Few" leaves three
+//! rows and one item, which fit, and "Block" blocks the app thread for three seconds. "Shrink", at
+//! the end of the line above the rows, draws the screen at half its size, about its middle, until
+//! "Reset".
+//!
+//! Beside the line of resets, "Pin" has the sheet's list no longer move the sheet: a finger on the
+//! list drags the sheet, and a mouse wheel over it scrolls the list alone. "Lock" takes the sheet's
+//! drag away, which settles the sheet where a finger or its list holds it, as a lift at rest
+//! would. "Unpin" and "Unlock" put each back.
 //!
 //! "Glide" moves the level slider to its end over four seconds at an even speed, and a line reads
 //! the level and counts the times the app was told the level again at the number it had, which
@@ -104,6 +113,10 @@ const SHRUNK: f32 = 0.5;
 
 /// The app's one screen.
 #[derive(Debug)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "dims, shrunk, pinned and locked are each set by buttons of their own, in any combination"
+)]
 pub struct Screen {
 	/// How far the sheet is open, from 0 for closed to 1 for open.
 	sheet: Entity<DrivenValue>,
@@ -118,14 +131,22 @@ pub struct Screen {
 	volume: Entity<DrivenValue>,
 	/// Where the brightness slider is, from 0 to 1 in quarters.
 	brightness: Entity<DrivenValue>,
+	/// Where the zoom slider is, from 0 at its top to 1 at its bottom.
+	zoom: Entity<DrivenValue>,
 	/// Whether a finger is on the volume slider, which dims its fill.
 	volume_pressed: Entity<DrivenValue>,
 	/// Whether a finger is on the brightness slider, which dims its fill.
 	brightness_pressed: Entity<DrivenValue>,
+	/// Whether a finger is on the zoom slider, which dims its fill.
+	zoom_pressed: Entity<DrivenValue>,
 	/// Whether a finger on a slider dims its fill.
 	dims: bool,
 	/// Whether the screen is drawn at [`SHRUNK`] times its size.
 	shrunk: bool,
+	/// Whether the sheet's list no longer moves the sheet.
+	pinned: bool,
+	/// Whether the sheet has no drag.
+	locked: bool,
 	rows: Vec<Row>,
 	scroll: ScrollHandle,
 	/// How far the header above the rows is shown, from 0 for hidden to 1 for shown.
@@ -160,12 +181,14 @@ impl Screen {
 		let level = cx.new(|cx| DrivenValue::free(0., cx));
 		let volume = cx.new(|cx| DrivenValue::free(0., cx));
 		let brightness = cx.new(|cx| DrivenValue::free(0., cx));
+		let zoom = cx.new(|cx| DrivenValue::free(0., cx));
 		for (value, what) in [
 			(&sheet, "Sheet"),
 			(&note, "Note"),
 			(&level, "Level"),
 			(&volume, "Volume"),
 			(&brightness, "Brightness"),
+			(&zoom, "Zoom"),
 		] {
 			cx.subscribe(value, move |screen: &mut Self, _, ended, cx| {
 				screen.ended(what.to_owned(), *ended, cx);
@@ -207,10 +230,14 @@ impl Screen {
 			level_repeats: 0,
 			volume,
 			brightness,
+			zoom,
 			volume_pressed: Self::new_pressed(cx),
 			brightness_pressed: Self::new_pressed(cx),
+			zoom_pressed: Self::new_pressed(cx),
 			dims: true,
 			shrunk: false,
+			pinned: false,
+			locked: false,
 			rows,
 			scroll: ScrollHandle::new(),
 			header,
@@ -252,8 +279,8 @@ impl Screen {
 			.collect()
 	}
 
-	/// Closes the sheet, hides the header, puts the note and the sliders back, and brings back every
-	/// row and item, scrolled to the first.
+	/// Closes, unpins and unlocks the sheet, hides the header, puts the note and the sliders back,
+	/// and brings back every row and item, scrolled to the first.
 	fn reset(&mut self, cx: &mut Context<Self>) {
 		for value in [
 			&self.sheet,
@@ -261,6 +288,7 @@ impl Screen {
 			&self.level,
 			&self.volume,
 			&self.brightness,
+			&self.zoom,
 			&self.header,
 		] {
 			value.update(cx, |value, cx| value.set(0., cx));
@@ -273,6 +301,8 @@ impl Screen {
 		self.level_heard = None;
 		self.level_repeats = 0;
 		self.shrunk = false;
+		self.pinned = false;
+		self.locked = false;
 		self.resets += 1;
 		cx.notify();
 	}
@@ -434,34 +464,31 @@ impl Screen {
 	}
 
 	/// A line that says `label`'s number, which reading it here has the app told of as it changes,
-	/// and its slider, which `drag` moves, and whose fill dims while a finger presses it or the
-	/// drag, as `pressed` says, if the sliders dim.
+	/// and its slider along `axis`, which `drag` moves, and whose fill dims while a finger presses
+	/// it or the drag, as `pressed` says, if the sliders dim.
 	fn slider(
 		&self, label: &'static str, value: &Entity<DrivenValue>, pressed: &Entity<DrivenValue>,
-		drag: Drag, cx: &App,
+		axis: Axis, drag: Drag, cx: &App,
 	) -> Div {
 		let (track, drag) = if self.dims {
 			(div().presses(pressed), drag.presses(pressed))
 		} else {
 			(div(), drag)
 		};
-		let track = track
-			.h(px(32.))
-			.bg(rgb(GRAY))
-			.overflow_hidden()
-			.drag(drag)
-			.child(
-				div()
-					.size_full()
-					.bg(rgb(RED))
-					.text_color(transparent_black())
-					.child(label)
-					.bind(
-						value,
-						Bound::translate_x([(0., relative(-1.)), (1., relative(0.))]),
-					)
-					.bind(pressed, Bound::opacity([(0., 1.), (1., PRESSED_OPACITY)])),
-			);
+		let stops = [(0., relative(-1.)), (1., relative(0.))];
+		let (track, filled) = match axis {
+			Axis::Horizontal => (track.h(px(32.)), Bound::translate_x(stops)),
+			Axis::Vertical => (track.w(px(32.)).h(px(80.)), Bound::translate_y(stops)),
+		};
+		let track = track.bg(rgb(GRAY)).overflow_hidden().drag(drag).child(
+			div()
+				.size_full()
+				.bg(rgb(RED))
+				.text_color(transparent_black())
+				.child(label)
+				.bind(value, filled)
+				.bind(pressed, Bound::opacity([(0., 1.), (1., PRESSED_OPACITY)])),
+		);
 		div()
 			.flex()
 			.flex_col()
@@ -494,6 +521,78 @@ impl Screen {
 					.on_click(cx.listener(|screen: &mut Self, _, _, cx| screen.glide(cx))),
 			)
 			.child(level)
+	}
+
+	/// The line that counts resets, "Pin" or "Unpin", and "Lock" or "Unlock".
+	fn resets_pin_and_lock(&self, cx: &mut Context<Self>) -> Div {
+		div()
+			.flex()
+			.gap_x(px(16.))
+			.child(format!("Resets: {}", self.resets))
+			.child(
+				button(if self.pinned { "Unpin" } else { "Pin" })
+					.py(px(0.))
+					.on_click(cx.listener(|screen: &mut Self, _, _, cx| {
+						screen.pinned = !screen.pinned;
+						cx.notify();
+					})),
+			)
+			.child(
+				button(if self.locked { "Unlock" } else { "Lock" })
+					.py(px(0.))
+					.on_click(cx.listener(|screen: &mut Self, _, _, cx| {
+						screen.locked = !screen.locked;
+						cx.notify();
+					})),
+			)
+	}
+
+	/// The zoom slider, and beside it the volume and brightness sliders.
+	fn sliders(&self, cx: &App) -> Div {
+		div()
+			.flex()
+			.gap_x(px(16.))
+			.child(
+				self.slider(
+					"Zoom",
+					&self.zoom,
+					&self.zoom_pressed,
+					Axis::Vertical,
+					Drag::position(Axis::Vertical, &self.zoom)
+						.snap_points((0..=10_u8).map(|tenth| f32::from(tenth) / 10.)),
+					cx,
+				),
+			)
+			.child(
+				div()
+					.flex_1()
+					.flex()
+					.flex_col()
+					.gap_y(px(8.))
+					.child(
+						self.slider(
+							"Volume",
+							&self.volume,
+							&self.volume_pressed,
+							Axis::Horizontal,
+							Drag::position(Axis::Horizontal, &self.volume)
+								.snap_points((0..=10_u8).map(|tenth| f32::from(tenth) / 10.)),
+							cx,
+						),
+					)
+					.child(self.slider(
+						"Brightness",
+						&self.brightness,
+						&self.brightness_pressed,
+						Axis::Horizontal,
+						Drag::steps(
+							Axis::Horizontal,
+							&self.brightness,
+							(0..=4_u8).map(|quarter| f32::from(quarter) / 4.),
+						),
+						cx,
+					)),
+			)
 	}
 
 	fn sheet(&self, cx: &mut Context<Self>) -> Div {
@@ -535,6 +634,16 @@ impl Screen {
 		let item =
 			cx.processor(|screen: &mut Self, index, _, _| screen.item(index).into_any_element());
 		let closed = SHEET - PEEK;
+		let drag = Drag::new(Axis::Vertical, &self.sheet)
+			.travel(px(-closed))
+			.snap_points([0., 1.])
+			.velocity_threshold(SHEET_VELOCITY_THRESHOLD)
+			.positional_threshold(px(SHEET_POSITIONAL_THRESHOLD));
+		let drag = if self.pinned {
+			drag
+		} else {
+			drag.scrolls_content_at(DragBound::End)
+		};
 		div()
 			.absolute()
 			.bottom_0()
@@ -559,14 +668,7 @@ impl Screen {
 				&self.sheet,
 				Bound::translate_y([(0., px(closed)), (1., px(0.))]),
 			)
-			.drag(
-				Drag::new(Axis::Vertical, &self.sheet)
-					.travel(px(-closed))
-					.snap_points([0., 1.])
-					.velocity_threshold(SHEET_VELOCITY_THRESHOLD)
-					.positional_threshold(px(SHEET_POSITIONAL_THRESHOLD))
-					.scrolls_content_at(DragBound::End),
-			)
+			.when(!self.locked, |sheet| sheet.drag(drag))
 	}
 }
 
@@ -581,6 +683,7 @@ impl Render for Screen {
 			.bg(black())
 			.bind(&self.sheet, Bound::opacity([(0., 0.), (1., 0.4)]))
 			.bind(&self.sheet, Bound::hidden_at(0.))
+			.occlude()
 			.on_click(cx.listener(|screen: &mut Self, _, _, cx| screen.open_sheet(0., cx)));
 		let clicked = match self.clicked {
 			None => "Clicked: nothing".to_owned(),
@@ -605,7 +708,7 @@ impl Render for Screen {
 					.flex_col()
 					.gap_y(px(8.))
 					.px(px(16.))
-					.child(format!("Resets: {}", self.resets))
+					.child(self.resets_pin_and_lock(cx))
 					.child(self.ended_line())
 					.child(div().flex().gap_x(px(16.)).child(clicked).child(lifted))
 					.child(refreshes)
@@ -635,27 +738,7 @@ impl Render for Screen {
 							)),
 					)
 					.child(self.dim_and_glide(cx))
-					.child(
-						self.slider(
-							"Volume",
-							&self.volume,
-							&self.volume_pressed,
-							Drag::position(Axis::Horizontal, &self.volume)
-								.snap_points((0..=10_u8).map(|tenth| f32::from(tenth) / 10.)),
-							cx,
-						),
-					)
-					.child(self.slider(
-						"Brightness",
-						&self.brightness,
-						&self.brightness_pressed,
-						Drag::steps(
-							Axis::Horizontal,
-							&self.brightness,
-							(0..=4_u8).map(|quarter| f32::from(quarter) / 4.),
-						),
-						cx,
-					)),
+					.child(self.sliders(cx)),
 			)
 			.child(
 				div()

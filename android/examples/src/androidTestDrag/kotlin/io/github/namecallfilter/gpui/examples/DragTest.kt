@@ -11,6 +11,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.EdgeEffect
 import androidx.core.view.ViewCompat
+import androidx.core.view.ViewConfigurationCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,8 +20,10 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.withSign
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -275,6 +278,28 @@ class DragTest {
 			val ended = "Ended ${ends + 1}: "
 			val line = texts(scenario) { texts -> texts.any { it.text.startsWith(ended) } }.first { it.text.startsWith(ended) }.text
 			assertTrue("the command ended the settle as cancelled: $line", line.startsWith("${ended}Sheet cancelled at "))
+		}
+	}
+
+	@Test
+	fun aCommandEndsTheListsMoveOfTheSheetWhichStaysWhereTheCommandPutsIt() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, 60f * DP)
+			assertTrue("the list closes the sheet", sheetY(scenario) > 50f * DP)
+			onActivity(scenario) { click(it, "Open") }
+
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Ended ${ends + 1}: Sheet cancelled at ") } }
+			until(scenario, "the command opened the sheet") { sheetY(it) == 0f }
+			finger.moveBy(0f, 40f * DP)
+			assertEquals("the list moves the sheet no more", 0f, sheetY(scenario))
+			finger.rest()
+			finger.lift()
+			SystemClock.sleep(300)
+			assertEquals("and its lift ends no drag", ends + 1, ends(scenario))
 		}
 	}
 
@@ -537,8 +562,7 @@ class DragTest {
 
 	@Test
 	fun aNewFontScaleWhileTheSheetIsHeldSettlesItAndTheHostShowsItThere() {
-		val fontScale = shell("settings get system font_scale").trim()
-		try {
+		restoringFontScale {
 			show { scenario ->
 				val ends = ends(scenario)
 				val finger = Finger(text(scenario, "Sheet"))
@@ -550,12 +574,27 @@ class DragTest {
 				until(scenario, "the host shows the sheet open") { sheetY(it) == 0f }
 				finger.cancel()
 			}
-		} finally {
-			shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
-			// The next test's activity would otherwise take the change as it starts.
-			val restored = fontScale.toFloatOrNull() ?: 1f
-			until("the font scale is back") {
-				InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.fontScale == restored
+		}
+	}
+
+	@Test
+	fun aNewFontScaleWhileTheListHoldsTheSheetSettlesItAndTheNextHostShowsItThere() {
+		restoringFontScale {
+			show { scenario ->
+				open(scenario)
+				val ends = ends(scenario)
+				val finger = Finger(text(scenario, "Item 1"))
+				finger.moveBy(0f, SLOP)
+				finger.moveBy(0f, travel(scenario) * 0.7f)
+				val held = sheetY(scenario)
+				assertTrue("the list holds the sheet nearer closed than open, at $held", held > travel(scenario) / 2 && held < travel(scenario))
+				val host = onActivity(scenario) { element(it, "Sheet") }
+				shell("settings put system font_scale 1.15")
+				until(scenario, "the next host shows the sheet") { activity -> elementOrNull(activity, "Sheet").let { it != null && it !== host } }
+				// The app hears where the drag ended before it hears that the host is gone, and makes the value again there.
+				assertEquals("the host settled the sheet as it went", "Ended ${ends + 1}: Sheet settled on 0 at 0.00", line(scenario, "Ended "))
+				assertEquals("and the next host shows it closed", onActivity(scenario, ::closed), sheetY(scenario))
+				finger.cancel()
 			}
 		}
 	}
@@ -621,6 +660,20 @@ class DragTest {
 			awaitEnded(scenario, ends + 1, "Volume settled on 3 at 0.30")
 			until(scenario, "the slider is three tenths full") { abs(filled(volume(it)) - (track.left + track.width() * 0.3f)) < 1f }
 			texts(scenario) { texts -> texts.any { it.text == "Volume: 0.30" } }
+		}
+	}
+
+	@Test
+	fun aTapOnTheZoomSliderPutsTheZoomWhereTheFingerIsAndSettlesItOnTheNearestTenth() {
+		show { scenario ->
+			val track = bounds(scenario) { zoom(it).parent as View }
+			val volume = bounds(scenario) { volume(it).parent as View }
+			Finger(track.exactCenterX(), track.top + track.height() * 0.32f).lift()
+			// The volume's tap comes after the zoom's and settles as far, so the zoom has settled once the volume has.
+			Finger(volume.left + volume.width() * 0.52f, volume.exactCenterY()).lift()
+			texts(scenario) { texts -> texts.any { it.text == "Volume: 0.50" } }
+			assertEquals("the zoom's tap put the zoom on the nearest tenth", "Zoom: 0.30", line(scenario, "Zoom: "))
+			until(scenario, "the slider is three tenths full") { abs(filledDown(zoom(it)) - (track.top + track.height() * 0.3f)) < 1f }
 		}
 	}
 
@@ -839,6 +892,40 @@ class DragTest {
 	}
 
 	@Test
+	fun aWheelOverTheListLeavesTheSheetToAFingerThatMayDragItAndMovesItOnceNoneMay() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Sheet"))
+			wheel(scenario, CLOSED * 0.6f)
+			assertEquals("the wheel leaves the sheet open under the finger", 0f, sheetY(scenario))
+			// A lift would be a tap, and the scrim under the sheet would take it and close the sheet.
+			finger.cancel()
+
+			wheel(scenario, CLOSED * 0.6f)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aWheelOverThePinnedSheetsListScrollsTheListAloneEitherWay() {
+		show { scenario ->
+			onActivity(scenario) { click(it, "Pin") }
+			texts(scenario) { texts -> texts.any { it.text == "Unpin" } }
+			open(scenario)
+			val ends = ends(scenario)
+			wheel(scenario, -CLOSED * 0.6f)
+			val scrolled = listScrolled(scenario)
+			assertTrue("the wheel scrolls the list toward its end, by $scrolled", scrolled > 0f)
+			wheel(scenario, CLOSED * 0.6f)
+			assertEquals("and back to its top", 0f, listScrolled(scenario))
+			assertEquals("the sheet stays open", 0f, sheetY(scenario))
+			SystemClock.sleep(300)
+			assertEquals("no drag ended", ends, ends(scenario))
+		}
+	}
+
+	@Test
 	fun aFingerOnTheListThatFlingsTheSheetAwayFromOpenSettlesItAndDoesNotFlingTheList() {
 		show { scenario ->
 			open(scenario)
@@ -850,6 +937,24 @@ class DragTest {
 			finger.fling(0f, -16f * DP, 3)
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
 			assertEquals("the list did not fling", 0f, listScrolled(scenario))
+		}
+	}
+
+	@Test
+	fun aFingerOnTheListThatFlingsTheOpenSheetDownClosesItThoughItMovedItLessThan56Dp() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, 16f * DP)
+			val held = sheetY(scenario)
+			assertTrue("the list holds the sheet less than 26 dp from open, at $held", held > 0f && held < 26f * DP)
+			finger.fling(0f, 10f * DP, 3)
+
+			val ended = "Ended ${ends + 1}: "
+			val line = texts(scenario) { texts -> texts.any { it.text.startsWith(ended) } }.first { it.text.startsWith(ended) }.text
+			assertEquals("the fling closed the sheet", "${ended}Sheet settled on 0 at 0.00", line)
 		}
 	}
 
@@ -922,6 +1027,35 @@ class DragTest {
 			finger.rest()
 			finger.lift()
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun aFingerOnTheVolumeSliderKeepsItsDragAsTheListsFlingEndsAndLetsTheSheetGo() {
+		show { scenario ->
+			val track = bounds(scenario) { volume(it).parent as View }
+			open(scenario)
+			val ends = ends(scenario)
+			val flingEnded = onActivity(scenario) { flingEnd(items(it)) }
+			// The list moves the sheet before it flings, so the sheet is the list's to let go as the fling ends.
+			val scroll = Finger(text(scenario, "Item 1"))
+			scroll.moveBy(0f, SLOP)
+			scroll.moveBy(0f, 30f * DP)
+			scroll.fling(0f, -80f * DP, 5)
+
+			val finger = Finger(track.left + track.width() * 0.2f, track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			val took = SystemClock.uptimeMillis()
+			assertEquals("the slider is full as far as the finger", finger.x, onActivity(scenario) { filled(volume(it)) }, 1f)
+			until(scenario, "the list's fling ends") { flingEnded[0] != 0L }
+			assertTrue("the list flung while the finger took the slider", flingEnded[0] > took)
+			finger.moveBy(track.width() * 0.3f, 0f)
+			assertEquals("the slider still follows the finger", finger.x, onActivity(scenario) { filled(volume(it)) }, 1f)
+			finger.rest()
+			finger.lift()
+
+			val tenth = ((finger.x - track.left) / track.width() * 10).roundToInt()
+			awaitEnded(scenario, ends + 2, "Volume settled on $tenth at ${"%.2f".format(tenth / 10f)}")
 		}
 	}
 
@@ -1005,6 +1139,29 @@ class DragTest {
 			scenario.onActivity { items(it).stopNestedScroll(ViewCompat.TYPE_TOUCH) }
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
 			send(MotionEvent.ACTION_CANCEL, down, 1 to other)
+		}
+	}
+
+	@Test
+	fun aSheetWhoseDragGoesWhileItsListMovesItSettlesAsALiftAtRestWould() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, 60f * DP)
+			assertTrue("the list closes the sheet", sheetY(scenario) > 50f * DP)
+			onActivity(scenario) { click(it, "Lock") }
+			texts(scenario) { texts -> texts.any { it.text == "Unlock" } }
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+
+			until(scenario, "the sheet is open") { sheetY(it) == 0f }
+			finger.moveBy(0f, 40f * DP)
+			assertEquals("the list moves the sheet no more", 0f, sheetY(scenario))
+			finger.rest()
+			finger.lift()
+			SystemClock.sleep(300)
+			assertEquals("and its lift ends no drag", ends + 1, ends(scenario))
 		}
 	}
 
@@ -1283,6 +1440,21 @@ class DragTest {
 		texts(scenario) { texts -> texts.any { it.text == "Note" } }
 	}
 
+	/** Runs [test], which can change the system's font scale, and puts the scale back after. */
+	private fun restoringFontScale(test: () -> Unit) {
+		val fontScale = shell("settings get system font_scale").trim()
+		try {
+			test()
+		} finally {
+			shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
+			// The next test's activity would otherwise take the change as it starts.
+			val restored = fontScale.toFloatOrNull() ?: 1f
+			until("the font scale is back") {
+				InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.fontScale == restored
+			}
+		}
+	}
+
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
@@ -1352,10 +1524,19 @@ class DragTest {
 	/** The part of the brightness slider that fills it as far as its value. */
 	private fun brightness(activity: GpuiActivity): View = element(activity, "Brightness")
 
+	/** The part of the zoom slider that fills it down as far as its value. */
+	private fun zoom(activity: GpuiActivity): View = element(activity, "Zoom")
+
 	/** Where on the screen [fill] fills its slider to, at whatever size the slider is drawn. */
 	private fun filled(fill: View): Float {
 		val track = Rect().also { (fill.parent as View).getGlobalVisibleRect(it) }
 		return track.left + track.width() * (fill.width + fill.translationX) / fill.width
+	}
+
+	/** Where on the screen [fill] fills its slider down to, for one that stands on end, at whatever size it is drawn. */
+	private fun filledDown(fill: View): Float {
+		val track = Rect().also { (fill.parent as View).getGlobalVisibleRect(it) }
+		return track.top + track.height() * (fill.height + fill.translationY) / fill.height
 	}
 
 	/** Has "Shrink" draw the screen at half its size, and waits until it does. */
@@ -1410,6 +1591,29 @@ class DragTest {
 
 	/** Where the sheet's list is on the screen. */
 	private fun listBounds(scenario: ActivityScenario<GpuiActivity>): Rect = bounds(scenario, ::items)
+
+	/**
+	 * Turns a mouse's wheel over the middle of the sheet's list by as many steps as scroll it [dp] or more toward its top,
+	 * or toward its end if [dp] is negative, once the main thread is idle and so has handled each touch event sent before
+	 * it. Android refuses a mouse's events that a test injects, so the event goes to the window's views as Android sends
+	 * it to them.
+	 */
+	private fun wheel(scenario: ActivityScenario<GpuiActivity>, dp: Float) {
+		onActivity(scenario) { activity ->
+			val list = Rect().also { items(activity).getGlobalVisibleRect(it) }
+			val step = ViewConfigurationCompat.getScaledVerticalScrollFactor(ViewConfiguration.get(activity), activity)
+			val pointer = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
+			val coords = MotionEvent.PointerCoords().apply {
+				x = list.exactCenterX()
+				y = list.exactCenterY()
+				setAxisValue(MotionEvent.AXIS_VSCROLL, ceil(abs(dp) * DP / step).withSign(dp))
+			}
+			val time = SystemClock.uptimeMillis()
+			val event = MotionEvent.obtain(time, time, MotionEvent.ACTION_SCROLL, 1, arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+			activity.window.decorView.dispatchGenericMotionEvent(event)
+			event.recycle()
+		}
+	}
 
 	/** The container that scrolls the rows. */
 	private fun rows(activity: GpuiActivity): NestedScrollView = checkNotNull(first(activity.findViewById(android.R.id.content), NestedScrollView::class.java))
