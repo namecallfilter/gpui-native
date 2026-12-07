@@ -124,7 +124,10 @@ internal class Drags(context: Context, private val host: Host, private val value
 	}
 
 	/** Forgets [node], which is gone. */
-	fun forget(node: Int) = declare(node, null)
+	fun forget(node: Int) {
+		declare(node, null)
+		scrolls.remove(node)
+	}
 
 	/**
 	 * Follows [event] of a touch on the host's view, in its coordinates, and returns what [dispatch], which passes it on to

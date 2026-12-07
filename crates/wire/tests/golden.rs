@@ -1474,7 +1474,12 @@ fn a_source_that_no_engine_writes_is_rejected() {
 			type_name: "ValueSource",
 		},
 	};
-	for (min, max) in [(f32::NAN, 1.0_f32), (0.0, f32::INFINITY), (1.0, 0.0)] {
+	for (min, max) in [
+		(f32::NAN, 1.0_f32),
+		(f32::NEG_INFINITY, 1.0),
+		(0.0, f32::INFINITY),
+		(1.0, 0.0),
+	] {
 		let source = [&[3, 1][..], &min.to_le_bytes(), &max.to_le_bytes()].concat();
 		assert_eq!(create(&source), range_malformed, "from {min} to {max}");
 	}
@@ -1505,6 +1510,20 @@ fn a_scroll_source_is_its_kind_its_axis_and_for_the_movement_its_range() {
 		"CreateValue { value: ValueId(6), number: 0.0, source: ScrollOffset { axis: Vertical } }",
 		"CreateValue { value: ValueId(7), number: 0.0, source: ScrollMovement { axis: \
 		 Horizontal, min: 0.0, max: 56.0 } }",
+	]);
+}
+
+#[test]
+fn a_scroll_movement_may_be_kept_at_one_number() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.create_value(ValueId(7), 8.0, ValueSource::ScrollMovement {
+		axis: Axis::Vertical,
+		min: 8.0,
+		max: 8.0,
+	});
+	assert_eq!(debug_ops(&writer.finish()), [
+		"CreateValue { value: ValueId(7), number: 8.0, source: ScrollMovement { axis: Vertical, \
+		 min: 8.0, max: 8.0 } }"
 	]);
 }
 
@@ -1931,11 +1950,66 @@ fn stops_are_built_in_order() {
 }
 
 #[test]
-#[should_panic = "every stop of TranslateX is in one unit"]
-fn stops_are_built_in_one_unit() {
-	let mut stops = StopsBuf::new(0.0, Prop::TranslateX(DefiniteLength::Dp(0.0)));
-	stops.push(1.0, Prop::TranslateX(DefiniteLength::Dp(8.0)));
-	stops.push(2.0, Prop::TranslateX(DefiniteLength::Fraction(1.0)));
+#[should_panic = "every stop is of one prop"]
+fn stops_are_built_of_one_prop() {
+	let mut stops = StopsBuf::new(0.0, Prop::Opacity(1.0));
+	stops.push(1.0, Prop::ScaleX(1.0));
+}
+
+/// For each length prop, a stop in another unit than the stops before it panics with "every stop
+/// of {prop:?} is in one unit".
+mod stops_are_built_in_one_unit {
+	use gpui_native_wire::{DefiniteLength, Length, Prop, StopsBuf};
+
+	macro_rules! panics {
+		($($test:ident: $message:literal, $prop:ident($unit:ident);)*) => {$(
+			#[test]
+			#[should_panic(expected = $message)]
+			fn $test() {
+				let mut stops = StopsBuf::new(0.0, Prop::$prop($unit::Dp(0.0)));
+				stops.push(1.0, Prop::$prop($unit::Dp(8.0)));
+				stops.push(2.0, Prop::$prop($unit::Fraction(1.0)));
+			}
+		)*};
+	}
+
+	panics! {
+		width: "every stop of Width is in one unit", Width(Length);
+		height: "every stop of Height is in one unit", Height(Length);
+		margin_top: "every stop of MarginTop is in one unit", MarginTop(Length);
+		margin_right: "every stop of MarginRight is in one unit", MarginRight(Length);
+		margin_bottom: "every stop of MarginBottom is in one unit", MarginBottom(Length);
+		margin_left: "every stop of MarginLeft is in one unit", MarginLeft(Length);
+		padding_top: "every stop of PaddingTop is in one unit", PaddingTop(DefiniteLength);
+		padding_right: "every stop of PaddingRight is in one unit", PaddingRight(DefiniteLength);
+		padding_bottom: "every stop of PaddingBottom is in one unit", PaddingBottom(DefiniteLength);
+		padding_left: "every stop of PaddingLeft is in one unit", PaddingLeft(DefiniteLength);
+		column_gap: "every stop of ColumnGap is in one unit", ColumnGap(DefiniteLength);
+		row_gap: "every stop of RowGap is in one unit", RowGap(DefiniteLength);
+		translate_x: "every stop of TranslateX is in one unit", TranslateX(DefiniteLength);
+		translate_y: "every stop of TranslateY is in one unit", TranslateY(DefiniteLength);
+	}
+}
+
+#[test]
+fn a_value_drives_each_corner_radius_through_stops() {
+	let corners: [fn(f32) -> Prop<'static>; 4] = [
+		Prop::TopLeftRadius,
+		Prop::TopRightRadius,
+		Prop::BottomRightRadius,
+		Prop::BottomLeftRadius,
+	];
+	let radii = corners.map(|radius| stops([(0.0, radius(0.0)), (1.0, radius(8.0))]));
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), radii.iter().map(|radius| bind(7, radius)));
+	assert_eq!(debug_ops(&writer.finish()), [
+		"SetProps { node: NodeId(3), props: [Bind(Binding { value: ValueId(7), mapping: \
+		 Stops([(0.0, TopLeftRadius(0.0)), (1.0, TopLeftRadius(8.0))]) }), Bind(Binding { value: \
+		 ValueId(7), mapping: Stops([(0.0, TopRightRadius(0.0)), (1.0, TopRightRadius(8.0))]) }), \
+		 Bind(Binding { value: ValueId(7), mapping: Stops([(0.0, BottomRightRadius(0.0)), (1.0, \
+		 BottomRightRadius(8.0))]) }), Bind(Binding { value: ValueId(7), mapping: Stops([(0.0, \
+		 BottomLeftRadius(0.0)), (1.0, BottomLeftRadius(8.0))]) })] }"
+	]);
 }
 
 #[test]

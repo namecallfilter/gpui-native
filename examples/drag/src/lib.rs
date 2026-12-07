@@ -36,6 +36,9 @@
 //! "Glide" moves the level slider to its end over four seconds at an even speed, and a line reads
 //! the level and counts the times the app was told the level again at the number it had, which
 //! "Reset" puts back to none.
+//!
+//! Beside the row last clicked, a line names the row the app last heard a finger lift from, which
+//! it does not hear once a drag takes the touch, and "Reset" puts back to none.
 
 use std::thread;
 use std::time::Duration;
@@ -46,9 +49,9 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Div, Entity, ListAlignment, ListState, Result, ScrollHandle, Stateful,
-	Window, WindowHandle, WindowOptions, black, div, list, point, px, relative, rgb,
-	transparent_black, white,
+	App, Application, Axis, Div, Entity, ListAlignment, ListState, MouseButton, Result,
+	ScrollHandle, Stateful, Window, WindowHandle, WindowOptions, black, div, list, point, px,
+	relative, rgb, transparent_black, white,
 };
 
 fn main() {
@@ -133,6 +136,8 @@ pub struct Screen {
 	ended: Option<(String, DragEnded)>,
 	/// The number of the row last clicked.
 	clicked: Option<usize>,
+	/// The number of the row the app last heard a finger lift from.
+	lifted: Option<usize>,
 }
 
 #[derive(Debug)]
@@ -209,6 +214,7 @@ impl Screen {
 			ends: 0,
 			ended: None,
 			clicked: None,
+			lifted: None,
 		}
 	}
 
@@ -256,6 +262,7 @@ impl Screen {
 		self.item_list.reset(ITEMS);
 		self.scroll.set_offset(point(px(0.), px(0.)));
 		self.clicked = None;
+		self.lifted = None;
 		self.level_heard = None;
 		self.level_repeats = 0;
 		cx.notify();
@@ -335,6 +342,13 @@ impl Screen {
 					screen.clicked = Some(number);
 					cx.notify();
 				}))
+				.on_mouse_up(
+					MouseButton::Left,
+					cx.listener(move |screen: &mut Self, _, _, cx| {
+						screen.lifted = Some(number);
+						cx.notify();
+					}),
+				)
 		});
 		let scroll = div()
 			.id("rows")
@@ -557,6 +571,10 @@ impl Render for Screen {
 			None => "Clicked: nothing".to_owned(),
 			Some(number) => format!("Clicked: Row {number}"),
 		};
+		let lifted = match self.lifted {
+			None => "Lifted: nothing".to_owned(),
+			Some(number) => format!("Lifted: Row {number}"),
+		};
 		let refreshes = format!("Refreshes: {}", self.refreshes);
 		div()
 			.flex()
@@ -573,7 +591,7 @@ impl Render for Screen {
 					.px(px(16.))
 					.child(format!("Renders: {}", self.renders))
 					.child(self.ended_line())
-					.child(clicked)
+					.child(div().flex().gap_x(px(16.)).child(clicked).child(lifted))
 					.child(refreshes)
 					.child(
 						div()

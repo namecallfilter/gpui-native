@@ -5,14 +5,20 @@ mod batches;
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	Animated, AttachmentId, Bound, DragEnded, DrivenElement, DrivenValue, Edge, Environment,
-	HostEvent, Repeat, Settled, StyledExt, TestApp, Timing, TransitionElement, ValueId,
+	self, Animated, AttachmentId, BatchSeq, Bound, DragEnded, DrivenElement, DrivenValue, Edge,
+	Environment, Host, HostEvent, NodeId, PointerPhase, Repeat, Settled, StyledExt, TestApp,
+	Timing, TransitionElement, ValueId,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Axis, Entity, Subscription, Window, WindowOptions, div, px, relative};
+use gpui::{
+	AnyElement, App, Application, Axis, Corner, Entity, MouseButton, Subscription, Window,
+	WindowOptions, black, div, px, relative, white,
+};
 
 /// Shows what `build` makes of the value it holds, and counts its renders.
 struct Screen {
@@ -103,6 +109,15 @@ fn number(app: &mut TestApp, value: &Entity<DrivenValue>) -> f32 {
 
 fn renders(app: &mut TestApp, screen: &Entity<Screen>) -> usize {
 	app.update(|cx| screen.read(cx).renders)
+}
+
+/// The `SetProps` ops of the batches sent since the last were taken.
+fn set_props(app: &mut TestApp) -> Vec<String> {
+	batches::batches(app)
+		.concat()
+		.into_iter()
+		.filter(|op| op.starts_with("SetProps"))
+		.collect()
 }
 
 /// Has the screen show what `build` makes of the value it holds, or of none if `drop`, from the
@@ -223,15 +238,119 @@ fn a_prop_that_is_bound_has_no_other_value_until_it_is_unbound() {
 	);
 }
 
-#[test]
+/// For each prop that can be bound, a debug build panics on an element that binds it and whose
+/// style gives it a value, with "the element's {prop:?} is bound to a value, so its style gives it
+/// no other value". The style gives no other prop a value, apart from a border gap's, whose edge,
+/// start and length `border_gap` gives together.
 #[cfg(debug_assertions)]
-#[should_panic = "the element's Opacity is bound to a value, so its style gives it no other value"]
-fn a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value() {
-	let mut app = TestApp::new();
-	open(&mut app, 0., |value| {
-		let value = value.expect("the screen holds a value");
-		div().opacity(0.5).bind(value, fade()).into_any_element()
-	});
+mod a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value {
+	use gpui::native::{Bound, DrivenElement, Edge, StyledExt, TestApp};
+	use gpui::prelude::*;
+	use gpui::{Axis, Corner, Div, div, px};
+
+	use super::open;
+
+	macro_rules! panics {
+		($($test:ident: $message:literal, $style:expr, $bound:expr;)*) => {$(
+			#[test]
+			#[should_panic(expected = $message)]
+			fn $test() {
+				let mut app = TestApp::new();
+				open(&mut app, 0., |value| {
+					let value = value.expect("the screen holds a value");
+					let style: fn(Div) -> Div = $style;
+					style(div()).bind(value, $bound).into_any_element()
+				});
+			}
+		)*};
+	}
+
+	panics! {
+		opacity: "the element's Opacity is bound to a value, so its style gives it no other value",
+			|this| this.opacity(0.5),
+			Bound::opacity([(0., 1.)]);
+		translate_x: "the element's TranslateX is bound to a value, so its style gives it no other value",
+			|this| this.translate_x(px(1.)),
+			Bound::translate_x([(0., px(2.))]);
+		translate_y: "the element's TranslateY is bound to a value, so its style gives it no other value",
+			|this| this.translate_y(px(1.)),
+			Bound::translate_y([(0., px(2.))]);
+		scale_x: "the element's ScaleX is bound to a value, so its style gives it no other value",
+			|this| this.scale_x(2.),
+			Bound::scale_x([(0., 1.)]);
+		scale_y: "the element's ScaleY is bound to a value, so its style gives it no other value",
+			|this| this.scale_y(2.),
+			Bound::scale_y([(0., 1.)]);
+		rotate: "the element's Rotate is bound to a value, so its style gives it no other value",
+			|this| this.rotate(90.),
+			Bound::rotate([(0., 0.)]);
+		background: "the element's Background is bound to a value, so its style gives it no other value",
+			|this| this.bg(gpui::red()),
+			Bound::background([(0., gpui::blue())]);
+		border_color: "the element's BorderColor is bound to a value, so its style gives it no other value",
+			|this| this.border_color(gpui::red()),
+			Bound::border_color([(0., gpui::blue())]);
+		text_color: "the element's TextColor is bound to a value, so its style gives it no other value",
+			|this| this.text_color(gpui::red()),
+			Bound::text_color([(0., gpui::blue())]);
+		top_left_radius: "the element's CornerRadius(TopLeft) is bound to a value, so its style gives it no other value",
+			|this| this.rounded_tl(px(1.)),
+			Bound::corner_radius(Corner::TopLeft, [(0., px(2.))]);
+		top_right_radius: "the element's CornerRadius(TopRight) is bound to a value, so its style gives it no other value",
+			|this| this.rounded_tr(px(1.)),
+			Bound::corner_radius(Corner::TopRight, [(0., px(2.))]);
+		bottom_right_radius: "the element's CornerRadius(BottomRight) is bound to a value, so its style gives it no other value",
+			|this| this.rounded_br(px(1.)),
+			Bound::corner_radius(Corner::BottomRight, [(0., px(2.))]);
+		bottom_left_radius: "the element's CornerRadius(BottomLeft) is bound to a value, so its style gives it no other value",
+			|this| this.rounded_bl(px(1.)),
+			Bound::corner_radius(Corner::BottomLeft, [(0., px(2.))]);
+		width: "the element's Width is bound to a value, so its style gives it no other value",
+			|this| this.w(px(1.)),
+			Bound::width([(0., px(2.))]);
+		height: "the element's Height is bound to a value, so its style gives it no other value",
+			|this| this.h(px(1.)),
+			Bound::height([(0., px(2.))]);
+		padding_top: "the element's Padding(Top) is bound to a value, so its style gives it no other value",
+			|this| this.pt(px(1.)),
+			Bound::padding(Edge::Top, [(0., px(2.))]);
+		padding_right: "the element's Padding(Right) is bound to a value, so its style gives it no other value",
+			|this| this.pr(px(1.)),
+			Bound::padding(Edge::Right, [(0., px(2.))]);
+		padding_bottom: "the element's Padding(Bottom) is bound to a value, so its style gives it no other value",
+			|this| this.pb(px(1.)),
+			Bound::padding(Edge::Bottom, [(0., px(2.))]);
+		padding_left: "the element's Padding(Left) is bound to a value, so its style gives it no other value",
+			|this| this.pl(px(1.)),
+			Bound::padding(Edge::Left, [(0., px(2.))]);
+		margin_top: "the element's Margin(Top) is bound to a value, so its style gives it no other value",
+			|this| this.mt(px(1.)),
+			Bound::margin(Edge::Top, [(0., px(2.))]);
+		margin_right: "the element's Margin(Right) is bound to a value, so its style gives it no other value",
+			|this| this.mr(px(1.)),
+			Bound::margin(Edge::Right, [(0., px(2.))]);
+		margin_bottom: "the element's Margin(Bottom) is bound to a value, so its style gives it no other value",
+			|this| this.mb(px(1.)),
+			Bound::margin(Edge::Bottom, [(0., px(2.))]);
+		margin_left: "the element's Margin(Left) is bound to a value, so its style gives it no other value",
+			|this| this.ml(px(1.)),
+			Bound::margin(Edge::Left, [(0., px(2.))]);
+		column_gap: "the element's Gap(Horizontal) is bound to a value, so its style gives it no other value",
+			|this| this.gap_x(px(1.)),
+			Bound::gap(Axis::Horizontal, [(0., px(2.))]);
+		row_gap: "the element's Gap(Vertical) is bound to a value, so its style gives it no other value",
+			|this| this.gap_y(px(1.)),
+			Bound::gap(Axis::Vertical, [(0., px(2.))]);
+		border_gap_start: "the element's BorderGapStart is bound to a value, so its style gives it no other value",
+			|this| this.border_gap(Edge::Top, px(1.), px(2.)),
+			Bound::border_gap_start([(0., px(2.))]);
+		border_gap_length: "the element's BorderGapLength is bound to a value, so its style gives it no other value",
+			|this| this.border_gap(Edge::Top, px(1.), px(2.)),
+			Bound::border_gap_length([(0., px(2.))]);
+		hidden: "the element's Hidden is bound to a value, so its style gives it no other value",
+			|this| this.invisible(),
+			Bound::hidden_at(0.5);
+	}
 }
 
 #[test]
@@ -297,11 +416,7 @@ fn each_layout_prop_is_bound_to_a_value_through_stops_of_lengths() {
 			.bind(value, Bound::gap(Axis::Vertical, [(0., px(11.))]))
 			.into_any_element()
 	});
-	let props: Vec<String> = batches::batches(&mut app)
-		.concat()
-		.into_iter()
-		.filter(|op| op.starts_with("SetProps"))
-		.collect();
+	let props = set_props(&mut app);
 	let bound = [
 		"Width(Fraction(0.5))",
 		"Height(Dp(1.0))",
@@ -341,12 +456,7 @@ fn the_gap_in_a_border_is_bound_to_a_value_through_stops_of_lengths_along_the_ed
 			)
 			.into_any_element()
 	});
-	let props: Vec<String> = batches::batches(&mut app)
-		.concat()
-		.into_iter()
-		.filter(|op| op.starts_with("SetProps"))
-		.collect();
-	assert_eq!(props, [
+	assert_eq!(set_props(&mut app), [
 		"SetProps { node: NodeId(0), props: [Set(BorderGapEdge(Bottom)), Bind(Binding { value: \
 		 ValueId(0), mapping: Stops([(0.0, BorderGapStart(2.0)), (1.0, BorderGapStart(16.0))]) \
 		 }), Bind(Binding { value: ValueId(0), mapping: Stops([(0.0, BorderGapLength(0.0)), \
@@ -355,45 +465,65 @@ fn the_gap_in_a_border_is_bound_to_a_value_through_stops_of_lengths_along_the_ed
 }
 
 #[test]
-#[cfg(debug_assertions)]
-#[should_panic = "the element's BorderGapStart is bound to a value, so its style gives it no other value"]
-fn a_debug_build_panics_on_a_bound_gap_start_that_the_style_gives() {
+fn each_drawn_prop_is_bound_to_a_value_through_stops() {
 	let mut app = TestApp::new();
 	open(&mut app, 0., |value| {
 		let value = value.expect("the screen holds a value");
-		div()
-			.border_gap(Edge::Top, px(4.), px(8.))
-			.bind(value, Bound::border_gap_start([(0., px(8.))]))
+		let mut element = div()
+			.bind(value, Bound::background([(0., black())]))
+			.bind(value, Bound::border_color([(0., white())]))
+			.bind(value, Bound::opacity([(0., 0.5)]));
+		let corners = [
+			Corner::TopLeft,
+			Corner::TopRight,
+			Corner::BottomRight,
+			Corner::BottomLeft,
+		];
+		for (corner, radius) in corners.into_iter().zip([1., 2., 3., 4.]) {
+			element = element.bind(value, Bound::corner_radius(corner, [(0., px(radius))]));
+		}
+		element
+			.bind(value, Bound::translate_x([(0., px(5.))]))
+			.bind(value, Bound::translate_y([(0., px(6.))]))
+			.bind(value, Bound::scale_x([(0., 7.)]))
+			.bind(value, Bound::scale_y([(0., 8.)]))
+			.bind(value, Bound::rotate([(0., 9.)]))
 			.into_any_element()
 	});
+	let bound = [
+		"Background(Rgba(0x000000ff))",
+		"BorderColor(Rgba(0xffffffff))",
+		"Opacity(0.5)",
+		"TopLeftRadius(1.0)",
+		"TopRightRadius(2.0)",
+		"BottomRightRadius(3.0)",
+		"BottomLeftRadius(4.0)",
+		"TranslateX(Dp(5.0))",
+		"TranslateY(Dp(6.0))",
+		"ScaleX(7.0)",
+		"ScaleY(8.0)",
+		"Rotation(9.0)",
+	]
+	.map(|prop| format!("Bind(Binding {{ value: ValueId(0), mapping: Stops([(0.0, {prop})]) }})"));
+	assert_eq!(set_props(&mut app), [format!(
+		"SetProps {{ node: NodeId(0), props: [{}] }}",
+		bound.join(", ")
+	)]);
 }
 
 #[test]
-#[cfg(debug_assertions)]
-#[should_panic = "the element's BorderGapLength is bound to a value, so its style gives it no other value"]
-fn a_debug_build_panics_on_a_bound_gap_length_that_the_style_gives() {
+fn a_bound_opacity_is_kept_from_0_to_1() {
 	let mut app = TestApp::new();
 	open(&mut app, 0., |value| {
 		let value = value.expect("the screen holds a value");
 		div()
-			.border_gap(Edge::Top, px(4.), px(8.))
-			.bind(value, Bound::border_gap_length([(0., px(8.))]))
+			.bind(value, Bound::opacity([(0., -0.5), (1., 1.5)]))
 			.into_any_element()
 	});
-}
-
-#[test]
-#[cfg(debug_assertions)]
-#[should_panic = "the element's Padding(Left) is bound to a value, so its style gives it no other value"]
-fn a_debug_build_panics_on_a_bound_layout_prop_that_the_style_gives_a_value() {
-	let mut app = TestApp::new();
-	open(&mut app, 0., |value| {
-		let value = value.expect("the screen holds a value");
-		div()
-			.pl(px(4.))
-			.bind(value, Bound::padding(Edge::Left, [(0., px(8.))]))
-			.into_any_element()
-	});
+	assert_eq!(set_props(&mut app), [
+		"SetProps { node: NodeId(0), props: [Bind(Binding { value: ValueId(0), mapping: \
+		 Stops([(0.0, Opacity(0.0)), (1.0, Opacity(1.0))]) })] }"
+	]);
 }
 
 #[test]
@@ -406,11 +536,7 @@ fn a_later_binding_of_a_prop_replaces_the_one_before() {
 			.bind(value, Bound::hidden_at(1.))
 			.into_any_element()
 	});
-	let props: Vec<String> = batches::batches(&mut app)
-		.concat()
-		.into_iter()
-		.filter(|op| op.starts_with("SetProps"))
-		.collect();
+	let props = set_props(&mut app);
 	assert_eq!(props, [
 		"SetProps { node: NodeId(0), props: [Bind(Binding { value: ValueId(0), mapping: HiddenAt(1.0) })] }"
 	]);
@@ -632,6 +758,12 @@ fn a_binding_whose_stops_are_out_of_order_is_refused_where_it_is_built() {
 }
 
 #[test]
+#[should_panic = "an element is hidden at a finite number"]
+fn an_element_hidden_at_no_number_is_refused_where_it_is_built() {
+	let _ = Bound::hidden_at(f32::NAN);
+}
+
+#[test]
 #[cfg(debug_assertions)]
 #[should_panic = "the element's ScaleY is bound to a value, so no transition moves it"]
 fn a_debug_build_panics_on_a_bound_prop_that_a_transition_moves() {
@@ -751,6 +883,13 @@ fn a_looping_value_with_no_period_is_refused_where_it_is_made() {
 		|cx| DrivenValue::looping(Duration::ZERO, Repeat::Restart, cx),
 		faded,
 	);
+}
+
+#[test]
+#[should_panic = "a driven value is a finite number"]
+fn a_free_value_at_no_number_is_refused_where_it_is_made() {
+	let mut app = TestApp::new();
+	open(&mut app, f32::NAN, faded);
 }
 
 const ANIMATE_TO_1: &str = "AnimateValue { value: ValueId(0), token: 1, target: 1.0, timing: Timing { \
@@ -900,21 +1039,36 @@ fn a_host_that_attaches_is_given_an_animation_that_no_host_was_given_and_not_one
 		attachment: AttachmentId(1),
 	});
 	assert_eq!(completed.get(), Some(Settled::Completed(1.)));
-
-	let waiting = animate(&mut app, &value, 0.);
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),
 		environment: Environment::default(),
 	});
-	assert_eq!(batches::batches(&mut app).concat(), [
-		"CreateValue { value: ValueId(0), number: 1.0, source: Free }",
-		"Create { node: NodeId(0), kind: Container }",
-		&format!(
+	let attached = [
+		"CreateValue { value: ValueId(0), number: 1.0, source: Free }".to_owned(),
+		"Create { node: NodeId(0), kind: Container }".to_owned(),
+		format!(
 			"SetProps {{ node: NodeId(0), props: [Set(Width(Dp(10.0))), Set(Height(Dp(10.0))), {BIND_FADE}] }}"
 		),
-		"SetRoot { node: NodeId(0) }",
-		&ANIMATE_TO_1.replace("token: 1, target: 1.0", "token: 2, target: 0.0"),
-	]);
+		"SetRoot { node: NodeId(0) }".to_owned(),
+	];
+	assert_eq!(batches::batches(&mut app).concat(), attached);
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(2),
+	});
+	let waiting = animate(&mut app, &value, 0.);
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(3),
+		environment: Environment::default(),
+	});
+	assert_eq!(
+		batches::batches(&mut app).concat(),
+		[&attached[..], &[ANIMATE_TO_1.replace(
+			"token: 1, target: 1.0",
+			"token: 2, target: 0.0"
+		)]]
+		.concat()
+	);
 	assert_eq!(waiting.get(), None);
 }
 
@@ -1109,5 +1263,111 @@ fn a_host_that_attaches_is_told_that_the_app_observes_a_value_a_shown_view_read(
 		ops.last().map(String::as_str),
 		Some("ObserveValue { value: ValueId(0), observed: true }"),
 		"{ops:?}"
+	);
+}
+
+struct ChannelHost(Sender<Vec<u8>>);
+
+impl Host for ChannelHost {
+	fn submit(&mut self, batch: Vec<u8>) {
+		self.0.send(batch).expect("the test outlives the app");
+	}
+}
+
+/// A pad whose opacity follows a value, which logs the value's number at each render. A mouse
+/// down on it waits at the gate, so the test decides what is on the app's queue when the app comes
+/// back to it.
+struct Gated {
+	value: Entity<DrivenValue>,
+	log: Sender<String>,
+	gate: Receiver<()>,
+}
+
+impl Render for Gated {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let number = self.value.read(cx).number();
+		self.log
+			.send(format!("rendered at {number}"))
+			.expect("the test outlives the app");
+		div().bind(&self.value, fade()).on_mouse_down(
+			MouseButton::Left,
+			cx.listener(|gated, _, _, _| {
+				gated
+					.log
+					.send("down".to_owned())
+					.expect("the test outlives the app");
+				gated.gate.recv().expect("the test opens the gate");
+			}),
+		)
+	}
+}
+
+#[test]
+fn an_app_that_is_behind_is_told_of_the_last_number_of_a_value_that_it_missed() {
+	const ATTACHMENT: AttachmentId = AttachmentId(1);
+	const WAIT: Duration = Duration::from_secs(60);
+
+	let (batch_sender, batches) = mpsc::channel();
+	let (log_sender, log) = mpsc::channel();
+	let (gate_sender, gate) = mpsc::channel();
+	let (event_sender, queue) = native::event_queue();
+	let app_thread = thread::spawn(move || {
+		native::connect(ChannelHost(batch_sender), queue);
+		Application::new().run(|cx| {
+			cx.open_window(WindowOptions::default(), |_, cx| {
+				let value = cx.new(|cx| DrivenValue::free(0., cx));
+				cx.new(|_| Gated {
+					value,
+					log: log_sender,
+					gate,
+				})
+			})
+			.expect("the app has no window yet");
+		});
+	});
+	let send = |event| {
+		event_sender
+			.send(event)
+			.expect("the app runs until the events end");
+	};
+	let moved = |number| HostEvent::ValueChanged {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+		value: ValueId(0),
+		number,
+	};
+	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");
+
+	send(HostEvent::Attached {
+		attachment: ATTACHMENT,
+		environment: Environment::default(),
+	});
+	assert_eq!(logged(), "rendered at 0");
+	batches
+		.recv_timeout(WAIT)
+		.expect("the app shows its window to the host");
+	send(HostEvent::Applied {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+	});
+	send(HostEvent::Pointer {
+		attachment: ATTACHMENT,
+		seq: BatchSeq(1),
+		node: Some(NodeId(0)),
+		phase: PointerPhase::Down,
+		x: 0.,
+		y: 0.,
+	});
+	assert_eq!(logged(), "down");
+	send(moved(0.25));
+	send(moved(0.5));
+	gate_sender.send(()).expect("the app waits at the gate");
+	assert_eq!(logged(), "rendered at 0.5");
+
+	drop(event_sender);
+	app_thread.join().expect("the app does not panic");
+	assert!(
+		log.try_recv().is_err(),
+		"the app renders once for the numbers it missed"
 	);
 }

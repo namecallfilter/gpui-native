@@ -141,19 +141,54 @@ class DragTest {
 			// which reads the sheet as the finger lifts: a settle with animations off jumps then, and this one waits for
 			// the next frame, which the emulator can draw so late that the settle is over by then.
 			val letGo = onActivity(scenario) { activity ->
-				val down = SystemClock.uptimeMillis()
-				val at = Point(handle.bounds.exactCenterX(), handle.bounds.exactCenterY())
-				activity.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, down, down, 0 to at))
-				for (step in 1..4) {
-					at.y -= if (step == 1) SLOP else 16f * DP
-					activity.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, down, down + step * 16L, 0 to at))
-				}
-				activity.dispatchTouchEvent(event(MotionEvent.ACTION_UP, down, down + 5 * 16L, 0 to at))
+				flingUp(activity, handle)
 				sheetY(activity)
 			}
 			val closed = onActivity(scenario, ::closed)
 			assertEquals("the sheet is where the finger left it until a frame moves it", closed - 48f * DP, letGo, 0.5f)
 
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+			assertEquals("the sheet is open", 0f, sheetY(scenario))
+		}
+	}
+
+	@Test
+	fun aFlungSheetGoesOnTheWayItWasFlungFromWhereTheFingerLeftIt() = withAnimators(durationScale = SLOW) {
+		// Slowed, the settle's first frames fall well apart from where the finger left the sheet.
+		show { scenario ->
+			val ends = ends(scenario)
+			val handle = text(scenario, "Sheet")
+			val frames = ArrayList<Float>()
+			val letGo = onActivity(scenario) { activity ->
+				flingUp(activity, handle)
+				activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+					frames.add(sheetY(activity))
+					true
+				}
+				sheetY(activity)
+			}
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+			val shown = onActivity(scenario) { frames.toList() }
+			assertTrue("the sheet goes only up from where it was let go, at $letGo: $shown", shown.all { it <= letGo })
+		}
+	}
+
+	@Test
+	fun anOpenSheetLetGoRightAfterTheFingerTakesItStaysOpen() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val handle = text(scenario, "Sheet")
+			// The finger lifts with no move after the one that takes the sheet, and half a second after it by the events'
+			// times, so with no speed.
+			onActivity(scenario) { activity ->
+				val down = SystemClock.uptimeMillis()
+				val at = Point(handle.bounds.exactCenterX(), handle.bounds.exactCenterY())
+				activity.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, down, down, 0 to at))
+				at.y -= SLOP
+				activity.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, down, down + 16L, 0 to at))
+				activity.dispatchTouchEvent(event(MotionEvent.ACTION_UP, down, down + 516L, 0 to at))
+			}
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
 			assertEquals("the sheet is open", 0f, sheetY(scenario))
 		}
@@ -179,6 +214,24 @@ class DragTest {
 			SystemClock.sleep(300)
 			assertEquals("the finger moves the sheet no more", 0f, sheetY(scenario))
 			assertEquals("and its lift ends no drag", ends + 1, ends(scenario))
+		}
+	}
+
+	@Test
+	fun aCommandThatTakesTheSheetFromItsSettleEndsTheDragCancelled() = withAnimators(durationScale = SLOW) {
+		show { scenario ->
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Sheet"))
+			finger.moveBy(0f, -SLOP)
+			finger.moveBy(0f, -80f * DP)
+			finger.lift()
+			// Slowed, the sheet still settles as the command takes it, which a click that waited for the main thread to be
+			// idle could wait out.
+			now { click(it, "Open") }
+
+			val ended = "Ended ${ends + 1}: "
+			val line = texts(scenario) { texts -> texts.any { it.text.startsWith(ended) } }.first { it.text.startsWith(ended) }.text
+			assertTrue("the command ended the settle as cancelled: $line", line.startsWith("${ended}Sheet cancelled at "))
 		}
 	}
 
@@ -367,6 +420,23 @@ class DragTest {
 	}
 
 	@Test
+	fun theAppHearsAFingerLiftFromARowItTappedButNotFromOneItSwiped() {
+		show { scenario ->
+			val ends = ends(scenario)
+			tap(text(scenario, "Row 1"))
+			texts(scenario) { texts -> texts.any { it.text == "Lifted: Row 1" } }
+
+			val finger = Finger(text(scenario, "Row 2"))
+			finger.moveBy(SLOP, 0f)
+			finger.moveBy(40f * DP, 0f)
+			finger.rest()
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Row 2 settled on 1 at 0.00")
+			assertEquals("the drag took the touch from the app", "Lifted: Row 1", line(scenario, "Lifted: "))
+		}
+	}
+
+	@Test
 	fun aRowThatStopsDraggingTheValueTheFingerHoldsLetsItGo() {
 		show { scenario ->
 			val ends = ends(scenario)
@@ -388,6 +458,25 @@ class DragTest {
 	}
 
 	@Test
+	fun aRowThatGoesWhileTheFingerHoldsItLetsItGo() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Row 4"))
+			finger.moveBy(SLOP, 0f)
+			finger.moveBy(100f, 0f)
+			assertEquals("the row moves with the finger", 100f, onActivity(scenario) { element(it, "Row 4").translationX }, 0.5f)
+
+			// "Few" takes Row 4 away, and the app drops the value it swipes.
+			few(scenario)
+			finger.moveBy(100f, 0f)
+			finger.lift()
+			SystemClock.sleep(300)
+			assertEquals("the app hears no end of the value it dropped", ends, ends(scenario))
+			assertEquals("the swipe made no click", "Clicked: nothing", line(scenario, "Clicked: "))
+		}
+	}
+
+	@Test
 	fun aHostThatGoesWhileTheSheetIsHeldSettlesItAndTheNextHostShowsItThere() {
 		show { scenario ->
 			val ends = ends(scenario)
@@ -400,6 +489,31 @@ class DragTest {
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
 			until(scenario, "the new host shows the sheet open") { sheetY(it) == 0f }
 			finger.cancel()
+		}
+	}
+
+	@Test
+	fun aNewFontScaleWhileTheSheetIsHeldSettlesItAndTheHostShowsItThere() {
+		val fontScale = shell("settings get system font_scale").trim()
+		try {
+			show { scenario ->
+				val ends = ends(scenario)
+				val finger = Finger(text(scenario, "Sheet"))
+				finger.moveBy(0f, -SLOP)
+				finger.moveBy(0f, -travel(scenario) * 0.7f)
+				// The activity takes a new font scale itself, so the host goes and comes back with no cancel of the touch.
+				shell("settings put system font_scale 1.15")
+				awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+				until(scenario, "the host shows the sheet open") { sheetY(it) == 0f }
+				finger.cancel()
+			}
+		} finally {
+			shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
+			// The next test's activity would otherwise take the change as it starts.
+			val restored = fontScale.toFloatOrNull() ?: 1f
+			until("the font scale is back") {
+				InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.fontScale == restored
+			}
 		}
 	}
 
@@ -464,6 +578,18 @@ class DragTest {
 			awaitEnded(scenario, ends + 1, "Volume settled on 3 at 0.30")
 			until(scenario, "the slider is three tenths full") { abs(filled(volume(it)) - (track.left + track.width() * 0.3f)) < 1f }
 			texts(scenario) { texts -> texts.any { it.text == "Volume: 0.30" } }
+		}
+	}
+
+	@Test
+	fun aTouchOnTheVolumeSliderThatIsCancelledSetsNothing() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { volume(it).parent as View }
+			Finger(track.left + track.width() * 0.32f, track.exactCenterY()).cancel()
+			SystemClock.sleep(300)
+			assertEquals("no drag ended", ends, ends(scenario))
+			assertEquals("Volume: 0.00", line(scenario, "Volume: "))
 		}
 	}
 
@@ -1161,6 +1287,18 @@ class DragTest {
 
 	/** How far the finger moves the sheet from closed to open, in pixels. */
 	private fun travel(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario, ::closed)
+
+	/** Flings the sheet up from [handle], by events straight to [activity] that move it 48 dp past the slop in 64 ms. */
+	private fun flingUp(activity: GpuiActivity, handle: Text) {
+		val down = SystemClock.uptimeMillis()
+		val at = Point(handle.bounds.exactCenterX(), handle.bounds.exactCenterY())
+		activity.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, down, down, 0 to at))
+		for (step in 1..4) {
+			at.y -= if (step == 1) SLOP else 16f * DP
+			activity.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, down, down + step * 16L, 0 to at))
+		}
+		activity.dispatchTouchEvent(event(MotionEvent.ACTION_UP, down, down + 5 * 16L, 0 to at))
+	}
 
 	/** The part of the level slider that fills it as far as its value. */
 	private fun level(activity: GpuiActivity): View = element(activity, "Level")

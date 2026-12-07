@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.animation.ValueAnimator
+import android.graphics.Rect
 import android.os.Build
 import android.os.Looper
 import android.os.PowerManager
@@ -10,12 +11,16 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AnimationUtils
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import org.junit.After
@@ -135,27 +140,37 @@ class ValuesTest {
 	}
 
 	@Test
-	fun aHostThatGoesWhileThePanelSlidesBringsItInAndTheAppHearsItCompleted() {
+	fun aHostThatGoesWhileThePanelSlidesBringsItInAndTheAppHearsItCompleted() = withAnimators(durationScale = SLOW.toInt()) {
+		// Slowed, the slide still runs as the old host goes, which brings it in then.
 		show { scenario ->
-			animations(on = true)
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
 			await("the panel is on its way in") { panel, _ ->
 				panel.visibility == View.VISIBLE && panel.translationX > panel.width * 0.25f
 			}
-			scenario.recreate()
-
-			val deadline = SystemClock.uptimeMillis() + 10_000
-			var first: Float? = null
-			while (first == null) {
-				check(SystemClock.uptimeMillis() < deadline) { "the new host never shows the panel" }
-				SystemClock.sleep(16)
-				first = onActivity(scenario) { activity ->
-					elementOrNull(activity, "Panel")?.takeIf { it.visibility == View.VISIBLE }?.translationX
+			// No read here waits for the main thread to be idle, which would wait out the slide, as the bar that follows the
+			// value is laid out on each of its frames. The new host's frames are read as they are drawn.
+			val old = now { it }
+			val drawn = ArrayList<Float>()
+			val watch = ActivityLifecycleCallback { activity, stage ->
+				if (stage == Stage.RESUMED && activity !== old) {
+					activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+						elementOrNull(activity as GpuiActivity, "Panel")?.takeIf { it.visibility == View.VISIBLE }?.let {
+							drawn += it.translationX
+						}
+						true
+					}
 				}
 			}
-			assertEquals("the new host shows the panel in from the start", 0f, first)
-			texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
+			ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(watch)
+			try {
+				scenario.recreate()
+				until("the new host draws the panel") { drawn.isNotEmpty() }
+				assertEquals("the new host draws the panel in from its first frame", listOf(0f), now { drawn.distinct() })
+				texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
+			} finally {
+				ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(watch)
+			}
 		}
 	}
 
@@ -244,18 +259,52 @@ class ValuesTest {
 	}
 
 	@Test
-	fun aSpinnerStandsStillWhileTheActivityIsStopped() {
+	fun aSpinnerStandsStillWhileTheActivityIsStoppedAndGoesOnFromThereOnceItStartsAgain() {
 		show { scenario ->
 			animations(on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			until("the spinner turns") { elementOrNull(it, "Stop") != null }
-			val stopped = whileStopped {
-				val standing = onActivity(scenario) { element(it, "Spinner").rotation }
-				SystemClock.sleep(300)
-				assertEquals("the spinner stands still", standing, onActivity(scenario) { element(it, "Spinner").rotation })
-				standing
+			// Were the loop's time to pass while the activity is stopped, the spinner would go on from as far further round as
+			// the activity was stopped for. The two stops are half a turn apart, so that this is more than the frames since it
+			// stood turn it for at least one of them.
+			for (stop in listOf(1_250L, 1_750L)) {
+				val first = whileStopped {
+					val standing = onActivity(scenario) { element(it, "Spinner").rotation }
+					SystemClock.sleep(stop)
+					assertEquals("the spinner stands still", standing, onActivity(scenario) { element(it, "Spinner").rotation })
+					onActivity(scenario) { firstTurn(it, standing) }
+				}
+				awaitGoesOnFromWhereItStood(first)
 			}
-			until("the spinner turns again") { element(it, "Spinner").rotation != stopped }
+		}
+	}
+
+	@Test
+	fun aSpinnerStandsStillWhileItIsHiddenAndGoesOnFromThereOnceItIsShown() {
+		show { scenario ->
+			animations(on = true)
+			onActivity(scenario) { click(it, "Spin") }
+			until("the spinner turns") { elementOrNull(it, "Stop") != null }
+			// As with a stopped activity, the two waits are half a turn apart.
+			for (hidden in listOf(1_250L, 1_750L)) {
+				now { click(it, "Stop") }
+				texts(scenario) { texts -> texts.any { it.text == "Spin" } }
+				val stood = onActivity(scenario) { element(it, "Spinner").rotation }
+				SystemClock.sleep(hidden)
+				awaitGoesOnFromWhereItStood(onActivity(scenario) { activity -> firstTurn(activity, stood).also { click(activity, "Spin") } })
+			}
+		}
+	}
+
+	@Test
+	fun aNewHostStartsTheHiddenSpinnerAtNoTurnWhateverTheAppLastHeard() {
+		animations(on = false)
+		show { scenario ->
+			awaitStandsAtAWholeTurn(scenario)
+			animations(on = true)
+			scenario.recreate()
+			texts(scenario) { texts -> texts.any { it.text == "Turned: 0.00" } }
+			assertEquals("the spinner stands at no turn", 0f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
 		}
 	}
 
@@ -331,10 +380,48 @@ class ValuesTest {
 			touch(left, MotionEvent.ACTION_DOWN, down)
 			awaitSqueezed(0.5f, "Left is held")
 			assertEquals("the box is laid out further from the buttons", resting + PUSH, now(::apart), 1f)
+			assertEquals("Right is faded", 0.5f, onActivity(scenario) { element(it, "Right").alpha }, 0.01f)
 			touch(left, MotionEvent.ACTION_UP, down)
 			awaitSqueezed(1f, "Left is lifted")
 			assertEquals("the box is laid out where it was", resting, now(::apart), 1f)
 			assertTrue("the press ended while the app thread was blocked", SystemClock.uptimeMillis() - clicked < 2_000)
+		}
+	}
+
+	@Test
+	fun aLetGoBoxComesToRestOnFramesAndNotWithAJump() {
+		show { scenario ->
+			animations(on = true)
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			awaitSqueezed(0.5f, "Left is held")
+			val drawn = now(::squeezes)
+			touch(left, MotionEvent.ACTION_UP, down)
+			awaitSqueezed(1f, "Left is lifted")
+			// The last tenth of the way out takes the spring about 0.2 s.
+			val scales = now { drawn.toList() }
+			assertTrue("the box is drawn on the last of its way out, at $scales", scales.any { it > 0.95f && it < 0.995f })
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	fun aButtonLetGoWhileTheBoxMovesInHasItGoOnInAtTheSpeedItHad() {
+		show { scenario ->
+			animations(on = true)
+			scale(SLOW)
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			// The press's spring has the box a little under halfway in and still going fast, ten times as slowly as it
+			// would at a scale of 1. Let go, the box goes on in for about half a second before the other spring turns it.
+			SystemClock.sleep(500)
+			touch(left, MotionEvent.ACTION_UP, down)
+			val lifted = now { element(it, "Squeezed").scaleX }
+			SystemClock.sleep(150)
+			val after = now { element(it, "Squeezed").scaleX }
+			assertTrue("the box went from $lifted of its width to $after", after < lifted)
 		}
 	}
 
@@ -374,6 +461,27 @@ class ValuesTest {
 	}
 
 	@Test
+	fun aButtonHeldInItsBoxBesideItThatGoesLetsTheBoxOut() {
+		show { scenario ->
+			// The row passes a touch beside Right, in the box Right takes touches in, on to Right, so Right is not the
+			// row's touch target, and taking Right away cancels no touch on it.
+			val beside = onActivity(scenario) {
+				val right = Rect().also { bounds -> element(it, "Right").getGlobalVisibleRect(bounds) }
+				val x = right.left - Math.round(4 * it.resources.displayMetrics.density)
+				val y = right.centerY()
+				Text("", Rect(x, y, x, y))
+			}
+			val down = SystemClock.uptimeMillis()
+			touch(beside, MotionEvent.ACTION_DOWN, down)
+			awaitSqueezed(0.5f, "Right is held beside it")
+			onActivity(scenario) { click(it, "Hide") }
+			awaitSqueezed(1f, "Right is held beside it after \"Hide\"")
+			touch(beside, MotionEvent.ACTION_CANCEL, down)
+			onActivity(scenario) { click(it, "Show") }
+		}
+	}
+
+	@Test
 	fun aHeldButtonThatStopsAndStartsPressingMovesTheBoxAndKeepsItsOtherProps() {
 		show { scenario ->
 			animations(on = false)
@@ -391,8 +499,68 @@ class ValuesTest {
 			awaitShown(scenario, RED, 1, 1) { element(it, "Squeezed") }
 			onActivity(scenario) { click(it, "Hook") }
 			awaitSqueezed(0.5f, "Right is held after \"Hook\"")
+			until("the box is laid out where the pressed value puts it") { abs(apart(it) - (resting + PUSH)) < 1f }
 			touch(right, MotionEvent.ACTION_CANCEL, down)
 			awaitSqueezed(1f, "Right is let go")
+		}
+	}
+
+	@Test
+	fun aButtonAndABoxThatTheValueNoLongerMovesKeepTheirOwnPropsAsTheValueMoves() {
+		show { scenario ->
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val resting = now(::apart)
+			onActivity(scenario) { click(it, "Unhook") }
+			until("the box is laid out where its own margin puts it") { abs(apart(it) - (resting + PUSH / 2)) < 1f }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			awaitSqueezed(0.5f, "Left is held after \"Unhook\"")
+			assertEquals("the box is laid out where its own margin puts it", resting + PUSH / 2, now(::apart), 1f)
+			assertEquals("Right is drawn at its own opacity", 1f, onActivity(scenario) { element(it, "Right").alpha }, 0f)
+			touch(left, MotionEvent.ACTION_UP, down)
+			awaitSqueezed(1f, "Left is lifted")
+		}
+	}
+
+	@Test
+	fun aMarginBoundWhileItsTransitionRunsFollowsTheValueAndNotTheTransition() {
+		show { scenario ->
+			animations(on = true)
+			val resting = now(::apart)
+			onActivity(scenario) { click(it, "Unhook") }
+			val left = texts(scenario) { texts -> texts.any { it.text == "Hook" } }.first { it.text == "Left" }
+			// "Further" moves the box by the margin's transition, of two seconds, and "Hook" binds the margin while it runs,
+			// with no wait for the main thread to be idle, which the box laid out on each frame keeps a slow device from being.
+			// Were the transition to run on, it would take the box to 0, where the value holds it at rest, or on to its own
+			// margin, so the value is held to put the box where neither does.
+			now { click(it, "Further") }
+			until("the box moves further") { elementOrNull(it, "Nearer") != null }
+			now { click(it, "Hook") }
+			until("the margin is hooked") { elementOrNull(it, "Unhook") != null }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			SystemClock.sleep(2_500)
+			val held = now(::apart)
+			touch(left, MotionEvent.ACTION_UP, down)
+			assertEquals("the box is laid out where the pressed value puts it", resting + PUSH, held, 1f)
+		}
+	}
+
+	@Test
+	fun aBarThatGrowsWithThePressNoLongerGrowsWithThePanel() {
+		show { scenario ->
+			onActivity(scenario) { click(it, "Follow press") }
+			texts(scenario) { texts -> texts.any { it.text == "Follow panel" } }
+			onActivity(scenario) { click(it, "Open") }
+			await("the panel is in") { panel, _ -> panel.visibility == View.VISIBLE && panel.translationX == 0f }
+			// The bar would be laid out across the stage by now if the panel's value still moved it.
+			SystemClock.sleep(300)
+			assertEquals("the bar is laid out with no width while nothing is pressed", 0f, now(::barAcross), 0f)
+			val left = texts(scenario) { true }.first { it.text == "Left" }
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			until("the bar is across the stage while Left is held") { abs(barAcross(it) - 1f) < 0.01f }
+			touch(left, MotionEvent.ACTION_UP, down)
 		}
 	}
 
@@ -430,18 +598,23 @@ class ValuesTest {
 	}
 
 	/**
-	 * Shows the app's screen, with the panel out, the spinner hidden and "Right" pressing the value, to [check], and
-	 * turns animations off before the screen closes. Launching and closing the screen wait for the main thread to be
-	 * idle, which a turning spinner, drawn every frame, can keep it from being, so a test turns animations on in [check].
+	 * Shows the app's screen, with the panel out, the spinner hidden, "Right" pressing the value, the box to rest nearer
+	 * the buttons while it does not, and the bar growing with the panel's value, to [check], and turns animations off
+	 * before the screen closes. Launching and closing the screen wait for the main thread to be idle, which a turning
+	 * spinner, drawn every frame, can keep it from being, so a test turns animations on in [check].
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val texts = texts(scenario) { texts -> texts.any { it.text == "Close" } }
 			onActivity(scenario) {
 				click(it, "Close")
-				for (other in listOf("Stop", "Hook", "Show")) if (texts.any { text -> text.text == other }) click(it, other)
+				for (other in listOf("Stop", "Hook", "Nearer", "Show", "Follow panel")) {
+					if (texts.any { text -> text.text == other }) click(it, other)
+				}
 			}
-			texts(scenario) { texts -> texts.any { it.text == "Unhook" } && texts.any { it.text == "Hide" } }
+			texts(scenario) { texts ->
+				listOf("Unhook", "Further", "Hide", "Follow press").all { shown -> texts.any { it.text == shown } }
+			}
 			await("the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
 			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 			awaitTold(scenario)
@@ -588,6 +761,49 @@ class ValuesTest {
 		listOf(Drawn(element(activity, "Tinted")).opaque()) +
 			listOf("Bluing", "Reddening").map { Drawn(element(activity, it)).at(TINT / 2, TINT / 2) }
 
+	/** How far round the spinner went on from where it stood in the first frame that drew it turned, and how far it can. */
+	private class Turn {
+		/** In degrees, or NaN until a frame draws the spinner turned. */
+		var went = Float.NaN
+
+		/** In degrees, as far as the spinner turns in the time since the frame before that one, or since it stood. */
+		var frames = Float.NaN
+	}
+
+	/**
+	 * Keeps the [Turn] from [from] of the first frame from here on that draws the spinner elsewhere. Without a frame before
+	 * it, the time it can turn in is from now.
+	 */
+	private fun firstTurn(activity: GpuiActivity, from: Float): Turn = Turn().also { turn ->
+		var since = AnimationUtils.currentAnimationTimeMillis()
+		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+			// In a frame, the clock is at the frame's time, which the loop runs to.
+			val now = AnimationUtils.currentAnimationTimeMillis()
+			val rotation = element(activity, "Spinner").rotation
+			if (turn.went.isNaN() && rotation == from) {
+				since = now
+			} else if (turn.went.isNaN()) {
+				turn.went = (rotation - from + 360f) % 360f
+				turn.frames = 360f * (now - since) / TURN
+			}
+			true
+		}
+	}
+
+	/** Waits for the spinner to go on in [turn], and checks it went no further than its frames since it stood turn it. */
+	private fun awaitGoesOnFromWhereItStood(turn: Turn) {
+		until("the spinner turns again") { !turn.went.isNaN() }
+		assertTrue("the spinner went on ${turn.went} degrees round where its frames turn it ${turn.frames}", turn.went <= turn.frames + 1f)
+	}
+
+	/** Keeps how much of its width the squeezed box is drawn at in each frame from here on. */
+	private fun squeezes(activity: GpuiActivity): List<Float> = ArrayList<Float>().also { scales ->
+		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+			scales += element(activity, "Squeezed").scaleX
+			true
+		}
+	}
+
 	private fun renders(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { true }.first { it.text.startsWith("Renders: ") }.text.removePrefix("Renders: ").toInt()
 
@@ -603,6 +819,9 @@ class ValuesTest {
 
 		/** An animator duration scale that has animations take ten times as long. */
 		const val SLOW = 10f
+
+		/** How long the spinner takes to turn once, in milliseconds. */
+		const val TURN = 1_000f
 
 		/** How much further from the buttons, in dp, the box is laid out while they are held. */
 		const val PUSH = 16f

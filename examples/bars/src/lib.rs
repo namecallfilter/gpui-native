@@ -3,7 +3,9 @@
 //! A page of lines has a header over its top, which fades out as the page is scrolled down from
 //! its top, and a tool bar over its bottom, which slides out as the user scrolls the page down and
 //! back in as the user scrolls it up. "Top" scrolls the page to its top, which fades the header
-//! back in and leaves the tool bar where it is.
+//! back in and leaves the tool bar where it is. "Untrack" has the page stop tracking its scroll
+//! handle, so that its scrolls move neither the header nor the tool bar, and "Track" has it track
+//! the handle again.
 //!
 //! Below the page, a list of messages has a bar over its bottom that slides out and back in the
 //! same way as the user scrolls the list. "Message" adds a message at the top of the list, which
@@ -58,6 +60,8 @@ const BAR: f32 = 40.;
 #[derive(Debug)]
 pub struct Bars {
 	page: ScrollHandle,
+	/// Whether the page tracks `page`, so that its scrolls move the header and the tool bar.
+	tracked: bool,
 	/// How far the page is scrolled down from its top.
 	scrolled: Entity<DrivenValue>,
 	/// How far the tool bar is out.
@@ -81,7 +85,7 @@ impl Render for Bars {
 					.id("page")
 					.size_full()
 					.overflow_y_scroll()
-					.track_scroll(&self.page)
+					.when(self.tracked, |page| page.track_scroll(&self.page))
 					.children(lines),
 			)
 			.child(
@@ -128,7 +132,16 @@ impl Render for Bars {
 							bars.count += 1;
 							bars.messages.splice(0..0, 1);
 						},
-					))),
+					)))
+					.child(
+						div()
+							.id("track")
+							.child(if self.tracked { "Untrack" } else { "Track" })
+							.on_click(cx.listener(|bars: &mut Self, _, _, cx| {
+								bars.tracked = !bars.tracked;
+								cx.notify();
+							})),
+					),
 			)
 			.child(
 				div()
@@ -178,6 +191,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Bars>> {
 					.new(|cx| DrivenValue::scroll_movement(&page, Axis::Vertical, 0.0..=BAR, cx)),
 				bar: cx.new(|cx| DrivenValue::list_movement(&messages, 0.0..=BAR, cx)),
 				page,
+				tracked: true,
 				messages,
 				count: MESSAGES,
 			}

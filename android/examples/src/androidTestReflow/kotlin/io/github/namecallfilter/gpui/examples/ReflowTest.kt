@@ -217,6 +217,31 @@ class ReflowTest {
 		}
 	}
 
+	@Test
+	fun withAnimationsTurnedOffAHeldBoxThatNoLongerLooksPressedIsLaidOutWithItsOwnPaddingAtOnce() {
+		shell("settings put global animator_duration_scale 0")
+		show(animations = false) { scenario, activity, frames ->
+			unpad(activity, frames)
+			val box = texts(scenario) { true }.first { it.text == "Padded" }
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitFrame(frames) { it.padding.isNear(PRESSED_PADDING) && it.top.isNear(PRESSED_TOP) }
+				val start = onMain { frames.size }
+				onMain { click(activity, "Pad") }
+				awaitFrame(frames) { it.padding.isNear(PADDING) && it.top == 0f }
+
+				val shown = onMain { frames.drop(start) }
+				assertTrue(
+					"each frame lays the box out with the pressed padding or its own: $shown",
+					shown.all { it.padding.isNear(PRESSED_PADDING) || it.padding.isNear(PADDING) },
+				)
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+		}
+	}
+
 	/**
 	 * What a frame laid out, in dp: how wide the first box is, how far right of it the box after it is, how far the
 	 * padded box's label is in from its left and down from its top, how far right of the padded box the box after it is,

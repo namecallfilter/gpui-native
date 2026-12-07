@@ -169,6 +169,45 @@ class BackTest {
 		}
 	}
 
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureWhoseSheetClosesAsItSettlesGoesNowhere() = withAnimators(durationScale = SLOW) {
+		byGestures { scenario ->
+			val pages = reset(scenario)
+			val lastBack = lastBack(scenario)
+			val (width, drawn) = openSheet(scenario, pages)
+			var held = 0f
+			EdgeFinger(scenario, fromRight = false).use { finger ->
+				finger.moveTo(1 / 3f)
+				awaitFollowed(scenario, drawn, 1)
+				held = onActivity(scenario) { drawn.filterNotNull().last() }
+			}
+			// Neither waits for the main thread to be idle, which the settle, slowed, can keep a slow device from being.
+			await("the sheet to settle on past where the finger left it") { now { drawn.lastOrNull() ?: 0f } > (held + width) / 2 }
+			now { click(it, "Sheet") }
+			await(scenario, "Pages: $pages", lastBack)
+			texts(scenario) { it.size >= LINES && it[SLID].text == "Slid: 0.00" }
+		}
+	}
+
+	// The host stops taking back once it shows no page that takes it, and Android calls the gesture off then.
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureWhoseOnlyPageAValueHidesSlidesThePageBack() = withAnimators {
+		byGestures { scenario ->
+			openVeiledPageAlone(scenario)
+			val lastBack = lastBack(scenario)
+			EdgeFinger(scenario, fromRight = false).use { finger ->
+				finger.moveTo(1 / 3f)
+				await("the veiled page to follow the finger") { (veiledSlid(scenario) ?: 0f) > 0 }
+				scenario.onActivity { click(it, "Veil") }
+				awaitShown(scenario, VEILED_TEXT, shown = false)
+				await("the veiled page to be back where it rests") { veiledSlid(scenario) == 0f }
+				await(scenario, "Pages: 0", lastBack, veiled = "Veiled page: open")
+			}
+		}
+	}
+
 	// A gesture whose value hides the page it slides as it settles has settled before the page is hidden.
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
@@ -427,11 +466,8 @@ class BackTest {
 		await("what the gesture slides to follow the finger") { (onActivity(scenario) { drawn.lastOrNull() } ?: 0f) * side > 0 }
 	}
 
-	/**
-	 * Closes every page, opens the veiled page as the only one that takes back, and has a value that the host moves hide it.
-	 * Returns once the host has hidden it, with no batch from the app since.
-	 */
-	private fun openVeiledPageAndVeil(scenario: ActivityScenario<GpuiActivity>) {
+	/** Closes every page, and opens the veiled page as the only one that takes back. */
+	private fun openVeiledPageAlone(scenario: ActivityScenario<GpuiActivity>) {
 		var pages = reset(scenario)
 		while (pages > 0) {
 			back()
@@ -440,6 +476,14 @@ class BackTest {
 		}
 		scenario.onActivity { click(it, "Veiled page") }
 		await(scenario, "Pages: 0", veiled = "Veiled page: open")
+	}
+
+	/**
+	 * Opens the veiled page as the only one that takes back, and has a value that the host moves hide it. Returns once the
+	 * host has hidden it, with no batch from the app since.
+	 */
+	private fun openVeiledPageAndVeil(scenario: ActivityScenario<GpuiActivity>) {
+		openVeiledPageAlone(scenario)
 		scenario.onActivity { click(it, "Veil") }
 		awaitShown(scenario, VEILED_TEXT, shown = false)
 	}
@@ -534,5 +578,8 @@ class BackTest {
 
 		/** What the card shows. */
 		const val CARD_TEXT = "Card that slides in"
+
+		/** How many times as long as its own a gesture's settle takes, so that the sheet can close while it does. */
+		const val SLOW = 10
 	}
 }
