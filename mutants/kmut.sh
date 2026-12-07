@@ -11,7 +11,7 @@ id=$1 file=$2 expr=$3
 shift 3
 # A test process that crashes leaves the scales its test set, so each mutant starts from the ones the batch's results
 # were taken with.
-for setting in "animator_duration_scale 1" "transition_animation_scale 0" "window_animation_scale 0"; do
+for setting in "animator_duration_scale ${ANIMATOR_SCALE:-1}" "transition_animation_scale 0" "window_animation_scale 0"; do
 	# shellcheck disable=SC2086
 	adb -s "$ANDROID_SERIAL" shell settings put global $setting
 done

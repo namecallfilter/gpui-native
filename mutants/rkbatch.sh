@@ -12,7 +12,7 @@ if ! git -C "$WT" diff --quiet || ! git -C "$WT" diff --cached --quiet; then
 fi
 # A cold boot can bring the window and transition scales back to 1, so each start sets the scales that the results so
 # far were taken with.
-for setting in "animator_duration_scale 1" "transition_animation_scale 0" "window_animation_scale 0"; do
+for setting in "animator_duration_scale ${ANIMATOR_SCALE:-1}" "transition_animation_scale 0" "window_animation_scale 0"; do
 	# shellcheck disable=SC2086
 	adb -s "$ANDROID_SERIAL" shell settings put global $setting
 done

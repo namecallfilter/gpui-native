@@ -4,6 +4,7 @@ This branch is the cut (5643bc26) plus this folder. It is never a PR, and it is 
 
 - `rust.txt`: the headless Rust list, 357 mutants.
 - `device-b.txt`: one half of the device list, 235 mutants. The other half runs elsewhere, and no file is in both.
+- `device-api29.txt`: 12 mutants in code that runs only below Android 11 or 13, for an API 29 emulator.
 
 ## Needs
 
@@ -18,9 +19,12 @@ This branch is the cut (5643bc26) plus this folder. It is never a PR, and it is 
 ```sh
 RT=$PWD bash mutants/rbatch.sh mutants/rust.txt
 ANDROID_SERIAL=<serial> WT=$PWD bash mutants/rkbatch.sh mutants/device-b.txt
+ANDROID_SERIAL=<serial> ANIMATOR_SCALE=0 WT=$PWD bash mutants/rkbatch.sh mutants/device-api29.txt
 ```
 
-Both skip the IDs their results already have, so the same command picks up a stopped run.
+Each skips the IDs its results already have, so the same command picks up a stopped run. Run the API 29 list from a
+checkout of its own: `rkbatch.sh` reruns every SUSPECT entry in its folder's `kretry.tsv`, on the emulator and at the
+scale it is given.
 
 `rkbatch.sh` exits with:
 - 3 after 100 minutes, between two mutants;
@@ -28,7 +32,8 @@ Both skip the IDs their results already have, so the same command picks up a sto
 - 4 when the tree has a change, which may be a mutation left applied;
 - 5 when Gradle, adb or the device failed a run (in `kbroken.tsv`).
 
-It sets the scales (animator 1, transition 0, window 0) before every mutant. The rules for KILLED, SUSPECT and NONE are
+It sets the scales (animator `ANIMATOR_SCALE`, 1 unless set; transition 0; window 0) before every mutant. The API 29
+list runs at animator 0, as CI's API 29 job does: its mutants show only where a test turns animators on. The rules for KILLED, SUSPECT and NONE are
 in `failures.py`'s docstring. SUSPECT entries go to `kretry.tsv` and run once more at the end, with the tests they first
 failed.
 

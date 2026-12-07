@@ -1,0 +1,12 @@
+K197-17	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/!ValueAnimator\.areAnimatorsEnabled\(\) -> 0f/false -> 0f/	:examples:connectedAnimationDebugAndroidTest
+K197-18	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/(override fun onChange\(selfChange: Boolean\) \{\r?\n)\t+read\(\)\r?\n/$1/	:examples:connectedAnimationDebugAndroidTest
+K197-19	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/getUriFor\(Settings\.Global\.ANIMATOR_DURATION_SCALE\)/getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE)/	:examples:connectedAnimationDebugAndroidTest
+K330-1	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/\{ enabled -> !power\.isPowerSaveMode && enabled == \(setting != 0f\) \}/{ _ -> true }/	:examples:connectedAnimationDebugAndroidTest
+K330-2	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/!power\.isPowerSaveMode && enabled ==/enabled ==/	:examples:connectedEnvironmentDebugAndroidTest
+K330-3	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/(\t+read\(\)\r?\n)\t+flip\.lookFor\(\)\r?\n/$1/	:examples:connectedAnimationDebugAndroidTest
+K330-4	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/intent: Intent\) = flip\.lookFor\(\)/intent: Intent) = Unit/	:examples:connectedEnvironmentDebugAndroidTest
+K330-5	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/enabled = ValueAnimator\.areAnimatorsEnabled\(\)/enabled = true/	:examples:connectedAnimationDebugAndroidTest
+K330-6	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/(enabled = ValueAnimator\.areAnimatorsEnabled\(\)\r?\n)\t+changed\(\)\r?\n/$1/	:examples:connectedAnimationDebugAndroidTest
+K330-7	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/ValueAnimator\.areAnimatorsEnabled\(\) != enabled -> changed\(\)/false -> changed()/	:examples:connectedAnimationDebugAndroidTest
+K330-8	android/host/src/main/kotlin/io/github/namecallfilter/gpui/DurationScale.kt	s/frameTimeNanos - since < LIMIT ->/false ->/	:examples:connectedAnimationDebugAndroidTest
+K229-4	android/host/src/main/kotlin/io/github/namecallfilter/gpui/GpuiView.kt	s/val cutout = insets\.displayCutout/val cutout: android.view.DisplayCutout? = null/	:examples:connectedEnvironmentDebugAndroidTest
