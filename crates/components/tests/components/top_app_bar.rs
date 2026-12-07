@@ -2,16 +2,22 @@
 //! as tall as its kind and its subtitle make it under the safe area. A one-row bar takes its
 //! scrolled color over the first dp that the content scrolls. A medium or large bar collapses its
 //! lower row as its scroll says, fading its title from the lower row into the top row, and
-//! accessibility services read the lower title until the bar has collapsed half way and the top
-//! one from there. A centered title is centered across the bar as far as the icons leave room.
+//! accessibility services read it as one label of its title and subtitle. The app hears nothing of
+//! the scrolls that move a bar. A centered title is centered across the bar as far as the icons
+//! leave room.
 
 use std::collections::HashMap;
+use std::iter;
 
 use gpui::native::{Environment, NodeId, TestApp};
 use gpui::prelude::*;
-use gpui::{Edges, Entity, ListAlignment, ListState, ScrollHandle, div, list, px, size, svg};
-use gpui_native_components::{IconButton, TopAppBar, TopAppBarScroll};
-use gpui_native_wire::{Batch, Binding, Length, Mapping, Prop, Rgba};
+use gpui::{
+	Context, Edges, Entity, ListAlignment, ListState, ScrollHandle, div, list, px, size, svg,
+};
+use gpui_native_components::{
+	IconButton, Theme, TopAppBar, TopAppBarScroll, TypeStyle, Typography,
+};
+use gpui_native_wire::{Batch, Binding, DefiniteLength, Length, Mapping, Prop, Rgba};
 
 use crate::support::{self, Icons};
 
@@ -20,6 +26,9 @@ const SURFACE_CONTAINER: Rgba = Rgba(0xf3ed_f7ff);
 
 /// The bar's title.
 const TITLE: &str = "Inbox";
+
+/// What makes a bar, before its scroll.
+type Make = fn() -> TopAppBar;
 
 /// How far the safe area covers the top of the screen, in dp.
 const STATUS_BAR: f32 = 24.;
@@ -167,7 +176,7 @@ fn each_bar_lies_over_the_top_as_tall_under_the_safe_area_as_its_kind_and_its_su
 
 #[test]
 fn a_one_row_bar_takes_its_scrolled_color_over_the_first_dp_that_the_content_scrolls() {
-	let (mut app, bytes, _) = shown(TopAppBarScroll::pinned, |scroll| {
+	let (_, bytes, _) = shown(TopAppBarScroll::pinned, |scroll| {
 		TopAppBar::small(TITLE).scroll(scroll)
 	});
 	let bar = bound(&bytes, bar_node(&bytes));
@@ -186,11 +195,6 @@ fn a_one_row_bar_takes_its_scrolled_color_over_the_first_dp_that_the_content_scr
 		ops.contains("source: ScrollOffset { axis: Vertical }"),
 		"{ops}"
 	);
-	app.value_changed(bar[0].value, 300.);
-	assert!(
-		app.take_batches().is_empty(),
-		"a pinned bar's render does not follow the scroll"
-	);
 }
 
 #[test]
@@ -205,8 +209,11 @@ fn a_pinned_bar_with_two_rows_keeps_its_color_and_its_lower_title() {
 		panic!("the bar has two titles");
 	};
 	assert!(props[&top].contains(&Prop::Opacity(0.)));
-	assert!(props[&top].contains(&Prop::AccessibilityHidden(true)));
-	assert!(!props[&lower].contains(&Prop::AccessibilityHidden(true)));
+	assert!(
+		!props[&lower]
+			.iter()
+			.any(|prop| matches!(prop, Prop::Opacity(_)))
+	);
 }
 
 #[test]
@@ -268,39 +275,138 @@ fn a_bar_with_two_rows_collapses_its_lower_row_as_far_as_the_content_is_scrolled
 }
 
 #[test]
-fn accessibility_services_read_the_lower_title_until_the_bar_has_collapsed_half_way() {
-	let (mut app, bytes, _) = shown(TopAppBarScroll::exit_until_collapsed, |scroll| {
-		TopAppBar::large(TITLE).subtitle("Mail").scroll(scroll)
+fn the_last_line_of_a_lower_title_has_its_baseline_as_far_above_the_bar_s_bottom_as_its_kind_says()
+{
+	/// How far above its baseline and below it Roboto, Android's sans serif font, reaches, in parts
+	/// of its size: its `hhea` ascender and descender, 1900 and 500 units of 2048.
+	const ASCENT: f32 = 1900. / 2048.;
+	const DESCENT: f32 = 500. / 2048.;
+	struct Case {
+		make: Make,
+		last_line: fn(&Typography) -> TypeStyle,
+		baseline: f32,
+	}
+	let cases = [
+		Case {
+			make: || TopAppBar::medium(TITLE),
+			last_line: |styles| styles.headline_medium,
+			baseline: 24.,
+		},
+		Case {
+			make: || TopAppBar::large(TITLE).subtitle("Mail"),
+			last_line: |styles| styles.title_medium,
+			baseline: 28.,
+		},
+	];
+	for Case {
+		make,
+		last_line,
+		baseline,
+	} in cases
+	{
+		let mut app = TestApp::with_assets(Icons);
+		open(&mut app, &ScrollHandle::new(), make);
+		let bytes = support::batch(&mut app);
+		let style = app.update(|cx| {
+			use gpui::ReadGlobal;
+			last_line(&Theme::global(cx).typography)
+		});
+		// The host lays a line out with half of its leading above the font and half below.
+		let below =
+			f32::from(style.line_height) / 2. + f32::from(style.size) * (DESCENT - ASCENT) / 2.;
+		let padded: Vec<f32> = support::props(&bytes)
+			.into_values()
+			.flatten()
+			.filter_map(|prop| match prop {
+				Prop::PaddingBottom(DefiniteLength::Dp(dp)) if dp > 0. => Some(dp),
+				_ => None,
+			})
+			.collect();
+		let [padded] = padded[..] else {
+			panic!("the lower row alone pads its bottom: {padded:?}");
+		};
+		assert!(
+			(padded - (baseline - below)).abs() < 1e-4,
+			"the baseline is {baseline} dp above the bar's bottom, not {}",
+			padded + below
+		);
+	}
+}
+
+#[test]
+fn accessibility_services_read_a_bar_with_two_rows_as_one_label_of_its_title_and_subtitle() {
+	let cases: [(Make, &str); 2] = [
+		(|| TopAppBar::large(TITLE).subtitle("Mail"), "Inbox, Mail"),
+		(|| TopAppBar::medium(TITLE), "Inbox"),
+	];
+	for (make, label) in cases {
+		let (_, bytes, _) = shown(TopAppBarScroll::exit_until_collapsed, move |scroll| {
+			make().scroll(scroll)
+		});
+		let props = support::props(&bytes);
+		assert!(
+			props[&bar_node(&bytes)].contains(&Prop::AccessibilityLabel(label)),
+			"the bar is labelled {label}"
+		);
+		for title in titles(&bytes) {
+			assert!(
+				props[&title].contains(&Prop::AccessibilityHidden(true)),
+				"services read neither row's title"
+			);
+		}
+	}
+	let (_, bytes, _) = shown(TopAppBarScroll::enter_always, |scroll| {
+		TopAppBar::small(TITLE).scroll(scroll)
 	});
-	let [top, lower] = titles(&bytes)[..] else {
-		panic!("the bar has two titles");
+	let props = support::props(&bytes);
+	let [title] = titles(&bytes)[..] else {
+		panic!("a small bar has one title");
 	};
-	let value = bound(&bytes, top)[0].value;
-	let hidden = |app: &mut TestApp| -> Vec<String> {
-		support::ops(app)
-			.into_iter()
-			.filter(|op| op.contains("AccessibilityHidden"))
-			.collect()
-	};
-	// The large bar with a subtitle collapses by 88 dp.
-	app.value_changed(value, 43.);
-	assert_eq!(hidden(&mut app), Vec::<String>::new(), "short of half way");
-	app.value_changed(value, 44.);
-	assert_eq!(hidden(&mut app), [
-		format!("SetProps {{ node: {top:?}, props: [Reset(AccessibilityHidden)] }}"),
-		format!("SetProps {{ node: {lower:?}, props: [Set(AccessibilityHidden(true))] }}"),
-	]);
-	app.value_changed(value, 300.);
-	assert_eq!(
-		hidden(&mut app),
-		Vec::<String>::new(),
-		"still past half way"
+	assert!(!props[&title].contains(&Prop::AccessibilityHidden(true)));
+	assert!(
+		!props[&bar_node(&bytes)]
+			.iter()
+			.any(|prop| matches!(prop, Prop::AccessibilityLabel(_))),
+		"services read a small bar's one title"
 	);
-	app.value_changed(value, 10.);
-	assert_eq!(hidden(&mut app), [
-		format!("SetProps {{ node: {top:?}, props: [Set(AccessibilityHidden(true))] }}"),
-		format!("SetProps {{ node: {lower:?}, props: [Reset(AccessibilityHidden)] }}"),
-	]);
+}
+
+#[test]
+fn the_app_hears_nothing_of_the_scrolls_that_move_a_bar() {
+	type Scroll = fn(&ScrollHandle, &mut Context<TopAppBarScroll>) -> TopAppBarScroll;
+	let scrolls: [Scroll; 3] = [
+		TopAppBarScroll::pinned,
+		TopAppBarScroll::enter_always,
+		TopAppBarScroll::exit_until_collapsed,
+	];
+	let kinds: [Make; 2] = [
+		|| TopAppBar::small(TITLE),
+		|| TopAppBar::large(TITLE).subtitle("Mail"),
+	];
+	for scroll in scrolls {
+		for make in kinds {
+			let (mut app, bytes, later) = shown(scroll, move |scroll| make().scroll(scroll));
+			for batch in iter::once(&bytes).chain(&later) {
+				let ops = format!(
+					"{:?}",
+					Batch::parse(batch)
+						.expect("a batch")
+						.ops()
+						.collect::<Vec<_>>()
+				);
+				assert!(!ops.contains("ObserveValue"), "{ops}");
+			}
+			for (_, binding) in support::bindings(&bytes) {
+				for number in [10., 44., 300.] {
+					app.value_changed(binding.value, number);
+				}
+			}
+			assert!(
+				app.take_batches().is_empty(),
+				"the bar renders nothing for a scroll"
+			);
+		}
+	}
 }
 
 #[test]

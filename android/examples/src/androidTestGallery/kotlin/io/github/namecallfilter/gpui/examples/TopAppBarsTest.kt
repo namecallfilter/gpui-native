@@ -39,17 +39,14 @@ class TopAppBarsTest {
 	}
 
 	@Test
-	fun theMediumBarCollapsesToItsTopRowAndScreenReadersReadItsTopTitleFromHalfWay() {
+	fun theMediumBarCollapsesToItsTopRowAndScreenReadersReadItAsOneLabelHoweverFarItHasCollapsed() {
 		show("Medium, exit until collapsed") {
 			awaitBar("the medium bar with a subtitle is expanded", 136f)
 			asAScreenReader {
-				awaitTitle("a screen reader reads the title of the lower row", inTopRow = false)
-				scroll(24f) { page(it) }
-				awaitBar("the lower row collapses as far as the page scrolled", 112f)
-				awaitTitle("before the bar has collapsed half way", inTopRow = false)
-				scroll(24f) { page(it) }
-				awaitBar("and on", 88f)
-				awaitTitle("and the title of the top row once it has", inTopRow = true)
+				awaitLabel("a screen reader reads the bar as its title and subtitle")
+				scroll(48f) { page(it) }
+				awaitBar("the lower row collapses as far as the page scrolled", 88f)
+				awaitLabel("and still does past half way")
 			}
 			scroll(5 * STEP) { page(it) }
 			awaitBar("the bar keeps its top row", 64f)
@@ -121,21 +118,20 @@ class TopAppBarsTest {
 		}
 	}
 
-	/** Waits until the one title that the tests' own service reads is the top row's if [inTopRow], or the lower row's. */
-	private fun awaitTitle(what: String, inTopRow: Boolean) {
+	/** Waits until the tests' own service reads [LABEL] on a node as large as the bar, and neither row's title. */
+	private fun awaitLabel(what: String) {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		await(what) {
-			val read = automation.rootInActiveWindow?.let { titles(it) }.orEmpty()
-			val rowBottom = now { activity -> insets(bar(activity), SAFE).top + 64f * DP }
-			read.size == 1 && (read.single().centerY() < rowBottom) == inTopRow
+			val read = automation.rootInActiveWindow?.let(::nodes).orEmpty()
+			val labelled = read.filter { it.contentDescription?.toString() == LABEL }
+			val bar = now { activity -> onScreen(bar(activity)) }
+			labelled.size == 1 && Rect().also(labelled.single()::getBoundsInScreen) == bar &&
+				read.none { it.text?.toString() == MEDIUM_TITLE }
 		}
 	}
 
-	/** Where each node at or under [node] that shows the medium bar's title is on the screen. */
-	private fun titles(node: AccessibilityNodeInfo): List<Rect> {
-		val here = if (node.text?.toString() == MEDIUM_TITLE) listOf(Rect().also(node::getBoundsInScreen)) else emptyList()
-		return here + (0 until node.childCount).flatMap { index -> node.getChild(index)?.let(::titles).orEmpty() }
-	}
+	private fun nodes(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
+		listOf(node) + (0 until node.childCount).flatMap { index -> node.getChild(index)?.let(::nodes).orEmpty() }
 
 	/** The view of the bar: the one around its close button that is in the screen, which is as large as the window. */
 	private fun bar(activity: GpuiActivity): View {
@@ -158,6 +154,9 @@ class TopAppBarsTest {
 		const val STEP = 16f
 
 		const val MEDIUM_TITLE = "Exit until collapsed"
+
+		/** What the medium bar is labelled for accessibility services: its title and its subtitle. */
+		const val LABEL = "$MEDIUM_TITLE, Medium"
 
 		/** What the bar is under at the top of the window. */
 		val SAFE = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()

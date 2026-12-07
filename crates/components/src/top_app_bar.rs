@@ -17,7 +17,7 @@
 //! Top app bars, which display information and actions at the top of a screen, and how they follow
 //! the content that scrolls under them.
 
-use std::{fmt, slice};
+use std::fmt;
 
 use gpui::native::{
 	Accessibility, AccessibleElement, Bound, DrivenElement, DrivenValue, SafeAreaElement, Sides,
@@ -25,7 +25,7 @@ use gpui::native::{
 use gpui::prelude::*;
 use gpui::{
 	App, Axis, Context, Div, Entity, Hsla, ListState, Pixels, ReadGlobal, ScrollHandle,
-	SharedString, StyleRefinement, Subscription, Window, div, px,
+	SharedString, StyleRefinement, Window, div, px,
 };
 
 use crate::{ColorScheme, IconButton, Theme, TypeStyle, TypeStyleExt, Typography, motion};
@@ -91,8 +91,8 @@ const FONT_DESCENT: f32 = 0.244_140_63;
 /// [medium](Self::medium) or [large](Self::large) bar has its navigation icon and its actions in a
 /// row at its top, and its title larger in a row under them, which collapses as the content under
 /// the bar scrolls, as [`TopAppBarScroll`] says. Then the title fades out of the lower row, and
-/// into the top row in the small bar's size. Accessibility services read one of the two titles:
-/// the lower one until the bar has collapsed half way, and the top one from there.
+/// into the top row in the small bar's size. Accessibility services read neither row's title but
+/// the bar, labelled with the title and the subtitle, however far it has collapsed.
 ///
 /// The bar lies over the top of the element it is in, across its width, and takes every touch that
 /// starts on it, as an element that [occludes](InteractiveElement::occlude) does. The app puts it
@@ -327,7 +327,7 @@ impl Drawn<'_> {
 		let title = self.title(self.typography.title_large, self.typography.label_medium);
 		let row = row(self.navigation_icon, title, self.actions, self.centered).overflow_hidden();
 		let row = match &following.collapse {
-			Some((collapse, _)) => row.bind(
+			Some(collapse) => row.bind(
 				collapse,
 				Bound::height([(0., px(SMALL_HEIGHT)), (SMALL_HEIGHT, px(0.))]),
 			),
@@ -348,22 +348,25 @@ impl Drawn<'_> {
 
 	/// `bar` as a medium or large bar, whose lower row, with the title in `lower`'s styles,
 	/// collapses by `distance` dp, while the bar takes its scrolled color and the title fades from
-	/// the lower row into the top row.
+	/// the lower row into the top row. The bar is labelled with the title for accessibility
+	/// services in place of the two rows' titles, so that they read it once.
 	fn two_rows(self, bar: Div, lower: LowerTitle, distance: f32, following: &Following) -> Div {
 		let scheme = self.scheme;
-		let past_half = following.collapse.as_ref().is_some_and(|(_, past)| *past);
-		let top_title = self.title(self.typography.title_large, self.typography.label_medium);
+		let label = match &self.subtitle {
+			Some(subtitle) => SharedString::from(format!("{}, {subtitle}", self.title)),
+			None => self.title.clone(),
+		};
+		let top_title = self
+			.title(self.typography.title_large, self.typography.label_medium)
+			.accessibility(Accessibility::hidden);
 		let top_title = match &following.collapse {
-			Some((collapse, _)) => {
+			Some(collapse) => {
 				let stops = motion::curve_points(TOP_TITLE_ALPHA_EASING, TOP_TITLE_ALPHA_STEPS)
 					.map(|(part, alpha)| (part * distance, alpha));
 				top_title.bind(collapse, Bound::opacity(stops))
 			}
 			None => top_title.opacity(0.),
-		}
-		.when(!past_half, |title| {
-			title.accessibility(Accessibility::hidden)
-		});
+		};
 		let last_line = if self.subtitle.is_some() {
 			lower.subtitle
 		} else {
@@ -371,11 +374,9 @@ impl Drawn<'_> {
 		};
 		let lower_title = self
 			.title(lower.title, lower.subtitle)
-			.when(past_half, |title| {
-				title.accessibility(Accessibility::hidden)
-			});
+			.accessibility(Accessibility::hidden);
 		let lower_title = match &following.collapse {
-			Some((collapse, _)) => {
+			Some(collapse) => {
 				lower_title.bind(collapse, Bound::opacity([(0., 1.), (distance, 0.)]))
 			}
 			None => lower_title,
@@ -388,7 +389,7 @@ impl Drawn<'_> {
 			.pb(px(lower.baseline) - below_baseline(last_line));
 		let lower_row = div().relative().overflow_hidden().child(lower_row);
 		let (bar, lower_row) = match &following.collapse {
-			Some((collapse, _)) => (
+			Some(collapse) => (
 				bar.bind(
 					collapse,
 					Bound::background([(0., scheme.surface), (distance, scheme.surface_container)]),
@@ -402,7 +403,8 @@ impl Drawn<'_> {
 		};
 		let top_row =
 			row(self.navigation_icon, top_title, self.actions, self.centered).h(px(SMALL_HEIGHT));
-		bar.child(rows([top_row, lower_row]))
+		bar.accessibility(|accessibility| accessibility.label(label))
+			.child(rows([top_row, lower_row]))
 	}
 
 	/// The title in `title_style` over the subtitle in `subtitle_style`, each on one line that
@@ -486,13 +488,11 @@ fn below_baseline(style: TypeStyle) -> Pixels {
 /// or [`ListState`], with `cx.new(|cx| TopAppBarScroll::pinned(&handle, cx))`, keeps the entity,
 /// and gives it to the bar on each render with [`scroll`](TopAppBar::scroll).
 ///
-/// The host moves the bar as the content scrolls, whether or not the app thread is free. A
+/// The host moves the bar as the content scrolls, whether or not the app thread is free, and tells
+/// the app nothing of it. A
 /// one-row bar takes its scrolled color as soon as the content scrolls from its top, and goes
 /// back to its color as the content comes back to it, where the scroll knows the content's place.
 /// A medium or large bar moves to its scrolled color as it collapses.
-///
-/// Accessibility services are told which of a medium or large bar's titles to read once the app
-/// thread is free, so the app is told of each scroll that collapses or expands such a bar.
 pub struct TopAppBarScroll {
 	follow: Follow,
 }
@@ -510,7 +510,7 @@ enum Follow {
 		collapses: Vec<Collapse>,
 	},
 	/// The bar collapses as far as the content is scrolled from its top.
-	ExitUntilCollapsed { collapse: Collapse },
+	ExitUntilCollapsed { offset: Entity<DrivenValue> },
 }
 
 /// The content that a [`TopAppBarScroll`] follows.
@@ -524,9 +524,6 @@ struct Collapse {
 	value: Entity<DrivenValue>,
 	/// How far the bar it collapses collapses, in dp.
 	distance: f32,
-	/// The value's number, as the host last told it.
-	number: f32,
-	_changes: Subscription,
 }
 
 /// What a bar follows of a [`TopAppBarScroll`] on one render.
@@ -534,9 +531,8 @@ struct Collapse {
 struct Following {
 	/// How far the content is scrolled from its top, where the scroll knows it.
 	offset: Option<Entity<DrivenValue>>,
-	/// The value that collapses the bar, if it collapses, and whether it is collapsed half way or
-	/// further.
-	collapse: Option<(Entity<DrivenValue>, bool)>,
+	/// The value that collapses the bar, if it collapses.
+	collapse: Option<Entity<DrivenValue>>,
 }
 
 impl fmt::Debug for TopAppBarScroll {
@@ -597,11 +593,8 @@ impl TopAppBarScroll {
 	/// one-row bar takes its scrolled color while the element is scrolled from its top.
 	pub fn exit_until_collapsed(handle: &ScrollHandle, cx: &mut Context<Self>) -> Self {
 		let offset = cx.new(|cx| DrivenValue::scroll_offset(handle, Axis::Vertical, cx));
-		let number = offset.read(cx).number();
 		Self {
-			follow: Follow::ExitUntilCollapsed {
-				collapse: Collapse::new(offset, f32::INFINITY, number, cx),
-			},
+			follow: Follow::ExitUntilCollapsed { offset },
 		}
 	}
 
@@ -621,49 +614,28 @@ impl TopAppBarScroll {
 					clippy::float_cmp,
 					reason = "a distance is a whole number of dp, from the bars' heights"
 				)]
-				let index = if let Some(index) = collapses
+				let made = collapses
 					.iter()
-					.position(|collapse| collapse.distance == distance)
-				{
-					index
+					.find(|collapse| collapse.distance == distance);
+				let value = if let Some(collapse) = made {
+					collapse.value.clone()
 				} else {
 					let value = cx.new(|cx| content.movement(distance, cx));
-					collapses.push(Collapse::new(value, distance, 0., cx));
-					collapses.len() - 1
+					collapses.push(Collapse {
+						value: value.clone(),
+						distance,
+					});
+					value
 				};
 				Following {
 					offset: offset.clone(),
-					collapse: Some(collapses[index].following()),
+					collapse: Some(value),
 				}
 			}
-			Follow::ExitUntilCollapsed { collapse } => {
-				collapse.distance = distance;
-				Following {
-					offset: Some(collapse.value.clone()),
-					collapse: Some(collapse.following()),
-				}
-			}
-		}
-	}
-
-	/// Takes the number that the host told of `value`, and has the bar it collapses render again
-	/// if that moves it across half way.
-	fn told(&mut self, value: &Entity<DrivenValue>, cx: &mut Context<Self>) {
-		let number = value.read(cx).number();
-		let collapses = match &mut self.follow {
-			Follow::Pinned { .. } => return,
-			Follow::EnterAlways { collapses, .. } => collapses.as_mut_slice(),
-			Follow::ExitUntilCollapsed { collapse } => slice::from_mut(collapse),
-		};
-		if let Some(collapse) = collapses
-			.iter_mut()
-			.find(|collapse| collapse.value == *value)
-		{
-			let was = collapse.past_half();
-			collapse.number = number;
-			if collapse.past_half() != was {
-				cx.notify();
-			}
+			Follow::ExitUntilCollapsed { offset } => Following {
+				offset: Some(offset.clone()),
+				collapse: Some(offset.clone()),
+			},
 		}
 	}
 }
@@ -677,28 +649,5 @@ impl Content {
 			}
 			Self::List(list) => DrivenValue::list_movement(list, 0.0..=distance, cx),
 		}
-	}
-}
-
-impl Collapse {
-	/// Follows the host's changes of `value`, which is at `number`.
-	fn new(
-		value: Entity<DrivenValue>, distance: f32, number: f32, cx: &mut Context<TopAppBarScroll>,
-	) -> Self {
-		let changes = cx.observe(&value, |scroll, value, cx| scroll.told(&value, cx));
-		Self {
-			value,
-			distance,
-			number,
-			_changes: changes,
-		}
-	}
-
-	fn past_half(&self) -> bool {
-		self.number >= self.distance / 2.
-	}
-
-	fn following(&self) -> (Entity<DrivenValue>, bool) {
-		(self.value.clone(), self.past_half())
 	}
 }
