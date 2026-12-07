@@ -85,6 +85,35 @@ class BarsTest {
 	}
 
 	@Test
+	fun theGaugeIsAsWideAsThePageIsScrolledOnEachFrameThatAJumpOfThePageDraws() {
+		show { scenario ->
+			val texts = texts(scenario) { true }
+			drag(texts.named("Line 6"), texts.named("Line 2"))
+			await(scenario, "the gauge is as wide as it goes") { activity ->
+				page(activity).scrollY >= FADE * density(activity) && gaugeFollows(activity, page(activity).scrollY)
+			}
+			// How far the page is scrolled and how wide the gauge is, in pixels, on each frame drawn from here on.
+			val drawn = ArrayList<Pair<Int, Int>>()
+			onActivity(scenario) { activity ->
+				activity.window.decorView.viewTreeObserver.addOnDrawListener {
+					drawn += page(activity).scrollY to element(activity, "Gauge").width
+				}
+			}
+			onActivity(scenario) { click(it, "Top") }
+			await(scenario, "the page is drawn at its top") { drawn.any { (scrolled, _) -> scrolled == 0 } }
+			val frames = onActivity(scenario) { activity ->
+				drawn.toList().also { frames ->
+					assertTrue(
+						"the gauge is as wide as the page is scrolled on each frame: $frames",
+						frames.all { (scrolled, width) -> gaugeFollows(activity, scrolled, width) },
+					)
+				}
+			}
+			assertTrue("frames were drawn", frames.isNotEmpty())
+		}
+	}
+
+	@Test
 	fun aPageThatTracksNoHandleMovesNoValueAsItScrolls() {
 		show { scenario ->
 			untrack(scenario)
@@ -212,6 +241,10 @@ class BarsTest {
 		abs(element(activity, label).translationY - BAR * density(activity)) < 0.5f
 
 	private fun density(activity: GpuiActivity): Float = activity.resources.displayMetrics.density
+
+	/** Whether the gauge is [width] pixels wide, as wide as [scrolled] pixels of the page up to [FADE], give or take one. */
+	private fun gaugeFollows(activity: GpuiActivity, scrolled: Int, width: Int = element(activity, "Gauge").width): Boolean =
+		abs(width - minOf(scrolled.toFloat(), FADE * density(activity))) <= 1f
 
 	private fun page(activity: GpuiActivity): NestedScrollView = checkNotNull(find(activity.findViewById(android.R.id.content)))
 

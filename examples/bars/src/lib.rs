@@ -5,7 +5,9 @@
 //! back in as the user scrolls it up. "Top" scrolls the page to its top, which fades the header
 //! back in and leaves the tool bar where it is. "Untrack" has the page stop tracking its scroll
 //! handle, so that its scrolls move neither the header nor the tool bar, and "Track" has it track
-//! the handle again.
+//! the handle again. Under the page, a gauge is as wide as the page is scrolled down from its top,
+//! up to as far as the header fades over, laid out again on each frame the page moves, a jump to
+//! its top included.
 //!
 //! Below the page, a list of messages has a bar over its bottom that slides out and back in the
 //! same way as the user scrolls the list. "Message" adds a message at the top of the list, which
@@ -57,6 +59,9 @@ const FADE: f32 = 80.;
 /// How tall the header and each bar are, in dp, which is as far as a bar slides out.
 const BAR: f32 = 40.;
 
+/// How tall the gauge is, in dp.
+const GAUGE: f32 = 16.;
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Bars {
@@ -100,6 +105,16 @@ impl Render for Bars {
 			row(format!("Message {}", count - item)).into_any_element()
 		})
 		.size_full();
+		let gauge = div()
+			.h(px(GAUGE))
+			.overflow_hidden()
+			.bg(rgb(BLUE))
+			.text_color(transparent_black())
+			.child("Gauge")
+			.bind(
+				&self.scrolled,
+				Bound::width([(0., px(0.)), (FADE, px(FADE))]),
+			);
 		let scrolled = self.scrolled.read(cx).number();
 		let out = self.bar.read(cx).number();
 		div()
@@ -111,6 +126,7 @@ impl Render for Bars {
 			.bg(white())
 			.text_xs()
 			.child(page)
+			.child(gauge)
 			.child(format!(
 				"Scrolled: {scrolled:.0}, bar out: {out:.0}, messages: {count}"
 			))
