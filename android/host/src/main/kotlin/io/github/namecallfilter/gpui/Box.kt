@@ -19,8 +19,8 @@ import kotlin.math.roundToInt
 
 /**
  * A node's box: its fill, its corners, its border, its shadows and its elevation, with lengths in pixels. It is the
- * background of the view of a node that has any of them or that hears of the view being pressed,
- * and the view draws the fill as its background.
+ * background of the view of a node that has any of them or that hears of the view's state, and
+ * the view draws the fill as its background.
  *
  * The view draws the rest with [drawBox] and its parent with [drawShadows]: what the view shows is
  * cut to the corners, the border is drawn over it, and the shadows under the view, past its
@@ -37,8 +37,8 @@ internal class Box : Drawable() {
 			invalidateSelf()
 		}
 
-	/** Is told on each change of the view's state whether the view is pressed, while it is set. */
-	var onPressed: ((Boolean) -> Unit)? = null
+	/** Is told on each change of the view's state whether the view is pressed and whether it is focused, while it is set. */
+	var onState: ((pressed: Boolean, focused: Boolean) -> Unit)? = null
 
 	var borderColor = Color.TRANSPARENT
 		set(value) {
@@ -98,7 +98,7 @@ internal class Box : Drawable() {
 
 	/** Whether the box has every value that a new node's box has, which draws nothing. */
 	val isEmpty: Boolean
-		get() = color == Color.TRANSPARENT && onPressed == null && borderColor == Color.TRANSPARENT &&
+		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
 			shadows.isEmpty() && elevation == 0f && radii.all { it == 0f } && borderWidths.all { it == 0f } &&
 			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f
 
@@ -149,7 +149,7 @@ internal class Box : Drawable() {
 	override fun isStateful(): Boolean = true
 
 	override fun onStateChange(state: IntArray): Boolean {
-		onPressed?.invoke(android.R.attr.state_pressed in state)
+		onState?.invoke(android.R.attr.state_pressed in state, android.R.attr.state_focused in state)
 		return false
 	}
 

@@ -21,6 +21,7 @@ mod driven_canvas;
 mod driven_value;
 mod engine;
 mod environment;
+mod group_focus;
 mod host;
 mod host_event;
 mod inline_image;
@@ -57,6 +58,7 @@ pub use gpui_native_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase,
 	Repeat, Role, Sides, Toggled, ValueId,
 };
+pub use group_focus::GroupFocusElement;
 pub use host::{Fonts, Host};
 pub use host_event::HostEvent;
 pub use inline_image::{InlineImage, StyledTextExt};

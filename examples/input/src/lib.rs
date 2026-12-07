@@ -2,7 +2,8 @@
 //! password whose action key moves on to the notes, notes of several lines, and at the bottom, above
 //! the keyboard while it is up, a button that focuses the message and one that starts over, whatever
 //! the user has typed. A line counts the edits of the message that the app heard. The lines of text
-//! and the inputs scroll where they do not fit above the buttons.
+//! and the inputs scroll where they do not fit above the buttons. An input lightens while it has
+//! focus out of touch mode, as after a key.
 
 use gpui::native::{
 	ImeAction, InputType, KeyboardAvoidingElement, SafeAreaElement, TextInputEvent, TextInputState,
@@ -78,7 +79,8 @@ impl Render for Form {
 							.ime_action(ImeAction::Send)
 							.mt_4()
 							.p_2()
-							.bg(rgb(0x2b_2d31)),
+							.bg(rgb(0x2b_2d31))
+							.focus_visible(|style| style.bg(rgb(0x38_3a40))),
 					)
 					.child(
 						text_input(&self.password)
@@ -87,7 +89,8 @@ impl Render for Form {
 							.ime_action(ImeAction::Next)
 							.mt_2()
 							.p_2()
-							.bg(rgb(0x2b_2d31)),
+							.bg(rgb(0x2b_2d31))
+							.focus_visible(|style| style.bg(rgb(0x38_3a40))),
 					)
 					.child(
 						text_input(&self.notes)
@@ -95,7 +98,8 @@ impl Render for Form {
 							.multi_line()
 							.mt_2()
 							.p_2()
-							.bg(rgb(0x2b_2d31)),
+							.bg(rgb(0x2b_2d31))
+							.focus_visible(|style| style.bg(rgb(0x38_3a40))),
 					),
 			)
 			.child(

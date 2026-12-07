@@ -33,9 +33,9 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   and `Modifiers`.
 - **Focus:** `App::focus_handle`, `FocusHandle` with `focus`, `is_focused`, `contains_focused`,
   `within_focused`, `contains` and `downgrade`, `WeakFocusHandle` with `upgrade`,
-  `InteractiveElement::track_focus`, `Window::focused`, `focus`, `blur` and `is_window_active`, and
-  `Context::on_focus`, `on_blur` and `observe_window_activation` have GPUI's signatures, and what they do is
-  under [Different](#different).
+  `InteractiveElement::track_focus` and `focus_visible`, `Window::focused`, `focus`, `blur` and
+  `is_window_active`, and `Context::on_focus`, `on_blur` and `observe_window_activation` have GPUI's
+  signatures, and what they do is under [Different](#different).
 - **Window:** `Window::viewport_size`, `scale_factor`, `rem_size` and `appearance`, `WindowAppearance`, and
   `Context::observe_window_appearance` have GPUI's signatures, and what they return is under
   [Different](#different). `Window::use_keyed_state` and `use_state` have GPUI's signatures, and how long a
@@ -232,6 +232,14 @@ features and font fallbacks.
   effects of the turn in which focus moved, so a move that is undone in that turn calls neither. GPUI calls
   them when it next draws the window. As in GPUI, nothing is focused for them while the window is not
   active.
+  `focus_visible` shows its style while the element's view has focus out of touch mode, as after a key moved
+  focus, where GPUI shows it while the element's handle is focused and the last input was a keyboard's. So it
+  shows on any element whose view Android focuses, with or without a handle, and a text input that a tap
+  focused shows it once a key leaves touch mode. Of its style, what `active` shows is shown, and the active
+  style is shown over it while the element is pressed. Android draws its own highlight over a focused view out
+  of touch mode, and none over the view of an element that has a focus style. It decides that as the view gains
+  focus, so a focus style given to or taken from an element whose view has focus changes the highlight only
+  once focus next comes to the view.
 - **Text inputs**, which GPUI lacks, are made with `gpui::native::text_input`, an Android `EditText` that
   shows and edits the text of a `TextInputState` entity. The state's text is what the host last said the
   input has, which counts what the keyboard is composing, or what the app set since. The state emits
@@ -675,6 +683,18 @@ features and font fallbacks.
     dropped without a warning. A text input, and an element in an overlay whose group is outside the overlay,
     show no group feedback, since Android does not press them with a view outside.
 
+  `gpui::native::GroupFocusElement::group_focus`, which GPUI lacks, gives an element inside a group a style to
+  show while the group's focus is visible, as `focus_visible` says. The group must be the nearest element above
+  the element whose view Android focuses, and the nearest element above it of that name, within the overlay it
+  is in, as for a press. Where another element would be focused instead, the element is sent without the style
+  and a warning names the group, once, and where nothing around it is focused, the style is dropped without a
+  warning. An element whose view Android focuses shows its own focus and not its group's. The element's view,
+  and each view between it and the group's, takes the state of the view around it, as Android's
+  `duplicateParentState` makes it: pressed while the group is, as it was already, and focused, hovered,
+  selected and activated as the group's view is, so a ripple on one of them also shows Android's highlight
+  while the group is focused or hovered. Android draws no highlight of its own over the group while an element
+  in it shows the group's focus.
+
   An element given an active style, a ripple, a pressed value or click listeners of its own shows its own press
   and not its group's. `group_hover` is absent, as hover is.
 - **Scrolling:** an element that scrolls up and down is an AndroidX `NestedScrollView`, and one that
@@ -932,13 +952,15 @@ features and font fallbacks.
 
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
-- Input: every method of `InteractiveElement` but `id`, `group`, `track_focus` and the four mouse listeners,
+- Input: every method of `InteractiveElement` but `id`, `group`, `track_focus`, `focus_visible` and the four
+  mouse listeners,
   and of `StatefulInteractiveElement` but `on_click`, `active`, `group_active`, `track_scroll` and the three
   that make it scroll,
   the methods of `Interactivity`, hover, drag and drop, the scroll wheel, the other input events,
   keystrokes, actions and key bindings.
 - Focus: tab order (`tab_index`, `tab_stop` and `tab_group`, and `Window::focus_next` and `focus_prev`),
-  focus styles (`InteractiveElement::focus` and `in_focus`), `StatefulInteractiveElement::focusable`,
+  the focus styles that `InteractiveElement::focus` shows while the element is focused and `in_focus` while
+  something in it is, whether or not a key moved focus there, `StatefulInteractiveElement::focusable`,
   `FocusHandle::dispatch_action`, `FocusId`, the `Focusable` and `ManagedView` traits,
   `Window::disable_focus`, `Context::focus_view` and `focus_self`, and `on_focus_in`, `on_focus_out` and
   `on_focus_lost` with `FocusOutEvent`.

@@ -2,9 +2,10 @@
 //! far the rows are scrolled, which chip or row a finger last went down on, and the buttons that
 //! scroll the rows to their ends and past them and that make them taller. After the last row is a
 //! box that scrolls, and at its top an inner box that scrolls what is in it, a row that fits, which
-//! a click names and a drag on scrolls the box around it.
+//! a click names and a drag on scrolls the box around it. The rows lighten while a keyboard
+//! focuses them, where Alt and the arrows scroll them.
 
-use gpui::native::SafeAreaElement;
+use gpui::native::{GroupFocusElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, MouseButton, Result, ScrollHandle, SharedString, Stateful,
@@ -70,6 +71,7 @@ impl Render for Scroll {
 			div()
 				.p_4()
 				.when(tall, Styled::py_8)
+				.group_focus("rows", |style| style.bg(rgb(0x2b_2d31)))
 				.on_mouse_down(MouseButton::Left, down)
 				.child(format!("Row {row}"))
 		};
@@ -117,6 +119,7 @@ impl Render for Scroll {
 			.child(
 				div()
 					.id("rows")
+					.group("rows")
 					.flex_grow()
 					.overflow_y_scroll()
 					.track_scroll(&self.rows)

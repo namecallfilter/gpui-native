@@ -1,8 +1,9 @@
 //! A gpui-native app that moves input focus: fields that track focus handles, buttons that focus
 //! one and take focus from all, one that locks the notes, which then track no handle and take no
-//! focus, and what the app hears of focus and of the window's.
+//! focus, and what the app hears of focus and of the window's. A button lightens while a keyboard
+//! focuses it, and each field and button has a mark that lights then.
 
-use gpui::native::SafeAreaElement;
+use gpui::native::{GroupFocusElement, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, FocusHandle, Result, Stateful, Subscription, Window,
@@ -64,6 +65,10 @@ impl Render for Form {
 		let fields = self.fields.iter().map(|(name, handle)| {
 			let field = div()
 				.id(*name)
+				.group(*name)
+				.flex()
+				.items_center()
+				.justify_between()
 				.p_4()
 				.bg(if handle.is_focused(window) {
 					rgb(0x58_65f2)
@@ -71,7 +76,8 @@ impl Render for Form {
 					rgb(0x2b_2d31)
 				})
 				.when(locked != Some(handle), |field| field.track_focus(handle))
-				.child(*name);
+				.child(*name)
+				.child(mark(name));
 			div().pt_2().child(field)
 		});
 		div()
@@ -113,10 +119,26 @@ impl Render for Form {
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 	div()
 		.id(id)
+		.group(id)
+		.flex()
+		.items_center()
+		.justify_between()
 		.p_4()
 		.bg(rgb(0x3b_3d44))
 		.active(|style| style.bg(rgb(0x47_52c4)))
+		.focus_visible(|style| style.bg(rgb(0x6d_6f78)))
 		.child(label)
+		.child(mark(id))
+}
+
+/// A dot in a ring, which lights while a keyboard focuses `group`, the field or the button that it
+/// is in.
+fn mark(group: &'static str) -> Div {
+	let dot = div()
+		.size_2()
+		.rounded_full()
+		.group_focus(group, |style| style.bg(white()));
+	div().p_1().rounded_full().bg(rgb(0x1e_1f22)).child(dot)
 }
 
 /// Opens the app's window, with no field focused.

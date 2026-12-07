@@ -88,6 +88,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (attachment != null && !applying) reportFocus(always = false)
 	}
 
+	// A view that keeps focus as the window enters or leaves touch mode, as a text input does, hears of no change of its
+	// state, and its focus is visible only out of touch mode.
+	private val touchModeChanges = ViewTreeObserver.OnTouchModeChangeListener {
+		for (index in 0 until viewStates.size()) {
+			val state = viewStates.valueAt(index)
+			if (state.isFocused) propsOf(viewStates.keyAt(index)) { showState(state) }
+		}
+	}
+
 	// What covers this view is measured against where the view is, which a layout of any view in the window can
 	// move. A node that it pads differently is laid out again before the frame is drawn.
 	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener { reportAndLayOut() }
@@ -129,8 +138,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The nodes whose views have shown a layout prop while a batch is applied, which they are laid out with once it is. */
 	private val shownInBatch = SparseBooleanArray()
 
-	/** What each node that looks different while its view is pressed shows then, and whether it is. */
-	private val pressedNodes = SparseArray<PressedState>()
+	/** What each node that looks different while its view is pressed or its focus is visible shows then, and its view's state. */
+	private val viewStates = SparseArray<ViewState>()
 
 	/** Where each node that has a back handler comes in the order that the app gave them in. */
 	private val backHandlers = SparseIntArray()
@@ -376,6 +385,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		timeoutsWatch = watchTimeouts()
 		attach()
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
+		viewTreeObserver.addOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
 	}
 
@@ -401,6 +411,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	override fun onDetachedFromWindow() {
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
+		viewTreeObserver.removeOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
 		scaleWatch.close()
 		timeoutsWatch.close()
@@ -544,7 +555,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		backSettle = null
 		Bridge.nativeDetach()
 		// A view is unpressed as it leaves its window, and the props of a node that is gone go nowhere.
-		pressedNodes.clear()
+		viewStates.clear()
 		waiting.forEach(MotionEvent::recycle)
 		waiting.clear()
 		while (exiting.size() > 0) endExit(exiting.keyAt(0))
@@ -1143,11 +1154,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 		}
 		// The view may yet be taken from its parent, which unpresses it.
-		(view.background as? Box)?.onPressed = null
+		(view.background as? Box)?.onState = null
 		// A view kept drawn for an exit is not detached, which would unpress it, so a tap in a scroll container can leave
 		// it pressed for a moment after the finger lifts.
-		pressedNodes[node]?.let { if (it.isPressed) drivenValues.press(it.values, false) }
-		pressedNodes.remove(node)
+		viewStates[node]?.let { if (it.isPressed) drivenValues.press(it.values, false) }
+		viewStates.remove(node)
 		nodes[node] = null
 		layoutLengths.remove(node)
 		drivenValues.forget(node)
@@ -1482,17 +1493,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 	/**
-	 * Moves the props of [node] that show another value while its view is pressed, and the values it presses, to where
-	 * they are now that it is [pressed], or is not. Its view's box tells this each change of the view's state.
+	 * Moves the props of [node] that show another value while its view is pressed or its focus is visible, and the values
+	 * it presses, to where they are now that the view is [pressed] and [focused], or is not. Its view's box tells this
+	 * each change of the view's state.
 	 */
-	private fun pressedChanged(node: Int, pressed: Boolean) {
-		val state = pressedNodes[node] ?: return
-		if (state.isPressed == pressed) return
+	private fun stateChanged(node: Int, pressed: Boolean, focused: Boolean) {
+		val state = viewStates[node] ?: return
+		if (state.isPressed == pressed && state.isFocused == focused) return
+		if (state.isPressed != pressed) drivenValues.press(state.values, pressed)
 		state.isPressed = pressed
-		drivenValues.press(state.values, pressed)
+		state.isFocused = focused
 		// Android tells this from within whatever changes the view's state, which can be while another node's props are
 		// read.
-		propsOf(node) { press(state) }
+		propsOf(node) { showState(state) }
 	}
 
 	/** Gives [change] the props of [node], and then goes back to the node whose props were being read. */
@@ -1613,7 +1626,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun drag(value: Wire.Drag?) = drags.declare(node, value)
 
 		override fun pressValues(value: IntArray) {
-			val state = pressedState(value.isNotEmpty()) ?: return
+			val state = viewState(value.isNotEmpty()) ?: return
 			if (state.isPressed) {
 				// Pressing before releasing leaves a value that the node still presses where it is going.
 				drivenValues.press(value, true)
@@ -1674,46 +1687,37 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			givenTransitions = null
 		}
 
-		override fun pressed(value: Wire.AnimatedValues) {
-			val node = node
-			val targets = ArrayList<AnimatedValue>(value.size)
-			value.forEach(reader) { targets.add(reader.value()) }
-			val state = pressedState(targets.isNotEmpty()) ?: return
-			if (state.isPressed) {
-				// A prop that no longer shows another value pressed goes back to its own, and one that newly does goes
-				// from it.
-				val bases = state.bases.iterator()
-				while (bases.hasNext()) {
-					val base = bases.next()
-					if (targets.any { it.prop == base.prop }) continue
-					moveTo(base)
-					bases.remove()
-				}
-				for (target in targets) {
-					if (state.bases.none { it.prop == target.prop }) state.bases.add(showing(target.prop))
-					if (state.targets.none { it.isSameAs(target) }) moveTo(target)
-				}
-			}
-			state.targets = targets
+		override fun pressed(value: Wire.AnimatedValues) = shownWhile(value) { state, shown -> state.pressed = shown }
+
+		override fun focused(value: Wire.AnimatedValues) = shownWhile(value) { state, shown -> state.focused = shown }
+
+		/** Gives the node's view state the values that [value] says props show in one of the view's states, as [give] does. */
+		private inline fun shownWhile(value: Wire.AnimatedValues, give: (ViewState, List<AnimatedValue>) -> Unit) {
+			val shown = ArrayList<AnimatedValue>(value.size)
+			value.forEach(reader) { shown.add(reader.value()) }
+			val state = viewState(shown.isNotEmpty()) ?: return
+			give(state, shown)
+			showState(state)
 			forgetUnused(state)
 		}
 
-		/** The pressed state of the node, which it has from when [needed] while it shows other values or presses any. */
-		private fun pressedState(needed: Boolean): PressedState? {
-			pressedNodes[node]?.let { return it }
+		/** The view state of the node, which it has from when [needed] while it shows other values or presses any. */
+		private fun viewState(needed: Boolean): ViewState? {
+			viewStates[node]?.let { return it }
 			if (!needed) return null
 			val node = node
-			val state = PressedState(view.isPressed)
-			pressedNodes.put(node, state)
-			box { box -> box.onPressed = { pressed -> pressedChanged(node, pressed) } }
+			val drawn = view.drawableState
+			val state = ViewState(android.R.attr.state_pressed in drawn, android.R.attr.state_focused in drawn)
+			viewStates.put(node, state)
+			box { box -> box.onState = { pressed, focused -> stateChanged(node, pressed, focused) } }
 			return state
 		}
 
-		/** Forgets the node's pressed [state] once the node neither shows other values pressed nor presses a value. */
-		private fun forgetUnused(state: PressedState) {
-			if (state.targets.isNotEmpty() || state.values.isNotEmpty()) return
-			pressedNodes.remove(node)
-			box { it.onPressed = null }
+		/** Forgets the node's view [state] once the node neither shows other values in a state nor presses a value. */
+		private fun forgetUnused(state: ViewState) {
+			if (!state.isUnused) return
+			viewStates.remove(node)
+			box { it.onState = null }
 		}
 
 		/**
@@ -1749,17 +1753,24 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			for (value in to) moveTo(value)
 		}
 
-		/** Moves the node's props to what they show now that [state] says its view is pressed, or is not. */
-		fun press(state: PressedState) {
-			if (state.isPressed) {
-				for (target in state.targets) {
-					state.bases.add(showing(target.prop))
-					moveTo(target)
-				}
-			} else {
-				for (base in state.bases) moveTo(base)
-				state.bases.clear()
+		/**
+		 * Moves the node's props to what they show in the view's [state], and each that shows another value no longer back
+		 * to its own.
+		 */
+		fun showState(state: ViewState) {
+			val shown = state.shows(focusVisible = !this@GpuiView.isInTouchMode)
+			val bases = state.bases.iterator()
+			while (bases.hasNext()) {
+				val base = bases.next()
+				if (shown.any { it.prop == base.prop }) continue
+				moveTo(base)
+				bases.remove()
 			}
+			for (value in shown) {
+				if (state.bases.none { it.prop == value.prop }) state.bases.add(showing(value.prop))
+				if (state.shown.none { it.isSameAs(value) }) moveTo(value)
+			}
+			state.shown = shown
 		}
 
 		private val reader = ChannelReader()
@@ -1771,11 +1782,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		/**
-		 * Gives the node its own value of the prop that [reader] read last. While its view is pressed, a prop that shows
-		 * another value then goes to its own once the view is not.
+		 * Gives the node its own value of the prop that [reader] read last. A prop that shows another value in its view's
+		 * state goes to its own once the view is out of that state.
 		 */
 		private fun setRead() {
-			val bases = pressedNodes[node]?.bases
+			val bases = viewStates[node]?.bases
 			val base = bases?.indexOfFirst { it.prop == reader.prop } ?: -1
 			if (base == -1) moveTo(reader.prop, reader.tag, reader.channels) else bases!![base] = reader.value()
 		}
@@ -1783,7 +1794,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		/**
 		 * Gives the node its own value of a layout prop that a transition can move, which [read] reads and the batch
 		 * being applied has given the layout already. The layout then has what the node's view shows instead, where that
-		 * is another value: the one the prop moves from, or the one it shows while the view is pressed.
+		 * is another value: the one the prop moves from, or the one it shows in the view's state.
 		 */
 		private inline fun setLayout(read: (ChannelReader) -> Unit) {
 			read(reader)
@@ -2240,6 +2251,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			view.focusable = if (value || view is ScrollNode || view is ListView) FOCUSABLE else FOCUSABLE_AUTO
 		}
 
+		override fun duplicatesParentState(value: Boolean) {
+			view.isDuplicateParentStateEnabled = value
+			view.refreshDrawableState()
+		}
+
+		override fun defaultFocusHighlight(value: Boolean) {
+			view.defaultFocusHighlightEnabled = value
+		}
+
 		override fun hint(value: String) {
 			(view as? TextInputView)?.hint(value)
 		}
@@ -2349,18 +2369,36 @@ class GpuiView(context: Context) : ViewGroup(context) {
 }
 
 /**
- * What a node whose props show other values while its view is pressed shows then, the values it presses, and whether its
- * view [isPressed].
+ * What a node whose props show other values while its view is pressed or its focus is visible shows then, the values it
+ * presses, and whether its view [isPressed] and [isFocused].
  */
-private class PressedState(var isPressed: Boolean) {
+private class ViewState(var isPressed: Boolean, var isFocused: Boolean) {
 	/** The value that each prop shows while the view is pressed. */
-	var targets = emptyList<AnimatedValue>()
+	var pressed = emptyList<AnimatedValue>()
+
+	/** The value that each prop shows while the view's focus is visible. */
+	var focused = emptyList<AnimatedValue>()
 
 	/** The ids of the driven values that the node presses. */
 	var values = IntArray(0)
 
-	/** While the view is pressed, the node's own value of each prop in [targets], which it goes back to once it is not. */
+	/** The values that props show now in place of their own. */
+	var shown = emptyList<AnimatedValue>()
+
+	/** The node's own value of each prop in [shown], which it goes back to once it shows no other. */
 	val bases = ArrayList<AnimatedValue>()
+
+	val isUnused: Boolean get() = pressed.isEmpty() && focused.isEmpty() && values.isEmpty()
+
+	/**
+	 * The values that props show in this state, where the view's focus is visible while it has focus if [focusVisible]:
+	 * what they show pressed over what they show while focus is visible.
+	 */
+	fun shows(focusVisible: Boolean): List<AnimatedValue> {
+		val focused = if (isFocused && focusVisible) focused else emptyList()
+		if (!isPressed) return focused
+		return pressed + focused.filter { value -> pressed.none { it.prop == value.prop } }
+	}
 }
 
 /** How far a node's view is drawn from its frame along each axis, each a length as the wire tags it. */

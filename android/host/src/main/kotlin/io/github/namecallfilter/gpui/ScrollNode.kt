@@ -8,7 +8,6 @@ import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
-import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
@@ -40,7 +39,7 @@ internal interface ScrollNode : ParentView {
 }
 
 /** What a node that scrolls shows: the views of its children, in the size the layout gives them. */
-internal class ScrollContent(context: Context) : ViewGroup(context) {
+internal class ScrollContent(context: Context) : NodeContent(context) {
 	var contentWidth = 0
 	var contentHeight = 0
 

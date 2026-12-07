@@ -5,13 +5,13 @@ use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange, PropId};
 
 // The root is node 0 and the three lines of text are nodes 1 to 3. Each field and button is in a
-// node of its own, and its label follows it.
+// node of its own, and its label and its mark, a ring and the dot in it, follow it.
 const NAME: NodeId = NodeId(5);
-const EMAIL: NodeId = NodeId(8);
-const NOTES: NodeId = NodeId(11);
-const FOCUS_EMAIL: NodeId = NodeId(14);
-const CLEAR_FOCUS: NodeId = NodeId(17);
-const LOCK_NOTES: NodeId = NodeId(20);
+const EMAIL: NodeId = NodeId(10);
+const NOTES: NodeId = NodeId(15);
+const FOCUS_EMAIL: NodeId = NodeId(20);
+const CLEAR_FOCUS: NodeId = NodeId(25);
+const LOCK_NOTES: NodeId = NodeId(30);
 
 /// The texts set and the nodes focused by the batches submitted since the last call.
 fn changes(app: &mut TestApp) -> (Vec<String>, Vec<NodeId>) {

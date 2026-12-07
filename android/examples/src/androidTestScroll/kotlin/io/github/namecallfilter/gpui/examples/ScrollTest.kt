@@ -92,6 +92,19 @@ class ScrollTest {
 	}
 
 	@Test
+	fun theRowsLightenWhileAKeyboardFocusesThem() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			leaveTouchMode(scenario)
+			scenario.onActivity { activity ->
+				val rows = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)!!
+				assertTrue("the rows take focus", rows.requestFocus())
+			}
+			await("the first row to lighten") { onActivity(scenario) { color(it, "Row 1") == FOCUSED_ROW } }
+		}
+	}
+
+	@Test
 	fun anOffsetPastTheEndOfTheRowsIsTheirEnd() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val start = started(scenario)
@@ -399,5 +412,9 @@ class ScrollTest {
 			event.recycle()
 		}
 		return down
+	}
+
+	private companion object {
+		const val FOCUSED_ROW = 0xff2b2d31.toInt()
 	}
 }

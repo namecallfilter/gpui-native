@@ -395,7 +395,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 }
 
 /** What a list shows for one row: the view of the row's node or, until the app gives one, a blank. */
-internal class RowView(context: Context, private val list: ListView, private val host: GpuiView) : ViewGroup(context) {
+internal class RowView(context: Context, private val list: ListView, private val host: GpuiView) : NodeContent(context) {
 	init {
 		clipChildren = false
 	}

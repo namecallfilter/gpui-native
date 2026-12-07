@@ -120,6 +120,21 @@ class InputTest {
 	}
 
 	@Test
+	fun anInputShowsItsFocusOnlyOutOfTouchMode() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, MESSAGE)
+			background(scenario, MESSAGE, INPUT)
+
+			// The message keeps its focus as the window leaves touch mode, as for a key, and enters it again for a tap.
+			leaveTouchMode(scenario)
+			background(scenario, MESSAGE, FOCUSED_INPUT)
+			focus(scenario, MESSAGE)
+			background(scenario, MESSAGE, INPUT)
+		}
+	}
+
+	@Test
 	fun theAppsFocusShowsTheKeyboard() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
@@ -401,6 +416,10 @@ class InputTest {
 		}
 	}
 
+	/** Waits until the input [index] draws [color] in its padding. */
+	private fun background(scenario: ActivityScenario<GpuiActivity>, index: Int, color: Int) =
+		until(scenario, "the input $index drew #${Integer.toHexString(color)}") { Drawn(inputs(it)[index]).at(1, 1) == color }
+
 	/** Types [text] in the input [index] as an on-screen keyboard does. */
 	private fun type(scenario: ActivityScenario<GpuiActivity>, index: Int, text: String) {
 		scenario.onActivity { type(it, index, text) }
@@ -460,6 +479,9 @@ class InputTest {
 		const val PASSWORD = 1
 		const val NOTES = 2
 		const val INPUTS = 3
+
+		const val INPUT = 0xff2b2d31.toInt()
+		const val FOCUSED_INPUT = 0xff383a40.toInt()
 
 		/** The lines that say what the app has of each input and how many edits of the message it heard. */
 		const val STATUS = 5

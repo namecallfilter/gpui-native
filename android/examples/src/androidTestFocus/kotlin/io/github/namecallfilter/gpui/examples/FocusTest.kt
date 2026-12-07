@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.app.AlertDialog
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -94,6 +95,41 @@ class FocusTest {
 	}
 
 	@Test
+	fun aButtonAndItsMarkShowTheFocusOfAKeyboardInPlaceOfAndroidsHighlight() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			repeat(4) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
+			focused(scenario, "Focus email", status = "none")
+			shows(scenario, "Focus email", FOCUSED_BUTTON, lit = true)
+			check(onActivity(scenario) { !element(it, "Focus email").defaultFocusHighlightEnabled }) {
+				"Android draws its highlight over the button's own"
+			}
+
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, "Clear focus", status = "none")
+			shows(scenario, "Focus email", BUTTON, lit = false)
+			shows(scenario, "Clear focus", FOCUSED_BUTTON, lit = true)
+
+			inTouchMode(scenario)
+			shows(scenario, "Clear focus", BUTTON, lit = false)
+		}
+	}
+
+	@Test
+	fun theMarkOfNotesShownLockedAndThenUnlockedLightsWithTheirFocus() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			// The views of the notes and of their mark are added to their parents before the mark takes the notes' state.
+			lock(scenario, "Lock notes", "Unlock notes")
+			scenario.recreate()
+			lock(scenario, "Unlock notes", "Lock notes")
+			repeat(3) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
+			focused(scenario, "Notes")
+			await("the mark of the notes to light") { onActivity(scenario) { lit(it, "Notes") } }
+		}
+	}
+
+	@Test
 	fun theWindowIsNotActiveWhileADialogHasFocus() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val lost = timesLost(texts(scenario) { it.size == TEXTS && it[1].text.startsWith("Window: active") })
@@ -173,6 +209,21 @@ class FocusTest {
 		return focused.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
 	}
 
+	/** Waits until the button labelled [label] draws [drawn] and its mark is [lit], or not. */
+	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean) {
+		val mark = if (lit) "lit" else "out"
+		await("$label to draw #${Integer.toHexString(drawn)} with its mark $mark") {
+			onActivity(scenario) { color(it, label) == drawn && lit(it, label) == lit }
+		}
+	}
+
+	/** Whether the mark of the field or the button labelled [label] is lit. */
+	private fun lit(activity: GpuiActivity, label: String): Boolean {
+		val ring = (element(activity, label) as ViewGroup).getChildAt(1) as ViewGroup
+		val dot: View = ring.getChildAt(0)
+		return Drawn(dot).at(4, 4) == LIT
+	}
+
 	/** How many times the window has lost focus, as [texts] say. */
 	private fun timesLost(texts: List<Text>): Int =
 		Regex("""lost focus (\d+) times""").find(texts[1].text)!!.groupValues[1].toInt()
@@ -180,5 +231,9 @@ class FocusTest {
 	private companion object {
 		/** The three lines of the app's status, the fields and the buttons. */
 		const val TEXTS = 9
+
+		const val BUTTON = 0xff3b3d44.toInt()
+		const val FOCUSED_BUTTON = 0xff6d6f78.toInt()
+		const val LIT = 0xffffffff.toInt()
 	}
 }

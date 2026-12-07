@@ -932,16 +932,16 @@ impl ElementBinding {
 		}
 	}
 
-	/// The binding of a node that shows an element whose style is `style`, `pressed` while it is
-	/// pressed, `entrance` where its entrance starts and `exit` where its exit goes, and whose
-	/// props move as `transitions` say.
+	/// The binding of a node that shows an element whose style is `style`, each of `states` while
+	/// it is pressed or its focus is visible, `entrance` where its entrance starts and `exit` where
+	/// its exit goes, and whose props move as `transitions` say.
 	///
 	/// # Panics
 	///
 	/// Panics in a debug build if one of the styles gives the prop a value of its own, or a
 	/// transition moves it.
-	pub(crate) fn lower(
-		self, style: &StyleRefinement, pressed: Option<&StyleRefinement>,
+	pub(crate) fn lower<'style>(
+		self, style: &StyleRefinement, states: impl IntoIterator<Item = &'style StyleRefinement>,
 		entrance: Option<&StyleRefinement>, exit: Option<&StyleRefinement>,
 		transitions: &[(Animated, Timing)], cx: &App,
 	) -> NodeBinding {
@@ -951,8 +951,9 @@ impl ElementBinding {
 			"the element's {prop:?} is bound to a value, so its style gives it no other value"
 		);
 		debug_assert!(
-			!pressed.is_some_and(|pressed| prop.is_set_in(pressed)),
-			"the element's {prop:?} is bound to a value, so it has no other value while pressed"
+			!states.into_iter().any(|state| prop.is_set_in(state)),
+			"the element's {prop:?} is bound to a value, so it has no other value while pressed or \
+			 focused"
 		);
 		debug_assert!(
 			!entrance.is_some_and(|entrance| prop.is_set_in(entrance)),

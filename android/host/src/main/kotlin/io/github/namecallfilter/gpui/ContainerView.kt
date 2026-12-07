@@ -34,6 +34,32 @@ internal interface ParentView : InteractiveView {
 	val content: ViewGroup
 }
 
+/**
+ * Has each child that takes this view's state take it as it is now. Android has a child take its parent's state only if
+ * the child took it as it was added to the parent, and a node's view takes it from when the node's props say.
+ */
+internal fun ViewGroup.refreshDuplicates() {
+	for (index in 0 until childCount) {
+		val child = getChildAt(index)
+		if (child.isDuplicateParentStateEnabled) child.refreshDrawableState()
+	}
+}
+
+/**
+ * A view between a node's view and the views of what the node holds. It takes the state of the node's view, which a
+ * view in it that takes its parent's state takes through it.
+ */
+internal abstract class NodeContent(context: Context) : ViewGroup(context) {
+	init {
+		isDuplicateParentStateEnabled = true
+	}
+
+	override fun drawableStateChanged() {
+		super.drawableStateChanged()
+		refreshDuplicates()
+	}
+}
+
 internal class ContainerView(context: Context, override val node: Int, private val drags: Drags) :
 	ViewGroup(context),
 	ParentView,
@@ -54,6 +80,11 @@ internal class ContainerView(context: Context, override val node: Int, private v
 
 	// A container does not scroll, so a view in it is pressed as soon as a finger is on it.
 	override fun shouldDelayChildPressedState(): Boolean = false
+
+	override fun drawableStateChanged() {
+		super.drawableStateChanged()
+		refreshDuplicates()
+	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
