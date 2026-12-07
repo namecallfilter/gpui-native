@@ -79,7 +79,7 @@ class MenusTest {
 			val (x, y) = onActivity(scenario) { activity ->
 				val menu = onScreen(menu(activity, "Add"))
 				val content = onScreen(activity.findViewById(android.R.id.content))
-				content.right - 1 to menu.centerY()
+				(menu.right + content.right) / 2 to menu.centerY()
 			}
 			tap(x, y)
 			closed(scenario, "menu by a tap outside")
@@ -152,10 +152,11 @@ class MenusTest {
 		}
 	}
 
-	/** Taps the button labelled [button] and waits until what it opens shows [text]. */
+	/** Taps the button labelled [button] and waits until what it opens shows [text], once its entrance has ended. */
 	private fun open(scenario: ActivityScenario<GpuiActivity>, button: String, text: String) {
 		tap(text(scenario, button))
 		texts(scenario) { texts -> texts.any { it.text == text } }
+		await("the entrance of what shows $text to end") { onActivity(scenario) { entered(element(it, text)) } }
 	}
 
 	/** Waits until the line says [what] was closed last, and no item of the first menu is shown. */
