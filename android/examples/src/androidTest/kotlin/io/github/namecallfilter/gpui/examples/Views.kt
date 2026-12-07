@@ -108,13 +108,13 @@ private fun collectCanvases(view: View, found: MutableList<View>) {
 /** How long the screen stands still once a view has stopped, in ms, past any gap between two frames as it moves. */
 private const val STILL = 1_500L
 
-/**
- * The width, in pixels, of the view that [view] picks in each frame drawn from when [start] runs until the screen has
- * stood still for 1.5 s, as [frames] reads it.
- */
-internal fun widths(view: (GpuiActivity) -> View, start: (GpuiActivity) -> Unit): List<Int> {
+/** The width, in pixels, of the view that [view] picks in each frame drawn from when [start] runs, as [everyFrame] reads. */
+internal fun widths(view: (GpuiActivity) -> View, start: (GpuiActivity) -> Unit): List<Int> = everyFrame(view, View::getWidth, start)
+
+/** What [read] reads of the view that [view] picks in each frame drawn from when [start] runs, as [frames] reads. */
+internal fun <T> everyFrame(view: (GpuiActivity) -> View, read: (View) -> T, start: (GpuiActivity) -> Unit): List<T> {
 	val watched = now(view)
-	return frames({ watched.width }, start)
+	return frames({ read(watched) }, start)
 }
 
 /**

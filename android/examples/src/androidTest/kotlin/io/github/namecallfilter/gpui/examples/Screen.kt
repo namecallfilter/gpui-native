@@ -311,9 +311,11 @@ internal fun stateDescription(info: AccessibilityNodeInfo): String? =
  * Clicks the element labelled [label] as an accessibility service does, with no touch. The click
  * is made before this returns.
  */
-internal fun click(activity: GpuiActivity, label: String) {
-	val clicked = element(activity, label).performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)
-	check(clicked) { "$label cannot be clicked" }
+internal fun click(activity: GpuiActivity, label: String) = click(element(activity, label), label)
+
+/** Clicks [view], which shows [label], as [click] clicks the element labelled [label]. */
+internal fun click(view: View, label: String) {
+	check(view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)) { "$label cannot be clicked" }
 }
 
 /** The color that the element labelled [label] draws at its top left corner, as `0xAARRGGBB`. */

@@ -139,6 +139,23 @@ class ValuesTest {
 		}
 	}
 
+	/** Android lets a setting of NaN through to animators, which then take no time, so the host's take none either. */
+	@Test
+	fun atADurationScaleOfNaNASlideCompletesAtOnce() {
+		show { scenario ->
+			// From animators off, their turning on is the process hearing of NaN.
+			animations(scenario, on = false)
+			shell("settings put global animator_duration_scale NaN")
+			awaitAnimators(scenario, on = true)
+			val slides = slides(scenario)
+			now { click(it, "Slide in") }
+			until("the app hears that the slide completed") {
+				line(it.findViewById(android.R.id.content), "Slides: ") == "Slides: ${slides + 1}, completed at 1.00"
+			}
+			await("the panel is in") { panel, scrim -> panel.translationX == 0f && scrim.alpha == 0.5f }
+		}
+	}
+
 	@Test
 	fun aHostThatGoesWhileThePanelSlidesBringsItInAndTheAppHearsItCompleted() = show { scenario ->
 		// Slowed, the slide still runs as the old host goes, which brings it in then.

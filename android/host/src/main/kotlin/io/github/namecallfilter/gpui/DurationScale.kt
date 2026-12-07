@@ -23,11 +23,15 @@ internal object DurationScale {
 	private var setting = 1f
 
 	/** The scale now. Below Android 13 it follows the setting only while a view [watch]es it. */
-	fun current(): Float = when {
-		Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> ValueAnimator.getDurationScale()
-		// The window manager turns animators off in battery saver without changing the setting.
-		!ValueAnimator.areAnimatorsEnabled() -> 0f
-		else -> setting
+	fun current(): Float {
+		val scale = when {
+			Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> ValueAnimator.getDurationScale()
+			// The window manager turns animators off in battery saver without changing the setting.
+			!ValueAnimator.areAnimatorsEnabled() -> 0f
+			else -> setting
+		}
+		// Android lets a setting of NaN through to animators, which then take no time.
+		return if (scale.isNaN()) 0f else scale
 	}
 
 	/** Calls [changed] on the main thread each time the scale changes, until the watch this returns is closed. */
