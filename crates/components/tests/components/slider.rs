@@ -463,8 +463,8 @@ fn a_slider_takes_a_value_outside_its_range_as_the_end_it_is_past_and_one_betwee
 fn a_slider_with_stops_has_its_thumb_and_a_dot_on_each_in_the_color_of_the_other_part_of_the_track()
 {
 	// Between the ends, the thumb and the stops are 8 dp in from the ends of the track, and there
-	// is no dot on the last stop, where the track's own dot is.
-	// The dots are drawn over the track and the thumb, on canvases after the two of the track.
+	// is no dot on the last stop, where the track's own dot is. The dots are drawn over the track
+	// and the thumb, on canvases after the two of the track.
 	let stops = [10., 86., 162., 238., 314.];
 	let [after, end] = inactive(162., 400., SECONDARY_CONTAINER, PRIMARY);
 	let middle = drawn(|| stepped(40.), 400., 40.);
@@ -477,6 +477,20 @@ fn a_slider_with_stops_has_its_thumb_and_a_dot_on_each_in_the_color_of_the_other
 	assert_shapes(&middle[2..].concat(), &[
 		dot(stops[0], SECONDARY_CONTAINER),
 		dot(stops[1], SECONDARY_CONTAINER),
+		dot(stops[3], PRIMARY),
+		dot(stops[4], PRIMARY),
+	]);
+	// Moving from one stop to the next, the thumb hides a dot until it is 8 dp past it.
+	assert_shapes(&drawn(|| stepped(40.), 400., 42.)[2..].concat(), &[
+		dot(stops[0], SECONDARY_CONTAINER),
+		dot(stops[1], SECONDARY_CONTAINER),
+		dot(stops[3], PRIMARY),
+		dot(stops[4], PRIMARY),
+	]);
+	assert_shapes(&drawn(|| stepped(40.), 400., 45.)[2..].concat(), &[
+		dot(stops[0], SECONDARY_CONTAINER),
+		dot(stops[1], SECONDARY_CONTAINER),
+		dot(stops[2], SECONDARY_CONTAINER),
 		dot(stops[3], PRIMARY),
 		dot(stops[4], PRIMARY),
 	]);
