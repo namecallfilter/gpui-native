@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -26,7 +28,8 @@ import kotlin.math.abs
  * face it is drawn in, or that it is drawn in none of them. It brings a condensed face of Ahem at 400 too, whose glyphs
  * are three times as wide and whose path comes before Ahem.ttf's.
  * It brings two faces of Ahem whose names read but that Android cannot draw too: one it cannot build, and one it builds
- * but cannot make a family of.
+ * but cannot make a family of. And it brings a variable face of a family of its own, Ahem Variable, whose weight axis
+ * runs from 100, where its glyphs are Ahem's, to 600, where they are three times as wide.
  *
  * The app outlives each test's activity, and fonts stay added for as long as it runs, so each test that adds fonts adds
  * a family of its own, but for the regular face of Ahem that "Add fonts" adds and the one the app brings is drawn in
@@ -58,6 +61,30 @@ class FontsTest {
 	@Test
 	fun anItalicThatTheFamilyHasNoFontOfIsDrawnInItsUprightFont() {
 		assertEquals(6 * EM, widths().getValue("Italic"), SLACK)
+	}
+
+	@Test
+	fun aVariableFontIsDrawnAtTheAskedWeightAlongItsWeightAxisAndPastItsEndAtItsEnd() {
+		val widths = widths()
+		for ((text, scale) in listOf("V4" to 2.2f, "V6" to 3f, "V9" to 3f)) {
+			assertEquals("each glyph of $text", scale * EM, widths.getValue(text) / text.length, 1f)
+		}
+	}
+
+	@Test
+	fun aWeightPastAVariableFontsAxisIsMadeBoldAsAWeightPastAFamilysHeaviestFontIs() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Unknown" } }
+			val ink = onActivity(scenario) { activity ->
+				listOf("V6", "V9", "Bold", "Black").associateWith { ink(activity, it) }
+			}
+			assertEquals("600, within the axis, is not made bold: $ink", ink.getValue("Bold"), ink.getValue("V6"), 0.5f)
+			assertEquals(
+				"900 is made bolder than the axis's end, 600, as Ahem at 900 is than its bold face, at 700: $ink",
+				ink.getValue("Black") > ink.getValue("Bold") + 0.5f,
+				ink.getValue("V9") > ink.getValue("V6") + 0.5f,
+			)
+		}
 	}
 
 	@Test
@@ -182,6 +209,17 @@ class FontsTest {
 		paint.textSize = TEXT_SIZE
 		paint.typeface = Typeface.DEFAULT
 		return paint.measureText(text)
+	}
+
+	/**
+	 * How many pixels of the middle row of the line of [text] each of its glyphs covers, by their alpha: the same for
+	 * each of Ahem's square glyphs that stand apart, drawn as their font has them, and more where Android makes it bold.
+	 */
+	private fun ink(activity: GpuiActivity, text: String): Float {
+		val line = element(activity, text)
+		val drawn = Bitmap.createBitmap(line.width, line.height, Bitmap.Config.ARGB_8888).also { line.draw(Canvas(it)) }
+		val row = IntArray(drawn.width).also { drawn.getPixels(it, 0, drawn.width, 0, drawn.height / 2, drawn.width, 1) }
+		return row.sumOf { (it ushr 24) / 255.0 }.toFloat() / text.length
 	}
 
 	private fun width(texts: List<Text>, text: String): Float = texts.first { it.text == text }.bounds.width().toFloat()
