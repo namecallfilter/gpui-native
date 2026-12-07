@@ -1267,10 +1267,10 @@ class DragTest {
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Reset" } }
-			val renders = line(scenario, "Renders: ")
+			val resets = line(scenario, "Resets: ").removePrefix("Resets: ").toInt()
 			onActivity(scenario) { click(it, "Reset") }
-			// The reset's commands come with the render it asks for. One that came after a drag started would end it.
-			texts(scenario) { texts -> texts.none { it.text == renders } && texts.any { it.text == "Clicked: nothing" } && texts.any { it.text == "Row 1" } }
+			// The reset's commands come with the render that counts it. One that came after a drag started would end it.
+			texts(scenario) { texts -> texts.any { it.text == "Resets: ${resets + 1}" } && texts.any { it.text == "Clicked: nothing" } && texts.any { it.text == "Row 1" } }
 			until(scenario, "the sheet is closed") { sheetY(it) == closed(it) }
 			check(scenario)
 		}
