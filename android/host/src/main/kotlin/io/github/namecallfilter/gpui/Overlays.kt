@@ -203,7 +203,13 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 
 	/** Gives each overlay the frame of its node's last layout, and places those that are anchored. */
 	fun place() {
-		for (overlay in all) gpui.place(overlay)
+		for (overlay in all) {
+			gpui.place(overlay)
+			// Android lays an overlay's content out only when the overlay's frame changes, and a view whose layout
+			// request was never served passes on none from the views in it, so a layout prop that moves in the overlay
+			// would be laid out on its first frame alone.
+			overlay.content.layout(0, 0, overlay.width, overlay.height)
+		}
 		follow()
 	}
 
