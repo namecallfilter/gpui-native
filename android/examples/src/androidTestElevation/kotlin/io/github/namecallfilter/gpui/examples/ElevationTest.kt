@@ -89,9 +89,10 @@ class ElevationTest {
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Pressed" } }
-			// Until then the screen shows the theme's dark background, or the window fading in over it, which reads as a
-			// shadow darker than any.
+			// Until then the screen shows the theme's background, or the window fading in over it, where a shadow reads
+			// lighter or darker than it is. A dark background is far from white, and a light one from blue.
 			awaitShown(scenario, Color.WHITE, MIDDLE, 2) { element(it, "Pressed") }
+			awaitShown(scenario, BLUE, 8, 8, tolerance = 2) { element(it, "Over") }
 			check(scenario)
 		}
 	}

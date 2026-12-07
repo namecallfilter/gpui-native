@@ -21,9 +21,11 @@ android {
 	}
 
 	// Each example is an app of its own, whose library is the Cargo package of the same name in
-	// `examples/`. The window is drawn under the system bars, so an example whose root is white
-	// takes a theme with dark icons on the status bar, and `environment` and `gallery`, whose roots
-	// are light in light mode, one with dark icons in light mode.
+	// `examples/`. Android draws the theme's window background before an example's first frame, and
+	// its scrollbars and, before Android 12, the glow at the end of a scroll in the theme's colors.
+	// The window is drawn under the system bars. So an example whose root is white takes a light
+	// theme with dark icons on the status bar, and `environment` and `gallery`, whose roots are light
+	// in light mode, one that is light, with dark icons, in light mode.
 	val white = setOf("animation", "back", "bars", "canvas", "decoration", "drag", "elevation", "form", "fonts", "icons", "images", "layout", "lifecycle", "measure", "morph", "overflow", "overlay", "palette", "presence", "reflow", "ripple", "shapes", "targets", "text", "transform", "values", "visibility")
 	flavorDimensions += "example"
 	productFlavors {

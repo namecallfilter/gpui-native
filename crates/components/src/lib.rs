@@ -75,6 +75,7 @@
 //! what it draws, and the style that the app gives it is its own.
 
 mod badge;
+mod bottom_sheet;
 mod button;
 mod button_group;
 mod button_size;
@@ -117,6 +118,7 @@ mod typography;
 mod wide_navigation_rail;
 
 pub use badge::{Badge, BadgedBox};
+pub use bottom_sheet::{ModalBottomSheet, SheetState, SheetValue};
 pub use button::Button;
 pub use button_group::ButtonGroup;
 pub use button_size::ButtonSize;

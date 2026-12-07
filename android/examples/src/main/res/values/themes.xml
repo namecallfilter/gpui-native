@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-	<style name="LightBars" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+	<!-- The glow at the end of a scroll, before Android 12, is in the theme's primary color by default, which in a light
+	     theme is a light gray that hardly shows on a light surface. -->
+	<style name="LightBars" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
 		<item name="android:windowLightStatusBar">true</item>
+		<item name="android:colorEdgeEffect">?android:attr/colorForeground</item>
 	</style>
 
-	<style name="LightBarsByDay" parent="LightBars" />
+	<style name="LightBarsByDay" parent="@android:style/Theme.DeviceDefault.DayNight">
+		<item name="android:windowActionBar">false</item>
+		<item name="android:windowNoTitle">true</item>
+		<item name="android:windowLightStatusBar">?android:attr/isLightTheme</item>
+		<item name="android:colorEdgeEffect">?android:attr/colorForeground</item>
+	</style>
 </resources>
