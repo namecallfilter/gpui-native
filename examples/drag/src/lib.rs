@@ -1,5 +1,5 @@
 //! A sheet at the bottom of the screen that a finger drags up to open and down to close, over a
-//! scrim that darkens as it opens and keeps the pointer from the rest of the screen, and rows in a
+//! scrim that darkens as it opens, each keeping the pointer from what is under it, and rows in a
 //! list that scrolls, each of which a finger swipes sideways to dismiss. The host moves each with
 //! the finger, whether or not the app thread is free, and the app hears where each drag ended.
 //!
@@ -653,6 +653,7 @@ impl Screen {
 			.flex()
 			.flex_col()
 			.bg(rgb(BLUE))
+			.occlude()
 			.child(
 				div()
 					.h(px(PEEK))
