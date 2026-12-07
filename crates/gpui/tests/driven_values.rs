@@ -251,9 +251,9 @@ mod a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value {
 	use super::open;
 
 	macro_rules! panics {
-		($($test:ident: $prop:literal, $style:expr, $bound:expr;)*) => {$(
+		($($test:ident: $message:literal, $style:expr, $bound:expr;)*) => {$(
 			#[test]
-			#[should_panic(expected = $prop)]
+			#[should_panic(expected = $message)]
 			fn $test() {
 				let mut app = TestApp::new();
 				open(&mut app, 0., |value| {
@@ -266,61 +266,89 @@ mod a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value {
 	}
 
 	panics! {
-		opacity: "Opacity", |this| this.opacity(0.5),
+		opacity: "the element's Opacity is bound to a value, so its style gives it no other value",
+			|this| this.opacity(0.5),
 			Bound::opacity([(0., 1.)]);
-		translate_x: "TranslateX", |this| this.translate_x(px(1.)),
+		translate_x: "the element's TranslateX is bound to a value, so its style gives it no other value",
+			|this| this.translate_x(px(1.)),
 			Bound::translate_x([(0., px(2.))]);
-		translate_y: "TranslateY", |this| this.translate_y(px(1.)),
+		translate_y: "the element's TranslateY is bound to a value, so its style gives it no other value",
+			|this| this.translate_y(px(1.)),
 			Bound::translate_y([(0., px(2.))]);
-		scale_x: "ScaleX", |this| this.scale_x(2.),
+		scale_x: "the element's ScaleX is bound to a value, so its style gives it no other value",
+			|this| this.scale_x(2.),
 			Bound::scale_x([(0., 1.)]);
-		scale_y: "ScaleY", |this| this.scale_y(2.),
+		scale_y: "the element's ScaleY is bound to a value, so its style gives it no other value",
+			|this| this.scale_y(2.),
 			Bound::scale_y([(0., 1.)]);
-		rotate: "Rotate", |this| this.rotate(90.),
+		rotate: "the element's Rotate is bound to a value, so its style gives it no other value",
+			|this| this.rotate(90.),
 			Bound::rotate([(0., 0.)]);
-		background: "Background", |this| this.bg(gpui::red()),
+		background: "the element's Background is bound to a value, so its style gives it no other value",
+			|this| this.bg(gpui::red()),
 			Bound::background([(0., gpui::blue())]);
-		border_color: "BorderColor", |this| this.border_color(gpui::red()),
+		border_color: "the element's BorderColor is bound to a value, so its style gives it no other value",
+			|this| this.border_color(gpui::red()),
 			Bound::border_color([(0., gpui::blue())]);
-		text_color: "TextColor", |this| this.text_color(gpui::red()),
+		text_color: "the element's TextColor is bound to a value, so its style gives it no other value",
+			|this| this.text_color(gpui::red()),
 			Bound::text_color([(0., gpui::blue())]);
-		top_left_radius: "CornerRadius(TopLeft)", |this| this.rounded_tl(px(1.)),
+		top_left_radius: "the element's CornerRadius(TopLeft) is bound to a value, so its style gives it no other value",
+			|this| this.rounded_tl(px(1.)),
 			Bound::corner_radius(Corner::TopLeft, [(0., px(2.))]);
-		top_right_radius: "CornerRadius(TopRight)", |this| this.rounded_tr(px(1.)),
+		top_right_radius: "the element's CornerRadius(TopRight) is bound to a value, so its style gives it no other value",
+			|this| this.rounded_tr(px(1.)),
 			Bound::corner_radius(Corner::TopRight, [(0., px(2.))]);
-		bottom_right_radius: "CornerRadius(BottomRight)", |this| this.rounded_br(px(1.)),
+		bottom_right_radius: "the element's CornerRadius(BottomRight) is bound to a value, so its style gives it no other value",
+			|this| this.rounded_br(px(1.)),
 			Bound::corner_radius(Corner::BottomRight, [(0., px(2.))]);
-		bottom_left_radius: "CornerRadius(BottomLeft)", |this| this.rounded_bl(px(1.)),
+		bottom_left_radius: "the element's CornerRadius(BottomLeft) is bound to a value, so its style gives it no other value",
+			|this| this.rounded_bl(px(1.)),
 			Bound::corner_radius(Corner::BottomLeft, [(0., px(2.))]);
-		width: "Width", |this| this.w(px(1.)),
+		width: "the element's Width is bound to a value, so its style gives it no other value",
+			|this| this.w(px(1.)),
 			Bound::width([(0., px(2.))]);
-		height: "Height", |this| this.h(px(1.)),
+		height: "the element's Height is bound to a value, so its style gives it no other value",
+			|this| this.h(px(1.)),
 			Bound::height([(0., px(2.))]);
-		padding_top: "Padding(Top)", |this| this.pt(px(1.)),
+		padding_top: "the element's Padding(Top) is bound to a value, so its style gives it no other value",
+			|this| this.pt(px(1.)),
 			Bound::padding(Edge::Top, [(0., px(2.))]);
-		padding_right: "Padding(Right)", |this| this.pr(px(1.)),
+		padding_right: "the element's Padding(Right) is bound to a value, so its style gives it no other value",
+			|this| this.pr(px(1.)),
 			Bound::padding(Edge::Right, [(0., px(2.))]);
-		padding_bottom: "Padding(Bottom)", |this| this.pb(px(1.)),
+		padding_bottom: "the element's Padding(Bottom) is bound to a value, so its style gives it no other value",
+			|this| this.pb(px(1.)),
 			Bound::padding(Edge::Bottom, [(0., px(2.))]);
-		padding_left: "Padding(Left)", |this| this.pl(px(1.)),
+		padding_left: "the element's Padding(Left) is bound to a value, so its style gives it no other value",
+			|this| this.pl(px(1.)),
 			Bound::padding(Edge::Left, [(0., px(2.))]);
-		margin_top: "Margin(Top)", |this| this.mt(px(1.)),
+		margin_top: "the element's Margin(Top) is bound to a value, so its style gives it no other value",
+			|this| this.mt(px(1.)),
 			Bound::margin(Edge::Top, [(0., px(2.))]);
-		margin_right: "Margin(Right)", |this| this.mr(px(1.)),
+		margin_right: "the element's Margin(Right) is bound to a value, so its style gives it no other value",
+			|this| this.mr(px(1.)),
 			Bound::margin(Edge::Right, [(0., px(2.))]);
-		margin_bottom: "Margin(Bottom)", |this| this.mb(px(1.)),
+		margin_bottom: "the element's Margin(Bottom) is bound to a value, so its style gives it no other value",
+			|this| this.mb(px(1.)),
 			Bound::margin(Edge::Bottom, [(0., px(2.))]);
-		margin_left: "Margin(Left)", |this| this.ml(px(1.)),
+		margin_left: "the element's Margin(Left) is bound to a value, so its style gives it no other value",
+			|this| this.ml(px(1.)),
 			Bound::margin(Edge::Left, [(0., px(2.))]);
-		column_gap: "Gap(Horizontal)", |this| this.gap_x(px(1.)),
+		column_gap: "the element's Gap(Horizontal) is bound to a value, so its style gives it no other value",
+			|this| this.gap_x(px(1.)),
 			Bound::gap(Axis::Horizontal, [(0., px(2.))]);
-		row_gap: "Gap(Vertical)", |this| this.gap_y(px(1.)),
+		row_gap: "the element's Gap(Vertical) is bound to a value, so its style gives it no other value",
+			|this| this.gap_y(px(1.)),
 			Bound::gap(Axis::Vertical, [(0., px(2.))]);
-		border_gap_start: "BorderGapStart", |this| this.border_gap(Edge::Top, px(1.), px(2.)),
+		border_gap_start: "the element's BorderGapStart is bound to a value, so its style gives it no other value",
+			|this| this.border_gap(Edge::Top, px(1.), px(2.)),
 			Bound::border_gap_start([(0., px(2.))]);
-		border_gap_length: "BorderGapLength", |this| this.border_gap(Edge::Top, px(1.), px(2.)),
+		border_gap_length: "the element's BorderGapLength is bound to a value, so its style gives it no other value",
+			|this| this.border_gap(Edge::Top, px(1.), px(2.)),
 			Bound::border_gap_length([(0., px(2.))]);
-		hidden: "Hidden", |this| this.invisible(),
+		hidden: "the element's Hidden is bound to a value, so its style gives it no other value",
+			|this| this.invisible(),
 			Bound::hidden_at(0.5);
 	}
 }

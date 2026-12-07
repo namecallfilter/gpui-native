@@ -323,22 +323,3 @@ fn two_svgs_follow_one_value_each_through_stops_of_its_own_and_are_drawn_with_no
 		)],
 	]);
 }
-
-#[test]
-#[cfg(debug_assertions)]
-#[should_panic = "the element's TextColor is bound to a value, so its style gives it no other value"]
-fn a_debug_build_panics_on_a_bound_text_color_that_the_style_gives_a_value() {
-	shown(
-		|screen| {
-			div()
-				.text_color(rgb(0xff_0000))
-				.bind(
-					&screen.value,
-					Bound::text_color([(0., rgb(0xff_0000)), (1., rgb(0x00_00ff))]),
-				)
-				.child("Label")
-				.into_any_element()
-		},
-		&[],
-	);
-}
