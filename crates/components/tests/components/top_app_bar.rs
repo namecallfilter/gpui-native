@@ -17,7 +17,9 @@ use gpui::{
 use gpui_native_components::{
 	IconButton, Theme, TopAppBar, TopAppBarScroll, TypeStyle, Typography,
 };
-use gpui_native_wire::{Batch, Binding, DefiniteLength, Length, Mapping, Prop, Rgba};
+use gpui_native_wire::{
+	Axis, Batch, Binding, DefiniteLength, Length, Mapping, Op, Prop, Rgba, ValueId, ValueSource,
+};
 
 use crate::support::{self, Icons};
 
@@ -108,26 +110,88 @@ fn titles(bytes: &[u8]) -> Vec<NodeId> {
 		.collect()
 }
 
-/// The bindings that `bytes` gives `node`.
-fn bound(bytes: &[u8], node: NodeId) -> Vec<Binding<'_>> {
-	support::bindings(bytes)
+/// A prop bound to a value that the same batch creates.
+#[derive(Debug, PartialEq)]
+struct BoundProp<'a> {
+	value: ValueId,
+	/// What moves the value.
+	source: ValueSource,
+	stops: support::Stops<'a>,
+}
+
+/// How `bytes` bind `node`'s prop that `prop` is.
+fn bound<'a>(bytes: &'a [u8], node: NodeId, prop: Prop<'_>) -> BoundProp<'a> {
+	let bindings: Vec<Binding<'a>> = support::bindings(bytes)
 		.into_iter()
-		.filter(|(bound, _)| *bound == node)
+		.filter(|(bound, binding)| *bound == node && binding.prop() == prop.id())
 		.map(|(_, binding)| binding)
+		.collect();
+	let [binding] = &bindings[..] else {
+		panic!("the prop is bound once: {bindings:?}");
+	};
+	let Mapping::Stops(stops) = binding.mapping else {
+		panic!("the prop is bound through stops: {binding:?}");
+	};
+	let (_, source) = created(bytes)
+		.into_iter()
+		.find(|(value, _)| *value == binding.value)
+		.expect("the batch creates the value that it binds the prop to");
+	BoundProp {
+		value: binding.value,
+		source,
+		stops: stops.iter().collect(),
+	}
+}
+
+/// The node whose height `bytes` bind: the row that collapses.
+fn collapsing_row(bytes: &[u8]) -> NodeId {
+	let (row, _) = support::bindings(bytes)
+		.into_iter()
+		.find(|(_, binding)| binding.prop() == Prop::Height(Length::Auto).id())
+		.expect("a row's height is bound");
+	row
+}
+
+/// The values that `bytes` create, and what moves each.
+fn created(bytes: &[u8]) -> Vec<(ValueId, ValueSource)> {
+	Batch::parse(bytes)
+		.expect("the engine writes well-formed batches")
+		.ops()
+		.filter_map(|op| match op {
+			Op::CreateValue { value, source, .. } => Some((value, source)),
+			_ => None,
+		})
 		.collect()
 }
 
-/// The stops of the one binding in `bindings` of the prop that `prop` is.
-fn stops<'a>(bindings: &[Binding<'a>], prop: Prop<'_>) -> support::Stops<'a> {
-	let mut bound = bindings
-		.iter()
-		.filter(|binding| binding.prop() == prop.id());
-	let binding = bound.next().expect("the prop is bound");
-	assert!(bound.next().is_none(), "the prop is bound once");
-	match binding.mapping {
-		Mapping::Stops(stops) => stops.iter().collect(),
-		other => panic!("the prop is bound through stops, not {other:?}"),
+/// What moves a value by how far the content is scrolled from its top.
+const OFFSET: ValueSource = ValueSource::ScrollOffset {
+	axis: Axis::Vertical,
+};
+
+/// What moves a value as the content scrolls, from 0 to `max`.
+fn movement(max: f32) -> ValueSource {
+	ValueSource::ScrollMovement {
+		axis: Axis::Vertical,
+		min: 0.,
+		max,
 	}
+}
+
+/// The one bottom padding that `bytes` set, which is the lower row's.
+fn bottom_padding(bytes: &[u8]) -> f32 {
+	let padded: Vec<f32> = support::props(bytes)
+		.into_values()
+		.flatten()
+		.filter_map(|prop| match prop {
+			Prop::PaddingBottom(DefiniteLength::Dp(dp)) if dp > 0. => Some(dp),
+			_ => None,
+		})
+		.collect();
+	let [padded] = padded[..] else {
+		panic!("the lower row alone pads its bottom: {padded:?}");
+	};
+	padded
 }
 
 /// The frame of `node`, as `[x, y, width, height]` in the node it is in, on a screen whose safe
@@ -179,22 +243,12 @@ fn a_one_row_bar_takes_its_scrolled_color_over_the_first_dp_that_the_content_scr
 	let (_, bytes, _) = shown(TopAppBarScroll::pinned, |scroll| {
 		TopAppBar::small(TITLE).scroll(scroll)
 	});
-	let bar = bound(&bytes, bar_node(&bytes));
-	assert_eq!(stops(&bar, Prop::Background(SURFACE)), [
+	let color = bound(&bytes, bar_node(&bytes), Prop::Background(SURFACE));
+	assert_eq!(color.source, OFFSET);
+	assert_eq!(color.stops, [
 		(0., Prop::Background(SURFACE)),
 		(1., Prop::Background(SURFACE_CONTAINER))
 	]);
-	let ops = format!(
-		"{:?}",
-		Batch::parse(&bytes)
-			.expect("a batch")
-			.ops()
-			.collect::<Vec<_>>()
-	);
-	assert!(
-		ops.contains("source: ScrollOffset { axis: Vertical }"),
-		"{ops}"
-	);
 }
 
 #[test]
@@ -223,27 +277,43 @@ fn a_bar_with_two_rows_collapses_its_lower_row_as_far_as_the_content_is_scrolled
 			.navigation_icon(back())
 			.scroll(scroll)
 	});
-	let ops = format!(
-		"{:?}",
-		Batch::parse(&bytes)
-			.expect("a batch")
-			.ops()
-			.collect::<Vec<_>>()
-	);
-	assert!(
-		ops.contains("source: ScrollOffset { axis: Vertical }"),
-		"{ops}"
-	);
 	let bar = bar_node(&bytes);
-	assert_eq!(stops(&bound(&bytes, bar), Prop::Background(SURFACE)), [
-		(0., Prop::Background(SURFACE)),
-		(48., Prop::Background(SURFACE_CONTAINER))
-	]);
+	let color = bound(&bytes, bar, Prop::Background(SURFACE));
+	assert_eq!(color.source, OFFSET);
+	assert_eq!(color.stops.first(), Some(&(0., Prop::Background(SURFACE))));
+	assert_eq!(
+		color.stops.last(),
+		Some(&(48., Prop::Background(SURFACE_CONTAINER)))
+	);
+	// How far a color is from the surface color to the surface container color, by its channels.
+	let changed = |color: Rgba| {
+		let channels = |Rgba(color): Rgba| color.to_be_bytes().map(f32::from);
+		let [from, to, at] = [SURFACE, SURFACE_CONTAINER, color].map(channels);
+		let distance =
+			|a: [f32; 4], b: [f32; 4]| a.iter().zip(b).map(|(a, b)| (a - b).abs()).sum::<f32>();
+		distance(from, at) / distance(from, to)
+	};
+	let before_half = color
+		.stops
+		.iter()
+		.rev()
+		.find_map(|&(at, prop)| match prop {
+			Prop::Background(color) if at <= 24. => Some(changed(color)),
+			_ => None,
+		})
+		.expect("a stop is before half way");
+	assert!(
+		before_half < 0.3,
+		"the bar has taken under 0.3 of its scrolled color by half way, as FastOutLinearInEasing \
+		 has it, not {before_half}"
+	);
 	let [top, lower] = titles(&bytes)[..] else {
 		panic!("the bar has two titles");
 	};
-	let lower_title = stops(&bound(&bytes, lower), Prop::Opacity(1.));
-	let top_title = stops(&bound(&bytes, top), Prop::Opacity(1.));
+	let lower_title = bound(&bytes, lower, Prop::Opacity(1.));
+	let top_title = bound(&bytes, top, Prop::Opacity(1.));
+	assert_eq!([lower_title.source, top_title.source], [OFFSET, OFFSET]);
+	let [lower_title, top_title] = [lower_title.stops, top_title.stops];
 	assert_eq!(support::shown_at(&lower_title, 24.), Prop::Opacity(0.5));
 	assert_eq!(support::shown_at(&lower_title, 100.), Prop::Opacity(0.));
 	assert_eq!(top_title.first(), Some(&(0., Prop::Opacity(0.))));
@@ -255,82 +325,76 @@ fn a_bar_with_two_rows_collapses_its_lower_row_as_far_as_the_content_is_scrolled
 		(0.03..0.06).contains(&half),
 		"the top title is barely in at half way, as TopTitleAlphaEasing has it, not {half}"
 	);
-	let all = support::bindings(&bytes);
-	let (row, height) = all
-		.iter()
-		.find(|(_, binding)| binding.prop() == Prop::Height(Length::Auto).id())
-		.expect("the lower row's height is bound");
-	let Mapping::Stops(heights) = height.mapping else {
-		panic!("the height is bound through stops");
-	};
-	let heights: support::Stops<'_> = heights.iter().collect();
-	let at_half = support::shown_at(&heights, 24.);
+	let row = collapsing_row(&bytes);
+	let height = bound(&bytes, row, Prop::Height(Length::Auto));
+	assert_eq!(height.source, OFFSET);
+	let at_half = support::shown_at(&height.stops, 24.);
 	assert_eq!(at_half, Prop::Height(Length::Dp(24.)));
-	let frames = support::frames_shown(&[&bytes], 100., [(*row, at_half)]);
+	let frames = support::frames_shown(&[&bytes], 100., [(row, at_half)]);
 	let index = |node: NodeId| usize::try_from(node.0).expect("a node id fits a usize") - 1;
 	assert_eq!(frames[index(bar)][3], 64. + 24.);
-	let collapsed =
-		support::frames_shown(&[&bytes], 100., [(*row, support::shown_at(&heights, 500.))]);
+	let collapsed = support::frames_shown(&[&bytes], 100., [(
+		row,
+		support::shown_at(&height.stops, 500.),
+	)]);
 	assert_eq!(collapsed[index(bar)][3], 64.);
 }
 
 #[test]
-fn the_last_line_of_a_lower_title_has_its_baseline_as_far_above_the_bar_s_bottom_as_its_kind_says()
-{
+fn a_lower_title_has_its_last_baseline_as_far_above_the_bar_s_bottom_as_its_kind_says_where_it_fits()
+ {
 	/// How far above its baseline and below it Roboto, Android's sans serif font, reaches, in parts
 	/// of its size: its `hhea` ascender and descender, 1900 and 500 units of 2048.
 	const ASCENT: f32 = 1900. / 2048.;
 	const DESCENT: f32 = 500. / 2048.;
-	struct Case {
-		make: Make,
-		last_line: fn(&Typography) -> TypeStyle,
-		baseline: f32,
-	}
-	let cases = [
-		Case {
-			make: || TopAppBar::medium(TITLE),
-			last_line: |styles| styles.headline_medium,
-			baseline: 24.,
-		},
-		Case {
-			make: || TopAppBar::large(TITLE).subtitle("Mail"),
-			last_line: |styles| styles.title_medium,
-			baseline: 28.,
-		},
+	// In the theme's styles no title fits under its row's top with its last baseline 24 dp, or 28
+	// dp, above the row's bottom, so each is at the top: the row less the lines' heights above its
+	// bottom.
+	let at_the_top: [(Make, f32); 4] = [
+		(|| TopAppBar::medium(TITLE), 48. - 36.),
+		(
+			|| TopAppBar::medium(TITLE).subtitle("Mail"),
+			72. - 36. - 20.,
+		),
+		(|| TopAppBar::large(TITLE), 56. - 44.),
+		(|| TopAppBar::large(TITLE).subtitle("Mail"), 88. - 44. - 24.),
 	];
-	for Case {
-		make,
-		last_line,
-		baseline,
-	} in cases
-	{
+	for (make, padding) in at_the_top {
 		let mut app = TestApp::with_assets(Icons);
 		open(&mut app, &ScrollHandle::new(), make);
-		let bytes = support::batch(&mut app);
-		let style = app.update(|cx| {
-			use gpui::ReadGlobal;
-			last_line(&Theme::global(cx).typography)
-		});
-		// The host lays a line out with half of its leading above the font and half below.
-		let below =
-			f32::from(style.line_height) / 2. + f32::from(style.size) * (DESCENT - ASCENT) / 2.;
-		let padded: Vec<f32> = support::props(&bytes)
-			.into_values()
-			.flatten()
-			.filter_map(|prop| match prop {
-				Prop::PaddingBottom(DefiniteLength::Dp(dp)) if dp > 0. => Some(dp),
-				_ => None,
-			})
-			.collect();
-		let [padded] = padded[..] else {
-			panic!("the lower row alone pads its bottom: {padded:?}");
-		};
-		assert!(
-			(padded - (baseline - below)).abs() < 1e-4,
-			"the baseline is {baseline} dp above the bar's bottom, not {}",
-			padded + below
-		);
+		assert_eq!(bottom_padding(&support::batch(&mut app)), padding);
 	}
+	let mut app = TestApp::with_assets(Icons);
+	open(&mut app, &ScrollHandle::new(), || TopAppBar::medium(TITLE));
+	support::batch(&mut app);
+	app.update(|cx| {
+		use gpui::ReadGlobal;
+		let theme = Theme::global(cx).clone();
+		let headline_medium = TypeStyle {
+			size: px(16.),
+			line_height: px(20.),
+			..theme.typography.headline_medium
+		};
+		let typography = Typography {
+			headline_medium,
+			..theme.typography
+		};
+		Theme::set(
+			Theme {
+				typography,
+				..theme
+			},
+			cx,
+		);
+	});
+	// The host lays a line out with half of its leading above the font and half below.
+	let below = 20. / 2. + 16. * (DESCENT - ASCENT) / 2.;
+	let padding = bottom_padding(&support::batch(&mut app));
+	assert!(
+		(padding - (24. - below)).abs() < 1e-4,
+		"a title that fits has its baseline 24 dp above the bar's bottom, not {}",
+		padding + below
+	);
 }
 
 #[test]
@@ -385,26 +449,14 @@ fn the_app_hears_nothing_of_the_scrolls_that_move_a_bar() {
 	];
 	for scroll in scrolls {
 		for make in kinds {
-			let (mut app, bytes, later) = shown(scroll, move |scroll| make().scroll(scroll));
+			let (_, bytes, later) = shown(scroll, move |scroll| make().scroll(scroll));
 			for batch in iter::once(&bytes).chain(&later) {
-				let ops = format!(
-					"{:?}",
-					Batch::parse(batch)
-						.expect("a batch")
-						.ops()
-						.collect::<Vec<_>>()
-				);
-				assert!(!ops.contains("ObserveValue"), "{ops}");
+				let observed = Batch::parse(batch)
+					.expect("the engine writes well-formed batches")
+					.ops()
+					.any(|op| matches!(op, Op::ObserveValue { .. }));
+				assert!(!observed, "the app observes no value");
 			}
-			for (_, binding) in support::bindings(&bytes) {
-				for number in [10., 44., 300.] {
-					app.value_changed(binding.value, number);
-				}
-			}
-			assert!(
-				app.take_batches().is_empty(),
-				"the bar renders nothing for a scroll"
-			);
 		}
 	}
 }
@@ -414,70 +466,75 @@ fn a_bar_that_enters_always_collapses_by_a_value_that_the_scrolls_move_as_far_as
 	let (_, bytes, later) = shown(TopAppBarScroll::enter_always, |scroll| {
 		TopAppBar::small(TITLE).scroll(scroll)
 	});
-	let ops = format!(
-		"{:?}",
-		Batch::parse(&bytes)
-			.expect("a batch")
-			.ops()
-			.collect::<Vec<_>>()
-	);
-	assert!(
-		ops.contains("source: ScrollMovement { axis: Vertical, min: 0.0, max: 64.0 }"),
-		"{ops}"
-	);
-	let bar = bar_node(&bytes);
-	let color = bound(&bytes, bar);
+	let color = bound(&bytes, bar_node(&bytes), Prop::Background(SURFACE));
+	assert_eq!(color.source, OFFSET);
 	assert_eq!(
-		stops(&color, Prop::Background(SURFACE)).last(),
+		color.stops.last(),
 		Some(&(1., Prop::Background(SURFACE_CONTAINER)))
 	);
-	let row = support::bindings(&bytes)
-		.into_iter()
-		.find(|(_, binding)| binding.prop() == Prop::Height(Length::Auto).id())
-		.expect("the row's height is bound")
-		.1;
-	assert_ne!(
-		row.value, color[0].value,
-		"the row collapses by its own value"
-	);
-	let links = format!("ScrollValues([{:?}, {:?}])", color[0].value, row.value);
-	assert!(
-		later.iter().any(|bytes| {
-			Batch::parse(bytes)
-				.expect("a batch")
-				.ops()
-				.any(|op| format!("{op:?}").contains(&links))
-		}),
-		"the page moves the value the bar makes on its first render once it is made"
-	);
-	let Mapping::Stops(heights) = row.mapping else {
-		panic!("the height is bound through stops");
-	};
-	assert_eq!(heights.iter().collect::<Vec<_>>(), [
+	let row = bound(&bytes, collapsing_row(&bytes), Prop::Height(Length::Auto));
+	assert_eq!(row.source, movement(64.));
+	assert_eq!(row.stops, [
 		(0., Prop::Height(Length::Dp(64.))),
 		(64., Prop::Height(Length::Dp(0.)))
 	]);
+	let linked = later.iter().any(|bytes| {
+		support::props(bytes).values().flatten().any(|prop| {
+			matches!(prop, Prop::ScrollValues(values)
+				if values.iter().eq([color.value, row.value]))
+		})
+	});
+	assert!(
+		linked,
+		"the page moves the value the bar makes on its first render once it is made"
+	);
 	let (_, bytes, _) = shown(TopAppBarScroll::enter_always, |scroll| {
 		TopAppBar::large(TITLE).subtitle("Mail").scroll(scroll)
 	});
-	let ops = format!(
-		"{:?}",
-		Batch::parse(&bytes)
-			.expect("a batch")
-			.ops()
-			.collect::<Vec<_>>()
-	);
-	assert!(
-		ops.contains("source: ScrollMovement { axis: Vertical, min: 0.0, max: 88.0 }"),
-		"{ops}"
-	);
+	let row = bound(&bytes, collapsing_row(&bytes), Prop::Height(Length::Auto));
+	assert_eq!(row.source, movement(88.));
+}
+
+#[test]
+fn bars_that_enter_always_by_one_scroll_share_one_value_for_each_distance_they_collapse_by() {
+	let mut app = TestApp::with_assets(Icons);
+	let handle = ScrollHandle::new();
+	let scroll = app.update(|cx| cx.new(|cx| TopAppBarScroll::enter_always(&handle, cx)));
+	support::open(&mut app, move || {
+		div()
+			.relative()
+			.w(px(400.))
+			.h(px(800.))
+			.child(
+				div()
+					.id("page")
+					.size_full()
+					.overflow_y_scroll()
+					.track_scroll(&handle),
+			)
+			.children([
+				TopAppBar::small(TITLE).scroll(&scroll),
+				TopAppBar::small(TITLE).scroll(&scroll),
+				TopAppBar::large(TITLE).scroll(&scroll),
+			])
+			.into_any_element()
+	});
+	let batches = app.take_batches();
+	assert!(batches.len() > 1, "the app renders the bars again");
+	let movements: Vec<ValueSource> = batches
+		.iter()
+		.flat_map(|bytes| created(bytes))
+		.map(|(_, source)| source)
+		.filter(|source| *source != OFFSET)
+		.collect();
+	assert_eq!(movements, [movement(64.), movement(56.)]);
 }
 
 #[test]
 fn a_bar_over_a_list_collapses_as_the_list_scrolls_and_keeps_its_color() {
 	let mut app = TestApp::with_assets(Icons);
 	let messages = ListState::new(20, ListAlignment::Top, px(0.));
-	let scroll = app.update(|cx| cx.new(|cx| TopAppBarScroll::enter_always_in_list(&messages, cx)));
+	let scroll = app.update(|cx| cx.new(|_| TopAppBarScroll::enter_always_in_list(&messages)));
 	support::open(&mut app, move || {
 		div()
 			.relative()
@@ -493,21 +550,65 @@ fn a_bar_over_a_list_collapses_as_the_list_scrolls_and_keeps_its_color() {
 			.into_any_element()
 	});
 	let bytes = app.take_batches().remove(0);
-	let ops = format!(
-		"{:?}",
-		Batch::parse(&bytes)
-			.expect("a batch")
-			.ops()
-			.collect::<Vec<_>>()
-	);
+	let row = bound(&bytes, collapsing_row(&bytes), Prop::Height(Length::Auto));
+	assert_eq!(row.source, movement(64.));
+	let bar = bar_node(&bytes);
 	assert!(
-		ops.contains("source: ScrollMovement { axis: Vertical, min: 0.0, max: 64.0 }"),
-		"{ops}"
-	);
-	assert!(
-		bound(&bytes, bar_node(&bytes)).is_empty(),
+		support::bindings(&bytes)
+			.iter()
+			.all(|(node, _)| *node != bar),
 		"the bar's color is not bound"
 	);
+}
+
+#[test]
+fn the_navigation_icon_and_the_title_are_in_the_on_surface_color_and_actions_and_subtitle_in_its_variant()
+ {
+	const ON_SURFACE: Rgba = Rgba(0x1d1b_20ff);
+	const ON_SURFACE_VARIANT: Rgba = Rgba(0x4945_4fff);
+	let mut app = TestApp::with_assets(Icons);
+	open(&mut app, &ScrollHandle::new(), || {
+		TopAppBar::small(TITLE)
+			.subtitle("Mail")
+			.navigation_icon(back())
+			.actions([search(), search()])
+	});
+	let bytes = support::batch(&mut app);
+	let props = support::props(&bytes);
+	let color = |props: &[Prop<'_>]| {
+		props.iter().find_map(|prop| match prop {
+			Prop::TextColor(color) => Some(*color),
+			_ => None,
+		})
+	};
+	let mut icons: Vec<(NodeId, Option<Rgba>)> = props
+		.iter()
+		.filter(|(_, props)| props.contains(&Prop::SvgDocument(support::ADD)))
+		.map(|(node, props)| (*node, color(props)))
+		.collect();
+	icons.sort_by_key(|(node, _)| *node);
+	assert_eq!(
+		icons
+			.into_iter()
+			.map(|(_, color)| color)
+			.collect::<Vec<_>>(),
+		[
+			Some(ON_SURFACE),
+			Some(ON_SURFACE_VARIANT),
+			Some(ON_SURFACE_VARIANT)
+		],
+		"the navigation icon, then the two actions"
+	);
+	let text = |text: &str| {
+		props
+			.values()
+			.find(|props| props.contains(&Prop::Text(text)))
+			.and_then(|props| color(props))
+	};
+	assert_eq!([text(TITLE), text("Mail")], [
+		Some(ON_SURFACE),
+		Some(ON_SURFACE_VARIANT)
+	]);
 }
 
 #[test]

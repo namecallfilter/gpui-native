@@ -27,8 +27,8 @@ pub(crate) fn lerped(from: f32, to: f32) -> [(f32, Pixels); 2] {
 	[(-1., px(from - step)), (2., px(to + step))]
 }
 
-/// `steps` points along the easing curve whose control points are `[x1, y1, x2, y2]`, from (0, 0)
-/// to (1, 1), each a part of the way and the part of the change made there, between which a
+/// `steps + 1` points along the easing curve whose control points are `[x1, y1, x2, y2]`, from
+/// (0, 0) to (1, 1), each a part of the way and the part of the change made there, between which a
 /// driven value's stops move a prop linearly.
 pub(crate) fn curve_points(
 	[x1, y1, x2, y2]: [f32; 4], steps: u16,

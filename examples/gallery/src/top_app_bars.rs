@@ -105,7 +105,7 @@ impl Example {
 			Self::Pinned => TopAppBarScroll::pinned(page, cx),
 			Self::Centered | Self::Large => TopAppBarScroll::enter_always(page, cx),
 			Self::Medium => TopAppBarScroll::exit_until_collapsed(page, cx),
-			Self::List => TopAppBarScroll::enter_always_in_list(list, cx),
+			Self::List => TopAppBarScroll::enter_always_in_list(list),
 		}
 	}
 }

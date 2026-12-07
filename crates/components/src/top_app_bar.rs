@@ -24,7 +24,7 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Axis, Context, Div, Entity, Hsla, ListState, Pixels, ReadGlobal, ScrollHandle,
+	App, Axis, Context, Div, Entity, Hsla, ListState, Pixels, ReadGlobal, Rgba, ScrollHandle,
 	SharedString, StyleRefinement, Window, div, px,
 };
 
@@ -69,19 +69,26 @@ const LARGE_TITLE_BOTTOM_PADDING: f32 = 28.;
 /// `TopTitleAlphaEasing`: x1, y1, x2 and y2 of a cubic Bézier from (0, 0) to (1, 1).
 const TOP_TITLE_ALPHA_EASING: [f32; 4] = [0.8, 0., 0.8, 0.15];
 
-/// How many steps along its easing curve the stops of the top row's title take.
-const TOP_TITLE_ALPHA_STEPS: u16 = 12;
+/// The control points of the curve along which a collapsing bar takes its scrolled color,
+/// `FastOutLinearInEasing`, as `TopAppBarColors.containerColor` has it.
+const CONTAINER_COLOR_EASING: [f32; 4] = [0.4, 0., 1., 1.];
+
+/// How many steps along its easing curve the stops of a collapsing bar's color, and of its top
+/// row's title, take.
+const EASED_STEPS: u16 = 12;
 
 /// How far the content scrolls from its top before a one-row bar is in its scrolled color, in dp.
 /// Upstream starts a fade to it once the content has scrolled 1% of the bar's 64 dp, 0.64 dp, so
 /// the color has changed by the time upstream's starts, and a drag goes past it within a frame.
 const SCROLLED_DISTANCE: f32 = 1.;
 
-/// How far above its baseline and below it Roboto, Android's sans serif font, reaches, in parts
-/// of its size, as its `hhea` table has them: its ascender and descender, 1900 and 500 units of
-/// 2048.
-const FONT_ASCENT: f32 = 0.927_734_4;
-const FONT_DESCENT: f32 = 0.244_140_63;
+/// How far above its baseline Roboto, Android's sans serif font, reaches, in parts of its size: the
+/// ascender of its `hhea` table, 1900 units of 2048.
+const FONT_ASCENT: f32 = 1900. / 2048.;
+
+/// How far below its baseline Roboto reaches, in parts of its size: the descender of its `hhea`
+/// table, 500 units of 2048.
+const FONT_DESCENT: f32 = 500. / 2048.;
 
 /// [Material Design top app bar](https://m3.material.io/components/top-app-bar/overview).
 ///
@@ -102,9 +109,9 @@ const FONT_DESCENT: f32 = 0.244_140_63;
 /// window's safe area at its top, left and right, so it belongs at the top of the window.
 ///
 /// The bar is on the theme's surface color, and its scrolled color is the surface container color.
-/// Its navigation icon is in the on surface color, its actions in the on surface variant color,
-/// its title in the on surface color and its subtitle in the on surface variant color. The bar's
-/// color, height and layout are its own, whatever the app's style says.
+/// A standard or outlined navigation icon is in the on surface color, and such an action in the on
+/// surface variant color. The title is in the on surface color and the subtitle in the on surface
+/// variant color. The style that the app gives the bar is its own.
 #[derive(IntoElement)]
 #[must_use]
 pub struct TopAppBar {
@@ -187,13 +194,15 @@ impl TopAppBar {
 		self
 	}
 
-	/// Puts `icon` at the start of the bar, in the on surface color.
+	/// Puts `icon` at the start of the bar, in the on surface color if it is a standard or an
+	/// outlined icon button.
 	pub fn navigation_icon(mut self, icon: IconButton) -> Self {
 		self.navigation_icon = Some(icon);
 		self
 	}
 
-	/// Puts `action` at the end of the bar's actions, in the on surface variant color.
+	/// Puts `action` at the end of the bar's actions, in the on surface variant color if it is a
+	/// standard or an outlined icon button.
 	pub fn action(mut self, action: IconButton) -> Self {
 		self.actions.push(action);
 		self
@@ -311,7 +320,8 @@ struct Drawn<'a> {
 }
 
 /// The styles of the title and the subtitle in the lower row of a medium or large bar, and how far
-/// above the row's bottom the baseline of the last of them is, in dp.
+/// above the row's bottom the baseline of the last of them is, in dp, where they fit under the
+/// row's top.
 #[derive(Clone, Copy)]
 struct LowerTitle {
 	title: TypeStyle,
@@ -361,17 +371,25 @@ impl Drawn<'_> {
 			.accessibility(Accessibility::hidden);
 		let top_title = match &following.collapse {
 			Some(collapse) => {
-				let stops = motion::curve_points(TOP_TITLE_ALPHA_EASING, TOP_TITLE_ALPHA_STEPS)
+				let stops = motion::curve_points(TOP_TITLE_ALPHA_EASING, EASED_STEPS)
 					.map(|(part, alpha)| (part * distance, alpha));
 				top_title.bind(collapse, Bound::opacity(stops))
 			}
 			None => top_title.opacity(0.),
 		};
-		let last_line = if self.subtitle.is_some() {
-			lower.subtitle
+		let (last_line, title_height) = if self.subtitle.is_some() {
+			(
+				lower.subtitle,
+				lower.title.line_height + lower.subtitle.line_height,
+			)
 		} else {
-			lower.title
+			(lower.title, lower.title.line_height)
 		};
+		// Upstream's `TopAppBarLayout` lowers the title from where its baseline belongs as far as it
+		// takes to fit under the row's top.
+		let bottom_padding = (px(lower.baseline) - below_baseline(last_line))
+			.min(px(distance) - title_height)
+			.max(px(0.));
 		let lower_title = self
 			.title(lower.title, lower.subtitle)
 			.accessibility(Accessibility::hidden);
@@ -386,13 +404,23 @@ impl Drawn<'_> {
 			.left_0()
 			.bottom_0()
 			.w_full()
-			.pb(px(lower.baseline) - below_baseline(last_line));
+			.pb(bottom_padding);
 		let lower_row = div().relative().overflow_hidden().child(lower_row);
 		let (bar, lower_row) = match &following.collapse {
 			Some(collapse) => (
 				bar.bind(
 					collapse,
-					Bound::background([(0., scheme.surface), (distance, scheme.surface_container)]),
+					Bound::background(
+						motion::curve_points(CONTAINER_COLOR_EASING, EASED_STEPS).map(
+							|(part, change)| {
+								let scrolled = Rgba {
+									a: change,
+									..scheme.surface_container
+								};
+								(part * distance, scheme.surface.blend(scrolled))
+							},
+						),
+					),
 				),
 				lower_row.bind(
 					collapse,
@@ -489,10 +517,9 @@ fn below_baseline(style: TypeStyle) -> Pixels {
 /// and gives it to the bar on each render with [`scroll`](TopAppBar::scroll).
 ///
 /// The host moves the bar as the content scrolls, whether or not the app thread is free, and tells
-/// the app nothing of it. A
-/// one-row bar takes its scrolled color as soon as the content scrolls from its top, and goes
-/// back to its color as the content comes back to it, where the scroll knows the content's place.
-/// A medium or large bar moves to its scrolled color as it collapses.
+/// the app nothing of it. A one-row bar takes its scrolled color as soon as the content scrolls
+/// from its top, and goes back to its color as the content comes back to it, where the scroll
+/// knows the content's place. A medium or large bar moves to its scrolled color as it collapses.
 pub struct TopAppBarScroll {
 	follow: Follow,
 }
@@ -506,7 +533,6 @@ enum Follow {
 	/// its distance.
 	EnterAlways {
 		content: Content,
-		offset: Option<Entity<DrivenValue>>,
 		collapses: Vec<Collapse>,
 	},
 	/// The bar collapses as far as the content is scrolled from its top.
@@ -515,7 +541,11 @@ enum Follow {
 
 /// The content that a [`TopAppBarScroll`] follows.
 enum Content {
-	Element(ScrollHandle),
+	/// An element that tracks `handle`, and how far it is scrolled from its top.
+	Element {
+		handle: ScrollHandle,
+		offset: Entity<DrivenValue>,
+	},
 	List(ListState),
 }
 
@@ -567,8 +597,10 @@ impl TopAppBarScroll {
 		let offset = cx.new(|cx| DrivenValue::scroll_offset(handle, Axis::Vertical, cx));
 		Self {
 			follow: Follow::EnterAlways {
-				content: Content::Element(handle.clone()),
-				offset: Some(offset),
+				content: Content::Element {
+					handle: handle.clone(),
+					offset,
+				},
 				collapses: Vec::new(),
 			},
 		}
@@ -577,11 +609,11 @@ impl TopAppBarScroll {
 	/// A bar that collapses as a list that shows `list` scrolls down, and expands as soon as it
 	/// scrolls back up, as [`enter_always`](Self::enter_always) has it. A one-row bar keeps its
 	/// color.
-	pub fn enter_always_in_list(list: &ListState, _cx: &mut Context<Self>) -> Self {
+	#[must_use]
+	pub fn enter_always_in_list(list: &ListState) -> Self {
 		Self {
 			follow: Follow::EnterAlways {
 				content: Content::List(list.clone()),
-				offset: None,
 				collapses: Vec::new(),
 			},
 		}
@@ -605,11 +637,7 @@ impl TopAppBarScroll {
 				offset: Some(offset.clone()),
 				collapse: None,
 			},
-			Follow::EnterAlways {
-				content,
-				offset,
-				collapses,
-			} => {
+			Follow::EnterAlways { content, collapses } => {
 				#[expect(
 					clippy::float_cmp,
 					reason = "a distance is a whole number of dp, from the bars' heights"
@@ -627,8 +655,12 @@ impl TopAppBarScroll {
 					});
 					value
 				};
+				let offset = match content {
+					Content::Element { offset, .. } => Some(offset.clone()),
+					Content::List(_) => None,
+				};
 				Following {
-					offset: offset.clone(),
+					offset,
 					collapse: Some(value),
 				}
 			}
@@ -644,7 +676,7 @@ impl Content {
 	/// A value that the content's scrolls move from 0 to `distance`.
 	fn movement(&self, distance: f32, cx: &mut Context<DrivenValue>) -> DrivenValue {
 		match self {
-			Self::Element(handle) => {
+			Self::Element { handle, .. } => {
 				DrivenValue::scroll_movement(handle, Axis::Vertical, 0.0..=distance, cx)
 			}
 			Self::List(list) => DrivenValue::list_movement(list, 0.0..=distance, cx),

@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
 import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
@@ -41,7 +42,7 @@ class TopAppBarsTest {
 	@Test
 	fun theMediumBarCollapsesToItsTopRowAndScreenReadersReadItAsOneLabelHoweverFarItHasCollapsed() {
 		show("Medium, exit until collapsed") {
-			awaitBar("the medium bar with a subtitle is expanded", 136f)
+			awaitBar("the medium bar with a subtitle is expanded, its lower title whole", 136f, ::lowerTitleWhole)
 			asAScreenReader {
 				awaitLabel("a screen reader reads the bar as its title and subtitle")
 				scroll(48f) { page(it) }
@@ -109,12 +110,17 @@ class TopAppBarsTest {
 				now { activity ->
 					val bar = onScreen(bar(activity))
 					val top = insets(bar(activity), SAFE).top
-					last = "the bar is ${bar.height()} px tall under a safe area ${top} px tall"
-					abs(bar.height() - top - rows * DP) <= 1.5f && bar.top == 0 && also(activity)
+					val tall = abs(bar.height() - top - rows * DP) <= 1.5f && bar.top == 0
+					last = if (tall) {
+						"the bar is as tall as that, but the rest does not hold"
+					} else {
+						"the bar is ${bar.height()} px tall under a safe area $top px tall, not ${rows * DP} px under it"
+					}
+					tall && also(activity)
 				}
 			}
 		} catch (failed: IllegalStateException) {
-			throw AssertionError("$what: $last, not ${rows * DP} px under it", failed)
+			throw AssertionError("$what: $last", failed)
 		}
 	}
 
@@ -144,6 +150,17 @@ class TopAppBarsTest {
 
 	/** The view of the screen's list, which is beside the bar. */
 	private fun list(activity: GpuiActivity): View = views(bar(activity).parent as View).single { it is RecyclerView }
+
+	/**
+	 * Whether the lower row's title starts no higher than the row, under the safe area's top and the top row's 64 dp,
+	 * give or take a pixel, so that none of it is cut off.
+	 */
+	private fun lowerTitleWhole(activity: GpuiActivity): Boolean {
+		val bar = bar(activity)
+		val titles = views(bar).filter { it !is ViewGroup && it.createAccessibilityNodeInfo().text?.toString() == MEDIUM_TITLE }
+		val row = onScreen(bar).top + insets(bar, SAFE).top + 64f * DP
+		return onScreen(titles.maxBy { onScreen(it).top }).top >= row - 1
+	}
 
 	/** Whether the screen's first line starts where the bar ends, give or take the pixel that each rounds to. */
 	private fun underTheBar(activity: GpuiActivity): Boolean =
