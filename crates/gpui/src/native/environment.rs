@@ -27,6 +27,10 @@ pub struct Environment {
 	/// How long UI with text or icons that hides itself after a while stays at least, which the
 	/// user or a service asks for as for UI with controls.
 	pub non_interactive_ui_timeout: Duration,
+	/// Whether a touch exploration service, such as a screen reader, is on, as Android's
+	/// `AccessibilityManager.isTouchExplorationEnabled` says.
+	/// [`is_touch_exploration_enabled`](super::WindowExt::is_touch_exploration_enabled) gives it.
+	pub touch_exploration_enabled: bool,
 	/// How far the system bars and the display cutout cover the host's view at each edge.
 	pub safe_area: Edges<Pixels>,
 	/// How far up from the bottom of the host's view the keyboard covers it.
@@ -44,8 +48,8 @@ pub struct Environment {
 impl Default for Environment {
 	/// The environment of a view that no host has told of: empty, at one device pixel to the pixel,
 	/// with text at its size, animations at their own durations, UI that hides itself at its own
-	/// timeout, nothing over it, dialogs preferred 320 dp wide, as on a phone, light, and with no
-	/// system palette.
+	/// timeout, touch exploration off, nothing over it, dialogs preferred 320 dp wide, as on a
+	/// phone, light, and with no system palette.
 	fn default() -> Self {
 		Self {
 			viewport_size: size(px(0.), px(0.)),
@@ -54,6 +58,7 @@ impl Default for Environment {
 			animator_duration_scale: 1.,
 			interactive_ui_timeout: Duration::ZERO,
 			non_interactive_ui_timeout: Duration::ZERO,
+			touch_exploration_enabled: false,
 			safe_area: Edges::default(),
 			keyboard_inset: px(0.),
 			preferred_dialog_width: px(320.),

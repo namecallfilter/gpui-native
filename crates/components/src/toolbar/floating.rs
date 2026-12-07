@@ -20,7 +20,7 @@ use std::fmt;
 
 use gpui::native::{
 	Animated, Bound, DrivenElement, DrivenValue, MeasuredElement, StyledExt, Timing,
-	TransitionElement,
+	TransitionElement, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -158,7 +158,8 @@ impl FloatingToolbar {
 	}
 
 	/// Whether the toolbar is expanded, showing its leading and trailing items, or with a FAB all
-	/// its items.
+	/// its items. While a touch exploration service, such as a screen reader, is on, the toolbar is
+	/// expanded whatever this says, since the user reaches only the items in sight.
 	pub fn expanded(mut self, expanded: bool) -> Self {
 		self.expanded = expanded;
 		self
@@ -219,7 +220,8 @@ impl FloatingToolbar {
 	/// go to leave the window: its size, 64 dp across its axis or 80 dp with a FAB, and its
 	/// distance from that edge, with the safe area there.
 	/// The toolbar then leaves as the content scrolls up, and comes back as it scrolls down, as
-	/// upstream's `exitAlwaysScrollBehavior` has it.
+	/// upstream's `exitAlwaysScrollBehavior` has it. While a touch exploration service, such as
+	/// a screen reader, is on, the toolbar stays where the app lays it out, whatever the value.
 	pub fn exit_always(
 		mut self, value: &Entity<DrivenValue>, direction: FloatingToolbarExitDirection,
 	) -> Self {
@@ -240,9 +242,10 @@ impl RenderOnce for FloatingToolbar {
 		let colors = Colors::of(&theme.colors.scheme(window), self.vibrant);
 		let timing = theme.motion.fast_spatial;
 		let shapes = theme.shapes;
-		let expansion = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
-			Expansion::new(self.expanded, cx)
-		});
+		let touch_exploration = window.is_touch_exploration_enabled();
+		let expanded = self.expanded || touch_exploration;
+		let expansion =
+			window.use_keyed_state(self.id.clone(), cx, |_, cx| Expansion::new(expanded, cx));
 		let lengths = window.use_keyed_state(self.id.clone(), cx, |_, _| Lengths::default());
 		let measured = *lengths.read(cx);
 		let laid_out = if self.fab.is_some() {
@@ -255,9 +258,9 @@ impl RenderOnce for FloatingToolbar {
 		// while the host has not laid them out.
 		expansion.update(cx, |expansion, cx| {
 			if laid_out {
-				expansion.go_to(self.expanded, [timing], cx);
+				expansion.go_to(expanded, [timing], cx);
 			} else {
-				expansion.jump_to(self.expanded, cx);
+				expansion.jump_to(expanded, cx);
 			}
 		});
 		let expansion = expansion.read(cx);
@@ -265,6 +268,7 @@ impl RenderOnce for FloatingToolbar {
 		let exit = self
 			.exit
 			.as_ref()
+			.filter(|_| !touch_exploration)
 			.map(|(value, direction)| (value.clone(), direction.bound()));
 		let axis = self.axis;
 		if let Some(fab) = self.fab {
