@@ -1130,9 +1130,9 @@ class DragTest {
 			repeat(3) {
 				first.y += 10f * DP
 				time += 16
-				inject(event(MotionEvent.ACTION_MOVE, down, time, 0 to first, 1 to other))
+				send(event(MotionEvent.ACTION_MOVE, down, time, 0 to first, 1 to other))
 			}
-			inject(event(MotionEvent.ACTION_POINTER_UP, down, time + 16, 0 to first, 1 to other))
+			send(event(MotionEvent.ACTION_POINTER_UP, down, time + 16, 0 to first, 1 to other))
 			assertTrue("the list holds the sheet away from open", sheetY(scenario) > 0f)
 			// Content ends its nested scrolls between events as it leaves its window.
 			scenario.onActivity { items(it).stopNestedScroll(ViewCompat.TYPE_TOUCH) }
@@ -1720,9 +1720,9 @@ class DragTest {
 				at.x += dx
 				at.y += dy
 				time += 16
-				inject(event(MotionEvent.ACTION_MOVE, down, time, 0 to at))
+				send(event(MotionEvent.ACTION_MOVE, down, time, 0 to at))
 			}
-			inject(event(MotionEvent.ACTION_UP, down, time + 16, 0 to at))
+			send(event(MotionEvent.ACTION_UP, down, time + 16, 0 to at))
 		}
 
 		/** Moves down [dp] at [dpPerSecond], or up if it is negative, and lifts still moving, as the one finger of a [drift]. */
@@ -1785,7 +1785,7 @@ class DragTest {
 		 */
 		fun send(action: Int, downTime: Long, vararg fingers: Pair<Int, Point>) {
 			SystemClock.sleep(25)
-			inject(event(action, downTime, SystemClock.uptimeMillis(), *fingers))
+			send(event(action, downTime, SystemClock.uptimeMillis(), *fingers))
 		}
 
 		/**
@@ -1801,7 +1801,7 @@ class DragTest {
 			fun next(action: Int) {
 				time += DRIFT_STEP
 				SystemClock.sleep(maxOf(0L, time - SystemClock.uptimeMillis()))
-				inject(event(action, downTime, time, *fingers))
+				send(event(action, downTime, time, *fingers))
 			}
 			repeat((dp / abs(step)).roundToInt()) {
 				fingers[0].second.y += step * DP
@@ -1811,9 +1811,9 @@ class DragTest {
 			next(if (fingers.size == 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP)
 		}
 
-		/** Sends [event] through Android, as the screen does a finger's. */
-		fun inject(event: MotionEvent) {
-			InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+		/** Sends [event] through Android, as the screen does a finger's, and recycles it. */
+		fun send(event: MotionEvent) {
+			inject(event)
 			event.recycle()
 		}
 
