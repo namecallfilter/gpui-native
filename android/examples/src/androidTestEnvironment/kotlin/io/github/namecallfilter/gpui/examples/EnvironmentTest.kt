@@ -486,9 +486,9 @@ class EnvironmentTest {
 		insets(view, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 
 	/**
-	 * Turns the screen to landscape by the activity's request. A lock of the user's rotation, as [UiAutomation.setRotation]
-	 * asks for, does not always hold: SystemUI makes its navigation bar again after a change of density or navigation,
-	 * and then locks a locked rotation at the display's own, which undoes a lock asked for meanwhile.
+	 * Turns the screen to landscape by the activity's request. On Android 10 a lock of the user's rotation, as
+	 * [UiAutomation.setRotation] asks for, can be undone: SystemUI makes its navigation bar again after a change of
+	 * density or navigation, and then locks a locked rotation at the display's own.
 	 */
 	private fun <A : Activity> turnToLandscape(scenario: ActivityScenario<A>) {
 		onActivity(scenario) { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
