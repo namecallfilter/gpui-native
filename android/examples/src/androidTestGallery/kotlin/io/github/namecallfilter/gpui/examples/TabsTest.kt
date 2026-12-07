@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.widget.HorizontalScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -22,8 +23,9 @@ import kotlin.math.max
 /**
  * Taps and reads the gallery's tabs: a primary row, a primary row with an icon above each tab's text, a secondary row,
  * a primary row with an icon before each tab's text whose last tab is disabled, and another secondary row, each with
- * its first tab selected. Under them are a button that gives the last row a fourth tab, "Year", and takes it away, and
- * a line that counts the clicks and names the tab clicked last.
+ * its first tab selected. Under them are a button that gives the last row a fourth tab, "Year", and takes it away, a
+ * primary and a secondary scrollable row of eight tabs each, and a line that counts the clicks and names the tab
+ * clicked last.
  */
 @RunWith(AndroidJUnit4::class)
 class TabsTest {
@@ -91,6 +93,32 @@ class TabsTest {
 	}
 
 	@Test
+	fun aScrollableRowGlidesToHaveTheTabThatBecomesSelectedInItsMiddle() = show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
+			val lefts = everyFrame({ tab(it, "Books") }, ::screenLeft) { click(tab(it, "Books"), "Books") }
+
+			val (tab, row) = onActivity(scenario) { onScreen(tab(it, "Books")) to onScreen(scroller(it, "Books")) }
+			assertEquals("Books is in the middle of its row", row.exactCenterX(), tab.exactCenterX(), TOLERANCE)
+			assertTrue("Books glides there, through $lefts", glided(lefts))
+			val least = MIN_INDICATOR * density(scenario)
+			awaitIndicator(scenario, "Books") { at, content -> under(at, max(content.width().toFloat(), least)) }
+		}
+	}
+
+	@Test
+	fun aScrollableRowGlidesNoFurtherThanItsEnd() = show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
+			val lefts = everyFrame({ tab(it, "August") }, ::screenLeft) { click(tab(it, "August"), "August") }
+
+			val (tab, row) = onActivity(scenario) { onScreen(tab(it, "August")) to onScreen(scroller(it, "August")) }
+			val edge = EDGE_PADDING * density(scenario)
+			assertEquals("the last tab ends 52 dp before the row does", row.right - edge, tab.right.toFloat(), TOLERANCE)
+			assertTrue("August glides there, through $lefts", glided(lefts))
+			awaitIndicator(scenario, "August") { at, _ -> sides(at) }
+		}
+	}
+
+	@Test
 	fun aTabWithAnIconHasItsTextsBaselineAndItsIconWhereUpstreamsBaselinesPutThem() {
 		show { scenario ->
 			onActivity(scenario) { activity ->
@@ -125,6 +153,19 @@ class TabsTest {
 
 	/** The tab whose text is [label]: the text is in the tab's content, which is in the tab. */
 	private fun tab(activity: GpuiActivity, label: String): View = element(activity, label).parent as View
+
+	/** How far from the left of the screen [view] is, in pixels. */
+	private fun screenLeft(view: View): Int = IntArray(2).also(view::getLocationOnScreen)[0]
+
+	/** Whether [lefts] pass through three places or more between their first and their last, as a glide does and a jump does not. */
+	private fun glided(lefts: List<Int>): Boolean {
+		val (from, to) = lefts.first() to lefts.last()
+		return lefts.count { it > minOf(from, to) && it < maxOf(from, to) } >= 3
+	}
+
+	/** The view that scrolls the row of the tab whose text is [label]. */
+	private fun scroller(activity: GpuiActivity, label: String): View =
+		generateSequence(tab(activity, label).parent) { it.parent }.filterIsInstance<HorizontalScrollView>().first()
 
 	/** The indicator of the row of the tab whose text is [label], the last thing in the row, in the row's last child. */
 	private fun bar(activity: GpuiActivity, label: String): View {
@@ -187,10 +228,13 @@ class TabsTest {
 
 	private companion object {
 		/** The first tab of each primary row, which is selected. */
-		val PRIMARY_FIRSTS = listOf("Flights", "New", "Add")
+		val PRIMARY_FIRSTS = listOf("Flights", "New", "Add", "Home")
 
 		/** The first tab of each secondary row, which is selected. */
-		val SECONDARY_FIRSTS = listOf("Overview", "Day")
+		val SECONDARY_FIRSTS = listOf("Overview", "Day", "January")
+
+		/** The space between each end of a scrollable row and its tabs, in dp. */
+		const val EDGE_PADDING = 52
 
 		/** The texts of the tabs with an icon above their text, none of whose letters goes below its baseline. */
 		val ICON_TABS = listOf("New", "More", "Close")

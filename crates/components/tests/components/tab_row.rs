@@ -1,10 +1,11 @@
-//! A tab row shares its width among its tabs and is as tall as its tallest, with Compose's
-//! geometry for each kind of tab. It draws a divider along its bottom and an indicator over it,
-//! under the selected tab, which slides to a tab that becomes selected with the theme's default
-//! spatial motion, as wide as a primary tab's content once the host lays that out. A tab is in its
-//! row's content color unless the app gives it colors of its own, tells accessibility services it
-//! is a tab of the row's selectable group and whether it is selected, and tells the app when it is
-//! clicked unless it is disabled.
+//! A fixed tab row shares its width among its tabs and is as tall as its tallest, with Compose's
+//! geometry for each kind of tab, and a scrollable row places them 52 dp from its ends, each at
+//! least 90 dp wide, and glides to have the selected tab in its middle. A row draws a divider along
+//! its bottom and an indicator over it, under the selected tab, which slides to a tab that becomes
+//! selected with the theme's default spatial motion, as wide as a primary tab's content once the
+//! host lays that out. A tab is in its row's content color unless the app gives it colors of its
+//! own, tells accessibility services it is a tab of the row's selectable group and whether it is
+//! selected, and tells the app when it is clicked unless it is disabled.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -15,7 +16,7 @@ use gpui::prelude::*;
 use gpui::{App, bounds, div, point, px, rgb, size, svg};
 use gpui_native_components::{Tab, TabRow};
 use gpui_native_layout::{LayoutTree, Size};
-use gpui_native_wire::{Batch, DefiniteLength, Length, Prop, Rgba};
+use gpui_native_wire::{Batch, DefiniteLength, Length, Op, Prop, Rgba};
 
 use crate::support::{self, Icons};
 
@@ -105,6 +106,67 @@ impl Shown {
 			self.app.laid_out(content, frame);
 		}
 		self.take();
+	}
+
+	/// The nodes that ask the host for their layout, in the order they were made: a scrollable
+	/// row's box that scrolls, then each tab and, in a primary row, its content.
+	fn reporting(&self) -> Vec<NodeId> {
+		let reporting = self.with(&Prop::ReportsLayout(true));
+		reporting.into_iter().map(|(node, _)| node).collect()
+	}
+
+	/// Has the host lay out `node` `width` dp wide.
+	fn lay_out(&mut self, node: NodeId, width: f32) {
+		let frame = bounds(point(px(0.), px(0.)), size(px(width), px(48.)));
+		self.app.laid_out(node, frame);
+		self.take();
+	}
+
+	/// Has the host lay out a scrollable row `viewport` dp wide, with tabs as wide as `tabs` says,
+	/// and in a primary row their content as wide as `contents` says. Returns the box that
+	/// scrolls.
+	fn lay_out_scrollable(&mut self, viewport: f32, tabs: &[f32], contents: &[f32]) -> NodeId {
+		let reporting = self.reporting();
+		let (&scroller, rest) = reporting
+			.split_first()
+			.expect("the row's box that scrolls reports its layout");
+		self.lay_out(scroller, viewport);
+		let per_tab = if contents.is_empty() { 1 } else { 2 };
+		assert_eq!(
+			rest.len(),
+			tabs.len() * per_tab,
+			"each tab reports its layout"
+		);
+		for (index, nodes) in rest.chunks(per_tab).enumerate() {
+			self.lay_out(nodes[0], tabs[index]);
+			if let Some(&content) = nodes.get(1) {
+				self.lay_out(content, contents[index]);
+			}
+		}
+		scroller
+	}
+
+	/// Where the batches ask the host to glide a node, as the node and how far it scrolls.
+	fn glides(&self) -> Vec<(NodeId, f32)> {
+		let ops = self.batches.iter().flat_map(|bytes| {
+			Batch::parse(bytes)
+				.expect("the engine writes well-formed batches")
+				.ops()
+		});
+		ops.filter_map(|op| match op {
+			Op::AnimateScrollTo {
+				node, x, timing, ..
+			} => {
+				assert_eq!(
+					(timing.stiffness, timing.damping_ratio),
+					(380., 0.8),
+					"the row glides with the theme's default spatial motion"
+				);
+				Some((node, x))
+			}
+			_ => None,
+		})
+		.collect()
 	}
 
 	/// The frame of each node under the window's root, in the order the nodes were made, as
@@ -455,4 +517,172 @@ fn two_primary_rows_with_tabs_of_the_same_ids_learn_the_widths_of_their_own_tabs
 		1,
 		"only the first row, whose tabs the host has laid out, draws its indicator: {bars:?}"
 	);
+}
+
+#[test]
+fn a_scrollable_row_places_its_tabs_52_dp_from_its_start_each_as_wide_as_its_content_and_16_dp_each_side_and_at_least_90_dp()
+ {
+	let shown = Shown::new(|| TabRow::primary_scrollable("row", 0).tabs(tabs(&["One", "Two"])));
+	assert_eq!(shown.frames((30., 20.)), [
+		[0., 0., 360., 48.],
+		// The row, the box with the divider over which the tabs scroll, then each tab, its content and
+		// its text.
+		[0., 0., 360., 48.],
+		[0., 0., 360., 48.],
+		[0., 47., 360., 1.],
+		[0., 0., 360., 48.],
+		[52., 0., 90., 48.],
+		[30., 0., 30., 48.],
+		[0., 14., 30., 20.],
+		[142., 0., 90., 48.],
+		[30., 0., 30., 48.],
+		[0., 14., 30., 20.],
+	]);
+	let wide = shown.frames((100., 20.));
+	assert_eq!(wide[5], [52., 0., 132., 48.]);
+	assert_eq!(wide[8], [184., 0., 132., 48.]);
+}
+
+#[test]
+fn a_scrollable_row_glides_to_have_the_selected_tab_in_its_middle_once_laid_out_and_whenever_another_is_selected()
+ {
+	let selected = Rc::new(Cell::new(3));
+	let mut shown = Shown::new({
+		let selected = Rc::clone(&selected);
+		move || {
+			let tabs =
+				["1", "2", "3", "4", "5", "6"]
+					.into_iter()
+					.enumerate()
+					.map(|(index, label)| {
+						let selected = Rc::clone(&selected);
+						Tab::new(label, label).on_click(move |_, _, _| selected.set(index))
+					});
+			TabRow::secondary_scrollable("row", selected.get()).tabs(tabs)
+		}
+	});
+	assert_eq!(
+		shown.glides(),
+		[],
+		"the row waits for the host to lay it out"
+	);
+
+	let scroller = shown.lay_out_scrollable(360., &[90.; 6], &[]);
+	// The fourth tab's middle is 52 + 3 * 90 + 45 = 367 dp from the row's start, 187 dp past the
+	// middle of the row.
+	assert_eq!(shown.glides(), [(scroller, 187.)]);
+	shown.app.update(App::refresh_windows);
+	shown.take();
+	assert_eq!(
+		shown.glides().len(),
+		1,
+		"the row glides once for each tab selected"
+	);
+
+	// The host says the row is where it glided, and then says nothing more: the row glides to each
+	// tab selected whatever the host last said, as a glide can be on its way elsewhere. The host
+	// holds the row within its ends.
+	shown.app.scroll(scroller, 187., 0.);
+	for (tab, offset) in [(5, 367.), (3, 187.), (0, -83.)] {
+		shown.app.click(shown.tabs()[tab]);
+		shown.app.update(App::refresh_windows);
+		shown.take();
+		assert_eq!(shown.glides().last(), Some(&(scroller, offset)));
+	}
+	assert_eq!(shown.glides().len(), 4);
+}
+
+#[test]
+fn a_scrollable_row_that_takes_another_s_place_has_views_of_its_own_for_the_host_to_lay_out() {
+	let which = Rc::new(Cell::new("one"));
+	let mut shown = Shown::new({
+		let which = Rc::clone(&which);
+		move || TabRow::secondary_scrollable(which.get(), 0).tabs(tabs(&["One", "Two"]))
+	});
+	let before = shown.reporting();
+
+	which.set("two");
+	shown.batches.clear();
+	shown.app.update(App::refresh_windows);
+	shown.take();
+	let after = shown.reporting();
+	assert_eq!(
+		after.len(),
+		3,
+		"the box that scrolls and each tab report their layout"
+	);
+	assert!(
+		after.iter().all(|node| !before.contains(node)),
+		"{after:?} are new, not {before:?}"
+	);
+}
+
+#[test]
+fn a_tab_added_after_the_selected_one_keeps_the_indicator_under_that_one() {
+	let count = Rc::new(Cell::new(2));
+	let mut shown = Shown::new({
+		let count = Rc::clone(&count);
+		move || {
+			TabRow::secondary_scrollable("row", 1)
+				.tabs(tabs(&["One", "Two", "Three"]).take(count.get()))
+		}
+	});
+	let scroller = shown.lay_out_scrollable(360., &[90.; 2], &[]);
+	assert_eq!(
+		shown.children(scroller).len(),
+		3,
+		"the two tabs and the indicator"
+	);
+
+	count.set(3);
+	shown.app.update(App::refresh_windows);
+	shown.take();
+	assert_eq!(
+		shown.children(scroller).len(),
+		4,
+		"the three tabs and the indicator"
+	);
+}
+
+#[test]
+fn a_scrollable_row_s_indicator_is_under_the_selected_tab_once_the_host_lays_the_tabs_out() {
+	let mut primary =
+		Shown::new(|| TabRow::primary_scrollable("row", 1).tabs(tabs(&["One", "Two", "Three"])));
+	assert_eq!(primary.frames((30., 20.)).len(), 14, "no indicator yet");
+	primary.lay_out_scrollable(360., &[90., 120., 90.], &[30., 88., 10.]);
+	let props = primary.props();
+	let (_, indicator) = props.last().expect("the row has an indicator");
+	// Under the middle of the second tab, which starts 52 + 90 dp into the row, as wide as its
+	// content, with rounded ends.
+	for prop in [
+		Prop::TranslateX(DefiniteLength::Dp(142. + 16.)),
+		Prop::Width(Length::Dp(88.)),
+		Prop::Background(PRIMARY),
+		Prop::TopLeftRadius(1.5),
+	] {
+		assert!(
+			indicator.contains(&prop),
+			"{prop:?} is not in {indicator:?}"
+		);
+	}
+	assert_eq!(
+		transitions(indicator),
+		spring(&["TranslateX", "TranslateY", "Width", "Height"])
+	);
+
+	let mut secondary =
+		Shown::new(|| TabRow::secondary_scrollable("row", 1).tabs(tabs(&["One", "Two", "Three"])));
+	secondary.lay_out_scrollable(360., &[90., 120., 90.], &[]);
+	let props = secondary.props();
+	let (_, indicator) = props.last().expect("the row has an indicator");
+	for prop in [
+		Prop::TranslateX(DefiniteLength::Dp(142.)),
+		Prop::Width(Length::Dp(120.)),
+		Prop::Background(PRIMARY),
+	] {
+		assert!(
+			indicator.contains(&prop),
+			"{prop:?} is not in {indicator:?}"
+		);
+	}
 }

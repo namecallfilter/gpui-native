@@ -2,7 +2,8 @@
 //! primary row with an icon above each tab's text, a secondary row, a primary row with an icon
 //! before each tab's text whose last tab is disabled, and a secondary row whose unselected tabs are
 //! in the theme's on surface variant color, which a button under them gives a fourth tab and takes it
-//! from. A line under them counts the clicks and says which tab was clicked last.
+//! from. Under the button are a primary and a secondary scrollable row of eight tabs each, and a
+//! line under them counts the clicks and says which tab was clicked last.
 
 use gpui::prelude::*;
 use gpui::{AnyView, App, ReadGlobal, Window, div, px, svg};
@@ -40,9 +41,19 @@ const LEADING: [(&str, &str); 3] = [
 /// only while the button adds it.
 const VARIANT: [&str; 4] = ["Day", "Week", "Month", "Year"];
 
+/// The texts of the primary scrollable row's tabs.
+const SCROLLABLE_PRIMARY: [&str; 8] = [
+	"Home", "Music", "Movies", "Books", "Games", "Podcasts", "News", "Sports",
+];
+
+/// The texts of the secondary scrollable row's tabs.
+const SCROLLABLE_SECONDARY: [&str; 8] = [
+	"January", "February", "March", "April", "May", "June", "July", "August",
+];
+
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	cx.new(|_| Tabs {
-		selected: [0; 5],
+		selected: [0; 7],
 		clicks: 0,
 		clicked: None,
 		year: false,
@@ -52,7 +63,7 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct Tabs {
 	/// The tab selected in each row, by its place in the row.
-	selected: [usize; 5],
+	selected: [usize; 7],
 	/// How many times the tabs were clicked.
 	clicks: u32,
 	/// The text of the tab clicked last.
@@ -102,6 +113,8 @@ impl Render for Tabs {
 			.iter()
 			.map(|&text| (text, Tab::new(text, text).unselected_content_color(variant)));
 		let in_variant = selecting(4, in_variant, cx);
+		let scrollable_primary = selecting(5, SCROLLABLE_PRIMARY.map(text), cx);
+		let scrollable_secondary = selecting(6, SCROLLABLE_SECONDARY.map(text), cx);
 		let year = Button::text("year", if self.year { "Remove Year" } else { "Add Year" })
 			.on_click(cx.listener(|tabs, _, _, cx| {
 				tabs.year = !tabs.year;
@@ -124,6 +137,14 @@ impl Render for Tabs {
 			.child(TabRow::primary("leading", self.selected[3]).tabs(leading))
 			.child(TabRow::secondary("in variant", self.selected[4]).tabs(in_variant))
 			.child(year)
+			.child(
+				TabRow::primary_scrollable("scrollable primary", self.selected[5])
+					.tabs(scrollable_primary),
+			)
+			.child(
+				TabRow::secondary_scrollable("scrollable secondary", self.selected[6])
+					.tabs(scrollable_secondary),
+			)
 			.child(line)
 	}
 }
