@@ -174,8 +174,8 @@ impl Tab {
 		&self.id
 	}
 
-	/// What the tab draws in a row whose content color is `row_content`, selected or not, as wide as
-	/// the row gives it and as tall as the row. `measured` is told the width of its content,
+	/// What the tab draws in a row whose content color is `row_content`, selected or not, as tall as
+	/// the row, for the row to size along it. `measured` is told the width of its content,
 	/// without the space at its sides, each time the host lays it out.
 	pub(crate) fn drawn(
 		self, selected: bool, row_content: Hsla,
@@ -237,8 +237,6 @@ impl Tab {
 			.flex_col()
 			.items_center()
 			.justify_center()
-			.flex_1()
-			.min_w(px(0.))
 			.min_h(px(SMALL_TAB_HEIGHT))
 			.px(px(HORIZONTAL_TEXT_PADDING))
 			.text_color(color)

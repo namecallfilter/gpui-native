@@ -14,13 +14,19 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Material's fixed tab rows.
+//! Material's fixed and scrollable tab rows.
 
 use std::fmt;
 
-use gpui::native::{Accessibility, AccessibleElement, Animated, StyledExt, TransitionElement};
+use gpui::native::{
+	Accessibility, AccessibleElement, Animated, MeasuredElement, ScrollHandleExt, StyledExt,
+	Timing, TransitionElement,
+};
 use gpui::prelude::*;
-use gpui::{App, ElementId, Hsla, ReadGlobal, StyleRefinement, Window, div, px, relative};
+use gpui::{
+	App, Div, ElementId, Entity, Hsla, ReadGlobal, ScrollHandle, StyleRefinement, Window, div,
+	point, px, relative,
+};
 
 use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::tab::{INDICATOR_HEIGHT, Tab};
@@ -29,26 +35,35 @@ use crate::{Divider, Theme};
 /// The least width of a primary tab row's indicator, in dp.
 const MIN_INDICATOR_WIDTH: f32 = 24.;
 
-/// [Material Design fixed tabs](https://m3.material.io/components/tabs/overview).
+/// The least width of a tab in a scrollable row, in dp.
+const SCROLLABLE_MIN_TAB_WIDTH: f32 = 90.;
+
+/// The space between each end of a scrollable row and its tabs, in dp.
+const SCROLLABLE_EDGE_PADDING: f32 = 52.;
+
+/// [Material Design fixed and scrollable tabs](https://m3.material.io/components/tabs/overview).
 ///
 /// A tab row contains a row of [`Tab`]s, and displays an indicator underneath the currently
-/// selected tab. A tab row places its tabs evenly spaced along the entire row, with each tab
-/// taking up an equal amount of space.
+/// selected tab. A fixed tab row places its tabs evenly spaced along the entire row, with each tab
+/// taking up an equal amount of space. A scrollable tab row places its tabs offset from the
+/// starting edge, and allows scrolling to tabs that are placed off screen.
 ///
 /// The row is as wide as its parent, and as tall as its tallest tab, on the theme's surface color,
 /// with a [horizontal divider](crate::Divider) along its bottom and the indicator over it. The
-/// indicator slides to the tab that becomes selected, and a primary row's indicator takes that
-/// tab's width, with the theme's `default_spatial`.
+/// indicator slides to the tab that becomes selected, and takes that tab's width or a primary
+/// row's that of its content, with the theme's `default_spatial`.
 ///
 /// The row lays its tabs out itself, so it takes them with [`tab`](Self::tab) and
 /// [`tabs`](Self::tabs) rather than as children. A primary row keeps the width of each tab's
-/// content with [`Window::use_keyed_state`] by the tab's id inside the row's `id`, so that two rows
-/// keep theirs apart. The style that the app gives the row is its own.
+/// content, and a scrollable row the width of each tab, with [`Window::use_keyed_state`] by the
+/// tab's id inside the row's `id`, and a scrollable row keeps how far it scrolls by its `id`, so
+/// that two rows keep theirs apart. The style that the app gives the row is its own.
 #[derive(IntoElement)]
 #[must_use]
 pub struct TabRow {
 	id: ElementId,
 	kind: Kind,
+	arrangement: Arrangement,
 	selected: usize,
 	tabs: Vec<Tab>,
 	style: StyleRefinement,
@@ -61,11 +76,21 @@ enum Kind {
 	Secondary,
 }
 
+/// How a [`TabRow`] places its tabs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Arrangement {
+	/// Each in an equal share of the row's width.
+	Fixed,
+	/// Each as wide as its content, in a row that scrolls sideways.
+	Scrollable,
+}
+
 impl fmt::Debug for TabRow {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.debug_struct("TabRow")
 			.field("id", &self.id)
 			.field("kind", &self.kind)
+			.field("arrangement", &self.arrangement)
 			.field("selected", &self.selected)
 			.field("tabs", &self.tabs)
 			.finish_non_exhaustive()
@@ -84,7 +109,7 @@ impl TabRow {
 	/// The tabs' content is in the theme's primary color, and the indicator is 3 dp tall, with
 	/// rounded ends, as wide as the selected tab's content and at least 24 dp, under its middle.
 	pub fn primary(id: impl Into<ElementId>, selected: usize) -> Self {
-		Self::new(id.into(), Kind::Primary, selected)
+		Self::new(id.into(), Kind::Primary, Arrangement::Fixed, selected)
 	}
 
 	/// A row of secondary tabs, of which the one at `selected`, counted from 0, is selected.
@@ -96,13 +121,52 @@ impl TabRow {
 	/// The tabs' content is in the theme's on surface color, and the indicator is 3 dp tall and as
 	/// wide as the selected tab.
 	pub fn secondary(id: impl Into<ElementId>, selected: usize) -> Self {
-		Self::new(id.into(), Kind::Secondary, selected)
+		Self::new(id.into(), Kind::Secondary, Arrangement::Fixed, selected)
 	}
 
-	fn new(id: ElementId, kind: Kind, selected: usize) -> Self {
+	/// A scrollable row of primary tabs, of which the one at `selected`, counted from 0, is
+	/// selected.
+	///
+	/// Primary tabs are placed at the top of the content pane under a top app bar. They display the
+	/// main content destinations. When a set of tabs cannot fit on screen, use scrollable tabs.
+	/// Scrollable tabs can use longer text labels and a larger number of tabs. They are best used
+	/// for browsing on touch interfaces.
+	///
+	/// The tabs are 52 dp from each end of the row, each as wide as its content and 16 dp each side
+	/// of it, and at least 90 dp. Their content is in the theme's primary color, and the indicator
+	/// is 3 dp tall, with rounded ends, as wide as the selected tab's content and at least 24 dp,
+	/// under its middle. Once the host has laid the tabs out, and whenever another tab is selected,
+	/// the row glides with the theme's `default_spatial` to have the selected tab in its middle, or
+	/// as near as the row's ends let it be.
+	pub fn primary_scrollable(id: impl Into<ElementId>, selected: usize) -> Self {
+		Self::new(id.into(), Kind::Primary, Arrangement::Scrollable, selected)
+	}
+
+	/// A scrollable row of secondary tabs, of which the one at `selected`, counted from 0, is
+	/// selected.
+	///
+	/// Secondary tabs are used within a content area to further separate related content and
+	/// establish hierarchy. When a set of tabs cannot fit on screen, use scrollable tabs.
+	/// Scrollable tabs can use longer text labels and a larger number of tabs. They are best used
+	/// for browsing on touch interfaces.
+	///
+	/// The tabs are placed as a [primary scrollable row](Self::primary_scrollable)'s are, and the
+	/// row scrolls as that one does. Their content is in the theme's on surface color, and the
+	/// indicator is 3 dp tall and as wide as the selected tab.
+	pub fn secondary_scrollable(id: impl Into<ElementId>, selected: usize) -> Self {
+		Self::new(
+			id.into(),
+			Kind::Secondary,
+			Arrangement::Scrollable,
+			selected,
+		)
+	}
+
+	fn new(id: ElementId, kind: Kind, arrangement: Arrangement, selected: usize) -> Self {
 		Self {
 			id,
 			kind,
+			arrangement,
 			selected,
 			tabs: Vec::new(),
 			style: StyleRefinement::default(),
@@ -120,27 +184,10 @@ impl TabRow {
 		self.tabs.extend(tabs);
 		self
 	}
-}
 
-impl Styled for TabRow {
-	fn style(&mut self) -> &mut StyleRefinement {
-		&mut self.style
-	}
-}
-
-impl RenderOnce for TabRow {
-	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let theme = Theme::global(cx);
-		let scheme = theme.colors.scheme(window);
-		let motion = theme.motion.default_spatial;
-		let indicator_color = scheme.primary;
-		let content: Hsla = match self.kind {
-			Kind::Primary => scheme.primary.into(),
-			Kind::Secondary => scheme.on_surface.into(),
-		};
+	/// The box that the fixed row lays its tabs out in, with the divider and the indicator.
+	fn fixed(self, colors: Colors, window: &mut Window, cx: &mut App) -> Div {
 		let count = self.tabs.len();
-		let mut row = div().w_full().bg(scheme.surface);
-		row.style().refine(&self.style);
 		let mut selected_width = None;
 		let tabs: Vec<_> = window.with_id(self.id, |window| {
 			self.tabs
@@ -156,7 +203,9 @@ impl RenderOnce for TabRow {
 						}
 						keep_width(width)
 					});
-					tab.drawn(selected, content, measured, window, cx)
+					tab.drawn(selected, colors.content, measured, window, cx)
+						.flex_1()
+						.min_w(px(0.))
 				})
 				.collect()
 		});
@@ -170,29 +219,193 @@ impl RenderOnce for TabRow {
 				.w(relative(1. / float(count)))
 				.h(px(INDICATOR_HEIGHT))
 				.translate_x(relative(float(self.selected)))
-				.transition(Animated::Translate, motion);
+				.transition(Animated::Translate, colors.motion);
 			match self.kind {
 				Kind::Primary => indicator.children(selected_width.map(|width| {
 					div()
 						.h_full()
 						.w(px(width.max(MIN_INDICATOR_WIDTH)))
 						.rounded(px(INDICATOR_HEIGHT / 2.))
-						.bg(indicator_color)
-						.transition(Animated::Size, motion)
+						.bg(colors.indicator)
+						.transition(Animated::Size, colors.motion)
 				})),
-				Kind::Secondary => indicator.bg(indicator_color),
+				Kind::Secondary => indicator.bg(colors.indicator),
 			}
 		});
-		row.child(
-			div()
-				.relative()
-				.flex()
-				.w_full()
-				.accessibility(Accessibility::selectable_group)
-				.children(tabs)
-				.child(Divider::horizontal().absolute().bottom_0().left_0())
-				.children(indicator),
-		)
+		div()
+			.relative()
+			.flex()
+			.w_full()
+			.accessibility(Accessibility::selectable_group)
+			.children(tabs)
+			.child(Divider::horizontal().absolute().bottom_0().left_0())
+			.children(indicator)
+	}
+
+	/// The box that the scrollable row scrolls its tabs and the indicator in, over the divider.
+	fn scrollable(self, colors: Colors, window: &mut Window, cx: &mut App) -> Div {
+		let primary = self.kind == Kind::Primary;
+		let (scroll, viewport, tabs) = window.with_id(self.id.clone(), |window| {
+			let scroll = window.use_keyed_state("scroll", cx, |_, _| Centered {
+				handle: ScrollHandle::new(),
+				tab: None,
+			});
+			let viewport = window.use_keyed_state("viewport", cx, |_, _| LaidOutWidth(None));
+			let tabs: Vec<_> = self
+				.tabs
+				.into_iter()
+				.map(|tab| {
+					window.with_id(tab.id().clone(), |window| {
+						let width = window.use_keyed_state("width", cx, |_, _| LaidOutWidth(None));
+						let content = primary.then(|| {
+							window.use_keyed_state("content", cx, |_, _| LaidOutWidth(None))
+						});
+						(tab, width, content)
+					})
+				})
+				.collect();
+			(scroll, viewport, tabs)
+		});
+		let widths: Vec<Option<f32>> = tabs.iter().map(|(_, width, _)| width.read(cx).0).collect();
+		let place = Place::of(&widths, self.selected);
+		if let (Some(place), Some(viewport)) = (place, viewport.read(cx).0) {
+			center(&scroll, place, viewport, colors.motion, cx);
+		}
+		let indicator = place.and_then(|place| {
+			let (left, width) = if primary {
+				let (_, _, content) = &tabs[place.index];
+				let content = content.as_ref()?.read(cx).0?.max(MIN_INDICATOR_WIDTH);
+				(place.left + (place.width - content) / 2., content)
+			} else {
+				(place.left, place.width)
+			};
+			Some(
+				div()
+					.absolute()
+					.bottom_0()
+					.left_0()
+					.w(px(width))
+					.h(px(INDICATOR_HEIGHT))
+					.translate_x(px(left))
+					.when(primary, |bar| bar.rounded(px(INDICATOR_HEIGHT / 2.)))
+					.bg(colors.indicator)
+					.transition(Animated::Translate, colors.motion)
+					.transition(Animated::Size, colors.motion),
+			)
+		});
+		let tabs: Vec<_> = tabs
+			.into_iter()
+			.enumerate()
+			.map(|(index, (tab, width, content))| {
+				let selected = index == self.selected;
+				tab.drawn(
+					selected,
+					colors.content,
+					content.map(keep_width),
+					window,
+					cx,
+				)
+				.flex_none()
+				.min_w(px(SCROLLABLE_MIN_TAB_WIDTH))
+				.on_layout(keep_width(width))
+			})
+			.collect();
+		div()
+			.relative()
+			.w_full()
+			.child(Divider::horizontal().absolute().bottom_0().left_0())
+			.child(
+				// The row's id, so that a row that takes another's place has views of its own, which
+				// the host lays out and tells of.
+				div()
+					.id(self.id)
+					.relative()
+					.flex()
+					.w_full()
+					.px(px(SCROLLABLE_EDGE_PADDING))
+					.overflow_x_scroll()
+					.track_scroll(&scroll.read(cx).handle)
+					.on_layout(keep_width(viewport))
+					.accessibility(Accessibility::selectable_group)
+					.children(tabs)
+					.children(indicator),
+			)
+	}
+}
+
+impl Styled for TabRow {
+	fn style(&mut self) -> &mut StyleRefinement {
+		&mut self.style
+	}
+}
+
+/// The colors of a row and how its indicator moves.
+#[derive(Clone, Copy)]
+struct Colors {
+	content: Hsla,
+	indicator: Hsla,
+	motion: Timing,
+}
+
+/// How far a scrollable row scrolls, and the tab it last scrolled to have in its middle.
+struct Centered {
+	handle: ScrollHandle,
+	tab: Option<usize>,
+}
+
+/// A tab of a scrollable row: its place in the row, and where it is and how wide, in dp.
+#[derive(Clone, Copy)]
+struct Place {
+	index: usize,
+	left: f32,
+	width: f32,
+}
+
+impl Place {
+	/// The tab at `index` of a row whose tabs the host last laid out as wide as `widths` says,
+	/// once it has laid out that tab and those before it.
+	fn of(widths: &[Option<f32>], index: usize) -> Option<Self> {
+		let width = (*widths.get(index)?)?;
+		let before: Option<f32> = widths[..index].iter().copied().sum();
+		Some(Self {
+			index,
+			left: SCROLLABLE_EDGE_PADDING + before?,
+			width,
+		})
+	}
+}
+
+/// Glides the row that `scroll` scrolls, which is `viewport` dp wide, to have the tab at `place` in
+/// its middle, unless that is the tab it last did so for, as upstream's `ScrollableTabData` does.
+/// The host holds the row within its ends.
+fn center(scroll: &Entity<Centered>, place: Place, viewport: f32, motion: Timing, cx: &mut App) {
+	scroll.update(cx, |scroll, _| {
+		if scroll.tab != Some(place.index) {
+			scroll.tab = Some(place.index);
+			let offset = place.left + place.width / 2. - viewport / 2.;
+			scroll.handle.animate_to(point(px(-offset), px(0.)), motion);
+		}
+	});
+}
+
+impl RenderOnce for TabRow {
+	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let theme = Theme::global(cx);
+		let scheme = theme.colors.scheme(window);
+		let colors = Colors {
+			content: match self.kind {
+				Kind::Primary => scheme.primary.into(),
+				Kind::Secondary => scheme.on_surface.into(),
+			},
+			indicator: scheme.primary.into(),
+			motion: theme.motion.default_spatial,
+		};
+		let mut row = div().w_full().bg(scheme.surface);
+		row.style().refine(&self.style);
+		row.child(match self.arrangement {
+			Arrangement::Fixed => self.fixed(colors, window, cx),
+			Arrangement::Scrollable => self.scrollable(colors, window, cx),
+		})
 	}
 }
 
