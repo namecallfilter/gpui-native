@@ -285,6 +285,11 @@ impl Button {
 			}
 		};
 		let toggle = matches!(self.kind, Kind::Toggle(_));
+		let outline_width = if self.is_checked() {
+			0.
+		} else {
+			OUTLINED_OUTLINE_WIDTH
+		};
 		let container = div()
 			.id(self.id.clone())
 			.flex()
@@ -300,7 +305,7 @@ impl Button {
 			.elevation(px(self.kind.elevation(self.disabled)))
 			.when_some(colors.outline, |container, outline| {
 				container
-					.border(px(OUTLINED_OUTLINE_WIDTH))
+					.border(px(outline_width))
 					.border_overlay()
 					.border_color(outline)
 			})
@@ -318,7 +323,9 @@ impl Button {
 				container.transition(Animated::CornerRadii, motion)
 			})
 			.when(toggle && colors.outline.is_some(), |container| {
-				container.transition(Animated::BorderColor, theme.motion.default_effects)
+				container
+					.transition(Animated::BorderColor, theme.motion.default_effects)
+					.transition(Animated::BorderWidths, theme.motion.fast_spatial)
 			})
 			.when(!self.disabled, |container| {
 				container

@@ -108,17 +108,20 @@ private fun collectCanvases(view: View, found: MutableList<View>) {
 /** How long the screen stands still once a view has stopped, in ms, past any gap between two frames as it moves. */
 private const val STILL = 1_500L
 
+/** The width, in pixels, of the view that [view] picks in each frame drawn from when [start] runs, as [everyFrame] reads. */
+internal fun widths(view: (GpuiActivity) -> View, start: (GpuiActivity) -> Unit): List<Int> = everyFrame(view, View::getWidth, start)
+
 /**
- * The width, in pixels, of the view that [view] picks in each frame drawn from when [start] runs until the screen has
- * stood still for 1.5 s, read as each frame is about to be drawn: a view that moves is laid out on every frame, which
- * leaves a slow device no idle time to wait for.
+ * What [read] reads of the view that [view] picks in each frame drawn from when [start] runs until the screen has stood
+ * still for 1.5 s, read as each frame is about to be drawn: a view that moves is laid out on every frame, which leaves a
+ * slow device no idle time to wait for.
  */
-internal fun widths(view: (GpuiActivity) -> View, start: (GpuiActivity) -> Unit): List<Int> {
-	val frames = ArrayList<Pair<Long, Int>>()
+internal fun <T> everyFrame(view: (GpuiActivity) -> View, read: (View) -> T, start: (GpuiActivity) -> Unit): List<T> {
+	val frames = ArrayList<Pair<Long, T>>()
 	val (watched, listener) = now { activity ->
 		val watched = view(activity)
 		val listener = ViewTreeObserver.OnPreDrawListener {
-			frames += SystemClock.uptimeMillis() to watched.width
+			frames += SystemClock.uptimeMillis() to read(watched)
 			true
 		}
 		watched.viewTreeObserver.addOnPreDrawListener(listener)

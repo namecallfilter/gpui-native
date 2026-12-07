@@ -1,7 +1,11 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.SystemClock
+import android.util.DisplayMetrics
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -126,6 +130,25 @@ class ToggleButtonsTest {
 	}
 
 	@Test
+	fun aCheckedOutlinedToggleButtonsOutlineNarrowsAsItFades() {
+		atTwoPixelsToTheDp {
+			inBaseline(::show) { scenario ->
+				withAnimators(scenario, DURATION_SCALE) {
+					val edges = everyFrame({ container(it, "Food") }, ::topEdge) {
+						val clicked = container(it, "Food").performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)
+						check(clicked) { "Food cannot be clicked" }
+					}
+					assertTrue(
+						"some frame draws the outline's first row of pixels and less than half as much of its second, as an outline " +
+							"under 1 dp wide does, where one that only fades draws both alike: $edges",
+						edges.any { (first, second) -> first >= INK && 2 * second <= first },
+					)
+				}
+			}
+		}
+	}
+
+	@Test
 	fun accessibilityServicesAreToldEachToggleButtonIsACheckboxAndWhetherItIsChecked() {
 		show { scenario ->
 			for (label in TOGGLES + VIEWS + FILTERS) {
@@ -157,6 +180,46 @@ class ToggleButtonsTest {
 
 	/** The container of the toggle button labelled [label], which holds the element of that label. */
 	private fun container(activity: GpuiActivity, label: String): View = element(activity, label).parent as View
+
+	/**
+	 * How far [view] draws the first and the second row of pixels at the middle of its top edge from what it draws 3 dp
+	 * below them, in the channel that is furthest.
+	 */
+	private fun topEdge(view: View): Pair<Int, Int> {
+		val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+		val x = view.width / 2
+		val inside = bitmap.getPixel(x, (3 * view.resources.displayMetrics.density).toInt())
+		val ink = { y: Int -> (0 until 24 step 8).maxOf { abs((bitmap.getPixel(x, y) shr it and 0xff) - (inside shr it and 0xff)) } }
+		return (ink(0) to ink(1)).also { bitmap.recycle() }
+	}
+
+	/**
+	 * Runs [test] on a screen of at least 2 pixels to the dp, where an outline 1 dp wide is two rows of pixels: one of
+	 * fewer, as CI's emulator at 1 is, has its size and density doubled until [test] ends, which keeps its size in dp.
+	 */
+	private fun atTwoPixelsToTheDp(test: () -> Unit) {
+		val size = shell("wm size")
+		val density = shell("wm density")
+		val dpi = shown(density, "density").toInt()
+		if (dpi >= 2 * DisplayMetrics.DENSITY_DEFAULT) return test()
+		val (width, height) = shown(size, "size").split("x").map(String::toInt)
+		shell("wm size ${2 * width}x${2 * height}")
+		shell("wm density ${2 * dpi}")
+		try {
+			test()
+		} finally {
+			shell(overridden(size, "size")?.let { "wm size $it" } ?: "wm size reset")
+			shell(overridden(density, "density")?.let { "wm density $it" } ?: "wm density reset")
+		}
+	}
+
+	/** The screen's [what], `size` or `density`, as `wm` [printed] it: the override, if there is one, or the screen's own. */
+	private fun shown(printed: String, what: String): String =
+		overridden(printed, what) ?: printed.lineSequence().first { it.startsWith("Physical $what: ") }.substringAfter(": ").trim()
+
+	/** The override of the screen's [what], `size` or `density`, that `wm` [printed], if there is one. */
+	private fun overridden(printed: String, what: String): String? =
+		printed.lineSequence().firstOrNull { it.startsWith("Override $what: ") }?.substringAfter(": ")?.trim()
 
 	/** Waits for the gallery to show [line]. */
 	private fun line(scenario: ActivityScenario<GpuiActivity>, line: String) {
@@ -196,6 +259,16 @@ class ToggleButtonsTest {
 
 		/** Material's baseline light `inverse_surface`, a checked outlined toggle button's container. */
 		const val INVERSE_SURFACE = 0xff322f35.toInt()
+
+		/**
+		 * How many times as long as their own the transitions take while [aCheckedOutlinedToggleButtonsOutlineNarrowsAsItFades]
+		 * reads each frame, so that the outline is under 1 dp wide and not yet faded out for about a second, past the gaps
+		 * between a loaded emulator's frames.
+		 */
+		const val DURATION_SCALE = 20
+
+		/** How far, in a channel, a row of the outline's pixels is drawn from what is drawn inside it for the row to be ink. */
+		const val INK = 8
 
 		/** Material's baseline light `secondary`, a checked tonal toggle button's container. */
 		const val SECONDARY = 0xff625b71.toInt()
