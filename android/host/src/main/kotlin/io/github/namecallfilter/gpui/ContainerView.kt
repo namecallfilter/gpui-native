@@ -106,7 +106,7 @@ internal class ContainerView(context: Context, override val node: Int, private v
 	override fun onNestedScrollAccepted(child: View, target: View, axes: Int, type: Int) = Unit
 
 	override fun onNestedPreScroll(target: View, dx: Int, dy: Int, consumed: IntArray, type: Int) =
-		drags.preScrollNested(node, dy, consumed)
+		drags.preScrollNested(this, dy, consumed)
 
 	override fun onNestedScroll(
 		target: View,
@@ -116,13 +116,13 @@ internal class ContainerView(context: Context, override val node: Int, private v
 		dyUnconsumed: Int,
 		type: Int,
 		consumed: IntArray,
-	) = drags.scrollNested(node, dyUnconsumed, consumed)
+	) = drags.scrollNested(this, dyUnconsumed, consumed)
 
 	override fun onNestedScroll(target: View, dxConsumed: Int, dyConsumed: Int, dxUnconsumed: Int, dyUnconsumed: Int, type: Int) =
-		drags.scrollNested(node, dyUnconsumed, null)
+		drags.scrollNested(this, dyUnconsumed, null)
 
 	override fun onNestedPreFling(target: View, velocityX: Float, velocityY: Float) =
-		drags.preFlingNested(node, velocityY)
+		drags.preFlingNested(this, velocityY)
 
-	override fun onStopNestedScroll(target: View, type: Int) = drags.stopNested(node, type)
+	override fun onStopNestedScroll(target: View, type: Int) = drags.stopNested(this, type)
 }
