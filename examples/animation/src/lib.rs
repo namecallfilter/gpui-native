@@ -2,8 +2,8 @@
 //! time "Fade" is clicked. Each frame of either is a render on the app's thread, for the time of a
 //! frame that the host drew: "Block" blocks that thread for a second, in which the spinner stands
 //! still, and the frame after shows it where the time says. "Stop" takes the spinner away and
-//! "Spin" shows it again, and a line says how many times the screen has been rendered, which stops
-//! once nothing on it moves.
+//! "Spin" shows it again. A line says how many times the screen has been rendered, which stops
+//! once nothing on it moves, and another says the animator duration scale that the app has.
 //!
 //! The spinner has its label, "Spinner", and the box "Fade box", by which the example's tests find
 //! them, in a color that cannot be seen.
@@ -11,7 +11,7 @@
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::StyledExt;
+use gpui::native::{StyledExt, WindowExt};
 use gpui::prelude::*;
 use gpui::{
 	Animation, AnimationExt, App, Application, Result, Window, WindowHandle, WindowOptions, div,
@@ -50,7 +50,7 @@ pub struct Animations {
 }
 
 impl Render for Animations {
-	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		self.renders += 1;
 		let spinner = div()
 			.size(px(SIZE))
@@ -83,6 +83,10 @@ impl Render for Animations {
 					.children((self.fades > 0).then_some(faded)),
 			)
 			.child(format!("Renders: {}", self.renders))
+			.child(format!(
+				"Duration scale: {}",
+				window.animator_duration_scale()
+			))
 			.child(div().id("fade").child("Fade").on_click(cx.listener(
 				|this: &mut Self, _, _, cx| {
 					this.fades += 1;
