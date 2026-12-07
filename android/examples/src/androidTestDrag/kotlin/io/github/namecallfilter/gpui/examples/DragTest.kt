@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.EdgeEffect
+import androidx.core.view.ViewCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -806,6 +807,34 @@ class DragTest {
 			send(MotionEvent.ACTION_POINTER_UP, down, 0 to first, 1 to other)
 			drift(down, 40f, 60f, 1 to other)
 			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aListThatEndsItsNestedScrollBetweenEventsLetsTheSheetGoWithNoSpeedThoughAFingerJustLiftedFast() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val list = listBounds(scenario)
+			val down = SystemClock.uptimeMillis()
+			val first = Point(list.exactCenterX(), list.top + 16f * DP)
+			val other = Point(list.exactCenterX(), list.top + 64f * DP)
+			send(MotionEvent.ACTION_DOWN, down, 0 to first)
+			first.y += SLOP
+			send(MotionEvent.ACTION_MOVE, down, 0 to first)
+			send(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to first, 1 to other)
+			// The list follows the second finger, so the first lifts moving down fast and moves nothing.
+			var time = SystemClock.uptimeMillis()
+			repeat(3) {
+				first.y += 10f * DP
+				time += 16
+				inject(event(MotionEvent.ACTION_MOVE, down, time, 0 to first, 1 to other))
+			}
+			inject(event(MotionEvent.ACTION_POINTER_UP, down, time + 16, 0 to first, 1 to other))
+			// Content ends its nested scrolls between events as it leaves its window.
+			scenario.onActivity { items(it).stopNestedScroll(ViewCompat.TYPE_TOUCH) }
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+			send(MotionEvent.ACTION_CANCEL, down, 1 to other)
 		}
 	}
 

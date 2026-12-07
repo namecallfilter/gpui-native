@@ -586,12 +586,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return dispatch(event)
 	}
 
+	// Kept, so that no event allocates the function that passes it on.
+	private val passOn: (MotionEvent) -> Boolean = { super.dispatchTouchEvent(it) }
+
 	// The app is told of the pointer whichever view the touch is on, so this view takes every touch
 	// that starts on it while it shows the app: a touch that no view takes is not seen to its end.
 	private fun dispatch(event: MotionEvent): Boolean {
 		if (root != null) reportPointer(event)
-		drags.watch(event)
-		val handled = super.dispatchTouchEvent(event) || root != null
+		val handled = drags.watch(event, passOn) || root != null
 		val action = event.actionMasked
 		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
 			// A view posts the click that a touch ends in, and a frame can run before what is

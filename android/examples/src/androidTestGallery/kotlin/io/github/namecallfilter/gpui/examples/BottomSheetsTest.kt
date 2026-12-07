@@ -16,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Shows, moves and closes the gallery's modal bottom sheets: one taller than half the window, which shows partially
@@ -87,6 +88,21 @@ class BottomSheetsTest {
 			finger.moveBy(SLOP)
 			finger.fling(20f * DP, 4)
 			closed(scenario, "a drag")
+		}
+	}
+
+	@Test
+	fun aListThatLetsTheExpandedSheetGoMovingSlowlyPartiallyExpandsItOnceItMovedIt56Dp() {
+		show { scenario ->
+			open(scenario, "Show bottom sheet", ::awaitPartiallyExpanded)
+			tap(handle(scenario))
+			awaitExpanded("the drag handle expands the sheet")
+
+			// The list does not fling at 40 dp a second, so the lift ends its nested scroll with no fling of its own.
+			val finger = Finger(text(scenario, "Item 3"))
+			finger.moveBy(SLOP)
+			finger.drift(70f * DP, 40f)
+			awaitPartiallyExpanded("the sheet that the list lets go of moving slowly, 70 dp down, partially expands")
 		}
 	}
 
@@ -240,6 +256,26 @@ class BottomSheetsTest {
 		fun lift() = send(MotionEvent.ACTION_UP)
 
 		/**
+		 * Moves [dy] pixels at [dpPerSecond] and lifts still moving, as a finger that lets go slowly does: in moves 25 ms
+		 * apart in the events' times, which Android neither resamples nor takes for a finger that stopped, each sent once
+		 * its time has come.
+		 */
+		fun drift(dy: Float, dpPerSecond: Float) {
+			val steps = (abs(dy) / (dpPerSecond * DP * DRIFT_STEP / 1000)).roundToInt()
+			var time = SystemClock.uptimeMillis()
+			fun next(action: Int) {
+				time += DRIFT_STEP
+				SystemClock.sleep(maxOf(0L, time - SystemClock.uptimeMillis()))
+				send(action, time)
+			}
+			repeat(steps) {
+				y += dy / steps
+				next(MotionEvent.ACTION_MOVE)
+			}
+			next(MotionEvent.ACTION_UP)
+		}
+
+		/**
 		 * Moves [dy] pixels [steps] times and lifts, as a fling does: sixteen milliseconds apart in the events' times,
 		 * however long Android takes to deliver them, which can be long enough that it would see the finger stop.
 		 */
@@ -270,6 +306,9 @@ class BottomSheetsTest {
 		 * scrolls can be off by, as DragTest allows, and a pixel for reading two places on the screen, each rounded.
 		 */
 		const val NESTED = 2.5f
+
+		/** How far apart in time, in milliseconds, the moves of a [Finger.drift] are. */
+		const val DRIFT_STEP = 25L
 
 		/** Further than Android's touch slop, in pixels. */
 		val SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop * 1.5f
