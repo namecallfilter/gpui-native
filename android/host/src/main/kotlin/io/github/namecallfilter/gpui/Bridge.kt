@@ -23,6 +23,7 @@ internal object Bridge {
 		durationScale: Float,
 		interactiveTimeout: Int,
 		nonInteractiveTimeout: Int,
+		touchExploration: Boolean,
 		top: Float,
 		right: Float,
 		bottom: Float,
@@ -147,7 +148,8 @@ internal object Bridge {
 	 * Tells the app that the host's view is [width] by [height] pixels at [density] pixels to the dp, that the host
 	 * draws text [fontScale] times its size and animations [durationScale] times as long as their own, that UI that hides
 	 * itself stays at least [interactiveTimeout] milliseconds with controls and [nonInteractiveTimeout] without, as the
-	 * user or an accessibility service asked, that the system bars and the display cutout cover the view [top],
+	 * user or an accessibility service asked, that a touch exploration service, such as TalkBack, is on if
+	 * [touchExploration], that the system bars and the display cutout cover the view [top],
 	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, that
 	 * the platform prefers dialogs [dialogWidth] pixels wide, or 0 where it has no such width, and whether the system is
 	 * [dark]. [palette] is the system's tonal palettes as [systemPalette] reads them, or null where it has none. A host
@@ -164,6 +166,7 @@ internal object Bridge {
 		durationScale: Float,
 		interactiveTimeout: Int,
 		nonInteractiveTimeout: Int,
+		touchExploration: Boolean,
 		top: Float,
 		right: Float,
 		bottom: Float,
