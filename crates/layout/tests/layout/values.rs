@@ -376,12 +376,15 @@ fn only_a_node_that_does_not_scroll_itself_lets_content_in_it_scroll_at_a_bound_
 
 #[test]
 fn only_a_vertical_drag_lets_content_in_its_node_scroll_at_a_bound() {
-	assert_eq!(
-		try_apply(&mut bound(), |writer| {
-			drag(writer, 2, 1, Axis::Horizontal, ContentScroll::Start);
-		}),
-		Err(ApplyError::ContentBoundOnHorizontalDrag { node: NodeId(2) })
-	);
+	for at in [ContentScroll::Start, ContentScroll::End] {
+		assert_eq!(
+			try_apply(&mut bound(), |writer| {
+				drag(writer, 2, 1, Axis::Horizontal, at);
+			}),
+			Err(ApplyError::ContentBoundOnHorizontalDrag { node: NodeId(2) }),
+			"a horizontal drag has no content scroll at {at:?}"
+		);
+	}
 	apply(&mut bound(), |writer| {
 		drag(writer, 2, 1, Axis::Horizontal, ContentScroll::Never);
 	});
