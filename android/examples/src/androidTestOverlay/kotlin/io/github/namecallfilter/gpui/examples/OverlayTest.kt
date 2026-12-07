@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
+import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
 import android.os.SystemClock
@@ -161,6 +162,23 @@ class OverlayTest {
 			assertTrue("the rows beneath the dialog scrolled", onActivity(scenario) { rows(it).scrollY == 0 })
 			assertTrue("the box beneath the dialog is hovered", onActivity(scenario) { !element(it, beneath).isHovered })
 			hover(scenario, beneath, MotionEvent.ACTION_HOVER_EXIT)
+		}
+	}
+
+	@Test
+	fun aTouchOnTheBoxsOverlayAboveTheDialogAsItGrowsIsATouchOutsideTheDialog() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Box") }
+			texts(scenario) { texts -> texts.any { it.text == BOX_OVERLAY } }
+			withAnimators(durationScale = SLOW) {
+				scenario.onActivity { click(it, "Open dialog") }
+				await(scenario, "Dialog: open")
+				// The box's overlay was mounted before the dialog, so it is beneath it.
+				val at = onActivity(scenario) { aboveTheDialog(it, element(it, BOX_OVERLAY)) }
+				tap(at.x.roundToInt(), at.y.roundToInt())
+				await(scenario, "Dialog: closed", "Closed by: outside")
+			}
 		}
 	}
 
@@ -560,11 +578,28 @@ class OverlayTest {
 	 * drawn as it grows from its middle, so outside the overlay's bounds as they are drawn.
 	 */
 	private fun besideTheDialog(activity: GpuiActivity, view: View): PointF {
-		val growing = generateSequence(element(activity, "Dialog")) { it.parent as? View }.firstOrNull { it.scaleX < 1f }
-		val drawnFrom = IntArray(2).also { checkNotNull(growing) { "the dialog has grown" }.getLocationInWindow(it) }[0]
+		val drawnFrom = dialogDrawnFrom(activity).x
 		val at = Rect().also { view.getGlobalVisibleRect(it) }
 		check(at.left + 1 < drawnFrom) { "the dialog is drawn from $drawnFrom, which is not right of where $view starts, ${at.left}" }
 		return PointF(at.left + 1f, at.exactCenterY())
+	}
+
+	/**
+	 * A point in the window 1 px inside the top of [view], halfway along it, and above where the dialog's overlay is drawn
+	 * as it grows from its middle, so outside the overlay's bounds as they are drawn.
+	 */
+	private fun aboveTheDialog(activity: GpuiActivity, view: View): PointF {
+		val drawnFrom = dialogDrawnFrom(activity).y
+		val at = Rect().also { view.getGlobalVisibleRect(it) }
+		check(at.top + 1 < drawnFrom) { "the dialog is drawn from $drawnFrom, which is not below where $view starts, ${at.top}" }
+		return PointF(at.exactCenterX(), at.top + 1f)
+	}
+
+	/** Where in the window the top left of the dialog's overlay is drawn as it grows from its middle. */
+	private fun dialogDrawnFrom(activity: GpuiActivity): Point {
+		val growing = generateSequence(element(activity, "Dialog")) { it.parent as? View }.firstOrNull { it.scaleX < 1f }
+		val drawnFrom = IntArray(2).also { checkNotNull(growing) { "the dialog has grown" }.getLocationInWindow(it) }
+		return Point(drawnFrom[0], drawnFrom[1])
 	}
 
 	/** The line of the app's that starts with [prefix]. */
