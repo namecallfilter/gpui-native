@@ -155,8 +155,7 @@ class OverlayTest {
 				await(scenario, "Dialog: open")
 				mouse(scenario, MotionEvent.ACTION_SCROLL, -1f) { besideTheDialog(it, rows(it)) }
 				mouse(scenario, MotionEvent.ACTION_HOVER_ENTER, 0f) { besideTheDialog(it, element(it, beneath)) }
-				val at = onActivity(scenario) { besideTheDialog(it, element(it, beneath)) }
-				tap(at.x.roundToInt(), at.y.roundToInt())
+				tapWhereTheDialogIsNotDrawn(scenario) { besideTheDialog(it, element(it, beneath)) }
 				await(scenario, "Dialog: closed", "Closed by: outside", beneath)
 			}
 			assertTrue("the rows beneath the dialog scrolled", onActivity(scenario) { rows(it).scrollY == 0 })
@@ -175,8 +174,7 @@ class OverlayTest {
 				scenario.onActivity { click(it, "Open dialog") }
 				await(scenario, "Dialog: open")
 				// The box's overlay was mounted before the dialog, so it is beneath it.
-				val at = onActivity(scenario) { aboveTheDialog(it, element(it, BOX_OVERLAY)) }
-				tap(at.x.roundToInt(), at.y.roundToInt())
+				tapWhereTheDialogIsNotDrawn(scenario) { aboveTheDialog(it, element(it, BOX_OVERLAY)) }
 				await(scenario, "Dialog: closed", "Closed by: outside")
 			}
 		}
@@ -194,12 +192,14 @@ class OverlayTest {
 				scenario.onActivity { click(it, "Close") }
 				await(scenario, "Dialog: closed", "Closed by: close")
 				val boxText = texts(scenario) { texts -> texts.any { it.text == beneath } }.first { it.text == beneath }
+				val page = onActivity(scenario) { middle(rows(it)) }
 				val screen = instrumentation.uiAutomation.takeScreenshot()
-				val shown = screen.getPixel(boxText.bounds.centerX(), boxText.bounds.centerY())
+				val shown = screen.getPixel(page.x.roundToInt(), page.y.roundToInt())
 				screen.recycle()
 				check(abs(Color.red(shown) - PAGE_RED / 2) <= 8) {
-					"the dialog's scrim does not dim the box's page beside its count as the dialog shrinks: #${Integer.toHexString(shown)}"
+					"the dialog's scrim does not dim the rows' page as the dialog shrinks: #${Integer.toHexString(shown)}"
 				}
+				// The count is under the dialog's scrim or its card, as the dialog is drawn now.
 				tap(boxText)
 				await(scenario, "Beneath: ${count + 1}")
 			}
@@ -593,6 +593,22 @@ class OverlayTest {
 		val at = Rect().also { view.getGlobalVisibleRect(it) }
 		check(at.top + 1 < drawnFrom) { "the dialog is drawn from $drawnFrom, which is not below where $view starts, ${at.top}" }
 		return PointF(at.exactCenterX(), at.top + 1f)
+	}
+
+	/**
+	 * Touches the point that [at] finds where the dialog is not drawn as it grows, and lifts once [at] finds it still is
+	 * not. The dialog only grows, so the finger came down where it was not drawn.
+	 */
+	private fun tapWhereTheDialogIsNotDrawn(scenario: ActivityScenario<GpuiActivity>, at: (GpuiActivity) -> PointF) {
+		val point = onActivity(scenario, at)
+		val finger = Text("", Rect(point.x.roundToInt(), point.y.roundToInt(), point.x.roundToInt(), point.y.roundToInt()))
+		val down = SystemClock.uptimeMillis()
+		touch(finger, MotionEvent.ACTION_DOWN, down)
+		try {
+			onActivity(scenario, at)
+		} finally {
+			touch(finger, MotionEvent.ACTION_UP, down)
+		}
 	}
 
 	/** Where in the window the top left of the dialog's overlay is drawn as it grows from its middle. */
