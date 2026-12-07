@@ -541,11 +541,11 @@ pub fn native_drag_ended<'local>(
 /// Tells the app that the host's view is `width` by `height` pixels at `density` pixels to the dp,
 /// that the host draws text `font_scale` times its size and animations `duration_scale` times as
 /// long as their own, that UI that hides itself stays at least `interactive_timeout`
-/// milliseconds with controls and `non_interactive_timeout` without, that the system bars and the
-/// display cutout cover the view `top`, `right`, `bottom` and `left` pixels in from its edges
-/// and the keyboard `keyboard` pixels up from its bottom, that the platform prefers dialogs
-/// `dialog_width` pixels wide, or 0 where it has no such width, and whether the system is in dark
-/// mode.
+/// milliseconds with controls and `non_interactive_timeout` without, that a touch exploration
+/// service is on if `touch_exploration`, that the system bars and the display cutout cover the
+/// view `top`, `right`, `bottom` and `left` pixels in from its edges and the keyboard
+/// `keyboard` pixels up from its bottom, that the platform prefers dialogs `dialog_width` pixels
+/// wide, or 0 where it has no such width, and whether the system is in dark mode.
 /// `palette` is the colors of the system's palette, as the host's `systemPalette` reads them, or
 /// null where it has none.
 ///
