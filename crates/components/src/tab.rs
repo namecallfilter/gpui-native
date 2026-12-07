@@ -169,7 +169,7 @@ impl Tab {
 		self
 	}
 
-	/// The tab's id, which it keeps its state by.
+	/// The tab's id, which its row keeps its state by.
 	pub(crate) fn id(&self) -> &ElementId {
 		&self.id
 	}
