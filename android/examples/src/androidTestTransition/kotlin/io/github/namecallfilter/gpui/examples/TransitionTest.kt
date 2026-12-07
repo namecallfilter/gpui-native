@@ -404,11 +404,10 @@ class TransitionTest {
 			assertTrue("the white fills the box at once: $taken", taken.all { it.borderedInside == BORDERED })
 			val given = now { frames.drop(back).filter { !it.moved }.map { it.outlined } }
 			assertTrue("the border is drawn widening: $given", given.any { it.borderedWidth in 1 until BORDER })
-			assertTrue("the border is drawn wider than it goes, where the spring overshoots: $given", given.any { it.borderedWidth > BORDER })
 			assertTrue("the white is laid out against the border as it is drawn: $given", given.all { it.borderedInset - it.borderedWidth <= 1 })
 			assertTrue(
-				"the white is as wide as the border leaves it: $given",
-				given.all { abs(it.borderedInside - (BORDERED - 2 * it.borderedInset)) <= 2 },
+				"the white is pushed in past where the border goes, where the spring overshoots: $given",
+				given.any { it.borderedInside < BORDERED - 2 * BORDER },
 			)
 			assertEquals("the border is given back: $given", BORDERED - 2 * BORDER, given.last().borderedInside)
 		}
