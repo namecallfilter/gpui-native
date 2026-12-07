@@ -208,6 +208,11 @@ class ValuesTest {
 	@Test
 	fun aSetMovesEachPropThatFollowsTheValueWithNoRender() {
 		show { scenario ->
+			// A new host tells the app its size after its first layout, and the render for that can reach the screen after
+			// the count is read. The app renders a click only after it, so a screen that shows what "Further" changes to
+			// shows it too. While "Right" presses the box, "Further" changes only its own label.
+			onActivity(scenario) { click(it, "Further") }
+			texts(scenario) { texts -> texts.any { it.text == "Nearer" } }
 			val renders = renders(scenario)
 			assertEquals("the bar is laid out with no width while the panel is out", 0f, onActivity(scenario, ::barAcross), 0f)
 			assertEquals(
