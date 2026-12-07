@@ -81,7 +81,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The node whose view the app was last told has input focus, or [NO_NODE] for none. */
 	private var reportedFocus = NO_NODE
 
-	/** Whether a batch is being applied, which reports where focus is once it is done. */
+	/** Whether a batch is being applied, which reports where focus is, and shows or hides the keyboard, once it is done. */
 	private var applying = false
 
 	/**
@@ -2291,7 +2291,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun readOnly(value: Boolean) {
 			val input = view as? TextInputView ?: return
 			input.readOnly(value)
-			// Android leaves the keyboard of a view that it stops editing.
+			// Android leaves the keyboard of a view that it stops editing. Props are set only in a batch, whose end hides it
+			// unless the batch focuses another input.
 			if (value && input.isFocused) keyboardStale = true
 		}
 
