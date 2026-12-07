@@ -348,7 +348,7 @@ class TransitionTest {
 	fun aGapAtTheEndOfAnEdgeTakesTheArcOfItsCornerButNotTheOtherEdge() {
 		show(animations = true) { scenario, frames ->
 			settle(scenario, frames)
-			val gap = now { outlined(element(it, "Outlined").parent as View).gapPoints }
+			val gap = now { outlined(element(it, "Outlined").parent as View, element(it, "Bordered")).gapPoints }
 			assertEquals("the gap leaves no ink in its edge or the corner's arc, and the other ink: $gap", listOf(GRAY, GRAY, BLUE, BLUE), gap)
 		}
 	}
