@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 use gpui::native::{DrivenValue, Environment, NodeId, Role, Settled, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Edges, Entity, bounds, div, point, px, size, svg};
+use gpui::{AnyElement, App, Axis, Edges, Entity, bounds, div, point, px, size, svg};
 use gpui_native_components::{
 	FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar, FloatingToolbarExitDirection,
 	IconButton,
@@ -334,7 +334,7 @@ type Make = fn(bool) -> FloatingToolbar;
 impl Toggled {
 	/// Shows the toolbar that `make` makes, `expanded` or not, once the host has told the app how
 	/// long it lays out each of the toolbar's parts that tell the app their frame.
-	fn new(make: impl Fn(bool) -> FloatingToolbar + 'static, expanded: bool) -> Self {
+	fn new<E: IntoElement>(make: impl Fn(bool) -> E + 'static, expanded: bool) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		let shared = Rc::new(Cell::new(expanded));
 		support::open(&mut app, {
@@ -736,6 +736,98 @@ fn a_floating_toolbar_with_a_fab_keeps_its_row_s_length_when_the_host_lays_it_ou
 		toggled.set_expanded(false);
 		toggled.report(0.5);
 		assert_eq!(toggled.frames(1.)[&toolbar][along], 112.);
+	}
+}
+
+#[test]
+fn a_floating_toolbar_with_a_fab_takes_the_room_it_rests_in_before_the_host_lays_its_row_out() {
+	let vertical_at_start: Make = |expanded| with_fab_vertical(expanded).fab_at_start();
+	let made = [
+		(with_fab as Make, Axis::Horizontal),
+		(with_fab_vertical, Axis::Vertical),
+		(with_fab_at_start, Axis::Horizontal),
+		(vertical_at_start, Axis::Vertical),
+	];
+	for (make, axis) in made {
+		for room in [Room::Own, Room::Stretched, Room::Sized] {
+			for expanded in [true, false] {
+				let toggled = Toggled::new(move |expanded| room.of(make(expanded), axis), expanded);
+				let first = &toggled.batches[0];
+				let toolbar = with_prop(first, &Prop::Occlude(true));
+				let holder = parent(first, toolbar);
+				let around = parent(first, holder);
+				let before = support::node_frames(&[first], 0., []);
+				let after = toggled.frames(0.);
+				let context = format!("expanded: {expanded}, room: {room:?}");
+				for node in [holder, around] {
+					assert_eq!(before[&node], after[&node], "{context}");
+				}
+				let (held, given) = (after[&holder], after[&around]);
+				let (along, across) = match axis {
+					Axis::Horizontal => (2, 3),
+					Axis::Vertical => (3, 2),
+				};
+				assert_eq!([held[along], held[across]], Room::Own.size(), "{context}");
+				assert_eq!([given[along], given[across]], room.size(), "{context}");
+				for (at, length) in [(0, 2), (1, 3)] {
+					assert_eq!(
+						given[length] - held[length],
+						2. * held[at],
+						"the toolbar is in the middle of its room: {context}"
+					);
+				}
+				let hidden = support::props(first)[&toolbar].contains(&Prop::Hidden(true));
+				assert_eq!(
+					hidden, !expanded,
+					"the collapsed toolbar is hidden until then"
+				);
+			}
+		}
+	}
+}
+
+/// How much room a toolbar has.
+#[derive(Clone, Copy, Debug)]
+enum Room {
+	/// As much as it takes.
+	Own,
+	/// All of a parent 400 dp long that stretches it along its axis, as a column stretches a row.
+	Stretched,
+	/// 300 dp along its axis and 120 across it, which the app's style gives it.
+	Sized,
+}
+
+impl Room {
+	/// How long the room is along the toolbar's axis, and how thick across it.
+	fn size(self) -> [f32; 2] {
+		match self {
+			// The row is 112 dp long, the gap and the expanded FAB 64, and the collapsed FAB 80.
+			Self::Own => [176., 80.],
+			Self::Stretched => [400., 80.],
+			Self::Sized => [300., 120.],
+		}
+	}
+
+	/// `toolbar`, laid out along `axis`, with this room.
+	fn of(self, toolbar: FloatingToolbar, axis: Axis) -> AnyElement {
+		let [length, thickness] = self.size().map(px);
+		match (self, axis) {
+			(Self::Own, _) => toolbar.into_any_element(),
+			(Self::Stretched, Axis::Horizontal) => div()
+				.flex()
+				.flex_col()
+				.w(length)
+				.child(toolbar)
+				.into_any_element(),
+			(Self::Stretched, Axis::Vertical) => div()
+				.flex()
+				.flex_row()
+				.h(length)
+				.child(toolbar)
+				.into_any_element(),
+			(Self::Sized, Axis::Horizontal) => toolbar.w(length).h(thickness).into_any_element(),
+			(Self::Sized, Axis::Vertical) => toolbar.h(length).w(thickness).into_any_element(),
+		}
 	}
 }
 
