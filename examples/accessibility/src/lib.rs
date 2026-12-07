@@ -1,14 +1,15 @@
 //! A gpui-native app that tells accessibility services what its elements are: a heading, tabs, a
 //! checkbox, a checkbox for notifications that is checked when all of them are on and in part when
 //! some are, a slider that a service can set and step and that is told as muted or full at its
-//! ends, sample text that scrolls in a box that is a slider of the text's size, a choice of units,
-//! a storage line that tells its state, a section that expands into a pane that services tell of
-//! as it appears and goes, with a tip in it that services can dismiss, a button that would expand
-//! a confirmation but is disabled for now, an input of a name that services know by its label
-//! unless a checkbox takes it away, and that a checkbox focuses, which is in error while a name is
-//! required and there is none, not valid while it is too long and can be hidden as a password is,
-//! a backup line that is red and tells services why, a preview of a card that services do not see,
-//! and a status line that services read out when it changes.
+//! ends, sample text that scrolls in a box that is a slider of the text's size unless a checkbox
+//! makes it a box that only scrolls, a choice of units, a storage line that tells its state, a
+//! section that expands into a pane that services tell of as it appears and goes, with a tip in it
+//! that services can dismiss, a button that would expand a confirmation but is disabled for now, an
+//! input of a name that services know by its label unless a checkbox takes it away, and that a
+//! checkbox focuses, which is in error while a name is required and there is none, not valid while
+//! it is too long and can be hidden as a password is, a backup line that is red and tells services
+//! why, a preview of a card that services do not see, and a status line that services read out when
+//! it changes.
 
 use std::ops::RangeInclusive;
 
@@ -69,6 +70,8 @@ pub struct Settings {
 	volume: f32,
 	/// In [`TEXT_SIZES`].
 	text_size: f32,
+	/// Whether the sample is a slider of the text size.
+	size_slider: bool,
 	imperial: bool,
 	/// The chosen tab.
 	page: Page,
@@ -136,7 +139,8 @@ impl Render for Settings {
 					.flex()
 					.gap_2()
 					.child(self.unit("metric", "Metric", false, cx))
-					.child(self.unit("imperial", "Imperial", true, cx)),
+					.child(self.unit("imperial", "Imperial", true, cx))
+					.child(self.size_slider(cx)),
 			)
 			.child(
 				div()
@@ -344,7 +348,7 @@ impl Settings {
 	}
 
 	/// Sample text in the text size, in a box that scrolls it and that a service adjusts the size of
-	/// as it does the volume.
+	/// as it does the volume while it is a slider.
 	fn sample(&self, cx: &mut Context<Self>) -> Stateful<Div> {
 		let adjust = cx.listener(|settings: &mut Self, action: &RangeAction, _, cx| {
 			let Some(size) = adjusted(settings.text_size, *action, &TEXT_SIZES, TEXT_SIZE_STEP)
@@ -364,14 +368,31 @@ impl Settings {
 			.px_4()
 			.bg(rgb(0x2b_2d31))
 			.text_size(px(size))
-			.accessibility(|a| {
-				a.role(Role::Slider)
-					.label("Text size")
-					.range(TEXT_SIZES, size)
+			.when(self.size_slider, |sample| {
+				sample
+					.accessibility(|a| {
+						a.role(Role::Slider)
+							.label("Text size")
+							.range(TEXT_SIZES, size)
+					})
+					.on_range_action(adjust)
 			})
-			.on_range_action(adjust)
 			.child(format!("Text size: {size}"))
 			.children((1..=5).map(|line| format!("Sample line {line}")))
+	}
+
+	/// The checkbox that makes the sample a slider of the text size, or a box that only scrolls.
+	fn size_slider(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+		let slider = self.size_slider;
+		button("size-slider", "Size slider")
+			.when(slider, |checkbox| checkbox.bg(rgb(0x23_a55a)))
+			.accessibility(|a| a.role(Role::Checkbox).checked(slider))
+			.on_click(cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
+				settings.size_slider = !settings.size_slider;
+				let slider = if settings.size_slider { "on" } else { "off" };
+				settings.status = format!("Size slider {slider}").into();
+				cx.notify();
+			}))
 	}
 
 	/// The checkbox for all the notifications, over a checkbox for each of them.
@@ -517,6 +538,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Settings>> {
 			notifications: [false; 2],
 			volume: 50.,
 			text_size: 16.,
+			size_slider: true,
 			imperial: false,
 			page: Page::General,
 			advanced: Advanced::Collapsed,

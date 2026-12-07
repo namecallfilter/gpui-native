@@ -14,6 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo.RangeInfo
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ScrollView
 import android.widget.SeekBar
 import androidx.core.view.accessibility.AccessibilityEventCompat
 import androidx.core.widget.NestedScrollView
@@ -183,7 +184,7 @@ class AccessibilityTest {
 	@Test
 	fun aSliderThatScrollsIsOfferedStepsOfItsRangeInPlaceOfScrollsForwardAndBackward() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			shown(scenario, "Settings")
+			startSizeSlider(scenario)
 			assertTrue(onActivity(scenario) { setValue(textSize(it), 24f) })
 			shown(scenario, "Status: Text size 24")
 			scenario.onActivity { textSize(it).scrollTo(0, 0) }
@@ -202,6 +203,47 @@ class AccessibilityTest {
 				setOf(AccessibilityAction.ACTION_SET_PROGRESS, AccessibilityAction.ACTION_SCROLL_FORWARD, AccessibilityAction.ACTION_SCROLL_UP),
 				moves(atSmallest),
 			)
+		}
+	}
+
+	@Test
+	fun aServiceScrollsASliderThatScrollsDownAndIsToldHowFarItScrolls() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startSizeSlider(scenario)
+			startCollapsed(scenario)
+			val range = onActivity(scenario) { activity ->
+				textSize(activity).run {
+					scrollTo(0, getChildAt(0).height)
+					scrollY
+				}
+			}
+			servicesOn(scenario)
+			automation.waitForIdle(500, 5_000)
+
+			val scrolled = automation.executeAndWaitForEvent(
+				{ scenario.onActivity { scrollFromItsTop(textSize(it), AccessibilityAction.ACTION_SCROLL_DOWN.id) } },
+				{ event ->
+					event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+						event.source?.contentDescription?.toString() == "Text size"
+				},
+				5_000,
+			)
+			assertEquals(listOf(true, range), listOf(scrolled.isScrollable, scrolled.maxScrollY))
+		}
+	}
+
+	@Test
+	fun theSampleThatIsNoLongerASliderIsToldAsABoxThatScrollsAndAServiceScrollsIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startSizeSlider(scenario)
+			startCollapsed(scenario)
+			setCheckbox(scenario, "Size slider", false, "Size slider")
+			val info = onActivity(scenario) { sample(it).run { scrollTo(0, 0); createAccessibilityNodeInfo() } }
+			assertEquals(ScrollView::class.java.name, info.className)
+			assertTrue(info.isScrollable)
+			assertEquals(setOf(AccessibilityAction.ACTION_SCROLL_FORWARD, AccessibilityAction.ACTION_SCROLL_DOWN), moves(info))
+			scenario.onActivity { scrollFromItsTop(sample(it), AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
 		}
 	}
 
@@ -632,6 +674,12 @@ class AccessibilityTest {
 		shown(scenario, "Status: Remember me off")
 	}
 
+	/** Makes the box of sample text a slider of the text's size, by a click on its checkbox unless it is one. */
+	private fun startSizeSlider(scenario: ActivityScenario<GpuiActivity>) {
+		shown(scenario, "Settings")
+		setCheckbox(scenario, "Size slider", true, "Size slider")
+	}
+
 	/** Turns every notification on, by a click on the checkbox for all of them unless they are. */
 	private fun startNotificationsOn(scenario: ActivityScenario<GpuiActivity>) {
 		shown(scenario, "Settings")
@@ -824,6 +872,23 @@ class AccessibilityTest {
 	/** The view of the box of sample text, which scrolls and is a slider of the text's size. */
 	private fun textSize(activity: GpuiActivity): NestedScrollView =
 		checkNotNull(labelled(activity.findViewById(android.R.id.content), "Text size")) { "nothing is labelled Text size" } as NestedScrollView
+
+	/** The view of the box of sample text, the app's only view that scrolls. */
+	private fun sample(activity: GpuiActivity): NestedScrollView =
+		checkNotNull(firstScroll(activity.findViewById(android.R.id.content))) { "the app shows no view that scrolls" }
+
+	private fun firstScroll(view: View): NestedScrollView? {
+		if (view is NestedScrollView) return view
+		if (view !is ViewGroup) return null
+		return (0 until view.childCount).firstNotNullOfOrNull { firstScroll(view.getChildAt(it)) }
+	}
+
+	/** Has a service scroll [box] by [action] from its top, which the box is taken to in the same pass, and checks it took it. */
+	private fun scrollFromItsTop(box: NestedScrollView, action: Int) {
+		box.scrollTo(0, 0)
+		val took = box.performAccessibilityAction(action, null)
+		assertTrue("the box, ${box.height} px high at ${box.scrollY} of ${box.getChildAt(0).height - box.height} px, takes a scroll", took)
+	}
 
 	/** Has a service set the value of [slider] to [value], and returns whether the slider took the action. */
 	private fun setValue(slider: View, value: Float): Boolean {
