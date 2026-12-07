@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -102,4 +103,35 @@ internal fun canvases(activity: Activity): List<View> {
 private fun collectCanvases(view: View, found: MutableList<View>) {
 	if (view.javaClass.simpleName == "CanvasNodeView") found.add(view)
 	if (view is ViewGroup) for (index in 0 until view.childCount) collectCanvases(view.getChildAt(index), found)
+}
+
+/** How long the screen stands still once a view has stopped, in ms, past any gap between two frames as it moves. */
+private const val STILL = 1_500L
+
+/**
+ * The width, in pixels, of the view that [view] picks in each frame drawn from when [start] runs until the screen has
+ * stood still for 1.5 s, read as each frame is about to be drawn: a view that moves is laid out on every frame, which
+ * leaves a slow device no idle time to wait for.
+ */
+internal fun widths(view: (GpuiActivity) -> View, start: (GpuiActivity) -> Unit): List<Int> {
+	val frames = ArrayList<Pair<Long, Int>>()
+	val (watched, listener) = now { activity ->
+		val watched = view(activity)
+		val listener = ViewTreeObserver.OnPreDrawListener {
+			frames += SystemClock.uptimeMillis() to watched.width
+			true
+		}
+		watched.viewTreeObserver.addOnPreDrawListener(listener)
+		start(activity)
+		watched to listener
+	}
+	val deadline = SystemClock.uptimeMillis() + 30_000
+	while (now { frames.isEmpty() || SystemClock.uptimeMillis() - frames.last().first < STILL }) {
+		check(SystemClock.uptimeMillis() < deadline) { "the view still moves after 30 s, through ${now { frames.map { it.second } }}" }
+		SystemClock.sleep(50)
+	}
+	return now {
+		watched.viewTreeObserver.removeOnPreDrawListener(listener)
+		frames.map { it.second }
+	}
 }

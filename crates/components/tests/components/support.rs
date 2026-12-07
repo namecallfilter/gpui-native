@@ -8,7 +8,10 @@ use gpui::prelude::*;
 use gpui::{AnyElement, AssetSource, Result, SharedString, Window, WindowOptions, div, px, size};
 use gpui_native_components::{ColorScheme, Colors, Theme};
 use gpui_native_layout::{Frame, Insets, LayoutTree, Size};
-use gpui_native_wire::{Batch, Binding, Length, NodeKind, Op, Prop, PropChange};
+use gpui_native_wire::{
+	Batch, Binding, DefiniteLength, Length, NodeKind, Op, Prop, PropChange, Timing, TimingKind,
+	ValueId,
+};
 
 /// Renders what `build` returns, in a root that is laid out as an app's would be.
 struct Screen {
@@ -156,6 +159,35 @@ pub fn bindings(bytes: &[u8]) -> Vec<(NodeId, Binding<'_>)> {
 	bindings
 }
 
+/// A spring that the theme's motion moves with.
+pub const fn spring(stiffness: f32, damping_ratio: f32) -> Timing {
+	Timing {
+		kind: TimingKind::Spring,
+		duration: 0.,
+		x1: 0.,
+		y1: 0.,
+		x2: 0.,
+		y2: 0.,
+		stiffness,
+		damping_ratio,
+	}
+}
+
+/// The animations that `bytes` starts: the value, its token, its target and its timing.
+pub fn animations(bytes: &[u8]) -> Vec<(ValueId, u32, f32, Timing)> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let animations = batch.ops().filter_map(|op| match op {
+		Op::AnimateValue {
+			value,
+			token,
+			target,
+			timing,
+		} => Some((value, token, target, timing)),
+		_ => None,
+	});
+	animations.collect()
+}
+
 /// The one batch submitted since the last call.
 pub fn batch(app: &mut TestApp) -> Vec<u8> {
 	let mut batches = app.take_batches();
@@ -167,20 +199,42 @@ pub fn batch(app: &mut TestApp) -> Vec<u8> {
 /// in that order, where every text is `text_width` dp wide and 20 dp tall, on a screen 400 dp wide
 /// and 800 dp tall.
 pub fn frames(bytes: &[u8], text_width: f32) -> Vec<[f32; 4]> {
+	frames_shown(&[bytes], text_width, [])
+}
+
+/// The frames that [`frames`] gives of what `batches` show, sent in that order, with each of
+/// `shown` set on its node, as a value that the node binds it to gives it.
+pub fn frames_shown<'a>(
+	batches: &[&[u8]], text_width: f32, shown: impl IntoIterator<Item = (NodeId, Prop<'a>)>,
+) -> Vec<[f32; 4]> {
 	let screen = Environment {
 		viewport_size: size(px(400.), px(800.)),
 		..Environment::default()
 	};
-	frames_in(bytes, text_width, &screen)
+	laid_out(batches, text_width, &screen, shown)
 }
 
 /// The frames that [`frames`] gives, on a screen of the size of `environment`'s viewport, whose
 /// edges its safe area covers.
 pub fn frames_in(bytes: &[u8], text_width: f32, environment: &Environment) -> Vec<[f32; 4]> {
-	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	laid_out(&[bytes], text_width, environment, [])
+}
+
+/// The frames that [`frames_shown`] gives, on a screen of the size of `environment`'s viewport,
+/// whose edges its safe area covers.
+fn laid_out<'a>(
+	batches: &[&[u8]], text_width: f32, environment: &Environment,
+	shown: impl IntoIterator<Item = (NodeId, Prop<'a>)>,
+) -> Vec<[f32; 4]> {
 	let mut tree = LayoutTree::new(1.);
-	tree.apply(&batch)
-		.expect("the engine sends a well-formed tree");
+	for bytes in batches {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		tree.apply(&batch)
+			.expect("the engine sends a well-formed tree");
+	}
+	for (node, prop) in shown {
+		tree.show(node, prop);
+	}
 	let safe_area = &environment.safe_area;
 	tree.set_safe_area(Insets {
 		top: safe_area.top.into(),
@@ -215,5 +269,41 @@ impl AssetSource for Icons {
 
 	fn list(&self, _path: &str) -> Result<Vec<SharedString>> {
 		Ok(vec![])
+	}
+}
+
+/// What a bound prop is at each number of its value.
+pub type Stops<'bytes> = Vec<(f32, Prop<'bytes>)>;
+
+/// What a host shows of a prop bound through `stops` while its value is at `at`: linear between
+/// the stops and clamped outside them.
+pub fn shown_at(stops: &[(f32, Prop<'_>)], at: f32) -> Prop<'static> {
+	let number = |prop: Prop<'_>| match prop {
+		Prop::Width(Length::Dp(dp))
+		| Prop::Height(Length::Dp(dp))
+		| Prop::MarginTop(Length::Dp(dp))
+		| Prop::MarginLeft(Length::Dp(dp))
+		| Prop::RowGap(DefiniteLength::Dp(dp))
+		| Prop::Opacity(dp) => dp,
+		other => panic!("no component binds a prop such as {other:?}"),
+	};
+	let after = stops.partition_point(|(stop, _)| *stop <= at);
+	let shown = if after == 0 {
+		number(stops[0].1)
+	} else if after == stops.len() {
+		number(stops[after - 1].1)
+	} else {
+		let (start, from) = stops[after - 1];
+		let (end, to) = stops[after];
+		let (from, to) = (number(from), number(to));
+		from + (to - from) * (at - start) / (end - start)
+	};
+	match stops[0].1 {
+		Prop::Width(_) => Prop::Width(Length::Dp(shown)),
+		Prop::Height(_) => Prop::Height(Length::Dp(shown)),
+		Prop::MarginTop(_) => Prop::MarginTop(Length::Dp(shown)),
+		Prop::MarginLeft(_) => Prop::MarginLeft(Length::Dp(shown)),
+		Prop::RowGap(_) => Prop::RowGap(DefiniteLength::Dp(shown)),
+		_ => Prop::Opacity(shown),
 	}
 }

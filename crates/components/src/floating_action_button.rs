@@ -18,15 +18,20 @@
 
 use std::fmt;
 
-use gpui::native::{AccessibleElement, RippleElement, Role, StyledExt, TouchTargetElement};
+use gpui::native::{
+	Accessibility, AccessibleElement, Bound, DrivenElement, DrivenValue, MeasuredElement,
+	RippleElement, Role, Settled, StyledExt, Timing, TouchTargetElement,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, ClickEvent, Div, ElementId, Hsla, Pixels, ReadGlobal, SharedString, Stateful,
-	StyleRefinement, Svg, Window, div, px,
+	App, ClickEvent, Context, Div, ElementId, Entity, Hsla, Pixels, ReadGlobal, SharedString,
+	Stateful, StyleRefinement, Svg, Task, Window, div, px,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
-use crate::{ColorScheme, Shapes, Theme, TypeStyle, TypeStyleExt, Typography, state};
+use crate::laid_out_width::{LaidOutWidth, keep_width};
+use crate::motion::lerped;
+use crate::{ColorScheme, MotionScheme, Shapes, Theme, TypeStyle, TypeStyleExt, Typography, state};
 
 /// How far a FAB's or an extended FAB's container is above its parent, in dp, whether or not it is
 /// pressed: `Level3`.
@@ -162,7 +167,11 @@ impl RenderOnce for FloatingActionButton {
 /// width, and the style the app gives the extended FAB is the box's, as [the crate's docs](crate)
 /// say. Its text wraps where the box is narrower than the extended FAB.
 ///
-/// An accessibility service is told the extended FAB is a button, and reads its text.
+/// The app can [collapse](Self::expanded) it to its icon, which its container narrows to as its
+/// text fades, and expand it again.
+///
+/// An accessibility service is told the extended FAB is a button, and reads its text, whether it
+/// is expanded or not.
 #[derive(IntoElement)]
 #[must_use]
 pub struct ExtendedFloatingActionButton {
@@ -170,6 +179,7 @@ pub struct ExtendedFloatingActionButton {
 	size: Size,
 	text: SharedString,
 	icon: Svg,
+	expanded: bool,
 	on_click: Option<ClickHandler>,
 	style: StyleRefinement,
 }
@@ -180,6 +190,7 @@ impl fmt::Debug for ExtendedFloatingActionButton {
 			.field("id", &self.id)
 			.field("size", &self.size)
 			.field("text", &self.text)
+			.field("expanded", &self.expanded)
 			.finish_non_exhaustive()
 	}
 }
@@ -213,9 +224,17 @@ impl ExtendedFloatingActionButton {
 			size,
 			text: text.into(),
 			icon,
+			expanded: true,
 			on_click: None,
 			style: StyleRefinement::default(),
 		}
+	}
+
+	/// Controls the expansion state of this FAB. In an expanded state, the FAB will show both the
+	/// icon and text. In a collapsed state, the FAB will show only the icon.
+	pub fn expanded(mut self, expanded: bool) -> Self {
+		self.expanded = expanded;
+		self
 	}
 
 	/// Called when this extended FAB is clicked.
@@ -235,29 +254,195 @@ impl Styled for ExtendedFloatingActionButton {
 
 impl RenderOnce for ExtendedFloatingActionButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let timings = self
+			.size
+			.extended_timings(&Theme::global(cx).motion, self.expanded);
+		let expansion = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
+			Expansion::new(self.expanded, cx)
+		});
+		let laid_out = window.use_keyed_state(self.id.clone(), cx, |_, _| LaidOutWidth(None));
+		let text_width = laid_out.read(cx).0;
+		// The row moves by the width of the text, and goes where it is going at once while the host
+		// has not laid the text out.
+		expansion.update(cx, |expansion, cx| {
+			if text_width.is_some() {
+				expansion.go_to(self.expanded, timings, cx);
+			} else {
+				expansion.jump_to(self.expanded, cx);
+			}
+		});
+		let layout = expansion.read(cx).layout(text_width);
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
 		let spaces = self.size.extended_spaces();
-		let container = raised(self.id, &scheme, self.on_click)
-			.flex_grow()
+		let text = div()
+			.id("text")
+			.on_layout(keep_width(laid_out))
+			.accessibility(Accessibility::hidden)
+			.child(self.text.clone());
+		// What is in the container is in a row that it centers, which is narrower than what is in it
+		// while the FAB moves or is collapsed, and shows that from its start, as upstream's is.
+		let row = div()
+			.flex()
+			.items_center()
 			.min_w(px(0.))
 			.gap_x(px(spaces.icon_label))
-			.min_h(px(self.size.extended_height()))
 			.pl(px(spaces.leading))
 			.pr(px(spaces.trailing))
-			.rounded(self.size.extended_shape(&theme.shapes))
-			.text_color(scheme.on_primary_container)
-			.type_style(self.size.label(&theme.typography))
-			.accessibility(|a| a.role(Role::Button))
 			.child(
 				self.icon
 					.flex_none()
 					.size(px(self.size.icon()))
 					.text_color(scheme.on_primary_container),
-			)
-			.child(div().min_w(px(0.)).child(self.text));
-		interactive_box(&self.style, self.size.extended_min_width(), window).child(container)
+			);
+		// A collapsed row is as wide as it is tall, as upstream's is.
+		let collapsed = self.size.extended_height();
+		let row = match layout {
+			Layout::Expanded => row.child(text.min_w(px(0.))),
+			Layout::Collapsed => row.w(px(collapsed)).child(unwrapped(text).invisible()),
+			Layout::Moving {
+				width,
+				alpha,
+				text_width,
+			} => {
+				let content = spaces.leading
+					+ self.size.icon()
+					+ spaces.icon_label
+					+ text_width
+					+ spaces.trailing;
+				let expanded = content.max(self.size.extended_min_width());
+				row.bind(width, Bound::width(lerped(collapsed, expanded)))
+					.child(unwrapped(text).bind(alpha, Bound::opacity([(0., 0.), (1., 1.)])))
+			}
+		};
+		let least_width = match layout {
+			Layout::Expanded => self.size.extended_min_width(),
+			Layout::Collapsed => collapsed,
+			// A spring narrows the row past its collapsed width, which the container follows down to
+			// its box's least.
+			Layout::Moving { .. } => MINIMUM_INTERACTIVE_SIZE,
+		};
+		let container = raised(self.id, &scheme, self.on_click)
+			.flex_grow()
+			.min_w(px(0.))
+			.min_h(px(self.size.extended_height()))
+			.overflow_hidden()
+			.rounded(self.size.extended_shape(&theme.shapes))
+			.text_color(scheme.on_primary_container)
+			.type_style(self.size.label(&theme.typography))
+			.accessibility(|a| a.role(Role::Button).label(self.text))
+			.child(row);
+		interactive_box(&self.style, least_width, window).child(container)
 	}
+}
+
+/// An extended FAB's text on one line, however narrow its row is.
+fn unwrapped(text: Stateful<Div>) -> Stateful<Div> {
+	text.flex_none().whitespace_nowrap()
+}
+
+/// How an extended FAB is laid out.
+#[derive(Clone, Copy)]
+enum Layout<'a> {
+	/// At rest, expanded.
+	Expanded,
+	/// At rest, collapsed: its row as wide as it is tall, with only its icon shown.
+	Collapsed,
+	/// Moving between the two: its row's width bound to `width`, from collapsed to as wide as an
+	/// expanded FAB with its text `text_width` dp wide on one line, and its text's opacity to
+	/// `alpha`.
+	Moving {
+		width: &'a Entity<DrivenValue>,
+		alpha: &'a Entity<DrivenValue>,
+		text_width: f32,
+	},
+}
+
+/// Whether an extended FAB is expanded, and the values it moves by between the two.
+struct Expansion {
+	/// From 0, collapsed, to 1, expanded: the row's width.
+	width: Entity<DrivenValue>,
+	/// From 0, collapsed, to 1, expanded: the text's opacity.
+	alpha: Entity<DrivenValue>,
+	expanded: bool,
+	moving: bool,
+	/// Ends the move once both values get where they are going. A later move drops it, which stops
+	/// it.
+	settles: Option<Task<()>>,
+}
+
+impl Expansion {
+	fn new(expanded: bool, cx: &mut Context<Self>) -> Self {
+		Self {
+			width: cx.new(|cx| DrivenValue::free(progress(expanded), cx)),
+			alpha: cx.new(|cx| DrivenValue::free(progress(expanded), cx)),
+			expanded,
+			moving: false,
+			settles: None,
+		}
+	}
+
+	/// Has the host move the values to where the FAB is `expanded` or not with `timings`, unless
+	/// they are moving there, and has the FAB laid out as they move until both get there.
+	fn go_to(&mut self, expanded: bool, timings: Timings, cx: &mut Context<Self>) {
+		if expanded == self.expanded {
+			return;
+		}
+		self.expanded = expanded;
+		self.moving = true;
+		let target = progress(expanded);
+		let width = self
+			.width
+			.update(cx, |value, cx| value.animate_to(target, timings.width, cx));
+		let alpha = self
+			.alpha
+			.update(cx, |value, cx| value.animate_to(target, timings.alpha, cx));
+		self.settles = Some(cx.spawn(async move |expansion, cx| {
+			if let (Settled::Completed(_), Settled::Completed(_)) = (width.await, alpha.await) {
+				// The FAB is gone once its view is, and with it what it would lay out.
+				let _gone = expansion.update(cx, |expansion, cx| {
+					expansion.moving = false;
+					cx.notify();
+				});
+			}
+		}));
+	}
+
+	/// Puts the values where the FAB is `expanded` or not at once, unless they are there.
+	fn jump_to(&mut self, expanded: bool, cx: &mut Context<Self>) {
+		if expanded == self.expanded {
+			return;
+		}
+		self.expanded = expanded;
+		for value in [&self.width, &self.alpha] {
+			value.update(cx, |value, cx| value.set(progress(expanded), cx));
+		}
+	}
+
+	/// How the FAB is laid out, with its text `text_width` dp wide once the host has laid it out.
+	fn layout(&self, text_width: Option<f32>) -> Layout<'_> {
+		match text_width {
+			Some(text_width) if self.moving => Layout::Moving {
+				width: &self.width,
+				alpha: &self.alpha,
+				text_width,
+			},
+			_ if self.expanded => Layout::Expanded,
+			_ => Layout::Collapsed,
+		}
+	}
+}
+
+/// Where an extended FAB's values are while it is `expanded` or not.
+fn progress(expanded: bool) -> f32 {
+	if expanded { 1. } else { 0. }
+}
+
+/// The timings an extended FAB's row's width and its text's opacity move with.
+#[derive(Clone, Copy)]
+struct Timings {
+	width: Timing,
+	alpha: Timing,
 }
 
 /// The container of a FAB or an extended FAB with `id`: a row that centers what is in it, in
@@ -347,6 +532,19 @@ impl Size {
 			icon_label,
 			trailing,
 		}
+	}
+
+	/// The timings among `motion` that an extended FAB moves with to where it is `expanded` or not.
+	/// A baseline one's are those of upstream's `AnimatedVisibility`, whose text grows with
+	/// `FastSpatial` and fades in with `DefaultEffects`, and shrinks with `DefaultSpatial` and
+	/// fades out with `FastEffects`.
+	fn extended_timings(self, motion: &MotionScheme, expanded: bool) -> Timings {
+		let (width, alpha) = match self {
+			Self::Baseline if expanded => (motion.fast_spatial, motion.default_effects),
+			Self::Baseline => (motion.default_spatial, motion.fast_effects),
+			Self::Small | Self::Medium | Self::Large => (motion.fast_spatial, motion.fast_effects),
+		};
+		Timings { width, alpha }
 	}
 
 	/// The corners of an extended FAB's container among `shapes`.

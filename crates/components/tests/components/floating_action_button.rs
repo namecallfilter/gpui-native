@@ -1,19 +1,42 @@
 //! A FAB or an extended FAB is drawn with Compose's tokens and the theme's colors, raised, in a box
 //! at least 48 dp square that the app's style places, tells accessibility services its label or
 //! its text, and runs its handler when it is clicked. An extended FAB's text wraps where its box is
-//! narrower than it.
+//! narrower than it. An extended FAB that the app collapses is its icon in a container as wide as
+//! it is tall, which it narrows to as its text fades, and grows back from as its text fades in when
+//! the app expands it, on two values that the host moves with the theme's motion.
 
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::native::{NodeId, Role, TestApp};
+use gpui::native::{NodeId, Role, Settled, TestApp};
 use gpui::prelude::*;
-use gpui::{ElementId, SharedString, Svg, div, px, svg};
+use gpui::{App, ElementId, SharedString, Svg, bounds, div, point, px, size, svg};
 use gpui_native_components::{ExtendedFloatingActionButton, FloatingActionButton};
-use gpui_native_wire::{Prop, Rgba};
+use gpui_native_wire::{
+	Batch, Length, Mapping, Op, Overflow, Prop, PropChange, PropId, Rgba, Timing, ValueId,
+};
 
-use crate::support::{self, ADD, Icons, frames};
+use crate::support::{self, ADD, Icons, Stops, animations, frames, shown_at, spring};
+
+/// The theme's default spatial motion.
+const DEFAULT_SPATIAL: Timing = spring(380., 0.8);
+
+/// The theme's fast spatial motion.
+const FAST_SPATIAL: Timing = spring(800., 0.6);
+
+/// The theme's default effects motion.
+const DEFAULT_EFFECTS: Timing = spring(1600., 1.);
+
+/// The theme's fast effects motion.
+const FAST_EFFECTS: Timing = spring(3800., 1.);
+
+/// How wide the host lays out an extended FAB's text in the tests that expand and collapse one, in
+/// dp.
+const TEXT: f32 = 50.;
+
+/// What makes an extended FAB of a size, as `ExtendedFloatingActionButton::new` does.
+type Make = fn(ElementId, SharedString, Svg) -> ExtendedFloatingActionButton;
 
 /// The node of the one FAB in `nodes`, which is its container, and the props it is set.
 fn container<'nodes, 'bytes>(
@@ -159,11 +182,15 @@ fn an_extended_fab_is_drawn_with_compose_s_tokens_6_dp_up_in_the_type_style_of_i
 	let container = |build: fn() -> ExtendedFloatingActionButton| {
 		let bytes = shown(build);
 		let nodes = support::props(&bytes);
+		let row = nodes
+			.values()
+			.find(|props| props.iter().any(|prop| matches!(prop, Prop::ColumnGap(_))))
+			.expect("a node lays out the icon and the text in a row");
 		let text = nodes
 			.values()
 			.find(|props| props.iter().any(|prop| matches!(prop, Prop::Text(_))))
 			.expect("a node shows the text");
-		format!("{:?} {text:?}", container(&nodes).1)
+		format!("{:?} {row:?} {text:?}", container(&nodes).1)
 	};
 	let set = container(|| ExtendedFloatingActionButton::new("e", "Edit", add()));
 	for prop in [
@@ -208,56 +235,11 @@ fn an_extended_fab_is_drawn_with_compose_s_tokens_6_dp_up_in_the_type_style_of_i
 
 #[test]
 fn each_size_of_extended_fab_lays_out_its_icon_and_text_with_compose_s_spaces() {
-	// The box, the container, the icon, the text's room and the text, with a text 50 dp wide.
-	assert_eq!(
-		frames(
-			&shown(|| ExtendedFloatingActionButton::new("e", "E", add())),
-			50.
-		),
-		[
-			[0., 0., 122., 56.],
-			[0., 0., 122., 56.],
-			[16., 16., 24., 24.],
-			[52., 18., 50., 20.],
-			[0., 0., 50., 20.]
-		]
-	);
-	assert_eq!(
-		frames(
-			&shown(|| ExtendedFloatingActionButton::small("e", "E", add())),
-			50.
-		)[..4],
-		[
-			[0., 0., 114., 56.],
-			[0., 0., 114., 56.],
-			[16., 16., 24., 24.],
-			[48., 18., 50., 20.]
-		]
-	);
-	assert_eq!(
-		frames(
-			&shown(|| ExtendedFloatingActionButton::medium("e", "E", add())),
-			50.
-		)[..4],
-		[
-			[0., 0., 142., 80.],
-			[0., 0., 142., 80.],
-			[26., 26., 28., 28.],
-			[66., 30., 50., 20.]
-		]
-	);
-	assert_eq!(
-		frames(
-			&shown(|| ExtendedFloatingActionButton::large("e", "E", add())),
-			50.
-		)[..4],
-		[
-			[0., 0., 158., 96.],
-			[0., 0., 158., 96.],
-			[28., 30., 36., 36.],
-			[80., 38., 50., 20.]
-		]
-	);
+	for ((make, _), expanded) in COLLAPSED.into_iter().zip(EXPANDED) {
+		let frames = frames(&shown(move || make("e".into(), "E".into(), add())), TEXT);
+		assert_eq!(frames[..5], expanded);
+		assert_eq!(frames[5], [0., 0., TEXT, 20.], "the text fills its room");
+	}
 }
 
 #[test]
@@ -266,12 +248,13 @@ fn an_extended_fab_is_at_least_its_least_width_with_what_is_in_it_centered() {
 		frames(
 			&shown(|| ExtendedFloatingActionButton::new("e", "E", add())),
 			0.
-		)[..4],
+		)[..5],
 		[
 			[0., 0., 80., 56.],
 			[0., 0., 80., 56.],
-			[20., 16., 24., 24.],
-			[56., 18., 0., 20.]
+			[4., 16., 72., 24.],
+			[16., 0., 24., 24.],
+			[52., 2., 0., 20.]
 		]
 	);
 	assert_eq!(
@@ -284,54 +267,57 @@ fn an_extended_fab_is_at_least_its_least_width_with_what_is_in_it_centered() {
 }
 
 #[test]
-fn the_box_and_the_container_of_an_extended_fab_in_a_narrower_parent_are_its_least_width_wide() {
-	type Size = fn(ElementId, SharedString, Svg) -> ExtendedFloatingActionButton;
-	let sizes: [(Size, f32); 4] = [
-		(ExtendedFloatingActionButton::new, 80.),
-		(ExtendedFloatingActionButton::small, 56.),
-		(ExtendedFloatingActionButton::medium, 80.),
-		(ExtendedFloatingActionButton::large, 96.),
+fn the_box_and_the_container_of_an_extended_fab_in_a_narrower_parent_are_its_least_width_wide_or_as_wide_as_it_is_tall_collapsed()
+ {
+	let sizes: [(Make, f32, f32); 4] = [
+		(ExtendedFloatingActionButton::new, 80., 56.),
+		(ExtendedFloatingActionButton::small, 56., 56.),
+		(ExtendedFloatingActionButton::medium, 80., 80.),
+		(ExtendedFloatingActionButton::large, 96., 96.),
 	];
-	for (fab, least) in sizes {
-		let frames = frames(
-			&shown(move || div().w(px(40.)).child(fab("e".into(), "E".into(), add()))),
-			0.,
-		);
-		assert_eq!(
-			[frames[1][2], frames[2][2]],
-			[least, least],
-			"in a parent 40 dp wide"
-		);
+	for (fab, least, collapsed) in sizes {
+		for (expanded, least) in [(true, least), (false, collapsed)] {
+			let frames = frames(
+				&shown(move || {
+					div()
+						.w(px(40.))
+						.child(fab("e".into(), "E".into(), add()).expanded(expanded))
+				}),
+				0.,
+			);
+			assert_eq!(
+				[frames[1][2], frames[2][2]],
+				[least, least],
+				"in a parent 40 dp wide, expanded {expanded}"
+			);
+		}
 	}
 }
 
 #[test]
 fn an_extended_fab_s_text_takes_the_room_its_parent_leaves_it() {
-	// The parent, the box, the container, the icon and the text's room, with a text 80 dp wide in a
+	// The box, the container, its row, the icon and the text's room, with a text 80 dp wide in a
 	// parent 100 dp wide, where the text's room is 28 dp wide.
 	let in_column = shown(|| {
 		div()
 			.w(px(100.))
 			.child(ExtendedFloatingActionButton::new("e", "E", add()))
 	});
-	assert_eq!(frames(&in_column, 80.)[1..5], [
+	let wrapped = [
 		[0., 0., 100., 56.],
 		[0., 0., 100., 56.],
-		[16., 16., 24., 24.],
-		[52., 18., 28., 20.],
-	]);
+		[0., 16., 100., 24.],
+		[16., 0., 24., 24.],
+		[52., 2., 28., 20.],
+	];
+	assert_eq!(frames(&in_column, 80.)[1..6], wrapped);
 	let in_row = shown(|| {
 		div()
 			.flex()
 			.w(px(100.))
 			.child(ExtendedFloatingActionButton::new("e", "E", add()))
 	});
-	assert_eq!(frames(&in_row, 80.)[1..5], [
-		[0., 0., 100., 56.],
-		[0., 0., 100., 56.],
-		[16., 16., 24., 24.],
-		[52., 18., 28., 20.],
-	]);
+	assert_eq!(frames(&in_row, 80.)[1..6], wrapped);
 }
 
 #[test]
@@ -349,4 +335,404 @@ fn a_click_on_an_extended_fab_runs_its_handler() {
 	let (fab, _) = container(&support::props(&bytes));
 	app.click(fab);
 	assert_eq!(clicks.get(), 1);
+}
+
+/// An animation that a batch starts: the value, its token, its target and its timing.
+type Animation = (ValueId, u32, f32, Timing);
+
+/// A window that shows an extended FAB, which the test collapses and expands, and the batches it
+/// has sent the host.
+struct Toggled {
+	app: TestApp,
+	batches: Vec<Vec<u8>>,
+	expanded: Rc<Cell<bool>>,
+}
+
+impl Toggled {
+	/// Shows the extended FAB that `make` makes, `expanded` or not.
+	fn new(make: Make, expanded: bool) -> Self {
+		let mut app = TestApp::with_assets(Icons);
+		let shared = Rc::new(Cell::new(expanded));
+		support::open(&mut app, {
+			let expanded = Rc::clone(&shared);
+			move || {
+				make("e".into(), "E".into(), add())
+					.expanded(expanded.get())
+					.into_any_element()
+			}
+		});
+		let batches = app.take_batches();
+		Self {
+			app,
+			batches,
+			expanded: shared,
+		}
+	}
+
+	/// Shows what [`new`](Self::new) does, once the host has told the app that it lays the text
+	/// out `TEXT` dp wide.
+	fn laid_out(make: Make, expanded: bool) -> Self {
+		let mut toggled = Self::new(make, expanded);
+		toggled.report();
+		toggled
+	}
+
+	/// Has the host tell the app that it lays the text out `TEXT` dp wide, and returns the
+	/// animations that starts.
+	fn report(&mut self) -> Vec<Animation> {
+		let (_, text) = self.nodes();
+		let frame = bounds(point(px(0.), px(0.)), size(px(TEXT), px(20.)));
+		self.app.laid_out(text, frame);
+		self.take()
+	}
+
+	/// Shows the extended FAB `expanded` or not, and returns the animations that starts.
+	fn set_expanded(&mut self, expanded: bool) -> Vec<Animation> {
+		self.expanded.set(expanded);
+		self.app.update(App::refresh_windows);
+		self.take()
+	}
+
+	/// Has the host tell the app that `animation` got where it moves its value.
+	fn settle(&mut self, (value, token, target, _): Animation) {
+		self.app
+			.value_settled(value, token, Settled::Completed(target));
+		self.take();
+	}
+
+	/// Keeps the batches sent since the last call, and returns the animations they start.
+	fn take(&mut self) -> Vec<Animation> {
+		let batches = self.app.take_batches();
+		let started = batches.iter().flat_map(|bytes| animations(bytes)).collect();
+		self.batches.extend(batches);
+		started
+	}
+
+	/// The nodes of the row and of the text.
+	fn nodes(&self) -> (NodeId, NodeId) {
+		let nodes = support::props(&self.batches[0]);
+		let row = nodes
+			.iter()
+			.find(|(_, props)| props.iter().any(|prop| matches!(prop, Prop::ColumnGap(_))))
+			.map(|(node, _)| *node)
+			.expect("a node lays out the icon and the text in a row");
+		let text = nodes
+			.iter()
+			.find(|(_, props)| props.contains(&Prop::ReportsLayout(true)))
+			.map(|(node, _)| *node)
+			.expect("the text tells the app its frame");
+		(row, text)
+	}
+
+	/// The value and the stops of each prop that is bound now, by node and prop.
+	fn bound(&self) -> HashMap<(NodeId, PropId), (ValueId, Stops<'_>)> {
+		let mut bound = HashMap::new();
+		for bytes in &self.batches {
+			let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+			for op in batch.ops() {
+				let Op::SetProps { node, props } = op else {
+					continue;
+				};
+				for change in props {
+					match change {
+						PropChange::Bind(binding) => {
+							let Mapping::Stops(stops) = binding.mapping else {
+								panic!("an extended FAB binds props to stops: {binding:?}");
+							};
+							bound.insert(
+								(node, stops.prop()),
+								(binding.value, stops.iter().collect()),
+							);
+						}
+						PropChange::Set(prop) => {
+							bound.remove(&(node, prop.id()));
+						}
+						PropChange::Reset(prop) => {
+							bound.remove(&(node, prop));
+						}
+					}
+				}
+			}
+		}
+		bound
+	}
+
+	/// The frames of the box, the container, its row, the icon and the text, with each bound prop at
+	/// what its value gives at `at`.
+	fn frames(&self, at: f32) -> Vec<[f32; 4]> {
+		let batches: Vec<&[u8]> = self.batches.iter().map(Vec::as_slice).collect();
+		let shown = self
+			.bound()
+			.into_iter()
+			.map(|((node, _), (_, stops))| (node, shown_at(&stops, at)));
+		support::frames_shown(&batches, TEXT, shown)[..5].to_vec()
+	}
+}
+
+/// The frames of the box, the container, its row, the icon and the text's room of an extended FAB,
+/// each in the one it is in.
+type Frames = [[f32; 4]; 5];
+
+/// The frames of a collapsed extended FAB of each size at rest, with a text 50 dp wide.
+const COLLAPSED: [(Make, Frames); 4] = [
+	(ExtendedFloatingActionButton::new, [
+		[0., 0., 56., 56.],
+		[0., 0., 56., 56.],
+		[0., 16., 56., 24.],
+		[16., 0., 24., 24.],
+		[52., 2., 50., 20.],
+	]),
+	(ExtendedFloatingActionButton::small, [
+		[0., 0., 56., 56.],
+		[0., 0., 56., 56.],
+		[0., 16., 56., 24.],
+		[16., 0., 24., 24.],
+		[48., 2., 50., 20.],
+	]),
+	(ExtendedFloatingActionButton::medium, [
+		[0., 0., 80., 80.],
+		[0., 0., 80., 80.],
+		[0., 26., 80., 28.],
+		[26., 0., 28., 28.],
+		[66., 4., 50., 20.],
+	]),
+	(ExtendedFloatingActionButton::large, [
+		[0., 0., 96., 96.],
+		[0., 0., 96., 96.],
+		[0., 30., 96., 36.],
+		[28., 0., 36., 36.],
+		[80., 8., 50., 20.],
+	]),
+];
+
+/// The frames of an expanded extended FAB of each size at rest, with a text 50 dp wide.
+const EXPANDED: [Frames; 4] = [
+	[
+		[0., 0., 122., 56.],
+		[0., 0., 122., 56.],
+		[0., 16., 122., 24.],
+		[16., 0., 24., 24.],
+		[52., 2., 50., 20.],
+	],
+	[
+		[0., 0., 114., 56.],
+		[0., 0., 114., 56.],
+		[0., 16., 114., 24.],
+		[16., 0., 24., 24.],
+		[48., 2., 50., 20.],
+	],
+	[
+		[0., 0., 142., 80.],
+		[0., 0., 142., 80.],
+		[0., 26., 142., 28.],
+		[26., 0., 28., 28.],
+		[66., 4., 50., 20.],
+	],
+	[
+		[0., 0., 158., 96.],
+		[0., 0., 158., 96.],
+		[0., 30., 158., 36.],
+		[28., 0., 36., 36.],
+		[80., 8., 50., 20.],
+	],
+];
+
+#[test]
+fn a_collapsed_extended_fab_is_its_icon_in_a_container_as_wide_as_it_is_tall_cut_at_its_end() {
+	for (make, collapsed) in COLLAPSED {
+		let bytes = shown(move || make("e".into(), "E".into(), add()).expanded(false));
+		assert_eq!(frames(&bytes, TEXT)[..5], collapsed);
+		let nodes = support::props(&bytes);
+		let (_, props) = container(&nodes);
+		assert!(
+			props.contains(&Prop::OverflowX(Overflow::Hidden)),
+			"the container cuts the text: {props:?}"
+		);
+		let measured = nodes
+			.values()
+			.find(|props| props.contains(&Prop::ReportsLayout(true)))
+			.expect("the text tells the app its frame");
+		assert!(measured.contains(&Prop::Hidden(true)), "{measured:?}");
+		let text = nodes
+			.values()
+			.find(|props| props.iter().any(|prop| matches!(prop, Prop::Text(_))))
+			.expect("a node shows the text");
+		assert!(
+			text.contains(&Prop::TextWrap(false)),
+			"the text is on one line: {text:?}"
+		);
+	}
+}
+
+#[test]
+fn an_extended_fab_s_container_tells_accessibility_services_its_text_expanded_or_not() {
+	for expanded in [true, false] {
+		let bytes =
+			shown(move || ExtendedFloatingActionButton::new("e", "Edit", add()).expanded(expanded));
+		let nodes = support::props(&bytes);
+		let (_, props) = container(&nodes);
+		assert!(
+			props.contains(&Prop::AccessibilityLabel("Edit")),
+			"{props:?}"
+		);
+		let text = nodes
+			.values()
+			.find(|props| props.contains(&Prop::ReportsLayout(true)))
+			.expect("the text tells the app its frame");
+		assert!(
+			text.contains(&Prop::AccessibilityHidden(true)),
+			"services do not read the text again: {text:?}"
+		);
+	}
+}
+
+#[test]
+fn a_baseline_extended_fab_collapses_and_expands_with_upstream_s_timings_laid_out_at_each_end_as_at_rest()
+ {
+	let mut toggled = Toggled::laid_out(ExtendedFloatingActionButton::new, true);
+	let (row, text) = toggled.nodes();
+	assert_eq!(toggled.frames(1.), EXPANDED[0]);
+
+	let collapse = toggled.set_expanded(false);
+	let [
+		(width, _, 0., DEFAULT_SPATIAL),
+		(alpha, _, 0., FAST_EFFECTS),
+	] = collapse[..]
+	else {
+		panic!(
+			"the width shrinks with default spatial and the text fades out with fast effects: {collapse:?}"
+		);
+	};
+	let bound = toggled.bound();
+	assert_eq!(
+		bound[&(row, PropId::Width)],
+		(width, vec![
+			(-1., Prop::Width(Length::Dp(-10.))),
+			(2., Prop::Width(Length::Dp(188.)))
+		]),
+		"the width goes from 56 to 122 dp as the value goes from 0 to 1, and on past either"
+	);
+	assert_eq!(
+		bound[&(text, PropId::Opacity)],
+		(alpha, vec![
+			(0., Prop::Opacity(0.)),
+			(1., Prop::Opacity(1.))
+		])
+	);
+	assert_eq!(bound.len(), 2);
+	assert_eq!(toggled.frames(1.), EXPANDED[0]);
+	assert_eq!(toggled.frames(0.), COLLAPSED[0].1);
+	assert!(
+		toggled.frames(-0.0625)[1][2] < 56.,
+		"a spring that carries the value past 0 narrows the container past its collapsed width"
+	);
+	assert_eq!(
+		toggled.frames(-0.25)[1][2],
+		48.,
+		"but no narrower than the 48 dp of its box"
+	);
+	for animation in collapse {
+		toggled.settle(animation);
+	}
+	assert!(toggled.bound().is_empty(), "nothing is bound at rest");
+	assert_eq!(toggled.frames(0.), COLLAPSED[0].1);
+
+	let expand = toggled.set_expanded(true);
+	assert_eq!(expand, [
+		(width, 2, 1., FAST_SPATIAL),
+		(alpha, 2, 1., DEFAULT_EFFECTS)
+	]);
+	assert_eq!(toggled.frames(0.), COLLAPSED[0].1);
+	assert_eq!(toggled.frames(1.), EXPANDED[0]);
+	for animation in expand {
+		toggled.settle(animation);
+	}
+	assert!(toggled.bound().is_empty());
+	assert_eq!(toggled.frames(1.), EXPANDED[0]);
+}
+
+#[test]
+fn a_small_medium_or_large_extended_fab_moves_with_fast_spatial_and_fast_effects_both_ways() {
+	for ((make, collapsed), expanded) in COLLAPSED.into_iter().zip(EXPANDED).skip(1) {
+		let mut toggled = Toggled::laid_out(make, false);
+		let expand = toggled.set_expanded(true);
+		let [(width, _, 1., FAST_SPATIAL), (alpha, _, 1., FAST_EFFECTS)] = expand[..] else {
+			panic!("{expand:?}");
+		};
+		assert_eq!(toggled.frames(0.), collapsed);
+		assert_eq!(toggled.frames(1.), expanded);
+		assert_eq!(toggled.set_expanded(false), [
+			(width, 2, 0., FAST_SPATIAL),
+			(alpha, 2, 0., FAST_EFFECTS)
+		]);
+	}
+}
+
+#[test]
+fn an_extended_fab_moved_back_before_it_gets_there_rests_only_once_both_values_of_its_last_move_do()
+{
+	let mut toggled = Toggled::laid_out(ExtendedFloatingActionButton::new, true);
+	let collapse = toggled.set_expanded(false);
+	let expand = toggled.set_expanded(true);
+	// The collapse got to its end on the host before the host had the command to expand.
+	for animation in collapse {
+		toggled.settle(animation);
+	}
+	assert_eq!(toggled.bound().len(), 2, "the FAB still moves");
+	toggled.settle(expand[0]);
+	assert_eq!(
+		toggled.bound().len(),
+		2,
+		"the FAB moves until its text is shown too"
+	);
+	toggled.settle(expand[1]);
+	assert!(toggled.bound().is_empty());
+	assert_eq!(toggled.frames(1.), EXPANDED[0]);
+}
+
+#[test]
+fn an_extended_fab_goes_where_it_is_going_at_once_while_the_host_has_not_laid_out_its_text() {
+	let mut toggled = Toggled::new(ExtendedFloatingActionButton::new, true);
+	assert_eq!(toggled.set_expanded(false), []);
+	assert!(toggled.bound().is_empty());
+	assert_eq!(toggled.frames(0.), COLLAPSED[0].1);
+	assert_eq!(
+		toggled.report(),
+		[],
+		"the FAB does not move once the host lays out its text"
+	);
+	assert!(toggled.bound().is_empty());
+	assert_eq!(toggled.frames(0.), COLLAPSED[0].1);
+}
+
+#[test]
+fn an_extended_fab_in_a_wider_box_moves_its_row_in_the_middle_of_its_container() {
+	fn wide(id: ElementId, text: SharedString, icon: Svg) -> ExtendedFloatingActionButton {
+		ExtendedFloatingActionButton::new(id, text, icon).w(px(200.))
+	}
+	// The box, the container, its row, the icon and the text's room, with the row 122 dp wide
+	// expanded and 56 dp wide collapsed.
+	let expanded = [
+		[0., 0., 200., 56.],
+		[0., 0., 200., 56.],
+		[39., 16., 122., 24.],
+		[16., 0., 24., 24.],
+		[52., 2., 50., 20.],
+	];
+	let collapsed = [
+		[0., 0., 200., 56.],
+		[0., 0., 200., 56.],
+		[72., 16., 56., 24.],
+		[16., 0., 24., 24.],
+		[52., 2., 50., 20.],
+	];
+	let mut toggled = Toggled::laid_out(wide, true);
+	assert_eq!(toggled.frames(1.), expanded);
+	let collapse = toggled.set_expanded(false);
+	assert_eq!(toggled.frames(1.), expanded);
+	assert_eq!(toggled.frames(0.), collapsed);
+	for animation in collapse {
+		toggled.settle(animation);
+	}
+	assert_eq!(toggled.frames(0.), collapsed);
 }

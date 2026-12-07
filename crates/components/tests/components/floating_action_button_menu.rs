@@ -21,11 +21,11 @@ use gpui_native_components::{
 	ToggleFloatingActionButton,
 };
 use gpui_native_wire::{
-	Batch, DefiniteLength, Length, Mapping, Op, Prop, PropChange, PropId, Rgba, Timing, TimingKind,
-	Toggled, ValueId, ValueSource,
+	Batch, DefiniteLength, Length, Mapping, Op, Prop, PropChange, PropId, Rgba, Timing, Toggled,
+	ValueId, ValueSource,
 };
 
-use crate::support::{self, ADD, Icons, frames};
+use crate::support::{self, ADD, Icons, Stops, animations, frames, spring};
 
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const ON_PRIMARY: Rgba = Rgba(0xffff_ffff);
@@ -33,20 +33,6 @@ const PRIMARY_CONTAINER: Rgba = Rgba(0xeadd_ffff);
 const ON_PRIMARY_CONTAINER: Rgba = Rgba(0x2100_5dff);
 /// `OnPrimaryContainer` at 10%.
 const RIPPLE: Rgba = Rgba(0x2100_5d1a);
-
-/// A spring that the theme's motion moves with.
-const fn spring(stiffness: f32, damping_ratio: f32) -> Timing {
-	Timing {
-		kind: TimingKind::Spring,
-		duration: 0.,
-		x1: 0.,
-		y1: 0.,
-		x2: 0.,
-		y2: 0.,
-		stiffness,
-		damping_ratio,
-	}
-}
 
 /// The theme's slow effects motion.
 const SLOW_EFFECTS: Timing = spring(800., 1.);
@@ -97,21 +83,6 @@ fn created(bytes: &[u8]) -> Vec<(ValueId, f32, ValueSource)> {
 	created.collect()
 }
 
-/// The animations that `bytes` starts: the value, its token, its target and its timing.
-fn animations(bytes: &[u8]) -> Vec<(ValueId, u32, f32, Timing)> {
-	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
-	let animations = batch.ops().filter_map(|op| match op {
-		Op::AnimateValue {
-			value,
-			token,
-			target,
-			timing,
-		} => Some((value, token, target, timing)),
-		_ => None,
-	});
-	animations.collect()
-}
-
 /// The values that `bytes` has the host tell the app of, or stop telling it of.
 fn observed(bytes: &[u8]) -> Vec<(ValueId, bool)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -156,9 +127,6 @@ fn deleted(bytes: &[u8]) -> usize {
 		.filter(|op| matches!(op, Op::Delete { .. }))
 		.count()
 }
-
-/// What a bound prop is at each number of its value.
-type Stops<'bytes> = Vec<(f32, Prop<'bytes>)>;
 
 /// What makes a toggleable FAB of a size, as `ToggleFloatingActionButton::new` does.
 type Make = fn(&'static str, &'static str, bool, Svg, Svg) -> ToggleFloatingActionButton;

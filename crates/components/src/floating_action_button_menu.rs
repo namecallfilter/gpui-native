@@ -23,11 +23,12 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, Corner, Div, ElementId, Entity, Hsla, Pixels, ReadGlobal,
-	SharedString, Stateful, StyleRefinement, Svg, Task, Window, div, px, relative,
+	AnyElement, App, ClickEvent, Corner, Div, ElementId, Entity, Hsla, ReadGlobal, SharedString,
+	Stateful, StyleRefinement, Svg, Task, Window, div, px, relative,
 };
 
 use crate::interactive::ChangeHandler;
+use crate::motion::lerped;
 use crate::{Theme, TypeStyle, TypeStyleExt, state};
 
 /// The space on either side of a FAB menu, in dp.
@@ -588,14 +589,6 @@ impl Toggle {
 			})
 			.detach();
 	}
-}
-
-/// Stops that move a length from `unchecked` dp to `checked` dp as a toggleable FAB's progress goes
-/// from 0 to 1, and on past either as far as a spring carries the progress, less than a whole step,
-/// as upstream's `lerp` of a `Dp` does.
-fn lerped(unchecked: f32, checked: f32) -> [(f32, Pixels); 2] {
-	let step = checked - unchecked;
-	[(-1., px(unchecked - step)), (2., px(checked + step))]
 }
 
 /// How far a toggleable FAB that is `checked` or not is checked.
