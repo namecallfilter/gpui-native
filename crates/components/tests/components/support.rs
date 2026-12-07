@@ -274,21 +274,24 @@ fn laid_out<'a>(
 
 /// Lays `tree` out in `screen`, with each text, native view and text input as large as `measure`
 /// says, and then shows each prop that takes its length from a frame at that length and lays the
-/// tree out again, as a host does. Returns those props, by node.
+/// tree out again, as a host does, until no length changes. Returns those props, by node, in the
+/// order they were shown.
 pub fn lay_out(
 	tree: &mut LayoutTree, screen: Size<Option<f32>>,
 	measure: impl Fn(NodeId, Size<Constraint>) -> Size<f32>,
 ) -> Vec<(NodeId, Prop<'static>)> {
-	tree.compute(screen, &measure);
 	let mut resolved = Vec::new();
-	tree.resolve_frame_lengths(|node, prop| resolved.push((node, prop)));
-	if !resolved.is_empty() {
-		for &(node, prop) in &resolved {
+	loop {
+		tree.compute(screen, &measure);
+		let shown = resolved.len();
+		tree.resolve_frame_lengths(|node, prop| resolved.push((node, prop)));
+		if resolved.len() == shown {
+			return resolved;
+		}
+		for &(node, prop) in &resolved[shown..] {
 			tree.show(node, prop);
 		}
-		tree.compute(screen, &measure);
 	}
-	resolved
 }
 
 /// The value and the stops of each prop that `batches`, sent in that order, have bound, by node and

@@ -64,6 +64,10 @@ pub enum ApplyError {
 	/// Only `Width`, `TranslateX` and `BorderGapLength` take their length from a frame.
 	#[error("{node:?} is given a `FrameLength` for {prop:?}, which takes no length from a frame")]
 	FrameLengthForUnsupportedProp { node: NodeId, prop: PropId },
+	/// A prop takes one length.
 	#[error("{node:?} is given two `FrameLength`s for {prop:?}")]
 	TwoFrameLengthsForProp { node: NodeId, prop: PropId },
+	/// A left edge is measured from the node's own, which a width taken from it could move.
+	#[error("{node:?} is given a `FrameLength` for `Width` from a frame's left edge")]
+	WidthFromFrameLeft { node: NodeId },
 }

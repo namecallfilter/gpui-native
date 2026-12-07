@@ -12,7 +12,7 @@ use taffy::{
 };
 
 use crate::apply_error::ApplyError;
-use crate::followed::{self, Followed};
+use crate::followed::{Followed, FrameProps};
 use crate::geometry::{Constraint, Frame, Insets, Size};
 use crate::style::{self, Effect};
 use crate::values::Values;
@@ -48,8 +48,9 @@ pub struct LayoutTree {
 	/// The props that stopped following a frame while they showed another value than their own,
 	/// with their own, which the next resolution shows.
 	restores: Vec<(NodeId, Prop<'static>)>,
-	/// Reused by each resolution: the node whose frame each id names.
-	tracked: HashMap<FrameId, NodeId>,
+	/// Reused by each resolution: the node whose frame each id names, by the root, overlay or row
+	/// it is laid out in and the id.
+	tracked: HashMap<(NodeId, FrameId), NodeId>,
 	/// Reused by each resolution: each node's props that follow a frame, by their index in its
 	/// `follows`, and the length each takes, if it has one.
 	resolved: Vec<(NodeId, usize, Option<f32>)>,
@@ -77,8 +78,8 @@ struct Node {
 	overlaid_border: Option<Rect<LengthPercentage>>,
 	/// The id that names the node's frame, if it has one.
 	tracks: Option<FrameId>,
-	/// The node's props that follow a frame.
-	follows: Vec<Followed>,
+	/// The node's props that can follow a frame.
+	frame_props: FrameProps,
 }
 
 /// What pads a node beyond the padding that its props give it.
@@ -589,17 +590,19 @@ impl LayoutTree {
 	/// and passes each prop whose value changed with it to `shown`, with the value the host shows
 	/// it at from then on, as it would show a value from a batch.
 	///
-	/// A prop follows the frame of the node that its id names: the node whose
-	/// [`TrackedFrame`](PropId::TrackedFrame) is that id, or the last such node in tree order. It
-	/// shows its own value while no such node was laid out with it, by the same
-	/// [`compute`](Self::compute) or [`compute_row`](Self::compute_row) and inside the same root,
-	/// overlay or row. A layout prop, `Width`, shows it too unless the prop's node is out of flow,
-	/// so that its length cannot move the frame it follows: the node or a node around it is
-	/// absolutely positioned, that node is not and does not hold the node it follows, and the
-	/// node it follows is not around the prop's node either. A host that shows a layout prop's
-	/// new value at once lays the tree out again, which moves no frame that a prop follows.
+	/// A prop follows the frame of the node that its id names: of the nodes laid out with it, by
+	/// the same [`compute`](Self::compute) or [`compute_row`](Self::compute_row) and inside the
+	/// same root, overlay or row, the last in tree order whose
+	/// [`TrackedFrame`](PropId::TrackedFrame) is that id. It shows its own value while no node is
+	/// named. A layout prop, `Width`, shows it too unless its length can move no frame that an id
+	/// names: the prop's node or a node around it is absolutely positioned, and the nearest such
+	/// node neither is nor holds a node that an id names.
 	///
 	/// A prop that stopped following a frame is passed with its own value, once it showed another.
+	///
+	/// A host that shows a `Width` lays the tree out and resolves again, until a resolution shows
+	/// none. A `Width` that follows a frame moves no frame that an id names, so that is the second
+	/// resolution, or the third where the first showed a `Width`'s own value.
 	///
 	/// # Panics
 	///
@@ -616,14 +619,12 @@ impl LayoutTree {
 			..
 		} = self;
 		for (node, prop) in restores.drain(..) {
-			if nodes.slot(node).is_some() {
-				shown(node, prop);
-			}
+			shown(node, prop);
 		}
 		tracked.clear();
 		for &id in &*laid_out {
 			if let Some(frame) = nodes.live(id).tracks {
-				match tracked.entry(frame) {
+				match tracked.entry((nodes.laid_out_in(id), frame)) {
 					Entry::Vacant(entry) => {
 						entry.insert(id);
 					}
@@ -637,16 +638,16 @@ impl LayoutTree {
 		}
 		resolved.clear();
 		for &reader in &*laid_out {
-			for (index, followed) in nodes.live(reader).follows.iter().enumerate() {
-				let source = tracked.get(&followed.length.frame);
+			for (index, followed) in nodes.live(reader).frame_props.follows().iter().enumerate() {
+				let source = tracked.get(&(nodes.laid_out_in(reader), followed.frame));
 				let length = source.and_then(|&source| {
-					nodes.followed_length(taffy, reader, source, followed, *density)
+					nodes.followed_length(taffy, tracked, reader, source, followed, *density)
 				});
 				resolved.push((reader, index, length));
 			}
 		}
 		for &(reader, index, length) in &*resolved {
-			if let Some(prop) = nodes.live_mut(reader).follows[index].show(length) {
+			if let Some(prop) = nodes.live_mut(reader).frame_props.show(index, length) {
 				shown(reader, prop);
 			}
 		}
@@ -703,7 +704,7 @@ impl LayoutTree {
 			padded: None,
 			overlaid_border: None,
 			tracks: None,
-			follows: Vec::new(),
+			frame_props: FrameProps::default(),
 		});
 		self.displaced.push(id);
 		Ok(())
@@ -730,6 +731,7 @@ impl LayoutTree {
 		if node.kind == NodeKind::Overlay {
 			self.overlays.retain(|&overlay| overlay != id);
 		}
+		self.restores.retain(|&(restored, _)| restored != id);
 		self.taffy
 			.remove(node.taffy)
 			.expect("a live node has a taffy node");
@@ -753,7 +755,7 @@ impl LayoutTree {
 			match change {
 				PropChange::Set(Prop::TrackedFrame(frame)) => node.tracks = frame,
 				PropChange::Reset(PropId::TrackedFrame) => node.tracks = None,
-				change => followed::refollow(id, &mut node.follows, change, &mut self.restores)?,
+				change => node.frame_props.change(id, change, &mut self.restores)?,
 			}
 		}
 		self.restyle(
@@ -1039,6 +1041,16 @@ impl Nodes {
 		})
 	}
 
+	/// The root, overlay or node of a row that `id` is laid out in: the last node of
+	/// [`laid_out_with`](Self::laid_out_with).
+	fn laid_out_in(&self, id: NodeId) -> NodeId {
+		let mut top = id;
+		while let Place::ChildOf(parent) = self.live(top).place {
+			top = parent;
+		}
+		top
+	}
+
 	/// Whether `a` comes before `b` in tree order: `a` holds `b`, or the child of the node that
 	/// holds both that `a` is inside of comes before the one `b` is inside of.
 	fn precedes(&self, a: NodeId, b: NodeId) -> bool {
@@ -1064,16 +1076,14 @@ impl Nodes {
 		(at(a[apart]), a[apart].0) < (at(b[apart]), b[apart].0)
 	}
 
-	/// The length, in dp, that `followed`, a prop of `reader`, takes from the frame of `source`,
-	/// if it can follow it, as [`LayoutTree::resolve_frame_lengths`] says, both laid out with
-	/// `density` device pixels to the dp.
+	/// The length, in dp, that `followed`, a prop of `reader`, takes from the frame of `source`, a
+	/// node laid out with it, if it can follow it, as [`LayoutTree::resolve_frame_lengths`] says:
+	/// `named` holds each node that an id names, and all are laid out with `density` device pixels
+	/// to the dp.
 	fn followed_length(
-		&self, taffy: &TaffyTree<NodeId>, reader: NodeId, source: NodeId, followed: &Followed,
-		density: f32,
+		&self, taffy: &TaffyTree<NodeId>, named: &HashMap<(NodeId, FrameId), NodeId>,
+		reader: NodeId, source: NodeId, followed: &Followed, density: f32,
 	) -> Option<f32> {
-		if self.laid_out_with(reader).last() != self.laid_out_with(source).last() {
-			return None;
-		}
 		if followed.lays_out() {
 			let style = |id: NodeId| {
 				taffy
@@ -1082,8 +1092,9 @@ impl Nodes {
 			};
 			let absolute = |&id: &NodeId| style(id).position == taffy::Position::Absolute;
 			let out_of_flow = self.laid_out_with(reader).find(absolute)?;
-			if self.laid_out_with(reader).any(|id| id == source)
-				|| self.laid_out_with(source).any(|id| id == out_of_flow)
+			if named
+				.values()
+				.any(|&named| self.laid_out_with(named).any(|id| id == out_of_flow))
 			{
 				return None;
 			}
@@ -1093,7 +1104,7 @@ impl Nodes {
 				.layout(self.live(id).taffy)
 				.expect("a live node has a taffy node")
 		};
-		let quantity = match followed.length.quantity {
+		let pixels = match followed.quantity {
 			FrameQuantity::Width => layout(source).size.width,
 			FrameQuantity::Left => {
 				let left = |id| {
@@ -1104,7 +1115,7 @@ impl Nodes {
 				left(source) - left(reader)
 			}
 		};
-		Some(followed.length.scale * quantity / density + followed.length.offset)
+		Some(followed.length(pixels, density))
 	}
 
 	/// The children of `id` that its layout holds: all but the overlays.

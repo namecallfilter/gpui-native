@@ -7,6 +7,7 @@ use gpui_native_wire::{
 	Length, NodeId, NodeKind, Position, Prop, PropId,
 };
 
+use crate::lists::list;
 use crate::support::{SCREEN, apply, children, frames, no_text, set, try_apply};
 
 const TAB: FrameId = FrameId(7);
@@ -63,6 +64,23 @@ fn resolved(tree: &mut LayoutTree) -> Vec<(u32, Prop<'static>)> {
 	let mut shown = Vec::new();
 	tree.resolve_frame_lengths(|node, prop| shown.push((node.0, prop)));
 	shown
+}
+
+/// Lays `tree` out, resolves its frame lengths and shows them, as a host does, until a resolution
+/// shows nothing, and returns what each one before it showed.
+fn settled(tree: &mut LayoutTree) -> Vec<Vec<(u32, Prop<'static>)>> {
+	let mut resolutions = Vec::new();
+	for _ in 0..4 {
+		let shown = resolved(tree);
+		if shown.is_empty() {
+			return resolutions;
+		}
+		for &(node, prop) in &shown {
+			tree.show(NodeId(node), prop);
+		}
+		resolutions.push(shown);
+	}
+	panic!("the lengths settle by the fourth resolution, after {resolutions:?}");
 }
 
 #[test]
@@ -133,7 +151,7 @@ fn width_of(frame: FrameId) -> FrameLength {
 }
 
 #[test]
-fn a_width_shows_its_own_where_the_node_out_of_flow_holds_the_frame() {
+fn a_width_shows_its_own_where_the_node_out_of_flow_holds_a_node_that_an_id_names() {
 	let mut tree = tabs(true);
 	// 4 and 5 are in the container 3, which is out of flow, and 5 follows the frame of 4.
 	apply(&mut tree, |writer| {
@@ -148,21 +166,96 @@ fn a_width_shows_its_own_where_the_node_out_of_flow_holds_the_frame() {
 		children(writer, 3, [4, 5]);
 	});
 	assert_eq!(resolved(&mut tree), []);
+	// Another width that followed the frame of 4 would move it.
+	apply(&mut tree, |writer| {
+		follow(writer, 5, [of_tab(PropId::Width, FrameQuantity::Width)]);
+	});
+	assert_eq!(resolved(&mut tree), []);
 }
 
 #[test]
-fn a_width_shows_its_own_where_it_follows_its_own_frame_or_one_around_it() {
+fn widths_that_follow_each_others_frames_show_their_own() {
 	let mut tree = tabs(true);
 	apply(&mut tree, |writer| {
+		writer.create(NodeId(4), NodeKind::Container);
+		set(writer, 4, [Prop::Position(Position::Absolute)]);
+		children(writer, 0, [1, 2, 3, 4]);
 		set(writer, 3, [Prop::TrackedFrame(Some(FrameId(8)))]);
-		follow(writer, 3, [width_of(FrameId(8))]);
+		follow(writer, 3, [width_of(FrameId(9))]);
+		set(writer, 4, [Prop::TrackedFrame(Some(FrameId(9)))]);
+		follow(writer, 4, [width_of(FrameId(8))]);
 	});
 	assert_eq!(resolved(&mut tree), []);
+}
+
+#[test]
+fn a_width_follows_the_frame_of_a_node_around_it() {
+	let mut tree = tabs(true);
 	apply(&mut tree, |writer| {
 		set(writer, 0, [Prop::TrackedFrame(Some(FrameId(9)))]);
 		follow(writer, 3, [width_of(FrameId(9))]);
 	});
-	assert_eq!(resolved(&mut tree), []);
+	// The root is as wide as the tabs.
+	assert_eq!(settled(&mut tree), [vec![(
+		3,
+		Prop::Width(Length::Dp(160.))
+	)]]);
+}
+
+#[test]
+fn a_left_edge_that_a_shown_width_moves_is_followed_after_the_next_layout() {
+	let mut tree = tabs(true);
+	// The container 3 is as far right as it can be, so its width moves its left edge.
+	apply(&mut tree, |writer| {
+		set(writer, 3, [Prop::InsetRight(Length::Dp(0.))]);
+		follow(writer, 3, [
+			of_tab(PropId::Width, FrameQuantity::Width),
+			of_tab(PropId::TranslateX, FrameQuantity::Left),
+		]);
+	});
+	assert_eq!(settled(&mut tree), [
+		vec![
+			(3, Prop::Width(Length::Dp(100.))),
+			(3, Prop::TranslateX(DefiniteLength::Dp(-100.))),
+		],
+		vec![(3, Prop::TranslateX(DefiniteLength::Dp(0.)))],
+	]);
+}
+
+#[test]
+fn a_width_that_shows_its_own_again_can_move_a_frame_that_the_next_layout_resolves() {
+	let mut tree = tabs(true);
+	// 5, out of flow in the row 4, follows the tab 2, and 6 follows the frame of 4.
+	apply(&mut tree, |writer| {
+		for node in [4, 5, 6] {
+			writer.create(NodeId(node), NodeKind::Container);
+		}
+		set(writer, 4, [
+			Prop::Display(Display::Flex),
+			Prop::TrackedFrame(Some(FrameId(8))),
+		]);
+		set(writer, 5, [Prop::Position(Position::Absolute)]);
+		follow(writer, 5, [of_tab(PropId::Width, FrameQuantity::Width)]);
+		set(writer, 6, [Prop::Position(Position::Absolute)]);
+		follow(writer, 6, [width_of(FrameId(8))]);
+		children(writer, 4, [5]);
+		children(writer, 0, [1, 2, 3, 4, 6]);
+	});
+	assert_eq!(settled(&mut tree), [vec![
+		(6, Prop::Width(Length::Dp(0.))),
+		(5, Prop::Width(Length::Dp(100.))),
+	]]);
+	// In flow, 5 is laid out at the width it showed, and then at its own.
+	apply(&mut tree, |writer| {
+		set(writer, 5, [Prop::Position(Position::Relative)]);
+	});
+	assert_eq!(settled(&mut tree), [
+		vec![
+			(6, Prop::Width(Length::Dp(100.))),
+			(5, Prop::Width(Length::Auto)),
+		],
+		vec![(6, Prop::Width(Length::Dp(0.)))],
+	]);
 }
 
 #[test]
@@ -194,23 +287,100 @@ fn of_two_nodes_that_track_one_id_the_last_in_tree_order_is_followed() {
 }
 
 #[test]
+fn a_node_laid_out_apart_from_a_prop_takes_no_frame_from_it_though_it_comes_later() {
+	let mut tree = tabs(true);
+	// 5, in the overlay 4, comes after the tab 2 in tree order.
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(4), NodeKind::Overlay);
+		writer.create(NodeId(5), NodeKind::Container);
+		set(writer, 5, [
+			Prop::Width(Length::Dp(30.)),
+			Prop::TrackedFrame(Some(TAB)),
+		]);
+		children(writer, 4, [5]);
+		children(writer, 0, [1, 2, 3, 4]);
+		follow(writer, 3, [of_tab(PropId::Width, FrameQuantity::Width)]);
+	});
+	assert_eq!(resolved(&mut tree), [(3, Prop::Width(Length::Dp(100.)))]);
+}
+
+#[test]
+fn each_row_of_a_list_follows_the_frame_that_its_own_node_names() {
+	let mut tree = list(2, 0);
+	// Each row holds a container that tracks the id, 40 and 70 dp wide, and then one out of flow
+	// that follows it.
+	apply(&mut tree, |writer| {
+		for (row, tracker, width) in [(1, 3, 40.), (2, 5, 70.)] {
+			writer.create(NodeId(tracker), NodeKind::Container);
+			writer.create(NodeId(tracker + 1), NodeKind::Container);
+			set(writer, tracker, [
+				Prop::Width(Length::Dp(width)),
+				Prop::TrackedFrame(Some(TAB)),
+			]);
+			set(writer, tracker + 1, [Prop::Position(Position::Absolute)]);
+			follow(writer, tracker + 1, [of_tab(
+				PropId::Width,
+				FrameQuantity::Width,
+			)]);
+			children(writer, row, [tracker, tracker + 1]);
+		}
+	});
+	let mut row = |node| {
+		tree.compute_row(NodeId(node), 300., no_text);
+		let mut shown = Vec::new();
+		tree.resolve_frame_lengths(|node, prop| shown.push((node.0, prop)));
+		shown
+	};
+	assert_eq!(row(1), [(4, Prop::Width(Length::Dp(40.)))]);
+	assert_eq!(row(2), [(6, Prop::Width(Length::Dp(70.)))]);
+}
+
+#[test]
+fn a_left_edge_is_where_each_node_is_laid_out_inside_the_nodes_around_it() {
+	let mut tree = tabs(true);
+	// 4 is 10 dp into the tab 2, and 5 is in the container 3, 30 dp in.
+	apply(&mut tree, |writer| {
+		for node in [4, 5] {
+			writer.create(NodeId(node), NodeKind::Container);
+		}
+		set(writer, 2, [Prop::PaddingLeft(DefiniteLength::Dp(10.))]);
+		set(writer, 4, [Prop::TrackedFrame(Some(FrameId(8)))]);
+		children(writer, 2, [4]);
+		set(writer, 3, [Prop::InsetLeft(Length::Dp(30.))]);
+		follow(writer, 5, [FrameLength {
+			frame: FrameId(8),
+			..of_tab(PropId::TranslateX, FrameQuantity::Left)
+		}]);
+		children(writer, 3, [5]);
+	});
+	assert_eq!(resolved(&mut tree), [(
+		5,
+		Prop::TranslateX(DefiniteLength::Dp(40.))
+	)]);
+}
+
+#[test]
 fn a_prop_shows_its_own_value_while_no_node_tracks_its_frame_and_once_it_stops_following() {
 	let mut tree = tabs(true);
 	apply(&mut tree, |writer| {
 		set(writer, 2, [Prop::TrackedFrame(None)]);
+		set(writer, 3, [Prop::InsetLeft(Length::Dp(30.))]);
 		follow(writer, 3, [of_tab(PropId::TranslateX, FrameQuantity::Left)]);
 	});
 	assert_eq!(resolved(&mut tree), []);
 	apply(&mut tree, |writer| {
 		set(writer, 1, [Prop::TrackedFrame(Some(TAB))]);
 	});
-	assert_eq!(resolved(&mut tree), []);
+	assert_eq!(resolved(&mut tree), [(
+		3,
+		Prop::TranslateX(DefiniteLength::Dp(-30.))
+	)]);
 	apply(&mut tree, |writer| {
 		set(writer, 2, [Prop::TrackedFrame(Some(TAB))]);
 	});
 	assert_eq!(resolved(&mut tree), [(
 		3,
-		Prop::TranslateX(DefiniteLength::Dp(60.))
+		Prop::TranslateX(DefiniteLength::Dp(30.))
 	)]);
 	apply(&mut tree, |writer| follow(writer, 3, []));
 	assert_eq!(resolved(&mut tree), [(
@@ -232,6 +402,36 @@ fn a_prop_that_a_batch_gives_a_value_as_it_stops_following_shows_that_value() {
 	});
 	assert_eq!(resolved(&mut tree), [], "the host shows the batch's width");
 	assert_eq!(frames(&tree)[3], [0., 0., 100., 6.]);
+}
+
+#[test]
+fn a_prop_that_stops_following_shows_the_value_that_a_batch_gave_it_before_it_followed() {
+	let mut tree = tabs(true);
+	apply(&mut tree, |writer| {
+		set(writer, 3, [Prop::Width(Length::Dp(50.))]);
+		follow(writer, 3, [of_tab(PropId::Width, FrameQuantity::Width)]);
+	});
+	assert_eq!(resolved(&mut tree), [(3, Prop::Width(Length::Dp(100.)))]);
+	apply(&mut tree, |writer| follow(writer, 3, []));
+	assert_eq!(resolved(&mut tree), [(3, Prop::Width(Length::Dp(50.)))]);
+}
+
+#[test]
+fn a_node_made_again_under_the_id_of_one_that_stopped_following_shows_nothing_of_it() {
+	let mut tree = tabs(true);
+	apply(&mut tree, |writer| {
+		set(writer, 3, [Prop::Width(Length::Dp(50.))]);
+		follow(writer, 3, [of_tab(PropId::Width, FrameQuantity::Width)]);
+	});
+	resolved(&mut tree);
+	apply(&mut tree, |writer| {
+		follow(writer, 3, []);
+		children(writer, 0, [1, 2]);
+		writer.delete(NodeId(3));
+		writer.create(NodeId(3), NodeKind::Container);
+		children(writer, 0, [1, 2, 3]);
+	});
+	assert_eq!(resolved(&mut tree), []);
 }
 
 #[test]
@@ -258,5 +458,13 @@ fn a_length_for_a_prop_that_follows_no_frame_or_a_second_one_for_a_prop_is_refus
 			node: NodeId(3),
 			prop: PropId::Width,
 		})
+	);
+	let mut tree = tabs(true);
+	let from_left = try_apply(&mut tree, |writer| {
+		follow(writer, 3, [of_tab(PropId::Width, FrameQuantity::Left)]);
+	});
+	assert_eq!(
+		from_left,
+		Err(ApplyError::WidthFromFrameLeft { node: NodeId(3) })
 	);
 }
