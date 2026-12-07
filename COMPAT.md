@@ -484,7 +484,7 @@ features and font fallbacks.
     value made after the element is shown moves from the next batch. The offset form follows every change
     of the offset, also a jump to where the handle asks and one that a change in the content's size makes.
     The movement form follows the user's drags and flings, what accessibility services scroll and the scrolls
-    that bring a focused view into sight, and not a jump that the handle or `ListState::scroll_to` asks for,
+    that bring a focused view into sight, and not a jump or glide that the handle or `ListState::scroll_to` asks for,
     nor a splice or a change in the content's size: a message that comes in above the messages in sight
     leaves a bar that follows the list where it is. A range whose ends are not finite numbers, or whose start is after its
     end, panics where the value is made.
@@ -675,6 +675,16 @@ features and font fallbacks.
   propagation of a mouse event does not keep a click from any element, because Android makes the click. As
   with a click, the listeners are those of the views the host had. The host's view takes every touch that
   starts on it while it shows the app.
+- **Occluding:** `InteractiveElement::occlude` has GPUI's signature. As in GPUI, the mouse over an element
+  that occludes is over none of the elements around it: their mouse listeners are not run for it, a finger
+  that lifts there is up outside of them, and a click in the element does not go out of it to their click
+  listeners. Without it, Android gives a touch that an element does not take to the elements drawn under it,
+  which a tap there then clicks or presses and a drag scrolls, though their mouse listeners are not run, as
+  **The mouse** says. An element that occludes takes every touch that starts on it, once what is in it has
+  passed on the touch, so none of that reaches what is under it. An element around it that scrolls still
+  scrolls when a finger drags on it, as it does from any element in it. A hover over it and a turn of the
+  scroll wheel reach neither the elements under it nor those around it, as GPUI blocks both from every
+  element behind it.
 - **Active styles:** an element is active while Android has its view pressed, and the host shows the
   active style by itself, without a render. The press ends when the finger leaves the element, and starts
   a little later when the element or the app's view is inside something that scrolls. A finger on an element inside this
@@ -722,6 +732,12 @@ features and font fallbacks.
   changes the offset of a handle notifies the view that gave the handle to its element, as GPUI does, and the
   app is not told of the others. A new Activity is scrolled to where
   the last one was. `ScrollHandle` has `new`, `offset`, `set_offset` and `scroll_to_bottom` only.
+  `gpui::native::ScrollHandleExt::animate_to`, which GPUI lacks, has the host glide the element from where it
+  is to an offset, a frame at a time, with a transition's `Timing`, as Compose's `animateScrollTo` does, and
+  say where the element is on each frame. A touch that goes down on the element stops the glide where it is,
+  as do any other scroll, such as a drag or what an accessibility service scrolls, and a later `set_offset`
+  and `scroll_to_bottom`. A later `animate_to` takes over from where the element is, and a spring at the speed
+  it has. While the system's settings turn animations off, the element goes to the offset at once.
 - **Lists:** `uniform_list` and `list` are each an Android `RecyclerView`, which scrolls and flings it
   without the app. What follows is said of `uniform_list` and holds for `list` too, apart from what is said
   of `list` after it. The
@@ -966,8 +982,8 @@ features and font fallbacks.
 
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
-- Input: every method of `InteractiveElement` but `id`, `group`, `track_focus`, `focus_visible` and the four
-  mouse listeners,
+- Input: every method of `InteractiveElement` but `id`, `group`, `track_focus`, `focus_visible`, `occlude`
+  and the four mouse listeners,
   and of `StatefulInteractiveElement` but `on_click`, `active`, `group_active`, `track_scroll` and the three
   that make it scroll,
   the methods of `Interactivity`, hover, drag and drop, the scroll wheel, the other input events,

@@ -27,6 +27,7 @@ internal object Wire {
 		const val ENTER = 20
 		const val REQUEST_FRAME = 21
 		const val SET_SYSTEM_BAR_ICONS = 22
+		const val ANIMATE_SCROLL_TO = 23
 		const val LIST_SCROLL_TO_START = 50
 		const val CREATE_VALUE = 70
 		const val DELETE_VALUE = 71
@@ -152,6 +153,7 @@ internal object Wire {
 		const val FOCUSED = 87
 		const val DUPLICATES_PARENT_STATE = 88
 		const val DEFAULT_FOCUS_HIGHLIGHT = 89
+		const val OCCLUDE = 90
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -1004,6 +1006,7 @@ internal object Wire {
 		abstract fun focused(value: AnimatedValues)
 		abstract fun duplicatesParentState(value: Boolean)
 		abstract fun defaultFocusHighlight(value: Boolean)
+		abstract fun occlude(value: Boolean)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1137,6 +1140,7 @@ internal object Wire {
 				PropId.FOCUSED -> focused(readAnimatedValues(buffer))
 				PropId.DUPLICATES_PARENT_STATE -> duplicatesParentState(buffer.get().toInt() != 0)
 				PropId.DEFAULT_FOCUS_HIGHLIGHT -> defaultFocusHighlight(buffer.get().toInt() != 0)
+				PropId.OCCLUDE -> occlude(buffer.get().toInt() != 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1273,6 +1277,7 @@ internal object Wire {
 				PropId.FOCUSED -> focused(AnimatedValues.NONE)
 				PropId.DUPLICATES_PARENT_STATE -> duplicatesParentState(false)
 				PropId.DEFAULT_FOCUS_HIGHLIGHT -> defaultFocusHighlight(true)
+				PropId.OCCLUDE -> occlude(false)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1408,6 +1413,7 @@ internal object Wire {
 			focused(AnimatedValues.NONE)
 			duplicatesParentState(false)
 			defaultFocusHighlight(true)
+			occlude(false)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

@@ -6,11 +6,12 @@ use gpui_native_wire::{Batch, Op, Prop, PropChange};
 use scroll::{CHIPS, ROWS};
 
 // The root is node 0. Before the chips come two texts, each in an element, a row of three
-// buttons with a text each and what keeps them apart, and a row of one button.
+// buttons with a text each and what keeps them apart, and a row of two such buttons.
 const TO_THE_END: NodeId = NodeId(6);
 const TO_THE_TOP: NodeId = NodeId(9);
 const PAST_THE_END: NodeId = NodeId(12);
-const CHIP_LIST: u32 = 17;
+const GLIDE: NodeId = NodeId(18);
+const CHIP_LIST: u32 = 20;
 
 /// The node of chip `chip`, counted from 1: the chips are an element and a text each.
 fn chip(chip: u32) -> NodeId {
@@ -29,7 +30,7 @@ fn row(row: u32) -> NodeId {
 }
 
 /// The ops of the batches submitted since the last call that are not the first render's: the
-/// texts they set, and where they scroll a node to.
+/// texts they set, and where they scroll or glide a node to.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {
@@ -44,6 +45,9 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 					}
 				}
 				Op::ScrollTo { node, x, y } => changes.push(format!("{node:?} to {x}, {y}")),
+				Op::AnimateScrollTo { node, x, y, .. } => {
+					changes.push(format!("{node:?} glides to {x}, {y}"));
+				}
 				_ => {}
 			}
 		}
@@ -56,15 +60,16 @@ fn the_screen_says_how_far_the_rows_are_scrolled_and_its_buttons_scroll_them() {
 	let mut app = TestApp::new();
 	app.update(scroll::open).expect("the app has no window yet");
 	let shown = changes(&mut app);
-	assert_eq!(shown[..6], [
+	assert_eq!(shown[..7], [
 		"Scrolled 0",
 		"No touch yet",
 		"To the end",
 		"To the top",
 		"Past the end",
-		"Resize the rows"
+		"Resize the rows",
+		"Glide to the ends"
 	]);
-	assert_eq!(shown[6 + CHIPS + ROWS..], ["Inner row"]);
+	assert_eq!(shown[7 + CHIPS + ROWS..], ["Inner row"]);
 
 	app.scroll(rows(), 0., 99.6);
 	assert_eq!(changes(&mut app), ["Scrolled 100"]);
@@ -85,6 +90,12 @@ fn the_screen_says_how_far_the_rows_are_scrolled_and_its_buttons_scroll_them() {
 	]);
 	app.scroll(rows(), 0., 400.);
 	assert_eq!(changes(&mut app), ["Scrolled 400"]);
+
+	app.click(GLIDE);
+	assert_eq!(changes(&mut app), [
+		format!("NodeId({CHIP_LIST}) glides to inf, 0"),
+		format!("{:?} glides to 0, inf", rows())
+	]);
 }
 
 #[test]

@@ -122,15 +122,33 @@ class BarsTest {
 	fun theToolBarSlidesOutAsFarAsThePageIsScrolled() {
 		show { scenario ->
 			val (step, slid) = onActivity(scenario) {
-				val page = page(it)
-				val bar = Math.round(BAR * density(it))
-				// Down further than the bar slides and back up takes the bar all the way in, wherever it was.
-				page.scrollBy(0, 2 * bar)
-				page.scrollBy(0, -2 * bar)
-				page.scrollBy(0, bar / 4)
+				val bar = toolBarIn(it)
+				page(it).scrollBy(0, bar / 4)
 				bar / 4 to element(it, "Tools").translationY
 			}
 			assertEquals("the tool bar is out by as many pixels as the page scrolled", step.toFloat(), slid, 0.5f)
+		}
+	}
+
+	@Test
+	fun aDragThatStartsOnTheToolBarScrollsNotThePageUnderIt() {
+		show { scenario ->
+			onActivity(scenario, ::toolBarIn)
+			val texts = texts(scenario) { true }
+			drag(texts.named("Tools"), texts.named("Line 2"))
+			assertEquals("the page is still at its top", Rested(0f, 1f), rested(scenario))
+		}
+	}
+
+	@Test
+	fun aTurnOfTheWheelOverTheToolBarScrollsNotThePageUnderIt() {
+		show { scenario ->
+			onActivity(scenario, ::toolBarIn)
+			val texts = texts(scenario) { true }
+			wheel(scenario, texts.named("Tools"))
+			assertEquals("the page is still at its top", 0f, rested(scenario).scrolled, 0f)
+			wheel(scenario, texts.named("Line 2"))
+			assertTrue("the same turn over the page scrolls it", rested(scenario).scrolled > 0f)
 		}
 	}
 
@@ -229,6 +247,33 @@ class BarsTest {
 			InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
 			event.recycle()
 		}
+	}
+
+	/**
+	 * Scrolls the page down further than the tool bar slides and back up, which takes the bar all the way in wherever it
+	 * was, and leaves the page where it was. Returns how far the bar slides, in pixels.
+	 */
+	private fun toolBarIn(activity: GpuiActivity): Int {
+		val bar = Math.round(BAR * density(activity))
+		page(activity).scrollBy(0, 2 * bar)
+		page(activity).scrollBy(0, -2 * bar)
+		check(element(activity, "Tools").translationY == 0f) { "the tool bar is in" }
+		return bar
+	}
+
+	/** Turns a mouse's wheel down by a step with the mouse in the middle of [over]. */
+	private fun wheel(scenario: ActivityScenario<GpuiActivity>, over: Text) = onActivity(scenario) {
+		val window = IntArray(2).also { at -> it.window.decorView.getLocationOnScreen(at) }
+		val pointer = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
+		val coords = MotionEvent.PointerCoords().apply {
+			x = over.bounds.exactCenterX() - window[0]
+			y = over.bounds.exactCenterY() - window[1]
+			setAxisValue(MotionEvent.AXIS_VSCROLL, -1f)
+		}
+		val time = SystemClock.uptimeMillis()
+		val event = MotionEvent.obtain(time, time, MotionEvent.ACTION_SCROLL, 1, arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+		it.window.decorView.dispatchGenericMotionEvent(event)
+		event.recycle()
 	}
 
 	/** How far the page is scrolled, in dp, and how opaque the header is, read together. */

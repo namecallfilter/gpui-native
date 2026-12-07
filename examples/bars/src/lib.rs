@@ -14,8 +14,9 @@
 //! scrolls. A line reads how far the page is scrolled and how far the list's bar is out, so the
 //! app observes those values.
 //!
-//! The header and the bars each have a label, by which the example's tests find them, in a color
-//! that cannot be seen.
+//! The header and the bars each take every touch that starts on them, so a drag on one scrolls
+//! nothing under it. Each has a label, by which the example's tests find them, in a color that
+//! cannot be seen.
 
 use std::thread;
 use std::time::Duration;
@@ -157,9 +158,11 @@ fn row(text: String) -> Div {
 	div().h(px(LINE)).px(px(16.)).child(text)
 }
 
-/// A bar over the width of what it is in, with the text `label` in it, drawn in no color.
+/// A bar over the width of what it is in, which occludes it, with the text `label` in it, drawn
+/// in no color.
 fn bar(label: &'static str) -> Div {
 	div()
+		.occlude()
 		.absolute()
 		.left_0()
 		.w_full()

@@ -694,12 +694,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * The innermost node at ([x], [y]) in this view that the app is told of the pointer on, or
-	 * [NO_NODE]: one that takes every event of the pointer if it [moved], and any of them if not.
+	 * [NO_NODE]: one that takes every event of the pointer if it [moved], and any of them if not, and not one around a
+	 * view there that occludes, as GPUI has no element around one that occludes under the mouse.
 	 */
 	private fun pointerTarget(x: Float, y: Float, moved: Boolean): Int {
 		val least = if (moved) Wire.PointerEvents.ALL else Wire.PointerEvents.EDGES
 		var node = NO_NODE
-		forEachViewAt(x, y) { if (it is InteractiveView && it.pointerEvents >= least) node = it.node }
+		forEachViewAt(x, y) {
+			if (it !is InteractiveView) return@forEachViewAt
+			if (it.occludes) node = NO_NODE
+			if (it.pointerEvents >= least) node = it.node
+		}
 		return node
 	}
 
@@ -899,10 +904,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
 				Wire.OpCode.REQUEST_FRAME -> asksFrame = true
 				Wire.OpCode.SET_SYSTEM_BAR_ICONS -> setSystemBarIcons(activity()?.window, buffer)
-				Wire.OpCode.SCROLL_TO -> {
+				Wire.OpCode.SCROLL_TO, Wire.OpCode.ANIMATE_SCROLL_TO -> {
 					val density = resources.displayMetrics.density
 					val x = buffer.getFloat() * density
-					(nodes[node] as ScrollNode).target = PointF(x, buffer.getFloat() * density)
+					val y = buffer.getFloat() * density
+					val timing = if (op == Wire.OpCode.ANIMATE_SCROLL_TO) Wire.readTiming(buffer) else null
+					(nodes[node] as ScrollNode).target = ScrollTarget(x, y, timing)
 				}
 				Wire.OpCode.LIST_SPLICE -> {
 					val version = buffer.getInt()
@@ -1239,7 +1246,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun still(view: View) {
 		when (view) {
 			is ImageNodeView -> view.dispose()
-			is ScrollNode -> view.stopFling()
+			is ScrollNode -> {
+				view.stopFling()
+				view.glide.stop()
+			}
 			is ListView -> view.stopScroll()
 			is NativeSlotView -> view.removeAllViews()
 		}
@@ -2274,6 +2284,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun defaultFocusHighlight(value: Boolean) {
 			view.defaultFocusHighlightEnabled = value
+		}
+
+		override fun occlude(value: Boolean) {
+			val view = view as? InteractiveView ?: return
+			if (view.occludes == value) return
+			view.occludes = value
+			val occlusion = if (value) Occlusion else null
+			this.view.setOnTouchListener(occlusion)
+			this.view.setOnGenericMotionListener(occlusion)
 		}
 
 		override fun hint(value: String) {

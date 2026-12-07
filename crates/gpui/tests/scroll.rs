@@ -6,7 +6,8 @@ use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, TestApp,
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
+	ScrollHandleExt, TestApp, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -243,6 +244,85 @@ fn scrolling_to_the_bottom_asks_the_host_for_the_end_of_the_element() {
 		point(px(-40.), px(-120.)),
 		"only the host knows where the bottom is"
 	);
+}
+
+/// The op that animates node 1's scroll to `y` with a spring of stiffness 700 and damping 0.9.
+fn animated_to(y: f32) -> String {
+	format!(
+		"AnimateScrollTo {{ node: NodeId(1), x: 0.0, y: {y:?}, timing: Timing {{ kind: Spring, \
+		 duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: 700.0, damping_ratio: 0.9 }} }}"
+	)
+}
+
+#[test]
+fn an_offset_that_a_handle_animates_to_reaches_the_host_with_its_timing() {
+	let mut app = TestApp::new();
+	let scroller = open(&mut app, tracked_list);
+	let handle = handle(&mut app, &scroller);
+	app.take_batches();
+
+	app.update(|_| handle.animate_to(point(px(0.), px(-300.)), Timing::spring(700., 0.9)));
+	assert_eq!(batches(&mut app), [[animated_to(300.)]]);
+	assert_eq!(renders(&mut app, &scroller), 1);
+	assert_eq!(
+		handle.offset(),
+		point(px(0.), px(0.)),
+		"the handle has where the host last said the element is until it says it moved"
+	);
+
+	app.scroll(NodeId(1), 0., 120.);
+	assert_eq!(handle.offset(), point(px(0.), px(-120.)));
+	assert_eq!(
+		batches(&mut app),
+		[[""; 0]; 0],
+		"the host is asked for the scroll once"
+	);
+}
+
+#[test]
+fn the_last_offset_that_a_handle_is_asked_for_in_a_turn_is_the_one_sent() {
+	let mut app = TestApp::new();
+	let scroller = open(&mut app, tracked_list);
+	let handle = handle(&mut app, &scroller);
+	app.take_batches();
+
+	app.update(|_| {
+		handle.animate_to(point(px(0.), px(-300.)), Timing::spring(700., 0.9));
+		handle.set_offset(point(px(0.), px(-100.)));
+	});
+	assert_eq!(batches(&mut app), [[
+		"ScrollTo { node: NodeId(1), x: 0.0, y: 100.0 }"
+	]]);
+
+	app.update(|_| {
+		handle.set_offset(point(px(0.), px(-100.)));
+		handle.animate_to(point(px(0.), px(-200.)), Timing::spring(700., 0.9));
+	});
+	assert_eq!(batches(&mut app), [[animated_to(200.)]]);
+}
+
+#[test]
+fn a_host_that_attaches_before_the_last_one_glided_the_element_starts_it_where_that_one_had_it() {
+	let mut app = TestApp::new();
+	let scroller = open(&mut app, tracked_list);
+	let handle = handle(&mut app, &scroller);
+	app.update(|_| handle.animate_to(point(px(0.), px(-300.)), Timing::spring(700., 0.9)));
+	app.take_batches();
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: ScrollY }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
 }
 
 #[test]

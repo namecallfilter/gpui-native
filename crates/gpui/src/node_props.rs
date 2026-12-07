@@ -70,6 +70,9 @@ pub(crate) struct NodeProps {
 	/// not their own value.
 	exit: wire::AnimatedValuesBuf,
 	avoids_keyboard: bool,
+	/// Whether the node's view takes every touch that starts on it, and the hover and the wheel of a
+	/// pointer over it.
+	occludes: bool,
 	/// The props that follow a driven value, each once. A bound prop has the value the binding
 	/// gives it, and not the one the fields above give it.
 	bindings: Vec<NodeBinding>,
@@ -398,6 +401,7 @@ impl NodeProps {
 			touch_target: self.touch_target,
 			transitions: self.transitions.clone(),
 			avoids_keyboard: self.avoids_keyboard,
+			occludes: self.occludes,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
 			presses: self.presses.clone(),
@@ -613,6 +617,12 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node whose view takes what reaches it if `occludes`.
+	pub(crate) fn with_occludes(mut self, occludes: bool) -> Self {
+		self.occludes = occludes;
+		self
+	}
+
 	/// The driven values that the props follow, the node's scrolls move, it presses, it drags or
 	/// its back gesture moves.
 	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
@@ -755,6 +765,7 @@ impl NodeProps {
 			focus: self.focus.clone(),
 			exit: self.exit.clone(),
 			avoids_keyboard: self.avoids_keyboard,
+			occludes: self.occludes,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
 			presses: self.presses.clone(),
@@ -793,7 +804,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 129] {
+	fn props(&self) -> [Prop<'_>; 130] {
 		self.props_with_style(&self.style)
 	}
 
@@ -802,7 +813,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 129] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 130] {
 		let Self {
 			style: _,
 			text,
@@ -828,6 +839,7 @@ impl NodeProps {
 			focus,
 			exit,
 			avoids_keyboard,
+			occludes,
 			bindings: _,
 			scroll_link,
 			presses,
@@ -919,6 +931,7 @@ impl NodeProps {
 			Prop::Focused(focus.shown.as_records()),
 			Prop::DuplicatesParentState(focus.duplicates_parent_state()),
 			Prop::DefaultFocusHighlight(focus.default_highlight()),
+			Prop::Occlude(*occludes),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -1011,6 +1024,7 @@ impl Default for NodeProps {
 			focus: FocusProps::default(),
 			exit: wire::AnimatedValuesBuf::default(),
 			avoids_keyboard: false,
+			occludes: false,
 			bindings: Vec::new(),
 			scroll_link: NamedValues::default(),
 			presses: NamedValues::default(),

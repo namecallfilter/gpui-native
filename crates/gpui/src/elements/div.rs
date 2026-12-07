@@ -11,7 +11,8 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
 use crate::native::{
-	Accessibility, Animated, Drag, DrivenValue, ElementBinding, NamedValues, Timing,
+	Accessibility, Animated, Drag, DrivenValue, ElementBinding, NamedValues, ScrollHandleExt,
+	Timing,
 };
 use crate::node_props::{Focus, GroupFeedback, Press};
 use crate::{
@@ -41,10 +42,10 @@ pub struct Div {
 /// The interactivity state of an element: what identifies it between renders, its style, the
 /// group it names, how it is pressed, its event listeners, the handle that tracks how far it is
 /// scrolled, the handle that tracks whether it has focus, what it tells accessibility services,
-/// whether it is padded by the safe area or avoids the keyboard, the least size of the box it
-/// takes touches in, the transitions of its props, the style its entrance starts from, the style
-/// its exit goes to, the props that follow driven values, its drag, and the driven value that the
-/// system's back gesture moves.
+/// whether it is padded by the safe area or avoids the keyboard, whether it occludes what is
+/// under it, the least size of the box it takes touches in, the transitions of its props, the
+/// style its entrance starts from, the style its exit goes to, the props that follow driven
+/// values, its drag, and the driven value that the system's back gesture moves.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -61,6 +62,7 @@ pub struct Interactivity {
 	pub(crate) entrance_style: Option<Box<StyleRefinement>>,
 	pub(crate) exit_style: Option<Box<StyleRefinement>>,
 	pub(crate) avoids_keyboard: bool,
+	pub(crate) occludes: bool,
 	pub(crate) touch_target: Option<Pixels>,
 	pub(crate) bindings: Vec<ElementBinding>,
 	pub(crate) drag: Option<Drag>,
@@ -209,6 +211,22 @@ pub trait InteractiveElement: Sized {
 	) -> Self {
 		let listener = ElementListener::new(listener);
 		self.interactivity().listeners.mouse_move.push(listener);
+		self
+	}
+
+	/// Block the mouse from the elements behind this one: those drawn under it and those around
+	/// it.
+	///
+	/// The mouse over the element is over none of the elements around it, so their mouse
+	/// listeners are not run for it, and a click in the element does not go out of it to theirs.
+	/// The element takes every touch that starts on it, once what is in it has passed on the
+	/// touch: no element drawn under it is pressed or clicked, and a drag that starts on it
+	/// scrolls none of them. An element around it that scrolls still scrolls when a finger drags
+	/// on it, as it does from any element in it. A hover over it, and a turn of the scroll wheel,
+	/// reach neither the elements under it nor those around it.
+	#[must_use]
+	fn occlude(mut self) -> Self {
+		self.interactivity().occludes = true;
 		self
 	}
 }
@@ -406,8 +424,25 @@ struct ScrollHandleState {
 	/// it, or where the app has set it since.
 	offset: Point<Pixels>,
 	/// The offset the app asked for that the host has not been sent.
-	requested: Option<Point<Pixels>>,
+	requested: Option<OffsetRequest>,
 	link: NamedValues,
+}
+
+/// An offset that the app asked a [`ScrollHandle`] for.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct OffsetRequest {
+	pub(crate) offset: Point<Pixels>,
+	/// How the element scrolls there, or `None` for at once.
+	pub(crate) timing: Option<Timing>,
+}
+
+impl OffsetRequest {
+	fn at_once(offset: Point<Pixels>) -> Self {
+		Self {
+			offset,
+			timing: None,
+		}
+	}
 }
 
 /// A handle to the scrollable aspects of an element.
@@ -445,7 +480,10 @@ impl ScrollHandle {
 	/// [`offset`](Self::offset) changes when the host reports that it has.
 	pub fn scroll_to_bottom(&self) {
 		let mut state = self.0.borrow_mut();
-		state.requested = Some(point(state.offset.x, px(f32::NEG_INFINITY)));
+		state.requested = Some(OffsetRequest::at_once(point(
+			state.offset.x,
+			px(f32::NEG_INFINITY),
+		)));
 	}
 
 	/// Set the offset explicitly. The offset is the distance from the top left of the
@@ -454,7 +492,7 @@ impl ScrollHandle {
 	pub fn set_offset(&self, position: Point<Pixels>) {
 		let mut state = self.0.borrow_mut();
 		state.offset = position;
-		state.requested = Some(position);
+		state.requested = Some(OffsetRequest::at_once(position));
 	}
 
 	/// Whether the two handles are of the same element.
@@ -469,7 +507,7 @@ impl ScrollHandle {
 			offset, requested, ..
 		} = &mut *self.0.borrow_mut();
 		if *offset != shown {
-			requested.get_or_insert(*offset);
+			requested.get_or_insert(OffsetRequest::at_once(*offset));
 		}
 	}
 
@@ -478,7 +516,7 @@ impl ScrollHandle {
 	}
 
 	/// Takes the offset the app asked for, to send it to the host.
-	pub(crate) fn take_request(&self) -> Option<Point<Pixels>> {
+	pub(crate) fn take_request(&self) -> Option<OffsetRequest> {
 		self.0.borrow_mut().requested.take()
 	}
 
@@ -502,5 +540,16 @@ impl ScrollHandle {
 	/// handle, does not name.
 	pub(crate) fn has_unnamed_values(&self, named: &NamedValues) -> bool {
 		self.0.borrow().link != *named
+	}
+}
+
+impl Sealed for ScrollHandle {}
+
+impl ScrollHandleExt for ScrollHandle {
+	fn animate_to(&self, offset: Point<Pixels>, timing: Timing) {
+		self.0.borrow_mut().requested = Some(OffsetRequest {
+			offset,
+			timing: Some(timing),
+		});
 	}
 }

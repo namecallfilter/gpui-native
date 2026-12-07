@@ -1,11 +1,11 @@
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{
 	Axis, BatchWriter, Binding, ContentScroll, Drag, DragKind, MappingBuf, NodeId, NodeKind, Prop,
-	PropChange, PropId, SnapPointsBuf, StopsBuf, Timing, TimingKind, TravelUnit, ValueId, ValueIds,
-	ValueIdsBuf, ValueSource,
+	PropChange, PropId, SnapPointsBuf, StopsBuf, TravelUnit, ValueId, ValueIds, ValueIdsBuf,
+	ValueSource,
 };
 
-use crate::support::{apply, children, set, try_apply, two_children};
+use crate::support::{apply, children, set, spring, try_apply, two_children};
 
 fn fade() -> MappingBuf {
 	let mut stops = StopsBuf::new(0., Prop::Opacity(0.));
@@ -119,19 +119,6 @@ fn a_batch_that_names_a_value_wrongly_is_refused() {
 	apply(&mut bound(), |writer| {
 		writer.create_value(ValueId(0), 0., ValueSource::Free);
 	});
-}
-
-fn spring() -> Timing {
-	Timing {
-		kind: TimingKind::Spring,
-		duration: 0.,
-		x1: 0.,
-		y1: 0.,
-		x2: 0.,
-		y2: 0.,
-		stiffness: 400.,
-		damping_ratio: 0.5,
-	}
 }
 
 fn ids(values: &[u32]) -> ValueIdsBuf {
