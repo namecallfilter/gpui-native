@@ -24,7 +24,7 @@ use gpui::native::{
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, ClickEvent, Corner, Div, ElementId, Entity, Hsla, Pixels, ReadGlobal,
-	SharedString, Stateful, StyleRefinement, Svg, Window, div, px, relative,
+	SharedString, Stateful, StyleRefinement, Svg, Task, Window, div, px, relative,
 };
 
 use crate::interactive::ChangeHandler;
@@ -222,6 +222,8 @@ struct Stagger {
 	value: Entity<DrivenValue>,
 	target: u16,
 	shown: bool,
+	/// Hides the items once a move to none gets there. A later move drops it, which stops it.
+	hides: Option<Task<()>>,
 }
 
 impl Stagger {
@@ -230,6 +232,7 @@ impl Stagger {
 			value: cx.new(|cx| DrivenValue::free(f32::from(target), cx)),
 			target,
 			shown: target > 0,
+			hides: None,
 		}
 	}
 
@@ -243,20 +246,17 @@ impl Stagger {
 		let settled = self.value.update(cx, |value, cx| {
 			value.animate_to(f32::from(target), timing, cx)
 		});
-		if target == 0 {
+		self.hides = (target == 0).then(|| {
 			cx.spawn(async move |stagger, cx| {
 				if let Settled::Completed(_) = settled.await {
 					// The menu is gone once its view is, and with it what it would hide.
 					let _gone = stagger.update(cx, |stagger, cx| {
-						if stagger.target == 0 {
-							stagger.shown = false;
-							cx.notify();
-						}
+						stagger.shown = false;
+						cx.notify();
 					});
 				}
 			})
-			.detach();
-		}
+		});
 	}
 }
 
