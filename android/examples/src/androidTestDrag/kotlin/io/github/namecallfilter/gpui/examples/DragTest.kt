@@ -901,11 +901,11 @@ class DragTest {
 			open(scenario)
 			val ends = ends(scenario)
 			val finger = Finger(text(scenario, "Sheet"))
-			wheel(CLOSED * 0.6f)
+			wheel(scenario, CLOSED * 0.6f)
 			assertEquals("the wheel leaves the sheet open under the finger", 0f, sheetY(scenario))
 			finger.lift()
 
-			wheel(CLOSED * 0.6f)
+			wheel(scenario, CLOSED * 0.6f)
 			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
 		}
 	}
@@ -917,10 +917,10 @@ class DragTest {
 			texts(scenario) { texts -> texts.any { it.text == "Unpin" } }
 			open(scenario)
 			val ends = ends(scenario)
-			wheel(-CLOSED * 0.6f)
+			wheel(scenario, -CLOSED * 0.6f)
 			val scrolled = listScrolled(scenario)
 			assertTrue("the wheel scrolls the list toward its end, by $scrolled", scrolled > 0f)
-			wheel(CLOSED * 0.6f)
+			wheel(scenario, CLOSED * 0.6f)
 			assertEquals("and back to its top", 0f, listScrolled(scenario))
 			assertEquals("the sheet stays open", 0f, sheetY(scenario))
 			SystemClock.sleep(300)
@@ -1039,6 +1039,7 @@ class DragTest {
 			val track = bounds(scenario) { volume(it).parent as View }
 			open(scenario)
 			val ends = ends(scenario)
+			val flingEnded = onActivity(scenario) { flingEnd(items(it)) }
 			// The list moves the sheet before it flings, so the sheet is the list's to let go as the fling ends.
 			val scroll = Finger(text(scenario, "Item 1"))
 			scroll.moveBy(0f, SLOP)
@@ -1046,19 +1047,14 @@ class DragTest {
 			scroll.fling(0f, -80f * DP, 5)
 
 			// Reading the screen waits for the main thread to have nothing to do, which it has only once the fling ends,
-			// so these read it now.
+			// so the finger takes the slider before anything reads it.
 			val finger = Finger(track.left + track.width() * 0.2f, track.exactCenterY())
 			finger.moveBy(SLOP, 0f)
-			assertEquals("the slider is full as far as the finger", finger.x, now { filled(volume(it)) }, 1f)
-			val flung = now { activity ->
-				val list = items(activity)
-				val settling = list.scrollState == RecyclerView.SCROLL_STATE_SETTLING
-				list.stopScroll()
-				settling
-			}
-			assertTrue("the list flung until it was stopped", flung)
+			val took = SystemClock.uptimeMillis()
+			assertEquals("the slider is full as far as the finger", finger.x, onActivity(scenario) { filled(volume(it)) }, 1f)
+			assertTrue("the list flung while the finger took the slider", flingEnded[0] > took)
 			finger.moveBy(track.width() * 0.3f, 0f)
-			assertEquals("the slider still follows the finger", finger.x, now { filled(volume(it)) }, 1f)
+			assertEquals("the slider still follows the finger", finger.x, onActivity(scenario) { filled(volume(it)) }, 1f)
 			finger.rest()
 			finger.lift()
 
@@ -1603,11 +1599,12 @@ class DragTest {
 
 	/**
 	 * Turns a mouse's wheel over the middle of the sheet's list by as many steps as scroll it [dp] or more toward its top,
-	 * or toward its end if [dp] is negative. Android refuses a mouse's events that a test injects, so the event goes to
-	 * the window's views as Android sends it to them, without waiting for the main thread to be idle.
+	 * or toward its end if [dp] is negative, once the main thread is idle and so has handled each touch event sent before
+	 * it. Android refuses a mouse's events that a test injects, so the event goes to the window's views as Android sends
+	 * it to them.
 	 */
-	private fun wheel(dp: Float) {
-		now { activity ->
+	private fun wheel(scenario: ActivityScenario<GpuiActivity>, dp: Float) {
+		onActivity(scenario) { activity ->
 			val list = Rect().also { items(activity).getGlobalVisibleRect(it) }
 			val step = ViewConfigurationCompat.getScaledVerticalScrollFactor(ViewConfiguration.get(activity), activity)
 			val pointer = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
