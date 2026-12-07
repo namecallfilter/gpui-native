@@ -12,7 +12,8 @@
 //! closes it. The low menu is placed under its button and lined up by its start, where it does
 //! not fit, so it opens above the button, lined up by its end, kept inside the same margins and
 //! above the keyboard. A touch beside the snackbar reaches the box beneath it, which counts it, and
-//! one on the snackbar does not. The box's overlay is shown only while the box is. The list's menu
+//! one on the snackbar does not. The box's overlay is shown only while the box is, and the box says
+//! how many times a finger has gone down on the overlay. The list's menu
 //! opens against another side of where its button is drawn each time, follows the row as the list
 //! scrolls, and is shown only while the row is. The dialog grows from 0.8 of its size as it opens,
 //! taking every touch from its first frame, and shrinks back to 0.8 as it closes, taking none.
@@ -31,8 +32,8 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Application, ClickEvent, Div, Entity, Result, SharedString, Stateful, Window,
-	WindowHandle, WindowOptions, black, div, px, rgb, rgba, uniform_list, white,
+	AnyElement, App, Application, ClickEvent, Div, Entity, MouseButton, Result, SharedString,
+	Stateful, Window, WindowHandle, WindowOptions, black, div, px, rgb, rgba, uniform_list, white,
 };
 
 fn main() {
@@ -85,6 +86,8 @@ pub struct Screen {
 	closed_by: SharedString,
 	picked: u32,
 	beneath: u32,
+	/// How many times a finger has gone down on the box's overlay.
+	box_overlay_pressed: u32,
 	/// Where in [`PLACEMENTS`] the list's menu is placed while it is open, or next opens.
 	placement: usize,
 }
@@ -103,6 +106,10 @@ impl Render for Screen {
 		};
 		let count_beneath = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
 			screen.beneath += 1;
+			cx.notify();
+		});
+		let count_box_overlay_pressed = cx.listener(|screen: &mut Self, _, _, cx| {
+			screen.box_overlay_pressed += 1;
 			cx.notify();
 		});
 		let note = self.note.read(cx).text().clone();
@@ -144,6 +151,7 @@ impl Render for Screen {
 				div()
 					.when(!self.is_open(Part::Box), Styled::invisible)
 					.child("Box")
+					.child(format!("Box overlay pressed: {}", self.box_overlay_pressed))
 					.child(
 						overlay()
 							.safe_area_padding()
@@ -151,7 +159,13 @@ impl Render for Screen {
 							.flex()
 							.flex_col()
 							.items_end()
-							.child(div().p(px(8.)).bg(rgb(GREEN)).child("Box overlay")),
+							.child(
+								div()
+									.p(px(8.))
+									.bg(rgb(GREEN))
+									.on_mouse_down(MouseButton::Left, count_box_overlay_pressed)
+									.child("Box overlay"),
+							),
 					),
 			)
 			.child(format!("List menu: {placed}"))
@@ -382,6 +396,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Screen>> {
 			closed_by: "none".into(),
 			picked: 0,
 			beneath: 0,
+			box_overlay_pressed: 0,
 			placement: 0,
 		})
 	})

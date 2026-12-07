@@ -165,18 +165,41 @@ class OverlayTest {
 	}
 
 	@Test
-	fun aTouchOnTheBoxsOverlayAboveTheDialogAsItGrowsIsATouchOutsideTheDialog() {
+	fun aTouchAWheelAndAMouseOnTheBoxsOverlayAboveTheDialogAsItGrowsReachNothingOfItAndTheTouchIsOutsideTheDialog() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
 			scenario.onActivity { click(it, "Box") }
-			texts(scenario) { texts -> texts.any { it.text == BOX_OVERLAY } }
+			val boxOverlay = texts(scenario) { texts -> texts.any { it.text == BOX_OVERLAY } }.first { it.text == BOX_OVERLAY }
+			// The app is told of a finger that goes down on the box's overlay, and Android's listeners of the mouse's.
+			val reached = ArrayList<Int>()
+			scenario.onActivity { activity ->
+				val overlay = element(activity, BOX_OVERLAY)
+				overlay.setOnHoverListener { _, event -> reached.add(event.actionMasked); false }
+				overlay.setOnGenericMotionListener { _, event -> reached.add(event.actionMasked); false }
+			}
+			val pressed = line(scenario, "Box overlay pressed: ").removePrefix("Box overlay pressed: ").toInt() + 1
+			tap(boxOverlay)
+			await(scenario, "Box overlay pressed: $pressed")
+			mouse(MotionEvent.ACTION_SCROLL, -1f) { middle(element(it, BOX_OVERLAY)) }
+			mouse(MotionEvent.ACTION_HOVER_ENTER, 0f) { middle(element(it, BOX_OVERLAY)) }
+			mouse(MotionEvent.ACTION_HOVER_EXIT, 0f) { middle(element(it, BOX_OVERLAY)) }
+			check(now { MotionEvent.ACTION_SCROLL in reached && MotionEvent.ACTION_HOVER_ENTER in reached }) {
+				"the box's overlay is not reached by a wheel and a mouse over it: $reached"
+			}
+			now { reached.clear() }
+
 			withAnimators(scenario, durationScale = SLOW) {
 				scenario.onActivity { click(it, "Open dialog") }
 				awaitOpening()
 				// The box's overlay was mounted before the dialog, so it is beneath it.
+				mouse(MotionEvent.ACTION_SCROLL, -1f) { aboveTheDialog(it, element(it, BOX_OVERLAY)) }
+				mouse(MotionEvent.ACTION_HOVER_ENTER, 0f) { aboveTheDialog(it, element(it, BOX_OVERLAY)) }
 				tapWhereTheDialogIsNotDrawn { aboveTheDialog(it, element(it, BOX_OVERLAY)) }
 				await(scenario, "Dialog: closed", "Closed by: outside")
 			}
+			assertEquals("the finger went down on the box's overlay", "Box overlay pressed: $pressed", line(scenario, "Box overlay pressed: "))
+			assertTrue("the box's overlay got the mouse's events $reached", now { reached.isEmpty() })
+			mouse(MotionEvent.ACTION_HOVER_EXIT, 0f) { middle(element(it, BOX_OVERLAY)) }
 		}
 	}
 
