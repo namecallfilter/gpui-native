@@ -198,13 +198,18 @@ fn a_dialog_is_in_the_middle_of_the_window_at_least_280_dp_wide() {
 }
 
 #[test]
-fn a_dialog_is_at_most_560_dp_wide_and_no_wider_than_the_safe_area() {
+fn a_dialog_is_at_most_560_dp_wide_and_no_wider_than_the_preferred_dialog_width_or_the_safe_area() {
 	let wide = || {
 		AlertDialog::new(|_, _, _| {}, button(60.))
 			.text(div().w(px(700.)).h(px(20.)))
 			.into_any_element()
 	};
-	assert_eq!(frames(&window(800.), wide)[1], [120., 334., 560., 132.]);
+	let preferring = |width: f32| Environment {
+		preferred_dialog_width: px(width),
+		..window(800.)
+	};
+	assert_eq!(frames(&preferring(600.), wide)[1], [120., 334., 560., 132.]);
+	assert_eq!(frames(&preferring(320.), wide)[1], [240., 334., 320., 132.]);
 	// The bars cover 180 dp of the window's 400, which leaves the dialog 220.
 	let barred = Environment {
 		safe_area: Edges {
@@ -270,15 +275,15 @@ fn buttons_that_do_not_fit_side_by_side_wrap_with_the_confirm_button_on_top() {
 			.dismiss_button(button(180.))
 			.into_any_element()
 	});
-	// The dialog shrinks to the 400 dp window. The buttons' row is as wide as its 352 dp
-	// container, and each line is at its end.
+	// The dialog is as wide as the preferred dialog width, 320 dp. The buttons' row is as wide as
+	// its 272 dp container, and each line is at its end.
 	assert_eq!(frames[1..], [
-		[0., 336., 400., 128.],
-		[0., 0., 400., 128.],
-		[24., 24., 352., 80.],
-		[0., 0., 352., 80.],
-		[152., 0., 200., 40.],
-		[172., 40., 180., 40.],
+		[40., 336., 320., 128.],
+		[0., 0., 320., 128.],
+		[24., 24., 272., 80.],
+		[0., 0., 272., 80.],
+		[72., 0., 200., 40.],
+		[92., 40., 180., 40.],
 	]);
 }
 

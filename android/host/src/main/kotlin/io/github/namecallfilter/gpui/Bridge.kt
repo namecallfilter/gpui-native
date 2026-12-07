@@ -28,6 +28,7 @@ internal object Bridge {
 		bottom: Float,
 		left: Float,
 		keyboard: Float,
+		dialogWidth: Float,
 		dark: Boolean,
 		palette: IntArray?,
 	): Int
@@ -147,9 +148,10 @@ internal object Bridge {
 	 * draws text [fontScale] times its size and animations [durationScale] times as long as their own, that UI that hides
 	 * itself stays at least [interactiveTimeout] milliseconds with controls and [nonInteractiveTimeout] without, as the
 	 * user or an accessibility service asked, that the system bars and the display cutout cover the view [top],
-	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, and
-	 * whether the system is [dark]. [palette] is the system's tonal palettes as [systemPalette] reads them, or null where
-	 * it has none. A host whose density or font scale changes attaches again instead.
+	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, that
+	 * the platform prefers dialogs [dialogWidth] pixels wide, or 0 where it has no such width, and whether the system is
+	 * [dark]. [palette] is the system's tonal palettes as [systemPalette] reads them, or null where it has none. A host
+	 * whose density or font scale changes attaches again instead.
 	 *
 	 * Returns whether that pads a node differently, which the host's next [nativeLayout] does.
 	 */
@@ -167,6 +169,7 @@ internal object Bridge {
 		bottom: Float,
 		left: Float,
 		keyboard: Float,
+		dialogWidth: Float,
 		dark: Boolean,
 		palette: IntArray?,
 	): Boolean

@@ -97,8 +97,9 @@ pub(crate) type DismissHandler = Rc<dyn Fn(&DismissRequest, &mut Window, &mut Ap
 /// and takes all input while it is: a touch outside it or the system's back asks the app to
 /// dismiss it, and the app does so by no longer rendering it. It takes input focus from the
 /// element that has it, and gives it back when it goes. It is as wide as its content, between
-/// 280 and 560 dp, and no wider than the window's safe area, in the middle of the window and
-/// inside its safe area, above the keyboard. Text that does not fit in the height left is cut
+/// 280 and 560 dp, and no wider than the window's safe area or the platform's
+/// [preferred dialog width](gpui::native::WindowExt::preferred_dialog_width), 320 dp on a phone,
+/// in the middle of the window and inside its safe area, above the keyboard. Text that does not fit in the height left is cut
 /// off. It fades in as it rises 20 dp into place, and fades out.
 ///
 /// Accessibility services see only the dialog while it is shown. They are told it is a pane,
@@ -263,7 +264,8 @@ impl RenderOnce for AlertDialog {
 /// children. Note that your content will need to define its own styling.
 ///
 /// Its children are laid out in a column that is as wide as the widest of them, between 280 and
-/// 560 dp and no wider than the window's safe area, which stretches them across it.
+/// 560 dp and no wider than the window's safe area or the platform's preferred dialog width,
+/// which stretches them across it.
 ///
 /// It is shown, takes input and focus, and tells accessibility services of itself as an
 /// [`AlertDialog`] does, with the pane title that the app gives it.
@@ -334,7 +336,7 @@ impl RenderOnce for BasicAlertDialog {
 					.flex()
 					.flex_col()
 					.min_w(px(MIN_WIDTH).min(room))
-					.max_w(px(MAX_WIDTH))
+					.max_w(px(MAX_WIDTH).min(window.preferred_dialog_width()))
 					.max_h_full()
 					.accessibility(|a| a.pane_title(pane_title))
 					.transition(Animated::Translate, enter)

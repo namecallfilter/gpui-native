@@ -144,7 +144,10 @@ features and font fallbacks.
   the timeouts that the user or an accessibility service asked for, for UI with controls and for UI with text
   or icons. The host reads them again each time they change from Android 13 on. Before that Android tells an
   app of no change of them, so the host reads them again each time its window gains focus, as when the user
-  comes back from the system's settings. Compose reads them as it shows the UI.
+  comes back from the system's settings. Compose reads them as it shows the UI. It adds `preferred_dialog_width`
+  too, the platform's `config_prefDialogWidth` for the screen, 320 dp on a phone, at which Android first
+  measures a dialog window that wraps its content, and which Material's dialogs are no wider than. The resource
+  is not public, and on a device that has none by that name it is 320 dp.
   `gpui::native::SafeAreaElement` gives every interactive element `safe_area_padding`, which adds the safe
   area to the element's padding, and `safe_area_padding_at`, which adds it at the given `Sides` alone, as a
   bar at the bottom of the window takes it at its left, right and bottom: the host pads it as soon as the

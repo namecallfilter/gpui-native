@@ -6,7 +6,8 @@ use crate::{Edges, Pixels, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, the icons of the system bars,
 /// what covers the host's view, how large the system draws text, how long animations take, how
-/// long UI that hides itself stays and the system's color palette.
+/// long UI that hides itself stays, how wide the platform prefers dialogs and the system's color
+/// palette.
 ///
 /// The host measures what covers its view against the view itself. The host's `GpuiActivity`
 /// draws its view edge to edge, under the system bars, the display cutout and the keyboard.
@@ -87,6 +88,15 @@ pub trait WindowExt: Sealed {
 	#[must_use]
 	fn recommended_timeout(&self, timeout: Duration, content: TimedContent) -> Duration;
 
+	/// The width that Android first measures a dialog window that wraps its content at, the
+	/// platform's `config_prefDialogWidth` for the screen: 320 dp on a phone, and on a device that
+	/// has no resource by that name, which is not a public one. Material's dialogs are no wider
+	/// than it, as Compose's are in such a window.
+	///
+	/// Every view is rendered again when it changes.
+	#[must_use]
+	fn preferred_dialog_width(&self) -> Pixels;
+
 	/// The system's color palette, which Android has from Android 12 on. The host reads it again
 	/// as an Activity shows the window and on each change of the configuration, as when the
 	/// wallpaper or the user's colors change.
@@ -157,6 +167,10 @@ impl WindowExt for Window {
 			recommended = recommended.max(environment.interactive_ui_timeout);
 		}
 		recommended
+	}
+
+	fn preferred_dialog_width(&self) -> Pixels {
+		self.environment().preferred_dialog_width
 	}
 
 	fn system_palette(&self) -> Option<&SystemPalette> {
