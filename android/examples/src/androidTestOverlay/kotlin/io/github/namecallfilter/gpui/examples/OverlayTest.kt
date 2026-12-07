@@ -153,8 +153,8 @@ class OverlayTest {
 				await(scenario, "Dialog: open")
 				mouse(scenario, MotionEvent.ACTION_SCROLL, -1f) { besideTheDialog(it, rows(it)) }
 				mouse(scenario, MotionEvent.ACTION_HOVER_ENTER, 0f) { besideTheDialog(it, element(it, beneath)) }
-				val (x, y) = onActivity(scenario) { besideTheDialog(it, element(it, beneath)) }
-				tap(x.roundToInt(), y.roundToInt())
+				val at = onActivity(scenario) { besideTheDialog(it, element(it, beneath)) }
+				tap(at.x.roundToInt(), at.y.roundToInt())
 				await(scenario, "Dialog: closed", "Closed by: outside", beneath)
 			}
 			assertTrue("the rows beneath the dialog scrolled", onActivity(scenario) { rows(it).scrollY == 0 })
