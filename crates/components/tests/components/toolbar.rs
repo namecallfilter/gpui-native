@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 use gpui::native::{DrivenValue, Environment, NodeId, Role, Settled, TestApp};
 use gpui::prelude::*;
-use gpui::{App, Edges, bounds, div, point, px, size, svg};
+use gpui::{AnyElement, App, Axis, Edges, bounds, div, point, px, size, svg};
 use gpui_native_components::{
 	FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar, FloatingToolbarExitDirection,
 	IconButton,
@@ -283,7 +283,7 @@ type Make = fn(bool) -> FloatingToolbar;
 impl Toggled {
 	/// Shows the toolbar that `make` makes, `expanded` or not, once the host has told the app how
 	/// long it lays out each of the toolbar's parts that tell the app their frame.
-	fn new(make: impl Fn(bool) -> FloatingToolbar + 'static, expanded: bool) -> Self {
+	fn new<E: IntoElement>(make: impl Fn(bool) -> E + 'static, expanded: bool) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		let shared = Rc::new(Cell::new(expanded));
 		support::open(&mut app, {
@@ -659,26 +659,58 @@ fn a_floating_toolbar_with_a_fab_keeps_its_row_s_length_when_the_host_lays_it_ou
 #[test]
 fn a_floating_toolbar_with_a_fab_takes_the_room_it_rests_in_before_the_host_lays_its_row_out() {
 	let vertical_at_start: Make = |expanded| with_fab_vertical(expanded).fab_at_start();
-	for make in [
-		with_fab,
-		with_fab_vertical,
-		with_fab_at_start,
-		vertical_at_start,
-	] {
-		for expanded in [true, false] {
-			let toggled = Toggled::new(make, expanded);
-			let first = &toggled.batches[0];
-			let toolbar = with_prop(first, &Prop::Occlude(true));
-			let holder = parent(first, toolbar);
-			let before = support::node_frames(&[first], 0., []);
-			let after = toggled.frames(0.);
-			assert_eq!(before[&holder], after[&holder], "expanded: {expanded}");
-			let hidden = support::props(first)[&toolbar].contains(&Prop::Hidden(true));
-			assert_eq!(
-				hidden, !expanded,
-				"the collapsed toolbar is hidden until then"
-			);
+	let made = [
+		(with_fab as Make, Axis::Horizontal),
+		(with_fab_vertical, Axis::Vertical),
+		(with_fab_at_start, Axis::Horizontal),
+		(vertical_at_start, Axis::Vertical),
+	];
+	for (make, axis) in made {
+		for stretched_along in [None, Some(axis)] {
+			for expanded in [true, false] {
+				let toggled = Toggled::new(
+					move |expanded| in_parent(make(expanded), stretched_along),
+					expanded,
+				);
+				let first = &toggled.batches[0];
+				let toolbar = with_prop(first, &Prop::Occlude(true));
+				let holder = parent(first, toolbar);
+				let before = support::node_frames(&[first], 0., []);
+				let after = toggled.frames(0.);
+				for node in [holder, parent(first, holder)] {
+					assert_eq!(
+						before.get(&node),
+						after.get(&node),
+						"expanded: {expanded}, stretched along: {stretched_along:?}"
+					);
+				}
+				let hidden = support::props(first)[&toolbar].contains(&Prop::Hidden(true));
+				assert_eq!(
+					hidden, !expanded,
+					"the collapsed toolbar is hidden until then"
+				);
+			}
 		}
+	}
+}
+
+/// `toolbar` in a parent 400 dp long that stretches it along `stretched_along`, as a column
+/// stretches a row, or on its own.
+fn in_parent(toolbar: FloatingToolbar, stretched_along: Option<Axis>) -> AnyElement {
+	match stretched_along {
+		None => toolbar.into_any_element(),
+		Some(Axis::Horizontal) => div()
+			.flex()
+			.flex_col()
+			.w(px(400.))
+			.child(toolbar)
+			.into_any_element(),
+		Some(Axis::Vertical) => div()
+			.flex()
+			.flex_row()
+			.h(px(400.))
+			.child(toolbar)
+			.into_any_element(),
 	}
 }
 

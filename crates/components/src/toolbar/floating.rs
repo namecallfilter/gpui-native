@@ -458,10 +458,11 @@ struct WithFab {
 }
 
 impl WithFab {
-	/// The box that holds the toolbar and its FAB: as long as the row or column of `items` and
-	/// the gap and FAB beside it expanded, and as thick as the FAB is collapsed, as upstream's
-	/// layout is. The toolbar is in the middle of it across its axis, with its end toward the FAB
-	/// fixed and its other end where it grows to, and the FAB is in it at its end or start.
+	/// A box around the box that holds the toolbar and its FAB: as long as the row or column of
+	/// `items` and the gap and FAB beside it expanded, and as thick as the FAB is collapsed, as
+	/// upstream's layout is. The toolbar is in the middle of it across its axis, with its end
+	/// toward the FAB fixed and its other end where it grows to, and the FAB is in it at its end
+	/// or start.
 	fn drawn(
 		self, colors: Colors, items: impl IntoIterator<Item = IconButton>, fab: Stateful<Div>,
 		lengths: &Entity<Lengths>,
@@ -536,7 +537,7 @@ impl WithFab {
 		// The host tells the app how long the row is only once it lays the row out, after the
 		// first render, so until then the box takes its length from what is in it.
 		let length = row_length.map(|row| px(row + beside));
-		along(div().relative().flex().flex_none().items_center(), axis)
+		let held = along(div().relative().flex().flex_none().items_center(), axis)
 			.map(|holder| match axis {
 				Axis::Horizontal => holder.h(px(FAB_COLLAPSED_SIZE)).when_some(length, Div::w),
 				Axis::Vertical => holder.w(px(FAB_COLLAPSED_SIZE)).when_some(length, Div::h),
@@ -548,7 +549,10 @@ impl WithFab {
 				(Axis::Vertical, true) => holder.justify_start().pt(px(beside)),
 			})
 			.child(toolbar)
-			.child(fab)
+			.child(fab);
+		// A parent can stretch the toolbar along its axis, as a column stretches a row. It
+		// stretches this box, and the one in it keeps its length, at its start, measured or not.
+		along(div().flex().flex_none(), axis).child(held)
 	}
 }
 
