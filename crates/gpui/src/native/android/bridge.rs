@@ -93,12 +93,7 @@ impl Screen {
 			viewport_size: crate::size(dp(self.width), dp(self.height)),
 			scale_factor: self.density,
 			font_scale: self.font_scale,
-			// Android keeps the scale from 0 to 20, but lets a setting of NaN through.
-			animator_duration_scale: if self.duration_scale > 0. {
-				self.duration_scale.min(20.)
-			} else {
-				0.
-			},
+			animator_duration_scale: self.duration_scale,
 			interactive_ui_timeout: millis(self.interactive_timeout),
 			non_interactive_ui_timeout: millis(self.non_interactive_timeout),
 			safe_area: Edges {

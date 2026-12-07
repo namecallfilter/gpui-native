@@ -566,7 +566,8 @@ features and font fallbacks.
   once the scale is above 0. `Window::request_animation_frame` on its own is not scaled: an app that draws
   from its own clock reads `animator_duration_scale` itself. Below Android 13 the host hears only of changes
   of the scale's setting, so battery saver, which turns animations off without changing it, reaches
-  `with_animation` only with the host's next report of its view, which the next layout in its window makes.
+  `with_animation` only with the host's next report of its view, which the next layout in its window makes. A
+  setting of NaN, which Android lets through to its own animators and at which they take no time, counts as 0.
 - **Animation frames:** `with_animation` renders the view it is in again for each frame that the host
   draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives it,
   since the frame the animation started at, divided by the animator duration scale, and not the time the
