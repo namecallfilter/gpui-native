@@ -27,6 +27,7 @@ internal object Wire {
 		const val ENTER = 20
 		const val REQUEST_FRAME = 21
 		const val SET_SYSTEM_BAR_ICONS = 22
+		const val ANIMATE_SCROLL_TO = 23
 		const val LIST_SCROLL_TO_START = 50
 		const val CREATE_VALUE = 70
 		const val DELETE_VALUE = 71

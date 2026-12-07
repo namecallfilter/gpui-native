@@ -2,7 +2,8 @@
 
 use gpui_native_layout::{ApplyError, Constraint, Frame, LayoutTree, Size};
 use gpui_native_wire::{
-	AttachmentId, Batch, BatchSeq, BatchWriter, Header, NodeId, NodeKind, Prop, PropChange,
+	AttachmentId, Batch, BatchSeq, BatchWriter, Header, NodeId, NodeKind, Prop, PropChange, Timing,
+	TimingKind,
 };
 
 pub const SCREEN: Size<Option<f32>> = Size {
@@ -74,6 +75,20 @@ pub fn content_sizes(tree: &LayoutTree) -> Vec<(NodeId, [f32; 2])> {
 	tree.content_sizes()
 		.map(|(node, size)| (node, [size.width, size.height]))
 		.collect()
+}
+
+/// A spring, for an op that takes a timing.
+pub fn spring() -> Timing {
+	Timing {
+		kind: TimingKind::Spring,
+		duration: 0.,
+		x1: 0.,
+		y1: 0.,
+		x2: 0.,
+		y2: 0.,
+		stiffness: 400.,
+		damping_ratio: 0.5,
+	}
 }
 
 /// A container with the two containers 1 and 2 as its children.

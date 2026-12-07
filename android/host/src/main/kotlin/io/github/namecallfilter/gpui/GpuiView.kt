@@ -899,10 +899,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
 				Wire.OpCode.REQUEST_FRAME -> asksFrame = true
 				Wire.OpCode.SET_SYSTEM_BAR_ICONS -> setSystemBarIcons(activity()?.window, buffer)
-				Wire.OpCode.SCROLL_TO -> {
+				Wire.OpCode.SCROLL_TO, Wire.OpCode.ANIMATE_SCROLL_TO -> {
 					val density = resources.displayMetrics.density
 					val x = buffer.getFloat() * density
-					(nodes[node] as ScrollNode).target = PointF(x, buffer.getFloat() * density)
+					val y = buffer.getFloat() * density
+					val timing = if (op == Wire.OpCode.ANIMATE_SCROLL_TO) Wire.readTiming(buffer) else null
+					(nodes[node] as ScrollNode).target = ScrollTarget(x, y, timing)
 				}
 				Wire.OpCode.LIST_SPLICE -> {
 					val version = buffer.getInt()
@@ -1239,7 +1241,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun still(view: View) {
 		when (view) {
 			is ImageNodeView -> view.dispose()
-			is ScrollNode -> view.stopFling()
+			is ScrollNode -> {
+				view.stopFling()
+				view.glide.stop()
+			}
 			is ListView -> view.stopScroll()
 			is NativeSlotView -> view.removeAllViews()
 		}

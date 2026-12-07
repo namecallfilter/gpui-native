@@ -20,8 +20,8 @@ use gpui_native_wire::{
 	PropId, Rgba, TextAlign, TextRun, TextRunsBuf,
 };
 use support::{
-	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
-	two_children,
+	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, spring, text,
+	try_apply, two_children,
 };
 
 fn frame(tree: &LayoutTree, node: u32) -> Frame {
@@ -564,7 +564,7 @@ fn an_empty_tree_has_no_frames() {
 #[test]
 fn a_batch_that_would_break_the_tree_is_refused() {
 	let node = NodeId;
-	let cases: [(Write, ApplyError); 11] = [
+	let cases: [(Write, ApplyError); 12] = [
 		(
 			|writer| writer.create(NodeId(1), NodeKind::Text),
 			ApplyError::Exists { node: node(1) },
@@ -585,6 +585,13 @@ fn a_batch_that_would_break_the_tree_is_refused() {
 		),
 		(
 			|writer| writer.scroll_to(NodeId(1), 0., 10.),
+			ApplyError::NotAScroll {
+				node: node(1),
+				kind: NodeKind::Container,
+			},
+		),
+		(
+			|writer| writer.animate_scroll_to(NodeId(1), 0., 10., spring()),
 			ApplyError::NotAScroll {
 				node: node(1),
 				kind: NodeKind::Container,
