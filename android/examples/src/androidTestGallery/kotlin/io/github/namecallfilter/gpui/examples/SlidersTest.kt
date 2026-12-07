@@ -273,7 +273,7 @@ class SlidersTest {
 		private fun send(action: Int) {
 			val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
 			event.source = InputDevice.SOURCE_TOUCHSCREEN
-			InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+			inject(event)
 			event.recycle()
 		}
 	}

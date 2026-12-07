@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -244,7 +243,7 @@ class BarsTest {
 			val time = if (step <= moves) down + 10L * step else down + 10L * moves + 500
 			val event = MotionEvent.obtain(down, time, action, x, y, 0)
 			event.source = InputDevice.SOURCE_TOUCHSCREEN
-			InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+			inject(event)
 			event.recycle()
 		}
 	}

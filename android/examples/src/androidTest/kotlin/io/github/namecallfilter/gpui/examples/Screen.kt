@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.Log
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
@@ -152,9 +153,45 @@ internal fun tap(x: Int, y: Int) = tap(Text("", Rect(x, y, x, y)))
 /** Sends one event of a touch that went down at [downTime] in the middle of [text]. */
 internal fun touch(text: Text, action: Int, downTime: Long) {
 	val event = motion(text, action, downTime)
-	InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+	inject(event)
 	event.recycle()
 }
+
+/**
+ * Sends [event] of a touch, once Android takes it for the app. Android refuses a touch where the window on top is not
+ * one of the app's, as a window still in a transition or a keyboard on its way out can be for a moment after the app's
+ * window has focus. Sending a touch is the only way to ask whether Android takes it, and a refused down delivers
+ * nothing, so sending it again cannot tap twice: while Android refuses a down, this logs it and sends it again, for
+ * five seconds at most, as Android drops an event ten seconds old. The down keeps its times, so the touch reads as
+ * having waited that long. Anything else Android refuses fails at once: a refused move or lift means something took
+ * the screen in the middle of the touch.
+ */
+internal fun inject(event: MotionEvent) {
+	val deadline = SystemClock.uptimeMillis() + 5_000
+	while (true) {
+		try {
+			InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+			return
+		} catch (error: IllegalArgumentException) {
+			// Android tells why it refused an event only in the message.
+			val elsewhere = "was not directed at a window owned by uid" in error.message.orEmpty()
+			if (!elsewhere || event.actionMasked != MotionEvent.ACTION_DOWN) throw error
+			val point = "(${event.x}, ${event.y})"
+			if (SystemClock.uptimeMillis() >= deadline) {
+				throw IllegalStateException(
+					"for five seconds Android refused a touch at $point as not over the app's window, and the window " +
+						"manager has ${focus()}",
+					error,
+				)
+			}
+			Log.w(TAG, "Android refused a touch at $point as not over the app's window; sending it again")
+			SystemClock.sleep(100)
+		}
+	}
+}
+
+/** The tag of what the helpers log, in the logcat that each test's results keep. */
+private const val TAG = "Screen"
 
 internal fun motion(text: Text, action: Int, downTime: Long): MotionEvent {
 	val x = text.bounds.exactCenterX()
@@ -202,7 +239,7 @@ internal fun fingers(action: Int, downTime: Long, vararg fingers: Pair<Int, Text
 		InputDevice.SOURCE_TOUCHSCREEN,
 		0,
 	)
-	InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+	inject(event)
 	event.recycle()
 }
 
