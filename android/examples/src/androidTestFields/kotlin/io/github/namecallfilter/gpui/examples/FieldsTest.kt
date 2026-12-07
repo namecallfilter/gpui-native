@@ -179,7 +179,7 @@ class FieldsTest {
 			startOver(scenario)
 			focus(scenario)
 			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
-			// Whether the window has the keyboard, in each pass that lays it out or draws it from the click on.
+			// Whether the window has the keyboard, in each frame drawn from the click on.
 			val shown = ArrayList<Boolean>()
 			scenario.onActivity { activity ->
 				val window = activity.window.decorView
