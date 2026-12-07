@@ -389,7 +389,8 @@ impl Modal {
 			let expansion = self.expansion.read(cx);
 			expansion.expanded || expansion.moving
 		};
-		let expanding = expanded && !mem::replace(&mut self.expanded, expanded);
+		let was_expanded = mem::replace(&mut self.expanded, expanded);
+		let expanding = expanded && !was_expanded;
 		let backed = mem::take(&mut self.backed);
 		// A completed back gesture leaves the value at 1 or -1, which the rail undoes when the app
 		// keeps it expanded or expands it again.

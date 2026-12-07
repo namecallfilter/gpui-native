@@ -35,6 +35,7 @@ struct Rails {
 	expanded: bool,
 	hides: bool,
 	collapses: bool,
+	labels: [&'static str; 2],
 	requests: Vec<DismissRequest>,
 }
 
@@ -47,12 +48,9 @@ impl Render for Rails {
 				cx.notify();
 			}
 		});
-		let items = ["One", "Two"]
-			.into_iter()
-			.enumerate()
-			.map(|(index, label)| {
-				WideNavigationRailItem::new(label, label, svg().path("add.svg"), index == 0)
-			});
+		let items = self.labels.into_iter().enumerate().map(|(index, label)| {
+			WideNavigationRailItem::new(label, label, svg().path("add.svg"), index == 0)
+		});
 		div().size_full().flex().child(
 			ModalWideNavigationRail::new("rail", asked)
 				.expanded(self.expanded)
@@ -93,6 +91,7 @@ impl Showing {
 				expanded: false,
 				hides,
 				collapses: false,
+				labels: ["One", "Two"],
 				requests: Vec::new(),
 			});
 			let root = rails.clone();
@@ -118,7 +117,7 @@ impl Showing {
 	}
 
 	/// Has the host tell the app that each node that listens for its frame is laid out 40 by 16
-	/// dp, as each label is, but for the rail in its layer, which it lays out `rail` dp wide and as
+	/// dp, as each label is, but for the rail in its layer, which it lays out `rail_width` dp wide and as
 	/// tall as the window. Returns what that sends the host.
 	fn lay_out(&mut self, rail_width: f32) -> Vec<String> {
 		let mut listening = BTreeSet::new();
@@ -302,10 +301,15 @@ fn an_expanded_rail_expands_from_the_collapsed_rail_over_a_scrim_and_leaves_once
 		expand.contains("target: 1.0, ") && expand.contains(SPATIAL),
 		"{expand}"
 	);
-	assert!(
-		props_of(&expanding, layer).contains("Background(Rgba(0x00000052))"),
-		"the layer dims the window: {expanding:#?}"
-	);
+	let scrim = props_of(&expanding, layer);
+	for prop in [
+		"Background(Rgba(0x00000052))",
+		// The scrim fades in and out with the theme's `default_effects`.
+		"Transition { prop: Background, timing: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: \
+		 0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0 } }",
+	] {
+		assert!(scrim.contains(prop), "{prop} is not in {scrim}");
+	}
 	let entrance = format!("Enter {{ node: {layer:?}, from: [Background(Rgba(0x00000000))] }}");
 	assert!(
 		expanding.contains(&entrance),
@@ -350,6 +354,23 @@ fn a_collapse_that_an_expand_overtakes_leaves_the_rail_in_its_layer() {
 	assert!(!deletes(&settled, layer), "{settled:#?}");
 	shown.settle(&expanding, Settled::Completed);
 	assert!(!deletes(&shown.ops, layer), "{:#?}", shown.ops);
+}
+
+#[test]
+fn a_rail_collapsed_with_items_whose_labels_are_not_laid_out_yet_leaves_its_layer_at_once() {
+	let mut shown = Showing::open(false);
+	let expanding = shown.change(|rails| rails.expanded = true);
+	let layer = shown.node("OverlayModal(true)");
+	shown.settle(&expanding, Settled::Completed);
+	let collapsed = shown.change(|rails| {
+		rails.expanded = false;
+		rails.labels = ["Three", "Four"];
+	});
+	assert!(
+		animations(&collapsed).is_empty(),
+		"the rail cannot move by labels it has not measured: {collapsed:#?}"
+	);
+	assert!(deletes(&collapsed, layer), "{collapsed:#?}");
 }
 
 #[test]
@@ -451,6 +472,35 @@ fn a_back_gesture_scales_the_rail_toward_its_edge_and_its_layout_keeps_its_propo
 }
 
 #[test]
+fn a_rail_expanded_again_after_a_back_gesture_collapsed_it_is_no_longer_scaled() {
+	let mut shown = Showing::open(false);
+	shown.change(|rails| rails.collapses = true);
+	let expanding = shown.change(|rails| rails.expanded = true);
+	shown.settle(&expanding, Settled::Completed);
+	let laid_out = shown.lay_out(RAIL);
+	let rail = shown.node("PaneTitle(\"Rail\")");
+	let back = ValueId(id(
+		laid_out
+			.iter()
+			.find_map(|op| op.split("Binding { value: ValueId(").nth(1))
+			.expect("the rail is bound to its back value"),
+		"",
+	));
+	shown.app.value_changed(back, 1.);
+	shown.app.settled_back(rail);
+	let collapsing = shown.take();
+	assert_eq!(shown.requests(), [DismissRequest::Back]);
+	shown.settle(&collapsing, Settled::Completed);
+
+	let expanding = shown.change(|rails| rails.expanded = true);
+	let reset = format!("SetValue {{ value: {back:?}, number: 0.0 }}");
+	assert!(
+		expanding.contains(&reset),
+		"the back value is back at 0: {expanding:#?}"
+	);
+}
+
+#[test]
 fn a_rail_that_hides_on_collapse_slides_in_and_a_drag_that_hides_it_asks_to_collapse_it() {
 	let mut shown = Showing::open(true);
 	assert_eq!(tabs(&shown.ops), 0, "nothing is in the layout");
@@ -518,6 +568,20 @@ fn a_rail_that_hides_on_collapse_slides_in_and_a_drag_that_hides_it_asks_to_coll
 	assert!(
 		deletes(&hidden, layer),
 		"a rail that a drag hid leaves its layer at once: {hidden:#?}"
+	);
+
+	let showing = shown.change(|rails| rails.expanded = true);
+	shown.settle(&showing, Settled::Completed);
+	shown.change(|rails| rails.expanded = false);
+	shown.app.drag_ended(value, DragEnded::Settled {
+		snap: Some(0),
+		number: 0.,
+	});
+	shown.take();
+	assert_eq!(
+		shown.requests(),
+		[DismissRequest::Drag; 2],
+		"a drag that hides a rail the app has collapsed asks nothing"
 	);
 }
 

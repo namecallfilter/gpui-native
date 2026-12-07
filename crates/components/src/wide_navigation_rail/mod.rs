@@ -681,7 +681,11 @@ impl Expansion {
 		self.moving = false;
 		self.value
 			.update(cx, |value, cx| value.set(progress(expanded), cx));
-		cx.notify();
+		// The rail jumps as it renders, when a notify tells no observer.
+		let expansion = cx.weak_entity();
+		cx.defer(move |cx| {
+			let _gone = expansion.update(cx, |_, cx| cx.notify());
+		});
 	}
 }
 

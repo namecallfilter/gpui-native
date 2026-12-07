@@ -134,8 +134,12 @@ class NavigationRailsTest {
 	@Test
 	fun aTapOnTheRailDoesNotCollapseTheModalRailAndBackATapOnTheScrimAndAClickOnAnItemDo() = show { scenario ->
 		expand(scenario)
-		// The app hears of the tap before back, which a rail that the tap asked to collapse would not ask with.
-		tap(middle(MODAL))
+		// The app collapses the rail itself after the tap, which leaves the line as it was unless the tap asked.
+		tap(belowItems(MODAL, "Hidden"))
+		now { toggle(it, "Collapse the modal rail") }
+		collapsed(scenario, MODAL, "nothing yet")
+
+		expand(scenario)
 		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 		collapsed(scenario, MODAL, "back")
 
@@ -231,7 +235,7 @@ class NavigationRailsTest {
 		return abs(left(beside(add)) - left(add) - dp(activity, 68)) <= 1
 	}
 
-	/** Clicks the modal rail's button and waits until the rail is expanded in its layer, at least 220 dp wide. */
+	/** Clicks the modal rail's button and waits until the rail is expanded in its layer, 220 dp wide or wider, to a pixel. */
 	private fun expand(scenario: ActivityScenario<GpuiActivity>) {
 		now { toggle(it, "Expand the modal rail") }
 		await("the modal rail to be expanded") { now { activity -> (pane(activity, MODAL)?.width ?: 0) >= dp(activity, 220) - 1 } }
@@ -256,8 +260,14 @@ class NavigationRailsTest {
 	private fun pane(activity: GpuiActivity, title: String): View? =
 		views(activity.findViewById(android.R.id.content)).firstOrNull { it.accessibilityPaneTitle?.toString() == title }
 
-	/** The middle of the pane titled [title], below the rail's items. */
+	/** The middle of the pane titled [title]. */
 	private fun middle(title: String): Text = now { Text("", onScreen(checkNotNull(pane(it, title)))) }
+
+	/** The part of the pane titled [title] below its last item, labelled [last], where nothing in the rail takes a tap. */
+	private fun belowItems(title: String, last: String): Text = now { activity ->
+		val pane = onScreen(checkNotNull(pane(activity, title)))
+		Text("", Rect(pane.left, onScreen(item(activity, last)).bottom, pane.right, pane.bottom))
+	}
 
 	/** The width of the pane titled [title] in each frame that shows it, from when [start] runs until the screen stands still. */
 	private fun paneWidths(title: String, start: (GpuiActivity) -> Unit): List<Int> =
