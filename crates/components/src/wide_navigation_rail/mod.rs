@@ -22,17 +22,18 @@ mod moves;
 use std::{fmt, mem};
 
 use gpui::native::{
-	Accessibility, AccessibleElement, Animated, DrivenElement, DrivenValue, MeasuredElement,
-	SafeAreaElement, Settled, Sides, Timing, TransitionElement,
+	Accessibility, AccessibleElement, Animated, DrivenElement, MeasuredElement, SafeAreaElement,
+	Sides, Timing, TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, ClickEvent, Context, Div, ElementId, Entity, Hsla, JustifyContent, Pixels,
-	ReadGlobal, SharedString, Stateful, StyleRefinement, Svg, Task, Window, div, px,
+	ReadGlobal, SharedString, Stateful, StyleRefinement, Svg, Window, div, px,
 };
 
 pub use self::modal::ModalWideNavigationRail;
 use self::moves::{ItemMoves, Labels, Moves, RailMoves};
+use crate::expansion::Expansion;
 use crate::navigation_item::{self, Grows, ICON_SIZE, NavigationItem, Parts};
 use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 
@@ -241,7 +242,7 @@ impl WideNavigationRail {
 			// at once while the host has not laid all of them out.
 			expansion.update(cx, |expansion, cx| {
 				if sizes.is_some() {
-					expansion.go_to(self.expanded, spatial, cx);
+					expansion.go_to(self.expanded, [spatial], cx);
 				} else {
 					expansion.jump_to(self.expanded, cx);
 				}
@@ -626,72 +627,6 @@ enum Layout<'a> {
 	Collapsed,
 	Expanded,
 	Moving(&'a Moves),
-}
-
-/// How far a rail has moved from collapsed, at 0, to expanded, at 1, which the host moves with the
-/// theme's `default_spatial` when the app expands or collapses the rail, and whether it moves.
-struct Expansion {
-	value: Entity<DrivenValue>,
-	expanded: bool,
-	moving: bool,
-	/// Ends the move once the value gets where it is going. A later move drops it, which stops it.
-	settles: Option<Task<()>>,
-}
-
-impl Expansion {
-	fn new(expanded: bool, cx: &mut Context<Self>) -> Self {
-		Self {
-			value: cx.new(|cx| DrivenValue::free(progress(expanded), cx)),
-			expanded,
-			moving: false,
-			settles: None,
-		}
-	}
-
-	/// Has the host move the value to where the rail is `expanded` or not with `timing`, unless it
-	/// is moving there, and has the rail laid out as it moves until it gets there.
-	fn go_to(&mut self, expanded: bool, timing: Timing, cx: &mut Context<Self>) {
-		if expanded == self.expanded {
-			return;
-		}
-		self.expanded = expanded;
-		self.moving = true;
-		let settled = self.value.update(cx, |value, cx| {
-			value.animate_to(progress(expanded), timing, cx)
-		});
-		self.settles = Some(cx.spawn(async move |expansion, cx| {
-			if let Settled::Completed(_) = settled.await {
-				// The rail is gone once its view is, and with it what it would lay out.
-				let _gone = expansion.update(cx, |expansion, cx| {
-					expansion.moving = false;
-					cx.notify();
-				});
-			}
-		}));
-	}
-
-	/// Puts the value where the rail is `expanded` or not at once, and has the rail laid out at
-	/// rest, unless it is there. What observes the rail hears that it stopped, as when a move
-	/// settles.
-	fn jump_to(&mut self, expanded: bool, cx: &mut Context<Self>) {
-		if expanded == self.expanded && !self.moving {
-			return;
-		}
-		self.expanded = expanded;
-		self.moving = false;
-		self.value
-			.update(cx, |value, cx| value.set(progress(expanded), cx));
-		// The rail jumps as it renders, when a notify tells no observer.
-		let expansion = cx.weak_entity();
-		cx.defer(move |cx| {
-			let _gone = expansion.update(cx, |_, cx| cx.notify());
-		});
-	}
-}
-
-/// Where the rail's value is while it is `expanded` or not.
-fn progress(expanded: bool) -> f32 {
-	if expanded { 1. } else { 0. }
 }
 
 /// How wide a rail's header is laid out, in dp, once the host has laid it out.

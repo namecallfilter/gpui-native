@@ -19,16 +19,17 @@
 use std::fmt;
 
 use gpui::native::{
-	Animated, Bound, DrivenElement, DrivenValue, MeasuredElement, Settled, StyledExt, Timing,
+	Animated, Bound, DrivenElement, DrivenValue, MeasuredElement, StyledExt, Timing,
 	TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{
-	Along, App, Axis, Bounds, Context, Div, ElementId, Entity, Pixels, ReadGlobal, Stateful,
-	StyleRefinement, Task, Window, div, px,
+	Along, App, Axis, Bounds, Div, ElementId, Entity, Pixels, ReadGlobal, Stateful,
+	StyleRefinement, Window, div, px,
 };
 
 use super::Colors;
+use crate::expansion::Expansion;
 use crate::floating_action_button::{Raised, Size as FabSize};
 use crate::motion::lerped;
 use crate::{FloatingActionButton, IconButton, Theme};
@@ -254,7 +255,7 @@ impl RenderOnce for FloatingToolbar {
 		// while the host has not laid them out.
 		expansion.update(cx, |expansion, cx| {
 			if laid_out {
-				expansion.go_to(self.expanded, timing, cx);
+				expansion.go_to(self.expanded, [timing], cx);
 			} else {
 				expansion.jump_to(self.expanded, cx);
 			}
@@ -286,7 +287,7 @@ impl RenderOnce for FloatingToolbar {
 				at_start: self.fab_at_start,
 				row_length: measured.row,
 				shown,
-				expanded: expansion.expanded,
+				expanded: expansion.expanded(),
 				timing,
 			}
 			.drawn(colors, colors.items(items), fab, &lengths);
@@ -382,9 +383,9 @@ enum Shown {
 
 impl Shown {
 	fn of(expansion: &Expansion) -> Self {
-		match (expansion.moving, expansion.expanded) {
+		match (expansion.moving(), expansion.expanded()) {
 			(true, expanding) => Self::Moving {
-				value: expansion.value.clone(),
+				value: expansion.value().clone(),
 				expanding,
 			},
 			(false, true) => Self::Expanded,
@@ -544,66 +545,6 @@ impl WithFab {
 			.child(toolbar)
 			.child(fab)
 	}
-}
-
-/// Whether a toolbar is expanded, and the value it moves by between the two.
-struct Expansion {
-	/// From 0, collapsed, to 1, expanded.
-	value: Entity<DrivenValue>,
-	expanded: bool,
-	moving: bool,
-	/// Ends the move once the value gets where it is going. A later move drops it, which stops it.
-	settles: Option<Task<()>>,
-}
-
-impl Expansion {
-	fn new(expanded: bool, cx: &mut Context<Self>) -> Self {
-		Self {
-			value: cx.new(|cx| DrivenValue::free(progress(expanded), cx)),
-			expanded,
-			moving: false,
-			settles: None,
-		}
-	}
-
-	/// Has the host move the value to where the toolbar is `expanded` or not with `timing`, unless
-	/// it is moving there, and has the toolbar laid out as it moves until it gets there.
-	fn go_to(&mut self, expanded: bool, timing: Timing, cx: &mut Context<Self>) {
-		if expanded == self.expanded {
-			return;
-		}
-		self.expanded = expanded;
-		self.moving = true;
-		let settled = self.value.update(cx, |value, cx| {
-			value.animate_to(progress(expanded), timing, cx)
-		});
-		self.settles = Some(cx.spawn(async move |expansion, cx| {
-			if let Settled::Completed(_) = settled.await {
-				// The toolbar is gone once its view is, and with it what it would lay out.
-				let _gone = expansion.update(cx, |expansion, cx| {
-					expansion.moving = false;
-					cx.notify();
-				});
-			}
-		}));
-	}
-
-	/// Puts the value where the toolbar is `expanded` or not at once, and has the toolbar laid out
-	/// at rest, unless it is there.
-	fn jump_to(&mut self, expanded: bool, cx: &mut Context<Self>) {
-		if expanded == self.expanded && !self.moving {
-			return;
-		}
-		self.expanded = expanded;
-		self.moving = false;
-		self.value
-			.update(cx, |value, cx| value.set(progress(expanded), cx));
-	}
-}
-
-/// Where a toolbar's value is while it is `expanded` or not.
-fn progress(expanded: bool) -> f32 {
-	if expanded { 1. } else { 0. }
 }
 
 /// How long the host last laid out each part of a toolbar along its axis, once it has.

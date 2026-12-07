@@ -29,9 +29,10 @@ use gpui::{
 	Stateful, StyleRefinement, Subscription, Window, div, relative,
 };
 
-use super::{Expansion, VerticalArrangement, WideNavigationRail, WideNavigationRailItem};
+use super::{VerticalArrangement, WideNavigationRail, WideNavigationRailItem};
 use crate::bottom_sheet::{BACK_SETTLE_DAMPING_RATIO, BACK_SETTLE_STIFFNESS, eased_stops};
 use crate::dialog::{DismissHandler, SCRIM_OPACITY};
+use crate::expansion::Expansion;
 use crate::{DismissRequest, Theme};
 
 /// How fast a finger flings a rail that hides on collapse on to where it is going, in dp a second:
@@ -204,7 +205,7 @@ impl RenderOnce for ModalWideNavigationRail {
 		};
 		if hide_on_collapse {
 			expansion.update(cx, |expansion, cx| {
-				expansion.go_to(expanded, motion.default_spatial, cx);
+				expansion.go_to(expanded, [motion.default_spatial], cx);
 			});
 		}
 		let rail = |expanded, header, items| WideNavigationRail {
@@ -256,7 +257,7 @@ impl RenderOnce for ModalWideNavigationRail {
 				})
 				.child(content);
 			let container = backed(container, &modal, &back, scale, Rc::clone(&ask));
-			let value = &expansion.read(cx).value;
+			let value = expansion.read(cx).value();
 			let slid = div().flex().h_full().when(hide_on_collapse, |slid| {
 				slides(slid, value, motion.default_spatial)
 			});
@@ -366,7 +367,7 @@ impl Modal {
 		let settle = Timing::spring(BACK_SETTLE_STIFFNESS, BACK_SETTLE_DAMPING_RATIO);
 		let back = cx.new(|cx| DrivenValue::back(settle, cx));
 		let moves = cx.observe(&expansion, |_, _, cx| cx.notify());
-		let value = expansion.read(cx).value.clone();
+		let value = expansion.read(cx).value().clone();
 		let drags = cx.subscribe_in(&value, window, |modal, _, ended: &DragEnded, window, cx| {
 			modal.dragged(*ended, window, cx);
 		});
@@ -387,7 +388,7 @@ impl Modal {
 	fn ready(&mut self, expanded: bool, cx: &mut Context<Self>) -> bool {
 		let was_shown = {
 			let expansion = self.expansion.read(cx);
-			expansion.expanded || expansion.moving
+			expansion.expanded() || expansion.moving()
 		};
 		let was_expanded = mem::replace(&mut self.expanded, expanded);
 		let expanding = expanded && !was_expanded;
@@ -412,11 +413,11 @@ impl Modal {
 	/// the rail by it once the rail stops moving, so that a move does not render it on every frame.
 	fn laid_out(&mut self, size: Size<Pixels>, cx: &mut Context<Self>) {
 		let expansion = self.expansion.read(cx);
-		if !expansion.expanded || self.size == Some(size) {
+		if !expansion.expanded() || self.size == Some(size) {
 			return;
 		}
 		self.size = Some(size);
-		if !expansion.moving {
+		if !expansion.moving() {
 			cx.notify();
 		}
 	}
@@ -429,12 +430,8 @@ impl Modal {
 			return;
 		};
 		let hidden = number <= 0.;
-		self.expansion.update(cx, |expansion, cx| {
-			expansion.expanded = !hidden;
-			expansion.moving = false;
-			expansion.settles = None;
-			cx.notify();
-		});
+		self.expansion
+			.update(cx, |expansion, cx| expansion.rest_at(!hidden, cx));
 		if hidden && self.expanded {
 			(self.on_collapse_request)(&DismissRequest::Drag, window, cx);
 		}

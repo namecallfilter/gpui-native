@@ -283,7 +283,7 @@ type Make = fn(bool) -> FloatingToolbar;
 impl Toggled {
 	/// Shows the toolbar that `make` makes, `expanded` or not, once the host has told the app how
 	/// long it lays out each of the toolbar's parts that tell the app their frame.
-	fn new(make: Make, expanded: bool) -> Self {
+	fn new(make: impl Fn(bool) -> FloatingToolbar + 'static, expanded: bool) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		let shared = Rc::new(Cell::new(expanded));
 		support::open(&mut app, {
@@ -436,6 +436,61 @@ fn a_floating_toolbar_grows_its_leading_and_trailing_items_in_with_fast_spatial_
 	};
 	assert_eq!((collapse.2, collapse.3), (0., FAST_SPATIAL));
 	assert_eq!(toggled.frames(0.5)[&toolbar], [0., 0., 112., 64.]);
+}
+
+/// Makes a horizontal toolbar with a main and a trailing item, and a leading item once `leading`
+/// is set.
+fn with_leading_once(leading: &Rc<Cell<bool>>) -> impl Fn(bool) -> FloatingToolbar + 'static {
+	let leading = Rc::clone(leading);
+	move |expanded| {
+		let toolbar = FloatingToolbar::horizontal("toolbar")
+			.expanded(expanded)
+			.item(icon("Main"))
+			.trailing_items([icon("Trailing")]);
+		if leading.get() {
+			toolbar.leading_items([icon("Leading")])
+		} else {
+			toolbar
+		}
+	}
+}
+
+#[test]
+fn a_floating_toolbar_that_jumps_in_the_middle_of_a_move_rests_where_it_jumps_to() {
+	let leading = Rc::new(Cell::new(false));
+	let mut toggled = Toggled::new(with_leading_once(&leading), false);
+	let [_] = toggled.set_expanded(true)[..] else {
+		panic!("one value expands the toolbar");
+	};
+	assert!(
+		!toggled.bound().is_empty(),
+		"the trailing part grows with the value"
+	);
+	// A leading item that the host has yet to lay out has the toolbar go where it is going at once.
+	leading.set(true);
+	let animations = toggled.set_expanded(false);
+	assert!(animations.is_empty(), "no value moves: {animations:?}");
+	assert!(
+		toggled.bound().is_empty(),
+		"the toolbar rests collapsed, unbound"
+	);
+}
+
+#[test]
+fn a_floating_toolbar_that_jumps_to_where_it_is_moving_rests_there() {
+	let leading = Rc::new(Cell::new(false));
+	let mut toggled = Toggled::new(with_leading_once(&leading), false);
+	let [_] = toggled.set_expanded(true)[..] else {
+		panic!("one value expands the toolbar");
+	};
+	// A leading item that the host has yet to lay out has the toolbar go where it is going at once.
+	leading.set(true);
+	let animations = toggled.set_expanded(true);
+	assert!(animations.is_empty(), "no value moves: {animations:?}");
+	assert!(
+		toggled.bound().is_empty(),
+		"the toolbar rests expanded, unbound"
+	);
 }
 
 /// A vertical toolbar with a leading, a main and a trailing item.

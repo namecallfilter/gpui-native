@@ -23,9 +23,10 @@ use gpui::{Axis, Entity, px};
 use super::{
 	COLLAPSED_INDICATOR_VERTICAL_SPACE, COLLAPSED_ITEM_MIN_HEIGHT, COLLAPSED_ITEM_SPACE,
 	COLLAPSED_WIDTH, EXPANDED_INDICATOR_VERTICAL_SPACE, EXPANDED_ITEM_MIN_HEIGHT,
-	EXPANDED_MAX_WIDTH, EXPANDED_MIN_WIDTH, ExpandedWidths, Expansion, ICON_TO_LABEL,
-	INDICATOR_SIDE_SPACE, INDICATOR_TO_LABEL, ITEM_SIDE_SPACE,
+	EXPANDED_MAX_WIDTH, EXPANDED_MIN_WIDTH, ExpandedWidths, ICON_TO_LABEL, INDICATOR_SIDE_SPACE,
+	INDICATOR_TO_LABEL, ITEM_SIDE_SPACE,
 };
+use crate::expansion::Expansion;
 use crate::navigation_item::ICON_SIZE;
 
 /// How many equal parts a moving rail's bindings cut the way between its ends into, with a stop
@@ -56,16 +57,16 @@ impl Moves {
 	pub(super) fn of(
 		expansion: &Expansion, labels: Vec<Labels>, header_width: f32, widths: ExpandedWidths,
 	) -> Option<Self> {
-		if !expansion.moving {
+		if !expansion.moving() {
 			return None;
 		}
 		let widest = labels
 			.iter()
 			.map(|labels| ItemMoves::expanded_width(labels.beside_width) + ITEM_SIDE_SPACE)
 			.fold(header_width, f32::max);
-		let expanding = expansion.expanded;
+		let expanding = expansion.expanded();
 		Some(Self {
-			value: expansion.value.clone(),
+			value: expansion.value().clone(),
 			expanding,
 			rail: RailMoves {
 				expanded_width: widest.clamp(widths.least, widths.greatest),
