@@ -160,8 +160,9 @@ class FieldsTest {
 
 	@Test
 	fun aValueThatHidesAnElementThatTheFocusedCodeIsInTakesItsFocusAndTheKeyboard() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		// Started over at the scale the launch had, as a keyboard that focus from the last activity asks for can be under way.
+		startOver(scenario)
 		withAnimators(scenario) {
-			startOver(scenario)
 			focus(scenario)
 			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
 			scenario.onActivity { click(it, "Hide by value") }
