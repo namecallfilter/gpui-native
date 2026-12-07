@@ -30,10 +30,10 @@ import org.junit.runner.RunWith
 
 /**
  * The host moves the sheet, the note, the level slider and each row with the finger that drags it, measured on the
- * screen, puts the volume slider where the finger is and the brightness slider on the quarter nearest to it, and settles
- * each where the app hears it ended. The app outlives the activities of earlier tests, so each test resets the screen
- * before it starts. The finger moves in dp, as the screen is laid out, since the emulator that CI runs has another
- * density.
+ * screen, even where the screen is drawn at half its size, puts the volume slider where the finger is and the brightness
+ * slider on the quarter nearest to it, and settles each where the app hears it ended. The app outlives the activities
+ * of earlier tests, so each test resets the screen before it starts. The finger moves in dp, as the screen is laid out,
+ * since the emulator that CI runs has another density.
  */
 @RunWith(AndroidJUnit4::class)
 class DragTest {
@@ -128,6 +128,49 @@ class DragTest {
 					awaitEnded(scenario, ends + 1, settled)
 				}
 			}
+		}
+	}
+
+	@Test
+	fun aSheetDrawnAtHalfItsSizeFollowsTheFingerOnTheScreenAndSettlesFromItsSpeedThere() {
+		show { scenario ->
+			shrink(scenario)
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Sheet"))
+			finger.moveBy(0f, SLOP)
+			val from = finger.y
+			val open = sheetY(scenario)
+			repeat(2) {
+				finger.moveBy(0f, 8f * DP)
+				// The sheet moves twice as far as the finger in its own pixels, which are drawn at half their size.
+				assertEquals("the sheet is as far down as the finger", open + (finger.y - from) / SHRUNK, sheetY(scenario), 0.5f)
+			}
+			finger.rest()
+			// 80 dp a second on the screen is 160 in the sheet, past its threshold of 125, after 48 dp, short of 56.
+			finger.drift(80f, 8f)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aVolumeSliderDrawnAtHalfItsSizeIsFullAsFarAsTheFingerOnTheScreen() {
+		show { scenario ->
+			shrink(scenario)
+			val ends = ends(scenario)
+			val track = bounds(scenario) { volume(it).parent as View }
+			val finger = Finger(track.left + track.width() * 0.22f, track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			assertEquals("once the finger moves past slop, the slider is full as far as the finger", finger.x, onActivity(scenario) { filled(volume(it)) }, 1.5f)
+			repeat(3) {
+				finger.moveBy(track.width() * 0.15f, 0f)
+				assertEquals("the slider is full as far as the finger", finger.x, onActivity(scenario) { filled(volume(it)) }, 1.5f)
+			}
+			finger.rest()
+			finger.lift()
+
+			val tenth = ((finger.x - track.left) / track.width() * 10).roundToInt()
+			awaitEnded(scenario, ends + 1, "Volume settled on $tenth at ${"%.2f".format(tenth / 10f)}")
 		}
 	}
 
@@ -1309,10 +1352,18 @@ class DragTest {
 	/** The part of the brightness slider that fills it as far as its value. */
 	private fun brightness(activity: GpuiActivity): View = element(activity, "Brightness")
 
-	/** Where on the screen [fill] fills its slider to. */
+	/** Where on the screen [fill] fills its slider to, at whatever size the slider is drawn. */
 	private fun filled(fill: View): Float {
-		val track = IntArray(2).also { (fill.parent as View).getLocationOnScreen(it) }
-		return track[0] + fill.width + fill.translationX
+		val track = Rect().also { (fill.parent as View).getGlobalVisibleRect(it) }
+		return track.left + track.width() * (fill.width + fill.translationX) / fill.width
+	}
+
+	/** Has "Shrink" draw the screen at half its size, and waits until it does. */
+	private fun shrink(scenario: ActivityScenario<GpuiActivity>) {
+		onActivity(scenario) { click(it, "Shrink") }
+		until(scenario, "the screen is drawn at half its size") { activity ->
+			generateSequence(element(activity, "Sheet")) { it.parent as? View }.any { it.scaleY == SHRUNK }
+		}
 	}
 
 	/** Leaves three rows and one item with "Few", which fit, and waits until they do. */
@@ -1497,6 +1548,9 @@ class DragTest {
 
 		/** How much of the sheet shows while it is closed, in dp. */
 		const val PEEK = 64f
+
+		/** How many times its size "Shrink" draws the screen. */
+		const val SHRUNK = 0.5f
 
 		/**
 		 * How many times as long as its own the sheet's settle takes where a test reads how far it went: an emulator that
