@@ -3,8 +3,8 @@
 use gpui::native::{DragEnded, TestApp, ValueId};
 use gpui_native_wire::Batch;
 
-/// The value of the first row, after those of the sheet, the note and the three sliders.
-const ROW_1: ValueId = ValueId(5);
+/// The value of the first row, after those of the sheet, the note and the four sliders.
+const ROW_1: ValueId = ValueId(6);
 
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
