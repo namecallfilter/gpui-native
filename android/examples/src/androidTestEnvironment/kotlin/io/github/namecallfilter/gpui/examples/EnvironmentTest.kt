@@ -5,7 +5,6 @@ import android.app.UiAutomation
 import android.content.res.Configuration
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -23,7 +22,6 @@ import org.junit.After
 import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -32,23 +30,18 @@ class EnvironmentTest {
 	private val automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
 	/** The device's night mode, font scale, density and navigation before the test, which it puts back after. */
-	private lateinit var nightMode: String
+	private lateinit var nightMode: NightMode
 	private lateinit var fontScale: String
 	private var density: String? = null
 	private var navigation: String? = null
 	private var navigationMode = 0
-
-	/** Whether battery saver was on before the test, and whether the test changed it or the battery's state. */
-	private var powerSave = false
-	private var batterySaver = false
 
 	/** The user's accessibility timeouts before the test, by their settings' names, which it puts back after. */
 	private lateinit var timeouts: Map<String, String>
 
 	@Before
 	fun noteTheDevice() {
-		nightMode = shell("cmd uimode night").substringAfter("Night mode: ").trim()
-		powerSave = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(PowerManager::class.java).isPowerSaveMode
+		nightMode = NightMode()
 		fontScale = shell("settings get system font_scale").trim()
 		timeouts = TIMEOUTS.associateWith { shell("settings get secure $it").trim() }
 		density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()
@@ -58,11 +51,7 @@ class EnvironmentTest {
 
 	@After
 	fun restoreTheDevice() {
-		shell("cmd uimode night $nightMode")
-		if (batterySaver) {
-			shell("cmd power set-mode ${if (powerSave) 1 else 0}")
-			shell("dumpsys battery reset")
-		}
+		nightMode.restore()
 		shell(if (fontScale == "null") "settings delete system font_scale" else "settings put system font_scale $fontScale")
 		putTimeoutsBack()
 		shell(density?.let { "wm density $it" } ?: "wm density reset")
@@ -113,7 +102,7 @@ class EnvironmentTest {
 
 	@Test
 	fun darkModeTurnsTheScreenDarkInTheSameActivity() {
-		night(false)
+		nightMode.set(false)
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			// The app outlives the activities of earlier tests, and has counted their changes.
 			var changes = 0
@@ -124,10 +113,10 @@ class EnvironmentTest {
 			}
 			val (activity, view) = onActivity(scenario) { it to gpuiView(it) }
 
-			night(true)
+			nightMode.set(true)
 			awaitNight(scenario, Configuration.UI_MODE_NIGHT_YES)
 			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Dark, changed ${changes + 1} times" }
-			night(false)
+			nightMode.set(false)
 			awaitNight(scenario, Configuration.UI_MODE_NIGHT_NO)
 			awaitStatus(scenario) { _, status -> status.line("Appearance") == "Light, changed ${changes + 2} times" }
 
@@ -403,23 +392,6 @@ class EnvironmentTest {
 	private fun navigationMode(): Int {
 		val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 		return resources.getInteger(resources.getIdentifier("config_navBarInteractionMode", "integer", "android"))
-	}
-
-	/**
-	 * Turns the device's night mode [on] or off. Before Android 11 the shell may not set it, as only from then does it
-	 * hold `MODIFY_DAY_NIGHT_MODE`, so the test turns battery saver on instead, which there turns night mode on too. It
-	 * tells Android the battery is unplugged first, as Android keeps battery saver off while the device charges. Night
-	 * mode that the device has on of itself, battery saver does not turn off.
-	 */
-	private fun night(on: Boolean) {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-			shell("cmd uimode night ${if (on) "yes" else "no"}")
-			return
-		}
-		assumeTrue("the shell may not turn off the device's night mode, $nightMode, before Android 11", nightMode == "no")
-		batterySaver = true
-		if (on) shell("dumpsys battery unplug")
-		shell("cmd power set-mode ${if (on) 1 else 0}")
 	}
 
 	/** Waits until Android gives the activity's configuration the night mode [night], before the app can hear of it. */

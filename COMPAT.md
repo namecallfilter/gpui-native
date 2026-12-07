@@ -169,12 +169,16 @@ features and font fallbacks.
 - **The Activity's theme:** Android draws some parts of the window itself, in the colors of the Activity's theme:
   the window's background, which the starting window shows until the app's first frame, the scrollbars, the glow
   at the end of a scroll before Android 12, the highlight over a focused element while a keyboard is in use, a
-  text input's spelling suggestions, the toolbar over selected text on Android 10 but not on Android 17, and
-  whether the status bar's icons are dark. The autofill suggestions follow the system's dark mode instead. An
-  element takes no color from the theme but how dark its shadow is, as elevation says. So an app gives its
-  Activity a theme as light or as dark as its surface. `GpuiActivity` is not made again for dark mode, so the
-  status bar's icons keep the shade that a theme that follows dark mode gave them when the Activity was made
-  (#351).
+  text input's spelling suggestions, the toolbar over selected text on Android 10 but not on Android 17, and,
+  until the app gives them some, whether the system bars' icons are dark. The autofill suggestions follow the
+  system's dark mode instead. An element takes no color from the theme but how dark its shadow is, as elevation
+  says. So an app gives its Activity a theme as light or as dark as its surface. `GpuiActivity` is not made again
+  for dark mode, so a theme that follows dark mode gives the bars' icons the shade it has as the Activity is made.
+  `gpui::native::WindowExt::set_status_bar_icons` and `set_navigation_bar_icons` give a bar dark or light icons
+  for the rest of the window's life, in each Activity that shows it from the first batch its view applies; the
+  starting window, and a new Activity until then, show the theme's. The host does not change them when dark
+  mode changes: an app that follows dark mode gives them from `Window::appearance` and again in
+  `observe_window_appearance`, as the gallery does.
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
   compares each render with the views the host has. A child with an id is matched with the sibling that had
   it, a child that is a view with the sibling that showed that view, and the children that are neither are

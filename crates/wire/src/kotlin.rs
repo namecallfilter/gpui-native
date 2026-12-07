@@ -21,6 +21,7 @@ use crate::display_list::{
 use crate::drag::{ContentScroll, Drag, DragKind, TravelUnit};
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
+use crate::system_bar_icons::SystemBarIcons;
 use crate::text_runs::{InlineImage, TextRun};
 use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
@@ -76,6 +77,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("TravelUnit", TravelUnit::VARIANTS),
 	("DragKind", DragKind::VARIANTS),
 	("ContentScroll", ContentScroll::VARIANTS),
+	("SystemBarIcons", SystemBarIcons::VARIANTS),
 ];
 
 /// How a value of one wire type crosses into Kotlin.

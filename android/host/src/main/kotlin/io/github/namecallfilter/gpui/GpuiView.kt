@@ -896,6 +896,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				}
 				Wire.OpCode.FINISH_ACTIVITY -> activity()?.finish()
 				Wire.OpCode.REQUEST_FRAME -> asksFrame = true
+				Wire.OpCode.SET_SYSTEM_BAR_ICONS -> setSystemBarIcons(activity()?.window, buffer)
 				Wire.OpCode.SCROLL_TO -> {
 					val density = resources.displayMetrics.density
 					val x = buffer.getFloat() * density

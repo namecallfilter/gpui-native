@@ -15,7 +15,7 @@ use crate::app::RenderState;
 use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
-use crate::native::{Base, Environment, Transform, TransformedDrawing};
+use crate::native::{Base, Environment, SystemBars, Transform, TransformedDrawing};
 use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
@@ -61,6 +61,7 @@ pub struct Window {
 	pub(crate) resumption_observers: SubscriberSet<(), ActivationObserver>,
 	/// Whether the app asked to finish the Activity since the last batch.
 	pub(crate) finishing_activity: bool,
+	pub(crate) system_bars: SystemBars,
 	/// What the canvas whose closures are running has drawn so far.
 	drawing: Option<DisplayListBuf>,
 	frames: AnimationFrames,
@@ -155,6 +156,7 @@ impl Debug for Window {
 			.field("environment", &self.environment)
 			.field("activity_resumed", &self.activity_resumed)
 			.field("finishing_activity", &self.finishing_activity)
+			.field("system_bars", &self.system_bars)
 			.field("drawing", &self.drawing)
 			.field("frames", &self.frames)
 			.field("rendering", &self.rendering)
@@ -175,6 +177,7 @@ impl Window {
 			resumption_observers: SubscriberSet::new(),
 			drawing: None,
 			finishing_activity: false,
+			system_bars: SystemBars::default(),
 			frames: AnimationFrames::default(),
 			rendering: Vec::new(),
 			element_ids: Vec::new(),
@@ -740,9 +743,10 @@ impl Presentation {
 
 	/// Renders the views that are out of date if the window was invalidated or focus changed, and
 	/// returns the batch that takes a host from `base` to what was rendered, scrolls what a
-	/// handle was asked to, moves focus, and finishes the Activity if the app asked to, unless the
-	/// host has just attached: the Activity that the app asked to finish is then gone. Returns
-	/// `None` if the host already shows all of it.
+	/// handle was asked to, moves focus, gives the system bars the icons the app gave them, and
+	/// finishes the Activity if the app asked to, unless the host has just attached: the Activity
+	/// that the app asked to finish is then gone. Returns `None` if the host already shows all of
+	/// it.
 	///
 	/// The batch focuses the view of the element that tracks the focused handle when the app
 	/// moved focus, when that element has a view the host has not focused, and when the host has
@@ -768,6 +772,7 @@ impl Presentation {
 			&& !tree.values_mut().has_changes(cx)
 			&& !window.focus.has_request()
 			&& !window.finishing_activity
+			&& !window.system_bars.changed()
 			&& !window.frames.asks()
 		{
 			window.frames.batched();
@@ -824,8 +829,10 @@ impl Presentation {
 			writer.request_frame(tree.root().expect("a frame is asked for in a render"));
 			window.frames.awaited = true;
 		}
+		let root = tree.root().expect("a window that was rendered has a root");
+		window.system_bars.write(&mut writer, root, base);
 		if mem::take(&mut window.finishing_activity) && base == Base::LastBatch {
-			writer.finish_activity(tree.root().expect("a window that was rendered has a root"));
+			writer.finish_activity(root);
 		}
 		(!writer.is_empty()).then(|| Rendered {
 			batch: writer.finish(),

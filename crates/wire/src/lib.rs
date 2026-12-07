@@ -26,6 +26,7 @@
 //! ListScrollTo = version:u32 row:u32 offset:f32
 //! ListScrollToStart = version:u32
 //! SetText     = base:u32 forced:bool text:string
+//! SetSystemBarIcons = status:option navigation:option   each a `SystemBarIcons` code, or none for a bar the app has not set
 //! CreateValue = number:f32 source
 //! SetValue    = number:f32
 //! ObserveValue = observed:bool
@@ -101,6 +102,7 @@ mod reader;
 mod records;
 mod rows;
 mod sides;
+mod system_bar_icons;
 mod text_runs;
 mod timing;
 mod transition;
@@ -131,6 +133,7 @@ pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};
 pub use rows::Rows;
 pub use sides::Sides;
+pub use system_bar_icons::SystemBarIcons;
 pub use text_runs::{InlineImage, TextRun, TextRuns, TextRunsBuf};
 pub use timing::{Timing, TimingKind};
 pub use transition::{Transition, Transitions, TransitionsBuf};

@@ -26,6 +26,7 @@ internal object Wire {
 		const val FINISH_ACTIVITY = 13
 		const val ENTER = 20
 		const val REQUEST_FRAME = 21
+		const val SET_SYSTEM_BAR_ICONS = 22
 		const val LIST_SCROLL_TO_START = 50
 		const val CREATE_VALUE = 70
 		const val DELETE_VALUE = 71
@@ -423,6 +424,11 @@ internal object Wire {
 		const val NEVER = 0
 		const val START = 1
 		const val END = 2
+	}
+
+	object SystemBarIcons {
+		const val DARK = 0
+		const val LIGHT = 1
 	}
 
 	/**

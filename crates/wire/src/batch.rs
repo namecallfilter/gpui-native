@@ -4,6 +4,7 @@ use crate::animated_prop::AnimatedValues;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::prop::Props;
 use crate::reader::Reader;
+use crate::system_bar_icons::SystemBarIcons;
 use crate::timing::Timing;
 use crate::value::wire_enum;
 use crate::value_source::ValueSource;
@@ -110,6 +111,7 @@ wire_enum! {
 		FinishActivity = 13,
 		Enter = 20,
 		RequestFrame = 21,
+		SetSystemBarIcons = 22,
 		ListScrollToStart = 50,
 		CreateValue = 70,
 		DeleteValue = 71,
@@ -162,6 +164,15 @@ pub enum Op<'batch> {
 	/// it.
 	RequestFrame {
 		node: NodeId,
+	},
+	/// Gives the status bar the icons that `status` says and the navigation bar those that
+	/// `navigation` says, in the Activity that shows the tree whose root is the node. A bar that
+	/// has `None` keeps the icons it has. State of the window: the engine sends it again to a host
+	/// that attaches.
+	SetSystemBarIcons {
+		node: NodeId,
+		status: Option<SystemBarIcons>,
+		navigation: Option<SystemBarIcons>,
 	},
 	/// Scrolls the node until its children are `x` dp left and `y` dp up of where they start, or
 	/// as far that way as they go. A command, which the host runs once it has laid the batch out.
@@ -289,6 +300,11 @@ impl<'batch> Op<'batch> {
 			OpCode::Blur => Self::Blur { node },
 			OpCode::FinishActivity => Self::FinishActivity { node },
 			OpCode::RequestFrame => Self::RequestFrame { node },
+			OpCode::SetSystemBarIcons => Self::SetSystemBarIcons {
+				node,
+				status: Option::read(reader)?,
+				navigation: Option::read(reader)?,
+			},
 			OpCode::ScrollTo => Self::ScrollTo {
 				node,
 				x: reader.f32()?,

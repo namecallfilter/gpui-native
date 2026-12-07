@@ -32,6 +32,7 @@ mod overlay;
 mod queue;
 mod ripple;
 mod styled_ext;
+mod system_bars;
 mod system_palette;
 #[cfg(feature = "test-support")]
 mod test_app;
@@ -56,7 +57,7 @@ pub(crate) use engine::Engine;
 pub use environment::{Environment, SafeAreaElement};
 pub use gpui_native_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase,
-	Repeat, Role, Sides, Toggled, ValueId,
+	Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
 };
 pub use group_focus::GroupFocusElement;
 pub use host::{Fonts, Host};
@@ -71,6 +72,7 @@ pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, event_queue};
 pub use ripple::RippleElement;
 pub use styled_ext::StyledExt;
+pub(crate) use system_bars::SystemBars;
 pub use system_palette::{SystemPalette, TonalPalette};
 #[cfg(feature = "test-support")]
 pub use test_app::TestApp;

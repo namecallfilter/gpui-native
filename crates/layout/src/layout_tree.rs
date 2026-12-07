@@ -180,6 +180,7 @@ impl LayoutTree {
 				| Op::Blur { node }
 				| Op::FinishActivity { node }
 				| Op::RequestFrame { node }
+				| Op::SetSystemBarIcons { node, .. }
 				| Op::Enter { node, .. } => {
 					self.nodes.get(node)?;
 				}

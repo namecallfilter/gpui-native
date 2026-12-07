@@ -2,6 +2,8 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.Build
 import android.os.SystemClock
+import android.view.View
+import android.view.WindowInsetsController
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -27,16 +29,16 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class GalleryTest {
 	/** The device's night mode before the test, which it puts back after. */
-	private lateinit var nightMode: String
+	private lateinit var nightMode: NightMode
 
 	@Before
 	fun noteNightMode() {
-		nightMode = shell("cmd uimode night").substringAfter("Night mode: ").trim()
+		nightMode = NightMode()
 	}
 
 	@After
 	fun restoreNightMode() {
-		shell("cmd uimode night $nightMode")
+		nightMode.restore()
 	}
 
 	@Test
@@ -67,6 +69,46 @@ class GalleryTest {
 			}
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) awaitRoles(scenario, LIGHT)
 		}
+	}
+
+	@Test
+	fun theSystemBarsIconsAreDarkByDayAndLightByNight() {
+		nightMode.set(false)
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitDarkIcons(scenario, true)
+			nightMode.set(true)
+			awaitDarkIcons(scenario, false)
+			nightMode.set(false)
+			awaitDarkIcons(scenario, true)
+		}
+	}
+
+	/** Waits until the status bar and the navigation bar both have dark icons, or both light ones if not [dark]. */
+	private fun awaitDarkIcons(scenario: ActivityScenario<GpuiActivity>, dark: Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (true) {
+			val bars = onActivity(scenario) { darkIcons(it) }
+			if (bars.all { it == dark }) return
+			check(SystemClock.uptimeMillis() < deadline) {
+				"the status bar's and the navigation bar's icons are dark: $bars, where the device has ${shell("cmd uimode night").trim()}"
+			}
+			SystemClock.sleep(50)
+		}
+	}
+
+	/** Whether the status bar and the navigation bar of [activity] have dark icons, as its window tells Android. */
+	@Suppress("DEPRECATION")
+	private fun darkIcons(activity: GpuiActivity): List<Boolean> {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			val appearance = activity.window.insetsController!!.systemBarsAppearance
+			return listOf(
+				WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+				WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+			).map { appearance and it != 0 }
+		}
+		val flags = activity.window.decorView.systemUiVisibility
+		return listOf(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR, View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+			.map { flags and it != 0 }
 	}
 
 	/** Waits until each role's swatch shows the color that [roles] gives it. */

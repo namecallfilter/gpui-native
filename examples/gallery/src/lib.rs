@@ -1,6 +1,7 @@
 //! Material's theme and components, a set at a time: buttons that give the app Material's baseline
 //! colors or the system's, a row with a button for each set, which scrolls sideways, and under it
 //! the set chosen in the row, at first the first. The app's assets are the icons the sets show.
+//! The system bars' icons follow the system's dark mode, as the gallery's surface does.
 //!
 //! Each set is a module of its own, whose `SECTION` names it and makes what the gallery shows of it,
 //! and is in `SECTIONS`. Choosing a set makes it anew, even when it is already chosen, so it starts
@@ -8,11 +9,11 @@
 
 use std::borrow::Cow;
 
-use gpui::native::SafeAreaElement;
+use gpui::native::{SafeAreaElement, SystemBarIcons, WindowExt};
 use gpui::prelude::*;
 use gpui::{
 	AnyView, App, Application, AssetSource, Div, ElementId, ReadGlobal, Result, SharedString,
-	Window, WindowHandle, WindowOptions, div, px,
+	Subscription, Window, WindowAppearance, WindowHandle, WindowOptions, div, px,
 };
 use gpui_native_components::{ColorScheme, Colors, Theme, TypeStyleExt};
 
@@ -161,6 +162,7 @@ pub struct Gallery {
 	chosen: usize,
 	/// What the gallery shows of the chosen set.
 	shown: AnyView,
+	_appearance: Subscription,
 }
 
 impl Gallery {
@@ -257,9 +259,24 @@ impl Render for Gallery {
 pub fn open(cx: &mut App) -> Result<WindowHandle<Gallery>> {
 	Theme::set(Theme::default(), cx);
 	cx.open_window(WindowOptions::default(), |window, cx| {
+		follow_appearance(window);
 		cx.new(|cx| Gallery {
 			chosen: 0,
 			shown: (SECTIONS[0].view)(window, cx),
+			_appearance: cx.observe_window_appearance(window, |_, window, _| {
+				follow_appearance(window);
+			}),
 		})
 	})
+}
+
+/// Gives the system bars the icons that show on the gallery's surface, which is light or dark as
+/// the system's mode is.
+fn follow_appearance(window: &mut Window) {
+	let icons = match window.appearance() {
+		WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,
+		WindowAppearance::Dark | WindowAppearance::VibrantDark => SystemBarIcons::Light,
+	};
+	window.set_status_bar_icons(icons);
+	window.set_navigation_bar_icons(icons);
 }

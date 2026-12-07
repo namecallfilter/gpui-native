@@ -1,6 +1,7 @@
 use crate::animated_prop::AnimatedValues;
 use crate::batch::{Header, NodeId, NodeKind, OpCode, ValueId, WIRE_VERSION};
 use crate::prop::{self, PropChange};
+use crate::system_bar_icons::SystemBarIcons;
 use crate::timing::Timing;
 use crate::value::Value;
 use crate::value_source::ValueSource;
@@ -87,6 +88,14 @@ impl BatchWriter {
 
 	pub fn request_frame(&mut self, node: NodeId) {
 		self.op(OpCode::RequestFrame, node.0);
+	}
+
+	pub fn set_system_bar_icons(
+		&mut self, node: NodeId, status: Option<SystemBarIcons>, navigation: Option<SystemBarIcons>,
+	) {
+		self.op(OpCode::SetSystemBarIcons, node.0);
+		status.write(&mut self.bytes);
+		navigation.write(&mut self.bytes);
 	}
 
 	pub fn scroll_to(&mut self, node: NodeId, x: f32, y: f32) {
