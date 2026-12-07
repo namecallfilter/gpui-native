@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Color
 import android.graphics.PointF
 import android.graphics.Rect
 import android.os.SystemClock
@@ -160,6 +161,30 @@ class OverlayTest {
 			assertTrue("the rows beneath the dialog scrolled", onActivity(scenario) { rows(it).scrollY == 0 })
 			assertTrue("the box beneath the dialog is hovered", onActivity(scenario) { !element(it, beneath).isHovered })
 			hover(scenario, beneath, MotionEvent.ACTION_HOVER_EXIT)
+		}
+	}
+
+	@Test
+	fun aTouchOnTheDialogAsItShrinksAwayReachesWhatIsBeneathIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			val beneath = line(scenario, "Beneath: ")
+			val count = beneath.removePrefix("Beneath: ").toInt()
+			withAnimators(durationScale = SLOW) {
+				scenario.onActivity { click(it, "Open dialog") }
+				await(scenario, "Dialog: open")
+				scenario.onActivity { click(it, "Close") }
+				await(scenario, "Dialog: closed", "Closed by: close")
+				val box = onActivity(scenario) { Rect().also { rect -> element(it, beneath).getGlobalVisibleRect(rect) } }
+				val screen = instrumentation.uiAutomation.takeScreenshot()
+				val shown = screen.getPixel(box.centerX(), box.centerY())
+				screen.recycle()
+				check(Color.red(shown) < PAGE_RED * 3 / 4) {
+					"the dialog's scrim is not drawn over the box as the dialog shrinks: #${Integer.toHexString(shown)}"
+				}
+				tap(box.centerX(), box.centerY())
+				await(scenario, "Beneath: ${count + 1}")
+			}
 		}
 	}
 
@@ -615,7 +640,10 @@ class OverlayTest {
 		/** How many ways the list's menu is placed against its button, in turn. */
 		const val PLACEMENTS = 4
 
-		/** How many times slower than usual animators run while the dialog grows, so a test acts within its growing. */
+		/** How many times slower than usual animators run while the dialog scales, so a test acts while it does. */
 		const val SLOW = 10
+
+		/** The red of the example's page, which the dialog's scrim dims to about half. */
+		const val PAGE_RED = 0xdd
 	}
 }

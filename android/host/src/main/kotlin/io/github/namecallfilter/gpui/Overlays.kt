@@ -2,7 +2,6 @@ package io.github.namecallfilter.gpui
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.RectF
@@ -42,7 +41,6 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	private var outsideOf: OverlayView? = null
 
 	private val point = FloatArray(2)
-	private val inverse = Matrix()
 	private val anchor = RectF()
 	private val content = RectF()
 	private val area = RectF()
@@ -91,13 +89,11 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 		return outsideOf != null
 	}
 
+	// A modal overlay that is hidden or deleted during the touch takes no more of it, as Android cancels the touch of a
+	// child it removes.
 	override fun onTouchEvent(event: MotionEvent): Boolean {
-		val modal = outsideOf ?: return false
-		val local = MotionEvent.obtain(event)
-		local.offsetLocation((scrollX - modal.left).toFloat(), (scrollY - modal.top).toFloat())
-		if (!modal.matrix.isIdentity && modal.matrix.invert(inverse)) local.transform(inverse)
-		modal.dispatchTouchEvent(local)
-		local.recycle()
+		val modal = outsideOf?.takeIf { indexOfChild(it) >= 0 } ?: return super.onTouchEvent(event)
+		if (event.actionMasked == MotionEvent.ACTION_UP) modal.liftedOutside(event.x, event.y)
 		return true
 	}
 
@@ -384,6 +380,16 @@ internal class OverlayView(context: Context, override val node: Int, private val
 		point[1] = y
 		val content = gpui.childAt(this, point) as? ViewGroup ?: return false
 		return gpui.childAt(content, point) != null
+	}
+
+	/**
+	 * Ends a touch that went down where this modal overlay is not drawn, which [Overlays] takes for it, and that lifts
+	 * at ([x], [y]) in [Overlays]: it is a click outside unless it lifts on one of the children where they are drawn now.
+	 */
+	fun liftedOutside(x: Float, y: Float) {
+		point[0] = x
+		point[1] = y
+		if (!gpui.toChild(parent as ViewGroup, this, point) || !isOnChild(point[0], point[1])) gpui.outsideClick(node)
 	}
 
 	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
