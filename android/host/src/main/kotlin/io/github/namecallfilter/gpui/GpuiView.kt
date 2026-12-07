@@ -761,22 +761,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/**
 	 * Takes back from the window or leaves it, as a back handler is shown or not now that a batch, a frame or a value
 	 * changed what is shown, and cancels the back gesture under way or settling if back can no longer go to the node it
-	 * started on.
+	 * started on. A gesture under way that is cancelled moves the value no more, and back goes nowhere once it ends.
 	 */
 	internal fun backHandlersChanged() {
 		takeBack?.invoke(backNode() != null)
-		cancelBackWhere { !handlesBack(it) }
-	}
-
-	/**
-	 * Cancels the back gesture under way or settling if [gone] says back can no longer go to the node it started on. A
-	 * gesture under way that is cancelled moves the value no more, and back goes nowhere once it ends.
-	 */
-	private fun cancelBackWhere(gone: (Int) -> Boolean) {
-		backStart?.let { if (gone(it)) backStart = null }
-		backGesture?.let { if (gone(it.node)) drivenValues.cancelBack(it.value) }
+		backStart?.let { if (!handlesBack(it)) backStart = null }
+		backGesture?.let { if (!handlesBack(it.node)) drivenValues.cancelBack(it.value) }
 		val settle = backSettle ?: return
-		if (!gone(settle.node)) return
+		if (handlesBack(settle.node)) return
 		backSettle = null
 		drivenValues.cancelBack(settle.value)
 	}
@@ -1152,8 +1144,6 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		layoutLengths.remove(node)
 		drivenValues.forget(node)
 		drags.forget(node)
-		// The app can give the node's id to a node it makes in the same batch.
-		cancelBackWhere { it == node }
 		backHandlers.delete(node)
 		backValues.delete(node)
 		rowLists.delete(node)
