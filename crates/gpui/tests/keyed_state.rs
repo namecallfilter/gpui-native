@@ -57,6 +57,24 @@ struct Keyed {
 	uses: Uses,
 }
 
+/// A component that uses the state with the key `count` inside its own id.
+#[derive(IntoElement)]
+struct Counter {
+	id: &'static str,
+	uses: Uses,
+}
+
+impl RenderOnce for Counter {
+	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let uses = self.uses;
+		let state = window.with_id(self.id, |window| {
+			window.use_keyed_state("count", cx, uses.make())
+		});
+		uses.used.borrow_mut().push(state.downgrade());
+		div()
+	}
+}
+
 impl RenderOnce for Keyed {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let state = window.use_keyed_state(self.key, cx, self.uses.make());
@@ -341,6 +359,30 @@ fn a_key_outside_an_id_is_another_state_than_inside_it() {
 	};
 	assert_ne!(inside, before);
 	assert_eq!(after, before);
+}
+
+#[test]
+fn two_components_under_one_parent_keep_one_key_apart_inside_their_own_ids() {
+	let mut app = TestApp::new();
+	let uses = Uses::default();
+	let counters = uses.clone();
+	let screen = open(&mut app, move |_, _| {
+		div()
+			.id("panel")
+			.child(Counter {
+				id: "first",
+				uses: counters.clone(),
+			})
+			.child(Counter {
+				id: "second",
+				uses: counters.clone(),
+			})
+			.into_any_element()
+	});
+	let first = uses.ids();
+	assert_ne!(first[0], first[1]);
+	notify(&mut app, &[&screen]);
+	assert_eq!(uses.ids(), first);
 }
 
 #[test]

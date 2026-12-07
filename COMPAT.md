@@ -184,15 +184,15 @@ features and font fallbacks.
   the first three: it has no `View` variant, and a view needs no id.
 - **Element state:** `Window::use_keyed_state` keeps a state for the view that is being rendered, by its key,
   the ids of the elements it is in within that view, and its type, and `use_state` keys it by where it is
-  called, as in GPUI. `Window::with_id(id, f)` runs `f` as if inside an element with the id `id`, as in GPUI:
-  the states that `f` uses are kept apart from those with the same keys outside it, and the elements it
-  returns keep theirs where they are placed. The view's node keeps it: it is the same in each render of the view that uses it and
+  called, as in GPUI. The view's node keeps it: it is the same in each render of the view that uses it and
   through the renders that skip the view, and it is dropped once a render of the view does not use it or the
   node is removed, even while the view's entity lives on. GPUI keeps it while each frame renders the element.
   As in GPUI, the state notifying renders again the view that was being rendered when it was made, and
   either method panics when no view is being rendered. That view observes the state, so a `DrivenValue` kept
   as the state is observed: the host tells the app of each of its frames and the view renders in each. A
-  value kept inside a state of another type is not.
+  value kept inside a state of another type is not. `Window::with_id(id, f)` runs `f` as if inside an element
+  with the id `id`, as in GPUI: the states that `f` uses are kept apart from those with the same keys outside
+  it, and the elements it returns keep theirs where they are placed.
 - **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies, when
   another entity that its last render read or updated notifies, when the text style it inherits changes, or
   when focus or the window's activation changes and its last render asked about them.

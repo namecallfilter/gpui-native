@@ -66,8 +66,8 @@ pub struct Window {
 	frames: AnimationFrames,
 	/// The views being rendered, the innermost last.
 	rendering: Vec<RenderingView>,
-	/// The ids of the elements whose nodes are being placed, the innermost last, and `None` for
-	/// each that has no id.
+	/// The ids of the elements whose nodes are being placed and those that `with_id` gives, the
+	/// innermost last, and `None` for each element that has no id.
 	element_ids: Vec<Option<ElementId>>,
 }
 
@@ -206,9 +206,9 @@ impl Window {
 	///
 	/// The state is kept for the view that is being rendered, by `key`, the ids of the elements
 	/// that it is in within the view and those that [`with_id`](Self::with_id) gives around it, and
-	/// its type. It is kept while each render of the view uses
-	/// it and while the view is not rendered, and is dropped once a render of the view does not use
-	/// it or the view is no longer shown. When the state notifies, the view that was being rendered
+	/// its type. It is kept while each render of the view uses it and while the view is not
+	/// rendered, and is dropped once a render of the view does not use it or the view is no longer
+	/// shown. When the state notifies, the view that was being rendered
 	/// when `init` made it is rendered again.
 	///
 	/// # Panics
