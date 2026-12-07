@@ -95,7 +95,8 @@ wire_struct! {
 		/// scrolls it and does not start the drag. As it does, movement toward that bound moves
 		/// the value until it is there and scrolls the content with the rest, and movement the
 		/// other way scrolls the content first and moves the value with what the content does not
-		/// take. The node is not itself a scroll container or a list.
+		/// take. The node is not itself a scroll container or a list, and only a vertical drag has
+		/// a bound.
 		scrolls_content_at: ContentScroll,
 		/// The press-linked values that the drag presses while a finger runs it, as a node presses
 		/// those it names in `PressValues`: from when the finger takes the touch, before the nodes

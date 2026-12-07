@@ -253,12 +253,12 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	/**
 	 * Whether the drag of [node], whose view is [view], takes the nested scrolls of [type] along [axes] of content in the
-	 * view: if it is vertical and lets that content scroll at a bound, and the touch may not start it. Only content that
-	 * scrolls up and down tells the views around it of its scrolls.
+	 * view: if it lets that content scroll at a bound, which only a vertical drag does, and the touch may not start it.
+	 * Only content that scrolls up and down tells the views around it of its scrolls.
 	 */
 	fun startNested(node: Int, view: View, axes: Int, type: Int): Boolean {
 		val drag = declared[node] ?: return false
-		if (drag.scrollsContentAt == Wire.ContentScroll.NEVER || drag.axis != Wire.Axis.VERTICAL) return false
+		if (drag.scrollsContentAt == Wire.ContentScroll.NEVER) return false
 		if ((axes and View.SCROLL_AXIS_VERTICAL) == 0 || vertical != null) return false
 		val travel = drag.travel * if (drag.travelUnit == Wire.TravelUnit.DP) density else view.height.toFloat()
 		if (travel == 0f) return false

@@ -204,11 +204,12 @@ impl Drag {
 	///
 	/// The content stretches at an end only with the movement that the value does not take.
 	///
-	/// Content that scrolls sideways does not move the value: inside a horizontal drag, a
-	/// scroll container that scrolls sideways is left to the drag, as it is without this.
+	/// Content that scrolls sideways moves no value, so only a vertical drag has this.
 	///
-	/// The drag is declared on an element around the content: one that is itself a list or
-	/// scrolls panics when it is shown.
+	/// # Panics
+	///
+	/// Panics, once an element shows the drag, if the drag is horizontal, or if the element is
+	/// itself a list or scrolls: the drag is declared on an element around the content.
 	pub fn scrolls_content_at(mut self, bound: DragBound) -> Self {
 		self.scrolls_content_at = Some(bound);
 		self
@@ -286,8 +287,9 @@ impl Drag {
 	/// # Panics
 	///
 	/// Panics if the value is not [free](DrivenValue::free), a snap point is outside the bounds,
-	/// the drag moves in steps and has none, the drag has content scroll at a bound and the
-	/// element scrolls itself, or a value it presses is not [`pressed`](DrivenValue::pressed).
+	/// the drag moves in steps and has none, the drag has content scroll at a bound and is
+	/// horizontal or the element scrolls itself, or a value it presses is not
+	/// [`pressed`](DrivenValue::pressed).
 	pub(crate) fn lower(self, kind: NodeKind, cx: &App) -> NodeDrag {
 		let value = cx.read_untracked(&self.value);
 		assert!(
@@ -312,6 +314,10 @@ impl Drag {
 		assert!(
 			scrolls_content_at.allowed_on(kind),
 			"a drag has content scroll at a bound only on an element around the content, not a {kind:?}"
+		);
+		assert!(
+			scrolls_content_at == ContentScroll::Never || self.axis == Axis::Vertical,
+			"only a vertical drag has content scroll at a bound"
 		);
 		let id = value.id();
 		let (travel_unit, travel) = wire_travel(self.travel);
