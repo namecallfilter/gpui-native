@@ -248,12 +248,14 @@ fn a_node_presses_only_press_linked_values_and_its_scrolls_move_none() {
 	);
 }
 
-/// Has `node` drag `value`, letting content in it scroll at `scrolls_content_at`.
-fn drag(writer: &mut BatchWriter, node: u32, value: u32, scrolls_content_at: ContentScroll) {
+/// Has `node` drag `value` along `axis`, letting content in it scroll at `scrolls_content_at`.
+fn drag(
+	writer: &mut BatchWriter, node: u32, value: u32, axis: Axis, scrolls_content_at: ContentScroll,
+) {
 	let snap_points = SnapPointsBuf::default();
 	set(writer, node, [Prop::Drag(Some(Drag {
 		kind: DragKind::Movement,
-		axis: Axis::Vertical,
+		axis,
 		value: ValueId(value),
 		min: 0.,
 		max: 1.,
@@ -272,7 +274,7 @@ fn drag(writer: &mut BatchWriter, node: u32, value: u32, scrolls_content_at: Con
 fn dragged() -> LayoutTree {
 	let mut tree = bound();
 	apply(&mut tree, |writer| {
-		drag(writer, 2, 1, ContentScroll::Never);
+		drag(writer, 2, 1, Axis::Vertical, ContentScroll::Never);
 		writer.set_props(NodeId(1), [PropChange::Reset(PropId::Opacity)]);
 	});
 	tree
@@ -297,6 +299,7 @@ fn a_node_drags_only_a_free_value() {
 			writer,
 			1,
 			2,
+			Axis::Vertical,
 			ContentScroll::Never
 		)),
 		Err(ApplyError::ValueNotFree { value: ValueId(2) })
@@ -306,6 +309,7 @@ fn a_node_drags_only_a_free_value() {
 			writer,
 			2,
 			2,
+			Axis::Vertical,
 			ContentScroll::Never
 		)),
 		Err(ApplyError::ValueMissing { value: ValueId(2) })
@@ -366,7 +370,7 @@ fn only_a_node_that_does_not_scroll_itself_lets_content_in_it_scroll_at_a_bound_
 	for kind in [NodeKind::ScrollX, NodeKind::ScrollY, NodeKind::List] {
 		assert_eq!(
 			try_apply(&mut with_child(kind), |writer| {
-				drag(writer, 3, 1, ContentScroll::Start);
+				drag(writer, 3, 1, Axis::Vertical, ContentScroll::Start);
 			}),
 			Err(ApplyError::ContentBoundOnScroll {
 				node: NodeId(3),
@@ -375,10 +379,26 @@ fn only_a_node_that_does_not_scroll_itself_lets_content_in_it_scroll_at_a_bound_
 			"a {kind:?} scrolls its content itself"
 		);
 		apply(&mut with_child(kind), |writer| {
-			drag(writer, 3, 1, ContentScroll::Never);
+			drag(writer, 3, 1, Axis::Vertical, ContentScroll::Never);
 		});
 	}
 	apply(&mut with_child(NodeKind::Container), |writer| {
-		drag(writer, 3, 1, ContentScroll::End);
+		drag(writer, 3, 1, Axis::Vertical, ContentScroll::End);
+	});
+}
+
+#[test]
+fn only_a_vertical_drag_lets_content_in_its_node_scroll_at_a_bound() {
+	assert_eq!(
+		try_apply(&mut bound(), |writer| {
+			drag(writer, 2, 1, Axis::Horizontal, ContentScroll::Start);
+		}),
+		Err(ApplyError::ContentBoundOnHorizontalDrag { node: NodeId(2) })
+	);
+	apply(&mut bound(), |writer| {
+		drag(writer, 2, 1, Axis::Horizontal, ContentScroll::Never);
+	});
+	apply(&mut bound(), |writer| {
+		drag(writer, 2, 1, Axis::Vertical, ContentScroll::End);
 	});
 }

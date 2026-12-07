@@ -58,4 +58,7 @@ pub enum ApplyError {
 	/// The content that a drag lets scroll is inside its node, so the node does not scroll itself.
 	#[error("{node:?} is given a `Drag` that lets its content scroll, but it is a {kind:?}")]
 	ContentBoundOnScroll { node: NodeId, kind: NodeKind },
+	/// Content that scrolls sideways moves no value, so only a vertical drag lets content scroll.
+	#[error("{node:?} is given a horizontal `Drag` that lets its content scroll")]
+	ContentBoundOnHorizontalDrag { node: NodeId },
 }

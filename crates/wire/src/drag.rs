@@ -42,6 +42,13 @@ impl ContentScroll {
 	pub fn allowed_on(self, kind: NodeKind) -> bool {
 		self == Self::Never || !(kind.scrolls() || kind == NodeKind::List)
 	}
+
+	/// Whether a drag along `axis` may have this bound. Content that scrolls sideways moves no
+	/// value, so only a vertical drag has a bound.
+	#[must_use]
+	pub fn allowed_along(self, axis: Axis) -> bool {
+		self == Self::Never || axis == Axis::Vertical
+	}
 }
 
 wire_enum! {

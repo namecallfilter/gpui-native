@@ -316,7 +316,7 @@ impl Drag {
 			"a drag has content scroll at a bound only on an element around the content, not a {kind:?}"
 		);
 		assert!(
-			scrolls_content_at == ContentScroll::Never || self.axis == Axis::Vertical,
+			scrolls_content_at.allowed_along(wire_axis(self.axis)),
 			"only a vertical drag has content scroll at a bound"
 		);
 		let id = value.id();
