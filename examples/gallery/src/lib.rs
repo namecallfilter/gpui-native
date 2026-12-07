@@ -46,6 +46,7 @@ mod morphs;
 mod navigation_bars;
 mod navigation_rails;
 mod navigator;
+mod outlined_text_fields;
 mod progress;
 mod radio_buttons;
 mod shapes;
@@ -84,6 +85,7 @@ const SECTIONS: &[Section] = &[
 	switches::SECTION,
 	sliders::SECTION,
 	text_fields::SECTION,
+	outlined_text_fields::SECTION,
 	tabs::SECTION,
 	navigation_bars::SECTION,
 	navigation_rails::SECTION,

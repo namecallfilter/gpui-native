@@ -1,4 +1,4 @@
-// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextField.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextFieldDefaults.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/internal/TextFieldImpl.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledTextFieldTokens.kt`.
+// Adapted from Compose Material 3 1.5.0, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextField.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/OutlinedTextField.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextFieldDefaults.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/internal/TextFieldImpl.kt`, `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/FilledTextFieldTokens.kt` and `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/OutlinedTextFieldTokens.kt`.
 //
 // Copyright 2021 The Android Open Source Project
 //
@@ -19,16 +19,17 @@
 use std::fmt;
 
 use gpui::native::{
-	Accessibility, AccessibleElement, Animated, ImeAction, InputType, StyledExt, TextInput,
-	TextInputState, TransitionElement, WindowExt, text_input,
+	Accessibility, AccessibleElement, Animated, Edge, ImeAction, InputType, MeasuredElement,
+	StyledExt, TextInput, TextInputState, TransitionElement, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, Div, Edges, ElementId, Entity, Hsla, Pixels, ReadGlobal, SharedString,
-	StyleRefinement, Window, div, px, relative,
+	AnyElement, App, Div, Edges, ElementId, Entity, Hsla, Pixels, Point, ReadGlobal, SharedString,
+	StyleRefinement, Window, div, point, px, relative,
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
+use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::{ColorScheme, MotionScheme, Theme, TypeStyleExt, Typography};
 
 /// The least width of a text field, in dp.
@@ -51,33 +52,42 @@ const ICON_SIZE: f32 = 24.;
 /// The space between a text field's container and its supporting text, in dp.
 const SUPPORTING_TOP_PADDING: f32 = 4.;
 
-/// The height of the indicator line of a text field that is not focused, in dp.
+/// The thickness of the indicator line or the outline of a text field that is not focused, in dp.
 const UNFOCUSED_INDICATOR_THICKNESS: f32 = 1.;
 
-/// The height of the indicator line of a focused text field, in dp.
+/// The thickness of the indicator line or the outline of a focused text field, in dp.
 const FOCUSED_INDICATOR_THICKNESS: f32 = 2.;
+
+/// The space between an outlined text field's minimized label and each end of the gap in the
+/// outline that it is drawn in, in dp.
+const OUTLINED_LABEL_PADDING: f32 = 4.;
 
 /// The opacity of a disabled text field's content and indicator.
 const DISABLED_OPACITY: f32 = 0.38;
 
+/// The opacity of a disabled outlined text field's outline.
+const DISABLED_OUTLINE_OPACITY: f32 = 0.12;
+
 /// The opacity of the primary color that selected text is on, as upstream's theme selects text.
 const TEXT_SELECTION_BACKGROUND_OPACITY: f32 = 0.4;
 
-/// [Material Design filled text field](https://m3.material.io/components/text-fields/overview).
+/// [Material Design text field](https://m3.material.io/components/text-fields/overview).
 ///
 /// Text fields allow users to enter text into a UI. They typically appear in forms and dialogs.
-/// Filled text fields have more visual emphasis than outlined text fields, making them stand out
-/// when surrounded by other content and components.
+/// A text field is [filled](Self::filled) or [outlined](Self::outlined).
 ///
 /// The text is the [`TextInputState`]'s, which the user and the app both change, and which tells
 /// the app of each edit and submit. The field's label shows in its container in
 /// [`body_large`](crate::Typography::body_large) while the field is empty and not focused, and
-/// otherwise is minimized above the input, in [`body_small`](crate::Typography::body_small). It
-/// moves and changes color with the theme's motion as the field takes or loses focus or text.
+/// otherwise is minimized, in [`body_small`](crate::Typography::body_small): above the input in a
+/// filled field, and in a gap in the outline along the top of an outlined one. It moves and
+/// changes color with the theme's motion as the field takes or loses focus or text.
 ///
 /// A text field takes up a box at least 280 dp wide and 48 dp tall. Its container fills the box's
-/// width, is at least 56 dp tall and grows with the text, and its supporting text is under it.
-/// The style the app gives the text field is the box's, as [the crate's docs](crate) say.
+/// width, is at least 56 dp tall and grows with the text, and its supporting text is under it. An
+/// outlined field with a label has half a line of `body_small` above its container, which its
+/// minimized label reaches into. The style the app gives the text field is the box's, as
+/// [the crate's docs](crate) say.
 ///
 /// An icon is any element, centered over the input in a box 48 dp wide. A text in an icon's place
 /// is in Material's icon color, and an `svg` is in its own text color, as GPUI's are.
@@ -92,6 +102,7 @@ const TEXT_SELECTION_BACKGROUND_OPACITY: f32 = 0.4;
 	reason = "upstream's isError, enabled, readOnly and singleLine, which an app sets in any combination"
 )]
 pub struct TextField {
+	kind: Kind,
 	id: ElementId,
 	state: Entity<TextInputState>,
 	label: Option<SharedString>,
@@ -111,6 +122,7 @@ pub struct TextField {
 impl fmt::Debug for TextField {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.debug_struct("TextField")
+			.field("kind", &self.kind)
 			.field("id", &self.id)
 			.field("label", &self.label)
 			.field("placeholder", &self.placeholder)
@@ -126,10 +138,29 @@ impl fmt::Debug for TextField {
 }
 
 impl TextField {
-	/// A filled text field, which shows and edits the text of `state`.
+	/// A [Material Design filled text field](https://m3.material.io/components/text-fields/overview),
+	/// which shows and edits the text of `state`.
+	///
+	/// Filled text fields have more visual emphasis than outlined text fields, making them stand
+	/// out when surrounded by other content and components.
 	pub fn filled(id: impl Into<ElementId>, state: &Entity<TextInputState>) -> Self {
+		Self::new(Kind::Filled, id.into(), state)
+	}
+
+	/// A [Material Design outlined text field](https://m3.material.io/components/text-fields/overview),
+	/// which shows and edits the text of `state`.
+	///
+	/// Outlined text fields have less visual emphasis than filled text fields. When they appear in
+	/// places like forms, where many text fields are placed together, their reduced emphasis helps
+	/// simplify the layout.
+	pub fn outlined(id: impl Into<ElementId>, state: &Entity<TextInputState>) -> Self {
+		Self::new(Kind::Outlined, id.into(), state)
+	}
+
+	fn new(kind: Kind, id: ElementId, state: &Entity<TextInputState>) -> Self {
 		Self {
-			id: id.into(),
+			kind,
+			id,
 			state: state.clone(),
 			label: None,
 			placeholder: None,
@@ -177,9 +208,9 @@ impl TextField {
 		self
 	}
 
-	/// Whether the text field's current value is in error. If so, the label, the indicator, the
-	/// supporting text and a text in the trailing icon's place are displayed in the error color,
-	/// and the supporting text is what accessibility services read as the error.
+	/// Whether the text field's current value is in error. If so, the label, the indicator or the
+	/// outline, the supporting text and a text in the trailing icon's place are displayed in the
+	/// error color, and the supporting text is what accessibility services read as the error.
 	pub fn error(mut self, error: bool) -> Self {
 		self.error = error;
 		self
@@ -277,12 +308,17 @@ impl Styled for TextField {
 
 impl RenderOnce for TextField {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let notched = self.kind == Kind::Outlined && self.label.is_some();
+		let label_width =
+			notched.then(|| window.use_keyed_state(self.id.clone(), cx, |_, _| LaidOutWidth(None)));
 		let theme = Theme::global(cx);
 		let typography = &theme.typography;
+		let motion = &theme.motion;
 		let scheme = theme.colors.scheme(window);
 		let state = self.state.read(cx);
 		let focused = state.focus_handle().is_focused(window);
 		let minimized = focused || !state.text().is_empty();
+		let laid_out = label_width.as_ref().and_then(|width| width.read(cx).0);
 		let look = match (self.disabled, self.error, focused) {
 			(true, ..) => Look::Disabled,
 			(false, true, _) => Look::Error,
@@ -290,68 +326,62 @@ impl RenderOnce for TextField {
 			(false, false, false) => Look::Unfocused,
 		};
 		let colors = Colors::of(&scheme, look);
-		let line = f32::from(typography.body_large.line_height) * window.font_scale();
-		let minimized_line = f32::from(typography.body_small.line_height) * window.font_scale();
-		let icon_padding = (MINIMUM_INTERACTIVE_SIZE - ICON_SIZE) / 2.;
-		let beside = |icon: &Option<AnyElement>| match icon {
-			Some(_) => MINIMUM_INTERACTIVE_SIZE + TEXT_FIELD_PADDING - icon_padding,
-			None => TEXT_FIELD_PADDING,
-		};
-		let (top, bottom) = match self.label {
-			Some(_) => (
-				WITH_LABEL_VERTICAL_PADDING + minimized_line,
-				WITH_LABEL_VERTICAL_PADDING,
-			),
-			None => (TEXT_FIELD_PADDING, TEXT_FIELD_PADDING),
-		};
-		let padding = Edges {
-			top: px(top),
-			right: px(beside(&self.trailing_icon)),
-			bottom: px(bottom),
-			left: px(beside(&self.leading_icon)),
-		};
-		let input = self.input(padding, &colors, focused, typography);
-		let floated_middle = WITH_LABEL_VERTICAL_PADDING + minimized_line / 2.;
-		let rest = if self.single_line {
-			(MIN_HEIGHT.max(top + line + bottom) - line) / 2.
+		let placement = Placement::of(&self, typography, window);
+		let input = self.input(placement.padding, &colors, focused, typography);
+		let moved = if minimized {
+			placement.minimized
 		} else {
-			floated_middle
+			Point::default()
 		};
-		let rise = rest + line / 2. - floated_middle;
 		let label = self.label.map(|label| {
 			div()
+				.id("label")
 				.absolute()
-				.top(px(rest))
-				.left(padding.left)
-				.right(padding.right)
-				.truncate()
-				.text_color(colors.accent)
-				.type_style(typography.body_large)
-				.map(|label| shrink(label, minimized, rise, typography))
-				.transition(Animated::Translate, theme.motion.fast_spatial)
-				.transition(Animated::Scale, theme.motion.fast_spatial)
-				.transition(Animated::TextColor, theme.motion.fast_effects)
-				.accessibility(Accessibility::hidden)
-				.child(label)
+				.top(placement.rest)
+				.left(placement.padding.left)
+				.right(placement.padding.right)
+				.flex()
+				.translate_x(moved.x)
+				.translate_y(moved.y)
+				.transition(Animated::Translate, motion.fast_spatial)
+				.child(label_text(
+					label,
+					minimized,
+					colors.accent,
+					label_width,
+					theme,
+				))
 		});
 		let container = div()
 			.id(self.id)
 			.relative()
 			.flex()
 			.min_h(px(MIN_HEIGHT))
-			.rounded_t(theme.shapes.extra_small)
-			.bg(scheme.surface_container_highest)
+			.map(|container| match self.kind {
+				Kind::Filled => container
+					.rounded_t(theme.shapes.extra_small)
+					.bg(scheme.surface_container_highest),
+				Kind::Outlined => container.child(
+					outline(focused, look, colors.outline, theme).when(notched, |outline| {
+						notch(outline, laid_out, minimized, theme)
+					}),
+				),
+			})
 			.child(input)
+			// The children that come and go have ids, so that none is given the node of a sibling
+			// that had its place, and is moved by that sibling's transitions.
 			.children(
 				self.leading_icon
-					.map(|leading| icon_box(leading, colors.leading).left_0()),
+					.map(|leading| icon_box(leading, colors.leading).left_0().id("leading")),
 			)
 			.children(
 				self.trailing_icon
-					.map(|trailing| icon_box(trailing, colors.trailing).right_0()),
+					.map(|trailing| icon_box(trailing, colors.trailing).right_0().id("trailing")),
 			)
 			.children(label)
-			.child(indicator(focused, look, colors.accent, &theme.motion));
+			.when(self.kind == Kind::Filled, |container| {
+				container.child(indicator(focused, look, colors.accent, motion))
+			});
 		let supporting = self.supporting_text.map(|text| {
 			div()
 				.pt(px(SUPPORTING_TOP_PADDING))
@@ -367,10 +397,136 @@ impl RenderOnce for TextField {
 				.flex_col()
 				.flex_grow()
 				.min_w(px(0.))
+				.pt(placement.above)
 				.child(container)
 				.children(supporting),
 		)
 	}
+}
+
+/// Where a text field's input and label are in its container.
+struct Placement {
+	/// The space between the container's edges and the input's text.
+	padding: Edges<Pixels>,
+	/// How far below the container's top the label rests.
+	rest: Pixels,
+	/// How far a minimized label is moved from where it rests: so that its middle is in the
+	/// middle of a line of `body_small` under a filled field's top padding, and on an outlined
+	/// field's top edge, at the start of its padding.
+	minimized: Point<Pixels>,
+	/// The space above the container of an outlined field with a label, which its minimized label
+	/// reaches into.
+	above: Pixels,
+}
+
+impl Placement {
+	/// Where the input and the label of `field` are, at `window`'s font scale.
+	fn of(field: &TextField, typography: &Typography, window: &Window) -> Self {
+		let line = f32::from(typography.body_large.line_height) * window.font_scale();
+		let minimized_line = f32::from(typography.body_small.line_height) * window.font_scale();
+		let icon_padding = (MINIMUM_INTERACTIVE_SIZE - ICON_SIZE) / 2.;
+		let beside = |icon: &Option<AnyElement>| match icon {
+			Some(_) => MINIMUM_INTERACTIVE_SIZE + TEXT_FIELD_PADDING - icon_padding,
+			None => TEXT_FIELD_PADDING,
+		};
+		let (top, bottom) = match (field.kind, &field.label) {
+			(Kind::Filled, Some(_)) => (
+				WITH_LABEL_VERTICAL_PADDING + minimized_line,
+				WITH_LABEL_VERTICAL_PADDING,
+			),
+			_ => (TEXT_FIELD_PADDING, TEXT_FIELD_PADDING),
+		};
+		let left = beside(&field.leading_icon);
+		let filled_middle = WITH_LABEL_VERTICAL_PADDING + minimized_line / 2.;
+		let rest = match (field.single_line, field.kind) {
+			(true, _) => (MIN_HEIGHT.max(top + line + bottom) - line) / 2.,
+			(false, Kind::Filled) => filled_middle,
+			(false, Kind::Outlined) => top,
+		};
+		let (minimized, above) = match field.kind {
+			Kind::Filled => (point(px(0.), px(filled_middle - rest - line / 2.)), 0.),
+			Kind::Outlined => (
+				point(px(TEXT_FIELD_PADDING - left), px(-rest - line / 2.)),
+				if field.label.is_some() {
+					minimized_line / 2.
+				} else {
+					0.
+				},
+			),
+		};
+		Self {
+			padding: Edges {
+				top: px(top),
+				right: px(beside(&field.trailing_icon)),
+				bottom: px(bottom),
+				left: px(left),
+			},
+			rest: px(rest),
+			minimized,
+			above: px(above),
+		}
+	}
+}
+
+/// The text of a label, `label`, in `color`, in `body_small` if it is `minimized`, as `shrink`
+/// draws it, whose width the host keeps in `width` each time it lays it out, if that is given.
+fn label_text(
+	label: SharedString, minimized: bool, color: Hsla, width: Option<Entity<LaidOutWidth>>,
+	theme: &Theme,
+) -> Div {
+	let typography = &theme.typography;
+	let motion = &theme.motion;
+	div()
+		.min_w(px(0.))
+		.truncate()
+		.text_color(color)
+		.type_style(typography.body_large)
+		.map(|text| shrink(text, minimized, typography))
+		.transition(Animated::Translate, motion.fast_spatial)
+		.transition(Animated::Scale, motion.fast_spatial)
+		.transition(Animated::TextColor, motion.fast_effects)
+		.accessibility(Accessibility::hidden)
+		.when_some(width, |text, width| text.on_layout(keep_width(width)))
+		.child(label)
+}
+
+/// The outline along the edges of the container of a field that looks as `look` says, thicker
+/// while it is `focused` unless it is disabled, in `color`, which moves unless the field is
+/// disabled. It is a view of its own because rounded corners cut what is in their view, and the
+/// minimized label reaches past the container's top.
+fn outline(focused: bool, look: Look, color: Hsla, theme: &Theme) -> Div {
+	div()
+		.absolute()
+		.inset_0()
+		.rounded(theme.shapes.extra_small)
+		.border(px(thickness(focused, look)))
+		.border_overlay()
+		.border_color(color)
+		.when(look != Look::Disabled, |outline| {
+			outline
+				.transition(Animated::BorderWidths, theme.motion.fast_spatial)
+				.transition(Animated::BorderColor, theme.motion.fast_effects)
+		})
+}
+
+/// Cuts the gap for an outlined field's label in the top of `outline`, which is open around the
+/// label while it is `minimized`, once the host has laid the label out `laid_out` dp wide in
+/// `body_large`.
+fn notch(outline: Div, laid_out: Option<f32>, minimized: bool, theme: &Theme) -> Div {
+	let length = laid_out.filter(|_| minimized).map_or(0., |width| {
+		width * shrunk(&theme.typography) + 2. * OUTLINED_LABEL_PADDING
+	});
+	outline
+		.border_gap(
+			Edge::Top,
+			px(TEXT_FIELD_PADDING - OUTLINED_LABEL_PADDING),
+			px(length),
+		)
+		// The gap opens at once to a label laid out for the first time, as a change in the render
+		// that adds its transition is not moved by it.
+		.when(laid_out.is_some(), |outline| {
+			outline.transition(Animated::BorderGap, theme.motion.fast_spatial)
+		})
 }
 
 /// The box that `icon` is centered in, as wide as the least interactive size and as tall as the
@@ -389,21 +545,26 @@ fn icon_box(icon: AnyElement, color: Hsla) -> Div {
 		.child(icon)
 }
 
-/// The indicator line along the bottom of the container of a field that looks as `look` says,
-/// thicker while it is `focused` unless it is disabled, in `color`, which moves with `motion`
-/// unless the field is disabled.
-fn indicator(focused: bool, look: Look, color: Hsla, motion: &MotionScheme) -> Div {
-	let thickness = if focused && look != Look::Disabled {
+/// The thickness of the indicator line or the outline of a field that looks as `look` says,
+/// thicker while it is `focused` unless it is disabled.
+fn thickness(focused: bool, look: Look) -> f32 {
+	if focused && look != Look::Disabled {
 		FOCUSED_INDICATOR_THICKNESS
 	} else {
 		UNFOCUSED_INDICATOR_THICKNESS
-	};
+	}
+}
+
+/// The indicator line along the bottom of the container of a filled field that looks as `look`
+/// says, thicker while it is `focused` unless it is disabled, in `color`, which moves with
+/// `motion` unless the field is disabled.
+fn indicator(focused: bool, look: Look, color: Hsla, motion: &MotionScheme) -> Div {
 	div()
 		.absolute()
 		.left_0()
 		.right_0()
 		.bottom_0()
-		.h(px(thickness))
+		.h(px(thickness(focused, look)))
 		.bg(color)
 		.when(look != Look::Disabled, |indicator| {
 			indicator
@@ -412,21 +573,29 @@ fn indicator(focused: bool, look: Look, color: Hsla, motion: &MotionScheme) -> D
 		})
 }
 
-/// Draws `label`, laid out where the label of an empty field that is not focused is, smaller and
-/// higher if it is `minimized`: scaled about its middle from `body_large` to `body_small`, moved
-/// back by half of what its width loses, and up by `rise` dp, which puts its middle in the middle
-/// of the minimized label's line.
-fn shrink(label: Div, minimized: bool, rise: f32, typography: &Typography) -> Div {
-	let shrunk = f32::from(typography.body_small.size) / f32::from(typography.body_large.size);
-	let (scale, x, y) = if minimized {
-		(shrunk, -(1. - shrunk) / 2., -rise)
+/// Draws `label`, laid out in `body_large` where the label of an empty field that is not focused
+/// is, in `body_small` if it is `minimized`: scaled about its middle and moved back by half of
+/// what its width loses, so that it starts where it is laid out.
+fn shrink(label: Div, minimized: bool, typography: &Typography) -> Div {
+	let (scale, x) = if minimized {
+		let scale = shrunk(typography);
+		(scale, -(1. - scale) / 2.)
 	} else {
-		(1., 0., 0.)
+		(1., 0.)
 	};
-	label
-		.scale(scale)
-		.translate_x(relative(x))
-		.translate_y(px(y))
+	label.scale(scale).translate_x(relative(x))
+}
+
+/// How large a minimized label is beside one at rest: `body_small`'s size over `body_large`'s.
+fn shrunk(typography: &Typography) -> f32 {
+	f32::from(typography.body_small.size) / f32::from(typography.body_large.size)
+}
+
+/// The kinds of text field, as upstream has a function for each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+	Filled,
+	Outlined,
 }
 
 /// What a text field's colors follow, as upstream's colors take it: whether the field is
@@ -448,6 +617,8 @@ struct Colors {
 	selection: Hsla,
 	/// The color of the label and the indicator.
 	accent: Hsla,
+	/// The color of an outlined field's outline.
+	outline: Hsla,
 	leading: Hsla,
 	trailing: Hsla,
 	supporting: Hsla,
@@ -462,13 +633,15 @@ impl Colors {
 		let selection = primary.alpha(TEXT_SELECTION_BACKGROUND_OPACITY);
 		match look {
 			Look::Disabled => {
-				let content = Hsla::from(scheme.on_surface).alpha(DISABLED_OPACITY);
+				let on_surface = Hsla::from(scheme.on_surface);
+				let content = on_surface.alpha(DISABLED_OPACITY);
 				Self {
 					input: content,
 					placeholder: content,
 					cursor: primary,
 					selection,
 					accent: content,
+					outline: on_surface.alpha(DISABLED_OUTLINE_OPACITY),
 					leading: content,
 					trailing: content,
 					supporting: content,
@@ -480,6 +653,7 @@ impl Colors {
 				cursor: error,
 				selection,
 				accent: error,
+				outline: error,
 				leading: variant,
 				trailing: error,
 				supporting: error,
@@ -493,6 +667,11 @@ impl Colors {
 					primary
 				} else {
 					variant
+				},
+				outline: if look == Look::Focused {
+					primary
+				} else {
+					scheme.outline.into()
 				},
 				leading: variant,
 				trailing: variant,

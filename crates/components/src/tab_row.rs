@@ -20,10 +20,9 @@ use std::fmt;
 
 use gpui::native::{Accessibility, AccessibleElement, Animated, StyledExt, TransitionElement};
 use gpui::prelude::*;
-use gpui::{
-	App, Bounds, Entity, Hsla, Pixels, ReadGlobal, StyleRefinement, Window, div, px, relative,
-};
+use gpui::{App, Hsla, ReadGlobal, StyleRefinement, Window, div, px, relative};
 
+use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::tab::{INDICATOR_HEIGHT, Tab};
 use crate::{Divider, Theme};
 
@@ -146,11 +145,11 @@ impl RenderOnce for TabRow {
 				let selected = index == self.selected;
 				let measured = (self.kind == Kind::Primary).then(|| {
 					let width =
-						window.use_keyed_state(tab.id().clone(), cx, |_, _| ContentWidth(None));
+						window.use_keyed_state(tab.id().clone(), cx, |_, _| LaidOutWidth(None));
 					if selected {
 						selected_width = width.read(cx).0;
 					}
-					measured_by(width)
+					keep_width(width)
 				});
 				tab.drawn(selected, content, measured, window, cx)
 			})
@@ -188,24 +187,6 @@ impl RenderOnce for TabRow {
 				.child(Divider::horizontal().absolute().bottom_0().left_0())
 				.children(indicator),
 		)
-	}
-}
-
-/// How wide the host lays out a tab's content, once it has.
-struct ContentWidth(Option<f32>);
-
-/// A listener of the frame of a tab's content that keeps its width in `width`.
-fn measured_by(
-	width: Entity<ContentWidth>,
-) -> impl Fn(&Bounds<Pixels>, &mut Window, &mut App) + 'static {
-	move |bounds, _, cx| {
-		let laid_out = f32::from(bounds.size.width);
-		width.update(cx, |width, cx| {
-			if width.0 != Some(laid_out) {
-				width.0 = Some(laid_out);
-				cx.notify();
-			}
-		});
 	}
 }
 

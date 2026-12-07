@@ -79,7 +79,8 @@ with stops, one that the app does not move and a disabled one, with a line that 
 changed last and a button that blocks the app, filled text fields, one with only a label, one
 with a placeholder, one whose supporting text becomes its error, a PIN in error while it is not four
 digits, a password that a button shows and hides, a search with an icon and a button that clears it,
-a disabled one and a read-only one, an alert
+a disabled one and a read-only one, outlined text fields, one with only a label, a search with a
+label and an icon, one whose supporting text becomes its error and a disabled one, an alert
 dialog, one with an icon and a basic dialog of the app's own content, which a tap outside or back
 asks the app to close, with a line that says what closed the last, a modal bottom sheet taller
 than half the window, which shows partially expanded, with a list that scrolls, a button that

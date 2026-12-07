@@ -91,6 +91,7 @@ mod floating_action_button;
 mod floating_action_button_menu;
 mod icon_button;
 mod interactive;
+mod laid_out_width;
 mod linear_progress_indicator;
 mod list_item;
 mod loading_indicator;

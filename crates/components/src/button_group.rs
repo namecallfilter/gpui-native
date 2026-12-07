@@ -25,6 +25,7 @@ use gpui::{App, Entity, ReadGlobal, StyleRefinement, Window, div, px};
 use crate::Theme;
 use crate::button::{Button, Drawn, MIN_WIDTH};
 use crate::interactive::{interactive_box, pressed_value};
+use crate::laid_out_width::{LaidOutWidth, keep_width};
 
 /// The space between the buttons of a group, in dp.
 const BETWEEN_SPACE: f32 = 12.;
@@ -102,7 +103,7 @@ impl RenderOnce for ButtonGroup {
 			.map(|button| {
 				let drawn = button.drawn(window, cx);
 				let press = pressed_value(drawn.id.clone(), motion, motion, window, cx);
-				let label = window.use_keyed_state(drawn.id.clone(), cx, |_, _| LabelWidth(None));
+				let label = window.use_keyed_state(drawn.id.clone(), cx, |_, _| LaidOutWidth(None));
 				let laid_out = label.read(cx).0;
 				let member = Member {
 					drawn,
@@ -156,15 +157,7 @@ impl RenderOnce for ButtonGroup {
 			let label = div()
 				.id("label")
 				.whitespace_nowrap()
-				.on_layout(move |bounds, _, cx| {
-					let width = f32::from(bounds.size.width);
-					label.update(cx, |label, cx| {
-						if label.0 != Some(width) {
-							label.0 = Some(width);
-							cx.notify();
-						}
-					});
-				})
+				.on_layout(keep_width(label))
 				.child(drawn.label);
 			// The button widens by margins outside its content, so that its label stays where it
 			// is in the content, and the host reports the label's frame only when the label's
@@ -198,12 +191,9 @@ impl RenderOnce for ButtonGroup {
 /// A button of a group, and how wide the host last laid its label out, if it has.
 struct Member {
 	drawn: Drawn,
-	label: Entity<LabelWidth>,
+	label: Entity<LaidOutWidth>,
 	laid_out: Option<f32>,
 }
-
-/// How wide the host lays out a button's label, once it has.
-struct LabelWidth(Option<f32>);
 
 /// A button's pressed value and how far the button widens while it is pressed, which its
 /// neighbors narrow by.
