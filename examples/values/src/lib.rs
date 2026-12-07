@@ -24,6 +24,7 @@
 //! While it is unhooked, "Further" moves the box over two seconds to three quarters as far, and
 //! "Nearer" moves it back.
 //! "Hook" has "Right" press it again, and "Hide" and "Show" take "Right" away and bring it back.
+//! "Right" takes touches in a box wider than it, which reaches into the gaps beside it.
 //! "Follow press" has the bar grow with the value that the buttons press in place of the panel's,
 //! and "Follow panel" has it grow with the panel's again.
 //!
@@ -39,7 +40,7 @@ use std::time::Duration;
 
 use gpui::native::{
 	Animated, BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue, Edge, Repeat,
-	Settled, Timing, TransitionElement,
+	Settled, Timing, TouchTargetElement, TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -77,6 +78,10 @@ gpui::native::android_entry!(main);
 const GRAY: u32 = 0xdd_dddd;
 const RED: u32 = 0xc0_3030;
 const BLUE: u32 = 0x3b_6ea5;
+
+/// How wide and tall the box is that "Right" takes touches in, in dp: wider than it, so it reaches
+/// into the gaps beside it.
+const TARGET: f32 = 96.;
 
 /// How wide and tall the stage is, in dp.
 const STAGE: f32 = 300.;
@@ -175,7 +180,7 @@ impl Values {
 					.gap_x(px(16.))
 					.child(button("Left").presses(pressed))
 					.when(self.right_shown, |row| {
-						row.child(button("Right").when_else(
+						row.child(button("Right").touch_target(px(TARGET)).when_else(
 							self.right_presses,
 							|right| {
 								right

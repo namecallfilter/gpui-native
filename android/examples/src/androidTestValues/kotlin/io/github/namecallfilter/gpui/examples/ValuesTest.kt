@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.animation.ValueAnimator
+import android.graphics.Rect
 import android.os.Build
 import android.os.Looper
 import android.os.PowerManager
@@ -471,6 +472,27 @@ class ValuesTest {
 				touch(right, MotionEvent.ACTION_CANCEL, down)
 				onActivity(scenario) { click(it, undo) }
 			}
+		}
+	}
+
+	@Test
+	fun aButtonHeldInItsBoxBesideItThatGoesLetsTheBoxOut() {
+		show { scenario ->
+			// The row passes a touch beside Right, in the box Right takes touches in, on to Right, so Right is not the
+			// row's touch target, and taking Right away cancels no touch on it.
+			val beside = onActivity(scenario) {
+				val right = Rect().also { bounds -> element(it, "Right").getGlobalVisibleRect(bounds) }
+				val x = right.left - Math.round(4 * it.resources.displayMetrics.density)
+				val y = right.centerY()
+				Text("", Rect(x, y, x, y))
+			}
+			val down = SystemClock.uptimeMillis()
+			touch(beside, MotionEvent.ACTION_DOWN, down)
+			awaitSqueezed(0.5f, "Right is held beside it")
+			onActivity(scenario) { click(it, "Hide") }
+			awaitSqueezed(1f, "Right is held beside it after \"Hide\"")
+			touch(beside, MotionEvent.ACTION_CANCEL, down)
+			onActivity(scenario) { click(it, "Show") }
 		}
 	}
 
