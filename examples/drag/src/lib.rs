@@ -31,7 +31,8 @@
 //! clicked, and how many refreshes there have been. "Open" and "Close" set the sheet's value,
 //! which stops a drag of it, "Reset" closes the sheet, hides the header, puts the sliders back and
 //! brings back every row and item, scrolled to the first, "Few" leaves three rows and one item,
-//! which fit, and "Block" blocks the app thread for three seconds.
+//! which fit, and "Block" blocks the app thread for three seconds. "Shrink", at the end of the
+//! line above the rows, draws the screen at half its size, about its middle, until "Reset".
 //!
 //! "Glide" moves the level slider to its end over four seconds at an even speed, and a line reads
 //! the level and counts the times the app was told the level again at the number it had, which
@@ -45,7 +46,7 @@ use std::time::Duration;
 
 use gpui::native::{
 	Bound, CubicBezier, Drag, DragBound, DragEnded, DrivenElement, DrivenValue, SafeAreaElement,
-	Timing,
+	StyledExt, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -98,6 +99,9 @@ const PRESSED_OPACITY: f32 = 0.6;
 /// How long "Glide" takes to move the level slider to its end.
 const GLIDE: Duration = Duration::from_secs(4);
 
+/// How many times its size "Shrink" draws the screen.
+const SHRUNK: f32 = 0.5;
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Screen {
@@ -120,6 +124,8 @@ pub struct Screen {
 	brightness_pressed: Entity<DrivenValue>,
 	/// Whether a finger on a slider dims its fill.
 	dims: bool,
+	/// Whether the screen is drawn at [`SHRUNK`] times its size.
+	shrunk: bool,
 	rows: Vec<Row>,
 	scroll: ScrollHandle,
 	/// How far the header above the rows is shown, from 0 for hidden to 1 for shown.
@@ -204,6 +210,7 @@ impl Screen {
 			volume_pressed: Self::new_pressed(cx),
 			brightness_pressed: Self::new_pressed(cx),
 			dims: true,
+			shrunk: false,
 			rows,
 			scroll: ScrollHandle::new(),
 			header,
@@ -265,6 +272,7 @@ impl Screen {
 		self.lifted = None;
 		self.level_heard = None;
 		self.level_repeats = 0;
+		self.shrunk = false;
 		cx.notify();
 	}
 
@@ -361,7 +369,14 @@ impl Screen {
 					.px(px(16.))
 					.flex()
 					.items_center()
-					.child("Pull down to refresh"),
+					.justify_between()
+					.child("Pull down to refresh")
+					.child(button("Shrink").on_click(cx.listener(
+						|screen: &mut Self, _, _, cx| {
+							screen.shrunk = true;
+							cx.notify();
+						},
+					))),
 			)
 			.children(rows)
 			.bind(
@@ -583,6 +598,7 @@ impl Render for Screen {
 			.size_full()
 			.safe_area_padding()
 			.bg(white())
+			.scale(if self.shrunk { SHRUNK } else { 1. })
 			.child(
 				div()
 					.flex()
