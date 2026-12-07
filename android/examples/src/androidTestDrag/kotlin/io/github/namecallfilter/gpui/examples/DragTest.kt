@@ -899,7 +899,8 @@ class DragTest {
 			val finger = Finger(text(scenario, "Sheet"))
 			wheel(scenario, CLOSED * 0.6f)
 			assertEquals("the wheel leaves the sheet open under the finger", 0f, sheetY(scenario))
-			finger.lift()
+			// A lift would be a tap, and the scrim under the sheet would take it and close the sheet.
+			finger.cancel()
 
 			wheel(scenario, CLOSED * 0.6f)
 			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
