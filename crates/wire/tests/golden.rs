@@ -910,6 +910,22 @@ fn the_focus_props_have_the_pinned_bytes() {
 }
 
 #[test]
+fn occlude_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Occlude(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		90, 0, 1,                           // Occlude = true
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(Occlude(true))] }"
+	]);
+}
+
+#[test]
 fn enter_is_its_code_the_node_and_the_values_its_props_start_from() {
 	let mut from = AnimatedValuesBuf::default();
 	from.push(&AnimatedProp::new(Prop::Opacity(0.)).expect("a transition can move it"));

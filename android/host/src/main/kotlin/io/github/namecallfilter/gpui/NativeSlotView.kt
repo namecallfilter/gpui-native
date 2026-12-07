@@ -18,6 +18,7 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var occludes = false
 	override val overflow = Overflow(this)
 
 	/** How far in from each of its edges, in pixels, it shows the view it holds. */

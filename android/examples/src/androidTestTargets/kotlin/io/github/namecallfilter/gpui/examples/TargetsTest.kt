@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +12,7 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,6 +73,44 @@ class TargetsTest {
 				tapAt(covered.centerX(), covered.top - dp(scenario, 8))
 				tapAt(covered.centerX(), covered.top - dp(scenario, 2))
 			}
+		}
+	}
+
+	@Test
+	fun aSiblingThatOccludesTheBoxTakesTheTouchesOnItWhereItIsOverTheBoxToo() {
+		show { scenario ->
+			val under = bounds(scenario, "Under")
+			// The dark bar covers the top half of the box.
+			only(scenario, "Under", 1) {
+				tapAt(under.centerX(), under.top + dp(scenario, 4))
+				tapAt(under.centerX(), under.bottom - dp(scenario, 4))
+			}
+		}
+	}
+
+	@Test
+	fun theElementAroundASiblingThatOccludesTheBoxIsNotToldOfAPointerOnIt() {
+		show { scenario ->
+			val under = bounds(scenario, "Under")
+			val before = count(scenario, "Around")
+			tapAt(under.centerX(), under.top + dp(scenario, 4))
+			tapAt(under.centerX(), under.bottom - dp(scenario, 4))
+			texts(scenario) { texts -> texts.any { it.text == "Around: ${before + 1}" } }
+			// What the taps told the app has been shown by then.
+			SystemClock.sleep(500)
+			assertEquals("only the pointer on the box is on the row around it", before + 1, count(scenario, "Around"))
+		}
+	}
+
+	@Test
+	fun aSiblingThatOccludesTheBoxTakesTheHoverOfAMouseOverIt() {
+		show { scenario ->
+			val under = bounds(scenario, "Under")
+			hover(scenario, MotionEvent.ACTION_HOVER_ENTER, under.centerX(), under.top + dp(scenario, 4))
+			assertFalse("the box is not hovered under the bar", onActivity(scenario) { box(it, "Under").isHovered })
+			hover(scenario, MotionEvent.ACTION_HOVER_MOVE, under.centerX(), under.bottom - dp(scenario, 4))
+			assertTrue("the box is hovered where the bar is not over it", onActivity(scenario) { box(it, "Under").isHovered })
+			hover(scenario, MotionEvent.ACTION_HOVER_EXIT, under.centerX(), under.bottom - dp(scenario, 4))
 		}
 	}
 
@@ -162,7 +202,21 @@ class TargetsTest {
 
 	private fun touchAt(x: Int, y: Int, action: Int, downTime: Long) = touch(Text("", Rect(x, y, x, y)), action, downTime)
 
+	/** Has a mouse do [action] at ([x], [y]) on the screen, and the views take it before this returns. */
+	private fun hover(scenario: ActivityScenario<GpuiActivity>, action: Int, x: Int, y: Int) = onActivity(scenario) {
+		val window = IntArray(2).also { at -> it.window.decorView.getLocationOnScreen(at) }
+		val pointer = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
+		val coords = MotionEvent.PointerCoords().apply {
+			this.x = (x - window[0]).toFloat()
+			this.y = (y - window[1]).toFloat()
+		}
+		val time = SystemClock.uptimeMillis()
+		val event = MotionEvent.obtain(time, time, action, 1, arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+		it.window.decorView.dispatchGenericMotionEvent(event)
+		event.recycle()
+	}
+
 	private companion object {
-		val BOXES = listOf("Small", "Left", "Right", "Covered", "Cut")
+		val BOXES = listOf("Small", "Left", "Right", "Covered", "Under", "Cut")
 	}
 }

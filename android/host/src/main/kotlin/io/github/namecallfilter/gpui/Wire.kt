@@ -153,6 +153,7 @@ internal object Wire {
 		const val FOCUSED = 87
 		const val DUPLICATES_PARENT_STATE = 88
 		const val DEFAULT_FOCUS_HIGHLIGHT = 89
+		const val OCCLUDE = 90
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -1005,6 +1006,7 @@ internal object Wire {
 		abstract fun focused(value: AnimatedValues)
 		abstract fun duplicatesParentState(value: Boolean)
 		abstract fun defaultFocusHighlight(value: Boolean)
+		abstract fun occlude(value: Boolean)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1138,6 +1140,7 @@ internal object Wire {
 				PropId.FOCUSED -> focused(readAnimatedValues(buffer))
 				PropId.DUPLICATES_PARENT_STATE -> duplicatesParentState(buffer.get().toInt() != 0)
 				PropId.DEFAULT_FOCUS_HIGHLIGHT -> defaultFocusHighlight(buffer.get().toInt() != 0)
+				PropId.OCCLUDE -> occlude(buffer.get().toInt() != 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1274,6 +1277,7 @@ internal object Wire {
 				PropId.FOCUSED -> focused(AnimatedValues.NONE)
 				PropId.DUPLICATES_PARENT_STATE -> duplicatesParentState(false)
 				PropId.DEFAULT_FOCUS_HIGHLIGHT -> defaultFocusHighlight(true)
+				PropId.OCCLUDE -> occlude(false)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1409,6 +1413,7 @@ internal object Wire {
 			focused(AnimatedValues.NONE)
 			duplicatesParentState(false)
 			defaultFocusHighlight(true)
+			occlude(false)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

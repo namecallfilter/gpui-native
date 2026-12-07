@@ -675,6 +675,16 @@ features and font fallbacks.
   propagation of a mouse event does not keep a click from any element, because Android makes the click. As
   with a click, the listeners are those of the views the host had. The host's view takes every touch that
   starts on it while it shows the app.
+- **Occluding:** `InteractiveElement::occlude` has GPUI's signature. As in GPUI, the mouse over an element
+  that occludes is over none of the elements around it: their mouse listeners are not run for it, a finger
+  that lifts there is up outside of them, and a click in the element does not go out of it to their click
+  listeners. Without it, Android gives a touch that an element does not take to the elements drawn under it,
+  which a tap there then clicks or presses and a drag scrolls, though their mouse listeners are not run, as
+  **The mouse** says. An element that occludes takes every touch that starts on it, once what is in it has
+  passed on the touch, so none of that reaches what is under it. An element around it that scrolls still
+  scrolls when a finger drags on it, as it does from any element in it. A hover over it and a turn of the
+  scroll wheel reach neither the elements under it nor those around it, as GPUI blocks both from every
+  element behind it.
 - **Active styles:** an element is active while Android has its view pressed, and the host shows the
   active style by itself, without a render. The press ends when the finger leaves the element, and starts
   a little later when the element or the app's view is inside something that scrolls. A finger on an element inside this
@@ -972,8 +982,8 @@ features and font fallbacks.
 
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
-- Input: every method of `InteractiveElement` but `id`, `group`, `track_focus`, `focus_visible` and the four
-  mouse listeners,
+- Input: every method of `InteractiveElement` but `id`, `group`, `track_focus`, `focus_visible`, `occlude`
+  and the four mouse listeners,
   and of `StatefulInteractiveElement` but `on_click`, `active`, `group_active`, `track_scroll` and the three
   that make it scroll,
   the methods of `Interactivity`, hover, drag and drop, the scroll wheel, the other input events,

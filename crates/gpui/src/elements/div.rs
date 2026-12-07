@@ -42,10 +42,10 @@ pub struct Div {
 /// The interactivity state of an element: what identifies it between renders, its style, the
 /// group it names, how it is pressed, its event listeners, the handle that tracks how far it is
 /// scrolled, the handle that tracks whether it has focus, what it tells accessibility services,
-/// whether it is padded by the safe area or avoids the keyboard, the least size of the box it
-/// takes touches in, the transitions of its props, the style its entrance starts from, the style
-/// its exit goes to, the props that follow driven values, its drag, and the driven value that the
-/// system's back gesture moves.
+/// whether it is padded by the safe area or avoids the keyboard, whether it occludes what is
+/// under it, the least size of the box it takes touches in, the transitions of its props, the
+/// style its entrance starts from, the style its exit goes to, the props that follow driven
+/// values, its drag, and the driven value that the system's back gesture moves.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -62,6 +62,7 @@ pub struct Interactivity {
 	pub(crate) entrance_style: Option<Box<StyleRefinement>>,
 	pub(crate) exit_style: Option<Box<StyleRefinement>>,
 	pub(crate) avoids_keyboard: bool,
+	pub(crate) occludes: bool,
 	pub(crate) touch_target: Option<Pixels>,
 	pub(crate) bindings: Vec<ElementBinding>,
 	pub(crate) drag: Option<Drag>,
@@ -210,6 +211,22 @@ pub trait InteractiveElement: Sized {
 	) -> Self {
 		let listener = ElementListener::new(listener);
 		self.interactivity().listeners.mouse_move.push(listener);
+		self
+	}
+
+	/// Block the mouse from the elements behind this one: those drawn under it and those around
+	/// it.
+	///
+	/// The mouse over the element is over none of the elements around it, so their mouse
+	/// listeners are not run for it, and a click in the element does not go out of it to theirs.
+	/// The element takes every touch that starts on it, once what is in it has passed on the
+	/// touch: no element drawn under it is pressed or clicked, and a drag that starts on it
+	/// scrolls none of them. An element around it that scrolls still scrolls when a finger drags
+	/// on it, as it does from any element in it. A hover over it, and a turn of the scroll wheel,
+	/// reach neither the elements under it nor those around it.
+	#[must_use]
+	fn occlude(mut self) -> Self {
+		self.interactivity().occludes = true;
 		self
 	}
 }

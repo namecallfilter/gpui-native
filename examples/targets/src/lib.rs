@@ -1,9 +1,12 @@
-//! Boxes 24 dp square that take touches in boxes 48 dp square centered on them, each red and
-//! with a ripple, and lines that count each box's clicks and say which box a pointer last went down
-//! on. "Small" sits in the middle of a row 48 dp square that leaves its box room, and is filled by
-//! an element that keeps a pointer going down on it to itself, as "Inside". "Left" and
-//! "Right" sit 8 dp apart, so their boxes overlap. "Covered" has a gray bar 8 dp tall over the top
-//! of its box, its later sibling. "Cut" sits in a parent no larger than it, which cuts its box.
+//! Boxes 24 dp square that take touches in boxes 48 dp square centered on them, each red and with a
+//! ripple, and lines that count each box's clicks and say which box a pointer last went down on.
+//! "Small" sits in the middle of a row 48 dp square that leaves its box room and occludes what is
+//! under it, and is filled by an element that keeps a pointer going down on it to itself, as
+//! "Inside". "Left" and "Right" sit 8 dp apart, so their boxes overlap. "Covered" has a gray bar
+//! 8 dp tall over the top of its box, its later sibling. "Under" has a dark bar over the top half
+//! of it and of its box, its later sibling, which occludes it, and the two are in a row that counts
+//! the pointers going down on it, as "Around", which a pointer on the bar is not. "Cut" sits in a
+//! parent no larger than it, which cuts its box.
 
 use gpui::native::{AccessibleElement, RippleElement, TouchTargetElement};
 use gpui::prelude::*;
@@ -27,15 +30,17 @@ const SIDE: f32 = 24.;
 const TARGET: f32 = 48.;
 
 /// The boxes, in the order their counts are shown.
-const BOXES: [&str; 5] = ["Small", "Left", "Right", "Covered", "Cut"];
+const BOXES: [&str; 6] = ["Small", "Left", "Right", "Covered", "Under", "Cut"];
 
 /// The app's one screen.
 #[derive(Debug, Default)]
 pub struct Targets {
 	/// How many times each of [`BOXES`] was clicked.
-	clicks: [u32; 5],
+	clicks: [u32; 6],
 	/// The box a pointer last went down on.
 	pressed: Option<&'static str>,
+	/// How many times a pointer went down on the row around "Under" and the bar over it.
+	downs_around: u32,
 }
 
 impl Targets {
@@ -81,12 +86,14 @@ impl Render for Targets {
 			.text_xs()
 			.children(counts)
 			.child(format!("Pressed: {}", self.pressed.unwrap_or("none")))
+			.child(format!("Around: {}", self.downs_around))
 			.child(
 				div()
 					.flex()
 					.items_center()
 					.justify_center()
 					.size(px(TARGET))
+					.occlude()
 					.child(Self::target(0, cx).child(div().size_full().on_mouse_down(
 						MouseButton::Left,
 						cx.listener(|targets: &mut Self, _, _, cx| {
@@ -120,7 +127,30 @@ impl Render for Targets {
 							.bg(rgb(0x80_8080)),
 					),
 			)
-			.child(div().flex_none().size(px(SIDE)).child(Self::target(4, cx)))
+			.child(
+				div()
+					.relative()
+					.size(px(TARGET))
+					.on_mouse_down(
+						MouseButton::Left,
+						cx.listener(|targets: &mut Self, _, _, cx| {
+							targets.downs_around += 1;
+							cx.notify();
+						}),
+					)
+					.child(Self::target(4, cx).absolute().top(px(12.)).left(px(12.)))
+					.child(
+						div()
+							.absolute()
+							.top_0()
+							.left_0()
+							.w(px(TARGET))
+							.h(px(TARGET / 2.))
+							.bg(rgb(0x40_4040))
+							.occlude(),
+					),
+			)
+			.child(div().flex_none().size(px(SIDE)).child(Self::target(5, cx)))
 	}
 }
 
