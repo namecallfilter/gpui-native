@@ -220,8 +220,6 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	fun readOnly(value: Boolean) {
 		readOnly = value
 		inputTypeChanged()
-		// Android leaves the keyboard of a view that it stops editing.
-		if (value && isFocused) context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
 	}
 
 	/** Takes no touch, focus or edit if [value]. Android takes focus from a view that it disables. */

@@ -81,8 +81,21 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The node whose view the app was last told has input focus, or [NO_NODE] for none. */
 	private var reportedFocus = NO_NODE
 
-	/** Whether a batch is being applied, which reports where focus is once it is done. */
+	/** Whether a batch is being applied, which reports where focus is, and shows or hides the keyboard, once it is done. */
 	private var applying = false
+
+	/**
+	 * Whether the batch being applied hid the view that had input focus or made the focused input read only, so that its
+	 * end shows or hides the keyboard.
+	 */
+	private var keyboardStale = false
+
+	/**
+	 * The focused inputs that the batch being applied disables, which are disabled once the batch has moved focus, while
+	 * still no view can take focus: Android hides the keyboard of an input that it disables while the keyboard edits it,
+	 * and the input the batch focuses would show it again a frame later.
+	 */
+	private val disabledOnceFocusMoves = ArrayList<TextInputView>()
 
 	private val focusMoves = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
 		if (attachment != null && !applying) reportFocus(always = false)
@@ -937,9 +950,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			findFocus()?.clearFocus()
 			focus = NO_NODE
 		}
+		if (focus != NO_NODE) {
+			descendantFocusability = focusability
+			nodes[focus]!!.requestFocus()
+			descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+		}
+		for (input in disabledOnceFocusMoves) input.disabled(true)
+		disabledOnceFocusMoves.clear()
 		descendantFocusability = focusability
-		if (focus != NO_NODE) nodes[focus]!!.requestFocus()
-		if (commandsFocus) keyboardFollowsFocus()
+		if (commandsFocus || keyboardStale) keyboardFollowsFocus()
+		keyboardStale = false
 		applying = false
 		if (frames.size < 4 * nodes.size) frames = FloatArray(8 * nodes.size)
 		requestLayout()
@@ -1950,8 +1970,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			hidden[node] = value
 			val focused = value && view.hasFocus()
 			if (view.visibility != GONE) view.visibility = if (value) INVISIBLE else VISIBLE
-			// Android takes focus from a view that it hides, but leaves the keyboard up.
-			if (focused) keyboardFollowsFocus()
+			// Android takes focus from a view that it hides, but leaves the keyboard up. A batch can focus another input
+			// after this, and Android 10 can carry out a hide asked for now after a show asked for then.
+			if (focused) {
+				if (applying) keyboardStale = true else keyboardFollowsFocus()
+			}
 		}
 
 		/** A box with nothing in it, for the next view that needs one. */
@@ -2284,11 +2307,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun readOnly(value: Boolean) {
-			(view as? TextInputView)?.readOnly(value)
+			val input = view as? TextInputView ?: return
+			input.readOnly(value)
+			// Android leaves the keyboard of a view that it stops editing. Props are set only in a batch, whose end hides it
+			// unless the batch focuses another input.
+			if (value && input.isFocused) keyboardStale = true
 		}
 
 		override fun inputDisabled(value: Boolean) {
-			(view as? TextInputView)?.disabled(value)
+			val input = view as? TextInputView ?: return
+			if (value && input.isFocused) disabledOnceFocusMoves.add(input) else input.disabled(value)
 		}
 
 		override fun overlayModal(value: Boolean) {
