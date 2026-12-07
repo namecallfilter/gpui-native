@@ -3,7 +3,8 @@
 //! changed, how far the system bars and the display cutout cover the view at each edge, how far
 //! the keyboard does, which the text input at the bottom brings up, and how long UI that would hide
 //! itself after 4 seconds stays as the user's accessibility settings ask, with text alone and with
-//! controls, and whether a touch exploration service, such as TalkBack, is on. Sizes are in pixels, which are Android's dp. The screen is dark while the system is.
+//! controls, and whether a touch exploration service, such as a screen reader, is on. Sizes are in
+//! pixels, which are Android's dp. The screen is dark while the system is.
 //!
 //! Its root is padded by the safe area, so in an activity that draws it under the system bars
 //! the text keeps clear of them.

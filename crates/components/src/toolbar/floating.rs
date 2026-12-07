@@ -158,7 +158,7 @@ impl FloatingToolbar {
 	}
 
 	/// Whether the toolbar is expanded, showing its leading and trailing items, or with a FAB all
-	/// its items. While a touch exploration service, such as TalkBack, is on, the toolbar is
+	/// its items. While a touch exploration service, such as a screen reader, is on, the toolbar is
 	/// expanded whatever this says, since the user reaches only the items in sight.
 	pub fn expanded(mut self, expanded: bool) -> Self {
 		self.expanded = expanded;
@@ -221,7 +221,7 @@ impl FloatingToolbar {
 	/// distance from that edge, with the safe area there.
 	/// The toolbar then leaves as the content scrolls up, and comes back as it scrolls down, as
 	/// upstream's `exitAlwaysScrollBehavior` has it. While a touch exploration service, such as
-	/// TalkBack, is on, the toolbar stays where the app lays it out, whatever the value.
+	/// a screen reader, is on, the toolbar stays where the app lays it out, whatever the value.
 	pub fn exit_always(
 		mut self, value: &Entity<DrivenValue>, direction: FloatingToolbarExitDirection,
 	) -> Self {

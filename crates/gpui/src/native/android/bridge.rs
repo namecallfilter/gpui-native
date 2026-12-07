@@ -78,7 +78,7 @@ struct Screen {
 	interactive_timeout: jint,
 	/// How many milliseconds UI with only text or icons that hides itself stays at least, or 0.
 	non_interactive_timeout: jint,
-	/// Whether a touch exploration service, such as TalkBack, is on.
+	/// Whether a touch exploration service, such as a screen reader, is on.
 	touch_exploration: bool,
 	/// How far the system bars and the display cutout cover the view at each edge.
 	safe_area: Insets,

@@ -47,8 +47,8 @@ const TIMED: [TimedContent; 3] = [
 ];
 
 /// A phone in portrait, in dark mode, with animations taking half as long as their own, UI that
-/// hides itself kept 10 s or, with controls, 30 s, and TalkBack on, drawn under its system bars
-/// with the keyboard up, which prefers dialogs 360 dp wide.
+/// hides itself kept 10 s or, with controls, 30 s, and touch exploration on, drawn under its
+/// system bars with the keyboard up, which prefers dialogs 360 dp wide.
 fn phone() -> Environment {
 	Environment {
 		viewport_size: size(px(400.), px(800.)),

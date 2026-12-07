@@ -113,7 +113,7 @@ impl FlexibleBottomAppBar {
 	/// [`list_movement`](DrivenValue::list_movement) moves, from 0 up to the bar's height: 64 dp and
 	/// the safe area below it. The bar then collapses as the content scrolls up, and comes back as
 	/// it scrolls down, as upstream's `exitAlwaysScrollBehavior` has it. While a touch exploration
-	/// service, such as TalkBack, is on, the bar stays all the way in, whatever the value.
+	/// service, such as a screen reader, is on, the bar stays all the way in, whatever the value.
 	pub fn exit_always(mut self, value: &Entity<DrivenValue>) -> Self {
 		self.exit = Some(value.clone());
 		self

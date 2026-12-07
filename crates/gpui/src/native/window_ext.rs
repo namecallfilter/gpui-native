@@ -88,7 +88,7 @@ pub trait WindowExt: Sealed {
 	#[must_use]
 	fn recommended_timeout(&self, timeout: Duration, content: TimedContent) -> Duration;
 
-	/// Whether a touch exploration service, such as TalkBack, is on, as Android's
+	/// Whether a touch exploration service, such as a screen reader, is on, as Android's
 	/// `AccessibilityManager.isTouchExplorationEnabled` says. While it is, the user finds what is
 	/// on the screen by touching it, and reaches only what is shown, so UI that would hide its
 	/// controls, or move them out of the window as the content scrolls, keeps them in sight.
