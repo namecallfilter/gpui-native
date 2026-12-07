@@ -38,8 +38,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   signatures, and what they do is under [Different](#different).
 - **Window:** `Window::viewport_size`, `scale_factor`, `rem_size` and `appearance`, `WindowAppearance`, and
   `Context::observe_window_appearance` have GPUI's signatures, and what they return is under
-  [Different](#different). `Window::use_keyed_state` and `use_state` have GPUI's signatures, and how long a
-  state is kept is under [Different](#different).
+  [Different](#different). `Window::use_keyed_state`, `use_state` and `with_id` have GPUI's signatures, and
+  how long a state is kept is under [Different](#different).
 - **Views and components:** `Render`, `RenderOnce`, `IntoElement`, and the `IntoElement` and `Render` derive
   macros. `Entity<V>` and `AnyView` are elements, so a view can be a child anywhere in what another view
   renders. `AnyView` has `From<Entity<V>>`, `entity_id`, `entity_type`, `downcast`, `Clone` and `Eq`. When a
@@ -190,7 +190,9 @@ features and font fallbacks.
   As in GPUI, the state notifying renders again the view that was being rendered when it was made, and
   either method panics when no view is being rendered. That view observes the state, so a `DrivenValue` kept
   as the state is observed: the host tells the app of each of its frames and the view renders in each. A
-  value kept inside a state of another type is not.
+  value kept inside a state of another type is not. `Window::with_id(id, f)` runs `f` as if inside an element
+  with the id `id`, as in GPUI: the states that `f` uses are kept apart from those with the same keys outside
+  it, and the elements it returns keep theirs where they are placed.
 - **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies, when
   another entity that its last render read or updated notifies, when the text style it inherits changes, or
   when focus or the window's activation changes and its last render asked about them.

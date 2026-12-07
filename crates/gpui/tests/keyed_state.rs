@@ -1,6 +1,7 @@
 //! `Window::use_keyed_state` and `use_state` give an element a state that its view keeps: the
 //! same in each render of the view that uses it, through the renders that skip the view, until a
-//! render does not use it or the view is no longer shown.
+//! render does not use it or the view is no longer shown. `Window::with_id` keeps the states used
+//! inside it apart from those outside.
 
 mod batches;
 
@@ -54,6 +55,24 @@ impl Uses {
 struct Keyed {
 	key: &'static str,
 	uses: Uses,
+}
+
+/// A component that uses the state with the key `count` inside its own id.
+#[derive(IntoElement)]
+struct Counter {
+	id: &'static str,
+	uses: Uses,
+}
+
+impl RenderOnce for Counter {
+	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+		let uses = self.uses;
+		let state = window.with_id(self.id, |window| {
+			window.use_keyed_state("count", cx, uses.make())
+		});
+		uses.used.borrow_mut().push(state.downgrade());
+		div()
+	}
 }
 
 impl RenderOnce for Keyed {
@@ -291,6 +310,97 @@ fn use_state_keys_a_state_by_where_it_is_called() {
 	assert_eq!((first_again, second_again), (first, second));
 	notify(&mut app, &[&screen]);
 	assert_eq!(uses.ids(), [first, second, first, second]);
+}
+
+#[test]
+fn one_key_inside_two_ids_is_two_states_and_inside_one_id_one() {
+	let mut app = TestApp::new();
+	let uses = Uses::default();
+	let rendered = uses.clone();
+	let screen = open(&mut app, move |window, cx| {
+		for id in ["left", "right", "left"] {
+			let state = window.with_id(id, |window| {
+				window.use_keyed_state("count", cx, rendered.make())
+			});
+			rendered.used.borrow_mut().push(state.downgrade());
+		}
+		div().into_any_element()
+	});
+	let [left, right, left_again] = uses.ids()[..] else {
+		panic!("the screen uses three states");
+	};
+	assert_ne!(left, right);
+	assert_eq!(left_again, left);
+	notify(&mut app, &[&screen]);
+	assert_eq!(uses.ids(), [left, right, left]);
+	assert_eq!(uses.made.get(), 2);
+}
+
+#[test]
+fn a_key_outside_an_id_is_another_state_than_inside_it() {
+	let mut app = TestApp::new();
+	let uses = Uses::default();
+	let rendered = uses.clone();
+	open(&mut app, move |window, cx| {
+		let before = window.use_keyed_state("count", cx, rendered.make());
+		let inside = window.with_id("panel", |window| {
+			window.use_keyed_state("count", cx, rendered.make())
+		});
+		let after = window.use_keyed_state("count", cx, rendered.make());
+		rendered.used.borrow_mut().extend([
+			before.downgrade(),
+			inside.downgrade(),
+			after.downgrade(),
+		]);
+		div().into_any_element()
+	});
+	let [before, inside, after] = uses.ids()[..] else {
+		panic!("the screen uses three states");
+	};
+	assert_ne!(inside, before);
+	assert_eq!(after, before);
+}
+
+#[test]
+fn two_components_under_one_parent_keep_one_key_apart_inside_their_own_ids() {
+	let mut app = TestApp::new();
+	let uses = Uses::default();
+	let counters = uses.clone();
+	let screen = open(&mut app, move |_, _| {
+		div()
+			.id("panel")
+			.child(Counter {
+				id: "first",
+				uses: counters.clone(),
+			})
+			.child(Counter {
+				id: "second",
+				uses: counters.clone(),
+			})
+			.into_any_element()
+	});
+	let first = uses.ids();
+	assert_ne!(first[0], first[1]);
+	notify(&mut app, &[&screen]);
+	assert_eq!(uses.ids(), first);
+}
+
+#[test]
+fn use_state_inside_two_ids_is_two_states() {
+	let mut app = TestApp::new();
+	let uses = Uses::default();
+	let rendered = uses.clone();
+	open(&mut app, move |window, cx| {
+		for id in ["left", "right"] {
+			let state = window.with_id(id, |window| window.use_state(cx, rendered.make()));
+			rendered.used.borrow_mut().push(state.downgrade());
+		}
+		div().into_any_element()
+	});
+	let [left, right] = uses.ids()[..] else {
+		panic!("the screen uses two states");
+	};
+	assert_ne!(left, right);
 }
 
 #[test]
