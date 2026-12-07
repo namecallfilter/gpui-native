@@ -179,8 +179,8 @@ class OverlayTest {
 				val screen = instrumentation.uiAutomation.takeScreenshot()
 				val shown = screen.getPixel(boxText.bounds.centerX(), boxText.bounds.centerY())
 				screen.recycle()
-				check(Color.red(shown) < PAGE_RED * 3 / 4) {
-					"the dialog's scrim is not drawn over the box's count as the dialog shrinks: #${Integer.toHexString(shown)}"
+				check(abs(Color.red(shown) - PAGE_RED / 2) <= 8) {
+					"the dialog's scrim does not dim the box's page beside its count as the dialog shrinks: #${Integer.toHexString(shown)}"
 				}
 				tap(boxText)
 				await(scenario, "Beneath: ${count + 1}")
@@ -641,7 +641,7 @@ class OverlayTest {
 		const val PLACEMENTS = 4
 
 		/** How many times slower than usual animators run while the dialog scales, so a test acts while it does. */
-		const val SLOW = 10
+		const val SLOW = 20
 
 		/** The red of the example's page, which the dialog's scrim dims to about half. */
 		const val PAGE_RED = 0xdd

@@ -37,7 +37,9 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	/** The topmost modal overlay that is shown. */
 	private var modal: OverlayView? = null
 
-	/** The modal overlay that takes the touch under way, which went down where no overlay from it up is drawn. */
+	/**
+	 * The modal overlay that takes the touch under way, which went down where no overlay from it up is drawn to take it.
+	 */
 	private var outsideOf: OverlayView? = null
 
 	private val point = FloatArray(2)
@@ -92,7 +94,11 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	// A modal overlay that is hidden or deleted during the touch takes no more of it, as Android cancels the touch of a
 	// child it removes.
 	override fun onTouchEvent(event: MotionEvent): Boolean {
-		val modal = outsideOf?.takeIf { indexOfChild(it) >= 0 } ?: return super.onTouchEvent(event)
+		val modal = outsideOf ?: return super.onTouchEvent(event)
+		if (indexOfChild(modal) < 0) {
+			outsideOf = null
+			return super.onTouchEvent(event)
+		}
 		if (event.actionMasked == MotionEvent.ACTION_UP) modal.liftedOutside(event.x, event.y)
 		return true
 	}
