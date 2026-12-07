@@ -32,7 +32,7 @@ use gpui::{
 };
 
 use crate::dialog::{DismissHandler, SCRIM_OPACITY};
-use crate::{ColorScheme, DismissRequest, Theme, state};
+use crate::{ColorScheme, DismissRequest, Theme, motion, state};
 
 /// The greatest width of a sheet, in dp: `BottomSheetDefaults.SheetMaxWidth`.
 const MAX_WIDTH: f32 = 640.;
@@ -761,22 +761,11 @@ impl BackScale {
 /// `PredictiveBack.transform` eases it, at either side: points along the easing curve, between
 /// which the host moves the prop linearly.
 pub(crate) fn eased_stops<T>(prop: impl Fn(f32) -> T) -> impl Iterator<Item = (f32, T)> {
-	let [x1, y1, x2, y2] = PREDICTIVE_BACK_EASING;
-	let points = (0..=PREDICTIVE_BACK_STEPS).map(move |step| {
-		let t = f32::from(step) / f32::from(PREDICTIVE_BACK_STEPS);
-		(bezier(x1, x2, t), bezier(y1, y2, t))
-	});
+	let points = motion::curve_points(PREDICTIVE_BACK_EASING, PREDICTIVE_BACK_STEPS);
 	let left = points
 		.clone()
 		.rev()
 		.map(|(progress, eased)| (-progress, eased));
 	left.chain(points.skip(1))
 		.map(move |(progress, eased)| (progress, prop(eased)))
-}
-
-/// A coordinate of a cubic Bézier from 0 to 1 through the control coordinates `p1` and `p2`, at
-/// `t` of the way along it.
-fn bezier(p1: f32, p2: f32, t: f32) -> f32 {
-	let u = 1. - t;
-	3. * u * u * t * p1 + 3. * u * t * t * p2 + t * t * t
 }
