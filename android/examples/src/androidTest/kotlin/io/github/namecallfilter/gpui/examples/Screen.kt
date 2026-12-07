@@ -161,12 +161,13 @@ internal fun touch(text: Text, action: Int, downTime: Long) {
  * Sends [event] of a touch, once Android takes it for the app. Android refuses a touch where the window on top is not
  * one of the app's, as a window still in a transition or a keyboard on its way out can be for a moment after the app's
  * window has focus. Sending a touch is the only way to ask whether Android takes it, and a refused down delivers
- * nothing, so sending it again cannot tap twice: while Android refuses a down, this logs it and sends it again, for ten
- * seconds at most. Any other event that Android refuses fails at once, as something took the screen in the middle of
- * the touch.
+ * nothing, so sending it again cannot tap twice: while Android refuses a down, this logs it and sends it again, for
+ * five seconds at most, as Android drops an event ten seconds old. The down keeps its times, so the touch reads as
+ * having waited that long. Anything else Android refuses fails at once: a refused move or lift means something took
+ * the screen in the middle of the touch.
  */
 internal fun inject(event: MotionEvent) {
-	val deadline = SystemClock.uptimeMillis() + 10_000
+	val deadline = SystemClock.uptimeMillis() + 5_000
 	while (true) {
 		try {
 			InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
@@ -178,7 +179,7 @@ internal fun inject(event: MotionEvent) {
 			val point = "(${event.x}, ${event.y})"
 			if (SystemClock.uptimeMillis() >= deadline) {
 				throw IllegalStateException(
-					"for ten seconds Android refused a touch at $point as not over the app's window, and the window " +
+					"for five seconds Android refused a touch at $point as not over the app's window, and the window " +
 						"manager has ${focus()}",
 					error,
 				)
