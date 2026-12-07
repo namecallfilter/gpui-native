@@ -39,6 +39,13 @@ internal fun onScreen(view: View): Rect {
 	return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
 }
 
+/**
+ * Whether [view] and the views it is in are drawn at their full size and opacity, as they are once an entrance that
+ * scales or fades them in has ended.
+ */
+internal fun entered(view: View): Boolean =
+	generateSequence(view) { it.parent as? View }.all { it.scaleX == 1f && it.scaleY == 1f && it.alpha == 1f }
+
 /** [view] and the views in it, each before the views in it. */
 internal fun views(view: View): List<View> =
 	listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()

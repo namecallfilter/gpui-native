@@ -29,6 +29,7 @@ class SnackbarsTest {
 			val tapped = SystemClock.uptimeMillis()
 			tap(text(scenario, "Show snackbar"))
 			text(scenario, ARCHIVED)
+			await("the snackbar's entrance to end") { onActivity(scenario) { entered(snackbar(it)) } }
 			val (above, off) = onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
 				val safe = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())

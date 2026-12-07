@@ -79,7 +79,9 @@ class MenusTest {
 			val (x, y) = onActivity(scenario) { activity ->
 				val menu = onScreen(menu(activity, "Add"))
 				val content = onScreen(activity.findViewById(android.R.id.content))
-				content.right - 1 to menu.centerY()
+				// Well inside the screen, away from its edge, where a back gesture starts on a device that navigates by
+				// gestures.
+				(menu.right + content.right) / 2 to menu.centerY()
 			}
 			tap(x, y)
 			closed(scenario, "menu by a tap outside")
@@ -94,6 +96,7 @@ class MenusTest {
 	fun aLongMenuIsKeptInsideTheSafeAreaAndScrollsToItsLastItem() {
 		show { scenario ->
 			open(scenario, "Show long menu", "Item 1")
+			await("the menu's entrance to end") { onActivity(scenario) { entered(menu(it, "Item 1")) } }
 			val (menu, safe) = onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
 				val insets = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
