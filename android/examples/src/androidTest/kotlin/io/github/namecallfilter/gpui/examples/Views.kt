@@ -45,6 +45,9 @@ internal class Drawn(private val bitmap: Bitmap, private val density: Float) {
 
 	fun at(vararg points: Pair<Int, Int>): List<Int> = points.map { (x, y) -> at(x, y) }
 
+	/** Whether this shows what [other] does, pixel for pixel. */
+	fun sameAs(other: Drawn): Boolean = bitmap.sameAs(other.bitmap)
+
 	/** The color of the first pixel drawn opaque, as a text is inside its strokes, or null if none is. */
 	fun opaque(): Int? {
 		val pixels = IntArray(bitmap.width * bitmap.height)
