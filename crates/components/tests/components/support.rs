@@ -236,7 +236,8 @@ pub fn frames_in(bytes: &[u8], text_width: f32, environment: &Environment) -> Ve
 }
 
 /// The frames that [`frames_shown`] gives, with the node of each, on a screen of the size of
-/// `environment`'s viewport, whose edges its safe area covers.
+/// `environment`'s viewport, whose edges its safe area covers. Each prop that takes its length from
+/// a frame is shown at that length, and the tree laid out again, as a host does.
 fn laid_out<'a>(
 	batches: &[&[u8]], text_width: f32, environment: &Environment,
 	shown: impl IntoIterator<Item = (NodeId, Prop<'a>)>,
@@ -261,10 +262,19 @@ fn laid_out<'a>(
 		width: Some(environment.viewport_size.width.into()),
 		height: Some(environment.viewport_size.height.into()),
 	};
-	tree.compute(screen, |_, _| Size {
+	let text = |_, _| Size {
 		width: text_width,
 		height: 20.,
-	});
+	};
+	tree.compute(screen, text);
+	let mut resolved = Vec::new();
+	tree.resolve_frame_lengths(|node, prop| resolved.push((node, prop)));
+	if !resolved.is_empty() {
+		for (node, prop) in resolved {
+			tree.show(node, prop);
+		}
+		tree.compute(screen, text);
+	}
 	let mut frames: Vec<(NodeId, Frame)> = tree.frames().collect();
 	frames.sort_by_key(|(node, _)| *node);
 	let frame =
