@@ -222,21 +222,29 @@ fn an_outlined_toggle_button_s_outline_fades_with_default_effects_and_narrows_wi
 
 #[test]
 fn an_outlined_toggle_button_s_outline_is_1_dp_wide_and_of_no_width_while_it_is_checked() {
-	let widths = |checked, disabled| {
+	// The widths the container is set, where one of no width is not set, as that is the default.
+	let widths = |checked, disabled| -> Vec<f32> {
 		let bytes =
 			support::shown(move || ToggleButton::outlined("t", "Bold", checked).disabled(disabled));
 		let (_, props) = support::with_role(&bytes, Role::Checkbox);
-		[
-			Prop::BorderTopWidth(1.),
-			Prop::BorderRightWidth(1.),
-			Prop::BorderBottomWidth(1.),
-			Prop::BorderLeftWidth(1.),
-		]
-		.map(|width| props.contains(&width))
+		props
+			.iter()
+			.filter_map(|prop| match prop {
+				Prop::BorderTopWidth(width)
+				| Prop::BorderRightWidth(width)
+				| Prop::BorderBottomWidth(width)
+				| Prop::BorderLeftWidth(width) => Some(*width),
+				_ => None,
+			})
+			.collect()
 	};
 	for disabled in [false, true] {
-		assert_eq!(widths(false, disabled), [true; 4], "disabled: {disabled}");
-		assert_eq!(widths(true, disabled), [false; 4], "disabled: {disabled}");
+		assert_eq!(widths(false, disabled), [1.; 4], "disabled: {disabled}");
+		assert_eq!(
+			widths(true, disabled),
+			Vec::<f32>::new(),
+			"disabled: {disabled}"
+		);
 	}
 }
 
