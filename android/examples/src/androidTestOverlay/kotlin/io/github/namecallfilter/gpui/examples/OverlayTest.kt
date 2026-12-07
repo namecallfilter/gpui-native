@@ -175,14 +175,14 @@ class OverlayTest {
 				await(scenario, "Dialog: open")
 				scenario.onActivity { click(it, "Close") }
 				await(scenario, "Dialog: closed", "Closed by: close")
-				val box = onActivity(scenario) { Rect().also { rect -> element(it, beneath).getGlobalVisibleRect(rect) } }
+				val boxText = texts(scenario) { texts -> texts.any { it.text == beneath } }.first { it.text == beneath }
 				val screen = instrumentation.uiAutomation.takeScreenshot()
-				val shown = screen.getPixel(box.centerX(), box.centerY())
+				val shown = screen.getPixel(boxText.bounds.centerX(), boxText.bounds.centerY())
 				screen.recycle()
 				check(Color.red(shown) < PAGE_RED * 3 / 4) {
-					"the dialog's scrim is not drawn over the box as the dialog shrinks: #${Integer.toHexString(shown)}"
+					"the dialog's scrim is not drawn over the box's count as the dialog shrinks: #${Integer.toHexString(shown)}"
 				}
-				tap(box.centerX(), box.centerY())
+				tap(boxText)
 				await(scenario, "Beneath: ${count + 1}")
 			}
 		}
