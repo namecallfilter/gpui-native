@@ -84,8 +84,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Whether a batch is being applied, which reports where focus is once it is done. */
 	private var applying = false
 
-	/** Whether the batch being applied hid the view that had input focus, so that its end shows or hides the keyboard. */
-	private var hidFocus = false
+	/**
+	 * Whether the batch being applied hid the view that had input focus or made the focused input read only, so that its
+	 * end shows or hides the keyboard.
+	 */
+	private var keyboardStale = false
 
 	private val focusMoves = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
 		if (attachment != null && !applying) reportFocus(always = false)
@@ -942,8 +945,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		descendantFocusability = focusability
 		if (focus != NO_NODE) nodes[focus]!!.requestFocus()
-		if (commandsFocus || hidFocus) keyboardFollowsFocus()
-		hidFocus = false
+		if (commandsFocus || keyboardStale) keyboardFollowsFocus()
+		keyboardStale = false
 		applying = false
 		if (frames.size < 4 * nodes.size) frames = FloatArray(8 * nodes.size)
 		requestLayout()
@@ -1952,7 +1955,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			// Android takes focus from a view that it hides, but leaves the keyboard up. A batch can focus another input
 			// after this, and Android 10 can carry out a hide asked for now after a show asked for then.
 			if (focused) {
-				if (applying) hidFocus = true else keyboardFollowsFocus()
+				if (applying) keyboardStale = true else keyboardFollowsFocus()
 			}
 		}
 
@@ -2286,7 +2289,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun readOnly(value: Boolean) {
-			(view as? TextInputView)?.readOnly(value)
+			val input = view as? TextInputView ?: return
+			input.readOnly(value)
+			// Android leaves the keyboard of a view that it stops editing.
+			if (value && input.isFocused) keyboardStale = true
 		}
 
 		override fun inputDisabled(value: Boolean) {
