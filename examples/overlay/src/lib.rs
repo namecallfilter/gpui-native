@@ -275,7 +275,10 @@ impl Screen {
 			.flex_col()
 			.justify_end()
 			.bg(rgba(SCRIM))
-			.transition(Animated::Scale, Timing::tween(DIALOG_ENTRANCE, CubicBezier::LINEAR))
+			.transition(
+				Animated::Scale,
+				Timing::tween(DIALOG_ENTRANCE, CubicBezier::LINEAR),
+			)
 			.entrance(|style| style.scale(0.8))
 			.on_click_outside(close("outside"))
 			.on_back(back)
