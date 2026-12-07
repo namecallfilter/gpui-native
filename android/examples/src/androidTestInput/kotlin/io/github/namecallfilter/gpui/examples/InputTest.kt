@@ -420,13 +420,19 @@ class InputTest {
 	private fun background(scenario: ActivityScenario<GpuiActivity>, index: Int, color: Int) =
 		until(scenario, "the input $index drew #${Integer.toHexString(color)}") { Drawn(inputs(it)[index]).at(1, 1) == color }
 
-	/** Types [text] in the input [index] as an on-screen keyboard does. */
+	/**
+	 * Types [text] in the input [index] as an on-screen keyboard does, after the word that the keyboard composes, which a
+	 * keyboard taking the input may make of the word at the cursor: Gboard does on API 29.
+	 */
 	private fun type(scenario: ActivityScenario<GpuiActivity>, index: Int, text: String) {
 		scenario.onActivity { type(it, index, text) }
 	}
 
 	private fun type(activity: GpuiActivity, index: Int, text: String) {
-		inputs(activity)[index].onCreateInputConnection(EditorInfo())!!.commitText(text, 1)
+		inputs(activity)[index].onCreateInputConnection(EditorInfo())!!.run {
+			finishComposingText()
+			commitText(text, 1)
+		}
 	}
 
 	/** Presses the Enter key of a keyboard that is plugged in, in the input [index]. */
