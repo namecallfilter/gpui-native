@@ -1384,13 +1384,7 @@ impl Renumber<'_> {
 			.take()
 			.expect("a node is in the tree once");
 		let new_id = self.nodes.insert_slot();
-		self.writer.create(new_id, node.kind);
-		if let Some(changes) = node
-			.props
-			.changes_from(self.default_props, self.default_props)
-		{
-			self.writer.set_props(new_id, changes);
-		}
+		self.create(new_id, &node);
 		let is_target =
 			self.event_targets
 				.insert_shared(new_id, &self.event_targets_before, id, event_target);
@@ -1416,6 +1410,20 @@ impl Renumber<'_> {
 		}
 		self.nodes.fill(new_id, node);
 		new_id
+	}
+
+	/// Writes the ops that create `node` as `id`, with its props. The props' changes take over a
+	/// hundred kilobytes of stack in a debug build, which would otherwise be in each level of
+	/// [`subtree`](Self::subtree)'s recursion.
+	#[inline(never)]
+	fn create(&mut self, id: NodeId, node: &Node) {
+		self.writer.create(id, node.kind);
+		if let Some(changes) = node
+			.props
+			.changes_from(self.default_props, self.default_props)
+		{
+			self.writer.set_props(id, changes);
+		}
 	}
 }
 

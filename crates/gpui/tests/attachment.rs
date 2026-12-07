@@ -3,6 +3,8 @@
 
 mod support;
 
+use std::thread;
+
 use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, Entity, div};
@@ -237,6 +239,40 @@ fn an_acknowledgement_from_a_host_that_was_replaced_is_dropped() {
 		header(2, 2),
 		"the first host detaching did not detach the second"
 	);
+}
+
+/// How many elements deep [`deep`] nests its text.
+const DEPTH: usize = 64;
+
+/// The text in [`DEPTH`] elements, each in the one before.
+fn deep() -> AnyElement {
+	let mut element = div().child("deep").into_any_element();
+	for _ in 1..DEPTH {
+		element = div().child(element).into_any_element();
+	}
+	element
+}
+
+#[test]
+fn a_deep_screen_is_built_and_sent_whole_to_a_host_that_attaches_later_on_a_thread_of_8_mib() {
+	// The engine builds a screen and sends it to a host by recursing once for each level of the
+	// tree, and a debug build takes tens of kilobytes of stack for each, so a level that takes
+	// much more stack than it does now overflows this thread's, which aborts the test binary.
+	let sent = thread::Builder::new()
+		.stack_size(8 << 20)
+		.spawn(|| {
+			let mut app = TestApp::new();
+			open(&mut app, deep);
+			app.take_batches();
+			app.send(detached(1));
+			app.send(attached(2));
+			batch(&mut app).1
+		})
+		.expect("the test can start a thread")
+		.join()
+		.expect("the thread that sends the screen does not panic");
+	let created = sent.iter().filter(|op| op.starts_with("Create")).count();
+	assert_eq!(created, DEPTH + 1, "each element's node and the text's");
 }
 
 #[test]
