@@ -188,7 +188,9 @@ impl IconButton {
 		self
 	}
 
-	/// Draws this icon button's icon, and its ripple, in `color` rather than in its kind's color.
+	/// Draws this icon button's icon, and its ripple, in `color` if it is a standard or an outlined
+	/// one, as upstream's take the content color of what they are in, and in `color` dimmed while it
+	/// is disabled. A filled or a tonal one keeps its kind's colors.
 	pub(crate) fn content_color(mut self, color: Hsla) -> Self {
 		self.content_color = Some(color);
 		self
@@ -207,7 +209,15 @@ impl RenderOnce for IconButton {
 		let mut colors = self
 			.variant
 			.colors(&theme.colors.scheme(window), self.disabled);
-		colors.content = self.content_color.unwrap_or(colors.content);
+		if let Some(color) = self.content_color
+			&& matches!(self.variant, Variant::Standard | Variant::Outlined)
+		{
+			colors.content = if self.disabled {
+				color.alpha(DISABLED_OPACITY)
+			} else {
+				color
+			};
+		}
 		let metrics = Metrics::new(self.size, theme);
 		let height = self.size.container_height();
 		let container = div()

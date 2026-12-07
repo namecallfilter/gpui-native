@@ -76,7 +76,7 @@ impl fmt::Debug for FloatingActionButton {
 
 /// How big a [`FloatingActionButton`] or an [`ExtendedFloatingActionButton`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Size {
+pub(crate) enum Size {
 	Baseline,
 	Small,
 	Medium,
@@ -124,6 +124,23 @@ impl FloatingActionButton {
 		self.on_click = Some(Box::new(handler));
 		self
 	}
+
+	/// What a floating toolbar draws of this FAB, which the toolbar sizes: its container as `raised`
+	/// says, with a FAB's corners among `shapes`, and its icon, 24 dp square. The FAB's size and
+	/// style are the toolbar's.
+	pub(crate) fn in_toolbar(self, raised: Raised, shapes: &Shapes) -> Stateful<Div> {
+		let size = Size::Baseline;
+		self::raised(self.id, raised, self.on_click)
+			.flex_none()
+			.rounded(size.shape(shapes))
+			.accessibility(|a| a.role(Role::Button).label(self.label))
+			.child(
+				self.icon
+					.flex_none()
+					.size(px(size.icon()))
+					.text_color(raised.content),
+			)
+	}
 }
 
 impl Styled for FloatingActionButton {
@@ -136,7 +153,7 @@ impl RenderOnce for FloatingActionButton {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
-		let container = raised(self.id, &scheme, self.on_click)
+		let container = raised(self.id, Raised::fab(&scheme), self.on_click)
 			.flex_none()
 			.size(px(self.size.container()))
 			.rounded(self.size.shape(&theme.shapes))
@@ -322,7 +339,7 @@ impl RenderOnce for ExtendedFloatingActionButton {
 			// its box's least.
 			Layout::Moving { .. } => MINIMUM_INTERACTIVE_SIZE,
 		};
-		let container = raised(self.id, &scheme, self.on_click)
+		let container = raised(self.id, Raised::fab(&scheme), self.on_click)
 			.flex_grow()
 			.min_w(px(0.))
 			.min_h(px(self.size.extended_height()))
@@ -445,20 +462,39 @@ struct Timings {
 	alpha: Timing,
 }
 
-/// The container of a FAB or an extended FAB with `id`: a row that centers what is in it, in
-/// `scheme`'s primary container color and raised, which takes touches in at least 48 dp around it
-/// and ripples and runs `on_click` when it is clicked.
-fn raised(id: ElementId, scheme: &ColorScheme, on_click: Option<ClickHandler>) -> Stateful<Div> {
+/// The container of a FAB or an extended FAB with `id`: a row that centers what is in it, in the
+/// colors of `raised` and as far above its parent as it says, which takes touches in at least 48 dp
+/// around it and ripples and runs `on_click` when it is clicked.
+fn raised(id: ElementId, raised: Raised, on_click: Option<ClickHandler>) -> Stateful<Div> {
 	div()
 		.id(id)
 		.flex()
 		.items_center()
 		.justify_center()
-		.bg(scheme.primary_container)
-		.elevation(px(CONTAINER_ELEVATION))
+		.bg(raised.container)
+		.elevation(px(raised.elevation))
 		.touch_target(px(MINIMUM_INTERACTIVE_SIZE))
-		.ripple(state::ripple(Hsla::from(scheme.on_primary_container)))
+		.ripple(state::ripple(raised.content))
 		.when_some(on_click, |container, on_click| container.on_click(on_click))
+}
+
+/// The colors of a FAB's container and its content, and how far, in dp, it is above its parent.
+#[derive(Clone, Copy)]
+pub(crate) struct Raised {
+	pub(crate) container: Hsla,
+	pub(crate) content: Hsla,
+	pub(crate) elevation: f32,
+}
+
+impl Raised {
+	/// A FAB's or an extended FAB's, in `scheme`.
+	fn fab(scheme: &ColorScheme) -> Self {
+		Self {
+			container: scheme.primary_container.into(),
+			content: scheme.on_primary_container.into(),
+			elevation: CONTAINER_ELEVATION,
+		}
+	}
 }
 
 /// The space, in dp, before an extended FAB's icon, between the icon and the text, and after the
@@ -471,7 +507,7 @@ struct Spaces {
 
 impl Size {
 	/// The width and the height of the container, in dp.
-	fn container(self) -> f32 {
+	pub(crate) const fn container(self) -> f32 {
 		match self {
 			Self::Baseline => 56.,
 			Self::Small => 40.,

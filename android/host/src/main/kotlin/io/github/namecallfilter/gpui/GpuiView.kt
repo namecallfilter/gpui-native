@@ -378,6 +378,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			parent?.requestDisallowInterceptTouchEvent(true)
 			cancelPointer()
 		}
+
+		override fun isViewOf(node: Int, view: View) = nodes.getOrNull(node) === view
 	}, drivenValues)
 
 	/**

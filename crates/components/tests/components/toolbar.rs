@@ -1,0 +1,617 @@
+//! A docked toolbar spreads its icon buttons across a row 64 dp tall, or spaces them 32 dp apart in
+//! its middle, and collapses its height by the value it exits by. A floating toolbar shows its
+//! icon buttons 8 dp in from its edges, at least 64 dp thick, and takes the touches on it. Its
+//! leading and trailing items grow in and shrink out along its axis with the theme's
+//! `fast_spatial` as it expands and collapses, and are hidden while it is collapsed. With a FAB,
+//! its row narrows to nothing toward the FAB as it collapses, and the FAB grows from 56 dp to 80.
+//! Either toolbar gives its standard icon buttons its content color, and a floating toolbar moves
+//! one dp out of the window for each that its exit value moves.
+
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gpui::native::{DrivenValue, Environment, NodeId, Role, Settled, TestApp};
+use gpui::prelude::*;
+use gpui::{App, Edges, bounds, div, point, px, size, svg};
+use gpui_native_components::{
+	FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar, FloatingToolbarExitDirection,
+	IconButton,
+};
+use gpui_native_wire::{
+	AlignContent, Batch, DefiniteLength, Length, Prop, PropId, Rgba, Timing, ValueId,
+};
+
+use crate::support::{self, Icons, Stops, animations, shown_at, spring};
+
+const SURFACE_CONTAINER: Rgba = Rgba(0xf3ed_f7ff);
+const ON_SURFACE: Rgba = Rgba(0x1d1b_20ff);
+const PRIMARY: Rgba = Rgba(0x6750_a4ff);
+const ON_PRIMARY: Rgba = Rgba(0xffff_ffff);
+const PRIMARY_CONTAINER: Rgba = Rgba(0xeadd_ffff);
+const ON_PRIMARY_CONTAINER: Rgba = Rgba(0x2100_5dff);
+const TERTIARY_CONTAINER: Rgba = Rgba(0xffd8_e4ff);
+
+/// The expressive theme's fast spatial motion.
+const FAST_SPATIAL: Timing = spring(800., 0.6);
+
+/// An animation that a batch starts: the value, its token, its target and its timing.
+type Animation = (ValueId, u32, f32, Timing);
+
+/// The batch that opening a window that shows what `build` returns submits, with the icons in it,
+/// in a row as wide as the screen, 400 dp.
+fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
+	let mut app = TestApp::with_assets(Icons);
+	support::open(&mut app, move || {
+		div().flex().w(px(400.)).child(build()).into_any_element()
+	});
+	support::batch(&mut app)
+}
+
+/// A standard icon button with `label`.
+fn icon(label: &'static str) -> IconButton {
+	IconButton::standard(label, label, svg().path("add.svg"))
+}
+
+/// A FAB, which a toolbar sizes and colors.
+fn fab() -> FloatingActionButton {
+	FloatingActionButton::large("fab", "Compose", svg().path("add.svg"))
+}
+
+/// The nodes in `bytes` that accessibility services are told are buttons, in the order they were
+/// made.
+fn buttons(bytes: &[u8]) -> Vec<NodeId> {
+	let mut buttons: Vec<NodeId> = support::props(bytes)
+		.into_iter()
+		.filter(|(_, props)| props.contains(&Prop::AccessibilityRole(Some(Role::Button))))
+		.map(|(node, _)| node)
+		.collect();
+	buttons.sort_unstable();
+	buttons
+}
+
+/// The node that `bytes` put `node` in.
+fn parent(bytes: &[u8], node: NodeId) -> NodeId {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	support::children(batch.ops())
+		.into_iter()
+		.find(|(_, children)| children.contains(&node))
+		.map(|(parent, _)| parent)
+		.expect("the node is in another")
+}
+
+/// The box that each button in `bytes` is in, in order.
+fn boxes(bytes: &[u8]) -> Vec<NodeId> {
+	buttons(bytes)
+		.into_iter()
+		.map(|button| parent(bytes, button))
+		.collect()
+}
+
+/// The one node in `bytes` that `prop` is set on.
+fn with_prop(bytes: &[u8], prop: &Prop<'_>) -> NodeId {
+	let nodes: Vec<NodeId> = support::props(bytes)
+		.into_iter()
+		.filter(|(_, props)| props.contains(prop))
+		.map(|(node, _)| node)
+		.collect();
+	assert_eq!(nodes.len(), 1, "one node has {prop:?}");
+	nodes[0]
+}
+
+/// The color of the icon in each button in `bytes`, in order: the first color set in the button.
+fn icon_colors(bytes: &[u8]) -> Vec<Rgba> {
+	let props = support::props(bytes);
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	let children = support::children(batch.ops());
+	let color = |node: &NodeId| {
+		props.get(node)?.iter().find_map(|prop| match prop {
+			Prop::TextColor(color) => Some(*color),
+			_ => None,
+		})
+	};
+	buttons(bytes)
+		.into_iter()
+		.map(|button| {
+			let mut nodes = vec![button];
+			while let Some(node) = nodes.pop() {
+				if node != button
+					&& let Some(color) = color(&node)
+				{
+					return color;
+				}
+				nodes.extend(children.get(&node).into_iter().flatten().rev());
+			}
+			panic!("a button has an icon with a color")
+		})
+		.collect()
+}
+
+#[test]
+fn a_docked_toolbar_spreads_its_items_across_a_row_64_dp_tall_16_dp_in_from_its_ends() {
+	let bytes = shown(|| FlexibleBottomAppBar::new().items([icon("A"), icon("B"), icon("C")]));
+	let frames = support::node_frames(&[&bytes], 0., []);
+	let lefts: Vec<f32> = boxes(&bytes)
+		.iter()
+		.map(|button| frames[button][0])
+		.collect();
+	assert_eq!(lefts, [16., 176., 336.]);
+	let bar = with_prop(&bytes, &Prop::Background(SURFACE_CONTAINER));
+	assert_eq!(frames[&bar], [0., 0., 400., 64.]);
+}
+
+#[test]
+fn a_docked_toolbar_with_fixed_spacing_puts_its_items_32_dp_apart_in_its_middle() {
+	let bytes = shown(|| {
+		FlexibleBottomAppBar::new()
+			.fixed_spacing()
+			.items([icon("A"), icon("B"), icon("C")])
+	});
+	let frames = support::node_frames(&[&bytes], 0., []);
+	let lefts: Vec<f32> = boxes(&bytes)
+		.iter()
+		.map(|button| frames[button][0])
+		.collect();
+	assert_eq!(lefts, [96., 176., 256.]);
+}
+
+#[test]
+fn a_toolbar_gives_its_standard_icon_buttons_its_content_color_and_its_filled_ones_theirs() {
+	let items = || {
+		[
+			icon("A"),
+			IconButton::filled("B", "B", svg().path("add.svg")),
+		]
+	};
+	let standard = shown(move || FlexibleBottomAppBar::new().items(items()));
+	assert_eq!(icon_colors(&standard), [ON_SURFACE, ON_PRIMARY]);
+	let vibrant = shown(move || FlexibleBottomAppBar::new().vibrant().items(items()));
+	with_prop(&vibrant, &Prop::Background(PRIMARY_CONTAINER));
+	with_prop(&vibrant, &Prop::Background(PRIMARY));
+	assert_eq!(icon_colors(&vibrant), [ON_PRIMARY_CONTAINER, ON_PRIMARY]);
+	let floating = shown(move || {
+		FloatingToolbar::horizontal("toolbar")
+			.vibrant()
+			.items(items())
+	});
+	with_prop(&floating, &Prop::Background(PRIMARY_CONTAINER));
+	assert_eq!(icon_colors(&floating), [ON_PRIMARY_CONTAINER, ON_PRIMARY]);
+}
+
+#[test]
+fn a_docked_toolbar_collapses_by_its_exit_value_down_to_no_height_with_the_safe_area_under_it() {
+	let mut app = TestApp::with_assets(Icons);
+	let value = app.update(|cx| cx.new(|cx| DrivenValue::free(0., cx)));
+	support::open(&mut app, move || {
+		FlexibleBottomAppBar::new()
+			.exit_always(&value)
+			.item(icon("A"))
+			.into_any_element()
+	});
+	app.environment_changed(Environment {
+		safe_area: Edges {
+			bottom: px(24.),
+			..Edges::default()
+		},
+		..Environment::default()
+	});
+	let batches = app.take_batches();
+	let bound = support::bound(&batches);
+	let heights: Vec<&Stops<'_>> = bound
+		.iter()
+		.filter(|((_, prop), _)| *prop == PropId::Height)
+		.map(|(_, (_, stops))| stops)
+		.collect();
+	assert_eq!(heights, [&vec![
+		(0., Prop::Height(Length::Dp(88.))),
+		(88., Prop::Height(Length::Dp(0.))),
+	]]);
+}
+
+#[test]
+fn a_floating_toolbar_is_its_items_8_dp_in_from_its_edges_and_takes_the_touches_on_it() {
+	let items = || [icon("A"), icon("B"), icon("C")];
+	let bytes = shown(move || FloatingToolbar::horizontal("toolbar").items(items()));
+	let toolbar = with_prop(&bytes, &Prop::Occlude(true));
+	let frames = support::node_frames(&[&bytes], 0., []);
+	assert_eq!(frames[&toolbar], [0., 0., 160., 64.]);
+	with_prop(&bytes, &Prop::Background(SURFACE_CONTAINER));
+	let bytes = shown(move || FloatingToolbar::vertical("toolbar").items(items()));
+	let toolbar = with_prop(&bytes, &Prop::Occlude(true));
+	let frames = support::node_frames(&[&bytes], 0., []);
+	assert_eq!(frames[&toolbar], [0., 0., 64., 160.]);
+}
+
+#[test]
+fn a_floating_toolbar_moves_a_dp_out_of_the_window_toward_its_exit_for_each_its_value_moves() {
+	for (direction, prop, sign) in [
+		(FloatingToolbarExitDirection::Bottom, PropId::TranslateY, 1.),
+		(FloatingToolbarExitDirection::Top, PropId::TranslateY, -1.),
+		(FloatingToolbarExitDirection::Start, PropId::TranslateX, -1.),
+		(FloatingToolbarExitDirection::End, PropId::TranslateX, 1.),
+	] {
+		for with_fab in [false, true] {
+			let mut app = TestApp::with_assets(Icons);
+			let value = app.update(|cx| cx.new(|cx| DrivenValue::free(0., cx)));
+			support::open(&mut app, move || {
+				let toolbar = FloatingToolbar::horizontal("toolbar")
+					.exit_always(&value, direction)
+					.item(icon("A"));
+				let toolbar = if with_fab {
+					toolbar.fab(fab())
+				} else {
+					toolbar
+				};
+				toolbar.into_any_element()
+			});
+			let batches = app.take_batches();
+			let bound = support::bound(&batches);
+			let moves: Vec<&Stops<'_>> = bound
+				.iter()
+				.filter(|((_, bound), _)| *bound == prop)
+				.map(|(_, (_, stops))| stops)
+				.collect();
+			let translate = |dp: f32| match prop {
+				PropId::TranslateY => Prop::TranslateY(DefiniteLength::Dp(dp)),
+				_ => Prop::TranslateX(DefiniteLength::Dp(dp)),
+			};
+			let [stops] = moves[..] else {
+				panic!("one prop moves the toolbar {direction:?}, with a FAB: {with_fab}");
+			};
+			for at in [0., 37., 5000.] {
+				assert_eq!(
+					shown_at(stops, at),
+					translate(sign * at),
+					"{direction:?} at {at}, with a FAB: {with_fab}"
+				);
+			}
+		}
+	}
+}
+
+/// A window that shows a floating toolbar, which the test expands and collapses, and the batches
+/// it has sent the host.
+struct Toggled {
+	app: TestApp,
+	batches: Vec<Vec<u8>>,
+	expanded: Rc<Cell<bool>>,
+}
+
+/// Makes a toolbar, expanded or not.
+type Make = fn(bool) -> FloatingToolbar;
+
+impl Toggled {
+	/// Shows the toolbar that `make` makes, `expanded` or not, once the host has told the app how
+	/// long it lays out each of the toolbar's parts that tell the app their frame.
+	fn new(make: Make, expanded: bool) -> Self {
+		let mut app = TestApp::with_assets(Icons);
+		let shared = Rc::new(Cell::new(expanded));
+		support::open(&mut app, {
+			let expanded = Rc::clone(&shared);
+			move || make(expanded.get()).into_any_element()
+		});
+		let batches = app.take_batches();
+		let mut toggled = Self {
+			app,
+			batches,
+			expanded: shared,
+		};
+		toggled.report(0.);
+		toggled
+	}
+
+	/// Has the host tell the app the frame of each node that asks for it, as it lays them out with
+	/// the toolbar's value at `at`.
+	fn report(&mut self, at: f32) {
+		let frames = self.frames(at);
+		for node in self.reporting() {
+			let [x, y, width, height] = frames[&node];
+			let frame = bounds(point(px(x), px(y)), size(px(width), px(height)));
+			self.app.laid_out(node, frame);
+		}
+		self.take();
+	}
+
+	/// The node that holds each node that tells the app its frame.
+	fn holders(&self) -> Vec<NodeId> {
+		self.reporting()
+			.into_iter()
+			.map(|node| parent(&self.batches[0], node))
+			.collect()
+	}
+
+	/// The nodes that tell the app their frame.
+	fn reporting(&self) -> Vec<NodeId> {
+		let mut nodes: Vec<NodeId> = support::props(&self.batches[0])
+			.into_iter()
+			.filter(|(_, props)| props.contains(&Prop::ReportsLayout(true)))
+			.map(|(node, _)| node)
+			.collect();
+		nodes.sort_unstable();
+		nodes
+	}
+
+	/// Shows the toolbar `expanded` or not, and returns the animations that starts.
+	fn set_expanded(&mut self, expanded: bool) -> Vec<Animation> {
+		self.expanded.set(expanded);
+		self.app.update(App::refresh_windows);
+		self.take()
+	}
+
+	/// Has the host tell the app that `animation` got where it moves its value.
+	fn settle(&mut self, (value, token, target, _): Animation) {
+		self.app
+			.value_settled(value, token, Settled::Completed(target));
+		self.take();
+	}
+
+	/// Keeps the batches sent since the last call, and returns the animations they start.
+	fn take(&mut self) -> Vec<Animation> {
+		let batches = self.app.take_batches();
+		let started = batches.iter().flat_map(|bytes| animations(bytes)).collect();
+		self.batches.extend(batches);
+		started
+	}
+
+	/// The value and the stops of each prop that is bound now, by node and prop.
+	fn bound(&self) -> HashMap<(NodeId, PropId), (ValueId, Stops<'_>)> {
+		support::bound(&self.batches)
+	}
+
+	/// The frame of each node, with each bound prop at what its value gives at `at`.
+	fn frames(&self, at: f32) -> HashMap<NodeId, [f32; 4]> {
+		let batches: Vec<&[u8]> = self.batches.iter().map(Vec::as_slice).collect();
+		let shown = self
+			.bound()
+			.into_iter()
+			.map(|((node, _), (_, stops))| (node, shown_at(&stops, at)));
+		support::node_frames(&batches, 0., shown)
+	}
+
+	/// The last that the batches set `prop` of `node` to, if they set it.
+	fn last(&self, node: NodeId, prop: PropId) -> Option<Prop<'_>> {
+		self.batches.iter().rev().find_map(|bytes| {
+			support::props(bytes)
+				.remove(&node)?
+				.into_iter()
+				.find(|set| set.id() == prop)
+		})
+	}
+}
+
+/// A horizontal toolbar with a leading, a main and a trailing item.
+fn with_ends(expanded: bool) -> FloatingToolbar {
+	FloatingToolbar::horizontal("toolbar")
+		.expanded(expanded)
+		.leading_items([icon("Leading")])
+		.item(icon("Main"))
+		.trailing_items([icon("Trailing")])
+}
+
+#[test]
+fn a_collapsed_floating_toolbar_hides_its_leading_and_trailing_items_in_no_room() {
+	let toggled = Toggled::new(with_ends, false);
+	let toolbar = with_prop(&toggled.batches[0], &Prop::Occlude(true));
+	let frames = toggled.frames(0.);
+	assert_eq!(frames[&toolbar], [0., 0., 64., 64.]);
+	let [leading, trailing] = toggled.reporting()[..] else {
+		panic!("the leading and trailing items tell the app their frame");
+	};
+	assert_eq!(
+		toggled.last(leading, PropId::Hidden),
+		Some(Prop::Hidden(true))
+	);
+	assert_eq!(
+		toggled.last(trailing, PropId::Hidden),
+		Some(Prop::Hidden(true))
+	);
+}
+
+#[test]
+fn a_floating_toolbar_grows_its_leading_and_trailing_items_in_with_fast_spatial_and_shrinks_them_out()
+ {
+	let mut toggled = Toggled::new(with_ends, false);
+	let animations = toggled.set_expanded(true);
+	let [expand] = animations[..] else {
+		panic!("one value moves the toolbar: {animations:?}");
+	};
+	assert_eq!((expand.2, expand.3), (1., FAST_SPATIAL));
+	let toolbar = with_prop(&toggled.batches[0], &Prop::Occlude(true));
+	let widths: Vec<[f32; 4]> = [0., 0.5, 1.]
+		.into_iter()
+		.map(|at| toggled.frames(at)[&toolbar])
+		.collect();
+	assert_eq!(widths, [[0., 0., 64., 64.], [0., 0., 112., 64.], [
+		0., 0., 160., 64.
+	]]);
+	toggled.settle(expand);
+	assert!(
+		toggled.bound().is_empty(),
+		"an expanded toolbar rests unbound"
+	);
+	assert_eq!(toggled.frames(0.)[&toolbar], [0., 0., 160., 64.]);
+	let animations = toggled.set_expanded(false);
+	let [collapse] = animations[..] else {
+		panic!("one value moves the toolbar: {animations:?}");
+	};
+	assert_eq!((collapse.2, collapse.3), (0., FAST_SPATIAL));
+	assert_eq!(toggled.frames(0.5)[&toolbar], [0., 0., 112., 64.]);
+}
+
+/// A vertical toolbar with a leading, a main and a trailing item.
+fn with_ends_vertical(expanded: bool) -> FloatingToolbar {
+	FloatingToolbar::vertical("toolbar")
+		.expanded(expanded)
+		.leading_items([icon("Leading")])
+		.item(icon("Main"))
+		.trailing_items([icon("Trailing")])
+}
+
+#[test]
+fn a_floating_toolbar_s_moving_parts_keep_their_items_at_the_side_upstream_moves_them_from() {
+	let side = |side| Some(Prop::JustifyContent(Some(side)));
+	for (make, expanding, collapsing) in [
+		(
+			with_ends as Make,
+			[AlignContent::Start, AlignContent::End],
+			[AlignContent::End, AlignContent::Start],
+		),
+		(
+			with_ends_vertical,
+			[AlignContent::End, AlignContent::Start],
+			[AlignContent::End, AlignContent::Start],
+		),
+	] {
+		let mut toggled = Toggled::new(make, false);
+		let parts = toggled.holders();
+		for (expanded, want) in [(true, expanding), (false, collapsing)] {
+			let [moving] = toggled.set_expanded(expanded)[..] else {
+				panic!("one value moves the toolbar");
+			};
+			let sides: Vec<_> = parts
+				.iter()
+				.map(|part| toggled.last(*part, PropId::JustifyContent))
+				.collect();
+			assert_eq!(sides, want.map(side), "expanding: {expanded}");
+			toggled.settle(moving);
+		}
+	}
+}
+
+/// A horizontal toolbar with two items and a FAB.
+fn with_fab(expanded: bool) -> FloatingToolbar {
+	FloatingToolbar::horizontal("toolbar")
+		.expanded(expanded)
+		.items([icon("A"), icon("B")])
+		.fab(fab())
+}
+
+#[test]
+fn an_expanded_floating_toolbar_with_a_fab_has_its_row_beside_its_fab_56_dp_square() {
+	let toggled = Toggled::new(with_fab, true);
+	let bytes = &toggled.batches[0];
+	let toolbar = with_prop(bytes, &Prop::Occlude(true));
+	let fab = with_prop(bytes, &Prop::Background(PRIMARY_CONTAINER));
+	let frames = toggled.frames(1.);
+	// The row is 2 items, 48 dp each, and 8 dp at each end: 112 dp. The gap and the FAB take 64.
+	assert_eq!(frames[&toolbar], [0., 8., 112., 64.]);
+	assert_eq!(frames[&fab], [0., 12., 56., 56.]);
+	assert_eq!(
+		toggled.last(toolbar, PropId::Elevation),
+		Some(Prop::Elevation(1.))
+	);
+	assert_eq!(
+		toggled.last(fab, PropId::Elevation),
+		Some(Prop::Elevation(3.))
+	);
+}
+
+#[test]
+fn a_collapsed_floating_toolbar_with_a_fab_hides_its_row_and_shows_its_fab_80_dp_square() {
+	let toggled = Toggled::new(with_fab, false);
+	let bytes = &toggled.batches[0];
+	let toolbar = with_prop(bytes, &Prop::Occlude(true));
+	let fab = with_prop(bytes, &Prop::Background(PRIMARY_CONTAINER));
+	let [row] = toggled.reporting()[..] else {
+		panic!("the row tells the app its frame");
+	};
+	assert_eq!(toggled.last(row, PropId::Hidden), Some(Prop::Hidden(true)));
+	let frames = toggled.frames(0.);
+	assert_eq!(frames[&toolbar][2], 0.);
+	assert_eq!(frames[&fab], [0., 0., 80., 80.]);
+	let holder = parent(bytes, toolbar);
+	assert_eq!(
+		frames[&holder],
+		[0., 0., 176., 80.],
+		"the box keeps the room of the row, the gap and the expanded FAB"
+	);
+	assert_eq!(
+		toggled.last(toolbar, PropId::Elevation),
+		None,
+		"the toolbar is not raised"
+	);
+}
+
+#[test]
+fn a_floating_toolbar_with_a_fab_narrows_its_row_toward_the_fab_as_the_fab_grows() {
+	let mut toggled = Toggled::new(with_fab, true);
+	toggled.set_expanded(false);
+	let bytes = &toggled.batches[0];
+	let toolbar = with_prop(bytes, &Prop::Occlude(true));
+	let fab = with_prop(bytes, &Prop::Background(PRIMARY_CONTAINER));
+	let half = toggled.frames(0.5);
+	assert_eq!(half[&toolbar], [56., 8., 56., 64.]);
+	assert_eq!(half[&fab], [0., 6., 68., 68.]);
+}
+
+#[test]
+fn a_vibrant_floating_toolbar_s_fab_is_in_the_tertiary_container_color() {
+	let bytes = shown(|| {
+		FloatingToolbar::horizontal("toolbar")
+			.vibrant()
+			.item(icon("A"))
+			.fab(fab())
+	});
+	with_prop(&bytes, &Prop::Background(TERTIARY_CONTAINER));
+}
+
+/// A vertical toolbar with two items and a FAB.
+fn with_fab_vertical(expanded: bool) -> FloatingToolbar {
+	FloatingToolbar::vertical("toolbar")
+		.expanded(expanded)
+		.items([icon("A"), icon("B")])
+		.fab(fab())
+}
+
+/// A horizontal toolbar with two items and a FAB at its start.
+fn with_fab_at_start(expanded: bool) -> FloatingToolbar {
+	with_fab(expanded).fab_at_start()
+}
+
+#[test]
+fn a_vertical_floating_toolbar_with_a_fab_shortens_its_column_toward_the_fab_under_it() {
+	let mut toggled = Toggled::new(with_fab_vertical, true);
+	let bytes = &toggled.batches[0];
+	let toolbar = with_prop(bytes, &Prop::Occlude(true));
+	let fab = with_prop(bytes, &Prop::Background(PRIMARY_CONTAINER));
+	assert_eq!(toggled.frames(1.)[&toolbar], [8., 0., 64., 112.]);
+	toggled.set_expanded(false);
+	let half = toggled.frames(0.5);
+	assert_eq!(half[&toolbar], [8., 56., 64., 56.]);
+	assert_eq!(half[&fab], [6., 0., 68., 68.]);
+}
+
+#[test]
+fn a_floating_toolbar_with_its_fab_at_its_start_narrows_its_row_toward_the_fab() {
+	let mut toggled = Toggled::new(with_fab_at_start, true);
+	let toolbar = with_prop(&toggled.batches[0], &Prop::Occlude(true));
+	assert_eq!(toggled.frames(1.)[&toolbar], [64., 8., 112., 64.]);
+	toggled.set_expanded(false);
+	assert_eq!(toggled.frames(0.5)[&toolbar], [64., 8., 56., 64.]);
+}
+
+#[test]
+fn a_floating_toolbar_with_a_fab_keeps_its_row_s_length_when_the_host_lays_it_out_as_it_moves() {
+	for (make, along) in [(with_fab as Make, 2), (with_fab_vertical, 3)] {
+		let mut toggled = Toggled::new(make, true);
+		let toolbar = with_prop(&toggled.batches[0], &Prop::Occlude(true));
+		toggled.set_expanded(false);
+		toggled.report(0.5);
+		assert_eq!(toggled.frames(1.)[&toolbar][along], 112.);
+	}
+}
+
+#[test]
+fn a_toolbar_gives_a_disabled_icon_button_its_content_color_dimmed_and_an_outlined_one_its_content_color()
+ {
+	let bytes = shown(|| {
+		FlexibleBottomAppBar::new().vibrant().items([
+			icon("A").disabled(true),
+			IconButton::outlined("B", "B", svg().path("add.svg")),
+		])
+	});
+	assert_eq!(icon_colors(&bytes), [
+		Rgba(0x2100_5d61),
+		ON_PRIMARY_CONTAINER
+	]);
+}

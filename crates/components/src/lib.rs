@@ -20,8 +20,9 @@
 //!   [`ConnectedButtonGroup::buttons`], a tab row does with [`TabRow::tab`] and
 //!   [`TabRow::tabs`], a short navigation bar does with [`ShortNavigationBar::item`] and
 //!   [`ShortNavigationBar::items`], a wide navigation rail does with [`WideNavigationRail::item`]
-//!   and [`WideNavigationRail::items`], and a modal one does with
-//!   [`ModalWideNavigationRail::item`] and [`ModalWideNavigationRail::items`]. A split button
+//!   and [`WideNavigationRail::items`], a modal one does with [`ModalWideNavigationRail::item`]
+//!   and [`ModalWideNavigationRail::items`], and a toolbar does with
+//!   [`FlexibleBottomAppBar::item`] or [`FloatingToolbar::item`] and their `items`. A split button
 //!   takes its leading button in [`SplitButton::new`].
 //! - `button_size` takes a [`ButtonSize`], one of Material's five sizes of a button, a toggle
 //!   button or an icon button. A split button is the size of its leading button.
@@ -115,6 +116,7 @@ mod tab_row;
 mod text_field;
 mod theme;
 mod toggle_button;
+mod toolbar;
 mod typography;
 mod wide_navigation_rail;
 
@@ -158,6 +160,7 @@ pub use tab_row::TabRow;
 pub use text_field::TextField;
 pub use theme::{Colors, Theme};
 pub use toggle_button::ToggleButton;
+pub use toolbar::{FlexibleBottomAppBar, FloatingToolbar, FloatingToolbarExitDirection};
 pub use typography::{TypeStyle, TypeStyleExt, Typography};
 pub use wide_navigation_rail::{
 	ModalWideNavigationRail, VerticalArrangement, WideNavigationRail, WideNavigationRailItem,
