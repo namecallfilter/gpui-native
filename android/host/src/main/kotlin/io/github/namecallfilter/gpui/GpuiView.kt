@@ -1638,6 +1638,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun insetLeft(tag: Int, value: Float) = Unit
 
+		override fun trackedFrame(value: Int?) = Unit
+
+		override fun frameLengths(value: List<Wire.FrameLength>) = Unit
+
 		override fun background(rgba: Int) = set { it.background(rgba) }
 
 		// A ripple with no mask is an unbounded one, a circle about the touch. Only the mask's alpha

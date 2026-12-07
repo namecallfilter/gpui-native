@@ -19,6 +19,7 @@ use crate::display_list::{
 	Stroke, Transform,
 };
 use crate::drag::{ContentScroll, Drag, DragKind, TravelUnit};
+use crate::frame_length::{FrameLength, FrameQuantity};
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::system_bar_icons::SystemBarIcons;
@@ -56,6 +57,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("PointerEvents", PointerEvents::VARIANTS),
 	("AnchorSide", AnchorSide::VARIANTS),
 	("AnchorAlign", AnchorAlign::VARIANTS),
+	("FrameQuantity", FrameQuantity::VARIANTS),
 	("ListAlignment", ListAlignment::VARIANTS),
 	("TextAlign", TextAlign::VARIANTS),
 	("ObjectFit", ObjectFit::VARIANTS),
@@ -116,6 +118,8 @@ enum Kind {
 	ValueIds,
 	/// A list of the `Transition` class that [`transitions`] writes.
 	Transitions,
+	/// A list of the `FrameLength` class that [`frame_lengths`] writes.
+	FrameLengths,
 	/// The `Timing` class that [`transitions`] writes.
 	Timing,
 	/// The `AnimatedValues` class that [`animated_values`] writes.
@@ -185,8 +189,9 @@ impl One {
 			| "Position" | "Overflow" | "Edge" | "PointerEvents" | "ListAlignment"
 			| "TextAlign" | "ObjectFit" | "InputType" | "ImeAction" | "Role" | "Toggled"
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
-			| "AnchorAlign" | "Axis" | "TravelUnit" | "DragKind" | "ContentScroll" | "Sides" => Kind::Code,
-			"u32" | "ValueId" => Kind::Count,
+			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
+			| "ContentScroll" | "Sides" => Kind::Code,
+			"u32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
 			"&'text str" => Kind::Text,
@@ -195,6 +200,7 @@ impl One {
 			"BoxShadows<'text>" => Kind::BoxShadows,
 			"ValueIds<'text>" => Kind::ValueIds,
 			"Transitions<'text>" => Kind::Transitions,
+			"FrameLengths<'text>" => Kind::FrameLengths,
 			"Timing" => Kind::Timing,
 			"AnimatedValues<'text>" => Kind::AnimatedValues,
 			"PropId" => Kind::Prop,
@@ -221,6 +227,7 @@ impl One {
 			Kind::BoxShadows => "List<BoxShadow>",
 			Kind::ValueIds => "IntArray",
 			Kind::Transitions => "List<Transition>",
+			Kind::FrameLengths => "List<FrameLength>",
 			Kind::Timing => "Timing",
 			Kind::AnimatedValues => "AnimatedValues",
 			Kind::ValueRange => "ValueRange",
@@ -245,6 +252,7 @@ impl One {
 			Kind::BoxShadows => "readBoxShadows(buffer)",
 			Kind::ValueIds => "IntArray(buffer.getInt()) { buffer.getInt() }",
 			Kind::Transitions => "readTransitions(buffer)",
+			Kind::FrameLengths => "readFrameLengths(buffer)",
 			Kind::Timing => "readTiming(buffer)",
 			Kind::AnimatedValues => "readAnimatedValues(buffer)",
 			Kind::Prop => "buffer.getShort().toInt() and 0xFFFF",
@@ -281,7 +289,7 @@ impl One {
 				);
 				format!("\"{text}\"")
 			}
-			Kind::TextRuns | Kind::BoxShadows | Kind::Transitions => {
+			Kind::TextRuns | Kind::BoxShadows | Kind::Transitions | Kind::FrameLengths => {
 				assert_eq!(
 					bytes, [0; 4],
 					"write the Kotlin for a list that is not empty"
@@ -357,6 +365,7 @@ fn generate() -> String {
 	kotlin.push_str(&text_runs());
 	kotlin.push_str(&box_shadows());
 	kotlin.push_str(&transitions());
+	kotlin.push_str(&frame_lengths());
 	kotlin.push_str(&display_list());
 	kotlin.push_str(&class(
 		"Easing",
@@ -449,6 +458,24 @@ fn transitions() -> String {
 		"{timing}{transition}\n\
 		 \tprivate fun readTransitions(buffer: ByteBuffer): List<Transition> =\n\
 		 \t\tList(buffer.getInt()) {{ readTransition(buffer) }}\n"
+	)
+}
+
+/// The Kotlin class that a prop's length that follows a frame is read into, and the function that
+/// reads those of a node.
+fn frame_lengths() -> String {
+	let length = class(
+		"FrameLength",
+		&[
+			"A length of [prop] that is [scale] times the [FrameQuantity] [quantity] of the laid-out frame",
+			"that [frame] names, in dp, plus [offset] dp.",
+		],
+		FrameLength::FIELDS,
+	);
+	format!(
+		"{length}\n\
+		 \tprivate fun readFrameLengths(buffer: ByteBuffer): List<FrameLength> =\n\
+		 \t\tList(buffer.getInt()) {{ readFrameLength(buffer) }}\n"
 	)
 }
 

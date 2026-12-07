@@ -200,6 +200,8 @@ internal object Wire {
 		const val LETTER_SPACING = 611
 		const val PANE_TITLE = 612
 		const val DISMISSABLE = 613
+		const val TRACKED_FRAME = 614
+		const val FRAME_LENGTHS = 615
 	}
 
 	object LengthTag {
@@ -284,6 +286,11 @@ internal object Wire {
 		const val START = 0
 		const val CENTER = 1
 		const val END = 2
+	}
+
+	object FrameQuantity {
+		const val LEFT = 0
+		const val WIDTH = 1
 	}
 
 	object ListAlignment {
@@ -551,6 +558,30 @@ internal object Wire {
 
 	private fun readTransitions(buffer: ByteBuffer): List<Transition> =
 		List(buffer.getInt()) { readTransition(buffer) }
+
+	/**
+	 * A length of [prop] that is [scale] times the [FrameQuantity] [quantity] of the laid-out frame
+	 * that [frame] names, in dp, plus [offset] dp.
+	 */
+	class FrameLength(
+		val prop: Int,
+		val frame: Int,
+		val quantity: Int,
+		val scale: Float,
+		val offset: Float,
+	)
+
+	internal fun readFrameLength(buffer: ByteBuffer) =
+		FrameLength(
+			buffer.getShort().toInt() and 0xFFFF,
+			buffer.getInt(),
+			buffer.get().toInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+		)
+
+	private fun readFrameLengths(buffer: ByteBuffer): List<FrameLength> =
+		List(buffer.getInt()) { readFrameLength(buffer) }
 
 	/**
 	 * What a canvas draws: [count] commands, as the wire encodes them in [commands], recorded for a
@@ -1053,6 +1084,8 @@ internal object Wire {
 		abstract fun letterSpacing(value: Float)
 		abstract fun paneTitle(value: String)
 		abstract fun dismissable(value: Boolean)
+		abstract fun trackedFrame(value: Int?)
+		abstract fun frameLengths(value: List<FrameLength>)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1187,6 +1220,8 @@ internal object Wire {
 				PropId.LETTER_SPACING -> letterSpacing(buffer.getFloat())
 				PropId.PANE_TITLE -> paneTitle(readString(buffer))
 				PropId.DISMISSABLE -> dismissable(buffer.get().toInt() != 0)
+				PropId.TRACKED_FRAME -> trackedFrame(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.FRAME_LENGTHS -> frameLengths(readFrameLengths(buffer))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1324,6 +1359,8 @@ internal object Wire {
 				PropId.LETTER_SPACING -> letterSpacing(0.0f)
 				PropId.PANE_TITLE -> paneTitle("")
 				PropId.DISMISSABLE -> dismissable(false)
+				PropId.TRACKED_FRAME -> trackedFrame(null)
+				PropId.FRAME_LENGTHS -> frameLengths(emptyList())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1460,6 +1497,8 @@ internal object Wire {
 			letterSpacing(0.0f)
 			paneTitle("")
 			dismissable(false)
+			trackedFrame(null)
+			frameLengths(emptyList())
 		}
 	}
 

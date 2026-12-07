@@ -9,6 +9,7 @@ use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
 use crate::drag::Drag;
+use crate::frame_length::{FrameId, FrameLengths};
 use crate::reader::Reader;
 use crate::sides::Sides;
 use crate::text_runs::TextRuns;
@@ -428,6 +429,14 @@ props! {
 	/// Whether an accessibility service can dismiss the node, which the host reports and does not
 	/// do itself.
 	Dismissable = 613 => bool = false,
+	/// The id that names the node's frame for the [`FrameLength`](crate::FrameLength)s of other
+	/// nodes, if it has one.
+	TrackedFrame = 614 => Option<FrameId> = None,
+	/// The props of the node that take their length from another node's laid-out frame. A host
+	/// shows each such prop at that length, once a layout has laid out both nodes, as it would
+	/// show the prop given that length: a change of it moves under the prop's transition. Until
+	/// then, and while the frame is not one the prop can follow, the prop shows its own value.
+	FrameLengths = 615 => FrameLengths<'text> = FrameLengths::NONE,
 }
 
 pub(crate) const END: u16 = 0;
