@@ -9,6 +9,11 @@
 //! up to as far as the header fades over, laid out again on each frame the page moves, a jump to
 //! its top included.
 //!
+//! Under the gauge, a box of notes has a footer under them, which gives the notes its room as they
+//! near their end. "End" jumps the notes as far as they go, which takes the footer in; the notes,
+//! taller then, go less far, so they come back up, which brings some of the footer back out on
+//! the next frame. "Top" scrolls the notes to their top too.
+//!
 //! Below the page, a list of messages has a bar over its bottom that slides out and back in the
 //! same way as the user scrolls the list. "Message" adds a message at the top of the list, which
 //! moves the messages without the user scrolling them, so the bar stays where it is. "Block"
@@ -62,6 +67,12 @@ const BAR: f32 = 40.;
 /// How tall the gauge is, in dp.
 const GAUGE: f32 = 16.;
 
+/// How many notes there are.
+const NOTES: u8 = 10;
+
+/// How tall the notes and their footer are together, in dp.
+const NOTE_BOX: f32 = 80.;
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Bars {
@@ -72,6 +83,9 @@ pub struct Bars {
 	scrolled: Entity<DrivenValue>,
 	/// How far the tool bar is out.
 	tools: Entity<DrivenValue>,
+	notes: ScrollHandle,
+	/// How far the notes are scrolled down from their top, which the footer's height follows.
+	footer: Entity<DrivenValue>,
 	messages: ListState,
 	/// How far the list's bar is out.
 	bar: Entity<DrivenValue>,
@@ -127,6 +141,7 @@ impl Render for Bars {
 			.text_xs()
 			.child(page)
 			.child(gauge)
+			.child(notes(&self.notes, &self.footer))
 			.child(format!(
 				"Scrolled: {scrolled:.0}, bar out: {out:.0}, messages: {count}"
 			))
@@ -142,7 +157,16 @@ impl Render for Bars {
 							.on_click(|_, _, _| thread::sleep(Duration::from_secs(3))),
 					)
 					.child(div().id("top").child("Top").on_click(cx.listener(
-						|bars: &mut Self, _, _, _| bars.page.set_offset(point(px(0.), px(0.))),
+						|bars: &mut Self, _, _, _| {
+							bars.page.set_offset(point(px(0.), px(0.)));
+							bars.notes.set_offset(point(px(0.), px(0.)));
+						},
+					)))
+					.child(div().id("end").child("End").on_click(cx.listener(
+						|bars: &mut Self, _, _, _| {
+							bars.notes
+								.set_offset(point(px(0.), px(-f32::from(NOTES) * LINE)));
+						},
 					)))
 					.child(div().id("message").child("Message").on_click(cx.listener(
 						|bars: &mut Self, _, _, _| {
@@ -168,6 +192,37 @@ impl Render for Bars {
 					.child(bar("Bar").bottom_0().bind(&self.bar, slide())),
 			)
 	}
+}
+
+/// The notes, which track `handle`, and their footer, whose height follows `footer` as far as the
+/// notes are scrolled: all the way out until they near as far as they go with it out, and in once
+/// they are there.
+fn notes(handle: &ScrollHandle, footer: &Entity<DrivenValue>) -> Div {
+	let end = f32::from(NOTES) * LINE - (NOTE_BOX - BAR);
+	div()
+		.flex()
+		.flex_col()
+		.h(px(NOTE_BOX))
+		.bg(rgb(GRAY))
+		.child(
+			div()
+				.id("notes")
+				.flex_1()
+				.overflow_y_scroll()
+				.track_scroll(handle)
+				.children((1..=NOTES).map(|note| row(format!("Note {note}")))),
+		)
+		.child(
+			div()
+				.overflow_hidden()
+				.bg(rgb(BLUE))
+				.text_color(transparent_black())
+				.child("Footer")
+				.bind(
+					footer,
+					Bound::height([(end - 2. * BAR, px(BAR)), (end, px(0.))]),
+				),
+		)
 }
 
 fn row(text: String) -> Div {
@@ -203,14 +258,17 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Bars>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|cx| {
 			let page = ScrollHandle::new();
+			let notes = ScrollHandle::new();
 			let messages = ListState::new(MESSAGES, ListAlignment::Top, px(0.));
 			Bars {
 				scrolled: cx.new(|cx| DrivenValue::scroll_offset(&page, Axis::Vertical, cx)),
 				tools: cx
 					.new(|cx| DrivenValue::scroll_movement(&page, Axis::Vertical, 0.0..=BAR, cx)),
 				bar: cx.new(|cx| DrivenValue::list_movement(&messages, 0.0..=BAR, cx)),
+				footer: cx.new(|cx| DrivenValue::scroll_offset(&notes, Axis::Vertical, cx)),
 				page,
 				tracked: true,
+				notes,
 				messages,
 				count: MESSAGES,
 			}
