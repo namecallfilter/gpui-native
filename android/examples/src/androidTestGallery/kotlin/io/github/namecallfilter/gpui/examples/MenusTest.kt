@@ -79,8 +79,6 @@ class MenusTest {
 			val (x, y) = onActivity(scenario) { activity ->
 				val menu = onScreen(menu(activity, "Add"))
 				val content = onScreen(activity.findViewById(android.R.id.content))
-				// Well inside the screen, away from its edge, where a back gesture starts on a device that navigates by
-				// gestures.
 				(menu.right + content.right) / 2 to menu.centerY()
 			}
 			tap(x, y)
@@ -96,7 +94,6 @@ class MenusTest {
 	fun aLongMenuIsKeptInsideTheSafeAreaAndScrollsToItsLastItem() {
 		show { scenario ->
 			open(scenario, "Show long menu", "Item 1")
-			await("the menu's entrance to end") { onActivity(scenario) { entered(menu(it, "Item 1")) } }
 			val (menu, safe) = onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
 				val insets = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -155,10 +152,11 @@ class MenusTest {
 		}
 	}
 
-	/** Taps the button labelled [button] and waits until what it opens shows [text]. */
+	/** Taps the button labelled [button] and waits until what it opens shows [text], once its entrance has ended. */
 	private fun open(scenario: ActivityScenario<GpuiActivity>, button: String, text: String) {
 		tap(text(scenario, button))
 		texts(scenario) { texts -> texts.any { it.text == text } }
+		await("the entrance of what shows $text to end") { onActivity(scenario) { entered(element(it, text)) } }
 	}
 
 	/** Waits until the line says [what] was closed last, and no item of the first menu is shown. */
