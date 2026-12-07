@@ -32,6 +32,9 @@ import android.view.WindowInsetsAnimation
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
+import android.util.Log
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.annotation.RequiresApi
 import androidx.core.view.accessibility.AccessibilityEventCompat
 import coil3.dispose
@@ -228,6 +231,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		Fonts.readAssets(context.assets)
 		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
+		viewTreeObserver.addOnGlobalLayoutListener {
+			val ime = imeState()
+			if (ime != lastIme) Log.i("gpui", "kbd: insets $ime")
+			lastIme = ime
+		}
 	}
 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
@@ -942,6 +950,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		descendantFocusability = focusability
 		if (focus != NO_NODE) nodes[focus]!!.requestFocus()
+		if (commandsFocus || keyboardStale) Log.i("gpui", "kbd: batch end focus=$focus commands=$commandsFocus stale=$keyboardStale found=${(findFocus() as? TextInputView)?.hint ?: findFocus()}")
 		if (commandsFocus || keyboardStale) keyboardFollowsFocus()
 		keyboardStale = false
 		applying = false
@@ -1085,8 +1094,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	/** Shows the on-screen keyboard if a text input that is not read only has input focus, and hides it if not. */
+	private var lastIme = ""
+
+	internal fun imeState(): String {
+		val insets = ViewCompat.getRootWindowInsets(this) ?: return "no insets"
+		return "ime=${insets.isVisible(WindowInsetsCompat.Type.ime())} bottom=${insets.getInsets(WindowInsetsCompat.Type.ime()).bottom}"
+	}
+
 	private fun keyboardFollowsFocus() {
 		val input = (findFocus() as? TextInputView)?.takeIf { it.onCheckIsTextEditor() }
+		Log.i("gpui", "kbd: follows focus: ${if (input != null) "show for ${input.hint}" else "hide, focus ${findFocus()}"}, ${imeState()}")
 		if (input != null) {
 			input.showKeyboard()
 		} else {
@@ -1950,6 +1967,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun hidden(value: Boolean) {
 			hidden[node] = value
 			val focused = value && view.hasFocus()
+			if (value) Log.i("gpui", "kbd: hidden node=$node focused=$focused applying=$applying")
 			if (view.visibility != GONE) view.visibility = if (value) INVISIBLE else VISIBLE
 			// Android takes focus from a view that it hides, but leaves the keyboard up. A batch can focus another input
 			// after this, and Android 10 can carry out a hide asked for now after a show asked for then.
@@ -2287,6 +2305,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun inputDisabled(value: Boolean) {
+			Log.i("gpui", "kbd: disabled=$value node=$node focused=${view.isFocused} applying=$applying")
 			(view as? TextInputView)?.disabled(value)
 		}
 

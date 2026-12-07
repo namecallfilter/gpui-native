@@ -7,6 +7,7 @@ import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.text.InputType
 import android.text.method.PasswordTransformationMethod
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -278,9 +279,11 @@ class FieldsTest {
 			scenario.onActivity { activity ->
 				val window = activity.window.decorView
 				window.viewTreeObserver.addOnPreDrawListener {
+					Log.i("gpui", "kbd: test: frame shown=${keyboardShown(window)}")
 					shown.add(keyboardShown(window))
 					true
 				}
+				Log.i("gpui", "kbd: test: click $button")
 				click(activity, button)
 			}
 			until(scenario, "the other input took focus with the keyboard up") { activity ->

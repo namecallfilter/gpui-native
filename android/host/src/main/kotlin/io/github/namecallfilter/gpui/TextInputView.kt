@@ -8,6 +8,7 @@ import android.graphics.drawable.InsetDrawable
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -245,6 +246,7 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	 */
 	fun showKeyboard() {
 		val methods = context.getSystemService(InputMethodManager::class.java)
+		Log.i("gpui", "kbd: show for $hint, active=${methods.isActive(this)}")
 		if (methods.isActive(this)) methods.showSoftInput(this, 0) else keyboardWanted = true
 	}
 
@@ -252,15 +254,20 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	// show the keyboard for a view whose input it has yet to take.
 	override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
 		val connection = super.onCreateInputConnection(outAttrs)
+		Log.i("gpui", "kbd: connection for $hint, wanted=$keyboardWanted")
 		if (keyboardWanted) {
 			keyboardWanted = false
-			post { context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0) }
+			post {
+				Log.i("gpui", "kbd: posted show for $hint")
+				context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0)
+			}
 		}
 		return connection
 	}
 
 	override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
 		super.onFocusChanged(focused, direction, previouslyFocusedRect)
+		Log.i("gpui", "kbd: focus $focused for $hint")
 		if (!focused) keyboardWanted = false
 	}
 
