@@ -272,7 +272,14 @@ class FieldsTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
 			focus(scenario)
-			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
+			// The activity shows the keyboard for the code that the last test left focused, and starting over hides it.
+			// Android's input method takes each of those up to a few hundred milliseconds late on CI's emulator, so the
+			// keyboard is not up to stay until it has been up a while.
+			var upSince = SystemClock.uptimeMillis()
+			until(scenario, "the keyboard stayed up") {
+				if (!keyboardShown(code(it))) upSince = SystemClock.uptimeMillis()
+				SystemClock.uptimeMillis() - upSince >= 500
+			}
 			// Whether the window has the keyboard, in each frame drawn from the click on.
 			val shown = ArrayList<Boolean>()
 			scenario.onActivity { activity ->
