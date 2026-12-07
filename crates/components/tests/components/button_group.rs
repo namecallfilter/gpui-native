@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use gpui::native::{NodeId, Role, TestApp};
 use gpui::prelude::*;
-use gpui::{App, ReadGlobal, bounds, point, px, size, svg};
+use gpui::{App, ReadGlobal, bounds, div, point, px, size, svg};
 use gpui_native_components::{Button, ButtonGroup, ButtonSize, MotionScheme, Theme};
 use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{
@@ -33,7 +33,7 @@ const FAST_SPATIAL: Timing = Timing {
 /// A group of filled buttons labelled `labels`, which do nothing when clicked.
 fn filled(labels: &'static [&'static str]) -> impl Fn() -> ButtonGroup + 'static {
 	move || {
-		ButtonGroup::new().buttons(
+		ButtonGroup::new("group").buttons(
 			labels
 				.iter()
 				.map(|&label| Button::filled(label, label).on_click(|_, _, _| {})),
@@ -41,15 +41,15 @@ fn filled(labels: &'static [&'static str]) -> impl Fn() -> ButtonGroup + 'static
 	}
 }
 
-/// A window that shows the group that `build` makes, and the batches it has sent the host.
+/// A window that shows the groups that `build` makes, and the batches it has sent the host.
 struct Shown {
 	app: TestApp,
 	batches: Vec<Vec<u8>>,
 }
 
 impl Shown {
-	/// Shows the group that `build` makes, before the host lays out its labels.
-	fn new(build: impl Fn() -> ButtonGroup + 'static) -> Self {
+	/// Shows the groups that `build` makes, before the host lays out their labels.
+	fn new<E: IntoElement>(build: impl Fn() -> E + 'static) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		support::open(&mut app, move || build().into_any_element());
 		let batches = app.take_batches();
@@ -185,7 +185,7 @@ impl Shown {
 	}
 
 	/// Where the host lays out each button's container and its label, as `[x, y, width,
-	/// height]` in the group's row, while the values in `pressed` are at 1 and the rest at 0, with
+	/// height]` in its group's row, while the values in `pressed` are at 1 and the rest at 0, with
 	/// each label `label` dp wide.
 	fn frames(&self, pressed: &[ValueId], label: f32) -> Vec<([f32; 4], [f32; 4])> {
 		let mut tree = LayoutTree::new(1.);
@@ -224,11 +224,9 @@ impl Shown {
 			.map(|(node, frame)| (node, [frame.x, frame.y, frame.width, frame.height]))
 			.collect();
 		let parents = self.parents();
-		let (row, _) = self.buttons()[0];
-		let row = parents[&parents[&row]];
-		// A frame's origin is in the node it is in, so a node's place in the row adds up those of
-		// the nodes between.
-		let in_row = |node: NodeId| {
+		// A frame's origin is in the node it is in, so a node's place in its group's row adds up
+		// those of the nodes between.
+		let in_row = |node: NodeId, row: NodeId| {
 			let mut frame = frames[&node];
 			let mut parent = parents[&node];
 			while parent != row {
@@ -242,7 +240,10 @@ impl Shown {
 		self.buttons()
 			.into_iter()
 			.zip(labels)
-			.map(|((container, _), label)| (in_row(container), in_row(label)))
+			.map(|((container, _), label)| {
+				let row = parents[&parents[&container]];
+				(in_row(container, row), in_row(label, row))
+			})
 			.collect()
 	}
 }
@@ -281,7 +282,7 @@ fn a_group_puts_its_buttons_in_a_row_12_dp_apart_each_as_wide_as_the_button_alon
 	// both.
 	let with_icon = Shown::laid_out(
 		|| {
-			ButtonGroup::new()
+			ButtonGroup::new("group")
 				.button(Button::tonal("add", "Add").icon(svg().path("add.svg")))
 				.button(Button::tonal("edit", "Edit"))
 		},
@@ -301,7 +302,7 @@ fn a_group_puts_its_buttons_in_a_row_12_dp_apart_each_as_wide_as_the_button_alon
 #[test]
 fn before_the_host_lays_out_its_labels_a_group_s_buttons_are_as_wide_as_they_are_after() {
 	let mut shown = Shown::new(|| {
-		ButtonGroup::new()
+		ButtonGroup::new("group")
 			.button(Button::outlined("a", "A"))
 			.button(Button::filled("three", "Three"))
 			.button(Button::filled("large", "Large").button_size(ButtonSize::ExtraLarge))
@@ -365,7 +366,7 @@ fn a_pressed_button_between_two_widens_into_each_by_no_more_than_16_dp() {
 fn a_pressed_button_widens_into_a_neighbor_by_no_more_than_the_neighbor_s_trailing_space() {
 	let shown = Shown::laid_out(
 		|| {
-			ButtonGroup::new().buttons(
+			ButtonGroup::new("group").buttons(
 				[
 					("small", ButtonSize::ExtraSmall),
 					("large", ButtonSize::ExtraLarge),
@@ -405,7 +406,7 @@ fn a_pressed_button_widens_into_a_neighbor_by_no_more_than_the_neighbor_s_traili
 fn a_pressed_button_and_its_narrowed_neighbors_keep_their_content_in_their_middles() {
 	let shown = Shown::laid_out(
 		|| {
-			ButtonGroup::new()
+			ButtonGroup::new("group")
 				.button(Button::filled("add", "Add").icon(svg().path("add.svg")))
 				.button(Button::filled("two", "Two"))
 				.button(Button::filled("three", "Three"))
@@ -473,7 +474,7 @@ fn a_group_s_buttons_are_pressed_and_let_go_with_the_theme_s_fast_spatial_motion
 fn a_disabled_button_does_not_widen_but_narrows_for_its_neighbors() {
 	let shown = Shown::laid_out(
 		|| {
-			ButtonGroup::new()
+			ButtonGroup::new("group")
 				.button(Button::filled("back", "Back"))
 				.button(Button::filled("off", "Off").disabled(true))
 				.button(Button::filled("next", "Next"))
@@ -514,7 +515,7 @@ fn a_group_s_button_keeps_the_width_of_its_label_when_it_moves_in_the_row() {
 			} else {
 				[zero, one]
 			};
-			ButtonGroup::new().buttons(buttons)
+			ButtonGroup::new("group").buttons(buttons)
 		}
 	});
 	let one = shown.labels()[1];
@@ -548,10 +549,43 @@ fn a_group_widens_its_buttons_by_the_width_of_their_labels_as_the_host_last_laid
 }
 
 #[test]
+fn two_groups_with_buttons_of_the_same_ids_keep_their_presses_and_label_widths_apart() {
+	let group = |id: &'static str| {
+		ButtonGroup::new(id).buttons(
+			["One", "Two"].map(|label| Button::filled(label, label).on_click(|_, _, _| {})),
+		)
+	};
+	let mut shown = Shown::new(move || div().child(group("left")).child(group("right")));
+	let pressed = presses(&shown);
+	let [left, _, right, _] = pressed[..] else {
+		panic!("four buttons press values");
+	};
+	assert!(
+		pressed[..2]
+			.iter()
+			.all(|value| !pressed[2..].contains(value)),
+		"each group's buttons press values of their own: {pressed:?}"
+	);
+	for label in &shown.labels()[..2] {
+		shown.lay_out(*label, 88.);
+	}
+	assert_ne!(
+		shown.frames(&[left], 88.),
+		shown.frames(&[], 88.),
+		"the left group's pressed button widens"
+	);
+	assert_eq!(
+		shown.frames(&[right], 88.),
+		shown.frames(&[], 88.),
+		"the right group's does not, as the host has not laid out its labels"
+	);
+}
+
+#[test]
 fn a_group_s_style_is_its_row_s_and_a_button_s_style_is_its_box_s() {
 	let shown = Shown::laid_out(
 		|| {
-			ButtonGroup::new()
+			ButtonGroup::new("group")
 				.gap_x(px(4.))
 				.button(Button::filled("one", "One").mt(px(10.)))
 				.button(Button::filled("two", "Two"))
@@ -575,7 +609,7 @@ fn a_click_on_a_group_s_button_runs_its_handler() {
 					let clicked = Rc::clone(&clicked);
 					Button::filled(label, label).on_click(move |_, _, _| clicked.set(Some(label)))
 				};
-				ButtonGroup::new()
+				ButtonGroup::new("group")
 					.button(button("One"))
 					.button(button("Two"))
 			}

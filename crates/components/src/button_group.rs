@@ -20,7 +20,7 @@ use std::fmt;
 
 use gpui::native::{Bound, DrivenElement, DrivenValue, Edge, MeasuredElement};
 use gpui::prelude::*;
-use gpui::{App, Entity, ReadGlobal, StyleRefinement, Window, div, px};
+use gpui::{App, ElementId, Entity, ReadGlobal, StyleRefinement, Window, div, px};
 
 use crate::Theme;
 use crate::button::{Button, Drawn, MIN_WIDTH};
@@ -54,9 +54,14 @@ const EXPANDED_RATIO: f32 = 0.15;
 /// the button needs. A width, least width or share of the row that the app gives a button's box
 /// holds the button to it, so that the button widens and narrows only as far as that leaves it
 /// room.
-#[derive(IntoElement, Default)]
+///
+/// The group keeps each button's press and the width of its label with
+/// [`Window::use_keyed_state`] by the button's id inside the group's `id`, so that two groups keep
+/// theirs apart.
+#[derive(IntoElement)]
 #[must_use]
 pub struct ButtonGroup {
+	id: ElementId,
 	buttons: Vec<Button>,
 	style: StyleRefinement,
 }
@@ -64,6 +69,7 @@ pub struct ButtonGroup {
 impl fmt::Debug for ButtonGroup {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.debug_struct("ButtonGroup")
+			.field("id", &self.id)
 			.field("buttons", &self.buttons)
 			.finish_non_exhaustive()
 	}
@@ -71,8 +77,12 @@ impl fmt::Debug for ButtonGroup {
 
 impl ButtonGroup {
 	/// A group with no buttons yet.
-	pub fn new() -> Self {
-		Self::default()
+	pub fn new(id: impl Into<ElementId>) -> Self {
+		Self {
+			id: id.into(),
+			buttons: Vec::new(),
+			style: StyleRefinement::default(),
+		}
 	}
 
 	/// Puts `button` at the end of the group.
@@ -97,22 +107,25 @@ impl Styled for ButtonGroup {
 impl RenderOnce for ButtonGroup {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let motion = Theme::global(cx).motion.fast_spatial;
-		let (members, press_values): (Vec<Member>, Vec<Entity<DrivenValue>>) = self
-			.buttons
-			.into_iter()
-			.map(|button| {
-				let drawn = button.drawn(window, cx);
-				let press = pressed_value(drawn.id.clone(), motion, motion, window, cx);
-				let label = window.use_keyed_state(drawn.id.clone(), cx, |_, _| LaidOutWidth(None));
-				let laid_out = label.read(cx).0;
-				let member = Member {
-					drawn,
-					label,
-					laid_out,
-				};
-				(member, press)
-			})
-			.unzip();
+		let (members, press_values): (Vec<Member>, Vec<Entity<DrivenValue>>) =
+			window.with_id(self.id, |window| {
+				self.buttons
+					.into_iter()
+					.map(|button| {
+						let drawn = button.drawn(window, cx);
+						let press = pressed_value(drawn.id.clone(), motion, motion, window, cx);
+						let label =
+							window.use_keyed_state(drawn.id.clone(), cx, |_, _| LaidOutWidth(None));
+						let laid_out = label.read(cx).0;
+						let member = Member {
+							drawn,
+							label,
+							laid_out,
+						};
+						(member, press)
+					})
+					.unzip()
+			});
 		let trailing_space = |index: Option<usize>| {
 			index
 				.and_then(|index| members.get(index))

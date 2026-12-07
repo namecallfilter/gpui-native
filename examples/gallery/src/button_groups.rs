@@ -57,18 +57,18 @@ impl ButtonGroups {
 
 impl Render for ButtonGroups {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let filled = ButtonGroup::new().buttons(
+		let filled = ButtonGroup::new("filled").buttons(
 			FILLED.map(|label| Button::filled(label, label).on_click(Self::clicked(label, cx))),
 		);
 		let add = Button::tonal(ADD, ADD)
 			.icon(svg().path("icons/add.svg"))
 			.on_click(Self::clicked(ADD, cx));
-		let mixed = ButtonGroup::new()
+		let mixed = ButtonGroup::new("mixed")
 			.button(add)
 			.buttons(MIXED.map(|(label, kind)| {
 				kind(label.into(), label.into()).on_click(Self::clicked(label, cx))
 			}));
-		let with_disabled = ButtonGroup::new().buttons(WITH_DISABLED.map(|label| {
+		let with_disabled = ButtonGroup::new("with disabled").buttons(WITH_DISABLED.map(|label| {
 			Button::tonal(label, label)
 				.on_click(Self::clicked(label, cx))
 				.disabled(label == "Disabled")

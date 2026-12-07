@@ -66,8 +66,8 @@ pub struct Window {
 	frames: AnimationFrames,
 	/// The views being rendered, the innermost last.
 	rendering: Vec<RenderingView>,
-	/// The ids of the elements whose nodes are being placed, the innermost last, and `None` for
-	/// each that has no id.
+	/// The ids of the elements whose nodes are being placed and those that `with_id` gives, the
+	/// innermost last, and `None` for each element that has no id.
 	element_ids: Vec<Option<ElementId>>,
 }
 
@@ -205,9 +205,10 @@ impl Window {
 	/// Use a piece of state that exists as long as each render of this element's view uses it.
 	///
 	/// The state is kept for the view that is being rendered, by `key`, the ids of the elements
-	/// that it is in within the view, and its type. It is kept while each render of the view uses
-	/// it and while the view is not rendered, and is dropped once a render of the view does not use
-	/// it or the view is no longer shown. When the state notifies, the view that was being rendered
+	/// that it is in within the view and those that [`with_id`](Self::with_id) gives around it, and
+	/// its type. It is kept while each render of the view uses it and while the view is not
+	/// rendered, and is dropped once a render of the view does not use it or the view is no longer
+	/// shown. When the state notifies, the view that was being rendered
 	/// when `init` made it is rendered again.
 	///
 	/// # Panics
@@ -249,6 +250,19 @@ impl Window {
 		&mut self, cx: &mut App, init: impl FnOnce(&mut Self, &mut Context<S>) -> S,
 	) -> Entity<S> {
 		self.use_keyed_state(ElementId::CodeLocation(*Location::caller()), cx, init)
+	}
+
+	/// Runs `f` as if inside an element with the id `id`, so that the states that `f` uses are kept
+	/// apart from those with the same keys outside it.
+	///
+	/// Only what `f` does itself is inside `id`. The elements that it returns are rendered where
+	/// they are placed, so a component or an animation among them keeps its state under the ids of
+	/// the elements around it there.
+	pub fn with_id<R>(&mut self, id: impl Into<ElementId>, f: impl FnOnce(&mut Self) -> R) -> R {
+		self.start_element(Some(id.into()));
+		let result = f(self);
+		self.end_element();
+		result
 	}
 
 	/// Makes `view` the view that is being rendered, inside those that already are, until

@@ -10,13 +10,14 @@
 mod shown;
 
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use gpui::native::{NodeId, Settled};
 use gpui::prelude::*;
 use gpui::{div, px, svg};
 use gpui_native_components::{VerticalArrangement, WideNavigationRail, WideNavigationRailItem};
-use gpui_native_wire::{Prop, PropId, Rgba, Timing, TimingKind};
+use gpui_native_wire::{Prop, PropId, Rgba, Timing, TimingKind, ValueId};
 
 use self::shown::{Frame, Item, Shown};
 use crate::support::{self, shown_at};
@@ -540,5 +541,27 @@ fn an_item_is_a_tab_of_the_rail_s_group_read_with_the_label_that_shows() {
 	assert!(
 		!shown.props()[&items[2].tab].contains(&Prop::Clickable(true)),
 		"a disabled item takes no clicks"
+	);
+}
+
+#[test]
+fn two_rails_with_items_of_the_same_ids_move_by_the_sizes_of_their_own_labels() {
+	let rails = |expanded| {
+		let rail = |id: &'static str| {
+			WideNavigationRail::new(id)
+				.expanded(expanded)
+				.items(item_list(&["One", "Two"]))
+		};
+		div().flex().child(rail("left")).child(rail("right"))
+	};
+	let mut shown = Shown::new(rails, false, (40., 16.));
+	let listening = shown.listening();
+	shown.report_nodes(&listening[..listening.len() / 2]);
+	shown.set_expanded(true);
+	let moving: HashSet<ValueId> = shown.bound().values().map(|(value, _)| *value).collect();
+	assert_eq!(
+		moving.len(),
+		1,
+		"only the left rail, whose labels the host has laid out, moves"
 	);
 }
