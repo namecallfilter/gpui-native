@@ -319,6 +319,7 @@ class ValuesTest {
 			// process has heard that they are.
 			animations(scenario, on = false)
 			scenario.recreate()
+			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			repeat(5) {
