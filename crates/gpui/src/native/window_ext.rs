@@ -93,7 +93,8 @@ pub trait WindowExt: Sealed {
 	/// has no resource by that name, which is not a public one. Material's dialogs are no wider
 	/// than it, as Compose's are in such a window.
 	///
-	/// Every view is rendered again when it changes.
+	/// The host reads it again with the rest of the environment, as its view or the screen
+	/// changes, and every view is rendered again when it changes.
 	#[must_use]
 	fn preferred_dialog_width(&self) -> Pixels;
 

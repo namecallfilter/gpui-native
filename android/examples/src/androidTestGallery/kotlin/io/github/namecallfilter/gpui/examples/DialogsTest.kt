@@ -10,6 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
@@ -53,15 +54,22 @@ class DialogsTest {
 
 	@Test
 	fun aDialogWhoseTextWantsMoreRoomIsAsWideAsThePlatformPrefersDialogs() {
+		val id = Resources.getSystem().getIdentifier("config_prefDialogWidth", "dimen", "android")
+		assumeTrue("the device has config_prefDialogWidth", id != 0)
 		show { scenario ->
+			val preferred = onActivity(scenario) { activity ->
+				val preferred = activity.resources.getDimension(id)
+				val content = activity.findViewById<View>(android.R.id.content)
+				val safe = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+				val narrowest = minOf((content.width - safe.left - safe.right).toFloat(), 560 * activity.resources.displayMetrics.density)
+				assumeTrue("the platform prefers dialogs narrower than the window and 560 dp, as on a phone", preferred < narrowest)
+				preferred
+			}
 			open(scenario, "Show dialog with icon", WITH_ICON)
 			// The text and the buttons' labels have lines of the same height.
 			val lines = text(scenario, WITH_ICON_TEXT).bounds.height().toFloat() / text(scenario, "Not now").bounds.height()
 			check(lines > 1.5) { "the dialog's text is $lines lines tall, so it wants no more room than the dialog has" }
-			val (width, preferred) = onActivity(scenario) { activity ->
-				val id = Resources.getSystem().getIdentifier("config_prefDialogWidth", "dimen", "android")
-				pane(activity, WITH_ICON).width to activity.resources.getDimension(id)
-			}
+			val width = onActivity(scenario) { pane(it, WITH_ICON).width }
 			check(abs(width - preferred) <= 1) { "the dialog is $width pixels wide, where the platform prefers $preferred" }
 		}
 	}

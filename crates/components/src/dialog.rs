@@ -99,8 +99,8 @@ pub(crate) type DismissHandler = Rc<dyn Fn(&DismissRequest, &mut Window, &mut Ap
 /// element that has it, and gives it back when it goes. It is as wide as its content, between
 /// 280 and 560 dp, and no wider than the window's safe area or the platform's
 /// [preferred dialog width](gpui::native::WindowExt::preferred_dialog_width), 320 dp on a phone,
-/// in the middle of the window and inside its safe area, above the keyboard. Text that does not fit in the height left is cut
-/// off. It fades in as it rises 20 dp into place, and fades out.
+/// in the middle of the window and inside its safe area, above the keyboard. Text that does not
+/// fit in the height left is cut off. It fades in as it rises 20 dp into place, and fades out.
 ///
 /// Accessibility services see only the dialog while it is shown. They are told it is a pane,
 /// titled with its title or the pane title that the app gives it, and when it appears and when it
@@ -312,6 +312,7 @@ impl RenderOnce for BasicAlertDialog {
 		let scrim = Hsla::from(Theme::global(cx).colors.scheme(window).scrim).alpha(SCRIM_OPACITY);
 		let safe_area = window.safe_area_insets();
 		let room = window.viewport_size().width - safe_area.left - safe_area.right;
+		let widest = px(MAX_WIDTH).min(window.preferred_dialog_width());
 		let pane_title = self.pane_title;
 		let enter = Timing::tween(ENTER_DURATION, ENTER_EASING);
 		let on_click_outside = Rc::clone(&self.on_dismiss_request);
@@ -335,8 +336,8 @@ impl RenderOnce for BasicAlertDialog {
 				div()
 					.flex()
 					.flex_col()
-					.min_w(px(MIN_WIDTH).min(room))
-					.max_w(px(MAX_WIDTH).min(window.preferred_dialog_width()))
+					.min_w(px(MIN_WIDTH).min(room).min(widest))
+					.max_w(widest)
 					.max_h_full()
 					.accessibility(|a| a.pane_title(pane_title))
 					.transition(Animated::Translate, enter)

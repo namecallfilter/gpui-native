@@ -204,12 +204,18 @@ fn a_dialog_is_at_most_560_dp_wide_and_no_wider_than_the_preferred_dialog_width_
 			.text(div().w(px(700.)).h(px(20.)))
 			.into_any_element()
 	};
+	let narrow = || AlertDialog::new(|_, _, _| {}, button(60.)).into_any_element();
 	let preferring = |width: f32| Environment {
 		preferred_dialog_width: px(width),
 		..window(800.)
 	};
 	assert_eq!(frames(&preferring(600.), wide)[1], [120., 334., 560., 132.]);
 	assert_eq!(frames(&preferring(320.), wide)[1], [240., 334., 320., 132.]);
+	assert_eq!(
+		frames(&preferring(240.), narrow)[1][2],
+		240.,
+		"a preferred width under 280 dp is the dialog's width"
+	);
 	// The bars cover 180 dp of the window's 400, which leaves the dialog 220.
 	let barred = Environment {
 		safe_area: Edges {
@@ -219,7 +225,6 @@ fn a_dialog_is_at_most_560_dp_wide_and_no_wider_than_the_preferred_dialog_width_
 		},
 		..window(400.)
 	};
-	let narrow = || AlertDialog::new(|_, _, _| {}, button(60.)).into_any_element();
 	assert_eq!(frames(&barred, narrow)[1], [80., 356., 220., 88.]);
 }
 
