@@ -112,7 +112,7 @@ class MorphTest {
 	 * frame while they are on, so the test reads the activity [now], without waiting for an idle main thread.
 	 */
 	private fun show(check: (MutableList<Shown>) -> Unit) = ActivityScenario.launch(GpuiActivity::class.java).use {
-		withAnimators {
+		withAnimators(it) {
 			await("the app's buttons") { now { activity -> activity.hasWindowFocus() && elementOrNull(activity, "Block") != null } }
 			val frames = ArrayList<Shown>()
 			now { activity ->

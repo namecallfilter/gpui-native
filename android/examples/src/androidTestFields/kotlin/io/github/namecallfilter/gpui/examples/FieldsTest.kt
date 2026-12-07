@@ -159,8 +159,8 @@ class FieldsTest {
 	}
 
 	@Test
-	fun aValueThatHidesAnElementThatTheFocusedCodeIsInTakesItsFocusAndTheKeyboard() = withAnimators {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun aValueThatHidesAnElementThatTheFocusedCodeIsInTakesItsFocusAndTheKeyboard() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		withAnimators(scenario) {
 			startOver(scenario)
 			focus(scenario)
 			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }

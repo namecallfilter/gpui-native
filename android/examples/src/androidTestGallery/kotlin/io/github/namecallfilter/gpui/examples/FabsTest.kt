@@ -110,8 +110,8 @@ class FabsTest {
 	}
 
 	@Test
-	fun anExtendedFabCollapsesToItsIconAndExpandsAgainThroughTheWidthsBetween() = withAnimators(durationScale = SLOW) {
-		show {
+	fun anExtendedFabCollapsesToItsIconAndExpandsAgainThroughTheWidthsBetween() = show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			val expanded = now { collapsible(it).width }
 			val collapsing = widths(::collapsible) { toggle(it, "Collapse") }
 			val collapsed = now { activity ->

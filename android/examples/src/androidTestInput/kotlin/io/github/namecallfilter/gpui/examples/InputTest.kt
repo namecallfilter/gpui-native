@@ -190,8 +190,8 @@ class InputTest {
 	}
 
 	@Test
-	fun aFieldTappedLowInTheFormComesIntoSightAboveTheKeyboard() = withAnimators {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun aFieldTappedLowInTheFormComesIntoSightAboveTheKeyboard() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		withAnimators(scenario) {
 			// A keyboard going down grows the form and moves the password, which is tapped where it was read to be.
 			resting(scenario)
 			try {
@@ -230,8 +230,8 @@ class InputTest {
 	}
 
 	@Test
-	fun theButtonsAtTheBottomStayAboveTheKeyboardWhileItMoves() = withAnimators {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun theButtonsAtTheBottomStayAboveTheKeyboardWhileItMoves() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		withAnimators(scenario) {
 			val resting = resting(scenario)
 			// Where the bottom of the last button is in each frame drawn.
 			val bottoms = ArrayList<Int>()
@@ -275,8 +275,8 @@ class InputTest {
 	 * nothing brings the keyboard up again once the view is back.
 	 */
 	@Test
-	fun aViewTakenOutOfItsWindowWhileTheKeyboardGoesHasTheButtonsAboveTheBarsOnceItIsBack() = withAnimators {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+	fun aViewTakenOutOfItsWindowWhileTheKeyboardGoesHasTheButtonsAboveTheBarsOnceItIsBack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+		withAnimators(scenario) {
 			resting(scenario)
 			focus(scenario, MESSAGE)
 			var above = 0

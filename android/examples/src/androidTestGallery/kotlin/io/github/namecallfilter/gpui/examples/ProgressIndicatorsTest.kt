@@ -46,7 +46,7 @@ class ProgressIndicatorsTest {
 
 	@Test
 	fun theIndeterminateIndicatorTurnsAndGrowsAndShrinksWithNoTrack() = ActivityScenario.launch(GpuiActivity::class.java).use {
-		withAnimators {
+		withAnimators(it) {
 			choose("Circular progress")
 			val progress = awaitIndicators()[PROGRESSES.size - 1].on(0.5f)
 			val turns = HashSet<Float>()

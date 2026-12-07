@@ -75,8 +75,8 @@ class OutlinedTextFieldsTest {
 	}
 
 	@Test
-	fun theGapOpensWithTheLabelAsItIsMinimized() = withAnimators(durationScale = SLOW) {
-		show { scenario ->
+	fun theGapOpensWithTheLabelAsItIsMinimized() = show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			focus(scenario, "Name")
 			val gaps = ArrayList<Gap>()
 			await("the gap to open around the label") {
@@ -89,8 +89,8 @@ class OutlinedTextFieldsTest {
 	}
 
 	@Test
-	fun theGapAroundALabelMinimizedFromTheStartOpensAtOnce() = withAnimators(durationScale = SLOW) {
-		show { scenario ->
+	fun theGapAroundALabelMinimizedFromTheStartOpensAtOnce() = show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			val gaps = ArrayList<Gap>()
 			await("the disabled field's gap to open") {
 				val gap = now { gap(it, "Disabled") }

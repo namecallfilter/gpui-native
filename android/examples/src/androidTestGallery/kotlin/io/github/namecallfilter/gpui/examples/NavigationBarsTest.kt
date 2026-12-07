@@ -40,8 +40,8 @@ class NavigationBarsTest {
 	}
 
 	@Test
-	fun theSelectedItemsIndicatorGrowsFromItsMiddleAndTheOneBeforeShrinksAway() = withAnimators(durationScale = SLOW) {
-		show { scenario ->
+	fun theSelectedItemsIndicatorGrowsFromItsMiddleAndTheOneBeforeShrinksAway() = show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			val full = (INDICATOR_WIDTH * now { it.resources.displayMetrics.density }).roundToInt()
 			await("Add's indicator to be $full px wide and Search's none") { now { indicators(it) } == (full to 0) }
 			tap(text(scenario, "Search"))

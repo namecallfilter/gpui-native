@@ -51,7 +51,7 @@ class AnimationTest {
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			onActivity(scenario) { click(it, "Stop") }
 			await("the spinner to go") { now { elementOrNull(it, "Spinner") == null } }
-			withAnimators {
+			withAnimators(scenario) {
 				val frames = record(1_800, during = { click(it, "Fade") }) { elementOrNull(it, "Fade box")?.alpha ?: -1f }
 				val fading = frames.map { it.value }.dropWhile { it < 0f || it > 0.05f }
 				assertTrue("the box fades in on frame after frame: $frames", fading.count { it > 0.05f && it < 0.95f } >= 5)
@@ -67,8 +67,7 @@ class AnimationTest {
 	@Test
 	fun whileAnimatorsAreOffTheSpinnerStandsStillAndTheScreenIsRenderedNoMoreUntilTheyAreOnAgain() {
 		spinning { scenario ->
-			shell("settings put global animator_duration_scale 0")
-			awaitAnimators(on = false)
+			animations(scenario, on = false)
 			// A frame that was asked for before the app heard of the scale can still come.
 			SystemClock.sleep(300)
 			val rendered = onActivity(scenario, ::renders)
@@ -76,8 +75,7 @@ class AnimationTest {
 			assertEquals("the spinner stands still: $still", 1, changes(still).size)
 			assertEquals("the screen is not rendered while animators are off", rendered, onActivity(scenario, ::renders))
 
-			shell("settings put global animator_duration_scale 1")
-			awaitAnimators(on = true)
+			animations(scenario, on = true)
 			val turning = record(1_000) { element(it, "Spinner").rotation }
 			assertTrue("the spinner turns again once animators are on: $turning", changes(turning).size >= 10)
 		}
@@ -107,7 +105,7 @@ class AnimationTest {
 	 */
 	private fun spinning(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			withAnimators {
+			withAnimators(scenario) {
 				await("the Spin button") { now { elementOrNull(it, "Spin") != null } }
 				now { click(it, "Spin") }
 				await("the spinner") { now { elementOrNull(it, "Spinner") != null } }

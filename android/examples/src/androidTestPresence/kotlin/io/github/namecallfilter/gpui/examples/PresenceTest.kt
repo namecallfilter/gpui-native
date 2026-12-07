@@ -25,9 +25,8 @@ class PresenceTest {
 	private lateinit var scale: String
 
 	@Before
-	fun letAnimationsRun() {
+	fun rememberAnimations() {
 		scale = shell("settings get global animator_duration_scale").trim()
-		shell("settings put global animator_duration_scale 1")
 	}
 
 	@After
@@ -38,6 +37,7 @@ class PresenceTest {
 	/** A new Activity is sent the whole screen, which runs no entrance, whether or not the app has rendered before. */
 	@Test
 	fun eachCardIsDrawnAsItIsFromTheFirstFrameOfAnActivity() {
+		shell("settings put global animator_duration_scale 1")
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val frames = ArrayList<List<Card>>()
 			onActivity(scenario) { activity ->
@@ -92,7 +92,6 @@ class PresenceTest {
 
 	@Test
 	fun withAnimationsTurnedOffAnAddedCardIsDrawnAsItIsAtOnce() {
-		shell("settings put global animator_duration_scale 0")
 		show(animations = false) { scenario, frames, card ->
 			onActivity(scenario) { click(it, "Add") }
 			awaitFrame(scenario, frames) { it.card != null }
@@ -156,7 +155,7 @@ class PresenceTest {
 	@Test
 	fun aCardUndoneWhileItEntersFallsAndFadesOutFromWhereItIs() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			awaitAnimators(true)
+			animations(scenario, on = true)
 			val card = added(scenario) + 1
 			val frames = ArrayList<Undone>()
 			onActivity(scenario) { activity ->
@@ -263,7 +262,6 @@ class PresenceTest {
 
 	@Test
 	fun withAnimationsTurnedOffADroppedCardGoesAtOnce() {
-		shell("settings put global animator_duration_scale 0")
 		leave(animations = false) { scenario, frames, card ->
 			onActivity(scenario) { click(it, "Add") }
 			awaitFrame(scenario, frames) { !it.inRow }
@@ -275,7 +273,6 @@ class PresenceTest {
 
 	@Test
 	fun withAnimationsTurnedOffAnUndoneCardGoesAtOnce() {
-		shell("settings put global animator_duration_scale 0")
 		leave(animations = false, newest = true) { scenario, frames, card ->
 			onActivity(scenario) { click(it, "Undo") }
 			awaitFrame(scenario, frames) { !it.inRow }
@@ -301,7 +298,7 @@ class PresenceTest {
 	@Test
 	fun aHiddenNoteFadesOutWhereItWas() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			awaitAnimators(true)
+			animations(scenario, on = true)
 			if (onActivity(scenario) { elementOrNull(it, "A note") } != null) {
 				onActivity(scenario) { click(it, "Note") }
 				texts(scenario) { texts -> texts.none { it.text == "A note" } }
@@ -374,8 +371,8 @@ class PresenceTest {
 	private data class Note(val alpha: Float, val inLayer: Boolean, val attached: Boolean)
 
 	/**
-	 * Shows the app, once laid out with the window shown and animations turned on or off as the system's settings were
-	 * last told, with a full row whose first card, or last if [newest], is at rest, to [check], with what each frame
+	 * Shows the app, once laid out with the window shown and [animations] turned on or off, with a full row whose first
+	 * card, or last if [newest], is at rest, to [check], with what each frame
 	 * shows from then on of that card, and its number.
 	 */
 	private fun leave(
@@ -384,7 +381,7 @@ class PresenceTest {
 		check: (ActivityScenario<GpuiActivity>, MutableList<Left>, Int) -> Unit,
 	) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			awaitAnimators(animations)
+			animations(scenario, animations)
 			var added = added(scenario)
 			while (added < SHOWN) {
 				onActivity(scenario) { click(it, "Add") }
@@ -436,13 +433,13 @@ class PresenceTest {
 	}
 
 	/**
-	 * Shows the app, once laid out with the window shown and animations turned on or off as the system's settings were
-	 * last told, to [check], with what each frame shows from then on of the card that is added next, and its number.
+	 * Shows the app, once laid out with the window shown and [animations] turned on or off, to [check], with what each
+	 * frame shows from then on of the card that is added next, and its number.
 	 */
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, MutableList<Shown>, Int) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val card = added(scenario) + 1
-			awaitAnimators(animations)
+			animations(scenario, animations)
 			val frames = ArrayList<Shown>()
 			onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)

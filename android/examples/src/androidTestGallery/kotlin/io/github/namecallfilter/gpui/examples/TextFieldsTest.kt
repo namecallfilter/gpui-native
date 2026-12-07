@@ -165,8 +165,8 @@ class TextFieldsTest {
 	}
 
 	@Test
-	fun theLabelShrinksThroughTheScalesBetweenAsItFloats() = withAnimators(durationScale = SLOW) {
-		show { scenario ->
+	fun theLabelShrinksThroughTheScalesBetweenAsItFloats() = show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			focus(scenario, "Name")
 			val scales = ArrayList<Float>()
 			await("the label to float") {

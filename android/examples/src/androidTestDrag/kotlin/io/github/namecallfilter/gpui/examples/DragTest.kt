@@ -133,8 +133,8 @@ class DragTest {
 
 	@Test
 	fun aFlungSheetSettlesOnTheNextSnapPointOnTheFramesAfterTheLift() {
-		animations(on = true)
 		show { scenario ->
+			animations(scenario, on = true)
 			val ends = ends(scenario)
 			val handle = text(scenario, "Sheet")
 			// The finger leaves the sheet nearer closed than open, moving up fast. Its events go straight to the activity,
@@ -153,9 +153,9 @@ class DragTest {
 	}
 
 	@Test
-	fun aFlungSheetGoesOnTheWayItWasFlungFromWhereTheFingerLeftIt() = withAnimators(durationScale = SLOW) {
+	fun aFlungSheetGoesOnTheWayItWasFlungFromWhereTheFingerLeftIt() = show { scenario ->
 		// Slowed, the settle's first frames fall well apart from where the finger left the sheet.
-		show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			val ends = ends(scenario)
 			val handle = text(scenario, "Sheet")
 			val frames = ArrayList<Float>()
@@ -218,8 +218,8 @@ class DragTest {
 	}
 
 	@Test
-	fun aCommandThatTakesTheSheetFromItsSettleEndsTheDragCancelled() = withAnimators(durationScale = SLOW) {
-		show { scenario ->
+	fun aCommandThatTakesTheSheetFromItsSettleEndsTheDragCancelled() = show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			val ends = ends(scenario)
 			val finger = Finger(text(scenario, "Sheet"))
 			finger.moveBy(0f, -SLOP)
@@ -266,8 +266,8 @@ class DragTest {
 
 	@Test
 	fun theLevelSliderHasNoSnapPointsSoItStaysWhereItIsFlungAndTheAppHearsAtOnce() {
-		animations(on = true)
 		show { scenario ->
+			animations(scenario, on = true)
 			open(scenario)
 			val ends = ends(scenario)
 			val track = bounds(scenario) { level(it).parent as View }
@@ -293,8 +293,8 @@ class DragTest {
 
 	@Test
 	fun aFingerThatTakesTheLevelFromTheGlideHasTheAppToldOfEachLevelOnce() {
-		animations(on = true)
 		show { scenario ->
+			animations(scenario, on = true)
 			open(scenario)
 			val ends = ends(scenario)
 			val track = bounds(scenario) { level(it).parent as View }
@@ -1043,12 +1043,12 @@ class DragTest {
 
 	@Test
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
-	fun aFlingTowardTheStartOfAListThatFitsMovesTheOpenSheetWithWhatTheListDoesNotTake() = withAnimators(durationScale = SLOW) {
+	fun aFlingTowardTheStartOfAListThatFitsMovesTheOpenSheetWithWhatTheListDoesNotTake() = show { scenario ->
 		// The list's end stretches from Android 12 on and only with animations on, and the stretch then takes the
 		// finger's move back down, so only the list's fling reaches the sheet. Animations run slowed, so the sheet
 		// settles back slowly from where the fling leaves it, and a frame draws it near there even where frames come
 		// far apart.
-		show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			few(scenario)
 			open(scenario)
 			val ends = ends(scenario)
@@ -1111,9 +1111,9 @@ class DragTest {
 
 	@Test
 	fun theRowsStretchAtTheirTopOnceTheHeaderIsAllTheWayOutAndAtTheirEndOnceItIsHidden() {
-		// Android draws no stretch while animators are off, and before Android 12 none at all.
-		animations(on = true)
 		show { scenario ->
+			// Android draws no stretch while animators are off, and before Android 12 none at all.
+			animations(scenario, on = true)
 			val ends = ends(scenario)
 			val shown = HEADER * DP
 			val pull = Finger(text(scenario, "Row 1"))
@@ -1150,8 +1150,8 @@ class DragTest {
 	fun aFastLiftUpFromRowsStretchedAtTheirTopHidesTheHeaderThoughTheStretchTakesTheirFling() {
 		show { scenario ->
 			// Android draws no stretch while animators are off. Before Android 12, with none at all, the rows' fling hides
-			// the header instead. Android tells a process that animators turn on only once it has a window.
-			animations(on = true)
+			// the header instead.
+			animations(scenario, on = true)
 			val ends = ends(scenario)
 			val finger = Finger(text(scenario, "Row 1"))
 			finger.moveBy(0f, SLOP)
@@ -1418,12 +1418,6 @@ class DragTest {
 				return super.onPullDistance(deltaDistance, displacement)
 			}
 		}.also { effects.add(it) }
-	}
-
-	/** Turns animations [on] or off, and waits until this process sees it. */
-	private fun animations(on: Boolean) {
-		shell("settings put global animator_duration_scale ${if (on) 1 else 0}")
-		awaitAnimators(on)
 	}
 
 	/** Waits until [shows] accepts the activity, and fails with [what] if it does not in ten seconds. */

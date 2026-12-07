@@ -77,7 +77,7 @@ class ValuesTest {
 	@Test
 	fun aSlideMovesThePanelOnFramesWhileTheAppThreadIsBlockedAndTheAppHearsItCompleted() {
 		show { scenario ->
-			animations(on = true)
+			animations(scenario, on = true)
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
 			// The app renders the slide only once the host has applied the batch before it, such as the one that turning
@@ -112,7 +112,7 @@ class ValuesTest {
 	@Test
 	fun aSetStopsASlideWhereThePanelIsAndTheAppHearsItWasInterrupted() {
 		show { scenario ->
-			animations(on = true)
+			animations(scenario, on = true)
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
 			await("the panel is on its way in") { panel, _ ->
@@ -130,8 +130,8 @@ class ValuesTest {
 
 	@Test
 	fun withAnimationsTurnedOffASlideCompletesAtOnce() {
-		animations(on = false)
 		show { scenario ->
+			animations(scenario, on = false)
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
 			texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
@@ -140,9 +140,9 @@ class ValuesTest {
 	}
 
 	@Test
-	fun aHostThatGoesWhileThePanelSlidesBringsItInAndTheAppHearsItCompleted() = withAnimators(durationScale = SLOW.toInt()) {
+	fun aHostThatGoesWhileThePanelSlidesBringsItInAndTheAppHearsItCompleted() = show { scenario ->
 		// Slowed, the slide still runs as the old host goes, which brings it in then.
-		show { scenario ->
+		withAnimators(scenario, durationScale = SLOW.toInt()) {
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
 			await("the panel is on its way in") { panel, _ ->
@@ -226,8 +226,8 @@ class ValuesTest {
 	@Test
 	fun aSpinnerTurnsWhileTheAppThreadIsBlocked() {
 		// The spinner turns on every frame, so the test reads the activity [now].
-		show {
-			animations(on = true)
+		show { scenario ->
+			animations(scenario, on = true)
 			now { click(it, "Spin") }
 			val turned = now(::turned)
 			until("the app told of a turn") { turned(it) != turned }
@@ -247,7 +247,7 @@ class ValuesTest {
 	@Test
 	fun aHiddenSpinnerAndAValueThatStandsStillAskForNoFrames() {
 		show { scenario ->
-			animations(on = true)
+			animations(scenario, on = true)
 			// The line reads the hidden spinner's value, so the app observes a value that stands still.
 			val still = messages(scenario)
 			onActivity(scenario) { click(it, "Spin") }
@@ -261,7 +261,7 @@ class ValuesTest {
 	@Test
 	fun aSpinnerStandsStillWhileTheActivityIsStoppedAndGoesOnFromThereOnceItStartsAgain() {
 		show { scenario ->
-			animations(on = true)
+			animations(scenario, on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			until("the spinner turns") { elementOrNull(it, "Stop") != null }
 			// Were the loop's time to pass while the activity is stopped, the spinner would go on from as far further round as
@@ -282,7 +282,7 @@ class ValuesTest {
 	@Test
 	fun aSpinnerStandsStillWhileItIsHiddenAndGoesOnFromThereOnceItIsShown() {
 		show { scenario ->
-			animations(on = true)
+			animations(scenario, on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			until("the spinner turns") { elementOrNull(it, "Stop") != null }
 			// As with a stopped activity, the two waits are half a turn apart.
@@ -298,10 +298,10 @@ class ValuesTest {
 
 	@Test
 	fun aNewHostStartsTheHiddenSpinnerAtNoTurnWhateverTheAppLastHeard() {
-		animations(on = false)
 		show { scenario ->
+			animations(scenario, on = false)
 			awaitStandsAtAWholeTurn(scenario)
-			animations(on = true)
+			animations(scenario, on = true)
 			scenario.recreate()
 			texts(scenario) { texts -> texts.any { it.text == "Turned: 0.00" } }
 			assertEquals("the spinner stands at no turn", 0f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
@@ -314,16 +314,16 @@ class ValuesTest {
 	 */
 	@Test
 	fun aSpinnerStandsAtAWholeTurnWhileAnimationsAreOffAndTurnsWhileTheyAreOn() {
-		// The host that the test shows starts the spinner's value while animations are off.
-		animations(on = false)
 		show { scenario ->
+			// The host that the test shows starts the spinner's value while animations are off.
+			animations(scenario, on = false)
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			repeat(5) {
 				awaitStandsAtAWholeTurn(scenario)
-				animations(on = true)
+				animations(scenario, on = true)
 				awaitTurns()
-				animations(on = false)
+				animations(scenario, on = false)
 			}
 			awaitStandsAtAWholeTurn(scenario)
 		}
@@ -336,13 +336,13 @@ class ValuesTest {
 	@Test
 	fun aSpinnerStandsAtAWholeTurnInBatterySaverAndTurnsAgainOnceItIsOff() {
 		show { scenario ->
-			animations(on = true)
-			batterySaver(on = true)
+			animations(scenario, on = true)
+			batterySaver(scenario, on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			awaitStandsAtAWholeTurn(scenario)
 
-			batterySaver(on = false)
+			batterySaver(scenario, on = false)
 			awaitTurns()
 		}
 	}
@@ -351,10 +351,10 @@ class ValuesTest {
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 	fun aSpinnerTurnsAsManyTimesAsSlowlyAsTheDurationScaleSays() {
 		show { scenario ->
-			animations(on = true)
+			animations(scenario, on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
-			scale(SLOW)
+			scale(scenario, SLOW)
 			val start = SystemClock.uptimeMillis()
 			val from = onActivity(scenario) { element(it, "Spinner").rotation }
 			SystemClock.sleep(500)
@@ -391,7 +391,7 @@ class ValuesTest {
 	@Test
 	fun aLetGoBoxComesToRestOnFramesAndNotWithAJump() {
 		show { scenario ->
-			animations(on = true)
+			animations(scenario, on = true)
 			val left = texts(scenario) { true }.first { it.text == "Left" }
 			val down = SystemClock.uptimeMillis()
 			touch(left, MotionEvent.ACTION_DOWN, down)
@@ -409,8 +409,8 @@ class ValuesTest {
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 	fun aButtonLetGoWhileTheBoxMovesInHasItGoOnInAtTheSpeedItHad() {
 		show { scenario ->
-			animations(on = true)
-			scale(SLOW)
+			animations(scenario, on = true)
+			scale(scenario, SLOW)
 			val left = texts(scenario) { true }.first { it.text == "Left" }
 			val down = SystemClock.uptimeMillis()
 			touch(left, MotionEvent.ACTION_DOWN, down)
@@ -484,7 +484,7 @@ class ValuesTest {
 	@Test
 	fun aHeldButtonThatStopsAndStartsPressingMovesTheBoxAndKeepsItsOtherProps() {
 		show { scenario ->
-			animations(on = false)
+			animations(scenario, on = false)
 			val right = texts(scenario) { true }.first { it.text == "Right" }
 			val resting = now(::apart)
 			val down = SystemClock.uptimeMillis()
@@ -525,7 +525,7 @@ class ValuesTest {
 	@Test
 	fun aMarginBoundWhileItsTransitionRunsFollowsTheValueAndNotTheTransition() {
 		show { scenario ->
-			animations(on = true)
+			animations(scenario, on = true)
 			val resting = now(::apart)
 			onActivity(scenario) { click(it, "Unhook") }
 			val left = texts(scenario) { texts -> texts.any { it.text == "Hook" } }.first { it.text == "Left" }
@@ -567,7 +567,7 @@ class ValuesTest {
 	@Test
 	fun withAnimationsOffAHeldButtonSqueezesTheBoxAtOnceAndTheAppIsTold() {
 		show { scenario ->
-			animations(on = false)
+			animations(scenario, on = false)
 			val left = texts(scenario) { true }.first { it.text == "Left" }
 			val down = SystemClock.uptimeMillis()
 			touch(left, MotionEvent.ACTION_DOWN, down)
@@ -582,7 +582,7 @@ class ValuesTest {
 	@Test
 	fun aHostThatAttachesWhileAButtonIsHeldHasTheBoxOut() {
 		show { scenario ->
-			animations(on = true)
+			animations(scenario, on = true)
 			val left = texts(scenario) { true }.first { it.text == "Left" }
 			val down = SystemClock.uptimeMillis()
 			touch(left, MotionEvent.ACTION_DOWN, down)
@@ -621,7 +621,7 @@ class ValuesTest {
 			try {
 				check(scenario)
 			} finally {
-				animations(on = false)
+				animations(scenario, on = false)
 			}
 		}
 	}
@@ -646,9 +646,9 @@ class ValuesTest {
 		assertEquals("the spinner stands still", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
 	}
 
-	/** Sets the animator duration scale to [scale], and waits until this process sees it. */
+	/** Sets the animator duration scale to [scale], and waits until this process sees it, as [awaitAnimators] says. */
 	@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-	private fun scale(scale: Float) {
+	private fun scale(scenario: ActivityScenario<GpuiActivity>, scale: Float) {
 		shell("settings put global animator_duration_scale $scale")
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (ValueAnimator.getDurationScale() != scale) {
@@ -666,7 +666,7 @@ class ValuesTest {
 	 * battery is unplugged first. A device whose window manager keeps animators on in battery saver whatever the policy
 	 * says skips the test.
 	 */
-	private fun batterySaver(on: Boolean) {
+	private fun batterySaver(scenario: ActivityScenario<GpuiActivity>, on: Boolean) {
 		batterySaver = true
 		if (on) {
 			// Android 10 names the policy's key `animation_disabled`, and later Android `disable_animation`. Night mode
@@ -681,14 +681,8 @@ class ValuesTest {
 			val policy = shell("dumpsys power").lines().filter { "animation" in it }
 			assumeTrue("animators stay on in battery saver, whose policy has $policy", !ValueAnimator.areAnimatorsEnabled())
 		} else {
-			awaitAnimators(true)
+			awaitAnimators(scenario, true)
 		}
-	}
-
-	/** Turns animations [on] or off, and waits until this process sees it. */
-	private fun animations(on: Boolean) {
-		shell("settings put global animator_duration_scale ${if (on) 1 else 0}")
-		awaitAnimators(on)
 	}
 
 	private fun slidesLine(scenario: ActivityScenario<GpuiActivity>): String =

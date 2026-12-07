@@ -25,9 +25,8 @@ class ReflowTest {
 	private lateinit var scale: String
 
 	@Before
-	fun letAnimationsRun() {
+	fun rememberAnimations() {
 		scale = shell("settings get global animator_duration_scale").trim()
-		shell("settings put global animator_duration_scale 1")
 	}
 
 	@After
@@ -114,7 +113,6 @@ class ReflowTest {
 
 	@Test
 	fun withAnimationsTurnedOffAWidthIsLaidOutAtOnceAndTheAppIsToldOfIt() {
-		shell("settings put global animator_duration_scale 0")
 		show(animations = false) { scenario, activity, frames ->
 			narrow(activity, frames)
 			val start = onMain { frames.size }
@@ -219,7 +217,6 @@ class ReflowTest {
 
 	@Test
 	fun withAnimationsTurnedOffAHeldBoxThatNoLongerLooksPressedIsLaidOutWithItsOwnPaddingAtOnce() {
-		shell("settings put global animator_duration_scale 0")
 		show(animations = false) { scenario, activity, frames ->
 			unpad(activity, frames)
 			val box = texts(scenario) { true }.first { it.text == "Padded" }
@@ -258,14 +255,13 @@ class ReflowTest {
 	)
 
 	/**
-	 * Shows the app's boxes, once each has been laid out, the window shown and animations turned on or off as the
-	 * system's settings were last told, to [check], with the activity and what each frame lays out from then on, from a
-	 * frame drawn at once.
+	 * Shows the app's boxes, once each has been laid out, the window shown and [animations] turned on or off, to [check],
+	 * with the activity and what each frame lays out from then on, from a frame drawn at once.
 	 */
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, GpuiActivity, MutableList<Shown>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> LABELS.all { label -> texts.any { it.text == label } } }
-			awaitAnimators(animations)
+			animations(scenario, animations)
 			val frames = ArrayList<Shown>()
 			val activity = onActivity(scenario) { it }
 			onMain {
