@@ -8,6 +8,8 @@ import android.graphics.fonts.FontStyle
 import android.util.Log
 import java.io.IOException
 import java.nio.ByteBuffer
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * The font families that the app brings in its APK and adds as it runs, by the names that their fonts give them, which
@@ -33,7 +35,9 @@ internal object Fonts {
 		for (path in fontFiles(assets, ASSETS)) {
 			if (!stored(assets, path)) compressed += "assets/$path"
 			val faces = try {
-				StreamFontBytes { assets.open(path) }.use { fontFaces(it) }
+				StreamFontBytes { assets.open(path) }.use {
+					fontFaces(it) { warning -> Log.w(TAG, "assets/$path: $warning") }
+				}
 			} catch (e: UnreadableFont) {
 				Log.w(TAG, "assets/$path is not a font that the host can read: ${e.message}")
 				continue
@@ -42,7 +46,7 @@ internal object Fonts {
 				continue
 			}
 			faces.forEachIndexed { index, face ->
-				families.getOrPut(face.family, ::Family).add("assets/$path", face.width) {
+				families.getOrPut(face.family, ::Family).add("assets/$path", face) {
 					drawable(Font.Builder(assets, path).setTtcIndex(index))
 				}
 			}
@@ -67,7 +71,8 @@ internal object Fonts {
 			flip()
 		}
 		try {
-			fontFaces(fontBytes(buffer)).mapIndexed { ttc, face -> face to drawable(Font.Builder(buffer).setTtcIndex(ttc)) }
+			fontFaces(fontBytes(buffer)) { Log.w(TAG, "font $index: $it") }
+				.mapIndexed { ttc, face -> face to drawable(Font.Builder(buffer).setTtcIndex(ttc)) }
 		} catch (e: UnreadableFont) {
 			throw UnreadableFont("font $index: ${e.message}")
 		} catch (e: IOException) {
@@ -80,55 +85,70 @@ internal object Fonts {
 
 	/** Registers [fonts], each of the family that its face names, after the fonts that the family has. */
 	fun add(fonts: List<Pair<FontFace, Font>>) {
-		for ((face, font) in fonts) families.getOrPut(face.family, ::Family).add("an added font", face.width) { font }
+		for ((face, font) in fonts) families.getOrPut(face.family, ::Family).add("an added font", face) { font }
 	}
 
 	/**
 	 * The typeface of the app's [family] in its font nearest to [weight] and [italic], with the device's default family
-	 * for each character that its fonts have no glyph of, as for a family of the device's. Null if the app brings no
-	 * family of that name, or none of its fonts can be read.
+	 * for each character that its fonts have no glyph of, as for a family of the device's. Where that font has a `wght`
+	 * axis, it is drawn at [weight] along it, or at the axis's end nearest it. Null if the app brings no family of that
+	 * name, or none of its fonts can be read.
 	 */
 	fun typeface(family: String, weight: Int, italic: Boolean): Typeface? {
 		val fonts = families[family] ?: return null
-		val slant = if (italic) FontStyle.FONT_SLANT_ITALIC else FontStyle.FONT_SLANT_UPRIGHT
-		val style = key(weight, slant)
-		fonts.typefaces[style]?.let { return it }
-		val faces = fonts.faces() ?: run {
+		val style = FontStyle(weight, if (italic) FontStyle.FONT_SLANT_ITALIC else FontStyle.FONT_SLANT_UPRIGHT)
+		val key = key(style.weight, style.slant)
+		fonts.typefaces[key]?.let { return it }
+		val faces = fonts.faces(style) ?: run {
 			families.remove(family)
 			return null
 		}
 		return Typeface.CustomFallbackBuilder(faces)
-			.setStyle(FontStyle(weight, slant))
+			.setStyle(style)
 			.setSystemFallback(DEFAULT_FAMILY)
 			.build()
-			.also { fonts.typefaces[style] = it }
+			.also { fonts.typefaces[key] = it }
 	}
 
 	/** The fonts of a family, in the order they were brought, each built when the family is next drawn. */
 	private class Family {
-		/** The fonts brought and not yet built, each with where it came from and its width class. */
-		private val waiting = mutableListOf<Triple<String, Int, () -> Font>>()
+		/** The fonts brought and not yet built, each with where it came from and its face. */
+		private val waiting = mutableListOf<Triple<String, FontFace, () -> Font>>()
 
-		/** The fonts built, each with its width class. */
-		private val built = mutableListOf<Pair<Font, Int>>()
-		private var faces: FontFamily? = null
+		/** The fonts built, each with its face. */
+		private val built = mutableListOf<Pair<Font, FontFace>>()
+
+		/** The fonts built of the width drawn, the first of each style. */
+		private var drawn: List<Pair<Font, FontFace>>? = null
 
 		/** The typefaces made of the fonts, by the style asked for. */
 		val typefaces = HashMap<Int, Typeface>()
 
-		/** Adds the font of [width] class that [load] builds from [source], after the fonts the family has. */
-		fun add(source: String, width: Int, load: () -> Font) {
-			waiting += Triple(source, width, load)
-			faces = null
+		/** Adds the font of [face] that [load] builds from [source], after the fonts the family has. */
+		fun add(source: String, face: FontFace, load: () -> Font) {
+			waiting += Triple(source, face, load)
+			drawn = null
 			typefaces.clear()
 		}
 
-		/** The family's fonts of the width drawn, the first of each style, or null if it has none that can be built. */
-		fun faces(): FontFamily? {
-			faces?.let { return it }
-			for ((source, width, load) in waiting) {
+		/**
+		 * The fonts to draw text of [style] in: the family's fonts of the width drawn, the first of each style, or null if
+		 * it has none that can be built. Where the one that Android draws the text in has a `wght` axis, that font alone,
+		 * built at the style's weight along the axis: at its new weight it could take the style of another of the fonts,
+		 * which a family cannot hold twice, or lose the match to one.
+		 */
+		fun faces(style: FontStyle): FontFamily? {
+			val drawn = this.drawn ?: build().also { this.drawn = it }
+			val (font, face) = drawn.minByOrNull { (font) -> distance(font.style, style) } ?: return null
+			face.weights?.let { return FontFamily.Builder(atWeight(font, it, style.weight)).build() }
+			return drawn.drop(1).fold(FontFamily.Builder(drawn[0].first)) { builder, (font) -> builder.addFont(font) }.build()
+		}
+
+		/** Builds the fonts waiting, and gives the fonts built of the width drawn, the first of each style. */
+		private fun build(): List<Pair<Font, FontFace>> {
+			for ((source, face, load) in waiting) {
 				try {
-					built += load() to width
+					built += load() to face
 				} catch (e: IOException) {
 					Log.w(TAG, "$source could not be read as a font", e)
 				} catch (e: IllegalArgumentException) {
@@ -137,13 +157,31 @@ internal object Fonts {
 				}
 			}
 			waiting.clear()
-			val first = ofDrawnWidth(built) { it.second }.map { it.first }.distinctBy { key(it.style.weight, it.style.slant) }
-			if (first.isEmpty()) return null
-			return first.drop(1)
-				.fold(FontFamily.Builder(first[0])) { builder, font -> builder.addFont(font) }
-				.build()
-				.also { faces = it }
+			return ofDrawnWidth(built) { it.second.width }
+				.distinctBy { (font) -> key(font.style.weight, font.style.slant) }
 		}
+	}
+
+	/**
+	 * How far a font of [font] style is from text of [style] for Android, which draws the text in the font of its family
+	 * that scores least, the first of those that do: the hundreds of the weights apart, and 2 more where their slants
+	 * differ (minikin's `computeMatch`, the same from Android 10 to 16).
+	 */
+	private fun distance(font: FontStyle, style: FontStyle) =
+		abs(font.weight / 100 - style.weight / 100) + if (font.slant == style.slant) 0 else 2
+
+	/**
+	 * [font] built at [weight] along its `wght` axis, whose range is [weights], or at the axis's end nearest it, and given
+	 * that weight, so that Android fakes bold where the asked weight is past the axis's end as for a font of the end's
+	 * weight.
+	 */
+	private fun atWeight(font: Font, weights: ClosedFloatingPointRange<Float>, weight: Int): Font {
+		val at = weight.toFloat().coerceIn(weights)
+		return Font.Builder(font.buffer)
+			.setTtcIndex(font.ttcIndex)
+			.setFontVariationSettings("'wght' $at")
+			.setWeight(at.roundToInt())
+			.build()
 	}
 
 	/**

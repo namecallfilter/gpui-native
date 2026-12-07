@@ -3,9 +3,11 @@
 //! squares as wide as the text's size.
 //!
 //! The APK brings Ahem and a bold face of it whose glyphs are twice as wide. Lines ask for the
-//! family at weights 400, 500, 600 and 700, and in italic, which it has no face of. A text gives
-//! its parts the family's fonts by runs, an input and its hint are in the family, and a line asks
-//! for a family that neither the app nor the device has.
+//! family at weights 400, 500, 600, 700 and 900, and in italic, which it has no face of. A text
+//! gives its parts the family's fonts by runs, an input and its hint are in the family, and a line
+//! asks for a family that neither the app nor the device has. The APK brings a variable face of a
+//! family of its own too, "Ahem Variable", whose glyphs widen along its weight axis from 100 to
+//! 600, and a line asks for that family at weights 400, 600 and 900.
 //!
 //! Each button adds fonts of a family of its own, as fonts stay added for as long as the app
 //! runs. "Add early" adds "Ahem Early", whose glyphs are three times as wide, and shows a line in
@@ -37,6 +39,9 @@ gpui::native::android_entry!(main);
 
 /// The family of the fonts that the app brings.
 const AHEM: &str = "Ahem";
+
+/// The family of the variable face that the app brings.
+const AHEM_VARIABLE: &str = "Ahem Variable";
 
 /// The family of [`EARLY`].
 const AHEM_EARLY: &str = "Ahem Early";
@@ -99,6 +104,12 @@ impl Render for Fonts {
 			("Medium", FontWeight::MEDIUM),
 			("Semibold", FontWeight::SEMIBOLD),
 			("Bold", FontWeight::BOLD),
+			("Black", FontWeight::BLACK),
+		];
+		let variable = [
+			("V4", FontWeight::NORMAL),
+			("V6", FontWeight::SEMIBOLD),
+			("V9", FontWeight::BLACK),
 		];
 		let row = cx.processor(|_: &mut Self, _, _, _| {
 			line("Row").font_family(AHEM_LATE).into_any_element()
@@ -117,6 +128,11 @@ impl Render for Fonts {
 				weights.map(|(text, weight)| line(text).font_family(AHEM).font_weight(weight)),
 			)
 			.child(line("Italic").font_family(AHEM).italic())
+			.child(div().flex().gap_x(px(8.)).children(
+				variable.map(|(text, weight)| {
+					line(text).font_family(AHEM_VARIABLE).font_weight(weight)
+				}),
+			))
 			.child(div().flex().child(runs("RunBold", font(AHEM).bold())))
 			.child(text_input(&self.input).hint("Hint").font_family(AHEM))
 			.child(line("Unknown").font_family("No such family"))

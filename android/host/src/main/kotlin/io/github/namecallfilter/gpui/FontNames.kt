@@ -67,20 +67,22 @@ internal class StreamFontBytes(private val open: () -> InputStream) :
 
 /**
  * A face of a font file: the [family] that its `name` table names, the typographic family where it names one and its
- * family otherwise, and the [width] class of its `OS/2` table, from 1, ultra-condensed, to 9, ultra-expanded.
+ * family otherwise, the [width] class of its `OS/2` table, from 1, ultra-condensed, to 9, ultra-expanded, and the
+ * [weights] from the start to the end of the `wght` axis of its `fvar` table, or null if it has no such axis.
  */
-internal data class FontFace(val family: String, val width: Int)
+internal data class FontFace(val family: String, val width: Int, val weights: ClosedFloatingPointRange<Float>?)
 
 /**
  * Each face in a font file. A collection has a face for each of its fonts, and any other file one. Only the file's
- * header, each face's table directory, each face's `name` table and the start of its `OS/2` table are read, in the order
- * they are in the file. A face is of normal width, 5, where it has no `OS/2` table, one too short to hold a width class,
- * or a width class out of 1 to 9.
+ * header, each face's table directory, each face's `name` table, the start of its `OS/2` table, and the header of its
+ * `fvar` table and the records of its axes up to its `wght` axis are read, in the order they are in the file. A face is
+ * of normal width, 5, where it has no `OS/2` table, one too short to hold a width class, or a width class out of 1 to 9.
+ * An `fvar` table that does not read gives its faces no weight axis, and [warn] is told why.
  *
  * @throws UnreadableFont if the file is not a font, a face has no `name` table or one that names no family, or anything
- * that the file says is in it is not.
+ * else that the file says is in it is not.
  */
-internal fun fontFaces(file: FontBytes): List<FontFace> {
+internal fun fontFaces(file: FontBytes, warn: (String) -> Unit): List<FontFace> {
 	val header = exactly(file, 0, 12)
 	val faces = if (header.getInt(0) == COLLECTION) {
 		val count = header.getInt(8)
@@ -96,25 +98,36 @@ internal fun fontFaces(file: FontBytes): List<FontFace> {
 	}
 	val families = HashMap<Table, String>()
 	val widths = HashMap<Table, Int>()
-	val tables = directories.values.flatMap { listOfNotNull(it.name, it.os2) }.distinct().sortedBy { it.offset }
+	val weights = HashMap<Table, ClosedFloatingPointRange<Float>?>()
+	val tables = directories.values.flatMap { listOfNotNull(it.name, it.os2, it.fvar) }.distinct().sortedBy { it.offset }
 	for (table in tables) {
-		val bytes = exactly(file, table.offset, table.length)
 		when (table.tag) {
-			NAME -> families[table] = family(bytes)
-			else -> widths[table] = u16(bytes, WIDTH_CLASS).takeIf { it in 1..9 } ?: NORMAL_WIDTH
+			NAME -> families[table] = family(exactly(file, table.offset, table.length))
+			OS2 -> widths[table] =
+				u16(exactly(file, table.offset, table.length), WIDTH_CLASS).takeIf { it in 1..9 } ?: NORMAL_WIDTH
+			else -> weights[table] = try {
+				weights(file, table)
+			} catch (e: UnreadableFont) {
+				warn("the fvar table at byte ${table.offset} does not read, so it gives no weight axis: ${e.message}")
+				null
+			}
 		}
 	}
 	return faces.indices.map { face ->
 		val directory = directories.getValue(face)
-		FontFace(families.getValue(directory.name), directory.os2?.let(widths::getValue) ?: NORMAL_WIDTH)
+		FontFace(
+			families.getValue(directory.name),
+			directory.os2?.let(widths::getValue) ?: NORMAL_WIDTH,
+			directory.fvar?.let(weights::getValue),
+		)
 	}
 }
 
-/** Where a table of a face is in the file, and as much of it as is read. */
+/** Where a table of a face is in the file, and as much of it as is read, or for an `fvar` table, how long it is. */
 private data class Table(val tag: Int, val offset: Long, val length: Int)
 
-/** Where a face's `name` table and its `OS/2` table, if it has one, are. */
-private class Directory(val name: Table, val os2: Table?)
+/** Where a face's `name` table, and its `OS/2` table and its `fvar` table if it has them, are. */
+private class Directory(val name: Table, val os2: Table?, val fvar: Table?)
 
 /** The tables of the face whose offset table, [offsetTable], is at [at]. */
 private fun directory(file: FontBytes, at: Long, offsetTable: ByteBuffer): Directory {
@@ -128,8 +141,40 @@ private fun directory(file: FontBytes, at: Long, offsetTable: ByteBuffer): Direc
 	if (length > MAX_NAME_TABLE) throw UnreadableFont("the font at byte $at has a name table of $length bytes")
 	val os2 = records.firstOrNull { directory.getInt(it) == OS2 && directory.getInt(it + 12).toUInt() >= WIDTH_END.toUInt() }
 		?.let { Table(OS2, directory.getInt(it + 8).toUInt().toLong(), WIDTH_END) }
-	return Directory(Table(NAME, directory.getInt(name + 8).toUInt().toLong(), length.toInt()), os2)
+	val fvar = records.firstOrNull { directory.getInt(it) == FVAR }?.let {
+		val whole = minOf(directory.getInt(it + 12).toUInt(), Int.MAX_VALUE.toUInt()).toInt()
+		Table(FVAR, directory.getInt(it + 8).toUInt().toLong(), whole)
+	}
+	return Directory(Table(NAME, directory.getInt(name + 8).toUInt().toLong(), length.toInt()), os2, fvar)
 }
+
+/**
+ * The weights from the start to the end of the `wght` axis of the `fvar` table [fvar], or null if it has no such axis.
+ *
+ * @throws UnreadableFont if the table ends before its header or the records of the axes it says it has, its records
+ * are too short to hold an axis's range, or its `wght` axis does not run within 1 to 1000, the weights it may have.
+ */
+private fun weights(file: FontBytes, fvar: Table): ClosedFloatingPointRange<Float>? {
+	if (fvar.length < FVAR_HEADER) throw UnreadableFont("it is ${fvar.length} bytes")
+	val header = exactly(file, fvar.offset, FVAR_HEADER)
+	val axes = u16(header, 4)
+	val count = u16(header, 8)
+	val size = u16(header, 10)
+	if (size < AXIS_RANGE_END) throw UnreadableFont("its axes' records are $size bytes each")
+	if (axes + count.toLong() * size > fvar.length) throw UnreadableFont("its $count axes reach past its end")
+	for (axis in 0 until count) {
+		val record = exactly(file, fvar.offset + axes + axis.toLong() * size, AXIS_RANGE_END)
+		if (record.getInt(0) != WGHT) continue
+		val start = fixed(record, 4)
+		val end = fixed(record, 12)
+		if (start < 1 || end > 1000 || start > end) throw UnreadableFont("its wght axis runs from $start to $end")
+		return start..end
+	}
+	return null
+}
+
+/** The 16.16 fixed-point number at [at] in [buffer]. */
+private fun fixed(buffer: ByteBuffer, at: Int) = buffer.getInt(at) / 65536f
 
 /** The family that the `name` table [table] names, from the record that [rank] puts first. */
 private fun family(table: ByteBuffer): String {
@@ -213,6 +258,18 @@ private const val WIDTH_CLASS = 6
 private const val WIDTH_END = WIDTH_CLASS + 2
 
 internal const val NORMAL_WIDTH = 5
+
+/** `fvar`. */
+private const val FVAR = 0x66766172
+
+/** `wght`. */
+private const val WGHT = 0x77676874
+
+/** How long an `fvar` table's header is: its version, where its axes are, a reserved field, and their count and size. */
+private const val FVAR_HEADER = 16
+
+/** Where an axis's record ends its tag, its minimum, its default and its maximum. */
+private const val AXIS_RANGE_END = 16
 
 /** The versions of a face's offset table: TrueType outlines, CFF outlines (`OTTO`), and Apple's TrueType (`true`). */
 private val FACE_VERSIONS = intArrayOf(0x00010000, 0x4f54544f, 0x74727565)

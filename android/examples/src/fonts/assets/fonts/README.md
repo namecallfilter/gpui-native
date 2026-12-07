@@ -93,6 +93,48 @@ font[entry : entry + 4] = renamed.encode()
 open(target, "wb").write(font)
 ```
 
+`AhemVariable.ttf` is a variable face of a family of its own, Ahem Variable. Its `wght` axis runs
+from 100, where it is by default, to 600, short of 900 so that a weight past its end can be asked
+for. Each glyph's advance is Ahem's at 100 and three times Ahem's at 600, and in proportion between
+them, and its `usWeightClass` is 100. It is made by the same tools from two faces that
+`make_ahem_face.py` makes, which are not kept:
+
+```sh
+uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf AhemVariable-Thin.ttf "Ahem Variable" Thin 100 1
+uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf AhemVariable-SemiBold.ttf "Ahem Variable" SemiBold 600 3
+uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_variable_face.py AhemVariable-Thin.ttf AhemVariable-SemiBold.ttf AhemVariable.ttf
+```
+
+with this as `make_variable_face.py`:
+
+```python
+"""Makes a variable face of two faces of one family that make_ahem_face.py makes: its wght axis runs from the first's
+weight, where it is by default, to the second's."""
+
+import sys
+
+from fontTools import varLib
+from fontTools.designspaceLib import AxisDescriptor, DesignSpaceDocument, SourceDescriptor
+from fontTools.ttLib import TTFont
+
+first, second, target = sys.argv[1:]
+faces = [TTFont(path, recalcTimestamp=False) for path in (first, second)]
+weights = [face["OS/2"].usWeightClass for face in faces]
+document = DesignSpaceDocument()
+axis = AxisDescriptor()
+axis.tag, axis.name = "wght", "Weight"
+axis.minimum, axis.default, axis.maximum = weights[0], weights[0], weights[1]
+document.addAxis(axis)
+for face, weight in zip(faces, weights):
+    source = SourceDescriptor()
+    source.font = face
+    source.location = {"Weight": weight}
+    document.addSource(source)
+font, _, _ = varLib.build(document)
+font.recalcTimestamp = False
+font.save(target)
+```
+
 The same commands make the same files each time, whose SHA-256s are:
 
 | File | SHA-256 |
@@ -101,3 +143,4 @@ The same commands make the same files each time, whose SHA-256s are:
 | `Ahem-Broken.ttf` | `6f6f5db9fd91d1cd6e50fc67112acd053527eb1f6c479a441d21dbb96c33a645` |
 | `Ahem-Condensed.ttf` | `84de1494aea9be598fea18d12a463a27aee0d01536f48329109bc31a3e958731` |
 | `Ahem-NoCmap.ttf` | `319995a54752bf53674479834cc10873f0db9122581a0ef7f7e1f8538256d0af` |
+| `AhemVariable.ttf` | `60187ee141896a9c8fbf45b968e5c23021b8f272dc5ab78489081b9e7d92b98b` |
