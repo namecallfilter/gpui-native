@@ -679,16 +679,16 @@ fn a_floating_toolbar_with_a_fab_takes_the_room_it_rests_in_before_the_host_lays
 				for node in [holder, around] {
 					assert_eq!(before[&node], after[&node], "{context}");
 				}
-				let (held, room) = (after[&holder], after[&around]);
-				let along = match axis {
-					Axis::Horizontal => 2,
-					Axis::Vertical => 3,
+				let (held, given) = (after[&holder], after[&around]);
+				let (along, across) = match axis {
+					Axis::Horizontal => (2, 3),
+					Axis::Vertical => (3, 2),
 				};
-				// The row is 112 dp long, and the gap and the expanded FAB 64.
-				assert_eq!(held[along], 176., "{context}");
+				assert_eq!([held[along], held[across]], Room::Own.size(), "{context}");
+				assert_eq!([given[along], given[across]], room.size(), "{context}");
 				for (at, length) in [(0, 2), (1, 3)] {
 					assert_eq!(
-						room[length] - held[length],
+						given[length] - held[length],
 						2. * held[at],
 						"the toolbar is in the middle of its room: {context}"
 					);
@@ -703,36 +703,47 @@ fn a_floating_toolbar_with_a_fab_takes_the_room_it_rests_in_before_the_host_lays
 	}
 }
 
-/// How much room a toolbar has along its axis.
+/// How much room a toolbar has.
 #[derive(Clone, Copy, Debug)]
 enum Room {
 	/// As much as it takes.
 	Own,
 	/// All of a parent 400 dp long that stretches it along its axis, as a column stretches a row.
 	Stretched,
-	/// 300 dp, which the app's style gives it.
+	/// 300 dp along its axis and 120 across it, which the app's style gives it.
 	Sized,
 }
 
 impl Room {
+	/// How long the room is along the toolbar's axis, and how thick across it.
+	fn size(self) -> [f32; 2] {
+		match self {
+			// The row is 112 dp long, the gap and the expanded FAB 64, and the collapsed FAB 80.
+			Self::Own => [176., 80.],
+			Self::Stretched => [400., 80.],
+			Self::Sized => [300., 120.],
+		}
+	}
+
 	/// `toolbar`, laid out along `axis`, with this room.
 	fn of(self, toolbar: FloatingToolbar, axis: Axis) -> AnyElement {
+		let [length, thickness] = self.size().map(px);
 		match (self, axis) {
 			(Self::Own, _) => toolbar.into_any_element(),
 			(Self::Stretched, Axis::Horizontal) => div()
 				.flex()
 				.flex_col()
-				.w(px(400.))
+				.w(length)
 				.child(toolbar)
 				.into_any_element(),
 			(Self::Stretched, Axis::Vertical) => div()
 				.flex()
 				.flex_row()
-				.h(px(400.))
+				.h(length)
 				.child(toolbar)
 				.into_any_element(),
-			(Self::Sized, Axis::Horizontal) => toolbar.w(px(300.)).into_any_element(),
-			(Self::Sized, Axis::Vertical) => toolbar.h(px(300.)).into_any_element(),
+			(Self::Sized, Axis::Horizontal) => toolbar.w(length).h(thickness).into_any_element(),
+			(Self::Sized, Axis::Vertical) => toolbar.h(length).w(thickness).into_any_element(),
 		}
 	}
 }

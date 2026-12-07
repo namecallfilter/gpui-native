@@ -551,9 +551,10 @@ impl WithFab {
 			})
 			.child(toolbar)
 			.child(fab);
-		// Compose centres upstream's layout in room larger than it, as when a column stretches a
-		// row or the app sizes it. This box takes that room, and the one in it keeps its length
-		// whether the host has measured the row or not.
+		// Compose centres upstream's layout in room longer than it, as when a column stretches a
+		// row or the app sizes it, and the layout centres itself in room thicker than it. This box
+		// takes that room, and the one in it keeps its length whether the host has measured the
+		// row or not.
 		along(
 			div().flex().flex_none().justify_center().items_center(),
 			axis,
