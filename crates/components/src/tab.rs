@@ -18,11 +18,10 @@
 
 use std::fmt;
 
-use gpui::native::{AccessibleElement, MeasuredElement, RippleElement, Role, WindowExt};
+use gpui::native::{AccessibleElement, FrameElement, FrameHandle, RippleElement, Role, WindowExt};
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, ClickEvent, Div, ElementId, Hsla, Pixels, ReadGlobal, SharedString, Stateful, Svg,
-	Window, div, px,
+	App, ClickEvent, Div, ElementId, Hsla, ReadGlobal, SharedString, Stateful, Svg, Window, div, px,
 };
 
 use crate::{Theme, TypeStyleExt, state};
@@ -175,11 +174,10 @@ impl Tab {
 	}
 
 	/// What the tab draws in a row whose content color is `row_content`, selected or not, as tall as
-	/// the row, for the row to size along it. `measured` is told the width of its content,
-	/// without the space at its sides, each time the host lays it out.
+	/// the row, for the row to size along it. The frame of its content, without the space at its
+	/// sides, is the one `content_frame` names, if it is given.
 	pub(crate) fn drawn(
-		self, selected: bool, row_content: Hsla,
-		measured: Option<impl Fn(&Bounds<Pixels>, &mut Window, &mut App) + 'static>,
+		self, selected: bool, row_content: Hsla, content_frame: Option<&FrameHandle>,
 		window: &mut Window, cx: &mut App,
 	) -> Stateful<Div> {
 		let theme = Theme::global(cx);
@@ -229,7 +227,7 @@ impl Tab {
 			}
 		}
 		.id("content")
-		.when_some(measured, MeasuredElement::on_layout);
+		.when_some(content_frame, FrameElement::track_frame);
 		let disabled = self.disabled;
 		div()
 			.id(self.id)

@@ -2,8 +2,8 @@
 //! geometry for each kind of tab, and a scrollable row places them 52 dp from its ends, each at
 //! least 90 dp wide, and glides to have the selected tab in its middle. A row draws a divider along
 //! its bottom and an indicator over it, under the selected tab, which slides to a tab that becomes
-//! selected with the theme's default spatial motion, as wide as a primary tab's content once the
-//! host lays that out. A tab is in its row's content color unless the app gives it colors of its
+//! selected with the theme's default spatial motion, as wide as a primary tab's content from the
+//! first frame. A tab is in its row's content color unless the app gives it colors of its
 //! own, tells accessibility services it is a tab of the row's selectable group and whether it is
 //! selected, and tells the app when it is clicked unless it is disabled.
 
@@ -16,7 +16,7 @@ use gpui::prelude::*;
 use gpui::{App, bounds, div, point, px, rgb, size, svg};
 use gpui_native_components::{Tab, TabRow};
 use gpui_native_layout::{LayoutTree, Size};
-use gpui_native_wire::{Batch, DefiniteLength, Length, Op, Prop, Rgba};
+use gpui_native_wire::{Batch, DefiniteLength, FrameId, Length, Op, Prop, Rgba};
 
 use crate::support::{self, Icons};
 
@@ -96,20 +96,8 @@ impl Shown {
 			.expect("the batches put children in the node")
 	}
 
-	/// Has the host lay out the content of each tab, in the row's order, as wide as `widths` says.
-	fn lay_out_contents(&mut self, widths: &[f32]) {
-		let contents = self.with(&Prop::ReportsLayout(true));
-		let contents: Vec<NodeId> = contents.into_iter().map(|(node, _)| node).collect();
-		assert_eq!(contents.len(), widths.len(), "each tab reports its content");
-		for (content, width) in contents.into_iter().zip(widths) {
-			let frame = bounds(point(px(0.), px(0.)), size(px(*width), px(20.)));
-			self.app.laid_out(content, frame);
-		}
-		self.take();
-	}
-
 	/// The nodes that ask the host for their layout, in the order they were made: a scrollable
-	/// row's box that scrolls, then each tab and, in a primary row, its content.
+	/// row's box that scrolls, then each tab.
 	fn reporting(&self) -> Vec<NodeId> {
 		let reporting = self.with(&Prop::ReportsLayout(true));
 		reporting.into_iter().map(|(node, _)| node).collect()
@@ -122,26 +110,17 @@ impl Shown {
 		self.take();
 	}
 
-	/// Has the host lay out a scrollable row `viewport` dp wide, with tabs as wide as `tabs` says,
-	/// and in a primary row their content as wide as `contents` says. Returns the box that
-	/// scrolls.
-	fn lay_out_scrollable(&mut self, viewport: f32, tabs: &[f32], contents: &[f32]) -> NodeId {
+	/// Has the host lay out a scrollable row `viewport` dp wide, with tabs as wide as `tabs` says.
+	/// Returns the box that scrolls.
+	fn lay_out_scrollable(&mut self, viewport: f32, tabs: &[f32]) -> NodeId {
 		let reporting = self.reporting();
 		let (&scroller, rest) = reporting
 			.split_first()
 			.expect("the row's box that scrolls reports its layout");
 		self.lay_out(scroller, viewport);
-		let per_tab = if contents.is_empty() { 1 } else { 2 };
-		assert_eq!(
-			rest.len(),
-			tabs.len() * per_tab,
-			"each tab reports its layout"
-		);
-		for (index, nodes) in rest.chunks(per_tab).enumerate() {
-			self.lay_out(nodes[0], tabs[index]);
-			if let Some(&content) = nodes.get(1) {
-				self.lay_out(content, contents[index]);
-			}
+		assert_eq!(rest.len(), tabs.len(), "each tab reports its layout");
+		for (&tab, &width) in rest.iter().zip(tabs) {
+			self.lay_out(tab, width);
 		}
 		scroller
 	}
@@ -172,6 +151,12 @@ impl Shown {
 	/// The frame of each node under the window's root, in the order the nodes were made, as
 	/// `[x, y, width, height]` in the node it is in, where every text is `text` dp wide and tall.
 	fn frames(&self, text: (f32, f32)) -> Vec<[f32; 4]> {
+		self.laid_out(text).0
+	}
+
+	/// The frames that [`frames`](Self::frames) gives, and the props that take their lengths from
+	/// frames, at those lengths, by node.
+	fn laid_out(&self, text: (f32, f32)) -> (Vec<[f32; 4]>, Vec<(NodeId, Prop<'static>)>) {
 		let mut tree = LayoutTree::new(1.);
 		for bytes in &self.batches {
 			let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -182,17 +167,34 @@ impl Shown {
 			width: Some(400.),
 			height: Some(800.),
 		};
-		tree.compute(screen, |_, _| Size {
+		let lengths = support::lay_out(&mut tree, screen, |_, _| Size {
 			width: text.0,
 			height: text.1,
 		});
 		let mut frames: Vec<_> = tree.frames().collect();
 		frames.sort_by_key(|(node, _)| *node);
-		frames
+		let frames = frames
 			.into_iter()
 			.skip(1)
 			.map(|(_, frame)| [frame.x, frame.y, frame.width, frame.height])
-			.collect()
+			.collect();
+		(frames, lengths)
+	}
+
+	/// The frame that the props of `node` take their lengths from.
+	fn followed(&self, node: NodeId) -> FrameId {
+		let props = self.props();
+		let (_, props) = props
+			.iter()
+			.find(|(each, _)| *each == node)
+			.expect("the batches set props of the node");
+		let lengths = props.iter().find_map(|prop| match prop {
+			Prop::FrameLengths(lengths) => lengths.iter().next(),
+			_ => None,
+		});
+		lengths
+			.expect("a prop of the node takes its length from a frame")
+			.frame
 	}
 }
 
@@ -220,9 +222,11 @@ fn a_row_shares_its_width_among_its_tabs_and_centers_each_tab_s_text_in_it_48_dp
 		[240., 0., 120., 48.],
 		[45., 0., 30., 48.],
 		[0., 14., 30., 20.],
-		// The divider, and the indicator's place under the first tab.
+		// The divider, the indicator's place under the first tab, and its bar as wide as the tab's
+		// content in the place's middle.
 		[0., 47., 360., 1.],
 		[0., 45., 120., 3.],
+		[45., 0., 30., 3.],
 	]);
 }
 
@@ -279,7 +283,7 @@ fn a_leading_icon_tab_is_48_dp_tall_with_its_icon_8_dp_before_its_text_in_its_mi
 }
 
 #[test]
-fn a_primary_row_s_indicator_is_as_wide_as_the_selected_tab_s_content_once_the_host_lays_it_out() {
+fn a_primary_row_s_indicator_is_as_wide_as_the_selected_tab_s_content_from_the_first_frame() {
 	let selected = Rc::new(Cell::new(0));
 	let mut shown = Shown::new({
 		let selected = Rc::clone(&selected);
@@ -294,27 +298,30 @@ fn a_primary_row_s_indicator_is_as_wide_as_the_selected_tab_s_content_once_the_h
 			TabRow::primary("row", selected.get()).tabs(tabs)
 		}
 	});
-	let before = shown.frames((30., 20.));
-	assert_eq!(
-		before.len(),
-		14,
-		"the indicator is drawn once its tab is laid out"
-	);
-
-	shown.lay_out_contents(&[30., 50., 10.]);
 	let indicator = shown.with(&Prop::TranslateX(DefiniteLength::Fraction(0.)));
 	let (_, indicator) = indicator
 		.first()
 		.expect("the indicator is under the first tab");
 	assert!(indicator.contains(&Prop::Width(Length::Fraction(1. / 3.))));
-	// The indicator is 3 dp tall, with rounded ends, under the middle of the first tab.
+	// The indicator is 3 dp tall, with rounded ends, under the middle of the first tab, as wide as
+	// its content and at least 24 dp.
 	let frames = shown.frames((30., 20.));
 	assert_eq!(frames[13..], [[0., 45., 120., 3.], [45., 0., 30., 3.]]);
+	assert_eq!(shown.frames((10., 20.))[14], [48., 0., 24., 3.]);
 	let bars = shown.with(&Prop::Background(PRIMARY));
-	let (_, bar) = bars.last().expect("the indicator is in the primary color");
-	assert!(bar.contains(&Prop::TopLeftRadius(1.5)), "{bar:?}");
+	let (bar, props) = bars.last().expect("the indicator is in the primary color");
+	assert!(props.contains(&Prop::TopLeftRadius(1.5)), "{props:?}");
+	let followed = shown.followed(*bar);
+	let first = shown.children(shown.tabs()[0])[0];
+	assert!(
+		shown
+			.with(&Prop::TrackedFrame(Some(followed)))
+			.iter()
+			.any(|(node, _)| *node == first),
+		"the bar follows the first tab's content"
+	);
 
-	// It slides to the third tab and narrows to 24 dp, as that tab's content is narrower.
+	// It slides to the third tab, and its bar follows that tab's content.
 	shown.app.click(shown.tabs()[2]);
 	shown.app.update(App::refresh_windows);
 	shown.take();
@@ -327,7 +334,14 @@ fn a_primary_row_s_indicator_is_as_wide_as_the_selected_tab_s_content_once_the_h
 	);
 	let (_, bar) = &props[props.len() - 1];
 	assert_eq!(transitions(bar), spring(&["Width", "Height"]));
-	assert_eq!(shown.frames((30., 20.))[14], [48., 0., 24., 3.]);
+	let third = shown.children(shown.tabs()[2])[0];
+	assert!(
+		shown
+			.with(&Prop::TrackedFrame(Some(followed)))
+			.iter()
+			.any(|(node, _)| *node == third),
+		"the bar follows the third tab's content"
+	);
 }
 
 /// The transitions that `props` set, as text.
@@ -497,59 +511,35 @@ fn a_tab_is_a_tab_of_its_row_s_group_to_accessibility_services_and_a_disabled_on
 }
 
 #[test]
-fn two_primary_rows_with_tabs_of_the_same_ids_learn_the_widths_of_their_own_tabs() {
-	let mut shown = Shown::new(|| {
+fn two_primary_rows_with_tabs_of_the_same_ids_follow_the_content_of_their_own_tabs() {
+	let shown = Shown::new(|| {
 		div()
 			.child(TabRow::primary("first", 0).tabs(tabs(&["One", "Two"])))
 			.child(TabRow::primary("second", 0).tabs(tabs(&["One", "Two"])))
 	});
-	let contents = shown.with(&Prop::ReportsLayout(true));
-	let contents: Vec<NodeId> = contents.into_iter().map(|(node, _)| node).collect();
-	assert_eq!(contents.len(), 4, "each tab reports its content");
-	for content in &contents[..2] {
-		let frame = bounds(point(px(0.), px(0.)), size(px(30.), px(20.)));
-		shown.app.laid_out(*content, frame);
-	}
-	shown.take();
 	let bars = shown.with(&Prop::Background(PRIMARY));
-	assert_eq!(
-		bars.len(),
-		1,
-		"only the first row, whose tabs the host has laid out, draws its indicator: {bars:?}"
-	);
-}
-
-#[test]
-fn a_fixed_row_that_takes_another_s_place_draws_its_indicator_as_wide_as_its_own_tab_s_content() {
-	let row = Rc::new(Cell::new(("one", 0)));
-	let mut shown = Shown::new({
-		let row = Rc::clone(&row);
-		move || {
-			let (id, selected) = row.get();
-			TabRow::primary(id, selected).tabs(tabs(&["One", "Two"]))
-		}
-	});
-	shown.lay_out_contents(&[30., 50.]);
-	let before = shown.reporting();
-
-	row.set(("two", 1));
-	shown.batches.clear();
-	shown.app.update(App::refresh_windows);
-	shown.take();
-	// The host lays a view out once it makes it, and again only when its frame changes.
-	let made: Vec<NodeId> = shown
-		.reporting()
+	let followed: Vec<FrameId> = bars.iter().map(|(bar, _)| shown.followed(*bar)).collect();
+	let tabs = shown.tabs();
+	let tracked: Vec<FrameId> = [tabs[0], tabs[2]]
 		.into_iter()
-		.filter(|node| !before.contains(node))
+		.map(|tab| {
+			let content = shown.children(tab)[0];
+			let props = shown.props();
+			let (_, props) = props
+				.into_iter()
+				.find(|(node, _)| *node == content)
+				.expect("the batches set props of the content");
+			props
+				.into_iter()
+				.find_map(|prop| match prop {
+					Prop::TrackedFrame(frame) => frame,
+					_ => None,
+				})
+				.expect("the selected tab's content names its frame")
+		})
 		.collect();
-	for (content, width) in made.into_iter().zip([40., 60.]) {
-		shown.lay_out(content, width);
-	}
-	let bars = shown.with(&Prop::Background(PRIMARY));
-	let (_, bar) = bars
-		.last()
-		.expect("the row draws its indicator once the host lays its tabs' content out");
-	assert!(bar.contains(&Prop::Width(Length::Dp(60.))), "{bar:?}");
+	assert_eq!(followed, tracked);
+	assert_ne!(followed[0], followed[1]);
 }
 
 #[test]
@@ -570,6 +560,9 @@ fn a_scrollable_row_places_its_tabs_52_dp_from_its_start_each_as_wide_as_its_con
 		[142., 0., 90., 48.],
 		[30., 0., 30., 48.],
 		[0., 14., 30., 20.],
+		// The indicator, as wide as the first tab, and its bar.
+		[0., 45., 90., 3.],
+		[30., 0., 30., 3.],
 	]);
 	let wide = shown.frames((100., 20.));
 	assert_eq!(wide[5], [52., 0., 132., 48.]);
@@ -600,7 +593,7 @@ fn a_scrollable_row_glides_to_have_the_selected_tab_in_its_middle_once_laid_out_
 		"the row waits for the host to lay it out"
 	);
 
-	let scroller = shown.lay_out_scrollable(360., &[90.; 6], &[]);
+	let scroller = shown.lay_out_scrollable(360., &[90.; 6]);
 	// The fourth tab's middle is 52 + 3 * 90 + 45 = 367 dp from the row's start, 187 dp past the
 	// middle of the row.
 	assert_eq!(shown.glides(), [(scroller, 187.)]);
@@ -660,7 +653,7 @@ fn a_tab_added_after_the_selected_one_keeps_the_indicator_under_that_one() {
 				.tabs(tabs(&["One", "Two", "Three"]).take(count.get()))
 		}
 	});
-	let scroller = shown.lay_out_scrollable(360., &[90.; 2], &[]);
+	let scroller = shown.lay_out_scrollable(360., &[90.; 2]);
 	assert_eq!(
 		shown.children(scroller).len(),
 		3,
@@ -678,44 +671,32 @@ fn a_tab_added_after_the_selected_one_keeps_the_indicator_under_that_one() {
 }
 
 #[test]
-fn a_scrollable_row_s_indicator_is_under_the_selected_tab_once_the_host_lays_the_tabs_out() {
-	let mut primary =
+fn a_scrollable_row_s_indicator_is_under_the_selected_tab_from_the_first_frame() {
+	let primary =
 		Shown::new(|| TabRow::primary_scrollable("row", 1).tabs(tabs(&["One", "Two", "Three"])));
-	assert_eq!(primary.frames((30., 20.)).len(), 14, "no indicator yet");
-	primary.lay_out_scrollable(360., &[90., 120., 90.], &[30., 88., 10.]);
+	let (frames, lengths) = primary.laid_out((88., 20.));
+	// The indicator is as wide as the second tab, which starts 52 + 120 dp into the row, and its
+	// bar as wide as the tab's content in its middle, with rounded ends.
+	assert_eq!(frames[frames.len() - 2..], [[0., 45., 120., 3.], [
+		16., 0., 88., 3.
+	]]);
 	let props = primary.props();
-	let (_, indicator) = props.last().expect("the row has an indicator");
-	// Under the middle of the second tab, which starts 52 + 90 dp into the row, as wide as its
-	// content, with rounded ends.
-	for prop in [
-		Prop::TranslateX(DefiniteLength::Dp(142. + 16.)),
-		Prop::Width(Length::Dp(88.)),
-		Prop::Background(PRIMARY),
-		Prop::TopLeftRadius(1.5),
-	] {
-		assert!(
-			indicator.contains(&prop),
-			"{prop:?} is not in {indicator:?}"
-		);
-	}
+	let (indicator, props) = &props[props.len() - 2];
+	assert!(lengths.contains(&(*indicator, Prop::TranslateX(DefiniteLength::Dp(172.)))));
 	assert_eq!(
-		transitions(indicator),
+		transitions(props),
 		spring(&["TranslateX", "TranslateY", "Width", "Height"])
 	);
+	let bars = primary.with(&Prop::Background(PRIMARY));
+	let (_, bar) = bars.last().expect("the indicator is in the primary color");
+	assert!(bar.contains(&Prop::TopLeftRadius(1.5)), "{bar:?}");
 
-	let mut secondary =
+	let secondary =
 		Shown::new(|| TabRow::secondary_scrollable("row", 1).tabs(tabs(&["One", "Two", "Three"])));
-	secondary.lay_out_scrollable(360., &[90., 120., 90.], &[]);
+	let (frames, lengths) = secondary.laid_out((30., 20.));
+	assert_eq!(frames.last(), Some(&[0., 45., 90., 3.]));
 	let props = secondary.props();
-	let (_, indicator) = props.last().expect("the row has an indicator");
-	for prop in [
-		Prop::TranslateX(DefiniteLength::Dp(142.)),
-		Prop::Width(Length::Dp(120.)),
-		Prop::Background(PRIMARY),
-	] {
-		assert!(
-			indicator.contains(&prop),
-			"{prop:?} is not in {indicator:?}"
-		);
-	}
+	let (indicator, props) = props.last().expect("the row has an indicator");
+	assert!(lengths.contains(&(*indicator, Prop::TranslateX(DefiniteLength::Dp(142.)))));
+	assert!(props.contains(&Prop::Background(PRIMARY)), "{props:?}");
 }
