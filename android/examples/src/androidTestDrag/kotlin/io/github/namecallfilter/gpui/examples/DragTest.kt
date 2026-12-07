@@ -232,6 +232,24 @@ class DragTest {
 	}
 
 	@Test
+	fun aCommandThatTakesTheSheetFromItsSettleEndsTheDragCancelled() = withAnimators(durationScale = SLOW) {
+		show { scenario ->
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Sheet"))
+			finger.moveBy(0f, -SLOP)
+			finger.moveBy(0f, -80f * DP)
+			finger.lift()
+			// Slowed, the sheet still settles as the command takes it, which a click that waited for the main thread to be
+			// idle could wait out.
+			now { click(it, "Open") }
+
+			val ended = "Ended ${ends + 1}: "
+			val line = texts(scenario) { texts -> texts.any { it.text.startsWith(ended) } }.first { it.text.startsWith(ended) }.text
+			assertTrue("the command ended the settle as cancelled: $line", line.startsWith("${ended}Sheet cancelled at "))
+		}
+	}
+
+	@Test
 	fun aSecondFingerNeitherMovesNorEndsTheDrag() {
 		show { scenario ->
 			val ends = ends(scenario)
