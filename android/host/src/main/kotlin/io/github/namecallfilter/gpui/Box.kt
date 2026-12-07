@@ -229,15 +229,16 @@ internal class Box : Drawable() {
 	}
 
 	/**
-	 * Draws the shadows of a box [width] by [height] whose view is drawn with [alpha]: the one that its [elevation] casts,
-	 * on a canvas that the GPU draws, and then [shadows].
+	 * Draws the shadows of a box [width] by [height] whose view is drawn with [alpha], in views that fade it by
+	 * [fadedBy]: the one that its [elevation] casts, on a canvas that the GPU draws, and then [shadows].
 	 */
-	fun drawShadows(canvas: Canvas, width: Float, height: Float, alpha: Float) {
+	fun drawShadows(canvas: Canvas, width: Float, height: Float, alpha: Float, fadedBy: Float) {
 		shape(width, height)
 		if (elevation > 0f && canvas.isHardwareAccelerated) {
 			val caster = caster ?: ShadowCaster().also { caster = it }
 			outline(caster.outline)
-			caster.draw(canvas, width.toInt(), height.toInt(), elevation, alpha)
+			// The views that fade the box fade what they draw, but not a shadow that Android casts.
+			caster.draw(canvas, width.toInt(), height.toInt(), elevation, alpha * fadedBy)
 		}
 		for (shadow in shadows) shadow.draw(canvas, alpha)
 	}
@@ -396,6 +397,17 @@ internal fun drawShadows(canvas: Canvas, child: View) {
 	val saved = canvas.save()
 	canvas.translate(child.left.toFloat(), child.top.toFloat())
 	if (!child.matrix.isIdentity) canvas.concat(child.matrix)
-	box.drawShadows(canvas, child.width.toFloat(), child.height.toFloat(), child.alpha)
+	box.drawShadows(canvas, child.width.toFloat(), child.height.toFloat(), child.alpha, fadedBy(child))
 	canvas.restoreToCount(saved)
+}
+
+/** How much the views of the nodes that [view] is in fade it, each by its opacity. */
+private fun fadedBy(view: View): Float {
+	var alpha = 1f
+	var parent = view.parent
+	while (parent is NodeView) {
+		alpha *= (parent as View).alpha
+		parent = parent.parent
+	}
+	return alpha
 }

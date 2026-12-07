@@ -9,8 +9,8 @@ import kotlin.math.abs
 
 /**
  * Looks past the bounds of the example's parents for what is in them: a shadow and a moved box drawn past a parent and
- * its grandparent, a red child cut off at its parent as GPUI's content mask cuts it, and rows cut where the element
- * that scrolls them and the list begin, whose shadows fall on the next row.
+ * its grandparent, and past a faded parent, faded, a red child cut off at its parent as GPUI's content mask cuts it, and
+ * rows cut where the element that scrolls them and the list begin, whose shadows fall on the next row.
  */
 @RunWith(AndroidJUnit4::class)
 class OverflowTest {
@@ -28,6 +28,21 @@ class OverflowTest {
 			// 36 dp into the box, which is moved 40 dp right, is 12 dp past its parent and the gray area.
 			awaitShown(scenario, BLUE, 36, 4, tolerance = 2) { element(it, "Moved") }
 			awaitShown(scenario, WHITE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
+		}
+	}
+
+	@Test
+	fun aFadedParentDrawsWhatIsInItAndItsShadowPastItselfFaded() {
+		show { scenario ->
+			awaitShown(scenario, FADED_BLUE, 36, 4, tolerance = 2) { element(it, "Moved faded") }
+			var full = WHITE
+			awaitScreen(scenario, 32, BELOW, "a shadow under Up", { element(it, "Up") }) { shown ->
+				full = shown
+				shaded(shown, WHITE)
+			}
+			awaitScreen(scenario, 32, BELOW, "a fainter shadow under Up faded than under Up", { element(it, "Up faded") }) {
+				shaded(it, WHITE, FAINT) && shaded(full, it, FAINT)
+			}
 		}
 	}
 
@@ -97,9 +112,9 @@ class OverflowTest {
 		}
 	}
 
-	/** Whether [color] is darker than [than] in each channel, as a shadow cast on it is. */
-	private fun shaded(color: Int, than: Int): Boolean =
-		(0 until 24 step 8).all { (color shr it and 0xff) <= (than shr it and 0xff) - SHADED }
+	/** Whether [color] is darker than [than] by [by] in each channel, as a shadow cast on it is. */
+	private fun shaded(color: Int, than: Int, by: Int = SHADED): Boolean =
+		(0 until 24 step 8).all { (color shr it and 0xff) <= (than shr it and 0xff) - by }
 
 	/** Whether [color] is the red child's, under the border or not. */
 	private fun red(color: Int): Boolean = (color shr 16 and 0xff) - (color shr 8 and 0xff) >= 0x40
@@ -117,10 +132,16 @@ class OverflowTest {
 		const val GRAY = 0xffdddddd.toInt()
 		const val BLUE = 0xff3b6ea5.toInt()
 
+		/** [BLUE] at half its opacity over [WHITE]. */
+		const val FADED_BLUE = 0xff9db7d2.toInt()
+
 		/** The dp down from a box's top to just under it. */
 		const val BELOW = 41
 
 		/** How much darker each channel of a shadow is than what it is cast on, at the least. */
 		const val SHADED = 6
+
+		/** How much darker each channel of a shadow faded to half is than what it is cast on, and lighter than the shadow. */
+		const val FAINT = 2
 	}
 }

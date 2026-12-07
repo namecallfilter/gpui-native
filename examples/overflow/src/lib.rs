@@ -6,6 +6,8 @@
 //! blue, 40 dp wide, and moved 40 dp right, past them. "Up cut" and "Moved cut" are the same in a
 //! parent whose overflow is hidden, which cuts them off where the area ends. A click on "Toggle cut",
 //! under the row, has the parent of "Moved cut" show what overflows it, and the next hide it again.
+//! Under it, "Up faded" and "Moved faded" are the same as "Up" and "Moved" in a parent at half its
+//! opacity, which fades them, past it too.
 //!
 //! The second row, which wraps, is six gray parents 56 by 40 dp, each with a 4 dp border, black at
 //! half its opacity, and a red child that reaches 8 dp past each of its edges, or 12 dp in the last.
@@ -45,6 +47,9 @@ const RED: u32 = 0xff_0000;
 
 /// Black at half its opacity, the border of the second row's parents.
 const SHADE: u32 = 0x0000_0080;
+
+/// The opacity of the parents of "Up faded" and "Moved faded".
+const FADED: f32 = 0.5;
 
 /// How far up the raised boxes are, in dp.
 const ELEVATION: f32 = 8.;
@@ -97,6 +102,13 @@ impl Render for Overflow {
 					)),
 			)
 			.child(div().id("toggle").child("Toggle cut").on_click(toggle))
+			.child(
+				div()
+					.flex()
+					.gap(px(24.))
+					.child(area(parent().opacity(FADED).child(raised("Up faded"))))
+					.child(area(parent().opacity(FADED).child(moved("Moved faded")))),
+			)
 			.child(
 				div()
 					.flex()
