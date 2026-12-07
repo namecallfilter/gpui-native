@@ -1287,6 +1287,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.OVERLAY -> OverlayView(context, node, this)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
+		// Android fades a view with overlapping rendering through a layer of its size, which cuts off what is drawn past
+		// it. Without one, each thing the view draws is faded on its own, as GPUI fades each thing it paints.
+		view.forceHasOverlappingRendering(false)
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
 		props.node = node
 		props.resetAll()
@@ -1885,9 +1888,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		fun show(prop: Int, value: FloatArray) {
 			when (prop) {
 				Wire.PropId.OPACITY -> {
-					view.alpha = value[0].coerceIn(0f, 1f)
-					// The view's parent draws its shadows, as faded as the view is.
-					(view.parent as? View)?.invalidate()
+					val alpha = value[0].coerceIn(0f, 1f)
+					if (alpha != view.alpha) {
+						view.alpha = alpha
+						fadeShadows(view)
+					}
 				}
 				Wire.PropId.SCALE_X -> transform { it.scaleX = value[0] }
 				Wire.PropId.SCALE_Y -> transform { it.scaleY = value[0] }

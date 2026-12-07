@@ -193,7 +193,7 @@ props! {
 	BorderBottomWidth = 64 => f32 = 0.,
 	BorderLeftWidth = 65 => f32 = 0.,
 	BorderColor = 66 => Rgba = Rgba(0),
-	/// How opaque a node and what is inside it are drawn, as one picture, from 0 to 1.
+	/// How opaque a node and what is inside it are drawn, each thing on its own, from 0 to 1.
 	Opacity = 67 => f32 = 1.,
 	/// The shadows that a node's box casts, which are drawn under it and may reach past it.
 	BoxShadows = 68 => BoxShadows<'text> = BoxShadows::NONE,

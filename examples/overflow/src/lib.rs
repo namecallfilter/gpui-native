@@ -5,7 +5,11 @@
 //! size. "Up" is white and 8 dp up, and casts its shadow past its parent and the area. "Moved" is
 //! blue, 40 dp wide, and moved 40 dp right, past them. "Up cut" and "Moved cut" are the same in a
 //! parent whose overflow is hidden, which cuts them off where the area ends. A click on "Toggle cut",
-//! under the row, has the parent of "Moved cut" show what overflows it, and the next hide it again.
+//! under the row, has the parent of "Moved cut" show what overflows it, and the next hide it again. A
+//! click on "Toggle fade", beside it, has the element that scrolls and the list, last, drawn at half
+//! their opacity, and the next draws them at their full opacity again. Under the two, "Up faded" and
+//! "Moved faded" are the same as "Up" and "Moved" in a parent at half its opacity, which fades them,
+//! past it too.
 //!
 //! The second row, which wraps, is six gray parents 56 by 40 dp, each with a 4 dp border, black at
 //! half its opacity, and a red child that reaches 8 dp past each of its edges, or 12 dp in the last.
@@ -46,6 +50,10 @@ const RED: u32 = 0xff_0000;
 /// Black at half its opacity, the border of the second row's parents.
 const SHADE: u32 = 0x0000_0080;
 
+/// The opacity of the parents of "Up faded" and "Moved faded", and of the element that scrolls and the
+/// list once they are faded.
+const FADED: f32 = 0.5;
+
 /// How far up the raised boxes are, in dp.
 const ELEVATION: f32 = 8.;
 
@@ -64,12 +72,18 @@ pub struct Overflow {
 	list: ListState,
 	/// Whether the parent of "Moved cut" hides what overflows it.
 	cut: bool,
+	/// Whether the element that scrolls and the list are drawn at half their opacity.
+	faded: bool,
 }
 
 impl Render for Overflow {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let toggle = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
+		let toggle_cut = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
 			screen.cut = !screen.cut;
+			cx.notify();
+		});
+		let toggle_fade = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
+			screen.faded = !screen.faded;
 			cx.notify();
 		});
 		let raised = |label| labelled(label, 64.).bg(white()).elevation(px(ELEVATION));
@@ -96,7 +110,20 @@ impl Render for Overflow {
 							.child(moved("Moved cut")),
 					)),
 			)
-			.child(div().id("toggle").child("Toggle cut").on_click(toggle))
+			.child(
+				div()
+					.flex()
+					.gap(px(24.))
+					.child(div().id("toggle").child("Toggle cut").on_click(toggle_cut))
+					.child(div().id("fade").child("Toggle fade").on_click(toggle_fade)),
+			)
+			.child(
+				div()
+					.flex()
+					.gap(px(24.))
+					.child(area(parent().opacity(FADED).child(raised("Up faded"))))
+					.child(area(parent().opacity(FADED).child(moved("Moved faded")))),
+			)
 			.child(
 				div()
 					.flex()
@@ -121,6 +148,7 @@ impl Render for Overflow {
 						.overflow_y_scroll()
 						.track_scroll(&self.scroll)
 						.bg(rgb(GRAY))
+						.when(self.faded, |scrolls| scrolls.opacity(FADED))
 						.children((0..ROWS).map(|row| raised_row(format!("Scrolled {row}"), row))),
 				),
 			)
@@ -128,7 +156,8 @@ impl Render for Overflow {
 				div().child(band("List band")).child(
 					list(self.list.clone(), list_row)
 						.h(px(3. * ROW))
-						.bg(rgb(GRAY)),
+						.bg(rgb(GRAY))
+						.when(self.faded, |list| list.opacity(FADED)),
 				),
 			)
 	}
@@ -227,6 +256,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Overflow>> {
 			scroll,
 			list,
 			cut: true,
+			faded: false,
 		})
 	})
 }
