@@ -15,7 +15,8 @@
 //! one on the snackbar does not. The box's overlay is shown only while the box is, and the box says
 //! how many times a finger has gone down on the overlay. The list's menu
 //! opens against another side of where its button is drawn each time, follows the row as the list
-//! scrolls, and is shown only while the row is. The dialog grows from 0.8 of its size as it opens,
+//! scrolls, and is shown only while the row is. Its overlay pads it, and the menu, not the padding,
+//! is placed against the button. The dialog grows from 0.8 of its size as it opens,
 //! taking every touch from its first frame, and shrinks back to 0.8 as it closes, taking none.
 //!
 //! The lines at the top say what is open, how the dialog last closed, how many times the menu was
@@ -251,6 +252,7 @@ impl Screen {
 		let close = cx.listener(|screen: &mut Self, _, _, cx| screen.shut(Part::ListMenu, cx));
 		overlay()
 			.anchor(side, align)
+			.p(px(8.))
 			.on_back(close)
 			.child(
 				div()
