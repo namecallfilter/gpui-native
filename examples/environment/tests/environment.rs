@@ -49,6 +49,7 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 			left: px(0.),
 		},
 		keyboard_inset: px(300.),
+		preferred_dialog_width: px(320.),
 		appearance: WindowAppearance::Dark,
 		system_palette: None,
 	};

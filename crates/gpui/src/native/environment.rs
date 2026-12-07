@@ -31,6 +31,10 @@ pub struct Environment {
 	pub safe_area: Edges<Pixels>,
 	/// How far up from the bottom of the host's view the keyboard covers it.
 	pub keyboard_inset: Pixels,
+	/// The width that Android first measures a dialog window that wraps its content at, the
+	/// platform's `config_prefDialogWidth` for the screen: 320 dp on a phone, and on a device that
+	/// has no resource by that name, which is not a public one.
+	pub preferred_dialog_width: Pixels,
 	/// Dark while the system is in dark mode, and light otherwise.
 	pub appearance: WindowAppearance,
 	/// The system's color palette, which Android has from Android 12 on.
@@ -40,7 +44,8 @@ pub struct Environment {
 impl Default for Environment {
 	/// The environment of a view that no host has told of: empty, at one device pixel to the pixel,
 	/// with text at its size, animations at their own durations, UI that hides itself at its own
-	/// timeout, nothing over it, light, and with no system palette.
+	/// timeout, nothing over it, dialogs preferred 320 dp wide, as on a phone, light, and with no
+	/// system palette.
 	fn default() -> Self {
 		Self {
 			viewport_size: size(px(0.), px(0.)),
@@ -51,6 +56,7 @@ impl Default for Environment {
 			non_interactive_ui_timeout: Duration::ZERO,
 			safe_area: Edges::default(),
 			keyboard_inset: px(0.),
+			preferred_dialog_width: px(320.),
 			appearance: WindowAppearance::Light,
 			system_palette: None,
 		}

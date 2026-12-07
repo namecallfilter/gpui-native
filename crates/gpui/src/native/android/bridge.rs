@@ -82,6 +82,9 @@ struct Screen {
 	safe_area: Insets,
 	/// How far up from the bottom of the view the keyboard covers it.
 	keyboard: jfloat,
+	/// The platform's preferred dialog width, `config_prefDialogWidth`, or 0 where it has none by that
+	/// name.
+	dialog_width: jfloat,
 	dark: bool,
 	palette: Option<Box<SystemPalette>>,
 }
@@ -103,6 +106,11 @@ impl Screen {
 				left: dp(self.safe_area.left),
 			},
 			keyboard_inset: dp(self.keyboard),
+			preferred_dialog_width: if self.dialog_width > 0. {
+				dp(self.dialog_width)
+			} else {
+				Environment::default().preferred_dialog_width
+			},
 			appearance: if self.dark {
 				WindowAppearance::Dark
 			} else {
@@ -136,7 +144,7 @@ pub fn native_attach<'local>(
 	mut env: EnvUnowned<'local>, class: JClass<'local>, width: jfloat, height: jfloat,
 	density: jfloat, font_scale: jfloat, duration_scale: jfloat, interactive_timeout: jint,
 	non_interactive_timeout: jint, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
-	keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
+	keyboard: jfloat, dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
 		let screen = Screen {
@@ -154,6 +162,7 @@ pub fn native_attach<'local>(
 				left,
 			},
 			keyboard,
+			dialog_width,
 			dark,
 			palette: system_palette(env, &palette)?,
 		};
@@ -529,7 +538,9 @@ pub fn native_drag_ended<'local>(
 /// long as their own, that UI that hides itself stays at least `interactive_timeout`
 /// milliseconds with controls and `non_interactive_timeout` without, that the system bars and the
 /// display cutout cover the view `top`, `right`, `bottom` and `left` pixels in from its edges
-/// and the keyboard `keyboard` pixels up from its bottom, and whether the system is in dark mode.
+/// and the keyboard `keyboard` pixels up from its bottom, that the platform prefers dialogs
+/// `dialog_width` pixels wide, or 0 where it has no such width, and whether the system is in dark
+/// mode.
 /// `palette` is the colors of the system's palette, as the host's `systemPalette` reads them, or
 /// null where it has none.
 ///
@@ -540,7 +551,7 @@ pub fn native_environment<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
 	density: jfloat, font_scale: jfloat, duration_scale: jfloat, interactive_timeout: jint,
 	non_interactive_timeout: jint, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
-	keyboard: jfloat, dark: jboolean, palette: JIntArray<'local>,
+	keyboard: jfloat, dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
 		let screen = Screen {
@@ -558,6 +569,7 @@ pub fn native_environment<'local>(
 				left,
 			},
 			keyboard,
+			dialog_width,
 			dark,
 			palette: system_palette(env, &palette)?,
 		};
