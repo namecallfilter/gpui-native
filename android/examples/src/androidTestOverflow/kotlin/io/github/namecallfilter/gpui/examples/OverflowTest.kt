@@ -94,6 +94,8 @@ class OverflowTest {
 	@Test
 	fun theShadowsOfRowsAreFadedWhileTheElementThatScrollsThemAndTheListAre() {
 		show { scenario ->
+			awaitScrolled(scenario, "Scroll band")
+			awaitScrolled(scenario, "List band")
 			val boxes = listOf("Scrolled 1", "Row 1")
 			val full = boxes.map { box ->
 				var shown = GRAY
@@ -122,15 +124,20 @@ class OverflowTest {
 	/** Checks the rows under [band], whose second row's box is labelled [second]. */
 	private fun checkRowsUnder(band: String, second: String) {
 		show { scenario ->
-			val width = onActivity(scenario) { activity ->
-				val shown = element(activity, band)
-				(shown.width / shown.resources.displayMetrics.density).toInt()
-			}
-			// The second row's box, on the right, is 20 dp down only once the rows are scrolled.
-			awaitShown(scenario, WHITE, width - 4, 40 + 30, tolerance = 2) { element(it, band) }
-			awaitShown(scenario, BLUE, 4, 30, tolerance = 2) { element(it, band) }
+			awaitScrolled(scenario, band)
 			awaitScreen(scenario, 40, BELOW, "a shadow under $second", { element(it, second) }) { shaded(it, GRAY) }
 		}
+	}
+
+	/** Waits until the rows under [band] are shown scrolled half a row down. */
+	private fun awaitScrolled(scenario: ActivityScenario<GpuiActivity>, band: String) {
+		val width = onActivity(scenario) { activity ->
+			val shown = element(activity, band)
+			(shown.width / shown.resources.displayMetrics.density).toInt()
+		}
+		// The second row's box, on the right, is 20 dp down only once the rows are scrolled.
+		awaitShown(scenario, WHITE, width - 4, 40 + 30, tolerance = 2) { element(it, band) }
+		awaitShown(scenario, BLUE, 4, 30, tolerance = 2) { element(it, band) }
 	}
 
 	/** Shows the example to [check]. */

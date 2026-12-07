@@ -830,8 +830,8 @@ features and font fallbacks.
     overflows it, which cuts the view as it cuts what is in any element.
   - The box is drawn around and over the view as for any element. Opacity and the cut of rounded corners
     are not promised for what the view draws on a surface of its own, as a `SurfaceView` draws a video:
-    before Android 14 a `SurfaceView` ignores an opacity between 0 and 1. Nor is it for a shadow that Android
-    casts for the view's own elevation, which the elements the view is in do not fade.
+    before Android 14 a `SurfaceView` ignores an opacity between 0 and 1. A shadow that Android casts for the
+    view's own elevation is not faded by the elements the view is in.
   - The element's mouse listeners are told of the touches on it as on any element, but the view is given
     each touch first, as in any Android view group, so the element is clicked only by a touch that the view
     does not take.

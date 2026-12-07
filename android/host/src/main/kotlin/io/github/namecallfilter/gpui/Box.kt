@@ -85,8 +85,11 @@ internal class Box : Drawable() {
 	/** How far above its parent the box is, which casts a shadow under it. */
 	var elevation = 0f
 
+	/** Whether the box is above its parent, where Android casts its shadow. */
+	val raised: Boolean get() = elevation > 0f
+
 	/** Whether the box casts any shadow, which the view's parent draws. */
-	val castsShadows: Boolean get() = shadows.isNotEmpty() || elevation > 0f
+	val castsShadows: Boolean get() = shadows.isNotEmpty() || raised
 
 	/** What casts the shadow of the box's [elevation], from when it first draws one. */
 	private var caster: ShadowCaster? = null
@@ -235,7 +238,7 @@ internal class Box : Drawable() {
 	 */
 	fun drawShadows(canvas: Canvas, width: Float, height: Float, alpha: Float, fadedBy: Float) {
 		shape(width, height)
-		if (elevation > 0f && canvas.isHardwareAccelerated) {
+		if (raised && canvas.isHardwareAccelerated) {
 			val caster = caster ?: ShadowCaster().also { caster = it }
 			outline(caster.outline)
 			// The views that fade the box fade what they draw, but not a shadow that Android casts.
@@ -348,7 +351,7 @@ private class ShadowCaster {
 	/** The box's shape, which the shadow is cast from. */
 	val outline = Outline()
 
-	/** Draws the shadow of a box [width] by [height], [elevation] above its parent, whose view is drawn with [alpha]. */
+	/** Draws the shadow of a box [width] by [height], [elevation] above its parent, faded by [alpha]. */
 	fun draw(canvas: Canvas, width: Int, height: Int, elevation: Float, alpha: Float) {
 		node.setPosition(0, 0, width, height)
 		node.elevation = elevation
@@ -427,7 +430,7 @@ internal fun fadeShadows(view: View) {
 private fun drawCastShadowsAgain(group: ViewGroup) {
 	for (index in 0 until group.childCount) {
 		val child = group.getChildAt(index)
-		if (((child.background as? Box)?.elevation ?: 0f) > 0f) group.invalidate()
+		if ((child.background as? Box)?.raised == true) group.invalidate()
 		if (child is ViewGroup) drawCastShadowsAgain(child)
 	}
 }

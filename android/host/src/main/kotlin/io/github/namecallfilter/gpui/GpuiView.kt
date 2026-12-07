@@ -1887,8 +1887,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		fun show(prop: Int, value: FloatArray) {
 			when (prop) {
 				Wire.PropId.OPACITY -> {
-					view.alpha = value[0].coerceIn(0f, 1f)
-					fadeShadows(view)
+					val alpha = value[0].coerceIn(0f, 1f)
+					if (alpha != view.alpha) {
+						view.alpha = alpha
+						fadeShadows(view)
+					}
 				}
 				Wire.PropId.SCALE_X -> transform { it.scaleX = value[0] }
 				Wire.PropId.SCALE_Y -> transform { it.scaleY = value[0] }
