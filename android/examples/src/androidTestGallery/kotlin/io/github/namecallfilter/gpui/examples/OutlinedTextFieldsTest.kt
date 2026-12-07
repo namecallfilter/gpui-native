@@ -4,7 +4,6 @@ import android.graphics.Color
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -197,7 +196,7 @@ class OutlinedTextFieldsTest {
 
 	/** Types [text] in the field labelled [label] as an on-screen keyboard does. */
 	private fun commit(scenario: ActivityScenario<GpuiActivity>, label: String, text: String) =
-		onActivity(scenario) { input(it, label).onCreateInputConnection(EditorInfo())!!.commitText(text, 1) }
+		onActivity(scenario) { commit(input(it, label), text) }
 
 	/**
 	 * Waits until the field labelled [label] has its label [minimized] onto the outline's top edge at the start of its

@@ -225,7 +225,7 @@ impl Fields {
 			.children(Self::buttons_that_move_focus(cx))
 	}
 
-	/// The buttons that change the code and move focus in one turn.
+	/// The buttons that change the code and focus an input in the same turn.
 	fn buttons_that_move_focus(cx: &mut Context<Self>) -> [Stateful<Div>; 4] {
 		[
 			button("hide-focus-other", "Hide and focus other").on_click(cx.listener(

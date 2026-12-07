@@ -10,7 +10,6 @@ import android.text.method.PasswordTransformationMethod
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -260,7 +259,7 @@ class FieldsTest {
 	}
 
 	/**
-	 * Focuses the code, leaves touch mode, where Android gives the focus of a view that it disables to another, and clicks
+	 * Focuses the code, leaves touch mode, out of which Android gives the focus of a view that it disables to another, and clicks
 	 * [button], which disables the code, and checks that the code gives up its focus and the keyboard and no input takes
 	 * them.
 	 */
@@ -281,7 +280,7 @@ class FieldsTest {
 
 	/** Types [text] in the code as an on-screen keyboard does. */
 	private fun type(scenario: ActivityScenario<GpuiActivity>, text: String) {
-		scenario.onActivity { code(it).onCreateInputConnection(EditorInfo())!!.commitText(text, 1) }
+		scenario.onActivity { commit(code(it), text) }
 	}
 
 	/**
