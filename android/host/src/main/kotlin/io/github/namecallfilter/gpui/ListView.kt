@@ -28,6 +28,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var occludes = false
 
 	init {
 		clipChildren = false

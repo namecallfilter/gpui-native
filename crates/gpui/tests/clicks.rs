@@ -559,6 +559,22 @@ fn a_click_on_an_element_that_is_clickable_only_to_look_pressed_runs_the_listene
 }
 
 #[test]
+fn a_click_inside_an_element_that_occludes_does_not_bubble_out_of_it() {
+	let mut app = TestApp::new();
+	let clicks = open(&mut app, |cx| {
+		let button = div().id("button").on_click(log("button", cx));
+		div()
+			.id("card")
+			.on_click(log("card", cx))
+			.child(div().occlude().child(button))
+			.into_any_element()
+	});
+
+	app.click(NodeId(2));
+	assert_eq!(logged(&mut app, &clicks), ["button"]);
+}
+
+#[test]
 fn a_click_event_says_what_made_the_click() {
 	/// A button that is node 1.
 	fn button(cx: &mut Context<Clicks>) -> AnyElement {

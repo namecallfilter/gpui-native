@@ -23,6 +23,7 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
+	override var occludes = false
 
 	/** What the view draws, which a transition moves to a list that matches it. */
 	var drawing = Drawing(Wire.DisplayList.NONE)

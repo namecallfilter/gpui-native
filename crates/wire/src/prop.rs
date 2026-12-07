@@ -268,6 +268,9 @@ props! {
 	/// Whether Android draws its default highlight over the node's view while the view has focus
 	/// out of touch mode.
 	DefaultFocusHighlight = 89 => bool = true,
+	/// Whether the node's view takes every touch that starts on it, and the hover and the scroll
+	/// wheel of a pointer over it, which then reach no view drawn under it.
+	Occlude = 90 => bool = false,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

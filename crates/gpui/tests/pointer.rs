@@ -187,6 +187,30 @@ fn a_finger_that_lifts_in_an_overlay_is_up_outside_of_the_element_it_is_declared
 }
 
 #[test]
+fn a_finger_over_an_element_that_occludes_is_over_none_of_the_elements_around_it() {
+	fn pad_in_an_occluding_panel_in_a_card(cx: &mut Context<Touches>) -> AnyElement {
+		let pad = div()
+			.on_mouse_down(MouseButton::Left, log("pad down", cx))
+			.on_mouse_up(MouseButton::Left, log("pad up", cx));
+		div()
+			.on_mouse_down(MouseButton::Left, log("card down", cx))
+			.on_mouse_up(MouseButton::Left, log("card up", cx))
+			.on_mouse_up_out(MouseButton::Left, log("card up out", cx))
+			.child(div().occlude().child(pad))
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let touches = open(&mut app, pad_in_an_occluding_panel_in_a_card);
+
+	app.pointer(Some(NodeId(2)), PointerPhase::Down, 0., 0.);
+	assert_eq!(logged(&mut app, &touches), ["pad down"]);
+
+	app.pointer(Some(NodeId(2)), PointerPhase::Up, 0., 0.);
+	assert_eq!(logged(&mut app, &touches), ["card up out", "pad up"]);
+}
+
+#[test]
 fn a_finger_that_lifts_over_no_element_with_a_listener_is_up_outside_of_every_one() {
 	let mut app = TestApp::new();
 	let touches = open(&mut app, pad_in_a_card_and_a_bar);

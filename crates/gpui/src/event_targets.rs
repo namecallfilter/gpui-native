@@ -10,7 +10,7 @@ use crate::listeners::Listeners;
 
 /// The nodes of one tree that the host reports events on: those with listeners; those that are
 /// clickable only to be shown pressed, which have none; those that track a focus handle; and
-/// overlays.
+/// overlays and elements that occlude, which hold the events in them.
 ///
 /// A table is the listeners of one render. The host reports an event on the views it had when
 /// the event happened, so the table of the tree those views show is kept until the host shows the
@@ -37,15 +37,15 @@ pub(crate) struct EventTarget {
 	pub(crate) clickable: bool,
 	/// The handle the node's element tracks, which is focused while the node's view has focus.
 	pub(crate) focus: Option<WeakFocusHandle>,
-	/// Whether the node is an overlay, out of which no event goes to the targets around it,
-	/// though it is inside them.
-	pub(crate) overlay: bool,
+	/// Whether no event goes out of the node to the targets around it, though it is inside them,
+	/// as out of an overlay and out of an element that occludes.
+	pub(crate) holds_events: bool,
 }
 
 impl Entry {
 	/// The target that an event on this one goes on to.
 	fn next_out(&self) -> Option<NodeId> {
-		if self.target.overlay {
+		if self.target.holds_events {
 			None
 		} else {
 			self.parent

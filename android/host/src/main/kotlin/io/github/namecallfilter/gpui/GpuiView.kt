@@ -692,12 +692,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * The innermost node at ([x], [y]) in this view that the app is told of the pointer on, or
-	 * [NO_NODE]: one that takes every event of the pointer if it [moved], and any of them if not.
+	 * [NO_NODE]: one that takes every event of the pointer if it [moved], and any of them if not, and not one around a
+	 * view there that occludes, as GPUI has no element around one that occludes under the mouse.
 	 */
 	private fun pointerTarget(x: Float, y: Float, moved: Boolean): Int {
 		val least = if (moved) Wire.PointerEvents.ALL else Wire.PointerEvents.EDGES
 		var node = NO_NODE
-		forEachViewAt(x, y) { if (it is InteractiveView && it.pointerEvents >= least) node = it.node }
+		forEachViewAt(x, y) {
+			if (it !is InteractiveView) return@forEachViewAt
+			if (it.occludes) node = NO_NODE
+			if (it.pointerEvents >= least) node = it.node
+		}
 		return node
 	}
 
@@ -2272,6 +2277,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun defaultFocusHighlight(value: Boolean) {
 			view.defaultFocusHighlightEnabled = value
+		}
+
+		override fun occlude(value: Boolean) {
+			val view = view as? InteractiveView ?: return
+			if (view.occludes == value) return
+			view.occludes = value
+			val occlusion = if (value) Occlusion else null
+			this.view.setOnTouchListener(occlusion)
+			this.view.setOnGenericMotionListener(occlusion)
 		}
 
 		override fun hint(value: String) {

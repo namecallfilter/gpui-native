@@ -1072,6 +1072,7 @@ impl Commit<'_> {
 			entrance_style,
 			exit_style,
 			avoids_keyboard,
+			occludes,
 			touch_target,
 			bindings,
 			drag,
@@ -1123,6 +1124,7 @@ impl Commit<'_> {
 			.with_touch_target(touch_target)
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
+			.with_occludes(occludes)
 			.with_bindings(bindings)
 			.with_drag(drag.map(|drag| drag.lower(kind, self.cx)))
 			.with_back_handler(self.back_handler(existing, &listeners))
@@ -1145,7 +1147,7 @@ impl Commit<'_> {
 			listeners,
 			clickable: self.nodes.get(id).props.clickable(),
 			focus: tracked_focus_handle.as_ref().map(FocusHandle::downgrade),
-			overlay: kind == NodeKind::Overlay,
+			holds_events: kind == NodeKind::Overlay || occludes,
 		};
 		self.target(id, target, &mut around);
 		self.grouped(id, group.clone(), dropped, dropped_focus, around);
@@ -1219,7 +1221,7 @@ impl Commit<'_> {
 		if target.clickable
 			|| target.focus.is_some()
 			|| !target.listeners.is_empty()
-			|| target.overlay
+			|| target.holds_events
 		{
 			self.event_targets.insert(id, target, around.event_target);
 			around.event_target = Some(id);

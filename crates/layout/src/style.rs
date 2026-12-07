@@ -140,6 +140,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Focused(_)
 		| Prop::DuplicatesParentState(_)
 		| Prop::DefaultFocusHighlight(_)
+		| Prop::Occlude(_)
 		| Prop::Exit(_)
 		| Prop::TouchTarget(_)
 		| Prop::Elevation(_)
