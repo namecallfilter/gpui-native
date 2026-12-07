@@ -139,17 +139,17 @@ class ValuesTest {
 	}
 
 	@Test
-	fun aHostThatGoesWhileThePanelSlidesBringsItInAndTheAppHearsItCompleted() {
+	fun aHostThatGoesWhileThePanelSlidesBringsItInAndTheAppHearsItCompleted() = withAnimators(durationScale = SLOW.toInt()) {
+		// Slowed, the slide still runs as the old host goes, which brings it in then.
 		show { scenario ->
-			animations(on = true)
 			val slides = slides(scenario)
 			onActivity(scenario) { click(it, "Slide in") }
 			await("the panel is on its way in") { panel, _ ->
 				panel.visibility == View.VISIBLE && panel.translationX > panel.width * 0.25f
 			}
-			// Each frame of the new host is read as it is drawn: reads that wait for the main thread to be idle would wait
-			// out a slide that the new host ran again, as the bar that follows the value is laid out on each of its frames.
-			val old = onActivity(scenario) { it }
+			// No read here waits for the main thread to be idle, which would wait out the slide, as the bar that follows the
+			// value is laid out on each of its frames. The new host's frames are read as they are drawn.
+			val old = now { it }
 			val drawn = ArrayList<Float>()
 			val watch = ActivityLifecycleCallback { activity, stage ->
 				if (stage == Stage.RESUMED && activity !== old) {
@@ -164,13 +164,12 @@ class ValuesTest {
 			ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(watch)
 			try {
 				scenario.recreate()
+				until("the new host draws the panel") { drawn.isNotEmpty() }
+				assertEquals("the new host draws the panel in from its first frame", listOf(0f), now { drawn.distinct() })
 				texts(scenario) { texts -> texts.any { it.text == "Slides: ${slides + 1}, completed at 1.00" } }
 			} finally {
 				ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(watch)
 			}
-			val panel = now { drawn.toList() }
-			assertTrue("the new host draws the panel", panel.isNotEmpty())
-			assertEquals("the new host draws the panel in from its first frame", listOf(0f), panel.distinct())
 		}
 	}
 
