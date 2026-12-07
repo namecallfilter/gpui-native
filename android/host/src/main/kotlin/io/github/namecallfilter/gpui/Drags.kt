@@ -87,8 +87,8 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	/**
 	 * How fast the finger that lifts in the event that [watch] passes on moved along the vertical axis, in pixels a
-	 * second, while it passes the event on, or 0 if none lifts in it and between events: the speed that the nested scrolls
-	 * of content that end with that finger release their value at.
+	 * second, while it passes the event on, and 0 when none lifts in it and between events: the speed that the nested
+	 * scrolls of content that end with that finger release their value at.
 	 */
 	private var lift = 0f
 
@@ -130,7 +130,14 @@ internal class Drags(context: Context, private val host: Host, private val value
 	 * Follows [event] of a touch on the host's view, in its coordinates, and returns what [dispatch], which passes it on to
 	 * the views in the host's view, returns.
 	 */
-	fun watch(event: MotionEvent, dispatch: (MotionEvent) -> Boolean): Boolean {
+	inline fun watch(event: MotionEvent, dispatch: () -> Boolean): Boolean {
+		follow(event)
+		val handled = dispatch()
+		lift = 0f
+		return handled
+	}
+
+	private fun follow(event: MotionEvent) {
 		velocity.addMovement(event)
 		val action = event.actionMasked
 		// Content ends the nested scrolls of its touch once the event in which its last finger lifts reaches it. A view
@@ -145,9 +152,6 @@ internal class Drags(context: Context, private val host: Host, private val value
 			MotionEvent.ACTION_UP -> up(event, true)
 			MotionEvent.ACTION_CANCEL -> up(event, false)
 		}
-		val handled = dispatch(event)
-		lift = 0f
-		return handled
 	}
 
 	/** Lets a view in the host's view keep the touch it took, unless a drag took it first. */

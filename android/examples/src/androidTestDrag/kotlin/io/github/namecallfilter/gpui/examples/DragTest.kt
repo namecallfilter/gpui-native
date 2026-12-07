@@ -831,6 +831,7 @@ class DragTest {
 				inject(event(MotionEvent.ACTION_MOVE, down, time, 0 to first, 1 to other))
 			}
 			inject(event(MotionEvent.ACTION_POINTER_UP, down, time + 16, 0 to first, 1 to other))
+			assertTrue("the list holds the sheet away from open", sheetY(scenario) > 0f)
 			// Content ends its nested scrolls between events as it leaves its window.
 			scenario.onActivity { items(it).stopNestedScroll(ViewCompat.TYPE_TOUCH) }
 			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
@@ -1016,6 +1017,23 @@ class DragTest {
 			push.rest()
 			push.lift()
 			awaitEnded(scenario, ends + 2, "Header settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aFastLiftUpFromRowsStretchedAtTheirTopHidesTheHeaderThoughTheStretchTakesTheirFling() {
+		// Android draws no stretch while animators are off. Before Android 12, with none at all, the rows' fling hides the
+		// header instead.
+		animations(on = true)
+		show { scenario ->
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Row 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, HEADER * DP + 120f * DP)
+			finger.rest()
+			// Far too short to pass the stretch, the rows' fling goes into it, so they neither fling nor tell the header.
+			finger.fling(0f, -2f * DP, 3)
+			awaitEnded(scenario, ends + 1, "Header settled on 0 at 0.00")
 		}
 	}
 

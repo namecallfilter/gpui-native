@@ -98,7 +98,8 @@ class BottomSheetsTest {
 			tap(handle(scenario))
 			awaitExpanded("the drag handle expands the sheet")
 
-			// The list does not fling at 40 dp a second, so the lift ends its nested scroll with no fling of its own.
+			val flings = ViewConfiguration.get(instrumentation.targetContext).scaledMinimumFlingVelocity / DP
+			assertTrue("the list does not fling at 40 dp a second, so the lift ends its nested scroll: $flings", flings > 40f)
 			val finger = Finger(text(scenario, "Item 3"))
 			finger.moveBy(SLOP)
 			finger.drift(70f * DP, 40f)
