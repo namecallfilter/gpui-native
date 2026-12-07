@@ -414,16 +414,16 @@ private fun fadedBy(view: View): Float {
 }
 
 /**
- * Has the shadows of [view] and of the views in it drawn again, as faded as its opacity now fades them. Its parent
- * draws its own. Those that Android casts for the views in it are faded where they are drawn, by the opacity that
- * [view] had then, and the rest by the opacity that it has as it is drawn.
+ * Has the shadows of [view], which its parent draws, and those that Android casts for the views in it, drawn again as
+ * faded as its opacity now fades them. The views in it are faded by its opacity as it is drawn, with their other
+ * shadows.
  */
 internal fun fadeShadows(view: View) {
 	(view.parent as? View)?.invalidate()
 	if (view is ViewGroup) drawCastShadowsAgain(view)
 }
 
-/** Has each view group in [group], and [group] too, that draws a shadow that Android casts draw again. */
+/** Has [group], and each view group in it, that draws a shadow that Android casts draw again. */
 private fun drawCastShadowsAgain(group: ViewGroup) {
 	for (index in 0 until group.childCount) {
 		val child = group.getChildAt(index)

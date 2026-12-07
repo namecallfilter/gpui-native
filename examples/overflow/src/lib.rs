@@ -7,9 +7,9 @@
 //! parent whose overflow is hidden, which cuts them off where the area ends. A click on "Toggle cut",
 //! under the row, has the parent of "Moved cut" show what overflows it, and the next hide it again. A
 //! click on "Toggle fade", beside it, has the element that scrolls and the list, last, drawn at half
-//! their opacity, and the next draws them at their full opacity again.
-//! Under it, "Up faded" and "Moved faded" are the same as "Up" and "Moved" in a parent at half its
-//! opacity, which fades them, past it too.
+//! their opacity, and the next draws them at their full opacity again. Under the two, "Up faded" and
+//! "Moved faded" are the same as "Up" and "Moved" in a parent at half its opacity, which fades them,
+//! past it too.
 //!
 //! The second row, which wraps, is six gray parents 56 by 40 dp, each with a 4 dp border, black at
 //! half its opacity, and a red child that reaches 8 dp past each of its edges, or 12 dp in the last.
