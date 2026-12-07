@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -415,7 +416,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		attachment = with(environment) {
 			Bridge.nativeAttach(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
-				top, right, bottom, left, keyboard, dark, palette?.toIntArray(),
+				top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(),
 			)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
@@ -481,7 +482,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return with(environment) {
 			Bridge.nativeEnvironment(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
-				top, right, bottom, left, keyboard, dark, palette?.toIntArray(),
+				top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(),
 			)
 		}
 	}
@@ -542,6 +543,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			bottom = fromWindowBottom(bars[3]),
 			left = fromLeft(bars[0]),
 			keyboard = fromWindowBottom(keyboard),
+			dialogWidth = if (PREF_DIALOG_WIDTH == 0) 0f else resources.getDimension(PREF_DIALOG_WIDTH),
 			dark = dark,
 			palette = palette,
 		)
@@ -2346,6 +2348,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private val BORDER_WIDTHS = Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH
 
 		/**
+		 * The id of the platform's preferred dialog width, `config_prefDialogWidth`, which Android measures a dialog window
+		 * that wraps its content at first, or 0 on a device that has none by that name: the platform keeps it out of its
+		 * public resources.
+		 */
+		private val PREF_DIALOG_WIDTH = Resources.getSystem().getIdentifier("config_prefDialogWidth", "dimen", "android")
+
+		/**
 		 * Whether the layout gives room to [prop] of the node whose view is [view], so that the view is laid out again as
 		 * it shows another value: a size, a padding, a margin, a gap or the width of a border that is not an overlay.
 		 */
@@ -2468,6 +2477,7 @@ private data class Environment(
 	val bottom: Float,
 	val left: Float,
 	val keyboard: Float,
+	val dialogWidth: Float,
 	val dark: Boolean,
 	val palette: List<Int>?,
 )

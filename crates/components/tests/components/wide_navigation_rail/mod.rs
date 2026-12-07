@@ -7,6 +7,7 @@
 //! than expanded. An item tells accessibility services it is a tab of the rail's selectable group,
 //! with the label that shows.
 
+mod modal;
 mod shown;
 
 use std::cell::Cell;

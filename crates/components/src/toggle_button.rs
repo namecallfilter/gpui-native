@@ -76,7 +76,8 @@ impl ToggleButton {
 	}
 
 	/// An outlined toggle button, which shows `label` and is `checked` or not. Its outline shows
-	/// while it is not checked, and fades in and out with the theme's `default_effects`.
+	/// while it is not checked, fading in and out with the theme's `default_effects` and widening
+	/// and narrowing with its `fast_spatial`.
 	///
 	/// Outlined toggle buttons are medium-emphasis buttons. They contain actions that are important,
 	/// but are not the primary action in an app. Outlined buttons pair well with filled toggle

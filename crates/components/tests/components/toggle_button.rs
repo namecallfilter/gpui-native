@@ -187,19 +187,63 @@ fn a_disabled_toggle_button_is_told_disabled_and_is_not_pressed_but_moves_to_and
 }
 
 #[test]
-fn an_outlined_toggle_button_s_outline_fades_with_the_theme_s_default_effects() {
-	let spring = "Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
-	              stiffness: 1600.0, damping_ratio: 1.0 }";
-	let fade = format!("Transition {{ prop: BorderColor, timing: {spring} }}");
+fn an_outlined_toggle_button_s_outline_fades_with_default_effects_and_narrows_with_fast_spatial() {
+	let spring = |stiffness: f32, damping_ratio: f32| {
+		format!(
+			"Timing {{ kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
+			 stiffness: {stiffness:?}, damping_ratio: {damping_ratio:?} }}"
+		)
+	};
+	let fast_spatial = spring(800., 0.6);
+	let expected = [
+		format!(
+			"Transition {{ prop: BorderColor, timing: {} }}",
+			spring(1600., 1.)
+		),
+		format!("Transition {{ prop: BorderTopWidth, timing: {fast_spatial} }}"),
+		format!("Transition {{ prop: BorderRightWidth, timing: {fast_spatial} }}"),
+		format!("Transition {{ prop: BorderBottomWidth, timing: {fast_spatial} }}"),
+		format!("Transition {{ prop: BorderLeftWidth, timing: {fast_spatial} }}"),
+	];
 	for checked in [false, true] {
 		let (_, props) = container(&support::shown(move || {
 			ToggleButton::outlined("t", "Bold", checked).disabled(checked)
 		}));
-		assert!(
-			props
-				.iter()
-				.any(|prop| prop.starts_with("Transitions(") && prop.contains(&fade)),
-			"{fade} in {props:?}"
+		for transition in &expected {
+			assert!(
+				props
+					.iter()
+					.any(|prop| prop.starts_with("Transitions(") && prop.contains(transition)),
+				"{transition} in {props:?}"
+			);
+		}
+	}
+}
+
+#[test]
+fn an_outlined_toggle_button_s_outline_is_1_dp_wide_and_of_no_width_while_it_is_checked() {
+	// The widths the container is set, where one of no width is not set, as that is the default.
+	let widths = |checked, disabled| -> Vec<f32> {
+		let bytes =
+			support::shown(move || ToggleButton::outlined("t", "Bold", checked).disabled(disabled));
+		let (_, props) = support::with_role(&bytes, Role::Checkbox);
+		props
+			.iter()
+			.filter_map(|prop| match prop {
+				Prop::BorderTopWidth(width)
+				| Prop::BorderRightWidth(width)
+				| Prop::BorderBottomWidth(width)
+				| Prop::BorderLeftWidth(width) => Some(*width),
+				_ => None,
+			})
+			.collect()
+	};
+	for disabled in [false, true] {
+		assert_eq!(widths(false, disabled), [1.; 4], "disabled: {disabled}");
+		assert_eq!(
+			widths(true, disabled),
+			Vec::<f32>::new(),
+			"disabled: {disabled}"
 		);
 	}
 }
