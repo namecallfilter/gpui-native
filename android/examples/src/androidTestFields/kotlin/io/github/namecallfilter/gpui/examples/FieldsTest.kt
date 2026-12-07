@@ -126,12 +126,15 @@ class FieldsTest {
 			startOver(scenario)
 			focus(scenario)
 			status(scenario, "Focused") { keyboardShown(code(it)) }
+			leaveTouchMode(scenario)
+			until(scenario, "the window left touch mode") { !code(it).isInTouchMode && code(it).isFocused }
 
 			scenario.onActivity { click(it, "Disabled") }
 			status(scenario, "Kind: Text, Editable, Disabled, Colored", "Not focused") {
 				val code = code(it)
 				!code.isEnabled && !code.isFocused
 			}
+			check(!onActivity(scenario) { other(it).isFocused }) { "the other input took focus" }
 			awaitKeyboardGone(scenario)
 			tap(Text("", bounds(scenario)))
 			check(!onActivity(scenario) { code(it).isFocused }) { "a disabled code took focus" }

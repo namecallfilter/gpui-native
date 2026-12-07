@@ -91,9 +91,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private var keyboardStale = false
 
 	/**
-	 * The focused inputs that the batch being applied disables, which are disabled once the batch has moved focus: Android
-	 * hides the keyboard of an input that it disables while the keyboard edits it, and the input the batch focuses would
-	 * show it again a frame later.
+	 * The focused inputs that the batch being applied disables, which are disabled once the batch has moved focus, while
+	 * still no view can take focus: Android hides the keyboard of an input that it disables while the keyboard edits it,
+	 * and the input the batch focuses would show it again a frame later.
 	 */
 	private val disabledOnceFocusMoves = ArrayList<TextInputView>()
 
@@ -953,6 +953,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (focus != NO_NODE) {
 			descendantFocusability = focusability
 			nodes[focus]!!.requestFocus()
+			descendantFocusability = FOCUS_BLOCK_DESCENDANTS
 		}
 		for (input in disabledOnceFocusMoves) input.disabled(true)
 		disabledOnceFocusMoves.clear()
