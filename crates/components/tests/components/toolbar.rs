@@ -666,22 +666,31 @@ fn a_floating_toolbar_with_a_fab_takes_the_room_it_rests_in_before_the_host_lays
 		(vertical_at_start, Axis::Vertical),
 	];
 	for (make, axis) in made {
-		for stretched_along in [None, Some(axis)] {
+		for room in [Room::Own, Room::Stretched, Room::Sized] {
 			for expanded in [true, false] {
-				let toggled = Toggled::new(
-					move |expanded| in_parent(make(expanded), stretched_along),
-					expanded,
-				);
+				let toggled = Toggled::new(move |expanded| room.of(make(expanded), axis), expanded);
 				let first = &toggled.batches[0];
 				let toolbar = with_prop(first, &Prop::Occlude(true));
 				let holder = parent(first, toolbar);
+				let around = parent(first, holder);
 				let before = support::node_frames(&[first], 0., []);
 				let after = toggled.frames(0.);
-				for node in [holder, parent(first, holder)] {
+				let context = format!("expanded: {expanded}, room: {room:?}");
+				for node in [holder, around] {
+					assert_eq!(before[&node], after[&node], "{context}");
+				}
+				let (held, room) = (after[&holder], after[&around]);
+				let along = match axis {
+					Axis::Horizontal => 2,
+					Axis::Vertical => 3,
+				};
+				// The row is 112 dp long, and the gap and the expanded FAB 64.
+				assert_eq!(held[along], 176., "{context}");
+				for (at, length) in [(0, 2), (1, 3)] {
 					assert_eq!(
-						before.get(&node),
-						after.get(&node),
-						"expanded: {expanded}, stretched along: {stretched_along:?}"
+						room[length] - held[length],
+						2. * held[at],
+						"the toolbar is in the middle of its room: {context}"
 					);
 				}
 				let hidden = support::props(first)[&toolbar].contains(&Prop::Hidden(true));
@@ -694,23 +703,37 @@ fn a_floating_toolbar_with_a_fab_takes_the_room_it_rests_in_before_the_host_lays
 	}
 }
 
-/// `toolbar` in a parent 400 dp long that stretches it along `stretched_along`, as a column
-/// stretches a row, or on its own.
-fn in_parent(toolbar: FloatingToolbar, stretched_along: Option<Axis>) -> AnyElement {
-	match stretched_along {
-		None => toolbar.into_any_element(),
-		Some(Axis::Horizontal) => div()
-			.flex()
-			.flex_col()
-			.w(px(400.))
-			.child(toolbar)
-			.into_any_element(),
-		Some(Axis::Vertical) => div()
-			.flex()
-			.flex_row()
-			.h(px(400.))
-			.child(toolbar)
-			.into_any_element(),
+/// How much room a toolbar has along its axis.
+#[derive(Clone, Copy, Debug)]
+enum Room {
+	/// As much as it takes.
+	Own,
+	/// All of a parent 400 dp long that stretches it along its axis, as a column stretches a row.
+	Stretched,
+	/// 300 dp, which the app's style gives it.
+	Sized,
+}
+
+impl Room {
+	/// `toolbar`, laid out along `axis`, with this room.
+	fn of(self, toolbar: FloatingToolbar, axis: Axis) -> AnyElement {
+		match (self, axis) {
+			(Self::Own, _) => toolbar.into_any_element(),
+			(Self::Stretched, Axis::Horizontal) => div()
+				.flex()
+				.flex_col()
+				.w(px(400.))
+				.child(toolbar)
+				.into_any_element(),
+			(Self::Stretched, Axis::Vertical) => div()
+				.flex()
+				.flex_row()
+				.h(px(400.))
+				.child(toolbar)
+				.into_any_element(),
+			(Self::Sized, Axis::Horizontal) => toolbar.w(px(300.)).into_any_element(),
+			(Self::Sized, Axis::Vertical) => toolbar.h(px(300.)).into_any_element(),
+		}
 	}
 }
 

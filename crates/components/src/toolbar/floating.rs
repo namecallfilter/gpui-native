@@ -84,7 +84,8 @@ const FARTHEST_EXIT: f32 = 100_000.;
 /// toward the FAB, and the FAB grows from 56 dp square to 80, with the theme's `fast_spatial`.
 ///
 /// The toolbar is where the app lays it out, and the style that the app gives it is its own: with
-/// a FAB, that of the box that holds the toolbar and the FAB.
+/// a FAB, that of a box around the toolbar and the FAB, which keeps them in its middle when the app
+/// or a parent makes it longer or thicker than they are, as upstream's layout does.
 #[derive(IntoElement)]
 #[must_use]
 pub struct FloatingToolbar {
@@ -458,11 +459,11 @@ struct WithFab {
 }
 
 impl WithFab {
-	/// A box around the box that holds the toolbar and its FAB: as long as the row or column of
-	/// `items` and the gap and FAB beside it expanded, and as thick as the FAB is collapsed, as
-	/// upstream's layout is. The toolbar is in the middle of it across its axis, with its end
-	/// toward the FAB fixed and its other end where it grows to, and the FAB is in it at its end
-	/// or start.
+	/// The toolbar and its FAB in the middle of a box around them. They are in a box as long as
+	/// the row or column of `items` and the gap and FAB beside it expanded, and as thick as the
+	/// FAB is collapsed, as upstream's layout is. In that box the toolbar is in the middle across
+	/// its axis, with its end toward the FAB fixed and its other end where it grows to, and the
+	/// FAB is at its end or start.
 	fn drawn(
 		self, colors: Colors, items: impl IntoIterator<Item = IconButton>, fab: Stateful<Div>,
 		lengths: &Entity<Lengths>,
@@ -550,9 +551,14 @@ impl WithFab {
 			})
 			.child(toolbar)
 			.child(fab);
-		// A parent can stretch the toolbar along its axis, as a column stretches a row. It
-		// stretches this box, and the one in it keeps its length, at its start, measured or not.
-		along(div().flex().flex_none(), axis).child(held)
+		// Compose centres upstream's layout in room larger than it, as when a column stretches a
+		// row or the app sizes it. This box takes that room, and the one in it keeps its length
+		// whether the host has measured the row or not.
+		along(
+			div().flex().flex_none().justify_center().items_center(),
+			axis,
+		)
+		.child(held)
 	}
 }
 
