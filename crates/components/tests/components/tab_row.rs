@@ -520,6 +520,39 @@ fn two_primary_rows_with_tabs_of_the_same_ids_learn_the_widths_of_their_own_tabs
 }
 
 #[test]
+fn a_fixed_row_that_takes_another_s_place_draws_its_indicator_as_wide_as_its_own_tab_s_content() {
+	let row = Rc::new(Cell::new(("one", 0)));
+	let mut shown = Shown::new({
+		let row = Rc::clone(&row);
+		move || {
+			let (id, selected) = row.get();
+			TabRow::primary(id, selected).tabs(tabs(&["One", "Two"]))
+		}
+	});
+	shown.lay_out_contents(&[30., 50.]);
+	let before = shown.reporting();
+
+	row.set(("two", 1));
+	shown.batches.clear();
+	shown.app.update(App::refresh_windows);
+	shown.take();
+	// The host lays a view out once it makes it, and again only when its frame changes.
+	let made: Vec<NodeId> = shown
+		.reporting()
+		.into_iter()
+		.filter(|node| !before.contains(node))
+		.collect();
+	for (content, width) in made.into_iter().zip([40., 60.]) {
+		shown.lay_out(content, width);
+	}
+	let bars = shown.with(&Prop::Background(PRIMARY));
+	let (_, bar) = bars
+		.last()
+		.expect("the row draws its indicator once the host lays its tabs' content out");
+	assert!(bar.contains(&Prop::Width(Length::Dp(60.))), "{bar:?}");
+}
+
+#[test]
 fn a_scrollable_row_places_its_tabs_52_dp_from_its_start_each_as_wide_as_its_content_and_16_dp_each_side_and_at_least_90_dp()
  {
 	let shown = Shown::new(|| TabRow::primary_scrollable("row", 0).tabs(tabs(&["One", "Two"])));

@@ -245,7 +245,7 @@ impl TabRow {
 	/// The box that the scrollable row scrolls its tabs and the indicator in, over the divider.
 	fn scrollable(self, colors: Colors, window: &mut Window, cx: &mut App) -> Div {
 		let primary = self.kind == Kind::Primary;
-		let (scroll, viewport, tabs) = window.with_id(self.id.clone(), |window| {
+		let (scroll, viewport, tabs) = window.with_id(self.id, |window| {
 			let scroll = window.use_keyed_state("scroll", cx, |_, _| Centered {
 				handle: ScrollHandle::new(),
 				tab: None,
@@ -315,10 +315,8 @@ impl TabRow {
 			.w_full()
 			.child(Divider::horizontal().absolute().bottom_0().left_0())
 			.child(
-				// The row's id, so that a row that takes another's place has views of its own, which
-				// the host lays out and tells of.
 				div()
-					.id(self.id)
+					.id("tabs")
 					.relative()
 					.flex()
 					.w_full()
@@ -400,7 +398,9 @@ impl RenderOnce for TabRow {
 			indicator: scheme.primary.into(),
 			motion: theme.motion.default_spatial,
 		};
-		let mut row = div().w_full().bg(scheme.surface);
+		// The row's id, so that a row that takes another's place has views of its own, which the
+		// host lays out and tells of.
+		let mut row = div().id(self.id.clone()).w_full().bg(scheme.surface);
 		row.style().refine(&self.style);
 		row.child(match self.arrangement {
 			Arrangement::Fixed => self.fixed(colors, window, cx),
