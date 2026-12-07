@@ -10,7 +10,7 @@ import kotlin.math.abs
 /**
  * Looks past the bounds of the example's parents for what is in them: a shadow and a moved box drawn past a parent and
  * its grandparent, and past a faded parent, faded, a red child cut off at its parent as GPUI's content mask cuts it, and
- * rows cut where the element that scrolls them and the list begin, whose shadows fall on the next row, faded once the
+ * rows cut where the element that scrolls them and the list begin, whose shadows fall on the next row, faded while the
  * element and the list are.
  */
 @RunWith(AndroidJUnit4::class)
@@ -92,7 +92,7 @@ class OverflowTest {
 	fun aListRowScrolledHalfOutIsCutOffWhereTheListBeginsAndCastsItsShadowOnTheNextRow() = checkRowsUnder("List band", "Row 1")
 
 	@Test
-	fun theShadowsOfRowsAreFadedOnceTheElementThatScrollsThemAndTheListAre() {
+	fun theShadowsOfRowsAreFadedWhileTheElementThatScrollsThemAndTheListAre() {
 		show { scenario ->
 			val boxes = listOf("Scrolled 1", "Row 1")
 			val full = boxes.map { box ->
@@ -103,10 +103,17 @@ class OverflowTest {
 				}
 				darkness(shown, GRAY)
 			}
-			tap(texts(scenario) { texts -> texts.any { it.text == "Toggle fade" } }.first { it.text == "Toggle fade" })
+			val toggle = texts(scenario) { texts -> texts.any { it.text == "Toggle fade" } }.first { it.text == "Toggle fade" }
+			tap(toggle)
 			for ((box, dark) in boxes.zip(full)) {
 				awaitScreen(scenario, 40, BELOW, "a shadow under $box fainter than $dark darker", { element(it, box) }) {
 					darkness(it, FADED_GRAY) in FAINT..dark - FAINT
+				}
+			}
+			tap(toggle)
+			for ((box, dark) in boxes.zip(full)) {
+				awaitScreen(scenario, 40, BELOW, "a shadow under $box $dark darker again", { element(it, box) }) {
+					darkness(it, GRAY) >= dark - FAINT
 				}
 			}
 		}
