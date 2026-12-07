@@ -4,7 +4,6 @@ import android.os.SystemClock
 import android.text.method.PasswordTransformationMethod
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -229,10 +228,6 @@ class TextFieldsTest {
 	/** Types [text] in the field labelled [label] as an on-screen keyboard does. */
 	private fun commit(scenario: ActivityScenario<GpuiActivity>, label: String, text: String) =
 		onActivity(scenario) { commit(input(it, label), text) }
-
-	private fun commit(input: EditText, text: String) {
-		input.onCreateInputConnection(EditorInfo())!!.commitText(text, 1)
-	}
 
 	/**
 	 * Waits until the field labelled [label] has its label floated above its text or resting in its middle, the label's

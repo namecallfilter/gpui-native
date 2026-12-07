@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.EditorInfo
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -215,6 +216,17 @@ internal fun type(activity: Activity, text: String) {
 		"no keys type \"$text\""
 	}
 	for (key in keys) activity.dispatchKeyEvent(key)
+}
+
+/**
+ * Types [text] in [input] as an on-screen keyboard does, after the word that the keyboard composes, which a keyboard
+ * taking the input may make of the word at the cursor: Gboard does on API 29.
+ */
+internal fun commit(input: View, text: String) {
+	input.onCreateInputConnection(EditorInfo())!!.run {
+		finishComposingText()
+		commitText(text, 1)
+	}
 }
 
 /**

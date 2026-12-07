@@ -426,7 +426,7 @@ class InputTest {
 	}
 
 	private fun type(activity: GpuiActivity, index: Int, text: String) {
-		inputs(activity)[index].onCreateInputConnection(EditorInfo())!!.commitText(text, 1)
+		commit(inputs(activity)[index], text)
 	}
 
 	/** Presses the Enter key of a keyboard that is plugged in, in the input [index]. */
