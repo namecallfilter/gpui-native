@@ -631,16 +631,17 @@ features and font fallbacks.
   `border_gap_length_frame` give a prop of another element a length from that frame, as CSS's `anchor()` and
   `anchor-size()` take one from an anchor's box. The length is `handle.width()`, or `handle.left()`, how far
   right the frame's left edge is of the element's own, each where it is laid out, scaled with `times` and
-  offset with `+ px(…)`. Of several elements that track one handle, the last in tree order is followed.
+  offset with `+ px(…)`. A width takes only a frame's width.
   - The host gives the prop its length in the layout that first lays out both elements, before it draws
     them, and again after each layout that moves the frame, as it shows a value from a render: a change moves
     under the prop's transition. Until then the prop shows the element's own value, its default if it gives
     none.
-  - It shows its own value too while the frame is laid out apart from the element, in another overlay or
-    another row of a list, and, for a width, where the width could move the frame. A width follows a frame
-    only where the element or one around it is absolutely positioned, the nearest such element does not hold
-    the tracking element, and the tracking element is not the element or around it, so the layout again that
-    the width takes moves no frame that a length follows.
+  - The frame is that of the element that the handle names: of the elements that track it and are laid out
+    with the prop's, in the same window, overlay or row of a list, the last in tree order. While there is
+    none, the prop shows its own value.
+  - A width shows its own value too where it could move a frame that a handle names. It follows a frame only
+    where the element or one around it is absolutely positioned, and the nearest such element neither is nor
+    holds one that a handle names, so the layout again that the width takes moves none of those frames.
   - A handle made in each render names another frame each time, which the host is sent for both elements.
 - **Overlays**, in place of GPUI's `deferred` and `anchored`: `gpui::native::overlay` is an element whose
   children are shown in a layer above the window's content, in the order overlays were mounted, the one

@@ -11,23 +11,22 @@ use crate::{App, InteractiveElement, Pixels};
 /// element follows its frame with a length that [`width`](Self::width) or [`left`](Self::left)
 /// makes, given to [`w_frame`](FrameElement::w_frame),
 /// [`translate_x_frame`](FrameElement::translate_x_frame) or
-/// [`border_gap_length_frame`](FrameElement::border_gap_length_frame). Of several elements that
-/// track one handle, the last in tree order is followed.
+/// [`border_gap_length_frame`](FrameElement::border_gap_length_frame).
 ///
 /// The host gives the prop its length in the layout that first lays out both elements, before it
 /// draws the frame, and again after each layout that moves the frame, as it shows a value that a
-/// render gives the prop: a change moves under the prop's transition. Until then the prop shows
-/// the value that the element gives it otherwise, which is its default if it gives none. It does
-/// so while no element that is laid out with it tracks the handle: one in the same window, the
-/// same overlay or the same row of a list. It does so too where a width could move the frame it
-/// follows. A width follows a frame only where the element or one around it is absolutely
-/// positioned, the nearest such element does not hold the one that tracks the handle, and that
-/// one is not the element or around it. The layout that the width then takes is laid out again
-/// in the same frame, and moves no frame that a length follows.
+/// render gives the prop: a change moves under the prop's transition. The frame is that of the
+/// element that the handle names: of the elements that track it and are laid out with the prop's,
+/// in the same window, the same overlay or the same row of a list, the last in tree order. A
+/// width follows it only where it can move no frame that a handle names: the element or one
+/// around it is absolutely positioned, and the nearest such element neither is nor holds one that
+/// a handle names. The layout that the width then takes is laid out again in the same frame.
+/// Until it has a length, and while it follows no frame, the prop shows the value that the
+/// element gives it otherwise, which is its default if it gives none.
 ///
 /// A handle names its frame for as long as the app keeps it. One made in each render names
 /// another frame each time, which the host is sent for both elements.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FrameHandle(FrameId);
 
 /// A length that a prop takes from the frame of a [`FrameHandle`]: a scale times one of the
@@ -51,7 +50,7 @@ pub trait FrameElement: InteractiveElement {
 		self
 	}
 
-	/// Has the element's width be `length`.
+	/// Has the element's width be `length`, which is one of a frame's [width](FrameHandle::width).
 	#[must_use]
 	fn w_frame(self, length: FrameLength) -> Self {
 		follow(self, PropId::Width, length)
@@ -127,8 +126,16 @@ impl FrameHandle {
 
 impl FrameLength {
 	/// This length times `scale`.
+	///
+	/// # Panics
+	///
+	/// Panics if `scale` is not a finite number.
 	#[must_use]
 	pub fn times(self, scale: f32) -> Self {
+		assert!(
+			scale.is_finite(),
+			"a frame length is scaled by a finite number"
+		);
 		Self {
 			scale: self.scale * scale,
 			offset: self.offset * scale,
@@ -150,7 +157,16 @@ impl FrameLength {
 impl Add<Pixels> for FrameLength {
 	type Output = Self;
 
+	/// This length plus `offset`.
+	///
+	/// # Panics
+	///
+	/// Panics if `offset` is not a finite length.
 	fn add(self, offset: Pixels) -> Self {
+		assert!(
+			f32::from(offset).is_finite(),
+			"a frame length is offset by a finite length"
+		);
 		Self {
 			offset: self.offset + offset,
 			..self

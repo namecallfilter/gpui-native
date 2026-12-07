@@ -1098,6 +1098,7 @@ impl Commit<'_> {
 				entrance_style.as_deref(),
 				exit_style.as_deref(),
 				&transitions,
+				&frame_lengths,
 				self.cx,
 			)
 		});

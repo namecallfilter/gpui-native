@@ -4,9 +4,9 @@
 mod batches;
 
 use batches::batches;
-use gpui::native::{FrameElement, FrameHandle, TestApp};
+use gpui::native::{Bound, DrivenElement, DrivenValue, FrameElement, FrameHandle, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, Window, WindowOptions, div, px};
+use gpui::{AnyElement, Entity, Window, WindowOptions, div, px};
 
 /// Two tabs that track `first` and `second`, then the element that `indicator` makes.
 struct Tabs {
@@ -66,13 +66,55 @@ fn a_later_length_for_a_prop_replaces_the_earlier_one() {
 	let sent = sent(|tabs| {
 		div()
 			.w_frame(tabs.first.width())
-			.w_frame(tabs.second.left())
+			.w_frame(tabs.second.width())
 			.into_any_element()
 	});
 	let followed = "SetProps { node: NodeId(3), props: [Set(FrameLengths([FrameLength { prop: \
-	                Width, frame: FrameId(1), quantity: Left, scale: 1.0, offset: 0.0 }]))] }";
+	                Width, frame: FrameId(1), quantity: Width, scale: 1.0, offset: 0.0 }]))] }";
 	assert!(
 		sent.iter().any(|line| line == followed),
 		"{followed} in {sent:#?}"
 	);
+}
+
+#[test]
+#[should_panic = "a frame length is scaled by a finite number"]
+fn a_frame_length_scaled_by_a_number_that_is_not_finite_panics() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let _ = FrameHandle::new(cx).width().times(f32::NAN);
+	});
+}
+
+/// A tab that tracks `frame`, and an element whose translation is bound to `value` and follows
+/// that frame.
+struct BoundAndFollowing {
+	frame: FrameHandle,
+	value: Entity<DrivenValue>,
+}
+
+impl Render for BoundAndFollowing {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let slide = Bound::translate_x([(0., px(0.)), (1., px(10.))]);
+		div().child(div().track_frame(&self.frame)).child(
+			div()
+				.translate_x_frame(self.frame.left())
+				.bind(&self.value, slide),
+		)
+	}
+}
+
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic = "the element's TranslateX is bound to a value, so it takes no length from a frame"]
+fn a_debug_build_panics_on_a_bound_prop_that_takes_a_length_from_a_frame() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let shown = cx.new(|cx| BoundAndFollowing {
+			frame: FrameHandle::new(cx),
+			value: cx.new(|cx| DrivenValue::free(0., cx)),
+		});
+		cx.open_window(WindowOptions::default(), |_, _| shown)
+			.expect("the app has no window yet");
+	});
 }
