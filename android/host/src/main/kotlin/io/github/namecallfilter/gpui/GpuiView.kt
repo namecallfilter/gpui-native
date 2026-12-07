@@ -392,6 +392,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Tells the app of the user's accessibility timeouts each time they change while the view is in a window. */
 	private lateinit var timeoutsWatch: AutoCloseable
 
+	/** Tells the app whether touch exploration is on each time it turns on or off while the view is in a window. */
+	private lateinit var touchExplorationWatch: AutoCloseable
+
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		scaleWatch = DurationScale.watch(context) {
@@ -399,6 +402,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			reportAndLayOut()
 		}
 		timeoutsWatch = watchTimeouts()
+		touchExplorationWatch = watchTouchExploration()
 		attach()
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnTouchModeChangeListener(touchModeChanges)
@@ -418,7 +422,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		attachment = with(environment) {
 			Bridge.nativeAttach(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
-				top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(),
+				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(),
 			)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
@@ -431,6 +435,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
 		scaleWatch.close()
 		timeoutsWatch.close()
+		touchExplorationWatch.close()
 		// A view out of its window hears of no end to the keyboard's moves.
 		keyboardMoving = null
 		detach()
@@ -459,6 +464,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return AutoCloseable { accessibility.removeAccessibilityServicesStateChangeListener(listener) }
 	}
 
+	/**
+	 * Tells the app whether touch exploration is on each time Android tells that it turned on or off, until the watch
+	 * this returns is closed.
+	 */
+	private fun watchTouchExploration(): AutoCloseable {
+		val accessibility = context.getSystemService(AccessibilityManager::class.java)
+		val listener = AccessibilityManager.TouchExplorationStateChangeListener { reportAndLayOut() }
+		// Given no handler, Android calls the listener on the main thread.
+		accessibility.addTouchExplorationStateChangeListener(listener)
+		return AutoCloseable { accessibility.removeTouchExplorationStateChangeListener(listener) }
+	}
+
 	override fun onConfigurationChanged(newConfig: Configuration) {
 		super.onConfigurationChanged(newConfig)
 		val reported = environment ?: return
@@ -484,7 +501,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return with(environment) {
 			Bridge.nativeEnvironment(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
-				top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(),
+				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(),
 			)
 		}
 	}
@@ -540,6 +557,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			durationScale = DurationScale.current(),
 			interactiveTimeout = accessibility.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_CONTROLS),
 			nonInteractiveTimeout = accessibility.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_TEXT),
+			touchExploration = accessibility.isTouchExplorationEnabled,
 			top = fromTop(bars[1]),
 			right = fromRight(bars[2]),
 			bottom = fromWindowBottom(bars[3]),
@@ -2493,6 +2511,7 @@ private data class Environment(
 	val durationScale: Float,
 	val interactiveTimeout: Int,
 	val nonInteractiveTimeout: Int,
+	val touchExploration: Boolean,
 	val top: Float,
 	val right: Float,
 	val bottom: Float,

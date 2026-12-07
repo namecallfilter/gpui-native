@@ -42,6 +42,7 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		animator_duration_scale: 1.,
 		interactive_ui_timeout: Duration::from_secs(30),
 		non_interactive_ui_timeout: Duration::from_secs(10),
+		touch_exploration_enabled: true,
 		safe_area: Edges {
 			top: px(24.),
 			right: px(0.),
@@ -63,7 +64,8 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		white_text(5, "Safe area: 24.00 0.00 48.00 0.00"),
 		white_text(6, "Keyboard: 300.00"),
 		white_text(7, "Timeouts: 10.00 s to read, 30.00 s to act"),
-		"SetProps { node: NodeId(8), props: [Set(TextColor(Rgba(0xffffffff)))] }".to_owned(),
+		white_text(8, "Touch exploration: on"),
+		"SetProps { node: NodeId(9), props: [Set(TextColor(Rgba(0xffffffff)))] }".to_owned(),
 	]);
 
 	app.environment_changed(Environment {

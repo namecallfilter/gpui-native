@@ -176,6 +176,17 @@ class EnvironmentTest {
 	}
 
 	@Test
+	fun touchExplorationTurningOnAndOffReachesTheApp() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { _, status -> status.line("Touch exploration") == "off" }
+			withTouchExploration {
+				awaitStatus(scenario) { _, status -> status.line("Touch exploration") == "on" }
+			}
+			awaitStatus(scenario) { _, status -> status.line("Touch exploration") == "off" }
+		}
+	}
+
+	@Test
 	fun aNewFontScaleShowsTextAtTheNewSizeInTheSameActivity() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val before = textHeight(texts(scenario) { texts -> texts.any { it.text == "Font scale: 1.00" } })

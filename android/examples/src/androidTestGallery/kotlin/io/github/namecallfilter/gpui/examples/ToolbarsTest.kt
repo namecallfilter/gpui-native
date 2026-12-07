@@ -62,6 +62,24 @@ class ToolbarsTest {
 	}
 
 	@Test
+	fun whileTouchExplorationIsOnTheFloatingToolbarsStayExpandedWithTheSwitchOff() = show {
+		withTouchExploration {
+			now(::toggle)
+			await("the switch to be off") { now { !described(it, "Expanded").createAccessibilityNodeInfo().isChecked } }
+			// A toolbar that collapses has its FAB grow off 56 dp long before half a second is up.
+			val until = SystemClock.uptimeMillis() + 500
+			while (SystemClock.uptimeMillis() < until) {
+				now { activity -> for (fab in FABS) near("$fab with the switch off", 56, described(activity, fab).width, activity) }
+				SystemClock.sleep(16)
+			}
+			now { activity -> assertTrue("Search is shown", described(activity, "Search").isShown) }
+		}
+		await("the FABs to collapse once touch exploration is off") {
+			now { activity -> FABS.all { abs(described(activity, it).width - dp(activity, 80)) <= 1 } }
+		}
+	}
+
+	@Test
 	fun theVerticalToolbarShortensItsColumnTowardItsFabWhoseBottomStaysWhereItIs() = show {
 		val bottom = now { activity ->
 			// Its padding, 8 dp at each end, and two 48 dp items.

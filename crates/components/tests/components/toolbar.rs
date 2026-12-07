@@ -5,7 +5,8 @@
 //! `fast_spatial` as it expands and collapses, and are hidden while it is collapsed. With a FAB,
 //! its row narrows to nothing toward the FAB as it collapses, and the FAB grows from 56 dp to 80.
 //! Either toolbar gives its standard icon buttons its content color, and a floating toolbar moves
-//! one dp out of the window for each that its exit value moves.
+//! one dp out of the window for each that its exit value moves. While touch exploration is on, a
+//! floating toolbar is expanded whatever the app says, and neither toolbar follows its exit value.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -13,7 +14,7 @@ use std::rc::Rc;
 
 use gpui::native::{DrivenValue, Environment, NodeId, Role, Settled, TestApp};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Axis, Edges, bounds, div, point, px, size, svg};
+use gpui::{AnyElement, App, Axis, Edges, Entity, bounds, div, point, px, size, svg};
 use gpui_native_components::{
 	FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar, FloatingToolbarExitDirection,
 	IconButton,
@@ -208,6 +209,38 @@ fn a_docked_toolbar_collapses_by_its_exit_value_down_to_no_height_with_the_safe_
 	]]);
 }
 
+/// Whether the toolbar that `make` makes with an exit value binds `prop` to the value, as the host
+/// tells the app that touch exploration is off, then on, then off again.
+fn exits_while_exploring(
+	prop: PropId, make: impl Fn(&Entity<DrivenValue>) -> AnyElement + 'static,
+) -> [bool; 3] {
+	let mut app = TestApp::with_assets(Icons);
+	let value = app.update(|cx| cx.new(|cx| DrivenValue::free(0., cx)));
+	support::open(&mut app, move || make(&value));
+	let mut batches = app.take_batches();
+	[false, true, false].map(|on| {
+		app.environment_changed(Environment {
+			touch_exploration_enabled: on,
+			..Environment::default()
+		});
+		batches.extend(app.take_batches());
+		support::bound(&batches)
+			.into_keys()
+			.any(|(_, bound)| bound == prop)
+	})
+}
+
+#[test]
+fn a_docked_toolbar_stays_all_the_way_in_while_touch_exploration_is_on() {
+	let bound = exits_while_exploring(PropId::Height, |value| {
+		FlexibleBottomAppBar::new()
+			.exit_always(value)
+			.item(icon("A"))
+			.into_any_element()
+	});
+	assert_eq!(bound, [true, false, true]);
+}
+
 #[test]
 fn a_floating_toolbar_is_its_items_8_dp_in_from_its_edges_and_takes_the_touches_on_it() {
 	let items = || [icon("A"), icon("B"), icon("C")];
@@ -266,6 +299,24 @@ fn a_floating_toolbar_moves_a_dp_out_of_the_window_toward_its_exit_for_each_its_
 				);
 			}
 		}
+	}
+}
+
+#[test]
+fn a_floating_toolbar_stays_where_it_is_laid_out_while_touch_exploration_is_on() {
+	for with_fab in [false, true] {
+		let bound = exits_while_exploring(PropId::TranslateY, move |value| {
+			let toolbar = FloatingToolbar::horizontal("toolbar")
+				.exit_always(value, FloatingToolbarExitDirection::Bottom)
+				.item(icon("A"));
+			let toolbar = if with_fab {
+				toolbar.fab(fab())
+			} else {
+				toolbar
+			};
+			toolbar.into_any_element()
+		});
+		assert_eq!(bound, [true, false, true], "with a FAB: {with_fab}");
 	}
 }
 
@@ -491,6 +542,38 @@ fn a_floating_toolbar_that_jumps_to_where_it_is_moving_rests_there() {
 		toggled.bound().is_empty(),
 		"the toolbar rests expanded, unbound"
 	);
+}
+
+#[test]
+fn a_floating_toolbar_that_the_app_collapses_is_expanded_while_touch_exploration_is_on() {
+	let explore = |toggled: &mut Toggled, on: bool| {
+		toggled.app.environment_changed(Environment {
+			touch_exploration_enabled: on,
+			..Environment::default()
+		});
+		toggled.take()
+	};
+	let mut toggled = Toggled::new(with_ends, false);
+	let toolbar = with_prop(&toggled.batches[0], &Prop::Occlude(true));
+	let animations = explore(&mut toggled, true);
+	let [expand] = animations[..] else {
+		panic!("one value expands the toolbar: {animations:?}");
+	};
+	assert_eq!((expand.2, expand.3), (1., FAST_SPATIAL));
+	toggled.settle(expand);
+	assert_eq!(toggled.frames(0.)[&toolbar], [0., 0., 160., 64.]);
+	for expanded in [true, false] {
+		let animations = toggled.set_expanded(expanded);
+		assert!(
+			animations.is_empty(),
+			"the toolbar stays expanded where the app says {expanded}: {animations:?}"
+		);
+	}
+	let animations = explore(&mut toggled, false);
+	let [collapse] = animations[..] else {
+		panic!("one value collapses the toolbar as the app says: {animations:?}");
+	};
+	assert_eq!(collapse.2, 0.);
 }
 
 /// A vertical toolbar with a leading, a main and a trailing item.

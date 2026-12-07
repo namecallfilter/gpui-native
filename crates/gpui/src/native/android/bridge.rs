@@ -78,6 +78,8 @@ struct Screen {
 	interactive_timeout: jint,
 	/// How many milliseconds UI with only text or icons that hides itself stays at least, or 0.
 	non_interactive_timeout: jint,
+	/// Whether a touch exploration service, such as a screen reader, is on.
+	touch_exploration: bool,
 	/// How far the system bars and the display cutout cover the view at each edge.
 	safe_area: Insets,
 	/// How far up from the bottom of the view the keyboard covers it.
@@ -99,6 +101,7 @@ impl Screen {
 			animator_duration_scale: self.duration_scale,
 			interactive_ui_timeout: millis(self.interactive_timeout),
 			non_interactive_ui_timeout: millis(self.non_interactive_timeout),
+			touch_exploration_enabled: self.touch_exploration,
 			safe_area: Edges {
 				top: dp(self.safe_area.top),
 				right: dp(self.safe_area.right),
@@ -143,8 +146,9 @@ fn system_palette(env: &Env<'_>, colors: &JIntArray<'_>) -> Result<Option<Box<Sy
 pub fn native_attach<'local>(
 	mut env: EnvUnowned<'local>, class: JClass<'local>, width: jfloat, height: jfloat,
 	density: jfloat, font_scale: jfloat, duration_scale: jfloat, interactive_timeout: jint,
-	non_interactive_timeout: jint, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
-	keyboard: jfloat, dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>,
+	non_interactive_timeout: jint, touch_exploration: jboolean, top: jfloat, right: jfloat,
+	bottom: jfloat, left: jfloat, keyboard: jfloat, dialog_width: jfloat, dark: jboolean,
+	palette: JIntArray<'local>,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
 		let screen = Screen {
@@ -155,6 +159,7 @@ pub fn native_attach<'local>(
 			duration_scale,
 			interactive_timeout,
 			non_interactive_timeout,
+			touch_exploration,
 			safe_area: Insets {
 				top,
 				right,
@@ -536,11 +541,11 @@ pub fn native_drag_ended<'local>(
 /// Tells the app that the host's view is `width` by `height` pixels at `density` pixels to the dp,
 /// that the host draws text `font_scale` times its size and animations `duration_scale` times as
 /// long as their own, that UI that hides itself stays at least `interactive_timeout`
-/// milliseconds with controls and `non_interactive_timeout` without, that the system bars and the
-/// display cutout cover the view `top`, `right`, `bottom` and `left` pixels in from its edges
-/// and the keyboard `keyboard` pixels up from its bottom, that the platform prefers dialogs
-/// `dialog_width` pixels wide, or 0 where it has no such width, and whether the system is in dark
-/// mode.
+/// milliseconds with controls and `non_interactive_timeout` without, that a touch exploration
+/// service is on if `touch_exploration`, that the system bars and the display cutout cover the
+/// view `top`, `right`, `bottom` and `left` pixels in from its edges and the keyboard
+/// `keyboard` pixels up from its bottom, that the platform prefers dialogs `dialog_width` pixels
+/// wide, or 0 where it has no such width, and whether the system is in dark mode.
 /// `palette` is the colors of the system's palette, as the host's `systemPalette` reads them, or
 /// null where it has none.
 ///
@@ -550,8 +555,9 @@ pub fn native_drag_ended<'local>(
 pub fn native_environment<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
 	density: jfloat, font_scale: jfloat, duration_scale: jfloat, interactive_timeout: jint,
-	non_interactive_timeout: jint, top: jfloat, right: jfloat, bottom: jfloat, left: jfloat,
-	keyboard: jfloat, dialog_width: jfloat, dark: jboolean, palette: JIntArray<'local>,
+	non_interactive_timeout: jint, touch_exploration: jboolean, top: jfloat, right: jfloat,
+	bottom: jfloat, left: jfloat, keyboard: jfloat, dialog_width: jfloat, dark: jboolean,
+	palette: JIntArray<'local>,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
 		let screen = Screen {
@@ -562,6 +568,7 @@ pub fn native_environment<'local>(
 			duration_scale,
 			interactive_timeout,
 			non_interactive_timeout,
+			touch_exploration,
 			safe_area: Insets {
 				top,
 				right,
