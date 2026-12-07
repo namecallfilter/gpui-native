@@ -231,6 +231,15 @@ impl Fields {
 					},
 				)),
 			)
+			.child(
+				button("read-only-focus-other", "Read only and focus other").on_click(cx.listener(
+					|fields: &mut Self, _: &ClickEvent, window, cx| {
+						fields.settings.read_only = true;
+						fields.other.read(cx).focus_handle().focus(window);
+						cx.notify();
+					},
+				)),
+			)
 	}
 }
 
