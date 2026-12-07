@@ -51,8 +51,8 @@ internal class LayoutLengths {
 	}
 
 	/**
-	 * Has the view show [length] of [prop] in the unit [tag]. A spring that overshoots does not take a size, a padding or
-	 * a gap below 0.
+	 * Has the view show [length] of [prop] in the unit [tag]. A spring that overshoots does not take a size, a padding, a
+	 * gap or a border's width below 0.
 	 */
 	fun show(prop: Int, tag: Int, length: Float) {
 		val index = index(prop)
@@ -83,15 +83,20 @@ internal class LayoutLengths {
 	}
 
 	companion object {
-		/** Where in the arrays the width, the height, the padding, the margin and the gaps are. */
+		/** Where in the arrays the width, the height, the padding, the margin, the gaps and the border's widths are. */
 		private const val PADDING = 2
 		private const val MARGIN = 6
 		private const val GAP = 10
-		private const val COUNT = 12
+		private const val BORDER = 12
+		private const val COUNT = 16
 
-		private val PROPS = (Wire.PropId.WIDTH..Wire.PropId.PADDING_LEFT) + (Wire.PropId.MARGIN_TOP..Wire.PropId.ROW_GAP)
+		private val PROPS = (Wire.PropId.WIDTH..Wire.PropId.PADDING_LEFT) + (Wire.PropId.MARGIN_TOP..Wire.PropId.ROW_GAP) +
+			(Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH)
 
-		/** Whether [prop] is a layout prop that a transition can move. */
+		/**
+		 * Whether [prop] is a length in a unit that a transition can move and the layout takes: a size, a padding, a margin
+		 * or a gap. A border's width is kept here too, and is in dp alone, drawn as it moves as well as laid out.
+		 */
 		fun has(prop: Int): Boolean =
 			prop in Wire.PropId.WIDTH..Wire.PropId.PADDING_LEFT || prop in Wire.PropId.MARGIN_TOP..Wire.PropId.ROW_GAP
 
@@ -106,6 +111,7 @@ internal class LayoutLengths {
 		private fun index(prop: Int): Int = when (prop) {
 			in Wire.PropId.WIDTH..Wire.PropId.PADDING_LEFT -> prop - Wire.PropId.WIDTH
 			in Wire.PropId.MARGIN_TOP..Wire.PropId.ROW_GAP -> prop - Wire.PropId.MARGIN_TOP + MARGIN
+			in Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH -> prop - Wire.PropId.BORDER_TOP_WIDTH + BORDER
 			else -> throw IllegalArgumentException("no transition moves the layout prop $prop")
 		}
 	}

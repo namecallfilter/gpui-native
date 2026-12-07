@@ -492,6 +492,10 @@ fn takes_stops(prop: PropId) -> bool {
 			| PropId::MarginLeft
 			| PropId::ColumnGap
 			| PropId::RowGap
+			| PropId::BorderTopWidth
+			| PropId::BorderRightWidth
+			| PropId::BorderBottomWidth
+			| PropId::BorderLeftWidth
 			| PropId::BorderGapStart
 			| PropId::BorderGapLength
 	)

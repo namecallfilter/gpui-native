@@ -529,8 +529,9 @@ pub struct Bound {
 	mapping: MappingBuf,
 }
 
-/// One edge of an element, along which [`Bound::padding`] and [`Bound::margin`] drive its
-/// padding or margin, and [`border_gap`](super::StyledExt::border_gap) leaves a gap in its border.
+/// One edge of an element, along which [`Bound::padding`], [`Bound::margin`] and
+/// [`Bound::border_width`] drive its padding, margin or border width, and
+/// [`border_gap`](super::StyledExt::border_gap) leaves a gap in its border.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Edge {
 	#[default]
@@ -558,6 +559,7 @@ enum BoundProp {
 	Padding(Edge),
 	Margin(Edge),
 	Gap(Axis),
+	BorderWidth(Edge),
 	BorderGapStart,
 	BorderGapLength,
 	Hidden,
@@ -747,6 +749,26 @@ impl Bound {
 		Self::stops(BoundProp::Gap(axis), stops)
 	}
 
+	/// The width of the element's border along one edge, which never goes below 0. A border that
+	/// takes room in layout moves what is in the element with it, as a padding does, and an
+	/// [overlay](super::StyledExt::border_overlay) is only drawn with it.
+	#[must_use]
+	pub fn border_width(
+		edge: Edge, stops: impl IntoIterator<Item = (f32, impl Into<AbsoluteLength>)>,
+	) -> Self {
+		let stops = stops.into_iter().map(|(at, width)| {
+			let width = dp(width.into());
+			let prop = match edge {
+				Edge::Top => wire::Prop::BorderTopWidth(width),
+				Edge::Right => wire::Prop::BorderRightWidth(width),
+				Edge::Bottom => wire::Prop::BorderBottomWidth(width),
+				Edge::Left => wire::Prop::BorderLeftWidth(width),
+			};
+			(at, prop)
+		});
+		Self::stops(BoundProp::BorderWidth(edge), stops)
+	}
+
 	/// How far along its edge the [gap](super::StyledExt::border_gap) in the element's border
 	/// starts, which never goes below 0. The gap is along the edge that
 	/// [`border_gap_edge`](super::StyledExt::border_gap_edge) gives.
@@ -832,6 +854,10 @@ impl BoundProp {
 			Self::Margin(Edge::Left) => style.margin.left.is_some(),
 			Self::Gap(Axis::Horizontal) => style.gap.width.is_some(),
 			Self::Gap(Axis::Vertical) => style.gap.height.is_some(),
+			Self::BorderWidth(Edge::Top) => style.border_widths.top.is_some(),
+			Self::BorderWidth(Edge::Right) => style.border_widths.right.is_some(),
+			Self::BorderWidth(Edge::Bottom) => style.border_widths.bottom.is_some(),
+			Self::BorderWidth(Edge::Left) => style.border_widths.left.is_some(),
 			Self::BorderGapStart => style.border_gap_start.is_some(),
 			Self::BorderGapLength => style.border_gap_length.is_some(),
 			Self::Hidden => style.visibility.is_some(),

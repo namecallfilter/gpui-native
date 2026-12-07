@@ -341,6 +341,18 @@ mod a_debug_build_panics_on_a_bound_prop_that_the_style_gives_a_value {
 		row_gap: "the element's Gap(Vertical) is bound to a value, so its style gives it no other value",
 			|this| this.gap_y(px(1.)),
 			Bound::gap(Axis::Vertical, [(0., px(2.))]);
+		border_top_width: "the element's BorderWidth(Top) is bound to a value, so its style gives it no other value",
+			|this| this.border_t_1(),
+			Bound::border_width(Edge::Top, [(0., px(2.))]);
+		border_right_width: "the element's BorderWidth(Right) is bound to a value, so its style gives it no other value",
+			|this| this.border_r_1(),
+			Bound::border_width(Edge::Right, [(0., px(2.))]);
+		border_bottom_width: "the element's BorderWidth(Bottom) is bound to a value, so its style gives it no other value",
+			|this| this.border_b_1(),
+			Bound::border_width(Edge::Bottom, [(0., px(2.))]);
+		border_left_width: "the element's BorderWidth(Left) is bound to a value, so its style gives it no other value",
+			|this| this.border_l_1(),
+			Bound::border_width(Edge::Left, [(0., px(2.))]);
 		border_gap_start: "the element's BorderGapStart is bound to a value, so its style gives it no other value",
 			|this| this.border_gap(Edge::Top, px(1.), px(2.)),
 			Bound::border_gap_start([(0., px(2.))]);
@@ -433,6 +445,38 @@ fn each_layout_prop_is_bound_to_a_value_through_stops_of_lengths() {
 	]
 	.map(|prop| format!("Bind(Binding {{ value: ValueId(0), mapping: Stops([(0.0, {prop})]) }})"));
 	assert_eq!(props, [format!(
+		"SetProps {{ node: NodeId(0), props: [{}] }}",
+		bound.join(", ")
+	)]);
+}
+
+#[test]
+fn each_width_of_a_border_is_bound_to_a_value_through_stops_of_lengths() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		let edges = [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left];
+		let mut element = div();
+		for (edge, width) in edges.into_iter().zip([1., 2., 3., 4.]) {
+			element = element.bind(
+				value,
+				Bound::border_width(edge, [(0., px(0.)), (1., px(width))]),
+			);
+		}
+		element.into_any_element()
+	});
+	let bound = [
+		("BorderTopWidth", 1.),
+		("BorderRightWidth", 2.),
+		("BorderBottomWidth", 3.),
+		("BorderLeftWidth", 4.),
+	]
+	.map(|(prop, width)| {
+		format!(
+			"Bind(Binding {{ value: ValueId(0), mapping: Stops([(0.0, {prop}(0.0)), (1.0, {prop}({width:?}))]) }})"
+		)
+	});
+	assert_eq!(set_props(&mut app), [format!(
 		"SetProps {{ node: NodeId(0), props: [{}] }}",
 		bound.join(", ")
 	)]);

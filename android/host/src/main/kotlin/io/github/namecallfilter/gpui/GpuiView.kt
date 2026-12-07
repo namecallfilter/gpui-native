@@ -1592,13 +1592,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			view.foreground = rgba?.let { RippleDrawable(ColorStateList.valueOf(argb(it)), null, ColorDrawable(Color.WHITE)) }
 		}
 
-		override fun borderTopWidth(value: Float) = set { it.borderTopWidth(value) }
+		override fun borderTopWidth(value: Float) = setLayout { it.borderTopWidth(value) }
 
-		override fun borderRightWidth(value: Float) = set { it.borderRightWidth(value) }
+		override fun borderRightWidth(value: Float) = setLayout { it.borderRightWidth(value) }
 
-		override fun borderBottomWidth(value: Float) = set { it.borderBottomWidth(value) }
+		override fun borderBottomWidth(value: Float) = setLayout { it.borderBottomWidth(value) }
 
-		override fun borderLeftWidth(value: Float) = set { it.borderLeftWidth(value) }
+		override fun borderLeftWidth(value: Float) = setLayout { it.borderLeftWidth(value) }
 
 		override fun borderColor(rgba: Int) = set { it.borderColor(rgba) }
 
@@ -1796,8 +1796,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val lengths = layoutLengths[node] ?: if (LayoutLengths.isDefault(prop, reader.tag, length)) return else lengths()
 			lengths.laidOut(prop, reader.tag, length)
 			setRead()
-			if (lengths.layOut(node, prop)) view.requestLayout()
+			if (laysOut(prop) && lengths.layOut(node, prop)) view.requestLayout()
 		}
+
+		/** Whether the layout has the length of [prop] that the node's view shows: not the width of a border overlay. */
+		private fun laysOut(prop: Int): Boolean = prop !in BORDER_WIDTHS || (view.background as? Box)?.borderOverlay != true
 
 		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths().also { layoutLengths.put(node, it) }
 
@@ -1820,6 +1823,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private fun showLayout(prop: Int, tag: Int, length: Float) {
 			val lengths = lengths()
 			lengths.show(prop, tag, length)
+			if (!laysOut(prop)) return
 			if (applying) shownInBatch.put(node, true) else if (lengths.layOut(node, prop)) view.requestLayout()
 		}
 
@@ -1827,16 +1831,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		/**
 		 * Shows [channels] of [prop], in the unit [tag] if it is a length, moved there by the node's transition for it if it
-		 * has one. The width of a border that takes room changes at once, as its layout does.
+		 * has one.
 		 */
 		private fun moveTo(prop: Int, tag: Int, channels: FloatArray) {
 			when {
 				prop == Wire.PropId.TRANSLATE_X || prop == Wire.PropId.TRANSLATE_Y -> translate(prop, tag, channels)
 				LayoutLengths.has(prop) -> moveLayout(prop, tag, channels)
-				prop in BORDER_WIDTHS && (view.background as? Box)?.borderOverlay != true -> {
-					transitions.stop(node, prop)
-					show(prop, channels)
-				}
 				!transitions.move(node, prop, channels) -> show(prop, channels)
 			}
 		}
@@ -1912,7 +1912,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
 				Wire.PropId.ELEVATION -> box { it.elevation = pixels(max(value[0], 0f)) }
-				in BORDER_WIDTHS -> box { it.setBorderWidth(edge(prop), pixels(max(value[0], 0f))) }
+				in BORDER_WIDTHS -> {
+					box { it.setBorderWidth(edge(prop), pixels(max(value[0], 0f))) }
+					showLayout(prop, Wire.LengthTag.DP, value[0])
+				}
 				Wire.PropId.BORDER_GAP_START -> box { it.gapStart = pixels(max(value[0], 0f)) }
 				Wire.PropId.BORDER_GAP_LENGTH -> box { it.gapLength = pixels(max(value[0], 0f)) }
 				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).show(value)
@@ -2183,20 +2186,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		/**
-		 * A border that stops being an overlay takes room, so each of its widths that is moving goes at once to where it is
-		 * going, as [moveTo] has a width of such a border do. A batch gives a node's widths before this, so a batch that
-		 * takes the overlay away has them stop here, and one that makes the border an overlay has [moveTo] change them at
-		 * once, as the border still takes room then.
+		 * A border that stops being an overlay takes room, so the layout has the widths that the view shows from then on,
+		 * which may be on their way. A batch gives a node's widths before this, which the layout had then only if the
+		 * border took room.
 		 */
 		override fun borderOverlay(value: Boolean) {
 			box { it.borderOverlay = value }
 			if (value) return
-			val target = FloatArray(1)
-			for (prop in BORDER_WIDTHS) {
-				if (!transitions.target(node, prop, target)) continue
-				transitions.stop(node, prop)
-				show(prop, target)
-			}
+			if (applying) shownInBatch.put(node, true) else if (layoutLengths[node]?.layOutAll(node) == true) view.requestLayout()
 		}
 
 		override fun borderGapEdge(value: Int) = box { it.gapEdge = value }

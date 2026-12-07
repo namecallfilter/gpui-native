@@ -4,12 +4,9 @@
 mod batches;
 mod support;
 
-use std::sync::Mutex;
-
 use gpui::native::{Animated, Edge, StyledExt, TestApp, Timing, TransitionElement};
 use gpui::prelude::*;
 use gpui::{AnyElement, BoxShadow, Overflow, div, hsla, point, px, rems, rgb};
-use log::{LevelFilter, Log, Metadata, Record};
 
 /// The `SetProps` of each node of `build`'s tree when it is first shown.
 fn set_props(build: fn() -> AnyElement) -> Vec<String> {
@@ -121,71 +118,6 @@ fn an_element_sends_the_gap_in_its_border() {
 		 Set(BorderGapLength(8.0))] }"
 	]);
 }
-
-#[test]
-fn each_element_that_moves_the_widths_of_a_border_that_takes_room_is_warned_of_once() {
-	log::set_logger(&LOGGED).expect("no other test of this file sets a logger");
-	log::set_max_level(LevelFilter::Warn);
-	let mut app = TestApp::new();
-	let screen = support::open(&mut app, || {
-		let spring = Timing::spring(400., 0.5);
-		div()
-			.child(div().border_1().transition(Animated::BorderWidths, spring))
-			.child(div().border_1().transition(Animated::BorderWidths, spring))
-			.into_any_element()
-	});
-	support::show(&mut app, &screen, || {
-		let spring = Timing::spring(400., 0.5);
-		div()
-			.child(div().border_2().transition(Animated::BorderWidths, spring))
-			.child(div().border_2().transition(Animated::BorderWidths, spring))
-			.into_any_element()
-	});
-	let mut unwarned = TestApp::new();
-	support::open(&mut unwarned, || {
-		let spring = Timing::spring(400., 0.5);
-		div()
-			.child(
-				div()
-					.border_1()
-					.border_overlay()
-					.transition(Animated::BorderWidths, spring),
-			)
-			.child(div().border_1().transition(Animated::Opacity, spring))
-			.child(div().transition(Animated::BorderWidths, spring))
-			.into_any_element()
-	});
-
-	let logged = LOGGED
-		.0
-		.lock()
-		.expect("no test panics while it holds the lock");
-	let warnings = logged
-		.iter()
-		.filter(|message| message.contains("`Animated::BorderWidths`"))
-		.count();
-	assert_eq!(warnings, 2, "{logged:?}");
-}
-
-/// Keeps each message logged.
-struct Logged(Mutex<Vec<String>>);
-
-impl Log for Logged {
-	fn enabled(&self, _metadata: &Metadata) -> bool {
-		true
-	}
-
-	fn log(&self, record: &Record) {
-		self.0
-			.lock()
-			.expect("no test panics while it holds the lock")
-			.push(record.args().to_string());
-	}
-
-	fn flush(&self) {}
-}
-
-static LOGGED: Logged = Logged(Mutex::new(Vec::new()));
 
 #[test]
 fn an_opacity_past_either_end_is_sent_as_that_end() {
