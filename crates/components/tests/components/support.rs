@@ -9,8 +9,8 @@ use gpui::{AnyElement, AssetSource, Result, SharedString, Window, WindowOptions,
 use gpui_native_components::{ColorScheme, Colors, Theme};
 use gpui_native_layout::{Frame, Insets, LayoutTree, Size};
 use gpui_native_wire::{
-	Batch, Binding, DefiniteLength, Length, NodeKind, Op, Prop, PropChange, Timing, TimingKind,
-	ValueId,
+	Batch, Binding, DefiniteLength, Length, Mapping, NodeKind, Op, Prop, PropChange, PropId,
+	Timing, TimingKind, ValueId,
 };
 
 /// Renders what `build` returns, in a root that is laid out as an app's would be.
@@ -207,25 +207,40 @@ pub fn frames(bytes: &[u8], text_width: f32) -> Vec<[f32; 4]> {
 pub fn frames_shown<'a>(
 	batches: &[&[u8]], text_width: f32, shown: impl IntoIterator<Item = (NodeId, Prop<'a>)>,
 ) -> Vec<[f32; 4]> {
-	let screen = Environment {
+	let frames = laid_out(batches, text_width, &screen(), shown);
+	frames.into_iter().map(|(_, frame)| frame).collect()
+}
+
+/// The frames that [`frames_shown`] gives, by node.
+pub fn node_frames<'a>(
+	batches: &[&[u8]], text_width: f32, shown: impl IntoIterator<Item = (NodeId, Prop<'a>)>,
+) -> HashMap<NodeId, [f32; 4]> {
+	laid_out(batches, text_width, &screen(), shown)
+		.into_iter()
+		.collect()
+}
+
+/// A screen 400 dp wide and 800 dp tall.
+fn screen() -> Environment {
+	Environment {
 		viewport_size: size(px(400.), px(800.)),
 		..Environment::default()
-	};
-	laid_out(batches, text_width, &screen, shown)
+	}
 }
 
 /// The frames that [`frames`] gives, on a screen of the size of `environment`'s viewport, whose
 /// edges its safe area covers.
 pub fn frames_in(bytes: &[u8], text_width: f32, environment: &Environment) -> Vec<[f32; 4]> {
-	laid_out(&[bytes], text_width, environment, [])
+	let frames = laid_out(&[bytes], text_width, environment, []);
+	frames.into_iter().map(|(_, frame)| frame).collect()
 }
 
-/// The frames that [`frames_shown`] gives, on a screen of the size of `environment`'s viewport,
-/// whose edges its safe area covers.
+/// The frames that [`frames_shown`] gives, with the node of each, on a screen of the size of
+/// `environment`'s viewport, whose edges its safe area covers.
 fn laid_out<'a>(
 	batches: &[&[u8]], text_width: f32, environment: &Environment,
 	shown: impl IntoIterator<Item = (NodeId, Prop<'a>)>,
-) -> Vec<[f32; 4]> {
+) -> Vec<(NodeId, [f32; 4])> {
 	let mut tree = LayoutTree::new(1.);
 	for bytes in batches {
 		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -252,8 +267,43 @@ fn laid_out<'a>(
 	});
 	let mut frames: Vec<(NodeId, Frame)> = tree.frames().collect();
 	frames.sort_by_key(|(node, _)| *node);
-	let frame = |(_, frame): (NodeId, Frame)| [frame.x, frame.y, frame.width, frame.height];
+	let frame =
+		|(node, frame): (NodeId, Frame)| (node, [frame.x, frame.y, frame.width, frame.height]);
 	frames.into_iter().skip(1).map(frame).collect()
+}
+
+/// The value and the stops of each prop that `batches`, sent in that order, have bound, by node and
+/// prop.
+pub fn bound(batches: &[Vec<u8>]) -> HashMap<(NodeId, PropId), (ValueId, Stops<'_>)> {
+	let mut bound = HashMap::new();
+	for bytes in batches {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			let Op::SetProps { node, props } = op else {
+				continue;
+			};
+			for change in props {
+				match change {
+					PropChange::Bind(binding) => {
+						let Mapping::Stops(stops) = binding.mapping else {
+							panic!("a component binds props to stops: {binding:?}");
+						};
+						bound.insert(
+							(node, stops.prop()),
+							(binding.value, stops.iter().collect()),
+						);
+					}
+					PropChange::Set(prop) => {
+						bound.remove(&(node, prop.id()));
+					}
+					PropChange::Reset(prop) => {
+						bound.remove(&(node, prop));
+					}
+				}
+			}
+		}
+	}
+	bound
 }
 
 /// An icon 24 dp square with nothing in it.
@@ -284,6 +334,8 @@ pub fn shown_at(stops: &[(f32, Prop<'_>)], at: f32) -> Prop<'static> {
 		| Prop::MarginTop(Length::Dp(dp))
 		| Prop::MarginLeft(Length::Dp(dp))
 		| Prop::RowGap(DefiniteLength::Dp(dp))
+		| Prop::TranslateX(DefiniteLength::Dp(dp))
+		| Prop::TranslateY(DefiniteLength::Dp(dp))
 		| Prop::Opacity(dp) => dp,
 		other => panic!("no component binds a prop such as {other:?}"),
 	};
@@ -304,6 +356,8 @@ pub fn shown_at(stops: &[(f32, Prop<'_>)], at: f32) -> Prop<'static> {
 		Prop::MarginTop(_) => Prop::MarginTop(Length::Dp(shown)),
 		Prop::MarginLeft(_) => Prop::MarginLeft(Length::Dp(shown)),
 		Prop::RowGap(_) => Prop::RowGap(DefiniteLength::Dp(shown)),
+		Prop::TranslateX(_) => Prop::TranslateX(DefiniteLength::Dp(shown)),
+		Prop::TranslateY(_) => Prop::TranslateY(DefiniteLength::Dp(shown)),
 		_ => Prop::Opacity(shown),
 	}
 }
