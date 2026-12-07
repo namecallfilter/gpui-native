@@ -182,6 +182,10 @@ class FieldsTest {
 		keyboardStaysUpAsTheOtherInputTakesFocus("Read only and focus other") { !code(it).onCheckIsTextEditor() }
 
 	@Test
+	fun disablingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
+		keyboardStaysUpAsTheOtherInputTakesFocus("Disable and focus other") { !code(it).isEnabled }
+
+	@Test
 	fun theCodeHasTheAppsLetterSpacing() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
@@ -378,6 +382,6 @@ class FieldsTest {
 		val START = listOf("Code: ", "Kind: Text, Editable, Enabled, Colored", "Not focused")
 
 		/** The lines of status, the code and the other input, which show their text or their hint, and the buttons. */
-		const val TEXTS = 16
+		const val TEXTS = 17
 	}
 }
