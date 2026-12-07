@@ -32,9 +32,8 @@ class TransitionTest {
 	private lateinit var scale: String
 
 	@Before
-	fun letAnimationsRun() {
+	fun rememberAnimations() {
 		scale = shell("settings get global animator_duration_scale").trim()
-		shell("settings put global animator_duration_scale 1")
 	}
 
 	@After
@@ -257,7 +256,6 @@ class TransitionTest {
 
 	@Test
 	fun withAnimationsTurnedOffEachChangeIsDrawnAtOnce() {
-		shell("settings put global animator_duration_scale 0")
 		show(animations = false) { scenario, frames ->
 			val (from, to) = ends(scenario)
 			val start = now { frames.size }
@@ -418,7 +416,7 @@ class TransitionTest {
 	fun aBoxLooksPressedWhileItIsOnceTheViewIsAttachedAgain() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { it.size == TEXTS }
-			awaitAnimators(true)
+			animations(scenario, on = true)
 			val pressed = pressedColor(says(scenario, "Repressed"))
 			now { reattach(it) }
 			val box = texts(scenario) { it.size == TEXTS }.first { it.text == "Pressed" }
@@ -440,7 +438,7 @@ class TransitionTest {
 	fun aBoxThatMovesWhenTheViewIsAttachedAgainIsDrawnWhereItWasGoing() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { it.size == TEXTS }
-			awaitAnimators(true)
+			animations(scenario, on = true)
 			if (!says(scenario, "Moved")) now { click(it, "Move") }
 			awaitTweenedX { abs(it - MOVED) < 0.5f }
 			now { click(it, "Move") }
@@ -509,13 +507,13 @@ class TransitionTest {
 	)
 
 	/**
-	 * Shows the app's boxes, once each has been laid out, the window shown and animations turned on or off as the
-	 * system's settings were last told, to [check], with what each frame shows from then on.
+	 * Shows the app's boxes, once each has been laid out, the window shown and [animations] turned on or off, to [check],
+	 * with what each frame shows from then on.
 	 */
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, MutableList<Shown>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { it.size == TEXTS }
-			awaitAnimators(animations)
+			animations(scenario, animations)
 			val frames = ArrayList<Shown>()
 			now { activity ->
 				val tweened = element(activity, "Tweened")

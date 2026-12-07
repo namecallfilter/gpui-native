@@ -52,8 +52,8 @@ class NavigationRailsTest {
 	}
 
 	@Test
-	fun theRailsWidthMovesBetweenItsEndsWithoutPassingEither() = withAnimators(durationScale = SLOW) {
-		show {
+	fun theRailsWidthMovesBetweenItsEndsWithoutPassingEither() = show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			val collapsed = now { rail(it).width }
 			val expanding = widths(::rail) { toggle(it, "Expand") }
 			val expanded = now { rail(it).width }

@@ -67,8 +67,8 @@ class TabsTest {
 	}
 
 	@Test
-	fun aPrimaryIndicatorSlidesToTheTabThatBecomesSelectedAndTakesItsContentsWidth() = withAnimators(durationScale = SLOW) {
-		show { scenario ->
+	fun aPrimaryIndicatorSlidesToTheTabThatBecomesSelectedAndTakesItsContentsWidth() = show { scenario ->
+		withAnimators(scenario, durationScale = SLOW) {
 			val least = MIN_INDICATOR * density(scenario)
 			val expected = { tab: Rect, content: Rect -> under(tab, max(content.width().toFloat(), least)) }
 			val from = awaitIndicator(scenario, "Flights", expected)
