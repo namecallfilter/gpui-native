@@ -1,9 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -57,7 +55,7 @@ class NavigationRailsTest {
 	fun theRailsWidthMovesBetweenItsEndsWithoutPassingEither() = withAnimators(durationScale = SLOW) {
 		show {
 			val collapsed = now { rail(it).width }
-			val expanding = widths { toggle(it, "Expand") }
+			val expanding = widths(::rail) { toggle(it, "Expand") }
 			val expanded = now { rail(it).width }
 			assertTrue("the expanded rail, $expanded px, is wider than its least width", expanded > now { dp(it, 220) })
 			assertTrue("the rail is between its ends through $expanding", expanding.all { it in collapsed..expanded })
@@ -65,7 +63,7 @@ class NavigationRailsTest {
 			assertTrue("the rail widens through widths between its ends: $expanding", expanding.any { it in collapsed + 1 until expanded })
 			assertEquals("the rail's last frame as it moves is as wide as at rest", expanded, expanding.last())
 
-			val collapsing = widths { toggle(it, "Collapse") }
+			val collapsing = widths(::rail) { toggle(it, "Collapse") }
 			assertEquals("the rail is as wide as it was collapsed", collapsed, now { rail(it).width })
 			assertTrue("the rail is between its ends through $collapsing", collapsing.all { it in collapsed..expanded })
 			assertTrue("the rail only narrows through $collapsing", collapsing.zipWithNext().all { (before, after) -> before >= after })
@@ -103,34 +101,6 @@ class NavigationRailsTest {
 			choose("Navigation rails")
 			texts(scenario) { texts -> texts.any { it.text == "Clicks: 0" } }
 			check(scenario)
-		}
-	}
-
-	/**
-	 * The rail's width, in pixels, in each frame drawn from when [start] runs until the screen has stood still for 1.5 s,
-	 * read as each frame is about to be drawn: a moving rail is laid out on every frame, which leaves a slow device no
-	 * idle time to wait for.
-	 */
-	private fun widths(start: (GpuiActivity) -> Unit): List<Int> {
-		val frames = ArrayList<Pair<Long, Int>>()
-		val listener = now { activity ->
-			val rail = rail(activity)
-			val listener = ViewTreeObserver.OnPreDrawListener {
-				frames += SystemClock.uptimeMillis() to rail.width
-				true
-			}
-			rail.viewTreeObserver.addOnPreDrawListener(listener)
-			start(activity)
-			listener
-		}
-		val deadline = SystemClock.uptimeMillis() + 30_000
-		while (now { frames.isEmpty() || SystemClock.uptimeMillis() - frames.last().first < STILL }) {
-			check(SystemClock.uptimeMillis() < deadline) { "the rail still moves after 30 s, through ${now { frames.map { it.second } }}" }
-			SystemClock.sleep(50)
-		}
-		return now { activity ->
-			rail(activity).viewTreeObserver.removeOnPreDrawListener(listener)
-			frames.map { it.second }
 		}
 	}
 
@@ -198,8 +168,5 @@ class NavigationRailsTest {
 		 * emulator that draws one every 100 to 300 ms.
 		 */
 		const val SLOW = 10
-
-		/** How long the screen stands still once the rail has stopped, in ms, past any gap between two frames as it moves. */
-		const val STILL = 1_500L
 	}
 }

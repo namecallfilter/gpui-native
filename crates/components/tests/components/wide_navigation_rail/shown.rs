@@ -10,20 +10,15 @@ use gpui::prelude::*;
 use gpui::{App, bounds, div, point, px, size};
 use gpui_native_components::WideNavigationRail;
 use gpui_native_layout::{Constraint, LayoutTree, Size};
-use gpui_native_wire::{
-	Batch, DefiniteLength, Length, Mapping, Op, Prop, PropChange, PropId, Timing, ValueId,
-};
+use gpui_native_wire::{Batch, Mapping, Op, Prop, PropChange, PropId, Timing, ValueId};
 
-use crate::support::{self, Icons};
+use crate::support::{self, Icons, Stops, shown_at};
 
 /// The size of the window, in dp, unless a test narrows it.
 const WINDOW: (f32, f32) = (600., 800.);
 
 /// Where something is, as `[x, y, width, height]` in the window.
 pub(super) type Frame = [f32; 4];
-
-/// What a bound prop is at each number of its value.
-pub(super) type Stops<'bytes> = Vec<(f32, Prop<'bytes>)>;
 
 /// A window that shows a rail, expanded or not as `expanded` is, the batches it has sent the host,
 /// and the size that the host lays out each label's text.
@@ -333,38 +328,5 @@ fn wrapped(width: f32, height: f32, room: Constraint) -> Size<f32> {
 			width: room.max(width / 2.),
 			height: 2. * height,
 		}
-	}
-}
-
-/// What a host shows of a prop bound through `stops` while its value is at `at`: linear between
-/// the stops and clamped outside them.
-pub(super) fn shown_at(stops: &[(f32, Prop<'_>)], at: f32) -> Prop<'static> {
-	let number = |prop: Prop<'_>| match prop {
-		Prop::Width(Length::Dp(dp))
-		| Prop::Height(Length::Dp(dp))
-		| Prop::MarginTop(Length::Dp(dp))
-		| Prop::MarginLeft(Length::Dp(dp))
-		| Prop::RowGap(DefiniteLength::Dp(dp))
-		| Prop::Opacity(dp) => dp,
-		other => panic!("a rail binds no prop such as {other:?}"),
-	};
-	let after = stops.partition_point(|(stop, _)| *stop <= at);
-	let shown = if after == 0 {
-		number(stops[0].1)
-	} else if after == stops.len() {
-		number(stops[after - 1].1)
-	} else {
-		let (start, from) = stops[after - 1];
-		let (end, to) = stops[after];
-		let (from, to) = (number(from), number(to));
-		from + (to - from) * (at - start) / (end - start)
-	};
-	match stops[0].1 {
-		Prop::Width(_) => Prop::Width(Length::Dp(shown)),
-		Prop::Height(_) => Prop::Height(Length::Dp(shown)),
-		Prop::MarginTop(_) => Prop::MarginTop(Length::Dp(shown)),
-		Prop::MarginLeft(_) => Prop::MarginLeft(Length::Dp(shown)),
-		Prop::RowGap(_) => Prop::RowGap(DefiniteLength::Dp(shown)),
-		_ => Prop::Opacity(shown),
 	}
 }

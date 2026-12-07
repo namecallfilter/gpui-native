@@ -17,6 +17,15 @@
 //! Material's motion schemes.
 
 use gpui::native::Timing;
+use gpui::{Pixels, px};
+
+/// Stops that move a length from `from` dp to `to` dp as a value that a spring moves goes from 0 to
+/// 1, and on past either as far as the spring carries the value, less than a whole step, as
+/// upstream's `lerp` of a `Dp` does.
+pub(crate) fn lerped(from: f32, to: f32) -> [(f32, Pixels); 2] {
+	let step = to - from;
+	[(-1., px(from - step)), (2., px(to + step))]
+}
 
 /// A motion scheme provides all the springs that components move by.
 ///

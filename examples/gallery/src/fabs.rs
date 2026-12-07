@@ -1,11 +1,12 @@
 //! A FAB of each size, which its size labels, an extended FAB of each size, which its size names,
-//! and an extended FAB whose text wraps in a parent narrower than it, each showing the gallery's
-//! icon. A line under them counts the clicks and says which was clicked last, by its label or its
+//! an extended FAB whose text wraps in a parent narrower than it, and an extended FAB that a button
+//! beside it, "Collapse" or "Expand", collapses and expands, each showing the gallery's icon. A
+//! line under them counts the FABs' clicks and says which was clicked last, by its label or its
 //! text.
 
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, ElementId, SharedString, Svg, Window, div, px, svg};
-use gpui_native_components::{ExtendedFloatingActionButton, FloatingActionButton};
+use gpui_native_components::{Button, ExtendedFloatingActionButton, FloatingActionButton};
 
 use crate::Section;
 
@@ -36,10 +37,14 @@ const EXTENDED_SIZES: [(&str, ExtendedSize); 4] = [
 /// The text of the extended FAB in a parent 160 dp wide, which is too long for one line there.
 const WRAPPED: &str = "Extended with a text that wraps";
 
+/// The text of the extended FAB that the button beside it collapses and expands.
+const COLLAPSIBLE: &str = "Collapsible";
+
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	cx.new(|_| Fabs {
 		clicks: 0,
 		clicked: None,
+		collapsed: false,
 	})
 	.into()
 }
@@ -49,6 +54,8 @@ struct Fabs {
 	clicks: u32,
 	/// The label or the text of the FAB or the extended FAB that was clicked last.
 	clicked: Option<&'static str>,
+	/// Whether the collapsible extended FAB is collapsed.
+	collapsed: bool,
 }
 
 impl Fabs {
@@ -75,6 +82,14 @@ impl Render for Fabs {
 		});
 		let wrapped = ExtendedFloatingActionButton::new(WRAPPED, WRAPPED, icon())
 			.on_click(Self::clicked(WRAPPED, cx));
+		let collapsible = ExtendedFloatingActionButton::new(COLLAPSIBLE, COLLAPSIBLE, icon())
+			.expanded(!self.collapsed)
+			.on_click(Self::clicked(COLLAPSIBLE, cx));
+		let toggle = if self.collapsed { "Expand" } else { "Collapse" };
+		let toggle = Button::tonal("toggle", toggle).on_click(cx.listener(|fabs, _, _, cx| {
+			fabs.collapsed = !fabs.collapsed;
+			cx.notify();
+		}));
 		let clicked = match self.clicked {
 			Some(label) => format!("Clicks: {}, the last on {label}", self.clicks),
 			None => "Clicks: 0".to_owned(),
@@ -87,6 +102,14 @@ impl Render for Fabs {
 			.child(div().flex().items_center().gap_x(px(16.)).children(fabs))
 			.children(extended)
 			.child(div().w(px(160.)).child(wrapped))
+			.child(
+				div()
+					.flex()
+					.items_center()
+					.gap_x(px(16.))
+					.child(collapsible)
+					.child(toggle),
+			)
 			.child(clicked)
 	}
 }

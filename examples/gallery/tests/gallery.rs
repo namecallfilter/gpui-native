@@ -316,7 +316,7 @@ fn a_click_on_a_fab_or_an_extended_fab_of_the_fabs_set_says_which_it_was() {
 
 	app.click(labelled(&chosen, "Medium FAB"));
 	assert!(shows(&batch(&mut app), "Clicks: 1, the last on Medium FAB"));
-	app.click(parent(&chosen, button(&chosen, "Small extended")));
+	app.click(labelled(&chosen, "Small extended"));
 	assert!(shows(
 		&batch(&mut app),
 		"Clicks: 2, the last on Small extended"

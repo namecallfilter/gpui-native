@@ -18,8 +18,8 @@ use gpui::{div, px, svg};
 use gpui_native_components::{VerticalArrangement, WideNavigationRail, WideNavigationRailItem};
 use gpui_native_wire::{Prop, PropId, Rgba, Timing, TimingKind};
 
-use self::shown::{Frame, Item, Shown, shown_at};
-use crate::support;
+use self::shown::{Frame, Item, Shown};
+use crate::support::{self, shown_at};
 
 /// The theme's default spatial motion.
 const DEFAULT_SPATIAL: Timing = Timing {
