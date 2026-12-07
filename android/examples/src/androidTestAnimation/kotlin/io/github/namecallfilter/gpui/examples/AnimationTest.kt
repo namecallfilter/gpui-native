@@ -52,6 +52,8 @@ class AnimationTest {
 			onActivity(scenario) { click(it, "Stop") }
 			await("the spinner to go") { now { elementOrNull(it, "Spinner") == null } }
 			withAnimators {
+				// The app hears the scale a few ms after the process's animators turn on, and times the fade with the scale it has.
+				texts(scenario) { texts -> texts.any { it.text == "Duration scale: 1" } }
 				val frames = record(1_800, during = { click(it, "Fade") }) { elementOrNull(it, "Fade box")?.alpha ?: -1f }
 				val fading = frames.map { it.value }.dropWhile { it < 0f || it > 0.05f }
 				assertTrue("the box fades in on frame after frame: $frames", fading.count { it > 0.05f && it < 0.95f } >= 5)
