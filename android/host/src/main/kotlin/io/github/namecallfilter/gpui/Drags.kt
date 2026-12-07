@@ -39,8 +39,8 @@ internal const val NO_DRAG = -1
  * when the first lifts. When the content's last finger lifts with the value held away from that bound, the value settles
  * at the speed the finger lifts at, which a fling of the content gives in place of the content flinging if the finger
  * is fast enough. Otherwise the content's fling moves the value on with what the content does not take, until the fling
- * ends. A finger's drag of the
- * value, or another writer that takes it over, moves it in place of the nested scrolls until they end.
+ * ends. A finger's drag of the value, or another writer that takes it over, moves it in place of the nested scrolls
+ * until they end.
  */
 internal class Drags(context: Context, private val host: Host, private val values: DrivenValues) {
 	interface Host {
@@ -86,9 +86,9 @@ internal class Drags(context: Context, private val host: Host, private val value
 	private val velocity = VelocityTracker.obtain()
 
 	/**
-	 * How fast the finger that lifts in the event that the host's view passes on moved along the vertical axis, in pixels
-	 * a second, or 0 if none lifts in it: the speed that the nested scrolls of content that end with that finger release
-	 * their value at.
+	 * How fast the finger that lifts in the event that [watch] passes on moved along the vertical axis, in pixels a
+	 * second, while it passes the event on, and 0 when none lifts in it and between events: the speed that the nested
+	 * scrolls of content that end with that finger release their value at.
 	 */
 	private var lift = 0f
 
@@ -126,14 +126,24 @@ internal class Drags(context: Context, private val host: Host, private val value
 	/** Forgets [node], which is gone. */
 	fun forget(node: Int) = declare(node, null)
 
-	/** Follows [event] of a touch on the host's view, in its coordinates. */
-	fun watch(event: MotionEvent) {
+	/**
+	 * Follows [event] of a touch on the host's view, in its coordinates, and returns what [dispatch], which passes it on to
+	 * the views in the host's view, returns.
+	 */
+	inline fun watch(event: MotionEvent, dispatch: () -> Boolean): Boolean {
+		follow(event)
+		val handled = dispatch()
+		lift = 0f
+		return handled
+	}
+
+	private fun follow(event: MotionEvent) {
 		velocity.addMovement(event)
 		val action = event.actionMasked
 		// Content ends the nested scrolls of its touch once the event in which its last finger lifts reaches it. A view
 		// that another finger is on has the content see that finger's own touch, which can end while the host's goes on.
 		val lifting = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP
-		lift = if (lifting) speed(event.getPointerId(event.actionIndex), horizontal = false) else 0f
+		if (lifting) lift = speed(event.getPointerId(event.actionIndex), horizontal = false)
 		when (action) {
 			MotionEvent.ACTION_DOWN -> down(event)
 			MotionEvent.ACTION_MOVE -> move(event)

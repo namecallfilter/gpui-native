@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.EdgeEffect
+import androidx.core.view.ViewCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -810,6 +811,35 @@ class DragTest {
 	}
 
 	@Test
+	fun aListThatEndsItsNestedScrollBetweenEventsLetsTheSheetGoWithNoSpeedThoughAFingerJustLiftedFast() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val list = listBounds(scenario)
+			val down = SystemClock.uptimeMillis()
+			val first = Point(list.exactCenterX(), list.top + 16f * DP)
+			val other = Point(list.exactCenterX(), list.top + 64f * DP)
+			send(MotionEvent.ACTION_DOWN, down, 0 to first)
+			first.y += SLOP
+			send(MotionEvent.ACTION_MOVE, down, 0 to first)
+			send(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to first, 1 to other)
+			// The list follows the second finger, so the first lifts moving down fast and moves nothing.
+			var time = SystemClock.uptimeMillis()
+			repeat(3) {
+				first.y += 10f * DP
+				time += 16
+				inject(event(MotionEvent.ACTION_MOVE, down, time, 0 to first, 1 to other))
+			}
+			inject(event(MotionEvent.ACTION_POINTER_UP, down, time + 16, 0 to first, 1 to other))
+			assertTrue("the list holds the sheet away from open", sheetY(scenario) > 0f)
+			// Content ends its nested scrolls between events as it leaves its window.
+			scenario.onActivity { items(it).stopNestedScroll(ViewCompat.TYPE_TOUCH) }
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+			send(MotionEvent.ACTION_CANCEL, down, 1 to other)
+		}
+	}
+
+	@Test
 	fun aFingerThatLiftsFromTheListWhileAnotherIsOnTheScrimSettlesTheSheetAtItsSpeed() {
 		show { scenario ->
 			open(scenario)
@@ -987,6 +1017,23 @@ class DragTest {
 			push.rest()
 			push.lift()
 			awaitEnded(scenario, ends + 2, "Header settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aFastLiftUpFromRowsStretchedAtTheirTopHidesTheHeaderThoughTheStretchTakesTheirFling() {
+		show { scenario ->
+			// Android draws no stretch while animators are off. Before Android 12, with none at all, the rows' fling hides
+			// the header instead. Android tells a process that animators turn on only once it has a window.
+			animations(on = true)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Row 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, HEADER * DP + 120f * DP)
+			finger.rest()
+			// Far too short to pass the stretch, the rows' fling goes into it, so they neither fling nor tell the header.
+			finger.fling(0f, -2f * DP, 3)
+			awaitEnded(scenario, ends + 1, "Header settled on 0 at 0.00")
 		}
 	}
 
