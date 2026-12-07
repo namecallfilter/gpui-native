@@ -4,7 +4,7 @@
 use std::array;
 
 use gpui::native::{DrivenValue, Settled, Timing};
-use gpui::{AppContext as _, Context, Entity, Task};
+use gpui::{Context, Entity, Task};
 
 /// Whether a component is expanded, and the `N` values, each from 0, collapsed, to 1, expanded,
 /// that the host moves it by between the two. The component is laid out as the values move while
@@ -13,12 +13,15 @@ pub(crate) struct Expansion<const N: usize = 1> {
 	values: [Entity<DrivenValue>; N],
 	expanded: bool,
 	moving: bool,
-	/// Ends the move once every value gets where it is going. A later move drops it, which stops it.
+	/// Ends the move once every value gets where it is going. A later move, or a rest where a drag
+	/// left the values, drops it, which stops it.
 	settles: Option<Task<()>>,
 }
 
 impl<const N: usize> Expansion<N> {
 	pub(crate) fn new(expanded: bool, cx: &mut Context<Self>) -> Self {
+		use gpui::AppContext as _;
+
 		Self {
 			values: array::from_fn(|_| cx.new(|cx| DrivenValue::free(progress(expanded), cx))),
 			expanded,
@@ -37,6 +40,7 @@ impl<const N: usize> Expansion<N> {
 		self.moving
 	}
 
+	/// The values, in the order of the timings that [`go_to`](Self::go_to) takes.
 	pub(crate) fn values(&self) -> &[Entity<DrivenValue>; N] {
 		&self.values
 	}
