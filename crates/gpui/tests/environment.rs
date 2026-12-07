@@ -22,7 +22,7 @@ const TEXT: NodeId = NodeId(1);
 /// What [`Screen`] shows in [`phone`].
 const ON_THE_PHONE: &str = concat!(
 	"400px by 800px at 2.5 with text at 1.3 and animations at 0.5, Dark, ",
-	"24px/0px/48px/0px with the keyboard at 300px, timeouts 10s/30s/30s"
+	"24px/0px/48px/0px with the keyboard at 300px, timeouts 10s/30s/30s, dialogs at 360px"
 );
 /// How long the UI that [`Screen`] shows the timeouts of stays unless the user asked for longer.
 const TIMEOUT: Duration = Duration::from_secs(4);
@@ -47,7 +47,7 @@ const TIMED: [TimedContent; 3] = [
 
 /// A phone in portrait, in dark mode, with animations taking half as long as their own, UI that
 /// hides itself kept 10 s or, with controls, 30 s, drawn under its system bars with the keyboard
-/// up.
+/// up, which prefers dialogs 360 dp wide.
 fn phone() -> Environment {
 	Environment {
 		viewport_size: size(px(400.), px(800.)),
@@ -63,6 +63,7 @@ fn phone() -> Environment {
 			left: px(0.),
 		},
 		keyboard_inset: px(300.),
+		preferred_dialog_width: px(360.),
 		appearance: WindowAppearance::Dark,
 		system_palette: None,
 	}
@@ -83,7 +84,7 @@ impl Render for Screen {
 		let safe_area = window.safe_area_insets();
 		let text = format!(
 			"{} by {} at {} with text at {} and animations at {}, {:?}, {}/{}/{}/{} with the keyboard at {}, \
-			 timeouts {:?}/{:?}/{:?}",
+			 timeouts {:?}/{:?}/{:?}, dialogs at {}",
 			viewport.width,
 			viewport.height,
 			window.scale_factor(),
@@ -98,6 +99,7 @@ impl Render for Screen {
 			window.recommended_timeout(TIMEOUT, TIMED[0]),
 			window.recommended_timeout(TIMEOUT, TIMED[1]),
 			window.recommended_timeout(TIMEOUT, TIMED[2]),
+			window.preferred_dialog_width(),
 		);
 		div().child(text).child(self.inner.clone())
 	}

@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.content.res.Resources
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
@@ -9,6 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
@@ -47,6 +49,28 @@ class DialogsTest {
 			}
 			tap(text(scenario, "Cancel"))
 			closed(scenario, "Cancel")
+		}
+	}
+
+	@Test
+	fun aDialogWhoseTextWantsMoreRoomIsAsWideAsThePlatformPrefersDialogs() {
+		val id = Resources.getSystem().getIdentifier("config_prefDialogWidth", "dimen", "android")
+		assumeTrue("the device has config_prefDialogWidth", id != 0)
+		show { scenario ->
+			val preferred = onActivity(scenario) { activity ->
+				val preferred = activity.resources.getDimension(id)
+				val content = activity.findViewById<View>(android.R.id.content)
+				val safe = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+				val narrowest = minOf((content.width - safe.left - safe.right).toFloat(), 560 * activity.resources.displayMetrics.density)
+				assumeTrue("the platform prefers dialogs narrower than the window and 560 dp, as on a phone", preferred < narrowest)
+				preferred
+			}
+			open(scenario, "Show dialog with icon", WITH_ICON)
+			// The text and the buttons' labels have lines of the same height.
+			val lines = text(scenario, WITH_ICON_TEXT).bounds.height().toFloat() / text(scenario, "Not now").bounds.height()
+			check(lines > 1.5) { "the dialog's text is $lines lines tall, so it wants no more room than the dialog has" }
+			val width = onActivity(scenario) { pane(it, WITH_ICON).width }
+			check(abs(width - preferred) <= 1) { "the dialog is $width pixels wide, where the platform prefers $preferred" }
 		}
 	}
 
@@ -154,6 +178,9 @@ class DialogsTest {
 
 		/** The title of the dialog with an icon. */
 		const val WITH_ICON = "Add a contact?"
+
+		/** The text of the dialog with an icon, which is wider than a dialog on a phone. */
+		const val WITH_ICON_TEXT = "Contacts that you add are kept on this device."
 
 		/** Material's baseline light `surfaceContainerHigh`, a dialog's container. */
 		const val SURFACE_CONTAINER_HIGH = 0xffece6f0.toInt()
