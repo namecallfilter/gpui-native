@@ -1,20 +1,23 @@
 mod canvas;
 mod inherited_text;
 mod list;
+mod old_children;
 mod overlay;
 mod values;
 
+use std::borrow::Cow;
 use std::ops::Range;
-use std::{iter, mem};
+use std::{iter, mem, vec};
 
 use canvas::Canvas;
-use collections::{FxHashSet, HashMap};
+use collections::FxHashSet;
 use gpui_native_wire::{
 	AnimatedValues, BatchWriter, DisplayListBuf, ListAlignment, NodeId, NodeKind, Rows,
 };
 use inherited_text::InheritedText;
 use list::List;
 pub(crate) use list::ListScrolled;
+use old_children::{Key, OldChildren};
 use overlay::{FocusMoves, Overlay};
 use refineable::Refineable;
 use values::HostValues;
@@ -24,14 +27,14 @@ use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
 	Accessibility, DrivenValue, ElementBinding, InputNode, NamedValues, NodeBinding,
-	Overlay as OverlayElement,
+	Overlay as OverlayElement, TextInputState,
 };
 use crate::node_props::NodeProps;
 use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, Interactivity,
-	ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size, Style, TextStyle,
-	Window,
+	ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size, Style, StyledText,
+	TextStyle, Window,
 };
 
 /// The node tree as the host has it after the last batch.
@@ -247,6 +250,76 @@ enum Lowered {
 	View(AnyView),
 }
 
+/// What an element holds, which is placed in the element's node once the node is made.
+enum Held {
+	Nothing,
+	Children(Vec<AnyElement>),
+	Rows(RowCount, RenderRows),
+	/// The state of a text input, whose text the node is given.
+	Input(Entity<TextInputState>),
+	/// An overlay's children, and the order and the handle that the overlay keeps once they are
+	/// placed.
+	Overlay {
+		children: Vec<AnyElement>,
+		order: u32,
+		handle: Option<FocusHandle>,
+	},
+}
+
+/// A node made for an element, with what the element holds still to be placed in it. A node is
+/// made apart from the recursion that places what it holds, whose every level would otherwise
+/// hold the props made for the node.
+struct Made<'update> {
+	id: NodeId,
+	held: Held,
+	/// The group that the element names.
+	group: Option<SharedString>,
+	/// The text style that the element gives what it holds: its own, or the one it inherits.
+	text: Cow<'update, InheritedText>,
+	/// What is around the element itself.
+	around: Around<'update>,
+}
+
+/// A place's content with the views it is in rendered and the node for the element they render
+/// made, or kept, and what is in the node still to be placed. Content is opened apart from the
+/// recursion that places what is in the nodes, whose every level would otherwise hold the
+/// element and the views.
+struct Opened<'update> {
+	inside: Inside<'update>,
+	/// The node that the place had, which is removed if the content is not placed in it.
+	existing: Option<NodeId>,
+	/// The views that the node is in, from the outermost in.
+	views: Vec<PlacedView>,
+	/// What is around the place.
+	around: Around<'update>,
+}
+
+/// What is still to be placed in an opened node.
+#[expect(
+	clippy::large_enum_variant,
+	reason = "an `Inside` is on the stack for one level of the recursion, and a box would allocate \
+	          for each element"
+)]
+enum Inside<'update> {
+	/// What a node made for an element holds.
+	Made(Made<'update>),
+	/// What is in a node whose content is kept.
+	Kept(NodeId),
+}
+
+/// A view that a node is placed in, as what is in the node is placed.
+enum PlacedView {
+	/// A view that is not rendered again.
+	Kept(RenderedView),
+	/// A view that is rendered again, whose record ends once what is in the node is placed: with
+	/// the text style it inherits and whether what is around it reads focus.
+	Rendered {
+		view: AnyView,
+		text: InheritedText,
+		reads_around: bool,
+	},
+}
+
 /// What a place in the tree is to show.
 #[expect(
 	clippy::large_enum_variant,
@@ -257,21 +330,6 @@ enum Content<'update> {
 	Element(Lowered, &'update InheritedText),
 	/// What the node in that place showed, with the text style it inherited then.
 	Kept,
-}
-
-/// What matches an element with the node its parent had for it, wherever that node was among its
-/// siblings.
-#[derive(Clone, Copy)]
-enum Key<'element> {
-	Id(&'element ElementId),
-	View(EntityId),
-}
-
-/// Where the nodes that have a key were among their siblings.
-#[derive(Default)]
-struct Keyed {
-	by_id: HashMap<ElementId, usize>,
-	by_view: HashMap<EntityId, usize>,
 }
 
 /// One snapshot's borrows: the tree as it was numbered, and what is built from it.
@@ -341,7 +399,8 @@ impl Tree {
 			entering: true,
 		};
 		let root = Content::Element(Lowered::View(root), &self.text);
-		let new_root = commit.place(self.root, root, Around::default());
+		let root = commit.open(self.root, root, Around::default());
+		let new_root = commit.place(root);
 		if self.root != Some(new_root) {
 			self.root = Some(new_root);
 			writer.set_root(new_root);
@@ -594,114 +653,173 @@ impl Commit<'_> {
 		}
 	}
 
-	/// Returns the node that now shows `content` in the place of `existing`: `existing` itself,
-	/// or a new node, and then `existing` is removed.
+	/// Renders the views that `content` is in that are not up to date, and makes the node for the
+	/// element they render, in the place of `existing`: `existing` itself, or a new node, and then
+	/// `existing` is removed once the content is placed. Content that is kept keeps `existing`.
 	///
 	/// `existing` is a node the caller found to [show](Node::shows) the element, if there is one.
 	/// For [`Content::Kept`] it is the node whose content is kept.
-	fn place(
-		&mut self, existing: Option<NodeId>, content: Content<'_>, around: Around<'_>,
-	) -> NodeId {
-		if let (Some(id), Content::Kept) = (existing, &content) {
-			let mut views = self.nodes.get(id).views.iter();
-			if views.all(|view| self.is_up_to_date(view)) {
-				self.keep(id, around);
-				return id;
-			}
-		}
+	#[inline(never)]
+	fn open<'update>(
+		&mut self, existing: Option<NodeId>, content: Content<'update>, around: Around<'update>,
+	) -> Opened<'update> {
 		// Nothing reads the views of a node while it is placed: its parent passes over the nodes
 		// it has reused, and what is placed inside the node reads those of the nodes in it.
 		let shown = existing.map(|id| mem::take(&mut self.nodes.get_mut(id).views));
 		let mut shown = shown.unwrap_or_default().into_iter().rev();
 		let mut views = Vec::with_capacity(shown.len());
-		let id = self.place_inside(existing, &mut shown, content, around, &mut views);
-		self.nodes.get_mut(id).views = views;
+		let mut content = match content {
+			Content::Element(element, text) => Some((element, Cow::Borrowed(text))),
+			Content::Kept => None,
+		};
+		loop {
+			// The view that the content is: as the node shows it, or as it is to be rendered
+			// because the node does not show it with the text style it now inherits or with the
+			// group it is now pressed with, with the states that its elements keep if the node
+			// shows it.
+			let view = match content {
+				Some((Lowered::Node(element), text)) => {
+					let fits = existing.filter(|&id| self.nodes.get(id).fits(&element));
+					let inside = Inside::Made(self.reconcile(fits, element, text, around));
+					return Opened {
+						inside,
+						existing,
+						views,
+						around,
+					};
+				}
+				Some((Lowered::View(view), text)) => {
+					// Two apps number their entities alike, so a view of another app would pass
+					// for one of this app's.
+					self.cx.assert_valid_context(&view.entity);
+					match shown.next() {
+						Some(shown)
+							if shown.view == view
+								&& shown.text == *text
+								&& shown.pressed_group.as_ref() == around.pressed_with.group()
+								&& shown.focused_group.as_ref() == around.focused_with.group() =>
+						{
+							Ok(shown)
+						}
+						Some(shown) if shown.view == view => Err((view, text, shown.states)),
+						_ => Err((view, text, ElementStates::default())),
+					}
+				}
+				None => {
+					let Some(shown) = shown.next() else {
+						let id = existing.expect("content that is kept is that of a node");
+						return Opened {
+							inside: Inside::Kept(id),
+							existing,
+							views,
+							around,
+						};
+					};
+					Ok(shown)
+				}
+			};
+			let (view, text, states) = match view {
+				Ok(up_to_date) if self.is_up_to_date(&up_to_date) => {
+					views.push(PlacedView::Kept(up_to_date));
+					content = None;
+					continue;
+				}
+				Ok(out_of_date) => {
+					let text = Cow::Owned(out_of_date.text);
+					(out_of_date.view, text, out_of_date.states)
+				}
+				Err(rendered) => rendered,
+			};
+
+			// The record is of the view's render and of the components in what it rendered,
+			// which are rendered as they are placed. A view in there keeps a record of its own.
+			self.cx.record_accessed_entities();
+			let reads_around = self.window.focus_state().start_reads();
+			// A view rendered on its own, in a view that is kept, is placed in none of the nodes
+			// it is in, so the window keys its elements' states by the ids within it, which are
+			// the same in each render.
+			self.window.start_render(view.entity_id(), states);
+			let element = view.render(self.window, self.cx);
+			let element = self.lower(element);
+			views.push(PlacedView::Rendered {
+				view,
+				text: (*text).clone(),
+				reads_around,
+			});
+			content = Some((element, text));
+		}
+	}
+
+	/// Places what is still to be placed in the node that `opened` is in its place, and returns
+	/// the node.
+	fn place(&mut self, opened: Opened<'_>) -> NodeId {
+		let id = match opened.inside {
+			Inside::Made(made) => self.place_held(made),
+			Inside::Kept(id) => {
+				self.keep(id, opened.around);
+				id
+			}
+		};
+		self.close(id, opened.existing, opened.views, opened.around);
+		id
+	}
+
+	/// Gives `id` the views it is in, `views`, whose records of what is in it end now that it is
+	/// placed, and removes `existing` if it is another node.
+	#[inline(never)]
+	fn close(
+		&mut self, id: NodeId, existing: Option<NodeId>, views: Vec<PlacedView>, around: Around<'_>,
+	) {
+		let mut rendered = Vec::with_capacity(views.len());
+		for view in views.into_iter().rev() {
+			rendered.push(match view {
+				PlacedView::Kept(view) => view,
+				PlacedView::Rendered {
+					view,
+					text,
+					reads_around,
+				} => {
+					let states = self.window.end_render();
+					let reads_focus = self.window.focus_state().end_reads(reads_around);
+					let accessed = self.cx.take_accessed_entities();
+					RenderedView {
+						view,
+						text,
+						pressed_group: around.pressed_with.group().cloned(),
+						focused_group: around.focused_with.group().cloned(),
+						accessed_entities: accessed.entities,
+						read_entities: accessed.read,
+						reads_focus,
+						states,
+					}
+				}
+			});
+		}
+		self.nodes.get_mut(id).views = rendered;
 		if let Some(existing) = existing
 			&& existing != id
 		{
 			self.removed.push(existing);
 		}
-		id
 	}
 
-	/// Does what [`place`](Self::place) does, for the content inside the views that are placed
-	/// so far. `shown` is the views `existing` showed inside those, from the outermost in.
-	/// `views` is given the views that the node returned shows inside those, from the innermost
-	/// out.
-	fn place_inside(
-		&mut self, existing: Option<NodeId>, shown: &mut impl Iterator<Item = RenderedView>,
-		content: Content<'_>, around: Around<'_>, views: &mut Vec<RenderedView>,
-	) -> NodeId {
-		// The view that the content is: as the node shows it, or as it is to be rendered because
-		// the node does not show it with the text style it now inherits or with the group it is
-		// now pressed with, with the states that its elements keep if the node shows it.
-		let view = match content {
-			Content::Element(Lowered::Node(element), text) => {
-				let existing = existing.filter(|&id| self.nodes.get(id).fits(&element));
-				let inherited = Inherited { text, around };
-				return self.reconcile(existing, element, inherited);
-			}
-			Content::Element(Lowered::View(view), text) => {
-				// Two apps number their entities alike, so a view of another app would pass for
-				// one of this app's.
-				self.cx.assert_valid_context(&view.entity);
-				match shown.next() {
-					Some(shown)
-						if shown.view == view
-							&& shown.text == *text
-							&& shown.pressed_group.as_ref() == around.pressed_with.group()
-							&& shown.focused_group.as_ref() == around.focused_with.group() =>
-					{
-						Ok(shown)
-					}
-					Some(shown) if shown.view == view => Err((view, text.clone(), shown.states)),
-					_ => Err((view, text.clone(), ElementStates::default())),
-				}
-			}
-			Content::Kept => {
-				let Some(shown) = shown.next() else {
-					let id = existing.expect("content that is kept is that of a node");
-					self.keep(id, around);
-					return id;
-				};
-				Ok(shown)
-			}
-		};
-		let (view, text, states) = match view {
-			Ok(up_to_date) if self.is_up_to_date(&up_to_date) => {
-				let id = self.place_inside(existing, shown, Content::Kept, around, views);
-				views.push(up_to_date);
-				return id;
-			}
-			Ok(out_of_date) => (out_of_date.view, out_of_date.text, out_of_date.states),
-			Err(rendered) => rendered,
-		};
+	/// Does what [`open`](Self::open) and [`place`](Self::place) do for the content of `id`,
+	/// which its place keeps.
+	fn place_kept(&mut self, id: NodeId, around: Around<'_>) -> NodeId {
+		let mut views = self.nodes.get(id).views.iter();
+		if views.all(|view| self.is_up_to_date(view)) {
+			self.keep(id, around);
+			return id;
+		}
+		let opened = self.open_kept(id, around);
+		self.place(opened)
+	}
 
-		// The record is of the view's render and of the components in what it rendered, which
-		// are rendered as they are placed. A view in there keeps a record of its own.
-		self.cx.record_accessed_entities();
-		let reads_around = self.window.focus_state().start_reads();
-		// A view rendered on its own, in a view that is kept, is placed in none of the nodes it is
-		// in, so the window keys its elements' states by the ids within it, which are the same in
-		// each render.
-		self.window.start_render(view.entity_id(), states);
-		let element = view.render(self.window, self.cx);
-		let content = Content::Element(self.lower(element), &text);
-		let id = self.place_inside(existing, shown, content, around, views);
-		let states = self.window.end_render();
-		let reads_focus = self.window.focus_state().end_reads(reads_around);
-		let accessed = self.cx.take_accessed_entities();
-		views.push(RenderedView {
-			view,
-			text,
-			pressed_group: around.pressed_with.group().cloned(),
-			focused_group: around.focused_with.group().cloned(),
-			accessed_entities: accessed.entities,
-			read_entities: accessed.read,
-			reads_focus,
-			states,
-		});
-		id
+	/// Opens the content of `id`, which its place keeps, apart from the recursion of
+	/// [`place_kept`](Self::place_kept), whose every level would otherwise hold a [`Content`].
+	#[inline(never)]
+	fn open_kept<'update>(&mut self, id: NodeId, around: Around<'update>) -> Opened<'update> {
+		self.open(Some(id), Content::Kept, around)
 	}
 
 	/// Whether `view` would render what it rendered last.
@@ -726,7 +844,7 @@ impl Commit<'_> {
 		let mut changed = false;
 		for index in 0..self.nodes.get(id).children.len() {
 			let child = self.nodes.get(id).children[index];
-			let placed = self.place(Some(child), Content::Kept, around);
+			let placed = self.place_kept(child, around);
 			if placed != child {
 				self.nodes.get_mut(id).children[index] = placed;
 				changed = true;
@@ -741,7 +859,7 @@ impl Commit<'_> {
 		for at in 0..rows {
 			let held = self.nodes.get(id).list().rows.iter().nth(at);
 			let (row, node) = held.expect("a list that is kept keeps its rows");
-			let placed = self.place(Some(node), Content::Kept, around);
+			let placed = self.place_kept(node, around);
 			if placed != node {
 				self.nodes.get_mut(id).list_mut().rows.set(row, placed);
 				self.writer.list_rows(id, row, &[placed]);
@@ -750,36 +868,26 @@ impl Commit<'_> {
 		self.follow_focus_inside(id);
 	}
 
-	/// Returns the node that now shows `element`: `existing`, which the caller found to be a node
+	/// Makes the node that now shows `element`: `existing`, which the caller found to be a node
 	/// that [`fits`](Node::fits) it, or a new one.
-	fn reconcile(
-		&mut self, existing: Option<NodeId>, element: NodeElement, inherited: Inherited<'_>,
-	) -> NodeId {
+	fn reconcile<'update>(
+		&mut self, existing: Option<NodeId>, element: NodeElement,
+		text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
 		let kind = element.kind();
 		match element {
 			NodeElement::Div {
 				interactivity,
 				children,
 			} => {
-				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
-					commit.reconcile_children(id, children, inherited);
-				};
 				let unchanged = |props, _: &TextStyle| props;
-				self.interactive(existing, kind, interactivity, unchanged, inherited, inside)
+				let made = self.interactive(existing, kind, interactivity, unchanged, text, around);
+				Made {
+					held: Held::Children(children),
+					..made
+				}
 			}
-			NodeElement::Text(text) => {
-				let mut transitions = Vec::new();
-				let mut bindings = Vec::new();
-				inherited
-					.text
-					.move_node(kind, &mut transitions, &mut bindings);
-				let props = self
-					.default_props
-					.with_text(text, &inherited.text.style)
-					.with_transitions(&transitions)
-					.with_bindings(bindings);
-				self.node(existing, kind, None, props)
-			}
+			NodeElement::Text(styled) => self.reconcile_text(existing, styled, text, around),
 			NodeElement::List {
 				interactivity,
 				rows,
@@ -792,10 +900,11 @@ impl Commit<'_> {
 				let aligned = |props: NodeProps, _: &TextStyle| {
 					props.with_list_alignment(alignment).with_scroll_link(link)
 				};
-				let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
-					commit.reconcile_rows(id, rows, render, inherited);
-				};
-				self.interactive(existing, kind, interactivity, aligned, inherited, inside)
+				let made = self.interactive(existing, kind, interactivity, aligned, text, around);
+				Made {
+					held: Held::Rows(rows, render),
+					..made
+				}
 			}
 			NodeElement::Img {
 				interactivity,
@@ -803,15 +912,14 @@ impl Commit<'_> {
 				style,
 			} => {
 				let shown = |props: NodeProps, _: &TextStyle| props.with_image(&source, &style);
-				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
-				self.interactive(existing, kind, interactivity, shown, inherited, inside)
+				self.interactive(existing, kind, interactivity, shown, text, around)
 			}
 			NodeElement::Svg {
 				interactivity,
 				path,
 			} => {
-				let text = interactivity.base_style.text.as_ref();
-				let color = text.and_then(|text| text.color);
+				let style = interactivity.base_style.text.as_ref();
+				let color = style.and_then(|style| style.color);
 				let bound = interactivity
 					.bindings
 					.iter()
@@ -823,8 +931,7 @@ impl Commit<'_> {
 					Some(document) => props.with_svg(document, color),
 					None => props,
 				};
-				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
-				self.interactive(existing, kind, interactivity, shown, inherited, inside)
+				self.interactive(existing, kind, interactivity, shown, text, around)
 			}
 			NodeElement::TextInput(mut input) => {
 				let mut interactivity = mem::take(&mut input.interactivity);
@@ -834,34 +941,58 @@ impl Commit<'_> {
 					.get_or_insert_with(|| state.read(self.cx).focus_handle().clone());
 				let shown =
 					|props: NodeProps, style: &TextStyle| props.with_text_input(&input, style);
-				let inside = |commit: &mut Self, id, _: Inherited<'_>| {
-					let node = &mut commit.nodes.get_mut(id).input;
-					InputNode::reconcile(node, id, &input.state, commit.writer, commit.cx);
-				};
-				self.interactive(existing, kind, interactivity, shown, inherited, inside)
+				let made = self.interactive(existing, kind, interactivity, shown, text, around);
+				Made {
+					held: Held::Input(input.state),
+					..made
+				}
 			}
 			NodeElement::NativeView {
 				interactivity,
 				name,
 			} => {
 				let shown = |props: NodeProps, _: &TextStyle| props.with_native_view(name);
-				let inside = |_: &mut Self, _, _: Inherited<'_>| {};
-				self.interactive(existing, kind, interactivity, shown, inherited, inside)
+				self.interactive(existing, kind, interactivity, shown, text, around)
 			}
-			NodeElement::Overlay(element) => self.reconcile_overlay(existing, element, inherited),
+			NodeElement::Overlay(element) => {
+				self.reconcile_overlay(existing, element, text, around)
+			}
 			NodeElement::Canvas {
 				interactivity,
 				paint,
-			} => self.reconcile_canvas(existing, interactivity, paint, inherited),
+			} => self.reconcile_canvas(existing, interactivity, paint, text, around),
+		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for a text, which holds nothing.
+	fn reconcile_text<'update>(
+		&mut self, existing: Option<NodeId>, styled: StyledText, text: Cow<'update, InheritedText>,
+		around: Around<'update>,
+	) -> Made<'update> {
+		let kind = NodeKind::Text;
+		let mut transitions = Vec::new();
+		let mut bindings = Vec::new();
+		text.move_node(kind, &mut transitions, &mut bindings);
+		let props = self
+			.default_props
+			.with_text(styled, &text.style)
+			.with_transitions(&transitions)
+			.with_bindings(bindings);
+		Made {
+			id: self.node(existing, kind, None, props),
+			held: Held::Nothing,
+			group: None,
+			text,
+			around,
 		}
 	}
 
 	/// Does what [`reconcile`](Self::reconcile) does for a canvas, which is drawn once its size is
 	/// known.
-	fn reconcile_canvas(
+	fn reconcile_canvas<'update>(
 		&mut self, existing: Option<NodeId>, mut interactivity: Interactivity, paint: PaintCanvas,
-		inherited: Inherited<'_>,
-	) -> NodeId {
+		text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
 		let styled = canvas::styled_size(&interactivity.base_style);
 		let shown = existing.map(|id| self.nodes.get(id).canvas());
 		let size = shown.map_or(styled, |canvas| canvas.size(styled));
@@ -875,18 +1006,18 @@ impl Commit<'_> {
 			}
 		};
 		let drawn = |props: NodeProps, _: &TextStyle| props.with_display_list(list);
-		let inside = |_: &mut Self, _, _: Inherited<'_>| {};
 		let kind = NodeKind::Canvas;
-		let id = self.interactive(existing, kind, interactivity, drawn, inherited, inside);
-		self.nodes.get_mut(id).canvas_mut().drawn(styled, size);
-		id
+		let made = self.interactive(existing, kind, interactivity, drawn, text, around);
+		self.nodes.get_mut(made.id).canvas_mut().drawn(styled, size);
+		made
 	}
 
 	/// Does what [`reconcile`](Self::reconcile) does for an overlay, which keeps the order it was
 	/// mounted in and, while it is modal, the handle it tracks.
-	fn reconcile_overlay(
-		&mut self, existing: Option<NodeId>, element: OverlayElement, inherited: Inherited<'_>,
-	) -> NodeId {
+	fn reconcile_overlay<'update>(
+		&mut self, existing: Option<NodeId>, element: OverlayElement,
+		text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
 		let OverlayElement {
 			mut interactivity,
 			children,
@@ -906,31 +1037,27 @@ impl Commit<'_> {
 		});
 		let shown =
 			|props: NodeProps, _: &TextStyle| props.with_overlay(modal, anchor, edge_margin, order);
-		let inside = |commit: &mut Self, id, inherited: Inherited<'_>| {
-			commit.reconcile_children(id, children, inherited);
-		};
-		let id = self.interactive(
-			existing,
-			NodeKind::Overlay,
-			interactivity,
-			shown,
-			inherited,
-			inside,
-		);
-		let overlay = &mut self.nodes.get_mut(id).overlay;
-		Overlay::update(overlay, id, order, handle, self.focus_moves);
-		id
+		let kind = NodeKind::Overlay;
+		let made = self.interactive(existing, kind, interactivity, shown, text, around);
+		Made {
+			held: Held::Overlay {
+				children,
+				order,
+				handle,
+			},
+			..made
+		}
 	}
 
-	/// Gives `existing`, or a new node of `kind`, what `interactivity` decides of a node and what
-	/// `of_kind` adds to those props for an element of that kind, given the text style the
-	/// element has, and then has `inside` place what the element holds in that node. Returns the
-	/// node.
-	fn interactive(
+	/// Makes `existing`, or a new node of `kind`, show what `interactivity` decides of a node and
+	/// what `of_kind` adds to those props for an element of that kind, given the text style the
+	/// element has. The element inherits `text` and has `around` around it. The node is made
+	/// holding nothing, which the caller changes.
+	fn interactive<'update>(
 		&mut self, existing: Option<NodeId>, kind: NodeKind, interactivity: Interactivity,
-		of_kind: impl FnOnce(NodeProps, &TextStyle) -> NodeProps, inherited: Inherited<'_>,
-		inside: impl FnOnce(&mut Self, NodeId, Inherited<'_>),
-	) -> NodeId {
+		of_kind: impl FnOnce(NodeProps, &TextStyle) -> NodeProps,
+		text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
 		let Interactivity {
 			element_id,
 			base_style,
@@ -964,24 +1091,17 @@ impl Commit<'_> {
 		});
 		let mut bindings: Vec<NodeBinding> = bindings.collect();
 		let mut transitions = transitions;
-		let mut inherited = inherited;
-		let refined_text = inherited.text.refined(&base_style, &transitions, &bindings);
-		if let Some(text) = &refined_text {
-			inherited.text = text;
-		}
-		inherited
-			.text
-			.move_node(kind, &mut transitions, &mut bindings);
+		let refined = text.refined(&base_style, &transitions, &bindings);
+		let text = refined.map_or(text, Cow::Owned);
+		text.move_node(kind, &mut transitions, &mut bindings);
 		let style = Style::default().refined(*base_style);
 		let entrance_style = entrance_style
 			.filter(|_| existing.is_none() && self.entering)
 			.map(|entrance| style.clone().refined(*entrance));
 		let exit_style = exit_style.map(|exit| style.clone().refined(*exit));
-		inherited.around = inherited.around.at(kind);
-		let (feedback, dropped) = press.settle(
-			!listeners.click.is_empty(),
-			inherited.around.pressed_with.group(),
-		);
+		let mut around = around.at(kind);
+		let (feedback, dropped) =
+			press.settle(!listeners.click.is_empty(), around.pressed_with.group());
 		let props = self
 			.default_props
 			.with_container(&style, listeners.pointer_events())
@@ -991,7 +1111,7 @@ impl Commit<'_> {
 			_ => props,
 		};
 		let adjustable = !listeners.range_action.is_empty();
-		let props = of_kind(props, &inherited.text.style)
+		let props = of_kind(props, &text.style)
 			.with_focusable(tracked_focus_handle.is_some())
 			.with_accessibility(
 				accessibility.map_or_else(Accessibility::default, |given| *given),
@@ -1008,7 +1128,7 @@ impl Commit<'_> {
 			.with_back_handler(self.back_handler(existing, &listeners))
 			.with_back_value(self.back_value(back_value, &listeners))
 			.with_exit(exit_style.as_ref());
-		let focused_group = inherited.around.focused_with.group();
+		let focused_group = around.focused_with.group();
 		let kept = existing.map(|id| &self.nodes.get(id).props);
 		let (props, dropped_focus) = props.with_focus(focus, kind, focused_group, &style, kept);
 		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance));
@@ -1027,28 +1147,53 @@ impl Commit<'_> {
 			focus: tracked_focus_handle.as_ref().map(FocusHandle::downgrade),
 			overlay: kind == NodeKind::Overlay,
 		};
-		self.target(id, target, &mut inherited);
-		self.grouped(id, group.clone(), dropped, dropped_focus, inherited.around);
-		self.place_held(id, group.as_ref(), inherited, inside);
-		id
+		self.target(id, target, &mut around);
+		self.grouped(id, group.clone(), dropped, dropped_focus, around);
+		Made {
+			id,
+			held: Held::Nothing,
+			group,
+			text,
+			around,
+		}
 	}
 
-	/// Has `inside` place what the element of the node `id` holds, in the element's scope, with
-	/// what is around it given that the element names `group` and what is `inherited` around the
-	/// element itself.
-	fn place_held<'update>(
-		&mut self, id: NodeId, group: Option<&'update SharedString>, inherited: Inherited<'update>,
-		inside: impl FnOnce(&mut Self, NodeId, Inherited<'_>),
-	) {
-		let node = self.nodes.get(id);
-		let around = inherited.around.inside(&node.props, group);
-		self.window.start_element(node.element_id.clone());
-		inside(self, id, Inherited {
+	/// Places what `made` holds in its node, in the element's scope. Returns the node.
+	fn place_held(&mut self, made: Made<'_>) -> NodeId {
+		let Made {
+			id,
+			held,
+			group,
+			text,
 			around,
-			..inherited
-		});
+		} = made;
+		let node = self.nodes.get(id);
+		let inherited = Inherited {
+			text: &text,
+			around: around.inside(&node.props, group.as_ref()),
+		};
+		self.window.start_element(node.element_id.clone());
+		match held {
+			Held::Nothing => {}
+			Held::Children(children) => self.reconcile_children(id, children, inherited),
+			Held::Rows(rows, render) => self.reconcile_rows(id, rows, render, inherited),
+			Held::Input(state) => {
+				let node = &mut self.nodes.get_mut(id).input;
+				InputNode::reconcile(node, id, &state, self.writer, self.cx);
+			}
+			Held::Overlay {
+				children,
+				order,
+				handle,
+			} => {
+				self.reconcile_children(id, children, inherited);
+				let overlay = &mut self.nodes.get_mut(id).overlay;
+				Overlay::update(overlay, id, order, handle, self.focus_moves);
+			}
+		}
 		self.window.end_element();
 		self.follow_focus_inside(id);
+		id
 	}
 
 	/// Has the node `id` show focus through its view if a node in it does, now that what is in it
@@ -1070,15 +1215,14 @@ impl Commit<'_> {
 	/// Has the host report events on `id` as `target` says, and the elements inside it find it as
 	/// the nearest target around them, if `target` takes any event: if it has listeners, is
 	/// clickable, tracks focus or is an overlay.
-	fn target(&mut self, id: NodeId, target: EventTarget, inherited: &mut Inherited<'_>) {
+	fn target(&mut self, id: NodeId, target: EventTarget, around: &mut Around<'_>) {
 		if target.clickable
 			|| target.focus.is_some()
 			|| !target.listeners.is_empty()
 			|| target.overlay
 		{
-			self.event_targets
-				.insert(id, target, inherited.around.event_target);
-			inherited.around.event_target = Some(id);
+			self.event_targets.insert(id, target, around.event_target);
+			around.event_target = Some(id);
 		}
 	}
 
@@ -1168,19 +1312,14 @@ impl Commit<'_> {
 		for run in shown.chunk_by(|row, next| row + 1 == *next) {
 			let first = run[0];
 			let range = index(first)..index(first) + run.len();
-			let elements = render.render(range, self.window, self.cx);
-			let mut end = first;
-			for (element, row) in iter::zip(elements, first..) {
-				let element = self.lower(element);
+			let mut elements = render.render(range, self.window, self.cx).into_iter();
+			let mut row = first;
+			while !elements.as_slice().is_empty() {
 				let had = before.get(row);
-				let existing = had.filter(|&node| self.nodes.get(node).shows(&element));
-				if existing.is_none() {
-					self.removed.extend(had);
-				}
-				let content = Content::Element(element, inherited.text);
 				let entering = self.entering;
 				self.entering &= had.is_some();
-				let node = self.place(existing, content, inherited.around);
+				let opened = self.open_row(&mut elements, had, inherited);
+				let node = self.place(opened);
 				self.entering = entering;
 				rows.set(row, node);
 				if had == Some(node) {
@@ -1188,11 +1327,31 @@ impl Commit<'_> {
 				} else {
 					given.push(node);
 				}
-				end = row + 1;
+				row += 1;
 			}
-			self.give_rows(id, end, &mut given);
+			self.give_rows(id, row, &mut given);
 		}
 		self.nodes.get_mut(id).list_mut().rows = rows;
+	}
+
+	/// Opens the next of `elements`, which are rows of a list, in the place of the node that its
+	/// row had, `had`, if it fits it. A row is opened apart from the recursion of
+	/// [`reconcile_rows`](Self::reconcile_rows), whose every level would otherwise hold it.
+	#[inline(never)]
+	fn open_row<'update>(
+		&mut self, elements: &mut vec::IntoIter<AnyElement>, had: Option<NodeId>,
+		inherited: Inherited<'update>,
+	) -> Opened<'update> {
+		let element = elements
+			.next()
+			.expect("rows are opened while elements are left");
+		let element = self.lower(element);
+		let existing = had.filter(|&node| self.nodes.get(node).shows(&element));
+		if existing.is_none() {
+			self.removed.extend(had);
+		}
+		let content = Content::Element(element, inherited.text);
+		self.open(existing, content, inherited.around)
 	}
 
 	/// Writes the op that gives the host `nodes` for the rows of the list `id` that end before
@@ -1250,94 +1409,32 @@ impl Commit<'_> {
 	fn reconcile_children(
 		&mut self, parent: NodeId, children: Vec<AnyElement>, inherited: Inherited<'_>,
 	) {
-		let old = mem::take(&mut self.nodes.get_mut(parent).children);
-		let mut reused = vec![false; old.len()];
-		// Built for the first child with a key that is not where it was.
-		let mut keyed: Option<Keyed> = None;
-		// Where the search for the next node without a key starts.
-		let mut next_without_key = 0;
-
+		let mut old = OldChildren::new(mem::take(&mut self.nodes.get_mut(parent).children));
 		let mut new = Vec::with_capacity(children.len());
-		for (index, child) in children.into_iter().enumerate() {
-			let child = self.lower(child);
-			// A node that was reused is passed over, here and in `keyed`: if its view rendered
-			// an element that the node does not fit, the node has lost the key it had.
-			let has_no_key =
-				|index: usize| !reused[index] && self.nodes.get(old[index]).key().is_none();
-			let candidate = match child.key() {
-				Some(_) if self.can_reuse(&old, &reused, index, &child) => Some(index),
-				Some(key) => keyed
-					.get_or_insert_with(|| self.keyed(&old, &reused))
-					.index_of(key),
-				None => {
-					let found = (next_without_key..old.len()).find(|&index| has_no_key(index));
-					next_without_key = found.map_or(old.len(), |index| index + 1);
-					found
-				}
-			};
-			let existing = candidate
-				.filter(|&index| self.can_reuse(&old, &reused, index, &child))
-				.map(|index| {
-					reused[index] = true;
-					old[index]
-				});
-			let content = Content::Element(child, inherited.text);
-			new.push(self.place(existing, content, inherited.around));
+		let mut children = children.into_iter().enumerate();
+		while let Some(child) = self.open_child(&mut children, &mut old, inherited) {
+			new.push(self.place(child));
 		}
-
-		let unused = iter::zip(&old, reused).filter(|(_, reused)| !reused);
-		self.removed.extend(unused.map(|(&id, _)| id));
-		if new != old {
+		self.removed.extend(old.unused());
+		if new != old.nodes {
 			self.writer.set_children(parent, &new);
 		}
 		self.nodes.get_mut(parent).children = new;
 	}
 
-	/// Whether `child` can be given the node its parent had at `index`.
-	fn can_reuse(&self, old: &[NodeId], reused: &[bool], index: usize, child: &Lowered) -> bool {
-		old.get(index)
-			.is_some_and(|&id| !reused[index] && self.nodes.get(id).shows(child))
-	}
-
-	/// Where each of the nodes `old` that has a key and is not reused is among them.
-	fn keyed(&self, old: &[NodeId], reused: &[bool]) -> Keyed {
-		let mut keyed = Keyed::default();
-		let unused = iter::zip(old, reused)
-			.enumerate()
-			.filter(|(_, (_, reused))| !**reused);
-		for (index, (&id, _)) in unused {
-			// An id is copied because the node it is read from changes as the children after
-			// this one are reconciled.
-			match self.nodes.get(id).key() {
-				Some(Key::Id(element_id)) => {
-					keyed.by_id.insert(element_id.clone(), index);
-				}
-				Some(Key::View(view)) => {
-					keyed.by_view.insert(view, index);
-				}
-				None => {}
-			}
-		}
-		keyed
-	}
-}
-
-impl Lowered {
-	fn key(&self) -> Option<Key<'_>> {
-		match self {
-			Self::Node(element) => element.id().map(Key::Id),
-			Self::View(view) => Some(Key::View(view.entity_id())),
-		}
-	}
-}
-
-impl Keyed {
-	fn index_of(&self, key: Key<'_>) -> Option<usize> {
-		match key {
-			Key::Id(element_id) => self.by_id.get(element_id),
-			Key::View(view) => self.by_view.get(&view),
-		}
-		.copied()
+	/// Opens the next of `children` in the place of the node of `old` it is given, if it fits
+	/// one. A child is opened apart from the recursion of
+	/// [`reconcile_children`](Self::reconcile_children), whose every level would otherwise hold it.
+	#[inline(never)]
+	fn open_child<'update>(
+		&mut self, children: &mut iter::Enumerate<vec::IntoIter<AnyElement>>,
+		old: &mut OldChildren, inherited: Inherited<'update>,
+	) -> Option<Opened<'update>> {
+		let (index, child) = children.next()?;
+		let child = self.lower(child);
+		let existing = old.give(self.nodes, index, &child);
+		let content = Content::Element(child, inherited.text);
+		Some(self.open(existing, content, inherited.around))
 	}
 }
 

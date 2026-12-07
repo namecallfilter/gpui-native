@@ -28,7 +28,7 @@ class SnackbarsTest {
 		show { scenario ->
 			val tapped = SystemClock.uptimeMillis()
 			tap(text(scenario, "Show snackbar"))
-			text(scenario, ARCHIVED)
+			shown(scenario, ARCHIVED)
 			val (above, off) = onActivity(scenario) { activity ->
 				val content = activity.findViewById<View>(android.R.id.content)
 				val safe = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -50,12 +50,12 @@ class SnackbarsTest {
 	fun theActionOrTheDismissButtonOfASnackbarEndsItAndTheNextIsShownInItsPlace() {
 		show { scenario ->
 			tap(text(scenario, "Show snackbar with action"))
-			text(scenario, DELETED)
+			shown(scenario, DELETED)
 			tap(onScreen(scenario, "Dismiss"))
 			ended(scenario, "Dismissed")
 
 			tap(text(scenario, "Show snackbar with action"))
-			text(scenario, DELETED)
+			shown(scenario, DELETED)
 			tap(text(scenario, "Show snackbar"))
 			tap(text(scenario, "Undo"))
 			ended(scenario, "Action performed")
@@ -96,6 +96,12 @@ class SnackbarsTest {
 			texts(scenario) { texts -> texts.any { it.text == "Result: nothing yet" } }
 			check(scenario)
 		}
+	}
+
+	/** Waits until the snackbar shows [text], once its entrance has ended. */
+	private fun shown(scenario: ActivityScenario<GpuiActivity>, text: String) {
+		text(scenario, text)
+		await("the snackbar's entrance to end") { onActivity(scenario) { entered(snackbar(it)) } }
 	}
 
 	/** Waits until the line says that [result] ended the last snackbar, and the snackbar with an action is gone. */
