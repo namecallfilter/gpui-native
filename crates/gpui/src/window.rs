@@ -745,8 +745,8 @@ impl Presentation {
 	/// returns the batch that takes a host from `base` to what was rendered, scrolls what a
 	/// handle was asked to, moves focus, gives the system bars the icons the app gave them, and
 	/// finishes the Activity if the app asked to, unless the host has just attached: the Activity
-	/// that the app asked to finish is then gone. Returns
-	/// `None` if the host already shows all of it.
+	/// that the app asked to finish is then gone. Returns `None` if the host already shows all of
+	/// it.
 	///
 	/// The batch focuses the view of the element that tracks the focused handle when the app
 	/// moved focus, when that element has a view the host has not focused, and when the host has

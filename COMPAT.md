@@ -175,7 +175,8 @@ features and font fallbacks.
   says. So an app gives its Activity a theme as light or as dark as its surface. `GpuiActivity` is not made again
   for dark mode, so a theme that follows dark mode gives the bars' icons the shade it has as the Activity is made.
   `gpui::native::WindowExt::set_status_bar_icons` and `set_navigation_bar_icons` give a bar dark or light icons
-  for the rest of the window's life, in each Activity that shows it. The host does not change them when dark
+  for the rest of the window's life, in each Activity that shows it from the first batch its view applies; the
+  starting window, and a new Activity until then, show the theme's. The host does not change them when dark
   mode changes: an app that follows dark mode gives them from `Window::appearance` and again in
   `observe_window_appearance`, as the gallery does.
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine

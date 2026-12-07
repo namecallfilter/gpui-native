@@ -23,7 +23,6 @@ impl SystemBars {
 		self.changed |= self.navigation.replace(icons) != Some(icons);
 	}
 
-	/// Whether the app changed them since the last batch.
 	pub(crate) fn changed(&self) -> bool {
 		self.changed
 	}

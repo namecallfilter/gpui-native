@@ -165,9 +165,10 @@ pub enum Op<'batch> {
 	RequestFrame {
 		node: NodeId,
 	},
-	/// Gives the system bars of the Activity that shows the tree whose root is the node the icons
-	/// that `status` and `navigation` say, and leaves a bar that has `None` with the icons it has.
-	/// State of the window: the engine sends it again to a host that attaches.
+	/// Gives the status bar the icons that `status` says and the navigation bar those that
+	/// `navigation` says, in the Activity that shows the tree whose root is the node. A bar that
+	/// has `None` keeps the icons it has. State of the window: the engine sends it again to a host
+	/// that attaches.
 	SetSystemBarIcons {
 		node: NodeId,
 		status: Option<SystemBarIcons>,

@@ -27,7 +27,8 @@ pub trait WindowExt: Sealed {
 	/// that follows the system's dark mode gives them from [`appearance`](Window::appearance) as
 	/// it opens the window and again in
 	/// [`observe_window_appearance`](crate::Context::observe_window_appearance). A new Activity
-	/// that shows the window is given them again.
+	/// that shows the window is given them again with the first batch it applies, and shows its
+	/// theme's icons until then.
 	fn set_status_bar_icons(&mut self, icons: SystemBarIcons);
 
 	/// Gives the navigation bar `icons`, as
