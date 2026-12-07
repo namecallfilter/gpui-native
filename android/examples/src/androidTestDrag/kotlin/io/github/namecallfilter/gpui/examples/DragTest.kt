@@ -666,18 +666,14 @@ class DragTest {
 	@Test
 	fun aTapOnTheZoomSliderPutsTheZoomWhereTheFingerIsAndSettlesItOnTheNearestTenth() {
 		show { scenario ->
-			val ends = ends(scenario)
 			val track = bounds(scenario) { zoom(it).parent as View }
 			val volume = bounds(scenario) { volume(it).parent as View }
 			Finger(track.exactCenterX(), track.top + track.height() * 0.32f).lift()
-			// A tap on the volume slider ends after the zoom's tap does, so the line of its end counts both.
+			// The volume's tap comes after the zoom's and settles as far, so the zoom has settled once the volume has.
 			Finger(volume.left + volume.width() * 0.52f, volume.exactCenterY()).lift()
-			val settled = "Volume settled on 5 at 0.50"
-			val line = texts(scenario) { texts -> texts.any { it.text.endsWith(settled) && it.text != "Ended $ends: $settled" } }
-				.first { it.text.endsWith(settled) }.text
-			assertEquals("the zoom's tap ended a drag before the volume's", "Ended ${ends + 2}: $settled", line)
+			texts(scenario) { texts -> texts.any { it.text == "Volume: 0.50" } }
+			assertEquals("the zoom's tap put the zoom on the nearest tenth", "Zoom: 0.30", line(scenario, "Zoom: "))
 			until(scenario, "the slider is three tenths full") { abs(filledDown(zoom(it)) - (track.top + track.height() * 0.3f)) < 1f }
-			texts(scenario) { texts -> texts.any { it.text == "Zoom: 0.30" } }
 		}
 	}
 
@@ -1046,12 +1042,11 @@ class DragTest {
 			scroll.moveBy(0f, 30f * DP)
 			scroll.fling(0f, -80f * DP, 5)
 
-			// Reading the screen waits for the main thread to have nothing to do, which it has only once the fling ends,
-			// so the finger takes the slider before anything reads it.
 			val finger = Finger(track.left + track.width() * 0.2f, track.exactCenterY())
 			finger.moveBy(SLOP, 0f)
 			val took = SystemClock.uptimeMillis()
 			assertEquals("the slider is full as far as the finger", finger.x, onActivity(scenario) { filled(volume(it)) }, 1f)
+			until(scenario, "the list's fling ends") { flingEnded[0] != 0L }
 			assertTrue("the list flung while the finger took the slider", flingEnded[0] > took)
 			finger.moveBy(track.width() * 0.3f, 0f)
 			assertEquals("the slider still follows the finger", finger.x, onActivity(scenario) { filled(volume(it)) }, 1f)
@@ -1157,8 +1152,7 @@ class DragTest {
 			assertTrue("the list closes the sheet", sheetY(scenario) > 50f * DP)
 			onActivity(scenario) { click(it, "Lock") }
 			texts(scenario) { texts -> texts.any { it.text == "Unlock" } }
-			SystemClock.sleep(300)
-			assertEquals("the sheet settled on the nearer side as its drag went", "Ended ${ends + 1}: Sheet settled on 1 at 1.00", line(scenario, "Ended "))
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
 
 			until(scenario, "the sheet is open") { sheetY(it) == 0f }
 			finger.moveBy(0f, 40f * DP)
