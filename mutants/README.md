@@ -1,0 +1,39 @@
+# Milestone 13 mutation pass (#158)
+
+This branch is the cut (5643bc26) plus this folder. It is never a PR, and it is deleted when the pass ends.
+
+- `rust.txt`: the headless Rust list, 357 mutants.
+- `device-b.txt`: one half of the device list, 235 mutants. The other half runs elsewhere, and no file is in both.
+
+## Needs
+
+- Git Bash on Windows. `mut.sh` stops hung test binaries through `cygpath` and PowerShell.
+- `perl`, `timeout` and `uv`.
+- `RT` (Rust) or `WT` (device): a clean checkout of this branch. Its sources are the cut's, and the scripts write their
+  results into this folder, which `git diff` does not see.
+- For the device list, `ANDROID_SERIAL` names the emulator. Run `CARGO_BUILD_JOBS=6` if the machine is shared.
+
+## Run
+
+```sh
+RT=$PWD bash mutants/rbatch.sh mutants/rust.txt
+ANDROID_SERIAL=<serial> WT=$PWD bash mutants/rkbatch.sh mutants/device-b.txt
+```
+
+Both skip the IDs their results already have, so the same command picks up a stopped run.
+
+`rkbatch.sh` exits with:
+- 3 after 100 minutes, between two mutants;
+- 2 when the guest is never quiet;
+- 4 when the tree has a change, which may be a mutation left applied;
+- 5 when Gradle, adb or the device failed a run (in `kbroken.tsv`).
+
+It sets the scales (animator 1, transition 0, window 0) before every mutant. The rules for KILLED, SUSPECT and NONE are
+in `failures.py`'s docstring. SUSPECT entries go to `kretry.tsv` and run once more at the end, with the tests they first
+failed.
+
+## Report
+
+- Rust: `results.tsv`.
+- Device: `kresults.tsv`, `kretry.tsv` and `kbroken.tsv`, and the output of
+  `uv run --no-project -q python -I mutants/killscan.py mutants`.

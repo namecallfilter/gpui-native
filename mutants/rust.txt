@@ -1,0 +1,357 @@
+#88-r1	crates/gpui/src/node_props.rs	s/Prop::LetterSpacing\(text\.letter_spacing\)/Prop::LetterSpacing(text.line_height)/
+#88-r2	crates/gpui/src/node_props.rs	s/letter_spacing: times_size\(style\.letter_spacing, size\)/letter_spacing: times_size(style.letter_spacing, 1.)/
+#88-r3	crates/gpui/src/node_props.rs	s/DefiniteLength::Fraction\(fraction\) => fraction,/DefiniteLength::Fraction(fraction) => fraction * size,/
+#88-r4	crates/gpui/src/node_props.rs	s/DefiniteLength::Absolute\(_\) if size == 0\. => 0\.,/DefiniteLength::Absolute(_) if size < 0. => 0.,/
+#88-r5	crates/gpui/src/node_props.rs	s/DefiniteLength::Absolute\(length\) => dp\(length\) \/ size,/DefiniteLength::Absolute(length) => size \/ dp(length),/
+#88-r6	crates/gpui/src/native/styled_ext.rs	s/\.letter_spacing = Some\(spacing\.into\(\)\);/.letter_spacing = None;/
+#88-r7	crates/gpui/src/style.rs	s/letter_spacing: px\(0\.\)\.into\(\),/letter_spacing: px(1.).into(),/
+#88-r8	crates/layout/src/style.rs	s/\| Prop::LetterSpacing\(_\)(\r?\n\t*)\| Prop::TextWrap\(_\)/=> return Effect::Content,$1Prop::LetterSpacing(_) => return Effect::None,$1Prop::TextWrap(_)/
+#88-r9	crates/wire/src/prop.rs	s/LetterSpacing = 611 => f32 = 0\.,/LetterSpacing = 611 => f32 = 0.5,/
+#88-r10	crates/gpui/src/node_props.rs	s/line_height: times_size\(style\.line_height, size\)/line_height: times_size(style.line_height, 1.)/
+#281-r1	crates/gpui/src/text_system.rs	s/self\.fonts\.add\(fonts\)/Ok(())/
+#281-r2	crates/gpui/src/native/host.rs	s/(_fonts: Vec<Cow<'static, \[u8\]>>\) -> anyhow::Result<\(\)> \{\r?\n\t*)Ok\(\(\)\)/${1}anyhow::bail!("no fonts")/
+#300-r1	crates/gpui/src/tree/inherited_text.rs	s/(\.iter\(\))\r?\n\t*\.rev\(\)/$1/
+#300-r2	crates/gpui/src/tree/inherited_text.rs	s/animated == Animated::TextColor\)/animated != Animated::TextColor)/
+#300-r3	crates/gpui/src/tree/inherited_text.rs	s/\.find\(\|binding\| binding\.prop\(\) == PropId::TextColor\)/.find(|binding| binding.prop() != PropId::TextColor)/
+#300-r4	crates/gpui/src/tree/inherited_text.rs	s/\r?\n\t*\|\| color_transition\.is_some\(\)//
+#300-r5	crates/gpui/src/tree/inherited_text.rs	s/\r?\n\t*\|\| color_binding\.is_some\(\)//
+#300-r6	crates/gpui/src/tree/inherited_text.rs	s/is_some_and\(\|text\| text\.color\.is_some\(\)\)/is_some_and(|text| text.color.is_none())/
+#300-r7	crates/gpui/src/tree/inherited_text.rs	s/if style\.text\.is_none\(\) && !gives_color/if style.text.is_none() || !gives_color/
+#300-r8	crates/gpui/src/tree/inherited_text.rs	s/text\.style\.refine\(refinement\);/let _ = refinement;/
+#300-r9	crates/gpui/src/tree/inherited_text.rs	s/if gives_color \{/if !gives_color {/
+#300-r10	crates/gpui/src/tree/inherited_text.rs	s/text\.color_transition = color_transition;/let _ = color_transition;/
+#300-r11	crates/gpui/src/tree/inherited_text.rs	s/text\.color_binding = color_binding\.cloned\(\);/let _ = color_binding;/
+#300-r12	crates/gpui/src/tree/inherited_text.rs	s/if kind == NodeKind::Svg \{/if kind == NodeKind::Image {/
+#300-r13	crates/gpui/src/tree/inherited_text.rs	s/transitions\.retain\(\|&\(animated, _\)\| animated != Animated::TextColor\);//
+#300-r14	crates/gpui/src/tree/inherited_text.rs	s/bindings\.retain\(\|binding\| binding\.prop\(\) != PropId::TextColor\);//
+#300-r15	crates/gpui/src/tree/inherited_text.rs	s/matches!\(kind, NodeKind::Text \| NodeKind::TextInput\)/matches!(kind, NodeKind::Text)/
+#300-r16	crates/gpui/src/tree/inherited_text.rs	s/transitions\.extend\(\r?\n\t*self\.color_transition\r?\n\t*\.map\(\|timing\| \(Animated::TextColor, timing\)\),\r?\n\t*\);/let _ = self.color_transition;/
+#300-r17	crates/gpui/src/tree/inherited_text.rs	s/bindings\.extend\(self\.color_binding\.clone\(\)\);//
+#300-r18	crates/gpui/src/tree.rs	s/\.filter\(\|_\| color\.is_some\(\) \|\| bound\)/.filter(|_| color.is_some())/
+#300-r19	crates/gpui/src/node_props.rs	s/self\.text\.color = rgba\(color\);/let _ = color;/
+#300-r20	crates/gpui/src/native/driven_value.rs	s/wire::Prop::TextColor\(rgba\(color\.into\(\)\)\)/wire::Prop::BorderColor(rgba(color.into()))/
+#300-r21	crates/gpui/src/native/driven_value.rs	s/Self::stops\(BoundProp::TextColor, stops\)/Self::stops(BoundProp::BorderColor, stops)/
+#300-r22	crates/gpui/src/native/driven_value.rs	s/Self::TextColor => style\.text\.as_ref\(\)\.is_some_and\(\|text\| text\.color\.is_some\(\)\),/Self::TextColor => false,/
+#300-r23	crates/gpui/src/native/driven_value.rs	s/self\.bound\.prop == BoundProp::TextColor/self.bound.prop != BoundProp::TextColor/
+#300-r24	crates/gpui/src/native/transition.rs	s/Self::TextColor => &\[PropId::TextColor\],/Self::TextColor => &[PropId::BorderColor],/
+#300-r25	crates/wire/src/binding.rs	s/\r?\n\t*\| PropId::TextColor//
+#300-r26	crates/wire/src/animated_prop.rs	s/\r?\n\t*PropId::TextColor,//
+#314-r1	crates/gpui/src/native/text_input.rs	s/self\.hint_color = Some\(color\.into\(\)\);/self.hint_color = None;/
+#314-r2	crates/gpui/src/node_props.rs	s/hint_color: input\.hint_color\.map\(rgba\),/hint_color: input.cursor_color.map(rgba),/
+#314-r3	crates/gpui/src/node_props.rs	s/Prop::HintColor\(input\.hint_color\)/Prop::HintColor(input.selection_color)/
+#314-r4	crates/gpui/src/node_props.rs	s/hint_color: None,/hint_color: Some(wire::Rgba(0)),/
+#314-r5	crates/gpui/src/native/text_input.rs	s/hint_color: None,/hint_color: Some(Hsla::black()),/
+#340-r1	crates/wire/src/sides.rs	s/Self::BOTTOM\.0 \| Self::LEFT\.0\)/Self::BOTTOM.0)/
+#340-r2	crates/wire/src/sides.rs	s/pub const BOTTOM: Self = Self\(1 << 2\);/pub const BOTTOM: Self = Self(1 << 1);/
+#340-r3	crates/wire/src/sides.rs	s/pub const LEFT: Self = Self\(1 << 3\);/pub const LEFT: Self = Self(1 << 4);/
+#340-r4	crates/wire/src/sides.rs	s/pub const NONE: Self = Self\(0\);/pub const NONE: Self = Self(1);/
+#340-r5	crates/wire/src/sides.rs	s/pub const RIGHT: Self = Self\(1 << 1\);/pub const RIGHT: Self = Self(1);/
+#340-r6	crates/wire/src/sides.rs	s/pub const TOP: Self = Self\(1\);/pub const TOP: Self = Self(1 << 4);/
+#340-r7	crates/wire/src/sides.rs	s/self\.0 & other\.0 == other\.0/self.0 & other.0 == self.0/
+#340-r8	crates/wire/src/sides.rs	s/(is_empty\(self\) -> bool \{\r?\n\t*)self\.0 == 0/${1}self.0 != 0/
+#340-r9	crates/wire/src/sides.rs	s/Self\(self\.0 \| other\.0\)/Self(self.0 & other.0)/
+#340-r10	crates/wire/src/sides.rs	s/out\.push\(self\.0\);/out.push(Self::ALL.0);/
+#340-r11	crates/wire/src/sides.rs	s/if bits & !Self::ALL\.0 != 0 \{/if bits & !Self::ALL.0 > 16 {/
+#340-r12	crates/wire/src/sides.rs	s/Ok\(Self\(bits\)\)/Ok(Self(bits & 7))/
+#340-r13	crates/wire/src/sides.rs	s/offset,(?=\r?\n\t*kind: DecodeErrorKind::UnknownCode)/offset: offset + 1,/
+#340-r14	crates/wire/src/prop.rs	s/SafeAreaPadding = 204 => Sides = Sides::NONE,/SafeAreaPadding = 204 => Sides = Sides::TOP,/
+#340-r15	crates/layout/src/layout_tree.rs	s/self\.pad_again\(\|padded\| !padded\.safe_area\.is_empty\(\)\)/self.pad_again(|padded| padded.safe_area.is_empty())/
+#340-r16	crates/layout/src/layout_tree.rs	s/node\.padded\.map_or\(Sides::NONE, \|padded\| padded\.safe_area\)/node.padded.map_or(Sides::NONE, |_| Sides::NONE)/
+#340-r17	crates/layout/src/layout_tree.rs	s/node\.padded\.map_or\(Sides::NONE, \|padded\| padded\.safe_area\)/node.padded.map_or(Sides::ALL, |padded| padded.safe_area)/
+#340-r18	crates/layout/src/layout_tree.rs	s/\(!pads_safe_area\.is_empty\(\) \|\| avoids_keyboard\)/(pads_safe_area.is_empty() || avoids_keyboard)/
+#340-r19	crates/layout/src/layout_tree.rs	s/if padded\.safe_area\.contains\(side\)/if !padded.safe_area.contains(side)/
+#340-r20	crates/layout/src/layout_tree.rs	s/top: at\(Sides::TOP, safe_area\.top\)/top: at(Sides::BOTTOM, safe_area.top)/
+#340-r21	crates/layout/src/layout_tree.rs	s/right: at\(Sides::RIGHT, safe_area\.right\)/right: at(Sides::RIGHT, safe_area.left)/
+#340-r22	crates/layout/src/layout_tree.rs	s/bottom: at\(Sides::BOTTOM, safe_area\.bottom\)/bottom: at(Sides::TOP, safe_area.bottom)/
+#340-r23	crates/layout/src/layout_tree.rs	s/left: at\(Sides::LEFT, safe_area\.left\)/left: at(Sides::TOP, safe_area.left)/
+#340-r24	crates/gpui/src/native/environment.rs	s/self\.safe_area_padding_at\(Sides::ALL\)/self.safe_area_padding_at(Sides::RIGHT | Sides::BOTTOM | Sides::LEFT)/
+#340-r25	crates/gpui/src/native/environment.rs	s/self\.interactivity\(\)\.safe_area_padding = sides;/self.interactivity().safe_area_padding = Sides::ALL;/
+#340-r26	crates/gpui/src/node_props.rs	s/safe_area_padding: wire::Sides::NONE,/safe_area_padding: wire::Sides::ALL,/
+#222-r1	crates/gpui/src/native/accessibility.rs	s/self\.pane_title = pane_title\.into\(\);/let _ = pane_title;/
+#222-r2	crates/gpui/src/node_props.rs	s/Prop::PaneTitle\(&accessibility\.pane_title\)/Prop::PaneTitle(&accessibility.label)/
+#222-r3	crates/gpui/src/native/accessibility.rs	s/pane_title: SharedString::default\(\),/pane_title: SharedString::new_static("Pane"),/
+#246-r1	crates/gpui/src/native/accessibility.rs	s/self\.state_description = state_description\.into\(\);/let _ = state_description;/
+#246-r2	crates/gpui/src/node_props.rs	s/Prop::StateDescription\(&accessibility\.state_description\)/Prop::StateDescription(&accessibility.label)/
+#246-r3	crates/gpui/src/native/accessibility.rs	s/state_description: SharedString::default\(\),/state_description: SharedString::new_static("State"),/
+#282-r1	crates/gpui/src/native/accessibility.rs	s/self\.error = Some\(error\.into\(\)\);/self.error = Some(SharedString::default()); let _ = error;/
+#282-r2	crates/gpui/src/native/accessibility.rs	s/self\.hidden = true;/self.hidden = false;/
+#282-r3	crates/gpui/src/node_props.rs	s/Prop::AccessibilityError\(accessibility\.error\.as_ref\(\)\.map\(SharedString::as_ref\)\)/Prop::AccessibilityError(None)/
+#282-r4	crates/gpui/src/node_props.rs	s/Prop::AccessibilityHidden\(accessibility\.hidden\)/Prop::AccessibilityHidden(accessibility.disabled)/
+#282-r5	crates/gpui/src/native/accessibility.rs	s/hidden: false,/hidden: true,/
+#282-r6	crates/gpui/src/native/accessibility.rs	s/error: None,/error: Some(SharedString::default()),/
+#284-r1	crates/gpui/src/native/accessibility.rs	s/self\.selected = Some\(selected\);/self.selected = Some(!selected);/
+#284-r2	crates/gpui/src/native/accessibility.rs	s/self\.selectable_group = true;/self.selectable_group = false;/
+#284-r3	crates/gpui/src/native/accessibility.rs	s/selected: None,/selected: Some(false),/
+#284-r4	crates/gpui/src/native/accessibility.rs	s/selectable_group: false,/selectable_group: true,/
+#284-r5	crates/gpui/src/node_props.rs	s/Prop::SelectableGroup\(accessibility\.selectable_group\)/Prop::SelectableGroup(accessibility.hidden)/
+#308-r1	crates/gpui/src/native/accessibility.rs	s/\.dismiss_action\r?\n\t*\.push\(ElementListener::new\(listener\)\);/.dismiss_action.clear(); let _ = listener;/
+#308-r2	crates/gpui/src/node_props.rs	s/self\.dismissable = dismissable;/let _ = dismissable;/
+#308-r3	crates/gpui/src/node_props.rs	s/Prop::Dismissable\(\*dismissable\)/Prop::Dismissable(*adjustable)/
+#308-r4	crates/gpui/src/tree.rs	s/\.with_dismissable\(!listeners\.dismiss_action\.is_empty\(\)\)/.with_dismissable(listeners.dismiss_action.is_empty())/
+#308-r5	crates/gpui/src/app.rs	s/let listeners = shown\.unwrap_or\(rendered\)\.dismissed\(node\);/let listeners = rendered.dismissed(node);/
+#308-r6	crates/gpui/src/app.rs	s/(pub\(crate\) fn dismiss_action\(&mut self, node: NodeId, shown: Option<&EventTargets>\) \{)\r?\n\t*self\.propagate_event = true;/$1/
+#308-r7	crates/gpui/src/app.rs	s/dispatch\(listeners\.dismiss_action\.iter\(\), &DismissAction, window, cx\);/dispatch(listeners.dismiss_action.iter().rev(), &DismissAction, window, cx);/
+#308-r8	crates/gpui/src/event_targets.rs	s/self\.listeners_with\(node, \|listeners\| !listeners\.dismiss_action\.is_empty\(\)\)/self.listeners_with(node, |listeners| !listeners.range_action.is_empty())/
+#308-r9	crates/gpui/src/listeners.rs	s/\r?\n\t*&& dismiss_action\.is_empty\(\)//
+#308-r10	crates/gpui/src/native/engine.rs	s/app\.dismiss_action\(node, shown\);/app.dismiss_action(node, None);/
+#308-r11	crates/gpui/src/native/test_app.rs	s/(HostEvent::DismissAction \{\r?\n\t*attachment: attached\.id,\r?\n\t*)seq: attached\.applied,/${1}seq: BatchSeq(0),/
+#308-r12	crates/gpui/src/node_props.rs	s/dismissable: false,/dismissable: true,/
+#313-r1	crates/gpui/src/native/window_ext.rs	s/if content\.icons \|\| content\.text \{/if content.icons && content.text {/
+#313-r2	crates/gpui/src/native/window_ext.rs	s/if content\.icons \|\| content\.text \{/if content.icons {/
+#313-r3	crates/gpui/src/native/window_ext.rs	s/recommended = recommended\.max\(environment\.non_interactive_ui_timeout\);/recommended = recommended.max(environment.interactive_ui_timeout);/
+#313-r4	crates/gpui/src/native/window_ext.rs	s/if content\.controls \{/if !content.controls {/
+#313-r5	crates/gpui/src/native/window_ext.rs	s/recommended = recommended\.max\(environment\.interactive_ui_timeout\);/recommended = recommended.max(environment.non_interactive_ui_timeout);/
+#313-r6	crates/gpui/src/native/window_ext.rs	s/let mut recommended = timeout;/let mut recommended = Duration::ZERO;/
+#313-r7	crates/gpui/src/native/environment.rs	s/\binteractive_ui_timeout: Duration::ZERO,/interactive_ui_timeout: Duration::from_secs(5),/
+#313-r8	crates/gpui/src/native/environment.rs	s/non_interactive_ui_timeout: Duration::ZERO,/non_interactive_ui_timeout: Duration::from_secs(5),/
+#356-r1	crates/gpui/src/node_props.rs	s/self\.shown\.as_records\(\) != wire::AnimatedValues::NONE \|\| self\.shown_inside/self.shown.as_records() != wire::AnimatedValues::NONE && self.shown_inside/
+#356-r2	crates/gpui/src/node_props.rs	s/!self\.target && self\.shows\(\)/self.target && self.shows()/
+#356-r3	crates/gpui/src/node_props.rs	s/!self\.target \|\| !self\.shows\(\)/!self.target && !self.shows()/
+#356-r4	crates/gpui/src/node_props.rs	s/if (target \{\r?\n\t*return \(visible_style, None\);)/if !$1/
+#356-r5	crates/gpui/src/node_props.rs	s/\|\| self\.focusable\r?\n\t*\|\| kind\.scrolls\(\)/|| kind.scrolls()/
+#356-r6	crates/gpui/src/node_props.rs	s/\|\| kind\.scrolls\(\)\r?\n\t*\|\| matches!\(kind, wire::NodeKind::List \| wire::NodeKind::TextInput\)/|| matches!(kind, wire::NodeKind::List | wire::NodeKind::TextInput)/
+#356-r7	crates/gpui/src/node_props.rs	s/matches!\(kind, wire::NodeKind::List \| wire::NodeKind::TextInput\)/matches!(kind, wire::NodeKind::TextInput)/
+#356-r8	crates/gpui/src/node_props.rs	s/self\.shown_values\(&StyleProps::lower\(&style\.clone\(\)\.refined\(\*focused\)\)\)/self.shown_values(&StyleProps::lower(style))/
+#356-r9	crates/gpui/src/node_props.rs	s/self\.shown_values\(&StyleProps::lower\(&style\.clone\(\)\.refined\(\*pressed\)\)\)/self.shown_values(&StyleProps::lower(style))/
+#356-r10	crates/gpui/src/node_props.rs	s/kept\.focus\.target == target && kept\.focus\.shown_inside/kept.focus.shown_inside/
+#356-r11	crates/gpui/src/node_props.rs	s/self\.focus\.shown_inside = shown_inside;/let _ = shown_inside;/
+#356-r12	crates/gpui/src/node_props.rs	s/Prop::Focused\(focus\.shown\.as_records\(\)\)/Prop::Focused(pressed.as_records())/
+#356-r13	crates/gpui/src/node_props.rs	s/Prop::DuplicatesParentState\(focus\.duplicates_parent_state\(\)\)/Prop::DuplicatesParentState(focus.default_highlight())/
+#356-r14	crates/gpui/src/node_props.rs	s/Prop::DefaultFocusHighlight\(focus\.default_highlight\(\)\)/Prop::DefaultFocusHighlight(focus.duplicates_parent_state())/
+#356-r15	crates/gpui/src/node_props.rs	s/changes\.peek\(\)\.is_some\(\)\.then_some\(changes\)/Some(changes)/
+#356-r16	crates/gpui/src/node_props.rs	s/iter::zip\(self\.props\(\), self\.props_with_style\(shown\)\)/iter::zip(self.props(), self.props_with_style(&self.style))/
+#356-r17	crates/gpui/src/tree.rs	s/pressed_with: Nearest::Nothing,\r?\n\t*focused_with: Nearest::Nothing,/pressed_with: Nearest::Nothing,/
+#356-r18	crates/gpui/src/tree.rs	s/focused_with: self\.focused_with\.inside\(props\.focus_target\(\), group\)/focused_with: self.focused_with.inside(props.clickable(), group)/
+#356-r19	crates/gpui/src/tree.rs	s/_ if target => Self::Target \{ group \},/_ if !target => Self::Target { group },/
+#356-r20	crates/gpui/src/tree.rs	s/Self::Target \{ group: nearest \} if nearest == group => Self::Target \{ group: None \},/Self::Target { group: nearest } if nearest == group => Self::Target { group: nearest },/
+#356-r21	crates/gpui/src/tree.rs	s/Self::Target \{ group \} => group,/Self::Target { group: _ } => None,/
+#356-r22	crates/gpui/src/tree.rs	s/let mut around = around\.inside\(&node\.props, group\.as_ref\(\)\);/let mut around = around;/
+#356-r23	crates/gpui/src/tree.rs	s/self\.follow_focus_inside\(id\);(\r?\n\t\})/$1/
+#356-r24	crates/gpui/src/tree.rs	s/self\.window\.end_element\(\);\r?\n\t*self\.follow_focus_inside\(id\);/self.window.end_element();/
+#356-r25	crates/gpui/src/tree.rs	s/let states = \[press\.pressed_style\(\), focus\.focused_style\(\)\];/let states = [press.pressed_style(), None];/
+#356-r26	crates/gpui/src/tree.rs	s/let kept = existing\.map\(\|id\| &self\.nodes\.get\(id\)\.props\);/let kept = existing.filter(|_| false).map(|id| &self.nodes.get(id).props);/
+#356-r27	crates/gpui/src/tree.rs	s/clickable: self\.nodes\.get\(id\)\.props\.clickable\(\),/clickable: false,/
+#356-r28	crates/gpui/src/tree.rs	s/\.any\(\|inner\| self\.nodes\.get\(inner\)\.props\.duplicates_parent_state\(\)\)/.all(|inner| self.nodes.get(inner).props.duplicates_parent_state())/
+#356-r29	crates/gpui/src/tree.rs	s/if shown_inside == node\.props\.focus_shown_inside\(\) \{/if shown_inside != node.props.focus_shown_inside() {/
+#356-r30	crates/gpui/src/tree.rs	s/self\.values\.create\(props\.values\(\), self\.writer, self\.cx\);(\r?\n\t*self\.writer\.set_props\(id, changes\);\r?\n\t*\}\r?\n\t*node\.props = props;)/$1/
+#356-r31	crates/gpui/src/tree.rs	s/(\.changes_from\(self\.default_props, self\.default_props\)\r?\n\t*\{\r?\n\t*)self\.writer\.set_props\(id, changes\);/${1}let _ = changes;/
+#356-r32	crates/gpui/src/elements/div.rs	s/self\.interactivity\(\)\.focus\.visible_style = Some\(Box::new\(f\(StyleRefinement::default\(\)\)\)\);/let _ = f;/
+#356-r33	crates/gpui/src/native/group_focus.rs	s/group: group_name\.into\(\),/group: SharedString::default(),/
+#356-r34	crates/gpui/src/native/group_focus.rs	s/shown: Box::new\(f\(StyleRefinement::default\(\)\)\),/shown: Box::new(StyleRefinement::default()),/
+#356-r35	crates/gpui/src/native/driven_value.rs	s/!states\.into_iter\(\)\.any\(\|state\| prop\.is_set_in\(state\)\)/!states.into_iter().skip(1).any(|state| prop.is_set_in(state))/
+#171-r1	crates/gpui/src/native/styled_ext.rs	s/self\.style\(\)\.elevation = Some\(elevation\);/let _ = elevation;/
+#171-r2	crates/gpui/src/native/transition.rs	s/Self::Elevation => &\[PropId::Elevation\],/Self::Elevation => &[],/
+#171-r3	crates/gpui/src/node_props.rs	s/Prop::Elevation\(style\.elevation\),/Prop::Elevation(style.rotation),/
+#171-r4	crates/gpui/src/node_props.rs	s/elevation: style\.elevation\.into\(\),/elevation: 0.,/
+#171-r5	crates/gpui/src/style.rs	s/elevation: Pixels::ZERO,/elevation: px(1.),/
+#171-r6	crates/wire/src/animated_prop.rs	s/\t\tPropId::Elevation,\r?\n(\t\tPropId::BorderGapStart,\r?\n\t\tPropId::BorderGapLength,\r?\n\t\];\r?\n\r?\n)/$1/
+#171-r7	crates/wire/src/animated_prop.rs	s/\t\tPropId::Elevation,\r?\n(\t\tPropId::BorderGapStart,\r?\n\t\tPropId::BorderGapLength,\r?\n\t\];\r?\n\t\/\/\/)/$1/
+#171-r8	crates/wire/src/prop.rs	s/Elevation = 214 => f32 = 0\.,/Elevation = 214 => f32 = 1.,/
+#195-r1	crates/gpui/src/node_props.rs	s/Overflow::Visible => wire::Overflow::Visible,/Overflow::Visible => wire::Overflow::Clip,/
+#195-r2	crates/gpui/src/node_props.rs	s/Overflow::Clip => wire::Overflow::Clip,/Overflow::Clip => wire::Overflow::Hidden,/
+#195-r3	crates/gpui/src/node_props.rs	s/Overflow::Hidden \| Overflow::Scroll => wire::Overflow::Hidden,/Overflow::Scroll => wire::Overflow::Visible, Overflow::Hidden => wire::Overflow::Hidden,/
+#195-r4	crates/gpui/src/node_props.rs	s/overflow_x: overflow\(style\.overflow\.x\),/overflow_x: overflow(style.overflow.y),/
+#195-r5	crates/layout/src/style.rs	s/Prop::OverflowX\(axis\) => style\.overflow\.x = overflow\(axis\),/Prop::OverflowX(axis) => style.overflow.y = overflow(axis),/
+#195-r6	crates/layout/src/style.rs	s/wire::Overflow::Hidden => Overflow::Hidden,/wire::Overflow::Hidden => Overflow::Clip,/
+#195-r7	crates/layout/src/style.rs	s/wire::Overflow::Clip => Overflow::Clip,/wire::Overflow::Clip => Overflow::Hidden,/
+#195-r8	crates/wire/src/prop.rs	s/OverflowX = 215 => Overflow = Overflow::Visible,/OverflowX = 215 => Overflow = Overflow::Clip,/
+#195-r9	crates/wire/src/kotlin.rs	s/\("Overflow", Overflow::VARIANTS\),/("Overflows", Overflow::VARIANTS),/
+#243-r1	crates/gpui/src/native/styled_ext.rs	s/self\.style\(\)\.border_overlay = Some\(true\);/self.style().border_overlay = Some(false);/
+#243-r2	crates/gpui/src/style.rs	s/border_overlay: false,/border_overlay: true,/
+#243-r3	crates/gpui/src/node_props.rs	s/Prop::BorderOverlay\(style\.border_overlay\),/Prop::BorderOverlay(false),/
+#243-r4	crates/layout/src/style.rs	s/return Effect::BorderOverlay\(overlays\),/return Effect::BorderOverlay(!overlays),/
+#243-r5	crates/layout/src/layout_tree.rs	s/(if let Some\(border\) = node\.overlaid_border \{\r?\n)\t\t\tstyle\.border = border;\r?\n/$1/
+#243-r6	crates/layout/src/layout_tree.rs	s/let mut overlays_border = node\.overlaid_border\.is_some\(\);/let mut overlays_border = false;/
+#243-r7	crates/layout/src/layout_tree.rs	s/(overlays_border = overlays;\r?\n)\t\t\t\t\tstyle_changed = true;\r?\n/$1/
+#243-r8	crates/layout/src/layout_tree.rs	s/node\.overlaid_border = overlays_border\.then_some\(style\.border\);/node.overlaid_border = None;/
+#243-r9	crates/layout/src/layout_tree.rs	s/if overlays_border \{/if !overlays_border {/
+#243-r10	crates/wire/src/prop.rs	s/BorderOverlay = 217 => bool = false,/BorderOverlay = 217 => bool = true,/
+#341-r1	crates/gpui/src/native/styled_ext.rs	s/style\.border_gap_edge = Some\(edge\);\r?\n(\t\tstyle\.border_gap_start)/$1/
+#341-r2	crates/gpui/src/native/styled_ext.rs	s/style\.border_gap_start = Some\(start\.into\(\)\);(\r?\n\t\tstyle\.border_gap_length = )Some\(length\.into\(\)\);/style.border_gap_start = Some(length.into());$1Some(start.into());/
+#341-r3	crates/gpui/src/native/styled_ext.rs	s/self\.style\(\)\.border_gap_edge = Some\(edge\);/self.style().border_gap_edge = Some(Edge::Top);/
+#341-r4	crates/gpui/src/style.rs	s/border_gap_edge: Edge::default\(\),/border_gap_edge: Edge::Bottom,/
+#341-r5	crates/gpui/src/style.rs	s/border_gap_start: AbsoluteLength::default\(\),/border_gap_start: AbsoluteLength::Pixels(px(1.)),/
+#341-r6	crates/gpui/src/node_props.rs	s/Prop::BorderGapEdge\(style\.border_gap_edge\),/Prop::BorderGapEdge(wire::Edge::Top),/
+#341-r7	crates/gpui/src/node_props.rs	s/border_gap_start: dp\(style\.border_gap_start\),/border_gap_start: dp(style.border_gap_length),/
+#341-r8	crates/gpui/src/node_props.rs	s/Edge::Left => wire::Edge::Left,/Edge::Left => wire::Edge::Right,/
+#341-r9	crates/gpui/src/node_props.rs	s/Edge::Right => wire::Edge::Right,/Edge::Right => wire::Edge::Bottom,/
+#341-r10	crates/gpui/src/node_props.rs	s/Edge::Bottom => wire::Edge::Bottom,/Edge::Bottom => wire::Edge::Top,/
+#341-r11	crates/gpui/src/native/transition.rs	s/(PropId::BorderBottomWidth,\r?\n)\t\t\t\tPropId::BorderLeftWidth,\r?\n/$1/
+#341-r12	crates/gpui/src/native/transition.rs	s/Self::BorderGap => &\[PropId::BorderGapStart, PropId::BorderGapLength\],/Self::BorderGap => &[PropId::BorderGapStart],/
+#341-r13	crates/wire/src/animated_prop.rs	s/\t\tPropId::BorderTopWidth,\r?\n//
+#341-r14	crates/wire/src/animated_prop.rs	s/\t\tPropId::BorderGapStart,\r?\n(\t\tPropId::BorderGapLength,\r?\n\t\];\r?\n\t\/\/\/)/$1/
+#341-r15	crates/wire/src/animated_prop.rs	s/\t\tPropId::BorderGapLength,\r?\n(\t\];\r?\n\r?\n)/$1/
+#341-r16	crates/wire/src/binding.rs	s/\t\t\t\| PropId::BorderGapStart\r?\n//
+#341-r17	crates/gpui/src/native/driven_value.rs	s/wire::Prop::BorderGapStart\(dp\(start\.into\(\)\)\)/wire::Prop::BorderGapLength(dp(start.into()))/
+#341-r18	crates/gpui/src/native/driven_value.rs	s/Self::stops\(BoundProp::BorderGapStart, stops\)/Self::stops(BoundProp::BorderGapLength, stops)/
+#341-r19	crates/gpui/src/native/driven_value.rs	s/Self::BorderGapStart => style\.border_gap_start\.is_some\(\),/Self::BorderGapStart => false,/
+#341-r20	crates/wire/src/kotlin.rs	s/\("Edge", Edge::VARIANTS\),/("Edges", Edge::VARIANTS),/
+#341-r21	crates/wire/src/prop.rs	s/BorderGapStart = 222 => f32 = 0\.,/BorderGapStart = 222 => f32 = 1.,/
+#375-r1	crates/gpui/src/native/driven_value.rs	s/Edge::Top => wire::Prop::BorderTopWidth\(width\),/Edge::Top => wire::Prop::BorderBottomWidth(width),/
+#375-r2	crates/gpui/src/native/driven_value.rs	s/Self::stops\(BoundProp::BorderWidth\(edge\), stops\)/Self::stops(BoundProp::BorderWidth(Edge::Top), stops)/
+#375-r3	crates/gpui/src/native/driven_value.rs	s/Self::BorderWidth\(Edge::Top\) => style\.border_widths\.top\.is_some\(\),/Self::BorderWidth(Edge::Top) => style.border_widths.bottom.is_some(),/
+#375-r4	crates/gpui/src/native/driven_value.rs	s/Self::BorderWidth\(Edge::Left\) => style\.border_widths\.left\.is_some\(\),/Self::BorderWidth(Edge::Left) => false,/
+#375-r5	crates/gpui/src/native/driven_value.rs	s/let width = dp\(width\.into\(\)\);/let width = dp(width.into()) * 2.;/
+#375-r6	crates/gpui/src/node_props.rs	s/\.filter\(\|_\| own != there\)/.filter(|_| own == there)/
+#375-r7	crates/wire/src/binding.rs	s/\t\t\t\| PropId::BorderTopWidth\r?\n//
+#259-r1	crates/gpui/src/native/overlay.rs	s/width: x,(\r?\n\t\t\t)height: y,/width: y,$1height: x,/
+#259-r2	crates/gpui/src/node_props.rs	s/Prop::OverlayEdgeMarginX\(overlay\.edge_margin_x\),/Prop::OverlayEdgeMarginX(overlay.edge_margin_y),/
+#259-r3	crates/gpui/src/node_props.rs	s/edge_margin_y: edge_margin\.height\.into\(\),/edge_margin_y: edge_margin.width.into(),/
+#259-r4	crates/gpui/src/node_props.rs	s/edge_margin_x: 0\.,/edge_margin_x: 1.,/
+#259-r5	crates/gpui/src/tree.rs	s/props\.with_overlay\(modal, anchor, edge_margin, order\)/props.with_overlay(modal, anchor, Size::default(), order)/
+#259-r6	crates/wire/src/prop.rs	s/OverlayEdgeMarginX = 506 => f32 = 0\.,/OverlayEdgeMarginX = 506 => f32 = 1.,/
+#170-r1	crates/gpui/src/window.rs	s/rendering\.get::<Entity<S>>\(&key\) \{/rendering.get::<Entity<S>>(&key).filter(|_| false) {/
+#170-r2	crates/gpui/src/window.rs	s/cx\.observe\(&state, move \|_, cx\| cx\.notify\(view\)\)\.detach\(\);/drop(cx.observe(&state, move |_, cx| cx.notify(view)));/
+#170-r3	crates/gpui/src/window.rs	s/rendering\.insert\(key, state\.clone\(\)\);//
+#170-r4	crates/gpui/src/window.rs	s/#\[track_caller\]\r?\n(\t*pub fn use_state)/$1/
+#170-r5	crates/gpui/src/window.rs	s/let depth = self\.element_ids\.len\(\);/let depth = 0;/
+#170-r6	crates/gpui/src/window/element_states.rs	s/(fn finish\(self\) -> ElementStates \{\r?\n\t*self\.)now/${1}before/
+#170-r7	crates/gpui/src/window.rs	s/let ended = self\.element_ids\.pop\(\);/let ended = self.element_ids.last().cloned();/
+#170-r8	crates/gpui/src/window.rs	s/self\.element_ids\.push\(id\);/self.element_ids.push(None);/
+#170-r9	crates/gpui/src/window.rs	s/rendering\.insert\(key, state\);//
+#170-r10	crates/gpui/src/window.rs	s/if !done \{/if done {/
+#170-r11	crates/gpui/src/window/element_states.rs	s/TypeId::of::<S>\(\)/TypeId::of::<()>()/
+#170-r12	crates/gpui/src/window/element_states.rs	s/if !self\.now\.0\.contains_key\(key\)/if self.now.0.contains_key(key)/
+#170-r13	crates/gpui/src/window/element_states.rs	s/self\.now\.0\.insert\(key, state\);//
+#170-r14	crates/gpui/src/window/element_states.rs	s/downcast_mut\(\);\r?\n\t*\*kept\.expect\("a key holds a state of the type it names"\) = state;/downcast_mut::<S>();\n\t\t\t\tkept.expect("a key holds a state of the type it names");/
+#182-r1	crates/gpui/src/native/driven_canvas.rs	s/end: 1\.,/end: 2.,/
+#182-r2	crates/gpui/src/native/driven_canvas.rs	s/if let Some\(size\) = size \{/if let Some(size) = size.filter(|_| false) {/
+#182-r3	crates/gpui/src/tree.rs	s/\(None, PaintCanvas::Once\(_\)\) =>/(None, _) =>/
+#234-r1	crates/gpui/src/window.rs	s/Some\(before\) if scale > 0\. =>/Some(before) if scale >= 0. =>/
+#234-r2	crates/gpui/src/window.rs	s/as_secs_f64\(\) \/ f64::from\(scale\)/as_secs_f64() * f64::from(scale)/
+#234-r3	crates/gpui/src/window.rs	s/unwrap_or\(Duration::MAX\)/unwrap_or(Duration::ZERO)/
+#234-r4	crates/gpui/src/window.rs	s/before\.time\.saturating_add\(since\)/before.time.saturating_sub(since)/
+#234-r5	crates/gpui/src/window.rs	s/let scale = self\.environment\.animator_duration_scale;/let scale = 1.;/
+#234-r6	crates/gpui/src/window.rs	s/\.drawn\(time, self\.environment\.animator_duration_scale\)/.drawn(time, 1.)/
+#234-r7	crates/gpui/src/native/environment.rs	s/animator_duration_scale: 1\.,/animator_duration_scale: 2.,/
+#234-r8	crates/gpui/src/native/window_ext.rs	s/self\.environment\(\)\.animator_duration_scale/self.environment().font_scale/
+#234-r9	crates/gpui/src/elements/animation.rs	s/if scale == 0\. \{/if scale < 0. {/
+#234-r10	crates/gpui/src/elements/animation.rs	s/frame\.filter\(\|frame\| frame\.new\)/frame/
+#234-r11	crates/gpui/src/elements/animation.rs	s/(\(Run::Ended, _\) => \{\r?\n\t*delta = 1\.0;\r?\n\t*done = )true;/${1}false;/
+#234-r12	crates/gpui/src/elements/animation.rs	s/(\(Run::Ended, _\) => \{\r?\n\t*delta = )1\.0;/${1}0.0;/
+#234-r13	crates/gpui/src/elements/animation.rs	s/let elapsed = frame\.time\.saturating_sub\(start\);/let elapsed = start.saturating_sub(frame.time);/
+#234-r14	crates/gpui/src/elements/animation.rs	s/f32::INFINITY/1.0/
+#234-r15	crates/gpui/src/elements/animation.rs	s/elapsed\.as_secs_f32\(\) \/ animation\.duration\.as_secs_f32\(\)/elapsed.as_secs_f32() * animation.duration.as_secs_f32()/
+#234-r16	crates/gpui/src/elements/animation.rs	s/if delta > 1\.0 \{/if delta >= 1.0 {/
+#234-r17	crates/gpui/src/elements/animation.rs	s/if animation\.oneshot \{/if !animation.oneshot {/
+#234-r18	crates/gpui/src/elements/animation.rs	s/if animation_ix >= last \{/if animation_ix + 1 >= last {/
+#234-r19	crates/gpui/src/elements/animation.rs	s/state\.run = Run::Since\(frame\.time\);(\r?\n\t*state\.animation_ix \+= 1;)/state.run = Run::Waiting;$1/
+#234-r20	crates/gpui/src/elements/animation.rs	s/(state\.animation_ix \+= 1;\r?\n\t*\}\r?\n\t*delta = )1\.0;/${1}0.0;/
+#234-r21	crates/gpui/src/elements/animation.rs	s/(\} else if animation\.duration\.is_zero\(\) \{\r?\n\t*done = )true;/${1}false;/
+#234-r22	crates/gpui/src/elements/animation.rs	s/delta %= 1\.0;/delta = delta.min(1.0);/
+#234-r23	crates/gpui/src/elements/animation.rs	s/while state\.animation_ix < last && self\.animations\[state\.animation_ix\]\.oneshot \{/while state.animation_ix < last {/
+#234-r24	crates/gpui/src/elements/animation.rs	s/if animation\.oneshot \|\| animation\.duration\.is_zero\(\) \{/if animation.oneshot {/
+#234-r25	crates/gpui/src/elements/animation.rs	s/if animation\.oneshot \|\| animation\.duration\.is_zero\(\) \{/if animation.duration.is_zero() {/
+#234-r26	crates/gpui/src/elements/animation.rs	s/\(animation\.easing\)\(1\.0\)/(animation.easing)(0.0)/
+#234-r27	crates/gpui/src/elements/animation.rs	s/(\(animation\.easing\)\(1\.0\)\),\r?\n\t*)true,/${1}false,/
+#241-r1	crates/gpui/src/app.rs	s/self\.read_entities\.contains\(&entity\) \|\| //
+#241-r2	crates/gpui/src/app.rs	s/ \|\| self\.observers\.has_subscribers\(entity\)//
+#241-r3	crates/gpui/src/app.rs	s/self\.read_entities\.clear\(\);//
+#241-r4	crates/gpui/src/app/entity_map.rs	s/accessed\.entities\.insert\(entity_id\);//
+#241-r5	crates/gpui/src/app/entity_map.rs	s/accessed\.read\.insert\(entity\.entity_id\);//
+#241-r6	crates/gpui/src/tree.rs	s/view\.read_entities\.iter\(\)\.copied\(\)/view.accessed_entities.iter().copied()/
+#242-r1	crates/gpui/src/native/driven_canvas.rs	s/stops\(size\)\.drawings\(/stops(Size { width: size.height, height: size.width }).drawings(/
+#253-r1	crates/gpui/src/app/context.rs	s/(on_notify\(this, observed, presentation\.window_mut\(\), cx\);\r?\n\t*\}\);\r?\n\t*true\r?\n\t*\}\)\r?\n\t*\}\)\r?\n\t*\.unwrap_or\()false/${1}true/
+#253-r2	crates/gpui/src/app/context.rs	s/(on_notify\(this, observed, presentation\.window_mut\(\), cx\);\r?\n\t*\}\);\r?\n\t*)true/${1}false/
+#253-r3	crates/gpui/src/app/context.rs	s/(on_event\(this, &emitter, event, presentation\.window_mut\(\), cx\);\r?\n\t*\}\);\r?\n\t*true\r?\n\t*\}\)\r?\n\t*\}\)\r?\n\t*\.unwrap_or\()false/${1}true/
+#253-r4	crates/gpui/src/app/context.rs	s/(on_event\(this, &emitter, event, presentation\.window_mut\(\), cx\);\r?\n\t*\}\);\r?\n\t*)true/${1}false/
+#253-r5	crates/gpui/src/app/context.rs	s/on_notify\(this, observed, presentation\.window_mut\(\), cx\);//
+#253-r6	crates/gpui/src/app/context.rs	s/on_event\(this, &emitter, event, presentation\.window_mut\(\), cx\);//
+#257-r1	crates/gpui/src/native/engine.rs	s/BackEvent \{ gesture, settled \}/BackEvent { gesture, settled: false }/
+#257-r2	crates/gpui/src/native/test_app.rs	s/(gesture,\r?\n\t*settled: )false,/${1}true,/
+#257-r3	crates/gpui/src/native/test_app.rs	s/(gesture: true,\r?\n\t*settled: )true,/${1}false,/
+#302-r1	crates/gpui/src/node_props.rs	s/if pressed_group == Some\(&feedback\.group\) \{/if pressed_group != Some(&feedback.group) {/
+#302-r2	crates/gpui/src/node_props.rs	s/if has_click_listeners \|\| active_style\.is_some\(\)/if active_style.is_some()/
+#302-r3	crates/gpui/src/node_props.rs	s/ \|\| active_style\.is_some\(\) \|\| ripple\.is_some\(\)/ || ripple.is_some()/
+#302-r4	crates/gpui/src/node_props.rs	s/ \|\| ripple\.is_some\(\) \|\| !presses\.is_empty\(\)/ || !presses.is_empty()/
+#302-r5	crates/gpui/src/node_props.rs	s/ \|\| !presses\.is_empty\(\)//
+#302-r6	crates/gpui/src/node_props.rs	s/\(Feedback::Group \{ style, ripple \}, dropped\)/(Feedback::Group { style, ripple: None }, dropped)/
+#302-r7	crates/gpui/src/node_props.rs	s/\(Feedback::Group \{ style, ripple \}, dropped\)/(Feedback::Group { style: None, ripple }, dropped)/
+#302-r8	crates/gpui/src/node_props.rs	s/self\.active_style\.as_deref\(\)\.or\(group_style\)/self.active_style.as_deref()/
+#302-r9	crates/gpui/src/node_props.rs	s/let own = matches!\(feedback, Feedback::Own \{ \.\. \}\);/let own = matches!(feedback, Feedback::Group { .. });/
+#302-r10	crates/gpui/src/node_props.rs	s/Feedback::Group \{ style, ripple \} => \(style, ripple, Vec::new\(\), false\),/Feedback::Group { style, ripple } => (style, ripple, Vec::new(), true),/
+#302-r11	crates/gpui/src/node_props.rs	s/\|\| own\r?\n\t*&& \(self\.ripple/|| (self.ripple/
+#302-r12	crates/gpui/src/node_props.rs	s/\(self\.ripple\.is_some\(\)\r?\n\t*\|\| /(/
+#302-r13	crates/gpui/src/node_props.rs	s/self\.pressed\.as_records\(\) != wire::AnimatedValues::NONE/self.pressed.as_records() == wire::AnimatedValues::NONE/
+#302-r14	crates/gpui/src/node_props.rs	s/!self\.presses\.values\(\)\.is_empty\(\)/self.presses.values().is_empty()/
+#302-r15	crates/gpui/src/tree.rs	s/matches!\(kind, NodeKind::Overlay \| NodeKind::TextInput\)/matches!(kind, NodeKind::Overlay)/
+#302-r16	crates/gpui/src/tree.rs	s/matches!\(kind, NodeKind::Overlay \| NodeKind::TextInput\)/matches!(kind, NodeKind::TextInput)/
+#302-r17	crates/gpui/src/tree.rs	s/let around = around\.at\(node\.kind\);/let around = around;/
+#302-r18	crates/gpui/src/tree.rs	s/node\.group = group;//
+#302-r19	crates/gpui/src/tree.rs	s/(\.with_container\(&style, listeners\.pointer_events\(\)\))\r?\n\t*\.with_press\(feedback, &style, self\.cx\);/$1;/
+#302-r20	crates/gpui/src/elements/div.rs	s/self\.interactivity\(\)\.group = Some\(group\.into\(\)\);/self.interactivity().group = None;/
+#302-r21	crates/gpui/src/elements/div.rs	s/self\.interactivity\(\)\.press\.group_active = Some\(GroupFeedback \{/let _ = Some(GroupFeedback {/
+#302-r22	crates/gpui/src/native/ripple.rs	s/self\.interactivity\(\)\.press\.group_ripple = Some\(GroupFeedback \{/let _: Option<GroupFeedback<Hsla>> = Some(GroupFeedback {/
+#307-r1	crates/gpui/src/elements/div.rs	s/self\.interactivity\(\)\.press\.active_style = Some\(Box::new\(f\(StyleRefinement::default\(\)\)\)\);/self.interactivity().press.active_style = None;/
+#307-r2	crates/gpui/src/native/ripple.rs	s/self\.interactivity\(\)\.press\.ripple = Some\(color\.into\(\)\);/self.interactivity().press.ripple = None;/
+#307-r3	crates/gpui/src/node_props.rs	s/self\.ripple = ripple\.map\(rgba\);/self.ripple = None;/
+#307-r4	crates/gpui/src/node_props.rs	s/NamedValues::pressed\(presses, cx\)/NamedValues::pressed(Vec::new(), cx)/
+#307-r5	crates/gpui/src/node_props.rs	s/self\.clickable = has_click_listeners/self.clickable = false/
+#376-r1	crates/gpui/src/window.rs	s/self\.start_element\(Some\(id\.into\(\)\)\);/self.start_element(None);/
+#376-r2	crates/gpui/src/window.rs	s/(let result = f\(self\);\r?\n)\t*self\.end_element\(\);\r?\n/$1/
+#117-r1	crates/gpui/src/native/touch_target.rs	s/self\.interactivity\(\)\.touch_target = Some\(size\);/self.interactivity().touch_target = None;/
+#117-r2	crates/gpui/src/node_props.rs	s/self\.touch_target = touch_target\.map_or\(0\., f32::from\);/self.touch_target = touch_target.map_or(0., |size| f32::from(size) \/ 2.);/
+#117-r3	crates/gpui/src/node_props.rs	s/Prop::TouchTarget\(\*touch_target\)/Prop::TouchTarget(0.)/
+#117-r4	crates/gpui/src/node_props.rs	s/touch_target: 0\.,/touch_target: 48.,/
+#117-r5	crates/gpui/src/tree.rs	s/\.with_touch_target\(touch_target\)/.with_touch_target(None)/
+#117-r6	crates/wire/src/prop.rs	s/TouchTarget = 213 => f32 = 0\.,/TouchTarget = 213 => f32 = 1.,/
+#238-r1	crates/gpui/src/native/drag.rs	s/if !self\.presses\.contains\(value\) \{/if true {/
+#238-r2	crates/gpui/src/native/drag.rs	s/presses: NamedValues::pressed\(self\.presses, cx\),/presses: NamedValues::default(),/
+#238-r3	crates/gpui/src/native/drag.rs	s/iter::once\(&self\.value\)\.chain\(self\.presses\.values\(\)\)/iter::once(&self.value).chain(self.presses.values().iter().take(0))/
+#238-r4	crates/gpui/src/node_props.rs	s/\r?\n\t*\.chain\(self\.drag\.iter\(\)\.flat_map\(NodeDrag::values\)\)//
+#238-r5	crates/wire/src/drag.rs	s/scrolls_content_at: ContentScroll,([\s\S]*?)presses: ValueIds<'text>,/presses: ValueIds<'text>,$1scrolls_content_at: ContentScroll,/
+#333-r1	crates/gpui/src/native/drag.rs	s/self\.kind == DragKind::Movement,(\r?\n\t*"only a drag that follows the finger's movement has a velocity threshold")/self.kind != DragKind::Movement,$1/
+#333-r2	crates/gpui/src/native/drag.rs	s/dp_per_second > 0\./dp_per_second >= 0./
+#333-r3	crates/gpui/src/native/drag.rs	s/dp_per_second\.is_finite\(\) && //
+#333-r4	crates/gpui/src/native/drag.rs	s/self\.velocity_threshold = Some\(dp_per_second\);/self.velocity_threshold = None;/
+#333-r5	crates/gpui/src/native/drag.rs	s/self\.kind == DragKind::Movement,(\r?\n\t*"only a drag that follows the finger's movement has a positional threshold")/self.kind != DragKind::Movement,$1/
+#333-r6	crates/gpui/src/native/drag.rs	s/threshold > Pixels::ZERO/threshold >= Pixels::ZERO/
+#333-r7	crates/gpui/src/native/drag.rs	s/f32::from\(threshold\)\.is_finite\(\) && //
+#333-r8	crates/gpui/src/native/drag.rs	s/self\.positional_threshold = Some\(threshold\);/self.positional_threshold = None;/
+#333-r9	crates/gpui/src/native/drag.rs	s/velocity_threshold: self\.velocity_threshold,(\r?\n\t*)positional_threshold: self\.positional_threshold\.map\(f32::from\),/velocity_threshold: self.positional_threshold.map(f32::from),$1positional_threshold: self.velocity_threshold,/
+#333-r10	crates/gpui/src/native/drag.rs	s/velocity_threshold: self\.velocity_threshold,(\r?\n\t*positional_threshold: self\.positional_threshold,)/velocity_threshold: None,$1/
+#333-r11	crates/gpui/src/native/drag.rs	s/(velocity_threshold: self\.velocity_threshold,\r?\n\t*)positional_threshold: self\.positional_threshold,/$1positional_threshold: None,/
+#333-r12	crates/gpui/src/native/drag.rs	s/velocity_threshold: None,/velocity_threshold: Some(125.),/
+#333-r13	crates/wire/src/drag.rs	s/velocity_threshold: Option<f32>,([\s\S]*?)positional_threshold: Option<f32>,/positional_threshold: Option<f32>,$1velocity_threshold: Option<f32>,/
+#382-r1	crates/gpui/src/tree.rs	s/let fits = existing\.filter\(\|&id\| self\.nodes\.get\(id\)\.fits\(&element\)\);/let fits = existing;/
+#382-r2	crates/gpui/src/tree.rs	s/\r?\n\t*&& shown\.text == \*text//
+#382-r3	crates/gpui/src/tree.rs	s/\r?\n\t*&& shown\.pressed_group\.as_ref\(\) == around\.pressed_with\.group\(\)//
+#382-r4	crates/gpui/src/tree.rs	s/\r?\n\t*&& shown\.focused_group\.as_ref\(\) == around\.focused_with\.group\(\)//
+#382-r5	crates/gpui/src/tree.rs	s/Err\(\(view, text, shown\.states\)\)/Err((view, text, ElementStates::default()))/
+#382-r6	crates/gpui/src/tree.rs	s/Ok\(up_to_date\) if self\.is_up_to_date\(&up_to_date\) =>/Ok(up_to_date) if false =>/
+#382-r7	crates/gpui/src/tree.rs	s/views\.push\(PlacedView::Kept\(up_to_date\)\);//
+#382-r8	crates/gpui/src/tree.rs	s/views\.push\(PlacedView::Rendered \{\r?\n\t*view,\r?\n\t*text: \(\*text\)\.clone\(\),\r?\n\t*reads_around,\r?\n\t*\}\);//
+#382-r9	crates/gpui/src/tree.rs	s/self\.close\(id, opened\.existing, opened\.views, opened\.around\);/self.close(id, None, opened.views, opened.around);/
+#382-r10	crates/gpui/src/tree.rs	s/for view in views\.into_iter\(\)\.rev\(\)/for view in views.into_iter()/
+#382-r11	crates/gpui/src/tree.rs	s/pressed_group: around\.pressed_with\.group\(\)\.cloned\(\),/pressed_group: None,/
+#382-r12	crates/gpui/src/tree.rs	s/&& existing != id/&& existing == id/
+#382-r13	crates/gpui/src/tree.rs	s/if views\.all\(\|view\| self\.is_up_to_date\(view\)\)/if views.any(|view| self.is_up_to_date(view))/
+#382-r14	crates/gpui/src/tree.rs	s/held: Held::Children\(children\),/held: Held::Nothing,/
+#382-r15	crates/gpui/src/tree.rs	s/held: Held::Rows\(rows, render\),/held: Held::Nothing,/
+#382-r16	crates/gpui/src/tree.rs	s/held: Held::Input\(input\.state\),/held: Held::Nothing,/
+#382-r17	crates/gpui/src/tree.rs	s/let overlay = &mut self\.nodes\.get_mut\(id\)\.overlay;\r?\n\t*Overlay::update\(overlay, id, order, handle, self\.focus_moves\);//
+#382-r18	crates/gpui/src/tree.rs	s/text\.move_node\(kind, &mut transitions, &mut bindings\);(\r?\n\t*let props = self\r?\n\t*\.default_props\r?\n\t*\.with_text)/$1/
+#382-r19	crates/gpui/src/tree.rs	s/let text = refined\.map_or\(text, Cow::Owned\);/let text = text;/
+#382-r20	crates/gpui/src/tree.rs	s/text\.move_node\(kind, &mut transitions, &mut bindings\);(\r?\n\t*let style = Style::default\(\))/$1/
+#382-r21	crates/gpui/src/tree.rs	s/let mut around = around\.at\(kind\);/let mut around = around;/
+#382-r22	crates/gpui/src/tree.rs	s/press\.settle\(!listeners\.click\.is_empty\(\)/press.settle(listeners.click.is_empty()/
+#382-r23	crates/gpui/src/tree.rs	s/let focused_group = around\.focused_with\.group\(\);/let focused_group = None;/
+#382-r24	crates/gpui/src/tree.rs	s/self\.target\(id, target, &mut around\);//
+#382-r25	crates/gpui/src/tree.rs	s/self\.grouped\(id, group\.clone\(\), dropped, dropped_focus, around\);//
+#382-r26	crates/gpui/src/tree.rs	s/(held: Held::Nothing,\r?\n\t*)group,/$1group: None,/
+#382-r27	crates/gpui/src/tree.rs	s/around: around\.inside\(&node\.props, group\.as_ref\(\)\),/around,/
+#382-r28	crates/gpui/src/tree.rs	s/(self\.event_targets\.insert\(id, target, around\.event_target\);)\r?\n\t*around\.event_target = Some\(id\);/$1/
+#382-r29	crates/gpui/src/tree.rs	s/let mut row = first;/let mut row = first + 1;/
+#382-r30	crates/gpui/src/tree.rs	s/while !elements\.as_slice\(\)\.is_empty\(\)/while elements.as_slice().len() > 1/
+#382-r31	crates/gpui/src/tree.rs	s/(row \+= 1;\r?\n\t*\}\r?\n)\t*self\.give_rows\(id, row, &mut given\);/$1/
+#382-r32	crates/gpui/src/tree.rs	s/let existing = had\.filter\(\|&node\| self\.nodes\.get\(node\)\.shows\(&element\)\);/let existing = had;/
+#382-r33	crates/gpui/src/tree.rs	s/if existing\.is_none\(\) \{\r?\n\t*self\.removed\.extend\(had\);\r?\n\t*\}//
+#382-r34	crates/gpui/src/tree.rs	s/if new != old\.nodes \{/if new.len() != old.nodes.len() {/
+#382-r35	crates/gpui/src/tree/old_children.rs	s/Self::Node\(element\) => element\.id\(\)\.map\(Key::Id\),/Self::Node(_) => None,/
+#382-r36	crates/gpui/src/tree/old_children.rs	s/Self::View\(view\) => Some\(Key::View\(view\.entity_id\(\)\)\),/Self::View(_) => None,/
+#382-r37	crates/gpui/src/tree/old_children.rs	s/keyed\.by_id\.insert\(element_id\.clone\(\), index\);//
+#382-r38	crates/gpui/src/tree/old_children.rs	s/keyed\.by_view\.insert\(view, index\);//
+#382-r39	crates/gpui/src/tree/old_children.rs	s/\|index\| index \+ 1\)/|index| index)/
+#382-r40	crates/gpui/src/tree/old_children.rs	s/let index = candidate\.filter\(\|&index\| self\.can_reuse\(nodes, index, child\)\)\?;/let index = candidate?;/
+#382-r41	crates/gpui/src/tree/old_children.rs	s/self\.reused\[index\] = true;//
+#382-r42	crates/gpui/src/tree/old_children.rs	s/filter\(\|\(_, reused\)\| !\*\*reused\)/filter(|(_, reused)| **reused)/
