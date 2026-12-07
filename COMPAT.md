@@ -626,6 +626,22 @@ features and font fallbacks.
   - Accessibility services are told the box, cut so, as the element's bounds, as Compose tells them a
     control's. Exploring by touch in the box outside the element finds its parent, and the box of a scaled
     element is told at the element's own scale.
+- **Lengths from frames**, which GPUI lacks: `gpui::native::FrameHandle::new(cx)` names the frame of the
+  element that `gpui::native::FrameElement::track_frame` gives it to, and `w_frame`, `translate_x_frame` and
+  `border_gap_length_frame` give a prop of another element a length from that frame, as CSS's `anchor()` and
+  `anchor-size()` take one from an anchor's box. The length is `handle.width()`, or `handle.left()`, how far
+  right the frame's left edge is of the element's own, each where it is laid out, scaled with `times` and
+  offset with `+ px(…)`. Of several elements that track one handle, the last in tree order is followed.
+  - The host gives the prop its length in the layout that first lays out both elements, before it draws
+    them, and again after each layout that moves the frame, as it shows a value from a render: a change moves
+    under the prop's transition. Until then the prop shows the element's own value, its default if it gives
+    none.
+  - It shows its own value too while the frame is laid out apart from the element, in another overlay or
+    another row of a list, and, for a width, where the width could move the frame. A width follows a frame
+    only where the element or one around it is absolutely positioned, the nearest such element does not hold
+    the tracking element, and the tracking element is not the element or around it, so the layout again that
+    the width takes moves no frame that a length follows.
+  - A handle made in each render names another frame each time, which the host is sent for both elements.
 - **Overlays**, in place of GPUI's `deferred` and `anchored`: `gpui::native::overlay` is an element whose
   children are shown in a layer above the window's content, in the order overlays were mounted, the one
   mounted last on top. It is a child of the element it is declared in and goes with it, inherits its text
