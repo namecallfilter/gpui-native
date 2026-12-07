@@ -174,29 +174,12 @@ class FieldsTest {
 	}
 
 	@Test
-	fun hidingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			startOver(scenario)
-			focus(scenario)
-			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
-			// Whether the window has the keyboard, in each frame drawn from the click on.
-			val shown = ArrayList<Boolean>()
-			scenario.onActivity { activity ->
-				val window = activity.window.decorView
-				window.viewTreeObserver.addOnPreDrawListener {
-					shown.add(keyboardShown(window))
-					true
-				}
-				click(activity, "Hide and focus other")
-			}
-			until(scenario, "the other input took focus with the keyboard up") { activity ->
-				val other = other(activity)
-				!code(activity).isShown && other.isFocused && keyboardShown(other)
-			}
-			SystemClock.sleep(1_000)
-			scenario.onActivity { check(false !in shown) { "the keyboard went as the other input took focus: $shown" } }
-		}
-	}
+	fun hidingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
+		keyboardStaysUpAsTheOtherInputTakesFocus("Hide and focus other") { !code(it).isShown }
+
+	@Test
+	fun makingTheFocusedCodeReadOnlyAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
+		keyboardStaysUpAsTheOtherInputTakesFocus("Read only and focus other") { !code(it).onCheckIsTextEditor() }
 
 	@Test
 	fun theCodeHasTheAppsLetterSpacing() {
@@ -275,6 +258,37 @@ class FieldsTest {
 	/** Types [text] in the code as an on-screen keyboard does. */
 	private fun type(scenario: ActivityScenario<GpuiActivity>, text: String) {
 		scenario.onActivity { code(it).onCreateInputConnection(EditorInfo())!!.commitText(text, 1) }
+	}
+
+	/**
+	 * Focuses the code and clicks [button], which changes the code so that [changed] accepts the activity and focuses the
+	 * other input in one batch, and checks that the keyboard stays up throughout.
+	 */
+	private fun keyboardStaysUpAsTheOtherInputTakesFocus(button: String, changed: (GpuiActivity) -> Boolean) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario)
+			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
+			// Whether the window has the keyboard, in each frame drawn from the click on.
+			val shown = ArrayList<Boolean>()
+			scenario.onActivity { activity ->
+				val window = activity.window.decorView
+				window.viewTreeObserver.addOnPreDrawListener {
+					shown.add(keyboardShown(window))
+					true
+				}
+				click(activity, button)
+			}
+			until(scenario, "the other input took focus with the keyboard up") { activity ->
+				val other = other(activity)
+				changed(activity) && other.isFocused && keyboardShown(other)
+			}
+			SystemClock.sleep(1_000)
+			scenario.onActivity {
+				check(false !in shown) { "the keyboard went as the other input took focus: $shown" }
+				check(keyboardShown(other(it))) { "the keyboard went after the other input took focus" }
+			}
+		}
 	}
 
 	/**
@@ -364,6 +378,6 @@ class FieldsTest {
 		val START = listOf("Code: ", "Kind: Text, Editable, Enabled, Colored", "Not focused")
 
 		/** The lines of status, the code and the other input, which show their text or their hint, and the buttons. */
-		const val TEXTS = 15
+		const val TEXTS = 16
 	}
 }
