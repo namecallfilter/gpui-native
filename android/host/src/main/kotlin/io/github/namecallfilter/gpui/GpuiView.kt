@@ -90,6 +90,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 */
 	private var keyboardStale = false
 
+	/**
+	 * The focused inputs that the batch being applied disables, which are disabled once the batch has moved focus: Android
+	 * hides the keyboard of an input that it disables while the keyboard edits it, and the input the batch focuses would
+	 * show it again a frame later.
+	 */
+	private val disabledOnceFocusMoves = ArrayList<TextInputView>()
+
 	private val focusMoves = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
 		if (attachment != null && !applying) reportFocus(always = false)
 	}
@@ -951,8 +958,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			findFocus()?.clearFocus()
 			focus = NO_NODE
 		}
+		if (focus != NO_NODE) {
+			descendantFocusability = focusability
+			nodes[focus]!!.requestFocus()
+		}
+		for (input in disabledOnceFocusMoves) input.disabled(true)
+		disabledOnceFocusMoves.clear()
 		descendantFocusability = focusability
-		if (focus != NO_NODE) nodes[focus]!!.requestFocus()
 		if (commandsFocus || keyboardStale) keyboardFollowsFocus()
 		keyboardStale = false
 		applying = false
@@ -2307,7 +2319,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun inputDisabled(value: Boolean) {
-			(view as? TextInputView)?.disabled(value)
+			val input = view as? TextInputView ?: return
+			if (value && input.isFocused) disabledOnceFocusMoves.add(input) else input.disabled(value)
 		}
 
 		override fun overlayModal(value: Boolean) {
