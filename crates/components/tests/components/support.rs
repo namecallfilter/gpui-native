@@ -7,7 +7,7 @@ use gpui::native::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, AssetSource, Result, SharedString, Window, WindowOptions, div, px, size};
 use gpui_native_components::{ColorScheme, Colors, Theme};
-use gpui_native_layout::{Frame, Insets, LayoutTree, Size};
+use gpui_native_layout::{Constraint, Frame, Insets, LayoutTree, Size};
 use gpui_native_wire::{
 	Batch, Binding, DefiniteLength, Length, Mapping, NodeKind, Op, Prop, PropChange, PropId,
 	Timing, TimingKind, ValueId,
@@ -236,8 +236,7 @@ pub fn frames_in(bytes: &[u8], text_width: f32, environment: &Environment) -> Ve
 }
 
 /// The frames that [`frames_shown`] gives, with the node of each, on a screen of the size of
-/// `environment`'s viewport, whose edges its safe area covers. Each prop that takes its length from
-/// a frame is shown at that length, and the tree laid out again, as a host does.
+/// `environment`'s viewport, whose edges its safe area covers.
 fn laid_out<'a>(
 	batches: &[&[u8]], text_width: f32, environment: &Environment,
 	shown: impl IntoIterator<Item = (NodeId, Prop<'a>)>,
@@ -262,24 +261,34 @@ fn laid_out<'a>(
 		width: Some(environment.viewport_size.width.into()),
 		height: Some(environment.viewport_size.height.into()),
 	};
-	let text = |_, _| Size {
+	lay_out(&mut tree, screen, |_, _| Size {
 		width: text_width,
 		height: 20.,
-	};
-	tree.compute(screen, text);
-	let mut resolved = Vec::new();
-	tree.resolve_frame_lengths(|node, prop| resolved.push((node, prop)));
-	if !resolved.is_empty() {
-		for (node, prop) in resolved {
-			tree.show(node, prop);
-		}
-		tree.compute(screen, text);
-	}
+	});
 	let mut frames: Vec<(NodeId, Frame)> = tree.frames().collect();
 	frames.sort_by_key(|(node, _)| *node);
 	let frame =
 		|(node, frame): (NodeId, Frame)| (node, [frame.x, frame.y, frame.width, frame.height]);
 	frames.into_iter().skip(1).map(frame).collect()
+}
+
+/// Lays `tree` out in `screen`, with each text, native view and text input as large as `measure`
+/// says, and then shows each prop that takes its length from a frame at that length and lays the
+/// tree out again, as a host does. Returns those props, by node.
+pub fn lay_out(
+	tree: &mut LayoutTree, screen: Size<Option<f32>>,
+	measure: impl Fn(NodeId, Size<Constraint>) -> Size<f32>,
+) -> Vec<(NodeId, Prop<'static>)> {
+	tree.compute(screen, &measure);
+	let mut resolved = Vec::new();
+	tree.resolve_frame_lengths(|node, prop| resolved.push((node, prop)));
+	if !resolved.is_empty() {
+		for &(node, prop) in &resolved {
+			tree.show(node, prop);
+		}
+		tree.compute(screen, &measure);
+	}
+	resolved
 }
 
 /// The value and the stops of each prop that `batches`, sent in that order, have bound, by node and
