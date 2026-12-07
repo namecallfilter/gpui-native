@@ -31,4 +31,5 @@ mod text_field;
 mod theme;
 mod toggle_button;
 mod toolbar;
+mod top_app_bar;
 mod wide_navigation_rail;

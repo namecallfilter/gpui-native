@@ -118,6 +118,7 @@ mod text_field;
 mod theme;
 mod toggle_button;
 mod toolbar;
+mod top_app_bar;
 mod typography;
 mod wide_navigation_rail;
 
@@ -162,6 +163,7 @@ pub use text_field::TextField;
 pub use theme::{Colors, Theme};
 pub use toggle_button::ToggleButton;
 pub use toolbar::{FlexibleBottomAppBar, FloatingToolbar, FloatingToolbarExitDirection};
+pub use top_app_bar::{TopAppBar, TopAppBarScroll};
 pub use typography::{TypeStyle, TypeStyleExt, Typography};
 pub use wide_navigation_rail::{
 	ModalWideNavigationRail, VerticalArrangement, WideNavigationRail, WideNavigationRailItem,
