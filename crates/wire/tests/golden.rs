@@ -8,9 +8,9 @@ use gpui_native_wire::{
 	Drag, DragKind, DrawingsBuf, Easing, FillRule, FlexWrap, Header, InlineImage, Interval, Length,
 	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op,
 	Paint, PointerPhase, Position, Prop, PropChange, PropId, Quad, Repeat, Rgba, Role, Rows,
-	Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, TextRun, TextRunsBuf, Timing, TimingKind,
-	Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
-	ValueSource, WIRE_VERSION,
+	Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextRun, TextRunsBuf, Timing,
+	TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf,
+	ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1021,6 +1021,23 @@ fn request_frame_is_its_code_and_the_node() {
 	let bytes = writer.finish();
 	assert_eq!(bytes[HEADER_BYTES.len()..], [21, 9, 0, 0, 0]);
 	assert_eq!(debug_ops(&bytes), ["RequestFrame { node: NodeId(9) }"]);
+}
+
+#[test]
+fn set_system_bar_icons_is_its_code_the_node_and_an_option_for_each_bar() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_system_bar_icons(NodeId(9), Some(SystemBarIcons::Light), None);
+	writer.set_system_bar_icons(NodeId(9), None, Some(SystemBarIcons::Dark));
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		22, 9, 0, 0, 0, 1, 1, 0,
+		22, 9, 0, 0, 0, 0, 1, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetSystemBarIcons { node: NodeId(9), status: Some(Light), navigation: None }",
+		"SetSystemBarIcons { node: NodeId(9), status: None, navigation: Some(Dark) }",
+	]);
 }
 
 #[test]

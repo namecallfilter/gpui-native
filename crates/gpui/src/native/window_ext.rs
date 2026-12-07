@@ -1,12 +1,12 @@
 use std::time::Duration;
 
 use crate::element::seal::Sealed;
-use crate::native::SystemPalette;
+use crate::native::{SystemBarIcons, SystemPalette};
 use crate::{Edges, Pixels, Window};
 
-/// What this engine adds to [`Window`]: the Activity that shows it, what covers the host's view,
-/// how large the system draws text, how long animations take, how long UI that hides itself stays
-/// and the system's color palette.
+/// What this engine adds to [`Window`]: the Activity that shows it, the icons of the system bars,
+/// what covers the host's view, how large the system draws text, how long animations take, how
+/// long UI that hides itself stays and the system's color palette.
 ///
 /// The host measures what covers its view against the view itself. The host's `GpuiActivity`
 /// draws its view edge to edge, under the system bars, the display cutout and the keyboard.
@@ -18,6 +18,23 @@ pub trait WindowExt: Sealed {
 	/// The app goes on, and a new Activity, such as one the launcher starts, shows the window as
 	/// it is then.
 	fn finish_activity(&mut self);
+
+	/// Gives the status bar `icons` at the end of the turn, and for the rest of the window's
+	/// life. Until the app gives it some, the status bar has the icons that the Activity's theme
+	/// gives it, as its `android:windowLightStatusBar` says.
+	///
+	/// The app draws under the bar, so only the app knows what the icons are shown on. An app
+	/// that follows the system's dark mode gives them from [`appearance`](Window::appearance) as
+	/// it opens the window and again in
+	/// [`observe_window_appearance`](crate::Context::observe_window_appearance). A new Activity
+	/// that shows the window is given them again.
+	fn set_status_bar_icons(&mut self, icons: SystemBarIcons);
+
+	/// Gives the navigation bar `icons`, as
+	/// [`set_status_bar_icons`](Self::set_status_bar_icons) gives the status bar its icons. Until
+	/// the app gives it some, the navigation bar has the icons that the Activity's theme gives it,
+	/// as its `android:windowLightNavigationBar` says.
+	fn set_navigation_bar_icons(&mut self, icons: SystemBarIcons);
 
 	/// Whether an Activity shows the window and is resumed, from Android's `onResume` to its
 	/// `onPause`, as the host last said. A window that no Activity shows is not.
@@ -99,6 +116,14 @@ impl Sealed for Window {}
 impl WindowExt for Window {
 	fn finish_activity(&mut self) {
 		self.finishing_activity = true;
+	}
+
+	fn set_status_bar_icons(&mut self, icons: SystemBarIcons) {
+		self.system_bars.set_status(icons);
+	}
+
+	fn set_navigation_bar_icons(&mut self, icons: SystemBarIcons) {
+		self.system_bars.set_navigation(icons);
 	}
 
 	fn is_activity_resumed(&self) -> bool {
