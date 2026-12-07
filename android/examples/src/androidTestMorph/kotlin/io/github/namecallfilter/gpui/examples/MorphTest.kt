@@ -12,8 +12,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Reads what each frame shows of the example's canvases as their looping values move them on the host. The app
- * outlives the activities of earlier tests, so a test reads which shape is last before it changes it.
+ * Reads what each frame shows of the example's canvases, and whether it draws the ring again, as their looping values
+ * move them on the host. The app outlives the activities of earlier tests, so a test reads which shape is last before
+ * it changes it.
  */
 @RunWith(AndroidJUnit4::class)
 class MorphTest {
@@ -93,9 +94,35 @@ class MorphTest {
 		}
 	}
 
+	@Test
+	fun theRingIsDrawnAgainOnlyInAFrameThatChangesIt() {
+		// The ring is empty for the first quarter of each loop and whole for the last, which at half speed is long enough
+		// for an emulator that draws a frame each 300 ms to draw it as it was twice or more.
+		show(durationScale = 2) { frames ->
+			SystemClock.sleep(RING_LOOPS * RING_LOOP * 2)
+
+			val shown = now { frames.toList() }
+			val kept = shown.filter { it.ringKept == true }
+			val changed = shown.filter { it.ringKept == false }
+			assertTrue("the ring stays as it was in two frames or more: $shown", kept.size >= 2)
+			assertTrue(
+				"each frame that changes the ring draws it again: $shown",
+				changed.isNotEmpty() && changed.all { it.ringRedrawn },
+			)
+			assertTrue(
+				"half or fewer of the frames that leave the ring as it was draw it again: $kept",
+				kept.count { it.ringRedrawn } * 2 <= kept.size,
+			)
+		}
+	}
+
 	/** What a frame showed of the canvases, and how many times the app had woken from being blocked. */
 	private data class Shown(
 		val time: Long,
+		/** Whether the ring's view was to be drawn again in the frame, as the frame began to be drawn. */
+		val ringRedrawn: Boolean,
+		/** Whether the ring is drawn as it was in the frame before, or null in the first frame read. */
+		val ringKept: Boolean?,
 		/** How many of the points a quarter of the way apart around the ring, from near its top, the ring covers. */
 		val swept: Int,
 		/** Whether the ring covers the point just before its top, where it ends, which it does only once it is whole. */
@@ -108,22 +135,30 @@ class MorphTest {
 	)
 
 	/**
-	 * Shows the example, records each frame it draws, and runs [check] with animations on. The shape moves on every
-	 * frame while they are on, so the test reads the activity [now], without waiting for an idle main thread.
+	 * Shows the example, records each frame it draws, and runs [check] with animations on at [durationScale]. The shape
+	 * moves on every frame while they are on, so the test reads the activity [now], without waiting for an idle main
+	 * thread.
 	 */
-	private fun show(check: (MutableList<Shown>) -> Unit) = ActivityScenario.launch(GpuiActivity::class.java).use {
-		withAnimators(it) {
+	private fun show(durationScale: Int = 1, check: (MutableList<Shown>) -> Unit) = ActivityScenario.launch(GpuiActivity::class.java).use {
+		withAnimators(it, durationScale) {
 			await("the app's buttons") { now { activity -> activity.hasWindowFocus() && elementOrNull(activity, "Block") != null } }
 			val frames = ArrayList<Shown>()
 			now { activity ->
 				val (ring, shape) = canvases(activity)
 				val woken = wokenLine(activity)
+				var ringBefore: Drawn? = null
 				shape.viewTreeObserver.addOnPreDrawListener {
+					// Drawing the ring into a bitmap clears its dirty flag, so the flag is read first.
+					val ringRedrawn = ring.isDirty
 					val ringDrawn = Drawn(ring)
 					val shapeDrawn = Drawn(shape)
+					val ringKept = ringBefore?.sameAs(ringDrawn)
+					ringBefore = ringDrawn
 					frames.add(
 						Shown(
 							time = SystemClock.uptimeMillis(),
+							ringRedrawn = ringRedrawn,
+							ringKept = ringKept,
 							swept = ringDrawn.at(65 to 13, 90 to 50, 50 to 90, 10 to 50).count { it != Color.TRANSPARENT },
 							closed = ringDrawn.at(40, 11) != Color.TRANSPARENT,
 							center = shapeDrawn.at(50, 50),
@@ -189,6 +224,12 @@ class MorphTest {
 
 		/** How many times the star test has the shape go there and back. */
 		const val LOOPS = 4
+
+		/** How long the ring takes to loop once, in milliseconds. */
+		const val RING_LOOP = 1500L
+
+		/** How many loops of the ring the redraw test reads. */
+		const val RING_LOOPS = 3
 
 		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)

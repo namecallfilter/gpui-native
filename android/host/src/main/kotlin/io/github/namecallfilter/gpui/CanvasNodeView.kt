@@ -43,10 +43,12 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 		invalidate()
 	}
 
-	/** Draws what it draws with the numbers and colors whose channels [value] has, as [Drawing.channels] reads them. */
+	/**
+	 * Draws what it draws with the numbers and colors whose channels [value] has, as [Drawing.channels] reads them, and
+	 * draws nothing again if those are the ones it draws.
+	 */
 	fun show(value: FloatArray) {
-		drawing.show(value)
-		invalidate()
+		if (drawing.show(value)) invalidate()
 	}
 
 	/**
@@ -97,6 +99,9 @@ internal class Drawing(val list: Wire.DisplayList) {
 	/** The list's commands with each number and color zeroed. */
 	private val structure = places.structure(list.commands)
 
+	/** The channels that [show] last wrote into the list's commands, or null before it writes any. */
+	private var shown: FloatArray? = null
+
 	/**
 	 * Whether a transition can move this to [other]: the two lists were recorded for the same size, and their commands
 	 * differ in nothing but their numbers and colors.
@@ -110,10 +115,16 @@ internal class Drawing(val list: Wire.DisplayList) {
 	/** Reads into [into] the channels of the numbers and colors drawn. */
 	fun channels(into: FloatArray) = places.read(list.commands, into)
 
-	/** Draws the numbers and colors whose channels [value] has, in place of those of [list]. */
-	fun show(value: FloatArray) {
+	/**
+	 * Draws the numbers and colors whose channels [value] has, in place of those of [list]. Returns false, and leaves
+	 * what it draws as it is, if they are the ones it last wrote.
+	 */
+	fun show(value: FloatArray): Boolean {
+		if (shown?.contentEquals(value) == true) return false
+		shown = value.copyOf()
 		places.write(value, list.commands)
 		steps = steps(list, null)
+		return true
 	}
 
 	/** Draws on [canvas], scaled from the size the list was recorded for to [width] by [height] pixels. */
