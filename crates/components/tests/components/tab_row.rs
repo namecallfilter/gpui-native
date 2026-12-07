@@ -25,7 +25,7 @@ const WIDTH: f32 = 360.;
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const ON_SURFACE: Rgba = Rgba(0x1d1b_20ff);
 
-/// A window that shows the row that `build` makes in a parent 360 dp wide, and the batches it has
+/// A window that shows the rows that `build` makes in a parent 360 dp wide, and the batches it has
 /// sent the host.
 struct Shown {
 	app: TestApp,
@@ -33,11 +33,13 @@ struct Shown {
 }
 
 impl Shown {
-	fn new(build: impl Fn() -> TabRow + 'static) -> Self {
+	fn new<E: IntoElement>(build: impl Fn() -> E + 'static) -> Self {
 		Self::in_environment(build, Environment::default())
 	}
 
-	fn in_environment(build: impl Fn() -> TabRow + 'static, environment: Environment) -> Self {
+	fn in_environment<E: IntoElement>(
+		build: impl Fn() -> E + 'static, environment: Environment,
+	) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		support::open(&mut app, move || {
 			div().w(px(WIDTH)).child(build()).into_any_element()
@@ -141,7 +143,7 @@ fn tabs(labels: &'static [&'static str]) -> impl Iterator<Item = Tab> {
 
 #[test]
 fn a_row_shares_its_width_among_its_tabs_and_centers_each_tab_s_text_in_it_48_dp_tall() {
-	let shown = Shown::new(|| TabRow::primary(0).tabs(tabs(&["One", "Two", "Three"])));
+	let shown = Shown::new(|| TabRow::primary("row", 0).tabs(tabs(&["One", "Two", "Three"])));
 	assert_eq!(shown.frames((30., 20.)), [
 		[0., 0., 360., 48.],
 		// The row and the box it lays its tabs out in, then each tab, its content and its text.
@@ -166,7 +168,7 @@ fn a_row_shares_its_width_among_its_tabs_and_centers_each_tab_s_text_in_it_48_dp
 fn a_tab_with_an_icon_is_72_dp_tall_with_the_icon_above_its_text_where_upstream_s_baselines_put_them()
  {
 	let shown = Shown::new(|| {
-		TabRow::secondary(0)
+		TabRow::secondary("row", 0)
 			.tab(Tab::new("one", "One").icon(svg().path("add.svg")))
 			.tab(Tab::new("two", "Two"))
 	});
@@ -185,7 +187,7 @@ fn a_tab_with_an_icon_is_72_dp_tall_with_the_icon_above_its_text_where_upstream_
 #[test]
 fn a_tab_with_an_icon_grows_with_the_font_scale_as_upstream_s_does() {
 	let shown = Shown::in_environment(
-		|| TabRow::primary(0).tab(Tab::new("one", "One").icon(svg().path("add.svg"))),
+		|| TabRow::primary("row", 0).tab(Tab::new("one", "One").icon(svg().path("add.svg"))),
 		Environment {
 			font_scale: 2.,
 			..Environment::default()
@@ -204,7 +206,7 @@ fn a_tab_with_an_icon_grows_with_the_font_scale_as_upstream_s_does() {
 #[test]
 fn a_leading_icon_tab_is_48_dp_tall_with_its_icon_8_dp_before_its_text_in_its_middle() {
 	let shown = Shown::new(|| {
-		TabRow::primary(0).tab(Tab::leading_icon("one", "One", svg().path("add.svg")))
+		TabRow::primary("row", 0).tab(Tab::leading_icon("one", "One", svg().path("add.svg")))
 	});
 	assert_eq!(shown.frames((30., 20.))[3..7], [
 		[0., 0., 360., 48.],
@@ -227,7 +229,7 @@ fn a_primary_row_s_indicator_is_as_wide_as_the_selected_tab_s_content_once_the_h
 					let selected = Rc::clone(&selected);
 					Tab::new(label, label).on_click(move |_, _, _| selected.set(index))
 				});
-			TabRow::primary(selected.get()).tabs(tabs)
+			TabRow::primary("row", selected.get()).tabs(tabs)
 		}
 	});
 	let before = shown.frames((30., 20.));
@@ -291,7 +293,7 @@ fn spring(props: &[&str]) -> String {
 
 #[test]
 fn a_secondary_row_s_indicator_is_as_wide_as_the_selected_tab_and_under_it_at_once() {
-	let shown = Shown::new(|| TabRow::secondary(1).tabs(tabs(&["One", "Two", "Three"])));
+	let shown = Shown::new(|| TabRow::secondary("row", 1).tabs(tabs(&["One", "Two", "Three"])));
 	assert!(
 		shown.with(&Prop::ReportsLayout(true)).is_empty(),
 		"a secondary row needs no layout"
@@ -314,7 +316,7 @@ fn a_secondary_row_s_indicator_is_as_wide_as_the_selected_tab_and_under_it_at_on
 #[test]
 fn the_app_s_padding_insets_the_row_s_tabs_divider_and_indicator_together() {
 	let shown = Shown::new(|| {
-		TabRow::secondary(0)
+		TabRow::secondary("row", 0)
 			.px(px(30.))
 			.tabs(tabs(&["One", "Two", "Three"]))
 	});
@@ -328,7 +330,7 @@ fn the_app_s_padding_insets_the_row_s_tabs_divider_and_indicator_together() {
 
 #[test]
 fn a_row_with_no_tab_at_its_selected_place_selects_none_and_shows_no_indicator() {
-	let shown = Shown::new(|| TabRow::secondary(2).tabs(tabs(&["One", "Two"])));
+	let shown = Shown::new(|| TabRow::secondary("row", 2).tabs(tabs(&["One", "Two"])));
 	let selected = shown.with(&Prop::Selected(Some(true)));
 	assert!(selected.is_empty(), "no tab is selected: {selected:?}");
 	let indicators = shown.with(&Prop::Background(PRIMARY));
@@ -351,15 +353,15 @@ fn a_tab_is_in_its_row_s_content_color_unless_the_app_gives_it_colors_of_its_own
 			})
 			.collect()
 	};
-	let primary = Shown::new(|| TabRow::primary(0).tabs(tabs(&["One", "Two"])));
+	let primary = Shown::new(|| TabRow::primary("row", 0).tabs(tabs(&["One", "Two"])));
 	assert_eq!(texts(&primary), [PRIMARY, PRIMARY]);
-	let secondary = Shown::new(|| TabRow::secondary(0).tabs(tabs(&["One", "Two"])));
+	let secondary = Shown::new(|| TabRow::secondary("row", 0).tabs(tabs(&["One", "Two"])));
 	assert_eq!(texts(&secondary), [ON_SURFACE, ON_SURFACE]);
 	// A tab without an unselected color is in its selected one either way, and ripples in it.
 	let red = Rgba(0xff00_00ff);
 	let blue = Rgba(0x0000_ffff);
 	let colored = Shown::new(|| {
-		TabRow::primary(1).tabs(tabs(&["One", "Two"]).map(|tab| {
+		TabRow::primary("row", 1).tabs(tabs(&["One", "Two"]).map(|tab| {
 			tab.icon(svg().path("add.svg"))
 				.selected_content_color(rgb(0xff_0000))
 				.unselected_content_color(rgb(0x00_00ff))
@@ -369,7 +371,7 @@ fn a_tab_is_in_its_row_s_content_color_unless_the_app_gives_it_colors_of_its_own
 	let ripples = colored.with(&Prop::Ripple(Some(Rgba(0xff00_001a))));
 	assert_eq!(ripples.len(), 2, "each tab ripples in its selected color");
 	let only_selected = Shown::new(|| {
-		TabRow::primary(1)
+		TabRow::primary("row", 1)
 			.tabs(tabs(&["One", "Two"]).map(|tab| tab.selected_content_color(rgb(0xff_0000))))
 	});
 	assert_eq!(texts(&only_selected), [red, red]);
@@ -386,7 +388,7 @@ fn a_tab_is_a_tab_of_its_row_s_group_to_accessibility_services_and_a_disabled_on
 				let clicks = Rc::clone(&clicks);
 				Tab::new(id, id).on_click(move |_, _, _| clicks.set(clicks.get() + 1))
 			};
-			TabRow::primary(1).tabs([tab("one"), tab("two"), tab("three").disabled(true)])
+			TabRow::primary("row", 1).tabs([tab("one"), tab("two"), tab("three").disabled(true)])
 		}
 	});
 	let props = shown.props();
@@ -429,5 +431,28 @@ fn a_tab_is_a_tab_of_its_row_s_group_to_accessibility_services_and_a_disabled_on
 		clicks.get(),
 		2,
 		"a tab is clicked whether or not it is selected"
+	);
+}
+
+#[test]
+fn two_primary_rows_with_tabs_of_the_same_ids_learn_the_widths_of_their_own_tabs() {
+	let mut shown = Shown::new(|| {
+		div()
+			.child(TabRow::primary("first", 0).tabs(tabs(&["One", "Two"])))
+			.child(TabRow::primary("second", 0).tabs(tabs(&["One", "Two"])))
+	});
+	let contents = shown.with(&Prop::ReportsLayout(true));
+	let contents: Vec<NodeId> = contents.into_iter().map(|(node, _)| node).collect();
+	assert_eq!(contents.len(), 4, "each tab reports its content");
+	for content in &contents[..2] {
+		let frame = bounds(point(px(0.), px(0.)), size(px(30.), px(20.)));
+		shown.app.laid_out(*content, frame);
+	}
+	shown.take();
+	let bars = shown.with(&Prop::Background(PRIMARY));
+	assert_eq!(
+		bars.len(),
+		1,
+		"only the first row, whose tabs the host has laid out, draws its indicator: {bars:?}"
 	);
 }

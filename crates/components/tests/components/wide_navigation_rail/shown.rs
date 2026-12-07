@@ -41,10 +41,10 @@ pub(super) struct Item {
 }
 
 impl Shown {
-	/// Shows the rail that `build` makes, `expanded` or not, in a window 600 by 800 dp, where the
+	/// Shows the rails that `build` makes, `expanded` or not, in a window 600 by 800 dp, where the
 	/// host lays out each label's text `text` dp wide and tall.
-	pub(super) fn new(
-		build: impl Fn(bool) -> WideNavigationRail + 'static, expanded: bool, text: (f32, f32),
+	pub(super) fn new<E: IntoElement>(
+		build: impl Fn(bool) -> E + 'static, expanded: bool, text: (f32, f32),
 	) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		let shared = Rc::new(Cell::new(expanded));
@@ -93,15 +93,27 @@ impl Shown {
 	/// Has the host tell the app the frame of each node that listens for it, as the host lays the
 	/// window out now.
 	pub(super) fn report(&mut self) {
-		let at = if self.expanded.get() { 1. } else { 0. };
-		let layout = self.layout(at);
-		let listening: Vec<NodeId> = self
+		let listening = self.listening();
+		self.report_nodes(&listening);
+	}
+
+	/// The nodes that listen for their frames, in the order they were made.
+	pub(super) fn listening(&self) -> Vec<NodeId> {
+		let mut listening: Vec<NodeId> = self
 			.props()
 			.into_iter()
 			.filter(|(_, props)| props.contains(&Prop::ReportsLayout(true)))
 			.map(|(node, _)| node)
 			.collect();
-		for node in listening {
+		listening.sort();
+		listening
+	}
+
+	/// Has the host tell the app the frames of `nodes`, as it lays the window out now.
+	pub(super) fn report_nodes(&mut self, nodes: &[NodeId]) {
+		let at = if self.expanded.get() { 1. } else { 0. };
+		let layout = self.layout(at);
+		for &node in nodes {
 			let [x, y, width, height] = layout[&node];
 			self.app.laid_out(
 				node,

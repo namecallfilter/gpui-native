@@ -98,7 +98,8 @@ const ICON_TO_LABEL: f32 = 8.;
 /// The rail lays its items out itself, so it takes them with [`item`](Self::item) and
 /// [`items`](Self::items) rather than as children. It keeps how far it has moved with
 /// [`Window::use_keyed_state`] by its `id`, and each item keeps the size of its label by the
-/// item's id. The style that the app gives the rail is its own.
+/// item's id inside the rail's, so that two rails keep theirs apart. The style that the app gives
+/// the rail is its own.
 #[derive(IntoElement)]
 #[must_use]
 pub struct WideNavigationRail {
@@ -208,17 +209,21 @@ impl RenderOnce for WideNavigationRail {
 			effects,
 			beside_room: widths.beside_label(),
 		};
-		let expansion =
-			window.use_keyed_state(self.id, cx, |_, cx| Expansion::new(self.expanded, cx));
-		let measured: Vec<(WideNavigationRailItem, Entity<LabelSizes>)> = self
-			.items
-			.into_iter()
-			.map(|item| {
-				let sizes =
-					window.use_keyed_state(item.item.id.clone(), cx, |_, _| LabelSizes::default());
-				(item, sizes)
-			})
-			.collect();
+		let expansion = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
+			Expansion::new(self.expanded, cx)
+		});
+		let measured: Vec<(WideNavigationRailItem, Entity<LabelSizes>)> =
+			window.with_id(self.id, |window| {
+				self.items
+					.into_iter()
+					.map(|item| {
+						let sizes = window.use_keyed_state(item.item.id.clone(), cx, |_, _| {
+							LabelSizes::default()
+						});
+						(item, sizes)
+					})
+					.collect()
+			});
 		let labels: Option<Vec<Labels>> = measured
 			.iter()
 			.map(|(_, sizes)| sizes.read(cx).measured())

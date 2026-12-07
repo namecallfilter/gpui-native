@@ -20,7 +20,7 @@ use std::fmt;
 
 use gpui::native::{Accessibility, AccessibleElement, Animated, StyledExt, TransitionElement};
 use gpui::prelude::*;
-use gpui::{App, Hsla, ReadGlobal, StyleRefinement, Window, div, px, relative};
+use gpui::{App, ElementId, Hsla, ReadGlobal, StyleRefinement, Window, div, px, relative};
 
 use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::tab::{INDICATOR_HEIGHT, Tab};
@@ -41,10 +41,13 @@ const MIN_INDICATOR_WIDTH: f32 = 24.;
 /// tab's width, with the theme's `default_spatial`.
 ///
 /// The row lays its tabs out itself, so it takes them with [`tab`](Self::tab) and
-/// [`tabs`](Self::tabs) rather than as children. The style that the app gives the row is its own.
+/// [`tabs`](Self::tabs) rather than as children. A primary row keeps the width of each tab's
+/// content with [`Window::use_keyed_state`] by the tab's id inside the row's `id`, so that two rows
+/// keep theirs apart. The style that the app gives the row is its own.
 #[derive(IntoElement)]
 #[must_use]
 pub struct TabRow {
+	id: ElementId,
 	kind: Kind,
 	selected: usize,
 	tabs: Vec<Tab>,
@@ -61,6 +64,7 @@ enum Kind {
 impl fmt::Debug for TabRow {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.debug_struct("TabRow")
+			.field("id", &self.id)
 			.field("kind", &self.kind)
 			.field("selected", &self.selected)
 			.field("tabs", &self.tabs)
@@ -79,8 +83,8 @@ impl TabRow {
 	///
 	/// The tabs' content is in the theme's primary color, and the indicator is 3 dp tall, with
 	/// rounded ends, as wide as the selected tab's content and at least 24 dp, under its middle.
-	pub fn primary(selected: usize) -> Self {
-		Self::new(Kind::Primary, selected)
+	pub fn primary(id: impl Into<ElementId>, selected: usize) -> Self {
+		Self::new(id.into(), Kind::Primary, selected)
 	}
 
 	/// A row of secondary tabs, of which the one at `selected`, counted from 0, is selected.
@@ -91,12 +95,13 @@ impl TabRow {
 	///
 	/// The tabs' content is in the theme's on surface color, and the indicator is 3 dp tall and as
 	/// wide as the selected tab.
-	pub fn secondary(selected: usize) -> Self {
-		Self::new(Kind::Secondary, selected)
+	pub fn secondary(id: impl Into<ElementId>, selected: usize) -> Self {
+		Self::new(id.into(), Kind::Secondary, selected)
 	}
 
-	fn new(kind: Kind, selected: usize) -> Self {
+	fn new(id: ElementId, kind: Kind, selected: usize) -> Self {
 		Self {
+			id,
 			kind,
 			selected,
 			tabs: Vec::new(),
@@ -137,23 +142,24 @@ impl RenderOnce for TabRow {
 		let mut row = div().w_full().bg(scheme.surface);
 		row.style().refine(&self.style);
 		let mut selected_width = None;
-		let tabs: Vec<_> = self
-			.tabs
-			.into_iter()
-			.enumerate()
-			.map(|(index, tab)| {
-				let selected = index == self.selected;
-				let measured = (self.kind == Kind::Primary).then(|| {
-					let width =
-						window.use_keyed_state(tab.id().clone(), cx, |_, _| LaidOutWidth(None));
-					if selected {
-						selected_width = width.read(cx).0;
-					}
-					keep_width(width)
-				});
-				tab.drawn(selected, content, measured, window, cx)
-			})
-			.collect();
+		let tabs: Vec<_> = window.with_id(self.id, |window| {
+			self.tabs
+				.into_iter()
+				.enumerate()
+				.map(|(index, tab)| {
+					let selected = index == self.selected;
+					let measured = (self.kind == Kind::Primary).then(|| {
+						let width =
+							window.use_keyed_state(tab.id().clone(), cx, |_, _| LaidOutWidth(None));
+						if selected {
+							selected_width = width.read(cx).0;
+						}
+						keep_width(width)
+					});
+					tab.drawn(selected, content, measured, window, cx)
+				})
+				.collect()
+		});
 		let indicator = (self.selected < count).then(|| {
 			let indicator = div()
 				.absolute()
