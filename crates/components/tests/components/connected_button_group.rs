@@ -74,7 +74,10 @@ fn a_group_s_ends_are_full_and_its_buttons_round_less_where_they_meet_and_while_
 			.find(|prop| prop.starts_with("Transitions("))
 			.expect("a button's corners move");
 		assert_eq!(
-			transitions.matches(spring).count(),
+			transitions
+				.split("Transition {")
+				.filter(|transition| transition.contains("Radius,") && transition.contains(spring))
+				.count(),
 			4,
 			"the corners move with the theme's fast spatial motion: {transitions}"
 		);
