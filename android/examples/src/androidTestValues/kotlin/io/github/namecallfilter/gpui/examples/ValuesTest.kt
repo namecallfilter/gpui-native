@@ -192,6 +192,20 @@ class ValuesTest {
 	}
 
 	@Test
+	fun theScrimThatDarkensFromAQuarterInIsAThirdOfTheWayToItsDarkestWithThePanelHalfIn() {
+		// Not `show`, which waits on the spinner's turn, drawn through stops as the scrim is, so that a host that draws
+		// between stops wrong fails here and not in that wait.
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			onActivity(scenario) { click(it, "Half") }
+			// The host draws every prop that follows the value in the pass that shows the panel.
+			until("the panel is shown") { element(it, "Panel").visibility == View.VISIBLE }
+			// Half is a third of the way from a quarter in, where the scrim starts to darken, to all the way in.
+			assertEquals("the scrim is a third of the way to its darkest", 0.5f / 3, onActivity(scenario) { element(it, "Scrim").alpha }, 0.01f)
+		}
+	}
+
+	@Test
 	fun aSetMovesEachPropThatFollowsTheValueWithNoRender() {
 		show { scenario ->
 			val renders = renders(scenario)
@@ -202,8 +216,8 @@ class ValuesTest {
 				onActivity(scenario, ::tints),
 			)
 			onActivity(scenario) { click(it, "Half") }
-			await("the panel is half in, over a scrim at a quarter") { panel, scrim ->
-				panel.visibility == View.VISIBLE && abs(panel.translationX - panel.width * 0.5f) < 0.5f && abs(scrim.alpha - 0.25f) < 0.01f
+			await("the panel is half in") { panel, _ ->
+				panel.visibility == View.VISIBLE && abs(panel.translationX - panel.width * 0.5f) < 0.5f
 			}
 			until("the bar is half across the stage") { abs(barAcross(it) - 0.5f) < 0.01f }
 
@@ -625,18 +639,7 @@ class ValuesTest {
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val texts = texts(scenario) { texts -> texts.any { it.text == "Close" } }
-			onActivity(scenario) {
-				click(it, "Close")
-				for (other in listOf("Stop", "Hook", "Nearer", "Show", "Follow panel")) {
-					if (texts.any { text -> text.text == other }) click(it, other)
-				}
-			}
-			texts(scenario) { texts ->
-				listOf("Unhook", "Further", "Hide", "Follow press").all { shown -> texts.any { it.text == shown } }
-			}
-			await("the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
-			texts(scenario) { texts -> texts.any { it.text == "Spin" } }
+			reset(scenario)
 			awaitTold(scenario)
 			try {
 				check(scenario)
@@ -644,6 +647,25 @@ class ValuesTest {
 				animations(scenario, on = false)
 			}
 		}
+	}
+
+	/**
+	 * Puts the panel out, hides the spinner, has "Right" press the value, the box rest nearer the buttons while it does
+	 * not, and the bar grow with the panel's value, and waits until the screen shows them so.
+	 */
+	private fun reset(scenario: ActivityScenario<GpuiActivity>) {
+		val texts = texts(scenario) { texts -> texts.any { it.text == "Close" } }
+		onActivity(scenario) {
+			click(it, "Close")
+			for (other in listOf("Stop", "Hook", "Nearer", "Show", "Follow panel")) {
+				if (texts.any { text -> text.text == other }) click(it, other)
+			}
+		}
+		texts(scenario) { texts ->
+			listOf("Unhook", "Further", "Hide", "Follow press").all { shown -> texts.any { it.text == shown } }
+		}
+		await("the panel is out") { panel, scrim -> panel.visibility == View.INVISIBLE && scrim.alpha == 0f }
+		texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 	}
 
 	/**
