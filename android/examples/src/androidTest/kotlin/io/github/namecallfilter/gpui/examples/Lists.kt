@@ -6,7 +6,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
 
@@ -61,7 +60,7 @@ internal fun fling(from: Text, to: Text) {
 		val y = from.bounds.exactCenterY() + (to.bounds.exactCenterY() - from.bounds.exactCenterY()) * moved
 		val event = MotionEvent.obtain(down, down + 10L * step, action, x, y, 0)
 		event.source = InputDevice.SOURCE_TOUCHSCREEN
-		InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+		inject(event)
 		event.recycle()
 	}
 }

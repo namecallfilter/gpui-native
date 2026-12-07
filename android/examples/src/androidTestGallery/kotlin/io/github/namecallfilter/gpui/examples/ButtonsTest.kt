@@ -7,7 +7,6 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,7 +47,7 @@ class ButtonsTest {
 			for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
 				val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, container.exactCenterX(), container.top - 2 * density, 0)
 				event.source = InputDevice.SOURCE_TOUCHSCREEN
-				InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+				inject(event)
 				event.recycle()
 			}
 			clicked(scenario, 1, "Tonal")
