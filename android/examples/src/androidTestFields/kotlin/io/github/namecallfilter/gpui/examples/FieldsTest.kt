@@ -126,12 +126,15 @@ class FieldsTest {
 			startOver(scenario)
 			focus(scenario)
 			status(scenario, "Focused") { keyboardShown(code(it)) }
+			leaveTouchMode(scenario)
+			until(scenario, "the window left touch mode") { !code(it).isInTouchMode && code(it).isFocused }
 
 			scenario.onActivity { click(it, "Disabled") }
 			status(scenario, "Kind: Text, Editable, Disabled, Colored", "Not focused") {
 				val code = code(it)
 				!code.isEnabled && !code.isFocused
 			}
+			check(!onActivity(scenario) { other(it).isFocused }) { "the other input took focus" }
 			awaitKeyboardGone(scenario)
 			tap(Text("", bounds(scenario)))
 			check(!onActivity(scenario) { code(it).isFocused }) { "a disabled code took focus" }
@@ -175,23 +178,16 @@ class FieldsTest {
 	}
 
 	@Test
-	fun hidingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() {
-		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			startOver(scenario)
-			focus(scenario)
-			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
-			scenario.onActivity { click(it, "Hide and focus other") }
-			until(scenario, "the other input took focus with the keyboard up") { activity ->
-				val other = other(activity)
-				!code(activity).isShown && other.isFocused && keyboardShown(other)
-			}
-			val deadline = SystemClock.uptimeMillis() + 1_000
-			while (SystemClock.uptimeMillis() < deadline) {
-				check(onActivity(scenario) { keyboardShown(other(it)) }) { "the keyboard went as the other input took focus" }
-				SystemClock.sleep(16)
-			}
-		}
-	}
+	fun hidingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
+		keyboardStaysUpAsTheOtherInputTakesFocus("Hide and focus other") { !code(it).isShown }
+
+	@Test
+	fun makingTheFocusedCodeReadOnlyAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
+		keyboardStaysUpAsTheOtherInputTakesFocus("Read only and focus other") { !code(it).onCheckIsTextEditor() }
+
+	@Test
+	fun disablingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
+		keyboardStaysUpAsTheOtherInputTakesFocus("Disable and focus other") { !code(it).isEnabled }
 
 	@Test
 	fun theCodeHasTheAppsLetterSpacing() {
@@ -270,6 +266,44 @@ class FieldsTest {
 	/** Types [text] in the code as an on-screen keyboard does. */
 	private fun type(scenario: ActivityScenario<GpuiActivity>, text: String) {
 		scenario.onActivity { code(it).onCreateInputConnection(EditorInfo())!!.commitText(text, 1) }
+	}
+
+	/**
+	 * Focuses the code and clicks [button], which changes the code so that [changed] accepts the activity and focuses the
+	 * other input in one batch, and checks that the keyboard stays up throughout.
+	 */
+	private fun keyboardStaysUpAsTheOtherInputTakesFocus(button: String, changed: (GpuiActivity) -> Boolean) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario)
+			// The activity shows the keyboard for the code that the last test left focused, and starting over hides it.
+			// Android's input method takes each of those up to a few hundred milliseconds late on CI's emulator, so the
+			// keyboard is not up to stay until it has been up a while.
+			var upSince = SystemClock.uptimeMillis()
+			until(scenario, "the keyboard stayed up") {
+				if (!keyboardShown(code(it))) upSince = SystemClock.uptimeMillis()
+				SystemClock.uptimeMillis() - upSince >= 500
+			}
+			// Whether the window has the keyboard, in each frame drawn from the click on.
+			val shown = ArrayList<Boolean>()
+			scenario.onActivity { activity ->
+				val window = activity.window.decorView
+				window.viewTreeObserver.addOnPreDrawListener {
+					shown.add(keyboardShown(window))
+					true
+				}
+				click(activity, button)
+			}
+			until(scenario, "the other input took focus with the keyboard up") { activity ->
+				val other = other(activity)
+				changed(activity) && other.isFocused && keyboardShown(other)
+			}
+			SystemClock.sleep(1_000)
+			scenario.onActivity {
+				check(false !in shown) { "the keyboard went as the other input took focus: $shown" }
+				check(keyboardShown(other(it))) { "the keyboard went after the other input took focus" }
+			}
+		}
 	}
 
 	/**
@@ -359,6 +393,6 @@ class FieldsTest {
 		val START = listOf("Code: ", "Kind: Text, Editable, Enabled, Colored", "Not focused")
 
 		/** The lines of status, the code and the other input, which show their text or their hint, and the buttons. */
-		const val TEXTS = 15
+		const val TEXTS = 17
 	}
 }
