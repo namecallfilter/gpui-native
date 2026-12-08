@@ -160,9 +160,9 @@ class FocusTest {
 				texts(scenario) { texts -> texts.any { it.text == then } }
 				shows(scenario, then, PRESSED_BUTTON, lit = true)
 			} finally {
-				scenario.onActivity {
-					it.dispatchKeyEvent(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0))
-				}
+				// Cancelled, the key makes no second click, whose change would come in the next test's activity.
+				val up = KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0)
+				scenario.onActivity { it.dispatchKeyEvent(KeyEvent.changeFlags(up, KeyEvent.FLAG_CANCELED)) }
 			}
 		}
 	}

@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.Choreographer
 import android.view.InputDevice
@@ -25,6 +26,7 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
@@ -282,7 +284,9 @@ class OverlayTest {
 					touch(finger, MotionEvent.ACTION_UP, down)
 				}
 			}
-			await(scenario, "Dialog: closed", "Closed by: back", beneath, pressed)
+			val lines = listOf("Dialog: closed", "Closed by: back", beneath, pressed)
+			await(scenario, *lines.toTypedArray())
+			holds(scenario, "the lift reached nothing") { activity -> lines.all { elementOrNull(activity, it) != null } }
 		}
 	}
 
@@ -450,6 +454,7 @@ class OverlayTest {
 
 	@Test
 	fun theLowMenuFollowsTheKeyboardInEachFrameAsItGoesWithNothingFocused() {
+		assumeTrue("the keyboard moves in frames from Android 11", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
 			focus(scenario, NAME)
