@@ -240,6 +240,15 @@ internal object Bridge {
 	external fun nativeShowLayout(node: Int, prop: Int, tag: Int, value: Float)
 
 	/**
+	 * Returns each prop that a frame has had show another value since the last call, in the order they changed, or null
+	 * if there is none: one that a batch stopped from following a frame shows its own value, and one whose length a
+	 * layout resolved shows that length. Each is the id of its node and then the prop's id and its value, as a
+	 * `SetProps` op has them, little-endian.
+	 */
+	@JvmStatic
+	external fun nativeFrameLengths(): ByteArray?
+
+	/**
 	 * Returns how much of each pixel the SVG [document] covers once it is scaled until it is [width]
 	 * pixels wide, one byte a pixel, row by row from the top, or null if it cannot be shown at that
 	 * width. The number of rows follows from the SVG's proportions.

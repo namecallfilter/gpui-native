@@ -975,6 +975,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				else -> throw IllegalArgumentException("unknown op $op")
 			}
 		}
+		showFrameLengths()
 		for (index in 0 until shownInBatch.size()) {
 			val node = shownInBatch.keyAt(index)
 			if (layoutLengths[node]?.layOutAll(node) == true) nodes[node]!!.requestLayout()
@@ -1498,6 +1499,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * and values that keep moving each other's layout props, such as a length that follows a scroll's offset that the
 	 * length clamps, are laid out again on each frame for as long as they move.
 	 *
+	 * The props whose lengths a layout takes from frames are shown as the views are placed after it, so a width that
+	 * shows its length at once is laid out once more in the same way. The layout tree has a width follow a frame only
+	 * where it moves no frame that is followed, so the second layout has no width show another length.
+	 *
 	 * The request for the next frame is made as that frame starts: a scroll in this pass can have that frame's vsync
 	 * queued ahead of a message posted now, and the frame would be drawn with no layout.
 	 */
@@ -1512,6 +1517,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun placeOnce(root: Int) {
 		placing = true
 		shownWhilePlacing = false
+		showFrameLengths()
 		place(nodes[root]!!)
 		overlays.place()
 		placing = false
@@ -1526,8 +1532,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * Lays out [row], a node that shows a row of a list, in a space [width] pixels wide, and returns the
 	 * height that it and its margins take.
 	 */
-	internal fun layoutRow(row: Int, width: Int): Int =
-		traced("gpui:layout") { Bridge.nativeLayoutRow(row, width.toFloat(), this, frames) }.toInt()
+	internal fun layoutRow(row: Int, width: Int): Int {
+		val height = traced("gpui:layout") { Bridge.nativeLayoutRow(row, width.toFloat(), this, frames) }
+		showFrameLengths()
+		return height.toInt()
+	}
+
+	/** Shows each prop that a frame has had show another value since this last ran, as [Bridge.nativeFrameLengths] gives them. */
+	private fun showFrameLengths() {
+		val shown = Bridge.nativeFrameLengths() ?: return
+		val buffer = ByteBuffer.wrap(shown).order(ByteOrder.LITTLE_ENDIAN)
+		while (buffer.hasRemaining()) propsOf(buffer.getInt()) { follow(buffer) }
+	}
 
 	/**
 	 * Gives [view], the view of a node, the frame of the node's last layout, and so each view of a
@@ -1891,6 +1907,25 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths().also { layoutLengths.put(node, it) }
+
+		/**
+		 * Gives the node its own value of a prop that a frame had show another value, which [buffer] holds as the prop's
+		 * id and its value and the layout does not have yet. It moves there as the prop's transition moves it, or at once
+		 * while the node's view has not been laid out, as a new node shows the values that its batch gives it.
+		 */
+		fun follow(buffer: ByteBuffer) {
+			reader.read(buffer.getShort().toInt() and 0xFFFF, buffer)
+			if (view.isLaidOut) return setRead()
+			val prop = reader.prop
+			val length = reader.channels[0]
+			transitions.stop(node, prop)
+			when {
+				prop == Wire.PropId.TRANSLATE_X ->
+					(translations[node] ?: Translation().also { translations.put(node, it) }).measureIn(true, reader.tag, length)
+				LayoutLengths.has(prop) -> lengths().measureIn(prop, reader.tag, length)
+			}
+			show(prop, reader.channels)
+		}
 
 		/**
 		 * Moves the node's layout prop [prop] to [length], one channel in the unit [tag]. A change to or from auto applies at
