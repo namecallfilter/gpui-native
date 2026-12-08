@@ -131,7 +131,10 @@ features and font fallbacks.
 - **`Element` is sealed.** Its only method is `into_any`, and app code cannot implement it. `AnyElement` has
   no methods. Compose with `RenderOnce` and views instead of writing an element.
 - **One window.** The host Activity is the window, so `open_window` returns an error once the app has one,
-  and `WindowOptions` has no fields.
+  and `WindowOptions` has no fields. A new Activity's view takes the app from the view that has it, and the app
+  renders for it. The Activity that lost the app takes it back once it is started and no started Activity's view
+  has it: when the other Activity stops, as back closes it, or when the first one starts again. Of two Activities
+  started at once, as in split screen, the one whose view took the app last has it.
 - **The window's environment:** `viewport_size` is the size of the host's view, `scale_factor` the density of
   its screen, and `appearance` is `Dark` while the system is in dark mode and `Light` otherwise, never
   vibrant. `rem_size` is always 16 px and cannot be set. The host tells the app of them as it attaches and

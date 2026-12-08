@@ -126,7 +126,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * Whether the view takes the app at its next layout: it joined its window, or its density or font scale changed,
-	 * since it last took it. A view that another took the app from does not take it back.
+	 * since it last took it, or it takes back the app that another view took from it, as [reattach] says.
 	 */
 	private var attachesAtLayout = false
 
@@ -256,10 +256,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				frameWaits = false
 				tellNextFrame()
 			}
+			reattach()
 		}
 
 		override fun onActivityStopped(activity: Activity) {
-			if (activity !== activity()) return
+			if (activity !== activity()) {
+				// The view of the Activity that stops may hear of it after this one, and until then counts as started.
+				if (attachment == null && started) post(::reattach)
+				return
+			}
 			drivenValues.started = false
 			started = false
 		}
@@ -434,6 +439,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
+	}
+
+	/**
+	 * Has this view, which another took the app from, take it back at its next layout while its Activity is started and
+	 * no view in a started Activity has it: as its Activity starts again, or as the Activity of the view that has it
+	 * stops. Of two Activities started at once, the one whose view took the app last keeps it.
+	 */
+	private fun reattach() {
+		if (attachment != null || !started || !isAttachedToWindow || Bridge.host?.started == true) return
+		attachesAtLayout = true
+		requestLayout()
 	}
 
 	/** Takes the app from the view that has it. */
