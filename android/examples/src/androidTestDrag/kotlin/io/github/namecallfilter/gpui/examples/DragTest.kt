@@ -393,10 +393,13 @@ class DragTest {
 				texts.any { it.text.startsWith("Level: ") && abs(it.text.removePrefix("Level: ").substringBefore(',').toFloat() - held) < 0.006f }
 			}
 			SystemClock.sleep(300)
-			assertEquals("the app was told the level the finger holds once", "told again 0", line(scenario, "Level: ").substringAfter(", "))
+			val told = line(scenario, "Level: ")
+			assertEquals("the app was told the level the finger holds once", "told again 0", told.substringAfter(", "))
 
 			finger.lift()
-			awaitEnded(scenario, ends + 1, "Level settled at ${"%.2f".format(held)}")
+			// The app rounds the number the level settles on as it rounds the one it was told, where the level read from
+			// the drawn bar can round the other way.
+			awaitEnded(scenario, ends + 1, "Level settled at ${told.removePrefix("Level: ").substringBefore(',')}")
 			assertEquals("the app was told the level the finger left once", "told again 0", line(scenario, "Level: ").substringAfter(", "))
 		}
 	}
