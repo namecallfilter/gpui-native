@@ -29,8 +29,10 @@ status() {
 
 # Taking the label off a pull request withdraws it, also while its checks run.
 labeled_ready() {
-	if [[ $(gh api "repos/$GITHUB_REPOSITORY/issues/$1/labels" --jq 'any(.[]; .name == "ready")') != true ]]; then
-		echo 'its `ready` label was taken off while the checks ran.'
+	local labeled
+	labeled=$(gh api "repos/$GITHUB_REPOSITORY/issues/$1/labels" --jq 'any(.[]; .name == "ready")') || return
+	if [[ $labeled != true ]]; then
+		echo 'its ready label was taken off while the checks ran.'
 		return 1
 	fi
 }
@@ -86,7 +88,7 @@ $(tail -n 60 "$log")
 
 	# Master's ruleset also wants the pull request's own run of the checks to have passed.
 	if ! refused=$(gh pr checks "$pr" --required --watch --interval 15 2>&1) ||
-		! refused=$(labeled_ready "$pr") ||
+		! refused=$(labeled_ready "$pr" 2>&1) ||
 		! refused=$(gh pr merge "$pr" --merge --match-head-commit "$head" 2>&1); then
 		eject "$pr" "the checks passed on its merge with master ($base), but it was not merged:
 
