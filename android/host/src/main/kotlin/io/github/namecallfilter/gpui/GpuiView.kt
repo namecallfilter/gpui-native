@@ -101,6 +101,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private val disabledOnceFocusMoves = ArrayList<TextInputView>()
 
 	private val focusMoves = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
+		highlightFocus()
 		if (attachment != null && !applying) {
 			reportFocus(always = false)
 			hideStrayKeyboard()
@@ -114,6 +115,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val state = viewStates.valueAt(index)
 			if (state.isFocused) propsOf(viewStates.keyAt(index)) { showState(state) }
 		}
+		highlightFocus()
 	}
 
 	// What covers this view is measured against where the view is, which a layout of any view in the window can
@@ -202,6 +204,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The list that each node that shows a row of one is given to. */
 	private val rowLists = SparseArray<ListView>()
+
+	/** The nodes whose focus is shown otherwise than by Android's highlight. */
+	private val focusShownOtherwise = SparseBooleanArray()
+
+	/**
+	 * The highlight that [highlightFocus] last put over a view, which is over it while it is the highlight's callback.
+	 * Each view is given a new one, as Android gives each view its own, so that it fades in as the view gains focus.
+	 */
+	private var focusHighlight: FocusHighlight? = null
 
 	/** Where the props that are drawn of each node that has an exit go when it is removed. */
 	private val exits = SparseArray<List<AnimatedValue>>()
@@ -644,6 +655,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		backHandlers.clear()
 		backValues.clear()
 		rowLists.clear()
+		focusShownOtherwise.clear()
 		frameWaits = false
 		root = null
 		takeBack?.invoke(false)
@@ -1216,6 +1228,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	/**
+	 * Puts Android's focus highlight over the view that has focus, and takes it from any other, where Android draws it:
+	 * out of touch mode, over the view of a node whose focus is not shown otherwise and that has no ripple, which shows
+	 * focus itself.
+	 */
+	private fun highlightFocus() {
+		val view = findFocus()?.takeIf {
+			USES_FOCUS_HIGHLIGHT && !isInTouchMode && it is NodeView && !focusShownOtherwise[it.node] &&
+				(it.foreground == null || it.foreground === focusHighlight)
+		}
+		val over = focusHighlight?.callback as? View
+		if (over === view) return
+		over?.foreground = null
+		focusHighlight = view?.let { FocusHighlight(context).also { highlight -> it.foreground = highlight } }
+	}
+
+	/**
 	 * Whether [view] and each view it is in, up to this one, are visible, where the view of a row
 	 * that no slot of its list shows is in the list. Android focuses a view in an invisible or gone
 	 * one when it is asked to, where a node that is hidden or in a hidden one takes no focus, and
@@ -1270,6 +1298,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		backHandlers.delete(node)
 		backValues.delete(node)
 		rowLists.delete(node)
+		focusShownOtherwise.delete(node)
 		exits.remove(node)
 		if (runsExit) {
 			exit(node, view, exit!!)
@@ -1406,6 +1435,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		// Android fades a view with overlapping rendering through a layer of its size, which cuts off what is drawn past
 		// it. Without one, each thing the view draws is faded on its own, as GPUI fades each thing it paints.
 		view.forceHasOverlappingRendering(false)
+		// Android decides whether to draw its focus highlight over a view only as the view gains focus, so
+		// `highlightFocus` draws it instead.
+		view.defaultFocusHighlightEnabled = false
 		if (node == nodes.size) nodes.add(view) else nodes[node] = view
 		props.node = node
 		props.resetAll()
@@ -1766,6 +1798,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		// counts. The view's outline or drawBox cuts the ripple to its corners.
 		override fun ripple(rgba: Int?) {
 			view.foreground = rgba?.let { RippleDrawable(ColorStateList.valueOf(argb(it)), null, ColorDrawable(Color.WHITE)) }
+			if (view.isFocused) highlightFocus()
 		}
 
 		override fun borderTopWidth(value: Float) = setLayout { it.borderTopWidth(value) }
@@ -2466,7 +2499,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun defaultFocusHighlight(value: Boolean) {
-			view.defaultFocusHighlightEnabled = value
+			if (value) focusShownOtherwise.delete(node) else focusShownOtherwise.put(node, true)
+			if (view.isFocused) highlightFocus()
 		}
 
 		override fun occlude(value: Boolean) {
@@ -2555,6 +2589,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 * public resources.
 		 */
 		private val PREF_DIALOG_WIDTH = Resources.getSystem().getIdentifier("config_prefDialogWidth", "dimen", "android")
+
+		/**
+		 * Whether Android draws a highlight over a focused view on this device, as `config_useDefaultFocusHighlight` says,
+		 * which the platform keeps out of its public resources. A device without it by that name draws one.
+		 */
+		private val USES_FOCUS_HIGHLIGHT = Resources.getSystem().run {
+			val id = getIdentifier("config_useDefaultFocusHighlight", "bool", "android")
+			id == 0 || getBoolean(id)
+		}
 
 		/**
 		 * Whether the layout gives room to [prop] of the node whose view is [view], so that the view is laid out again as
