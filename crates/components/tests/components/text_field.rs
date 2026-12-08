@@ -10,10 +10,10 @@ use std::rc::Rc;
 
 use gpui::native::{Environment, NodeId, TestApp, TextInputState};
 use gpui::prelude::*;
-use gpui::{Entity, div};
+use gpui::{Entity, div, px};
 use gpui_native_components::TextField;
 use gpui_native_layout::{LayoutTree, Size};
-use gpui_native_wire::{Batch, DefiniteLength, Length, Prop, Rgba};
+use gpui_native_wire::{Batch, DefiniteLength, Length, NodeKind, Op, Prop, Rgba};
 
 use crate::support;
 
@@ -28,6 +28,12 @@ const OUTLINE: Rgba = Rgba(0x7974_7eff);
 
 /// The baseline light `error`.
 const ERROR: Rgba = Rgba(0xb326_1eff);
+
+/// The baseline light `primary`.
+const PRIMARY: Rgba = Rgba(0x6750_a4ff);
+
+/// The baseline light `on_surface_variant`.
+const VARIANT: Rgba = Rgba(0x4945_4fff);
 
 /// A text field's constructor.
 type Kind = fn(&'static str, &Entity<TextInputState>) -> TextField;
@@ -55,9 +61,18 @@ impl Shown {
 	fn unlabelled(
 		kind: Kind, text: &'static str, field: impl Fn(TextField) -> TextField + 'static,
 	) -> Self {
+		Self::scaled(0.75, kind, text, field)
+	}
+
+	/// Shows the field that `kind` makes, with `text` in it, after `field` changes it, at
+	/// `font_scale`.
+	fn scaled(
+		font_scale: f32, kind: Kind, text: &'static str,
+		field: impl Fn(TextField) -> TextField + 'static,
+	) -> Self {
 		let mut app = TestApp::new();
 		app.environment_changed(Environment {
-			font_scale: 0.75,
+			font_scale,
 			..Environment::default()
 		});
 		let state: Entity<TextInputState> = app.update(|cx| {
@@ -85,6 +100,28 @@ impl Shown {
 			self.state.update(cx, |state, cx| state.set_text(text, cx));
 		});
 		self.batches.extend(self.app.take_batches());
+	}
+
+	/// Gives the field's input focus, as the host does when the user taps it.
+	fn focus(&mut self) {
+		let input = self.input();
+		self.app.focus_changed(Some(input));
+		self.batches.extend(self.app.take_batches());
+	}
+
+	/// The node of the field's input.
+	fn input(&self) -> NodeId {
+		let batch = Batch::parse(&self.batches[0]).expect("the engine writes well-formed batches");
+		batch
+			.ops()
+			.find_map(|op| match op {
+				Op::Create {
+					node,
+					kind: NodeKind::TextInput,
+				} => Some(node),
+				_ => None,
+			})
+			.expect("a node is the input")
 	}
 
 	/// The props that take their lengths from frames, at those lengths, by node, once a host lays
@@ -349,5 +386,229 @@ fn a_label_and_icons_that_come_in_take_nodes_of_their_own() {
 			came_in.iter().all(|node| !had.contains(node)),
 			"none of {came_in:?} is a node the field had, {had:?}"
 		);
+	}
+}
+
+/// The transitions that `props` give, as text.
+fn transitions(props: &[Prop<'_>]) -> String {
+	props
+		.iter()
+		.filter_map(|prop| match prop {
+			Prop::Transitions(transitions) => Some(format!("{transitions:?}")),
+			_ => None,
+		})
+		.collect()
+}
+
+#[test]
+fn the_placeholder_is_the_hint_of_a_field_with_no_label_and_of_a_labelled_one_while_it_is_focused()
+{
+	let placeholder = |field: TextField| field.placeholder("Ada Lovelace");
+	let unlabelled = Shown::unlabelled(TextField::outlined, "", placeholder);
+	let input = unlabelled.props(unlabelled.input());
+	assert!(input.contains(&Prop::Hint("Ada Lovelace")), "{input:?}");
+
+	let mut labelled = Shown::new(TextField::outlined, "", placeholder);
+	let input = labelled.input();
+	assert!(
+		!labelled.props(input).contains(&Prop::Hint("Ada Lovelace")),
+		"the label is in the placeholder's place"
+	);
+	labelled.focus();
+	let last = labelled.last();
+	assert!(
+		last.get(&input)
+			.is_some_and(|props| props.contains(&Prop::Hint("Ada Lovelace"))),
+		"{last:?}"
+	);
+}
+
+#[test]
+fn accessibility_services_read_the_supporting_text_with_the_label_or_in_error_as_the_error() {
+	let supported = |error: bool| {
+		Shown::new(TextField::filled, "", move |field| {
+			field.supporting_text("Letters only").error(error)
+		})
+	};
+	let fine = supported(false);
+	let input = fine.props(fine.input());
+	assert!(
+		input.contains(&Prop::AccessibilityLabel("Name, Letters only")),
+		"{input:?}"
+	);
+	assert!(
+		!input
+			.iter()
+			.any(|prop| matches!(prop, Prop::AccessibilityError(Some(_)))),
+		"{input:?}"
+	);
+	let in_error = supported(true);
+	let input = in_error.props(in_error.input());
+	for prop in [
+		Prop::AccessibilityLabel("Name"),
+		Prop::AccessibilityError(Some("Letters only")),
+	] {
+		assert!(input.contains(&prop), "{prop:?} is not in {input:?}");
+	}
+}
+
+#[test]
+fn a_field_wraps_its_text_onto_more_lines_unless_it_is_single_line() {
+	for single_line in [false, true] {
+		let shown = Shown::new(TextField::outlined, "", move |field| {
+			field.when(single_line, TextField::single_line)
+		});
+		let input = shown.props(shown.input());
+		assert_eq!(
+			input.contains(&Prop::MultiLine(true)),
+			!single_line,
+			"single line {single_line}: {input:?}"
+		);
+	}
+}
+
+#[test]
+fn the_app_s_style_places_and_sizes_the_field_s_box() {
+	let shown = Shown::new(TextField::outlined, "", |field| {
+		field.w(px(320.)).mt(px(8.))
+	});
+	let frames = support::frames(&shown.batches[0], 40.);
+	let [x, y, width, _] = frames[0];
+	assert_eq!([x, y, width], [0., 8., 320.], "{frames:?}");
+}
+
+#[test]
+fn only_an_outlined_field_with_a_label_cuts_a_gap_for_it_as_wide_as_its_frame() {
+	let sent = |shown: &Shown, pick: &dyn Fn(&Prop<'_>) -> bool| {
+		support::props(&shown.batches[0])
+			.values()
+			.any(|props| props.iter().any(pick))
+	};
+	let tracks = |prop: &Prop<'_>| matches!(prop, Prop::TrackedFrame(Some(_)));
+	let gapped = |prop: &Prop<'_>| matches!(prop, Prop::BorderGapStart(_));
+	let notched = Shown::new(TextField::outlined, "", |field| field);
+	assert!(sent(&notched, &tracks) && sent(&notched, &gapped));
+	let filled = Shown::new(TextField::filled, "", |field| field);
+	assert!(
+		!sent(&filled, &tracks),
+		"a filled field's label cuts nothing"
+	);
+	let unlabelled = Shown::unlabelled(TextField::outlined, "", |field| field);
+	assert!(
+		!sent(&unlabelled, &gapped),
+		"an outlined field with no label has its outline whole"
+	);
+}
+
+#[test]
+fn a_filled_field_s_input_is_under_the_line_of_its_minimized_label() {
+	// At a font scale of 0.75, a line of body small is 12 dp, so the input of a field with a label
+	// is 8 + 12 dp below the container's top and 8 dp above its bottom. One with no label is 16 dp
+	// from each.
+	for (labelled, top, bottom) in [(true, 20., 8.), (false, 16., 16.)] {
+		let shown = Shown::unlabelled(TextField::filled, "", move |field| {
+			field.when(labelled, |field| field.label("Name"))
+		});
+		let input = shown.props(shown.input());
+		for prop in [
+			Prop::PaddingTop(DefiniteLength::Dp(top)),
+			Prop::PaddingBottom(DefiniteLength::Dp(bottom)),
+		] {
+			assert!(
+				input.contains(&prop),
+				"labelled {labelled}: {prop:?} is not in {input:?}"
+			);
+		}
+	}
+}
+
+#[test]
+fn a_single_line_field_that_its_line_makes_taller_than_its_least_height_rests_its_label_in_its_middle()
+ {
+	// At a font scale of 1.5, a line of body large is 36 dp and one of body small 24 dp. An
+	// outlined field's container is then 16 + 36 + 16 dp tall, past its least height of 56 dp, and a
+	// filled one's 8 + 24 + 36 + 8 dp.
+	for (kind, rest) in [(TextField::outlined as Kind, 16.), (TextField::filled, 20.)] {
+		let shown = Shown::scaled(1.5, kind, "", |field| field.label("Name").single_line());
+		let label = shown.placed_label();
+		assert!(
+			label.contains(&Prop::InsetTop(Length::Dp(rest))),
+			"the label rests {rest} dp down: {label:?}"
+		);
+	}
+}
+
+#[test]
+fn the_outline_and_the_indicator_move_to_their_thickness_and_color_unless_the_field_is_disabled() {
+	for disabled in [false, true] {
+		let outlined = Shown::new(TextField::outlined, "", move |field| {
+			field.disabled(disabled)
+		});
+		let outline = transitions(&outlined.outlined());
+		assert_eq!(
+			outline.contains("prop: BorderTopWidth") && outline.contains("prop: BorderColor"),
+			!disabled,
+			"disabled {disabled}: {outline}"
+		);
+		let filled = Shown::new(TextField::filled, "", move |field| field.disabled(disabled));
+		let indicator = filled.with(|props| props.contains(&Prop::Height(Length::Dp(1.))));
+		let indicator = transitions(&filled.props(indicator));
+		assert_eq!(
+			indicator.contains("prop: Height") && indicator.contains("prop: Background"),
+			!disabled,
+			"disabled {disabled}: {indicator}"
+		);
+	}
+}
+
+#[test]
+fn a_focused_field_s_outline_and_indicator_are_2_dp_thick_and_they_and_its_label_in_primary() {
+	let mut outlined = Shown::new(TextField::outlined, "", |field| field);
+	let outline = outlined.with(|props| props.contains(&Prop::BorderGapStart(12.)));
+	let label = outlined.with(|props| props.contains(&Prop::Text("Name")));
+	assert!(
+		outlined.props(label).contains(&Prop::TextColor(VARIANT)),
+		"a field that is not focused has its label in on surface variant"
+	);
+	outlined.focus();
+	let last = outlined.last();
+	for (node, prop) in [
+		(outline, Prop::BorderTopWidth(2.)),
+		(outline, Prop::BorderColor(PRIMARY)),
+		(label, Prop::TextColor(PRIMARY)),
+	] {
+		assert!(
+			last.get(&node).is_some_and(|props| props.contains(&prop)),
+			"{prop:?} is not set: {last:?}"
+		);
+	}
+
+	let mut filled = Shown::new(TextField::filled, "", |field| field);
+	let indicator = filled.with(|props| props.contains(&Prop::Height(Length::Dp(1.))));
+	assert!(filled.props(indicator).contains(&Prop::Background(VARIANT)));
+	filled.focus();
+	let last = filled.last();
+	for prop in [Prop::Height(Length::Dp(2.)), Prop::Background(PRIMARY)] {
+		assert!(
+			last.get(&indicator)
+				.is_some_and(|props| props.contains(&prop)),
+			"{prop:?} is not set: {last:?}"
+		);
+	}
+}
+
+#[test]
+fn a_minimized_label_is_drawn_at_three_quarters_of_its_size_from_where_it_starts() {
+	// Body small is 12 sp and body large 16, so the label is drawn at 0.75 of its size about its
+	// middle, and moved back by half of the quarter of its width that it loses.
+	let shown = Shown::new(TextField::outlined, "Ada", |field| field);
+	let text = shown.with(|props| props.contains(&Prop::Text("Name")));
+	let drawn = shown.props(shown.parent(text));
+	for prop in [
+		Prop::ScaleX(0.75),
+		Prop::ScaleY(0.75),
+		Prop::TranslateX(DefiniteLength::Fraction(-0.125)),
+	] {
+		assert!(drawn.contains(&prop), "{prop:?} is not in {drawn:?}");
 	}
 }
