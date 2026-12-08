@@ -386,9 +386,8 @@ class EnvironmentTest {
 				// which has none (android10-release, services/core/java/com/android/server/wm/DisplayPolicy.java,
 				// lines 2269 to 2281), so only there does the view learn of the cutout from the cutout alone.
 				it.window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-				// Android 10 sometimes does not carry out UiAutomation's rotation (#318).
-				it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 			}
+			turnToLandscape(scenario)
 			awaitStatus(scenario) { activity, status ->
 				val view = gpuiView(activity)
 				val bars = bars(view)
