@@ -654,6 +654,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		backHandlers.clear()
 		backValues.clear()
 		rowLists.clear()
+		focusShownOtherwise.clear()
 		frameWaits = false
 		root = null
 		takeBack?.invoke(false)
