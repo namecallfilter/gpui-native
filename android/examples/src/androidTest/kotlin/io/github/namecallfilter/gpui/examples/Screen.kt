@@ -419,6 +419,33 @@ internal fun <T> asAScreenReader(block: () -> T): T {
 	}
 }
 
+/**
+ * Runs [block] with touch exploration on, as a screen reader such as TalkBack turns it on: the tests' own accessibility
+ * service asks for it, so no other service is needed. The service is shared by every later test in the process, so it
+ * stops asking once [block] ends, whether it fails or not. While touch exploration is on, a touch that a test sends
+ * explores the screen rather than tapping it, so [block] acts through accessibility actions.
+ */
+internal fun <T> withTouchExploration(block: () -> T): T {
+	val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+	val info = automation.serviceInfo
+	val flags = info.flags
+	info.flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE
+	automation.serviceInfo = info
+	try {
+		await("touch exploration to be on") { touchExploration() }
+		return block()
+	} finally {
+		info.flags = flags
+		automation.serviceInfo = info
+		await("touch exploration to be off") { !touchExploration() }
+	}
+}
+
+/** Whether the app's process has heard that touch exploration is on. */
+private fun touchExploration(): Boolean =
+	InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(AccessibilityManager::class.java)
+		.isTouchExplorationEnabled
+
 /** Waits until the app's process hears that an accessibility service is on, as the tests' own is. */
 internal fun servicesOn(scenario: ActivityScenario<GpuiActivity>) {
 	val deadline = SystemClock.uptimeMillis() + 10_000

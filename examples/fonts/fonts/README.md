@@ -22,6 +22,14 @@ uv run --no-project --python 3.12 python break_face.py AhemNever.ttf AhemNeverBr
 uv run --no-project --python 3.12 python break_face.py AhemNever.ttf AhemNeverNoCmap.ttf cmap cmaq
 ```
 
+`AhemQuietBold.ttf` is a bold face, at weight 700, of "Ahem Quiet", whose regular face the APK
+brings, with each glyph's advance three times Ahem's. It is made by the same script, tools and
+versions:
+
+```sh
+uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf AhemQuietBold.ttf "Ahem Quiet" Bold 700 3
+```
+
 The same commands make the same files each time, whose SHA-256s are:
 
 | File | SHA-256 |
@@ -31,4 +39,5 @@ The same commands make the same files each time, whose SHA-256s are:
 | `AhemNever.ttf` | `8a57f6435f40f017ce54e823d4d683a21e5f3b7d8a75beaf351dd691193f93b2` |
 | `AhemNeverBroken.ttf` | `8f8ee470e1c7151a4e345e6de3ea066d4b298326fa37f0e19a54794c6a8d28aa` |
 | `AhemNeverNoCmap.ttf` | `a7fde12435145912a71ec09de61d4679dda5a5a44ae5b4da5198ae58f06c4141` |
+| `AhemQuietBold.ttf` | `9c4f9b23aad9b0e0657d43ef2053ec9b61e1695ef7c98e6eb5c74be845a584f3` |
 | `AhemWide.ttf` | `4c4b7e184222f0b41aec30b57d1598da43fcca4d6737c4180e11f6b89b5feace` |

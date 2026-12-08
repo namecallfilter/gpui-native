@@ -6,8 +6,8 @@ use crate::{Edges, Pixels, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, the icons of the system bars,
 /// what covers the host's view, how large the system draws text, how long animations take, how
-/// long UI that hides itself stays, how wide the platform prefers dialogs and the system's color
-/// palette.
+/// long UI that hides itself stays, whether touch exploration is on, how wide the platform prefers
+/// dialogs and the system's color palette.
 ///
 /// The host measures what covers its view against the view itself. The host's `GpuiActivity`
 /// draws its view edge to edge, under the system bars, the display cutout and the keyboard.
@@ -87,6 +87,16 @@ pub trait WindowExt: Sealed {
 	/// again when they change.
 	#[must_use]
 	fn recommended_timeout(&self, timeout: Duration, content: TimedContent) -> Duration;
+
+	/// Whether a touch exploration service, such as a screen reader, is on, as Android's
+	/// `AccessibilityManager.isTouchExplorationEnabled` says. While it is, the user finds what is
+	/// on the screen by touching it, and reaches only what is shown, so UI that would hide its
+	/// controls, or move them out of the window as the content scrolls, keeps them in sight.
+	///
+	/// The host reads it again each time Android tells it turned on or off. Every view is rendered
+	/// again when it changes.
+	#[must_use]
+	fn is_touch_exploration_enabled(&self) -> bool;
 
 	/// The width that Android first measures a dialog window that wraps its content at, the
 	/// platform's `config_prefDialogWidth` for the screen: 320 dp on a phone, and on a device that
@@ -168,6 +178,10 @@ impl WindowExt for Window {
 			recommended = recommended.max(environment.interactive_ui_timeout);
 		}
 		recommended
+	}
+
+	fn is_touch_exploration_enabled(&self) -> bool {
+		self.environment().touch_exploration_enabled
 	}
 
 	fn preferred_dialog_width(&self) -> Pixels {

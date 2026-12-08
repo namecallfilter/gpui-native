@@ -29,7 +29,9 @@ import kotlin.math.abs
  * are three times as wide and whose path comes before Ahem.ttf's.
  * It brings two faces of Ahem whose names read but that Android cannot draw too: one it cannot build, and one it builds
  * but cannot make a family of. And it brings a variable face of a family of its own, Ahem Variable, whose weight axis
- * runs from 100, where its glyphs are Ahem's, to 600, where they are three times as wide.
+ * runs from 100, where its glyphs are Ahem's, to 600, where they are three times as wide. And it brings a regular face
+ * of a family of its own, Ahem Quiet, whose glyphs are Ahem's, and adds a bold face of it, whose glyphs are three times
+ * as wide, without showing anything new.
  *
  * The app outlives each test's activity, and fonts stay added for as long as it runs, so each test that adds fonts adds
  * a family of its own, but for the regular face of Ahem that "Add fonts" adds and the one the app brings is drawn in
@@ -59,8 +61,14 @@ class FontsTest {
 	}
 
 	@Test
-	fun anItalicThatTheFamilyHasNoFontOfIsDrawnInItsUprightFont() {
-		assertEquals(6 * EM, widths().getValue("Italic"), SLACK)
+	fun anItalicThatTheFamilyHasNoFontOfIsDrawnInItsUprightFontSlanted() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val texts = texts(scenario) { texts -> texts.any { it.text == "Unknown" } }
+			assertEquals(6 * EM, width(texts, "Italic"), SLACK)
+			val slant = onActivity(scenario) { activity -> listOf("Regular", "Italic").associateWith { slant(activity, it) } }
+			assertTrue("Regular is drawn upright: $slant", abs(slant.getValue("Regular")) <= 1)
+			assertTrue("Italic is slanted: $slant", slant.getValue("Italic") > EM / 8)
+		}
 	}
 
 	@Test
@@ -179,6 +187,16 @@ class FontsTest {
 	}
 
 	@Test
+	fun textInAFamilyThatGainsAFontOfAStyleItHadNoneOfIsLaidOutAgainInItThoughTheAppShowsNothingNew() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val before = texts(scenario) { texts -> texts.any { it.text == "Quiet" } }
+			assertEquals("Quiet in the regular face that the app brings, made bold", 5 * EM, width(before, "Quiet"), SLACK)
+			onActivity(scenario) { click(it, "Add quietly") }
+			texts(scenario) { texts -> abs(width(texts, "Quiet") - 5 * 3 * EM) <= SLACK }
+		}
+	}
+
+	@Test
 	fun fontsOfWhichOneIsUnreadableAreNoneOfThemAdded() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Never" } }
@@ -220,6 +238,18 @@ class FontsTest {
 		val drawn = Bitmap.createBitmap(line.width, line.height, Bitmap.Config.ARGB_8888).also { line.draw(Canvas(it)) }
 		val row = IntArray(drawn.width).also { drawn.getPixels(it, 0, drawn.width, 0, drawn.height / 2, drawn.width, 1) }
 		return row.sumOf { (it ushr 24) / 255.0 }.toFloat() / text.length
+	}
+
+	/**
+	 * How many pixels further right the left edge of the line of [text] is near its top than near its bottom: none where
+	 * its first glyph, one of Ahem's squares, is drawn upright, and about a quarter of the em where Android slants it.
+	 */
+	private fun slant(activity: GpuiActivity, text: String): Int {
+		val line = element(activity, text)
+		val drawn = Bitmap.createBitmap(line.width, line.height, Bitmap.Config.ARGB_8888).also { line.draw(Canvas(it)) }
+		fun left(y: Int) = (0 until drawn.width).firstOrNull { drawn.getPixel(it, y) ushr 24 >= 128 }
+		val inked = (0 until drawn.height).filter { left(it) != null }
+		return checkNotNull(left(inked.first() + 2)) - checkNotNull(left(inked.last() - 2))
 	}
 
 	private fun width(texts: List<Text>, text: String): Float = texts.first { it.text == text }.bounds.width().toFloat()

@@ -1,9 +1,14 @@
 package io.github.namecallfilter.gpui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A family is drawn only in its fonts of one width, the one that upstream picks for text of normal width. */
+/**
+ * A family is drawn only in its fonts of one width, the one that upstream picks for text of normal width. An app that adds
+ * a file that is not a font is told which of the files it is.
+ */
 class FontsTest {
 	@Test
 	fun aFamilyWithFontsOfNormalWidthIsDrawnInThemAlone() {
@@ -23,6 +28,12 @@ class FontsTest {
 	@Test
 	fun aFamilyOfWiderFontsAloneIsDrawnInItsNarrowestOnes() {
 		assertEquals(listOf(Face(6, 400), Face(6, 700)), drawn(Face(8, 400), Face(6, 400), Face(6, 700)))
+	}
+
+	@Test
+	fun anAddedFileThatIsNotAFontIsToldByWhereItIsAmongTheFiles() {
+		val error = assertThrows(UnreadableFont::class.java) { Fonts.build(arrayOf(ByteArray(12))) }
+		assertTrue("the error names font 0: ${error.message}", error.message.orEmpty().startsWith("font 0: "))
 	}
 
 	private data class Face(val width: Int, val weight: Int)

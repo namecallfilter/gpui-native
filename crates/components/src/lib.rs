@@ -21,9 +21,10 @@
 //!   [`TabRow::tabs`], a short navigation bar does with [`ShortNavigationBar::item`] and
 //!   [`ShortNavigationBar::items`], a wide navigation rail does with [`WideNavigationRail::item`]
 //!   and [`WideNavigationRail::items`], a modal one does with [`ModalWideNavigationRail::item`]
-//!   and [`ModalWideNavigationRail::items`], and a toolbar does with
-//!   [`FlexibleBottomAppBar::item`] or [`FloatingToolbar::item`] and their `items`. A split button
-//!   takes its leading button in [`SplitButton::new`].
+//!   and [`ModalWideNavigationRail::items`], a toolbar does with
+//!   [`FlexibleBottomAppBar::item`] or [`FloatingToolbar::item`] and their `items`, and a top app
+//!   bar does with [`TopAppBar::action`] and [`TopAppBar::actions`]. A split button takes its
+//!   leading button in [`SplitButton::new`].
 //! - `button_size` takes a [`ButtonSize`], one of Material's five sizes of a button, a toggle
 //!   button or an icon button. A split button is the size of its leading button.
 //! - `on_click` takes a listener, as GPUI's elements do. `disabled` has the component do nothing
@@ -118,6 +119,7 @@ mod text_field;
 mod theme;
 mod toggle_button;
 mod toolbar;
+mod top_app_bar;
 mod typography;
 mod wide_navigation_rail;
 
@@ -162,6 +164,7 @@ pub use text_field::TextField;
 pub use theme::{Colors, Theme};
 pub use toggle_button::ToggleButton;
 pub use toolbar::{FlexibleBottomAppBar, FloatingToolbar, FloatingToolbarExitDirection};
+pub use top_app_bar::{TopAppBar, TopAppBarScroll};
 pub use typography::{TypeStyle, TypeStyleExt, Typography};
 pub use wide_navigation_rail::{
 	ModalWideNavigationRail, VerticalArrangement, WideNavigationRail, WideNavigationRailItem,

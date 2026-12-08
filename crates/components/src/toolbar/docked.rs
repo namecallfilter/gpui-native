@@ -112,7 +112,8 @@ impl FlexibleBottomAppBar {
 	/// [`scroll_movement`](DrivenValue::scroll_movement) or a
 	/// [`list_movement`](DrivenValue::list_movement) moves, from 0 up to the bar's height: 64 dp and
 	/// the safe area below it. The bar then collapses as the content scrolls up, and comes back as
-	/// it scrolls down, as upstream's `exitAlwaysScrollBehavior` has it.
+	/// it scrolls down, as upstream's `exitAlwaysScrollBehavior` has it. While a touch exploration
+	/// service, such as a screen reader, is on, the bar stays all the way in, whatever the value.
 	pub fn exit_always(mut self, value: &Entity<DrivenValue>) -> Self {
 		self.exit = Some(value.clone());
 		self
@@ -150,7 +151,8 @@ impl RenderOnce for FlexibleBottomAppBar {
 			.overflow_hidden()
 			.bg(colors.container);
 		bar.style().refine(&self.style);
-		bar.when_some(self.exit, |bar, value| {
+		let exit = self.exit.filter(|_| !window.is_touch_exploration_enabled());
+		bar.when_some(exit, |bar, value| {
 			bar.bind(&value, Bound::height([(0., px(height)), (height, px(0.))]))
 		})
 		.child(
