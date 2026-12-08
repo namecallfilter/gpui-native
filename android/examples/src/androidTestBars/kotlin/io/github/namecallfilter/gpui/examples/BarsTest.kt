@@ -225,7 +225,11 @@ class BarsTest {
 				onActivity(scenario) { click(it, "Track") }
 				texts(scenario) { texts -> texts.any { it.text == "Untrack" } }
 			}
-			onActivity(scenario) { click(it, "Top") }
+			// "Top" asks for a jump that only a move of the page or the notes shows taken. One left untaken stays on the
+			// page's handle, and goes to the page when a test that untracks it tracks it again.
+			if (onActivity(scenario) { page(it).scrollY != 0 || notes(it).scrollY != 0 }) {
+				onActivity(scenario) { click(it, "Top") }
+			}
 			await(scenario, "the page and the notes are at their tops") {
 				page(it).scrollY == 0 && notes(it).scrollY == 0 && element(it, "Header").alpha == 1f
 			}
