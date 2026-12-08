@@ -329,7 +329,6 @@ mod tests {
 	fn the_baseline_schemes_are_material_s_purple() {
 		let light = ColorScheme::light();
 		let dark = ColorScheme::dark();
-		let expressive = ColorScheme::expressive_light();
 
 		assert_eq!(
 			[
@@ -350,6 +349,18 @@ mod tests {
 			rgb(0xd0_bcff),
 			rgb(0x14_1218)
 		]);
-		assert_eq!(expressive.on_primary_container, rgb(0x4f_378b));
+	}
+
+	/// Upstream's `expressiveLightColorScheme` is `lightColorScheme` with the content on its
+	/// containers in `PaletteTokens.Primary30`, `Secondary30`, `Tertiary30` and `Error30`.
+	#[test]
+	fn the_expressive_scheme_is_the_light_one_with_the_content_on_containers_in_tone_30() {
+		assert_eq!(ColorScheme::expressive_light(), ColorScheme {
+			on_primary_container: rgb(0x4f_378b),
+			on_secondary_container: rgb(0x4a_4458),
+			on_tertiary_container: rgb(0x63_3b48),
+			on_error_container: rgb(0x8c_1d18),
+			..ColorScheme::light()
+		});
 	}
 }
