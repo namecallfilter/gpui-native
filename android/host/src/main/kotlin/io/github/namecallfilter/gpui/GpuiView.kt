@@ -34,6 +34,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.RequiresApi
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityEventCompat
 import coil3.dispose
 import java.nio.ByteBuffer
@@ -45,7 +47,7 @@ import kotlin.math.max
  * Shows the app of the library given to [load], with an Android view for every node the app
  * renders.
  *
- * The app has one host at a time. A view takes it when it is attached to a window, from the view
+ * The app has one host at a time. A view takes it at its first layout in a window, from the view
  * that had it, and gives it up when it is detached.
  */
 class GpuiView(context: Context) : ViewGroup(context) {
@@ -99,7 +101,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private val disabledOnceFocusMoves = ArrayList<TextInputView>()
 
 	private val focusMoves = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
-		if (attachment != null && !applying) reportFocus(always = false)
+		if (attachment != null && !applying) {
+			reportFocus(always = false)
+			hideStrayKeyboard()
+		}
 	}
 
 	// A view that keeps focus as the window enters or leaves touch mode, as a text input does, hears of no change of its
@@ -113,7 +118,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	// What covers this view is measured against where the view is, which a layout of any view in the window can
 	// move. A node that it pads differently is laid out again before the frame is drawn.
-	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener { reportAndLayOut() }
+	// The view has its size and its place in the window only once it is laid out there, so the app's first render is
+	// for them. Android clears isLaidOut as a view joins a window.
+	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener {
+		if (attachesAtLayout && isLaidOut) attach() else reportAndLayOut()
+	}
+
+	/**
+	 * Whether the view takes the app at its next layout: it joined its window, or its density or font scale changed,
+	 * since it last took it. A view that another took the app from does not take it back.
+	 */
+	private var attachesAtLayout = false
 
 	/**
 	 * Tells the app of this view and its screen if they changed, pads the nodes that avoid the keyboard by where it is,
@@ -415,7 +430,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		timeoutsWatch = watchTimeouts()
 		touchExplorationWatch = watchTouchExploration()
-		attach()
+		attachesAtLayout = true
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
@@ -425,6 +440,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun attach() {
 		Bridge.host?.detach()
 		Bridge.host = this
+		attachesAtLayout = false
 		applied = 0
 		reportedFocus = NO_NODE
 		palette = systemPalette(context)
@@ -463,6 +479,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (hasWindowFocus && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) reportAndLayOut()
 	}
 
+	// A listener that an app sets on this view takes the place of onApplyWindowInsets, and not of this.
+	override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
+		if (attachment != null) hideStrayKeyboard()
+		return super.dispatchApplyWindowInsets(insets)
+	}
+
 	/**
 	 * From Android 13 on, tells the app of the user's accessibility timeouts each time Android tells of a change of
 	 * the state of the accessibility services, which it does once it has the new timeouts, until the watch this
@@ -495,8 +517,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val environment = environment()
 		// The layout keeps the density it was attached with, and each text view the size in pixels it was given.
 		if (environment.density != reported.density || environment.fontScale != reported.fontScale) {
+			// It attaches again at the next layout, with the size and insets that the change gives it.
 			detach()
-			attach()
+			attachesAtLayout = true
+			requestLayout()
 		} else {
 			palette = systemPalette(context)
 		}
@@ -1143,13 +1167,37 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return context as? Activity
 	}
 
-	/** Shows the on-screen keyboard if a text input that is not read only has input focus, and hides it if not. */
+	/**
+	 * Shows the on-screen keyboard if a text input that is not read only has input focus, and hides it if nothing that
+	 * edits text has focus in the window.
+	 */
 	private fun keyboardFollowsFocus() {
 		val input = (findFocus() as? TextInputView)?.takeIf { it.onCheckIsTextEditor() }
 		if (input != null) {
 			input.showKeyboard()
-		} else {
-			context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+		} else if (!editorFocused()) {
+			hideKeyboard()
+		}
+	}
+
+	/** Whether the view that has focus in this view's window edits text, which is when the keyboard may be up. */
+	private fun editorFocused() = rootView.findFocus()?.onCheckIsTextEditor() == true
+
+	private fun hideKeyboard() {
+		context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+	}
+
+	/**
+	 * Hides the keyboard if it is up in this window while the window has focus and nothing that edits text has focus in
+	 * it, whoever showed it. Android shows the keyboard for a window that gains focus where the keyboard was up before,
+	 * even when focus has left the input by the time it shows. The insets that a hide gives the window have the
+	 * keyboard gone, even as it slides away.
+	 */
+	private fun hideStrayKeyboard() {
+		if (hasWindowFocus() && !editorFocused() &&
+			ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+		) {
+			hideKeyboard()
 		}
 	}
 
