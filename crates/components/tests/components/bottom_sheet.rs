@@ -535,29 +535,73 @@ fn a_back_gesture_shrinks_the_sheet_about_compose_s_point_along_its_easing() {
 	ops.extend(settled);
 	let back = format!("Binding {{ value: {:?}, mapping: Stops([", shown.back);
 	let container = props_of(&ops, shown.container);
-	// 48 dp of the sheet's 400 and 24 of its 600 at the end, and a sixth of that at a sixth of
-	// the way, which the easing reaches at 0.0578 of the gesture.
+	// 48 dp of the sheet's 400 and 24 of its 600 at the end, and 0.1984375 of that at 0.0578125
+	// of the gesture, where the easing is.
 	for stops in [
 		"(-1.0, ScaleX(0.88)), ",
 		"(0.0578125, ScaleX(0.9761875)), ",
 		"(1.0, ScaleX(0.88))])",
 		"(-1.0, ScaleY(0.96)), ",
+		"(0.0578125, ScaleY(0.9920625)), ",
 		"(1.0, ScaleY(0.96))])",
 		// Compose scales its sheet about a point as far below the sheet's bottom as its top,
 		// 400 dp down, is below the window's: 700 dp below the sheet's middle as it is drawn.
+		"(0.0578125, TranslateY(Dp(5.55625))), ",
 		"(1.0, TranslateY(Dp(28.0)))])",
 	] {
 		assert!(container.contains(stops), "{stops} is not in {container}");
 	}
 	assert!(container.contains(&back), "{container}");
-	// The content keeps its proportions, and its top.
+	// The content keeps its proportions, 0.9761875 / 0.9920625 of its height at 0.0578125 of the
+	// gesture, and its top.
 	let content = ops
 		.iter()
 		.find(|op| op.contains("ScaleY(0.9166667)"))
 		.unwrap_or_else(|| panic!("the content is not scaled back: {ops:#?}"));
+	for stops in [
+		"(0.0578125, ScaleY(0.983998)), ",
+		"(1.0, TranslateY(Dp(-24.999994)))",
+	] {
+		assert!(content.contains(stops), "{stops} is not in {content}");
+	}
+}
+
+#[test]
+fn the_state_says_whether_its_sheet_is_visible_and_whether_it_has_a_partially_expanded_value() {
+	let mut shown = Showing::open(600.);
+	let state = shown.state.clone();
+	let read = move |shown: &mut Showing| {
+		shown.app.update(|cx| {
+			let state = state.read(cx);
+			(state.is_visible(), state.has_partially_expanded_state())
+		})
+	};
+	assert_eq!(
+		read(&mut shown),
+		(false, false),
+		"a sheet the host has not laid out is hidden"
+	);
+	let ops = shown.lay_out(600.);
+	shown.settle(&ops, Settled::Completed);
+	assert_eq!(read(&mut shown), (true, true));
+	shown.lay_out(300.);
+	assert_eq!(
+		read(&mut shown),
+		(true, false),
+		"a sheet no taller than half the window"
+	);
+}
+
+#[test]
+fn a_sheet_shows_what_the_app_puts_in_it() {
+	let shown = Showing::open(300.);
 	assert!(
-		content.contains("(1.0, TranslateY(Dp(-24.999994)))"),
-		"{content}"
+		shown
+			.opened
+			.iter()
+			.any(|op| op.starts_with("SetProps") && op.contains("Set(Height(Dp(300.0)))")),
+		"the content is not in the sheet: {:#?}",
+		shown.opened
 	);
 }
 
@@ -585,6 +629,24 @@ fn the_partially_expanded_value_follows_the_sheet_s_height() {
 		)),
 		"{ops:#?}"
 	);
+	assert_eq!(shown.values(), (SheetValue::Expanded, SheetValue::Expanded));
+}
+
+#[test]
+fn an_expanded_sheet_laid_out_at_another_height_stays_expanded() {
+	let mut shown = Showing::settled(600.);
+	shown.app.click(shown.handle);
+	let ops = support::ops(&mut shown.app);
+	shown.settle(&ops, Settled::Completed);
+	assert_eq!(shown.values(), (SheetValue::Expanded, SheetValue::Expanded));
+
+	let ops = shown.lay_out(500.);
+	let moves = |op: &String| {
+		["SetValue", "AnimateValue"]
+			.iter()
+			.any(|kind| op.starts_with(&format!("{kind} {{ value: {:?}, ", shown.shown)))
+	};
+	assert!(!ops.iter().any(moves), "{ops:#?}");
 	assert_eq!(shown.values(), (SheetValue::Expanded, SheetValue::Expanded));
 }
 
