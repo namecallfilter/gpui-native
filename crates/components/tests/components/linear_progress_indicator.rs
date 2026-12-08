@@ -270,12 +270,19 @@ fn a_progress_past_either_end_is_shown_and_told_as_that_end_and_one_that_is_not_
 }
 
 #[test]
-fn where_less_than_a_gap_is_left_the_track_is_left_out() {
+fn where_no_more_than_a_gap_is_left_the_track_is_left_out() {
 	let (_, drawn_bytes) = support::sent(
 		|| LinearProgressIndicator::determinate("load", "Loading", 0.98),
 		(240., 4.),
 	);
 	assert_marks(&drawn(&drawn_bytes), &[line(2., 235.2), stop(238.)]);
+	// 8 dp of 256 are left, which is the gap with its caps, so the track would go from the end to
+	// itself.
+	let (_, drawn_bytes) = support::sent(
+		|| LinearProgressIndicator::determinate("load", "Loading", 0.968_75).w(px(256.)),
+		(256., 4.),
+	);
+	assert_marks(&drawn(&drawn_bytes), &[line(2., 248.), stop(254.)]);
 }
 
 #[test]
@@ -287,7 +294,8 @@ fn the_app_s_style_sizes_the_indicator_and_its_strokes_gap_and_stop_go_by_its_si
 		to,
 	};
 	// As in Compose, the gap leaves the caps out where the indicator is taller than wide, which
-	// squares its strokes, and the stop is at most 6 dp from the end of the track.
+	// squares its strokes, and the stop is at most 6 dp from the end of the track. A square
+	// indicator is not taller than wide, so its caps are round and, kept inside it, fill it.
 	for (size, marks) in [
 		((400., 8.), vec![
 			track(212., 396.),
@@ -304,6 +312,7 @@ fn the_app_s_style_sizes_the_indicator_and_its_strokes_gap_and_stop_go_by_its_si
 			butt(PRIMARY, 0., 5.),
 			stop(2.),
 		]),
+		((20., 20.), vec![line(10., 10.), stop(12.)]),
 	] {
 		let (added, drawn_bytes) = support::sent(
 			move || {
