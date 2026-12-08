@@ -60,7 +60,7 @@ class DecorationTest {
 	/**
 	 * A gap leaves no ink along its edge, whichever edge it is on, and takes the arc of a corner it reaches, but no
 	 * straight part of another edge. The bottom box's gap runs past its edge's right end, and the left box's starts at its
-	 * edge's top end.
+	 * edge's top end. The bottom box is taller than it is wide, so that its edge ends short of where a side's would.
 	 */
 	@Test
 	fun aGapInABorderTakesItsEdgeAndTheArcOfACornerItReachesButNotTheOtherEdge() {
@@ -68,14 +68,34 @@ class DecorationTest {
 			awaitShown(scenario, WHITE, 38, 16) { element(it, "Right gap") }
 			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
 			awaitShown(scenario, BLUE, 1, 16) { element(it, "Right gap") }
-			awaitShown(scenario, WHITE, 28, 38) { element(it, "Bottom gap") }
-			awaitShown(scenario, WHITE, 38, 33) { element(it, "Bottom gap") }
-			awaitShown(scenario, BLUE, 38, 31) { element(it, "Bottom gap") }
-			awaitShown(scenario, BLUE, 10, 38) { element(it, "Bottom gap") }
+			awaitShown(scenario, WHITE, 28, 46) { element(it, "Bottom gap") }
+			awaitShown(scenario, WHITE, 38, 41) { element(it, "Bottom gap") }
+			awaitShown(scenario, BLUE, 38, 39) { element(it, "Bottom gap") }
+			awaitShown(scenario, BLUE, 10, 46) { element(it, "Bottom gap") }
 			awaitShown(scenario, WHITE, 1, 14) { element(it, "Left gap") }
 			awaitShown(scenario, WHITE, 1, 6) { element(it, "Left gap") }
 			awaitShown(scenario, BLUE, 8, 1) { element(it, "Left gap") }
 			awaitShown(scenario, BLUE, 1, 24) { element(it, "Left gap") }
+		}
+	}
+
+	/**
+	 * A click slides the right box's gap 8 dp down its edge, which changes nothing but where the gap starts, and the
+	 * screen shows the gap where it now is and the edge's ink where the gap was. Another click slides it back.
+	 */
+	@Test
+	fun aGapThatSlidesAlongItsEdgeIsDrawnWhereItNowIs() {
+		show { scenario ->
+			// The app keeps the gap where the last activity left it, and so does this test.
+			val slid = onActivity(scenario) { Drawn(element(it, "Right gap")).at(38, 28) == WHITE }
+			if (!slid) onActivity(scenario) { click(it, "Right gap") }
+			awaitShown(scenario, WHITE, 38, 28) { element(it, "Right gap") }
+			awaitShown(scenario, BLUE, 38, 12) { element(it, "Right gap") }
+
+			onActivity(scenario) { click(it, "Right gap") }
+			awaitShown(scenario, WHITE, 38, 12) { element(it, "Right gap") }
+			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
+			if (slid) onActivity(scenario) { click(it, "Right gap") }
 		}
 	}
 
