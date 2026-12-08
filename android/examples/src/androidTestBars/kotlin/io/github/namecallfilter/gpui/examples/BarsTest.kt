@@ -264,8 +264,8 @@ class BarsTest {
 
 	/**
 	 * Drags the list down by two messages, from where [messages] were before [scrollListDown], which brings the bar all the
-	 * way back. The list can fling on past the rows that the app has given, as it does while the app thread is blocked, so
-	 * the rows in sight can be blanks.
+	 * way back. The list can fling on past the rows that the app has given, and an app whose thread is blocked gives no
+	 * more, so the rows in sight can be blanks.
 	 */
 	private fun scrollListBackUp(scenario: ActivityScenario<GpuiActivity>, messages: List<Text>) {
 		drag(messages[2], messages[4])
