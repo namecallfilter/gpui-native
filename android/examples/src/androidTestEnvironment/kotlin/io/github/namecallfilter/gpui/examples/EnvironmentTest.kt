@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.app.Activity
 import android.app.UiAutomation
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
@@ -242,6 +243,18 @@ class EnvironmentTest {
 			awaitTimeouts(scenario, before)
 			refocusBelowAndroid13(scenario)
 			awaitStatus(scenario) { _, status -> status.shows("Timeouts", *before.toFloatArray()) }
+		}
+	}
+
+	/** The app has the user's accessibility timeouts from its start, though they do not change while it runs. */
+	@Test
+	fun theUsersAccessibilityTimeoutsAsTheAppStartsReachIt() {
+		shell("settings put secure $NON_INTERACTIVE_TIMEOUT 10000")
+		shell("settings put secure $INTERACTIVE_TIMEOUT 30000")
+		val process = InstrumentationRegistry.getInstrumentation().targetContext
+		await("the process to hear of the timeouts that make [10.0, 30.0]") { recommended(process) == listOf(10f, 30f) }
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { _, status -> status.shows("Timeouts", 10f, 30f) }
 		}
 	}
 
@@ -605,10 +618,10 @@ class EnvironmentTest {
 
 	/**
 	 * How many seconds the screen's UI that would hide itself after 4 seconds stays with text alone and with controls,
-	 * as Android recommends from the user's accessibility timeouts as [activity]'s process has them.
+	 * as Android recommends from the user's accessibility timeouts as [context]'s process has them.
 	 */
-	private fun recommended(activity: Activity): List<Float> {
-		val accessibility = activity.getSystemService(AccessibilityManager::class.java)
+	private fun recommended(context: Context): List<Float> {
+		val accessibility = context.getSystemService(AccessibilityManager::class.java)
 		val text = AccessibilityManager.FLAG_CONTENT_TEXT
 		return listOf(text, text or AccessibilityManager.FLAG_CONTENT_CONTROLS).map { flags ->
 			accessibility.getRecommendedTimeoutMillis(4_000, flags) / 1_000f
