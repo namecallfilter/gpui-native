@@ -45,7 +45,7 @@ import kotlin.math.max
  * Shows the app of the library given to [load], with an Android view for every node the app
  * renders.
  *
- * The app has one host at a time. A view takes it when it is attached to a window, from the view
+ * The app has one host at a time. A view takes it at its first layout in a window, from the view
  * that had it, and gives it up when it is detached.
  */
 class GpuiView(context: Context) : ViewGroup(context) {
@@ -113,7 +113,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	// What covers this view is measured against where the view is, which a layout of any view in the window can
 	// move. A node that it pads differently is laid out again before the frame is drawn.
-	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener { reportAndLayOut() }
+	// The view has its size and its place in the window only once it is laid out there, so the app's first render is
+	// for them. Android clears isLaidOut as a view joins a window.
+	private val layoutsInWindow = ViewTreeObserver.OnGlobalLayoutListener {
+		if (attachesAtLayout && isLaidOut) attach() else reportAndLayOut()
+	}
+
+	/**
+	 * Whether the view takes the app at its next layout: it joined its window, or its density or font scale changed,
+	 * since it last took it. A view that another took the app from does not take it back.
+	 */
+	private var attachesAtLayout = false
 
 	/**
 	 * Tells the app of this view and its screen if they changed, pads the nodes that avoid the keyboard by where it is,
@@ -408,7 +418,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		timeoutsWatch = watchTimeouts()
 		touchExplorationWatch = watchTouchExploration()
-		attach()
+		attachesAtLayout = true
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
@@ -418,6 +428,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun attach() {
 		Bridge.host?.detach()
 		Bridge.host = this
+		attachesAtLayout = false
 		applied = 0
 		reportedFocus = NO_NODE
 		palette = systemPalette(context)
@@ -488,8 +499,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val environment = environment()
 		// The layout keeps the density it was attached with, and each text view the size in pixels it was given.
 		if (environment.density != reported.density || environment.fontScale != reported.fontScale) {
+			// It attaches again at the next layout, with the size and insets that the change gives it.
 			detach()
-			attach()
+			attachesAtLayout = true
+			requestLayout()
 		} else {
 			palette = systemPalette(context)
 		}
