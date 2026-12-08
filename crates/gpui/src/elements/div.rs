@@ -453,11 +453,15 @@ impl OffsetRequest {
 /// and for mutating the scroll state, like scrolling to a specific offset.
 ///
 /// Android scrolls the element's view, and the handle follows it. What the handle asks for
-/// reaches the view at the end of the turn, whether or not the window is rendered, or when the
-/// element is first shown.
+/// reaches the view of the element that tracks it at the end of the turn, whether or not the
+/// window is rendered, or when that element is first shown. What it is asked for while no
+/// element tracks it waits for the next element that does, wherever that element's view was
+/// scrolled to meanwhile.
 ///
-/// A handle holds the offset of one element. An element that is given a handle another element
-/// had is scrolled to where that one was.
+/// A handle holds the offset of one element. An element that starts to track the handle is
+/// scrolled to the handle's offset, whether another element tracked the handle before or this
+/// one did. The app decides that from the scrolls of the view that it has heard of when it
+/// renders: a scroll that it hears of after that is not undone, and the handle follows it.
 #[derive(Clone, Debug, Default)]
 pub struct ScrollHandle(Rc<RefCell<ScrollHandleState>>);
 
