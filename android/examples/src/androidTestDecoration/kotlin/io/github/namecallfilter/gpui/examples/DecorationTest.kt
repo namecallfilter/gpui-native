@@ -86,16 +86,19 @@ class DecorationTest {
 	@Test
 	fun aGapThatSlidesAlongItsEdgeIsDrawnWhereItNowIs() {
 		show { scenario ->
-			// The app keeps the gap where the last activity left it, and so does this test.
-			val slid = onActivity(scenario) { Drawn(element(it, "Right gap")).at(38, 28) == WHITE }
-			if (!slid) onActivity(scenario) { click(it, "Right gap") }
+			// The app keeps the gap where the last activity left it. The box alone draws nothing in a gap.
+			onActivity(scenario) {
+				if (Drawn(element(it, "Right gap")).at(38, 28) == Color.TRANSPARENT) click(it, "Right gap")
+			}
+			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
+
+			onActivity(scenario) { click(it, "Right gap") }
 			awaitShown(scenario, WHITE, 38, 28) { element(it, "Right gap") }
 			awaitShown(scenario, BLUE, 38, 12) { element(it, "Right gap") }
 
 			onActivity(scenario) { click(it, "Right gap") }
 			awaitShown(scenario, WHITE, 38, 12) { element(it, "Right gap") }
 			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
-			if (slid) onActivity(scenario) { click(it, "Right gap") }
 		}
 	}
 
