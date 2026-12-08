@@ -13,7 +13,8 @@ import kotlin.math.abs
  * Looks past the bounds of the example's parents for what is in them: a shadow and a moved box drawn past a parent and
  * its grandparent, and past a faded parent, faded, a red child cut off at its parent as GPUI's content mask cuts it, and
  * rows cut where the element that scrolls them and the list begin, whose shadows fall on the next row, faded while the
- * element and the list are. A box that its parent cuts off whole is not shown to accessibility services.
+ * element and the list are. A box that its parent cuts off whole is not shown to accessibility services, nor one moved
+ * out of the window.
  */
 @RunWith(AndroidJUnit4::class)
 class OverflowTest {
@@ -67,6 +68,16 @@ class OverflowTest {
 			onActivity(scenario) { activity ->
 				assertTrue("Moved cut is shown", element(activity, "Moved cut").createAccessibilityNodeInfo().isVisibleToUser)
 				assertFalse("Out cut is not shown", element(activity, "Out cut").createAccessibilityNodeInfo().isVisibleToUser)
+			}
+		}
+	}
+
+	@Test
+	fun accessibilityServicesAreNotShownABoxOutOfTheWindowThoughNothingCutsItOff() {
+		show { scenario ->
+			onActivity(scenario) { activity ->
+				val info = element(activity, "Off screen").createAccessibilityNodeInfo()
+				assertFalse("Off screen is not shown", info.isVisibleToUser)
 			}
 		}
 	}
