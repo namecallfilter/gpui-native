@@ -219,15 +219,17 @@ class EnvironmentTest {
 			val before = onActivity(scenario) { recommended(it) }
 			awaitStatus(scenario) { _, status -> status.shows("Timeouts", *before.toFloatArray()) }
 
-			shell("settings put secure $NON_INTERACTIVE_TIMEOUT 10000")
-			shell("settings put secure $INTERACTIVE_TIMEOUT 30000")
-			awaitTimeouts(scenario, listOf(10f, 30f))
-			refocusBelowAndroid13(scenario)
+			unfocusedBelowAndroid13(scenario) {
+				shell("settings put secure $NON_INTERACTIVE_TIMEOUT 10000")
+				shell("settings put secure $INTERACTIVE_TIMEOUT 30000")
+				awaitTimeouts(scenario, listOf(10f, 30f))
+			}
 			awaitStatus(scenario) { _, status -> status.shows("Timeouts", 10f, 30f) }
 
-			putTimeoutsBack()
-			awaitTimeouts(scenario, before)
-			refocusBelowAndroid13(scenario)
+			unfocusedBelowAndroid13(scenario) {
+				putTimeoutsBack()
+				awaitTimeouts(scenario, before)
+			}
 			awaitStatus(scenario) { _, status -> status.shows("Timeouts", *before.toFloatArray()) }
 		}
 	}
@@ -556,12 +558,15 @@ class EnvironmentTest {
 	}
 
 	/**
-	 * Below Android 13, takes window focus from the activity, by an activity of the test's process in front of it, and
-	 * gives it back.
+	 * Runs [change]. Below Android 13 it runs while an activity of the test's process in front of the activity has
+	 * window focus, and the activity has focus again after.
 	 */
-	private fun refocusBelowAndroid13(scenario: ActivityScenario<GpuiActivity>) {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
+	private fun unfocusedBelowAndroid13(scenario: ActivityScenario<GpuiActivity>, change: () -> Unit) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return change()
 		scenario.moveToState(Lifecycle.State.STARTED)
+		// The activity is paused before the one in front of it takes window focus.
+		await("the window to lose focus") { onActivity(scenario) { !it.hasWindowFocus() } }
+		change()
 		scenario.moveToState(Lifecycle.State.RESUMED)
 	}
 
