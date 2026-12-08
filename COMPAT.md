@@ -465,9 +465,11 @@ features and font fallbacks.
   `DrivenValue::list_offset(&state, cx)` makes one that the host keeps at how far that list's items have
   scrolled up from where its first item is at its top, exact while the first item is in sight and
   `f32::MAX` while only later items are, as an observer of it is told too, so it is for props bound through
-  stops that end within the first item's height and not for arithmetic. The host moves it to where the list
-  is as the list is first laid out, before the list is drawn, so a list aligned to its bottom that opens with
-  its first item out of sight has it at `f32::MAX` from its first frame.
+  stops that end within the first item's height and not for arithmetic. A first item that the list shows a
+  blank for is measured with the blank. The host moves it to where the list is as the list is first laid out,
+  before the list is drawn and before the views of any item come, so a list aligned to its bottom has it at
+  `f32::MAX` from its first frame if its blanks put its first item out of sight, and at 0 until the views come
+  if they do not.
   `DrivenValue::pressed(press, release, cx)` makes one that the host moves to 1 with the `Timing` `press`
   while an element that `gpui::native::DrivenElement::presses` it is pressed, or a drag that `Drag::presses` it
   holds a finger, and back to 0 with `release` once none does. `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,

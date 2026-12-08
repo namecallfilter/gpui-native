@@ -194,11 +194,15 @@ impl DrivenValue {
 	/// it has only later items in sight, as an app that observes it is told too. So it is for
 	/// props bound through stops that end within the first item's height, not for arithmetic. A
 	/// list whose first item is under its top, as a list aligned to its bottom has it while its
-	/// items do not fill it, is at 0.
+	/// items do not fill it, is at 0. Until the views of the first item come, the list shows a
+	/// blank in its place, and the value is measured with the blank, whose height can be other
+	/// than the item's.
 	///
 	/// It starts at 0, and the host moves it to where the list is as the list is first laid out,
-	/// before the list is drawn. A list aligned to its bottom opens at its last item, so the value
-	/// is `f32::MAX` from the list's first frame unless the first item is in sight then.
+	/// before the list is drawn and before the views of any item come, with a blank 48 logical
+	/// pixels tall for each item. A list aligned to its bottom opens at its last item, so the
+	/// value is `f32::MAX` from the list's first frame if the blanks put the first item out of
+	/// sight, and 0 until the views come if they do not.
 	///
 	/// The state holds the value until the state is dropped. The scrolls of a list that shows the
 	/// state move it, and it stands still while no list does.
