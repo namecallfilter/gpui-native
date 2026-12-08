@@ -379,7 +379,6 @@ class BackTest {
 	@Test
 	fun backLeavesAnActivityWhoseAppASecondActivityTookOnceTheSecondHasClosed() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			reset(scenario)
 			openAndCloseASecondActivity(scenario)
 			await("the first activity to have the window's focus") { onActivity(scenario) { it.hasWindowFocus() } }
 
@@ -391,9 +390,8 @@ class BackTest {
 	@Test
 	fun anActivityWhoseAppASecondActivityTookShowsItAgainOnceTheSecondHasClosed() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val pages = reset(scenario)
 			openAndCloseASecondActivity(scenario)
-			await(scenario, "Pages: $pages")
+			await(scenario, "Pages: 0")
 		}
 	}
 
@@ -433,10 +431,11 @@ class BackTest {
 	}
 
 	/**
-	 * Starts a second activity over [scenario]'s, whose view takes the app from the first's as it is attached to its
-	 * window, and closes it with back once it has the window's focus.
+	 * Closes every page, so that back closes the activity it is in, and starts a second activity over [scenario]'s,
+	 * whose view takes the app from the first's, and closes it with back once it has the window's focus.
 	 */
 	private fun openAndCloseASecondActivity(scenario: ActivityScenario<GpuiActivity>) {
+		closeEveryPage(scenario)
 		scenario.onActivity { it.startActivity(Intent(it, GpuiActivity::class.java)) }
 		awaitState(scenario, Lifecycle.State.CREATED)
 		await("the second activity to have the window's focus") { now { it.hasWindowFocus() } }
@@ -500,14 +499,19 @@ class BackTest {
 		await("what the gesture slides to follow the finger") { (onActivity(scenario) { drawn.lastOrNull() } ?: 0f) * side > 0 }
 	}
 
-	/** Closes every page, and opens the veiled page as the only one that takes back. */
-	private fun openVeiledPageAlone(scenario: ActivityScenario<GpuiActivity>) {
+	/** Resets the app, and closes every page with back. */
+	private fun closeEveryPage(scenario: ActivityScenario<GpuiActivity>) {
 		var pages = reset(scenario)
 		while (pages > 0) {
 			back()
 			pages -= 1
 			await(scenario, "Pages: $pages")
 		}
+	}
+
+	/** Closes every page, and opens the veiled page as the only one that takes back. */
+	private fun openVeiledPageAlone(scenario: ActivityScenario<GpuiActivity>) {
+		closeEveryPage(scenario)
 		scenario.onActivity { click(it, "Veiled page") }
 		await(scenario, "Pages: 0", veiled = "Veiled page: open")
 	}

@@ -2,7 +2,8 @@
 //! selects the one clicked, at first the first, and a disabled one unselected and selected. Two
 //! selectable list items under them, of which the one clicked is chosen, show radio buttons that
 //! are only drawn. A line under them counts the clicks and says what was clicked last. The five
-//! radio buttons are one selectable group, and the list items another in it.
+//! radio buttons are one selectable group, and the list items another in it. A third selectable
+//! group, under the line, has nothing in it to select.
 
 use gpui::native::{Accessibility, AccessibleElement};
 use gpui::prelude::*;
@@ -27,6 +28,9 @@ const DISABLED: [(&str, bool); 2] = [
 
 /// The selectable list items' headlines.
 const ITEMS: [&str; 2] = ["First item", "Second item"];
+
+/// The label of the selectable group that has nothing in it to select.
+const EMPTY: &str = "Nothing to select";
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	cx.new(|_| RadioButtons {
@@ -105,5 +109,6 @@ impl Render for RadioButtons {
 					.children(items),
 			)
 			.child(line)
+			.child(div().accessibility(|a| a.label(EMPTY).selectable_group()))
 	}
 }

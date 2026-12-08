@@ -1,6 +1,6 @@
 //! Text in each of the styles an app can give it or a part of it, texts with images in the place
 //! of parts of them, and texts that a button gives another style, other words, other parts or
-//! other images.
+//! other images. Last, a line of more words than fit across a phone is in the middle of the screen.
 
 use std::ops::Range;
 use std::path::Path;
@@ -82,7 +82,19 @@ impl Render for Text {
 			.child(self.restyled_images())
 			.child(self.restyled_spacing())
 			.children(spaced_labels())
+			.child(overhanging())
 	}
+}
+
+/// A line of more words than fit across a phone, in the middle of a column, which it overhangs on
+/// both sides.
+fn overhanging() -> Div {
+	div()
+		.flex()
+		.flex_col()
+		.items_center()
+		.whitespace_nowrap()
+		.child(LONG)
 }
 
 /// Words in Material's smallest label style, whose letters are 0.5 px further apart than the

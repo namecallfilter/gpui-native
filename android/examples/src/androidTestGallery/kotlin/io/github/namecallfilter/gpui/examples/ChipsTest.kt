@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,6 +81,8 @@ class ChipsTest {
 			}
 			assertEquals("android.widget.Button", assist.className)
 			for (info in listOf(bus, train, input, disabled)) assertEquals("android.widget.CheckBox", info.className)
+			// The chips are in no selectable group, though the page that scrolls them tells services that it scrolls.
+			for (info in listOf(bus, train, input, disabled)) assertNull("a chip is told a place in a group", info.collectionItemInfo)
 			assertTrue("the selected filter chip is checked", bus.isCheckable && bus.isChecked)
 			assertTrue("the other is not", train.isCheckable && !train.isChecked)
 			assertFalse(disabled.isEnabled || disabled.isClickable)
