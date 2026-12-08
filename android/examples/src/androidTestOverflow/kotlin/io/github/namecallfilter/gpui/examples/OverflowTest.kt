@@ -3,6 +3,8 @@ package io.github.namecallfilter.gpui.examples
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
@@ -11,7 +13,7 @@ import kotlin.math.abs
  * Looks past the bounds of the example's parents for what is in them: a shadow and a moved box drawn past a parent and
  * its grandparent, and past a faded parent, faded, a red child cut off at its parent as GPUI's content mask cuts it, and
  * rows cut where the element that scrolls them and the list begin, whose shadows fall on the next row, faded while the
- * element and the list are.
+ * element and the list are. A box that its parent cuts off whole is not shown to accessibility services.
  */
 @RunWith(AndroidJUnit4::class)
 class OverflowTest {
@@ -56,6 +58,16 @@ class OverflowTest {
 			awaitShown(scenario, BLUE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
 			tap(toggle)
 			awaitShown(scenario, WHITE, 36, 4, tolerance = 2) { element(it, "Moved cut") }
+		}
+	}
+
+	@Test
+	fun accessibilityServicesAreShownABoxThatItsParentCutsOffInPartAndNotOneItCutsOffWhole() {
+		show { scenario ->
+			onActivity(scenario) { activity ->
+				assertTrue("Moved cut is shown", element(activity, "Moved cut").createAccessibilityNodeInfo().isVisibleToUser)
+				assertFalse("Out cut is not shown", element(activity, "Out cut").createAccessibilityNodeInfo().isVisibleToUser)
+			}
 		}
 	}
 
