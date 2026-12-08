@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -214,6 +215,24 @@ class DecorationTest {
 			assertTrue("the next row's frame in the list is $next", next.isDp(0, 52, 300, 52))
 			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Top row") }
 			awaitShown(scenario, GRAY, 20, 50) { element(it, "Top row") }
+		}
+	}
+
+	@Test
+	fun aListsRowsTurnBlueWhileAKeyboardFocusesTheList() {
+		show { scenario ->
+			leaveTouchMode(scenario)
+			try {
+				scenario.onActivity { activity ->
+					val list = element(activity, "Top row").parent.parent as View
+					assertTrue("the list takes focus", list.requestFocus())
+				}
+				awaitShown(scenario, BLUE, 290, 20) { element(it, "Top row") }
+			} finally {
+				// Out of touch mode, the next test's window would focus its first view that takes focus and draw
+				// Android's highlight over it.
+				InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+			}
 		}
 	}
 

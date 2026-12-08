@@ -9,14 +9,14 @@
 //! without one.
 //! Below them are a box with a shadow past the end of what scrolls it, a box with a border that
 //! scrolls a green band and a box under it, and a list whose rows cast their shadows into the
-//! margins under them.
+//! margins under them and turn blue while a keyboard focuses the list.
 //!
 //! Each box shows its label, by which the example's tests find it, but for those with a gap, whose
 //! labels, in a color that cannot be seen, would reach over their borders.
 
 use std::ops::Range;
 
-use gpui::native::{Edge, SafeAreaElement, StyledExt};
+use gpui::native::{Edge, GroupFocusElement, SafeAreaElement, StyledExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, BoxShadow, ClickEvent, Div, Result, Window, WindowHandle, WindowOptions,
@@ -125,9 +125,11 @@ impl Render for Boxes {
 							.mb(px(12.))
 							.bg(white())
 							.shadow(vec![shadow(0., 8., 0., 0.)])
+							.group_focus("rows", |style| style.bg(rgb(BLUE)))
 					})
 					.collect::<Vec<_>>()
 				})
+				.group("rows")
 				.w(px(300.))
 				.h(px(104.))
 				.bg(rgb(GRAY)),
