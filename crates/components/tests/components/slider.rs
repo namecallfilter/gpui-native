@@ -428,6 +428,28 @@ fn a_slider_draws_its_track_apart_from_its_thumb_with_a_dot_at_its_end() {
 }
 
 #[test]
+fn a_slider_draws_the_same_at_the_same_fraction_of_any_range() {
+	let assert_same = |actual: Vec<Vec<Shape>>, expected: Vec<Vec<Shape>>| {
+		assert_eq!(actual.len(), expected.len(), "the canvases");
+		for (actual, expected) in iter::zip(actual, expected) {
+			assert_shapes(&actual, &expected);
+		}
+	};
+	for fraction in [0., 0.031_25, 0.25, 0.5, 0.968_75, 1.] {
+		assert_same(
+			drawn(|| balanced(0.), 400., 2. * fraction - 1.),
+			drawn(|| listened(0.), 400., fraction),
+		);
+	}
+	for number in [0., 1., 10., 20., 42., 45., 99., 100.] {
+		assert_same(
+			drawn(|| stepped(140.).range(100.0..=200.), 400., number + 100.),
+			drawn(|| stepped(40.), 400., number),
+		);
+	}
+}
+
+#[test]
 fn a_slider_takes_a_value_outside_its_range_as_the_end_it_is_past_and_one_between_stops_as_the_nearest_stop()
  {
 	for (slider, value, described) in [
@@ -479,6 +501,15 @@ fn a_slider_with_stops_has_its_thumb_and_a_dot_on_each_in_the_color_of_the_other
 		dot(stops[1], SECONDARY_CONTAINER),
 		dot(stops[3], PRIMARY),
 		dot(stops[4], PRIMARY),
+	]);
+	// Between the start and the first stop, the track before the thumb is drawn once it is more
+	// than 8 dp long, as it is elsewhere.
+	let [after, end] = inactive(48., 400., SECONDARY_CONTAINER, PRIMARY);
+	assert_shapes(&drawn(|| stepped(40.), 400., 10.)[0], &[
+		after,
+		end,
+		active(48., PRIMARY),
+		thumb(48., 4., PRIMARY),
 	]);
 	// Moving from one stop to the next, the thumb hides a dot until it is 8 dp past it.
 	assert_shapes(&drawn(|| stepped(40.), 400., 42.)[2..].concat(), &[
@@ -753,6 +784,25 @@ fn an_accessibility_service_sets_the_value_on_the_nearest_stop_and_moves_it_a_st
 		volume.app.take_batches();
 	}
 	assert_eq!(volume.told(), [0.55, 0.5, 0.45, 0.123]);
+
+	// A twentieth or a stop is of the range's length, wherever the range starts.
+	let mut balance = Listening::open(0., true, balanced);
+	let mut half = Listening::open(-100., true, |value| {
+		stepped(value).range(-100.0..=0.).steps(1)
+	});
+	for listening in [&mut balance, &mut half] {
+		for action in [
+			RangeAction::Increment,
+			RangeAction::Increment,
+			RangeAction::Decrement,
+		] {
+			let node = listening.node;
+			listening.app.range_action(node, action);
+			listening.app.take_batches();
+		}
+	}
+	assert_eq!(balance.told(), [0.1, 0.2, 0.1]);
+	assert_eq!(half.told(), [-50., 0., -50.]);
 }
 
 #[test]
