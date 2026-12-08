@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.accessibilityservice.AccessibilityService
+import android.app.ActivityManager
 import android.content.Intent
 import android.os.Build
 import android.view.KeyEvent
@@ -8,6 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -392,6 +395,31 @@ class BackTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			openAndCloseASecondActivity(scenario)
 			await(scenario, "Pages: 0")
+		}
+	}
+
+	@Test
+	fun anActivityWhoseAppASecondActivityInAnotherTaskTookShowsItAgainWhenItsTaskComesBackAfterTheSecondStopped() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			closeEveryPage(scenario)
+			val task = onActivity(scenario) { it.taskId }
+			val tasks = instrumentation.targetContext.getSystemService(ActivityManager::class.java)
+			scenario.onActivity {
+				val second = Intent(it, GpuiActivity::class.java)
+				it.startActivity(second.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
+			}
+			try {
+				awaitState(scenario, Lifecycle.State.CREATED)
+				await("the second activity to have the window's focus") { now { it.hasWindowFocus() } }
+				val second = now { it }
+				instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+				awaitStage(second, Stage.STOPPED)
+
+				tasks.appTasks.single { it.taskInfo?.taskId == task }.moveToFront()
+				await(scenario, "Pages: 0")
+			} finally {
+				for (other in tasks.appTasks) if (other.taskInfo?.let { it.taskId != task } == true) other.finishAndRemoveTask()
+			}
 		}
 	}
 
