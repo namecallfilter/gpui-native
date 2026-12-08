@@ -5,6 +5,7 @@ import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -13,6 +14,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
@@ -150,13 +152,14 @@ class OverlayTest {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
 			val beneath = line(scenario, "Beneath: ")
+			val pressed = line(scenario, PRESSED_BENEATH)
 			withAnimators(scenario, durationScale = SLOW) {
 				scenario.onActivity { click(it, "Open dialog") }
 				awaitOpening()
 				mouse(MotionEvent.ACTION_SCROLL, -1f) { besideTheDialog(it, rows(it)) }
 				mouse(MotionEvent.ACTION_HOVER_ENTER, 0f) { besideTheDialog(it, element(it, beneath)) }
 				tapWhereTheDialogIsNotDrawn { besideTheDialog(it, element(it, beneath)) }
-				await(scenario, "Dialog: closed", "Closed by: outside", beneath)
+				await(scenario, "Dialog: closed", "Closed by: outside", beneath, pressed)
 			}
 			assertTrue("the rows beneath the dialog scrolled", onActivity(scenario) { rows(it).scrollY == 0 })
 			assertTrue("the box beneath the dialog is hovered", onActivity(scenario) { !element(it, beneath).isHovered })
@@ -209,6 +212,7 @@ class OverlayTest {
 			reset(scenario)
 			val beneath = line(scenario, "Beneath: ")
 			val count = beneath.removePrefix("Beneath: ").toInt()
+			val pressed = line(scenario, PRESSED_BENEATH).removePrefix(PRESSED_BENEATH).toInt()
 			withAnimators(scenario, durationScale = SLOW) {
 				scenario.onActivity { click(it, "Open dialog") }
 				await(scenario, "Dialog: open")
@@ -224,8 +228,60 @@ class OverlayTest {
 				}
 				// The count is under the dialog's scrim or its card, as the dialog is drawn now.
 				tap(boxText)
-				await(scenario, "Beneath: ${count + 1}")
+				await(scenario, "Beneath: ${count + 1}", "$PRESSED_BENEATH${pressed + 1}")
 			}
+		}
+	}
+
+	@Test
+	fun aFingerThatGoesDownOnTheDialogAsItGrowsAndLiftsBesideItIsNotATouchOutsideIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			val beneath = line(scenario, "Beneath: ")
+			withAnimators(scenario, durationScale = SLOW) {
+				scenario.onActivity { click(it, "Open dialog") }
+				awaitOpening()
+				val down = SystemClock.uptimeMillis()
+				touch(finger(now { middle(element(it, "Dialog")) }), MotionEvent.ACTION_DOWN, down)
+				val beside = finger(now { besideTheDialog(it, element(it, beneath)) })
+				touch(beside, MotionEvent.ACTION_MOVE, down)
+				touch(beside, MotionEvent.ACTION_UP, down)
+				// The dialog only grows, so the finger lifted where it was not drawn.
+				now { besideTheDialog(it, element(it, beneath)) }
+			}
+			holds(scenario, "the dialog stays open") { elementOrNull(it, "Dialog: open") != null }
+			scenario.onActivity { click(it, "Close") }
+			await(scenario, "Dialog: closed", "Closed by: close")
+		}
+	}
+
+	@Test
+	fun aFingerThatGoesDownBesideTheDialogAsItGrowsAndLiftsOnceBackHasClosedItReachesNothing() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			val beneath = line(scenario, "Beneath: ")
+			val pressed = line(scenario, PRESSED_BENEATH)
+			withAnimators(scenario, durationScale = SLOW) {
+				scenario.onActivity { click(it, "Open dialog") }
+				awaitOpening()
+				val at = { activity: GpuiActivity -> besideTheDialog(activity, element(activity, beneath)) }
+				val finger = finger(now(at))
+				val dialog = now { activity ->
+					generateSequence(element(activity, "Dialog")) { it.parent as? View }.first { it.scaleX < 1f }
+				}
+				val down = SystemClock.uptimeMillis()
+				touch(finger, MotionEvent.ACTION_DOWN, down)
+				try {
+					now(at)
+					withAnimators(scenario) {
+						instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+						await("the dialog's exit to end") { now { !dialog.isAttachedToWindow } }
+					}
+				} finally {
+					touch(finger, MotionEvent.ACTION_UP, down)
+				}
+			}
+			await(scenario, "Dialog: closed", "Closed by: back", beneath, pressed)
 		}
 	}
 
@@ -322,6 +378,25 @@ class OverlayTest {
 	}
 
 	@Test
+	fun theMenuIsKeptItsMarginInsideTheSideOfTheSafeAreaThatItsButtonIsDrawnAgainst() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Menu") }
+			await(scenario, "Menu: open")
+			until(scenario, "the menu is under its button") { underItsButton(it) }
+			// Drawn from the left of the safe area, the button leaves the menu no room inside the margin lined up by either
+			// of its edges.
+			scenario.onActivity { activity ->
+				val button = element(activity, "Menu")
+				button.translationX = (safeArea(activity).left - onScreen(button)[0]).toFloat()
+			}
+			until(scenario, "the menu is its margin inside the left of the safe area") { activity ->
+				abs(onScreen(element(activity, "Menu item"))[0] - (safeArea(activity).left + dp(activity, MENU_SIDE_MARGIN))) <= 1
+			}
+		}
+	}
+
+	@Test
 	fun theLowMenuOpensAboveItsButtonLinedUpByItsEndAndScalesAboutWhereItMeetsTheButton() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
@@ -365,6 +440,65 @@ class OverlayTest {
 			}
 			scenario.onActivity { click(it, "Low menu") }
 			until(scenario, "the low menu closed") { elementOrNull(it, LOW_MENU_ITEM) == null }
+		}
+	}
+
+	@Test
+	fun theLowMenuFollowsTheKeyboardInEachFrameAsItGoesWithNothingFocused() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			focus(scenario, NAME)
+			scenario.onActivity { click(it, "Low menu") }
+			until(scenario, "the low menu is its margin above the keyboard") { activity ->
+				val menu = drawn(elementOrNull(activity, LOW_MENU_ITEM) ?: return@until false)
+				abs(menu.bottom - (safeArea(activity).bottom - dp(activity, MENU_MARGIN))) <= 1
+			}
+			withAnimators(scenario, durationScale = KEYBOARD_SLOW) {
+				// Nothing has focus as the keyboard goes, so no cursor blinks to draw frames that place the menu anew.
+				val bottoms = HashSet<Int>()
+				var sampling = true
+				scenario.onActivity { activity ->
+					val menu = element(activity, LOW_MENU_ITEM)
+					Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {
+						override fun doFrame(frameTimeNanos: Long) {
+							if (!sampling) return
+							bottoms.add(drawn(menu).bottom)
+							Choreographer.getInstance().postFrameCallback(this)
+						}
+					})
+					val window = activity.window.decorView
+					WindowCompat.getInsetsController(activity.window, window).hide(WindowInsetsCompat.Type.ime())
+					window.findFocus()?.clearFocus()
+				}
+				until(scenario, "the low menu is back above its button with nothing focused") { activity ->
+					val menu = drawn(element(activity, LOW_MENU_ITEM))
+					activity.window.decorView.findFocus() == null && abs(menu.bottom - drawn(element(activity, "Low menu")).top) <= 1
+				}
+				val places = onActivity(scenario) {
+					sampling = false
+					bottoms.size
+				}
+				assertTrue("the low menu was drawn in $places places as the keyboard went", places > 5)
+			}
+		}
+	}
+
+	@Test
+	fun theLowMenusItemLightsWhileAKeyboardFocusesTheMenuAndATapOnItClosesIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			scenario.onActivity { click(it, "Low menu") }
+			until(scenario, "the low menu opened unlit") { activity ->
+				elementOrNull(activity, LOW_MENU_ITEM) != null && color(activity, LOW_MENU_ITEM) != LIT
+			}
+			// A keyboard takes the window out of touch mode as it focuses a view.
+			val focused = onActivity(scenario) { activity ->
+				((element(activity, LOW_MENU_ITEM).parent as View).parent as View).requestFocusFromTouch()
+			}
+			check(focused) { "the low menu took no focus" }
+			until(scenario, "the low menu's item lit") { color(it, LOW_MENU_ITEM) == LIT }
+			tap(texts(scenario) { true }.first { it.text == LOW_MENU_ITEM })
+			until(scenario, "the tap closed the low menu") { elementOrNull(it, LOW_MENU_ITEM) == null }
 		}
 	}
 
@@ -622,8 +756,7 @@ class OverlayTest {
 	 * not. The dialog only grows, so the finger came down where it was not drawn.
 	 */
 	private fun tapWhereTheDialogIsNotDrawn(at: (GpuiActivity) -> PointF) {
-		val point = now(at)
-		val finger = Text("", Rect(point.x.roundToInt(), point.y.roundToInt(), point.x.roundToInt(), point.y.roundToInt()))
+		val finger = finger(now(at))
 		val down = SystemClock.uptimeMillis()
 		touch(finger, MotionEvent.ACTION_DOWN, down)
 		try {
@@ -632,6 +765,10 @@ class OverlayTest {
 			touch(finger, MotionEvent.ACTION_UP, down)
 		}
 	}
+
+	/** A finger at [point] in the window, as [touch] takes one. */
+	private fun finger(point: PointF): Text =
+		Text("", Rect(point.x.roundToInt(), point.y.roundToInt(), point.x.roundToInt(), point.y.roundToInt()))
 
 	/**
 	 * Waits until the app shows the dialog open, reading as it grows. Its entrance is drawn on every frame, and on Android
@@ -711,11 +848,15 @@ class OverlayTest {
 		const val NOTE = "Note"
 		const val SNACKBAR = "Snackbar message"
 		const val BOX_OVERLAY = "Box overlay"
+		const val PRESSED_BENEATH = "Pressed beneath: "
 		const val LIST_MENU_CLOSED = "List menu: closed"
 		const val LOW_MENU_ITEM = "Low menu item"
 
 		/** How far the menus are kept inside the top and bottom of the safe area, in dp. */
 		const val MENU_MARGIN = 48
+
+		/** How far the menus are kept inside the sides of the safe area, in dp. */
+		const val MENU_SIDE_MARGIN = 8
 
 		/** How many ways the list's menu is placed against its button, in turn. */
 		const val PLACEMENTS = 4
@@ -723,7 +864,13 @@ class OverlayTest {
 		/** How many times slower than usual animators run while the dialog scales, so a test acts while it does. */
 		const val SLOW = 20
 
+		/** How many times slower than usual animators run while the keyboard goes, so many frames are drawn as it does. */
+		const val KEYBOARD_SLOW = 5
+
 		/** The red of the example's page, which the dialog's scrim dims to about half. */
 		const val PAGE_RED = 0xdd
+
+		/** The color that the low menu's item is drawn in while a keyboard focuses the menu. */
+		const val LIT = 0xffffffff.toInt()
 	}
 }
