@@ -10,7 +10,10 @@ import android.text.method.PasswordTransformationMethod
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -173,16 +176,61 @@ class FieldsTest {
 	}
 
 	@Test
+	fun aKeyboardShownWhileNothingHasFocusGoesWithoutTheApp() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario)
+			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
+			unfocus(scenario)
+			var shown = false
+			scenario.onActivity { activity ->
+				// The insets reach the content before the app's view, which hides the keyboard as they do.
+				activity.findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { content, insets ->
+					val compat = WindowInsetsCompat.toWindowInsetsCompat(insets, content)
+					shown = shown || compat.isVisible(WindowInsetsCompat.Type.ime())
+					content.onApplyWindowInsets(insets)
+				}
+				// Android shows the keyboard for the input that last had focus, as it does for a window that gains
+				// focus where the keyboard was up before.
+				val methods = activity.getSystemService(InputMethodManager::class.java)
+				check(methods.showSoftInput(code(activity), 0)) { "Android took no request to show the keyboard" }
+			}
+			until(scenario, "the keyboard showed") { shown }
+			awaitKeyboardGone(scenario)
+		}
+	}
+
+	@Test
+	fun theKeyboardGoesAsFocusLeavesTheCodeForNothingWithoutTheApp() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario)
+			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
+			// Android leaves the keyboard up as focus leaves an input for no view.
+			scenario.onActivity { code(it).clearFocus() }
+			awaitKeyboardGone(scenario)
+		}
+	}
+
+	@Test
 	fun hidingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
-		keyboardStaysUpAsTheOtherInputTakesFocus("Hide and focus other") { !code(it).isShown }
+		keyboardStaysUpAsTheOtherInputTakesFocus({ !code(it).isShown }) { click(it, "Hide and focus other") }
 
 	@Test
 	fun makingTheFocusedCodeReadOnlyAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
-		keyboardStaysUpAsTheOtherInputTakesFocus("Read only and focus other") { !code(it).onCheckIsTextEditor() }
+		keyboardStaysUpAsTheOtherInputTakesFocus({ !code(it).onCheckIsTextEditor() }) {
+			click(it, "Read only and focus other")
+		}
 
 	@Test
 	fun disablingTheFocusedCodeAsTheOtherInputTakesFocusLeavesTheKeyboardUpForIt() =
-		keyboardStaysUpAsTheOtherInputTakesFocus("Disable and focus other") { !code(it).isEnabled }
+		keyboardStaysUpAsTheOtherInputTakesFocus({ !code(it).isEnabled }) { click(it, "Disable and focus other") }
+
+	@Test
+	fun theKeyboardsNextActionMovingFocusToTheOtherInputWithoutTheAppLeavesTheKeyboardUpForIt() =
+		keyboardStaysUpAsTheOtherInputTakesFocus({ !code(it).isFocused }) {
+			code(it).onEditorAction(EditorInfo.IME_ACTION_NEXT)
+		}
 
 	@Test
 	fun theCodeHasTheAppsLetterSpacing() {
@@ -284,10 +332,13 @@ class FieldsTest {
 	}
 
 	/**
-	 * Focuses the code and clicks [button], which changes the code so that [changed] accepts the activity and focuses the
-	 * other input in one batch, and checks that the keyboard stays up throughout.
+	 * Focuses the code and does [move], which changes the code so that [changed] accepts the activity and focuses the
+	 * other input, and checks that the keyboard stays up throughout.
 	 */
-	private fun keyboardStaysUpAsTheOtherInputTakesFocus(button: String, changed: (GpuiActivity) -> Boolean) {
+	private fun keyboardStaysUpAsTheOtherInputTakesFocus(
+		changed: (GpuiActivity) -> Boolean,
+		move: (GpuiActivity) -> Unit,
+	) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
 			focus(scenario)
@@ -299,7 +350,7 @@ class FieldsTest {
 				if (!keyboardShown(code(it))) upSince = SystemClock.uptimeMillis()
 				SystemClock.uptimeMillis() - upSince >= 500
 			}
-			// Whether the window has the keyboard, in each frame drawn from the click on.
+			// Whether the window has the keyboard, in each frame drawn from the move on.
 			val shown = ArrayList<Boolean>()
 			scenario.onActivity { activity ->
 				val window = activity.window.decorView
@@ -307,7 +358,7 @@ class FieldsTest {
 					shown.add(keyboardShown(window))
 					true
 				}
-				click(activity, button)
+				move(activity)
 			}
 			until(scenario, "the other input took focus with the keyboard up") { activity ->
 				val other = other(activity)

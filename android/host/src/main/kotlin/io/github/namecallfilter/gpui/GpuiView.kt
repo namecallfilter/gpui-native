@@ -34,6 +34,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.RequiresApi
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityEventCompat
 import coil3.dispose
 import java.nio.ByteBuffer
@@ -99,7 +101,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private val disabledOnceFocusMoves = ArrayList<TextInputView>()
 
 	private val focusMoves = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
-		if (attachment != null && !applying) reportFocus(always = false)
+		if (attachment != null && !applying) {
+			reportFocus(always = false)
+			hideStrayKeyboard()
+		}
 	}
 
 	// A view that keeps focus as the window enters or leaves touch mode, as a text input does, hears of no change of its
@@ -472,6 +477,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		// Below Android 13 Android tells an app of no change of the user's accessibility timeouts, which they change in
 		// the system's settings, out of this window.
 		if (hasWindowFocus && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) reportAndLayOut()
+	}
+
+	// A listener that an app sets on this view takes the place of onApplyWindowInsets, and not of this.
+	override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
+		if (attachment != null) hideStrayKeyboard()
+		return super.dispatchApplyWindowInsets(insets)
 	}
 
 	/**
@@ -1156,13 +1167,37 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return context as? Activity
 	}
 
-	/** Shows the on-screen keyboard if a text input that is not read only has input focus, and hides it if not. */
+	/**
+	 * Shows the on-screen keyboard if a text input that is not read only has input focus, and hides it if nothing that
+	 * edits text has focus in the window.
+	 */
 	private fun keyboardFollowsFocus() {
 		val input = (findFocus() as? TextInputView)?.takeIf { it.onCheckIsTextEditor() }
 		if (input != null) {
 			input.showKeyboard()
-		} else {
-			context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+		} else if (!editorFocused()) {
+			hideKeyboard()
+		}
+	}
+
+	/** Whether the view that has focus in this view's window edits text, which is when the keyboard may be up. */
+	private fun editorFocused() = rootView.findFocus()?.onCheckIsTextEditor() == true
+
+	private fun hideKeyboard() {
+		context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+	}
+
+	/**
+	 * Hides the keyboard if it is up in this window while the window has focus and nothing that edits text has focus in
+	 * it, whoever showed it. Android shows the keyboard for a window that gains focus where the keyboard was up before,
+	 * even when focus has left the input by the time it shows. The insets that a hide gives the window have the
+	 * keyboard gone, even as it slides away.
+	 */
+	private fun hideStrayKeyboard() {
+		if (hasWindowFocus() && !editorFocused() &&
+			ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+		) {
+			hideKeyboard()
 		}
 	}
 
