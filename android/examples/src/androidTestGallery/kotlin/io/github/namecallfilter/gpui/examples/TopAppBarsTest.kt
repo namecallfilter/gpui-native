@@ -86,10 +86,10 @@ class TopAppBarsTest {
 			texts(scenario, { activity -> elementOrNull(activity, "Line $LINES") != null }) { true }
 			awaitBar("the bar over the list at its last line is collapsed", 64f)
 			val frames = now { drawn.toList() }
-			check(frames.all { abs(it - 64f * DP) <= 1.5f }) {
+			check(frames.isNotEmpty() && frames.all { abs(it - 64f * DP) <= 1.5f }) {
 				"the bar is drawn ${frames.joinToString()} px tall under the safe area, not ${64f * DP} px"
 			}
-			scroll(-LINES * 48f) { list(it) }
+			now { list(it).scrollBy(0, -3_000_000) }
 			texts(scenario, { activity -> elementOrNull(activity, "Line 1") != null }) { true }
 			awaitBar("the bar expands as the list comes back to its first line", 112f, ::underTheBar)
 			scroll(STEP) { list(it) }
