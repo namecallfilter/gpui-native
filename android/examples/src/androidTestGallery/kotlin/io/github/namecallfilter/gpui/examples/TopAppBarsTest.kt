@@ -68,6 +68,36 @@ class TopAppBarsTest {
 	}
 
 	@Test
+	fun aMediumBarOverAListThatOpensAtItsEndIsCollapsedFromItsFirstFrameAndExpandsAsTheListComesBackToItsStart() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose("Top app bars")
+			val button = texts(scenario) { texts -> texts.any { it.text == CHAT } }.first { it.text == CHAT }
+			// How tall the bar is under the safe area, in px, on each frame drawn with it.
+			val drawn = ArrayList<Int>()
+			now { activity ->
+				activity.window.decorView.viewTreeObserver.addOnDrawListener {
+					val closes = ArrayList<View>()
+					activity.findViewById<View>(android.R.id.content)
+						.findViewsWithText(closes, "Close", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+					if (closes.isNotEmpty()) drawn += bar(activity).let { it.height - insets(it, SAFE).top }
+				}
+			}
+			tap(button)
+			texts(scenario, { activity -> elementOrNull(activity, "Line $LINES") != null }) { true }
+			awaitBar("the bar over the list at its last line is collapsed", 64f)
+			val frames = now { drawn.toList() }
+			check(frames.all { abs(it - 64f * DP) <= 1.5f }) {
+				"the bar is drawn ${frames.joinToString()} px tall under the safe area, not ${64f * DP} px"
+			}
+			scroll(-LINES * 48f) { list(it) }
+			texts(scenario, { activity -> elementOrNull(activity, "Line 1") != null }) { true }
+			awaitBar("the bar expands as the list comes back to its first line", 112f, ::underTheBar)
+			scroll(STEP) { list(it) }
+			awaitBar("the bar collapses as far as the list scrolled from its start", 112f - STEP)
+		}
+	}
+
+	@Test
 	fun theBarsSearchActionTakesATouchAndItsCloseButtonClosesTheScreen() {
 		show("Small, pinned") { scenario ->
 			tap(onScreen(scenario, "Search"))
@@ -171,6 +201,11 @@ class TopAppBarsTest {
 		const val STEP = 16f
 
 		const val MEDIUM_TITLE = "Exit until collapsed"
+
+		const val CHAT = "Chat, exit until collapsed"
+
+		/** How many lines the chat's list has under the room for the bar. */
+		const val LINES = 60
 
 		/** What the medium bar is labelled for accessibility services: its title and its subtitle. */
 		const val LABEL = "$MEDIUM_TITLE, Medium"
