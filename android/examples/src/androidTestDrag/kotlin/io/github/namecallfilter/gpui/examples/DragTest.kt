@@ -824,6 +824,21 @@ class DragTest {
 	}
 
 	@Test
+	fun aResetThatTakesTheValueFromTheFingersDragBrightensTheFillWhileTheFingerIsDown() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { brightness(it).parent as View }
+			val finger = Finger(track.left + track.width() * 0.3f, track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			until(scenario, "the drag dims the fill") { abs(brightness(it).alpha - PRESSED_OPACITY) < 0.01f }
+			onActivity(scenario) { click(it, "Reset") }
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Ended ${ends + 1}: Brightness cancelled at ") } }
+			until(scenario, "the drag that lost its value brightens the fill") { brightness(it).alpha == 1f }
+			finger.lift()
+		}
+	}
+
+	@Test
 	fun aTapOnTheBrightnessSliderPutsItOnTheQuarterNearestTheFinger() {
 		show { scenario ->
 			val ends = ends(scenario)
