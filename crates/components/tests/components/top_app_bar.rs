@@ -71,6 +71,41 @@ fn shown(
 	(app, bytes, batches)
 }
 
+/// The first batch that a window showing what `bar` makes over a list sends, with the scroll that
+/// `scroll` makes for the list's state, and the batches after it.
+fn shown_in_list(
+	scroll: impl FnOnce(&ListState, &mut Context<TopAppBarScroll>) -> TopAppBarScroll,
+	bar: impl Fn(&Entity<TopAppBarScroll>) -> TopAppBar + 'static,
+) -> (Vec<u8>, Vec<Vec<u8>>) {
+	let mut app = TestApp::with_assets(Icons);
+	let messages = ListState::new(20, ListAlignment::Top, px(0.));
+	let scroll = app.update(|cx| cx.new(|cx| scroll(&messages, cx)));
+	support::open(&mut app, move || {
+		div()
+			.relative()
+			.w(px(400.))
+			.h(px(800.))
+			.child(
+				list(messages.clone(), |_, _, _| {
+					div().h(px(40.)).into_any_element()
+				})
+				.size_full(),
+			)
+			.child(bar(&scroll))
+			.into_any_element()
+	});
+	let mut batches = app.take_batches();
+	let bytes = batches.remove(0);
+	(bytes, batches)
+}
+
+/// Whether `bytes` have a node's scrolls move `values`, and no others.
+fn moves(bytes: &[u8], values: &[ValueId]) -> bool {
+	support::props(bytes).values().flatten().any(
+		|prop| matches!(prop, Prop::ScrollValues(moved) if moved.iter().eq(values.iter().copied())),
+	)
+}
+
 fn back() -> IconButton {
 	IconButton::standard("back", "Back", svg().path("add.svg"))
 }
@@ -437,19 +472,30 @@ fn accessibility_services_read_a_bar_with_two_rows_as_one_label_of_its_title_and
 
 #[test]
 fn the_app_hears_nothing_of_the_scrolls_that_move_a_bar() {
-	type Scroll = fn(&ScrollHandle, &mut Context<TopAppBarScroll>) -> TopAppBarScroll;
-	let scrolls: [Scroll; 3] = [
+	type PageScroll = fn(&ScrollHandle, &mut Context<TopAppBarScroll>) -> TopAppBarScroll;
+	type ListScroll = fn(&ListState, &mut Context<TopAppBarScroll>) -> TopAppBarScroll;
+	let page_scrolls: [PageScroll; 3] = [
 		TopAppBarScroll::pinned,
 		TopAppBarScroll::enter_always,
 		TopAppBarScroll::exit_until_collapsed,
+	];
+	let list_scrolls: [ListScroll; 3] = [
+		TopAppBarScroll::pinned_in_list,
+		TopAppBarScroll::enter_always_in_list,
+		TopAppBarScroll::exit_until_collapsed_in_list,
 	];
 	let kinds: [Make; 2] = [
 		|| TopAppBar::small(TITLE),
 		|| TopAppBar::large(TITLE).subtitle("Mail"),
 	];
-	for scroll in scrolls {
-		for make in kinds {
-			let (_, bytes, later) = shown(scroll, move |scroll| make().scroll(scroll));
+	for make in kinds {
+		let bar = move |scroll: &Entity<TopAppBarScroll>| make().scroll(scroll);
+		let over_pages = page_scrolls.map(|scroll| {
+			let (_, bytes, later) = shown(scroll, bar);
+			(bytes, later)
+		});
+		let over_lists = list_scrolls.map(|scroll| shown_in_list(scroll, bar));
+		for (bytes, later) in over_pages.into_iter().chain(over_lists) {
 			for batch in iter::once(&bytes).chain(&later) {
 				let observed = Batch::parse(batch)
 					.expect("the engine writes well-formed batches")
@@ -478,14 +524,10 @@ fn a_bar_that_enters_always_collapses_by_a_value_that_the_scrolls_move_as_far_as
 		(0., Prop::Height(Length::Dp(64.))),
 		(64., Prop::Height(Length::Dp(0.)))
 	]);
-	let linked = later.iter().any(|bytes| {
-		support::props(bytes).values().flatten().any(|prop| {
-			matches!(prop, Prop::ScrollValues(values)
-				if values.iter().eq([color.value, row.value]))
-		})
-	});
 	assert!(
-		linked,
+		later
+			.iter()
+			.any(|bytes| moves(bytes, &[color.value, row.value])),
 		"the page moves the value the bar makes on its first render once it is made"
 	);
 	let (_, bytes, _) = shown(TopAppBarScroll::enter_always, |scroll| {
@@ -531,34 +573,36 @@ fn bars_that_enter_always_by_one_scroll_share_one_value_for_each_distance_they_c
 }
 
 #[test]
-fn a_bar_over_a_list_collapses_as_the_list_scrolls_and_keeps_its_color() {
-	let mut app = TestApp::with_assets(Icons);
-	let messages = ListState::new(20, ListAlignment::Top, px(0.));
-	let scroll = app.update(|cx| cx.new(|_| TopAppBarScroll::enter_always_in_list(&messages)));
-	support::open(&mut app, move || {
-		div()
-			.relative()
-			.w(px(400.))
-			.h(px(800.))
-			.child(
-				list(messages.clone(), |_, _, _| {
-					div().h(px(40.)).into_any_element()
-				})
-				.size_full(),
-			)
-			.child(TopAppBar::small(TITLE).scroll(&scroll))
-			.into_any_element()
+fn a_bar_over_a_list_follows_how_far_the_list_is_scrolled_from_its_top() {
+	let (bytes, _) = shown_in_list(TopAppBarScroll::pinned_in_list, |scroll| {
+		TopAppBar::small(TITLE).scroll(scroll)
 	});
-	let bytes = app.take_batches().remove(0);
+	let color = bound(&bytes, bar_node(&bytes), Prop::Background(SURFACE));
+	assert_eq!(color.source, OFFSET);
+	assert!(moves(&bytes, &[color.value]), "the list moves the value");
+
+	let (bytes, later) = shown_in_list(TopAppBarScroll::enter_always_in_list, |scroll| {
+		TopAppBar::small(TITLE).scroll(scroll)
+	});
+	let color = bound(&bytes, bar_node(&bytes), Prop::Background(SURFACE));
+	assert_eq!(color.source, OFFSET);
 	let row = bound(&bytes, collapsing_row(&bytes), Prop::Height(Length::Auto));
 	assert_eq!(row.source, movement(64.));
-	let bar = bar_node(&bytes);
 	assert!(
-		support::bindings(&bytes)
+		later
 			.iter()
-			.all(|(node, _)| *node != bar),
-		"the bar's color is not bound"
+			.any(|bytes| moves(bytes, &[color.value, row.value])),
+		"the list moves both values once the bar has made the one it collapses by"
 	);
+
+	let (bytes, _) = shown_in_list(TopAppBarScroll::exit_until_collapsed_in_list, |scroll| {
+		TopAppBar::medium(TITLE).scroll(scroll)
+	});
+	let row = bound(&bytes, collapsing_row(&bytes), Prop::Height(Length::Auto));
+	assert_eq!(row.source, OFFSET);
+	let color = bound(&bytes, bar_node(&bytes), Prop::Background(SURFACE));
+	assert_eq!(color.value, row.value);
+	assert!(moves(&bytes, &[row.value]), "the list moves the value");
 }
 
 #[test]

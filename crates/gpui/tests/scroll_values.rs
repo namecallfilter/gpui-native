@@ -100,7 +100,12 @@ fn values_that_an_element_s_scrolls_move_are_given_to_the_host_before_its_node_n
 fn a_list_s_scrolls_move_the_values_of_its_state() {
 	let mut app = TestApp::new();
 	let state = ListState::new(3, ListAlignment::Top, px(0.));
-	let _value = app.update(|cx| cx.new(|cx| DrivenValue::list_movement(&state, -8.0..=0.0, cx)));
+	let _values = app.update(|cx| {
+		[
+			cx.new(|cx| DrivenValue::list_offset(&state, cx)),
+			cx.new(|cx| DrivenValue::list_movement(&state, -8.0..=0.0, cx)),
+		]
+	});
 	open(&mut app, Screen {
 		handle: None,
 		tracked: false,
@@ -110,16 +115,16 @@ fn a_list_s_scrolls_move_the_values_of_its_state() {
 	let create = ops
 		.iter()
 		.position(|op| op.starts_with("CreateValue"))
-		.expect("the value is given to the host");
-	assert_eq!(
-		ops[create],
-		"CreateValue { value: ValueId(0), number: -8.0, source: ScrollMovement { axis: Vertical, \
+		.expect("the values are given to the host");
+	assert_eq!(ops[create..create + 2], [
+		CREATE_OFFSET,
+		"CreateValue { value: ValueId(1), number: -8.0, source: ScrollMovement { axis: Vertical, \
 		 min: -8.0, max: 0.0 } }"
-	);
+	]);
 	let named = ops
 		.iter()
-		.position(|op| op.contains("Set(ScrollValues([ValueId(0)]))"))
-		.expect("the list names the value");
+		.position(|op| op.contains("Set(ScrollValues([ValueId(0), ValueId(1)]))"))
+		.expect("the list names the values");
 	assert!(ops[named].starts_with("SetProps { node: NodeId(2)"));
 	assert!(create < named, "{ops:?}");
 }

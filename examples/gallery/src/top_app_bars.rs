@@ -6,11 +6,13 @@
 //! - a medium bar with a subtitle, which collapses as far as the page is off its top;
 //! - a large bar, which collapses as the page scrolls down and expands as soon as it scrolls up;
 //! - a small bar over a list, which leaves as the list scrolls down and comes back as soon as it
-//!   scrolls up.
+//!   scrolls up;
+//! - a medium bar over a list aligned to its bottom, as a chat is, which opens at its last line
+//!   with the bar collapsed, and expands as the list comes back to its first line.
 //!
 //! Each bar has a close button, which closes its screen, as back does, and a search action, whose
 //! clicks a line under the buttons counts. The page starts under the bar, padded by its expanded
-//! height and the safe area.
+//! height and the safe area, and a list's first item is that room.
 
 use gpui::native::{BackHandlingElement, Overlay, SafeAreaElement, Sides, overlay};
 use gpui::prelude::*;
@@ -33,12 +35,13 @@ const LINES: usize = 60;
 /// How tall each line is, in dp.
 const LINE: f32 = 48.;
 
-const EXAMPLES: [Example; 5] = [
+const EXAMPLES: [Example; 6] = [
 	Example::Pinned,
 	Example::Centered,
 	Example::Medium,
 	Example::Large,
 	Example::List,
+	Example::Chat,
 ];
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -57,6 +60,7 @@ enum Example {
 	Medium,
 	Large,
 	List,
+	Chat,
 }
 
 struct TopAppBars {
@@ -83,6 +87,7 @@ impl Example {
 			Self::Medium => "Medium, exit until collapsed",
 			Self::Large => "Large, enter always",
 			Self::List => "List, enter always",
+			Self::Chat => "Chat, exit until collapsed",
 		}
 	}
 
@@ -94,6 +99,7 @@ impl Example {
 			Self::Medium => TopAppBar::medium("Exit until collapsed").subtitle("Medium"),
 			Self::Large => TopAppBar::large("Enter always"),
 			Self::List => TopAppBar::small("List"),
+			Self::Chat => TopAppBar::medium("Chat"),
 		}
 	}
 
@@ -105,7 +111,8 @@ impl Example {
 			Self::Pinned => TopAppBarScroll::pinned(page, cx),
 			Self::Centered | Self::Large => TopAppBarScroll::enter_always(page, cx),
 			Self::Medium => TopAppBarScroll::exit_until_collapsed(page, cx),
-			Self::List => TopAppBarScroll::enter_always_in_list(list),
+			Self::List => TopAppBarScroll::enter_always_in_list(list, cx),
+			Self::Chat => TopAppBarScroll::exit_until_collapsed_in_list(list, cx),
 		}
 	}
 }
@@ -113,7 +120,12 @@ impl Example {
 impl TopAppBars {
 	fn open(&mut self, example: Example, cx: &mut Context<Self>) {
 		let page = ScrollHandle::new();
-		let list = ListState::new(LINES + 1, ListAlignment::Top, px(0.));
+		let alignment = if example == Example::Chat {
+			ListAlignment::Bottom
+		} else {
+			ListAlignment::Top
+		};
+		let list = ListState::new(LINES + 1, alignment, px(0.));
 		let scroll = cx.new(|cx| example.scroll(&page, &list, cx));
 		self.open = Some(Open {
 			example,
@@ -149,7 +161,7 @@ impl Open {
 			.scroll(&self.scroll);
 		let expanded = bar.expanded_height();
 		let top = move || div().pt(expanded).safe_area_padding_at(Sides::TOP);
-		let content: AnyElement = if self.example == Example::List {
+		let content: AnyElement = if matches!(self.example, Example::List | Example::Chat) {
 			list(self.list.clone(), move |row, _, _| {
 				if row == 0 {
 					top().into_any_element()

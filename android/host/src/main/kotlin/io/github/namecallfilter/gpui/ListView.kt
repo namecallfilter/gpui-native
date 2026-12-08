@@ -294,6 +294,19 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		super.onLayout(changed, left, top, right, bottom)
 		rowsMoved()
+		// A layout can move the first row and leave the same rows in sight, which `onScrolled` is not called for.
+		host.scrolled(node, 0, 0)
+	}
+
+	/**
+	 * How far in dp the rows have scrolled up from where the first of them is at the top of the list, while the first
+	 * row is laid out, and [Float.MAX_VALUE], past any number that a prop is bound through, while only later rows are. A
+	 * list with no rows laid out, or whose first row is under its top, is at 0.
+	 */
+	fun offset(): Float {
+		if (childCount == 0) return 0f
+		val first = rowLayout.findViewByPosition(0) ?: return Float.MAX_VALUE
+		return max(-first.top, 0) / resources.displayMetrics.density
 	}
 
 	override fun onScrollStateChanged(state: Int) {
