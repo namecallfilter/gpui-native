@@ -379,7 +379,8 @@ class BackTest {
 	@Test
 	fun backLeavesAnActivityWhoseAppASecondActivityTookOnceTheSecondHasClosed() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			reset(scenario)
+			// With no page open, back closes the second activity, and then leaves the first.
+			closeEveryPage(scenario)
 			// The second activity's view takes the app from the first's as it is attached to its window.
 			scenario.onActivity { it.startActivity(Intent(it, GpuiActivity::class.java)) }
 			awaitState(scenario, Lifecycle.State.CREATED)
@@ -484,14 +485,19 @@ class BackTest {
 		await("what the gesture slides to follow the finger") { (onActivity(scenario) { drawn.lastOrNull() } ?: 0f) * side > 0 }
 	}
 
-	/** Closes every page, and opens the veiled page as the only one that takes back. */
-	private fun openVeiledPageAlone(scenario: ActivityScenario<GpuiActivity>) {
+	/** Resets the app, and closes every page with back. */
+	private fun closeEveryPage(scenario: ActivityScenario<GpuiActivity>) {
 		var pages = reset(scenario)
 		while (pages > 0) {
 			back()
 			pages -= 1
 			await(scenario, "Pages: $pages")
 		}
+	}
+
+	/** Closes every page, and opens the veiled page as the only one that takes back. */
+	private fun openVeiledPageAlone(scenario: ActivityScenario<GpuiActivity>) {
+		closeEveryPage(scenario)
 		scenario.onActivity { click(it, "Veiled page") }
 		await(scenario, "Pages: 0", veiled = "Veiled page: open")
 	}
