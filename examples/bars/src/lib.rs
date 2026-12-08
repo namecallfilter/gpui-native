@@ -5,7 +5,14 @@
 //! back in as the user scrolls it up. "Top" scrolls the page to its top, which fades the header
 //! back in and leaves the tool bar where it is. "Untrack" has the page stop tracking its scroll
 //! handle, so that its scrolls move neither the header nor the tool bar, and "Track" has it track
-//! the handle again.
+//! the handle again. Under the page, a gauge is as wide as the page is scrolled down from its top,
+//! up to as far as the header fades over, laid out again on each frame the page moves, a jump to
+//! its top included.
+//!
+//! Under the gauge, a box of notes has a footer under them, which gives the notes its room as they
+//! near their end. "End" jumps the notes as far as they go, which takes the footer in; the notes,
+//! taller then, go less far, so they come back up, which brings some of the footer back out on
+//! the next frame. "Top" scrolls the notes to their top too.
 //!
 //! Below the page, a list of messages has a bar over its bottom that slides out and back in the
 //! same way as the user scrolls the list. "Message" adds a message at the top of the list, which
@@ -57,6 +64,15 @@ const FADE: f32 = 80.;
 /// How tall the header and each bar are, in dp, which is as far as a bar slides out.
 const BAR: f32 = 40.;
 
+/// How tall the gauge is, in dp.
+const GAUGE: f32 = 16.;
+
+/// How many notes there are.
+const NOTES: u8 = 10;
+
+/// How tall the notes and their footer are together, in dp.
+const NOTE_BOX: f32 = 80.;
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Bars {
@@ -67,6 +83,9 @@ pub struct Bars {
 	scrolled: Entity<DrivenValue>,
 	/// How far the tool bar is out.
 	tools: Entity<DrivenValue>,
+	notes: ScrollHandle,
+	/// How far the notes are scrolled down from their top, which the footer's height follows.
+	notes_scrolled: Entity<DrivenValue>,
 	messages: ListState,
 	/// How far the list's bar is out.
 	bar: Entity<DrivenValue>,
@@ -100,6 +119,16 @@ impl Render for Bars {
 			row(format!("Message {}", count - item)).into_any_element()
 		})
 		.size_full();
+		let gauge = div()
+			.h(px(GAUGE))
+			.overflow_hidden()
+			.bg(rgb(BLUE))
+			.text_color(transparent_black())
+			.child("Gauge")
+			.bind(
+				&self.scrolled,
+				Bound::width([(0., px(0.)), (FADE, px(FADE))]),
+			);
 		let scrolled = self.scrolled.read(cx).number();
 		let out = self.bar.read(cx).number();
 		div()
@@ -111,6 +140,8 @@ impl Render for Bars {
 			.bg(white())
 			.text_xs()
 			.child(page)
+			.child(gauge)
+			.child(notes(&self.notes, &self.notes_scrolled))
 			.child(format!(
 				"Scrolled: {scrolled:.0}, bar out: {out:.0}, messages: {count}"
 			))
@@ -126,7 +157,16 @@ impl Render for Bars {
 							.on_click(|_, _, _| thread::sleep(Duration::from_secs(3))),
 					)
 					.child(div().id("top").child("Top").on_click(cx.listener(
-						|bars: &mut Self, _, _, _| bars.page.set_offset(point(px(0.), px(0.))),
+						|bars: &mut Self, _, _, _| {
+							bars.page.set_offset(point(px(0.), px(0.)));
+							bars.notes.set_offset(point(px(0.), px(0.)));
+						},
+					)))
+					.child(div().id("end").child("End").on_click(cx.listener(
+						|bars: &mut Self, _, _, _| {
+							bars.notes
+								.set_offset(point(px(0.), px(-f32::from(NOTES) * LINE)));
+						},
 					)))
 					.child(div().id("message").child("Message").on_click(cx.listener(
 						|bars: &mut Self, _, _, _| {
@@ -152,6 +192,37 @@ impl Render for Bars {
 					.child(bar("Bar").bottom_0().bind(&self.bar, slide())),
 			)
 	}
+}
+
+/// The notes, which track `handle`, and their footer, whose height follows `scrolled`, how far the
+/// notes are scrolled: all the way out until they near as far as they go with it out, and in once
+/// they are there.
+fn notes(handle: &ScrollHandle, scrolled: &Entity<DrivenValue>) -> Div {
+	let end = f32::from(NOTES) * LINE - (NOTE_BOX - BAR);
+	div()
+		.flex()
+		.flex_col()
+		.h(px(NOTE_BOX))
+		.bg(rgb(GRAY))
+		.child(
+			div()
+				.id("notes")
+				.flex_1()
+				.overflow_y_scroll()
+				.track_scroll(handle)
+				.children((1..=NOTES).map(|note| row(format!("Note {note}")))),
+		)
+		.child(
+			div()
+				.overflow_hidden()
+				.bg(rgb(BLUE))
+				.text_color(transparent_black())
+				.child("Footer")
+				.bind(
+					scrolled,
+					Bound::height([(end - 2. * BAR, px(BAR)), (end, px(0.))]),
+				),
+		)
 }
 
 fn row(text: String) -> Div {
@@ -187,14 +258,17 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Bars>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
 		cx.new(|cx| {
 			let page = ScrollHandle::new();
+			let notes = ScrollHandle::new();
 			let messages = ListState::new(MESSAGES, ListAlignment::Top, px(0.));
 			Bars {
 				scrolled: cx.new(|cx| DrivenValue::scroll_offset(&page, Axis::Vertical, cx)),
 				tools: cx
 					.new(|cx| DrivenValue::scroll_movement(&page, Axis::Vertical, 0.0..=BAR, cx)),
 				bar: cx.new(|cx| DrivenValue::list_movement(&messages, 0.0..=BAR, cx)),
+				notes_scrolled: cx.new(|cx| DrivenValue::scroll_offset(&notes, Axis::Vertical, cx)),
 				page,
 				tracked: true,
+				notes,
 				messages,
 				count: MESSAGES,
 			}

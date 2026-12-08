@@ -1,5 +1,5 @@
-//! The page's scrolls move the header's and the tool bar's values, and the list's scrolls the bar's,
-//! which the app observes.
+//! The page's scrolls move the header's and the tool bar's values, the list's scrolls the bar's,
+//! which the app observes, and the notes' scrolls the footer's.
 
 use gpui::native::TestApp;
 use gpui_native_wire::Batch;
@@ -14,7 +14,7 @@ fn ops(app: &mut TestApp) -> Vec<String> {
 }
 
 #[test]
-fn the_page_and_the_list_move_the_values_of_the_header_and_the_bars() {
+fn the_page_the_list_and_the_notes_move_the_values_of_the_header_the_bars_and_the_footer() {
 	let mut app = TestApp::new();
 	app.update(bars::open).expect("the app has no window yet");
 	let shown = ops(&mut app);
@@ -24,6 +24,7 @@ fn the_page_and_the_list_move_the_values_of_the_header_and_the_bars() {
 		 min: 0.0, max: 40.0 } }",
 		"CreateValue { value: ValueId(2), number: 0.0, source: ScrollMovement { axis: Vertical, \
 		 min: 0.0, max: 40.0 } }",
+		"CreateValue { value: ValueId(3), number: 0.0, source: ScrollOffset { axis: Vertical } }",
 		"ObserveValue { value: ValueId(0), observed: true }",
 		"ObserveValue { value: ValueId(2), observed: true }",
 	] {
@@ -41,4 +42,5 @@ fn the_page_and_the_list_move_the_values_of_the_header_and_the_bars() {
 		"the page moves two values"
 	);
 	assert_eq!(linked("ValueId(2)"), 1, "the list moves one");
+	assert_eq!(linked("ValueId(3)"), 1, "and so do the notes");
 }

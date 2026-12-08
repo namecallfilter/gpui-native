@@ -126,8 +126,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val root = root
 		if ((reported || padded) && root != null) {
 			traced("gpui:layout") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
-			place(nodes[root]!!)
-			overlays.place()
+			placeAll(root)
 		}
 	}
 
@@ -151,6 +150,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The nodes whose views have shown a layout prop while a batch is applied, which they are laid out with once it is. */
 	private val shownInBatch = SparseBooleanArray()
+
+	/** Whether the views of the nodes are being given their frames. */
+	private var placing = false
+
+	/** Whether a view has shown a layout prop, which the layout has then, while the views were given their frames. */
+	private var shownWhilePlacing = false
 
 	/** What each node that looks different while its view is pressed or its focus is visible shows then, and its view's state. */
 	private val viewStates = SparseArray<ViewState>()
@@ -1479,9 +1484,37 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		overlays.layout(0, 0, right - left, bottom - top)
-		val root = root ?: return
+		placeAll(root ?: return)
+	}
+
+	/**
+	 * Places the view of [root] and each view in it at the frames of the last layout, and the overlays.
+	 *
+	 * A list or a scroll view moves the values that its scrolls move as it is placed, and such a value can move a layout
+	 * prop of a node whose frame was laid out before then. The layout that the prop's view asks for then goes no further
+	 * than this view while it is being laid out, so the nodes are laid out and placed once more here, and no more: a
+	 * value that moves a layout prop again as they are, as it would where the new frames move the view that moves it,
+	 * is laid out on the next frame. Each pass that places the views so lays them out once more at most, never in a loop,
+	 * and values that keep moving each other's layout props, such as a length that follows a scroll's offset that the
+	 * length clamps, are laid out again on each frame for as long as they move.
+	 *
+	 * The request for the next frame is made as that frame starts: a scroll in this pass can have that frame's vsync
+	 * queued ahead of a message posted now, and the frame would be drawn with no layout.
+	 */
+	private fun placeAll(root: Int) {
+		placeOnce(root)
+		if (!shownWhilePlacing) return
+		traced("gpui:layout again") { Bridge.nativeLayout(spaceWidth, spaceHeight, this, frames) }
+		placeOnce(root)
+		if (shownWhilePlacing) postOnAnimation { requestLayout() }
+	}
+
+	private fun placeOnce(root: Int) {
+		placing = true
+		shownWhilePlacing = false
 		place(nodes[root]!!)
 		overlays.place()
+		placing = false
 	}
 
 	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
@@ -1875,7 +1908,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val lengths = lengths()
 			lengths.show(prop, tag, length)
 			if (!laysOut(prop, view)) return
-			if (applying) shownInBatch.put(node, true) else if (lengths.layOut(node, prop)) view.requestLayout()
+			if (applying) {
+				shownInBatch.put(node, true)
+			} else if (lengths.layOut(node, prop)) {
+				view.requestLayout()
+				if (placing) shownWhilePlacing = true
+			}
 		}
 
 		private fun moveTo(value: AnimatedValue) = moveTo(value.prop, value.tag, value.channels)
