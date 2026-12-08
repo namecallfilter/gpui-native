@@ -249,9 +249,7 @@ features and font fallbacks.
   shows on any element whose view Android focuses, with or without a handle, and a text input that a tap
   focused shows it once a key leaves touch mode. Of its style, what `active` shows is shown, and the active
   style is shown over it while the element is pressed. Android draws its own highlight over a focused view out
-  of touch mode, and none over the view of an element that has a focus style. It decides that as the view gains
-  focus, so a focus style given to or taken from an element whose view has focus changes the highlight only
-  once focus next comes to the view.
+  of touch mode, and none over the view of an element that has a focus style.
 - **Text inputs**, which GPUI lacks, are made with `gpui::native::text_input`, an Android `EditText` that
   shows and edits the text of a `TextInputState` entity. The state's text is what the host last said the
   input has, which counts what the keyboard is composing, or what the app set since. The state emits
