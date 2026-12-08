@@ -4,8 +4,9 @@
 //! The first row is four gray areas 64 by 40 dp, each the grandparent of a box, in a parent its
 //! size. "Up" is white and 8 dp up, and casts its shadow past its parent and the area. "Moved" is
 //! blue, 40 dp wide, and moved 40 dp right, past them. "Up cut" and "Moved cut" are the same in a
-//! parent whose overflow is hidden, which cuts them off where the area ends. A click on "Toggle cut",
-//! under the row, has the parent of "Moved cut" show what overflows it, and the next hide it again. A
+//! parent whose overflow is hidden, which cuts them off where the area ends; the parent of "Moved
+//! cut" hides it only across, which cuts it off both ways too, as GPUI does. A click on "Toggle cut",
+//! under the row, has that parent show what overflows it, and the next hide it again. A
 //! click on "Toggle fade", beside it, has the element that scrolls and the list, last, drawn at half
 //! their opacity, and the next draws them at their full opacity again. Under the two, "Up faded" and
 //! "Moved faded" are the same as "Up" and "Moved" in a parent at half its opacity, which fades them,
@@ -107,7 +108,9 @@ impl Render for Overflow {
 					.child(area(parent().overflow_hidden().child(raised("Up cut"))))
 					.child(area(
 						parent()
-							.when(self.cut, Div::overflow_hidden)
+							// Across alone, so that the toggle changes one axis of the parent's
+							// overflow, which the host redraws the parent for by itself.
+							.when(self.cut, Div::overflow_x_hidden)
 							.child(moved("Moved cut")),
 					)),
 			)
