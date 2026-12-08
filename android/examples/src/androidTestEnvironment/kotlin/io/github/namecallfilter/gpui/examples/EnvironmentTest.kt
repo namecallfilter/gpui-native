@@ -77,8 +77,6 @@ class EnvironmentTest {
 			shell(cutout?.let { "cmd overlay enable-exclusive --category $it" } ?: "cmd overlay disable $CORNER")
 			awaitCutoutShape { it == cutoutShape }
 		}
-		automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-		automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
 	}
 
 	@Test
@@ -204,7 +202,7 @@ class EnvironmentTest {
 			awaitStatus(scenario) { activity, _ -> gpuiView(activity).let { it.height > it.width } }
 			val activity = onActivity(scenario) { it }
 
-			automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+			turnToLandscape(scenario)
 			try {
 				awaitStatus(scenario) { current, status ->
 					val view = gpuiView(current)
@@ -233,15 +231,17 @@ class EnvironmentTest {
 			val before = onActivity(scenario) { recommended(it) }
 			awaitStatus(scenario) { _, status -> status.shows("Timeouts", *before.toFloatArray()) }
 
-			shell("settings put secure $NON_INTERACTIVE_TIMEOUT 10000")
-			shell("settings put secure $INTERACTIVE_TIMEOUT 30000")
-			awaitTimeouts(scenario, listOf(10f, 30f))
-			refocusBelowAndroid13(scenario)
+			unfocusedBelowAndroid13(scenario) {
+				shell("settings put secure $NON_INTERACTIVE_TIMEOUT 10000")
+				shell("settings put secure $INTERACTIVE_TIMEOUT 30000")
+				awaitTimeouts(scenario, listOf(10f, 30f))
+			}
 			awaitStatus(scenario) { _, status -> status.shows("Timeouts", 10f, 30f) }
 
-			putTimeoutsBack()
-			awaitTimeouts(scenario, before)
-			refocusBelowAndroid13(scenario)
+			unfocusedBelowAndroid13(scenario) {
+				putTimeoutsBack()
+				awaitTimeouts(scenario, before)
+			}
 			awaitStatus(scenario) { _, status -> status.shows("Timeouts", *before.toFloatArray()) }
 		}
 	}
@@ -352,8 +352,7 @@ class EnvironmentTest {
 			awaitNavigationMode(THREE_BUTTON_MODE)
 		}
 		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
-			// The launcher stays upright, so the screen turns only once the activity is in front.
-			automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+			turnToLandscape(scenario)
 			awaitStatus(scenario) { activity, _ -> bars(gpuiView(activity)).right > 0 }
 			val margin = onActivity(scenario) { bars(gpuiView(it)).right / 2 }
 			assertTrue("the navigation bar is wider than a pixel or two: ${2 * margin}", margin > 1)
@@ -543,6 +542,15 @@ class EnvironmentTest {
 	private fun bars(view: View): Insets =
 		insets(view, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 
+	/**
+	 * Turns the screen to landscape by the activity's request. On Android 10 a lock of the user's rotation, as
+	 * [UiAutomation.setRotation] asks for, can be undone: SystemUI makes its navigation bar again after a change of
+	 * density or navigation, and then locks a locked rotation at the display's own.
+	 */
+	private fun <A : Activity> turnToLandscape(scenario: ActivityScenario<A>) {
+		onActivity(scenario) { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+	}
+
 	/** The overlay that gives the device the navigation it has, such as gestures or three buttons, if one does. */
 	private fun navigation(): String? =
 		shell("cmd overlay list").lineSequence().firstOrNull { "[x] $NAVIGATION" in it }?.substringAfter("[x] ")?.trim()
@@ -634,12 +642,15 @@ class EnvironmentTest {
 	}
 
 	/**
-	 * Below Android 13, takes window focus from the activity, by an activity of the test's process in front of it, and
-	 * gives it back.
+	 * Runs [change]. Below Android 13 it runs while an activity of the test's process in front of the activity has
+	 * window focus, and the activity has focus again after.
 	 */
-	private fun refocusBelowAndroid13(scenario: ActivityScenario<GpuiActivity>) {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
+	private fun unfocusedBelowAndroid13(scenario: ActivityScenario<GpuiActivity>, change: () -> Unit) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return change()
 		scenario.moveToState(Lifecycle.State.STARTED)
+		// The activity is paused before the one in front of it takes window focus.
+		await("the window to lose focus") { onActivity(scenario) { !it.hasWindowFocus() } }
+		change()
 		scenario.moveToState(Lifecycle.State.RESUMED)
 	}
 

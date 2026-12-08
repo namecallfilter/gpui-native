@@ -27,6 +27,16 @@ status() {
 		echo "::warning::the merge-queue status of $1 is not set to $2"
 }
 
+# Taking the label off a pull request withdraws it, also while its checks run.
+labeled_ready() {
+	local labeled
+	labeled=$(gh api "repos/$GITHUB_REPOSITORY/issues/$1/labels" --jq 'any(.[]; .name == "ready")') || return
+	if [[ $labeled != true ]]; then
+		echo 'its ready label was taken off while the checks ran.'
+		return 1
+	fi
+}
+
 eject() {
 	gh pr edit "$1" --remove-label ready
 	gh pr comment "$1" --body "Taken out of the merge queue: $2
@@ -78,8 +88,9 @@ $(tail -n 60 "$log")
 
 	# Master's ruleset also wants the pull request's own run of the checks to have passed.
 	if ! refused=$(gh pr checks "$pr" --required --watch --interval 15 2>&1) ||
+		! refused=$(labeled_ready "$pr" 2>&1) ||
 		! refused=$(gh pr merge "$pr" --merge --match-head-commit "$head" 2>&1); then
-		eject "$pr" "the checks passed on its merge with master ($base), but GitHub did not merge it:
+		eject "$pr" "the checks passed on its merge with master ($base), but it was not merged:
 
 \`\`\`
 $(tail -n 20 <<<"$refused")

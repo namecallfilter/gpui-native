@@ -45,7 +45,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		/** Whether each view that the view of [node] is in is visible. */
 		fun isInShown(node: Int): Boolean
 
-		/** How far the view of [node] is scrolled along [axis], in dp. */
+		/** How far the view of [node] is scrolled along [axis], in dp, as [ListView.offset] has it for a list. */
 		fun scrollOffset(node: Int, axis: Int): Float
 
 		/** Tells the app that the host moved [value] to [number]. */

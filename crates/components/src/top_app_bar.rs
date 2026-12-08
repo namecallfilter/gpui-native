@@ -518,16 +518,24 @@ fn below_baseline(style: TypeStyle) -> Pixels {
 ///
 /// The host moves the bar as the content scrolls, whether or not the app thread is free, and tells
 /// the app nothing of it. A one-row bar takes its scrolled color as soon as the content scrolls
-/// from its top, and goes back to its color as the content comes back to it, where the scroll
-/// knows the content's place. A medium or large bar moves to its scrolled color as it collapses.
+/// from its top, and goes back to its color as the content comes back to it. A medium or large bar
+/// moves to its scrolled color as it collapses.
+///
+/// A list tells how far it is scrolled from its top only while its first item is in sight, as
+/// [`DrivenValue::list_offset`] says, so the app makes that item the room under the bar: an
+/// element as tall as the bar's [`expanded_height`](TopAppBar::expanded_height) and the safe
+/// area's top, as `div().pt(bar.expanded_height()).safe_area_padding_at(Sides::TOP)` is. The bar
+/// has then collapsed as far as it does before the item is out of sight.
 pub struct TopAppBarScroll {
+	/// How far the content is scrolled from its top.
+	offset: Entity<DrivenValue>,
 	follow: Follow,
 }
 
 /// What a [`TopAppBarScroll`] has a bar do as the content scrolls.
 enum Follow {
 	/// The bar stays as it is, and takes its scrolled color while the content is off its top.
-	Pinned { offset: Entity<DrivenValue> },
+	Pinned,
 	/// The bar collapses as the content scrolls down, as far as it collapses, and expands as the
 	/// content scrolls back up, wherever the content is. Each bar collapses by a value made for
 	/// its distance.
@@ -536,16 +544,12 @@ enum Follow {
 		collapses: Vec<Collapse>,
 	},
 	/// The bar collapses as far as the content is scrolled from its top.
-	ExitUntilCollapsed { offset: Entity<DrivenValue> },
+	ExitUntilCollapsed,
 }
 
 /// The content that a [`TopAppBarScroll`] follows.
 enum Content {
-	/// An element that tracks `handle`, and how far it is scrolled from its top.
-	Element {
-		handle: ScrollHandle,
-		offset: Entity<DrivenValue>,
-	},
+	Element(ScrollHandle),
 	List(ListState),
 }
 
@@ -559,7 +563,7 @@ struct Collapse {
 /// What a bar follows of a [`TopAppBarScroll`] on one render.
 #[derive(Default)]
 struct Following {
-	/// How far the content is scrolled from its top, where the scroll knows it.
+	/// How far the content is scrolled from its top, if the bar follows content.
 	offset: Option<Entity<DrivenValue>>,
 	/// The value that collapses the bar, if it collapses.
 	collapse: Option<Entity<DrivenValue>>,
@@ -568,9 +572,9 @@ struct Following {
 impl fmt::Debug for TopAppBarScroll {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		let follow = match self.follow {
-			Follow::Pinned { .. } => "Pinned",
+			Follow::Pinned => "Pinned",
 			Follow::EnterAlways { .. } => "EnterAlways",
-			Follow::ExitUntilCollapsed { .. } => "ExitUntilCollapsed",
+			Follow::ExitUntilCollapsed => "ExitUntilCollapsed",
 		};
 		f.debug_struct("TopAppBarScroll")
 			.field("follow", &follow)
@@ -583,9 +587,19 @@ impl TopAppBarScroll {
 	/// `pinnedScrollBehavior` has it. A one-row bar takes its scrolled color while the element is
 	/// scrolled from its top.
 	pub fn pinned(handle: &ScrollHandle, cx: &mut Context<Self>) -> Self {
-		let offset = cx.new(|cx| DrivenValue::scroll_offset(handle, Axis::Vertical, cx));
 		Self {
-			follow: Follow::Pinned { offset },
+			offset: cx.new(|cx| DrivenValue::scroll_offset(handle, Axis::Vertical, cx)),
+			follow: Follow::Pinned,
+		}
+	}
+
+	/// A bar that stays as it is while a list that shows `list` scrolls, as
+	/// [`pinned`](Self::pinned) has it. The list's first item is the room under the bar, as tall
+	/// as the bar's [`expanded_height`](TopAppBar::expanded_height) and the safe area's top.
+	pub fn pinned_in_list(list: &ListState, cx: &mut Context<Self>) -> Self {
+		Self {
+			offset: cx.new(|cx| DrivenValue::list_offset(list, cx)),
+			follow: Follow::Pinned,
 		}
 	}
 
@@ -594,24 +608,22 @@ impl TopAppBarScroll {
 	/// collapses out of sight, and a medium or large bar to its top row. A one-row bar takes its
 	/// scrolled color while the element is scrolled from its top.
 	pub fn enter_always(handle: &ScrollHandle, cx: &mut Context<Self>) -> Self {
-		let offset = cx.new(|cx| DrivenValue::scroll_offset(handle, Axis::Vertical, cx));
 		Self {
+			offset: cx.new(|cx| DrivenValue::scroll_offset(handle, Axis::Vertical, cx)),
 			follow: Follow::EnterAlways {
-				content: Content::Element {
-					handle: handle.clone(),
-					offset,
-				},
+				content: Content::Element(handle.clone()),
 				collapses: Vec::new(),
 			},
 		}
 	}
 
 	/// A bar that collapses as a list that shows `list` scrolls down, and expands as soon as it
-	/// scrolls back up, as [`enter_always`](Self::enter_always) has it. A one-row bar keeps its
-	/// color.
-	#[must_use]
-	pub fn enter_always_in_list(list: &ListState) -> Self {
+	/// scrolls back up, as [`enter_always`](Self::enter_always) has it. The list's first item is
+	/// the room under the bar, as tall as the bar's [`expanded_height`](TopAppBar::expanded_height)
+	/// and the safe area's top.
+	pub fn enter_always_in_list(list: &ListState, cx: &mut Context<Self>) -> Self {
 		Self {
+			offset: cx.new(|cx| DrivenValue::list_offset(list, cx)),
 			follow: Follow::EnterAlways {
 				content: Content::List(list.clone()),
 				collapses: Vec::new(),
@@ -624,19 +636,30 @@ impl TopAppBarScroll {
 	/// has it. A small bar collapses out of sight, and a medium or large bar to its top row. A
 	/// one-row bar takes its scrolled color while the element is scrolled from its top.
 	pub fn exit_until_collapsed(handle: &ScrollHandle, cx: &mut Context<Self>) -> Self {
-		let offset = cx.new(|cx| DrivenValue::scroll_offset(handle, Axis::Vertical, cx));
 		Self {
-			follow: Follow::ExitUntilCollapsed { offset },
+			offset: cx.new(|cx| DrivenValue::scroll_offset(handle, Axis::Vertical, cx)),
+			follow: Follow::ExitUntilCollapsed,
+		}
+	}
+
+	/// A bar that collapses as far as a list that shows `list` is scrolled from its top, as
+	/// [`exit_until_collapsed`](Self::exit_until_collapsed) has it. The list's first item is the
+	/// room under the bar, as tall as the bar's [`expanded_height`](TopAppBar::expanded_height)
+	/// and the safe area's top. The list is first drawn with a blank 48 logical pixels tall for
+	/// each item, before the items' views come. A list aligned to its bottom whose blanks put its
+	/// first item out of sight has the bar collapsed, in its scrolled color, from its first frame,
+	/// and one whose blanks do not has the bar expanded until the views come.
+	pub fn exit_until_collapsed_in_list(list: &ListState, cx: &mut Context<Self>) -> Self {
+		Self {
+			offset: cx.new(|cx| DrivenValue::list_offset(list, cx)),
+			follow: Follow::ExitUntilCollapsed,
 		}
 	}
 
 	/// What a bar that collapses by `distance` dp follows.
 	fn follow(&mut self, distance: f32, cx: &mut Context<Self>) -> Following {
-		match &mut self.follow {
-			Follow::Pinned { offset } => Following {
-				offset: Some(offset.clone()),
-				collapse: None,
-			},
+		let collapse = match &mut self.follow {
+			Follow::Pinned => None,
 			Follow::EnterAlways { content, collapses } => {
 				#[expect(
 					clippy::float_cmp,
@@ -645,29 +668,22 @@ impl TopAppBarScroll {
 				let made = collapses
 					.iter()
 					.find(|collapse| collapse.distance == distance);
-				let value = if let Some(collapse) = made {
-					collapse.value.clone()
+				if let Some(collapse) = made {
+					Some(collapse.value.clone())
 				} else {
 					let value = cx.new(|cx| content.movement(distance, cx));
 					collapses.push(Collapse {
 						value: value.clone(),
 						distance,
 					});
-					value
-				};
-				let offset = match content {
-					Content::Element { offset, .. } => Some(offset.clone()),
-					Content::List(_) => None,
-				};
-				Following {
-					offset,
-					collapse: Some(value),
+					Some(value)
 				}
 			}
-			Follow::ExitUntilCollapsed { offset } => Following {
-				offset: Some(offset.clone()),
-				collapse: Some(offset.clone()),
-			},
+			Follow::ExitUntilCollapsed => Some(self.offset.clone()),
+		};
+		Following {
+			offset: Some(self.offset.clone()),
+			collapse,
 		}
 	}
 }
@@ -676,7 +692,7 @@ impl Content {
 	/// A value that the content's scrolls move from 0 to `distance`.
 	fn movement(&self, distance: f32, cx: &mut Context<DrivenValue>) -> DrivenValue {
 		match self {
-			Self::Element { handle, .. } => {
+			Self::Element(handle) => {
 				DrivenValue::scroll_movement(handle, Axis::Vertical, 0.0..=distance, cx)
 			}
 			Self::List(list) => DrivenValue::list_movement(list, 0.0..=distance, cx),

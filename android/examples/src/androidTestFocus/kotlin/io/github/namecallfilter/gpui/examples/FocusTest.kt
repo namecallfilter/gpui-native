@@ -103,9 +103,6 @@ class FocusTest {
 			repeat(4) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
 			focused(scenario, "Focus email", status = "none")
 			shows(scenario, "Focus email", FOCUSED_BUTTON, lit = true)
-			check(onActivity(scenario) { !element(it, "Focus email").defaultFocusHighlightEnabled }) {
-				"Android draws its highlight over the button's own"
-			}
 
 			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
 			focused(scenario, "Clear focus", status = "none")
@@ -134,12 +131,12 @@ class FocusTest {
 	}
 
 	@Test
-	fun aButtonThatGainsItsFocusedLookWhileAKeyboardFocusesItShowsIt() {
+	fun aButtonThatGainsItsFocusedLookWhileAKeyboardFocusesItShowsItInPlaceOfAndroidsHighlight() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			inTouchMode(scenario)
 			repeat(7) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
 			focused(scenario, "Plain", status = "none")
-			shows(scenario, "Plain", BUTTON, lit = false)
+			shows(scenario, "Plain", BUTTON, lit = false, highlighted = true)
 			// The click gives the button its looks, and its mark the button's state, while it keeps the focus.
 			scenario.onActivity { press(it, KeyEvent.KEYCODE_ENTER) }
 			shows(scenario, "Plain", FOCUSED_BUTTON, lit = true)
@@ -262,26 +259,35 @@ class FocusTest {
 		return focused.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
 	}
 
-	/** Waits until the button labelled [label] fills itself with [drawn] and its mark is [lit], or not. */
-	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean) {
+	/**
+	 * Waits until the button labelled [label] fills itself with [drawn], under Android's focus highlight if it is
+	 * [highlighted] and under nothing if not, and its mark is [lit], or not.
+	 */
+	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean, highlighted: Boolean = false) {
 		val mark = if (lit) "lit" else "out"
-		await("$label to fill itself with #${Integer.toHexString(drawn)} with its mark $mark") {
+		val under = if (highlighted) " under Android's highlight" else ""
+		await("$label to draw #${Integer.toHexString(drawn)}$under with its mark $mark") {
 			onActivity(scenario) {
-				fill(it, label) == drawn && lit(it, label) == lit
+				fill(it, label) == drawn && (inside(it, label) != drawn) == highlighted && lit(it, label) == lit
 			}
 		}
 	}
 
-	/**
-	 * The color that the button labelled [label] fills itself with, which is its background. Android draws its default
-	 * focus highlight over the background: how much it lightens it depends on the API level, and how much of the
-	 * button's corner pixel it covers on the density.
-	 */
+	/** The color that the button labelled [label] fills itself with, which is its background. */
 	private fun fill(activity: GpuiActivity, label: String): Int {
 		val button = element(activity, label)
-		val drawn = Bitmap.createBitmap(button.width, button.height, Bitmap.Config.ARGB_8888)
-		button.background.draw(Canvas(drawn))
-		return drawn.getPixel(0, 0)
+		val bitmap = Bitmap.createBitmap(button.width, button.height, Bitmap.Config.ARGB_8888)
+		button.background.draw(Canvas(bitmap))
+		return bitmap.getPixel(0, 0)
+	}
+
+	/**
+	 * The color that the button labelled [label] draws in the middle of its top padding, where only its fill and
+	 * Android's focus highlight are. The highlight covers the button's corner pixel only in part.
+	 */
+	private fun inside(activity: GpuiActivity, label: String): Int {
+		val button = element(activity, label)
+		return Drawn(button).at((button.width / button.resources.displayMetrics.density / 2).toInt(), 8)
 	}
 
 	/** Whether the mark of the field or the button labelled [label] is lit. */

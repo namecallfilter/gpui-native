@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.graphics.Rect
 import android.os.Build
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Printer
 import android.view.KeyEvent
@@ -28,7 +27,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,34 +41,18 @@ class ValuesTest {
 	/** The system's animator duration scale before the test, which it puts back after. */
 	private lateinit var scale: String
 
-	/**
-	 * Battery saver's policy and whether it was on before the test, which it puts back after, and whether the test
-	 * changed them or the battery's state.
-	 */
-	private lateinit var batterySaverPolicy: String
-	private var powerSave = false
-	private var batterySaver = false
+	/** Battery saver as it was before the test, which it puts back after. */
+	private lateinit var batterySaver: BatterySaver
 
 	@Before
 	fun rememberAnimations() {
 		scale = shell("settings get global animator_duration_scale").trim()
-		batterySaverPolicy = shell("settings get global battery_saver_constants").trim()
-		powerSave = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(PowerManager::class.java).isPowerSaveMode
+		batterySaver = BatterySaver()
 	}
 
 	@After
 	fun restoreAnimations() {
-		if (batterySaver) {
-			shell("cmd power set-mode ${if (powerSave) 1 else 0}")
-			shell("dumpsys battery reset")
-			shell(
-				if (batterySaverPolicy == "null") {
-					"settings delete global battery_saver_constants"
-				} else {
-					"settings put global battery_saver_constants $batterySaverPolicy"
-				},
-			)
-		}
+		batterySaver.restore()
 		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
 	}
 
@@ -395,12 +377,12 @@ class ValuesTest {
 	fun aSpinnerStandsAtAWholeTurnInBatterySaverAndTurnsAgainOnceItIsOff() {
 		show { scenario ->
 			animations(scenario, on = true)
-			batterySaver(scenario, on = true)
+			batterySaver.set(scenario, on = true)
 			onActivity(scenario) { click(it, "Spin") }
 			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
 			awaitStandsAtAWholeTurn(scenario)
 
-			batterySaver(scenario, on = false)
+			batterySaver.set(scenario, on = false)
 			awaitTurns()
 		}
 	}
@@ -725,31 +707,6 @@ class ValuesTest {
 
 	/** Waits until the spinner turns: until the app is told of a number other than the whole turn it stands at. */
 	private fun awaitTurns() = until("the spinner turns") { turned(it) != "Turned: 1.00" }
-
-	/**
-	 * Turns battery saver [on], with a policy that turns animators off in it, or off, and waits until this process sees
-	 * animators turned off or on. Android keeps battery saver off while the device charges, so the test tells it the
-	 * battery is unplugged first. A device whose window manager keeps animators on in battery saver whatever the policy
-	 * says skips the test.
-	 */
-	private fun batterySaver(scenario: ActivityScenario<GpuiActivity>, on: Boolean) {
-		batterySaver = true
-		if (on) {
-			// Android 10 names the policy's key `animation_disabled`, and later Android `disable_animation`. Night mode
-			// stays off, as its change to the configuration would wake the spinner without the app hearing of battery saver.
-			shell("settings put global battery_saver_constants animation_disabled=true,disable_animation=true,enable_night_mode=false")
-			shell("dumpsys battery unplug")
-		}
-		shell("cmd power set-mode ${if (on) 1 else 0}")
-		if (on) {
-			val deadline = SystemClock.uptimeMillis() + 10_000
-			while (ValueAnimator.areAnimatorsEnabled() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(16)
-			val policy = shell("dumpsys power").lines().filter { "animation" in it }
-			assumeTrue("animators stay on in battery saver, whose policy has $policy", !ValueAnimator.areAnimatorsEnabled())
-		} else {
-			awaitAnimators(scenario, true)
-		}
-	}
 
 	private fun slidesLine(scenario: ActivityScenario<GpuiActivity>): String =
 		texts(scenario) { true }.first { it.text.startsWith("Slides: ") }.text
