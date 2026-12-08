@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.app.Activity
 import android.app.UiAutomation
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -63,8 +64,6 @@ class EnvironmentTest {
 			shell(navigation?.let { "cmd overlay enable-exclusive --category $it" } ?: "cmd overlay disable $THREE_BUTTONS")
 			awaitNavigationMode(navigationMode)
 		}
-		automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-		automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
 	}
 
 	@Test
@@ -190,7 +189,7 @@ class EnvironmentTest {
 			awaitStatus(scenario) { activity, _ -> gpuiView(activity).let { it.height > it.width } }
 			val activity = onActivity(scenario) { it }
 
-			automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+			turnToLandscape(scenario)
 			try {
 				awaitStatus(scenario) { current, status ->
 					val view = gpuiView(current)
@@ -328,8 +327,7 @@ class EnvironmentTest {
 			awaitNavigationMode(THREE_BUTTON_MODE)
 		}
 		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
-			// The launcher stays upright, so the screen turns only once the activity is in front.
-			automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+			turnToLandscape(scenario)
 			awaitStatus(scenario) { activity, _ -> bars(gpuiView(activity)).right > 0 }
 			val margin = onActivity(scenario) { bars(gpuiView(it)).right / 2 }
 			assertTrue("the navigation bar is wider than a pixel or two: ${2 * margin}", margin > 1)
@@ -488,6 +486,15 @@ class EnvironmentTest {
 	/** What the system bars and the display's cutout cover of the window that [view] is in. */
 	private fun bars(view: View): Insets =
 		insets(view, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+
+	/**
+	 * Turns the screen to landscape by the activity's request. On Android 10 a lock of the user's rotation, as
+	 * [UiAutomation.setRotation] asks for, can be undone: SystemUI makes its navigation bar again after a change of
+	 * density or navigation, and then locks a locked rotation at the display's own.
+	 */
+	private fun <A : Activity> turnToLandscape(scenario: ActivityScenario<A>) {
+		onActivity(scenario) { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+	}
 
 	/** The overlay that gives the device the navigation it has, such as gestures or three buttons, if one does. */
 	private fun navigation(): String? =
