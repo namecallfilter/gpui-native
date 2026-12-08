@@ -425,7 +425,7 @@ fn a_back_gesture_scales_the_rail_toward_its_edge_and_its_layout_keeps_its_propo
 	let scaled = props_of(&laid_out, rail);
 	// 24 dp of the rail's 220 at the end, wider for a gesture from the left edge, which the back
 	// value takes toward 1, and narrower from the right, about the rail's left edge, and 48 dp of
-	// its 800 shorter, along the easing, which reaches a sixth of the way at 0.0578 of the gesture.
+	// its 800 shorter, along the easing, which is 0.1984375 of the way at 0.0578125 of the gesture.
 	for stops in [
 		"(-1.0, ScaleX(0.8909091)), ",
 		"(0.0578125, ScaleX(1.0216477)), ",

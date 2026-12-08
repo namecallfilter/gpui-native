@@ -38,8 +38,8 @@ const VARIANT: Rgba = Rgba(0x4945_4fff);
 /// A text field's constructor.
 type Kind = fn(&'static str, &Entity<TextInputState>) -> TextField;
 
-/// A text field shown at a font scale of 0.75, which makes its content shorter than its least
-/// height, and the batches it has sent the host.
+/// A text field shown at a font scale, 0.75 unless a test says otherwise, which makes its content
+/// shorter than its least height, and the batches it has sent the host.
 struct Shown {
 	app: TestApp,
 	state: Entity<TextInputState>,
@@ -478,7 +478,7 @@ fn the_app_s_style_places_and_sizes_the_field_s_box() {
 }
 
 #[test]
-fn only_an_outlined_field_with_a_label_cuts_a_gap_for_it_as_wide_as_its_frame() {
+fn only_an_outlined_field_with_a_label_tracks_its_label_s_frame_and_cuts_a_gap_for_it() {
 	let sent = |shown: &Shown, pick: &dyn Fn(&Prop<'_>) -> bool| {
 		support::props(&shown.batches[0])
 			.values()
