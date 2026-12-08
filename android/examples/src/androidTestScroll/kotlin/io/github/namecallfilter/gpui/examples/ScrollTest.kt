@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
@@ -218,6 +220,33 @@ class ScrollTest {
 			touch(chip, MotionEvent.ACTION_DOWN, down)
 			texts(scenario) { it[1].text == "Down on chip 3" }
 			touch(chip, MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	/**
+	 * The chips, scrolled so that they reach past both ends of the element that scrolls them, are drawn only where the
+	 * element is. Nothing that the element is in cuts what it draws, so it is drawn here with room on each side.
+	 */
+	@Test
+	fun chipsThatReachPastTheElementThatScrollsThemAreDrawnOnlyWhereItIs() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val scrolled = start.named("Chip 3").bounds.left - start.named("Chip 1").bounds.left
+			scenario.onActivity { activity ->
+				val chips = find(activity.findViewById(android.R.id.content), HorizontalScrollView::class.java)!!
+				chips.scrollTo(scrolled, 0)
+				val bitmap = Bitmap.createBitmap(3 * chips.width, chips.height, Bitmap.Config.ARGB_8888)
+				val canvas = Canvas(bitmap)
+				// A view's parent moves the canvas back by how far the view scrolls before the view draws itself.
+				canvas.translate((chips.width - chips.scrollX).toFloat(), 0f)
+				chips.draw(canvas)
+				val pixels = IntArray(bitmap.width * bitmap.height)
+				bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+				val inside = chips.width until 2 * chips.width
+				val drawn = pixels.indices.filter { pixels[it] != 0 }.map { it % bitmap.width }
+				assertTrue("the chips are drawn", drawn.any { it in inside })
+				assertTrue("the chips are drawn only inside the element that scrolls them", drawn.all { it in inside })
+			}
 		}
 	}
 
