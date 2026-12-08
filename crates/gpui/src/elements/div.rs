@@ -458,10 +458,12 @@ impl OffsetRequest {
 /// element tracks it waits for the next element that does, wherever that element's view was
 /// scrolled to meanwhile.
 ///
-/// A handle holds the offset of one element. An element that starts to track the handle is
-/// scrolled to the handle's offset, whether another element tracked the handle before or this
-/// one did. The app decides that from the scrolls of the view that it has heard of when it
-/// renders: a scroll that it hears of after that is not undone, and the handle follows it.
+/// A handle holds the offset of one element. An element that starts to track the handle,
+/// whether another element tracked it before or this one did, is scrolled where the handle was
+/// last asked to scroll, if that is still to be carried out, and otherwise to the handle's
+/// offset. The app decides that from the scrolls of the view that it has heard of when it
+/// renders: a view that is where the handle is, as far as the app has heard, is not moved, and
+/// a scroll of it that the app hears of after that stands, as the handle follows it.
 #[derive(Clone, Debug, Default)]
 pub struct ScrollHandle(Rc<RefCell<ScrollHandleState>>);
 

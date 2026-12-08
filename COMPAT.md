@@ -752,9 +752,11 @@ features and font fallbacks.
   changes the offset of a handle notifies the view that gave the handle to its element, as GPUI does, and the
   app is not told of the others. What a handle is asked for while no element tracks it is carried out for the
   next element that does, wherever that element's view was scrolled to meanwhile. An element that starts to
-  track a handle, whether it or another element tracked it before, is scrolled to the handle's offset, as the
-  app has the view from the scrolls it has heard of when it renders: a scroll that it hears of after that is
-  not undone, and the handle follows it. A new Activity is scrolled to where
+  track a handle, whether it or another element tracked it before, is scrolled where the handle was last asked
+  to scroll if that is still to be carried out, and otherwise to the handle's offset. The app decides that
+  from the scrolls it has heard of when it renders: a view that is where the handle is, as far as the app has
+  heard, is not moved, and a scroll of it that the app hears of after that stands, as the handle follows it.
+  A new Activity is scrolled to where
   the last one was. `ScrollHandle` has `new`, `offset`, `set_offset` and `scroll_to_bottom` only.
   `gpui::native::ScrollHandleExt::animate_to`, which GPUI lacks, has the host glide the element from where it
   is to an offset, a frame at a time, with a transition's `Timing`, as Compose's `animateScrollTo` does, and
