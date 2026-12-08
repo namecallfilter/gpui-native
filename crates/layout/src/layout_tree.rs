@@ -956,6 +956,7 @@ impl LayoutTree {
 		taffy
 			.set_children(taffy_parent, taffy_children)
 			.expect("live nodes have taffy nodes");
+		nodes.renew_stale_taffy(taffy, id);
 		Ok(())
 	}
 
@@ -1186,6 +1187,57 @@ impl Nodes {
 			}
 		};
 		followed.length(pixels, density)
+	}
+
+	/// Gives `id` a fresh taffy node if taffy's list of the out-of-flow nodes it last laid out in
+	/// `id` names one that `id` no longer holds. taffy rounds the nodes on that list even when it
+	/// next lays `id` out without making the list again, as a leaf or a node that is not displayed,
+	/// so it would read a deleted node or round a moved one from the wrong place
+	/// (<https://github.com/DioxusLabs/taffy/issues/1354>). The node around `id` then gets one too
+	/// if its own list names the taffy node that `id` had. This goes once a taffy release clears
+	/// the list on those paths.
+	fn renew_stale_taffy(&mut self, taffy: &mut TaffyTree<NodeId>, mut id: NodeId) {
+		loop {
+			let old = self.live(id).taffy;
+			let hoisted = taffy
+				.hoisted_children(old)
+				.expect("a live node has a taffy node");
+			let held = |node: &taffy::NodeId| {
+				self.held_by(id)
+					.any(|child| self.live(child).taffy == *node)
+			};
+			if hoisted.iter().all(held) {
+				return;
+			}
+			let style = taffy
+				.style(old)
+				.expect("a live node has a taffy node")
+				.clone();
+			let children = taffy.children(old).expect("a live node has a taffy node");
+			taffy
+				.set_children(old, &[])
+				.expect("a live node has a taffy node");
+			let fresh = taffy
+				.new_with_children(style, &children)
+				.expect("taffy creates a node without failing");
+			let node = self.live_mut(id);
+			node.taffy = fresh;
+			let Place::ChildOf(parent) = node.place else {
+				taffy.remove(old).expect("a live node has a taffy node");
+				return;
+			};
+			let parent_taffy = self.live(parent).taffy;
+			let siblings = taffy
+				.children(parent_taffy)
+				.expect("a live node has a taffy node");
+			let index = siblings.iter().position(|&sibling| sibling == old);
+			let index = index.expect("a child's taffy node is among its parent's");
+			taffy
+				.replace_child_at_index(parent_taffy, index, fresh)
+				.expect("the index is of a child");
+			taffy.remove(old).expect("a live node has a taffy node");
+			id = parent;
+		}
 	}
 
 	/// The children of `id` that its layout holds: all but the overlays.

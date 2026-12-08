@@ -3,8 +3,8 @@
 
 use gpui_native_layout::{Constraint, LayoutTree};
 use gpui_native_wire::{
-	AlignContent, AlignItems, DefiniteLength, Display, FlexDirection, FlexWrap, Length, NodeId,
-	NodeKind, Overflow, Position, Prop,
+	AlignContent, AlignItems, BatchWriter, DefiniteLength, Display, FlexDirection, FlexWrap,
+	Length, NodeId, NodeKind, Overflow, Position, Prop,
 };
 
 use crate::support::{LINE, SCREEN, apply, children, content_sizes, frames, no_text, set, text};
@@ -511,5 +511,216 @@ fn an_absolute_node_in_a_node_that_scrolls_is_placed_against_it_and_scrolls_with
 		content_sizes(&tree),
 		[(NodeId(0), [400., 610.])],
 		"the node scrolls as far as the absolute node that is furthest down"
+	);
+}
+
+/// Creates `node`, an absolute node 24 dp wide and as tall as its parent.
+fn absolute(writer: &mut BatchWriter, node: u32) {
+	writer.create(NodeId(node), NodeKind::Container);
+	set(writer, node, [
+		Prop::Position(Position::Absolute),
+		Prop::Width(Length::Dp(24.)),
+		Prop::Height(Length::Fraction(1.)),
+	]);
+}
+
+#[test]
+fn a_node_that_lets_go_of_its_only_child_an_absolute_one_is_laid_out_without_it() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		for node in 0..3 {
+			writer.create(NodeId(node), NodeKind::Container);
+		}
+		set(writer, 1, [Prop::Height(Length::Dp(8.))]);
+		set(writer, 2, [Prop::Height(Length::Dp(8.))]);
+		absolute(writer, 3);
+		children(writer, 1, [3]);
+		children(writer, 0, [1, 2]);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, no_text);
+
+	apply(&mut tree, |writer| {
+		children(writer, 1, []);
+		writer.delete(NodeId(3));
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		frames(&tree),
+		[[0., 0., 400., 16.], [0., 0., 400., 8.], [0., 8., 400., 8.]],
+		"the node keeps its place before its sibling"
+	);
+
+	apply(&mut tree, |writer| {
+		absolute(writer, 3);
+		children(writer, 1, [3]);
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		frames(&tree)[3],
+		[0., 0., 24., 8.],
+		"a node made again under the id is laid out in the node"
+	);
+}
+
+#[test]
+fn a_root_and_an_overlay_can_let_go_of_an_absolute_child() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		writer.create(NodeId(1), NodeKind::Overlay);
+		absolute(writer, 2);
+		absolute(writer, 3);
+		children(writer, 1, [3]);
+		children(writer, 0, [1, 2]);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, no_text);
+
+	apply(&mut tree, |writer| {
+		children(writer, 0, [1]);
+		children(writer, 1, []);
+		writer.delete(NodeId(2));
+		writer.delete(NodeId(3));
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(frames(&tree), [[0., 0., 400., 0.], [0., 0., 400., 800.]]);
+}
+
+#[test]
+fn a_node_that_is_not_displayed_can_let_go_of_an_absolute_child() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		writer.create(NodeId(1), NodeKind::Container);
+		writer.create(NodeId(2), NodeKind::Container);
+		set(writer, 2, [Prop::Height(Length::Dp(8.))]);
+		absolute(writer, 3);
+		children(writer, 1, [2, 3]);
+		children(writer, 0, [1]);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, no_text);
+
+	apply(&mut tree, |writer| {
+		set(writer, 1, [Prop::Display(Display::None)]);
+		children(writer, 1, [2]);
+		writer.delete(NodeId(3));
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(frames(&tree), [[0., 0., 400., 0.], [0.; 4], [0.; 4]]);
+}
+
+#[test]
+fn a_node_inside_one_that_is_not_displayed_can_let_go_of_an_absolute_child() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		for node in 0..4 {
+			writer.create(NodeId(node), NodeKind::Container);
+		}
+		set(writer, 3, [Prop::Height(Length::Dp(8.))]);
+		absolute(writer, 4);
+		children(writer, 2, [3, 4]);
+		children(writer, 1, [2]);
+		children(writer, 0, [1]);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, no_text);
+
+	apply(&mut tree, |writer| {
+		set(writer, 1, [Prop::Display(Display::None)]);
+		children(writer, 2, [3]);
+		writer.delete(NodeId(4));
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(frames(&tree), [
+		[0., 0., 400., 0.],
+		[0.; 4],
+		[0.; 4],
+		[0.; 4]
+	]);
+}
+
+#[test]
+fn an_absolute_node_inside_one_that_is_not_displayed_can_let_go_of_an_absolute_child() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		writer.create(NodeId(1), NodeKind::Container);
+		set(writer, 1, [Prop::Height(Length::Dp(8.))]);
+		absolute(writer, 2);
+		absolute(writer, 3);
+		children(writer, 2, [3]);
+		children(writer, 1, [2]);
+		children(writer, 0, [1]);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, no_text);
+
+	apply(&mut tree, |writer| {
+		set(writer, 1, [Prop::Display(Display::None)]);
+		children(writer, 2, []);
+		writer.delete(NodeId(3));
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(frames(&tree), [[0., 0., 400., 0.], [0.; 4], [0.; 4]]);
+}
+
+#[test]
+fn a_node_and_its_absolute_child_can_change_places() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		writer.create(NodeId(1), NodeKind::Container);
+		set(writer, 1, [Prop::Height(Length::Dp(8.))]);
+		absolute(writer, 2);
+		children(writer, 1, [2]);
+		children(writer, 0, [1]);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, no_text);
+
+	apply(&mut tree, |writer| {
+		children(writer, 1, []);
+		children(writer, 0, [2]);
+		children(writer, 2, [1]);
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		frames(&tree),
+		[[0., 0., 400., 0.], [0., 0., 24., 8.], [0., 0., 24., 0.]],
+		"the absolute node takes no room in the root, and the node in it is as wide as it"
+	);
+}
+
+#[test]
+fn an_absolute_node_moved_to_an_earlier_sibling_is_rounded_where_it_is() {
+	let mut tree = LayoutTree::new(1.);
+	apply(&mut tree, |writer| {
+		writer.create(NodeId(0), NodeKind::Container);
+		writer.create(NodeId(1), NodeKind::Container);
+		set(writer, 1, [Prop::MarginTop(Length::Dp(0.25))]);
+		writer.create(NodeId(2), NodeKind::Container);
+		set(writer, 2, [Prop::MarginTop(Length::Dp(0.5))]);
+		writer.create(NodeId(3), NodeKind::Container);
+		set(writer, 3, [
+			Prop::Position(Position::Absolute),
+			Prop::Height(Length::Dp(1.5)),
+		]);
+		children(writer, 2, [3]);
+		children(writer, 0, [1, 2]);
+		writer.set_root(NodeId(0));
+	});
+	tree.compute(SCREEN, no_text);
+
+	apply(&mut tree, |writer| {
+		children(writer, 2, []);
+		children(writer, 1, [3]);
+	});
+	tree.compute(SCREEN, no_text);
+	assert_eq!(
+		frames(&tree)[3][3],
+		2.,
+		"the node spans 0.25 to 1.75 pixels down the screen, which round to 0 and 2"
 	);
 }
