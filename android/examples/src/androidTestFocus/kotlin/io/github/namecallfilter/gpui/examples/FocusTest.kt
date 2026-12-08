@@ -146,6 +146,28 @@ class FocusTest {
 	}
 
 	@Test
+	fun aButtonThatAKeyboardHoldsPressedShowsItsPressedColorOverAFocusedLookThatChangesMeanwhile() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			// The app keeps which focused look the last button has from one test's activity to the next.
+			val then = if (inTouchMode(scenario).any { it.text == LIGHTEN }) DARKEN else LIGHTEN
+			repeat(8) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
+			focused(scenario, if (then == DARKEN) LIGHTEN else DARKEN, status = "none")
+			scenario.onActivity { press(it, KeyEvent.KEYCODE_ENTER) }
+			val down = SystemClock.uptimeMillis()
+			scenario.onActivity { it.dispatchKeyEvent(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0)) }
+			try {
+				// The click changes the button's focused look, and its label, a second later, while the key holds it.
+				texts(scenario) { texts -> texts.any { it.text == then } }
+				shows(scenario, then, PRESSED_BUTTON, lit = true)
+			} finally {
+				scenario.onActivity {
+					it.dispatchKeyEvent(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0))
+				}
+			}
+		}
+	}
+
+	@Test
 	fun theMarkOfNotesShownLockedAndThenUnlockedLightsWithTheirFocus() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			inTouchMode(scenario)
@@ -264,7 +286,7 @@ class FocusTest {
 
 	private companion object {
 		/** The three lines of the app's status, the fields and the buttons. */
-		const val TEXTS = 10
+		const val TEXTS = 11
 
 		/** Where the label of the button that locks the notes is among the texts. */
 		const val LOCK = 8
@@ -273,6 +295,10 @@ class FocusTest {
 		const val FOCUSED_BUTTON = 0xff6d6f78.toInt()
 		const val PRESSED_BUTTON = 0xff4752c4.toInt()
 		const val LIT = 0xffffffff.toInt()
+
+		/** The labels of the last button, which changes its focused look a while after a click. */
+		const val LIGHTEN = "Lighten its focus in a while"
+		const val DARKEN = "Darken its focus in a while"
 
 		/**
 		 * How far, in each channel, Android's default focus highlight moves the color of a button that has no focused
