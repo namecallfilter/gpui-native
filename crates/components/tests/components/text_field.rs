@@ -1,9 +1,8 @@
 //! A text field's label rests in the middle of a single-line field's container, and below a
 //! multi-line one's top padding, between its icons. It is minimized into the line under a filled
 //! field's top padding, and onto an outlined field's top edge at the start of its padding, where a
-//! gap in the outline as wide as the minimized label opens once the host has laid the label out. A
-//! disabled field is drawn disabled even when it is in error. An icon that comes in takes a node of
-//! its own.
+//! gap in the outline as wide as the minimized label is open from the first frame. A disabled field
+//! is drawn disabled even when it is in error. An icon that comes in takes a node of its own.
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -11,8 +10,9 @@ use std::rc::Rc;
 
 use gpui::native::{Environment, NodeId, TestApp, TextInputState};
 use gpui::prelude::*;
-use gpui::{Entity, bounds, div, point, px, size};
+use gpui::{Entity, div};
 use gpui_native_components::TextField;
+use gpui_native_layout::{LayoutTree, Size};
 use gpui_native_wire::{Batch, DefiniteLength, Length, Prop, Rgba};
 
 use crate::support;
@@ -87,14 +87,20 @@ impl Shown {
 		self.batches.extend(self.app.take_batches());
 	}
 
-	/// Has the host lay out the drawn label's text `width` dp wide.
-	fn lay_out_label(&mut self, width: f32) {
-		let label = self.parent(self.with(|props| props.contains(&Prop::Text("Name"))));
-		self.app.laid_out(
-			label,
-			bounds(point(px(0.), px(0.)), size(px(width), px(18.))),
-		);
-		self.batches.extend(self.app.take_batches());
+	/// The props that take their lengths from frames, at those lengths, by node, once a host lays
+	/// out what the batches show, with each text `width` dp wide and 18 dp tall.
+	fn lengths(&self, width: f32) -> Vec<(NodeId, Prop<'static>)> {
+		let mut tree = LayoutTree::new(1.);
+		for bytes in &self.batches {
+			let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+			tree.apply(&batch)
+				.expect("the engine sends a well-formed tree");
+		}
+		let screen = Size {
+			width: Some(400.),
+			height: Some(800.),
+		};
+		support::lay_out(&mut tree, screen, |_, _| Size { width, height: 18. })
 	}
 
 	/// The props that the last batch sets each node, by node.
@@ -234,40 +240,26 @@ fn an_outlined_field_s_label_is_minimized_onto_the_top_edge_at_the_start_of_its_
 }
 
 #[test]
-fn the_gap_in_the_outline_opens_at_once_to_a_minimized_label_laid_out_for_the_first_time() {
+fn the_gap_in_the_outline_is_open_around_a_minimized_label_from_the_first_frame() {
 	let mut shown = Shown::new(TextField::outlined, "Ada", |field| field);
-	let outline = shown.outlined();
-	assert!(
-		!opens_gap(&outline),
-		"no gap opens before the label is laid out: {outline:?}"
-	);
-	assert!(
-		!moves_gap(&outline),
-		"the gap has no transition before the label is laid out: {outline:?}"
-	);
-	let node = shown.with(|props| props.contains(&Prop::BorderGapStart(12.)));
+	let outline = shown.with(|props| props.contains(&Prop::BorderGapStart(12.)));
+	assert!(moves_gap(&shown.outlined()), "the gap moves");
 	// The label is laid out 40 dp wide in body large, so it is drawn 30 dp wide, and the gap has
 	// 4 dp more at each end.
-	shown.lay_out_label(40.);
-	let last = shown.last();
-	let outline = &last[&node];
-	assert!(
-		outline.contains(&Prop::BorderGapLength(38.)),
-		"the gap opens around the minimized label: {outline:?}"
-	);
-	assert!(
-		moves_gap(outline),
-		"the gap moves from then on: {outline:?}"
-	);
+	assert_eq!(shown.lengths(40.), [(outline, Prop::BorderGapLength(38.))]);
 
-	let mut resting = Shown::new(TextField::outlined, "", |field| field);
-	let node = resting.with(|props| props.contains(&Prop::BorderGapStart(12.)));
-	resting.lay_out_label(40.);
-	let last = resting.last();
-	let outline = &last[&node];
-	assert!(
-		!opens_gap(outline) && moves_gap(outline),
-		"a label at rest leaves the outline whole: {outline:?}"
+	shown.set_text("");
+	assert_eq!(
+		shown.lengths(40.),
+		[],
+		"a label that comes to rest leaves the outline whole"
+	);
+	let resting = Shown::new(TextField::outlined, "", |field| field);
+	assert!(!opens_gap(&resting.outlined()) && moves_gap(&resting.outlined()));
+	assert_eq!(
+		resting.lengths(40.),
+		[],
+		"a label at rest leaves the outline whole"
 	);
 }
 

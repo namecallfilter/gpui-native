@@ -19,8 +19,8 @@
 use std::fmt;
 
 use gpui::native::{
-	Accessibility, AccessibleElement, Animated, MeasuredElement, ScrollHandleExt, StyledExt,
-	Timing, TransitionElement,
+	Accessibility, AccessibleElement, Animated, FrameElement, FrameHandle, MeasuredElement,
+	ScrollHandleExt, StyledExt, Timing, TransitionElement,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -54,9 +54,9 @@ const SCROLLABLE_EDGE_PADDING: f32 = 52.;
 /// row's that of its content, with the theme's `default_spatial`.
 ///
 /// The row lays its tabs out itself, so it takes them with [`tab`](Self::tab) and
-/// [`tabs`](Self::tabs) rather than as children. A primary row keeps the width of each tab's
-/// content, and a scrollable row the width of each tab, with [`Window::use_keyed_state`] by the
-/// tab's id inside the row's `id`, and a scrollable row keeps how far it scrolls by its `id`, so
+/// [`tabs`](Self::tabs) rather than as children. A row keeps the handles of the frames that its
+/// indicator follows with [`Window::use_keyed_state`] by its `id`, and a scrollable row keeps the
+/// width of each tab by the tab's id inside the row's `id` and how far it scrolls by its `id`, so
 /// that two rows keep theirs apart. The style that the app gives the row is its own.
 #[derive(IntoElement)]
 #[must_use]
@@ -186,29 +186,17 @@ impl TabRow {
 	}
 
 	/// The box that the fixed row lays its tabs out in, with the divider and the indicator.
-	fn fixed(self, colors: Colors, window: &mut Window, cx: &mut App) -> Div {
+	fn fixed(self, colors: Colors, frames: Frames, window: &mut Window, cx: &mut App) -> Div {
 		let count = self.tabs.len();
-		let mut selected_width = None;
-		let tabs: Vec<_> = window.with_id(self.id, |window| {
-			self.tabs
-				.into_iter()
-				.enumerate()
-				.map(|(index, tab)| {
-					let selected = index == self.selected;
-					let measured = (self.kind == Kind::Primary).then(|| {
-						let width =
-							window.use_keyed_state(tab.id().clone(), cx, |_, _| LaidOutWidth(None));
-						if selected {
-							selected_width = width.read(cx).0;
-						}
-						keep_width(width)
-					});
-					tab.drawn(selected, colors.content, measured, window, cx)
-						.flex_1()
-						.min_w(px(0.))
-				})
-				.collect()
+		let primary = self.kind == Kind::Primary;
+		let tabs = self.tabs.into_iter().enumerate().map(|(index, tab)| {
+			let selected = index == self.selected;
+			let content = (primary && selected).then_some(&frames.content);
+			tab.drawn(selected, colors.content, content, window, cx)
+				.flex_1()
+				.min_w(px(0.))
 		});
+		let tabs: Vec<_> = tabs.collect();
 		let indicator = (self.selected < count).then(|| {
 			let indicator = div()
 				.absolute()
@@ -221,14 +209,7 @@ impl TabRow {
 				.translate_x(relative(float(self.selected)))
 				.transition(Animated::Translate, colors.motion);
 			match self.kind {
-				Kind::Primary => indicator.children(selected_width.map(|width| {
-					div()
-						.h_full()
-						.w(px(width.max(MIN_INDICATOR_WIDTH)))
-						.rounded(px(INDICATOR_HEIGHT / 2.))
-						.bg(colors.indicator)
-						.transition(Animated::Size, colors.motion)
-				})),
+				Kind::Primary => indicator.child(primary_bar(frames.content, colors)),
 				Kind::Secondary => indicator.bg(colors.indicator),
 			}
 		});
@@ -243,7 +224,8 @@ impl TabRow {
 	}
 
 	/// The box that the scrollable row scrolls its tabs and the indicator in, over the divider.
-	fn scrollable(self, colors: Colors, window: &mut Window, cx: &mut App) -> Div {
+	fn scrollable(self, colors: Colors, frames: Frames, window: &mut Window, cx: &mut App) -> Div {
+		let count = self.tabs.len();
 		let primary = self.kind == Kind::Primary;
 		let (scroll, viewport, tabs) = window.with_id(self.id, |window| {
 			let scroll = window.use_keyed_state("scroll", cx, |_, _| Centered {
@@ -255,59 +237,48 @@ impl TabRow {
 				.tabs
 				.into_iter()
 				.map(|tab| {
-					window.with_id(tab.id().clone(), |window| {
-						let width = window.use_keyed_state("width", cx, |_, _| LaidOutWidth(None));
-						let content = primary.then(|| {
-							window.use_keyed_state("content", cx, |_, _| LaidOutWidth(None))
-						});
-						(tab, width, content)
-					})
+					let width = window.with_id(tab.id().clone(), |window| {
+						window.use_keyed_state("width", cx, |_, _| LaidOutWidth(None))
+					});
+					(tab, width)
 				})
 				.collect();
 			(scroll, viewport, tabs)
 		});
-		let widths: Vec<Option<f32>> = tabs.iter().map(|(_, width, _)| width.read(cx).0).collect();
-		let place = Place::of(&widths, self.selected);
-		if let (Some(place), Some(viewport)) = (place, viewport.read(cx).0) {
+		let widths: Vec<Option<f32>> = tabs.iter().map(|(_, width)| width.read(cx).0).collect();
+		if let (Some(place), Some(viewport)) =
+			(Place::of(&widths, self.selected), viewport.read(cx).0)
+		{
 			center(&scroll, place, viewport, colors.motion, cx);
 		}
-		let indicator = place.and_then(|place| {
-			let (left, width) = if primary {
-				let (_, _, content) = &tabs[place.index];
-				let content = content.as_ref()?.read(cx).0?.max(MIN_INDICATOR_WIDTH);
-				(place.left + (place.width - content) / 2., content)
-			} else {
-				(place.left, place.width)
-			};
-			Some(
-				div()
-					.absolute()
-					.bottom_0()
-					.left_0()
-					.w(px(width))
-					.h(px(INDICATOR_HEIGHT))
-					.translate_x(px(left))
-					.when(primary, |bar| bar.rounded(px(INDICATOR_HEIGHT / 2.)))
-					.bg(colors.indicator)
-					.transition(Animated::Translate, colors.motion)
-					.transition(Animated::Size, colors.motion),
-			)
+		let indicator = (self.selected < count).then(|| {
+			let indicator = div()
+				.absolute()
+				.bottom_0()
+				.left_0()
+				.flex()
+				.justify_center()
+				.w_frame(frames.tab.width())
+				.h(px(INDICATOR_HEIGHT))
+				.translate_x_frame(frames.tab.left())
+				.transition(Animated::Translate, colors.motion)
+				.transition(Animated::Size, colors.motion);
+			match self.kind {
+				Kind::Primary => indicator.child(primary_bar(frames.content, colors)),
+				Kind::Secondary => indicator.bg(colors.indicator),
+			}
 		});
 		let tabs: Vec<_> = tabs
 			.into_iter()
 			.enumerate()
-			.map(|(index, (tab, width, content))| {
+			.map(|(index, (tab, width))| {
 				let selected = index == self.selected;
-				tab.drawn(
-					selected,
-					colors.content,
-					content.map(keep_width),
-					window,
-					cx,
-				)
-				.flex_none()
-				.min_w(px(SCROLLABLE_MIN_TAB_WIDTH))
-				.on_layout(keep_width(width))
+				let content = (primary && selected).then_some(&frames.content);
+				tab.drawn(selected, colors.content, content, window, cx)
+					.flex_none()
+					.min_w(px(SCROLLABLE_MIN_TAB_WIDTH))
+					.when(selected, |tab| tab.track_frame(&frames.tab))
+					.on_layout(keep_width(width))
 			})
 			.collect();
 		div()
@@ -343,6 +314,26 @@ struct Colors {
 	content: Hsla,
 	indicator: Hsla,
 	motion: Timing,
+}
+
+/// The frames that a row's indicator follows: that of its selected tab and that of the tab's
+/// content.
+#[derive(Clone, Copy)]
+struct Frames {
+	tab: FrameHandle,
+	content: FrameHandle,
+}
+
+/// The bar of a primary row's indicator, as wide as the content whose frame `content` names and at
+/// least 24 dp, in the indicator's middle.
+fn primary_bar(content: FrameHandle, colors: Colors) -> Div {
+	div()
+		.h_full()
+		.w_frame(content.width())
+		.min_w(px(MIN_INDICATOR_WIDTH))
+		.rounded(px(INDICATOR_HEIGHT / 2.))
+		.bg(colors.indicator)
+		.transition(Animated::Size, colors.motion)
 }
 
 /// How far a scrollable row scrolls, and the tab it last scrolled to have in its middle.
@@ -398,13 +389,20 @@ impl RenderOnce for TabRow {
 			indicator: scheme.primary.into(),
 			motion: theme.motion.default_spatial,
 		};
+		let frames = window.with_id(self.id.clone(), |window| {
+			let frames = window.use_keyed_state("frames", cx, |_, cx| Frames {
+				tab: FrameHandle::new(cx),
+				content: FrameHandle::new(cx),
+			});
+			*frames.read(cx)
+		});
 		// The row's id, so that a row that takes another's place has views of its own, which the
 		// host lays out and tells of.
 		let mut row = div().id(self.id.clone()).w_full().bg(scheme.surface);
 		row.style().refine(&self.style);
 		row.child(match self.arrangement {
-			Arrangement::Fixed => self.fixed(colors, window, cx),
-			Arrangement::Scrollable => self.scrollable(colors, window, cx),
+			Arrangement::Fixed => self.fixed(colors, frames, window, cx),
+			Arrangement::Scrollable => self.scrollable(colors, frames, window, cx),
 		})
 	}
 }
