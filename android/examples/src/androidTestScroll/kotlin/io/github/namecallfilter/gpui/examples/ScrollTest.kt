@@ -101,7 +101,21 @@ class ScrollTest {
 				val rows = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)!!
 				assertTrue("the rows take focus", rows.requestFocus())
 			}
-			await("the first row to lighten") { onActivity(scenario) { color(it, "Row 1") == FOCUSED_ROW } }
+			await("the first row to lighten") { onActivity(scenario) { color(it, "Row 1") == FOCUSED } }
+		}
+	}
+
+	@Test
+	fun chipsThatTakeTheirFocusedLookOnceTheyAreShownLightenWhileAKeyboardFocusesThem() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			tap(started(scenario).named("Light the chips"))
+			texts(scenario) { texts -> texts.any { it.text == "The chips light" } }
+			leaveTouchMode(scenario)
+			scenario.onActivity { activity ->
+				val chips = find(activity.findViewById(android.R.id.content), HorizontalScrollView::class.java)!!
+				assertTrue("the chips take focus", chips.requestFocus())
+			}
+			await("the first chip to lighten") { onActivity(scenario) { color(it, "Chip 1") == FOCUSED } }
 		}
 	}
 
@@ -514,7 +528,7 @@ class ScrollTest {
 	}
 
 	private companion object {
-		const val FOCUSED_ROW = 0xff2b2d31.toInt()
+		const val FOCUSED = 0xff2b2d31.toInt()
 
 		/** How many times slower than set the glides go, for frames enough to see them move in. */
 		const val DURATION_SCALE = 10
