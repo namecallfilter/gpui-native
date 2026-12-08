@@ -224,6 +224,8 @@ class BarsTest {
 			if (texts.any { it.text == "Track" }) {
 				onActivity(scenario) { click(it, "Track") }
 				texts(scenario) { texts -> texts.any { it.text == "Untrack" } }
+				// The page goes to its handle on the layout that the batch with "Untrack" asks for.
+				await(scenario, "the page is laid out tracking its handle") { !it.window.decorView.isLayoutRequested }
 			}
 			// "Top" asks for a jump that only a move of the page or the notes shows taken. One left untaken stays on the
 			// page's handle, and goes to the page when a test that untracks it tracks it again.
