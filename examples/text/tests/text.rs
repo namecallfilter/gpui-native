@@ -39,7 +39,7 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 			texts.push(style.collect::<Vec<_>>());
 		}
 	}
-	assert_eq!(texts.len(), 47, "the screen has forty-seven texts");
+	assert_eq!(texts.len(), 48, "the screen has forty-eight texts");
 	texts
 }
 
@@ -135,6 +135,7 @@ fn each_text_is_sent_the_style_it_is_given() {
 			Prop::LetterSpacing(0.5 / 11.),
 		]);
 	}
+	assert_eq!(texts[47], [Prop::TextWrap(false)]);
 }
 
 #[test]

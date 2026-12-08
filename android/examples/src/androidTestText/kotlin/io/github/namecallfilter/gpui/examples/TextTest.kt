@@ -502,6 +502,19 @@ class TextTest {
 	}
 
 	@Test
+	fun aTextThatDoesNotWrapInTheMiddleOfAColumnTooNarrowForItIsAsWideAsItsWordsAndOverhangsBothSides() {
+		val (sides, widths) = read { views ->
+			val view = views[OVERHANGING]
+			val column = view.parent as View
+			val words = advance(view, "${view.createAccessibilityNodeInfo().text}")
+			(view.left to column.width - view.right) to (words to view.width)
+		}
+		assertTrue("the text overhangs its column: $sides", sides.first < 0)
+		assertNear("the text is as wide as its words", widths.first, widths.second)
+		assertCentered(sides)
+	}
+
+	@Test
 	fun aTextThatIsGivenAnotherImageStopsLoadingTheOneItHadAndDrawsTheOther() {
 		Gate.close()
 		try {
@@ -782,7 +795,7 @@ class TextTest {
 	}
 
 	private companion object {
-		const val TEXTS = 47
+		const val TEXTS = 48
 
 		const val RESTYLE = 0
 		const val REGULAR = 1
@@ -834,6 +847,8 @@ class TextTest {
 		 * wide on the emulator and one of which is not.
 		 */
 		val SPACED_LABELS = 44..46
+
+		const val OVERHANGING = 47
 
 		/** The color of each image of the texts with images that the button does not change. */
 		val IMAGES = listOf(
