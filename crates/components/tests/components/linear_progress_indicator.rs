@@ -459,6 +459,26 @@ fn at_any_size_the_drawings_at_the_ends_of_each_interval_match_and_stay_inside_t
 }
 
 #[test]
+fn an_indeterminate_indicator_no_wider_than_a_gap_draws_only_its_lines() {
+	// 8 dp is the gap with its caps.
+	let (_, drawn_bytes) = support::sent(
+		|| LinearProgressIndicator::indeterminate("sync", "Syncing").w(px(8.)),
+		(8., 4.),
+	);
+	let mut lines = 0;
+	for interval in drawings(&drawn_bytes).intervals() {
+		for mark in [marks(&interval.from), marks(&interval.to)].concat() {
+			assert!(
+				matches!(mark, Mark::Bar { color, .. } if color == PRIMARY),
+				"{mark:?}"
+			);
+			lines += 1;
+		}
+	}
+	assert!(lines > 0, "the lines are drawn");
+}
+
+#[test]
 fn indeterminate_indicators_with_two_ids_each_keep_a_value_of_their_own_through_renders() {
 	let mut app = TestApp::new();
 	support::open(&mut app, || {
