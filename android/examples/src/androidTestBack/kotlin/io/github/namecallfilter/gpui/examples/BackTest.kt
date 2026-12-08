@@ -403,6 +403,8 @@ class BackTest {
 			closeEveryPage(scenario)
 			val task = onActivity(scenario) { it.taskId }
 			val tasks = instrumentation.targetContext.getSystemService(ActivityManager::class.java)
+			// Android 10 takes a task out of the recent tasks, and so out of appTasks, as another task of its affinity starts.
+			val first = tasks.appTasks.single { it.taskInfo?.taskId == task }
 			val cover = Intent(instrumentation.context, Cover::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 			var covered = false
 			scenario.onActivity {
@@ -418,7 +420,7 @@ class BackTest {
 				covered = true
 				awaitStage(second, Stage.STOPPED)
 
-				tasks.appTasks.single { it.taskInfo?.taskId == task }.moveToFront()
+				first.moveToFront()
 				await(scenario, "Pages: 0")
 			} finally {
 				for (other in tasks.appTasks) if (other.taskInfo?.let { it.taskId != task } == true) other.finishAndRemoveTask()
