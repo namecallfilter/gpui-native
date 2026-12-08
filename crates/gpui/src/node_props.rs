@@ -82,6 +82,9 @@ pub(crate) struct NodeProps {
 	/// The value that the system's back gesture moves while back goes to the node.
 	back_value: NamedValues,
 	overlay: OverlayProps,
+	tracked_frame: Option<wire::FrameId>,
+	/// The props that take their lengths from frames, each once.
+	frame_lengths: wire::FrameLengthsBuf,
 }
 
 /// How a node shows focus.
@@ -408,6 +411,8 @@ impl NodeProps {
 			drag: self.drag.clone(),
 			back_value: self.back_value.clone(),
 			overlay: self.overlay,
+			tracked_frame: self.tracked_frame,
+			frame_lengths: self.frame_lengths.clone(),
 		}
 	}
 
@@ -640,6 +645,19 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node whose frame is the one `tracked` names, if it names one, and whose
+	/// props take their lengths from frames as `lengths` say.
+	pub(crate) fn with_frames(
+		mut self, tracked: Option<wire::FrameId>, lengths: &[wire::FrameLength],
+	) -> Self {
+		self.tracked_frame = tracked;
+		self.frame_lengths = wire::FrameLengthsBuf::default();
+		for length in lengths {
+			self.frame_lengths.push(length);
+		}
+		self
+	}
+
 	/// The values that the node's scrolls move.
 	pub(crate) fn scroll_link(&self) -> &NamedValues {
 		&self.scroll_link
@@ -772,6 +790,8 @@ impl NodeProps {
 			drag: self.drag.clone(),
 			back_value: self.back_value.clone(),
 			overlay: self.overlay,
+			tracked_frame: self.tracked_frame,
+			frame_lengths: self.frame_lengths.clone(),
 		}
 	}
 
@@ -804,7 +824,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 130] {
+	fn props(&self) -> [Prop<'_>; 132] {
 		self.props_with_style(&self.style)
 	}
 
@@ -813,7 +833,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 130] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 132] {
 		let Self {
 			style: _,
 			text,
@@ -846,6 +866,8 @@ impl NodeProps {
 			drag,
 			back_value,
 			overlay,
+			tracked_frame,
+			frame_lengths,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -978,6 +1000,8 @@ impl NodeProps {
 			Prop::LetterSpacing(text.letter_spacing),
 			Prop::PaneTitle(&accessibility.pane_title),
 			Prop::Dismissable(*dismissable),
+			Prop::TrackedFrame(*tracked_frame),
+			Prop::FrameLengths(frame_lengths.as_records()),
 		]
 	}
 }
@@ -1038,6 +1062,8 @@ impl Default for NodeProps {
 				edge_margin_y: 0.,
 				order: 0,
 			},
+			tracked_frame: None,
+			frame_lengths: wire::FrameLengthsBuf::default(),
 		}
 	}
 }

@@ -5,12 +5,13 @@ use gpui_native_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
 	Command, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf,
-	Drag, DragKind, DrawingsBuf, Easing, FillRule, FlexWrap, Header, InlineImage, Interval, Length,
-	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op,
-	Paint, PointerPhase, Position, Prop, PropChange, PropId, Quad, Repeat, Rgba, Role, Rows,
-	Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextRun, TextRunsBuf, Timing,
-	TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf,
-	ValueRange, ValueSource, WIRE_VERSION,
+	Drag, DragKind, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf,
+	FrameQuantity, Header, InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient,
+	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase, Position, Prop,
+	PropChange, PropId, Quad, Repeat, Rgba, Role, Rows, Segment, Sides, SnapPointsBuf, StopsBuf,
+	Stroke, SystemBarIcons, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform,
+	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
+	WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -293,6 +294,50 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 	};
 	assert_eq!(read, shadows.as_records());
 	assert_eq!(read.iter().collect::<Vec<_>>(), written);
+}
+
+#[test]
+fn a_tracked_frame_is_its_id_and_each_frame_length_is_its_prop_frame_quantity_scale_and_offset() {
+	let length = FrameLength {
+		prop: PropId::BorderGapLength,
+		frame: FrameId(7),
+		quantity: FrameQuantity::Width,
+		scale: 0.75,
+		offset: 8.0,
+	};
+	let mut lengths = FrameLengthsBuf::default();
+	lengths.push(&length);
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [
+		PropChange::Set(Prop::TrackedFrame(Some(FrameId(7)))),
+		PropChange::Set(Prop::FrameLengths(lengths.as_records())),
+	]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x66, 0x02, 1, 7, 0, 0, 0,
+		0x67, 0x02, 1, 0, 0, 0,
+		0xdf, 0x00,                         // the gap's length
+		7, 0, 0, 0,                         // follows frame 7
+		1,                                  // its width
+		0x00, 0x00, 0x40, 0x3f,             // times 0.75
+		0x00, 0x00, 0x00, 0x41,             // plus 8.0
+		0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { props, .. }) = batch.ops().next() else {
+		panic!("the batch sets the frame props");
+	};
+	let read: Vec<_> = props.collect();
+	assert_eq!(
+		read[0],
+		PropChange::Set(Prop::TrackedFrame(Some(FrameId(7))))
+	);
+	let PropChange::Set(Prop::FrameLengths(read)) = read[1] else {
+		panic!("the op sets the frame lengths");
+	};
+	assert_eq!(read.iter().collect::<Vec<_>>(), [length]);
 }
 
 #[test]

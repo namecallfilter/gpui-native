@@ -872,9 +872,9 @@ pub trait DrivenElement: InteractiveElement {
 	/// value changes. A later binding of the same prop replaces this one.
 	///
 	/// A bound prop gets its value from the binding alone: no value of the element's own, none
-	/// while it is pressed, and no transition, entrance or exit. A debug build panics when it
-	/// renders an element that gives a bound prop a value in its style, its active style, its
-	/// entrance or its exit, or a transition.
+	/// while it is pressed, no transition, entrance or exit, and no length from a frame. A debug
+	/// build panics when it renders an element that gives a bound prop a value in its style, its
+	/// active style, its entrance or its exit, a transition, or a length from a frame.
 	#[must_use]
 	fn bind(mut self, value: &Entity<DrivenValue>, bound: Bound) -> Self {
 		let bindings = &mut self.interactivity().bindings;
@@ -960,16 +960,21 @@ impl ElementBinding {
 
 	/// The binding of a node that shows an element whose style is `style`, each of `states` while
 	/// it is pressed or its focus is visible, `entrance` where its entrance starts and `exit` where
-	/// its exit goes, and whose props move as `transitions` say.
+	/// its exit goes, whose props move as `transitions` say and take lengths from frames as
+	/// `frame_lengths` say.
 	///
 	/// # Panics
 	///
-	/// Panics in a debug build if one of the styles gives the prop a value of its own, or a
-	/// transition moves it.
+	/// Panics in a debug build if one of the styles gives the prop a value of its own, a
+	/// transition moves it, or it takes a length from a frame.
+	#[expect(
+		clippy::too_many_arguments,
+		reason = "a debug build checks the binding against each other source of the prop's value"
+	)]
 	pub(crate) fn lower<'style>(
 		self, style: &StyleRefinement, states: impl IntoIterator<Item = &'style StyleRefinement>,
 		entrance: Option<&StyleRefinement>, exit: Option<&StyleRefinement>,
-		transitions: &[(Animated, Timing)], cx: &App,
+		transitions: &[(Animated, Timing)], frame_lengths: &[wire::FrameLength], cx: &App,
 	) -> NodeBinding {
 		let prop = self.bound.prop;
 		debug_assert!(
@@ -999,6 +1004,12 @@ impl ElementBinding {
 				.iter()
 				.any(|(animated, _)| animated.props().contains(&binding.prop())),
 			"the element's {prop:?} is bound to a value, so no transition moves it"
+		);
+		debug_assert!(
+			!frame_lengths
+				.iter()
+				.any(|length| length.prop == binding.prop()),
+			"the element's {prop:?} is bound to a value, so it takes no length from a frame"
 		);
 		binding
 	}

@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use gpui_native_layout::{Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{
-	AccessibilityAction, AttachmentId, Batch, BatchSeq, ClickSource, DefiniteLength, Length,
-	NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
+	AccessibilityAction, AnimatedProp, AttachmentId, Batch, BatchSeq, ClickSource, DefiniteLength,
+	Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JObject, JString};
@@ -58,6 +58,9 @@ struct Attached {
 	tree: LayoutTree,
 	/// Four numbers a node, indexed by node id: what the last layout of the node gave it.
 	frames: Vec<f32>,
+	/// The props that follow frames whose values changed since the host last took them, as
+	/// [`native_frame_lengths`] gives them.
+	followed: Vec<u8>,
 }
 
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
@@ -188,6 +191,7 @@ pub fn native_attach<'local>(
 				id,
 				tree,
 				frames: Vec::new(),
+				followed: Vec::new(),
 			});
 			main.send(HostEvent::Attached {
 				attachment: id,
@@ -209,7 +213,8 @@ pub fn native_detach<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>) {
 }
 
 /// Checks `batch`, which is written for the current attachment, and takes its layout props. The
-/// host then gives the same ops to its views.
+/// host then gives the same ops to its views, and the props that the batch stopped from following
+/// frames, which [`native_frame_lengths`] gives it.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_apply<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, batch: JByteArray<'local>,
@@ -218,16 +223,17 @@ pub fn native_apply<'local>(
 		let bytes = env.convert_byte_array(&batch)?;
 		let batch = Batch::parse(&bytes).expect("the engine writes batches that decode");
 		MAIN_THREAD.with_borrow_mut(|main| {
-			let attached = main.attached();
+			let Attached {
+				id, tree, followed, ..
+			} = main.attached();
 			assert_eq!(
 				batch.header().attachment,
-				attached.id,
+				*id,
 				"the host drops a batch written for an earlier attachment"
 			);
-			attached
-				.tree
-				.apply(&batch)
+			tree.apply(&batch)
 				.expect("the engine writes batches that leave one well-formed tree");
+			tree.unfollow_frame_lengths(|node, prop| write_followed(followed, node, prop));
 		});
 		Ok(())
 	})
@@ -789,6 +795,37 @@ pub fn native_show_layout<'local>(
 	});
 }
 
+/// Returns each prop that a frame has had show another value since the last call, in the order
+/// they changed, or null if there is none: one that a batch stopped from following a frame shows
+/// its own value, and one whose length a layout resolved shows that length. Each is the id of its
+/// node and then the prop's id and its value, as a `SetProps` op has them.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_frame_lengths<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>,
+) -> JByteArray<'local> {
+	env.with_env_no_catch(|env| -> Result<JByteArray<'local>> {
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let followed = &mut main.attached().followed;
+			if followed.is_empty() {
+				return Ok(JByteArray::default());
+			}
+			let shown = env.byte_array_from_slice(followed)?;
+			followed.clear();
+			Ok(shown)
+		})
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Writes to `followed` that `node` shows `prop`, a prop that follows a frame, as
+/// [`native_frame_lengths`] gives it.
+fn write_followed(followed: &mut Vec<u8>, node: NodeId, prop: Prop<'static>) {
+	followed.extend_from_slice(&node.0.to_le_bytes());
+	AnimatedProp::new(prop)
+		.expect("a transition can move each prop that can follow a frame")
+		.write_entry(followed);
+}
+
 /// Returns how much of each pixel the SVG `document` covers once it is scaled until it is `width`
 /// pixels wide, one byte a pixel, row by row from the top. The number of rows follows from the
 /// SVG's proportions. Returns null, and logs why, if the document cannot be shown at that width.
@@ -816,7 +853,8 @@ pub fn native_svg_mask<'local>(
 /// Text, native views and text inputs are measured as [`measure`] says. Each node that scrolls is
 /// given the size of what it has to show with `host.scrollContent(node, width, height)`, and each
 /// native view and text input how far in from the edges of its frame what it holds goes with
-/// `host.insets(node, left, top, right, bottom)`.
+/// `host.insets(node, left, top, right, bottom)`. The props that follow the frames it lays out
+/// and show another value are kept for [`native_frame_lengths`].
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
@@ -867,10 +905,15 @@ pub fn native_layout_row<'local>(
 impl Attached {
 	/// Tells `host` of the last layout: the frame of each node it laid out goes to `frames`, the
 	/// size of what each of those that scroll has to show to `host.scrollContent`, and the insets
-	/// of each native view and text input to `host.insets`.
+	/// of each native view and text input to `host.insets`. The props that follow the frames it
+	/// laid out and show another value are kept for [`native_frame_lengths`].
 	fn report(
 		&mut self, env: &mut Env<'_>, host: &JObject<'_>, frames: &JFloatArray<'_>,
 	) -> Result<()> {
+		let followed = &mut self.followed;
+		self.tree
+			.resolve_frame_lengths(|node, prop| write_followed(followed, node, prop));
+
 		for (node, frame) in self.tree.frames() {
 			let at = 4 * usize::try_from(node.0).expect("a `u32` fits in a `usize` here");
 			if self.frames.len() < at + 4 {

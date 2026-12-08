@@ -13,6 +13,7 @@ mod dialog;
 mod divider;
 mod floating_action_button;
 mod floating_action_button_menu;
+mod frame_lengths;
 mod icon_button;
 mod linear_progress_indicator;
 mod list_item;
