@@ -80,6 +80,19 @@ class TransitionTest {
 		}
 	}
 
+	@Test
+	fun anIconsTweenRecolorsItFromTheColorItIsDrawnIn() {
+		show(animations = true) { scenario, frames ->
+			val (from, to) = colors(ends(scenario).first)
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { it.iconColor == to }
+
+			val shown = now { frames.drop(start) }
+			assertTrue("the icon is drawn in colors between red and blue on its way: $shown", shown.any { it.iconColor?.isColorBetween(from, to) == true })
+		}
+	}
+
 	/** The tweened box moves along CSS's ease-in, which is a sixth of the way behind a steady pace around halfway. */
 	@Test
 	fun aTweenMovesItsBoxAlongItsEasing() {
@@ -550,8 +563,8 @@ class TransitionTest {
 
 	/**
 	 * What a frame showed: where each box was drawn, in dp from where it is laid out, and how, whether "Moved" said yes,
-	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes, the colors of the tinted text and input, and
-	 * how the outlined box was drawn.
+	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes, the colors of the tinted text, input and icon,
+	 * and how the outlined box was drawn.
 	 */
 	private data class Shown(
 		val time: Long,
@@ -568,6 +581,7 @@ class TransitionTest {
 		val repressed: Boolean,
 		val tintedColor: Int?,
 		val inputColor: Int,
+		val iconColor: Int?,
 		val outlined: Outlined,
 	)
 
@@ -607,6 +621,7 @@ class TransitionTest {
 				val pressed = element(activity, "Pressed")
 				val faded = element(activity, "Faded")
 				val tinted = element(activity, "Tinted")
+				val icon = described(activity, "Icon")
 				val outlinedStage = element(activity, "Outlined").parent as View
 				val borderedInside = element(activity, "Bordered")
 				val content = activity.findViewById<View>(android.R.id.content)
@@ -633,6 +648,7 @@ class TransitionTest {
 							repressed = repressed.text() == "Repressed: yes",
 							tintedColor = Drawn(tinted).opaque(),
 							inputColor = input.currentTextColor,
+							iconColor = Drawn(icon).opaque(),
 							outlined = outlined(outlinedStage, borderedInside),
 						),
 					)
