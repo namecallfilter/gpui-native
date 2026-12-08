@@ -24,9 +24,10 @@ use crate::{
 ///
 /// The app makes one with `cx.new(|cx| DrivenValue::free(0., cx))`, or a value the host runs
 /// itself with [`looping`](Self::looping), or that an element's scrolls move with
-/// [`scroll_offset`](Self::scroll_offset), [`scroll_movement`](Self::scroll_movement) or
-/// [`list_movement`](Self::list_movement), or that presses move with [`pressed`](Self::pressed),
-/// or that the system's back gesture moves with [`back`](Self::back), and keeps the entity as it
+/// [`scroll_offset`](Self::scroll_offset), [`scroll_movement`](Self::scroll_movement),
+/// [`list_offset`](Self::list_offset) or [`list_movement`](Self::list_movement), or that presses
+/// move with [`pressed`](Self::pressed), or that the system's back gesture moves with
+/// [`back`](Self::back), and keeps the entity as it
 /// keeps a [`ScrollHandle`]. The host has the value from the first batch that binds a prop to it,
 /// or that shows an element whose scrolls move it, that presses it or whose back gesture moves it,
 /// until a batch after its last handle is dropped. An element holds a handle to each value it
@@ -183,6 +184,31 @@ impl DrivenValue {
 		let id = cx.value_ids.next();
 		list.link(cx.entity(), id);
 		Self::movement(id, Axis::Vertical, &range)
+	}
+
+	/// A value that the host keeps at how far, in logical pixels, the items of a list that shows
+	/// `list` have scrolled up from where the first of them is at the list's top, on every frame
+	/// the list scrolls or is laid out, whether or not the app thread is free.
+	///
+	/// The value is exact while the list has its first item in sight, and is [`f32::MAX`] while
+	/// it has only later items in sight, as an app that observes it is told too. So it is for
+	/// props bound through stops that end within the first item's height, not for arithmetic. A
+	/// list whose first item is under its top, as a list aligned to its bottom has it while its
+	/// items do not fill it, is at 0.
+	///
+	/// It starts at 0, and the host moves it to where the list is as the list is first laid out,
+	/// before the list is drawn. A list aligned to its bottom opens at its last item, so the value
+	/// is `f32::MAX` from the list's first frame unless the first item is in sight then.
+	///
+	/// The state holds the value until the state is dropped. The scrolls of a list that shows the
+	/// state move it, and it stands still while no list does.
+	pub fn list_offset(list: &ListState, cx: &mut Context<Self>) -> Self {
+		let id = cx.value_ids.next();
+		list.link(cx.entity(), id);
+		let source = ValueSource::ScrollOffset {
+			axis: wire::Axis::Vertical,
+		};
+		Self::new(id, source, 0.)
 	}
 
 	/// A value that the host moves to 1 with `press` while an element that

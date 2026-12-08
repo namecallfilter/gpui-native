@@ -362,6 +362,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun scrollOffset(node: Int, axis: Int): Float {
 			val view = nodes[node]!!
+			if (view is ListView) return view.offset()
 			val offset = if (axis == Wire.Axis.HORIZONTAL) view.scrollX else view.scrollY
 			return offset / resources.displayMetrics.density
 		}
