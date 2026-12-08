@@ -98,6 +98,35 @@ class TopAppBarsTest {
 	}
 
 	@Test
+	fun aMediumBarOverAListFollowsTheRoomUnderItAsTheRoomsViewsComeAfterAJumpToTheListsStart() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose("Top app bars")
+			val button = texts(scenario) { texts -> texts.any { it.text == CHAT } }.first { it.text == CHAT }
+			tap(button)
+			texts(scenario, { activity -> elementOrNull(activity, "Line $LINES") != null }) { true }
+			now { list(it).scrollBy(0, -3_000_000) }
+			awaitBar("the bar expands as the list comes back to its first line, every row shown", 112f) { activity ->
+				rows(activity).all { it.childCount > 0 }
+			}
+			// A screen and a half on, the list lets go of the views of the room and the first lines, and keeps those of the
+			// lines after them, so a jump back shows blanks for the room and the first lines over lines that are shown.
+			now { list(it).let { list -> list.scrollBy(0, list.height * 3 / 2) } }
+			now { activity ->
+				list(activity).scrollBy(0, -3_000_000)
+				val rows = rows(activity)
+				check(rows.first().childCount == 0 && rows.last().childCount > 0) {
+					"right after the jump, the room is a blank over lines that are shown"
+				}
+			}
+			// The lines that are shown stay where they are as the views of the room come, taller than its blank, so the room
+			// grows up past the list's top and the list is further into it than the bar collapses, with no scroll.
+			awaitBar("the bar collapses as far as the room's views take the list into it", 64f) {
+				elementOrNull(it, "Line 1") != null
+			}
+		}
+	}
+
+	@Test
 	fun theBarsSearchActionTakesATouchAndItsCloseButtonClosesTheScreen() {
 		show("Small, pinned") { scenario ->
 			tap(onScreen(scenario, "Search"))
@@ -180,6 +209,13 @@ class TopAppBarsTest {
 
 	/** The view of the screen's list, which is beside the bar. */
 	private fun list(activity: GpuiActivity): View = views(bar(activity).parent as View).single { it is RecyclerView }
+
+	/**
+	 * The views that the list has for the rows in sight, from the top, each holding the views of its row or, as a blank,
+	 * none.
+	 */
+	private fun rows(activity: GpuiActivity): List<ViewGroup> =
+		(list(activity) as ViewGroup).let { list -> (0 until list.childCount).map { list.getChildAt(it) as ViewGroup } }
 
 	/**
 	 * Whether the lower row's title starts no higher than the row, under the safe area's top and the top row's 64 dp,
