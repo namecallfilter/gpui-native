@@ -6,7 +6,9 @@
 //! 8 dp tall over the top of its box, its later sibling. "Under" has a dark bar over the top half
 //! of it and of its box, its later sibling, which occludes it, and the two are in a row that counts
 //! the pointers going down on it, as "Around", which a pointer on the bar is not. "Cut" sits in a
-//! parent no larger than it, which cuts its box.
+//! parent no larger than it, which cuts its box. "Late" sits alone at the start of a row and takes
+//! touches only in itself until a click on "Give Late a box", beside it, gives it its box, and the
+//! button then reads "Late has a box".
 
 use gpui::native::{AccessibleElement, RippleElement, TouchTargetElement};
 use gpui::prelude::*;
@@ -30,23 +32,30 @@ const SIDE: f32 = 24.;
 const TARGET: f32 = 48.;
 
 /// The boxes, in the order their counts are shown.
-const BOXES: [&str; 6] = ["Small", "Left", "Right", "Covered", "Under", "Cut"];
+const BOXES: [&str; 7] = ["Small", "Left", "Right", "Covered", "Under", "Cut", "Late"];
 
 /// The app's one screen.
 #[derive(Debug, Default)]
 pub struct Targets {
 	/// How many times each of [`BOXES`] was clicked.
-	clicks: [u32; 6],
+	clicks: [u32; 7],
 	/// The box a pointer last went down on.
 	pressed: Option<&'static str>,
 	/// How many times a pointer went down on the row around "Under" and the bar over it.
 	downs_around: u32,
+	/// Whether "Late" takes touches in a box [`TARGET`] square.
+	late_box: bool,
 }
 
 impl Targets {
 	/// A box that takes touches in a box [`TARGET`] square and is labelled `label`, the box at
 	/// `index` in [`BOXES`].
 	fn target(index: usize, cx: &mut Context<Self>) -> Stateful<Div> {
+		Self::plain(index, cx).touch_target(px(TARGET))
+	}
+
+	/// The box at `index` in [`BOXES`], which takes touches only in itself.
+	fn plain(index: usize, cx: &mut Context<Self>) -> Stateful<Div> {
 		let label = BOXES[index];
 		div()
 			.id(label)
@@ -54,7 +63,6 @@ impl Targets {
 			.size(px(SIDE))
 			.bg(rgb(0xff_0000))
 			.ripple(rgba(0x0000_0080))
-			.touch_target(px(TARGET))
 			.accessibility(|a| a.label(label))
 			.on_mouse_down(
 				MouseButton::Left,
@@ -151,6 +159,30 @@ impl Render for Targets {
 					),
 			)
 			.child(div().flex_none().size(px(SIDE)).child(Self::target(5, cx)))
+			.child(
+				div()
+					.flex()
+					.items_center()
+					.gap_x(px(48.))
+					.h(px(TARGET))
+					.child(
+						Self::plain(6, cx)
+							.when(self.late_box, |late| late.touch_target(px(TARGET))),
+					)
+					.child(
+						div()
+							.id("give")
+							.child(if self.late_box {
+								"Late has a box"
+							} else {
+								"Give Late a box"
+							})
+							.on_click(cx.listener(|targets: &mut Self, _, _, cx| {
+								targets.late_box = true;
+								cx.notify();
+							})),
+					),
+			)
 	}
 }
 

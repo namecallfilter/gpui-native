@@ -10,6 +10,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,6 +53,50 @@ class TargetsTest {
 				tapAt(small.left - dp(scenario, 14), small.centerY())
 				tapAt(small.centerX(), small.top - dp(scenario, 6))
 			}
+		}
+	}
+
+	@Test
+	fun aTouchPastTheBoxOfABoxWithRoomAroundItIsNotTheBoxs() {
+		show { scenario ->
+			// Small's parent ends where its box does, so only a box in a wider parent shows where the box ends.
+			val right = bounds(scenario, "Right")
+			only(scenario, "Right", 1) {
+				tapAt(right.right + dp(scenario, 14), right.centerY())
+				tapAt(right.right + dp(scenario, 10), right.centerY())
+			}
+		}
+	}
+
+	@Test
+	fun aTouchThatStraysPastTheBoxUnpressesTheBoxAndClicksNothing() {
+		show { scenario ->
+			val right = bounds(scenario, "Right")
+			val before = BOXES.associateWith { count(scenario, it) }
+			val down = SystemClock.uptimeMillis()
+			touchAt(right.right + dp(scenario, 6), right.centerY(), MotionEvent.ACTION_DOWN, down)
+			touchAt(right.right + dp(scenario, 7), right.centerY(), MotionEvent.ACTION_MOVE, down)
+			assertTrue("the touch in the box presses it", onActivity(scenario) { box(it, "Right").isPressed })
+			touchAt(right.right + dp(scenario, 40), right.centerY(), MotionEvent.ACTION_MOVE, down)
+			assertFalse("the touch past the box and the slop unpresses it", onActivity(scenario) { box(it, "Right").isPressed })
+			touchAt(right.right + dp(scenario, 40), right.centerY(), MotionEvent.ACTION_UP, down)
+			// What the touch clicked has been told of by then.
+			SystemClock.sleep(500)
+			assertEquals(before, BOXES.associateWith { count(scenario, it) })
+		}
+	}
+
+	@Test
+	fun aBoxThatGainsItsBoxTakesTouchesInIt() {
+		show { scenario ->
+			val late = bounds(scenario, "Late")
+			only(scenario, "Late", 1) {
+				tapAt(late.right + dp(scenario, 10), late.centerY())
+				tapAt(late.centerX(), late.centerY())
+			}
+			onActivity(scenario) { click(it, "Give Late a box") }
+			texts(scenario) { texts -> texts.any { it.text == "Late has a box" } }
+			only(scenario, "Late", 1) { tapAt(late.right + dp(scenario, 10), late.centerY()) }
 		}
 	}
 
@@ -143,6 +189,29 @@ class TargetsTest {
 		}
 	}
 
+	@Test
+	fun accessibilityServicesAreToldTheBoxOfABoxWhereItIsInItsParent() {
+		show { scenario ->
+			onActivity(scenario) { activity ->
+				val right = box(activity, "Right")
+				val row = right.parent as View
+				// Right's box reaches 12 dp past each of its sides, cut to the row.
+				val growth = 12 * activity.resources.displayMetrics.density
+				val edges = listOf(
+					max(right.left - growth, 0f),
+					max(right.top - growth, 0f),
+					min(right.right + growth, row.width.toFloat()),
+					min(right.bottom + growth, row.height.toFloat()),
+				)
+				val info = checkNotNull(row.createAccessibilityNodeInfo().touchDelegateInfo) { "the row passes on no touch" }
+				val regions = (0 until info.regionCount).map { info.getRegionAt(it).bounds }
+				assertTrue("$regions holds Right's box at $edges", regions.any { region ->
+					listOf(region.left, region.top, region.right, region.bottom).zip(edges).all { (edge, at) -> abs(edge - at) <= 1 }
+				})
+			}
+		}
+	}
+
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text.startsWith("Pressed: ") } }
@@ -217,6 +286,6 @@ class TargetsTest {
 	}
 
 	private companion object {
-		val BOXES = listOf("Small", "Left", "Right", "Covered", "Under", "Cut")
+		val BOXES = listOf("Small", "Left", "Right", "Covered", "Under", "Cut", "Late")
 	}
 }
