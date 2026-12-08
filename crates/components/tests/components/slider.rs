@@ -323,6 +323,14 @@ impl Listening {
 	fn told(&self) -> Vec<f32> {
 		self.told.borrow().clone()
 	}
+
+	/// Has an accessibility service ask for each of `actions` in turn.
+	fn ask(&mut self, actions: impl IntoIterator<Item = RangeAction>) {
+		for action in actions {
+			self.app.range_action(self.node, action);
+			self.app.take_batches();
+		}
+	}
 }
 
 /// The values that `bytes` creates, the number each starts at, and what moves each.
@@ -425,6 +433,13 @@ fn a_slider_draws_its_track_apart_from_its_thumb_with_a_dot_at_its_end() {
 		active(398., PRIMARY),
 		thumb(398., 4., PRIMARY),
 	]);
+}
+
+#[test]
+fn a_slider_with_no_room_draws_its_thumb_alone() {
+	assert_shapes(&drawn(|| listened(0.5), 0., 0.5)[0], &[thumb(
+		2., 4., PRIMARY,
+	)]);
 }
 
 #[test]
@@ -755,7 +770,7 @@ fn a_change_of_the_app_s_value_while_a_finger_is_on_the_slider_moves_the_thumb_o
 fn an_accessibility_service_sets_the_value_on_the_nearest_stop_and_moves_it_a_stop_or_a_twentieth()
 {
 	let mut level = Listening::open(40., true, stepped);
-	for action in [
+	level.ask([
 		RangeAction::Set(26.),
 		RangeAction::Set(30.),
 		RangeAction::Increment,
@@ -763,45 +778,35 @@ fn an_accessibility_service_sets_the_value_on_the_nearest_stop_and_moves_it_a_st
 		RangeAction::Increment,
 		RangeAction::Decrement,
 		RangeAction::Set(80.),
-	] {
-		let node = level.node;
-		level.app.range_action(node, action);
-		level.app.take_batches();
-	}
+	]);
 	// A value as near to two stops is put on the higher, and one at the slider's value or past
 	// where it can go tells the app nothing.
 	assert_eq!(level.told(), [20., 40., 60., 100., 80.]);
 
 	let mut volume = Listening::open(0.5, true, listened);
-	for action in [
+	volume.ask([
 		RangeAction::Increment,
 		RangeAction::Decrement,
 		RangeAction::Decrement,
 		RangeAction::Set(0.123),
-	] {
-		let node = volume.node;
-		volume.app.range_action(node, action);
-		volume.app.take_batches();
-	}
+	]);
 	assert_eq!(volume.told(), [0.55, 0.5, 0.45, 0.123]);
 
 	// A twentieth or a stop is of the range's length, wherever the range starts.
+	let moves = [
+		RangeAction::Increment,
+		RangeAction::Increment,
+		RangeAction::Decrement,
+	];
 	let mut balance = Listening::open(0., true, balanced);
-	let mut half = Listening::open(-100., true, |value| {
-		stepped(value).range(-100.0..=0.).steps(1)
-	});
-	for listening in [&mut balance, &mut half] {
-		for action in [
-			RangeAction::Increment,
-			RangeAction::Increment,
-			RangeAction::Decrement,
-		] {
-			let node = listening.node;
-			listening.app.range_action(node, action);
-			listening.app.take_batches();
-		}
-	}
+	balance.ask(moves);
 	assert_eq!(balance.told(), [0.1, 0.2, 0.1]);
+	let mut half = Listening::open(-100., true, |value| {
+		Slider::new("half", "Half", value)
+			.range(-100.0..=0.)
+			.steps(1)
+	});
+	half.ask(moves);
 	assert_eq!(half.told(), [-50., 0., -50.]);
 }
 
