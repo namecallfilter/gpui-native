@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.content.Intent
 import android.os.Build
 import android.view.KeyEvent
 import androidx.lifecycle.Lifecycle
@@ -369,6 +370,23 @@ class BackTest {
 			// later layout puts them in its slots.
 			scenario.onActivity { click(it, "Hidden page") }
 			texts(scenario) { texts -> texts.any { it.text == "Hidden row 1" } }
+
+			back()
+			awaitLeft(scenario)
+		}
+	}
+
+	@Test
+	fun backLeavesAnActivityWhoseAppASecondActivityTookOnceTheSecondHasClosed() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			reset(scenario)
+			// The second activity's view takes the app from the first's as it is attached to its window.
+			scenario.onActivity { it.startActivity(Intent(it, GpuiActivity::class.java)) }
+			awaitState(scenario, Lifecycle.State.CREATED)
+			await("the second activity to have the window's focus") { now { it.hasWindowFocus() } }
+			back()
+			awaitState(scenario, Lifecycle.State.RESUMED)
+			await("the first activity to have the window's focus") { onActivity(scenario) { it.hasWindowFocus() } }
 
 			back()
 			awaitLeft(scenario)
