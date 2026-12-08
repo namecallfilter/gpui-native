@@ -19,8 +19,8 @@
 use std::fmt;
 
 use gpui::native::{
-	Accessibility, AccessibleElement, Animated, Edge, ImeAction, InputType, MeasuredElement,
-	StyledExt, TextInput, TextInputState, TransitionElement, WindowExt, text_input,
+	Accessibility, AccessibleElement, Animated, Edge, FrameElement, FrameHandle, ImeAction,
+	InputType, StyledExt, TextInput, TextInputState, TransitionElement, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -29,7 +29,6 @@ use gpui::{
 };
 
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
-use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::{ColorScheme, MotionScheme, Theme, TypeStyleExt, Typography};
 
 /// The least width of a text field, in dp.
@@ -309,8 +308,10 @@ impl Styled for TextField {
 impl RenderOnce for TextField {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
 		let notched = self.kind == Kind::Outlined && self.label.is_some();
-		let label_width =
-			notched.then(|| window.use_keyed_state(self.id.clone(), cx, |_, _| LaidOutWidth(None)));
+		let label_frame = notched.then(|| {
+			let frame = window.use_keyed_state(self.id.clone(), cx, |_, cx| FrameHandle::new(cx));
+			*frame.read(cx)
+		});
 		let theme = Theme::global(cx);
 		let typography = &theme.typography;
 		let motion = &theme.motion;
@@ -318,7 +319,6 @@ impl RenderOnce for TextField {
 		let state = self.state.read(cx);
 		let focused = state.focus_handle().is_focused(window);
 		let minimized = focused || !state.text().is_empty();
-		let laid_out = label_width.as_ref().and_then(|width| width.read(cx).0);
 		let look = match (self.disabled, self.error, focused) {
 			(true, ..) => Look::Disabled,
 			(false, true, _) => Look::Error,
@@ -348,7 +348,7 @@ impl RenderOnce for TextField {
 					label,
 					minimized,
 					colors.accent,
-					label_width,
+					label_frame,
 					theme,
 				))
 		});
@@ -362,9 +362,10 @@ impl RenderOnce for TextField {
 					.rounded_t(theme.shapes.extra_small)
 					.bg(scheme.surface_container_highest),
 				Kind::Outlined => container.child(
-					outline(focused, look, colors.outline, theme).when(notched, |outline| {
-						notch(outline, laid_out, minimized, theme)
-					}),
+					outline(focused, look, colors.outline, theme)
+						.when_some(label_frame, |outline, label| {
+							notch(outline, label, minimized, theme)
+						}),
 				),
 			})
 			.child(input)
@@ -469,10 +470,9 @@ impl Placement {
 }
 
 /// The text of a label, `label`, in `color`, in `body_small` if it is `minimized`, as `shrink`
-/// draws it, whose width the host keeps in `width` each time it lays it out, if that is given.
+/// draws it, whose frame is the one `frame` names, if that is given.
 fn label_text(
-	label: SharedString, minimized: bool, color: Hsla, width: Option<Entity<LaidOutWidth>>,
-	theme: &Theme,
+	label: SharedString, minimized: bool, color: Hsla, frame: Option<FrameHandle>, theme: &Theme,
 ) -> Div {
 	let typography = &theme.typography;
 	let motion = &theme.motion;
@@ -486,7 +486,7 @@ fn label_text(
 		.transition(Animated::Scale, motion.fast_spatial)
 		.transition(Animated::TextColor, motion.fast_effects)
 		.accessibility(Accessibility::hidden)
-		.when_some(width, |text, width| text.on_layout(keep_width(width)))
+		.when_some(frame, |text, frame| text.track_frame(&frame))
 		.child(label)
 }
 
@@ -510,23 +510,18 @@ fn outline(focused: bool, look: Look, color: Hsla, theme: &Theme) -> Div {
 }
 
 /// Cuts the gap for an outlined field's label in the top of `outline`, which is open around the
-/// label while it is `minimized`, once the host has laid the label out `laid_out` dp wide in
-/// `body_large`.
-fn notch(outline: Div, laid_out: Option<f32>, minimized: bool, theme: &Theme) -> Div {
-	let length = laid_out.filter(|_| minimized).map_or(0., |width| {
-		width * shrunk(&theme.typography) + 2. * OUTLINED_LABEL_PADDING
-	});
+/// label while it is `minimized`, as long as the label laid out in `body_large`, whose frame
+/// `label` names, is once it is shrunk.
+fn notch(outline: Div, label: FrameHandle, minimized: bool, theme: &Theme) -> Div {
+	let length = label.width().times(shrunk(&theme.typography)) + px(2. * OUTLINED_LABEL_PADDING);
 	outline
 		.border_gap(
 			Edge::Top,
 			px(TEXT_FIELD_PADDING - OUTLINED_LABEL_PADDING),
-			px(length),
+			px(0.),
 		)
-		// The gap opens at once to a label laid out for the first time, as a change in the render
-		// that adds its transition is not moved by it.
-		.when(laid_out.is_some(), |outline| {
-			outline.transition(Animated::BorderGap, theme.motion.fast_spatial)
-		})
+		.when(minimized, |outline| outline.border_gap_length_frame(length))
+		.transition(Animated::BorderGap, theme.motion.fast_spatial)
 }
 
 /// The box that `icon` is centered in, as wide as the least interactive size and as tall as the

@@ -157,6 +157,22 @@ class DragTest {
 	}
 
 	@Test
+	fun aSheetDrawnAtHalfItsSizeThatItsListMovesSettlesFromTheFingersSpeedInTheSheet() {
+		show { scenario ->
+			val flings = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledMinimumFlingVelocity / DP
+			assertTrue("the list flings, and tells the sheet of it, at 80 dp a second on the screen: $flings", flings <= 80f)
+			shrink(scenario)
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, SLOP)
+			// 80 dp a second on the screen is 160 in the sheet, past its threshold of 125, short of 56 dp in the sheet.
+			finger.drift(80f, 16f)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
+		}
+	}
+
+	@Test
 	fun aVolumeSliderDrawnAtHalfItsSizeIsFullAsFarAsTheFingerOnTheScreen() {
 		show { scenario ->
 			shrink(scenario)
