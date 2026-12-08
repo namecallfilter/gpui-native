@@ -9,12 +9,16 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
+import android.widget.FrameLayout
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
 import kotlin.math.abs
@@ -79,6 +83,59 @@ class EnvironmentTest {
 					status.shows("Safe area", bars.top / density, bars.right / density, bars.bottom / density, bars.left / density) &&
 					status.shows("Keyboard", 0f) &&
 					status.line("Appearance")?.startsWith(if (dark) "Dark," else "Light,") == true
+			}
+		}
+	}
+
+	@Test
+	fun gpuiActivityDrawsTheAppLaidOutForItsSizeFromItsFirstFrame() {
+		val frames = ArrayList<Frame>()
+		// The registry holds its callbacks weakly, so this one is kept here until the test ends.
+		val callback = ActivityLifecycleCallback { activity, stage ->
+			if (stage == Stage.CREATED && activity is GpuiActivity) noteFrames(gpuiView(activity), frames)
+		}
+		ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(callback)
+		try {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				await("a frame drawn with the app's status") { onActivity(scenario) { frames.any(Frame::shown) } }
+				scenario.onActivity {
+					val first = frames.first(Frame::shown)
+					assertTrue("the first frame drawn with the app's status shows the view's size and safe area: $first", first.right)
+				}
+			}
+		} finally {
+			ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(callback)
+		}
+	}
+
+	@Test
+	fun aViewInAHiddenParentTakesTheAppOnceItIsShownLaidOutForItsSizeAndKeepsIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { _, status -> status.line("Viewport") != null }
+			val frames = ArrayList<Frame>()
+			val (old, parent) = onActivity(scenario) { activity ->
+				val view = GpuiView(activity)
+				noteFrames(view, frames)
+				gpuiView(activity) to FrameLayout(activity).apply {
+					visibility = View.GONE
+					addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+					activity.findViewById<ViewGroup>(android.R.id.content)
+						.addView(this, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+				}
+			}
+			await("a frame drawn with the view in its window, hidden") { onActivity(scenario) { frames.isNotEmpty() } }
+			scenario.onActivity { parent.visibility = View.VISIBLE }
+			await("a frame drawn with the app's status") { onActivity(scenario) { frames.any(Frame::shown) } }
+			val drawn = onActivity(scenario) {
+				val first = frames.first(Frame::shown)
+				assertTrue("the first frame drawn with the app's status shows the view's size and safe area: $first", first.right)
+				old.requestLayout()
+				frames.size
+			}
+			await("a frame drawn after the view the app was taken from is laid out again") { onActivity(scenario) { frames.size > drawn } }
+			scenario.onActivity {
+				val since = frames.dropWhile { !it.shown }
+				assertTrue("the view the app was taken from does not take it back: $since", since.all(Frame::shown))
 			}
 		}
 	}
@@ -210,6 +267,8 @@ class EnvironmentTest {
 			val (activity, dpi) = onActivity(scenario) { it to it.resources.displayMetrics.densityDpi }
 			val larger = dpi * 5 / 4
 			val unpadded = unpaddedFrames(scenario)
+			val frames = ArrayList<Frame>()
+			scenario.onActivity { noteFrames(gpuiView(it), frames) }
 
 			shell("wm density $larger")
 			awaitStatus(scenario) { current, status ->
@@ -222,6 +281,8 @@ class EnvironmentTest {
 			scenario.onActivity {
 				assertSame("the activity is not made again", activity, it)
 				assertTrue("no frame is drawn with its root out of the safe area: $unpadded", unpadded.isEmpty())
+				val scaled = frames.firstOrNull { frame -> frame.status.shows("Scale", it.resources.displayMetrics.density) }
+				assertTrue("the first frame drawn at the new scale shows the view's size and safe area: $scaled", scaled?.right == true)
 			}
 		}
 	}
@@ -346,10 +407,10 @@ class EnvironmentTest {
 	}
 
 	/** The lines of the status, by their labels, as the app shows them. */
-	private class Status(texts: List<Text>) {
+	private class Status(texts: List<String>) {
 		private val lines = texts.mapNotNull { text ->
-			val label = text.text.substringBefore(": ", "")
-			if (label.isEmpty()) null else label to text.text.substringAfter(": ")
+			val label = text.substringBefore(": ", "")
+			if (label.isEmpty()) null else label to text.substringAfter(": ")
 		}.toMap()
 
 		fun line(label: String): String? = lines[label]
@@ -365,7 +426,38 @@ class EnvironmentTest {
 
 	/** Waits until [shows] accepts the activity and the status as it is at the same moment. */
 	private fun <A : Activity> awaitStatus(scenario: ActivityScenario<A>, shows: (A, Status) -> Boolean) {
-		texts(scenario) { texts -> onActivity(scenario) { shows(it, Status(texts)) } }
+		texts(scenario) { texts -> onActivity(scenario) { shows(it, Status(texts.map(Text::text))) } }
+	}
+
+	/** The status that a frame shows, if any, and the view's size and safe area, in dp, as they are when it is drawn. */
+	private class Frame(val status: Status, private val size: FloatArray, private val safeArea: FloatArray) {
+		val shown: Boolean get() = status.line("Viewport") != null
+		val right: Boolean get() = status.shows("Viewport", *size) && status.shows("Safe area", *safeArea)
+
+		override fun toString() = "$status, drawn at ${size.contentToString()} with a safe area of ${safeArea.contentToString()}"
+	}
+
+	/**
+	 * Notes in [frames], from now on, each frame drawn in the window of [view], which fills it, with the app's status in
+	 * the view, in sight or not. Read them on the main thread.
+	 */
+	private fun noteFrames(view: GpuiView, frames: MutableList<Frame>) {
+		view.viewTreeObserver.addOnPreDrawListener {
+			val density = view.density
+			val bars = bars(view)
+			frames += Frame(
+				Status(lines(view)),
+				floatArrayOf(view.width / density, view.height / density),
+				floatArrayOf(bars.top / density, bars.right / density, bars.bottom / density, bars.left / density),
+			)
+			true
+		}
+	}
+
+	/** The texts in [view] and its children, whether they are in sight or not. */
+	private fun lines(view: View): List<String> = when (view) {
+		is ViewGroup -> (0 until view.childCount).flatMap { lines(view.getChildAt(it)) }
+		else -> listOfNotNull(view.createAccessibilityNodeInfo().text?.toString())
 	}
 
 	/**

@@ -208,11 +208,6 @@ class ValuesTest {
 	@Test
 	fun aSetMovesEachPropThatFollowsTheValueWithNoRender() {
 		show { scenario ->
-			// A new host tells the app its size after its first layout, and the render for that can reach the screen after
-			// the count is read. The app renders a click only after it, so a screen that shows what "Further" changes to
-			// shows it too. While "Right" presses the box, "Further" changes only its own label.
-			onActivity(scenario) { click(it, "Further") }
-			texts(scenario) { texts -> texts.any { it.text == "Nearer" } }
 			val renders = renders(scenario)
 			assertEquals("the bar is laid out with no width while the panel is out", 0f, onActivity(scenario, ::barAcross), 0f)
 			assertEquals(
@@ -232,6 +227,30 @@ class ValuesTest {
 				drawn.all { color -> color != null && CHANNELS.all { abs(color.channel(it) - (RED.channel(it) + BLUE.channel(it)) / 2) <= 1 } },
 			)
 			assertEquals("the app rendered nothing for the set", renders, renders(scenario))
+		}
+	}
+
+	/**
+	 * The app's window has rendered for the screen that the new host shows it, so the host is sent the views the app
+	 * has, with no render.
+	 */
+	@Test
+	fun anActivityMadeAgainAtTheSameSizeCostsTheAppNoRender() {
+		show { scenario ->
+			// While animations are off, the hidden spinner stands at a whole turn, where a new host starts it too, so the new
+			// host tells the app no number it has not heard.
+			animations(scenario, on = false)
+			texts(scenario) { texts -> texts.any { it.text == "Turned: 1.00" } }
+			// Each count is read once the screen shows the render for a click, which the app makes only after any render
+			// for the host events before it. While "Right" presses the box, "Further" and "Nearer" change only their label.
+			onActivity(scenario) { click(it, "Further") }
+			texts(scenario) { texts -> texts.any { it.text == "Nearer" } }
+			val renders = renders(scenario)
+			scenario.recreate()
+			texts(scenario) { texts -> texts.any { it.text == "Nearer" } }
+			onActivity(scenario) { click(it, "Nearer") }
+			texts(scenario) { texts -> texts.any { it.text == "Further" } }
+			assertEquals("the app rendered for the click and not for the new host", renders + 1, renders(scenario))
 		}
 	}
 
