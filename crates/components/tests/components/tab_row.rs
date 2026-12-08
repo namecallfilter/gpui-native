@@ -16,7 +16,7 @@ use gpui::prelude::*;
 use gpui::{App, bounds, div, point, px, rgb, size, svg};
 use gpui_native_components::{Tab, TabRow};
 use gpui_native_layout::{LayoutTree, Size};
-use gpui_native_wire::{Batch, DefiniteLength, FrameId, Length, Op, Prop, Rgba};
+use gpui_native_wire::{Batch, DefiniteLength, FrameId, Length, Op, Prop, PropChange, Rgba};
 
 use crate::support::{self, Icons};
 
@@ -55,15 +55,26 @@ impl Shown {
 		self.batches.extend(self.app.take_batches());
 	}
 
-	/// The props that the batches set each node, the last of each kind.
+	/// The props that the batches set each node, the last of each kind, without those that a later
+	/// batch resets.
 	fn props(&self) -> Vec<(NodeId, Vec<Prop<'_>>)> {
 		let mut nodes: BTreeMap<NodeId, Vec<Prop<'_>>> = BTreeMap::new();
 		for bytes in &self.batches {
-			for (node, props) in support::props(bytes) {
+			let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+			for op in batch.ops() {
+				let Op::SetProps { node, props } = op else {
+					continue;
+				};
 				let set = nodes.entry(node).or_default();
-				for prop in props {
-					set.retain(|kept| kept.id() != prop.id());
-					set.push(prop);
+				for change in props {
+					match change {
+						PropChange::Set(prop) => {
+							set.retain(|kept| kept.id() != prop.id());
+							set.push(prop);
+						}
+						PropChange::Reset(id) => set.retain(|kept| kept.id() != id),
+						PropChange::Bind(_) => {}
+					}
 				}
 			}
 		}
@@ -196,6 +207,14 @@ impl Shown {
 			.expect("a prop of the node takes its length from a frame")
 			.frame
 	}
+
+	/// The nodes that track `frame`.
+	fn tracking(&self, frame: FrameId) -> Vec<NodeId> {
+		self.with(&Prop::TrackedFrame(Some(frame)))
+			.into_iter()
+			.map(|(node, _)| node)
+			.collect()
+	}
 }
 
 /// Tabs labelled `labels`, which do nothing when clicked.
@@ -313,11 +332,9 @@ fn a_primary_row_s_indicator_is_as_wide_as_the_selected_tab_s_content_from_the_f
 	assert!(props.contains(&Prop::TopLeftRadius(1.5)), "{props:?}");
 	let followed = shown.followed(*bar);
 	let first = shown.children(shown.tabs()[0])[0];
-	assert!(
-		shown
-			.with(&Prop::TrackedFrame(Some(followed)))
-			.iter()
-			.any(|(node, _)| *node == first),
+	assert_eq!(
+		shown.tracking(followed),
+		[first],
 		"the bar follows the first tab's content"
 	);
 
@@ -335,11 +352,9 @@ fn a_primary_row_s_indicator_is_as_wide_as_the_selected_tab_s_content_from_the_f
 	let (_, bar) = &props[props.len() - 1];
 	assert_eq!(transitions(bar), spring(&["Width", "Height"]));
 	let third = shown.children(shown.tabs()[2])[0];
-	assert!(
-		shown
-			.with(&Prop::TrackedFrame(Some(followed)))
-			.iter()
-			.any(|(node, _)| *node == third),
+	assert_eq!(
+		shown.tracking(followed),
+		[third],
 		"the bar follows the third tab's content"
 	);
 }
@@ -520,25 +535,13 @@ fn two_primary_rows_with_tabs_of_the_same_ids_follow_the_content_of_their_own_ta
 	let bars = shown.with(&Prop::Background(PRIMARY));
 	let followed: Vec<FrameId> = bars.iter().map(|(bar, _)| shown.followed(*bar)).collect();
 	let tabs = shown.tabs();
-	let tracked: Vec<FrameId> = [tabs[0], tabs[2]]
-		.into_iter()
-		.map(|tab| {
-			let content = shown.children(tab)[0];
-			let props = shown.props();
-			let (_, props) = props
-				.into_iter()
-				.find(|(node, _)| *node == content)
-				.expect("the batches set props of the content");
-			props
-				.into_iter()
-				.find_map(|prop| match prop {
-					Prop::TrackedFrame(frame) => frame,
-					_ => None,
-				})
-				.expect("the selected tab's content names its frame")
-		})
-		.collect();
-	assert_eq!(followed, tracked);
+	for (frame, tab) in followed.iter().zip([tabs[0], tabs[2]]) {
+		assert_eq!(
+			shown.tracking(*frame),
+			[shown.children(tab)[0]],
+			"each row's bar follows the content of its own selected tab"
+		);
+	}
 	assert_ne!(followed[0], followed[1]);
 }
 
@@ -688,8 +691,19 @@ fn a_scrollable_row_s_indicator_is_under_the_selected_tab_from_the_first_frame()
 		spring(&["TranslateX", "TranslateY", "Width", "Height"])
 	);
 	let bars = primary.with(&Prop::Background(PRIMARY));
-	let (_, bar) = bars.last().expect("the indicator is in the primary color");
+	let (bar_node, bar) = bars.last().expect("the indicator is in the primary color");
 	assert!(bar.contains(&Prop::TopLeftRadius(1.5)), "{bar:?}");
+	let second = primary.tabs()[1];
+	assert_eq!(
+		primary.tracking(primary.followed(*indicator)),
+		[second],
+		"the indicator follows the selected tab"
+	);
+	assert_eq!(
+		primary.tracking(primary.followed(*bar_node)),
+		[primary.children(second)[0]],
+		"the bar follows the selected tab's content"
+	);
 
 	let secondary =
 		Shown::new(|| TabRow::secondary_scrollable("row", 1).tabs(tabs(&["One", "Two", "Three"])));

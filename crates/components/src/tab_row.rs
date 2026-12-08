@@ -389,8 +389,6 @@ impl RenderOnce for TabRow {
 			indicator: scheme.primary.into(),
 			motion: theme.motion.default_spatial,
 		};
-		// The row's id, so that a row that takes another's place has views of its own, which the
-		// host lays out and tells of.
 		let frames = window.with_id(self.id.clone(), |window| {
 			let frames = window.use_keyed_state("frames", cx, |_, cx| Frames {
 				tab: FrameHandle::new(cx),
@@ -398,6 +396,8 @@ impl RenderOnce for TabRow {
 			});
 			*frames.read(cx)
 		});
+		// The row's id, so that a row that takes another's place has views of its own, which the
+		// host lays out and tells of.
 		let mut row = div().id(self.id.clone()).w_full().bg(scheme.surface);
 		row.style().refine(&self.style);
 		row.child(match self.arrangement {
