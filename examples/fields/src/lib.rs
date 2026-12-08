@@ -41,8 +41,8 @@ pub const CURSOR: u32 = 0x23_a55a;
 /// The input's selection color, `0xRRGGBBAA`, while it has the app's colors.
 pub const SELECTION: u32 = 0x5865_f266;
 
-/// The input's selection color, `0xRRGGBBAA`, while it has the app's colors and "Mark" has marked
-/// it, which changes no other color of the input.
+/// The input's selection color, `0xRRGGBBAA`, once "Mark" has marked it, which gives it the app's
+/// other colors, so that from "Colored" it changes only the selection's color.
 pub const MARK: u32 = 0xfee7_5c66;
 
 /// The input's hint color while it has the app's colors.
