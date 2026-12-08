@@ -5,6 +5,13 @@ This branch is the cut (5643bc26) plus this folder. It is never a PR, and it is 
 - `rust.txt`: the headless Rust list, 357 mutants.
 - `device-b.txt`: one half of the device list, 235 mutants. The other half runs elsewhere, and no file is in both.
 - `device-api29.txt`: 12 mutants in code that runs only below Android 11 or 13, for an API 29 emulator.
+- `rest.txt`: the 95 mutants of `device-b.txt`, from K296-4 on, that had not run when its first run stopped. One stream
+  runs them from the top down, and the others from the bottom up, until they meet. `rest-ends.tsv` records which end
+  each row was run from, by whom, and its result.
+
+  Each stream claims its next rows before running them: 20 from the top, or 10 from the bottom, while at least 40 rows
+  are unclaimed. With fewer, the top takes the upper half of what is left, rounded up, and the bottom the rest. A claim
+  counts once it is in `rest-ends.tsv` on the remote, or once its stream has told the list's keeper.
 
 ## Needs
 
