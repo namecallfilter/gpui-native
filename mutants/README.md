@@ -12,6 +12,8 @@ This branch is the cut (5643bc26) plus this folder. It is never a PR, and it is 
   Each stream claims its next rows before running them: 20 from the top, or 10 from the bottom, while at least 40 rows
   are unclaimed. With fewer, the top takes the upper half of what is left, rounded up, and the bottom the rest. A claim
   counts once it is in `rest-ends.tsv` on the remote, or once its stream has told the list's keeper.
+- `api29-tests.txt`: the 7 mutants that survived only for want of an API 29 test, each to be kill-checked on API 29 by
+  the test written for it.
 
 ## Needs
 
