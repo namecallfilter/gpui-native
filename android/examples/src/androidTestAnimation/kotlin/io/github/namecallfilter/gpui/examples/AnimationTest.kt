@@ -93,6 +93,33 @@ class AnimationTest {
 		}
 	}
 
+	/**
+	 * Below Android 13 Android can tell the app that battery saver is on or off before the window manager turns
+	 * animators off or on, so the app hears of that only by looking for it after. The spinner is stopped first, as the
+	 * view also tells the app of the scale at each layout of the window.
+	 */
+	@Test
+	fun batterySaverTurningAnimatorsOffAndOnReachesTheApp() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text == "Stop" } }
+			onActivity(scenario) { click(it, "Stop") }
+			await("the spinner to go") { now { elementOrNull(it, "Spinner") == null } }
+			withAnimators(scenario) {
+				// Battery saver goes back first, as putting the scale back waits for animators, which it keeps off.
+				val batterySaver = BatterySaver()
+				try {
+					texts(scenario) { texts -> texts.any { it.text == "Duration scale: 1" } }
+					batterySaver.set(scenario, on = true)
+					texts(scenario) { texts -> texts.any { it.text == "Duration scale: 0" } }
+					batterySaver.set(scenario, on = false)
+					texts(scenario) { texts -> texts.any { it.text == "Duration scale: 1" } }
+				} finally {
+					batterySaver.restore()
+				}
+			}
+		}
+	}
+
 	@Test
 	fun theScreenIsNotRenderedForFramesWhileTheActivityIsStopped() {
 		spinning { scenario ->

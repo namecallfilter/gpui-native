@@ -252,9 +252,7 @@ features and font fallbacks.
   shows on any element whose view Android focuses, with or without a handle, and a text input that a tap
   focused shows it once a key leaves touch mode. Of its style, what `active` shows is shown, and the active
   style is shown over it while the element is pressed. Android draws its own highlight over a focused view out
-  of touch mode, and none over the view of an element that has a focus style. It decides that as the view gains
-  focus, so a focus style given to or taken from an element whose view has focus changes the highlight only
-  once focus next comes to the view.
+  of touch mode, and none over the view of an element that has a focus style.
 - **Text inputs**, which GPUI lacks, are made with `gpui::native::text_input`, an Android `EditText` that
   shows and edits the text of a `TextInputState` entity. The state's text is what the host last said the
   input has, which counts what the keyboard is composing, or what the app set since. The state emits
@@ -471,6 +469,14 @@ features and font fallbacks.
   left: the handle's `offset` negated. `DrivenValue::scroll_movement(&handle, axis, min..=max, cx)` makes one
   that the host moves by each distance that element scrolls, and keeps from `min` to `max`, and
   `DrivenValue::list_movement(&state, min..=max, cx)` the same for a list that shows the `ListState`.
+  `DrivenValue::list_offset(&state, cx)` makes one that the host keeps at how far that list's items have
+  scrolled up from where its first item is at its top, exact while the first item is in sight and
+  `f32::MAX` while only later items are, as an observer of it is told too, so it is for props bound through
+  stops that end within the first item's height and not for arithmetic. A first item that the list shows a
+  blank for is measured with the blank. The host moves it to where the list is as the list is first laid out,
+  before the list is drawn and before the views of any item come, so a list aligned to its bottom has it at
+  `f32::MAX` from its first frame if its blanks put its first item out of sight, and at 0 until the views come
+  if they do not.
   `DrivenValue::pressed(press, release, cx)` makes one that the host moves to 1 with the `Timing` `press`
   while an element that `gpui::native::DrivenElement::presses` it is pressed, or a drag that `Drag::presses` it
   holds a finger, and back to 0 with `release` once none does. `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
@@ -759,7 +765,13 @@ features and font fallbacks.
   when the host has laid out the views of that turn, they stop a fling, and the host then says where the
   element is, which is inside what it scrolls whatever was asked for, and on a whole pixel. A scroll that
   changes the offset of a handle notifies the view that gave the handle to its element, as GPUI does, and the
-  app is not told of the others. A new Activity is scrolled to where
+  app is not told of the others. What a handle is asked for while no element tracks it is carried out for the
+  next element that does, wherever that element's view was scrolled to meanwhile. An element that starts to
+  track a handle, whether it or another element tracked it before, is scrolled where the handle was last asked
+  to scroll if that is still to be carried out, and otherwise to the handle's offset. The app decides that
+  from the scrolls it has heard of when it renders: a view that is where the handle is, as far as the app has
+  heard, is not moved, and a scroll of it that the app hears of after that stands, as the handle follows it.
+  A new Activity is scrolled to where
   the last one was. `ScrollHandle` has `new`, `offset`, `set_offset` and `scroll_to_bottom` only.
   `gpui::native::ScrollHandleExt::animate_to`, which GPUI lacks, has the host glide the element from where it
   is to an offset, a frame at a time, with a transition's `Timing`, as Compose's `animateScrollTo` does, and

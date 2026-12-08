@@ -68,6 +68,65 @@ class TopAppBarsTest {
 	}
 
 	@Test
+	fun aMediumBarOverAListThatOpensAtItsEndIsCollapsedFromItsFirstFrameAndExpandsAsTheListComesBackToItsStart() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose("Top app bars")
+			val button = texts(scenario) { texts -> texts.any { it.text == CHAT } }.first { it.text == CHAT }
+			// How tall the bar is under the safe area, in px, on each frame drawn with it.
+			val drawn = ArrayList<Int>()
+			now { activity ->
+				activity.window.decorView.viewTreeObserver.addOnDrawListener {
+					val closes = ArrayList<View>()
+					activity.findViewById<View>(android.R.id.content)
+						.findViewsWithText(closes, "Close", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+					if (closes.isNotEmpty()) drawn += bar(activity).let { it.height - insets(it, SAFE).top }
+				}
+			}
+			tap(button)
+			texts(scenario, { activity -> elementOrNull(activity, "Line $LINES") != null }) { true }
+			awaitBar("the bar over the list at its last line is collapsed", 64f)
+			val frames = now { drawn.toList() }
+			check(frames.isNotEmpty() && frames.all { abs(it - 64f * DP) <= 1.5f }) {
+				"the bar is drawn ${frames.joinToString()} px tall under the safe area, not ${64f * DP} px"
+			}
+			now { list(it).scrollBy(0, -3_000_000) }
+			texts(scenario, { activity -> elementOrNull(activity, "Line 1") != null }) { true }
+			awaitBar("the bar expands as the list comes back to its first line", 112f, ::underTheBar)
+			scroll(STEP) { list(it) }
+			awaitBar("the bar collapses as far as the list scrolled from its start", 112f - STEP)
+		}
+	}
+
+	@Test
+	fun aMediumBarOverAListFollowsTheRoomUnderItAsTheRoomsViewsComeAfterAJumpToTheListsStart() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose("Top app bars")
+			val button = texts(scenario) { texts -> texts.any { it.text == CHAT } }.first { it.text == CHAT }
+			tap(button)
+			texts(scenario, { activity -> elementOrNull(activity, "Line $LINES") != null }) { true }
+			now { list(it).scrollBy(0, -3_000_000) }
+			awaitBar("the bar expands as the list comes back to its first line, every row shown", 112f) { activity ->
+				rows(activity).all { it.childCount > 0 }
+			}
+			// A screen and a half on, the list lets go of the views of the room and the first lines, and keeps those of the
+			// lines after them, so a jump back shows blanks for the room and the first lines over lines that are shown.
+			now { list(it).let { list -> list.scrollBy(0, list.height * 3 / 2) } }
+			now { activity ->
+				list(activity).scrollBy(0, -3_000_000)
+				val rows = rows(activity)
+				check(rows.first().childCount == 0 && rows.last().childCount > 0) {
+					"right after the jump, the room is a blank over lines that are shown"
+				}
+			}
+			// The lines that are shown stay where they are as the views of the room come, taller than its blank, so the room
+			// grows up past the list's top and the list is further into it than the bar collapses, with no scroll.
+			awaitBar("the bar collapses as far as the room's views take the list into it", 64f) {
+				elementOrNull(it, "Line 1") != null
+			}
+		}
+	}
+
+	@Test
 	fun theBarsSearchActionTakesATouchAndItsCloseButtonClosesTheScreen() {
 		show("Small, pinned") { scenario ->
 			tap(onScreen(scenario, "Search"))
@@ -152,6 +211,13 @@ class TopAppBarsTest {
 	private fun list(activity: GpuiActivity): View = views(bar(activity).parent as View).single { it is RecyclerView }
 
 	/**
+	 * The views that the list has for the rows in sight, from the top, each holding the views of its row or, as a blank,
+	 * none.
+	 */
+	private fun rows(activity: GpuiActivity): List<ViewGroup> =
+		(list(activity) as ViewGroup).let { list -> (0 until list.childCount).map { list.getChildAt(it) as ViewGroup } }
+
+	/**
 	 * Whether the lower row's title starts no higher than the row, under the safe area's top and the top row's 64 dp,
 	 * give or take a pixel, so that none of it is cut off.
 	 */
@@ -171,6 +237,11 @@ class TopAppBarsTest {
 		const val STEP = 16f
 
 		const val MEDIUM_TITLE = "Exit until collapsed"
+
+		const val CHAT = "Chat, exit until collapsed"
+
+		/** How many lines the chat's list has under the room for the bar. */
+		const val LINES = 60
 
 		/** What the medium bar is labelled for accessibility services: its title and its subtitle. */
 		const val LABEL = "$MEDIUM_TITLE, Medium"

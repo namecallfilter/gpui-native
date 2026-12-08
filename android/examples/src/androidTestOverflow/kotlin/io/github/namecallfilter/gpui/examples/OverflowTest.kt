@@ -13,7 +13,8 @@ import kotlin.math.abs
  * Looks past the bounds of the example's parents for what is in them: a shadow and a moved box drawn past a parent and
  * its grandparent, and past a faded parent, faded, a red child cut off at its parent as GPUI's content mask cuts it, and
  * rows cut where the element that scrolls them and the list begin, whose shadows fall on the next row, faded while the
- * element and the list are. A box that its parent cuts off whole is not shown to accessibility services.
+ * element and the list are. A box that its parent cuts off whole is not shown to accessibility services, nor one moved
+ * out of the window.
  */
 @RunWith(AndroidJUnit4::class)
 class OverflowTest {
@@ -72,10 +73,20 @@ class OverflowTest {
 	}
 
 	@Test
+	fun accessibilityServicesAreNotShownABoxOutOfTheWindowThoughNothingCutsItOff() {
+		show { scenario ->
+			onActivity(scenario) { activity ->
+				val info = element(activity, "Off screen").createAccessibilityNodeInfo()
+				assertFalse("Off screen is not shown", info.isVisibleToUser)
+			}
+		}
+	}
+
+	@Test
 	fun aParentThatHidesWhatOverflowsItCutsItOffBothWaysToGpuisContentMask() {
 		show { scenario ->
-			// The red child is 8 dp past its parent's edges, and the border is 4 dp wide.
-			for ((label, left, top) in listOf(
+			// The red child is 8 dp past its parent's edges, 72 dp wide, and the border is 4 dp wide.
+			for ((label, sides, top) in listOf(
 				Triple("Visible", true, true),
 				Triple("Both", false, false),
 				Triple("Across", true, false),
@@ -84,8 +95,10 @@ class OverflowTest {
 			)) {
 				val outside = if (label == "Visible") ::red else ::white
 				awaitScreen(scenario, 4, 28, "past $label's left", { element(it, label) }, outside)
+				awaitScreen(scenario, 68, 28, "past $label's right", { element(it, label) }, outside)
 				awaitScreen(scenario, 36, 4, "past $label's top", { element(it, label) }, outside)
-				awaitScreen(scenario, 10, 28, "in $label's left border", { element(it, label) }, if (left) ::red else ::gray)
+				awaitScreen(scenario, 10, 28, "in $label's left border", { element(it, label) }, if (sides) ::red else ::gray)
+				awaitScreen(scenario, 62, 28, "in $label's right border", { element(it, label) }, if (sides) ::red else ::gray)
 				awaitScreen(scenario, 36, 10, "in $label's top border", { element(it, label) }, if (top) ::red else ::gray)
 			}
 			// An overlay takes no room from the child, which is 12 dp past its parent's edges, and does not inset the cut.

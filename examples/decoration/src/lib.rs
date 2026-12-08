@@ -1,12 +1,13 @@
 //! A screen as large as what is in it, inside a 12 dp margin, that casts a blue shadow 6 dp past
 //! its edges. On it are boxes that their styles decorate: a box with a rounded border, a border
 //! over what reaches under it, beside boxes whose rounded borders have a gap along the right, the
-//! bottom and the left edge, the bottom one's running past its edge's end, a round box and a box with one corner rounder than half its height,
-//! which cut what is in them, beside a button that raises and lowers a box below. Then, in a gray
-//! area, boxes with a shadow under them, a shadow grown past its box, a blurred shadow, a shadow
-//! drawn past the area, a box with nothing but a shadow, a box and its shadow faded to half, which a
-//! click fades and shows in turn, and the box that the button raises, with a shadow, and lowers,
-//! without one.
+//! bottom and the left edge, the right one's sliding down its edge at a click, and the bottom one,
+//! taller than it is wide, running past its edge's end, a round box and a box with one corner
+//! rounder than half its height, which cut what is in them, beside a button that raises and lowers
+//! a box below. Then, in a gray area, boxes with a shadow under them, a shadow grown past its box,
+//! a blurred shadow, a shadow drawn past the area, a box with nothing but a shadow, a box and its
+//! shadow faded to half, which a click fades and shows in turn, and the box that the button raises,
+//! with a shadow, and lowers, without one.
 //! Below them are a box with a shadow past the end of what scrolls it, a box with a border that
 //! scrolls a green band and a box under it, and a list whose rows cast their shadows into the
 //! margins under them and turn blue while a keyboard focuses the list.
@@ -45,12 +46,17 @@ const ROWS: [&str; 2] = ["Top row", "Next row"];
 pub struct Boxes {
 	faded: bool,
 	raised: bool,
+	slid: bool,
 }
 
 impl Render for Boxes {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let raise = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
 			boxes.raised = !boxes.raised;
+			cx.notify();
+		});
+		let slide = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
+			boxes.slid = !boxes.slid;
 			cx.notify();
 		});
 		div()
@@ -75,7 +81,7 @@ impl Render for Boxes {
 					.rounded(px(16.))
 					.bg(rgb(GRAY)),
 			)
-			.child(over_and_gapped())
+			.child(over_and_gapped(self.slid, slide))
 			.child(
 				div()
 					.flex()
@@ -193,8 +199,11 @@ fn labelled(label: &'static str) -> Div {
 }
 
 /// A row of a box with a border that a child is drawn over, and boxes with a gap in their border
-/// along each edge but the top.
-fn over_and_gapped() -> Div {
+/// along each edge but the top. The right one's gap is 8 dp further down its edge while it is
+/// `slid`, which a click on it toggles with `slide`.
+fn over_and_gapped(
+	slid: bool, slide: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Div {
 	div()
 		.flex()
 		.gap_x(px(16.))
@@ -214,8 +223,12 @@ fn over_and_gapped() -> Div {
 						.bg(rgb(GREEN)),
 				),
 		)
-		.child(gapped("Right gap", Edge::Right, 8., 16.))
-		.child(gapped("Bottom gap", Edge::Bottom, 24., 40.))
+		.child(
+			gapped("Right gap", Edge::Right, if slid { 16. } else { 8. }, 16.)
+				.id("right gap")
+				.on_click(slide),
+		)
+		.child(gapped("Bottom gap", Edge::Bottom, 24., 40.).h(px(48.)))
 		.child(gapped("Left gap", Edge::Left, 0., 20.))
 }
 
@@ -273,6 +286,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Boxes>> {
 		cx.new(|_| Boxes {
 			faded: true,
 			raised: true,
+			slid: false,
 		})
 	})
 }
