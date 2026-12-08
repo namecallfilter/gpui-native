@@ -2,7 +2,7 @@ name: Components mutants
 
 on:
   push:
-    branches: [m13-components-mutants]
+    branches: [m13-components-mutants, m13-components-mutants-*]
 
 permissions:
   contents: read
@@ -23,9 +23,14 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --no-self-update
       - run: cargo install cargo-mutants --locked --version 27.1.0
       - run: cargo test --package gpui-native-components
+      # .github/mutants-files.txt, when a branch has it, lists the only source files to mutate, one per line.
       # cargo-mutants exits with 2 when it misses mutants and 3 when some time out, which are results here.
       - run: |
-          cargo mutants --package gpui-native-components --in-place --no-shuffle -vV --baseline=skip --timeout 60 --sharding round-robin --shard ${{ matrix.shard }}/6 || code=$?
+          files=()
+          if [ -f .github/mutants-files.txt ]; then
+            for file in $(cat .github/mutants-files.txt); do files+=(-f "$file"); done
+          fi
+          cargo mutants --package gpui-native-components "${files[@]}" --in-place --no-shuffle -vV --baseline=skip --timeout 60 --sharding round-robin --shard ${{ matrix.shard }}/6 || code=$?
           echo "cargo mutants exited with ${code:-0}"
           [ "${code:-0}" -le 3 ]
       - if: always()
