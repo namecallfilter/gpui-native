@@ -421,14 +421,34 @@ fn the_app_s_padding_insets_the_row_s_tabs_divider_and_indicator_together() {
 
 #[test]
 fn a_row_with_no_tab_at_its_selected_place_selects_none_and_shows_no_indicator() {
-	let shown = Shown::new(|| TabRow::secondary("row", 2).tabs(tabs(&["One", "Two"])));
-	let selected = shown.with(&Prop::Selected(Some(true)));
-	assert!(selected.is_empty(), "no tab is selected: {selected:?}");
-	let indicators = shown.with(&Prop::Background(PRIMARY));
-	assert!(
-		indicators.is_empty(),
-		"no indicator is shown: {indicators:?}"
+	for row in [TabRow::secondary, TabRow::secondary_scrollable] {
+		let shown = Shown::new(move || row("row", 2).tabs(tabs(&["One", "Two"])));
+		let selected = shown.with(&Prop::Selected(Some(true)));
+		assert!(selected.is_empty(), "no tab is selected: {selected:?}");
+		let indicators = shown.with(&Prop::Background(PRIMARY));
+		assert!(
+			indicators.is_empty(),
+			"no indicator is shown: {indicators:?}"
+		);
+	}
+}
+
+#[test]
+fn a_tab_with_only_text_has_half_of_upstream_s_icon_distance_at_the_font_scale_above_and_below_it()
+{
+	let shown = Shown::in_environment(
+		|| TabRow::primary("row", 0).tab(Tab::new("one", "One")),
+		Environment {
+			font_scale: 2.,
+			..Environment::default()
+		},
 	);
+	// Its line is 40 dp tall, with 20 dp above and below it.
+	assert_eq!(shown.frames((30., 40.))[3..6], [
+		[0., 0., 360., 80.],
+		[165., 0., 30., 80.],
+		[0., 20., 30., 40.],
+	]);
 }
 
 #[test]

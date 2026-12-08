@@ -845,3 +845,11 @@ fn a_toolbar_gives_a_disabled_icon_button_its_content_color_dimmed_and_an_outlin
 		ON_PRIMARY_CONTAINER
 	]);
 }
+
+#[test]
+fn the_app_s_style_sizes_a_docked_toolbar() {
+	let bytes = shown(|| FlexibleBottomAppBar::new().items([icon("A")]).w(px(300.)));
+	let frames = support::node_frames(&[&bytes], 0., []);
+	let bar = with_prop(&bytes, &Prop::Background(SURFACE_CONTAINER));
+	assert_eq!(frames[&bar], [0., 0., 300., 64.]);
+}

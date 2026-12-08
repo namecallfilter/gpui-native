@@ -437,3 +437,25 @@ fn an_item_is_a_tab_of_the_bar_s_group_that_ripples_in_its_indicator_and_a_disab
 		"an item is clicked whether or not it is selected"
 	);
 }
+
+#[test]
+fn a_bar_given_its_items_one_at_a_time_is_the_bar_given_them_at_once() {
+	let one_at_a_time = Shown::new(|| {
+		items(&["One", "Two"], 0).fold(ShortNavigationBar::new(), ShortNavigationBar::item)
+	});
+	let at_once = Shown::new(|| ShortNavigationBar::new().items(items(&["One", "Two"], 0)));
+	assert_eq!(tabs(&at_once.props()).len(), 2);
+	assert_eq!(one_at_a_time.batches, at_once.batches);
+}
+
+#[test]
+fn the_app_s_style_places_the_bar() {
+	let shown = Shown::new(|| {
+		ShortNavigationBar::new()
+			.items(items(&["One"], 0))
+			.mt(px(8.))
+	});
+	// The parent 360 dp wide, then the bar.
+	let frames = shown.frames((40., 16.));
+	assert_eq!(frames[1][..3], [0., 8., 360.], "{frames:?}");
+}

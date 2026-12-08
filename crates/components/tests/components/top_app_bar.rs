@@ -683,3 +683,18 @@ fn a_centered_title_is_centered_across_the_bar_as_far_as_the_icons_leave_room() 
 	let two = move || centered().action(search());
 	assert_eq!(title_x(two, 200.), 92.);
 }
+
+#[test]
+fn the_app_s_style_sizes_the_bar() {
+	let mut app = TestApp::with_assets(Icons);
+	open(&mut app, &ScrollHandle::new(), || {
+		TopAppBar::small(TITLE).w(px(300.))
+	});
+	let bytes = support::batch(&mut app);
+	assert_eq!(frame(&bytes, bar_node(&bytes), 100.), [
+		0.,
+		0.,
+		300.,
+		STATUS_BAR + 64.
+	]);
+}
