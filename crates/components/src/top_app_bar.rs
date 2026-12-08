@@ -645,8 +645,10 @@ impl TopAppBarScroll {
 	/// A bar that collapses as far as a list that shows `list` is scrolled from its top, as
 	/// [`exit_until_collapsed`](Self::exit_until_collapsed) has it. The list's first item is the
 	/// room under the bar, as tall as the bar's [`expanded_height`](TopAppBar::expanded_height)
-	/// and the safe area's top. A list aligned to its bottom that opens with its first item out of
-	/// sight has the bar collapsed, in its scrolled color, from its first frame.
+	/// and the safe area's top. The list is first drawn with a blank 48 logical pixels tall for
+	/// each item, before the items' views come. A list aligned to its bottom whose blanks put its
+	/// first item out of sight has the bar collapsed, in its scrolled color, from its first frame,
+	/// and one whose blanks do not has the bar expanded until the views come.
 	pub fn exit_until_collapsed_in_list(list: &ListState, cx: &mut Context<Self>) -> Self {
 		Self {
 			offset: cx.new(|cx| DrivenValue::list_offset(list, cx)),
