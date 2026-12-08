@@ -48,9 +48,9 @@ class BarsTest {
 			val clicked = SystemClock.uptimeMillis()
 			onActivity(scenario) { click(it, "Block") }
 			SystemClock.sleep(300)
-			scrollListDown(scenario)
+			val messages = scrollListDown(scenario)
 			assertEquals("the app thread is blocked, so the app is told of no scroll", line, line(scenario))
-			scrollListBackUp(scenario)
+			scrollListBackUp(scenario, messages)
 			assertTrue("the drags ended while the app thread was blocked", SystemClock.uptimeMillis() - clicked < BLOCK)
 		}
 	}
@@ -58,10 +58,10 @@ class BarsTest {
 	@Test
 	fun aMessageThatComesInAboveTheMessagesInSightDoesNotMoveTheListsBar() {
 		show { scenario ->
-			scrollListDown(scenario)
+			val messages = scrollListDown(scenario)
 			addMessage(scenario)
 			assertTrue("the bar is still out", onActivity(scenario) { out(it, "Bar") })
-			scrollListBackUp(scenario)
+			scrollListBackUp(scenario, messages)
 			addMessage(scenario)
 			assertEquals("the bar is still in", 0f, onActivity(scenario) { element(it, "Bar").translationY })
 		}
@@ -224,8 +224,14 @@ class BarsTest {
 			if (texts.any { it.text == "Track" }) {
 				onActivity(scenario) { click(it, "Track") }
 				texts(scenario) { texts -> texts.any { it.text == "Untrack" } }
+				// The page goes to its handle on the layout that the batch with "Untrack" asks for.
+				await(scenario, "the page is laid out tracking its handle") { !it.window.decorView.isLayoutRequested }
 			}
-			onActivity(scenario) { click(it, "Top") }
+			// "Top" asks for a jump that only a move of the page or the notes shows taken. One left untaken stays on the
+			// page's handle, and goes to the page when a test that untracks it tracks it again.
+			if (onActivity(scenario) { page(it).scrollY != 0 || notes(it).scrollY != 0 }) {
+				onActivity(scenario) { click(it, "Top") }
+			}
 			await(scenario, "the page and the notes are at their tops") {
 				page(it).scrollY == 0 && notes(it).scrollY == 0 && element(it, "Header").alpha == 1f
 			}
@@ -248,16 +254,20 @@ class BarsTest {
 		SystemClock.sleep(300)
 	}
 
-	/** Drags the list's messages up by five, which takes the bar all the way out. */
-	private fun scrollListDown(scenario: ActivityScenario<GpuiActivity>) {
+	/** Drags the list's messages up by five, which takes the bar all the way out, and returns them as they were before. */
+	private fun scrollListDown(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		val messages = messages(scenario)
 		drag(messages[7], messages[2])
 		await(scenario, "the bar is out") { out(it, "Bar") }
+		return messages
 	}
 
-	/** Drags the list's messages down by two, which brings the bar all the way back. */
-	private fun scrollListBackUp(scenario: ActivityScenario<GpuiActivity>) {
-		val messages = messages(scenario)
+	/**
+	 * Drags the list down by two messages, from where [messages] were before [scrollListDown], which brings the bar all the
+	 * way back. The list can fling on past the rows that the app has given, and an app whose thread is blocked gives no
+	 * more, so the rows in sight can be blanks.
+	 */
+	private fun scrollListBackUp(scenario: ActivityScenario<GpuiActivity>, messages: List<Text>) {
 		drag(messages[2], messages[4])
 		await(scenario, "the bar is in") { element(it, "Bar").translationY == 0f }
 	}
