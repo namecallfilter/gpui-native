@@ -67,6 +67,16 @@ class AnimationTest {
 	}
 
 	@Test
+	fun theAppHasTheDurationScaleOfAnimatorsThatTakeLongerThanTheirOwn() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Duration scale: ") } }
+			withAnimators(scenario, durationScale = 5) {
+				texts(scenario) { texts -> texts.any { it.text == "Duration scale: 5" } }
+			}
+		}
+	}
+
+	@Test
 	fun whileAnimatorsAreOffTheSpinnerStandsStillAndTheScreenIsRenderedNoMoreUntilTheyAreOnAgain() {
 		spinning { scenario ->
 			animations(scenario, on = false)
