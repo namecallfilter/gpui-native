@@ -382,6 +382,35 @@ fn a_debug_build_panics_on_a_bound_prop_that_the_pressed_style_gives_a_value() {
 
 #[test]
 #[cfg(debug_assertions)]
+#[should_panic = "the element's Background is bound to a value, so it has no other value while pressed"]
+fn a_debug_build_panics_on_a_bound_prop_that_the_group_active_style_gives_a_value() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.id("pill")
+			.group_active("item", |style| style.bg(gpui::red()))
+			.bind(value, Bound::background([(0., gpui::blue())]))
+			.into_any_element()
+	});
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic = "the element's Background is bound to a value, so it has no other value while pressed or focused"]
+fn a_debug_build_panics_on_a_bound_prop_that_the_focus_visible_style_gives_a_value() {
+	let mut app = TestApp::new();
+	open(&mut app, 0., |value| {
+		let value = value.expect("the screen holds a value");
+		div()
+			.focus_visible(|style| style.bg(gpui::red()))
+			.bind(value, Bound::background([(0., gpui::blue())]))
+			.into_any_element()
+	});
+}
+
+#[test]
+#[cfg(debug_assertions)]
 #[should_panic = "the element's Opacity is bound to a value, so its entrance starts it from no other"]
 fn a_debug_build_panics_on_a_bound_prop_that_the_entrance_gives_a_value() {
 	let mut app = TestApp::new();

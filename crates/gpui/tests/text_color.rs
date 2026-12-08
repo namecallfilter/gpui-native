@@ -118,6 +118,25 @@ fn a_text_moves_its_color_as_the_transition_of_the_element_that_gives_it_says() 
 }
 
 #[test]
+fn a_later_transition_of_the_text_color_replaces_an_earlier_one_in_the_texts_that_take_it() {
+	let shown = shown(
+		|_| {
+			div()
+				.text_color(rgb(0xff_0000))
+				.transition(Animated::TextColor, Timing::spring(800., 1.))
+				.transition(Animated::TextColor, spring())
+				.child("Label")
+				.into_any_element()
+		},
+		&[],
+	);
+	assert_eq!(set_on(&shown[0], 1), [format!(
+		"[Set(Text(\"Label\")), Set(TextColor(Rgba(0xff0000ff))), \
+		 Set(Transitions([Transition {{ prop: TextColor, timing: {SPRING} }}]))] }}"
+	)]);
+}
+
+#[test]
 fn a_text_in_an_element_that_gives_a_color_or_its_transition_moves_as_that_element_says() {
 	let shown = shown(
 		|_| {
@@ -290,6 +309,11 @@ fn a_text_follows_the_binding_of_the_text_color_of_the_element_around_it() {
 		"[Set(Text(\"Label\")), Bind(Binding { value: ValueId(0), mapping: Stops([(0.0, \
 		 TextColor(Rgba(0xff0000ff))), (1.0, TextColor(Rgba(0x0000ffff)))]) })] }"
 	]);
+	assert_eq!(
+		set_on(&shown[0], 0),
+		Vec::<&str>::new(),
+		"the element's own node has no text color to bind"
+	);
 }
 
 #[test]

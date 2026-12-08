@@ -9,7 +9,8 @@
 //! click on "Toggle fade", beside it, has the element that scrolls and the list, last, drawn at half
 //! their opacity, and the next draws them at their full opacity again. Under the two, "Up faded" and
 //! "Moved faded" are the same as "Up" and "Moved" in a parent at half its opacity, which fades them,
-//! past it too.
+//! past it too. "Out cut", beside them, is blue and moved 64 dp right, wholly past a parent whose
+//! overflow is hidden, which cuts it off whole, so that accessibility services are not shown it.
 //!
 //! The second row, which wraps, is six gray parents 56 by 40 dp, each with a 4 dp border, black at
 //! half its opacity, and a red child that reaches 8 dp past each of its edges, or 12 dp in the last.
@@ -122,7 +123,10 @@ impl Render for Overflow {
 					.flex()
 					.gap(px(24.))
 					.child(area(parent().opacity(FADED).child(raised("Up faded"))))
-					.child(area(parent().opacity(FADED).child(moved("Moved faded")))),
+					.child(area(parent().opacity(FADED).child(moved("Moved faded"))))
+					.child(area(parent().overflow_hidden().child(
+						labelled("Out cut", 40.).bg(rgb(BLUE)).translate_x(px(64.)),
+					))),
 			)
 			.child(
 				div()

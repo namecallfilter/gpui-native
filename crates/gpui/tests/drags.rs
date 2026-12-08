@@ -325,6 +325,12 @@ fn a_drag_with_an_infinite_velocity_threshold_panics() {
 
 #[test]
 #[should_panic(expected = "a drag's positional threshold is a finite length above 0")]
+fn a_drag_with_a_positional_threshold_of_0_panics() {
+	give_threshold(vertical, |drag| drag.positional_threshold(px(0.)));
+}
+
+#[test]
+#[should_panic(expected = "a drag's positional threshold is a finite length above 0")]
 fn a_drag_with_a_negative_positional_threshold_panics() {
 	give_threshold(vertical, |drag| drag.positional_threshold(px(-56.)));
 }

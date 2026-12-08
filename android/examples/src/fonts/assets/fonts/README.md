@@ -135,6 +135,14 @@ font.recalcTimestamp = False
 font.save(target)
 ```
 
+`AhemQuiet.ttf` is a regular face of a family of its own, Ahem Quiet, at weight 400, whose glyphs
+are Ahem's. The app adds a bold face of it as it runs, without showing anything new. It is made by
+the same script and tools:
+
+```sh
+uv run --no-project --python 3.12 --with fonttools==4.55.3 python make_ahem_face.py Ahem.ttf AhemQuiet.ttf "Ahem Quiet" Regular 400 1
+```
+
 The same commands make the same files each time, whose SHA-256s are:
 
 | File | SHA-256 |
@@ -143,4 +151,5 @@ The same commands make the same files each time, whose SHA-256s are:
 | `Ahem-Broken.ttf` | `6f6f5db9fd91d1cd6e50fc67112acd053527eb1f6c479a441d21dbb96c33a645` |
 | `Ahem-Condensed.ttf` | `84de1494aea9be598fea18d12a463a27aee0d01536f48329109bc31a3e958731` |
 | `Ahem-NoCmap.ttf` | `319995a54752bf53674479834cc10873f0db9122581a0ef7f7e1f8538256d0af` |
+| `AhemQuiet.ttf` | `61d2c3570352111efe85ce75214b4c2b922cc6c424bc9e939507e28dda286ac4` |
 | `AhemVariable.ttf` | `60187ee141896a9c8fbf45b968e5c23021b8f272dc5ab78489081b9e7d92b98b` |

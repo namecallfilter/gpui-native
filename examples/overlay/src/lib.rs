@@ -11,24 +11,29 @@
 //! top and bottom of the safe area and 8 dp inside its sides, as Compose keeps a menu, and back
 //! closes it. The low menu is placed under its button and lined up by its start, where it does
 //! not fit, so it opens above the button, lined up by its end, kept inside the same margins and
-//! above the keyboard. A touch beside the snackbar reaches the box beneath it, which counts it, and
+//! above the keyboard. A click on it closes it, and its item lights while a keyboard focuses it. A
+//! touch beside the snackbar reaches the box beneath it, which counts it, and
 //! one on the snackbar does not. The box's overlay is shown only while the box is, and the box says
 //! how many times a finger has gone down on the overlay. The list's menu
 //! opens against another side of where its button is drawn each time, follows the row as the list
-//! scrolls, and is shown only while the row is. The dialog grows from 0.8 of its size as it opens,
-//! taking every touch from its first frame, and shrinks back to 0.8 as it closes, taking none.
+//! scrolls, and is shown only while the row is. Its overlay pads it, and the menu, not the padding,
+//! is placed against the button. The dialog grows from 0.8 of its size as it opens,
+//! taking every touch from its first frame, and shrinks back to 0.8 as it closes, taking none. A
+//! modal overlay that the app keeps hidden takes nothing.
 //!
 //! The lines at the top say what is open, how the dialog last closed, how many times the menu was
 //! picked from, how many touches reached the box beneath and what the dialog's field holds. The
-//! line above the list says how the list's menu is placed while it is open. Each button shows its
-//! label, by which the example's tests find it.
+//! line above the list says how the list's menu is placed while it is open, and the line under the
+//! box beneath says how many times the app was told of a finger going down on it. Each button shows
+//! its label, by which the example's tests find it.
 
 use std::ops::Range;
 use std::time::Duration;
 
 use gpui::native::{
-	AnchorAlign, AnchorSide, Animated, BackHandlingElement, CubicBezier, KeyboardAvoidingElement,
-	SafeAreaElement, StyledExt, TextInputState, Timing, TransitionElement, overlay, text_input,
+	AnchorAlign, AnchorSide, Animated, BackHandlingElement, CubicBezier, GroupFocusElement,
+	KeyboardAvoidingElement, SafeAreaElement, StyledExt, TextInputState, Timing, TransitionElement,
+	overlay, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -86,6 +91,8 @@ pub struct Screen {
 	closed_by: SharedString,
 	picked: u32,
 	beneath: u32,
+	/// How many times the app was told of a finger going down on the box beneath.
+	pressed_beneath: u32,
 	/// How many times a finger has gone down on the box's overlay.
 	box_overlay_pressed: u32,
 	/// Where in [`PLACEMENTS`] the list's menu is placed while it is open, or next opens.
@@ -104,10 +111,6 @@ impl Render for Screen {
 		} else {
 			"closed"
 		};
-		let count_beneath = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
-			screen.beneath += 1;
-			cx.notify();
-		});
 		let count_box_overlay_pressed = cx.listener(|screen: &mut Self, _, _, cx| {
 			screen.box_overlay_pressed += 1;
 			cx.notify();
@@ -174,16 +177,10 @@ impl Render for Screen {
 					.h(px(100.))
 					.bg(rgb(PAGE)),
 			)
-			.child(
-				div()
-					.id("beneath")
-					.flex_1()
-					.p(px(8.))
-					.bg(rgb(PAGE))
-					.on_click(count_beneath)
-					.child(format!("Beneath: {}", self.beneath)),
-			)
+			.child(self.beneath(cx))
+			.child(format!("Pressed beneath: {}", self.pressed_beneath))
 			.child(div().flex().justify_end().child(low_menu_button))
+			.child(overlay().modal().invisible())
 			.when(self.is_open(Part::Snackbar), |screen| {
 				screen.child(snackbar())
 			})
@@ -251,6 +248,7 @@ impl Screen {
 		let close = cx.listener(|screen: &mut Self, _, _, cx| screen.shut(Part::ListMenu, cx));
 		overlay()
 			.anchor(side, align)
+			.p(px(8.))
 			.on_back(close)
 			.child(
 				div()
@@ -272,6 +270,26 @@ impl Screen {
 			cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| screen.toggle(Part::Menu, cx));
 		let menu = self.is_open(Part::Menu).then(|| menu(cx));
 		row_box.child(button("menu", "Menu").on_click(toggle).children(menu))
+	}
+
+	/// The box beneath the snackbar, which counts clicks on it and fingers going down on it.
+	fn beneath(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+		let count = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
+			screen.beneath += 1;
+			cx.notify();
+		});
+		let count_pressed = cx.listener(|screen: &mut Self, _, _, cx| {
+			screen.pressed_beneath += 1;
+			cx.notify();
+		});
+		div()
+			.id("beneath")
+			.flex_1()
+			.p(px(8.))
+			.bg(rgb(PAGE))
+			.on_click(count)
+			.on_mouse_down(MouseButton::Left, count_pressed)
+			.child(format!("Beneath: {}", self.beneath))
 	}
 
 	/// The modal dialog, with its card at the bottom and the scrim over the rest.
@@ -342,18 +360,25 @@ fn menu(cx: &Context<Screen>) -> AnyElement {
 }
 
 /// The menu of the button at the bottom right, placed as the menu is, which is wider than the
-/// button and closed with back.
+/// button and closed with a click or with back. Its item is white while a keyboard focuses it.
 fn low_menu(cx: &Context<Screen>) -> AnyElement {
-	let close = cx.listener(|screen: &mut Screen, _, _, cx| screen.shut(Part::LowMenu, cx));
+	let click = cx.listener(|screen: &mut Screen, _: &ClickEvent, _, cx| {
+		screen.shut(Part::LowMenu, cx);
+	});
+	let back = cx.listener(|screen: &mut Screen, _, _, cx| screen.shut(Part::LowMenu, cx));
 	overlay()
 		.anchor(AnchorSide::Bottom, AnchorAlign::Start)
 		.edge_margin(px(8.), px(48.))
-		.on_back(close)
+		.id("low menu items")
+		.group("low menu items")
+		.on_click(click)
+		.on_back(back)
 		.child(
 			div()
 				.w(px(160.))
 				.p(px(12.))
 				.bg(rgb(GREEN))
+				.group_focus("low menu items", |style| style.bg(white()))
 				.child("Low menu item"),
 		)
 		.into_any_element()
@@ -396,6 +421,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Screen>> {
 			closed_by: "none".into(),
 			picked: 0,
 			beneath: 0,
+			pressed_beneath: 0,
 			box_overlay_pressed: 0,
 			placement: 0,
 		})

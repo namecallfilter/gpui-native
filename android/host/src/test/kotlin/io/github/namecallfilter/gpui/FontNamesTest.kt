@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -39,7 +40,13 @@ class FontNamesTest {
 		val unicode = unicode(FAMILY, "Unicode")
 		val german = windows(FAMILY, "Deutsch", language = 0x0407)
 		val english = windows(FAMILY, "English")
+		val japanese = windows(FAMILY, "Japanese", language = 0x0411)
 		assertEquals(listOf("English"), families(fontFile(face(name(mac, unicode, german, english)))))
+		assertEquals(
+			"in the order of their languages, as a name table sorts them",
+			listOf("English"),
+			families(fontFile(face(name(german, english, japanese)))),
+		)
 		assertEquals(listOf("Deutsch"), families(fontFile(face(name(mac, unicode, german)))))
 		assertEquals(listOf("Unicode"), families(fontFile(face(name(mac, unicode)))))
 		assertEquals(listOf("Mac"), families(fontFile(face(name(mac)))))
@@ -172,13 +179,36 @@ class FontNamesTest {
 	}
 
 	@Test
+	fun aNameTableLongerThanItsRecordsCanReachIsUnreadableWithoutBeingRead() {
+		val file = fontFile(face(name(windows(FAMILY, "Ahem"))))
+		val record = nameRecord(file, 0)
+		// 4 GB, the most that a table's record can say.
+		ByteBuffer.wrap(file).putInt(record + 12, -1)
+		val nameAt = ByteBuffer.wrap(file).getInt(record + 8).toLong()
+		val reads = mutableListOf<Long>()
+		val bytes = fontBytes(ByteBuffer.wrap(file))
+		assertThrows(UnreadableFont::class.java) {
+			fontFaces(
+				FontBytes { offset, length ->
+					reads += offset
+					bytes.read(offset, length)
+				},
+				::noWarning,
+			)
+		}
+		assertFalse("the name table is read: $reads", nameAt in reads)
+	}
+
+	@Test
 	fun aFileThatHasNoFaceWithAFamilyIsUnreadable() {
 		val unnamed = ByteBuffer.wrap(fontFile(face(name(windows(FAMILY, "Ahem")))))
 		unnamed.putInt(nameRecord(unnamed.array(), 0), 0x6e616d66)
+		val woff = ByteBuffer.wrap(fontFile(face(name(windows(FAMILY, "Ahem"))))).putInt(0, 0x774f4646)
 		val files = mapOf(
 			"an image" to byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d),
 			"a collection of no fonts" to fontFile(collection = true),
 			"a font with no name table" to unnamed.array(),
+			"a file that starts as a WOFF font does" to woff.array(),
 			"a font that names only its style" to fontFile(face(name(windows(STYLE, "Regular")))),
 		)
 		for ((what, file) in files) {

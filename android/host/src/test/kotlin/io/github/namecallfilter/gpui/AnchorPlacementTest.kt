@@ -25,6 +25,7 @@ class AnchorPlacementTest {
 	fun contentThatDoesNotFitAgainstItsSideGoesAgainstTheOpposite() {
 		assertEquals(700f, AnchorPlacement.across(BOTTOM, 900f, 940f, 200f, area))
 		assertEquals(140f, AnchorPlacement.across(TOP, 100f, 140f, 200f, area))
+		assertEquals("not inside the margin at the area's start", 260f, AnchorPlacement.across(TOP, 220f, 260f, 200f, area))
 	}
 
 	@Test
@@ -68,6 +69,7 @@ class AnchorPlacementTest {
 		val area = AnchorArea(0f, 1000f, 8f)
 		assertEquals(20f, AnchorPlacement.along(Wire.AnchorAlign.CENTER, 100f, 140f, 200f, area))
 		assertEquals(8f, AnchorPlacement.along(Wire.AnchorAlign.CENTER, 0f, 40f, 200f, area))
+		assertEquals("not lined up by its start", 8f, AnchorPlacement.along(Wire.AnchorAlign.CENTER, 20f, 60f, 200f, area))
 		assertEquals(792f, AnchorPlacement.along(Wire.AnchorAlign.CENTER, 960f, 1000f, 200f, area))
 	}
 

@@ -59,6 +59,20 @@ fn fading_twice() -> AnyElement {
 		.into_any_element()
 }
 
+/// The box fading in to half again and again, before an animation that would fade it the rest of
+/// the way.
+fn pulsing_before_fading() -> AnyElement {
+	let animations = vec![Animation::new(SECOND).repeat(), Animation::new(SECOND)];
+	div()
+		.child(
+			dot().with_animations("fade", animations, |dot, index, delta| {
+				let before = if index == 0 { 0. } else { 0.5 };
+				dot.opacity(before + delta / 2.)
+			}),
+		)
+		.into_any_element()
+}
+
 /// The box faded in by an animation of no duration that repeats, which stands at its end.
 fn faded_in_at_once() -> AnyElement {
 	let animation = Animation::new(Duration::ZERO).repeat();
@@ -99,6 +113,16 @@ fn at_a_scale_of_2_an_animation_takes_twice_as_long() {
 	assert_eq!(batches(&mut app), [[set_opacity(0.25), ASK.to_owned()]]);
 
 	app.frame(START + SECOND * 5 / 2);
+	assert_eq!(batches(&mut app), [[FADED_IN]]);
+}
+
+#[test]
+fn a_scale_near_0_moves_an_animation_past_its_end_at_the_next_frame() {
+	let (mut app, _) = opened_at(f32::MIN_POSITIVE, fading);
+	app.frame(START);
+	app.take_batches();
+
+	app.frame(START + SECOND / 60);
 	assert_eq!(batches(&mut app), [[FADED_IN]]);
 }
 
@@ -165,6 +189,18 @@ fn at_a_scale_of_0_a_chain_of_animations_is_at_the_end_of_the_last() {
 
 	app.frame(START);
 	assert_eq!(batches(&mut app), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn at_a_scale_of_0_a_chain_stands_at_the_end_of_the_run_of_a_repeating_animation_in_it() {
+	let (_app, shown) = opened_at(0., pulsing_before_fading);
+	let faded_in_to_half = |op: &String| {
+		op.starts_with("SetProps { node: NodeId(1),") && op.contains("Set(Opacity(0.5))")
+	};
+	assert!(
+		shown.iter().any(faded_in_to_half) && !shown.iter().any(|op| op == ASK),
+		"the box is shown faded in to half, and no frame is asked for: {shown:#?}"
+	);
 }
 
 #[test]

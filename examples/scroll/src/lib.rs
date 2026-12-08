@@ -4,7 +4,8 @@
 //! that make the rows taller. After the last row is a box that scrolls, and at its top an inner box
 //! that scrolls what is in it, a row that fits, which a click names and a drag on scrolls the box
 //! around it. The rows lighten while a keyboard
-//! focuses them, where Alt and the arrows scroll them.
+//! focuses them, where Alt and the arrows scroll them. Under the rows, "Light the chips" has each
+//! chip lighten from then on while a keyboard focuses the chips.
 
 use std::time::Duration;
 
@@ -38,12 +39,15 @@ pub struct Scroll {
 	/// What the finger did last on the chips or the rows.
 	last: SharedString,
 	tall: bool,
+	/// Whether the chips lighten while a keyboard focuses them.
+	chips_light: bool,
 }
 
 impl Render for Scroll {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let scrolled = f32::from(self.rows.offset().y).abs();
 		let tall = self.tall;
+		let chips_light = self.chips_light;
 		let chip = |chip| {
 			let down = cx.listener(move |scroll: &mut Self, _, _, cx| {
 				scroll.last = format!("Down on chip {chip}").into();
@@ -53,6 +57,9 @@ impl Render for Scroll {
 				.flex_shrink_0()
 				.w(px(120.))
 				.p_4()
+				.when(chips_light, |chip| {
+					chip.group_focus("chips", |style| style.bg(rgb(0x2b_2d31)))
+				})
 				.on_mouse_down(MouseButton::Left, down)
 				.child(format!("Chip {chip}"))
 		};
@@ -89,6 +96,7 @@ impl Render for Scroll {
 			.child(
 				div()
 					.id("chips")
+					.group("chips")
 					.flex()
 					.overflow_x_scroll()
 					.track_scroll(&self.chips)
@@ -104,6 +112,22 @@ impl Render for Scroll {
 					.on_mouse_up_out(MouseButton::Left, up_out)
 					.children((1..=ROWS).map(row))
 					.child(nested_box(clicked_inner)),
+			)
+			.child(
+				div().p_4().child(
+					button(
+						"light",
+						if chips_light {
+							"The chips light"
+						} else {
+							"Light the chips"
+						},
+					)
+					.on_click(cx.listener(|scroll: &mut Self, _, _, cx| {
+						scroll.chips_light = true;
+						cx.notify();
+					})),
+				),
 			)
 	}
 }
@@ -182,7 +206,7 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 		.child(label)
 }
 
-/// Opens the app's window, with the rows short and at their top and no touch made.
+/// Opens the app's window, with the rows short and at their top, no touch made and the chips unlit.
 ///
 /// # Errors
 ///
@@ -194,6 +218,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Scroll>> {
 			rows: ScrollHandle::new(),
 			last: "No touch yet".into(),
 			tall: false,
+			chips_light: false,
 		})
 	})
 }

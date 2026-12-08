@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.SystemClock
 import android.text.method.PasswordTransformationMethod
 import android.view.View
@@ -82,11 +84,13 @@ class TextFieldsTest {
 	}
 
 	@Test
-	fun anErrorColorsTheLabelIndicatorAndSupportingTextAndADisabledFieldIsFaded() {
+	fun anErrorColorsTheLabelIndicatorCursorAndSupportingTextAndADisabledFieldIsFaded() {
 		inBaseline(::show) { scenario ->
 			commit(scenario, "Username", "a b")
 			awaitLook(scenario, "Username", floated = true, accent = ERROR, indicator = 1)
 			await("the supporting text to take the error color") { onActivity(scenario) { Drawn(supporting(it)).opaque() } == ERROR }
+			// The error changes no other color of the input, so the cursor's color reaches the host alone.
+			await("the cursor to take the error color") { onActivity(scenario) { cursor(input(it, "Username")) } == ERROR }
 
 			onActivity(scenario) { activity ->
 				assertFalse("the disabled field's input takes no touch or focus", input(activity, "Disabled").isEnabled)
@@ -201,6 +205,13 @@ class TextFieldsTest {
 
 	private fun indicator(activity: GpuiActivity, label: String): View =
 		container(activity, label).let { it.getChildAt(it.childCount - 1) }
+
+	/** The color of the first pixel that [input]'s cursor draws opaque, 64 pixels square, or null if none is. */
+	private fun cursor(input: EditText): Int? {
+		val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+		checkNotNull(input.textCursorDrawable).apply { setBounds(0, 0, 64, 64) }.draw(Canvas(bitmap))
+		return Drawn(bitmap, input.resources.displayMetrics.density).opaque()
+	}
 
 	/** The text of Username's supporting text. */
 	private fun supporting(activity: GpuiActivity): View = text(element(activity, SUPPORTING.single()))

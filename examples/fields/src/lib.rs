@@ -1,8 +1,9 @@
 //! A gpui-native app with a code that the user types in an input, under lines that say what the
-//! app has of it and whether it has focus, and over another input, and buttons that change the
-//! input's kind, make it read only, disable it, take its colors off, set its code and focus it. The
-//! input spaces its letters a little apart. More buttons hide an element that the input is in: one
-//! at once, one with a value that the host moves, and one as it focuses the other input.
+//! app has of it and whether it has focus, and over another input in a translucent color, and
+//! buttons that change the input's kind, make it read only, disable it, take its colors off, mark
+//! its selection, set its code and focus it. The input spaces its letters a little apart. More
+//! buttons hide an element that the input is in: one at once, one with a value that the host
+//! moves, and one as it focuses the other input.
 
 use std::time::Duration;
 
@@ -40,12 +41,20 @@ pub const CURSOR: u32 = 0x23_a55a;
 /// The input's selection color, `0xRRGGBBAA`, while it has the app's colors.
 pub const SELECTION: u32 = 0x5865_f266;
 
+/// The input's selection color, `0xRRGGBBAA`, once "Mark" has marked it, which gives it the app's
+/// other colors, so that from "Colored" it changes only the selection's color.
+pub const MARK: u32 = 0xfee7_5c66;
+
 /// The input's hint color while it has the app's colors.
 pub const HINT: u32 = 0x94_9ba4;
 
 /// The color of the app's text, which an input without colors of its own draws its cursor and
 /// handles in, and its hint and selection in, fainter.
 pub const TEXT: u32 = 0xdb_dee1;
+
+/// The other input's text color, `0xRRGGBBAA`, which is translucent, so its hint and selection
+/// are in it at a fraction of its own opacity.
+pub const OTHER_TEXT: u32 = 0xdbde_e1cc;
 
 /// The app's one screen.
 pub struct Fields {
@@ -64,14 +73,24 @@ struct Settings {
 	kind: usize,
 	read_only: bool,
 	disabled: bool,
-	colored: bool,
+	colors: Colors,
+}
+
+/// The colors that the input has.
+enum Colors {
+	/// Those of the app's text, which an input without colors of its own draws in.
+	Text,
+	/// [`CURSOR`], [`SELECTION`] and [`HINT`].
+	App,
+	/// The app's, with the selection in [`MARK`].
+	Marked,
 }
 
 const START: Settings = Settings {
 	kind: 0,
 	read_only: false,
 	disabled: false,
-	colored: true,
+	colors: Colors::App,
 };
 
 impl Settings {
@@ -86,14 +105,15 @@ impl Settings {
 			.mt_4()
 			.p_2()
 			.bg(rgb(0x2b_2d31));
-		if self.colored {
-			input
-				.cursor_color(rgb(CURSOR))
-				.selection_color(rgba(SELECTION))
-				.hint_color(rgb(HINT))
-		} else {
-			input
-		}
+		let selection = match self.colors {
+			Colors::Text => return input,
+			Colors::App => SELECTION,
+			Colors::Marked => MARK,
+		};
+		input
+			.cursor_color(rgb(CURSOR))
+			.selection_color(rgba(selection))
+			.hint_color(rgb(HINT))
 	}
 }
 
@@ -117,10 +137,10 @@ impl Render for Fields {
 		} else {
 			"Enabled"
 		};
-		let colors = if settings.colored {
-			"Colored"
-		} else {
-			"Uncolored"
+		let colors = match settings.colors {
+			Colors::Text => "Uncolored",
+			Colors::App => "Colored",
+			Colors::Marked => "Colored, marked",
 		};
 		div()
 			.flex()
@@ -144,6 +164,7 @@ impl Render for Fields {
 			.child(
 				text_input(&self.other)
 					.hint("Other")
+					.text_color(rgba(OTHER_TEXT))
 					.mt_4()
 					.p_2()
 					.bg(rgb(0x2b_2d31)),
@@ -179,7 +200,19 @@ impl Fields {
 			)))
 			.child(button("colors", "Colors").on_click(cx.listener(
 				|fields: &mut Self, _: &ClickEvent, _, cx| {
-					fields.settings.colored = !fields.settings.colored;
+					fields.settings.colors = match fields.settings.colors {
+						Colors::Text => Colors::App,
+						Colors::App | Colors::Marked => Colors::Text,
+					};
+					cx.notify();
+				},
+			)))
+			.child(button("mark", "Mark").on_click(cx.listener(
+				|fields: &mut Self, _: &ClickEvent, _, cx| {
+					fields.settings.colors = match fields.settings.colors {
+						Colors::Text | Colors::App => Colors::Marked,
+						Colors::Marked => Colors::App,
+					};
 					cx.notify();
 				},
 			)))

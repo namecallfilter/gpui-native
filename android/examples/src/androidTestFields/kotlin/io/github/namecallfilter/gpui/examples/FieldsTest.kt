@@ -176,6 +176,33 @@ class FieldsTest {
 	}
 
 	@Test
+	fun aBatchThatChangesNoFocusAfterOneThatHidTheFocusedCodeLeavesTheKeyboardAsTheUserLeftIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario)
+			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
+			scenario.onActivity { click(it, "Hide") }
+			until(scenario, "the hidden code gave up focus") { !code(it).isShown && !code(it).isFocused }
+			awaitKeyboardGone(scenario)
+			startOver(scenario)
+			focus(scenario)
+			until(scenario, "the keyboard showed again") { keyboardShown(code(it)) }
+			// As back does, which leaves the code focused.
+			scenario.onActivity { activity ->
+				activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(code(activity).windowToken, 0)
+			}
+			awaitKeyboardGone(scenario)
+			scenario.onActivity { click(it, "Colors") }
+			status(scenario, "Kind: Text, Editable, Enabled, Uncolored")
+			val deadline = SystemClock.uptimeMillis() + 1_000
+			while (SystemClock.uptimeMillis() < deadline) {
+				check(!onActivity(scenario) { keyboardShown(code(it)) }) { "a batch that changed no focus showed the keyboard" }
+				SystemClock.sleep(16)
+			}
+		}
+	}
+
+	@Test
 	fun aKeyboardShownWhileNothingHasFocusGoesWithoutTheApp() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
@@ -244,7 +271,7 @@ class FieldsTest {
 	fun aCursorAndSelectionHaveTheAppsColorsAndWithoutThemTheTexts() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
-			status(scenario) { colored(other(it), TEXT, TEXT_SELECTION) && colored(code(it), CURSOR, SELECTION) }
+			status(scenario) { other(it).highlightColor == OTHER_TEXT_SELECTION && colored(code(it), CURSOR, SELECTION) }
 			// The cursor shows only while the code has focus.
 			focus(scenario)
 			status(scenario) { CURSOR in drawn(code(it)) }
@@ -258,10 +285,21 @@ class FieldsTest {
 	}
 
 	@Test
+	fun aSelectionColorThatTheAppChangesAloneIsShown() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			status(scenario) { code(it).highlightColor == SELECTION }
+
+			scenario.onActivity { click(it, "Mark") }
+			status(scenario, "Kind: Text, Editable, Enabled, Colored, marked") { code(it).highlightColor == MARK }
+		}
+	}
+
+	@Test
 	fun aHintHasTheAppsColorAndWithoutOneTheTextsAtSevenTenthsOfItsOpacity() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
-			status(scenario) { code(it).currentHintTextColor == HINT && other(it).currentHintTextColor == FAINT_TEXT }
+			status(scenario) { code(it).currentHintTextColor == HINT && other(it).currentHintTextColor == FAINT_OTHER_TEXT }
 
 			scenario.onActivity { click(it, "Colors") }
 			status(scenario, "Kind: Text, Editable, Enabled, Uncolored") { code(it).currentHintTextColor == FAINT_TEXT }
@@ -437,6 +475,9 @@ class FieldsTest {
 		const val CURSOR = 0xff23a55a.toInt()
 		const val SELECTION = 0x665865f2
 
+		/** The selection color that "Mark" gives the code in place of [SELECTION]. */
+		const val MARK = 0x66fee75c
+
 		/** The app's hint color. */
 		const val HINT = 0xff949ba4.toInt()
 
@@ -449,6 +490,12 @@ class FieldsTest {
 		/** The app's text color at 0x66 of 0xff opacity, which a selection without a color is on. */
 		const val TEXT_SELECTION = 0x66dbdee1
 
+		/** The other input's text color at 0x8f of 0xff opacity, 0.7 of its own 0xcc, which its hint has. */
+		const val FAINT_OTHER_TEXT = 0x8fdbdee1.toInt()
+
+		/** The other input's text color at 0x52 of 0xff opacity, 0.4 of its own 0xcc, which its selection is on. */
+		const val OTHER_TEXT_SELECTION = 0x52dbdee1
+
 		/** The space the app puts between the code's letters, in ems. */
 		const val LETTER_SPACING = 0.1f
 
@@ -459,6 +506,6 @@ class FieldsTest {
 		val START = listOf("Code: ", "Kind: Text, Editable, Enabled, Colored", "Not focused")
 
 		/** The lines of status, the code and the other input, which show their text or their hint, and the buttons. */
-		const val TEXTS = 18
+		const val TEXTS = 19
 	}
 }

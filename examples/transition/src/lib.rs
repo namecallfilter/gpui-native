@@ -6,31 +6,54 @@
 //! top edge, whose outline the same spring narrows to nothing as it slides the gap along the edge,
 //! beside a box filled with white whose blue border takes room. The spring narrows that border to
 //! nothing as an overlay, which takes no room, so that the white fills the box at once, and widens it
-//! again in a render that takes the overlay away, pushing the white in as it goes. One button moves
-//! the first two boxes, takes the fourth one's background away or gives it back, takes the last two's outline and border away or gives them back and turns a
-//! text and a text input below the buttons from red to blue or back, and another does so and then
-//! blocks the app's thread for two seconds. Two more change, a while after they are clicked, the
-//! pressed box's own color, from green to orange and back, and its color while it is pressed, from
-//! blue to purple and back, so that a test can hold the box as they do. Lines say where the boxes
-//! are going, how many times the app has woken from being blocked, and what the two changes have
-//! done.
+//! again in a render that takes the overlay away, pushing the white in as it goes. Beside that is a
+//! box like it whose border takes room all along, which the spring widens to twice its width and
+//! narrows back. One button moves the first two boxes, takes the fourth one's background away or
+//! gives it back, takes the outline and the border of the two after it away or gives them back,
+//! widens the last one's border or narrows it back and turns a text, a text input and an icon below
+//! the buttons from red to blue or back, and another does so and then blocks the app's thread for two
+//! seconds. Two more change, a while after they are clicked, the pressed box's own color, from
+//! green to orange and back, and its color while it is pressed, from blue to purple and back, so
+//! that a test can hold the box as they do. Lines say where the boxes are going, how many times the
+//! app has woken from being blocked, and what the two changes have done.
 //!
-//! Each box has its label, by which the example's tests find it, in a color that cannot be seen.
+//! Each box has its label, by which the example's tests find it, in a color that cannot be seen, and
+//! the icon is labelled "Icon" for accessibility services.
 
+use std::borrow::Cow;
 use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	Animated, CubicBezier, Edge, StyledExt, TextInputState, Timing, TransitionElement, text_input,
+	AccessibleElement, Animated, CubicBezier, Edge, StyledExt, TextInputState, Timing,
+	TransitionElement, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Entity, FontWeight, Result, Window, WindowHandle, WindowOptions, div,
-	px, relative, rgb, transparent_black, white,
+	App, Application, AssetSource, Div, Entity, FontWeight, Result, SharedString, Window,
+	WindowHandle, WindowOptions, div, px, relative, rgb, svg, transparent_black, white,
 };
 
+/// An icon that is covered all over.
+const SQUARE: &str = "icons/square.svg";
+
+/// The example's assets: its icon.
+#[derive(Debug)]
+pub struct Icons;
+
+impl AssetSource for Icons {
+	fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+		let square = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>"#;
+		Ok((path == SQUARE).then_some(Cow::Borrowed(square.as_bytes())))
+	}
+
+	fn list(&self, _path: &str) -> Result<Vec<SharedString>> {
+		Ok(vec![SQUARE.into()])
+	}
+}
+
 fn main() {
-	Application::new().run(|cx| {
+	Application::new().with_assets(Icons).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
@@ -62,7 +85,7 @@ const TWEEN: Duration = Duration::from_secs(1);
 /// How long the app's thread is blocked for, after it has sent the render that moves the boxes.
 const BLOCKED: Duration = Duration::from_secs(2);
 
-/// How large the text that turns from red to blue is, in dp.
+/// How large the text that turns from red to blue is, and the icon, in dp.
 const TINTED: f32 = 32.;
 
 /// How many times its size the pressed box is drawn while it is pressed.
@@ -112,8 +135,8 @@ impl Transitions {
 		.detach();
 	}
 
-	/// The outlined box and the bordered box, whose border widths `bounce` moves, on a stage with
-	/// room around the outlined box, where its outline never draws.
+	/// The outlined box, the bordered box and the framed box, whose border widths `bounce` moves, on
+	/// a stage with room around the outlined box, where its outline never draws.
 	fn outlines(&self, bounce: Timing) -> Div {
 		let moved = self.moved;
 		let outlined = div()
@@ -143,27 +166,55 @@ impl Transitions {
 					.text_color(transparent_black())
 					.child("Bordered"),
 			);
+		let framed = div()
+			.relative()
+			.size(px(SIZE))
+			.border_color(rgb(BLUE))
+			.when(!moved, Styled::border_4)
+			.when(moved, Styled::border_8)
+			.transition(Animated::BorderWidths, bounce)
+			.child(
+				div()
+					.absolute()
+					.inset_0()
+					.bg(white())
+					.text_color(transparent_black())
+					.child("Framed"),
+			);
 		stage()
 			.gap_x(px(16.))
 			.p(px(8.))
 			.child(outlined)
 			.child(bordered)
+			.child(framed)
 	}
 
-	/// A text and a text input that a tween turns from red to blue as the boxes move, and back.
+	/// A text and a text input that a tween turns from red to blue as the boxes move, and back, and
+	/// an icon that its own tween turns with them, as an svg takes no transition from its element.
 	fn tinted(&self) -> Div {
+		let color = rgb(if self.moved { BLUE } else { RED });
+		let tint = Timing::tween(TWEEN, CubicBezier::LINEAR);
 		div()
 			.flex()
 			.gap_x(px(16.))
 			.text_size(px(TINTED))
 			.font_weight(FontWeight::BOLD)
-			.text_color(rgb(if self.moved { BLUE } else { RED }))
-			.transition(
-				Animated::TextColor,
-				Timing::tween(TWEEN, CubicBezier::LINEAR),
-			)
+			.text_color(color)
+			.transition(Animated::TextColor, tint)
 			.child(div().child("Tinted"))
 			.child(text_input(&self.input).w(px(120.)))
+			.child(
+				div()
+					.size(px(TINTED))
+					.accessibility(|a| a.label("Icon"))
+					.child(
+						svg()
+							.path(SQUARE)
+							.size_full()
+							.text_color(color)
+							.transition(Animated::TextColor, tint),
+					),
+			)
 	}
 }
 

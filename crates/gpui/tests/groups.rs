@@ -9,7 +9,8 @@ use batches::batches;
 use gpui::native::{NodeId, RippleElement, TestApp, TextInputState, overlay, text_input};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, Div, Entity, Stateful, Window, WindowOptions, div, rgb, rgba,
+	AnyElement, App, ClickEvent, Div, Entity, FocusHandle, Stateful, Window, WindowOptions, div,
+	rgb, rgba,
 };
 
 /// The background of a member while its group is pressed.
@@ -291,25 +292,33 @@ impl Render for Item {
 	}
 }
 
-/// Opens a window on an item with a pill, and drops the batch that creates it.
-fn open_item(app: &mut TestApp) -> (Entity<Item>, Entity<Pill>) {
-	let (item, pill) = app.update(|cx| {
+/// Opens a window on the view that `make` makes around a pill, and drops the batch that creates
+/// it.
+fn open_around_pill<V: Render>(
+	app: &mut TestApp, make: impl FnOnce(Entity<Pill>, &mut App) -> V,
+) -> (Entity<V>, Entity<Pill>) {
+	let (root, pill) = app.update(|cx| {
 		let pill = cx.new(|_| Pill {
 			shade: 0x58_65f2,
 			renders: 0,
 		});
-		let item = cx.new(|_| Item {
-			clickable: true,
-			label: "Home",
-			pill: pill.clone(),
-		});
-		let root = item.clone();
-		cx.open_window(WindowOptions::default(), |_, _| root)
+		let root = cx.new(|cx| make(pill.clone(), cx));
+		let shown = root.clone();
+		cx.open_window(WindowOptions::default(), |_, _| shown)
 			.expect("the app has no window yet");
-		(item, pill)
+		(root, pill)
 	});
 	app.take_batches();
-	(item, pill)
+	(root, pill)
+}
+
+/// Opens a window on an item with a pill, and drops the batch that creates it.
+fn open_item(app: &mut TestApp) -> (Entity<Item>, Entity<Pill>) {
+	open_around_pill(app, |pill, _| Item {
+		clickable: true,
+		label: "Home",
+		pill,
+	})
 }
 
 #[test]
@@ -378,5 +387,73 @@ fn a_member_in_a_view_left_as_it_is_follows_its_group_out_of_and_back_into_being
 		"SetProps { node: NodeId(1), props: [Set(Clickable(true))] }",
 		"SetProps { node: NodeId(2), props: [Set(Pressed([Background(Rgba(0x4752c4ff))])), \
 		 Set(Ripple(Some(Rgba(0x00000080))))] }",
+	]]);
+}
+
+/// An item that is node 1, which Android focuses as it tracks `handle` and presses as a click
+/// target if `clickable`, with the view of a pill in it whose node is node 2.
+struct FocusableItem {
+	clickable: bool,
+	handle: FocusHandle,
+	pill: Entity<Pill>,
+}
+
+impl Render for FocusableItem {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let item = div().id("item").group("item").track_focus(&self.handle);
+		let item = item.when(self.clickable, |item| item.on_click(|_, _, _| {}));
+		div().child(item.child(self.pill.clone()))
+	}
+}
+
+#[test]
+fn a_member_in_a_view_left_as_it_is_follows_its_focusable_group_out_of_being_a_click_target() {
+	let mut app = TestApp::new();
+	let (item, _pill) = open_around_pill(&mut app, |pill, cx| FocusableItem {
+		clickable: true,
+		handle: cx.focus_handle(),
+		pill,
+	});
+
+	app.update(|cx| {
+		item.update(cx, |item, cx| {
+			item.clickable = false;
+			cx.notify();
+		});
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(Clickable)] }",
+		"SetProps { node: NodeId(2), props: [Reset(Pressed), Reset(Ripple)] }",
+	]]);
+}
+
+/// An item that is a click target, with an overlay in it that holds the view of a pill, whose
+/// node is node 3.
+struct OverlaidItem {
+	pill: Entity<Pill>,
+}
+
+impl Render for OverlaidItem {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let item = div().id("item").group("item").on_click(|_, _, _| {});
+		div().child(item.child(overlay().child(self.pill.clone())))
+	}
+}
+
+#[test]
+fn a_member_in_a_view_rendered_on_its_own_in_an_overlay_is_still_sent_without_the_group_feedback() {
+	let mut app = TestApp::new();
+	let (_item, pill) = open_around_pill(&mut app, |pill, _| OverlaidItem { pill });
+
+	app.update(|cx| {
+		pill.update(cx, |pill, cx| {
+			pill.shade = 0x33_3333;
+			cx.notify();
+		});
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(3), props: [Set(Background(Rgba(0x333333ff)))] }"
 	]]);
 }

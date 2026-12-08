@@ -80,6 +80,19 @@ class TransitionTest {
 		}
 	}
 
+	@Test
+	fun anIconsTweenRecolorsItFromTheColorItIsDrawnIn() {
+		show(animations = true) { scenario, frames ->
+			val (from, to) = colors(ends(scenario).first)
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { it.iconColor == to }
+
+			val shown = now { frames.drop(start) }
+			assertTrue("the icon is drawn in colors between red and blue on its way: $shown", shown.any { it.iconColor?.isColorBetween(from, to) == true })
+		}
+	}
+
 	/** The tweened box moves along CSS's ease-in, which is a sixth of the way behind a steady pace around halfway. */
 	@Test
 	fun aTweenMovesItsBoxAlongItsEasing() {
@@ -162,6 +175,35 @@ class TransitionTest {
 			assertTrue("the box goes from its old pressed color to its new one: $held", held.all { it.pressedColor.isColorFrom(from, to) })
 			assertTrue("the box is drawn on its way: $held", held.count { it.pressedColor.isColorBetween(from, to) } >= 5)
 			assertTrue("the box stays as big as it is pressed: $held", held.all { it.pressedScale == PRESSED_SCALE })
+		}
+	}
+
+	/**
+	 * "Repress in a while" changes the pressed color while the box still grows to how big it is pressed, and the box
+	 * keeps growing on the tween it was on, as big as it is pressed a tween after it started to grow.
+	 */
+	@Test
+	fun aChangeToHowAGrowingBoxLooksPressedLeavesItGrowingOnItsTween() {
+		show(animations = true) { scenario, frames ->
+			val repressed = says(scenario, "Repressed")
+			val box = texts(scenario) { true }.first { it.text == "Pressed" }
+			now { click(it, "Repress in a while") }
+			// The change is made about half a tween after the box is pressed.
+			SystemClock.sleep(CHANGE_DELAY - TWEEN / 2)
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitFrame(frames) { it.repressed != repressed && it.pressedScale == PRESSED_SCALE }
+			} finally {
+				touch(box, MotionEvent.ACTION_UP, down)
+			}
+
+			val held = now { frames.filter { it.time >= down } }
+			val started = held.first { it.pressedScale > 1f }.time
+			val changed = held.first { it.repressed != repressed }.time - started
+			val grown = held.first { it.pressedScale == PRESSED_SCALE }.time - started
+			assertTrue("the change is made while the box grows: after $changed ms of $grown", changed in 1 until grown)
+			assertTrue("the box grows for a tween: $grown ms", grown <= TWEEN + TWEEN / 4)
 		}
 	}
 
@@ -380,6 +422,33 @@ class TransitionTest {
 	}
 
 	/**
+	 * Once the spring has stopped, "Move" narrows the outlined box's outline from the width it is drawn at, and once
+	 * the spring has stopped again, "Move" slides the gap back from where it is drawn.
+	 */
+	@Test
+	fun aSpringFromRestMovesABordersWidthsAndItsGapFromWhereTheyAreDrawn() {
+		show(animations = true) { scenario, frames ->
+			settle(scenario, frames)
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { it.moved && it.sprungX == MOVED }
+			val back = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { !it.moved && it.sprungX == 0f }
+
+			val out = now { frames.subList(start, back).map { it.outlined } }
+			val returned = now { frames.drop(back).map { it.outlined }.filter { it.borderWidth > 0 } }
+			assertTrue("the outline is drawn narrowing: $out", out.any { it.borderWidth in 1 until BORDER })
+			assertTrue("the outline is drawn no wider than it was: $out", out.all { it.borderWidth <= BORDER })
+			assertTrue("the gap is drawn sliding back: $returned", returned.any { it.gapEnd in GAP + 1 until GAP_START + GAP })
+			assertTrue(
+				"the gap is drawn no further along than it was: $returned",
+				returned.all { it.gapEnd in GAP - 1..GAP_START + GAP + 1 },
+			)
+		}
+	}
+
+	/**
 	 * "Move" makes the bordered box's border an overlay of no width, which takes no room, so that the white in the box
 	 * fills it at once while the spring narrows the border over it. "Move" again takes the overlay away and widens the
 	 * border, which takes room again, on the spring: on each frame the white is laid out against the border as it is
@@ -408,6 +477,31 @@ class TransitionTest {
 				given.any { it.borderedInside < BORDERED - 2 * BORDER },
 			)
 			assertEquals("the border is given back: $given", BORDERED - 2 * BORDER, given.last().borderedInside)
+		}
+	}
+
+	/**
+	 * "Move" widens the framed box's border, which takes room all along, on the spring: on each frame, the first one
+	 * too, the white is laid out against each edge of the border as it is drawn.
+	 */
+	@Test
+	fun aBorderThatKeepsTakingRoomPushesWhatIsInItInOnEachFrameAsItWidens() {
+		show(animations = true) { scenario, frames ->
+			settle(scenario, frames)
+			val start = now { frames.size }
+			now { click(it, "Move") }
+			awaitFrame(frames) { it.sprungX < MOVED + 10 && frames.drop(start).any { frame -> frame.sprungX > MOVED + 20 } }
+
+			val widened = now { frames.drop(start).filter { it.moved }.map { it.outlined } }
+			assertTrue("the border is drawn widening: $widened", widened.any { it.framedWidth in BORDER + 1 until 2 * BORDER })
+			assertTrue(
+				"the white is laid out against the left edge as it is drawn: $widened",
+				widened.all { it.framedInset - it.framedWidth <= 1 },
+			)
+			assertTrue(
+				"the white is laid out against the top edge as it is drawn: $widened",
+				widened.all { it.framedTopInset - it.framedTopWidth <= 1 },
+			)
 		}
 	}
 
@@ -469,8 +563,8 @@ class TransitionTest {
 
 	/**
 	 * What a frame showed: where each box was drawn, in dp from where it is laid out, and how, whether "Moved" said yes,
-	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes, the colors of the tinted text and input, and
-	 * how the outlined box was drawn.
+	 * what "Woken" said, and whether "Recolored" and "Repressed" said yes, the colors of the tinted text, input and icon,
+	 * and how the outlined box was drawn.
 	 */
 	private data class Shown(
 		val time: Long,
@@ -487,6 +581,7 @@ class TransitionTest {
 		val repressed: Boolean,
 		val tintedColor: Int?,
 		val inputColor: Int,
+		val iconColor: Int?,
 		val outlined: Outlined,
 	)
 
@@ -494,7 +589,8 @@ class TransitionTest {
 	 * How the outlined box was drawn: how many dp in from its bottom edge its outline is, up to 6, where the last dp of
 	 * its top edge with no ink ends before the top right corner, the colors at [GAP_POINTS] and those at [OUTSIDE], how
 	 * many dp in from its left edge the bordered box beside it is blue and how many it is drawn before the white in it,
-	 * up to 8 each, and how wide the white is laid out, in whole dp.
+	 * up to 8 each, how wide the white is laid out, in whole dp, and how many dp in from its left edge and from its top
+	 * edge the framed box is blue and is drawn before the white in it, up to 12 each.
 	 */
 	private data class Outlined(
 		val borderWidth: Int,
@@ -504,6 +600,10 @@ class TransitionTest {
 		val borderedWidth: Int,
 		val borderedInset: Int,
 		val borderedInside: Int,
+		val framedWidth: Int,
+		val framedInset: Int,
+		val framedTopWidth: Int,
+		val framedTopInset: Int,
 	)
 
 	/**
@@ -521,6 +621,7 @@ class TransitionTest {
 				val pressed = element(activity, "Pressed")
 				val faded = element(activity, "Faded")
 				val tinted = element(activity, "Tinted")
+				val icon = described(activity, "Icon")
 				val outlinedStage = element(activity, "Outlined").parent as View
 				val borderedInside = element(activity, "Bordered")
 				val content = activity.findViewById<View>(android.R.id.content)
@@ -547,6 +648,7 @@ class TransitionTest {
 							repressed = repressed.text() == "Repressed: yes",
 							tintedColor = Drawn(tinted).opaque(),
 							inputColor = input.currentTextColor,
+							iconColor = Drawn(icon).opaque(),
 							outlined = outlined(outlinedStage, borderedInside),
 						),
 					)
@@ -557,7 +659,7 @@ class TransitionTest {
 		}
 	}
 
-	/** How the outlined box in [stage], its stage, is drawn now, beside the bordered box with [inside] in it. */
+	/** How the boxes on [stage], the outlined box's stage, are drawn now, where [inside] is in the bordered box. */
 	private fun outlined(stage: View, inside: View): Outlined {
 		val drawn = Drawn(stage)
 		fun at(x: Int, y: Int) = drawn.at(INSET + x, INSET + y)
@@ -569,6 +671,10 @@ class TransitionTest {
 			borderedWidth = (0 until 8).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) == BLUE }.size,
 			borderedInset = (0 until 8).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) != WHITE }.size,
 			borderedInside = (inside.width / inside.resources.displayMetrics.density).roundToInt(),
+			framedWidth = (0 until 12).takeWhile { at(FRAMED_X + it, OUTLINED_HEIGHT / 2) == BLUE }.size,
+			framedInset = (0 until 12).takeWhile { at(FRAMED_X + it, OUTLINED_HEIGHT / 2) != WHITE }.size,
+			framedTopWidth = (0 until 12).takeWhile { at(FRAMED_X + BORDERED / 2, it) == BLUE }.size,
+			framedTopInset = (0 until 12).takeWhile { at(FRAMED_X + BORDERED / 2, it) != WHITE }.size,
 		)
 	}
 
@@ -579,13 +685,14 @@ class TransitionTest {
 	}
 
 	/**
-	 * Moves the boxes back to where they are laid out, if "Move" has moved them, and waits until they are there: until
-	 * the sprung box's opacity is at rest, by when the box is too near where it is laid out to move as much as a pixel.
+	 * Moves the boxes back to where they are laid out, if "Move" has moved them, and waits until the spring that moves
+	 * them has stopped: until the sprung box is drawn where it is laid out, which the spring gets to last of what it
+	 * moves, as it moves the box furthest.
 	 */
 	private fun settle(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>) {
 		if (ends(scenario).first == 0f) return
 		now { click(it, "Move") }
-		awaitFrame(frames) { it.tweenedX == 0f && it.sprungAlpha == 0.5f }
+		awaitFrame(frames) { it.tweenedX == 0f && it.sprungX == 0f }
 	}
 
 	/** Where in [shown] the first frame is that was drawn after "Move" sent the boxes back, once it had moved them. */
@@ -667,7 +774,7 @@ class TransitionTest {
 	}
 
 	private companion object {
-		const val TEXTS = 16
+		const val TEXTS = 17
 
 		/** How far right of where it is laid out "Move" draws each box, in dp. */
 		const val MOVED = 160f
@@ -681,7 +788,13 @@ class TransitionTest {
 		const val BORDERED_X = OUTLINED_WIDTH + 16
 		const val BORDERED = 40
 
-		/** The radius of the outlined box's corners, and how wide its outline and the bordered box's border are until "Move" takes them away, in dp. */
+		/** How far right of the outlined box's left edge the framed box's is, in dp. It is as wide as the bordered box. */
+		const val FRAMED_X = BORDERED_X + BORDERED + 16
+
+		/**
+		 * The radius of the outlined box's corners, and how wide its outline and the bordered box's border are until
+		 * "Move" takes them away, and the framed box's border until "Move" widens it to twice that, in dp.
+		 */
 		const val CORNER = 8
 		const val BORDER = 4
 
@@ -701,6 +814,9 @@ class TransitionTest {
 
 		/** How long a tween takes, in milliseconds. */
 		const val TWEEN = 1000L
+
+		/** How long after its button is clicked a change to the pressed box is made, in milliseconds. */
+		const val CHANGE_DELAY = 2000L
 
 		/** How many times its size the pressed box is drawn while it is pressed. */
 		const val PRESSED_SCALE = 1.25f

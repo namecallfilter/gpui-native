@@ -1,7 +1,12 @@
 //! A gpui-native app that moves input focus: fields that track focus handles, buttons that focus
 //! one and take focus from all, one that locks the notes, which then track no handle and take no
-//! focus, and what the app hears of focus and of the window's. A button lightens while a keyboard
-//! focuses it, and each field and button has a mark that lights then.
+//! focus, and what the app hears of focus and of the window's. A button turns blue while pressed
+//! and lightens while a keyboard focuses it, and each field and button has a mark that lights
+//! then. "Plain" has neither look until a click on it gives it both. "Lighten its focus in a
+//! while", last, lightens the look it has while a keyboard focuses it a second after a click, and
+//! "Darken its focus in a while" darkens it again.
+
+use std::time::Duration;
 
 use gpui::native::{GroupFocusElement, SafeAreaElement};
 use gpui::prelude::*;
@@ -21,12 +26,25 @@ gpui::native::android_entry!(main);
 /// Where the notes are in [`Form::fields`].
 const NOTES: usize = 2;
 
+/// What a button draws while a keyboard focuses it.
+const FOCUSED: u32 = 0x6d_6f78;
+
+/// What "Darken its focus in a while" draws while a keyboard focuses it.
+const LIGHTER_FOCUSED: u32 = 0x8d_8f98;
+
+/// How long after a click "Lighten its focus in a while" changes its focused look.
+const REFOCUS_DELAY: Duration = Duration::from_secs(1);
+
 /// The app's one screen.
 pub struct Form {
 	/// Each field's name and the handle that its element tracks, which the notes' does not while
 	/// they are locked.
 	fields: [(&'static str, FocusHandle); 3],
 	notes_locked: bool,
+	/// Whether "Plain" has the looks of the other buttons.
+	plain_styled: bool,
+	/// Whether the last button has its lighter focused look.
+	focus_lightened: bool,
 	/// How many times the window has lost input focus.
 	deactivations: u32,
 	/// The field that last gained focus and the one that last lost it, as the focus listeners
@@ -56,6 +74,10 @@ impl Render for Form {
 			form.notes_locked = !form.notes_locked;
 			cx.notify();
 		});
+		let style_plain = cx.listener(|form: &mut Self, _: &ClickEvent, _, cx| {
+			form.plain_styled = true;
+			cx.notify();
+		});
 		let lock_label = if self.notes_locked {
 			"Unlock notes"
 		} else {
@@ -77,7 +99,7 @@ impl Render for Form {
 				})
 				.when(locked != Some(handle), |field| field.track_focus(handle))
 				.child(*name)
-				.child(mark(name));
+				.child(mark(name, true));
 			div().pt_2().child(field)
 		});
 		div()
@@ -99,24 +121,60 @@ impl Render for Form {
 			))
 			.children(fields)
 			.child(
-				div()
-					.pt_4()
-					.child(button("focus-email", "Focus email").on_click(focus_email)),
+				div().pt_4().child(
+					button("focus-email", "Focus email", Some(FOCUSED)).on_click(focus_email),
+				),
+			)
+			.child(
+				div().pt_2().child(
+					button("clear-focus", "Clear focus", Some(FOCUSED)).on_click(clear_focus),
+				),
 			)
 			.child(
 				div()
 					.pt_2()
-					.child(button("clear-focus", "Clear focus").on_click(clear_focus)),
+					.child(button("lock-notes", lock_label, Some(FOCUSED)).on_click(lock_notes)),
 			)
 			.child(
-				div()
-					.pt_2()
-					.child(button("lock-notes", lock_label).on_click(lock_notes)),
+				div().pt_2().child(
+					button("plain", "Plain", self.plain_styled.then_some(FOCUSED))
+						.on_click(style_plain),
+				),
 			)
+			.child(self.refocus(cx))
 	}
 }
 
-fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
+impl Form {
+	/// The last button, which changes its focused look a while after a click.
+	fn refocus(&self, cx: &mut Context<Self>) -> Div {
+		let refocus_later = cx.listener(|_: &mut Self, _: &ClickEvent, _, cx| {
+			let timers = cx.background_executor().clone();
+			cx.spawn(async move |form, cx| {
+				timers.timer(REFOCUS_DELAY).await;
+				// Nothing is changed once the window is gone.
+				form.update(cx, |form, cx| {
+					form.focus_lightened = !form.focus_lightened;
+					cx.notify();
+				})
+				.ok();
+			})
+			.detach();
+		});
+		let (refocus_label, refocused) = if self.focus_lightened {
+			("Darken its focus in a while", LIGHTER_FOCUSED)
+		} else {
+			("Lighten its focus in a while", FOCUSED)
+		};
+		div()
+			.pt_2()
+			.child(button("refocus", refocus_label, Some(refocused)).on_click(refocus_later))
+	}
+}
+
+/// A button that, if it has a `focused` color, turns blue while pressed and draws that color while a
+/// keyboard focuses it, with a mark that lights then.
+fn button(id: &'static str, label: &'static str, focused: Option<u32>) -> Stateful<Div> {
 	div()
 		.id(id)
 		.group(id)
@@ -125,19 +183,21 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 		.justify_between()
 		.p_4()
 		.bg(rgb(0x3b_3d44))
-		.active(|style| style.bg(rgb(0x47_52c4)))
-		.focus_visible(|style| style.bg(rgb(0x6d_6f78)))
+		.when_some(focused, |button, focused| {
+			button
+				.active(|style| style.bg(rgb(0x47_52c4)))
+				.focus_visible(move |style| style.bg(rgb(focused)))
+		})
 		.child(label)
-		.child(mark(id))
+		.child(mark(id, focused.is_some()))
 }
 
 /// A dot in a ring, which lights while a keyboard focuses `group`, the field or the button that it
-/// is in.
-fn mark(group: &'static str) -> Div {
-	let dot = div()
-		.size_2()
-		.rounded_full()
-		.group_focus(group, |style| style.bg(white()));
+/// is in, if it `lights`.
+fn mark(group: &'static str, lights: bool) -> Div {
+	let dot = div().size_2().rounded_full().when(lights, |dot| {
+		dot.group_focus(group, |style| style.bg(white()))
+	});
 	div().p_1().rounded_full().bg(rgb(0x1e_1f22)).child(dot)
 }
 
@@ -171,6 +231,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Form>> {
 			Form {
 				fields,
 				notes_locked: false,
+				plain_styled: false,
+				focus_lightened: false,
 				deactivations: 0,
 				last_focused: "none",
 				last_blurred: "none",

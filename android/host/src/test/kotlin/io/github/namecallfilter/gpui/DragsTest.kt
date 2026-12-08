@@ -65,6 +65,7 @@ class DragsTest {
 	@Test
 	fun aDragWithNoSnapPointsSettlesOnNone() {
 		assertEquals(NO_SNAP, snapPoint(FloatArray(0), 0.4f, 3f, true, null))
+		assertEquals("flung back", NO_SNAP, snapPoint(FloatArray(0), 0.4f, -3f, true, null))
 	}
 
 	@Test

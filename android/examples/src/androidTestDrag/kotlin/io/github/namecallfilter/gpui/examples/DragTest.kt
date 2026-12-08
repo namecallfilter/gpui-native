@@ -393,10 +393,13 @@ class DragTest {
 				texts.any { it.text.startsWith("Level: ") && abs(it.text.removePrefix("Level: ").substringBefore(',').toFloat() - held) < 0.006f }
 			}
 			SystemClock.sleep(300)
-			assertEquals("the app was told the level the finger holds once", "told again 0", line(scenario, "Level: ").substringAfter(", "))
+			val told = line(scenario, "Level: ")
+			assertEquals("the app was told the level the finger holds once", "told again 0", told.substringAfter(", "))
 
 			finger.lift()
-			awaitEnded(scenario, ends + 1, "Level settled at ${"%.2f".format(held)}")
+			// The app rounds the number the level settles on as it rounds the one it was told, where the level read from
+			// the drawn bar can round the other way.
+			awaitEnded(scenario, ends + 1, "Level settled at ${told.removePrefix("Level: ").substringBefore(',')}")
 			assertEquals("the app was told the level the finger left once", "told again 0", line(scenario, "Level: ").substringAfter(", "))
 		}
 	}
@@ -680,6 +683,36 @@ class DragTest {
 	}
 
 	@Test
+	fun aFingerPastTheEndOfTheVolumeSliderHoldsItFull() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { volume(it).parent as View }
+			val finger = Finger(track.left + track.width() * 0.8f, track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			finger.moveBy(track.width() * 0.3f, 0f)
+			until(scenario, "the slider is full and no more") { abs(filled(volume(it)) - track.right) < 1f }
+			texts(scenario) { texts -> texts.any { it.text == "Volume: 1.00" } }
+			finger.rest()
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Volume settled on 10 at 1.00")
+		}
+	}
+
+	@Test
+	fun aTapOnTheVolumeSliderThatMovesWithinTheSlopPutsTheVolumeWhereTheFingerLifts() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { volume(it).parent as View }
+			val slop = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop
+			// The finger comes down nearer three tenths and lifts nearer four, short of the slop.
+			val finger = Finger(track.left + track.width() * 0.35f - 0.4f * slop, track.exactCenterY())
+			finger.moveBy(0.8f * slop, 0f)
+			finger.lift()
+			awaitEnded(scenario, ends + 1, "Volume settled on 4 at 0.40")
+		}
+	}
+
+	@Test
 	fun aTapOnTheZoomSliderPutsTheZoomWhereTheFingerIsAndSettlesItOnTheNearestTenth() {
 		show { scenario ->
 			val track = bounds(scenario) { zoom(it).parent as View }
@@ -836,6 +869,21 @@ class DragTest {
 			finger.lift()
 			until(scenario, "the drag's end brightens the fill") { brightness(it).alpha == 1f }
 			texts(scenario) { texts -> texts.any { it.text.startsWith("Ended ${ends + 1}: Brightness settled on ") } }
+		}
+	}
+
+	@Test
+	fun aResetThatTakesTheValueFromTheFingersDragBrightensTheFillWhileTheFingerIsDown() {
+		show { scenario ->
+			val ends = ends(scenario)
+			val track = bounds(scenario) { brightness(it).parent as View }
+			val finger = Finger(track.left + track.width() * 0.3f, track.exactCenterY())
+			finger.moveBy(SLOP, 0f)
+			until(scenario, "the drag dims the fill") { abs(brightness(it).alpha - PRESSED_OPACITY) < 0.01f }
+			onActivity(scenario) { click(it, "Reset") }
+			texts(scenario) { texts -> texts.any { it.text.startsWith("Ended ${ends + 1}: Brightness cancelled at ") } }
+			until(scenario, "the drag that lost its value brightens the fill") { brightness(it).alpha == 1f }
+			finger.lift()
 		}
 	}
 
@@ -1125,6 +1173,51 @@ class DragTest {
 			send(MotionEvent.ACTION_POINTER_UP, down, 0 to first, 1 to other)
 			drift(down, 40f, 60f, 1 to other)
 			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
+		}
+	}
+
+	@Test
+	fun aFingerThatLiftsFastAwayFromOpenWhileTheListScrollsBackLeavesTheSheetOpen() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val finger = Finger(text(scenario, "Item 1"))
+			finger.moveBy(0f, SLOP)
+			finger.moveBy(0f, 40f * DP)
+			assertTrue("the list closes the sheet", sheetY(scenario) > 30f * DP)
+			finger.moveBy(0f, -140f * DP)
+			until(scenario, "the list opens the sheet again and scrolls") { sheetY(it) == 0f && items(it).computeVerticalScrollOffset() > 0 }
+			// The list scrolls back toward its top and does not reach it, so the sheet stays open, where the list scrolls.
+			finger.drift(150f, 24f)
+			awaitEnded(scenario, ends + 1, "Sheet settled on 1 at 1.00")
+		}
+	}
+
+	@Test
+	fun aSecondFingerThatLiftsFastFromTheListFlingsTheSheetWhileTheFirstRestsOnTheScrim() {
+		show { scenario ->
+			open(scenario)
+			val ends = ends(scenario)
+			val list = listBounds(scenario)
+			val sheet = bounds(scenario) { element(it, "Sheet").parent as View }
+			val down = SystemClock.uptimeMillis()
+			// The scrim above the open sheet takes the first finger, which no drag takes.
+			val resting = Point(sheet.exactCenterX(), sheet.top - 40f * DP)
+			val other = Point(list.exactCenterX(), list.top + 16f * DP)
+			send(MotionEvent.ACTION_DOWN, down, 0 to resting)
+			send(second(MotionEvent.ACTION_POINTER_DOWN), down, 0 to resting, 1 to other)
+			other.y += SLOP
+			send(MotionEvent.ACTION_MOVE, down, 0 to resting, 1 to other)
+			// 24 dp at 400 dp a second: short of 56 dp, past 125 dp a second.
+			var time = SystemClock.uptimeMillis()
+			repeat(3) {
+				other.y += 8f * DP
+				time += 20
+				inject(event(MotionEvent.ACTION_MOVE, down, time, 0 to resting, 1 to other))
+			}
+			inject(event(second(MotionEvent.ACTION_POINTER_UP), down, time + 20, 0 to resting, 1 to other))
+			awaitEnded(scenario, ends + 1, "Sheet settled on 0 at 0.00")
+			send(MotionEvent.ACTION_CANCEL, down, 0 to resting)
 		}
 	}
 

@@ -17,7 +17,9 @@
 //! unreadable" adds "Ahem Never", which a line asks for from the start, with a face of it that
 //! Android cannot build, which adds neither. "Add without cmap" adds a face of "Ahem Never" whose
 //! `cmap` table is renamed, which Android builds but cannot make a family of, so it is not added
-//! either. A line says what the last adding did.
+//! either. A line says what the last adding did. "Add quietly" adds a bold face of "Ahem Quiet",
+//! whose glyphs are three times as wide, which a line asks for from the start, and shows nothing
+//! new: the APK brings a regular face of that family, which the line is drawn in until then.
 
 use std::borrow::Cow;
 
@@ -52,6 +54,9 @@ const AHEM_LATE: &str = "Ahem Late";
 /// The family of [`NEVER`].
 const AHEM_NEVER: &str = "Ahem Never";
 
+/// The family of a regular face that the app brings, and of [`QUIET_BOLD`].
+const AHEM_QUIET: &str = "Ahem Quiet";
+
 /// A face of "Ahem Early" whose glyphs are three times as wide as the text's size.
 const EARLY: &[u8] = include_bytes!("../fonts/AhemEarly.ttf");
 
@@ -71,6 +76,9 @@ const NO_CMAP: &[u8] = include_bytes!("../fonts/AhemNeverNoCmap.ttf");
 
 /// A regular face of Ahem whose glyphs are three times as wide as the text's size.
 const WIDE: &[u8] = include_bytes!("../fonts/AhemWide.ttf");
+
+/// A bold face of "Ahem Quiet" whose glyphs are three times as wide as the text's size.
+const QUIET_BOLD: &[u8] = include_bytes!("../fonts/AhemQuietBold.ttf");
 
 /// The size of the text, in dp, which is how wide each glyph of Ahem's regular face is.
 const SIZE: f32 = 20.;
@@ -161,7 +169,12 @@ impl Render for Fonts {
 						|fonts: &mut Self, _, _, cx| {
 							fonts.add(vec![Cow::Borrowed(NO_CMAP)], cx);
 						},
-					))),
+					)))
+					.child(button("Add quietly").on_click(|_, _, cx| {
+						cx.text_system()
+							.add_fonts(vec![Cow::Borrowed(QUIET_BOLD)])
+							.expect("the bold face of Ahem Quiet is a font that the host reads");
+					})),
 			)
 			.child(line(self.added.clone()))
 			.children(self.early.then(|| line("Early").font_family(AHEM_EARLY)))
@@ -174,6 +187,11 @@ impl Render for Fonts {
 			)
 			.child(list(self.rows.clone(), row).h(px(SIZE * 2.)))
 			.child(line("Never").font_family(AHEM_NEVER))
+			.child(
+				line("Quiet")
+					.font_family(AHEM_QUIET)
+					.font_weight(FontWeight::BOLD),
+			)
 	}
 }
 

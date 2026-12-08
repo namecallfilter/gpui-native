@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.app.AlertDialog
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
@@ -116,6 +118,58 @@ class FocusTest {
 	}
 
 	@Test
+	fun aButtonThatAKeyboardFocusesAndPressesShowsItsPressedColorOverItsFocusedOne() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			repeat(4) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
+			focused(scenario, "Focus email", status = "none")
+			shows(scenario, "Focus email", FOCUSED_BUTTON, lit = true)
+			val down = SystemClock.uptimeMillis()
+			scenario.onActivity { it.dispatchKeyEvent(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0)) }
+			shows(scenario, "Focus email", PRESSED_BUTTON, lit = true)
+			scenario.onActivity {
+				it.dispatchKeyEvent(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0))
+			}
+		}
+	}
+
+	@Test
+	fun aButtonThatGainsItsFocusedLookWhileAKeyboardFocusesItShowsIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			repeat(7) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
+			focused(scenario, "Plain", status = "none")
+			shows(scenario, "Plain", BUTTON, lit = false, highlighted = true)
+			// The click gives the button its looks, and its mark the button's state, while it keeps the focus. Android
+			// keeps its highlight over the button once it has a focused look of its own (#426).
+			scenario.onActivity { press(it, KeyEvent.KEYCODE_ENTER) }
+			shows(scenario, "Plain", FOCUSED_BUTTON, lit = true, highlighted = true)
+		}
+	}
+
+	@Test
+	fun aButtonThatAKeyboardHoldsPressedShowsItsPressedColorOverAFocusedLookThatChangesMeanwhile() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			// The app keeps which focused look the last button has from one test's activity to the next.
+			val then = if (inTouchMode(scenario).any { it.text == LIGHTEN }) DARKEN else LIGHTEN
+			repeat(8) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
+			focused(scenario, if (then == DARKEN) LIGHTEN else DARKEN, status = "none")
+			scenario.onActivity { press(it, KeyEvent.KEYCODE_ENTER) }
+			val down = SystemClock.uptimeMillis()
+			scenario.onActivity { it.dispatchKeyEvent(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0)) }
+			try {
+				// The click changes the button's focused look, and its label, a second later, while the key holds it.
+				texts(scenario) { texts -> texts.any { it.text == then } }
+				shows(scenario, then, PRESSED_BUTTON, lit = true)
+			} finally {
+				// Cancelled, the key makes no second click, whose change would come in the next test's activity.
+				val up = KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0)
+				scenario.onActivity { it.dispatchKeyEvent(KeyEvent.changeFlags(up, KeyEvent.FLAG_CANCELED)) }
+			}
+		}
+	}
+
+	@Test
 	fun theMarkOfNotesShownLockedAndThenUnlockedLightsWithTheirFocus() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			inTouchMode(scenario)
@@ -176,7 +230,7 @@ class FocusTest {
 	 * and the lock from one test's activity to the next.
 	 */
 	private fun inTouchMode(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		if (texts(scenario) { it.size == TEXTS }[TEXTS - 1].text == "Unlock notes") lock(scenario, "Unlock notes", "Lock notes")
+		if (texts(scenario) { it.size == TEXTS }[LOCK].text == "Unlock notes") lock(scenario, "Unlock notes", "Lock notes")
 		val texts = texts(scenario) { it.size == TEXTS }
 		tap(texts[0])
 		focused(scenario, null, status = "none")
@@ -185,9 +239,9 @@ class FocusTest {
 
 	/** Clicks the button that is labelled [label] once the app shows it, and waits until it is labelled [then]. */
 	private fun lock(scenario: ActivityScenario<GpuiActivity>, label: String, then: String) {
-		texts(scenario) { it.size == TEXTS && it[TEXTS - 1].text == label }
+		texts(scenario) { it.size == TEXTS && it[LOCK].text == label }
 		scenario.onActivity { click(it, label) }
-		texts(scenario) { it.size == TEXTS && it[TEXTS - 1].text == then }
+		texts(scenario) { it.size == TEXTS && it[LOCK].text == then }
 	}
 
 	/** Waits until the screen says what the app last heard of focus moving among the fields. */
@@ -209,12 +263,30 @@ class FocusTest {
 		return focused.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
 	}
 
-	/** Waits until the button labelled [label] draws [drawn] and its mark is [lit], or not. */
-	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean) {
+	/**
+	 * Waits until the button labelled [label] draws [drawn], or fills itself with it under Android's default focus
+	 * highlight if it is [highlighted], and its mark is [lit], or not.
+	 */
+	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean, highlighted: Boolean = false) {
 		val mark = if (lit) "lit" else "out"
-		await("$label to draw #${Integer.toHexString(drawn)} with its mark $mark") {
-			onActivity(scenario) { color(it, label) == drawn && lit(it, label) == lit }
+		val under = if (highlighted) " under Android's highlight" else ""
+		await("$label to draw #${Integer.toHexString(drawn)}$under with its mark $mark") {
+			onActivity(scenario) {
+				(if (highlighted) fill(it, label) else color(it, label)) == drawn && lit(it, label) == lit
+			}
 		}
+	}
+
+	/**
+	 * The color that the button labelled [label] fills itself with, which is its background. Android draws its default
+	 * focus highlight over the whole button: how much it lightens it depends on the API level, and how much of the
+	 * button's corner pixel it covers on the density.
+	 */
+	private fun fill(activity: GpuiActivity, label: String): Int {
+		val button = element(activity, label)
+		val bitmap = Bitmap.createBitmap(button.width, button.height, Bitmap.Config.ARGB_8888)
+		button.background.draw(Canvas(bitmap))
+		return bitmap.getPixel(0, 0)
 	}
 
 	/** Whether the mark of the field or the button labelled [label] is lit. */
@@ -230,10 +302,18 @@ class FocusTest {
 
 	private companion object {
 		/** The three lines of the app's status, the fields and the buttons. */
-		const val TEXTS = 9
+		const val TEXTS = 11
+
+		/** Where the label of the button that locks the notes is among the texts. */
+		const val LOCK = 8
 
 		const val BUTTON = 0xff3b3d44.toInt()
 		const val FOCUSED_BUTTON = 0xff6d6f78.toInt()
+		const val PRESSED_BUTTON = 0xff4752c4.toInt()
 		const val LIT = 0xffffffff.toInt()
+
+		/** The labels of the last button, which changes its focused look a while after a click. */
+		const val LIGHTEN = "Lighten its focus in a while"
+		const val DARKEN = "Darken its focus in a while"
 	}
 }
