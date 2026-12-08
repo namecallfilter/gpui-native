@@ -1,7 +1,8 @@
 //! A gpui-native app that moves input focus: fields that track focus handles, buttons that focus
 //! one and take focus from all, one that locks the notes, which then track no handle and take no
-//! focus, and what the app hears of focus and of the window's. A button lightens while a keyboard
-//! focuses it, and each field and button has a mark that lights then.
+//! focus, and what the app hears of focus and of the window's. A button turns blue while pressed
+//! and lightens while a keyboard focuses it, and each field and button has a mark that lights
+//! then. "Plain", last, has neither look until a click on it gives it both.
 
 use gpui::native::{GroupFocusElement, SafeAreaElement};
 use gpui::prelude::*;
@@ -27,6 +28,8 @@ pub struct Form {
 	/// they are locked.
 	fields: [(&'static str, FocusHandle); 3],
 	notes_locked: bool,
+	/// Whether "Plain" has the looks of the other buttons.
+	plain_styled: bool,
 	/// How many times the window has lost input focus.
 	deactivations: u32,
 	/// The field that last gained focus and the one that last lost it, as the focus listeners
@@ -56,6 +59,10 @@ impl Render for Form {
 			form.notes_locked = !form.notes_locked;
 			cx.notify();
 		});
+		let style_plain = cx.listener(|form: &mut Self, _: &ClickEvent, _, cx| {
+			form.plain_styled = true;
+			cx.notify();
+		});
 		let lock_label = if self.notes_locked {
 			"Unlock notes"
 		} else {
@@ -77,7 +84,7 @@ impl Render for Form {
 				})
 				.when(locked != Some(handle), |field| field.track_focus(handle))
 				.child(*name)
-				.child(mark(name));
+				.child(mark(name, true));
 			div().pt_2().child(field)
 		});
 		div()
@@ -101,22 +108,29 @@ impl Render for Form {
 			.child(
 				div()
 					.pt_4()
-					.child(button("focus-email", "Focus email").on_click(focus_email)),
+					.child(button("focus-email", "Focus email", true).on_click(focus_email)),
 			)
 			.child(
 				div()
 					.pt_2()
-					.child(button("clear-focus", "Clear focus").on_click(clear_focus)),
+					.child(button("clear-focus", "Clear focus", true).on_click(clear_focus)),
 			)
 			.child(
 				div()
 					.pt_2()
-					.child(button("lock-notes", lock_label).on_click(lock_notes)),
+					.child(button("lock-notes", lock_label, true).on_click(lock_notes)),
+			)
+			.child(
+				div()
+					.pt_2()
+					.child(button("plain", "Plain", self.plain_styled).on_click(style_plain)),
 			)
 	}
 }
 
-fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
+/// A button that turns blue while pressed and lightens while a keyboard focuses it, with a mark
+/// that lights then, if it is `styled`.
+fn button(id: &'static str, label: &'static str, styled: bool) -> Stateful<Div> {
 	div()
 		.id(id)
 		.group(id)
@@ -125,19 +139,21 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 		.justify_between()
 		.p_4()
 		.bg(rgb(0x3b_3d44))
-		.active(|style| style.bg(rgb(0x47_52c4)))
-		.focus_visible(|style| style.bg(rgb(0x6d_6f78)))
+		.when(styled, |button| {
+			button
+				.active(|style| style.bg(rgb(0x47_52c4)))
+				.focus_visible(|style| style.bg(rgb(0x6d_6f78)))
+		})
 		.child(label)
-		.child(mark(id))
+		.child(mark(id, styled))
 }
 
 /// A dot in a ring, which lights while a keyboard focuses `group`, the field or the button that it
-/// is in.
-fn mark(group: &'static str) -> Div {
-	let dot = div()
-		.size_2()
-		.rounded_full()
-		.group_focus(group, |style| style.bg(white()));
+/// is in, if it `lights`.
+fn mark(group: &'static str, lights: bool) -> Div {
+	let dot = div().size_2().rounded_full().when(lights, |dot| {
+		dot.group_focus(group, |style| style.bg(white()))
+	});
 	div().p_1().rounded_full().bg(rgb(0x1e_1f22)).child(dot)
 }
 
@@ -171,6 +187,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Form>> {
 			Form {
 				fields,
 				notes_locked: false,
+				plain_styled: false,
 				deactivations: 0,
 				last_focused: "none",
 				last_blurred: "none",

@@ -116,6 +116,35 @@ class FocusTest {
 	}
 
 	@Test
+	fun aButtonThatAKeyboardFocusesAndPressesShowsItsPressedColorOverItsFocusedOne() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			repeat(4) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
+			focused(scenario, "Focus email", status = "none")
+			shows(scenario, "Focus email", FOCUSED_BUTTON, lit = true)
+			val down = SystemClock.uptimeMillis()
+			scenario.onActivity { it.dispatchKeyEvent(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0)) }
+			shows(scenario, "Focus email", PRESSED_BUTTON, lit = true)
+			scenario.onActivity {
+				it.dispatchKeyEvent(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0))
+			}
+		}
+	}
+
+	@Test
+	fun aButtonThatGainsItsFocusedLookWhileAKeyboardFocusesItShowsIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			inTouchMode(scenario)
+			repeat(7) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
+			focused(scenario, "Plain", status = "none")
+			shows(scenario, "Plain", BUTTON, lit = false)
+			// The click gives the button its looks, and its mark the button's state, while it keeps the focus.
+			scenario.onActivity { press(it, KeyEvent.KEYCODE_ENTER) }
+			shows(scenario, "Plain", FOCUSED_BUTTON, lit = true)
+		}
+	}
+
+	@Test
 	fun theMarkOfNotesShownLockedAndThenUnlockedLightsWithTheirFocus() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			inTouchMode(scenario)
@@ -176,7 +205,7 @@ class FocusTest {
 	 * and the lock from one test's activity to the next.
 	 */
 	private fun inTouchMode(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		if (texts(scenario) { it.size == TEXTS }[TEXTS - 1].text == "Unlock notes") lock(scenario, "Unlock notes", "Lock notes")
+		if (texts(scenario) { it.size == TEXTS }[LOCK].text == "Unlock notes") lock(scenario, "Unlock notes", "Lock notes")
 		val texts = texts(scenario) { it.size == TEXTS }
 		tap(texts[0])
 		focused(scenario, null, status = "none")
@@ -185,9 +214,9 @@ class FocusTest {
 
 	/** Clicks the button that is labelled [label] once the app shows it, and waits until it is labelled [then]. */
 	private fun lock(scenario: ActivityScenario<GpuiActivity>, label: String, then: String) {
-		texts(scenario) { it.size == TEXTS && it[TEXTS - 1].text == label }
+		texts(scenario) { it.size == TEXTS && it[LOCK].text == label }
 		scenario.onActivity { click(it, label) }
-		texts(scenario) { it.size == TEXTS && it[TEXTS - 1].text == then }
+		texts(scenario) { it.size == TEXTS && it[LOCK].text == then }
 	}
 
 	/** Waits until the screen says what the app last heard of focus moving among the fields. */
@@ -230,10 +259,14 @@ class FocusTest {
 
 	private companion object {
 		/** The three lines of the app's status, the fields and the buttons. */
-		const val TEXTS = 9
+		const val TEXTS = 10
+
+		/** Where the label of the button that locks the notes is among the texts. */
+		const val LOCK = 8
 
 		const val BUTTON = 0xff3b3d44.toInt()
 		const val FOCUSED_BUTTON = 0xff6d6f78.toInt()
+		const val PRESSED_BUTTON = 0xff4752c4.toInt()
 		const val LIT = 0xffffffff.toInt()
 	}
 }
