@@ -10,6 +10,7 @@ import android.text.method.PasswordTransformationMethod
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -169,6 +170,33 @@ class FieldsTest {
 				!code.isShown && !code.isFocused
 			}
 			awaitKeyboardGone(scenario)
+		}
+	}
+
+	@Test
+	fun aBatchThatChangesNoFocusAfterOneThatHidTheFocusedCodeLeavesTheKeyboardAsTheUserLeftIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario)
+			until(scenario, "the keyboard showed") { keyboardShown(code(it)) }
+			scenario.onActivity { click(it, "Hide") }
+			until(scenario, "the hidden code gave up focus") { !code(it).isShown && !code(it).isFocused }
+			awaitKeyboardGone(scenario)
+			startOver(scenario)
+			focus(scenario)
+			until(scenario, "the keyboard showed again") { keyboardShown(code(it)) }
+			// As back does, which leaves the code focused.
+			scenario.onActivity { activity ->
+				activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(code(activity).windowToken, 0)
+			}
+			awaitKeyboardGone(scenario)
+			scenario.onActivity { click(it, "Colors") }
+			status(scenario, "Kind: Text, Editable, Enabled, Uncolored")
+			val deadline = SystemClock.uptimeMillis() + 1_000
+			while (SystemClock.uptimeMillis() < deadline) {
+				check(!onActivity(scenario) { keyboardShown(code(it)) }) { "a batch that changed no focus showed the keyboard" }
+				SystemClock.sleep(16)
+			}
 		}
 	}
 
