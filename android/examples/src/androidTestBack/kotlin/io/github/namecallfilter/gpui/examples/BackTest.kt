@@ -380,16 +380,20 @@ class BackTest {
 	fun backLeavesAnActivityWhoseAppASecondActivityTookOnceTheSecondHasClosed() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
-			// The second activity's view takes the app from the first's as it is attached to its window.
-			scenario.onActivity { it.startActivity(Intent(it, GpuiActivity::class.java)) }
-			awaitState(scenario, Lifecycle.State.CREATED)
-			await("the second activity to have the window's focus") { now { it.hasWindowFocus() } }
-			back()
-			awaitState(scenario, Lifecycle.State.RESUMED)
+			openAndCloseASecondActivity(scenario)
 			await("the first activity to have the window's focus") { onActivity(scenario) { it.hasWindowFocus() } }
 
 			back()
 			awaitLeft(scenario)
+		}
+	}
+
+	@Test
+	fun anActivityWhoseAppASecondActivityTookShowsItAgainOnceTheSecondHasClosed() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val pages = reset(scenario)
+			openAndCloseASecondActivity(scenario)
+			await(scenario, "Pages: $pages")
 		}
 	}
 
@@ -426,6 +430,18 @@ class BackTest {
 	/** Presses Back through Android, which hands it to the app's back callbacks as it does a user's. */
 	private fun back() {
 		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+	}
+
+	/**
+	 * Starts a second activity over [scenario]'s, whose view takes the app from the first's as it is attached to its
+	 * window, and closes it with back once it has the window's focus.
+	 */
+	private fun openAndCloseASecondActivity(scenario: ActivityScenario<GpuiActivity>) {
+		scenario.onActivity { it.startActivity(Intent(it, GpuiActivity::class.java)) }
+		awaitState(scenario, Lifecycle.State.CREATED)
+		await("the second activity to have the window's focus") { now { it.hasWindowFocus() } }
+		back()
+		awaitState(scenario, Lifecycle.State.RESUMED)
 	}
 
 	/**
