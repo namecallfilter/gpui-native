@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.app.AlertDialog
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
@@ -9,7 +11,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
-import kotlin.math.abs
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -138,10 +139,10 @@ class FocusTest {
 			inTouchMode(scenario)
 			repeat(7) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
 			focused(scenario, "Plain", status = "none")
-			shows(scenario, "Plain", BUTTON, lit = false, tolerance = HIGHLIGHT)
+			shows(scenario, "Plain", BUTTON, lit = false)
 			// The click gives the button its looks, and its mark the button's state, while it keeps the focus.
 			scenario.onActivity { press(it, KeyEvent.KEYCODE_ENTER) }
-			shows(scenario, "Plain", FOCUSED_BUTTON, lit = true, tolerance = HIGHLIGHT)
+			shows(scenario, "Plain", FOCUSED_BUTTON, lit = true)
 		}
 	}
 
@@ -261,16 +262,26 @@ class FocusTest {
 		return focused.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
 	}
 
-	/** Waits until the button labelled [label] draws [drawn], to within [tolerance] in each channel, and its mark is [lit], or not. */
-	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean, tolerance: Int = 0) {
+	/** Waits until the button labelled [label] fills itself with [drawn] and its mark is [lit], or not. */
+	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean) {
 		val mark = if (lit) "lit" else "out"
-		await("$label to draw #${Integer.toHexString(drawn)} with its mark $mark") {
+		await("$label to fill itself with #${Integer.toHexString(drawn)} with its mark $mark") {
 			onActivity(scenario) {
-				val color = color(it, label)
-				(0 until 32 step 8).all { shift -> abs((color shr shift and 0xff) - (drawn shr shift and 0xff)) <= tolerance } &&
-					lit(it, label) == lit
+				fill(it, label) == drawn && lit(it, label) == lit
 			}
 		}
+	}
+
+	/**
+	 * The color that the button labelled [label] fills itself with, which is its background. Android draws its default
+	 * focus highlight over the background: how much it lightens it depends on the API level, and how much of the
+	 * button's corner pixel it covers on the density.
+	 */
+	private fun fill(activity: GpuiActivity, label: String): Int {
+		val button = element(activity, label)
+		val drawn = Bitmap.createBitmap(button.width, button.height, Bitmap.Config.ARGB_8888)
+		button.background.draw(Canvas(drawn))
+		return drawn.getPixel(0, 0)
 	}
 
 	/** Whether the mark of the field or the button labelled [label] is lit. */
@@ -299,11 +310,5 @@ class FocusTest {
 		/** The labels of the last button, which changes its focused look a while after a click. */
 		const val LIGHTEN = "Lighten its focus in a while"
 		const val DARKEN = "Darken its focus in a while"
-
-		/**
-		 * How far, in each channel, Android's default focus highlight moves the color of a button that has no focused
-		 * look of its own as it gains focus. Android keeps the highlight over it once it gains one.
-		 */
-		const val HIGHLIGHT = 8
 	}
 }
