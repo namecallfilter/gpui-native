@@ -94,10 +94,13 @@ class RippleTest {
 		}
 	}
 
-	/** Shows the app's boxes, once each has been laid out and the window shown, to [check]. */
+	/** Shows the app's boxes, once the screen shows them, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { it.size == TEXTS }
+			// The screen shows the views some frames after they have their texts. Until then a box's place shows the
+			// theme's background, which a test would take for the box unpressed. One frame draws every box.
+			awaitShown(scenario, BLUE, 80, 4) { element(it, "Round") }
 			check(scenario)
 		}
 	}
