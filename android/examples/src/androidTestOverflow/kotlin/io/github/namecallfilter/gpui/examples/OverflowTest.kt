@@ -74,8 +74,8 @@ class OverflowTest {
 	@Test
 	fun aParentThatHidesWhatOverflowsItCutsItOffBothWaysToGpuisContentMask() {
 		show { scenario ->
-			// The red child is 8 dp past its parent's edges, and the border is 4 dp wide.
-			for ((label, left, top) in listOf(
+			// The red child is 8 dp past its parent's edges, 72 dp wide, and the border is 4 dp wide.
+			for ((label, sides, top) in listOf(
 				Triple("Visible", true, true),
 				Triple("Both", false, false),
 				Triple("Across", true, false),
@@ -84,8 +84,10 @@ class OverflowTest {
 			)) {
 				val outside = if (label == "Visible") ::red else ::white
 				awaitScreen(scenario, 4, 28, "past $label's left", { element(it, label) }, outside)
+				awaitScreen(scenario, 68, 28, "past $label's right", { element(it, label) }, outside)
 				awaitScreen(scenario, 36, 4, "past $label's top", { element(it, label) }, outside)
-				awaitScreen(scenario, 10, 28, "in $label's left border", { element(it, label) }, if (left) ::red else ::gray)
+				awaitScreen(scenario, 10, 28, "in $label's left border", { element(it, label) }, if (sides) ::red else ::gray)
+				awaitScreen(scenario, 62, 28, "in $label's right border", { element(it, label) }, if (sides) ::red else ::gray)
 				awaitScreen(scenario, 36, 10, "in $label's top border", { element(it, label) }, if (top) ::red else ::gray)
 			}
 			// An overlay takes no room from the child, which is 12 dp past its parent's edges, and does not inset the cut.
