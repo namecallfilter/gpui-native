@@ -433,6 +433,7 @@ fn a_back_gesture_scales_the_rail_toward_its_edge_and_its_layout_keeps_its_propo
 		"(-1.0, TranslateX(Fraction(-0.054545462))), ",
 		"(1.0, TranslateX(Fraction(0.054545462)))])",
 		"(-1.0, ScaleY(0.94)), ",
+		"(0.0578125, ScaleY(0.98809373)), ",
 		"(1.0, ScaleY(0.94))])",
 	] {
 		assert!(scaled.contains(stops), "{stops} is not in {scaled}");

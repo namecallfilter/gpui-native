@@ -363,6 +363,10 @@ fn a_header_is_44_dp_down_with_the_items_40_dp_under_it_and_widens_the_expanded_
 
 	let mut wide = Shown::laid_out(with_header(300.), false, (40., 16.));
 	wide.set_expanded(true);
+	assert!(
+		!wide.bound().is_empty(),
+		"a rail whose header is laid out moves"
+	);
 	let at_rest = Shown::new(with_header(300.), true, (40., 16.)).drawn(1.);
 	assert_eq!(at_rest[0], [0., 0., 300., 800.]);
 	assert_eq!(
@@ -370,6 +374,41 @@ fn a_header_is_44_dp_down_with_the_items_40_dp_under_it_and_widens_the_expanded_
 		at_rest,
 		"the rail moves to its header's width"
 	);
+
+	// A header as wide as an expanded rail's least width widens the rail as upstream's least width
+	// does, from 96 to 220 dp, to 158 dp halfway, where its full range would be past 220 dp.
+	let mut least = Shown::laid_out(with_header(220.), false, (40., 16.));
+	least.set_expanded(true);
+	assert_eq!(least.drawn(0.5)[0][2], 158.);
+}
+
+#[test]
+fn a_moving_item_s_height_turns_where_its_content_gets_as_tall_as_its_least_height() {
+	// With a label 21 dp tall, a collapsed item's content is 57 dp tall, 7 dp short of its least
+	// height, and an expanded one's 56 dp, 8 dp past it: the two meet 7 / 15 of the way.
+	let mut shown = Shown::laid_out(rail(&["One"]), false, (40., 21.));
+	shown.set_expanded(true);
+	let kink: f32 = 7. / 15.;
+	let turns: Vec<PropId> = shown
+		.bound()
+		.into_iter()
+		.filter(|(_, (_, stops))| stops.iter().any(|(at, _)| (at - kink).abs() < 1e-6))
+		.map(|((_, prop), _)| prop)
+		.collect();
+	assert!(
+		turns.contains(&PropId::Height) && turns.contains(&PropId::MarginTop),
+		"the item's height and its content's top have a stop at {kink}: {turns:?}"
+	);
+}
+
+#[test]
+fn the_app_s_style_places_the_rail() {
+	let shown = Shown::new(
+		move |expanded| rail(&["One"])(expanded).mt(px(8.)),
+		false,
+		(40., 16.),
+	);
+	assert_eq!(shown.drawn(0.)[0][..3], [0., 8., 96.]);
 }
 
 #[test]
