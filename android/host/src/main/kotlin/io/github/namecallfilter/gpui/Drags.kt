@@ -96,7 +96,8 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	/**
 	 * The finger that lifts in the event that [watch] passes on, while it passes the event on, and none when none lifts in
-	 * it and between events: the finger at whose speed the nested scrolls of content that end with it release their value.
+	 * it and between events: the finger at whose speed the nested scrolls of content that end with it, or that it flings,
+	 * release their value.
 	 */
 	private var lifted = MotionEvent.INVALID_POINTER_ID
 
@@ -306,14 +307,16 @@ internal class Drags(context: Context, private val host: Host, private val value
 	}
 
 	/**
-	 * Whether the drag of [view]'s node takes a fling of content in the view at [vy] pixels a second, as the content
-	 * scrolls: it settles its value from it instead if nested scrolls hold the value away from the bound where the content
-	 * scrolls.
+	 * Whether the drag of [view]'s node takes a fling of content in the view, as the content scrolls: it settles its value
+	 * instead, at the speed of the finger whose lift starts the fling, if nested scrolls hold the value away from the bound
+	 * where the content scrolls.
 	 */
-	fun preFlingNested(view: View, vy: Float): Boolean {
+	fun preFlingNested(view: View): Boolean {
 		val held = scrolls[view]?.held?.takeIf { it.holding } ?: return false
 		if (held.number == contentBound(held.drag)) return false
-		release(held, -vy)
+		// Under a scale the content's own speed is not the finger's: a RecyclerView or a NestedScrollView adds how far
+		// nested scrolls moved it, in the window's pixels, to touch points in its own.
+		release(held, speed(lifted, held.fromHost, horizontal = false))
 		return true
 	}
 
