@@ -6,12 +6,13 @@
 //! out, and says a new one a frame after that changes. While the box does not measure itself, it
 //! says the frame it was last told of.
 //!
-//! Under them, a bar that the host lays out as wide as the box and draws under it, from the box's
-//! frame and with no render from the app. It is at the box's frame in the first frame it is drawn
-//! in, and moves to each new frame of the box under a transition. "Hide the bar" takes it out and
-//! "Show the bar" puts it back, following the box. "Stop following" has it go back to its own
-//! width at the start of its row, under the transition, and "Follow the box" has it follow the box
-//! again.
+//! Under them, two bars that the host lays out as wide as the box and draws under it, from the
+//! box's frame and with no render from the app: one at the start of its row, and one at the end of
+//! its own, whose left edge moves as its width does. Each is at the box's frame in the first frame
+//! it is drawn in, and moves to each new frame of the box under a transition. "Hide the bar" takes
+//! them out and "Show the bar" puts them back, following the box. "Stop following" has them go back
+//! to their own width at their edge of their rows, under the transition, and "Follow the box" has
+//! them follow the box again.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -65,6 +66,13 @@ enum Bar {
 	/// The bar has its own width, at the start of its row.
 	Own,
 	Hidden,
+}
+
+/// The edge of its row that a bar is at while it does not follow the box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Edge {
+	Start,
+	End,
 }
 
 impl Render for Measure {
@@ -133,12 +141,14 @@ impl Render for Measure {
 			)
 			.child(format!("Frames the box was told of: {}", self.told))
 			.children(self.bar_buttons(cx))
-			.child(
+			.children([Edge::Start, Edge::End].map(|edge| {
 				div()
 					.relative()
 					.h(px(8.))
-					.when(self.bar != Bar::Hidden, |row| row.child(self.render_bar())),
-			)
+					.when(self.bar != Bar::Hidden, |row| {
+						row.child(self.render_bar(edge))
+					})
+			}))
 			.child(uniform_list("rows", ROWS, rows).flex_grow())
 	}
 }
@@ -182,18 +192,25 @@ impl Measure {
 		]
 	}
 
-	/// The bar, which follows the box's frame while it is [`Bar::Following`].
-	fn render_bar(&self) -> impl IntoElement {
+	/// The bar at `edge` of its row, which follows the box's frame while it is [`Bar::Following`].
+	fn render_bar(&self, edge: Edge) -> impl IntoElement {
 		let tween = || Timing::tween(MOVE, CubicBezier::LINEAR);
+		let (id, label) = match edge {
+			Edge::Start => ("bar-under", "Bar"),
+			Edge::End => ("bar-at-end", "Bar at the end"),
+		};
 		div()
-			.id("bar-under")
+			.id(id)
 			.absolute()
 			.top_0()
-			.left_0()
+			.map(|bar| match edge {
+				Edge::Start => bar.left_0(),
+				Edge::End => bar.right_0(),
+			})
 			.h_full()
 			.w(px(BAR))
 			.bg(rgb(0xe0_6c2f))
-			.accessibility(|a| a.label("Bar"))
+			.accessibility(|a| a.label(label))
 			.transition(Animated::Size, tween())
 			.transition(Animated::Translate, tween())
 			.when(self.bar == Bar::Following, |bar| {

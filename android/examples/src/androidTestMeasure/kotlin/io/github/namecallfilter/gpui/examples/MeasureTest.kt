@@ -83,15 +83,18 @@ class MeasureTest {
 	}
 
 	@Test
-	fun aBarShownFollowingTheBoxIsDrawnUnderItFromItsFirstFrame() {
+	fun barsShownFollowingTheBoxAreDrawnUnderItFromTheirFirstFrame() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val box = box(scenario, narrow(scenario))
 			bar(scenario, shown = false)
 			val under = now { Span(box) }
 			withAnimators(scenario) {
-				val bars = frames({ describedOrNull(it, BAR)?.let(::Span) }) { click(it, SHOW) }.filterNotNull()
-				assertTrue("the bar is drawn", bars.isNotEmpty())
-				for (bar in bars) assertTrue("the bar is drawn at $bar, the box at $under", bar.isAt(under))
+				val frames = frames({ activity -> BARS.map { describedOrNull(activity, it)?.let(::Span) } }) { click(it, SHOW) }
+				for ((index, label) in BARS.withIndex()) {
+					val drawn = frames.mapNotNull { it[index] }
+					assertTrue("$label is drawn", drawn.isNotEmpty())
+					for (bar in drawn) assertTrue("$label is drawn at $bar, the box at $under", bar.isAt(under))
+				}
 			}
 		}
 	}
@@ -109,6 +112,8 @@ class MeasureTest {
 				assertTrue("the bar ends at $last, the box at $wide", last.isAt(wide))
 				val between = spans.map { it.first.left }.distinct().filter { it > narrow.left + 1 && it < wide.left - 1 }
 				assertTrue("the bar moves from ${narrow.left} to ${wide.left} through $between", between.size >= 2)
+				val widths = spans.map { it.first.width }.distinct().filter { it < narrow.width - 1 && it > wide.width + 1 }
+				assertTrue("the bar narrows from ${narrow.width} to ${wide.width} through $widths", widths.size >= 2)
 			}
 		}
 	}
@@ -221,6 +226,7 @@ class MeasureTest {
 		const val STOP_FOLLOWING = "Stop following"
 		const val FOLLOW = "Follow the box"
 		const val BAR = "Bar"
+		val BARS = listOf(BAR, "Bar at the end")
 		const val BAR_WIDTH = 24
 		val TOLD = Regex("""Frames the box was told of: (\d+)""")
 		const val ROWS = 3
