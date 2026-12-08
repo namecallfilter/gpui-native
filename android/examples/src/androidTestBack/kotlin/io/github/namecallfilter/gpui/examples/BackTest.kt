@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui.examples
 
-import android.accessibilityservice.AccessibilityService
 import android.app.ActivityManager
 import android.content.Intent
 import android.os.Build
@@ -404,6 +403,8 @@ class BackTest {
 			closeEveryPage(scenario)
 			val task = onActivity(scenario) { it.taskId }
 			val tasks = instrumentation.targetContext.getSystemService(ActivityManager::class.java)
+			val cover = Intent(instrumentation.context, Cover::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+			var covered = false
 			scenario.onActivity {
 				val second = Intent(it, GpuiActivity::class.java)
 				it.startActivity(second.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
@@ -412,13 +413,16 @@ class BackTest {
 				awaitState(scenario, Lifecycle.State.CREATED)
 				await("the second activity to have the window's focus") { now { it.hasWindowFocus() } }
 				val second = now { it }
-				instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+				// Going Home would stop it too, but Android 10 drops a move of a task to the front for 5 s after Home.
+				instrumentation.context.startActivity(cover)
+				covered = true
 				awaitStage(second, Stage.STOPPED)
 
 				tasks.appTasks.single { it.taskInfo?.taskId == task }.moveToFront()
 				await(scenario, "Pages: 0")
 			} finally {
 				for (other in tasks.appTasks) if (other.taskInfo?.let { it.taskId != task } == true) other.finishAndRemoveTask()
+				if (covered) instrumentation.context.startActivity(cover.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
 			}
 		}
 	}
