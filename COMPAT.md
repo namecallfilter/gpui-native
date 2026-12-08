@@ -269,7 +269,13 @@ features and font fallbacks.
   `ime_action` names the keyboard's action key: `Next` and `Previous` also move focus, `Done` also hides
   the keyboard, and the others keep it. `read_only` lets the user select and copy its text but not edit
   it, and shows no keyboard for it. `disabled` keeps it from taking a touch or focus, and takes focus
-  from it, which hides the keyboard. `cursor_color` colors its cursor and the handles that select its text,
+  from it, which hides the keyboard. While the app's view is in a window that has focus, the host hides the
+  keyboard whenever the view that has focus in that window is not a text editor, as Android's
+  `onCheckIsTextEditor` tells, whoever showed it: a native text field beside the app's view keeps its
+  keyboard, and a view of the host app's own that takes text without saying so there loses it. Under a
+  parent that consumes the window's insets, or, on Android 10 or in an app that targets an Android before
+  11, after an earlier sibling that consumes them, a keyboard that Android shows by itself stays up until
+  focus next moves. `cursor_color` colors its cursor and the handles that select its text,
   which without it are in the input's text color, as CSS's `caret-color: auto` is, and `selection_color` the
   color behind the selected text, which without it is the input's text color at 40% of that color's opacity,
   as Material draws a selection in its handles' color. None of these takes the activity theme's accent, which
