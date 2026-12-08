@@ -1,0 +1,41 @@
+name: Components mutants
+
+on:
+  push:
+    branches: [m13-components-mutants]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: cargo install cargo-mutants --locked --version 27.1.0
+      - run: |
+          cargo mutants --package gpui-native-components --list > mutants-list.txt
+          wc -l < mutants-list.txt
+          cut -d: -f1 mutants-list.txt | sort | uniq -c | sort -rn
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mutants-list
+          path: mutants-list.txt
+
+  sample:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: cargo install cargo-mutants --locked --version 27.1.0
+      - run: time cargo test --package gpui-native-components
+      - run: time cargo mutants --package gpui-native-components --in-place --no-shuffle -vV --baseline=skip --timeout 300 --sharding round-robin --shard 0/100
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutants-sample
+          path: mutants.out
