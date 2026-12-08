@@ -206,6 +206,19 @@ fn a_determinate_indicator_is_told_as_a_progress_indicator_with_its_progress() {
 }
 
 #[test]
+fn the_app_s_style_sizes_the_indicator() {
+	let (added, _) = support::sent(
+		|| {
+			LoadingIndicator::determinate("refresh", "Refreshing", 0.5)
+				.w(px(96.))
+				.h(px(64.))
+		},
+		(96., 64.),
+	);
+	support::assert_sized(&support::indicator(&added), 96., 64.);
+}
+
+#[test]
 fn a_determinate_indicator_fills_a_turned_circle_morphing_into_a_soft_burst_and_turns_back() {
 	let circle = turned_circle();
 	let soft_burst = MaterialShape::SoftBurst.polygon();

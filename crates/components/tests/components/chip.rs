@@ -661,13 +661,28 @@ fn the_label_wraps_where_the_chip_s_parent_is_narrower_than_it() {
 	]);
 }
 
+/// `chip` 200 dp wide, 8 dp below the top of its parent.
+fn placed(chip: impl Styled + IntoElement) -> AnyElement {
+	chip.w(px(200.)).mt(px(8.)).into_any_element()
+}
+
 #[test]
 fn the_app_s_style_places_and_sizes_the_box_and_the_container_fills_its_width() {
-	let bytes = shown(|| AssistChip::new("c", "C").w(px(200.)).mt(px(8.)));
+	let bytes = shown(|| placed(AssistChip::new("c", "C")));
 	let laid_out = frames(&bytes, 40.);
 	assert_eq!(laid_out[..3], [[0., 8., 200., 48.], [0., 8., 200., 32.], [
 		16., 6., 168., 20.
 	]]);
+	let others: [fn() -> AnyElement; 3] = [
+		|| placed(SuggestionChip::new("c", "C")),
+		|| placed(FilterChip::new("c", "C", false)),
+		|| placed(InputChip::new("c", "C", false)),
+	];
+	for chip in others {
+		assert_eq!(frames(&shown(chip), 40.)[..2], [[0., 8., 200., 48.], [
+			0., 8., 200., 32.
+		]]);
+	}
 	let trailing = shown(|| {
 		FilterChip::new("c", "C", false)
 			.trailing_icon(icon())
