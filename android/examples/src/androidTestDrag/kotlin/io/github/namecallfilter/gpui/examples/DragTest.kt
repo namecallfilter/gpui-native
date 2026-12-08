@@ -159,6 +159,8 @@ class DragTest {
 	@Test
 	fun aSheetDrawnAtHalfItsSizeThatItsListMovesSettlesFromTheFingersSpeedInTheSheet() {
 		show { scenario ->
+			val flings = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledMinimumFlingVelocity / DP
+			assertTrue("the list flings, and tells the sheet of it, at 80 dp a second on the screen: $flings", flings <= 80f)
 			shrink(scenario)
 			open(scenario)
 			val ends = ends(scenario)

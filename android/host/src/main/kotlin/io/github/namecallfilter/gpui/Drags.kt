@@ -314,8 +314,8 @@ internal class Drags(context: Context, private val host: Host, private val value
 	fun preFlingNested(view: View): Boolean {
 		val held = scrolls[view]?.held?.takeIf { it.holding } ?: return false
 		if (held.number == contentBound(held.drag)) return false
-		// Under a scale the content's own speed is not the finger's: a RecyclerView adds how far nested scrolls moved it,
-		// in the window's pixels, to touch points in its own.
+		// Under a scale the content's own speed is not the finger's: a RecyclerView or a NestedScrollView adds how far
+		// nested scrolls moved it, in the window's pixels, to touch points in its own.
 		release(held, speed(lifted, held.fromHost, horizontal = false))
 		return true
 	}
