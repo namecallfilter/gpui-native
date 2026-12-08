@@ -9,6 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import kotlin.math.abs
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -137,10 +138,10 @@ class FocusTest {
 			inTouchMode(scenario)
 			repeat(7) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
 			focused(scenario, "Plain", status = "none")
-			shows(scenario, "Plain", BUTTON, lit = false)
+			shows(scenario, "Plain", BUTTON, lit = false, tolerance = HIGHLIGHT)
 			// The click gives the button its looks, and its mark the button's state, while it keeps the focus.
 			scenario.onActivity { press(it, KeyEvent.KEYCODE_ENTER) }
-			shows(scenario, "Plain", FOCUSED_BUTTON, lit = true)
+			shows(scenario, "Plain", FOCUSED_BUTTON, lit = true, tolerance = HIGHLIGHT)
 		}
 	}
 
@@ -238,11 +239,15 @@ class FocusTest {
 		return focused.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
 	}
 
-	/** Waits until the button labelled [label] draws [drawn] and its mark is [lit], or not. */
-	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean) {
+	/** Waits until the button labelled [label] draws [drawn], to within [tolerance] in each channel, and its mark is [lit], or not. */
+	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean, tolerance: Int = 0) {
 		val mark = if (lit) "lit" else "out"
 		await("$label to draw #${Integer.toHexString(drawn)} with its mark $mark") {
-			onActivity(scenario) { color(it, label) == drawn && lit(it, label) == lit }
+			onActivity(scenario) {
+				val color = color(it, label)
+				(0 until 32 step 8).all { shift -> abs((color shr shift and 0xff) - (drawn shr shift and 0xff)) <= tolerance } &&
+					lit(it, label) == lit
+			}
 		}
 	}
 
@@ -268,5 +273,11 @@ class FocusTest {
 		const val FOCUSED_BUTTON = 0xff6d6f78.toInt()
 		const val PRESSED_BUTTON = 0xff4752c4.toInt()
 		const val LIT = 0xffffffff.toInt()
+
+		/**
+		 * How far, in each channel, Android's default focus highlight moves the color of a button that has no focused
+		 * look of its own as it gains focus. Android keeps the highlight over it once it gains one.
+		 */
+		const val HIGHLIGHT = 8
 	}
 }
