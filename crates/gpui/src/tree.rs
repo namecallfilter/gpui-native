@@ -26,7 +26,7 @@ use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
-	Accessibility, DrivenValue, ElementBinding, InputNode, NamedValues, NodeBinding,
+	Accessibility, DrivenValue, ElementBinding, FrameHandle, InputNode, NamedValues, NodeBinding,
 	Overlay as OverlayElement, TextInputState, Timing,
 };
 use crate::node_props::NodeProps;
@@ -1057,6 +1057,11 @@ impl Commit<'_> {
 	/// what `of_kind` adds to those props for an element of that kind, given the text style the
 	/// element has. The element inherits `text` and has `around` around it. The node is made
 	/// holding nothing, which the caller changes.
+	#[expect(
+		clippy::too_many_lines,
+		reason = "it lowers each field of the element's interactivity, which the destructuring \
+		          names one to a line"
+	)]
 	fn interactive<'update>(
 		&mut self, existing: Option<NodeId>, kind: NodeKind, interactivity: Interactivity,
 		of_kind: impl FnOnce(NodeProps, &TextStyle) -> NodeProps,
@@ -1082,6 +1087,8 @@ impl Commit<'_> {
 			drag,
 			back_value,
 			focus,
+			tracked_frame,
+			frame_lengths,
 		} = interactivity;
 		let states = [press.pressed_style(), focus.focused_style()];
 		let bindings = bindings.into_iter().map(|binding| {
@@ -1091,6 +1098,7 @@ impl Commit<'_> {
 				entrance_style.as_deref(),
 				exit_style.as_deref(),
 				&transitions,
+				&frame_lengths,
 				self.cx,
 			)
 		});
@@ -1133,6 +1141,7 @@ impl Commit<'_> {
 			.with_drag(drag.map(|drag| drag.lower(kind, self.cx)))
 			.with_back_handler(self.back_handler(existing, &listeners))
 			.with_back_value(self.back_value(back_value, &listeners))
+			.with_frames(tracked_frame.map(FrameHandle::id), &frame_lengths)
 			.with_exit(exit_style.as_ref());
 		let focused_group = around.focused_with.group();
 		let kept = existing.map(|id| &self.nodes.get(id).props);

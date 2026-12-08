@@ -12,6 +12,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.core.view.WindowCompat
@@ -289,6 +290,10 @@ class OverlayTest {
 	fun theKeysThatMoveFocusMoveItOnlyInTheDialog() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
+			// Gboard takes a Tab that comes while an input has focus, says it handled it, and sends it back over the
+			// input's connection later. The app moves focus only then, and a Tab that Gboard took for an input that focus
+			// has since left is lost. The window is kept from the input method, so each Tab reaches the app as it is sent.
+			scenario.onActivity { it.window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) }
 			scenario.onActivity { click(it, "Open dialog") }
 			await(scenario, "Dialog: open") { activity -> dialogHasFocus(activity) }
 			val focused = HashSet<View>()

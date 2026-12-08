@@ -7,7 +7,7 @@ use gpui::native::{Environment, NodeId, Role, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, AssetSource, Result, SharedString, Window, WindowOptions, div, px, size};
 use gpui_native_components::{ColorScheme, Colors, Theme};
-use gpui_native_layout::{Frame, Insets, LayoutTree, Size};
+use gpui_native_layout::{Constraint, Frame, Insets, LayoutTree, Size};
 use gpui_native_wire::{
 	Batch, Binding, DefiniteLength, Length, Mapping, NodeKind, Op, Prop, PropChange, PropId,
 	Timing, TimingKind, ValueId,
@@ -261,7 +261,7 @@ fn laid_out<'a>(
 		width: Some(environment.viewport_size.width.into()),
 		height: Some(environment.viewport_size.height.into()),
 	};
-	tree.compute(screen, |_, _| Size {
+	lay_out(&mut tree, screen, |_, _| Size {
 		width: text_width,
 		height: 20.,
 	});
@@ -270,6 +270,46 @@ fn laid_out<'a>(
 	let frame =
 		|(node, frame): (NodeId, Frame)| (node, [frame.x, frame.y, frame.width, frame.height]);
 	frames.into_iter().skip(1).map(frame).collect()
+}
+
+/// Lays `tree` out in `screen`, with each text, native view and text input as large as `measure`
+/// says, as a host does: it first shows each prop that stopped following a frame at its own value,
+/// then lays the tree out, shows each prop that takes its length from a frame at that length, and
+/// lays the tree out again if one did. Returns those props, by node, in the order they were shown.
+///
+/// # Panics
+///
+/// Panics if the second layout gives a width another length, which the layout tree's rule for
+/// widths that follow frames does not let happen.
+pub fn lay_out(
+	tree: &mut LayoutTree, screen: Size<Option<f32>>,
+	measure: impl Fn(NodeId, Size<Constraint>) -> Size<f32>,
+) -> Vec<(NodeId, Prop<'static>)> {
+	let mut shown = Vec::new();
+	tree.unfollow_frame_lengths(|node, prop| shown.push((node, prop)));
+	for &(node, prop) in &shown {
+		tree.show(node, prop);
+	}
+	let own = shown.len();
+	tree.compute(screen, &measure);
+	tree.resolve_frame_lengths(|node, prop| shown.push((node, prop)));
+	let first = shown.len();
+	for &(node, prop) in &shown[own..] {
+		tree.show(node, prop);
+	}
+	if first > own {
+		tree.compute(screen, &measure);
+		tree.resolve_frame_lengths(|node, prop| shown.push((node, prop)));
+		let second = &shown[first..];
+		assert!(
+			second.iter().all(|(_, prop)| prop.id() != PropId::Width),
+			"the second layout moves no frame that a width follows, but it shows {second:?}"
+		);
+		for &(node, prop) in second {
+			tree.show(node, prop);
+		}
+	}
+	shown
 }
 
 /// The value and the stops of each prop that `batches`, sent in that order, have bound, by node and

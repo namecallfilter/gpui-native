@@ -5,7 +5,8 @@
 //! the host's view and the system's colors, transforms that move, scale and turn where an element is
 //! drawn, transitions that the host runs, Android's ripple, boxes larger than an element that it takes
 //! touches in, numbers on the host that move props
-//! without a render, and overlays.
+//! without a render, overlays, and props that take their lengths from the frames of other
+//! elements.
 
 mod accessibility;
 mod activity;
@@ -21,6 +22,7 @@ mod driven_canvas;
 mod driven_value;
 mod engine;
 mod environment;
+mod frame_handle;
 mod group_focus;
 mod host;
 mod host_event;
@@ -56,6 +58,8 @@ pub use driven_value::{Bound, DrivenElement, DrivenValue, Edge, Settled};
 pub(crate) use driven_value::{Command, ElementBinding, NamedValues, NodeBinding, ValueIds};
 pub(crate) use engine::Engine;
 pub use environment::{Environment, SafeAreaElement};
+pub(crate) use frame_handle::FrameIds;
+pub use frame_handle::{FrameElement, FrameHandle, FrameLength};
 pub use gpui_native_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase,
 	Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,

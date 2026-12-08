@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 /**
  * The header follows how far the page is scrolled, and the tool bar and the list's bar how far the user scrolls the page
  * and the list, whether or not the app thread is free. The app outlives the activities of earlier tests, so each test
- * takes the page to its top before it starts, and finds the list where the last one left it.
+ * takes the page and the notes to their tops before it starts, and finds the list where the last one left it.
  */
 @RunWith(AndroidJUnit4::class)
 class BarsTest {
@@ -81,6 +81,66 @@ class BarsTest {
 				page(activity).scrollY == 0 && element(activity, "Header").alpha == 1f
 			}
 			assertTrue("the page was taken to its top, not scrolled by the user", onActivity(scenario) { out(it, "Tools") })
+		}
+	}
+
+	@Test
+	fun theGaugeIsAsWideAsThePageIsScrolledOnEachFrameThatAJumpOfThePageDraws() {
+		show { scenario ->
+			val texts = texts(scenario) { true }
+			drag(texts.named("Line 6"), texts.named("Line 2"))
+			await(scenario, "the gauge is as wide as it goes") { activity ->
+				page(activity).scrollY >= FADE * density(activity) && gaugeFollows(activity, page(activity).scrollY)
+			}
+			// How far the page is scrolled and how wide the gauge is, in pixels, on each frame drawn from here on.
+			val drawn = ArrayList<Pair<Int, Int>>()
+			onActivity(scenario) { activity ->
+				activity.window.decorView.viewTreeObserver.addOnDrawListener {
+					drawn += page(activity).scrollY to element(activity, "Gauge").width
+				}
+			}
+			onActivity(scenario) { click(it, "Top") }
+			await(scenario, "the page is drawn at its top") { drawn.any { (scrolled, _) -> scrolled == 0 } }
+			val frames = onActivity(scenario) { activity ->
+				drawn.toList().also { frames ->
+					assertTrue(
+						"the gauge is as wide as the page is scrolled on each frame: $frames",
+						frames.all { (scrolled, width) -> gaugeFollows(activity, scrolled, width) },
+					)
+				}
+			}
+			assertTrue("frames were drawn", frames.isNotEmpty())
+		}
+	}
+
+	@Test
+	fun theFooterFollowsAJumpOfTheNotesByTheFrameAfterItAndNothingIsLaidOutOnceItDoes() {
+		show { scenario ->
+			val drawn = ArrayList<Drawn>()
+			var layouts = 0
+			onActivity(scenario) { activity ->
+				val observer = activity.window.decorView.viewTreeObserver
+				observer.addOnGlobalLayoutListener { layouts++ }
+				observer.addOnDrawListener { drawn += Drawn(notes(activity).scrollY, element(activity, "Footer").height, layouts) }
+			}
+
+			// The notes go as far as they can with the footer out, which takes it in. Laid out again, they are taller and
+			// come back up, which brings some of it back out on the next frame.
+			val end = jump(scenario, "End", drawn) { it.scrolled > 0 }
+			onActivity(scenario) { activity ->
+				val after = end.drop(1)
+				assertTrue("a frame is drawn after the jump: $end", after.isNotEmpty())
+				assertTrue("the footer follows the notes from the frame after the jump: $end", after.all { footerFollows(activity, it) })
+				assertEquals("nothing is laid out after that frame: $end", after.first().layouts, layouts)
+				drawn.clear()
+			}
+
+			// The notes go to their top, which takes the footer all the way out, and laid out again they stay there.
+			val top = jump(scenario, "Top", drawn) { it.scrolled == 0 }
+			onActivity(scenario) { activity ->
+				assertTrue("the footer follows the notes on the frame of the jump: $top", footerFollows(activity, top.first()))
+				assertEquals("nothing is laid out after that frame: $top", top.first().layouts, layouts)
+			}
 		}
 	}
 
@@ -152,10 +212,10 @@ class BarsTest {
 	}
 
 	/**
-	 * Shows the app's screen, with the page tracking its handle and at its top and the list's messages in sight, to [check]
-	 * once the app has been told so: the host tells it of the page's offset after the page gets there, and the app's line
-	 * changes then. A new host is given the list with no rows, and asks the app for those it shows once it has laid the
-	 * list out.
+	 * Shows the app's screen, with the page tracking its handle, it and the notes at their tops and the list's messages in
+	 * sight, to [check] once the app has been told so: the host tells it of the page's offset after the page gets there,
+	 * and the app's line changes then. A new host is given the list with no rows, and asks the app for those it shows once
+	 * it has laid the list out.
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -166,7 +226,9 @@ class BarsTest {
 				texts(scenario) { texts -> texts.any { it.text == "Untrack" } }
 			}
 			onActivity(scenario) { click(it, "Top") }
-			await(scenario, "the page is at its top") { page(it).scrollY == 0 && element(it, "Header").alpha == 1f }
+			await(scenario, "the page and the notes are at their tops") {
+				page(it).scrollY == 0 && notes(it).scrollY == 0 && element(it, "Header").alpha == 1f
+			}
 			texts(scenario) { texts -> texts.any { it.text.startsWith("Scrolled: 0,") } }
 			check(scenario)
 		}
@@ -213,7 +275,44 @@ class BarsTest {
 
 	private fun density(activity: GpuiActivity): Float = activity.resources.displayMetrics.density
 
+	/** Whether the gauge is [width] pixels wide, as wide as [scrolled] pixels of the page up to [FADE], give or take one. */
+	private fun gaugeFollows(activity: GpuiActivity, scrolled: Int, width: Int = element(activity, "Gauge").width): Boolean =
+		abs(width - minOf(scrolled.toFloat(), FADE * density(activity))) <= 1f
+
 	private fun page(activity: GpuiActivity): NestedScrollView = checkNotNull(find(activity.findViewById(android.R.id.content)))
+
+	private fun notes(activity: GpuiActivity): NestedScrollView =
+		generateSequence(element(activity, "Note 1")) { it.parent as? View }.filterIsInstance<NestedScrollView>().first()
+
+	/** How far the notes are scrolled and how tall the footer is on a frame, in pixels, and how many layouts there were by then. */
+	private data class Drawn(val scrolled: Int, val footer: Int, val layouts: Int)
+
+	/**
+	 * Whether the footer is as tall on [frame] as how far the notes are scrolled on it asks, give or take one pixel: all the
+	 * way out until the notes come within twice its height of as far as they go with it out, and in once they are there.
+	 */
+	private fun footerFollows(activity: GpuiActivity, frame: Drawn): Boolean {
+		val notes = notes(activity)
+		val bar = BAR * density(activity)
+		val end = notes.getChildAt(0).height - (notes.height + element(activity, "Footer").height - bar)
+		return abs(frame.footer - bar * ((end - frame.scrolled) / (2 * bar)).coerceIn(0f, 1f)) <= 1f
+	}
+
+	/**
+	 * Clicks [button], which jumps the notes, and returns the frames in [drawn] from the first that [jumped] accepts, as
+	 * they are once [QUIET] has passed after it.
+	 */
+	private fun jump(
+		scenario: ActivityScenario<GpuiActivity>,
+		button: String,
+		drawn: List<Drawn>,
+		jumped: (Drawn) -> Boolean,
+	): List<Drawn> {
+		onActivity(scenario) { click(it, button) }
+		await(scenario, "the notes jump") { drawn.any(jumped) }
+		SystemClock.sleep(QUIET)
+		return onActivity(scenario) { drawn.dropWhile { !jumped(it) } }
+	}
 
 	private fun find(view: View): NestedScrollView? = when (view) {
 		is NestedScrollView -> view
@@ -312,6 +411,9 @@ class BarsTest {
 
 		/** How far a bar slides out, in dp. */
 		const val BAR = 40f
+
+		/** How long a test waits after a jump of the notes for anything else to be drawn or laid out, in milliseconds. */
+		const val QUIET = 1_000L
 
 		/** How long "Block" sleeps the app thread for, from when the app takes the click, in milliseconds. */
 		const val BLOCK = 3_000L

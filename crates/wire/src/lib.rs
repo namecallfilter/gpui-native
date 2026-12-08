@@ -95,6 +95,7 @@ mod click_source;
 mod decode_error;
 mod display_list;
 mod drag;
+mod frame_length;
 #[cfg(test)]
 mod kotlin;
 mod pointer_phase;
@@ -129,6 +130,7 @@ pub use display_list::{
 	LinearGradient, NonNegative, Paint, Quad, Segment, Segments, Stroke, Transform,
 };
 pub use drag::{ContentScroll, Drag, DragKind, SnapPoints, SnapPointsBuf, TravelUnit};
+pub use frame_length::{FrameId, FrameLength, FrameLengths, FrameLengthsBuf, FrameQuantity};
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};

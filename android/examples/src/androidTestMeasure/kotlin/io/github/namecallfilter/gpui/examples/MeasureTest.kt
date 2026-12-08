@@ -5,7 +5,9 @@ import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -80,6 +82,56 @@ class MeasureTest {
 		}
 	}
 
+	@Test
+	fun barsShownFollowingTheBoxAreDrawnUnderItFromTheirFirstFrame() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val box = box(scenario, narrow(scenario))
+			bar(scenario, shown = false)
+			val under = now { Span(box) }
+			withAnimators(scenario) {
+				val frames = frames({ activity -> BARS.map { describedOrNull(activity, it)?.let(::Span) } }) { click(it, SHOW) }
+				for ((index, label) in BARS.withIndex()) {
+					val drawn = frames.mapNotNull { it[index] }
+					assertTrue("$label is drawn", drawn.isNotEmpty())
+					for (bar in drawn) assertTrue("$label is drawn at $bar, the box at $under", bar.isAt(under))
+				}
+			}
+		}
+	}
+
+	@Test
+	fun aBarThatFollowsTheBoxMovesToItsNewFrameUnderItsTransition() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val box = box(scenario, narrow(scenario))
+			val bar = bar(scenario, shown = true)!!
+			await("the bar under the box") { now { Span(bar).isAt(Span(box)) } }
+			val narrow = now { Span(box) }
+			withAnimators(scenario) {
+				val spans = frames({ Span(bar) to Span(box) }) { click(it, WIDE) }
+				val (last, wide) = spans.last()
+				assertTrue("the bar ends at $last, the box at $wide", last.isAt(wide))
+				val between = spans.map { it.first.left }.distinct().filter { it > narrow.left + 1 && it < wide.left - 1 }
+				assertTrue("the bar moves from ${narrow.left} to ${wide.left} through $between", between.size >= 2)
+				val widths = spans.map { it.first.width }.distinct().filter { it < narrow.width - 1 && it > wide.width + 1 }
+				assertTrue("the bar narrows from ${narrow.width} to ${wide.width} through $widths", widths.size >= 2)
+			}
+		}
+	}
+
+	@Test
+	fun aBarThatStopsFollowingTheBoxGoesBackToItsOwnWidthAtTheStartOfItsRow() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val box = box(scenario, narrow(scenario))
+			val bar = bar(scenario, shown = true)!!
+			tap(scenario, STOP_FOLLOWING)
+			await("the bar at its own width at the start of its row") {
+				now { abs(bar.width - BAR_WIDTH * bar.resources.displayMetrics.density) <= 1 && bar.translationX == 0f }
+			}
+			tap(scenario, FOLLOW)
+			await("the bar under the box again") { now { Span(bar).isAt(Span(box)) } }
+		}
+	}
+
 	/** What an element says: the frame it was last told of, in dp. */
 	private data class Said(val text: String, val x: Float, val y: Float, val width: Float, val height: Float)
 
@@ -98,6 +150,32 @@ class MeasureTest {
 		said(scenario) { it.x > 150 }
 		tap(scenario, NARROW)
 		return said(scenario) { it.x < 150 }
+	}
+
+	/** The view of the box, which says [said]. */
+	private fun box(scenario: ActivityScenario<GpuiActivity>, said: Said): View = onActivity(scenario) { element(it, said.text) }
+
+	/**
+	 * Has the bar follow the box and be [shown] or hidden, as the app keeps what it shows of the bar from one test's
+	 * activity to the next, and returns its view if it is shown.
+	 */
+	private fun bar(scenario: ActivityScenario<GpuiActivity>, shown: Boolean): View? {
+		val texts = texts(scenario) { texts -> texts.any { it.text == FOLLOW || it.text == STOP_FOLLOWING } }
+		if (texts.any { it.text == FOLLOW }) {
+			tap(scenario, FOLLOW)
+			texts(scenario) { texts -> texts.any { it.text == STOP_FOLLOWING } }
+		}
+		if (!shown) tap(scenario, HIDE)
+		texts(scenario) { texts -> texts.any { it.text == (if (shown) HIDE else SHOW) } }
+		return onActivity(scenario) { describedOrNull(it, BAR) }
+	}
+
+	/** Where a view is drawn across its window, its translation included, and how wide it is, in pixels. */
+	private data class Span(val left: Int, val width: Int) {
+		constructor(view: View) : this(IntArray(2).also(view::getLocationInWindow)[0], view.width)
+
+		/** Whether this is [other], to the pixel that a frame and a translation are each rounded to. */
+		fun isAt(other: Span): Boolean = abs(left - other.left) <= 1 && abs(width - other.width) <= 1
 	}
 
 	/** Taps the text [label] once it is shown. */
@@ -143,6 +221,13 @@ class MeasureTest {
 		const val WIDE = "Wide sidebar"
 		const val STOP = "Stop measuring"
 		const val MEASURE = "Measure the box"
+		const val SHOW = "Show the bar"
+		const val HIDE = "Hide the bar"
+		const val STOP_FOLLOWING = "Stop following"
+		const val FOLLOW = "Follow the box"
+		const val BAR = "Bar"
+		val BARS = listOf(BAR, "Bar at the end")
+		const val BAR_WIDTH = 24
 		val TOLD = Regex("""Frames the box was told of: (\d+)""")
 		const val ROWS = 3
 		val FRAME = Regex("""([\d.]+) by ([\d.]+) dp at ([\d.]+), ([\d.]+)""")
