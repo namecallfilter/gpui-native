@@ -2,12 +2,14 @@ package io.github.namecallfilter.gpui.examples
 
 import android.app.Activity
 import android.app.UiAutomation
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
@@ -29,12 +31,17 @@ import org.junit.runner.RunWith
 class EnvironmentTest {
 	private val automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
-	/** The device's night mode, font scale, density and navigation before the test, which it puts back after. */
+	/**
+	 * The device's night mode, font scale, density, navigation and emulated display cutout before the test, which it
+	 * puts back after.
+	 */
 	private lateinit var nightMode: NightMode
 	private lateinit var fontScale: String
 	private var density: String? = null
 	private var navigation: String? = null
 	private var navigationMode = 0
+	private var cutout: String? = null
+	private lateinit var cutoutShape: String
 
 	/** The user's accessibility timeouts before the test, by their settings' names, which it puts back after. */
 	private lateinit var timeouts: Map<String, String>
@@ -47,6 +54,8 @@ class EnvironmentTest {
 		density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()
 		navigation = navigation()
 		navigationMode = navigationMode()
+		cutout = cutout()
+		cutoutShape = cutoutShape()
 	}
 
 	@After
@@ -58,6 +67,10 @@ class EnvironmentTest {
 		if (navigation() != navigation) {
 			shell(navigation?.let { "cmd overlay enable-exclusive --category $it" } ?: "cmd overlay disable $THREE_BUTTONS")
 			awaitNavigationMode(navigationMode)
+		}
+		if (cutout() != cutout) {
+			shell(cutout?.let { "cmd overlay enable-exclusive --category $it" } ?: "cmd overlay disable $CORNER")
+			awaitCutoutShape { it == cutoutShape }
 		}
 		automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
 		automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
@@ -284,6 +297,36 @@ class EnvironmentTest {
 		}
 	}
 
+	/**
+	 * A phone's display cutout is at the left of its screen in landscape, where no bar is, and the activity's window,
+	 * which has no limits, reaches into it. A device without one is given Android's emulated corner cutout.
+	 */
+	@Test
+	fun theSafeAreaHasWhatTheDisplaysCutoutCoversWhereNoBarIs() {
+		if (cutoutShape.isEmpty()) {
+			shell("cmd overlay enable-exclusive --category $CORNER")
+			awaitCutoutShape { it.isNotEmpty() }
+		}
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			scenario.onActivity {
+				// Android 10 puts the cutout in the system window insets of every window but one without limits,
+				// which has none (android10-release, services/core/java/com/android/server/wm/DisplayPolicy.java,
+				// lines 2269 to 2281), so only there does the view learn of the cutout from the cutout alone.
+				it.window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+				// Android 10 sometimes does not carry out UiAutomation's rotation (#318).
+				it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+			}
+			awaitStatus(scenario) { activity, status ->
+				val view = gpuiView(activity)
+				val bars = bars(view)
+				val density = view.density
+				insets(view, WindowInsetsCompat.Type.displayCutout()).left > 0 &&
+					insets(view, WindowInsetsCompat.Type.systemBars()).left == 0 &&
+					status.shows("Safe area", bars.top / density, bars.right / density, bars.bottom / density, bars.left / density)
+			}
+		}
+	}
+
 	@Test
 	fun edgeToEdgeEachFrameIsPaddedByTheSafeAreaItIsDrawnIn() {
 		ActivityScenario.launch(EdgeToEdgeActivity::class.java).use { scenario ->
@@ -399,6 +442,28 @@ class EnvironmentTest {
 	private fun navigation(): String? =
 		shell("cmd overlay list").lineSequence().firstOrNull { "[x] $NAVIGATION" in it }?.substringAfter("[x] ")?.trim()
 
+	/** The overlay that gives the device an emulated display cutout, if one does. */
+	private fun cutout(): String? =
+		shell("cmd overlay list").lineSequence().firstOrNull { "[x] $CUTOUT" in it }?.substringAfter("[x] ")?.trim()
+
+	/** The shape of the display's cutout that the system's resources in the app's process have, empty for none. */
+	private fun cutoutShape(): String {
+		val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+		return resources.getString(resources.getIdentifier("config_mainBuiltInDisplayCutout", "string", "android"))
+	}
+
+	/**
+	 * Waits until the system's resources in the app's process have a cutout's shape that [wanted] accepts. A cutout
+	 * overlay reaches the process after `cmd overlay` returns, and makes the process's activities again.
+	 */
+	private fun awaitCutoutShape(wanted: (String) -> Boolean) {
+		val deadline = SystemClock.uptimeMillis() + 10_000
+		while (!wanted(cutoutShape())) {
+			check(SystemClock.uptimeMillis() < deadline) { "the app's resources have the cutout ${cutoutShape()}" }
+			SystemClock.sleep(16)
+		}
+	}
+
 	/** The navigation that the system's resources in the app's process are for, such as [THREE_BUTTON_MODE]. */
 	private fun navigationMode(): Int {
 		val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
@@ -490,6 +555,9 @@ class EnvironmentTest {
 		const val NAVIGATION = "com.android.internal.systemui.navbar."
 		const val THREE_BUTTONS = "${NAVIGATION}threebutton"
 		const val THREE_BUTTON_MODE = 0
+
+		const val CUTOUT = "com.android.internal.display.cutout.emulation."
+		const val CORNER = "${CUTOUT}corner"
 
 		const val NON_INTERACTIVE_TIMEOUT = "accessibility_non_interactive_ui_timeout_ms"
 		const val INTERACTIVE_TIMEOUT = "accessibility_interactive_ui_timeout_ms"
