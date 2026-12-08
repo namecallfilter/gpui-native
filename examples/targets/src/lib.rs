@@ -54,6 +54,30 @@ impl Targets {
 		Self::plain(index, cx).touch_target(px(TARGET))
 	}
 
+	/// The row of "Late", which takes touches in a box [`TARGET`] square only once the button
+	/// beside it is clicked.
+	fn late(&self, cx: &mut Context<Self>) -> Div {
+		div()
+			.flex()
+			.items_center()
+			.gap_x(px(48.))
+			.h(px(TARGET))
+			.child(Self::plain(6, cx).when(self.late_box, |late| late.touch_target(px(TARGET))))
+			.child(
+				div()
+					.id("give")
+					.child(if self.late_box {
+						"Late has a box"
+					} else {
+						"Give Late a box"
+					})
+					.on_click(cx.listener(|targets: &mut Self, _, _, cx| {
+						targets.late_box = true;
+						cx.notify();
+					})),
+			)
+	}
+
 	/// The box at `index` in [`BOXES`], which takes touches only in itself.
 	fn plain(index: usize, cx: &mut Context<Self>) -> Stateful<Div> {
 		let label = BOXES[index];
@@ -159,30 +183,7 @@ impl Render for Targets {
 					),
 			)
 			.child(div().flex_none().size(px(SIDE)).child(Self::target(5, cx)))
-			.child(
-				div()
-					.flex()
-					.items_center()
-					.gap_x(px(48.))
-					.h(px(TARGET))
-					.child(
-						Self::plain(6, cx)
-							.when(self.late_box, |late| late.touch_target(px(TARGET))),
-					)
-					.child(
-						div()
-							.id("give")
-							.child(if self.late_box {
-								"Late has a box"
-							} else {
-								"Give Late a box"
-							})
-							.on_click(cx.listener(|targets: &mut Self, _, _, cx| {
-								targets.late_box = true;
-								cx.notify();
-							})),
-					),
-			)
+			.child(self.late(cx))
 	}
 }
 
