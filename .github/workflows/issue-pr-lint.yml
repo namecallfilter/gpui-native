@@ -1,0 +1,78 @@
+name: Issue & PR Lint
+
+on:
+  issues:
+    types: [opened, edited, labeled, unlabeled]
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  lint-issue:
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const labels = new Set((issue.labels || []).map(l => l.name));
+            const hasType = [...labels].some(l => l.startsWith('type:'));
+            const hasArea = [...labels].some(l => l.startsWith('area:'));
+            const isDocs = labels.has('type:docs');
+            const body = (issue.body || '').replace(/<!--[\s\S]*?-->/g, '').trim();
+
+            const missing = [];
+            if (!hasType) missing.push('a `type:*` label (`type:bug`, `type:feature`, `type:perf`, `type:docs`, `type:chore`)');
+            if (!hasArea && !isDocs) missing.push('at least one `area:*` label');
+            if (body.length < 30) missing.push('a concrete problem/scope description');
+
+            if (missing.length > 0) {
+              if (!labels.has('needs-triage')) {
+                await github.rest.issues.addLabels({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  labels: ['needs-triage'],
+                });
+              }
+              if (context.payload.action === 'opened') {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  body: `Tagged \`needs-triage\` — missing: ${missing.join(', ')}.\n\nAgents: file issues with \`bash .github/scripts/new-issue.sh\` so labels and structure are validated automatically.`,
+                });
+              }
+            } else if (labels.has('needs-triage')) {
+              await github.rest.issues.removeLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                name: 'needs-triage',
+              });
+            }
+
+  lint-pr:
+    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'mergify/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const titleOk = /^(feat|fix|perf|docs|test|refactor|ci|build|chore|a11y)(\([a-z0-9_-]+\))?:\ .+/.test(pr.title || '');
+            const cleanBody = (pr.body || '').replace(/<!--[\s\S]*?-->/g, '').trim();
+            const errors = [];
+            if (!titleOk) {
+              errors.push(`PR title "${pr.title}" must use conventional format (e.g. "feat(list): ...", "fix(host): ...").`);
+            }
+            if (cleanBody.length < 25) {
+              errors.push('PR description is empty or only template placeholders. Fill in intent, risk tier, and verification.');
+            }
+            if (errors.length > 0) {
+              core.setFailed(errors.join('\n'));
+            }

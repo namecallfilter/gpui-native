@@ -59,3 +59,9 @@ cd android && ./gradlew :examples:connectedAndroidTest -Pabis=x86_64
 - Retire worker threads every 1 milestone or ~5–8 PRs to avoid context rot.
 - Store durable state in GitHub issues, `SPEC.md`, and `COMPAT.md` — not in thread history.
 - Coordinate shared local emulators with a disk lockfile rather than inter-agent chat pings.
+
+## Issues & Upstream GPUI Sync
+
+- **Filing issues:** Always use `bash .github/scripts/new-issue.sh` (never raw `gh issue create`). Every issue must have a conventional title, a `type:*` label, at least one `area:*` label (except `type:docs`), a milestone or `--backlog`, and `## Problem`/`## Scope` + `## Acceptance Criteria`.
+- **Tracking status:** Use GitHub Projects v2 workflows (linking PRs with `Closes #<n>`) rather than status labels.
+- **Syncing upstream GPUI:** Sync per upstream release (not per commit) using `bash scripts/upstream-diff.sh <from_ref> [to_ref]`, updating `UPSTREAM.md` and `COMPAT.md` alongside any ported APIs.
