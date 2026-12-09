@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""In-repo merge queue for gpui-native.
+"""In-repo merge queue for gpui-native driven by GitHub native Auto-Merge.
 
 Subcommands:
-  plan          Inspect open `ready` PRs, handle conflicts/dependencies/PR CI,
+  plan          Inspect open PRs with auto-merge enabled, handle conflicts/dependencies/PR CI,
                 and emit a batch (or fast-path) execution plan for workflow outputs.
   prepare-tree  Reconstruct the exact planned merge tree inside read-only check jobs.
-  land          Merge a verified batch, bisect a failed multi-PR batch, or eject
-                a failing single PR, then clean up branches/issues and continue.
+  land          Mark verified PRs green and merge a batch in order, bisect a failed multi-PR
+                batch, or eject a failing single PR, then clean up and continue.
 """
 
 from __future__ import annotations
@@ -31,7 +31,6 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from changed_checks import CheckPlan, classify_git_diff  # noqa: E402
 
-READY_LABEL = "ready"
 STATUS_CONTEXT = "merge-queue"
 MAX_BATCH_SIZE = 5
 CI_WORKFLOW_FILE = "ci.yml"
@@ -39,12 +38,74 @@ QUEUE_WORKFLOW_FILE = "merge-queue.yml"
 REQUIRED_PR_CHECKS = ("rust", "host")
 OPTIONAL_PR_CHECKS = ("queue-tests",)
 FRESH_PUSH_GRACE_SECONDS = 90
-BASE_MODIFIED_RETRY_ATTEMPTS = 3
-BASE_MODIFIED_RETRY_DELAY_SECONDS = 3
+MERGE_RETRY_ATTEMPTS = 3
+MERGE_RETRY_DELAY_SECONDS = 3
 
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 DEPENDS_ON_LINE_RE = re.compile(r"(?im)^\s*depends-on\s*:\s*(.+)$")
 PR_REF_RE = re.compile(r"#(\d+)")
+
+MERGE_METHOD_FLAGS = {
+    "MERGE": "--merge",
+    "SQUASH": "--squash",
+    "REBASE": "--rebase",
+}
+
+OPEN_PRS_QUERY = """
+query($owner: String!, $name: String!, $cursor: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: OPEN, first: 100, after: $cursor) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        number
+        title
+        body
+        isDraft
+        state
+        baseRefName
+        headRefName
+        headRefOid
+        updatedAt
+        headRepository {
+          nameWithOwner
+        }
+        autoMergeRequest {
+          enabledAt
+          mergeMethod
+        }
+      }
+    }
+  }
+}
+"""
+
+SINGLE_PR_QUERY = """
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      number
+      title
+      body
+      isDraft
+      state
+      baseRefName
+      headRefName
+      headRefOid
+      updatedAt
+      headRepository {
+        nameWithOwner
+      }
+      autoMergeRequest {
+        enabledAt
+        mergeMethod
+      }
+    }
+  }
+}
+"""
 
 
 @dataclass(frozen=True)
@@ -57,14 +118,15 @@ class PullRequest:
     head_ref: str
     head_sha: str
     head_repo_full_name: str
-    labels: tuple[str, ...]
     updated_at: str
+    auto_merge_enabled_at: str | None = None
+    auto_merge_method: str = "MERGE"
     state: str = "open"
     merged: bool = False
 
     @property
-    def has_ready_label(self) -> bool:
-        return READY_LABEL in self.labels
+    def auto_merge_enabled(self) -> bool:
+        return self.auto_merge_enabled_at is not None
 
 
 @dataclass(frozen=True)
@@ -72,6 +134,7 @@ class BatchEntry:
     number: int
     head_sha: str
     branch: str
+    merge_method: str = "MERGE"
 
 
 @dataclass(frozen=True)
@@ -95,14 +158,13 @@ class GitHubClient(Protocol):
     def list_open_prs(self) -> list[PullRequest]: ...
     def get_pr(self, number: int) -> PullRequest: ...
     def get_pr_ref_state(self, number: int) -> str: ...  # "open" | "merged" | "closed" | "invalid"
-    def get_ready_timestamp(self, number: int, fallback: str) -> str: ...
-    def get_ci_runs_for_sha(self, sha: str) -> list[dict[str, Any]]: ...
+    def get_ci_runs_for_sha(self, sha: str, event: str = "pull_request") -> list[dict[str, Any]]: ...
     def get_check_runs_for_sha(self, sha: str) -> list[dict[str, Any]]: ...
     def get_commit_timestamp(self, sha: str) -> datetime | None: ...
     def set_status(self, sha: str, state: str, description: str) -> None: ...
-    def remove_ready_label(self, number: int) -> None: ...
+    def disable_auto_merge(self, number: int) -> None: ...
     def comment_pr(self, number: int, body: str) -> None: ...
-    def merge_pr(self, number: int, head_sha: str) -> tuple[bool, str]: ...
+    def merge_pr(self, number: int, head_sha: str, merge_method: str = "MERGE") -> tuple[bool, str]: ...
     def list_open_prs_by_base(self, base_branch: str) -> list[int]: ...
     def retarget_pr_base(self, number: int, new_base: str) -> None: ...
     def get_branch_sha(self, branch: str) -> str | None: ...
@@ -182,6 +244,7 @@ class RealGitClient:
 class GhCliClient:
     def __init__(self, repo: str, run_url: str) -> None:
         self.repo = repo
+        self.owner, self.name = repo.split("/", 1)
         self.run_url = run_url
 
     def _run_gh(self, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -208,32 +271,69 @@ class GhCliClient:
             return flattened
         return data
 
+    def _graphql(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
+        args = ["api", "graphql", "-f", f"query={query}"]
+        for key, value in variables.items():
+            if value is None:
+                continue
+            flag = "-F" if isinstance(value, (int, bool)) else "-f"
+            args.extend([flag, f"{key}={value}"])
+        proc = self._run_gh(*args)
+        payload = json.loads(proc.stdout)
+        if payload.get("errors"):
+            raise GitHubApiError(f"GraphQL error: {payload['errors']}")
+        return payload.get("data") or {}
+
     @staticmethod
-    def _parse_pr(raw: dict[str, Any]) -> PullRequest:
-        head_repo = raw.get("head", {}).get("repo") or {}
-        labels = tuple(lbl["name"] for lbl in raw.get("labels", []) if isinstance(lbl, dict) and "name" in lbl)
+    def _parse_graphql_pr(raw: dict[str, Any]) -> PullRequest:
+        head_repo = raw.get("headRepository") or {}
+        auto_merge = raw.get("autoMergeRequest")
+        raw_state = str(raw.get("state") or "OPEN").upper()
+        merged = raw_state == "MERGED"
+        state = "open" if raw_state == "OPEN" else "closed"
         return PullRequest(
             number=int(raw["number"]),
             title=str(raw.get("title") or ""),
             body=str(raw.get("body") or ""),
-            draft=bool(raw.get("draft", False)),
-            base_ref=str(raw.get("base", {}).get("ref") or ""),
-            head_ref=str(raw.get("head", {}).get("ref") or ""),
-            head_sha=str(raw.get("head", {}).get("sha") or ""),
-            head_repo_full_name=str(head_repo.get("full_name") or ""),
-            labels=labels,
-            updated_at=str(raw.get("updated_at") or ""),
-            state=str(raw.get("state") or "open"),
-            merged=bool(raw.get("merged", False)),
+            draft=bool(raw.get("isDraft", False)),
+            base_ref=str(raw.get("baseRefName") or ""),
+            head_ref=str(raw.get("headRefName") or ""),
+            head_sha=str(raw.get("headRefOid") or ""),
+            head_repo_full_name=str(head_repo.get("nameWithOwner") or ""),
+            updated_at=str(raw.get("updatedAt") or ""),
+            auto_merge_enabled_at=str(auto_merge["enabledAt"]) if isinstance(auto_merge, dict) and auto_merge.get("enabledAt") else None,
+            auto_merge_method=str(auto_merge.get("mergeMethod") or "MERGE").upper() if isinstance(auto_merge, dict) else "MERGE",
+            state=state,
+            merged=merged,
         )
 
     def list_open_prs(self) -> list[PullRequest]:
-        raw_items = self._api_json(f"repos/{self.repo}/pulls?state=open&per_page=100", paginate=True)
-        return [self._parse_pr(item) for item in raw_items]
+        prs: list[PullRequest] = []
+        cursor: str | None = None
+        while True:
+            data = self._graphql(
+                OPEN_PRS_QUERY,
+                {"owner": self.owner, "name": self.name, "cursor": cursor},
+            )
+            conn = (data.get("repository") or {}).get("pullRequests") or {}
+            for node in conn.get("nodes") or []:
+                if isinstance(node, dict):
+                    prs.append(self._parse_graphql_pr(node))
+            page_info = conn.get("pageInfo") or {}
+            if not page_info.get("hasNextPage"):
+                break
+            cursor = page_info.get("endCursor")
+        return prs
 
     def get_pr(self, number: int) -> PullRequest:
-        raw = self._api_json(f"repos/{self.repo}/pulls/{number}")
-        return self._parse_pr(raw)
+        data = self._graphql(
+            SINGLE_PR_QUERY,
+            {"owner": self.owner, "name": self.name, "number": number},
+        )
+        node = (data.get("repository") or {}).get("pullRequest")
+        if not isinstance(node, dict):
+            raise GitHubApiError(f"Pull request #{number} not found")
+        return self._parse_graphql_pr(node)
 
     def get_pr_ref_state(self, number: int) -> str:
         proc = self._run_gh("api", f"repos/{self.repo}/pulls/{number}", check=False)
@@ -246,21 +346,9 @@ class GhCliClient:
             return "open"
         return "closed"
 
-    def get_ready_timestamp(self, number: int, fallback: str) -> str:
-        events = self._api_json(f"repos/{self.repo}/issues/{number}/events?per_page=100", paginate=True)
-        timestamps = [
-            str(ev["created_at"])
-            for ev in events
-            if ev.get("event") == "labeled"
-            and isinstance(ev.get("label"), dict)
-            and ev["label"].get("name") == READY_LABEL
-            and ev.get("created_at")
-        ]
-        return timestamps[-1] if timestamps else fallback
-
-    def get_ci_runs_for_sha(self, sha: str) -> list[dict[str, Any]]:
+    def get_ci_runs_for_sha(self, sha: str, event: str = "pull_request") -> list[dict[str, Any]]:
         data = self._api_json(
-            f"repos/{self.repo}/actions/workflows/{CI_WORKFLOW_FILE}/runs?head_sha={sha}&event=pull_request&per_page=20"
+            f"repos/{self.repo}/actions/workflows/{CI_WORKFLOW_FILE}/runs?head_sha={sha}&event={event}&per_page=20"
         )
         runs = data.get("workflow_runs", []) if isinstance(data, dict) else []
         return sorted(runs, key=lambda r: int(r.get("id", 0)), reverse=True)
@@ -287,7 +375,6 @@ class GhCliClient:
         return _parse_iso_timestamp(date_str)
 
     def set_status(self, sha: str, state: str, description: str) -> None:
-        # GitHub commit status description limit is 140 chars.
         trimmed = description[:140]
         proc = self._run_gh(
             "api",
@@ -308,18 +395,19 @@ class GhCliClient:
         if proc.returncode != 0:
             print(f"::warning::Failed to set {STATUS_CONTEXT} status on {sha}: {proc.stderr.strip()}")
 
-    def remove_ready_label(self, number: int) -> None:
-        self._run_gh("pr", "edit", str(number), "--remove-label", READY_LABEL, check=False)
+    def disable_auto_merge(self, number: int) -> None:
+        self._run_gh("pr", "merge", str(number), "--disable-auto", check=False)
 
     def comment_pr(self, number: int, body: str) -> None:
         self._run_gh("pr", "comment", str(number), "--body", body)
 
-    def merge_pr(self, number: int, head_sha: str) -> tuple[bool, str]:
+    def merge_pr(self, number: int, head_sha: str, merge_method: str = "MERGE") -> tuple[bool, str]:
+        method_flag = MERGE_METHOD_FLAGS.get(merge_method.upper(), "--merge")
         proc = self._run_gh(
             "pr",
             "merge",
             str(number),
-            "--merge",
+            method_flag,
             "--match-head-commit",
             head_sha,
             check=False,
@@ -523,23 +611,23 @@ def evaluate_pr_ci(
 
 
 def eject_pr(gh: GitHubClient, number: int, head_sha: str, reason: str) -> None:
-    gh.remove_ready_label(number)
+    if head_sha:
+        gh.set_status(head_sha, "failure", "Removed from merge queue: see PR comment")
+    gh.disable_auto_merge(number)
     gh.comment_pr(
         number,
         f"Removed from the merge queue: {reason}\n\n"
-        f"Fix the issue and re-add the `{READY_LABEL}` label to re-queue. "
+        f"Fix the issue and re-enable auto-merge (`gh pr merge --auto --merge`) to re-queue. "
         f"Queue run: {gh.run_url}",
     )
-    if head_sha:
-        gh.set_status(head_sha, "failure", "Removed from merge queue: see PR comment")
 
 
 def order_with_dependencies(
     candidates: dict[int, PullRequest],
-    ready_timestamps: dict[int, str],
+    queue_timestamps: dict[int, str],
     open_deps: dict[int, list[int]],
 ) -> tuple[list[PullRequest], dict[int, str], list[int]]:
-    """Order runnable PRs by FIFO `ready_at` while honoring `Depends-On` edges.
+    """Order runnable PRs by FIFO `auto_merge_enabled_at` while honoring `Depends-On` edges.
 
     Returns:
       ordered: topologically valid PRs in FIFO priority order
@@ -549,7 +637,6 @@ def order_with_dependencies(
     active = set(candidates.keys())
     held: dict[int, str] = {}
 
-    # Propagate holds transitively until a fixed point.
     changed = True
     while changed:
         changed = False
@@ -570,7 +657,7 @@ def order_with_dependencies(
                 dependents[dep].append(num)
 
     heap: list[tuple[str, int]] = [
-        (ready_timestamps[num], num) for num in active if in_degree[num] == 0
+        (queue_timestamps[num], num) for num in active if in_degree[num] == 0
     ]
     heapq.heapify(heap)
 
@@ -581,7 +668,7 @@ def order_with_dependencies(
         for child in dependents[num]:
             in_degree[child] -= 1
             if in_degree[child] == 0:
-                heapq.heappush(heap, (ready_timestamps[child], child))
+                heapq.heappush(heap, (queue_timestamps[child], child))
 
     ordered_set = {pr.number for pr in ordered}
     cycled = sorted(num for num in active if num not in ordered_set)
@@ -597,7 +684,7 @@ def run_plan(
 ) -> dict[str, str]:
     git.configure_identity()
     open_prs = gh.list_open_prs()
-    ready_prs = [pr for pr in open_prs if pr.has_ready_label]
+    queued_prs = [pr for pr in open_prs if pr.auto_merge_enabled]
 
     noop_outputs = {
         "action": "noop",
@@ -610,7 +697,7 @@ def run_plan(
         "more_waiting": "false",
         "bisect_next": "",
     }
-    if not ready_prs:
+    if not queued_prs:
         return noop_outputs
 
     base_sha = git.fetch_master()
@@ -627,7 +714,7 @@ def run_plan(
     open_deps: dict[int, list[int]] = {}
     dep_state_cache: dict[int, str] = {}
 
-    for pr in ready_prs:
+    for pr in queued_prs:
         if pr.draft:
             eject_pr(gh, pr.number, pr.head_sha, "it is still a draft.")
             continue
@@ -690,7 +777,7 @@ def run_plan(
     # Stage 2: fetch head commits, detect direct conflicts with master BEFORE PR CI check,
     # then check PR CI status (non-blocking).
     runnable: dict[int, PullRequest] = {}
-    ready_timestamps: dict[int, str] = {}
+    queue_timestamps: dict[int, str] = {}
 
     for pr in eligible.values():
         fetched_head = git.fetch_pr_head(pr.number)
@@ -703,8 +790,9 @@ def run_plan(
             head_ref=pr.head_ref,
             head_sha=fetched_head,
             head_repo_full_name=pr.head_repo_full_name,
-            labels=pr.labels,
             updated_at=pr.updated_at,
+            auto_merge_enabled_at=pr.auto_merge_enabled_at,
+            auto_merge_method=pr.auto_merge_method,
             state=pr.state,
             merged=pr.merged,
         )
@@ -731,13 +819,13 @@ def run_plan(
             continue
 
         runnable[pr.number] = pr_with_head
-        ready_timestamps[pr.number] = gh.get_ready_timestamp(pr.number, pr.updated_at)
+        queue_timestamps[pr.number] = pr.auto_merge_enabled_at or pr.updated_at
 
     if not runnable:
         return noop_outputs
 
     # Stage 3: dependency-aware FIFO ordering.
-    ordered, held, cycled = order_with_dependencies(runnable, ready_timestamps, open_deps)
+    ordered, held, cycled = order_with_dependencies(runnable, queue_timestamps, open_deps)
     for num, wait_reason in held.items():
         gh.set_status(runnable[num].head_sha, "pending", wait_reason)
     for num in cycled:
@@ -782,6 +870,7 @@ def run_plan(
                 number=first.number,
                 head_sha=first.head_sha,
                 branch=first.head_ref,
+                merge_method=first.auto_merge_method,
             )
             gh.set_status(
                 first.head_sha,
@@ -830,6 +919,7 @@ def run_plan(
                 number=pr.number,
                 head_sha=pr.head_sha,
                 branch=pr.head_ref,
+                merge_method=pr.auto_merge_method,
             )
         )
         selected_nums.add(pr.number)
@@ -881,7 +971,6 @@ def run_prepare_tree(
     for entry in batch:
         fetched = git.fetch_pr_head(entry.number)
         if fetched != entry.head_sha:
-            # Fetch exact commit in case branch moved during job startup.
             git.fetch_sha(entry.head_sha)
         merged_ok, conflicts = git.try_merge_no_ff(entry.head_sha)
         if not merged_ok:
@@ -917,8 +1006,8 @@ def _read_failure_logs(logs_dir: str | None) -> str:
     return "\n\n".join(sections)
 
 
-def _has_other_ready_prs(gh: GitHubClient, exclude: set[int]) -> bool:
-    return any(pr.has_ready_label and pr.number not in exclude for pr in gh.list_open_prs())
+def _has_other_queued_prs(gh: GitHubClient, exclude: set[int]) -> bool:
+    return any(pr.auto_merge_enabled and pr.number not in exclude for pr in gh.list_open_prs())
 
 
 def _post_merge_cleanup(gh: GitHubClient, entry: BatchEntry) -> None:
@@ -933,6 +1022,22 @@ def _post_merge_cleanup(gh: GitHubClient, entry: BatchEntry) -> None:
     # Merges made with GITHUB_TOKEN do not auto-close linked issues.
     for issue in gh.list_closing_issues(entry.number):
         gh.close_issue(issue)
+
+
+def _ensure_master_ci(gh: GitHubClient, master_sha: str) -> None:
+    # Native auto-merge triggers `on: push` for master, while GITHUB_TOKEN merges do not.
+    if not gh.get_ci_runs_for_sha(master_sha, event="push"):
+        gh.dispatch_workflow(CI_WORKFLOW_FILE, "master")
+
+
+def _is_transient_merge_error(err: str) -> bool:
+    lower = err.lower()
+    return (
+        "base branch was modified" in lower
+        or "required status check" in lower
+        or "not mergeable" in lower
+        or "mergeability" in lower
+    )
 
 
 def run_land(
@@ -983,7 +1088,7 @@ def run_land(
                         "master",
                         {"bisect_prs": format_pr_csv(bisect_next)},
                     )
-                elif more_waiting or _has_other_ready_prs(gh, {entry.number}):
+                elif more_waiting or _has_other_queued_prs(gh, {entry.number}):
                     gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master")
                 return "ejected"
 
@@ -1017,7 +1122,7 @@ def run_land(
         gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master")
         return "master_moved"
 
-    # Re-verify every PR in the batch before merging any of them.
+    # Re-verify every PR in the batch before releasing any required `merge-queue` status.
     invalid_entries: list[tuple[BatchEntry, str]] = []
     for entry in batch:
         pr = gh.get_pr(entry.number)
@@ -1029,60 +1134,70 @@ def run_land(
             invalid_entries.append((entry, "retargeted"))
         elif pr.head_sha != entry.head_sha:
             invalid_entries.append((entry, "head_changed"))
-        elif not pr.has_ready_label:
-            invalid_entries.append((entry, "unlabeled"))
+        elif not pr.auto_merge_enabled:
+            invalid_entries.append((entry, "auto_merge_disabled"))
 
     if invalid_entries:
         invalid_map = {entry.number: why for entry, why in invalid_entries}
         for entry in batch:
             why = invalid_map.get(entry.number)
-            if why in ("unlabeled", "draft", "retargeted"):
+            if why in ("auto_merge_disabled", "draft", "retargeted"):
                 gh.set_status(entry.head_sha, "failure", f"Withdrawn from merge queue ({why})")
             elif why is None:
                 gh.set_status(entry.head_sha, "pending", "Batch membership changed; re-testing")
 
-        if len(batch) > 1 or bisect_next or more_waiting or _has_other_ready_prs(gh, {e.number for e in batch}):
+        if len(batch) > 1 or bisect_next or more_waiting or _has_other_queued_prs(gh, {e.number for e in batch}):
             inputs = {"bisect_prs": format_pr_csv(bisect_next)} if (len(batch) == 1 and bisect_next) else None
             gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master", inputs)
         return "withdrawn"
 
-    # Merge each PR sequentially in exact tested order.
+    # Release `merge-queue` status and merge PRs strictly one by one in tested order.
     expected_master = base_sha
     merged_entries: list[BatchEntry] = []
 
     for idx, entry in enumerate(batch):
-        merged_ok = False
-        last_err = ""
-        attempts = BASE_MODIFIED_RETRY_ATTEMPTS if idx > 0 else 1
-
-        for attempt in range(attempts):
-            merged_ok, last_err = gh.merge_pr(entry.number, entry.head_sha)
-            if merged_ok:
-                break
-            if idx > 0 and "base branch was modified" in last_err.lower() and attempt + 1 < attempts:
-                latest_master = git.fetch_master()
-                if latest_master != expected_master:
-                    # An external push landed on master mid-batch; stop immediately.
-                    if merged_entries:
-                        gh.dispatch_workflow(CI_WORKFLOW_FILE, "master")
-                    for remaining in batch[idx:]:
-                        gh.set_status(remaining.head_sha, "pending", "master updated mid-batch; re-testing")
-                    gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master")
-                    return "master_moved"
-                sleep_fn(BASE_MODIFIED_RETRY_DELAY_SECONDS)
-                continue
-            break
-
-        if not merged_ok:
+        if idx > 0:
             latest_master = git.fetch_master()
             if latest_master != expected_master:
-                if merged_entries:
-                    gh.dispatch_workflow(CI_WORKFLOW_FILE, "master")
+                _ensure_master_ci(gh, latest_master)
                 for remaining in batch[idx:]:
                     gh.set_status(remaining.head_sha, "pending", "master updated mid-batch; re-testing")
                 gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master")
                 return "master_moved"
 
+        # Mark this PR green ONLY right when it is its turn to merge, keeping later PRs in
+        # the batch blocked on `merge-queue = pending` so GitHub auto-merge cannot reorder them.
+        gh.set_status(entry.head_sha, "success", "Verified by merge queue")
+
+        merged_ok = False
+        last_err = ""
+        for attempt in range(MERGE_RETRY_ATTEMPTS):
+            merged_ok, last_err = gh.merge_pr(entry.number, entry.head_sha, entry.merge_method)
+            if merged_ok:
+                break
+
+            # GitHub's native auto-merge may have merged the PR right after `merge-queue` turned green.
+            current_pr = gh.get_pr(entry.number)
+            if current_pr.merged:
+                merged_ok = True
+                break
+
+            latest_master = git.fetch_master()
+            if latest_master != expected_master:
+                gh.set_status(entry.head_sha, "pending", "master updated mid-batch; re-testing")
+                if merged_entries:
+                    _ensure_master_ci(gh, latest_master)
+                for remaining in batch[idx + 1 :]:
+                    gh.set_status(remaining.head_sha, "pending", "master updated mid-batch; re-testing")
+                gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master")
+                return "master_moved"
+
+            if _is_transient_merge_error(last_err) and attempt + 1 < MERGE_RETRY_ATTEMPTS:
+                sleep_fn(MERGE_RETRY_DELAY_SECONDS)
+                continue
+            break
+
+        if not merged_ok:
             eject_pr(
                 gh,
                 entry.number,
@@ -1091,26 +1206,23 @@ def run_land(
                 f"```\n{last_err[-1500:]}\n```",
             )
             if merged_entries:
-                gh.dispatch_workflow(CI_WORKFLOW_FILE, "master")
+                _ensure_master_ci(gh, git.fetch_master())
             remaining_nums = {e.number for e in batch[idx + 1 :]}
-            if remaining_nums or bisect_next or more_waiting or _has_other_ready_prs(gh, {entry.number}):
+            if remaining_nums or bisect_next or more_waiting or _has_other_queued_prs(gh, {entry.number}):
                 gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master")
             return "merge_refused"
 
         merged_entries.append(entry)
         expected_master = git.fetch_master()
-        gh.set_status(entry.head_sha, "success", "Merged into master")
         _post_merge_cleanup(gh, entry)
 
-    # Sanity-check that master's tree matches what was tested.
     actual_master_tree = git.rev_parse("refs/remotes/origin/master^{tree}")
     if expected_tree_sha and actual_master_tree != expected_tree_sha:
         print(
             f"::error::origin/master tree {actual_master_tree} differs from tested tree {expected_tree_sha}"
         )
 
-    # Merges made with GITHUB_TOKEN do not trigger push workflows, so run CI on master once per batch.
-    gh.dispatch_workflow(CI_WORKFLOW_FILE, "master")
+    _ensure_master_ci(gh, expected_master)
 
     merged_nums = {e.number for e in merged_entries}
     if bisect_next:
@@ -1119,7 +1231,7 @@ def run_land(
             "master",
             {"bisect_prs": format_pr_csv(bisect_next)},
         )
-    elif more_waiting or _has_other_ready_prs(gh, merged_nums):
+    elif more_waiting or _has_other_queued_prs(gh, merged_nums):
         gh.dispatch_workflow(QUEUE_WORKFLOW_FILE, "master")
 
     return "merged"
@@ -1143,6 +1255,7 @@ def _parse_batch_json(raw: str) -> list[BatchEntry]:
             number=int(item["number"]),
             head_sha=str(item["head_sha"]),
             branch=str(item["branch"]),
+            merge_method=str(item.get("merge_method") or "MERGE"),
         )
         for item in items
     ]
@@ -1221,6 +1334,11 @@ def main(argv: list[str] | None = None) -> int:
             )
         except Exception:
             for entry in batch:
+                try:
+                    if gh.get_pr(entry.number).merged:
+                        continue
+                except Exception:
+                    pass
                 gh.set_status(entry.head_sha, "failure", "Merge queue stopped unexpectedly; see workflow run")
             raise
         print(f"land outcome: {outcome}")

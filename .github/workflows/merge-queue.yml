@@ -3,7 +3,7 @@ name: Merge queue
 on:
   # Runs master's copy of the queue regardless of what a pull request branch contains.
   pull_request_target:
-    types: [labeled, ready_for_review, closed]
+    types: [auto_merge_enabled, closed]
   # Wakes the queue as soon as a pull request's CI run finishes, avoiding polling loops.
   workflow_run:
     workflows: [CI]
@@ -26,8 +26,7 @@ concurrency:
   group: >-
     merge-queue-${{
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request_target' && github.event.action == 'labeled' && github.event.label.name == 'ready') ||
-      (github.event_name == 'pull_request_target' && github.event.action == 'ready_for_review' && contains(github.event.pull_request.labels.*.name, 'ready')) ||
+      (github.event_name == 'pull_request_target' && github.event.action == 'auto_merge_enabled') ||
       (github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.event.pull_request.merged == true) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request')
     }}
@@ -39,8 +38,7 @@ jobs:
   plan:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request_target' && github.event.action == 'labeled' && github.event.label.name == 'ready') ||
-      (github.event_name == 'pull_request_target' && github.event.action == 'ready_for_review' && contains(github.event.pull_request.labels.*.name, 'ready')) ||
+      (github.event_name == 'pull_request_target' && github.event.action == 'auto_merge_enabled') ||
       (github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.event.pull_request.merged == true) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest

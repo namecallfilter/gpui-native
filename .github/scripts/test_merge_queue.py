@@ -31,7 +31,8 @@ def make_pr(
     head_ref: str | None = None,
     head_sha: str | None = None,
     head_repo: str = "owner/repo",
-    labels: tuple[str, ...] = ("ready",),
+    auto_merge_enabled_at: str | None = "2026-12-09T12:00:00Z",
+    auto_merge_method: str = "MERGE",
     updated_at: str = "2026-12-09T12:00:00Z",
     state: str = "open",
     merged: bool = False,
@@ -45,8 +46,9 @@ def make_pr(
         head_ref=head_ref or f"branch-{number}",
         head_sha=head_sha or f"sha{number:037d}",
         head_repo_full_name=head_repo,
-        labels=labels,
         updated_at=updated_at,
+        auto_merge_enabled_at=auto_merge_enabled_at,
+        auto_merge_method=auto_merge_method,
         state=state,
         merged=merged,
     )
@@ -79,19 +81,20 @@ class FakeGitHub:
     run_url: str = "https://example.test/runs/1"
     prs: dict[int, mq.PullRequest] = field(default_factory=dict)
     ref_states: dict[int, str] = field(default_factory=dict)
-    ready_times: dict[int, str] = field(default_factory=dict)
     ci_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    push_ci_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     check_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     commit_times: dict[str, datetime] = field(default_factory=dict)
     branch_shas: dict[str, str] = field(default_factory=dict)
     closing_issues: dict[int, list[int]] = field(default_factory=dict)
     merge_behavior: dict[int, list[tuple[bool, str]]] = field(default_factory=dict)
     on_merge_callback: Any = None
+    on_status_callback: Any = None
 
     statuses: list[tuple[str, str, str]] = field(default_factory=list)
-    removed_ready: list[int] = field(default_factory=list)
+    disabled_auto_merge: list[int] = field(default_factory=list)
     comments: list[tuple[int, str]] = field(default_factory=list)
-    merged_prs: list[tuple[int, str]] = field(default_factory=list)
+    merged_prs: list[tuple[int, str, str]] = field(default_factory=list)
     retargeted: list[tuple[int, str]] = field(default_factory=list)
     deleted_branches: list[str] = field(default_factory=list)
     closed_issues: list[int] = field(default_factory=list)
@@ -114,10 +117,9 @@ class FakeGitHub:
             return "merged"
         return "open" if pr.state == "open" else "closed"
 
-    def get_ready_timestamp(self, number: int, fallback: str) -> str:
-        return self.ready_times.get(number, fallback)
-
-    def get_ci_runs_for_sha(self, sha: str) -> list[dict[str, Any]]:
+    def get_ci_runs_for_sha(self, sha: str, event: str = "pull_request") -> list[dict[str, Any]]:
+        if event == "push":
+            return self.push_ci_runs.get(sha, [])
         return self.ci_runs.get(sha, [{"id": 1, "status": "completed", "conclusion": "success"}])
 
     def get_check_runs_for_sha(self, sha: str) -> list[dict[str, Any]]:
@@ -128,24 +130,25 @@ class FakeGitHub:
 
     def set_status(self, sha: str, state: str, description: str) -> None:
         self.statuses.append((sha, state, description))
+        self.action_log.append(f"status:{sha}:{state}")
+        if self.on_status_callback:
+            self.on_status_callback(sha, state, description)
 
-    def remove_ready_label(self, number: int) -> None:
-        self.removed_ready.append(number)
+    def disable_auto_merge(self, number: int) -> None:
+        self.disabled_auto_merge.append(number)
         if number in self.prs:
             pr = self.prs[number]
-            self.prs[number] = mq.PullRequest(
-                **{**pr.__dict__, "labels": tuple(l for l in pr.labels if l != "ready")}
-            )
+            self.prs[number] = mq.PullRequest(**{**pr.__dict__, "auto_merge_enabled_at": None})
 
     def comment_pr(self, number: int, body: str) -> None:
         self.comments.append((number, body))
 
-    def merge_pr(self, number: int, head_sha: str) -> tuple[bool, str]:
+    def merge_pr(self, number: int, head_sha: str, merge_method: str = "MERGE") -> tuple[bool, str]:
         if number in self.merge_behavior and self.merge_behavior[number]:
             ok, msg = self.merge_behavior[number].pop(0)
             if not ok:
                 return False, msg
-        self.merged_prs.append((number, head_sha))
+        self.merged_prs.append((number, head_sha, merge_method))
         self.action_log.append(f"merge:{number}")
         if number in self.prs:
             pr = self.prs[number]
@@ -225,10 +228,6 @@ class FakeGit:
         return True, []
 
     def rev_parse(self, rev: str) -> str:
-        if rev == "origin/master^{tree}":
-            return self.master_tree
-        if rev == "HEAD^{tree}":
-            return self.master_tree
         if rev.endswith("^{tree}"):
             return self.master_tree
         return self.master_sha
@@ -278,14 +277,13 @@ class ParsingAndOrderingTest(unittest.TestCase):
         pr3 = make_pr(3)
         ordered, held, cycled = mq.order_with_dependencies(
             candidates={1: pr1, 2: pr2, 3: pr3},
-            ready_timestamps={
+            queue_timestamps={
                 1: "2026-12-09T10:00:00Z",
                 2: "2026-12-09T10:05:00Z",
                 3: "2026-12-09T10:02:00Z",
             },
             open_deps={1: [2], 2: [], 3: []},
         )
-        # #3 was ready before #2, and #1 depends on #2 -> #3, #2, #1.
         self.assertEqual([p.number for p in ordered], [3, 2, 1])
         self.assertEqual(held, {})
         self.assertEqual(cycled, [])
@@ -297,13 +295,8 @@ class ParsingAndOrderingTest(unittest.TestCase):
         pr4 = make_pr(4)
         ordered, held, cycled = mq.order_with_dependencies(
             candidates={1: pr1, 2: pr2, 3: pr3, 4: pr4},
-            ready_timestamps={i: f"2026-12-09T10:0{i}:00Z" for i in (1, 2, 3, 4)},
-            open_deps={
-                1: [99],  # 99 not runnable -> hold 1
-                2: [1],   # depends on held 1 -> transitively hold 2
-                3: [4],   # cycle 3 <-> 4
-                4: [3],
-            },
+            queue_timestamps={i: f"2026-12-09T10:0{i}:00Z" for i in (1, 2, 3, 4)},
+            open_deps={1: [99], 2: [1], 3: [4], 4: [3]},
         )
         self.assertEqual(ordered, [])
         self.assertEqual(set(held.keys()), {1, 2})
@@ -365,14 +358,13 @@ class PlanAndLandTest(unittest.TestCase):
     def test_plan_ejects_draft_fork_conflict_before_ci_and_holds_stacked(self) -> None:
         pr_draft = make_pr(1, draft=True)
         pr_fork = make_pr(2, head_repo="other/repo")
-        pr_base = make_pr(3, labels=())  # open base PR (not ready)
+        pr_base = make_pr(3, auto_merge_enabled_at=None)  # open base PR (not queued)
         pr_stacked = make_pr(4, base_ref="branch-3")
         pr_conflict = make_pr(5)
-        pr_good = make_pr(6)
+        pr_good = make_pr(6, auto_merge_method="SQUASH")
 
         gh = FakeGitHub(
             prs={p.number: p for p in (pr_draft, pr_fork, pr_base, pr_stacked, pr_conflict, pr_good)},
-            # Conflicting PR has NO CI runs because GitHub skips PR CI on conflict.
             ci_runs={pr_conflict.head_sha: [], pr_good.head_sha: [{"id": 1, "status": "completed", "conclusion": "success"}]},
             check_runs={pr_conflict.head_sha: [], pr_good.head_sha: passing_checks(pr_good.head_sha)},
         )
@@ -385,7 +377,8 @@ class PlanAndLandTest(unittest.TestCase):
         self.assertEqual(out["action"], "test")
         batch = json.loads(out["batch_json"])
         self.assertEqual([b["number"] for b in batch], [6])
-        self.assertEqual(set(gh.removed_ready), {1, 2, 5})
+        self.assertEqual(batch[0]["merge_method"], "SQUASH")
+        self.assertEqual(set(gh.disabled_auto_merge), {1, 2, 5})
         conflict_comment = next(body for num, body in gh.comments if num == 5)
         self.assertIn("crates/gpui/src/lib.rs", conflict_comment)
         self.assertTrue(any(sha == pr_stacked.head_sha and st == "pending" for sha, st, _ in gh.statuses))
@@ -396,15 +389,12 @@ class PlanAndLandTest(unittest.TestCase):
         git = FakeGit(
             pr_heads={10: pr.head_sha},
             ancestors={("m" * 40, pr.head_sha)},
-            diff_plans={
-                ("m" * 40, pr.head_sha): CheckPlan(True, False, False, False),
-            },
+            diff_plans={("m" * 40, pr.head_sha): CheckPlan(True, False, False, False)},
         )
         out = mq.run_plan(gh, git)
         self.assertEqual(out["action"], "fast_merge")
         self.assertEqual(out["run_rust"], "false")
 
-        # Now mark CI as affected -> must run full test path.
         git.diff_plans[("m" * 40, pr.head_sha)] = CheckPlan(True, True, True, True)
         git.diff_plans[("m" * 40, "HEAD")] = CheckPlan(True, True, True, True)
         out2 = mq.run_plan(gh, git)
@@ -414,13 +404,10 @@ class PlanAndLandTest(unittest.TestCase):
         self.assertEqual(out2["run_queue_tests"], "true")
 
     def test_plan_batch_defers_batch_internal_conflict_without_ejecting(self) -> None:
-        pr1 = make_pr(1)
-        pr2 = make_pr(2)
-        pr3 = make_pr(3)
-        gh = FakeGitHub(
-            prs={1: pr1, 2: pr2, 3: pr3},
-            ready_times={1: "2026-12-09T10:01:00Z", 2: "2026-12-09T10:02:00Z", 3: "2026-12-09T10:03:00Z"},
-        )
+        pr1 = make_pr(1, auto_merge_enabled_at="2026-12-09T10:01:00Z")
+        pr2 = make_pr(2, auto_merge_enabled_at="2026-12-09T10:02:00Z")
+        pr3 = make_pr(3, auto_merge_enabled_at="2026-12-09T10:03:00Z")
+        gh = FakeGitHub(prs={1: pr1, 2: pr2, 3: pr3})
         git = FakeGit(
             pr_heads={1: pr1.head_sha, 2: pr2.head_sha, 3: pr3.head_sha},
             batch_conflicts={(pr1.head_sha, pr2.head_sha)},
@@ -428,7 +415,7 @@ class PlanAndLandTest(unittest.TestCase):
         out = mq.run_plan(gh, git)
         self.assertEqual([b["number"] for b in json.loads(out["batch_json"])], [1, 3])
         self.assertEqual(out["more_waiting"], "true")
-        self.assertEqual(gh.removed_ready, [])
+        self.assertEqual(gh.disabled_auto_merge, [])
 
     def test_plan_non_blocking_when_first_pr_ci_is_pending(self) -> None:
         pr1 = make_pr(1)
@@ -444,12 +431,12 @@ class PlanAndLandTest(unittest.TestCase):
         git = FakeGit(pr_heads={1: pr1.head_sha, 2: pr2.head_sha})
         out = mq.run_plan(gh, git)
         self.assertEqual([b["number"] for b in json.loads(out["batch_json"])], [2])
-        self.assertEqual(gh.removed_ready, [])
+        self.assertEqual(gh.disabled_auto_merge, [])
 
-    def test_land_merges_batch_retargets_before_deleting_and_closes_issues(self) -> None:
-        pr1 = make_pr(1, head_ref="feat-1")
-        pr2 = make_pr(2, head_ref="feat-2")
-        pr3_stacked = make_pr(3, base_ref="feat-1", labels=())
+    def test_land_releases_status_sequentially_retargets_and_closes_issues(self) -> None:
+        pr1 = make_pr(1, head_ref="feat-1", auto_merge_method="MERGE")
+        pr2 = make_pr(2, head_ref="feat-2", auto_merge_method="SQUASH")
+        pr3_stacked = make_pr(3, base_ref="feat-1", auto_merge_enabled_at=None)
 
         git = FakeGit(master_sha="m0" * 20, master_tree="tree123")
         merge_counter = [0]
@@ -466,8 +453,8 @@ class PlanAndLandTest(unittest.TestCase):
             on_merge_callback=bump_master,
         )
         batch = [
-            mq.BatchEntry(1, pr1.head_sha, "feat-1"),
-            mq.BatchEntry(2, pr2.head_sha, "feat-2"),
+            mq.BatchEntry(1, pr1.head_sha, "feat-1", "MERGE"),
+            mq.BatchEntry(2, pr2.head_sha, "feat-2", "SQUASH"),
         ]
         outcome = mq.run_land(
             gh=gh,
@@ -483,13 +470,56 @@ class PlanAndLandTest(unittest.TestCase):
             sleep_fn=lambda _: None,
         )
         self.assertEqual(outcome, "merged")
-        self.assertEqual([n for n, _ in gh.merged_prs], [1, 2])
+        self.assertEqual(gh.merged_prs, [(1, pr1.head_sha, "MERGE"), (2, pr2.head_sha, "SQUASH")])
+        # Verify PR #2's status was only marked green AFTER PR #1 merged.
+        self.assertLess(
+            gh.action_log.index("merge:1"),
+            gh.action_log.index(f"status:{pr2.head_sha}:success"),
+        )
         # Verify stacked PR #3 was retargeted BEFORE feat-1 was deleted.
-        retarget_idx = gh.action_log.index("retarget:3->master")
-        delete_idx = gh.action_log.index("delete:feat-1")
-        self.assertLess(retarget_idx, delete_idx)
+        self.assertLess(
+            gh.action_log.index("retarget:3->master"),
+            gh.action_log.index("delete:feat-1"),
+        )
         self.assertEqual(gh.closed_issues, [100, 200])
         self.assertEqual(gh.dispatched, [("ci.yml", "master", None)])
+
+    def test_land_handles_native_auto_merge_winning_race_without_duplicate_master_ci(self) -> None:
+        pr1 = make_pr(1, head_ref="feat-1")
+        git = FakeGit(master_sha="m0" * 20, master_tree="tree123")
+        new_master = "m1" * 20
+
+        gh = FakeGitHub(
+            prs={1: pr1},
+            push_ci_runs={new_master: [{"id": 55, "status": "queued"}]},
+            merge_behavior={1: [(False, "Pull Request is not mergeable")]},
+        )
+
+        # Simulate GitHub native auto-merge immediately merging PR #1 when `merge-queue` turns green.
+        def auto_merge_on_green(sha: str, state: str, desc: str) -> None:
+            if sha == pr1.head_sha and state == "success":
+                gh.prs[1] = mq.PullRequest(**{**pr1.__dict__, "state": "closed", "merged": True})
+                git.master_sha = new_master
+
+        gh.on_status_callback = auto_merge_on_green
+
+        outcome = mq.run_land(
+            gh=gh,
+            git=git,
+            action="fast_merge",
+            base_sha="m0" * 20,
+            expected_tree_sha="tree123",
+            batch=[mq.BatchEntry(1, pr1.head_sha, "feat-1", "MERGE")],
+            rust_result="skipped",
+            host_result="skipped",
+            queue_tests_result="skipped",
+            more_waiting=False,
+            sleep_fn=lambda _: None,
+        )
+        self.assertEqual(outcome, "merged")
+        self.assertEqual(gh.disabled_auto_merge, [])
+        # Push CI run already exists on master -> no redundant workflow_dispatch.
+        self.assertEqual(gh.dispatched, [])
 
     def test_land_bisects_failed_batch_and_ejects_single_with_log(self) -> None:
         pr1 = make_pr(1)
@@ -512,13 +542,12 @@ class PlanAndLandTest(unittest.TestCase):
             more_waiting=False,
         )
         self.assertEqual(outcome, "bisecting")
-        self.assertEqual(gh.removed_ready, [])
+        self.assertEqual(gh.disabled_auto_merge, [])
         self.assertEqual(
             gh.dispatched,
             [("merge-queue.yml", "master", {"bisect_prs": "1,2", "bisect_next": "3"})],
         )
 
-        # Single PR failure ejects with tail log and dispatches bisect_next.
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "rust-tail.txt").write_text("error[E0308]: mismatched types\n", encoding="utf-8")
             gh2 = FakeGitHub(prs={1: pr1, 2: pr2})
@@ -537,11 +566,11 @@ class PlanAndLandTest(unittest.TestCase):
                 logs_dir=tmp,
             )
             self.assertEqual(outcome2, "ejected")
-            self.assertEqual(gh2.removed_ready, [1])
+            self.assertEqual(gh2.disabled_auto_merge, [1])
             self.assertIn("mismatched types", gh2.comments[0][1])
             self.assertEqual(gh2.dispatched, [("merge-queue.yml", "master", {"bisect_prs": "2"})])
 
-    def test_land_requeues_when_master_moved_or_ready_withdrawn(self) -> None:
+    def test_land_requeues_when_master_moved_or_auto_merge_disabled(self) -> None:
         pr1 = make_pr(1)
         gh = FakeGitHub(prs={1: pr1})
         git = FakeGit(master_sha="newmaster" + "0" * 31)
@@ -561,9 +590,8 @@ class PlanAndLandTest(unittest.TestCase):
         self.assertEqual(gh.merged_prs, [])
         self.assertEqual(gh.dispatched, [("merge-queue.yml", "master", None)])
 
-        # Withdrawn ready label mid-run prevents merge.
-        pr_unlabeled = make_pr(1, labels=())
-        gh2 = FakeGitHub(prs={1: pr_unlabeled})
+        pr_disabled = make_pr(1, auto_merge_enabled_at=None)
+        gh2 = FakeGitHub(prs={1: pr_disabled})
         git2 = FakeGit(master_sha="same" + "0" * 36)
         out2 = mq.run_land(
             gh=gh2,
@@ -571,7 +599,7 @@ class PlanAndLandTest(unittest.TestCase):
             action="test",
             base_sha=git2.master_sha,
             expected_tree_sha=git2.master_tree,
-            batch=[mq.BatchEntry(1, pr_unlabeled.head_sha, pr_unlabeled.head_ref)],
+            batch=[mq.BatchEntry(1, pr_disabled.head_sha, pr_disabled.head_ref)],
             rust_result="success",
             host_result="skipped",
             queue_tests_result="skipped",
@@ -598,7 +626,6 @@ class RealGitIntegrationTest(unittest.TestCase):
             self._git(work, "config", "user.name", "tester")
             self._git(work, "config", "user.email", "tester@example.com")
 
-            # Initial commit on master
             (work / "crates").mkdir()
             (work / "android").mkdir()
             (work / "crates" / "a.rs").write_text("fn a() {}\n", encoding="utf-8")
@@ -608,7 +635,6 @@ class RealGitIntegrationTest(unittest.TestCase):
             self._git(work, "push", "origin", "master")
             base_m0 = self._git(work, "rev-parse", "HEAD")
 
-            # PR #10 (Rust-only, branched from m0)
             self._git(work, "checkout", "-b", "pr-10", base_m0)
             (work / "crates" / "b.rs").write_text("fn b() {}\n", encoding="utf-8")
             self._git(work, "add", ".")
@@ -616,7 +642,6 @@ class RealGitIntegrationTest(unittest.TestCase):
             sha10 = self._git(work, "rev-parse", "HEAD")
             self._git(work, "push", "origin", f"{sha10}:refs/pull/10/head")
 
-            # PR #11 (Android-only, branched from m0)
             self._git(work, "checkout", "-b", "pr-11", base_m0)
             (work / "android" / "K.kt").write_text("class K\n", encoding="utf-8")
             self._git(work, "add", ".")
@@ -624,19 +649,15 @@ class RealGitIntegrationTest(unittest.TestCase):
             sha11 = self._git(work, "rev-parse", "HEAD")
             self._git(work, "push", "origin", f"{sha11}:refs/pull/11/head")
 
-            # Advance master so neither PR #10 nor PR #11 is fast-path eligible.
             self._git(work, "checkout", "master")
             (work / "README.md").write_text("# hello\n", encoding="utf-8")
             self._git(work, "add", ".")
             self._git(work, "commit", "-m", "advance master")
             self._git(work, "push", "origin", "master")
 
-            pr10 = make_pr(10, head_ref="pr-10", head_sha=sha10)
-            pr11 = make_pr(11, head_ref="pr-11", head_sha=sha11)
-            gh = FakeGitHub(
-                prs={10: pr10, 11: pr11},
-                ready_times={10: "2026-12-09T10:00:00Z", 11: "2026-12-09T10:01:00Z"},
-            )
+            pr10 = make_pr(10, head_ref="pr-10", head_sha=sha10, auto_merge_enabled_at="2026-12-09T10:00:00Z")
+            pr11 = make_pr(11, head_ref="pr-11", head_sha=sha11, auto_merge_enabled_at="2026-12-09T10:01:00Z")
+            gh = FakeGitHub(prs={10: pr10, 11: pr11})
             plan_out = mq.run_plan(gh, mq.RealGitClient(cwd=str(work)))
 
             self.assertEqual(plan_out["action"], "test")
@@ -646,7 +667,6 @@ class RealGitIntegrationTest(unittest.TestCase):
             batch = mq._parse_batch_json(plan_out["batch_json"])
             self.assertEqual([e.number for e in batch], [10, 11])
 
-            # Separate clone simulates the read-only check runner reconstructing the exact tree.
             self._git(root, "clone", str(origin), str(check_clone))
             mq.run_prepare_tree(
                 git=mq.RealGitClient(cwd=str(check_clone)),
