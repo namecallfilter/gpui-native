@@ -1,0 +1,35 @@
+merge_queue:
+  max_parallel_checks: 3
+  status_comments: outcomes
+  queue_controls_comment: false
+
+merge_protections_settings:
+  reporting_method: check-runs
+  post_comment: false
+  auto_merge_conditions:
+    - label = ready
+
+merge_protections:
+  - name: CI checks
+    if:
+      - base = master
+    success_conditions:
+      - "-draft"
+      - "-conflict"
+      - check-success = rust
+      - check-success = host
+
+queue_rules:
+  - name: default
+    queue_conditions:
+      - base = master
+      - label = ready
+      - "-draft"
+      - "-conflict"
+      - check-success = rust
+      - check-success = host
+    merge_conditions:
+      - check-success = rust
+      - check-success = host
+    update_method: merge
+    merge_method: merge

@@ -4,7 +4,6 @@ on:
   pull_request:
   push:
     branches: [master]
-  # The merge queue starts master's run this way: a merge made with a workflow's token is no `push`.
   workflow_dispatch:
     inputs:
       android:
@@ -33,23 +32,58 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target x86_64-linux-android
-      - run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
-      - uses: Swatinem/rust-cache@v2
+        with:
+          fetch-depth: 2
+      # Step-level skip keeps the required `rust` check green on docs/Android-only PRs instead of leaving it pending.
+      - id: changes
+        run: |
+          if [[ "${{ github.event_name }}" != "pull_request" ]] || ! git rev-parse --verify -q HEAD^2 >/dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            if [[ -n "$changed" ]] && grep -qvE '^(.*\.md|\.mergify\.yml|LICENSE|android/.*|\.github/scripts/host-checks\.sh)$' <<< "$changed"; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - if: steps.changes.outputs.run == 'true'
+        run: rustup toolchain install stable --profile minimal --component clippy --no-self-update --target aarch64-linux-android --target x86_64-linux-android
+      - if: steps.changes.outputs.run == 'true'
+        run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
+      - if: steps.changes.outputs.run == 'true'
+        uses: Swatinem/rust-cache@v2
         with:
           # A copy saved by every pull request fills the repository's 10 GB of caches, and GitHub
           # then drops the ones read least recently: the nightly job's. A pull request reads
           # master's.
           save-if: ${{ github.ref == 'refs/heads/master' }}
-      - run: bash .github/scripts/rust-checks.sh
+      - if: steps.changes.outputs.run == 'true'
+        run: bash .github/scripts/rust-checks.sh
 
   host:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      # Step-level skip keeps the `host` check green on docs/Rust-only PRs for Mergify.
+      - id: changes
+        run: |
+          if [[ "${{ github.event_name }}" != "pull_request" ]] || ! git rev-parse --verify -q HEAD^2 >/dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            if [[ -n "$changed" ]] && grep -qvE '^(.*\.md|\.mergify\.yml|LICENSE|crates/.*|examples/.*|Cargo\.toml|Cargo\.lock|clippy\.toml|rustfmt\.toml|\.github/scripts/rust-checks\.sh)$' <<< "$changed"; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
       # Maven Central answers 429 to a runner that downloads every dependency in every run. A run
       # whose build files have changed starts from the newest copy and downloads what they add.
-      - uses: actions/cache/restore@v6
+      - if: steps.changes.outputs.run == 'true'
+        uses: actions/cache/restore@v6
         id: gradle
         with:
           path: |
@@ -57,10 +91,11 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-host-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-host-
-      - run: bash .github/scripts/host-checks.sh
+      - if: steps.changes.outputs.run == 'true'
+        run: bash .github/scripts/host-checks.sh
       # A copy saved by every pull request fills the repository's 10 GB of caches. A pull request
       # reads master's.
-      - if: github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'
+      - if: steps.changes.outputs.run == 'true' && github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
