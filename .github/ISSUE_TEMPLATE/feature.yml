@@ -1,0 +1,48 @@
+name: Feature / Enhancement
+description: Propose a new engine, platform, component, or tooling capability
+labels: ["type:feature"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Primary area
+      options:
+        - area:android-platform
+        - area:components
+        - area:layout
+        - area:list
+        - area:text
+        - area:images
+        - area:drawing
+        - area:gestures
+        - area:animation
+        - area:input
+        - area:accessibility
+        - area:tooling
+        - area:ci
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Why is this needed and what cannot be built cleanly without it?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Concrete APIs, host changes, and explicit non-goals.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Measurable conditions and tests required to close this issue.
+      placeholder: |
+        - [ ] Public API implemented and documented in COMPAT.md
+        - [ ] Covered by unit / instrumented tests
+    validations:
+      required: true
