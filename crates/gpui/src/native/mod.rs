@@ -7,7 +7,8 @@
 //! touches in, numbers on the host that move props
 //! without a render, overlays, props that take their lengths from the frames of other
 //! elements, calls of the app's own Android code, Custom Tabs, haptic feedback, toasts, whether the
-//! screen stays on and which way up it is, picture-in-picture, and the media session.
+//! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
+//! permissions, pickers, share sheet and intents.
 
 mod accessibility;
 mod activity;
@@ -30,6 +31,7 @@ mod host;
 mod host_event;
 mod host_request;
 mod inline_image;
+mod intents;
 mod keyboard;
 mod list_element;
 mod measured_element;
@@ -82,6 +84,10 @@ pub use host_request::{
 	HostCall, HostError, HostItems, HostMethod, HostRequest, HostStream, RequestId,
 };
 pub use inline_image::{InlineImage, StyledTextExt};
+pub use intents::{
+	CheckPermissions, Intent, Intents, MediaKind, PermissionStatus, PickFiles, PickMedia,
+	RequestPermissions, Share,
+};
 pub use keyboard::KeyboardAvoidingElement;
 pub use list_element::ListElement;
 pub use measured_element::MeasuredElement;

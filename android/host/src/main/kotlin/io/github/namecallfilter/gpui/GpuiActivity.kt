@@ -41,6 +41,7 @@ open class GpuiActivity : Activity() {
 		view = GpuiView(this)
 		view.performanceOverlay = performanceOverlay(intent)
 		setContentView(view)
+		if (savedInstanceState == null) GpuiHost.deliverIntent(intent)
 	}
 
 	/**
@@ -70,6 +71,7 @@ open class GpuiActivity : Activity() {
 
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
+		GpuiHost.deliverIntent(intent)
 		if (!intent.hasExtra(PERFORMANCE_OVERLAY)) return
 		// The activity is made again from its last intent.
 		setIntent(intent)

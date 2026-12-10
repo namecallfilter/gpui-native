@@ -7,15 +7,11 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
-import coil3.dispose
-import coil3.load
+import coil3.size.Size
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * The view of an image node. Coil loads the image and keeps the images it has loaded. It stops
- * loading for a view that leaves its window, and loads again for one that comes back.
- */
+/** The view of an image node. */
 internal class ImageNodeView(context: Context, override val node: Int, private val host: GpuiView) :
 	ImageView(context), InteractiveView, OverflowView {
 	override var pointerEvents = Wire.PointerEvents.NONE
@@ -24,10 +20,10 @@ internal class ImageNodeView(context: Context, override val node: Int, private v
 	override var occludes = false
 	override val overflow = Overflow(this)
 
+	private var image: LoadedImage? = null
 	private var fit = Wire.ObjectFit.CONTAIN
 
 	init {
-		// Coil loads an image at the size it has for a view that places it with a matrix.
 		scaleType = ScaleType.MATRIX
 	}
 
@@ -41,16 +37,31 @@ internal class ImageNodeView(context: Context, override val node: Int, private v
 
 	/** Shows the image at the URI [value] once it is loaded, and nothing until then. An empty [value] is no image. */
 	fun source(value: String) {
-		if (value.isEmpty()) {
-			// Coil keeps the image a view was last told to load, and loads it again when the view
-			// comes back to a window, until the view is told this.
-			dispose()
-			setImageDrawable(null)
+		image?.detach()
+		setImageDrawable(null)
+		image = if (value.isEmpty()) {
+			null
 		} else {
-			load(value) {
-				listener(onSuccess = { _, result -> host.imageLoaded(node, result.image.width, result.image.height) })
+			LoadedImage(this, host.animatedImages, value, Size.ORIGINAL) { image, drawable ->
+				setImageDrawable(drawable)
+				host.imageLoaded(node, image.width, image.height)
 			}
 		}
+		if (isAttachedToWindow) image?.attach()
+	}
+
+	fun stopLoading() {
+		image?.stopLoading()
+	}
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		image?.attach()
+	}
+
+	override fun onDetachedFromWindow() {
+		image?.detach()
+		super.onDetachedFromWindow()
 	}
 
 	fun fit(value: Int) {

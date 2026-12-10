@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.content.Intent
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -68,7 +70,10 @@ class HostRequestsTest {
 	}
 
 	@Before
-	fun setUp() = Dispatchers.setMain(StandardTestDispatcher(mainThread))
+	fun setUp() {
+		Dispatchers.setMain(StandardTestDispatcher(mainThread))
+		SystemIntents.register()
+	}
 
 	@After
 	fun tearDown() {
@@ -259,4 +264,49 @@ class HostRequestsTest {
 		assertEquals(emptyList<String>(), answers())
 		assertEquals(listOf(1), cancelled)
 	}
+
+	@Test
+	fun intentsWaitForTheFirstStreamAndThenGoToEachThatIsOpen() {
+		GpuiHost.deliverIntent(intent("MAIN", null))
+		GpuiHost.deliverIntent(intent("VIEW", "app:a"))
+		requests.openStream(1, "gpui.intents", "null")
+		assertEquals(listOf("1 gives {\"action\":\"MAIN\"}", "1 gives ${view("app:a")}"), answers())
+
+		requests.openStream(2, "gpui.intents", "null")
+		assertEquals("an intent is not given again", emptyList<String>(), answers())
+		GpuiHost.deliverIntent(intent("VIEW", "app:b"))
+		GpuiHost.deliverIntent(intent("VIEW", "app:c"))
+		assertEquals(
+			listOf("1 gives ${view("app:b")}", "1 gives ${view("app:c")}", "2 gives ${view("app:b")}", "2 gives ${view("app:c")}"),
+			answers().sorted(),
+		)
+
+		requests.cancel(1)
+		requests.cancel(2)
+		answers()
+		GpuiHost.deliverIntent(intent("VIEW", "app:d"))
+		requests.openStream(3, "gpui.intents", "null")
+		assertEquals("an intent that no stream was open for waits again", listOf("3 gives ${view("app:d")}"), answers())
+		requests.cancel(3)
+		answers()
+	}
+
+	@Test
+	fun anIntentThatAndroidStartsTheActivityWithAgainFromRecentsIsLeftOut() {
+		GpuiHost.deliverIntent(intent("VIEW", "app:a", Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+		requests.openStream(1, "gpui.intents", "null")
+		assertEquals(emptyList<String>(), answers())
+		requests.cancel(1)
+		answers()
+	}
+
+	private fun intent(action: String, data: String?, flags: Int = 0) = object : Intent() {
+		override fun getAction() = action
+
+		override fun getDataString() = data
+
+		override fun getFlags() = flags
+	}
+
+	private fun view(data: String) = JSONObject(mapOf("action" to "VIEW", "data" to data))
 }

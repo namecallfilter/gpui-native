@@ -38,7 +38,6 @@ import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityEventCompat
-import coil3.dispose
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.BitSet
@@ -478,10 +477,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun isViewOf(node: Int, view: View) = nodes.getOrNull(node) === view
 	}, drivenValues)
 
+	internal val animatedImages = AnimatedImages(this)
+
 	/**
 	 * Wakes the driven values each time the duration scale changes while the view is in a window, to run their loops,
-	 * and tells the app of the scale. Below Android 13 [DurationScale] follows the setting only once a watch has read
-	 * it, so the watch starts before the view attaches.
+	 * plays the animated images or stops them, and tells the app of the scale. Below Android 13 [DurationScale] follows
+	 * the setting only once a watch has read it, so the watch starts before the view attaches.
 	 */
 	private lateinit var scaleWatch: AutoCloseable
 
@@ -495,6 +496,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		super.onAttachedToWindow()
 		scaleWatch = DurationScale.watch(context) {
 			drivenValues.wake()
+			animatedImages.update()
 			reportAndLayOut()
 		}
 		timeoutsWatch = watchTimeouts()
@@ -503,6 +505,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
+		viewTreeObserver.addOnPreDrawListener(animatedImages)
 		// A window that was laid out before the view joined it goes on drawing what else it shows.
 		if (!rootView.isLaidOut) {
 			firstDrawDeadline = SystemClock.uptimeMillis() + FIRST_DRAW_HOLD
@@ -560,6 +563,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.removeOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
+		viewTreeObserver.removeOnPreDrawListener(animatedImages)
 		viewTreeObserver.removeOnPreDrawListener(firstDraw)
 		scaleWatch.close()
 		timeoutsWatch.close()
@@ -568,6 +572,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		keyboardMoving = null
 		detach()
 		super.onDetachedFromWindow()
+	}
+
+	// A window that is hidden draws no frame.
+	override fun onWindowVisibilityChanged(visibility: Int) {
+		super.onWindowVisibilityChanged(visibility)
+		animatedImages.update()
 	}
 
 	override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
@@ -1496,7 +1506,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 */
 	private fun still(view: View) {
 		when (view) {
-			is ImageNodeView -> view.dispose()
+			is ImageNodeView -> view.stopLoading()
 			is ScrollNode -> {
 				view.stopFling()
 				view.glide.stop()
@@ -1629,7 +1639,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun createView(node: Int, kind: Int) {
 		val view = when (kind) {
 			Wire.NodeKind.CONTAINER -> ContainerView(context, node, drags)
-			Wire.NodeKind.TEXT -> TextNodeView(context, node)
+			Wire.NodeKind.TEXT -> TextNodeView(context, node, animatedImages)
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
 			Wire.NodeKind.LIST -> ListView(context, node, this)

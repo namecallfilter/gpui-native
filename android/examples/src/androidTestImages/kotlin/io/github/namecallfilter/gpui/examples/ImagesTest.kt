@@ -2,32 +2,42 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.Animatable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import coil3.DrawableImage
+import coil3.EventListener
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.request.ErrorResult
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import coil3.request.allowHardware
-import coil3.result
 import io.github.namecallfilter.gpui.GpuiActivity
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.SocketException
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ImagesTest {
+	@Before
+	fun forgetLoads() = Loads.forget()
+
 	@Test
 	fun anImageWithNoSizeOfItsOwnHasADpForEachOfItsPixels() {
 		val size = read { images -> Size(images[NATURAL]) }
@@ -190,17 +200,17 @@ class ImagesTest {
 	@Test
 	fun anImageThatAFingerGoesDownOnIsShownAnotherWayAndThenAsItWas() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			val before = texts(scenario, ::loaded) { true }.single().text.removePrefix("Pressed ").toInt()
+			val before = presses(texts(scenario, ::loaded) { true })
 
 			tap(image(scenario, PRESSED))
 
-			texts(scenario) { it.single().text == "Pressed ${before + 1}" }
+			texts(scenario) { presses(it) == before + 1 }
 			val blue = onActivity(scenario) { Drawn(images(it)[PRESSED]).at(5, 2) }
 			assertTrue("the flag covers its element in gray, and draws ${Integer.toHexString(blue)}", isGray(blue))
 
 			tap(image(scenario, PRESSED))
 
-			texts(scenario) { it.single().text == "Pressed ${before + 2}" }
+			texts(scenario) { presses(it) == before + 2 }
 			val contained = onActivity(scenario) { Drawn(images(it)[PRESSED]).at(5 to 2, 5 to 20) }
 			assertEquals("the flag is in the middle of its element in color", listOf(CLEAR, Color.RED), contained)
 		}
@@ -217,6 +227,83 @@ class ImagesTest {
 		assertTrue("the second row is $between pixels under the first", Size(0, between, first.density).isDp(0, 28))
 	}
 
+	@Test
+	fun animatedImagesPlayOverAndOverInAnImageAndInAText() = whileAnimated { scenario ->
+		val views = listOf<(GpuiActivity) -> View>({ images(it)[GIF] }, { images(it)[WEBP] }, ::pressed)
+		for (view in views) {
+			for (color in listOf(Color.RED, Color.BLUE, Color.RED, Color.BLUE)) awaitShown(scenario, color, 20, 10, view = view)
+		}
+	}
+
+	@Test
+	fun animatedImagesPlayOnlyWhileTheyAreInSight() = whileAnimated { scenario ->
+		scenario.onActivity { scroll(it).scrollTo(0, (100 * it.resources.displayMetrics.density).toInt()) }
+		awaitPlaying(0, "scrolled out of sight")
+
+		scenario.onActivity { scroll(it).scrollTo(0, 0) }
+		awaitPlaying(ANIMATED, "scrolled back")
+
+		whileStopped { awaitPlaying(0, "in an activity that is stopped") }
+		awaitPlaying(ANIMATED, "in an activity that is started again")
+
+		val gif = onActivity(scenario) { images(it)[GIF] }
+		val parent = onActivity(scenario) { (gif.parent as ViewGroup).also { parent -> parent.removeView(gif) } }
+		awaitPlaying(ANIMATED - 1, "once one is out of the window")
+		scenario.onActivity { parent.addView(gif) }
+		awaitPlaying(ANIMATED, "once it is back")
+		assertEquals("an image that comes back is not loaded again", ANIMATED, Loads.animated.size)
+	}
+
+	@Test
+	fun animatedImagesStandStillWhileAnimatorsAreOff() = whileAnimated { scenario ->
+		animations(scenario, on = false)
+		awaitPlaying(0, "with animators off")
+		animations(scenario, on = true)
+		awaitPlaying(ANIMATED, "with animators on again")
+	}
+
+	@Test
+	fun anAnimatedImagePlaysOnWhenTheTextAroundItChanges() = whileAnimated { scenario ->
+		val before = presses(texts(scenario) { true })
+
+		tap(image(scenario, PRESSED))
+
+		texts(scenario) { presses(it) == before + 1 }
+		awaitPlaying(ANIMATED, "after the text changed")
+		assertEquals("the image is not loaded again", ANIMATED, Loads.animated.size)
+		tap(image(scenario, PRESSED))
+		texts(scenario) { presses(it) == before + 2 }
+	}
+
+	/** Runs [test] with animators on and the app's animated images playing. */
+	private fun whileAnimated(test: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::loaded) { true }
+			withAnimators(scenario) {
+				awaitPlaying(ANIMATED, "in sight")
+				test(scenario)
+			}
+		}
+	}
+
+	private fun awaitPlaying(count: Int, state: String) = await("$count animated images to play $state") {
+		var playing = -1
+		InstrumentationRegistry.getInstrumentation().runOnMainSync { playing = Loads.animated.count { it.isRunning } }
+		playing == count
+	}
+
+	/** The number in the app's one text. */
+	private fun presses(texts: List<Text>): Int = texts.single().text.removePrefix(":blink: Pressed ").toInt()
+
+	/** The view of the app's one text, which starts with an animated image. */
+	private fun pressed(activity: GpuiActivity): View {
+		val parent = images(activity)[GIF].parent as ViewGroup
+		return (0 until parent.childCount).map(parent::getChildAt).single { it !is ImageView }
+	}
+
+	private fun scroll(activity: GpuiActivity): NestedScrollView =
+		generateSequence(images(activity)[GIF].parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
+
 	/** What [read] makes of the views of the app's images, top to bottom, once they are loaded and laid out. */
 	private fun <T> read(read: (List<ImageView>) -> T): T =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -229,7 +316,8 @@ class ImagesTest {
 		onActivity(scenario) { activity -> Text("", Rect().also { images(activity)[index].getGlobalVisibleRect(it) }) }
 
 	/** Whether every image is shown or could not be loaded, and the views are laid out for them. */
-	private fun loaded(activity: GpuiActivity): Boolean = laidOut(activity) && images(activity).all { it.drawable != null || it.result is ErrorResult }
+	private fun loaded(activity: GpuiActivity): Boolean =
+		laidOut(activity) && Loads.animated.size >= ANIMATED && images(activity).count { it.drawable == null } <= Loads.failed.size
 
 	private fun laidOut(activity: GpuiActivity): Boolean =
 		images(activity).size == IMAGES && !activity.findViewById<View>(android.R.id.content).isLayoutRequested
@@ -280,7 +368,12 @@ class ImagesTest {
 		const val COVERS_CUT = 17
 		const val FIRST_ROW = 18
 		const val SECOND_ROW = 19
-		const val IMAGES = 20
+		const val GIF = 20
+		const val WEBP = 21
+		const val IMAGES = 22
+
+		/** How many animated images the app shows: the two above, and the one in its text. */
+		const val ANIMATED = 3
 
 		const val CLEAR = 0
 
@@ -289,7 +382,7 @@ class ImagesTest {
 		@BeforeClass
 		@JvmStatic
 		fun keepImagesInMemory() {
-			SingletonImageLoader.setSafe { context -> ImageLoader.Builder(context).allowHardware(false).build() }
+			SingletonImageLoader.setSafe { context -> ImageLoader.Builder(context).allowHardware(false).eventListener(Loads).build() }
 		}
 
 		@BeforeClass
@@ -297,6 +390,25 @@ class ImagesTest {
 		fun saveTheFlagAsAFile() {
 			val context = InstrumentationRegistry.getInstrumentation().targetContext
 			context.assets.open("flag.png").use { flag -> File(context.filesDir, "flag #1.png").outputStream().use { flag.copyTo(it) } }
+		}
+	}
+
+	/** The loads that ended since the last test. */
+	private object Loads : EventListener() {
+		val animated: MutableList<Animatable> = CopyOnWriteArrayList()
+		val failed: MutableList<Any> = CopyOnWriteArrayList()
+
+		fun forget() {
+			animated.clear()
+			failed.clear()
+		}
+
+		override fun onSuccess(request: ImageRequest, result: SuccessResult) {
+			((result.image as? DrawableImage)?.drawable as? Animatable)?.let(animated::add)
+		}
+
+		override fun onError(request: ImageRequest, result: ErrorResult) {
+			failed.add(request.data)
 		}
 	}
 }
