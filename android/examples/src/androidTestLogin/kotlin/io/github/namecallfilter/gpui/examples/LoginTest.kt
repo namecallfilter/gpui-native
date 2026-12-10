@@ -7,6 +7,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +23,8 @@ class LoginTest {
 				val username = input(it, "Email address")
 				val password = input(it, "Password")
 				assertArrayEquals(arrayOf(View.AUTOFILL_HINT_USERNAME, View.AUTOFILL_HINT_EMAIL_ADDRESS), username.autofillHints)
-				assertArrayEquals(arrayOf(View.AUTOFILL_HINT_PASSWORD), password.autofillHints)
+				// On Android 15 and later a TextView of a password adds a hint of its own to those it is given.
+				assertEquals(listOf(View.AUTOFILL_HINT_PASSWORD), password.autofillHints?.filter { it != "passwordAuto" })
 				assertTrue(username.isImportantForAutofill && password.isImportantForAutofill)
 			}
 		}
