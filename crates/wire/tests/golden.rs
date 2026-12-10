@@ -297,7 +297,7 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 }
 
 #[test]
-fn a_gradient_and_a_clip_shape_have_the_pinned_bytes() {
+fn a_gradient_a_clip_shape_and_a_blur_have_the_pinned_bytes() {
 	let gradient = Gradient {
 		kind: GradientKind::Radial,
 		angle: 0.,
@@ -317,6 +317,7 @@ fn a_gradient_and_a_clip_shape_have_the_pinned_bytes() {
 	let props = [
 		Prop::BackgroundGradient(Some(gradient)),
 		Prop::ClipShape(Some(shape.as_outline())),
+		Prop::Blur(4.),
 	];
 	writer.set_props(NodeId(3), props.map(PropChange::Set));
 	let bytes = writer.finish();
@@ -340,11 +341,12 @@ fn a_gradient_and_a_clip_shape_have_the_pinned_bytes() {
 		2, 0, 0, 0,                         // two segments
 		0, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x40, // move to 1, 2
 		4,                                  // close
+		232, 0, 0x00, 0x00, 0x80, 0x40,     // blurred by 4.0
 		0, 0,
 	]);
 	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
 	let Some(Op::SetProps { props: read, .. }) = batch.ops().next() else {
-		panic!("the batch sets the gradient and the shape");
+		panic!("the batch sets the three props");
 	};
 	assert_eq!(read.collect::<Vec<_>>(), props.map(PropChange::Set));
 }

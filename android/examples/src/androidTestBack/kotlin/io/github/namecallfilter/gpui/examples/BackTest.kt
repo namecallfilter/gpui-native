@@ -56,14 +56,7 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureSlidesTheSheetOffTheSideItComesFromInAnAppShownFromRightToLeft() {
-		setAppLocale("ar-EG")
-		try {
-			slideOffEachSide()
-		} finally {
-			setAppLocale("")
-		}
-	}
+	fun aBackGestureSlidesTheSheetOffTheSideItComesFromInAnAppShownFromRightToLeft() = inArabic(::slideOffEachSide)
 
 	private fun slideOffEachSide() = byGestures { scenario ->
 		withAnimators(scenario) {

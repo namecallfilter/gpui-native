@@ -20,7 +20,7 @@ use std::iter;
 use std::time::Duration;
 
 use gpui::native::{
-	AccessibleElement, CubicBezier, DrawingStops, DrivenValue, Repeat, driven_canvas,
+	AccessibleElement, CubicBezier, DrawingStops, DrivenValue, Repeat, StyledExt, driven_canvas,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -167,7 +167,8 @@ fn determinate(root: Stateful<Div>, progress: f32, indicator: Rgba, track: Rgba)
 				stop(bounds, indicator, window);
 			},
 		)
-		.size_full(),
+		.size_full()
+		.auto_mirrored(),
 	)
 }
 
@@ -191,7 +192,8 @@ fn indeterminate(
 				lines(bounds, ends, neighbor, indicator, track, window);
 			},
 		)
-		.size_full(),
+		.size_full()
+		.auto_mirrored(),
 	)
 }
 

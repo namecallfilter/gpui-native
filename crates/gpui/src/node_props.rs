@@ -203,12 +203,14 @@ struct StyleProps {
 	scale_y: f32,
 	rotation: f32,
 	elevation: f32,
+	blur: f32,
 	overflow_x: wire::Overflow,
 	overflow_y: wire::Overflow,
 	border_overlay: bool,
 	border_gap_edge: wire::Edge,
 	border_gap_start: f32,
 	border_gap_length: f32,
+	auto_mirrored: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -913,7 +915,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 144] {
+	fn props(&self) -> [Prop<'_>; 146] {
 		self.props_with_style(&self.style)
 	}
 
@@ -926,7 +928,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 144] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 146] {
 		let Self {
 			style: _,
 			text,
@@ -1086,8 +1088,10 @@ impl NodeProps {
 			Prop::BorderGapStart(style.border_gap_start),
 			Prop::BorderGapLength(style.border_gap_length),
 			Prop::ReportsImageLoad(image.reports_load),
+			Prop::AutoMirrored(style.auto_mirrored),
 			Prop::BackgroundGradient(style.background_gradient),
 			Prop::ClipShape(clip_shape.as_ref().map(wire::OutlineBuf::as_outline)),
+			Prop::Blur(style.blur),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -1261,12 +1265,14 @@ impl StyleProps {
 			scale_y: finite_scale(style.scale.height),
 			rotation: style.rotate,
 			elevation: style.elevation.into(),
+			blur: style.blur.into(),
 			overflow_x: overflow(style.overflow.x),
 			overflow_y: overflow(style.overflow.y),
 			border_overlay: style.border_overlay,
 			border_gap_edge: edge(style.border_gap_edge),
 			border_gap_start: dp(style.border_gap_start),
 			border_gap_length: dp(style.border_gap_length),
+			auto_mirrored: style.auto_mirrored,
 		}
 	}
 }

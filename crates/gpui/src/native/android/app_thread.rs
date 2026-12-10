@@ -1,4 +1,7 @@
 use std::borrow::Cow;
+use std::fs::File;
+use std::io::{self, ErrorKind};
+use std::os::fd::{FromRawFd as _, OwnedFd};
 use std::sync::Arc;
 use std::time::Duration;
 use std::{iter, panic, process, thread};
@@ -13,15 +16,17 @@ use parking_lot::Mutex;
 
 use crate::ClipboardItem;
 use crate::native::android::turn_times::TurnTimes;
-use crate::native::{self, Clipboard, EventSender, Fonts, Host, HostRequest, KeyClaims, KeyId};
+use crate::native::{
+	self, Clipboard, ContentFiles, EventSender, Fonts, Host, HostRequest, KeyClaims, KeyId,
+};
 
 // SAFETY: `android_entry!` is what defines this symbol, as a safe function of this signature.
 unsafe extern "Rust" {
 	safe fn gpui_native_android_main();
 }
 
-/// The Kotlin `Bridge` class, as the app thread reaches it, and as the app's text system reaches
-/// it from any thread.
+/// The Kotlin `Bridge` class, as the app thread reaches it, and as the app's text system and the
+/// content files it opens reach it from any thread.
 #[derive(Clone)]
 struct Bridge {
 	vm: JavaVM,
@@ -113,6 +118,41 @@ impl Host for Bridge {
 
 	fn clipboard(&self) -> Box<dyn Clipboard> {
 		Box::new(self.clone())
+	}
+
+	fn content_files(&self) -> Arc<dyn ContentFiles> {
+		Arc::new(self.clone())
+	}
+}
+
+impl ContentFiles for Bridge {
+	fn open(&self, uri: &str) -> io::Result<File> {
+		let fd = self
+			.vm
+			.attach_current_thread(|env| {
+				let uri = env.new_string(uri)?;
+				env.call_static_method(
+					&*self.class,
+					jni_str!("openContent"),
+					jni_sig!("(Ljava/lang/String;)I"),
+					&[JValue::Object(&uri)],
+				)?
+				.i()
+			})
+			.map_err(|error: Error| match error {
+				Error::CaughtJavaException { name, msg, .. } => {
+					let kind = match name.as_str() {
+						"java.io.FileNotFoundException" => ErrorKind::NotFound,
+						"java.lang.SecurityException" => ErrorKind::PermissionDenied,
+						_ => ErrorKind::Other,
+					};
+					io::Error::new(kind, format!("{name}: {msg}"))
+				}
+				error => io::Error::other(error),
+			})?;
+		// SAFETY: `openContent` detached the descriptor from the `ParcelFileDescriptor` that had it, which
+		// hands it over: nothing else uses or closes it.
+		Ok(File::from(unsafe { OwnedFd::from_raw_fd(fd) }))
 	}
 }
 
