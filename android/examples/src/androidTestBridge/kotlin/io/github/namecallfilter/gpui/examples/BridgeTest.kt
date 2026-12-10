@@ -1,0 +1,136 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.os.Build
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+import java.lang.ref.WeakReference
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The app's calls and its stream run the example's Android code, across the Activities that show the app. The battery's
+ * level is what the tests tell Android it is.
+ */
+@RunWith(AndroidJUnit4::class)
+class BridgeTest {
+	@After
+	fun resetBattery() {
+		shell("dumpsys battery reset")
+	}
+
+	@Test
+	fun aMethodOfTheAppsAndroidCodeAnswersACall() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitText(scenario, "Android API ${Build.VERSION.SDK_INT}")
+		}
+	}
+
+	@Test
+	fun aDialogOfTheActivityAnswersACall() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			for ((button, answer) in listOf("Yes" to "Answer: yes", "No" to "Answer: no")) {
+				ask(scenario)
+				press(button)
+				awaitText(scenario, answer)
+			}
+		}
+	}
+
+	@Test
+	fun aCallThatWaitsOnAnActivityFailsAsTheActivityIsMadeAgainAndNothingHoldsOnToIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val asked = onActivity(scenario) { WeakReference(it) }
+			ask(scenario)
+
+			scenario.recreate()
+			awaitText(scenario, "Answer: no Activity shows the app, or the one in use was destroyed")
+			await("the Activity that was destroyed to be collected") {
+				Runtime.getRuntime().gc()
+				asked.get() == null
+			}
+
+			ask(scenario)
+			press("Yes")
+			awaitText(scenario, "Answer: yes")
+		}
+	}
+
+	@Test
+	fun aCallGoesOnWhileTheActivityIsStoppedAndMadeAgain() {
+		battery(42)
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			tap(scenario, "Wait")
+			awaitText(scenario, "Charge: waiting")
+			scenario.recreate()
+			awaitText(scenario, "Charge: waiting")
+
+			whileStopped {
+				battery(85)
+				await("the call to let go of the battery") { receivers() == 0 }
+			}
+			awaitText(scenario, "Charge: reached 85%")
+		}
+	}
+
+	@Test
+	fun aStreamGoesOnAcrossActivitiesUntilTheAppDropsIt() {
+		battery(42)
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			tap(scenario, "Watch")
+			awaitText(scenario, "Battery: 42%")
+			scenario.recreate()
+			battery(43)
+			awaitText(scenario, "Battery: 43%")
+			assertEquals("the stream was opened once", 1, receivers())
+
+			tap(scenario, "Stop watching")
+			awaitText(scenario, "Battery: not watched")
+			await("the stream to let go of the battery") { receivers() == 0 }
+		}
+	}
+
+	@Test
+	fun aCallThatTheAppDropsIsCancelled() {
+		battery(42)
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			tap(scenario, "Wait")
+			await("the call to listen for the battery") { receivers() == 1 }
+			tap(scenario, "Stop waiting")
+			awaitText(scenario, "Charge: not awaited")
+			await("the call to let go of the battery") { receivers() == 0 }
+		}
+	}
+
+	private fun battery(level: Int) {
+		shell("dumpsys battery set level $level")
+	}
+
+	private fun receivers(): Int {
+		var receivers = 0
+		InstrumentationRegistry.getInstrumentation().runOnMainSync { receivers = BridgeApp.batteryReceivers }
+		return receivers
+	}
+
+	private fun awaitText(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
+		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
+
+	private fun tap(scenario: ActivityScenario<GpuiActivity>, button: String) = tap(awaitText(scenario, button))
+
+	/** Has the app ask its question, and waits for the dialog. */
+	private fun ask(scenario: ActivityScenario<GpuiActivity>) {
+		tap(scenario, "Ask")
+		await("the dialog") { "Is it raining?" in accessibleTexts() }
+	}
+
+	/** Clicks [button] of the dialog. */
+	private fun press(button: String) {
+		val window = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+		val found = window.findAccessibilityNodeInfosByText(button).single { it.text.toString().equals(button, ignoreCase = true) }
+		check(found.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "$button cannot be clicked" }
+	}
+}
