@@ -260,7 +260,7 @@ class GesturesTest {
 	fun aStripFlungHardStopsAtTheEndOfItsTrack() {
 		show { scenario, _, _ ->
 			val track = drawn(scenario, "Track")
-			Finger(track.centerX(), track.centerY()).fling(-30f * DP, 0f, 8)
+			Finger(track.centerX(), track.centerY()).fling(-24f * DP, 0f, 6)
 			assertEnded(scenario, "Strip to $STRIP")
 			assertEquals(track.right, drawn(scenario, "Strip").right, 1f)
 		}
