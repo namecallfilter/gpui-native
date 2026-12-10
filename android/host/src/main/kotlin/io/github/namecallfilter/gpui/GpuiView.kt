@@ -537,7 +537,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun attach() {
 		Bridge.host?.detach()
 		Bridge.host = this
-		activity()?.let(GpuiHost::shows)
+		activity()?.let {
+			GpuiHost.shows(it)
+			PictureInPicture.shown.value = it.isInPictureInPictureMode
+		}
 		attachesAtLayout = false
 		applied = 0
 		reportedFocus = NO_NODE
@@ -1293,6 +1296,23 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * `android:enableOnBackInvokedCallback="true"`.
 	 */
 	fun onBackPressed(): Boolean = back(gesture = false)
+
+	/**
+	 * Tells the app that its Activity went into picture-in-picture, or out of it if not [shown]. An Activity that shows
+	 * this view and supports picture-in-picture calls this from its method of the same name.
+	 */
+	fun onPictureInPictureModeChanged(shown: Boolean) {
+		PictureInPicture.shown.value = shown
+	}
+
+	/**
+	 * Goes into picture-in-picture if the app asked for that as the user leaves it. Before Android 12 an Activity that
+	 * shows this view and supports picture-in-picture calls this from its method of the same name. From then on Android
+	 * goes there by itself, and this does nothing.
+	 */
+	fun onUserLeaveHint() {
+		if (attachment != null) activity()?.let(PictureInPicture::onUserLeaveHint)
+	}
 
 	/** Records that [activity] was resumed, or paused if not [resumed], if it is the one this view is in. */
 	private fun resume(activity: Activity, resumed: Boolean) {
