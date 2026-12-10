@@ -2717,6 +2717,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? ImageNodeView)?.reportsLoad = value
 		}
 
+		override fun imageCachePolicy(value: Int) {
+			(view as? ImageNodeView)?.cachePolicy = value
+		}
+
 		override fun svgDocument(value: String) {
 			(view as? SvgNodeView)?.document(value)
 		}

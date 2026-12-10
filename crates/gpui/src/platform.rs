@@ -8,6 +8,9 @@
 
 mod keystroke;
 
+use std::hash::{Hash, Hasher};
+
+use collections::FxHasher;
 pub use keystroke::*;
 use serde::{Deserialize, Serialize};
 
@@ -277,5 +280,100 @@ impl From<String> for ClipboardString {
 			text: value,
 			metadata: None,
 		}
+	}
+}
+
+/// The format of an encoded [`Image`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum ImageFormat {
+	/// .png
+	Png,
+	/// .jpeg or .jpg
+	Jpeg,
+	/// .webp
+	Webp,
+	/// .gif
+	Gif,
+	/// .svg
+	Svg,
+	/// .bmp
+	Bmp,
+	/// .tif or .tiff
+	Tiff,
+}
+
+impl ImageFormat {
+	/// Returns the mime type for the `ImageFormat`
+	#[must_use]
+	pub const fn mime_type(self) -> &'static str {
+		match self {
+			Self::Png => "image/png",
+			Self::Jpeg => "image/jpeg",
+			Self::Webp => "image/webp",
+			Self::Gif => "image/gif",
+			Self::Svg => "image/svg+xml",
+			Self::Bmp => "image/bmp",
+			Self::Tiff => "image/tiff",
+		}
+	}
+
+	/// Returns the `ImageFormat` for the given mime type
+	#[must_use]
+	pub fn from_mime_type(mime_type: &str) -> Option<Self> {
+		match mime_type {
+			"image/png" => Some(Self::Png),
+			"image/jpeg" | "image/jpg" => Some(Self::Jpeg),
+			"image/webp" => Some(Self::Webp),
+			"image/gif" => Some(Self::Gif),
+			"image/svg+xml" => Some(Self::Svg),
+			"image/bmp" => Some(Self::Bmp),
+			"image/tiff" | "image/tif" => Some(Self::Tiff),
+			_ => None,
+		}
+	}
+}
+
+/// An image, with a format and certain bytes
+///
+/// The host decodes it, and goes by its bytes for the format they are in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Image {
+	/// The image format the bytes represent (e.g. PNG)
+	pub format: ImageFormat,
+	/// The raw image bytes
+	pub bytes: Vec<u8>,
+	/// The unique ID for the image
+	id: u64,
+}
+
+impl Hash for Image {
+	fn hash<H: Hasher>(&self, state: &mut H) {
+		state.write_u64(self.id);
+	}
+}
+
+impl Image {
+	/// An empty image containing no data
+	#[must_use]
+	pub fn empty() -> Self {
+		Self::from_bytes(ImageFormat::Png, Vec::new())
+	}
+
+	/// Create an image from a format and bytes
+	#[must_use]
+	pub fn from_bytes(format: ImageFormat, bytes: Vec<u8>) -> Self {
+		let mut hasher = FxHasher::default();
+		bytes.hash(&mut hasher);
+		Self {
+			id: hasher.finish(),
+			format,
+			bytes,
+		}
+	}
+
+	/// Get this image's ID, which another image with the same bytes has too
+	#[must_use]
+	pub fn id(&self) -> u64 {
+		self.id
 	}
 }

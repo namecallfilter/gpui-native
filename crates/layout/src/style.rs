@@ -149,6 +149,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::BorderGapStart(_)
 		| Prop::BorderGapLength(_)
 		| Prop::ReportsImageLoad(_)
+		| Prop::ImageCachePolicy(_)
 		| Prop::AccessibilityLabel(_)
 		| Prop::AccessibilityRole(_)
 		| Prop::Checked(_)

@@ -16,8 +16,8 @@ use crate::text_runs::TextRuns;
 use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
-	FlexDirection, FlexWrap, ImeAction, InputType, Length, ListAlignment, ObjectFit, Overflow,
-	PointerEvents, Position, Rgba, TextAlign, Value,
+	FlexDirection, FlexWrap, ImageCachePolicy, ImeAction, InputType, Length, ListAlignment,
+	ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign, Value,
 };
 use crate::value_ids::ValueIds;
 
@@ -146,6 +146,9 @@ props! {
 	/// The parts of a text that are drawn in another style than the one its other props give
 	/// it, or as an image in their place.
 	TextRuns = 30 => TextRuns<'text> = TextRuns::NONE,
+	/// Where the image of an image node is kept. A batch has it before the `ImageSource` that it
+	/// changes with, as a host loads the image once it has that.
+	ImageCachePolicy = 225 => ImageCachePolicy = ImageCachePolicy::MemoryAndDisk,
 	/// The URI that a host loads the image of an image node from. One that is only a path names
 	/// a file. An empty one is no image.
 	ImageSource = 31 => &'text str = "",

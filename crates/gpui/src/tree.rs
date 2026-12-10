@@ -1024,12 +1024,12 @@ impl Commit<'_> {
 		style: &ImageStyle, text: Cow<'update, InheritedText>, around: Around<'update>,
 	) -> Made<'update> {
 		let source = source.location();
-		let load = if source.is_empty() {
+		let load = if source.uri().is_empty() {
 			Some(ImageLoad::Failed)
 		} else {
 			existing
 				.map(|id| self.nodes.get(id))
-				.filter(|node| *node.props.image_source() == source)
+				.filter(|node| node.props.image_source() == source.uri())
 				.and_then(|node| node.image_load)
 		};
 		let shown = |props: NodeProps, _: &TextStyle| props.with_image(source, style);
