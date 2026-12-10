@@ -15,6 +15,7 @@ use crate::native::{
 	ScrollHandleExt, Timing,
 };
 use crate::node_props::{Focus, GroupFeedback, Press};
+use crate::tab_order::TabPlace;
 use crate::{
 	AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, IntoElement, MouseButton,
 	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point,
@@ -41,12 +42,13 @@ pub struct Div {
 
 /// The interactivity state of an element: what identifies it between renders, its style, the
 /// group it names, how it is pressed, its event listeners, the handle that tracks how far it is
-/// scrolled, the handle that tracks whether it has focus, what it tells accessibility services,
-/// whether it is padded by the safe area or avoids the keyboard, whether it occludes what is
-/// under it, the least size of the box it takes touches in, the shape it is cut to, the transitions
-/// of its props, the style its entrance starts from, the style its exit goes to, the props that
-/// follow driven values, its drag, the driven value that the system's back gesture moves, the handle
-/// that names its frame, and the props that take their lengths from other frames.
+/// scrolled, the handle that tracks whether it has focus, its place in the tab order, what it
+/// tells accessibility services, whether it is padded by the safe area or avoids the keyboard,
+/// whether it occludes what is under it, the least size of the box it takes touches in, the shape it
+/// is cut to, the transitions of its props, the style its entrance starts from, the style its exit
+/// goes to, the props that follow driven values, its drag, the driven value that the system's back
+/// gesture moves, the handle that names its frame, and the props that take their lengths from other
+/// frames.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -57,6 +59,9 @@ pub struct Interactivity {
 	pub(crate) listeners: Listeners,
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
+	/// Whether the element can be focused though it tracks no handle.
+	pub(crate) focusable: bool,
+	pub(crate) tab_place: TabPlace,
 	pub(crate) accessibility: Option<Box<Accessibility>>,
 	pub(crate) safe_area_padding: Sides,
 	pub(crate) transitions: Vec<(Animated, Timing)>,
@@ -117,6 +122,53 @@ pub trait InteractiveElement: Sized {
 	#[must_use]
 	fn track_focus(mut self, focus_handle: &FocusHandle) -> Self {
 		self.interactivity().tracked_focus_handle = Some(focus_handle.clone());
+		self
+	}
+
+	/// Set whether this element is a tab stop.
+	///
+	/// [`Window::focus_next`] and [`Window::focus_prev`] move focus to an element that is one, if
+	/// it tracks a handle or can be focused otherwise. An element that is not keeps its place in
+	/// the order, from which they go on if it is focused.
+	///
+	/// With `false`, Tab and the arrow keys do not move focus to the element either. They do to an
+	/// element that does not say, if Android can focus it.
+	///
+	/// What the element's handle says with [`FocusHandle::tab_stop`] goes before this.
+	#[must_use]
+	fn tab_stop(mut self, tab_stop: bool) -> Self {
+		self.interactivity().tab_place.stop = Some(tab_stop);
+		self
+	}
+
+	/// Set index of the tab stop order, and set this node as a tab stop.
+	///
+	/// The element can be focused, with a handle of its own if it tracks none. Tab,
+	/// [`Window::focus_next`] and [`Window::focus_prev`] move focus from a lower index to a higher
+	/// one, and among elements with the same index, which is 0 for one that has none, in the order
+	/// they are shown. The index places the element among those of the nearest
+	/// [`tab_group`](Self::tab_group) around it. What is in an overlay comes after what is beneath
+	/// it, and the rows of a list come together, where the list does.
+	///
+	/// What the element's handle says with [`FocusHandle::tab_index`] goes before this.
+	#[must_use]
+	fn tab_index(mut self, index: isize) -> Self {
+		let interactivity = self.interactivity();
+		interactivity.focusable = true;
+		interactivity.tab_place.set_index(index);
+		interactivity.tab_place.stop = Some(true);
+		self
+	}
+
+	/// Designate this div as a "tab group".
+	///
+	/// A tab group has its own location in the tab-index order, which its
+	/// [`tab_index`](Self::tab_index) gives it, and the tab stops in it come together there, in the
+	/// order of their indexes. This can be useful for swapping the order of tab stops within the
+	/// group, without having to renumber all the tab stops in the whole application.
+	#[must_use]
+	fn tab_group(mut self) -> Self {
+		self.interactivity().tab_place.group = true;
 		self
 	}
 
@@ -238,6 +290,16 @@ pub trait InteractiveElement: Sized {
 /// A trait for elements that want to use the standard GPUI interactivity features
 /// that require state.
 pub trait StatefulInteractiveElement: InteractiveElement {
+	/// Set this element to focusable.
+	///
+	/// It is focused by a handle of its own if it tracks none, as
+	/// [`track_focus`](InteractiveElement::track_focus) says.
+	#[must_use]
+	fn focusable(mut self) -> Self {
+		self.interactivity().focusable = true;
+		self
+	}
+
 	/// Set the given styles to be applied when this element is active.
 	///
 	/// The element is active while Android has its view pressed: from when a finger goes down

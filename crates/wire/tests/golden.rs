@@ -1062,6 +1062,29 @@ fn occlude_has_the_pinned_bytes() {
 }
 
 #[test]
+fn a_place_in_the_tab_order_has_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [
+		PropChange::Set(Prop::TabIndex(-2)),
+		PropChange::Set(Prop::TabGroup(true)),
+		PropChange::Set(Prop::TabStop(false)),
+	]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		94, 0, 254, 255, 255, 255,          // TabIndex = -2
+		95, 0, 1,                           // TabGroup = true
+		96, 0, 0,                           // TabStop = false
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(TabIndex(-2)), Set(TabGroup(true)), \
+		 Set(TabStop(false))] }"
+	]);
+}
+
+#[test]
 fn enter_is_its_code_the_node_and_the_values_its_props_start_from() {
 	let mut from = AnimatedValuesBuf::default();
 	from.push(&AnimatedProp::new(Prop::Opacity(0.)).expect("a transition can move it"));
