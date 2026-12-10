@@ -40,10 +40,15 @@ internal fun Screen() {
 	val log = rememberLazyListState()
 	val scope = rememberCoroutineScope()
 	val readingOlder by remember { derivedStateOf { log.canScrollBackward } }
+	// A keyed list keeps its first item in sight as one comes before it, where the example's log stays at its last message.
+	val send: () -> Unit = {
+		if (!log.canScrollBackward) log.requestScrollToItem(0)
+		count++
+	}
 	LaunchedEffect(streaming) {
 		while (streaming) {
 			delay(EVERY_MILLIS)
-			count++
+			send()
 		}
 	}
 	val white = textStyle(Color.White)
@@ -54,7 +59,7 @@ internal fun Screen() {
 				count += OLDER
 				older += OLDER
 			}
-			Button("Send") { count++ }
+			Button("Send", send)
 			Button(if (streaming) "Stop" else "Stream") { streaming = !streaming }
 			Button("Reset") {
 				count = START

@@ -32,7 +32,11 @@ internal fun Screen() {
 	Column(Modifier.fillMaxSize().background(Dark).safeDrawingPadding()) {
 		BasicText("${posts.size} posts", Modifier.padding(16.dp), white)
 		Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-			Button("New") { posts.add(0, brought++) }
+			Button("New") {
+				// A keyed list keeps its first item in sight as one comes before it, where the example's feed stays at its top.
+				if (!list.canScrollBackward) list.requestScrollToItem(0)
+				posts.add(0, brought++)
+			}
 			Button("Hide") {
 				val top = list.firstVisibleItemIndex
 				if (top < posts.size) posts.removeAt(top)
