@@ -51,6 +51,8 @@ internal object SystemServices {
 			(SingletonImageLoader.get(app).execute(request) as? ErrorResult)?.let { error -> throw error.throwable }
 		}
 		WindowControls.registerMethods()
+		PictureInPicture.registerMethods()
+		MediaSessions.registerMethods(app)
 		SystemIntents.register()
 	}
 

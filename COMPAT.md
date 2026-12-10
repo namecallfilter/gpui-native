@@ -1032,6 +1032,31 @@ features and font fallbacks.
   - `show_toast` shows a text in Android's own toast, for a `ToastDuration`, and needs no Activity. Android queues an
     app's toasts, drops those past its limit and those of an app in the background that may not post notifications,
     and cuts a long text short.
+- **Picture-in-picture**, which GPUI lacks, is on `gpui::native::AppExt`, for an Activity whose manifest entry sets
+  `android:supportsPictureInPicture="true"`.
+  - `enter_picture_in_picture` goes there now and returns whether Android did, which it does not on a device that has
+    none or for a user who turned it off for the app. It fails for an Activity that is not in front or does not
+    support it. `set_picture_in_picture_on_leave` goes there as the user leaves the app, until the app sets it to
+    `None`, in every Activity that shows the app. One that does not support it logs that and is left as any is.
+  - Both take the window's aspect ratio, and the nearest that Android allows is used, from 1:2.39 to 2.39:1. The
+    window shows the whole root view at its size, so the app renders what fits there when
+    `picture_in_picture_changes` gives `true`. An element that keeps its place in the tree keeps its Android view, as
+    `examples/video` has its player do.
+  - The Activity is paused there but not stopped. The stream gives `false` both as the user goes back to the app and
+    as they close the window, which stops the Activity: an app whose media should stop then does that in its Android
+    code, in `onActivityStopped`.
+  - An Activity of the app's own that shows a `GpuiView` calls the view's `onPictureInPictureModeChanged` and
+    `onUserLeaveHint` from its methods of the same names, as `GpuiActivity` does.
+- **The media session**, which GPUI lacks, is Android's own `MediaSession`, which the app describes with
+  `AppExt::set_media_session`: a title, an artist, a duration, whether it plays, where it is and at which speed.
+  `media_actions` is a stream of what the user asks for with the buttons of the picture-in-picture window, a headset
+  or another controller: play, pause, stop, next, previous and seek. The host only passes them on, and the app does
+  them and describes the media again.
+  - Play, pause and stop are always offered, seeking for media with a duration, and next and previous as the app says.
+  - The host plays nothing, takes no audio focus, and has no media notification and no service, so playback in the
+    background is the app's Android code's to keep alive. `GpuiHost.mediaSessionToken` is the session's token, for a
+    notification's `MediaStyle`. An app whose player has a session of its own, as Media3's `MediaSession` is, needs
+    none of this.
 - **Permissions, pickers, sharing and links**, which GPUI has no Android form of, are methods and a stream of the host's
   own in `gpui::native`. They are called as the app's are, with `call_host` and `open_host_stream`, and fail as those do.
   - `CheckPermissions` and `RequestPermissions` return the `PermissionStatus` of each of Android's permissions they
