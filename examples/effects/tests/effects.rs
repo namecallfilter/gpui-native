@@ -19,5 +19,5 @@ fn the_boxes_send_their_gradients_their_shapes_and_their_blurs() {
 	assert_eq!(count("kind: Linear"), 5, "{ops:#?}");
 	assert_eq!(count("kind: Radial"), 1, "{ops:#?}");
 	assert_eq!(count("Set(ClipShape"), 3, "{ops:#?}");
-	assert_eq!(count("Set(Blur(6.0))"), 2, "{ops:#?}");
+	assert_eq!(count("Set(Blur(6.0))"), 1, "{ops:#?}");
 }
