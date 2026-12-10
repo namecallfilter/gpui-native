@@ -40,6 +40,7 @@ impl Engine {
 	) -> Self {
 		let text_system = Arc::new(TextSystem::new(host.fonts()));
 		let clipboard = host.clipboard();
+		let content_files = host.content_files();
 		Self {
 			app: Rc::new_cyclic(|this| {
 				RefCell::new(App::new_app(
@@ -48,6 +49,7 @@ impl Engine {
 					asset_source,
 					text_system,
 					clipboard,
+					content_files,
 				))
 			}),
 			host,

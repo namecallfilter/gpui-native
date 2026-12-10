@@ -1,13 +1,16 @@
 //! A gpui-native app that uses what Android offers through intents: it asks for the permission to read
-//! the user's contacts, lets the user pick photos and a file in the system's pickers, shares the photos
-//! that were picked, or a text if none were, and shows the last link that opened it. The example's
-//! manifest names the permission and has links of the scheme `gpui-intents` open the app.
+//! the user's contacts, lets the user pick photos and a file in the system's pickers, reads the file
+//! and keeps its access to it across restarts, shares the photos that were picked, or a text if none
+//! were, and shows the last link that opened it. The example's manifest names the permission and has
+//! links of the scheme `gpui-intents` open the app.
 
 use std::collections::BTreeMap;
+use std::io::{self, Read as _};
 
 use gpui::native::{
-	AppExt, CheckPermissions, HostCall, HostError, Intents, MediaKind, PermissionStatus, PickFiles,
-	PickMedia, RequestPermissions, SafeAreaElement, Share,
+	AppExt, CheckPermissions, ContentInfo, HostCall, HostError, Intents, KeepContentAccess,
+	KeptContent, MediaKind, PermissionStatus, PickFiles, PickMedia, QueryContent,
+	ReleaseContentAccess, RequestPermissions, SafeAreaElement, Share,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -31,7 +34,11 @@ pub struct Screen {
 	contacts: SharedString,
 	photos: Vec<String>,
 	photos_line: SharedString,
-	file: SharedString,
+	/// The file that was picked last, or else the first that the app kept.
+	file: Option<String>,
+	file_line: SharedString,
+	read: SharedString,
+	kept: SharedString,
 	shared: SharedString,
 	links: usize,
 	link: SharedString,
@@ -44,11 +51,23 @@ impl Screen {
 		});
 		show(cx, check, Self::show_contacts);
 		follow_links(cx);
+		show(cx, cx.call_host(&KeptContent), |screen, kept| {
+			if screen.file.is_none()
+				&& let Ok([first, ..]) = kept.as_deref()
+			{
+				screen.file_line = format!("File: {first}").into();
+				screen.file = Some(first.clone());
+			}
+			screen.show_kept(kept);
+		});
 		Self {
 			contacts: "Contacts".into(),
 			photos: Vec::new(),
 			photos_line: "Photos: not picked".into(),
-			file: "File: not picked".into(),
+			file: None,
+			file_line: "File: not picked".into(),
+			read: "Read: nothing".into(),
+			kept: "Kept files".into(),
 			shared: "Nothing shared".into(),
 			links: 0,
 			link: "No link".into(),
@@ -91,12 +110,73 @@ impl Screen {
 			multiple: false,
 		});
 		show(cx, pick, |screen, files| {
-			screen.file = match files.as_deref() {
-				Ok([file, ..]) => format!("File: {file}").into(),
+			screen.file_line = match files.as_deref() {
+				Ok([file, ..]) => {
+					screen.file = Some(file.clone());
+					format!("File: {file}").into()
+				}
 				Ok([]) => "File: none picked".into(),
 				Err(error) => format!("File: {error}").into(),
 			};
 		});
+	}
+
+	/// Reads the file, and shows what Android says of it and its first line.
+	fn read_file(&self, cx: &mut Context<Self>) {
+		let Some(uri) = &self.file else {
+			return;
+		};
+		let info = cx.call_host(&QueryContent { uri });
+		let file = cx.open_content(uri);
+		let bytes = cx.background_executor().spawn(async move {
+			let mut bytes = Vec::new();
+			file.await?.read_to_end(&mut bytes)?;
+			io::Result::Ok(bytes)
+		});
+		cx.spawn(async move |screen, cx| {
+			let read = describe(info.await, bytes.await);
+			screen.update(cx, |screen, cx| {
+				screen.read = read;
+				cx.notify();
+			})
+		})
+		.detach_and_log_err(cx);
+	}
+
+	fn keep_file(&self, cx: &mut Context<Self>) {
+		if let Some(uri) = &self.file {
+			let keep = cx.call_host(&KeepContentAccess { uri });
+			Self::show_kept_after(keep, cx);
+		}
+	}
+
+	fn release_file(&self, cx: &mut Context<Self>) {
+		if let Some(uri) = &self.file {
+			let release = cx.call_host(&ReleaseContentAccess { uri });
+			Self::show_kept_after(release, cx);
+		}
+	}
+
+	/// Shows the files that the app keeps once `call` returns, or why it failed.
+	fn show_kept_after(call: HostCall<()>, cx: &mut Context<Self>) {
+		cx.spawn(async move |screen, cx| {
+			let kept = match call.await {
+				Ok(()) => cx.update(|cx| cx.call_host(&KeptContent))?.await,
+				Err(error) => Err(error),
+			};
+			screen.update(cx, |screen, cx| {
+				screen.show_kept(kept);
+				cx.notify();
+			})
+		})
+		.detach_and_log_err(cx);
+	}
+
+	fn show_kept(&mut self, kept: Result<Vec<String>, HostError>) {
+		self.kept = match kept {
+			Ok(kept) => format!("Kept files: {}", kept.len()).into(),
+			Err(error) => format!("Kept files: {error}").into(),
+		};
 	}
 
 	fn share(&self, cx: &mut Context<Self>) {
@@ -116,6 +196,23 @@ impl Screen {
 			};
 		});
 	}
+}
+
+/// What the read line says of a file that Android said `info` of and that had `bytes`.
+fn describe(info: Result<ContentInfo, HostError>, bytes: io::Result<Vec<u8>>) -> SharedString {
+	let (info, bytes) = match (info, bytes) {
+		(Ok(info), Ok(bytes)) => (info, bytes),
+		(Err(error), _) => return format!("Read: {error}").into(),
+		(_, Err(error)) => return format!("Read: {error}").into(),
+	};
+	let name = info.name.as_deref().unwrap_or("no name");
+	let mime_type = info.mime_type.as_deref().unwrap_or("no type");
+	let size = info
+		.size
+		.map_or_else(|| "no size".to_owned(), |size| format!("{size} bytes"));
+	let text = String::from_utf8_lossy(&bytes);
+	let first_line = text.lines().next().unwrap_or_default();
+	format!("Read: {name}, {mime_type}, {size}: {first_line}").into()
 }
 
 /// Gives the screen what `call` returns with `show`.
@@ -177,8 +274,18 @@ impl Render for Screen {
 			}))
 			.child(self.photos_line.clone())
 			.child(button(cx, "Pick photos", |_, cx| Self::pick_photos(cx)))
-			.child(self.file.clone())
+			.child(self.file_line.clone())
 			.child(button(cx, "Pick a file", |_, cx| Self::pick_file(cx)))
+			.child(self.read.clone())
+			.child(
+				div()
+					.flex()
+					.gap_x(px(8.))
+					.child(button(cx, "Read it", Self::read_file))
+					.child(button(cx, "Keep it", Self::keep_file))
+					.child(button(cx, "Let go of it", Self::release_file)),
+			)
+			.child(self.kept.clone())
 			.child(self.shared.clone())
 			.child(button(cx, "Share", Self::share))
 			.child(div().flex().gap_x(px(8.)).children(photos))

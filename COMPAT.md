@@ -1182,8 +1182,16 @@ features and font fallbacks.
     Android 13 unless the user turned the app's notifications off.
   - `PickMedia` opens Android's photo picker, or the document picker where a phone has none, and `PickFiles` the
     document picker. They return the `content` URIs of what was picked, or none if the user left the picker. An `img`
-    shows such a URI. The app can read it until its Activity finishes, unless its Android code takes a persistable
-    permission.
+    shows such a URI. The app can read it until its Activity finishes, unless it keeps its access.
+  - `AppExt::open_content` opens the file at such a URI for reading, as a `std::fs::File` whose descriptor
+    `ContentResolver.openFileDescriptor` gave, so its bytes do not pass through the bridge. It opens the file on a thread
+    of the background executor, as the app that has the file may fetch it first, and fails with an `io::Error` of
+    `NotFound` where there is no such file and of `PermissionDenied` where the app may not read it. `QueryContent`
+    returns its `ContentInfo`: its name, its size and its MIME type, each of which the app that has the file can leave
+    out.
+  - `KeepContentAccess` keeps the app's access to a URI that a picker returned across Activities and restarts, which
+    `ContentResolver.takePersistableUriPermission` does, and `ReleaseContentAccess` lets go of it. The app stores the URI
+    itself, and `KeptContent` returns those it keeps. Android keeps up to 512 for an app, 128 before Android 11.
   - A request for permissions or of a picker goes on while Android makes the Activity again, and fails with
     `HostError::NoActivity` if the Activity finishes first. Dropping it leaves open what it opened.
   - `Share` opens the share sheet with a text, or with the `content` URIs of files, which the app that the user picks

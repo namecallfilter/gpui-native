@@ -4,7 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::ClipboardItem;
-use crate::native::HostRequest;
+use crate::native::content::NoContentFiles;
+use crate::native::{ContentFiles, HostRequest};
 
 /// Whatever shows the app: it owns the native views and receives every change to them.
 ///
@@ -42,6 +43,12 @@ pub trait Host {
 	/// host that has none gives the app one of its own, as upstream GPUI's test platform does.
 	fn clipboard(&self) -> Box<dyn Clipboard> {
 		Box::new(AppClipboard::default())
+	}
+
+	/// Returns how the app opens the files behind `content` URIs, which the app asks for once, as it
+	/// starts. A host that has none fails to open any.
+	fn content_files(&self) -> Arc<dyn ContentFiles> {
+		Arc::new(NoContentFiles)
 	}
 }
 
