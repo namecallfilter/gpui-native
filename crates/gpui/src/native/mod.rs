@@ -7,8 +7,9 @@
 //! touches in, numbers on the host that move props
 //! without a render, overlays, props that take their lengths from the frames of other
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
-//! screen stays on and which way up it is, and Android's permissions, pickers, share sheet, intents and
-//! notifications.
+//! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
+//! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
+//! permissions, pickers, share sheet, intents and notifications.
 
 mod accessibility;
 mod activity;
@@ -36,9 +37,11 @@ mod intents;
 mod keyboard;
 mod list_element;
 mod measured_element;
+mod media_session;
 mod native_view;
 mod notifications;
 mod overlay;
+mod picture_in_picture;
 mod queue;
 mod ripple;
 mod scroll_handle_ext;
@@ -93,6 +96,7 @@ pub use intents::{
 pub use keyboard::KeyboardAvoidingElement;
 pub use list_element::ListElement;
 pub use measured_element::MeasuredElement;
+pub use media_session::{MediaAction, MediaSession, PlaybackState};
 pub use native_view::{NativeView, native_view};
 pub use notifications::{
 	CancelNotification, CreateNotificationChannel, DeleteNotificationChannel,

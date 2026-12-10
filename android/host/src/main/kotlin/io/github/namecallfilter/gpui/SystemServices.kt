@@ -43,6 +43,8 @@ internal object SystemServices {
 			Toast.makeText(app, it.getString("text"), it.getInt("duration")).show()
 		}
 		WindowControls.registerMethods()
+		PictureInPicture.registerMethods()
+		MediaSessions.registerMethods(app)
 		SystemIntents.register()
 		Notifications(app).registerMethods()
 	}
