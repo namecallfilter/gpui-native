@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -16,8 +17,8 @@ import android.view.WindowManager
  * <meta-data android:name="io.github.namecallfilter.gpui.library" android:value="hello" />
  * ```
  *
- * The boolean extra [PERFORMANCE_OVERLAY] of the intent that starts it, or of a new intent to it, shows or hides
- * [GpuiView.performanceOverlay]:
+ * In an app that is debuggable or profileable from the shell, the boolean extra [PERFORMANCE_OVERLAY] of the intent
+ * that starts it, or of a new intent to it, shows or hides [GpuiView.performanceOverlay]:
  *
  * ```sh
  * adb shell am start --activity-single-top -n <package>/io.github.namecallfilter.gpui.GpuiActivity \
@@ -37,7 +38,7 @@ open class GpuiActivity : Activity() {
 
 		drawEdgeToEdge()
 		view = GpuiView(this)
-		view.performanceOverlay = intent.getBooleanExtra(PERFORMANCE_OVERLAY, false)
+		view.performanceOverlay = performanceOverlay(intent)
 		setContentView(view)
 	}
 
@@ -71,7 +72,13 @@ open class GpuiActivity : Activity() {
 		if (!intent.hasExtra(PERFORMANCE_OVERLAY)) return
 		// The activity is made again from its last intent.
 		setIntent(intent)
-		view.performanceOverlay = intent.getBooleanExtra(PERFORMANCE_OVERLAY, false)
+		view.performanceOverlay = performanceOverlay(intent)
+	}
+
+	// Any app can start the activity, so only an app built to be inspected lets the extra show the overlay.
+	private fun performanceOverlay(intent: Intent): Boolean {
+		val inspectable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 || applicationInfo.isProfileableByShell
+		return inspectable && intent.getBooleanExtra(PERFORMANCE_OVERLAY, false)
 	}
 
 	@Deprecated("Android 13 and later tell callbacks of back, which GpuiView registers itself.")
