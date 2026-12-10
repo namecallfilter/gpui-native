@@ -160,7 +160,10 @@ internal object Wire {
 		const val LONG_PRESSABLE = 91
 		const val DOUBLE_TAPPABLE = 92
 		const val DRAG_ACROSS = 93
-		const val PINCH = 94
+		const val TAB_INDEX = 94
+		const val TAB_GROUP = 95
+		const val TAB_STOP = 96
+		const val PINCH = 97
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -1169,6 +1172,9 @@ internal object Wire {
 		abstract fun longPressable(value: Boolean)
 		abstract fun doubleTappable(value: Boolean)
 		abstract fun dragAcross(value: Drag?)
+		abstract fun tabIndex(value: Int)
+		abstract fun tabGroup(value: Boolean)
+		abstract fun tabStop(value: Boolean)
 		abstract fun pinch(value: Pinch?)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
@@ -1314,6 +1320,9 @@ internal object Wire {
 				PropId.LONG_PRESSABLE -> longPressable(buffer.get().toInt() != 0)
 				PropId.DOUBLE_TAPPABLE -> doubleTappable(buffer.get().toInt() != 0)
 				PropId.DRAG_ACROSS -> dragAcross(if (buffer.get().toInt() != 0) readDrag(buffer) else null)
+				PropId.TAB_INDEX -> tabIndex(buffer.getInt())
+				PropId.TAB_GROUP -> tabGroup(buffer.get().toInt() != 0)
+				PropId.TAB_STOP -> tabStop(buffer.get().toInt() != 0)
 				PropId.PINCH -> pinch(if (buffer.get().toInt() != 0) readPinch(buffer) else null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
@@ -1462,6 +1471,9 @@ internal object Wire {
 				PropId.LONG_PRESSABLE -> longPressable(false)
 				PropId.DOUBLE_TAPPABLE -> doubleTappable(false)
 				PropId.DRAG_ACROSS -> dragAcross(null)
+				PropId.TAB_INDEX -> tabIndex(0)
+				PropId.TAB_GROUP -> tabGroup(false)
+				PropId.TAB_STOP -> tabStop(true)
 				PropId.PINCH -> pinch(null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
@@ -1609,6 +1621,9 @@ internal object Wire {
 			longPressable(false)
 			doubleTappable(false)
 			dragAcross(null)
+			tabIndex(0)
+			tabGroup(false)
+			tabStop(true)
 			pinch(null)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)

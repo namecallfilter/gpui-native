@@ -109,7 +109,7 @@ enum Kind {
 	Bool,
 	/// A one-byte code, passed as an `Int`.
 	Code,
-	/// A `u32`, passed as an `Int`.
+	/// A `u32` or an `i32`, passed as an `Int`.
 	Count,
 	Float,
 	/// The color's `0xRRGGBBAA` bits, passed as an `Int`.
@@ -206,7 +206,7 @@ impl One {
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
 			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule" => Kind::Code,
-			"u32" | "ValueId" | "FrameId" => Kind::Count,
+			"u32" | "i32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
 			"&'text str" => Kind::Text,

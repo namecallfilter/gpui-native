@@ -288,9 +288,19 @@ props! {
 	/// that starts either starts both. They move different values, and neither has content scroll
 	/// at a bound. A node that has this has a `Drag`.
 	DragAcross = 93 => Option<Drag<'text>> = None,
+	/// Where the node comes in the order that the Tab key moves focus in, among the nodes of the
+	/// nearest [`TabGroup`](Self::TabGroup) around it: after those with a lower index, and where
+	/// the host would visit it otherwise among those with the same one. The nodes of an overlay
+	/// come after those beneath it, and the rows of a list come together where the list does.
+	TabIndex = 94 => i32 = 0,
+	/// Whether the nodes in the node come together in the order that the Tab key moves focus in,
+	/// where the node's [`TabIndex`](Self::TabIndex) says.
+	TabGroup = 95 => bool = false,
+	/// Whether the keys that move focus can move it to the node, if it can take focus.
+	TabStop = 96 => bool = true,
 	/// The pinch that the node declares, if it does. Of the nodes under two fingers that declare
 	/// one, the innermost is the one whose pinch they start.
-	Pinch = 94 => Option<Pinch> = None,
+	Pinch = 97 => Option<Pinch> = None,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

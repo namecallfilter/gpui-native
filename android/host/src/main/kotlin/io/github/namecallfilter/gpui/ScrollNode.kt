@@ -139,6 +139,13 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 		return super.dispatchTouchEvent(ev)
 	}
 
+	// Android's arrow keys look for the next view to focus in the scroll view itself first.
+	override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
+		val from = views.size
+		super.addFocusables(views, direction, focusableMode)
+		host.tabOrder.arrange(views, from, direction)
+	}
+
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
@@ -207,6 +214,13 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
 		if (ev.actionMasked == MotionEvent.ACTION_DOWN) glide.stop()
 		return super.dispatchTouchEvent(ev)
+	}
+
+	// Android's arrow keys look for the next view to focus in the scroll view itself first.
+	override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
+		val from = views.size
+		super.addFocusables(views, direction, focusableMode)
+		host.tabOrder.arrange(views, from, direction)
 	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }

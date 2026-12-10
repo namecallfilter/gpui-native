@@ -135,6 +135,16 @@ impl Value<'_> for f32 {
 	}
 }
 
+impl Value<'_> for i32 {
+	fn write(&self, out: &mut Vec<u8>) {
+		out.extend_from_slice(&self.to_le_bytes());
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		reader.u32().map(u32::cast_signed)
+	}
+}
+
 impl Value<'_> for u32 {
 	fn write(&self, out: &mut Vec<u8>) {
 		out.extend_from_slice(&self.to_le_bytes());

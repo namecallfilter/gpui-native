@@ -37,6 +37,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
+	// `RecyclerView` looks for the next view to focus in its own rows first.
+	override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
+		val from = views.size
+		super.addFocusables(views, direction, focusableMode)
+		host.tabOrder.arrange(views, from, direction)
+	}
+
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
