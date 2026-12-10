@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.app.Activity
+import android.content.Intent
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -8,9 +10,13 @@ import android.view.ViewGroup
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +58,36 @@ class BarsTest {
 			assertEquals("the app thread is blocked, so the app is told of no scroll", line, line(scenario))
 			scrollListBackUp(scenario, messages)
 			assertTrue("the drags ended while the app thread was blocked", SystemClock.uptimeMillis() - clicked < BLOCK)
+		}
+	}
+
+	@Test
+	fun aNewWindowIsDrawnWithoutTheAppWhileTheAppThreadIsBlockedAndWithItOnceItIsNot() {
+		show { scenario ->
+			// Whether each frame that the window draws shows the app.
+			val frames = ArrayList<Boolean>()
+			var opened: Activity? = null
+			val watch = ActivityLifecycleCallback { activity, stage ->
+				if (stage == Stage.CREATED) {
+					opened = activity
+					activity.window.decorView.viewTreeObserver.addOnDrawListener {
+						frames += elementOrNull(activity as GpuiActivity, "Block") != null
+					}
+				}
+			}
+			ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(watch)
+			try {
+				onActivity(scenario) {
+					click(it, "Block")
+					// Unlike an activity that is made again, one that another starts has a window of its own.
+					it.startActivity(Intent(it, GpuiActivity::class.java))
+				}
+				await(scenario, "the app in the new window") { true in frames }
+				assertFalse("the window's first frame waits for the app", onActivity(scenario) { frames.first() })
+			} finally {
+				ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(watch)
+				onActivity(scenario) { opened?.finish() }
+			}
 		}
 	}
 

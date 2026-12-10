@@ -1036,7 +1036,11 @@ features and font fallbacks.
   app's thread, and the Android host applies its batch at the start of the first frame that begins after the
   batch reaches the main thread, before that frame is laid out and drawn. A batch that comes while the click
   of a touch that just lifted has yet to be reported waits for it, so that the click runs the listeners of
-  the views it was made on.
+  the views it was made on. The app's first render for a new window follows the window's first layout, which
+  gives the app its size, and the window is not drawn until that render's batch is applied, so its first frame
+  shows the app and the starting window stays up until then. An app that takes more than a second to send the
+  batch has its window drawn empty first. An Activity that Android makes again in the window it had, as
+  `Activity.recreate` does, draws that window empty until the batch comes.
 - **Notifying** an entity renders again the views that read or updated it when they were last rendered, as
   said under Views, and no other. A `notify` of an entity that no such view is shown for renders nothing and
   sends the host nothing. Its observers are told as in GPUI. Reading a global is not recorded, as in GPUI. A

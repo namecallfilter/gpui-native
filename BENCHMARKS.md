@@ -25,9 +25,9 @@ apps stay installed on the device.
 ## What is measured
 
 - **Startup**: the `TotalTime` of `am start -W`, cold (after `am force-stop`) and warm (the process alive, the task
-  cleared), for `hello`, `chat`, `feed` and `form`. It ends at the activity's first frame, which for gpui can be drawn
-  before the app's first batch, with none of the app's views. So the `start-*` traces, each of `STARTS` cold starts, give
-  both: how long after `bindApplication` the first frame was drawn, and the first frame with the app's batch.
+  cleared), for `hello`, `chat`, `feed` and `form`. It ends at the activity's first frame, which for gpui waits for the
+  app's first batch, for up to a second. The `start-*` traces, each of `STARTS` cold starts, show whether it did: they
+  give how long after `bindApplication` the first frame was drawn, and the first frame with the app's batch.
 - **Scrolling**: `dumpsys gfxinfo`'s frame-time percentiles and janky frames over three passes of flings on `chat`,
   `feed` and `form`.
 - **Memory**: after the flings, `dumpsys meminfo`'s PSS and how much of it is graphics buffers, the process's RSS and
@@ -71,7 +71,8 @@ start that `am` counts from:
 | `feed` | 76 (70–106) | 98 (89–105) | 34 (20–39) | 34 (27–55) | | |
 | `form` | 82 (78–93) | 100 (96–149) | 38 (29–47) | 38 (30–49) | | |
 
-gpui's cold starts end sooner by `am`'s count, but at an empty frame. Its content comes 4 to 8 ms after Compose's (#483).
+gpui's cold starts end sooner by `am`'s count, but at an empty frame. Its content comes 4 to 8 ms after Compose's. From
+#483 on, gpui's first frame waits for its content, so `am` counts a start up to the content.
 
 **Scrolling**, in ms a frame:
 
