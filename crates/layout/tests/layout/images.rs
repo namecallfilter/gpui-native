@@ -1,10 +1,10 @@
 //! An image node is as large as its style makes it, and where that is auto, as the image the host
 //! has loaded for it.
 
-use gpui_native_layout::{ApplyError, LayoutTree, Size};
-use gpui_native_wire::{Display, Length, NodeId, NodeKind, Prop, PropChange, PropId};
+use gpui_native_layout::{LayoutTree, Size};
+use gpui_native_wire::{AlignItems, Display, Length, NodeId, NodeKind, Prop, PropChange, PropId};
 
-use crate::support::{SCREEN, apply, children, frames, no_text, set, try_apply};
+use crate::support::{SCREEN, apply, children, frames, no_text, set};
 
 /// The size of the image in these tests, in its own pixels.
 const IMAGE: Size<f32> = Size {
@@ -164,19 +164,20 @@ fn an_image_of_the_size_the_node_has_does_not_ask_for_a_layout() {
 }
 
 #[test]
-fn an_image_has_no_children() {
-	let mut tree = image([]);
-	let refused = try_apply(&mut tree, |writer| {
+fn an_image_is_as_large_as_what_takes_its_place_until_the_host_has_loaded_it() {
+	let mut tree = image([Prop::AlignSelf(Some(AlignItems::Start))]);
+	apply(&mut tree, |writer| {
 		writer.create(NodeId(2), NodeKind::Container);
+		set(writer, 2, [
+			Prop::Width(Length::Dp(30.)),
+			Prop::Height(Length::Dp(10.)),
+		]);
 		children(writer, 1, [2]);
 	});
-	assert_eq!(
-		refused,
-		Err(ApplyError::NotAContainer {
-			node: NodeId(1),
-			kind: NodeKind::Image
-		})
-	);
+	assert_eq!(size(&mut tree), [60., 20.]);
+
+	assert!(tree.set_image_size(NodeId(1), IMAGE));
+	assert_eq!(size(&mut tree), [80., 40.]);
 }
 
 #[test]

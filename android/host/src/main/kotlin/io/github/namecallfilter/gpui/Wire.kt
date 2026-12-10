@@ -179,6 +179,7 @@ internal object Wire {
 		const val BORDER_GAP_EDGE = 221
 		const val BORDER_GAP_START = 222
 		const val BORDER_GAP_LENGTH = 223
+		const val REPORTS_IMAGE_LOAD = 224
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -343,6 +344,12 @@ internal object Wire {
 		const val MOVE = 1
 		const val UP = 2
 		const val CANCEL = 3
+	}
+
+	object ImageLoad {
+		const val LOADING = 0
+		const val LOADED = 1
+		const val FAILED = 2
 	}
 
 	object Role {
@@ -1064,6 +1071,7 @@ internal object Wire {
 		abstract fun borderGapEdge(value: Int)
 		abstract fun borderGapStart(value: Float)
 		abstract fun borderGapLength(value: Float)
+		abstract fun reportsImageLoad(value: Boolean)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1201,6 +1209,7 @@ internal object Wire {
 				PropId.BORDER_GAP_EDGE -> borderGapEdge(buffer.get().toInt())
 				PropId.BORDER_GAP_START -> borderGapStart(buffer.getFloat())
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(buffer.getFloat())
+				PropId.REPORTS_IMAGE_LOAD -> reportsImageLoad(buffer.get().toInt() != 0)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1341,6 +1350,7 @@ internal object Wire {
 				PropId.BORDER_GAP_EDGE -> borderGapEdge(0)
 				PropId.BORDER_GAP_START -> borderGapStart(0.0f)
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(0.0f)
+				PropId.REPORTS_IMAGE_LOAD -> reportsImageLoad(false)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1480,6 +1490,7 @@ internal object Wire {
 			borderGapEdge(0)
 			borderGapStart(0.0f)
 			borderGapLength(0.0f)
+			reportsImageLoad(false)
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

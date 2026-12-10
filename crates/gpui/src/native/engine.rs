@@ -201,6 +201,14 @@ impl Engine {
 					app.host_told(|tree| tree.canvas_sized(node, laid_out));
 				});
 			}
+			HostEvent::ImageLoad {
+				attachment,
+				node,
+				source,
+				load,
+			} => self.told_by(attachment, |app| {
+				app.host_told(|tree| tree.image_load(node, &source, load));
+			}),
 			HostEvent::ListRange {
 				attachment,
 				node,

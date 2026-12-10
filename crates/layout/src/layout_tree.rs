@@ -168,8 +168,8 @@ impl LayoutTree {
 	///
 	/// - An op names a node that exists, and `Create` one that does not. A new id is a freed one
 	///   or the next unused one, so ids stay dense.
-	/// - `SetChildren` is given to a node that is not a text, a list, an image, an SVG, a native
-	///   view or a text input. Each child has no parent and shows no row at that moment (the node's old children
+	/// - `SetChildren` is given to a node that is not a text, a list, an SVG, a native view or a
+	///   text input. Each child has no parent and shows no row at that moment (the node's old children
 	///   are let go first), is not the root, and is not above the node.
 	/// - `SetRoot` names a node that has no parent and shows no row.
 	/// - `Delete` names a node that has no parent, shows no row and is not the root. Its children
@@ -923,7 +923,6 @@ impl LayoutTree {
 			parent.kind,
 			NodeKind::Text
 				| NodeKind::List
-				| NodeKind::Image
 				| NodeKind::Svg
 				| NodeKind::NativeView
 				| NodeKind::TextInput

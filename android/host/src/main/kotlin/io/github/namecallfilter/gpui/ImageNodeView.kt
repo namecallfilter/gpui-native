@@ -11,101 +11,156 @@ import coil3.size.Size
 import kotlin.math.max
 import kotlin.math.min
 
-/** The view of an image node. */
-internal class ImageNodeView(context: Context, override val node: Int, private val host: GpuiView) :
-	ImageView(context), InteractiveView, OverflowView {
-	override var pointerEvents = Wire.PointerEvents.NONE
-	override var accessibility: NodeAccessibility? = null
-	override var touchTarget = 0f
-	override var occludes = false
-	override val overflow = Overflow(this)
-
+/** The view of an image node. It shows the node's children in the place of the image until it has the image. */
+internal class ImageNodeView(context: Context, node: Int, private val host: GpuiView, drags: Drags) :
+	ContainerView(context, node, drags) {
+	private var source = ""
 	private var image: LoadedImage? = null
 	private var fit = Wire.ObjectFit.CONTAIN
+	private var grayscale = false
+
+	/** Where the image is drawn in the view, at the size that its bounds have. */
+	private val placement = Matrix()
+
+	/** Whether the app is told how the load of the image stands, which it is told at once where that is known. */
+	var reportsLoad = false
+		set(value) {
+			field = value
+			load?.let(::report)
+		}
+
+	/** How the load of the image stands, a [Wire.ImageLoad], once the app can be told. */
+	private var load: Int? = null
+
+	private val stillLoading = Runnable { report(Wire.ImageLoad.LOADING) }
 
 	init {
-		scaleType = ScaleType.MATRIX
+		setWillNotDraw(false)
 	}
 
-	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
+	override fun onDraw(canvas: Canvas) {
+		val drawable = image?.drawable ?: return
+		drawCut(canvas, overflow) {
+			val saved = it.save()
+			it.concat(placement)
+			drawable.draw(it)
+			it.restoreToCount(saved)
+		}
+	}
 
-	override fun onDraw(canvas: Canvas) = drawCut(canvas, overflow) { super.onDraw(it) }
+	// The app takes the children away once it hears that the image is loaded, which is after the image is drawn.
+	override fun dispatchDraw(canvas: Canvas) {
+		if (image?.drawable == null) super.dispatchDraw(canvas)
+	}
 
-	// An image view asks for a layout whenever it is given an image of another size than the one it
-	// had. Whether an image changes the layout is for the layout to say: see [GpuiView.imageLoaded].
-	override fun requestLayout() = Unit
+	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || image?.drawable === who
 
-	/** Shows the image at the URI [value] once it is loaded, and nothing until then. An empty [value] is no image. */
+	override fun getAccessibilityClassName(): CharSequence = ImageView::class.java.name
+
+	/** Shows the image at the URI [value] once it is loaded. An empty [value] is no image. */
 	fun source(value: String) {
-		image?.detach()
-		setImageDrawable(null)
+		detachImage()
+		source = value
+		load = null
 		image = if (value.isEmpty()) {
 			null
 		} else {
-			LoadedImage(this, host.animatedImages, value, Size.ORIGINAL) { image, drawable ->
-				setImageDrawable(drawable)
+			LoadedImage(this, host.animatedImages, value, Size.ORIGINAL, failed = { ended(Wire.ImageLoad.FAILED) }) { image, drawable ->
+				drawable.callback = this
+				show(drawable)
 				host.imageLoaded(node, image.width, image.height)
+				ended(Wire.ImageLoad.LOADED)
 			}
 		}
-		if (isAttachedToWindow) image?.attach()
+		invalidate()
+		if (isAttachedToWindow) attachImage()
 	}
 
 	fun stopLoading() {
+		removeCallbacks(stillLoading)
 		image?.stopLoading()
+	}
+
+	private fun attachImage() {
+		val image = image ?: return
+		if (image.drawable == null) postDelayed(stillLoading, LOADING_DELAY)
+		image.attach()
+	}
+
+	private fun detachImage() {
+		removeCallbacks(stillLoading)
+		image?.detach()
+	}
+
+	private fun ended(load: Int) {
+		removeCallbacks(stillLoading)
+		report(load)
+	}
+
+	private fun report(load: Int) {
+		this.load = load
+		if (reportsLoad) Bridge.nativeImageLoad(node, source, load)
 	}
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
-		image?.attach()
+		attachImage()
 	}
 
 	override fun onDetachedFromWindow() {
-		image?.detach()
+		detachImage()
 		super.onDetachedFromWindow()
 	}
 
 	fun fit(value: Int) {
 		fit = value
-		place()
+		image?.drawable?.let(::show)
 	}
 
 	fun grayscale(value: Boolean) {
-		colorFilter = if (value) GRAY else null
-	}
-
-	override fun setImageDrawable(drawable: Drawable?) {
-		super.setImageDrawable(drawable)
-		place()
+		grayscale = value
+		image?.drawable?.let(::show)
 	}
 
 	override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
 		super.onSizeChanged(width, height, oldWidth, oldHeight)
-		place()
+		image?.drawable?.let(::show)
 	}
 
-	/** Places the image in the view as [fit] has it. An image that is not scaled to the view has a dp for each of its pixels. */
-	private fun place() {
-		val image = drawable ?: return
+	/**
+	 * Draws [drawable] in the view as [fit] has it. An image that is not scaled to the view has a dp for each of its
+	 * pixels, and one with no size of its own, like a color, fills the view.
+	 */
+	private fun show(drawable: Drawable) {
+		// The drawables of one resource share their color filter until they are told not to.
+		drawable.mutate().colorFilter = if (grayscale) GRAY else null
+		invalidate()
+		placement.reset()
+		val imageWidth = drawable.intrinsicWidth
+		val imageHeight = drawable.intrinsicHeight
+		if (imageWidth <= 0 || imageHeight <= 0) return drawable.setBounds(0, 0, width, height)
+		drawable.setBounds(0, 0, imageWidth, imageHeight)
 		val natural = resources.displayMetrics.density
-		val across = width.toFloat() / image.intrinsicWidth
-		val down = height.toFloat() / image.intrinsicHeight
-		val matrix = Matrix()
+		val across = width.toFloat() / imageWidth
+		val down = height.toFloat() / imageHeight
 		fun centered(scale: Float) {
-			matrix.setScale(scale, scale)
-			matrix.postTranslate((width - image.intrinsicWidth * scale) / 2, (height - image.intrinsicHeight * scale) / 2)
+			placement.setScale(scale, scale)
+			placement.postTranslate((width - imageWidth * scale) / 2, (height - imageHeight * scale) / 2)
 		}
 		when (fit) {
-			Wire.ObjectFit.FILL -> matrix.setScale(across, down)
+			Wire.ObjectFit.FILL -> placement.setScale(across, down)
 			Wire.ObjectFit.CONTAIN -> centered(min(across, down))
 			Wire.ObjectFit.COVER -> centered(max(across, down))
 			Wire.ObjectFit.SCALE_DOWN -> centered(min(natural, min(across, down)))
-			Wire.ObjectFit.NONE -> matrix.setScale(natural, natural)
+			Wire.ObjectFit.NONE -> placement.setScale(natural, natural)
 			else -> throw IllegalArgumentException("unknown object fit $fit")
 		}
-		imageMatrix = matrix
 	}
 
 	private companion object {
 		val GRAY = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+
+		/** How long an image loads, in milliseconds, before the app is told that it is loading, as in GPUI. */
+		const val LOADING_DELAY = 200L
 	}
 }
