@@ -9,7 +9,8 @@
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
 //! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
 //! permissions, pickers, share sheet, intents, notifications, the files behind `content` URIs, the
-//! app's own directories, preferences and secrets, and its asks that the app free memory.
+//! app's own directories, preferences and secrets, the state that it keeps for its next process, and
+//! its asks that the app free memory.
 
 mod accessibility;
 mod activity;
@@ -53,6 +54,7 @@ mod picture_in_picture;
 mod pinch;
 mod queue;
 mod ripple;
+mod saved_state;
 mod scroll_handle_ext;
 mod storage;
 mod styled_ext;
@@ -130,6 +132,7 @@ pub use pinch::Pinch;
 pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, event_queue};
 pub use ripple::RippleElement;
+pub use saved_state::{RestoredState, SaveState};
 pub use scroll_handle_ext::ScrollHandleExt;
 pub use storage::{AppDirs, Dirs, ReadPreference, ReadSecret, WritePreference, WriteSecret};
 pub use styled_ext::StyledExt;
