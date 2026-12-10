@@ -173,7 +173,14 @@ duration_ms: 60000
 EOF
 }
 
-cold() { shell am start -W -n "$component" >/dev/null; }
+# Starts the app $starts times cold.
+cold() {
+	for _ in $(seq "$starts"); do
+		shell am start -W -n "$component" >/dev/null
+		sleep 1
+		shell am force-stop "$package"
+	done
+}
 
 fling_both() { fling up 4; fling down 4; fling up 4; }
 

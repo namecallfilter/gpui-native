@@ -26,12 +26,12 @@ apps stay installed on the device.
 
 - **Startup**: the `TotalTime` of `am start -W`, cold (after `am force-stop`) and warm (the process alive, the task
   cleared), for `hello`, `chat`, `feed` and `form`. It ends at the activity's first frame, which for gpui can be drawn
-  before the app's first batch, with none of the app's views. So the `start-*` traces give both: how long after
-  `bindApplication` the first frame was drawn, and the first frame with the app's batch.
+  before the app's first batch, with none of the app's views. So the `start-*` traces, each of `STARTS` cold starts, give
+  both: how long after `bindApplication` the first frame was drawn, and the first frame with the app's batch.
 - **Scrolling**: `dumpsys gfxinfo`'s frame-time percentiles and janky frames over three passes of flings on `chat`,
   `feed` and `form`.
-- **Memory**: `dumpsys meminfo`'s PSS and RSS after the flings, the process's peak RSS (`VmHWM`), and how many views its
-  window has.
+- **Memory**: after the flings, `dumpsys meminfo`'s PSS and how much of it is graphics buffers, the process's RSS and
+  peak RSS (`VmRSS` and `VmHWM`, which leave those buffers out), and how many views its window has.
 - **Size**: each APK, its dex, and its native libraries uncompressed, for the ABI built.
 - **Traces**: a Perfetto trace of each of the following, with the analysis's frames, sections, layouts of the tree in
   each frame and, for the `tap-*` traces, frames from each input to the frame that applied what it changed:
@@ -55,3 +55,64 @@ apps stay installed on the device.
   - `gpui:layout`: laying out the tree, in `onMeasure`, and `gpui:layout again`, once more in `onLayout` after placing it
     moved a bound length;
   - `gpui:layout row` and `gpui:layout row again`: the same for one row of a list.
+
+## Baseline
+
+A Pixel 11 Pro on Android 17 (API 37) at 120 Hz, on 10 December 2026, with release builds of b8499e29. Where a number has
+a range, it is the median, and the least and greatest, of 10. Compare a later run with this one only on the same model.
+
+**Startup**, in ms. Content is the first frame with the app's views, from `bindApplication`, which comes later than the
+start that `am` counts from:
+
+| Screen | Cold, gpui | Cold, Compose | Warm, gpui | Warm, Compose | Content, gpui | Content, Compose |
+| --- | --- | --- | --- | --- | --- | --- |
+| `hello` | 80 (72–88) | 94 (87–122) | 32 (26–38) | 32 (24–41) | 62 (56–67) | 54 (49–58) |
+| `chat` | 84 (73–102) | 92 (86–104) | 30 (18–42) | 36 (32–39) | 56 (50–63) | 52 (48–58) |
+| `feed` | 76 (70–106) | 98 (89–105) | 34 (20–39) | 34 (27–55) | | |
+| `form` | 82 (78–93) | 100 (96–149) | 38 (29–47) | 38 (30–49) | | |
+
+gpui's cold starts end sooner by `am`'s count, but at an empty frame. Its content comes 4 to 8 ms after Compose's (#483).
+
+**Scrolling**, in ms a frame:
+
+| Screen | | p50 | p90 | p95 | p99 | Janky |
+| --- | --- | --- | --- | --- | --- | --- |
+| `chat` | gpui | 5 | 6 | 6 | 7 | 0.00% |
+| | Compose | 5 | 5 | 5 | 6 | 0.00% |
+| `feed` | gpui | 5 | 5 | 6 | 7 | 0.05% |
+| | Compose | 5 | 5 | 5 | 5 | 0.05% |
+| `form` | gpui | 5 | 6 | 7 | 8 | 0.00% |
+| | Compose | 5 | 5 | 5 | 6 | 0.08% |
+
+Both keep up with 120 Hz. gpui's main thread does more in each frame: `Choreographer#doFrame` takes 2.1 ms on average in
+`chat` and 2.4 ms in `feed`, against Compose's 1.3 and 1.7 ms.
+
+**Memory** after scrolling, in MB, and the APK's size:
+
+| Screen | | PSS | Graphics in PSS | RSS | Peak RSS | Views | APK |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `chat` | gpui | 131.2 | 97.6 | 133.1 | 146.8 | 58 | 3.65 |
+| | Compose | 136.2 | 99.5 | 130.8 | 141.0 | 8 | 1.62 |
+| `feed` | gpui | 139.3 | 98.8 | 143.0 | 156.6 | 54 | 3.60 |
+| | Compose | 141.5 | 99.8 | 140.7 | 150.3 | 8 | 1.62 |
+| `form` | gpui | 125.7 | 93.2 | 145.7 | 174.5 | 92 | 3.63 |
+| | Compose | 136.2 | 95.6 | 143.1 | 152.0 | 8 | 2.03 |
+
+`hello`'s APK is 3.58 MB with gpui and 1.31 MB with Compose. About 2.6 MB of each gpui APK is its Rust library.
+
+**Engine**, mean and longest in ms:
+
+| Trace | `gpui:render` | `gpui:decode` | `gpui:apply` | `gpui:layout` |
+| --- | --- | --- | --- | --- |
+| `scroll-gpui-chat` | 1.40, 6.52 | 0.05, 0.15 | 0.45, 1.58 | 0.02, 0.22 |
+| `scroll-gpui-feed` | 1.28, 6.28 | 0.06, 0.17 | 0.46, 1.68 | 0.02, 0.37 |
+| `tap-gpui-counter` | 0.37, 0.85 | 0.04, 0.05 | 0.18, 0.27 | 0.65, 0.72 |
+| `tap-gpui-fields` | 0.91, 1.46 | 0.03, 0.06 | 0.15, 0.38 | 0.38, 0.59 |
+| `keyboard-gpui-fields` | 2.96, 20.52 | 0.04, 0.04 | 0.11, 0.11 | 0.12, 0.94 |
+| `scroll-gpui-bars` | 1.49, 4.38 | 0.03, 0.07 | 0.12, 0.55 | 0.53, 1.14 |
+| `focus-gpui-focus` | 2.41, 3.75 | 0.03, 0.04 | 0.16, 0.22 | 0.37, 0.52 |
+
+The longest renders were mostly the app thread waiting for a CPU: the one of 20.52 ms ran for 0.72 ms. No frame was past
+the app's deadline while scrolling, animating, tapping or sliding the keyboard. At a cold start, 5 of the 20 frames in
+`start-gpui-hello` were. What a click changes is applied 2 frames after its input, and what a tap on a text input changes,
+1 frame after.
