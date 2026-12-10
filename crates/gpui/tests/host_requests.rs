@@ -1,12 +1,14 @@
 //! The app calls its own Android code and opens streams of what it tells, through a host that answers
 //! in events. A request outlives the host's attachments, and dropping it cancels it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::fmt::Debug;
 
 use gpui::Task;
 use gpui::native::{
-	AppExt, AttachmentId, Environment, HostError, HostEvent, HostItems, HostMethod, HostRequest,
-	HostStream, RequestId, TestApp,
+	AppExt, AttachmentId, CheckPermissions, Environment, HostError, HostEvent, HostItems,
+	HostMethod, HostRequest, HostStream, Intent, Intents, MediaKind, PermissionStatus, PickFiles,
+	PickMedia, RequestId, RequestPermissions, Share, TestApp,
 };
 use gpui::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -251,4 +253,113 @@ fn a_stream_is_closed_with_the_entity_that_holds_it_and_no_other_is() {
 	app.send(item(FIRST, "3"));
 	app.send(HostEvent::StreamEnded { request: SECOND });
 	assert_eq!(app.take_host_requests(), []);
+}
+
+/// Calls `method`, which the host has as `name`, checks that it is given `arguments`, and returns what
+/// the call returns for `value`.
+fn answered<M: HostMethod>(method: &M, name: &str, arguments: &str, value: &str) -> M::Output
+where
+	M::Output: Debug + 'static,
+{
+	let mut app = TestApp::new();
+	let call = app.update(|cx| {
+		let call = cx.call_host(method);
+		cx.foreground_executor().spawn(call)
+	});
+	let requests = app.take_host_requests();
+	assert!(
+		matches!(&requests[..], [HostRequest::Call { name: called, arguments: given, .. }]
+			if *called == name && given == arguments),
+		"{requests:?}"
+	);
+	app.send(reply(FIRST, value));
+	app.block_on(call)
+		.expect("the value is of the method's type")
+}
+
+#[test]
+fn the_hosts_own_methods_are_called_as_it_has_them() {
+	const CAMERA: &str = "android.permission.CAMERA";
+	const CONTACTS: &str = "android.permission.READ_CONTACTS";
+	const LOCATION: &str = "android.permission.ACCESS_FINE_LOCATION";
+	let permissions: &[&str] = &[CAMERA, CONTACTS, LOCATION];
+	let arguments = format!(r#"{{"permissions":["{CAMERA}","{CONTACTS}","{LOCATION}"]}}"#);
+	let value =
+		format!(r#"{{"{CAMERA}":"granted","{CONTACTS}":"show_rationale","{LOCATION}":"denied"}}"#);
+	let statuses = BTreeMap::from([
+		(CAMERA.to_owned(), PermissionStatus::Granted),
+		(CONTACTS.to_owned(), PermissionStatus::ShowRationale),
+		(LOCATION.to_owned(), PermissionStatus::Denied),
+	]);
+	let check = CheckPermissions { permissions };
+	assert_eq!(
+		answered(&check, "gpui.check_permissions", &arguments, &value),
+		statuses
+	);
+	let request = RequestPermissions { permissions };
+	assert_eq!(
+		answered(&request, "gpui.request_permissions", &arguments, &value),
+		statuses
+	);
+
+	for (kind, name) in [
+		(MediaKind::Images, "images"),
+		(MediaKind::Videos, "videos"),
+		(MediaKind::ImagesAndVideos, "images_and_videos"),
+	] {
+		let arguments = format!(r#"{{"kind":"{name}","limit":2}}"#);
+		let pick = PickMedia { kind, limit: 2 };
+		assert_eq!(
+			answered(&pick, "gpui.pick_media", &arguments, r#"["content://a"]"#),
+			["content://a"]
+		);
+	}
+	let pick = PickFiles {
+		mime_types: &["application/pdf"],
+		multiple: true,
+	};
+	let arguments = r#"{"mime_types":["application/pdf"],"multiple":true}"#;
+	assert_eq!(
+		answered(&pick, "gpui.pick_files", arguments, r#"["content://a"]"#),
+		["content://a"]
+	);
+
+	let text = Share::Text("hello");
+	answered(&text, "gpui.share", r#"{"text":"hello"}"#, "null");
+	let files = Share::Files {
+		uris: &["content://a"],
+		mime_type: "image/png",
+	};
+	let arguments = r#"{"files":{"uris":["content://a"],"mime_type":"image/png"}}"#;
+	answered(&files, "gpui.share", arguments, "null");
+}
+
+#[test]
+fn an_intent_has_the_action_and_the_data_that_it_was_sent_with() {
+	let mut app = TestApp::new();
+	let collected = app.update(|cx| {
+		let mut intents = cx.open_host_stream(&Intents);
+		cx.foreground_executor().spawn(async move {
+			let mut collected = Vec::new();
+			while let Some(intent) = intents.next().await {
+				let Intent { action, data, .. } = intent.unwrap();
+				collected.push((action.unwrap(), data));
+			}
+			collected
+		})
+	});
+	assert_eq!(app.take_host_requests(), [HostRequest::OpenStream {
+		request: FIRST,
+		name: "gpui.intents",
+		arguments: "null".to_owned(),
+	}]);
+
+	app.send(item(FIRST, r#"{"action":"MAIN","data":null}"#));
+	app.send(item(FIRST, r#"{"action":"VIEW","data":"app:a"}"#));
+	app.send(HostEvent::StreamEnded { request: FIRST });
+
+	assert_eq!(app.block_on(collected), [
+		("MAIN".to_owned(), None),
+		("VIEW".to_owned(), Some("app:a".to_owned()))
+	]);
 }

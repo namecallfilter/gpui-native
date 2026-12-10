@@ -19,6 +19,8 @@ android {
 dependencies {
 	// An app's methods and streams are suspending functions and flows.
 	api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+	// The contracts of the system's pickers.
+	implementation("androidx.activity:activity:1.10.1")
 	implementation("androidx.core:core:1.16.0")
 	implementation("androidx.recyclerview:recyclerview:1.4.0")
 	// An app sets up the image loader that the host uses through Coil's own API.

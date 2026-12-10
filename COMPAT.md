@@ -1015,6 +1015,28 @@ features and font fallbacks.
   - `show_toast` shows a text in Android's own toast, for a `ToastDuration`, and needs no Activity. Android queues an
     app's toasts, drops those past its limit and those of an app in the background that may not post notifications,
     and cuts a long text short.
+- **Permissions, pickers, sharing and links**, which GPUI has no Android form of, are methods and a stream of the host's
+  own in `gpui::native`. They are called as the app's are, with `call_host` and `open_host_stream`, and fail as those do.
+  - `CheckPermissions` and `RequestPermissions` return the `PermissionStatus` of each of Android's permissions they
+    are given: `Granted`, `ShowRationale` if the user denied it and Android says to explain it before asking again, or
+    `Denied`, which is also what a permission is before the user is first asked. The app's manifest names each
+    permission. The user is asked nothing for permissions that the app has. `POST_NOTIFICATIONS` is granted before
+    Android 13 unless the user turned the app's notifications off.
+  - `PickMedia` opens Android's photo picker, or the document picker where a phone has none, and `PickFiles` the
+    document picker. They return the `content` URIs of what was picked, or none if the user left the picker. An `img`
+    shows such a URI. The app can read it until its Activity finishes, unless its Android code takes a persistable
+    permission.
+  - A request for permissions or of a picker goes on while Android makes the Activity again, and fails with
+    `HostError::NoActivity` if the Activity finishes first. Dropping it leaves open what it opened.
+  - `Share` opens the share sheet with a text, or with the `content` URIs of files, which the app that the user picks
+    can then read. It returns once the sheet is asked for, as Android does not say what the user does there.
+  - `Intents` is a stream of the intents that the app is opened with, each an `Intent` with its action and the URI of
+    its data, such as a link or the redirect of a sign-in. An intent that comes while no such stream is open, as the one
+    that starts the app does, waits for the first that the app opens, and one that comes while some are open goes to
+    each. None comes again when Android makes the Activity again or starts it from Recents. The app's manifest gives
+    its Activity an `intent-filter` for its links, and `android:launchMode="singleTask"` to have them open the Activity
+    there is and not another over it. `GpuiActivity` gives the app its intents, and an Activity of the app's own that
+    shows a `GpuiView` gives them with `GpuiHost.deliverIntent`.
 - **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad` and `with_content_mask` in its
   closures, and what they draw is sent to the host, which draws it again whenever it shows the canvas.
   Painting outside of a canvas's closures panics.
