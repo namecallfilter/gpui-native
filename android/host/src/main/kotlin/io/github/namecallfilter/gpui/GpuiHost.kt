@@ -90,10 +90,14 @@ object GpuiHost {
 
 	internal fun stream(name: String) = streams[name]
 
-	/** Has [withActivity] use [activity], which shows the app or is about to, until another does or it is destroyed. */
+	/**
+	 * Has [withActivity] use [activity], which shows the app or is about to, until another does or it is destroyed, and
+	 * gives its window what the app asked for.
+	 */
 	internal fun shows(activity: Activity) {
 		val alive = activities.remove(activity) ?: SupervisorJob()
 		activities[activity] = alive
+		WindowControls.giveTo(activity)
 	}
 
 	/** Cancels the work in [activity], and lets go of it. */

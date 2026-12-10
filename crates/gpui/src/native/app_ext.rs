@@ -3,10 +3,11 @@ use crate::element::seal::Sealed;
 use crate::native::system_method::{
 	HapticFeedback, OpenCustomTab, PerformHapticFeedback, ShowToast, ToastDuration,
 };
+use crate::native::window_controls::{ScreenOrientation, SetKeepScreenOn, SetScreenOrientation};
 use crate::native::{HostCall, HostItems, HostMethod, HostStream};
 
-/// What this engine adds to [`App`]: the app's own Android code, Custom Tabs, haptic feedback and
-/// toasts.
+/// What this engine adds to [`App`]: the app's own Android code, Custom Tabs, haptic feedback,
+/// toasts, whether the screen stays on and which way up it is.
 pub trait AppExt: Sealed {
 	/// Calls `method` on Android's main thread, once the turn that this is called in ends. The
 	/// methods that an app calls are started in the order it called them.
@@ -39,6 +40,23 @@ pub trait AppExt: Sealed {
 	/// notifications.
 	#[track_caller]
 	fn show_toast(&self, text: &str, duration: ToastDuration);
+
+	/// Keeps the screen on while an Activity that shows the app is in sight, if `keep_on`, or lets
+	/// it turn off as the user's settings have it. It holds until the app sets it again, in each
+	/// Activity that shows the app.
+	#[track_caller]
+	fn set_keep_screen_on(&self, keep_on: bool);
+
+	/// Locks the screen to `orientation` while an Activity that shows the app is in front, or
+	/// unlocks it with `None`, which leaves it as the `android:screenOrientation` of the Activity's
+	/// manifest entry has it. It holds until the app sets it again, in each Activity that shows
+	/// the app.
+	///
+	/// Android ignores it in split screen and, from Android 16 on for an app that targets that
+	/// version or later, on a screen at least 600 dp across. The window's
+	/// [`viewport_size`](crate::Window::viewport_size) says which way up it is.
+	#[track_caller]
+	fn set_screen_orientation(&self, orientation: Option<ScreenOrientation>);
 }
 
 impl Sealed for App {}
@@ -67,5 +85,13 @@ impl AppExt for App {
 			text,
 			duration: duration as i32,
 		});
+	}
+
+	fn set_keep_screen_on(&self, keep_on: bool) {
+		self.tell_host(&SetKeepScreenOn { keep_on });
+	}
+
+	fn set_screen_orientation(&self, orientation: Option<ScreenOrientation>) {
+		self.tell_host(&SetScreenOrientation { orientation });
 	}
 }

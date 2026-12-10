@@ -42,6 +42,7 @@ internal object SystemServices {
 		GpuiHost.registerMethod("gpui.show_toast") {
 			Toast.makeText(app, it.getString("text"), it.getInt("duration")).show()
 		}
+		WindowControls.registerMethods()
 	}
 
 	// Android matches schemes by case, and a URL can have its scheme in any.

@@ -372,6 +372,7 @@ impl Engine {
 			attachment.sent(rendered.shown, rendered.moves_focus);
 		}
 		app.release_dropped_entities();
+		app.tell_fullscreen();
 		for request in app.host_requests.take_unsent() {
 			self.host.request(request);
 		}

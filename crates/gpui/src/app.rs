@@ -496,6 +496,16 @@ impl App {
 			.detach_and_log_err(self);
 	}
 
+	/// Has the host make the window fullscreen or not, if the app toggled that since this was last
+	/// called.
+	pub(crate) fn tell_fullscreen(&mut self) {
+		if let WindowSlot::Open(presentation) = &mut self.window
+			&& let Some(set_fullscreen) = presentation.window_mut().set_fullscreen.take()
+		{
+			self.tell_host(&set_fullscreen);
+		}
+	}
+
 	/// Returns the text of the SVG asset at `path`, as [`SvgRenderer::document`] says.
 	pub(crate) fn svg_document(&mut self, path: SharedString) -> Option<SharedString> {
 		self.svg_renderer.document(path)

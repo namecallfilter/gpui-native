@@ -6,18 +6,22 @@
 //! controls, and whether a touch exploration service, such as a screen reader, is on. Sizes are in
 //! pixels, which are Android's dp. The screen is dark while the system is.
 //!
+//! The buttons under the text input change some of that: one hides the system bars and shows them
+//! again, one keeps the screen on and one locks it to landscape.
+//!
 //! Its root is padded by the safe area, so in an activity that draws it under the system bars
 //! the text keeps clear of them.
 
 use std::time::Duration;
 
 use gpui::native::{
-	KeyboardAvoidingElement, SafeAreaElement, TextInputState, TimedContent, WindowExt, text_input,
+	AppExt, KeyboardAvoidingElement, SafeAreaElement, ScreenOrientation, TextInputState,
+	TimedContent, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Entity, Result, Subscription, Window, WindowAppearance, WindowHandle,
-	WindowOptions, black, div, px, rgb, white,
+	App, Application, ClickEvent, Entity, Result, Subscription, Window, WindowAppearance,
+	WindowHandle, WindowOptions, black, div, px, rgb, white,
 };
 
 fn main() {
@@ -48,11 +52,60 @@ const TEXT_AND_CONTROLS: TimedContent = TimedContent {
 pub struct Status {
 	appearance_changes: u32,
 	input: Entity<TextInputState>,
+	screen_kept_on: bool,
+	landscape: bool,
 	_appearance: Subscription,
 }
 
+impl Status {
+	/// The buttons that change the window and the screen.
+	fn controls(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+		div()
+			.flex()
+			.gap_x(px(8.))
+			.child(button(
+				cx,
+				"bars",
+				if window.is_fullscreen() {
+					"Show bars"
+				} else {
+					"Hide bars"
+				},
+				|_, window, _| window.toggle_fullscreen(),
+			))
+			.child(button(
+				cx,
+				"screen",
+				if self.screen_kept_on {
+					"Let sleep"
+				} else {
+					"Keep on"
+				},
+				|status, _, cx| {
+					status.screen_kept_on = !status.screen_kept_on;
+					cx.set_keep_screen_on(status.screen_kept_on);
+				},
+			))
+			.child(button(
+				cx,
+				"orientation",
+				if self.landscape {
+					"Unlock"
+				} else {
+					"Landscape"
+				},
+				|status, _, cx| {
+					status.landscape = !status.landscape;
+					cx.set_screen_orientation(
+						status.landscape.then_some(ScreenOrientation::Landscape),
+					);
+				},
+			))
+	}
+}
+
 impl Render for Status {
-	fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let viewport = window.viewport_size();
 		let safe_area = window.safe_area_insets();
 		let appearance = window.appearance();
@@ -113,7 +166,27 @@ impl Render for Status {
 					.p(px(8.))
 					.bg(rgb(0x88_8888)),
 			)
+			.child(self.controls(window, cx))
 	}
+}
+
+/// A button labelled `label` that has the screen do `click`.
+fn button(
+	cx: &mut Context<Status>, id: &'static str, label: &'static str,
+	click: fn(&mut Status, &mut Window, &App),
+) -> impl IntoElement + use<> {
+	div()
+		.id(id)
+		.p(px(8.))
+		.bg(rgb(0x58_65f2))
+		.text_color(white())
+		.child(label)
+		.on_click(
+			cx.listener(move |status: &mut Status, _: &ClickEvent, window, cx| {
+				click(status, window, cx);
+				cx.notify();
+			}),
+		)
 }
 
 /// Opens the app's window.
@@ -131,6 +204,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Status>> {
 			Status {
 				appearance_changes: 0,
 				input: cx.new(TextInputState::new),
+				screen_kept_on: false,
+				landscape: false,
 				_appearance: appearance,
 			}
 		})

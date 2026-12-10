@@ -460,6 +460,83 @@ class EnvironmentTest {
 		}
 	}
 
+	@Test
+	fun hiddenSystemBarsLeaveTheSafeAreaWithTheDisplaysCutoutInEachActivityUntilTheyShow() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitSafeArea(scenario, barsShown = true)
+			whileToggled(scenario, "Hide bars", "Show bars") {
+				awaitSafeArea(scenario, barsShown = false)
+				scenario.recreate()
+				awaitSafeArea(scenario, barsShown = false)
+			}
+			awaitSafeArea(scenario, barsShown = true)
+		}
+	}
+
+	@Test
+	fun theScreenIsKeptOnInEachActivityUntilTheAppLetsItSleep() {
+		fun keptOn(activity: Activity) = activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			whileToggled(scenario, "Keep on", "Let sleep") {
+				await("the window to keep the screen on") { onActivity(scenario, ::keptOn) }
+				scenario.recreate()
+				await("the new window to keep the screen on") { onActivity(scenario, ::keptOn) }
+			}
+			await("the window to let the screen sleep") { !onActivity(scenario, ::keptOn) }
+		}
+	}
+
+	@Test
+	fun theScreenIsLockedToLandscapeInEachActivityUntilTheAppUnlocksIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitStatus(scenario) { activity, _ -> gpuiView(activity).let { it.height > it.width } }
+			whileToggled(scenario, "Landscape", "Unlock") {
+				await("the screen to be landscape") { onActivity(scenario) { gpuiView(it).run { width > height } } }
+				scenario.recreate()
+				await("the new activity to be landscape") { onActivity(scenario) { gpuiView(it).run { width > height } } }
+			}
+			awaitStatus(scenario) { activity, _ -> gpuiView(activity).let { it.height > it.width } }
+		}
+	}
+
+	/**
+	 * Waits until the system bars show or not, as [barsShown] says, and the app has the safe area that they and the
+	 * display's cutout then cover, with the root's own padding of 16 dp inside it. The first time that an app hides the
+	 * bars, Android explains it in a window that takes focus, so this does not wait for focus as [awaitStatus] does.
+	 */
+	private fun awaitSafeArea(scenario: ActivityScenario<GpuiActivity>, barsShown: Boolean) {
+		await("the safe area with the system bars ${if (barsShown) "shown" else "hidden"}") {
+			onActivity(scenario) { activity ->
+				val view = gpuiView(activity)
+				val density = view.density
+				val shown = insets(view, WindowInsetsCompat.Type.systemBars())
+				val covered = if (barsShown) bars(view) else insets(view, WindowInsetsCompat.Type.displayCutout())
+				val line = find(view) { it.createAccessibilityNodeInfo().text?.startsWith("Viewport: ") == true }
+				val (x, y) = IntArray(2).also { line?.getLocationInWindow(it) }
+				(if (barsShown) shown.top > 0 && shown.bottom > 0 else shown == Insets.NONE) &&
+					Status(lines(view)).shows("Safe area", covered.top / density, covered.right / density, covered.bottom / density, covered.left / density) &&
+					abs(x - (covered.left + 16 * density)) <= 1 && abs(y - (covered.top + 16 * density)) <= 1
+			}
+		}
+	}
+
+	/**
+	 * Runs [block] once the button labelled [on] is clicked and labelled [off], and then clicks it again, as the app
+	 * outlives the test. A button can be out of sight in landscape, so no finger clicks it.
+	 */
+	private fun whileToggled(scenario: ActivityScenario<GpuiActivity>, on: String, off: String, block: () -> Unit) {
+		fun click(label: String) {
+			await("the button $label") { onActivity(scenario) { textViewOrNull(it, label) != null } }
+			onActivity(scenario) { click(it, label) }
+		}
+		click(on)
+		try {
+			block()
+		} finally {
+			click(off)
+		}
+	}
+
 	/** The lines of the status, by their labels, as the app shows them. */
 	private class Status(texts: List<String>) {
 		private val lines = texts.mapNotNull { text ->
