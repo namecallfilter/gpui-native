@@ -31,9 +31,9 @@ use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, Valu
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
 use crate::native::{
-	AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction, DoubleTapEvent,
-	DragEnded, Environment, FrameIds, HostMethod, HostRequests, LongPressEvent, OpenUrl,
-	RangeAction, Settled, TextReport, ValueIds,
+	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
+	DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests, LongPressEvent,
+	OpenUrl, RangeAction, Settled, TextReport, ValueIds,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
@@ -198,9 +198,9 @@ pub struct App {
 	window_active: bool,
 	/// What the host last told of its view and its screen, here for the same reason.
 	environment: Environment,
-	/// Whether the Activity that shows the window is resumed. It is here as well as in the window
-	/// so that a window opened later starts with it.
-	activity_resumed: bool,
+	/// Where the Activity that shows the window is in its lifecycle. It is here as well as in the
+	/// window so that a window opened later starts with it.
+	activity: ActivityState,
 	/// It is here and not in the window so that a `notify` reaches it while the window is with an
 	/// event listener.
 	pub(crate) render_state: RenderState,
@@ -288,7 +288,7 @@ impl App {
 			window: WindowSlot::Closed,
 			window_active: false,
 			environment: Environment::default(),
-			activity_resumed: false,
+			activity: ActivityState::Stopped,
 			render_state: RenderState::UpToDate,
 			tracked_entities: FxHashSet::default(),
 			read_entities: FxHashSet::default(),
@@ -335,7 +335,7 @@ impl App {
 		// gets the error above.
 		self.window = WindowSlot::Leased;
 		let mut window = Window::new(self.window_active, self.environment.clone());
-		window.activity_resumed = self.activity_resumed;
+		window.activity = self.activity;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
 		window.set_root(root_view.into());
@@ -1035,12 +1035,12 @@ impl App {
 		});
 	}
 
-	/// Records whether the Activity that shows the window is resumed, and tells the window's
-	/// resumption observers if that changed.
-	pub(crate) fn activity_resumed(&mut self, resumed: bool) {
-		self.activity_resumed = resumed;
+	/// Records where the Activity that shows the window is in its lifecycle, and tells the window's
+	/// observers of what that changed.
+	pub(crate) fn activity_changed(&mut self, activity: ActivityState) {
+		self.activity = activity;
 		self.with_presentation(|presentation, cx| {
-			presentation.window_mut().set_activity_resumed(resumed, cx);
+			presentation.window_mut().set_activity(activity, cx);
 		});
 	}
 

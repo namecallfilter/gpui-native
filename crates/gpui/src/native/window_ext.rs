@@ -47,6 +47,16 @@ pub trait WindowExt: Sealed {
 	#[must_use]
 	fn is_activity_resumed(&self) -> bool;
 
+	/// Whether an Activity shows the window and is started, from Android's `onStart` to its `onStop`,
+	/// as the host last said: while the user can see it, also where another Activity in front of it or
+	/// beside it has paused it. A window that no Activity shows is not.
+	///
+	/// A view that asks this while it renders is not rendered again when it changes: one that
+	/// shows it observes it with
+	/// [`ContextExt::observe_activity_start`](super::ContextExt::observe_activity_start).
+	#[must_use]
+	fn is_activity_started(&self) -> bool;
+
 	/// How far the system bars and the display cutout cover the host's view at each edge. A
 	/// container that has [`safe_area_padding`](super::SafeAreaElement::safe_area_padding) is
 	/// padded by them without waiting for a render.
@@ -169,7 +179,11 @@ impl WindowExt for Window {
 	}
 
 	fn is_activity_resumed(&self) -> bool {
-		self.activity_resumed
+		self.activity.is_resumed()
+	}
+
+	fn is_activity_started(&self) -> bool {
+		self.activity.is_started()
 	}
 
 	fn safe_area_insets(&self) -> Edges<Pixels> {

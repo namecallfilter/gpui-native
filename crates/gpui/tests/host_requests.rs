@@ -10,9 +10,9 @@ use gpui::native::{
 	AppExt, AttachmentId, CancelNotification, CheckPermissions, ContentInfo,
 	CreateNotificationChannel, DeleteNotificationChannel, Environment, HostError, HostEvent,
 	HostItems, HostMethod, HostRequest, HostStream, Intent, Intents, KeepContentAccess,
-	KeptContent, MediaKind, NotificationImportance, NotificationStatus, PermissionStatus,
-	PickFiles, PickMedia, PostNotification, QueryContent, ReleaseContentAccess, RequestId,
-	RequestPermissions, Share, TestApp,
+	KeptContent, MediaKind, MemoryTrim, MemoryTrims, NotificationImportance, NotificationStatus,
+	PermissionStatus, PickFiles, PickMedia, PostNotification, QueryContent, ReleaseContentAccess,
+	RequestId, RequestPermissions, Share, TestApp,
 };
 use gpui::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -418,6 +418,52 @@ fn an_intent_has_the_action_and_the_data_that_it_was_sent_with() {
 		("MAIN".to_owned(), None),
 		("VIEW".to_owned(), Some("app:a".to_owned()))
 	]);
+}
+
+#[test]
+fn memory_trims_are_told_from_the_least_to_the_most_by_the_names_the_host_has_them() {
+	const NAMES: [&str; 7] = [
+		"running_moderate",
+		"running_low",
+		"running_critical",
+		"ui_hidden",
+		"background",
+		"moderate",
+		"complete",
+	];
+	let mut app = TestApp::new();
+	let collected = app.update(|cx| {
+		let mut trims = cx.open_host_stream(&MemoryTrims);
+		cx.foreground_executor().spawn(async move {
+			let mut collected = Vec::new();
+			while let Some(trim) = trims.next().await {
+				collected.push(trim.unwrap());
+			}
+			collected
+		})
+	});
+	assert_eq!(app.take_host_requests(), [HostRequest::OpenStream {
+		request: FIRST,
+		name: "gpui.memory_trims",
+		arguments: "null".to_owned(),
+	}]);
+
+	for name in NAMES {
+		app.send(item(FIRST, &format!("{name:?}")));
+	}
+	app.send(HostEvent::StreamEnded { request: FIRST });
+
+	let trims = app.block_on(collected);
+	assert_eq!(trims, [
+		MemoryTrim::RunningModerate,
+		MemoryTrim::RunningLow,
+		MemoryTrim::RunningCritical,
+		MemoryTrim::UiHidden,
+		MemoryTrim::Background,
+		MemoryTrim::Moderate,
+		MemoryTrim::Complete
+	]);
+	assert!(trims.is_sorted(), "{trims:?}");
 }
 
 #[test]

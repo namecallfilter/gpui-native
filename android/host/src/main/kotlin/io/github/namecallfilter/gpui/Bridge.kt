@@ -242,6 +242,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeActivityResumed(resumed: Boolean)
 
+	/** Tells the app that the Activity that shows the host was started, or stopped if not [started]. */
+	@JvmStatic
+	external fun nativeActivityStarted(started: Boolean)
+
 	/** Tells the app that the host's window gained input focus, or lost it if not [active]. */
 	@JvmStatic
 	external fun nativeWindowActive(active: Boolean)

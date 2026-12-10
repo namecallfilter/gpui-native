@@ -825,6 +825,14 @@ features and font fallbacks.
   window is paused while no Activity shows it. The host's view hears of the resumes and pauses of the Activity it
   is made in from when it is made, so one made while that Activity is resumed takes it to be paused until it is
   next resumed. A view that asks while it renders is not rendered again when the answer changes.
+  - `WindowExt::is_activity_started` says whether the Activity is started, from its `onStart` to its `onStop`,
+    which it also is while another Activity in front of it or beside it has it paused, and
+    `ContextExt::observe_activity_start` registers a callback for when that changes. A resumed window is started.
+    Where one change starts and resumes the window, or pauses and stops it, as a host that attaches or detaches
+    does, the observers hear of it in the order Android tells of it: a start before a resume, a pause before a stop.
+  - `gpui::native::MemoryTrims` is a host stream of `MemoryTrim`s, one for each `ComponentCallbacks2.onTrimMemory`
+    while it is open, in the order of Android's levels. From Android 14 on, Android tells only `UiHidden` and
+    `Background`. `onLowMemory` is not told.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the

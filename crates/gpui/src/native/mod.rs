@@ -41,6 +41,7 @@ mod keyboard;
 mod list_element;
 mod measured_element;
 mod media_session;
+mod memory_trims;
 mod native_view;
 mod notifications;
 mod overlay;
@@ -63,6 +64,7 @@ mod window_controls;
 mod window_ext;
 
 pub use accessibility::{Accessibility, AccessibleElement, DismissAction, RangeAction};
+pub(crate) use activity::ActivityState;
 pub use activity::ContextExt;
 pub use app_ext::AppExt;
 pub(crate) use app_method::AppMethods;
@@ -107,6 +109,7 @@ pub use keyboard::KeyboardAvoidingElement;
 pub use list_element::ListElement;
 pub use measured_element::MeasuredElement;
 pub use media_session::{MediaAction, MediaSession, PlaybackState};
+pub use memory_trims::{MemoryTrim, MemoryTrims};
 pub use native_view::{NativeView, native_view};
 pub use notifications::{
 	CancelNotification, CreateNotificationChannel, DeleteNotificationChannel,
