@@ -2,9 +2,9 @@
 // `Flatten`, `EventEmitter`, `Effect` and how each one is applied, the callback aliases,
 // `App::observe`, `subscribe`, `observe_release`, `defer`, `notify`, the globals,
 // `release_dropped_entities`, `foreground_executor`, `background_executor`, `asset_source`,
-// `to_async`, `spawn`, `stop_propagation`, `propagate` and `focus_handle`, and the signature of
-// `App::open_window`. The window, the dispatch of a click and the number of effects a turn runs
-// are written for this engine.
+// `to_async`, `spawn`, `stop_propagation`, `propagate` and `focus_handle`, and the signatures of
+// `App::open_window`, `write_to_clipboard`, `read_from_clipboard` and `open_url`. The window, the
+// dispatch of a click and the number of effects a turn runs are written for this engine.
 
 mod async_context;
 mod context;
@@ -31,17 +31,18 @@ use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, Valu
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
 use crate::native::{
-	BackEvent, Base, DismissAction, DragEnded, Environment, FrameIds, HostRequests, RangeAction,
-	Settled, TextReport, ValueIds,
+	AppExt, BackEvent, Base, Clipboard, DismissAction, DragEnded, Environment, FrameIds,
+	HostMethod, HostRequests, OpenUrl, RangeAction, Settled, TextReport, ValueIds,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
 use crate::window::{Presentation, Rendered};
 use crate::{
-	AssetSource, BackgroundExecutor, Bounds, ClickEvent, FocusHandle, ForegroundExecutor, Global,
-	Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render,
-	SharedString, Subscription, Task, TextSystem, Window, WindowHandle, WindowOptions,
+	AssetSource, BackgroundExecutor, Bounds, ClickEvent, ClipboardItem, FocusHandle,
+	ForegroundExecutor, Global, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+	MouseUpEvent, Pixels, Point, Render, SharedString, Subscription, Task, TextSystem, Window,
+	WindowHandle, WindowOptions,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -186,6 +187,7 @@ pub struct App {
 	foreground_executor: ForegroundExecutor,
 	asset_source: Arc<dyn AssetSource>,
 	text_system: Arc<TextSystem>,
+	clipboard: Box<dyn Clipboard>,
 	svg_renderer: SvgRenderer,
 	entities: EntityMap,
 	window: WindowSlot,
@@ -268,6 +270,7 @@ impl App {
 	pub(crate) fn new_app(
 		this: Weak<RefCell<App>>, foreground_executor: ForegroundExecutor,
 		asset_source: Arc<dyn AssetSource>, text_system: Arc<TextSystem>,
+		clipboard: Box<dyn Clipboard>,
 	) -> Self {
 		Self {
 			this,
@@ -276,6 +279,7 @@ impl App {
 			svg_renderer: SvgRenderer::new(Arc::clone(&asset_source)),
 			asset_source,
 			text_system,
+			clipboard,
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
 			window_active: false,
@@ -325,11 +329,7 @@ impl App {
 		// The slot is `Leased` while `build_root_view` runs, so an `open_window` call inside it
 		// gets the error above.
 		self.window = WindowSlot::Leased;
-		let mut window = Window::new(
-			self.window_active,
-			self.environment.clone(),
-			self.host_requests.clone(),
-		);
+		let mut window = Window::new(self.window_active, self.environment.clone());
 		window.activity_resumed = self.activity_resumed;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);
@@ -460,6 +460,50 @@ impl App {
 	#[must_use]
 	pub fn text_system(&self) -> &Arc<TextSystem> {
 		&self.text_system
+	}
+
+	/// Writes data to the platform clipboard.
+	///
+	/// Text that Android does not take, as it takes none of about a megabyte or more, is logged and
+	/// leaves the clipboard as it was.
+	pub fn write_to_clipboard(&self, item: ClipboardItem) {
+		self.clipboard.write(item);
+	}
+
+	/// Reads data from the platform clipboard.
+	///
+	/// Returns `None` if there is no text on it, and while the app's window has no input focus, as
+	/// Android lets no app read the clipboard then.
+	#[must_use]
+	pub fn read_from_clipboard(&self) -> Option<ClipboardItem> {
+		self.clipboard.read()
+	}
+
+	/// Directs the platform's default browser to open the given URL.
+	///
+	/// It opens once the turn that this is called in ends, in the app that Android has for it, which
+	/// for a `mailto:` one is an app for mail. One that does not open is logged.
+	#[track_caller]
+	pub fn open_url(&self, url: &str) {
+		self.tell_host(&OpenUrl { url });
+	}
+
+	/// Calls `method` and logs why it failed if it does.
+	#[track_caller]
+	pub(crate) fn tell_host(&self, method: &impl HostMethod<Output = ()>) {
+		self.foreground_executor
+			.spawn(self.call_host(method))
+			.detach_and_log_err(self);
+	}
+
+	/// Has the host make the window fullscreen or not, if the app toggled that since this was last
+	/// called.
+	pub(crate) fn tell_fullscreen(&mut self) {
+		if let WindowSlot::Open(presentation) = &mut self.window
+			&& let Some(set_fullscreen) = presentation.window_mut().set_fullscreen.take()
+		{
+			self.tell_host(&set_fullscreen);
+		}
 	}
 
 	/// Returns the text of the SVG asset at `path`, as [`SvgRenderer::document`] says.

@@ -58,6 +58,9 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   shows a global observes it and notifies. A global that is being updated is out of the app until the
   update returns, and reading it there panics.
 - **Events:** `App::stop_propagation` and `propagate`.
+- **Platform services:** `App::write_to_clipboard`, `read_from_clipboard` and `open_url`, `ClipboardItem`,
+  `ClipboardEntry` and `ClipboardString` have GPUI's signatures, and what they do is under
+  [Different](#different).
 - **Tasks:** `App::foreground_executor` and `background_executor`, `ForegroundExecutor::spawn`,
   `BackgroundExecutor::spawn` and `timer`, `AppContext::background_spawn`, and `Task` with `ready`, `detach`
   and `detach_and_log_err`. A task that is dropped is cancelled.
@@ -960,9 +963,8 @@ features and font fallbacks.
     function. A stream is a `HostStream`, registered with `GpuiHost.registerStream(name) { arguments -> flow }`.
     `HostItems`, which `open_host_stream` returns, is a `futures` `Stream` with a `next` of its own. They are
     registered from any thread before the app asks for them, as in `Application.onCreate`, and the last one
-    registered as a name is the one used. The names that start with `gpui.` are the host's own. Arguments, outputs
-    and items cross as JSON: the arguments are an object, empty for a unit struct, and what the Android code gives is
-    null, `Unit` or what `JSONObject.wrap` takes.
+    registered as a name is the one used. Arguments, outputs and items cross as JSON: the arguments are an object,
+    empty for a unit struct, and what the Android code gives is null, `Unit` or what `JSONObject.wrap` takes.
   - The app's thread never waits for the main thread, nor the main thread for it. A request goes out when the turn
     it is made in ends, and the Android code runs on the main thread, where requests start in the order they were
     made, and moves to another thread itself for work that would block. Every item of a stream is delivered, in
@@ -979,6 +981,33 @@ features and font fallbacks.
     `Value`.
   - `TestApp::take_host_requests` gives a test what the app asked for, which it answers with `HostEvent::Reply`,
     `StreamItem`, `StreamEnded` and `RequestFailed`.
+  - Names that start with `gpui.` are the host's, which registers its own methods as the app does.
+- **The clipboard** is Android's, which `write_to_clipboard` and `read_from_clipboard` reach before they return.
+  - Only text is written and read: `ClipboardEntry` has no `Image`. What another app copied as an image, a file or a
+    URI is no text, and the clipboard then reads as `None`.
+  - It also reads as `None` while the app's window has no input focus, as Android lets no app read it then. From
+    Android 12 on, the system tells the user when an app reads what another copied.
+  - A written item is one clip of the text of all its entries, and the metadata of an item with one entry is in an
+    extra of the clip that other gpui-native apps read too. A clip of several texts, which another app can write, is
+    read as one entry with each text on a line of its own, as Android's text fields paste it.
+  - Text that Android does not take, as it takes none of about a megabyte or more, is logged and leaves the clipboard
+    as it was.
+  - A `TestApp`, and any `Host` that gives no `Clipboard` of its own, has one that only the app sees.
+- **URLs:** `open_url` starts the Activity that Android has for the URL with `ACTION_VIEW`, from the Activity that
+  shows the app and once the turn ends. That is the default browser for most web pages, but a page that an installed
+  app has claimed opens in that app. A URL that nothing opens, a `file:` one, and any while no Activity has the app
+  are logged and open nothing.
+- **Custom Tabs, haptic feedback and toasts**, which GPUI lacks, are on `gpui::native::AppExt`. Each is asked of the
+  host once the turn ends and gives the app no answer, and one that fails is logged.
+  - `open_custom_tab` opens a web page as `open_url` does, but over the app's Activity, in the default browser's
+    Custom Tab with the browser's own look. A browser that has no Custom Tabs opens the page as `open_url` has it do.
+  - `perform_haptic_feedback` gives a `HapticFeedback`, which has a variant for each of Android's
+    `HapticFeedbackConstants`. Android 10 to 13 lack some of them and give the nearest they have. Android gives none
+    if the device has no vibrator or the user turned touch feedback off, and none is given while no Activity has the
+    app.
+  - `show_toast` shows a text in Android's own toast, for a `ToastDuration`, and needs no Activity. Android queues an
+    app's toasts, drops those past its limit and those of an app in the background that may not post notifications,
+    and cuts a long text short.
 - **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad` and `with_content_mask` in its
   closures, and what they draw is sent to the host, which draws it again whenever it shows the canvas.
   Painting outside of a canvas's closures panics.
@@ -1127,6 +1156,7 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Layout: grid.
 - Assets: the `Asset` trait with `App::fetch_asset` and `remove_asset` and `Window::use_asset` and
   `get_asset`, `ImageId`, `RenderImage` and the image caches.
-- The text system but `add_fonts`, menus, the clipboard and the other platform services.
+- The clipboard's images: `ClipboardEntry::Image`, `ClipboardItem::new_image`, `Image` and `ImageFormat`.
+- The text system but `add_fonts`, menus and the other platform services, such as `App::open_with_system`.
 - `Window`'s other methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
   `VisualContext` and the `gpui::test` macro.

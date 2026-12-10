@@ -50,6 +50,10 @@ name = "host_requests"
 required-features = ["test-support"]
 
 [[test]]
+name = "system_services"
+required-features = ["test-support"]
+
+[[test]]
 name = "globals"
 required-features = ["test-support"]
 

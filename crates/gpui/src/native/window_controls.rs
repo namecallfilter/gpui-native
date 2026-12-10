@@ -18,7 +18,7 @@ pub enum ScreenOrientation {
 }
 
 /// Hides the system bars, or shows them.
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub(crate) struct SetFullscreen {
 	pub(crate) fullscreen: bool,
 }
@@ -31,8 +31,8 @@ impl HostMethod for SetFullscreen {
 
 /// Keeps the screen on, or lets it turn off.
 #[derive(Serialize)]
-pub(crate) struct SetKeepScreenOn {
-	pub(crate) keep_on: bool,
+pub(super) struct SetKeepScreenOn {
+	pub(super) keep_on: bool,
 }
 
 impl HostMethod for SetKeepScreenOn {
@@ -43,8 +43,8 @@ impl HostMethod for SetKeepScreenOn {
 
 /// Locks the screen to an orientation, or to none.
 #[derive(Serialize)]
-pub(crate) struct SetScreenOrientation {
-	pub(crate) orientation: Option<ScreenOrientation>,
+pub(super) struct SetScreenOrientation {
+	pub(super) orientation: Option<ScreenOrientation>,
 }
 
 impl HostMethod for SetScreenOrientation {

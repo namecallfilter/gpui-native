@@ -17,15 +17,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 
-use crate::App;
-use crate::element::seal::Sealed;
-use crate::native::{ScreenOrientation, SetKeepScreenOn, SetScreenOrientation};
-
 /// A method of the app's Android code, whose value is the arguments of one call.
 ///
-/// The Android code registers the method with `GpuiHost.registerMethod`, and [`AppExt::call_host`]
-/// calls it. The arguments are a struct with named fields or a map, which the method is given as a
-/// `JSONObject`, or a unit struct, which it is given as an empty one.
+/// The Android code registers the method with `GpuiHost.registerMethod`, and
+/// [`AppExt::call_host`](crate::native::AppExt::call_host) calls it. The arguments are a struct with
+/// named fields or a map, which the method is given as a `JSONObject`, or a unit struct, which it is
+/// given as an empty one.
 ///
 /// # Examples
 ///
@@ -64,14 +61,16 @@ pub trait HostMethod: Serialize {
 	type Output: DeserializeOwned;
 
 	/// The name that the Android code registers the method as. All the methods of an app share one
-	/// set of names, so a library puts a name of its own in front of them.
+	/// set of names, so a library puts a name of its own in front of them, as the host puts `gpui.` in
+	/// front of those it registers itself.
 	const NAME: &'static str;
 }
 
 /// A stream of values from the app's Android code, whose value is the arguments it is opened with.
 ///
 /// The Android code registers the stream with `GpuiHost.registerStream`, and
-/// [`AppExt::open_host_stream`] opens it. The arguments are as a [`HostMethod`]'s are.
+/// [`AppExt::open_host_stream`](crate::native::AppExt::open_host_stream) opens it. The arguments are
+/// as a [`HostMethod`]'s are.
 pub trait HostStream: Serialize {
 	/// What the stream gives, each read from the JSON of a value that the Android code emitted.
 	type Item: DeserializeOwned;
@@ -79,73 +78,6 @@ pub trait HostStream: Serialize {
 	/// The name that the Android code registers the stream as, in a set of names that the app's
 	/// streams share and its methods do not.
 	const NAME: &'static str;
-}
-
-/// What this engine adds to [`App`]: the app's own Android code, whether the screen stays on and
-/// which way up it is.
-pub trait AppExt: Sealed {
-	/// Calls `method` on Android's main thread, once the turn that this is called in ends. The
-	/// methods that an app calls are started in the order it called them.
-	///
-	/// The call goes on while no Activity shows the app and while one is made in place of
-	/// another, unless the method itself needs the Activity. Dropping what this returns cancels the
-	/// call.
-	fn call_host<M: HostMethod>(&self, method: &M) -> HostCall<M::Output>;
-
-	/// Opens `stream` on Android's main thread, once the turn that this is called in ends.
-	///
-	/// It stays open as a call goes on, and is closed by dropping what this returns.
-	fn open_host_stream<S: HostStream>(&self, stream: &S) -> HostItems<S::Item>;
-
-	/// Keeps the screen on while an Activity that shows the app is in sight, if `keep_on`, or lets
-	/// it turn off as the user's settings have it. It holds until the app sets it again, in each
-	/// Activity that shows the app.
-	fn set_keep_screen_on(&self, keep_on: bool);
-
-	/// Locks the screen to `orientation` while an Activity that shows the app is in front, or
-	/// unlocks it with `None`, which leaves it as the `android:screenOrientation` of the Activity's
-	/// manifest entry has it. It holds until the app sets it again, in each Activity that shows
-	/// the app.
-	///
-	/// Android ignores it in split screen and, from Android 16 on for an app that targets that
-	/// version or later, on a screen at least 600 dp across. The window's
-	/// [`viewport_size`](crate::Window::viewport_size) says which way up it is.
-	fn set_screen_orientation(&self, orientation: Option<ScreenOrientation>);
-}
-
-impl Sealed for App {}
-
-impl AppExt for App {
-	fn call_host<M: HostMethod>(&self, method: &M) -> HostCall<M::Output> {
-		HostCall(HostItems::request(
-			&self.host_requests,
-			method,
-			|request, arguments| HostRequest::Call {
-				request,
-				name: M::NAME,
-				arguments,
-			},
-		))
-	}
-
-	fn open_host_stream<S: HostStream>(&self, stream: &S) -> HostItems<S::Item> {
-		HostItems::request(&self.host_requests, stream, |request, arguments| {
-			HostRequest::OpenStream {
-				request,
-				name: S::NAME,
-				arguments,
-			}
-		})
-	}
-
-	fn set_keep_screen_on(&self, keep_on: bool) {
-		self.host_requests.tell(&SetKeepScreenOn { keep_on });
-	}
-
-	fn set_screen_orientation(&self, orientation: Option<ScreenOrientation>) {
-		self.host_requests
-			.tell(&SetScreenOrientation { orientation });
-	}
 }
 
 /// Why a [`HostCall`] or a [`HostItems`] has no value to give.
@@ -310,19 +242,22 @@ struct State {
 }
 
 impl HostRequests {
-	/// Calls `method`, one of the engine's own that the host registers itself. Nothing waits for it, so
-	/// nothing cancels it.
-	pub(crate) fn tell<M: HostMethod<Output = ()>>(&self, method: &M) {
-		let arguments = serde_json::to_string(method)
-			.expect("the arguments of the engine's own methods have JSON");
-		let mut state = self.0.borrow_mut();
-		state.last += 1;
-		let request = RequestId(state.last);
-		state.unsent.push(HostRequest::Call {
+	pub(super) fn call<M: HostMethod>(&self, method: &M) -> HostCall<M::Output> {
+		HostCall(HostItems::request(self, method, |request, arguments| {
+			HostRequest::Call {
+				request,
+				name: M::NAME,
+				arguments,
+			}
+		}))
+	}
+
+	pub(super) fn open_stream<S: HostStream>(&self, stream: &S) -> HostItems<S::Item> {
+		HostItems::request(self, stream, |request, arguments| HostRequest::OpenStream {
 			request,
-			name: M::NAME,
+			name: S::NAME,
 			arguments,
-		});
+		})
 	}
 
 	/// What the host has not been asked yet, oldest first.

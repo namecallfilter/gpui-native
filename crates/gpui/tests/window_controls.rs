@@ -1,7 +1,7 @@
-//! What the app asks of the window that shows it reaches the methods that the host registers itself,
-//! in the order it asked, and with nothing that waits for them or cancels them.
+//! The app asks the host to keep the screen on, to lock its orientation and to hide the system bars.
+//! The host registers the methods by these names and with these arguments.
 
-use gpui::native::{AppExt, HostEvent, HostRequest, NodeId, RequestId, ScreenOrientation, TestApp};
+use gpui::native::{AppExt, HostRequest, NodeId, RequestId, ScreenOrientation, TestApp};
 use gpui::prelude::*;
 use gpui::{Window, WindowOptions, div};
 
@@ -58,10 +58,6 @@ fn the_host_is_asked_for_each_control_in_order() {
 	]);
 
 	app.click(NodeId(0));
-	app.send(HostEvent::Reply {
-		request: RequestId(6),
-		value: "null".to_owned(),
-	});
 	app.click(NodeId(0));
 	assert_eq!(app.take_host_requests(), [
 		call(6, "gpui.set_fullscreen", r#"{"fullscreen":true}"#),

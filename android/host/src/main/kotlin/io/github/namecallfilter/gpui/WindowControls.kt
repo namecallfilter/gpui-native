@@ -12,9 +12,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 
 /**
- * What the app asks of the window that shows it, with the methods that the Rust `Window` and `AppExt` call. Each Activity that shows
- * the app is given what the app last asked for with each, and keeps the rest of its window as it is. It belongs to the
- * main thread.
+ * What the app asks of the window that shows it, with the methods that the Rust `Window` and `AppExt` call. Each
+ * Activity that shows the app is given what the app last asked for with each, and keeps the rest of its window as it is.
+ * It belongs to the main thread.
  */
 internal object WindowControls {
 	/** Gives an Activity what the app last asked for with each method, by the method's name. */

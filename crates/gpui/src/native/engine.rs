@@ -38,6 +38,7 @@ impl Engine {
 		host: Box<dyn Host>, executor: ForegroundExecutor, asset_source: Arc<dyn AssetSource>,
 	) -> Self {
 		let text_system = Arc::new(TextSystem::new(host.fonts()));
+		let clipboard = host.clipboard();
 		Self {
 			app: Rc::new_cyclic(|this| {
 				RefCell::new(App::new_app(
@@ -45,6 +46,7 @@ impl Engine {
 					executor,
 					asset_source,
 					text_system,
+					clipboard,
 				))
 			}),
 			host,
@@ -370,6 +372,7 @@ impl Engine {
 			attachment.sent(rendered.shown, rendered.moves_focus);
 		}
 		app.release_dropped_entities();
+		app.tell_fullscreen();
 		for request in app.host_requests.take_unsent() {
 			self.host.request(request);
 		}

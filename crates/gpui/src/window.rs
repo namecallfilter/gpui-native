@@ -16,8 +16,7 @@ use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
 use crate::native::{
-	Base, Environment, HostRequests, SetFullscreen, SystemBars, TraceSection, Transform,
-	TransformedDrawing,
+	Base, Environment, SetFullscreen, SystemBars, TraceSection, Transform, TransformedDrawing,
 };
 use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
@@ -65,9 +64,10 @@ pub struct Window {
 	/// Whether the app asked to finish the Activity since the last batch.
 	pub(crate) finishing_activity: bool,
 	pub(crate) system_bars: SystemBars,
-	/// Whether the app has the host hide the system bars.
+	/// Whether the app has the system bars hidden.
 	fullscreen: bool,
-	host_requests: HostRequests,
+	/// What the host is asked when the turn ends, if the app toggled `fullscreen` in it.
+	pub(crate) set_fullscreen: Option<SetFullscreen>,
 	/// What the canvas whose closures are running has drawn so far.
 	drawing: Option<DisplayListBuf>,
 	frames: AnimationFrames,
@@ -164,6 +164,7 @@ impl Debug for Window {
 			.field("finishing_activity", &self.finishing_activity)
 			.field("system_bars", &self.system_bars)
 			.field("fullscreen", &self.fullscreen)
+			.field("set_fullscreen", &self.set_fullscreen)
 			.field("drawing", &self.drawing)
 			.field("frames", &self.frames)
 			.field("rendering", &self.rendering)
@@ -173,9 +174,8 @@ impl Debug for Window {
 }
 
 impl Window {
-	/// A window that has input focus if `active`, in `environment`, whose requests of the host go on
-	/// `host_requests`.
-	pub(crate) fn new(active: bool, environment: Environment, host_requests: HostRequests) -> Self {
+	/// A window that has input focus if `active`, in `environment`.
+	pub(crate) fn new(active: bool, environment: Environment) -> Self {
 		Self {
 			root: None,
 			focus: WindowFocus::new(active),
@@ -187,7 +187,7 @@ impl Window {
 			finishing_activity: false,
 			system_bars: SystemBars::default(),
 			fullscreen: false,
-			host_requests,
+			set_fullscreen: None,
 			frames: AnimationFrames::default(),
 			rendering: Vec::new(),
 			element_ids: Vec::new(),
@@ -423,7 +423,7 @@ impl Window {
 	/// covers, and stays that while the user sees the bars.
 	pub fn toggle_fullscreen(&mut self) {
 		self.fullscreen = !self.fullscreen;
-		self.host_requests.tell(&SetFullscreen {
+		self.set_fullscreen = Some(SetFullscreen {
 			fullscreen: self.fullscreen,
 		});
 	}

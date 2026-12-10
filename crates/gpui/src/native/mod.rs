@@ -5,14 +5,16 @@
 //! the host's view and the system's colors, transforms that move, scale and turn where an element is
 //! drawn, transitions that the host runs, Android's ripple, boxes larger than an element that it takes
 //! touches in, numbers on the host that move props
-//! without a render, overlays, and props that take their lengths from the frames of other
-//! elements.
+//! without a render, overlays, props that take their lengths from the frames of other
+//! elements, calls of the app's own Android code, Custom Tabs, haptic feedback, toasts, and whether the
+//! screen stays on and which way up it is.
 
 mod accessibility;
 mod activity;
 #[cfg(target_os = "android")]
 mod android;
 mod android_entry;
+mod app_ext;
 mod attachment;
 mod back;
 pub(crate) mod connection;
@@ -38,6 +40,7 @@ mod ripple;
 mod scroll_handle_ext;
 mod styled_ext;
 mod system_bars;
+mod system_method;
 mod system_palette;
 #[cfg(feature = "test-support")]
 mod test_app;
@@ -50,6 +53,7 @@ mod window_ext;
 
 pub use accessibility::{Accessibility, AccessibleElement, DismissAction, RangeAction};
 pub use activity::ContextExt;
+pub use app_ext::AppExt;
 pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
 pub use connection::connect;
@@ -69,11 +73,11 @@ pub use gpui_native_wire::{
 	Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
 };
 pub use group_focus::GroupFocusElement;
-pub use host::{Fonts, Host};
+pub use host::{Clipboard, Fonts, Host};
 pub use host_event::HostEvent;
 pub(crate) use host_request::HostRequests;
 pub use host_request::{
-	AppExt, HostCall, HostError, HostItems, HostMethod, HostRequest, HostStream, RequestId,
+	HostCall, HostError, HostItems, HostMethod, HostRequest, HostStream, RequestId,
 };
 pub use inline_image::{InlineImage, StyledTextExt};
 pub use keyboard::KeyboardAvoidingElement;
@@ -88,6 +92,8 @@ pub use ripple::RippleElement;
 pub use scroll_handle_ext::ScrollHandleExt;
 pub use styled_ext::StyledExt;
 pub(crate) use system_bars::SystemBars;
+pub(crate) use system_method::OpenUrl;
+pub use system_method::{HapticFeedback, ToastDuration};
 pub use system_palette::{SystemPalette, TonalPalette};
 #[cfg(feature = "test-support")]
 pub use test_app::TestApp;
@@ -98,7 +104,7 @@ pub(crate) use trace_section::TraceSection;
 pub(crate) use transition::seal::Transitioned;
 pub use transition::{Animated, CubicBezier, Timing, TransitionElement};
 pub use window_controls::ScreenOrientation;
-pub(crate) use window_controls::{SetFullscreen, SetKeepScreenOn, SetScreenOrientation};
+pub(crate) use window_controls::SetFullscreen;
 pub use window_ext::{TimedContent, WindowExt};
 
 #[doc(inline)]
