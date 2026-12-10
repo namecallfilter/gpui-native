@@ -116,3 +116,29 @@ The longest renders were mostly the app thread waiting for a CPU: the one of 20.
 the app's deadline while scrolling, animating, tapping or sliding the keyboard. At a cold start, 5 of the 20 frames in
 `start-gpui-hello` were. What a click changes is applied 2 frames after its input, and what a tap on a text input changes,
 1 frame after.
+
+## After giving layout-only elements no view
+
+The same phone later on 10 December 2026, with the gpui apps built from 579636b4. Its only engine or host change since the
+baseline is #159, which gives an element that only lays out no Android view. Each cell is the baseline, then this run:
+
+| | `hello` | `chat` | `feed` | `form` |
+| --- | --- | --- | --- | --- |
+| Views | | 58, 56 | 54, 52 | 92, 91 |
+| Cold start, ms | 80, 84 | 84, 82 | 76, 84 | 82, 82 |
+| Warm start, ms | 32, 33 | 30, 36 | 34, 32 | 38, 38 |
+| Content, ms | 62, 63 | 56, 58 | | |
+| Scrolling p50, ms | | 5, 5 | 5, 5 | 5, 5 |
+| Scrolling p99, ms | | 7, 7 | 7, 7 | 8, 8 |
+| Janky | | 0.00%, 0.00% | 0.05%, 0.05% | 0.00%, 0.00% |
+| `Choreographer#doFrame`, mean ms | | 2.12, 2.10 | 2.42, 2.45 | |
+| PSS, MB | | 131.2, 133.9 | 139.3, 134.8 | 125.7, 122.7 |
+| Peak RSS, MB | | 146.8, 145.4 | 156.6, 145.7 | 174.5, 165.3 |
+| APK, MB | 3.58, 3.60 | 3.65, 3.66 | 3.60, 3.62 | 3.63, 3.65 |
+
+These screens show no gain, as they have only one or two such elements each. The medians of the starts moved by less than
+the starts of one run range over. Memory moved about as much as it does between two runs of one build: `chat`, captured
+twice for the baseline, differed by 5 MB of PSS and 8 MB of peak RSS. #485 measured a gain of 4 to 5% of main-thread CPU in
+the gallery, which has many more such elements, on an emulator. The gallery is not part of this benchmark.
+
+The Compose apps were not measured again, so compare them with the baseline.
