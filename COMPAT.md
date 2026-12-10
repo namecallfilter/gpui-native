@@ -33,8 +33,9 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Input types:** `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `MouseButton`, `NavigationDirection`
   and `Modifiers`.
 - **Focus:** `App::focus_handle`, `FocusHandle` with `focus`, `is_focused`, `contains_focused`,
-  `within_focused`, `contains` and `downgrade`, `WeakFocusHandle` with `upgrade`,
-  `InteractiveElement::track_focus` and `focus_visible`, `Window::focused`, `focus`, `blur` and
+  `within_focused`, `contains`, `tab_index`, `tab_stop` and `downgrade`, `WeakFocusHandle` with `upgrade`,
+  `InteractiveElement::track_focus`, `focus_visible`, `tab_index`, `tab_stop` and `tab_group`,
+  `StatefulInteractiveElement::focusable`, `Window::focused`, `focus`, `blur`, `focus_next`, `focus_prev` and
   `is_window_active`, and `Context::on_focus`, `on_blur` and `observe_window_activation` have GPUI's
   signatures, and what they do is under [Different](#different).
 - **Window:** `Window::viewport_size`, `scale_factor`, `rem_size` and `appearance`, `WindowAppearance`, and
@@ -321,6 +322,24 @@ features and font fallbacks.
   focused shows it once a key leaves touch mode. Of its style, what `active` shows is shown, and the active
   style is shown over it while the element is pressed. Android draws its own highlight over a focused view out
   of touch mode, and none over the view of an element that has a focus style.
+- **Tab order:** `Window::focus_next` and `focus_prev` move focus as in GPUI: through the elements whose handles
+  are tab stops, by the indexes of the groups they are in and then their own, and in the order they are painted
+  where those are the same. GPUI leaves the keys to the app. Here Android moves focus with no code of the app's:
+  - Tab and Shift+Tab go through every element that Android can focus, as "Focus" says, in the order of the same
+    indexes and groups, an element that has no index being at 0. Where the indexes are the same, they go as
+    Android goes: from top to bottom, and in a row from its start, with what is in a group after what is in
+    none, as in GPUI.
+  - The arrow keys and a D-pad go to the nearest element that way, whatever its index.
+  - `tab_stop(false)` keeps all of them from an element, a click target or an element that scrolls too. An
+    element that tracks a handle and says nothing is no stop for `focus_next`, as in GPUI, and is one for the
+    keys.
+  - The first key after a touch gives focus to the first element in that order.
+
+  What is in an overlay comes after what is beneath it, the rows of a list come together where the list is shown
+  among the elements with its index, and while a modal overlay is shown only what is in it and above it is in the order. An element
+  with a `tab_index` that tracks no handle has one of its own, as in GPUI, though it has no id. Where GPUI passes
+  over the `tab_index` and `tab_stop` of an element that tracks a handle, here they count for what the handle was
+  not given. The index and the stop of a `FocusHandle` are set by its methods and are not fields.
 - **Text inputs**, which GPUI lacks, are made with `gpui::native::text_input`, an Android `EditText` that
   shows and edits the text of a `TextInputState` entity. The state's text is what the host last said the
   input has, which counts what the keyboard is composing, or what the app set since. The state emits
@@ -1285,16 +1304,15 @@ features and font fallbacks.
 
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
-- Input: every method of `InteractiveElement` but `id`, `group`, `track_focus`, `focus_visible`, `occlude`
-  and the four mouse listeners,
-  and of `StatefulInteractiveElement` but `on_click`, `active`, `group_active`, `track_scroll` and the three
-  that make it scroll,
+- Input: every method of `InteractiveElement` but `id`, `group`, `track_focus`, `focus_visible`, the three of
+  the tab order, `occlude` and the four mouse listeners,
+  and of `StatefulInteractiveElement` but `on_click`, `active`, `group_active`, `focusable`, `track_scroll` and
+  the three that make it scroll,
   the methods of `Interactivity`, hover, drag and drop, the scroll wheel, the other input events,
   keystrokes, actions and key bindings.
-- Focus: tab order (`tab_index`, `tab_stop` and `tab_group`, and `Window::focus_next` and `focus_prev`),
-  the focus styles that `InteractiveElement::focus` shows while the element is focused and `in_focus` while
-  something in it is, whether or not a key moved focus there, `StatefulInteractiveElement::focusable`,
-  `FocusHandle::dispatch_action`, `FocusId`, the `Focusable` and `ManagedView` traits,
+- Focus: the focus styles that `InteractiveElement::focus` shows while the element is focused and `in_focus`
+  while something in it is, whether or not a key moved focus there, `FocusHandle::dispatch_action`,
+  `FocusId`, the `Focusable` and `ManagedView` traits,
   `Window::disable_focus`, `Context::focus_view` and `focus_self`, and `on_focus_in`, `on_focus_out` and
   `on_focus_lost` with `FocusOutEvent`.
 - Scrolling: `ScrollHandle`'s `max_offset`, `bounds`, `bounds_for_item`, `top_item`, `bottom_item`,
