@@ -1,7 +1,7 @@
 [package]
 name = "lifecycle"
 version = "0.0.0"
-description = "A gpui-native app whose scroll offsets, list, input text and focus a new Activity gets back, and which says when its Activity is resumed and paused."
+description = "A gpui-native app whose scroll offsets, list, input text and focus a new Activity gets back, and which says when its Activity is resumed, paused, started and stopped and what memory Android asks it to free."
 publish = false
 edition.workspace = true
 license.workspace = true

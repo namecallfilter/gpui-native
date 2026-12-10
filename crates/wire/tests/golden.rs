@@ -6,12 +6,13 @@ use gpui_native_wire::{
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
 	Command, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf,
 	Drag, DragKind, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf,
-	FrameQuantity, Gradient, GradientKind, Header, ImageLoad, InlineImage, Interval, Length,
-	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op,
-	OutlineBuf, Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId, Quad,
-	RadialGradient, Repeat, Rgba, Role, Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke,
-	SystemBarIcons, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition,
-	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	FrameQuantity, Gradient, GradientKind, Header, ImageLoad, ImageRect, InlineImage, Interval,
+	Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind,
+	ObjectFit, Op, OutlineBuf, Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId,
+	Quad, RadialGradient, Repeat, Rgba, Role, Rows, Segment, Sides, SnapPointsBuf, StopsBuf,
+	Stroke, SystemBarIcons, TextLine, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform,
+	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
+	WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -554,6 +555,88 @@ fn each_number_and_color_of_a_command_is_read_back() {
 	assert_eq!(*paint, gradient);
 	assert_eq!(read_segments.iter().collect::<Vec<_>>(), segments);
 	assert_eq!(*read_quad, quad);
+}
+
+#[test]
+fn a_line_of_text_and_an_image_are_each_its_struct_and_then_its_strings() {
+	let line = TextLine {
+		x: 1.,
+		y: 2.,
+		anchor: 0.5,
+		size: 12.,
+		weight: 700.,
+		letter_spacing: 0.,
+		color: Rgba(0x0000_00ff),
+		italic: true,
+		underline: false,
+		strikethrough: true,
+	};
+	let rect = ImageRect {
+		x: 0.,
+		y: 0.,
+		width: 4.,
+		height: 4.,
+		top_left_radius: 1.,
+		top_right_radius: 0.,
+		bottom_right_radius: 0.,
+		bottom_left_radius: 0.,
+		fit: ObjectFit::Cover,
+		grayscale: true,
+	};
+	let mut list = DisplayListBuf::new(10., 10.);
+	list.text(&line, "a", "Hi");
+	list.image(&rect, "b");
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::DisplayList(
+		list.as_list(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x62, 0x02,
+		0x00, 0x00, 0x20, 0x41,             // 10.0 wide
+		0x00, 0x00, 0x20, 0x41,             // 10.0 high
+		2, 0, 0, 0,                         // two commands
+		83, 0, 0, 0,                        // in 83 bytes
+		6,                                  // text
+		0x00, 0x00, 0x80, 0x3f,             // at x 1.0
+		0x00, 0x00, 0x00, 0x40,             // and y 2.0
+		0x00, 0x00, 0x00, 0x3f,             // half of it left of x
+		0x00, 0x00, 0x40, 0x41,             // 12.0 sp
+		0x00, 0x00, 0x2f, 0x44,             // weight 700
+		0, 0, 0, 0,                         // no letter spacing
+		0xff, 0x00, 0x00, 0x00,             // black, 0x000000ff
+		1, 0, 1,                            // italic, struck through
+		1, 0, 0, 0, b'a',                   // in the family "a"
+		2, 0, 0, 0, b'H', b'i',             // "Hi"
+		7,                                  // image
+		0, 0, 0, 0, 0, 0, 0, 0,
+		0x00, 0x00, 0x80, 0x40,
+		0x00, 0x00, 0x80, 0x40,
+		0x00, 0x00, 0x80, 0x3f,             // a round top left corner
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		2,                                  // covered
+		1,                                  // in grayscale
+		1, 0, 0, 0, b'b',                   // from "b"
+		0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { mut props, .. }) = batch.ops().next() else {
+		panic!("the batch sets a display list");
+	};
+	let Some(PropChange::Set(Prop::DisplayList(read))) = props.next() else {
+		panic!("the op sets the display list");
+	};
+	let commands: Vec<Command<'_>> = read.commands().collect();
+	assert_eq!(commands, [
+		Command::Text {
+			line,
+			family: "a",
+			text: "Hi",
+		},
+		Command::Image { rect, source: "b" },
+	]);
 }
 
 #[test]

@@ -252,6 +252,12 @@ pub enum HostEvent {
 	Resumed { attachment: AttachmentId },
 	/// The Activity that shows the host was paused.
 	Paused { attachment: AttachmentId },
+	/// The Activity that shows the host was started, so that it is visible. A host reports it when
+	/// that happens, and once it attaches if its Activity is started then. Until then, and once the
+	/// host detaches, the app's window is stopped.
+	Started { attachment: AttachmentId },
+	/// The Activity that shows the host was stopped, so that it is no longer visible.
+	Stopped { attachment: AttachmentId },
 	/// The host drew a frame at `time`, as Android's `Choreographer` tells: since an arbitrary
 	/// point that stays the same while the app's process runs. A host tells of the frame that it
 	/// applies a batch that has a `RequestFrame` op in, or of the first frame once its Activity is

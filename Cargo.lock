@@ -135,6 +135,7 @@ name = "canvas"
 version = "0.0.0"
 dependencies = [
  "gpui-native",
+ "image",
 ]
 
 [[package]]
@@ -750,6 +751,7 @@ version = "0.0.0"
 dependencies = [
  "gpui-native",
  "gpui-native-wire",
+ "image",
 ]
 
 [[package]]

@@ -322,6 +322,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (activity !== activity()) return
 			drivenValues.started = true
 			started = true
+			if (attachment != null) Bridge.nativeActivityStarted(true)
 			if (frameWaits) {
 				frameWaits = false
 				tellNextFrame()
@@ -337,6 +338,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 			drivenValues.started = false
 			started = false
+			if (attachment != null) Bridge.nativeActivityStarted(false)
 		}
 
 		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
@@ -434,6 +436,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun draw(node: Int, drawing: Drawing, value: FloatArray?) =
 			(nodes[node] as CanvasNodeView).follow(drawing, value)
+
+		override fun images(node: Int, images: Set<CanvasImage>) = (nodes[node] as CanvasNodeView).images(images)
 
 		override fun hide(node: Int, hidden: Boolean) {
 			if (this@GpuiView.hidden[node] == hidden) return
@@ -619,6 +623,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
+		if (started) Bridge.nativeActivityStarted(true)
 		if (resumed) Bridge.nativeActivityResumed(true)
 	}
 
@@ -1763,7 +1768,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.SVG -> SvgNodeView(context, node)
 			Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
 			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
-			Wire.NodeKind.CANVAS -> CanvasNodeView(context, node)
+			Wire.NodeKind.CANVAS -> CanvasNodeView(context, node, animatedImages)
 			Wire.NodeKind.OVERLAY -> OverlayView(context, node, this)
 			else -> throw IllegalArgumentException("unknown node kind $kind")
 		}
@@ -1846,6 +1851,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 */
 	internal fun fontsAdded(families: Set<String>) {
 		for ((node, view) in nodes.withIndex()) {
+			// A canvas looks its fonts up as it draws.
+			if (view is CanvasNodeView) view.invalidate()
 			if (view is TextNodeView && view.fontsAdded(families) || view is TextInputView && view.fontsAdded(families)) {
 				measureAgain(node)
 				view.requestLayout()
@@ -2915,6 +2922,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun displayList(value: Wire.DisplayList) {
 			val canvas = view as? CanvasNodeView ?: return
 			val drawing = Drawing(value)
+			canvas.images(drawing.images)
 			if (!drawing.matches(canvas.drawing)) {
 				transitions.stop(node, Wire.PropId.DISPLAY_LIST)
 			} else if (transitions.move(node, Wire.PropId.DISPLAY_LIST, drawing.channels())) {

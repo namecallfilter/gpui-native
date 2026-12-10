@@ -1,20 +1,27 @@
 //! Canvases that draw paths: one of a fixed size, half red and half blue, one as wide as a box
 //! that the buttons below it narrow and widen, gray with a red square in its top right corner,
-//! one that strokes, clips, turns, scales and trims what it draws and fills by both rules, and
-//! one that paints a green quad with a round top left corner and a black border, styled wider
-//! than the 120 dp it is held to, and wider still in the wide layout.
+//! one that strokes, clips, turns, scales and trims what it draws and fills by both rules, one
+//! that paints a green quad with a round top left corner and a black border, styled wider than
+//! the 120 dp it is held to, and wider still in the wide layout, and one that draws an image of a
+//! red and a blue pixel, stretched with a round corner, in grayscale and fitted inside a square,
+//! above a label in its middle and another at its right end.
 //!
 //! The first is drawn in the render that shows it. The second is drawn once the host has laid it
 //! out, and again at each width it is laid out at after that.
 
-use gpui::native::{SafeAreaElement, StrokeTrim, Transform, TransformedDrawing};
+use std::sync::Arc;
+
+use gpui::native::{
+	ImageDrawing, SafeAreaElement, StrokeTrim, TextDrawing, Transform, TransformedDrawing,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, ContentMask, Corners, Div, Edges, FillOptions, LineCap, Path,
-	PathBuilder, PathStyle, Pixels, Result, Stateful, StrokeOptions, Window, WindowHandle,
-	WindowOptions, black, canvas, div, fill, linear_color_stop, linear_gradient, point, px, rgb,
-	size, white,
+	App, Application, Bounds, ContentMask, Corners, Div, Edges, FillOptions, FontWeight, LineCap,
+	ObjectFit, Path, PathBuilder, PathStyle, Pixels, RenderImage, Result, Stateful, StrokeOptions,
+	TextAlign, TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div, fill,
+	linear_color_stop, linear_gradient, point, px, rgb, size, white,
 };
+use image::{Frame, RgbaImage};
 
 /// The side of the square in the corner of the canvas the buttons resize, in dp.
 const SQUARE: f32 = 20.;
@@ -31,11 +38,13 @@ gpui::native::android_entry!(main);
 #[derive(Debug)]
 pub struct Drawing {
 	wide: bool,
+	swatch: Arc<RenderImage>,
 }
 
 impl Render for Drawing {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let width = if self.wide { 200. } else { 100. };
+		let swatch = Arc::clone(&self.swatch);
 		div()
 			.flex()
 			.flex_col()
@@ -69,6 +78,16 @@ impl Render for Drawing {
 					.w(px(if self.wide { 160. } else { 140. }))
 					.max_w(px(120.))
 					.h(px(60.)),
+			)
+			.child(
+				canvas(
+					|_, _, _| (),
+					move |bounds, (), window, _| {
+						labelled(bounds, &swatch, window);
+					},
+				)
+				.w(px(160.))
+				.h(px(60.)),
 			)
 	}
 }
@@ -189,6 +208,41 @@ fn panel(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.paint_quad(quad);
 }
 
+/// [`swatch`] stretched over a square 40 dp wide with a round top left corner, again in
+/// grayscale, and fitted inside a third square, with the label "Label" under them in the middle
+/// of `bounds` and "End" at their right end.
+fn labelled(bounds: Bounds<Pixels>, swatch: &Arc<RenderImage>, window: &mut Window) {
+	let square = |left: f32| Bounds::new(point(px(left), px(0.)), size(px(40.), px(40.)));
+	let round = Corners {
+		top_left: px(12.),
+		..Corners::default()
+	};
+	let image = |fit, grayscale, left, corners, window: &mut Window| {
+		window.paint_image_source(square(left), corners, Arc::clone(swatch), fit, grayscale);
+	};
+	image(ObjectFit::Fill, false, 0., round, window);
+	image(ObjectFit::Fill, true, 44., Corners::default(), window);
+	image(ObjectFit::Contain, false, 88., Corners::default(), window);
+	let line = Bounds::new(point(px(0.), px(40.)), size(bounds.size.width, px(20.)));
+	let label = |align| TextStyle {
+		color: black(),
+		font_size: px(14.).into(),
+		font_weight: FontWeight::BOLD,
+		text_align: align,
+		..TextStyle::default()
+	};
+	window.paint_text(line, "Label", &label(TextAlign::Center));
+	window.paint_text(line, "End", &label(TextAlign::Right));
+}
+
+/// An image two pixels wide, red and then blue.
+fn swatch() -> RenderImage {
+	// The pixels are blue, green, red and alpha, whatever their type calls them.
+	let pixels = [[0, 0, 0xff, 0xff], [0xff, 0, 0, 0xff]].concat();
+	let image = RgbaImage::from_raw(2, 1, pixels).expect("two pixels are eight bytes");
+	RenderImage::new(vec![Frame::new(image)])
+}
+
 /// A path that fills `bounds`.
 fn rectangle(bounds: Bounds<Pixels>) -> Path<Pixels> {
 	let mut builder = PathBuilder::fill();
@@ -224,6 +278,9 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Drawing>> {
 	cx.open_window(WindowOptions::default(), |_, cx| {
-		cx.new(|_| Drawing { wide: false })
+		cx.new(|_| Drawing {
+			wide: false,
+			swatch: Arc::new(swatch()),
+		})
 	})
 }

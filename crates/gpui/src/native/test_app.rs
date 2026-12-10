@@ -551,6 +551,24 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the Activity that shows the host was started, or stopped if not `started`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn activity_started(&mut self, started: bool) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the Activity of the host that is attached is started or stopped");
+		let attachment = attached.id;
+		self.send(if started {
+			HostEvent::Started { attachment }
+		} else {
+			HostEvent::Stopped { attachment }
+		});
+	}
+
 	/// Reports that the host drew a frame at `time`.
 	///
 	/// # Panics
@@ -870,6 +888,8 @@ impl TestApp {
 			| HostEvent::WindowActive { .. }
 			| HostEvent::Resumed { .. }
 			| HostEvent::Paused { .. }
+			| HostEvent::Started { .. }
+			| HostEvent::Stopped { .. }
 			| HostEvent::Frame { .. }
 			| HostEvent::TextChanged { .. }
 			| HostEvent::Submit { .. }

@@ -11,7 +11,7 @@ use crate::event_targets::EventTargets;
 use crate::key_dispatch::OfferedKey;
 use crate::native::attachment::Attachment;
 use crate::native::{
-	AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, Host, HostEvent,
+	ActivityState, AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, Host, HostEvent,
 	LongPressEvent, NodeId, TextReport, TraceSection, app_method,
 };
 use crate::tree::ListScrolled;
@@ -97,7 +97,7 @@ impl Engine {
 				let mut app = self.app.borrow_mut();
 				app.window_activated(false);
 				app.environment_changed(environment);
-				app.activity_resumed(false);
+				app.activity_changed(ActivityState::Stopped);
 			}
 			HostEvent::Environment {
 				attachment,
@@ -110,7 +110,7 @@ impl Engine {
 				if detached.is_some() {
 					let mut app = self.app.borrow_mut();
 					app.window_activated(false);
-					app.activity_resumed(false);
+					app.activity_changed(ActivityState::Stopped);
 					app.host_detached();
 				}
 			}
@@ -295,11 +295,20 @@ impl Engine {
 			HostEvent::WindowActive { attachment, active } => {
 				self.told_by(attachment, |app| app.window_activated(active));
 			}
-			HostEvent::Resumed { attachment } => {
-				self.told_by(attachment, |app| app.activity_resumed(true));
+			HostEvent::Started { attachment } | HostEvent::Paused { attachment } => {
+				self.told_by(attachment, |app| {
+					app.activity_changed(ActivityState::Started);
+				});
 			}
-			HostEvent::Paused { attachment } => {
-				self.told_by(attachment, |app| app.activity_resumed(false));
+			HostEvent::Resumed { attachment } => {
+				self.told_by(attachment, |app| {
+					app.activity_changed(ActivityState::Resumed);
+				});
+			}
+			HostEvent::Stopped { attachment } => {
+				self.told_by(attachment, |app| {
+					app.activity_changed(ActivityState::Stopped);
+				});
 			}
 			HostEvent::Frame { attachment, time } => {
 				self.told_by(attachment, |app| app.frame_drawn(time));

@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,6 +80,24 @@ class LifecycleTest {
 			// STARTED puts an activity of the test's process in front, which pauses this one.
 			scenario.moveToState(Lifecycle.State.STARTED)
 			awaitStatus(scenario, "Paused: resumed ${resumes + 1} times, paused ${pauses + 2} times")
+		}
+	}
+
+	@Test
+	fun theAppHearsWhenItsActivityIsStoppedAndStartedAndWhenAndroidAsksItToFreeMemory() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val shown = texts(scenario) { it.size > TRIM && it[STATUS].text.startsWith("Resumed:") }
+			val (starts, stops) = Regex("""started (\d+) times, stopped (\d+) times""").find(shown[STARTS].text)!!.destructured
+			assertEquals("Last memory trim: none", shown[TRIM].text)
+
+			// CREATED puts an activity of the test's process in front that covers this one, which stops it.
+			scenario.moveToState(Lifecycle.State.CREATED)
+			scenario.moveToState(Lifecycle.State.RESUMED)
+			val started = "Started: started ${starts.toInt() + 1} times, stopped ${stops.toInt() + 1} times"
+			texts(scenario) { it.size > TRIM && it[STARTS].text == started }
+
+			shell("am send-trim-memory ${instrumentation.targetContext.applicationInfo.processName} RUNNING_LOW")
+			texts(scenario) { it.size > TRIM && it[TRIM].text == "Last memory trim: RunningLow" }
 		}
 	}
 
@@ -198,6 +217,8 @@ class LifecycleTest {
 	private companion object {
 		const val STATUS = 0
 		const val NOTE = 1
+		const val STARTS = 2
+		const val TRIM = 3
 
 		/** How far the items and the list are scrolled, in pixels: neither is a whole number of dp at most densities. */
 		const val ITEMS_SCROLLED = 301

@@ -814,6 +814,21 @@ pub fn native_activity_resumed<'local>(
 	});
 }
 
+/// Tells the app that the Activity that shows the host was started, or stopped if not `started`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_activity_started<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, started: jboolean,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(if started {
+			HostEvent::Started { attachment }
+		} else {
+			HostEvent::Stopped { attachment }
+		});
+	});
+}
+
 /// Returns how many turns the app ran since the last call, how long they took together and how long
 /// the longest took, in nanoseconds.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]

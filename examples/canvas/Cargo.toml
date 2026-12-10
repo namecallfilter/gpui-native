@@ -1,7 +1,7 @@
 [package]
 name = "canvas"
 version = "0.0.0"
-description = "A gpui-native app with canvases that draw paths, of a fixed size and of the size they are laid out at."
+description = "A gpui-native app with canvases that draw paths, images and text, of a fixed size and of the size they are laid out at."
 publish = false
 edition.workspace = true
 license.workspace = true
@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 gpui = { package = "gpui-native", path = "../../crates/gpui" }
+image.workspace = true
 
 [lints]
 workspace = true
