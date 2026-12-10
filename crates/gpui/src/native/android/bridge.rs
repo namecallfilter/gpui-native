@@ -279,10 +279,7 @@ pub fn native_applied<'local>(_env: EnvUnowned<'local>, _class: JClass<'local>, 
 pub fn native_click<'local>(
 	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, source: jint,
 ) {
-	let source = u8::try_from(source)
-		.ok()
-		.and_then(ClickSource::from_code)
-		.expect("the host has the click sources of the wire version it checked when it loaded");
+	let source = click_source(source);
 	MAIN_THREAD.with_borrow_mut(|main| {
 		let attachment = main.attached().id;
 		main.send(HostEvent::Click {
@@ -292,6 +289,53 @@ pub fn native_click<'local>(
 			source,
 		});
 	});
+}
+
+/// Tells the app that `source`, the code of a [`ClickSource`], made a long press on the view of
+/// `node` when `seq` was the last batch applied, with a finger that came down at (`x`, `y`) in the
+/// host's view, in dp, if it is a touch.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_long_press<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, source: jint,
+	x: jfloat, y: jfloat,
+) {
+	let source = click_source(source);
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::LongPress {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			source,
+			x,
+			y,
+		});
+	});
+}
+
+/// Tells the app that a touch tapped the view of `node` twice when `seq` was the last batch
+/// applied, with a finger that came down for the second tap at (`x`, `y`) in the host's view, in dp.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_double_tap<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, x: jfloat, y: jfloat,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::DoubleTap {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			x,
+			y,
+		});
+	});
+}
+
+fn click_source(code: jint) -> ClickSource {
+	u8::try_from(code)
+		.ok()
+		.and_then(ClickSource::from_code)
+		.expect("the host has the click sources of the wire version it checked when it loaded")
 }
 
 /// Tells the app that a touch went down and came up on the modal overlay `node` and on none of its

@@ -752,6 +752,23 @@ fn the_accessibility_props_have_the_pinned_bytes() {
 }
 
 #[test]
+fn the_long_press_and_double_tap_props_have_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[Prop::LongPressable(true), Prop::DoubleTappable(true)].map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		91, 0, 1, // LongPressable = true
+		92, 0, 1, // DoubleTappable = true
+		0, 0,
+	]);
+}
+
+#[test]
 fn the_layout_report_prop_has_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::ReportsLayout(true))]);

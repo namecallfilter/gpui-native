@@ -281,6 +281,20 @@ features and font fallbacks.
   the host, and its listeners take over at once. A listener that `cx.listener` made does nothing once its
   entity is released, so a click on a view that the app has dropped but the host still shows goes on to the
   listeners around it.
+- **Long presses and double taps**, which GPUI lacks, are listened for with `on_long_press` and `on_double_tap`
+  of `gpui::native::GestureElement`, on any element that takes mouse listeners. An element with either is a
+  click target, as one with a click listener is, and only its own listeners run, not those of the elements
+  around it. Android decides what a long press is: a finger that stays down for the time that the user has set,
+  Enter or Space held down, or an accessibility service that asks for one, which `LongPressEvent::source` tells
+  apart. The listener runs while the finger is still down, with Android's haptic feedback, and no click follows.
+  In a text input it runs in place of Android's selection of the word under the finger. The host decides what
+  a double tap is, by Android's own times and distances: two taps of a finger on the element, which then make no
+  click. So a tap on an element with a double tap listener is told of as a click only once 300 ms have passed
+  with no second, or before that as another finger comes down elsewhere or another click is made, so that clicks
+  are told of in the order they were made in. A second touch that scrolls, drags or is a long press leaves the
+  first a click. A tap on an element with no double tap listener waits for nothing, and neither does a click of a
+  keyboard or an accessibility service, which never makes a double tap. A finger that something around the
+  element starts to scroll or drag with makes neither.
 - **Focus:** an element that tracks a handle has a view that Android can focus, and Android decides where
   focus is. A handle that the app focuses is focused at once, and the host focuses the element's view at the
   end of the turn. In touch mode Android focuses only a view that a touch can focus, which no element's is

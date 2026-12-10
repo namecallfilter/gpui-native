@@ -31,8 +31,9 @@ use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, Valu
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
 use crate::native::{
-	AppExt, AppMethods, BackEvent, Base, Clipboard, DismissAction, DragEnded, Environment,
-	FrameIds, HostMethod, HostRequests, OpenUrl, RangeAction, Settled, TextReport, ValueIds,
+	AppExt, AppMethods, BackEvent, Base, Clipboard, DismissAction, DoubleTapEvent, DragEnded,
+	Environment, FrameIds, HostMethod, HostRequests, LongPressEvent, OpenUrl, RangeAction, Settled,
+	TextReport, ValueIds,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
@@ -776,6 +777,50 @@ impl App {
 			}
 		})
 		.expect("a host has views to click only once the app has opened its window");
+	}
+
+	/// Runs the long press listeners of `node` for `event`, from the first added to the last, until
+	/// one of them stops the propagation.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports long
+	/// presses only on the nodes it was told are long pressable.
+	pub(crate) fn long_press(
+		&mut self, node: NodeId, event: LongPressEvent, shown: Option<&EventTargets>,
+	) {
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listeners = shown.unwrap_or(rendered).long_pressed(node);
+			dispatch(listeners.long_press.iter(), &event, window, cx);
+		})
+		.expect("a host has views to press only once the app has opened its window");
+	}
+
+	/// Runs the double tap listeners of `node` for `event`, from the first added to the last, until
+	/// one of them stops the propagation.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports double
+	/// taps only on the nodes it was told are double tappable.
+	pub(crate) fn double_tap(
+		&mut self, node: NodeId, event: DoubleTapEvent, shown: Option<&EventTargets>,
+	) {
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listeners = shown.unwrap_or(rendered).double_tapped(node);
+			dispatch(listeners.double_tap.iter(), &event, window, cx);
+		})
+		.expect("a host has views to tap only once the app has opened its window");
 	}
 
 	/// Runs the listeners of the overlay `node` for a touch outside it, from the first added to
