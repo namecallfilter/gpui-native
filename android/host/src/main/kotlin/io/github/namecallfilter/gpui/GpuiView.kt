@@ -316,6 +316,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
 
+		override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
+			if (activity === activity()) SavedState.app.restore(savedInstanceState?.getString(SavedState.KEY))
+		}
+
 		override fun onActivityStarted(activity: Activity) {
 			if (activity !== activity()) return
 			drivenValues.started = true
@@ -339,7 +343,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (attachment != null) Bridge.nativeActivityStarted(false)
 		}
 
-		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {
+			if (activity === activity()) SavedState.app.kept?.let { outState.putString(SavedState.KEY, it) }
+		}
 	}
 
 	init {
@@ -577,6 +583,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			GpuiHost.shows(it)
 			PictureInPicture.shown.value = it.isInPictureInPictureMode
 		}
+		// A view made after its Activity's onCreate hears of no state that the Activity was made with.
+		SavedState.app.restore(null)
 		attachesAtLayout = false
 		applied = 0
 		reportedFocus = NO_NODE

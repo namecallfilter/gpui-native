@@ -2,13 +2,14 @@
 //! column of items that scrolls, a long list, and a note, which can have the focus. The line at the
 //! top says whether the Activity is resumed, and how many times it was resumed and paused. Under the
 //! note, a line says the same of its starts and stops, and another what Android last asked the app
-//! to free of its memory.
+//! to free of its memory. The app keeps the note for the process that Android starts again after it
+//! killed this one, and puts it back there.
 
 use std::ops::Range;
 
 use gpui::native::{
-	AppExt, ContextExt, KeyboardAvoidingElement, MemoryTrim, MemoryTrims, SafeAreaElement,
-	TextInputState, WindowExt, text_input,
+	AppExt, ContextExt, KeyboardAvoidingElement, MemoryTrim, MemoryTrims, RestoredState,
+	SafeAreaElement, SaveState, TextInputEvent, TextInputState, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -44,6 +45,8 @@ pub struct Screen {
 	_start: Subscription,
 	trim: Option<MemoryTrim>,
 	_trims: Task<Result<()>>,
+	_note_changes: Subscription,
+	_restoring: Task<Result<()>>,
 }
 
 impl Render for Screen {
@@ -96,42 +99,53 @@ fn row(row: usize) -> Div {
 	div().p_2().child(format!("Row {row}"))
 }
 
-/// Opens the app's window, with the note empty and nothing scrolled, and hears of the memory that
-/// Android asks the app to free.
+/// Opens the app's window, with nothing scrolled and the note empty or as the app kept it before
+/// Android killed its process, and hears of the memory that Android asks the app to free.
 ///
 /// # Errors
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Screen>> {
 	cx.open_window(WindowOptions::default(), |window, cx| {
-		cx.new(|cx: &mut Context<Screen>| Screen {
-			note: cx.new(TextInputState::new),
-			resumed: window.is_activity_resumed(),
-			resumes: 0,
-			pauses: 0,
-			_resumption: cx.observe_activity_resumption(window, |screen, window, cx| {
-				screen.resumed = window.is_activity_resumed();
-				if screen.resumed {
-					screen.resumes += 1;
-				} else {
-					screen.pauses += 1;
-				}
-				cx.notify();
-			}),
-			started: window.is_activity_started(),
-			starts: 0,
-			stops: 0,
-			_start: cx.observe_activity_start(window, |screen, window, cx| {
-				screen.started = window.is_activity_started();
-				if screen.started {
-					screen.starts += 1;
-				} else {
-					screen.stops += 1;
-				}
-				cx.notify();
-			}),
-			trim: None,
-			_trims: hear_trims(cx),
+		cx.new(|cx: &mut Context<Screen>| {
+			let note = cx.new(TextInputState::new);
+			Screen {
+				_note_changes: cx.subscribe(&note, |_, note, event, cx| {
+					if let TextInputEvent::Changed = event {
+						let state = Some(note.read(cx).text().as_ref());
+						let save = cx.call_host(&SaveState { state });
+						cx.foreground_executor().spawn(save).detach_and_log_err(cx);
+					}
+				}),
+				_restoring: restore_note(cx),
+				note,
+				resumed: window.is_activity_resumed(),
+				resumes: 0,
+				pauses: 0,
+				_resumption: cx.observe_activity_resumption(window, |screen, window, cx| {
+					screen.resumed = window.is_activity_resumed();
+					if screen.resumed {
+						screen.resumes += 1;
+					} else {
+						screen.pauses += 1;
+					}
+					cx.notify();
+				}),
+				started: window.is_activity_started(),
+				starts: 0,
+				stops: 0,
+				_start: cx.observe_activity_start(window, |screen, window, cx| {
+					screen.started = window.is_activity_started();
+					if screen.started {
+						screen.starts += 1;
+					} else {
+						screen.stops += 1;
+					}
+					cx.notify();
+				}),
+				trim: None,
+				_trims: hear_trims(cx),
+			}
 		})
 	})
 }
@@ -145,6 +159,19 @@ fn hear_trims(cx: &mut Context<Screen>) -> Task<Result<()>> {
 			screen.update(cx, |screen, cx| {
 				screen.trim = Some(trim);
 				cx.notify();
+			})?;
+		}
+		Ok(())
+	})
+}
+
+/// Puts the note that the app kept before Android killed its process back in the note.
+fn restore_note(cx: &mut Context<Screen>) -> Task<Result<()>> {
+	let restored = cx.call_host(&RestoredState);
+	cx.spawn(async move |screen, cx| {
+		if let Some(text) = restored.await? {
+			screen.update(cx, |screen, cx| {
+				screen.note.update(cx, |note, cx| note.set_text(text, cx));
 			})?;
 		}
 		Ok(())

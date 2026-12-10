@@ -39,7 +39,8 @@ box that buttons narrow and widen, one that strokes, clips, turns, scales and tr
 and fills by both rules, and one that paints a quad, `examples/lifecycle` is a column of items, a
 list and a note that a new Activity
 finds where they were, under a line that says when the Activity is resumed and paused and lines that
-say when it is started and stopped and what Android last asked the app to free of its memory,
+say when it is started and stopped and what Android last asked the app to free of its memory, whose
+note also comes back after Android kills the app's process,
 `examples/environment` is what the host tells the app of its view and its screen, which its tests
 also show under the system bars, `examples/fields` is a code in an input that buttons make one of
 an email address, a number, a phone number or a web address, read only or disabled, either also as

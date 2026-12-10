@@ -13,8 +13,8 @@ use gpui::native::{
 	HostItems, HostMethod, HostRequest, HostStream, Intent, Intents, KeepContentAccess,
 	KeptContent, MediaKind, MemoryTrim, MemoryTrims, NotificationImportance, NotificationStatus,
 	PermissionStatus, PickFiles, PickMedia, PostNotification, QueryContent, ReadPreference,
-	ReadSecret, ReleaseContentAccess, RequestId, RequestPermissions, Share, TestApp,
-	WritePreference, WriteSecret,
+	ReadSecret, ReleaseContentAccess, RequestId, RequestPermissions, RestoredState, SaveState,
+	Share, TestApp, WritePreference, WriteSecret,
 };
 use gpui::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -466,6 +466,23 @@ fn memory_trims_are_told_from_the_least_to_the_most_by_the_names_the_host_has_th
 		MemoryTrim::Complete
 	]);
 	assert!(trims.is_sorted(), "{trims:?}");
+}
+
+#[test]
+fn state_is_kept_and_restored_as_the_host_has_it() {
+	let keep = SaveState { state: Some("a") };
+	answered(&keep, "gpui.save_state", r#"{"state":"a"}"#, "null");
+	let clear = SaveState { state: None };
+	answered(&clear, "gpui.save_state", r#"{"state":null}"#, "null");
+
+	assert_eq!(
+		answered(&RestoredState, "gpui.restored_state", "null", r#""a""#),
+		Some("a".to_owned())
+	);
+	assert_eq!(
+		answered(&RestoredState, "gpui.restored_state", "null", "null"),
+		None
+	);
 }
 
 #[test]
