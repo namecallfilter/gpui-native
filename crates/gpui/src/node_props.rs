@@ -10,6 +10,7 @@ use crate::native::{
 	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, NamedValues, NodeBinding,
 	NodeDrag, TextInput, Timing,
 };
+use crate::tab_order::TabPlace;
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
 	Entity, Fill, FlexDirection, FlexWrap, FontStyle, Hsla, ImageStyle, Length, ObjectFit,
@@ -69,6 +70,7 @@ pub(crate) struct NodeProps {
 	/// not their own value.
 	pressed: wire::AnimatedValuesBuf,
 	focus: FocusProps,
+	tab_place: TabPlace,
 	/// Where the node's props that are drawn and not laid out go when it is removed, where that is
 	/// not their own value.
 	exit: wire::AnimatedValuesBuf,
@@ -392,6 +394,7 @@ impl NodeProps {
 			ripple: self.ripple,
 			pressed: self.pressed.clone(),
 			focus: self.focus.clone(),
+			tab_place: self.tab_place,
 			exit: wire::AnimatedValuesBuf::default(),
 			text: self.text.clone(),
 			pointer_events,
@@ -557,6 +560,16 @@ impl NodeProps {
 	pub(crate) fn with_focusable(mut self, focusable: bool) -> Self {
 		self.focusable = focusable;
 		self
+	}
+
+	/// These props for a node that comes in the tab order at `place`.
+	pub(crate) fn with_tab_place(mut self, place: TabPlace) -> Self {
+		self.tab_place = place;
+		self
+	}
+
+	pub(crate) fn tab_place(&self) -> TabPlace {
+		self.tab_place
 	}
 
 	/// These props for a node that tells accessibility services what `accessibility` says, and
@@ -811,6 +824,7 @@ impl NodeProps {
 			transitions: self.transitions.clone(),
 			pressed: self.pressed.clone(),
 			focus: self.focus.clone(),
+			tab_place: self.tab_place,
 			exit: self.exit.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			occludes: self.occludes,
@@ -854,7 +868,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 135] {
+	fn props(&self) -> [Prop<'_>; 138] {
 		self.props_with_style(&self.style)
 	}
 
@@ -863,7 +877,12 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 135] {
+	#[expect(
+		clippy::large_stack_arrays,
+		reason = "a box would be allocated for each node that is compared, and the array is gone \
+		          before the tree's recursion goes on"
+	)]
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 138] {
 		let Self {
 			style: _,
 			text,
@@ -888,6 +907,7 @@ impl NodeProps {
 			transitions,
 			pressed,
 			focus,
+			tab_place,
 			exit,
 			avoids_keyboard,
 			occludes,
@@ -986,6 +1006,9 @@ impl NodeProps {
 			Prop::DuplicatesParentState(focus.duplicates_parent_state()),
 			Prop::DefaultFocusHighlight(focus.default_highlight()),
 			Prop::Occlude(*occludes),
+			Prop::TabIndex(tab_place.index()),
+			Prop::TabGroup(tab_place.group),
+			Prop::TabStop(tab_place.stop.unwrap_or(true)),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -1083,6 +1106,7 @@ impl Default for NodeProps {
 			transitions: wire::TransitionsBuf::default(),
 			pressed: wire::AnimatedValuesBuf::default(),
 			focus: FocusProps::default(),
+			tab_place: TabPlace::default(),
 			exit: wire::AnimatedValuesBuf::default(),
 			avoids_keyboard: false,
 			occludes: false,

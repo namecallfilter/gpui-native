@@ -156,6 +156,9 @@ internal object Wire {
 		const val DUPLICATES_PARENT_STATE = 88
 		const val DEFAULT_FOCUS_HIGHLIGHT = 89
 		const val OCCLUDE = 90
+		const val TAB_INDEX = 91
+		const val TAB_GROUP = 92
+		const val TAB_STOP = 93
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -1056,6 +1059,9 @@ internal object Wire {
 		abstract fun duplicatesParentState(value: Boolean)
 		abstract fun defaultFocusHighlight(value: Boolean)
 		abstract fun occlude(value: Boolean)
+		abstract fun tabIndex(value: Int)
+		abstract fun tabGroup(value: Boolean)
+		abstract fun tabStop(value: Boolean)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1195,6 +1201,9 @@ internal object Wire {
 				PropId.DUPLICATES_PARENT_STATE -> duplicatesParentState(buffer.get().toInt() != 0)
 				PropId.DEFAULT_FOCUS_HIGHLIGHT -> defaultFocusHighlight(buffer.get().toInt() != 0)
 				PropId.OCCLUDE -> occlude(buffer.get().toInt() != 0)
+				PropId.TAB_INDEX -> tabIndex(buffer.getInt())
+				PropId.TAB_GROUP -> tabGroup(buffer.get().toInt() != 0)
+				PropId.TAB_STOP -> tabStop(buffer.get().toInt() != 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1337,6 +1346,9 @@ internal object Wire {
 				PropId.DUPLICATES_PARENT_STATE -> duplicatesParentState(false)
 				PropId.DEFAULT_FOCUS_HIGHLIGHT -> defaultFocusHighlight(true)
 				PropId.OCCLUDE -> occlude(false)
+				PropId.TAB_INDEX -> tabIndex(0)
+				PropId.TAB_GROUP -> tabGroup(false)
+				PropId.TAB_STOP -> tabStop(true)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1478,6 +1490,9 @@ internal object Wire {
 			duplicatesParentState(false)
 			defaultFocusHighlight(true)
 			occlude(false)
+			tabIndex(0)
+			tabGroup(false)
+			tabStop(true)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

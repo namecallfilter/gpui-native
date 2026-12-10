@@ -7,6 +7,7 @@ use std::rc::{Rc, Weak};
 use std::{mem, ptr};
 
 use crate::subscription::SubscriberSet;
+use crate::tab_order::{TabOrder, TabPlace};
 use crate::{App, Window};
 
 /// A handle which can be used to track and manipulate the focused element in a window.
@@ -16,14 +17,15 @@ use crate::{App, Window};
 /// moved focus to it and the host has yet to answer. See [`Window::focus`] for what Android
 /// lets the app focus.
 pub struct FocusHandle {
-	/// Shared by the handle and its clones and by no other handle, so it is what tells them apart.
-	id: Rc<()>,
+	/// The handle's place in the tab order. It is shared by the handle and its clones and by no
+	/// other handle, so it is also what tells them apart.
+	id: Rc<Cell<TabPlace>>,
 }
 
 /// A weak reference to a focus handle.
 #[derive(Clone)]
 pub struct WeakFocusHandle {
-	id: Weak<()>,
+	id: Weak<Cell<TabPlace>>,
 }
 
 /// One element that tracked a handle when the window was last rendered.
@@ -67,6 +69,7 @@ pub(crate) struct WindowFocus {
 	/// The elements that tracked a handle when the window was last rendered, each before those
 	/// inside it.
 	rendered: Vec<Focusable>,
+	tab_order: TabOrder,
 	/// What the focus listeners were last told has focus.
 	told: Option<WeakFocusHandle>,
 	listeners: SubscriberSet<(), FocusListener>,
@@ -75,7 +78,37 @@ pub(crate) struct WindowFocus {
 
 impl FocusHandle {
 	pub(crate) fn new() -> Self {
-		Self { id: Rc::new(()) }
+		Self { id: Rc::default() }
+	}
+
+	/// Sets the tab index of the element associated with this handle, which
+	/// [`InteractiveElement::tab_index`](crate::InteractiveElement::tab_index) says the meaning
+	/// of. A handle that is given one is a tab stop only once [`tab_stop`](Self::tab_stop) makes
+	/// it one.
+	///
+	/// It is the index of the handle's clones too, and counts from the next render of the element.
+	#[must_use]
+	pub fn tab_index(self, index: isize) -> Self {
+		let mut place = self.id.get();
+		place.set_index(index);
+		self.id.set(place);
+		self
+	}
+
+	/// Sets whether the element associated with this handle is a tab stop, which
+	/// [`InteractiveElement::tab_stop`](crate::InteractiveElement::tab_stop) says the meaning of.
+	///
+	/// It is so for the handle's clones too, and counts from the next render of the element.
+	#[must_use]
+	pub fn tab_stop(self, tab_stop: bool) -> Self {
+		let mut place = self.id.get();
+		place.stop = Some(tab_stop);
+		self.id.set(place);
+		self
+	}
+
+	pub(crate) fn tab_place(&self) -> TabPlace {
+		self.id.get()
 	}
 
 	/// Converts this focus handle into a weak variant, which does not prevent it from being
@@ -208,6 +241,7 @@ impl WindowFocus {
 			changed: false,
 			read: Cell::new(false),
 			rendered: Vec::new(),
+			tab_order: TabOrder::default(),
 			told: None,
 			listeners: SubscriberSet::new(),
 			activation_observers: SubscriberSet::new(),
@@ -342,9 +376,19 @@ impl WindowFocus {
 		self.read.replace(outer)
 	}
 
-	/// Records which elements tracked a handle in the render that just ended.
-	pub(crate) fn rendered(&mut self, focusables: Vec<Focusable>) {
+	/// Records which elements tracked a handle in the render that just ended, and the order that
+	/// the app moves focus through them in.
+	pub(crate) fn rendered(&mut self, focusables: Vec<Focusable>, tab_order: TabOrder) {
 		self.rendered = focusables;
+		self.tab_order = tab_order;
+	}
+
+	pub(crate) fn next_tab_stop(&self) -> Option<FocusHandle> {
+		self.tab_order.next(self.focused.as_ref())
+	}
+
+	pub(crate) fn prev_tab_stop(&self) -> Option<FocusHandle> {
+		self.tab_order.prev(self.focused.as_ref())
 	}
 
 	/// How focus moved since the listeners were last told, if it did. They are told of it now.

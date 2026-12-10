@@ -3,6 +3,7 @@ mod inherited_text;
 mod list;
 mod old_children;
 mod overlay;
+mod tab_stops;
 mod values;
 
 use std::borrow::Cow;
@@ -30,6 +31,7 @@ use crate::native::{
 	Overlay as OverlayElement, TextInputState, Timing,
 };
 use crate::node_props::NodeProps;
+use crate::tab_order::TabOrder;
 use crate::window::ElementStates;
 use crate::{
 	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, ImageSource, ImageStyle,
@@ -96,6 +98,8 @@ struct Node {
 	input: Option<InputNode>,
 	/// Present on an overlay.
 	overlay: Option<Overlay>,
+	/// The handle that the element is focused by if it can be focused and tracks none.
+	focus_handle: Option<FocusHandle>,
 	/// The group that the element names.
 	group: Option<SharedString>,
 	/// The groups whose feedback the element left out at a commit, which a warning named.
@@ -420,6 +424,12 @@ impl Tree {
 			window,
 		);
 		shown
+	}
+
+	/// The order that the app moves focus in through the elements that the last update placed.
+	pub(crate) fn tab_order(&self) -> TabOrder {
+		self.root
+			.map_or_default(|root| tab_stops::tab_order(&self.nodes, root, &self.event_targets))
 	}
 
 	pub(crate) fn event_targets(&self) -> &EventTargets {
@@ -1127,6 +1137,8 @@ impl Commit<'_> {
 			listeners,
 			tracked_scroll_handle,
 			tracked_focus_handle,
+			focusable,
+			tab_place,
 			accessibility,
 			safe_area_padding,
 			transitions,
@@ -1176,8 +1188,15 @@ impl Commit<'_> {
 			_ => props,
 		};
 		let adjustable = !listeners.range_action.is_empty();
+		let own_focus_handle = (focusable && tracked_focus_handle.is_none()).then(|| {
+			let kept = existing.and_then(|id| self.nodes.get(id).focus_handle.clone());
+			kept.unwrap_or_else(FocusHandle::new)
+		});
+		let focus_handle = tracked_focus_handle.as_ref().or(own_focus_handle.as_ref());
+		let tab_place = focus_handle.map_or(tab_place, |handle| handle.tab_place().or(tab_place));
 		let props = of_kind(props, &text.style)
-			.with_focusable(tracked_focus_handle.is_some())
+			.with_focusable(focus_handle.is_some())
+			.with_tab_place(tab_place)
 			.with_accessibility(
 				accessibility.map_or_else(Accessibility::default, |given| *given),
 				adjustable,
@@ -1211,9 +1230,10 @@ impl Commit<'_> {
 		let target = EventTarget {
 			listeners,
 			clickable: self.nodes.get(id).props.clickable(),
-			focus: tracked_focus_handle.as_ref().map(FocusHandle::downgrade),
+			focus: focus_handle.map(FocusHandle::downgrade),
 			holds_events: kind == NodeKind::Overlay || occludes,
 		};
+		self.nodes.get_mut(id).focus_handle = own_focus_handle;
 		self.target(id, target, &mut around);
 		self.grouped(id, group.clone(), dropped, dropped_focus, around);
 		Made {
@@ -1464,6 +1484,7 @@ impl Commit<'_> {
 			image_load: None,
 			input: None,
 			overlay: None,
+			focus_handle: None,
 			group: None,
 			warned_groups: Vec::new(),
 			warned_focus_group: None,

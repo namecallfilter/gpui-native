@@ -365,6 +365,32 @@ impl Window {
 		self.focus.blur();
 	}
 
+	/// Move focus to next tab stop.
+	///
+	/// The tab stops are the elements that [`tab_index`](crate::InteractiveElement::tab_index)
+	/// makes one, and those that track a handle that
+	/// [`FocusHandle::tab_stop`] makes one, as the window was last rendered. Those that are
+	/// hidden or beneath a modal overlay are left out. After the last comes the first, which is
+	/// also the next where nothing is focused. Focus moves as [`focus`](Self::focus) moves it.
+	///
+	/// The Tab key needs no call to this: the host moves focus by itself, and to the elements that
+	/// Android can focus and that are no tab stop too, unless `tab_stop(false)` keeps it from them.
+	pub fn focus_next(&mut self) {
+		if let Some(handle) = self.focus.next_tab_stop() {
+			self.focus(&handle);
+		}
+	}
+
+	/// Move focus to previous tab stop.
+	///
+	/// The tab stops are those that [`focus_next`](Self::focus_next) moves through. Before the
+	/// first comes the last, which is also the one before where nothing is focused.
+	pub fn focus_prev(&mut self) {
+		if let Some(handle) = self.focus.prev_tab_stop() {
+			self.focus(&handle);
+		}
+	}
+
 	/// Returns whether this window is focused by the operating system (receiving key events).
 	///
 	/// A view that asks this while it renders is rendered again when it changes.
@@ -823,7 +849,9 @@ impl Presentation {
 				.clone()
 				.expect("`open_window` sets the root view before the window can be drawn");
 			shown = Some(tree.update(root, window, cx, &mut writer, focus_changed));
-			window.focus.rendered(tree.event_targets().focusables());
+			window
+				.focus
+				.rendered(tree.event_targets().focusables(), tree.tab_order());
 			cx.notified.clear();
 			cx.render_state = RenderState::UpToDate;
 		}
