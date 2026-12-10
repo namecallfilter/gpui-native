@@ -192,6 +192,7 @@ internal object Wire {
 		const val AUTO_MIRRORED = 226
 		const val BACKGROUND_GRADIENT = 230
 		const val CLIP_SHAPE = 231
+		const val BLUR = 232
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -978,6 +979,7 @@ internal object Wire {
 		abstract fun elevation(value: Float)
 		abstract fun borderGapStart(value: Float)
 		abstract fun borderGapLength(value: Float)
+		abstract fun blur(value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1014,6 +1016,7 @@ internal object Wire {
 				PropId.ELEVATION -> elevation(buffer.getFloat())
 				PropId.BORDER_GAP_START -> borderGapStart(buffer.getFloat())
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(buffer.getFloat())
+				PropId.BLUR -> blur(buffer.getFloat())
 				else -> throw IllegalArgumentException("prop $id is not one that a transition can move")
 			}
 		}
@@ -1052,6 +1055,7 @@ internal object Wire {
 		override fun elevation(value: Float) = Unit
 		override fun borderGapStart(value: Float) = Unit
 		override fun borderGapLength(value: Float) = Unit
+		override fun blur(value: Float) = Unit
 	}
 
 	/** Values of props that a transition can move, [size] of them, each a prop's id and its value. */
@@ -1205,6 +1209,7 @@ internal object Wire {
 		abstract fun autoMirrored(value: Boolean)
 		abstract fun backgroundGradient(value: Gradient?)
 		abstract fun clipShape(value: Outline?)
+		abstract fun blur(value: Float)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1354,6 +1359,7 @@ internal object Wire {
 				PropId.AUTO_MIRRORED -> autoMirrored(buffer.get().toInt() != 0)
 				PropId.BACKGROUND_GRADIENT -> backgroundGradient(if (buffer.get().toInt() != 0) readGradient(buffer) else null)
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
+				PropId.BLUR -> blur(buffer.getFloat())
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1506,6 +1512,7 @@ internal object Wire {
 				PropId.AUTO_MIRRORED -> autoMirrored(false)
 				PropId.BACKGROUND_GRADIENT -> backgroundGradient(null)
 				PropId.CLIP_SHAPE -> clipShape(null)
+				PropId.BLUR -> blur(0.0f)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1657,6 +1664,7 @@ internal object Wire {
 			autoMirrored(false)
 			backgroundGradient(null)
 			clipShape(null)
+			blur(0.0f)
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

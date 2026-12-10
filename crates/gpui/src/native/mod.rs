@@ -1,8 +1,8 @@
 //! What this engine has that GPUI does not: the boundary to the host that owns the native views,
 //! images in text, what elements tell accessibility services, views that the app makes itself,
 //! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
-//! transformed groups and with trimmed strokes, radial gradients, elements cut to a path, the
-//! Activity that shows the window, what covers the host's view and the system's colors, transforms
+//! transformed groups and with trimmed strokes, radial gradients, elements cut to a path, blurred
+//! elements, the Activity that shows the window, what covers the host's view and the system's colors, transforms
 //! that move, scale and turn where an element is drawn, transitions that the host runs, Android's
 //! ripple, boxes larger than an element that it takes touches in, numbers on the host that move props
 //! without a render, long presses and double taps, overlays, props that take their lengths from the frames of other

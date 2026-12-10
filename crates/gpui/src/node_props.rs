@@ -203,6 +203,7 @@ struct StyleProps {
 	scale_y: f32,
 	rotation: f32,
 	elevation: f32,
+	blur: f32,
 	overflow_x: wire::Overflow,
 	overflow_y: wire::Overflow,
 	border_overlay: bool,
@@ -914,7 +915,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 145] {
+	fn props(&self) -> [Prop<'_>; 146] {
 		self.props_with_style(&self.style)
 	}
 
@@ -927,7 +928,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 145] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 146] {
 		let Self {
 			style: _,
 			text,
@@ -1090,6 +1091,7 @@ impl NodeProps {
 			Prop::AutoMirrored(style.auto_mirrored),
 			Prop::BackgroundGradient(style.background_gradient),
 			Prop::ClipShape(clip_shape.as_ref().map(wire::OutlineBuf::as_outline)),
+			Prop::Blur(style.blur),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -1263,6 +1265,7 @@ impl StyleProps {
 			scale_y: finite_scale(style.scale.height),
 			rotation: style.rotate,
 			elevation: style.elevation.into(),
+			blur: style.blur.into(),
 			overflow_x: overflow(style.overflow.x),
 			overflow_y: overflow(style.overflow.y),
 			border_overlay: style.border_overlay,

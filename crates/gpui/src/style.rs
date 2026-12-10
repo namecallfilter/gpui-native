@@ -271,6 +271,9 @@ pub struct Style {
 	/// How far above its parent the element is, which casts a shadow under it.
 	pub elevation: Pixels,
 
+	/// The standard deviation of the blur that the element is drawn with.
+	pub blur: Pixels,
+
 	/// Whether the element's border is an overlay, which is drawn as a border is but takes no room
 	/// in layout.
 	pub border_overlay: bool,
@@ -601,6 +604,7 @@ impl Default for Style {
 			scale: size(1., 1.),
 			rotate: 0.,
 			elevation: Pixels::ZERO,
+			blur: Pixels::ZERO,
 			border_overlay: false,
 			border_gap_edge: Edge::default(),
 			border_gap_start: AbsoluteLength::default(),

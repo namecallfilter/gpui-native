@@ -1,7 +1,7 @@
 [package]
 name = "effects"
 version = "0.0.0"
-description = "Elements filled with gradients and cut to a path, on a gpui-native host."
+description = "Elements filled with gradients, cut to a path and blurred, on a gpui-native host."
 publish = false
 edition.workspace = true
 license.workspace = true
