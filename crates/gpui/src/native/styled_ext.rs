@@ -65,6 +65,19 @@ pub trait StyledExt: Styled {
 		self
 	}
 
+	/// Draw the element blurred, with everything in it, its background and its border, as CSS's
+	/// `blur` filter does, with `radius` as the standard deviation. Its shadows are not blurred.
+	///
+	/// The blur spreads past the element's bounds, but what is drawn past them is cut off there
+	/// before it is blurred, and the element's opacity fades it as one picture. Android blurs a view
+	/// from Android 12 on, and only on a canvas that the GPU draws. On Android 10 and 11 the element
+	/// is drawn as it is with no blur.
+	#[must_use]
+	fn blur(mut self, radius: Pixels) -> Self {
+		self.style().blur = Some(radius);
+		self
+	}
+
 	/// Make the element's border an overlay: it is drawn as a border is, inside the element's
 	/// bounds and over what is in it, with the same widths, color and corners, but it takes no room
 	/// in layout, so the element's padding starts at its edges and what it scrolls ends with its

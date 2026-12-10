@@ -48,6 +48,8 @@ pub enum Animated {
 	/// How far above its parent the element is, which never goes below 0 while a spring
 	/// overshoots.
 	Elevation,
+	/// How blurred the element is, which never goes below 0 while a spring overshoots.
+	Blur,
 	/// The width of the element's border along each edge, which never goes below 0 while a spring
 	/// overshoots. A border that takes room in layout, which is not an
 	/// [overlay](super::StyledExt::border_overlay), moves what is in the element on its way, as a
@@ -97,6 +99,7 @@ impl Animated {
 				PropId::BottomLeftRadius,
 			],
 			Self::Elevation => &[PropId::Elevation],
+			Self::Blur => &[PropId::Blur],
 			Self::BorderWidths => &[
 				PropId::BorderTopWidth,
 				PropId::BorderRightWidth,

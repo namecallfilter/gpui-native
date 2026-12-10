@@ -1,11 +1,11 @@
 //! The example builds against the crate the way an app does, and its boxes send the gradients that
-//! fill them and the shapes they are cut to.
+//! fill them, the shapes they are cut to and their blurs.
 
 use gpui::native::TestApp;
 use gpui_native_wire::Batch;
 
 #[test]
-fn the_boxes_send_their_gradients_and_their_shapes() {
+fn the_boxes_send_their_gradients_their_shapes_and_their_blurs() {
 	let mut app = TestApp::new();
 	app.update(effects::open)
 		.expect("the app has no window yet");
@@ -19,4 +19,5 @@ fn the_boxes_send_their_gradients_and_their_shapes() {
 	assert_eq!(count("kind: Linear"), 5, "{ops:#?}");
 	assert_eq!(count("kind: Radial"), 1, "{ops:#?}");
 	assert_eq!(count("Set(ClipShape"), 3, "{ops:#?}");
+	assert_eq!(count("Set(Blur(6.0))"), 2, "{ops:#?}");
 }

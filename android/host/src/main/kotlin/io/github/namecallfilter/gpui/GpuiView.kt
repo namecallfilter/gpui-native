@@ -2166,6 +2166,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun elevation(value: Float) = set { it.elevation(value) }
 
+		override fun blur(value: Float) = set { it.blur(value) }
+
 		/**
 		 * Moves the node's view along the axis of [prop] to [length], one channel that is a length in the unit [tag]. Only
 		 * a node that has been moved has a [Translation]. A change of unit applies at once, unless the view is drawn at 0
@@ -2434,6 +2436,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					into[0] = (box?.radius(corner(prop)) ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.ELEVATION -> into[0] = (box?.elevation ?: 0f) / resources.displayMetrics.density
+				Wire.PropId.BLUR -> into[0] = (box?.blur ?: 0f) / resources.displayMetrics.density
 				in BORDER_WIDTHS -> into[0] = (box?.borderWidth(edge(prop)) ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.BORDER_GAP_START -> into[0] = (box?.gapStart ?: 0f) / resources.displayMetrics.density
 				Wire.PropId.BORDER_GAP_LENGTH -> into[0] = (box?.gapLength ?: 0f) / resources.displayMetrics.density
@@ -2445,8 +2448,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		/**
 		 * Shows [value], the channels of [prop], on the node's view, and lays the view out with it if [laysOut] says so. A
 		 * spring that overshoots does not take a value past its limits: opacity stays from 0 to 1, a color's channels too,
-		 * and a radius does not go below 0, nor does an elevation, a border's width, its gap's start and length, a size, a
-		 * padding or a gap.
+		 * and a radius does not go below 0, nor does an elevation, a blur, a border's width, its gap's start and length, a
+		 * size, a padding or a gap.
 		 */
 		fun show(prop: Int, value: FloatArray) {
 			when (prop) {
@@ -2475,6 +2478,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.TOP_LEFT_RADIUS, Wire.PropId.TOP_RIGHT_RADIUS, Wire.PropId.BOTTOM_RIGHT_RADIUS, Wire.PropId.BOTTOM_LEFT_RADIUS ->
 					box { it.setRadius(corner(prop), pixels(max(value[0], 0f))) }
 				Wire.PropId.ELEVATION -> box { it.elevation = pixels(max(value[0], 0f)) }
+				Wire.PropId.BLUR -> {
+					val blur = pixels(max(value[0], 0f))
+					if (blur != ((view.background as? Box)?.blur ?: 0f)) {
+						box { it.blur = blur }
+						blur(view, blur)
+					}
+				}
 				in BORDER_WIDTHS -> {
 					box { it.setBorderWidth(edge(prop), pixels(max(value[0], 0f))) }
 					showLayout(prop, Wire.LengthTag.DP, value[0])
