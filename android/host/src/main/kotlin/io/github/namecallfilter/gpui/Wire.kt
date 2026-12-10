@@ -163,6 +163,7 @@ internal object Wire {
 		const val TAB_INDEX = 94
 		const val TAB_GROUP = 95
 		const val TAB_STOP = 96
+		const val PINCH = 97
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -188,6 +189,7 @@ internal object Wire {
 		const val BORDER_GAP_START = 222
 		const val BORDER_GAP_LENGTH = 223
 		const val REPORTS_IMAGE_LOAD = 224
+		const val AUTO_MIRRORED = 226
 		const val BACKGROUND_GRADIENT = 230
 		const val CLIP_SHAPE = 231
 		const val BLUR = 232
@@ -919,6 +921,30 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 		)
 
+	/**
+	 * A pinch that a node declares, which moves the value [scale] from [minScale] to [maxScale], the
+	 * value [rotation] in degrees and the values [panX] and [panY] in dp with two fingers, each if it
+	 * names one.
+	 */
+	data class Pinch(
+		val scale: Int?,
+		val minScale: Float,
+		val maxScale: Float,
+		val rotation: Int?,
+		val panX: Int?,
+		val panY: Int?,
+	)
+
+	internal fun readPinch(buffer: ByteBuffer) =
+		Pinch(
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			buffer.getFloat(),
+			buffer.getFloat(),
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+		)
+
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */
 	abstract class AnimatedPropReader {
 		abstract fun width(tag: Int, value: Float)
@@ -1154,6 +1180,7 @@ internal object Wire {
 		abstract fun tabIndex(value: Int)
 		abstract fun tabGroup(value: Boolean)
 		abstract fun tabStop(value: Boolean)
+		abstract fun pinch(value: Pinch?)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1179,6 +1206,7 @@ internal object Wire {
 		abstract fun borderGapStart(value: Float)
 		abstract fun borderGapLength(value: Float)
 		abstract fun reportsImageLoad(value: Boolean)
+		abstract fun autoMirrored(value: Boolean)
 		abstract fun backgroundGradient(value: Gradient?)
 		abstract fun clipShape(value: Outline?)
 		abstract fun blur(value: Float)
@@ -1302,6 +1330,7 @@ internal object Wire {
 				PropId.TAB_INDEX -> tabIndex(buffer.getInt())
 				PropId.TAB_GROUP -> tabGroup(buffer.get().toInt() != 0)
 				PropId.TAB_STOP -> tabStop(buffer.get().toInt() != 0)
+				PropId.PINCH -> pinch(if (buffer.get().toInt() != 0) readPinch(buffer) else null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1327,6 +1356,7 @@ internal object Wire {
 				PropId.BORDER_GAP_START -> borderGapStart(buffer.getFloat())
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(buffer.getFloat())
 				PropId.REPORTS_IMAGE_LOAD -> reportsImageLoad(buffer.get().toInt() != 0)
+				PropId.AUTO_MIRRORED -> autoMirrored(buffer.get().toInt() != 0)
 				PropId.BACKGROUND_GRADIENT -> backgroundGradient(if (buffer.get().toInt() != 0) readGradient(buffer) else null)
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.BLUR -> blur(buffer.getFloat())
@@ -1453,6 +1483,7 @@ internal object Wire {
 				PropId.TAB_INDEX -> tabIndex(0)
 				PropId.TAB_GROUP -> tabGroup(false)
 				PropId.TAB_STOP -> tabStop(true)
+				PropId.PINCH -> pinch(null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1478,6 +1509,7 @@ internal object Wire {
 				PropId.BORDER_GAP_START -> borderGapStart(0.0f)
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(0.0f)
 				PropId.REPORTS_IMAGE_LOAD -> reportsImageLoad(false)
+				PropId.AUTO_MIRRORED -> autoMirrored(false)
 				PropId.BACKGROUND_GRADIENT -> backgroundGradient(null)
 				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.BLUR -> blur(0.0f)
@@ -1603,6 +1635,7 @@ internal object Wire {
 			tabIndex(0)
 			tabGroup(false)
 			tabStop(true)
+			pinch(null)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
@@ -1628,6 +1661,7 @@ internal object Wire {
 			borderGapStart(0.0f)
 			borderGapLength(0.0f)
 			reportsImageLoad(false)
+			autoMirrored(false)
 			backgroundGradient(null)
 			clipShape(null)
 			blur(0.0f)

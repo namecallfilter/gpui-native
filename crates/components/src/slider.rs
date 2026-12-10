@@ -20,7 +20,7 @@ use std::{fmt, iter};
 
 use gpui::native::{
 	AccessibleElement, Bound, CubicBezier, Drag, DragEnded, DrawingStops, DrivenElement,
-	DrivenValue, IntervalEnd, RangeAction, Role, Timing, driven_canvas,
+	DrivenValue, IntervalEnd, RangeAction, Role, StyledExt, Timing, driven_canvas,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -492,7 +492,8 @@ fn dots(value: &Entity<DrivenValue>, track: Track) -> impl Iterator<Item = impl 
 	})
 }
 
-/// `canvas` over a slider's track, as tall as the thumb and as wide as the slider.
+/// `canvas` over a slider's track, as tall as the thumb and as wide as the slider, which runs the way
+/// the window is laid out.
 fn over_track<T: 'static>(canvas: Canvas<T>) -> Canvas<T> {
 	canvas
 		.absolute()
@@ -500,6 +501,7 @@ fn over_track<T: 'static>(canvas: Canvas<T>) -> Canvas<T> {
 		.top(px((MINIMUM_INTERACTIVE_SIZE - THUMB_HEIGHT) / 2.))
 		.w_full()
 		.h(px(THUMB_HEIGHT))
+		.auto_mirrored()
 }
 
 /// Drawing stops at `stops`, numbers of a slider's value each with what is drawn there, in order

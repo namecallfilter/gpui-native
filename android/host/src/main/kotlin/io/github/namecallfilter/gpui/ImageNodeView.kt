@@ -13,7 +13,14 @@ import kotlin.math.min
 
 /** The view of an image node. It shows the node's children in the place of the image until it has the image. */
 internal class ImageNodeView(context: Context, node: Int, private val host: GpuiView, drags: Drags) :
-	ContainerView(context, node, drags) {
+	ContainerView(context, node, drags),
+	DrawingView {
+	override var mirrored = false
+		set(value) {
+			field = value
+			invalidate()
+		}
+
 	private var source = ""
 	private var image: LoadedImage? = null
 	private var fit = Wire.ObjectFit.CONTAIN
@@ -46,6 +53,7 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 		drawCut(canvas, overflow) {
 			val saved = it.save()
 			it.concat(placement)
+			if (mirrored) it.scale(-1f, 1f, drawable.bounds.exactCenterX(), 0f)
 			drawable.draw(it)
 			it.restoreToCount(saved)
 		}
@@ -155,7 +163,10 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 			Wire.ObjectFit.CONTAIN -> centered(min(across, down))
 			Wire.ObjectFit.COVER -> centered(max(across, down))
 			Wire.ObjectFit.SCALE_DOWN -> centered(min(natural, min(across, down)))
-			Wire.ObjectFit.NONE -> placement.setScale(natural, natural)
+			Wire.ObjectFit.NONE -> {
+				placement.setScale(natural, natural)
+				if (layoutDirection == LAYOUT_DIRECTION_RTL) placement.postTranslate(width - imageWidth * natural, 0f)
+			}
 			else -> throw IllegalArgumentException("unknown object fit $fit")
 		}
 	}

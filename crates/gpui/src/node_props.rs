@@ -9,7 +9,7 @@ use crate::image_location::ImageLocation;
 use crate::listeners::Listeners;
 use crate::native::{
 	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, NamedValues, NodeBinding,
-	NodeDrag, TextInput, Timing,
+	NodeDrag, NodePinch, TextInput, Timing,
 };
 use crate::tab_order::TabPlace;
 use crate::{
@@ -89,6 +89,7 @@ pub(crate) struct NodeProps {
 	scroll_link: NamedValues,
 	presses: NamedValues,
 	drag: Option<NodeDrag>,
+	pinch: Option<NodePinch>,
 	/// The value that the system's back gesture moves while back goes to the node.
 	back_value: NamedValues,
 	overlay: OverlayProps,
@@ -209,6 +210,7 @@ struct StyleProps {
 	border_gap_edge: wire::Edge,
 	border_gap_start: f32,
 	border_gap_length: f32,
+	auto_mirrored: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -430,6 +432,7 @@ impl NodeProps {
 			scroll_link: self.scroll_link.clone(),
 			presses: self.presses.clone(),
 			drag: self.drag.clone(),
+			pinch: self.pinch.clone(),
 			back_value: self.back_value.clone(),
 			overlay: self.overlay,
 			tracked_frame: self.tracked_frame,
@@ -683,14 +686,15 @@ impl NodeProps {
 		self
 	}
 
-	/// The driven values that the props follow, the node's scrolls move, it presses, it drags or
-	/// its back gesture moves.
+	/// The driven values that the props follow, the node's scrolls move, it presses, it drags, it
+	/// pinches or its back gesture moves.
 	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
 		let bound = self.bindings.iter().map(NodeBinding::value);
 		bound
 			.chain(self.scroll_link.values())
 			.chain(self.presses.values())
 			.chain(self.drag.iter().flat_map(NodeDrag::values))
+			.chain(self.pinch.iter().flat_map(NodePinch::values))
 			.chain(self.back_value.values())
 	}
 
@@ -740,6 +744,12 @@ impl NodeProps {
 	/// These props for a node that declares `drag`, if it does.
 	pub(crate) fn with_drag(mut self, drag: Option<NodeDrag>) -> Self {
 		self.drag = drag;
+		self
+	}
+
+	/// These props for a node that declares `pinch`, if it does.
+	pub(crate) fn with_pinch(mut self, pinch: Option<NodePinch>) -> Self {
+		self.pinch = pinch;
 		self
 	}
 
@@ -868,6 +878,7 @@ impl NodeProps {
 			scroll_link: self.scroll_link.clone(),
 			presses: self.presses.clone(),
 			drag: self.drag.clone(),
+			pinch: self.pinch.clone(),
 			back_value: self.back_value.clone(),
 			overlay: self.overlay,
 			tracked_frame: self.tracked_frame,
@@ -904,7 +915,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 144] {
+	fn props(&self) -> [Prop<'_>; 146] {
 		self.props_with_style(&self.style)
 	}
 
@@ -917,7 +928,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 144] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 146] {
 		let Self {
 			style: _,
 			text,
@@ -953,6 +964,7 @@ impl NodeProps {
 			scroll_link,
 			presses,
 			drag,
+			pinch,
 			back_value,
 			overlay,
 			tracked_frame,
@@ -1050,6 +1062,7 @@ impl NodeProps {
 			Prop::TabIndex(tab_place.index()),
 			Prop::TabGroup(tab_place.group),
 			Prop::TabStop(tab_place.stop.unwrap_or(true)),
+			Prop::Pinch(pinch.as_ref().map(NodePinch::wire)),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -1075,6 +1088,7 @@ impl NodeProps {
 			Prop::BorderGapStart(style.border_gap_start),
 			Prop::BorderGapLength(style.border_gap_length),
 			Prop::ReportsImageLoad(image.reports_load),
+			Prop::AutoMirrored(style.auto_mirrored),
 			Prop::BackgroundGradient(style.background_gradient),
 			Prop::ClipShape(clip_shape.as_ref().map(wire::OutlineBuf::as_outline)),
 			Prop::Blur(style.blur),
@@ -1161,6 +1175,7 @@ impl Default for NodeProps {
 			scroll_link: NamedValues::default(),
 			presses: NamedValues::default(),
 			drag: None,
+			pinch: None,
 			back_value: NamedValues::default(),
 			overlay: OverlayProps {
 				modal: false,
@@ -1257,6 +1272,7 @@ impl StyleProps {
 			border_gap_edge: edge(style.border_gap_edge),
 			border_gap_start: dp(style.border_gap_start),
 			border_gap_length: dp(style.border_gap_length),
+			auto_mirrored: style.auto_mirrored,
 		}
 	}
 }

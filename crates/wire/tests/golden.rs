@@ -8,10 +8,10 @@ use gpui_native_wire::{
 	Drag, DragKind, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf,
 	FrameQuantity, Gradient, GradientKind, Header, ImageLoad, InlineImage, Interval, Length,
 	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op,
-	OutlineBuf, Paint, PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient,
-	Repeat, Rgba, Role, Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons,
-	TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf,
-	TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	OutlineBuf, Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId, Quad,
+	RadialGradient, Repeat, Rgba, Role, Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke,
+	SystemBarIcons, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition,
+	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -2000,6 +2000,38 @@ fn a_drag_across_another_has_a_prop_of_its_own() {
 		3, 3, 0, 0, 0,
 		93, 0, 0, // DragAcross, none
 		0, 0,
+	]);
+}
+
+#[test]
+fn a_pinch_names_the_values_it_moves_and_the_bounds_of_its_scale() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	let pinch = Pinch {
+		scale: Some(ValueId(5)),
+		min_scale: 1.,
+		max_scale: 8.,
+		rotation: None,
+		pan_x: Some(ValueId(6)),
+		pan_y: Some(ValueId(7)),
+	};
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Pinch(Some(pinch)))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		97, 0, 1,               // Pinch
+		1, 5, 0, 0, 0,          // scales value 5
+		0x00, 0x00, 0x80, 0x3f, // from 1.0
+		0x00, 0x00, 0x00, 0x41, // to 8.0
+		0,                      // rotates none
+		1, 6, 0, 0, 0,          // pans value 6 across
+		1, 7, 0, 0, 0,          // and value 7 down
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(Pinch(Some(Pinch { scale: Some(ValueId(5)), \
+		 min_scale: 1.0, max_scale: 8.0, rotation: None, pan_x: Some(ValueId(6)), pan_y: \
+		 Some(ValueId(7)) })))] }"
 	]);
 }
 

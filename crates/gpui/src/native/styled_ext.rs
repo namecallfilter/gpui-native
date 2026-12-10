@@ -115,6 +115,18 @@ pub trait StyledExt: Styled {
 		self
 	}
 
+	/// Show the drawing of an `img`, an `svg` or a canvas mirrored where the window is laid out from
+	/// right to left, as Android shows a drawable that is `autoMirrored`. It is for a drawing with a
+	/// direction, as an arrow that points back or a bar that fills has, and most have none: a logo, a
+	/// photo, a clock or a check mark is the same either way. It does nothing for other elements, or
+	/// for the element's own background, border and corners, which
+	/// [are mirrored](super::LayoutDirection) without it.
+	#[must_use]
+	fn auto_mirrored(mut self) -> Self {
+		self.style().auto_mirrored = Some(true);
+		self
+	}
+
 	/// Sets the space added between the letters of this element's text: a length, or a fraction
 	/// of the text's size. A length in pixels or rems grows with the text as the system's font scale
 	/// does, as a letter spacing in sp does.
