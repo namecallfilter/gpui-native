@@ -170,9 +170,37 @@ features and font fallbacks.
   longer makes the view shorter, as the view is under the keyboard, but has Android tell the view how far the
   keyboard covers it as it slides rather than pan the window. `GpuiActivity` is not made again for a rotation,
   a resize, dark mode, a new density or a new font scale. For a new density or font scale its view attaches
-  again, as a new activity's view does, so the host makes every view of the app again. A subclass of
+  again, as a new activity's view does, so the host makes every view of the app again. Android does make it
+  again for new locales, as it makes any Activity that does not say otherwise, so that its title and the
+  resources it has read are in them. The host's view in an Activity whose manifest entry does take `locale` and
+  `layoutDirection` attaches again for them instead. A subclass of
   `GpuiActivity` gets neither the keyboard's inset nor this unless its own manifest entry repeats the
   `windowSoftInputMode` and `configChanges` of the host's.
+- **Right to left**, which GPUI lacks: the host shows the window from right to left where Android lays its view
+  out so, which is where the first of the user's locales has a language that is written so and the app's
+  manifest has `android:supportsRtl="true"`, which an app has to ask for. The app lays out and draws the same
+  thing either way, and the host shows its mirror image: what GPUI names left is the edge that the window
+  starts at, as Compose's and CSS's start is, and what it names right the edge it ends at. So paddings, margins,
+  borders and their gaps, corners, insets, the safe area, rows, grids, anchored overlays, sideways scrolls and
+  translations are mirrored, and each x that the app gives or is told, as of a mouse event, a `ScrollHandle`, a
+  measured frame, a `Drag` or a `DrivenValue`, grows to the left from the right edge. A back gesture that comes
+  from the right edge of the screen is then one from the left to a `DrivenValue::back`. Android lays a native
+  view and a text input out from right to left too, and Tab and screen readers go through a row from its right.
+  What is drawn in an element is not mirrored: an image, an SVG, what a canvas draws, or text, each paragraph of
+  which runs the way its first letter with a direction does, and the window's way if it has none. Nor is a
+  rotation or a box shadow's offset. `gpui::native::WindowExt::layout_direction` tells an app which way the window
+  is laid out, for what it draws differently. An element cannot be laid out another way than its window.
+- **Locales**, which GPUI lacks: `gpui::native::WindowExt::locales` is the user's locales as BCP 47 language tags,
+  the one they like best first. They are those of the host's view, so they follow the language that the user picks
+  for the app in the system's settings from Android 13 on, before the system's own, and one that an app gives its
+  Activity with `applyOverrideConfiguration`. Every view is rendered again when they change, and
+  `gpui::native::ContextExt::observe_locales` registers a callback that runs before that, in which an app loads
+  its translations again. The engine translates and formats nothing of the app's. An app does that in Rust with a
+  crate that takes the tags as they are, such as ICU4X's `icu`, whose `PluralRules` and formatters know each
+  language's plurals, numbers and dates, or `fluent-bundle`, whose messages pick a plural themselves. Both bring
+  their own data, where Android has its own on the device: an app that would not ship it calls Android's
+  `getQuantityString` or `android.icu` through `GpuiHost`, as **The app's own Android code** says. Either
+  way an app picks a plural by those rules and not by whether a count is 1: Arabic has six forms.
 - **The system palette**, which GPUI lacks: `gpui::native::WindowExt::system_palette` is the system's tonal
   palettes from Android 12 on, and none before: accent 1, 2 and 3, neutral 1 and 2, and from Android 15 on
   error, each a `TonalPalette` with its colors at Android's shades 0 to 1000. They are the raw tones of
@@ -424,7 +452,7 @@ features and font fallbacks.
   what is in it at its bounds, not inside the overlay, which is drawn over what is cut.
 - **Border gaps**, which GPUI lacks: `gpui::native::StyledExt::border_gap(edge, start, length)` leaves a gap
   `length` long in an element's border along one `gpui::native::Edge`, `start` from the edge's left or top end
-  whichever way the element's text runs, as the notch of an outlined text field's label does. The gap cuts the
+  whichever way the element's text runs, or from its right where the window is laid out from right to left, as the notch of an outlined text field's label does. The gap cuts the
   border across that edge's width and across the arc of a corner it reaches, but never across the straight part
   of another edge. A start or a length below 0 is 0. `Animated::BorderGap` moves the start and the length, and
   `Bound::border_gap_start` and `Bound::border_gap_length` bind them, along the edge that `border_gap_edge` gives.
@@ -724,7 +752,7 @@ features and font fallbacks.
 - **The mouse** is the first finger of a touch. It presses the left button when it goes down, moves only
   while it is down, and releases the button when it lifts. No other finger is reported, and a listener for
   another button never runs. An event has no modifiers, a click count of 1, and its position in dp from the
-  top left of the host's view. It goes to the innermost element under the finger that has a mouse listener,
+  top left of the host's view, or the top right where the window is laid out from right to left. It goes to the innermost element under the finger that has a mouse listener,
   and then out through the elements around that one, until one stops the propagation. Where elements overlap,
   only the topmost is under the finger, and GPUI tells every element whose bounds hold the mouse. A move is
   reported only while the finger is on an element with a move listener or inside one, and an app that is

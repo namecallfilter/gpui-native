@@ -445,7 +445,7 @@ internal class RowView(context: Context, private val list: ListView, private val
 	}
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-		getChildAt(0)?.let { host.place(it) }
+		getChildAt(0)?.let { host.place(it, width) }
 	}
 
 	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
