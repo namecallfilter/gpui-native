@@ -44,6 +44,7 @@ internal object SystemServices {
 		}
 		WindowControls.registerMethods()
 		SystemIntents.register()
+		Notifications(app).registerMethods()
 	}
 
 	// Android matches schemes by case, and a URL can have its scheme in any.

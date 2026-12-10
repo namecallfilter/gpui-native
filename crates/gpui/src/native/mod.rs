@@ -7,7 +7,8 @@
 //! touches in, numbers on the host that move props
 //! without a render, overlays, props that take their lengths from the frames of other
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
-//! screen stays on and which way up it is, and Android's permissions, pickers, share sheet and intents.
+//! screen stays on and which way up it is, and Android's permissions, pickers, share sheet, intents and
+//! notifications.
 
 mod accessibility;
 mod activity;
@@ -36,6 +37,7 @@ mod keyboard;
 mod list_element;
 mod measured_element;
 mod native_view;
+mod notifications;
 mod overlay;
 mod queue;
 mod ripple;
@@ -92,6 +94,10 @@ pub use keyboard::KeyboardAvoidingElement;
 pub use list_element::ListElement;
 pub use measured_element::MeasuredElement;
 pub use native_view::{NativeView, native_view};
+pub use notifications::{
+	CancelNotification, CreateNotificationChannel, DeleteNotificationChannel,
+	NotificationImportance, NotificationStatus, PostNotification,
+};
 pub(crate) use overlay::Anchor;
 pub use overlay::{Overlay, overlay};
 pub(crate) use queue::Message;

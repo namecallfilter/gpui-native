@@ -6,9 +6,11 @@ use std::fmt::Debug;
 
 use gpui::Task;
 use gpui::native::{
-	AppExt, AttachmentId, CheckPermissions, Environment, HostError, HostEvent, HostItems,
-	HostMethod, HostRequest, HostStream, Intent, Intents, MediaKind, PermissionStatus, PickFiles,
-	PickMedia, RequestId, RequestPermissions, Share, TestApp,
+	AppExt, AttachmentId, CancelNotification, CheckPermissions, CreateNotificationChannel,
+	DeleteNotificationChannel, Environment, HostError, HostEvent, HostItems, HostMethod,
+	HostRequest, HostStream, Intent, Intents, MediaKind, NotificationImportance,
+	NotificationStatus, PermissionStatus, PickFiles, PickMedia, PostNotification, RequestId,
+	RequestPermissions, Share, TestApp,
 };
 use gpui::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -332,6 +334,58 @@ fn the_hosts_own_methods_are_called_as_it_has_them() {
 	};
 	let arguments = r#"{"files":{"uris":["content://a"],"mime_type":"image/png"}}"#;
 	answered(&files, "gpui.share", arguments, "null");
+}
+
+#[test]
+fn notifications_and_their_channels_are_asked_for_as_the_host_has_them() {
+	for (importance, name) in [
+		(NotificationImportance::Min, "min"),
+		(NotificationImportance::Low, "low"),
+		(NotificationImportance::Default, "default"),
+		(NotificationImportance::High, "high"),
+	] {
+		let create = CreateNotificationChannel {
+			id: "a",
+			name: "A",
+			description: None,
+			importance,
+		};
+		let arguments =
+			format!(r#"{{"id":"a","name":"A","description":null,"importance":"{name}"}}"#);
+		answered(
+			&create,
+			"gpui.create_notification_channel",
+			&arguments,
+			"null",
+		);
+	}
+	let delete = DeleteNotificationChannel { id: "a" };
+	answered(
+		&delete,
+		"gpui.delete_notification_channel",
+		r#"{"id":"a"}"#,
+		"null",
+	);
+
+	for (value, status) in [
+		(r#""posted""#, NotificationStatus::Posted),
+		(r#""blocked""#, NotificationStatus::Blocked),
+	] {
+		let post = PostNotification {
+			id: 1,
+			channel: "a",
+			title: "b",
+			text: "c",
+			link: Some("app:d"),
+		};
+		let arguments = r#"{"id":1,"channel":"a","title":"b","text":"c","link":"app:d"}"#;
+		assert_eq!(
+			answered(&post, "gpui.post_notification", arguments, value),
+			status
+		);
+	}
+	let cancel = CancelNotification { id: 1 };
+	answered(&cancel, "gpui.cancel_notification", r#"{"id":1}"#, "null");
 }
 
 #[test]
