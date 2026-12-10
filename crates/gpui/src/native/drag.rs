@@ -471,13 +471,14 @@ impl NodeDrag {
 	}
 }
 
-/// Where a [`DrivenValue`] that a [`Drag`] moved came to rest, which the value emits once for each
-/// drag. App code hears of it with [`subscribe`](crate::Context::subscribe), on the value and not
-/// on an element, so a drag's end reaches the value even if the element that started it is gone.
+/// Where a [`DrivenValue`] that a [`Drag`] or a [`Pinch`](super::Pinch) moved came to rest, which the
+/// value emits once for each. App code hears of it with [`subscribe`](crate::Context::subscribe), on
+/// the value and not on an element, so a drag's end reaches the value even if the element that
+/// started it is gone.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DragEnded {
 	/// The value settled at `number`: on the snap point at `snap` in the drag's snap points, or
-	/// where the finger left it if the drag has none.
+	/// where the finger left it if the drag has none, as a pinch never does.
 	Settled { snap: Option<usize>, number: f32 },
 	/// Something else moved the value before it came to rest, such as a command of the app's or
 	/// another drag, and it was at the number when it did.

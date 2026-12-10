@@ -5,7 +5,7 @@ use collections::{FxHashMap, IndexMap};
 use gpui_native_wire::{NodeId, PointerEvents};
 
 use crate::focus::Focusable;
-use crate::listeners::Listeners;
+use crate::listeners::{KeyListeners, Listeners};
 use crate::{KeyContext, WeakFocusHandle};
 
 /// The nodes of one tree that the host reports events on: those with listeners; those that are
@@ -243,7 +243,10 @@ impl EventTargets {
 	/// Whether a target has a listener for keys.
 	pub(crate) fn listen_to_keys(&self) -> bool {
 		let mut targets = self.0.values();
-		targets.any(|entry| entry.target.listeners.keys.listen_to_keys())
+		targets.any(|entry| {
+			let keys = entry.target.listeners.keys.as_deref();
+			keys.is_some_and(KeyListeners::listen_to_keys)
+		})
 	}
 
 	/// The node whose element tracks `handle`, or the last inserted of them if more than one

@@ -58,10 +58,6 @@ pub(crate) struct KeyListeners {
 }
 
 impl KeyListeners {
-	fn is_empty(&self) -> bool {
-		!self.listen_to_keys() && self.action.is_empty() && self.capture_action.is_empty()
-	}
-
 	/// Whether any is for the keys themselves, and not for an action.
 	pub(crate) fn listen_to_keys(&self) -> bool {
 		!(self.down.is_empty()
@@ -90,7 +86,8 @@ pub(crate) struct Listeners {
 	pub(crate) back: Vec<ElementListener<BackEvent>>,
 	/// Those of an overlay for a touch outside it.
 	pub(crate) click_outside: Vec<ElementListener<ClickEvent>>,
-	pub(crate) keys: KeyListeners,
+	/// Boxed, as few elements have any and every element is moved about with room for them.
+	pub(crate) keys: Option<Box<KeyListeners>>,
 }
 
 impl Listeners {
@@ -125,7 +122,12 @@ impl Listeners {
 			&& layout.is_empty()
 			&& back.is_empty()
 			&& click_outside.is_empty()
-			&& keys.is_empty()
+			&& keys.is_none()
+	}
+
+	/// The listeners for keys and actions, which the element has from when one is added.
+	pub(crate) fn keys_mut(&mut self) -> &mut KeyListeners {
+		self.keys.get_or_insert_default()
 	}
 
 	/// Whether the element is a click target for these listeners. Android makes a long press and a

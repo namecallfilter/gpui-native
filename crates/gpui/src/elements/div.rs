@@ -13,7 +13,7 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::listeners::{ElementListener, Listeners};
 use crate::native::{
-	Accessibility, Animated, Drag, DrivenValue, ElementBinding, FrameHandle, NamedValues,
+	Accessibility, Animated, Drag, DrivenValue, ElementBinding, FrameHandle, NamedValues, Pinch,
 	ScrollHandleExt, Timing,
 };
 use crate::node_props::{Focus, GroupFeedback, Press};
@@ -50,9 +50,9 @@ pub struct Div {
 /// tells accessibility services, whether it is padded by the safe area or avoids the keyboard,
 /// whether it occludes what is under it, the least size of the box it takes touches in, the shape it
 /// is cut to, the transitions of its props, the style its entrance starts from, the style its exit
-/// goes to, the props that follow driven values, its drag, the driven value that the system's back
-/// gesture moves, the handle that names its frame, and the props that take their lengths from other
-/// frames.
+/// goes to, the props that follow driven values, its drag, its pinch, the driven value that the
+/// system's back gesture moves, the handle that names its frame, and the props that take their
+/// lengths from other frames.
 #[derive(Debug, Default)]
 pub struct Interactivity {
 	pub(crate) element_id: Option<ElementId>,
@@ -79,6 +79,7 @@ pub struct Interactivity {
 	pub(crate) clip_shape: Option<wire::OutlineBuf>,
 	pub(crate) bindings: Vec<ElementBinding>,
 	pub(crate) drag: Option<Drag>,
+	pub(crate) pinch: Option<Box<Pinch>>,
 	pub(crate) back_value: Option<Entity<DrivenValue>>,
 	pub(crate) tracked_frame: Option<FrameHandle>,
 	pub(crate) frame_lengths: Vec<wire::FrameLength>,
@@ -328,7 +329,7 @@ pub trait InteractiveElement: Sized {
 		let listener = (TypeId::of::<A>(), ElementListener::of_action(listener));
 		self.interactivity()
 			.listeners
-			.keys
+			.keys_mut()
 			.capture_action
 			.push(listener);
 		self
@@ -348,7 +349,11 @@ pub trait InteractiveElement: Sized {
 		mut self, listener: impl Fn(&A, &mut Window, &mut App) + 'static,
 	) -> Self {
 		let listener = (TypeId::of::<A>(), ElementListener::of_action(listener));
-		self.interactivity().listeners.keys.action.push(listener);
+		self.interactivity()
+			.listeners
+			.keys_mut()
+			.action
+			.push(listener);
 		self
 	}
 
@@ -372,7 +377,7 @@ pub trait InteractiveElement: Sized {
 		});
 		self.interactivity()
 			.listeners
-			.keys
+			.keys_mut()
 			.action
 			.push((of, listener));
 		self
@@ -393,7 +398,11 @@ pub trait InteractiveElement: Sized {
 		mut self, listener: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
 		let listener = ElementListener::new(listener);
-		self.interactivity().listeners.keys.down.push(listener);
+		self.interactivity()
+			.listeners
+			.keys_mut()
+			.down
+			.push(listener);
 		self
 	}
 
@@ -410,7 +419,7 @@ pub trait InteractiveElement: Sized {
 		let listener = ElementListener::new(listener);
 		self.interactivity()
 			.listeners
-			.keys
+			.keys_mut()
 			.capture_down
 			.push(listener);
 		self
@@ -428,7 +437,7 @@ pub trait InteractiveElement: Sized {
 		mut self, listener: impl Fn(&KeyUpEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
 		let listener = ElementListener::new(listener);
-		self.interactivity().listeners.keys.up.push(listener);
+		self.interactivity().listeners.keys_mut().up.push(listener);
 		self
 	}
 
@@ -444,7 +453,7 @@ pub trait InteractiveElement: Sized {
 		let listener = ElementListener::new(listener);
 		self.interactivity()
 			.listeners
-			.keys
+			.keys_mut()
 			.capture_up
 			.push(listener);
 		self

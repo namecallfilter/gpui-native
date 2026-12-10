@@ -700,6 +700,22 @@ features and font fallbacks.
     it first takes the stretch back.
   - The content's fling moves the value on with what the content does not take, and so do the scrolls
     that accessibility services and a mouse wheel make, as Android's nested scrolling has them.
+- **Pinches that the host runs**, which GPUI lacks: `gpui::native::DrivenElement::pinch` has the host move free
+  values with two fingers on the element, as a `gpui::native::Pinch` says, whether or not the app thread is free:
+  `Pinch::scale` how many times its size the element is, within bounds, `Pinch::rotate` how far it is turned, and
+  `Pinch::pan` how far it is moved. The element that declares the pinch, or one centered in it, is drawn so by
+  binding its props to the values. With a pan, what is between the fingers stays between them, and under each
+  finger if the pinch scales and rotates too; without one, the element is scaled and turned about its middle.
+  When the last finger lifts, each value stays where it is and emits `DragEnded`.
+  - The pinch takes the touch once the fingers have moved past touch slop toward, away from or around each other,
+    which is before anything around or in the element scrolls with them. Two fingers that move side by side
+    start a pinch that pans, and otherwise scroll what is around the element. An element that a first finger
+    already scrolls, or another element that it drags, keeps the touch when a second comes down.
+  - One finger starts no pinch. An element that one finger moves too declares a `Drag` of the same values, which
+    a second finger turns into the pinch, and the last of two fingers moves the element on.
+  - A pan has no bounds and no fling, and a scale stops at its bounds. An app that wants the element back within
+    some bounds animates the values there once they emit `DragEnded`.
+  - A screen reader's user cannot pinch, so an app gives them another way to what a pinch shows.
 - **Android's animator duration scale**, which developer options and the accessibility setting that removes
   animations set, times all that the host animates: transitions, entrances and exits, an active style,
   `animate_to`, press-linked values and looping values, and `with_animation` too, which reads the scale that

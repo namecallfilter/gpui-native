@@ -20,10 +20,10 @@ import java.nio.ByteBuffer
  * Time passes for looping values and animations at the real rate divided by Android's animator duration scale. While
  * the scale is 0 an animation ends at once and a looping value stands at 1.
  *
- * One writer moves a free or back-linked value at a time: a set, an animation, a finger's drag or a back gesture takes
- * over from the writer before it, through [takeOver], which tells the app where that one stopped. A drag that a finger
- * [hold]s ends once the finger is [release]d and the value settles, or when another writer takes over. A back gesture
- * that another writer takes over ends with nothing told.
+ * One writer moves a free or back-linked value at a time: a set, an animation, a finger's drag, a pinch or a back gesture
+ * takes over from the writer before it, through [takeOver], which tells the app where that one stopped. A drag that a
+ * finger [hold]s ends once the finger is [release]d and the value settles, or when another writer takes over, and a pinch
+ * once the fingers [leave] the value, or then. A back gesture that another writer takes over ends with nothing told.
  */
 internal class DrivenValues(private val host: Host) : Choreographer.FrameCallback {
 	interface Host {
@@ -61,7 +61,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		fun dragEnded(value: Int, cancelled: Boolean, snap: Int, number: Float)
 	}
 
-	/** A finger's drag, which [lost] tells that another writer took its value over, so that the finger moves it no more. */
+	/** A finger's drag or a pinch, which [lost] tells that another writer took its value over, so that it moves it no more. */
 	fun interface Holder {
 		fun lost()
 	}
@@ -149,8 +149,8 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	}
 
 	/**
-	 * Has [holder], a finger's drag, move [value] from now on in place of the writer that moved it, and returns where the
-	 * value is.
+	 * Has [holder], a finger's drag or a pinch, move [value] from now on in place of the writer that moved it, and returns
+	 * where the value is.
 	 */
 	fun hold(value: Int, holder: Holder): Float {
 		val held = values[value]!!
@@ -205,7 +205,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		run(value, moved, null, 0f, back.settle)
 	}
 
-	/** Moves [value], which a finger's drag holds, to [number]. */
+	/** Moves [value], which a finger's drag or a pinch holds, to [number]. */
 	fun drag(value: Int, number: Float) {
 		moveTo(values[value]!!, number)
 		wake()
@@ -216,14 +216,18 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	 * from [velocity] per second, or leaves it where it is if [snap] is [NO_SNAP]. Tells the app once it is at rest.
 	 */
 	fun release(value: Int, snap: Int, target: Float, velocity: Float, timing: Wire.Timing) {
+		if (snap == NO_SNAP) return leave(value)
 		val released = values[value]!!
 		released.holder = null
-		if (snap == NO_SNAP) {
-			released.told = released.number
-			host.dragEnded(value, false, NO_SNAP, released.number)
-			return
-		}
 		run(value, released, null, target, timing, snap, velocity)
+	}
+
+	/** Lets go of [value], which a finger's drag or a pinch held, and leaves it where it is, which the app is told. */
+	fun leave(value: Int) {
+		val left = values[value]!!
+		left.holder = null
+		left.told = left.number
+		host.dragEnded(value, false, NO_SNAP, left.number)
 	}
 
 	/**

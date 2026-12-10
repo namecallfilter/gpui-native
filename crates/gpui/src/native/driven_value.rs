@@ -11,7 +11,7 @@ use gpui_native_wire::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{Animated, Drag, Timing};
+use super::{Animated, Drag, Pinch, Timing};
 use crate::node_props::{definite_length, dp, finite_scale, opacity, rgba};
 use crate::{
 	AbsoluteLength, App, Axis, Context, Corner, DefiniteLength, Entity, Hsla, InteractiveElement,
@@ -948,6 +948,21 @@ pub trait DrivenElement: InteractiveElement {
 	#[must_use]
 	fn drag(mut self, drag: Drag) -> Self {
 		self.interactivity().drag = Some(drag);
+		self
+	}
+
+	/// Has the host move values with two fingers as `pinch` says, whether or not the app thread is
+	/// free. A later pinch replaces this one. Of the elements under both fingers, the innermost that
+	/// declares a pinch is the one they pinch, unless another element that drags or scrolls took the
+	/// touch first. On an element that also [drags](Self::drag), the pinch ends the drag.
+	///
+	/// # Panics
+	///
+	/// Panics when the element renders if the pinch moves no value, the same one twice, or one that
+	/// is not [free](DrivenValue::free).
+	#[must_use]
+	fn pinch(mut self, pinch: Pinch) -> Self {
+		self.interactivity().pinch = Some(Box::new(pinch));
 		self
 	}
 }

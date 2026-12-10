@@ -238,13 +238,13 @@ fn dispatch_key<E>(
 ) -> bool {
 	let (window, targets) = presentation.window_and_event_targets();
 	let path = targets.key_path(node);
+	let keys = path
+		.iter()
+		.filter_map(|target| target.listeners.keys.as_deref());
 	cx.propagate_event = true;
-	let capture = path.iter().flat_map(|target| of(&target.listeners.keys)[0]);
-	dispatch(capture, event, window, cx);
+	dispatch(keys.clone().flat_map(|keys| of(keys)[0]), event, window, cx);
 	if cx.propagate_event {
-		let bubble = path.iter().rev();
-		let bubble = bubble.flat_map(|target| of(&target.listeners.keys)[1]);
-		dispatch(bubble, event, window, cx);
+		dispatch(keys.rev().flat_map(|keys| of(keys)[1]), event, window, cx);
 	}
 	cx.propagate_event
 }
@@ -268,11 +268,12 @@ pub(crate) fn dispatch_action(
 	let action_type = action.type_id();
 	let (window, targets) = presentation.window_and_event_targets();
 	let path = targets.key_path(node);
+	let keys = path
+		.iter()
+		.filter_map(|target| target.listeners.keys.as_deref());
 
 	cx.propagate_event = true;
-	let capture = path
-		.iter()
-		.flat_map(|target| &target.listeners.keys.capture_action);
+	let capture = keys.clone().flat_map(|keys| &keys.capture_action);
 	for (_, listener) in capture.filter(|(of, _)| *of == action_type) {
 		listener.call(action, window, cx);
 		if !cx.propagate_event {
@@ -280,8 +281,7 @@ pub(crate) fn dispatch_action(
 		}
 	}
 
-	let bubble = path.iter().rev();
-	let bubble = bubble.flat_map(|target| &target.listeners.keys.action);
+	let bubble = keys.rev().flat_map(|keys| &keys.action);
 	for (_, listener) in bubble.filter(|(of, _)| *of == action_type) {
 		cx.propagate_event = false; // Actions stop propagation by default during the bubble phase
 		listener.call(action, window, cx);

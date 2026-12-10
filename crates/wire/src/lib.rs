@@ -49,6 +49,7 @@
 //!             | 4:u8 press:timing release:timing   a press's, to 1 with `press` and back to 0 with `release`
 //! values      = count:u32 value:u32*         the value of `ScrollValues` and of `PressValues`
 //! drag        = kind:u8 axis:u8 value:u32 min:f32 max:f32 unit:u8 travel:f32 count:u32 snap:f32* settle:timing content:u8
+//! pinch       = scale:option min:f32 max:f32 rotation:option x:option y:option   each option the id of a value
 //! timing      = kind:u8 duration:f32 x1:f32 y1:f32 x2:f32 y2:f32 stiffness:f32 damping_ratio:f32
 //! bool        = 0:u8 | 1:u8
 //! option      = 0:u8 | 1:u8 value
@@ -104,6 +105,7 @@ mod image_load;
 #[cfg(test)]
 mod kotlin;
 mod outline;
+mod pinch;
 mod pointer_phase;
 mod prop;
 mod reader;
@@ -140,6 +142,7 @@ pub use frame_length::{FrameId, FrameLength, FrameLengths, FrameLengthsBuf, Fram
 pub use gradient::{Gradient, GradientKind};
 pub use image_load::ImageLoad;
 pub use outline::{Outline, OutlineBuf};
+pub use pinch::Pinch;
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};

@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
-use gpui_native_wire::{NodeId, Prop, PropChange, PropId, ValueId, ValueIds, ValueSource};
+use gpui_native_wire::{NodeId, Pinch, Prop, PropChange, PropId, ValueId, ValueIds, ValueSource};
 
 use crate::apply_error::ApplyError;
 
 /// The driven values that a host has, and the props of each node that name one: the props bound
-/// to a value, the values that its scrolls move and that it presses, the values it drags, and the
-/// value that its back gesture moves.
+/// to a value, the values that its scrolls move and that it presses, the values that it drags and
+/// pinches, and the value that its back gesture moves.
 #[derive(Debug, Default)]
 pub(crate) struct Values {
 	values: HashMap<ValueId, Value>,
@@ -49,8 +49,8 @@ impl Values {
 	/// Records what `change` does to the props of `node` that name a value: a binding binds its
 	/// prop to a value that exists, `ScrollValues` names values that exist and are scroll-linked,
 	/// `PressValues` values that exist and are press-linked, `Drag` and `DragAcross` a value that
-	/// exists and is free, `BackValue` a value that exists and is back-linked, and any other set or
-	/// a reset leaves its prop naming none.
+	/// exists and is free, `Pinch` values that exist and are free, `BackValue` a value that exists
+	/// and is back-linked, and any other set or a reset leaves its prop naming none.
 	pub(crate) fn change(
 		&mut self, node: NodeId, change: PropChange<'_>,
 	) -> Result<(), ApplyError> {
@@ -58,9 +58,7 @@ impl Values {
 			PropChange::Set(Prop::ScrollValues(linked)) => (PropId::ScrollValues, None, linked),
 			PropChange::Set(Prop::PressValues(pressed)) => (PropId::PressValues, None, pressed),
 			PropChange::Set(prop @ (Prop::Drag(Some(drag)) | Prop::DragAcross(Some(drag)))) => {
-				if self.value(drag.value)?.source != ValueSource::Free {
-					return Err(ApplyError::ValueNotFree { value: drag.value });
-				}
+				self.free(drag.value)?;
 				(prop.id(), Some(drag.value), ValueIds::NONE)
 			}
 			PropChange::Set(Prop::BackValue(Some(value))) => {
@@ -89,7 +87,16 @@ impl Values {
 				_ => return Err(ApplyError::ValueNotPressLinked { value }),
 			}
 		}
-		let mut named = single.into_iter().chain(linked.iter()).peekable();
+		let pinch = match change {
+			PropChange::Set(Prop::Pinch(pinch)) => pinch,
+			_ => None,
+		};
+		let pinched = pinch.into_iter().flat_map(Pinch::values);
+		for value in pinched.clone() {
+			self.free(value)?;
+		}
+		let named = single.into_iter().chain(pinched).chain(linked.iter());
+		let mut named = named.peekable();
 		if named.peek().is_none() && (self.uses.is_empty() || !self.uses.contains_key(&node)) {
 			return Ok(());
 		}
@@ -125,6 +132,14 @@ impl Values {
 				.get_mut(&value)
 				.expect("a value that a prop names exists")
 				.uses -= 1;
+		}
+	}
+
+	/// Checks that `value` exists and is free, as one that a finger moves is.
+	fn free(&self, value: ValueId) -> Result<(), ApplyError> {
+		match self.value(value)?.source {
+			ValueSource::Free => Ok(()),
+			_ => Err(ApplyError::ValueNotFree { value }),
 		}
 	}
 
