@@ -124,7 +124,7 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 
 Of the style given to `active` or `group_active`, only these are shown: the opacity, the translation,
 the scale, the rotation, the background, the border color, the widths of a border, the gap in a border,
-the corner radii, the width and the height, the padding, the margin and the gaps. Of the backgrounds, only
+the elevation, the blur, the corner radii, the width and the height, the padding, the margin and the gaps. Of the backgrounds, only
 a solid color is shown, over the element's own gradient if it has one. With a gradient there, the element
 keeps the background it has.
 
@@ -189,11 +189,12 @@ features and font fallbacks.
   measured frame, a `Drag` or a `DrivenValue`, grows to the left from the right edge. A back gesture that comes
   from the right edge of the screen is then one from the left to a `DrivenValue::back`. Android lays a native
   view and a text input out from right to left too, and Tab and screen readers go through a row from its right.
-  What is drawn in an element is not mirrored: an image, an SVG, what a canvas draws, or text, each paragraph of
-  which runs the way its first letter with a direction does, and the window's way if it has none. Nor is a
-  rotation, a gradient, the path that an element is cut to or a box shadow's offset.
-  `gpui::native::WindowExt::layout_direction` tells an app which way the window
-  is laid out, for what it draws differently. An element cannot be laid out another way than its window.
+  An image, an SVG or what a canvas draws is mirrored only if its element is given
+  `gpui::native::StyledExt::auto_mirrored`, as an Android drawable is only if it is `autoMirrored`: an arrow that
+  points back has to turn around, and a logo must not. Text is not mirrored: each paragraph runs the way its first
+  letter with a direction does, and the window's way if it has none. Nor is a rotation, a gradient, the path that
+  an element is cut to or a box shadow's offset. `gpui::native::WindowExt::layout_direction` tells an app which way
+  the window is laid out, for what it draws differently. An element cannot be laid out another way than its window.
 - **Locales**, which GPUI lacks: `gpui::native::WindowExt::locales` is the user's locales as BCP 47 language tags,
   the one they like best first. They are those of the host's view, so they follow the language that the user picks
   for the app in the system's settings from Android 13 on, before the system's own, and one that an app gives its
@@ -507,6 +508,13 @@ features and font fallbacks.
   is in, moved, scaled and turned with the element, and drawn past its parent and cut off where a box shadow
   is. There is none on a canvas that the GPU does not draw, as when a view is drawn into a bitmap. An
   elevation below 0 is 0.
+- **Blur**, which GPUI lacks: `gpui::native::StyledExt::blur` draws an element blurred, with everything in it,
+  its background and its border, with the radius as the standard deviation, as CSS's `blur` filter does. The
+  blur spreads past the element's bounds and its corners, but what is drawn past its bounds is cut off there
+  before it is blurred. Its shadows are not blurred, and its opacity fades it as one picture, where an element
+  with no blur has each thing it draws faded on its own. A blur below 0 is 0, and one of half a pixel or less is
+  not drawn. Android blurs a view from Android 12 (API 31) on, and only on a canvas that the GPU draws. On
+  Android 10 and 11 the element is drawn as it is with no blur, and nothing else about it changes.
 - **Border overlays**, which GPUI lacks: `gpui::native::StyledExt::border_overlay` makes an element's border
   take no room in the layout, as Compose's `Modifier.border` does, so its padding starts at its edges. The
   border is drawn as any other is, inside the element's bounds and over what is in it, with the same widths,
@@ -530,7 +538,7 @@ features and font fallbacks.
 - **Transitions**, which GPUI lacks: `gpui::native::TransitionElement` gives every interactive element and
   every canvas `transition`, which has the host move one of the ways it is drawn or laid out, an `Animated`, to
   each new value over time: its opacity, its translation, its scale, its rotation, its background, its border
-  color, its border's widths, the gap in its border, its text color, its corner radii, its elevation, its size, which is its width and its height, its padding, its margin or its gaps,
+  color, its border's widths, the gap in its border, its text color, its corner radii, its elevation, its blur, its size, which is its width and its height, its padding, its margin or its gaps,
   or a canvas's drawing, as said under Canvases. A border that takes room in the layout, which is not an
   overlay, moves what is in the element as its widths move, as a padding does. One that a render makes an
   overlay takes no room from then on, and one that a render makes take room again takes the room of its
@@ -542,7 +550,7 @@ features and font fallbacks.
   of a stiffness and a damping ratio. The host runs the transition on its own frames, so it runs while the
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
-  stay from 0 to 1, and a radius, an elevation, a border's width, the start and length of its gap, a size, a
+  stay from 0 to 1, and a radius, an elevation, a blur, a border's width, the start and length of its gap, a size, a
   padding and a gap stay at 0 or more, where a margin does not. A gradient changes at once, and where a
   background changes between a color and a gradient, the color fades in or out over what is there once the
   gradient has come or gone. A color moves through its alpha and its red, green and
@@ -550,7 +558,7 @@ features and font fallbacks.
   prop that goes back to the value it has with no style of its own, as when its style is removed, moves
   there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a background
   or border color to transparent, a text color to the one that the text takes from around the element, and a
-  radius, an elevation, a border's width, the start or length of its gap, a padding, a margin or a gap to 0. The values an element is created with
+  radius, an elevation, a blur, a border's width, the start or length of its gap, a padding, a margin or a gap to 0. The values an element is created with
   apply at once, as does each change while the system's animations are off, a change of a translation, a
   size, a padding, a margin or a gap from a length to a fraction or back, unless it is drawn at 0 or goes
   to 0, which is a length in either, and a change to or from `auto`. A change in the same render as a change of the element's transitions is moved
@@ -565,7 +573,7 @@ features and font fallbacks.
   entrance and its exit.
 - **Entrances**, which GPUI lacks: `TransitionElement::entrance` gives an element a style that a render that
   adds it starts it from. Its opacity, translation, scale, rotation, background, border color, corner radii,
-  elevation and the start and length of its border's gap start where that style has them, and move to its own as its transitions move them, on the host's frames.
+  elevation, blur and the start and length of its border's gap start where that style has them, and move to its own as its transitions move them, on the host's frames.
   One that has no transition starts at its own value, as does a translation that the entrance gives in
   another unit than its own, unless one of the two is 0, and its layout is never moved. The window's first
   render runs no entrance, nor does a new Activity's, nor a list's row that the list had no node for, as one
@@ -1221,8 +1229,16 @@ features and font fallbacks.
     Android 13 unless the user turned the app's notifications off.
   - `PickMedia` opens Android's photo picker, or the document picker where a phone has none, and `PickFiles` the
     document picker. They return the `content` URIs of what was picked, or none if the user left the picker. An `img`
-    shows such a URI. The app can read it until its Activity finishes, unless its Android code takes a persistable
-    permission.
+    shows such a URI. The app can read it until its Activity finishes, unless it keeps its access.
+  - `AppExt::open_content` opens the file at such a URI for reading, as a `std::fs::File` whose descriptor
+    `ContentResolver.openFileDescriptor` gave, so its bytes do not pass through the bridge. It opens the file on a thread
+    of the background executor, as the app that has the file may fetch it first, and fails with an `io::Error` of
+    `NotFound` where there is no such file and of `PermissionDenied` where the app may not read it. `QueryContent`
+    returns its `ContentInfo`: its name, its size and its MIME type, each of which the app that has the file can leave
+    out.
+  - `KeepContentAccess` keeps the app's access to a URI that a picker returned across Activities and restarts, which
+    `ContentResolver.takePersistableUriPermission` does, and `ReleaseContentAccess` lets go of it. The app stores the URI
+    itself, and `KeptContent` returns those it keeps. Android keeps up to 512 for an app, 128 before Android 11.
   - A request for permissions or of a picker goes on while Android makes the Activity again, and fails with
     `HostError::NoActivity` if the Activity finishes first. Dropping it leaves open what it opened.
   - `Share` opens the share sheet with a text, or with the `content` URIs of files, which the app that the user picks
@@ -1250,6 +1266,17 @@ features and font fallbacks.
   - The app's manifest names the icon of its notifications in the `io.github.namecallfilter.gpui.notification_icon`
     meta-data of its `application`.
   - Notifications with more to them, such as buttons or progress, are for the app's own Android code.
+- **Storage**, which GPUI lacks, is methods of the host's own too, which need no Activity. The host runs them on a thread
+  of its own, one at a time in the order the app calls them, so a read returns what a write before it wrote.
+  - `AppDirs` returns the app's `Dirs`: the paths of `Context`'s files, cache and no-backup directories, and of its
+    external files and cache directories, which are `None` while shared storage is not mounted. The app reads and
+    writes there with `std::fs`.
+  - `ReadPreference` and `WritePreference` read and write the texts of the `SharedPreferences` named
+    `io.github.namecallfilter.gpui.preferences`, which the app's Android code can read and write too. A write is on disk
+    once the call returns. A preference that is not a text fails the read.
+  - `ReadSecret` and `WriteSecret` read and write texts that are encrypted with AES-GCM under a key of the app's in
+    Android's Keystore, one file each in the no-backup directory, so that they are not backed up: a backup could not be
+    decrypted on another device, whose Keystore does not have the key. A secret that cannot be decrypted fails the read.
 - **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad` and `with_content_mask` in its
   closures, and what they draw is sent to the host, which draws it again whenever it shows the canvas.
   Painting outside of a canvas's closures panics.

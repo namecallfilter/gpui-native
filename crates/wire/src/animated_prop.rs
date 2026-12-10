@@ -29,6 +29,7 @@ impl<'text> AnimatedProp<'text> {
 		PropId::Elevation,
 		PropId::BorderGapStart,
 		PropId::BorderGapLength,
+		PropId::Blur,
 	];
 	/// The props that a transition can move, in id order.
 	pub const IDS: &[PropId] = &[
@@ -64,6 +65,7 @@ impl<'text> AnimatedProp<'text> {
 		PropId::Elevation,
 		PropId::BorderGapStart,
 		PropId::BorderGapLength,
+		PropId::Blur,
 	];
 
 	/// `prop`, if a transition can move it.

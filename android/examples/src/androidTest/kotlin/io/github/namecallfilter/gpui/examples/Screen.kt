@@ -80,6 +80,17 @@ internal fun setAppLocale(locale: String) {
 	shell("cmd locale set-app-locales $app --locales $locale".trim())
 }
 
+/** Runs [test] while Android shows the app in Arabic, and so from right to left. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+internal fun inArabic(test: () -> Unit) {
+	setAppLocale("ar-EG")
+	try {
+		test()
+	} finally {
+		setAppLocale("")
+	}
+}
+
 private fun collect(view: View, texts: MutableList<Text>) {
 	if (view is ViewGroup) {
 		for (index in 0 until view.childCount) collect(view.getChildAt(index), texts)

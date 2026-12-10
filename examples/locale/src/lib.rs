@@ -9,6 +9,11 @@
 //! and an input with a year in it. Pressing an item says how far it is from where the window starts
 //! and how far the strip is scrolled, "Jump" and "Back" scroll the strip on and back to its start, and
 //! "Fewer" and "More" take items from its end and put them back.
+//!
+//! An SVG, a canvas and an image are mirrored only where the app says so: beside "Drawn" is one of each
+//! that is, and one that is not.
+
+use std::borrow::Cow;
 
 use gpui::native::{
 	AnchorAlign, AnchorSide, Bound, ContextExt, Drag, DrivenElement, DrivenValue, LayoutDirection,
@@ -16,13 +21,38 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Axis, Div, Entity, MouseButton, MouseDownEvent, Pixels, Result, ScrollHandle,
-	SharedString, Stateful, Subscription, Window, WindowHandle, WindowOptions, black, div, point,
-	px, relative, rgb, white,
+	App, Application, AssetSource, Axis, Bounds, Canvas, Div, Entity, Img, MouseButton,
+	MouseDownEvent, ObjectFit, Pixels, Result, ScrollHandle, SharedString, SharedUri, Stateful,
+	Subscription, Svg, Window, WindowHandle, WindowOptions, black, canvas, div, fill, img, point,
+	px, relative, rgb, size, svg, white,
 };
 
+/// 20 by 10: its left half is covered.
+const HALF: &str = "half.svg";
+
+/// 20 by 10: its left half is red and its right half blue.
+const HALVES: &str = "file:///android_asset/halves.png";
+
+/// The example's assets: its icon.
+#[derive(Debug)]
+pub struct Icons;
+
+impl AssetSource for Icons {
+	fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+		Ok((path == HALF).then_some(Cow::Borrowed(include_bytes!("../assets/half.svg"))))
+	}
+
+	fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+		Ok(HALF
+			.starts_with(path)
+			.then(|| HALF.into())
+			.into_iter()
+			.collect())
+	}
+}
+
 fn main() {
-	Application::new().run(|cx| {
+	Application::new().with_assets(Icons).run(|cx| {
 		open(cx).expect("the app has no window yet");
 	});
 }
@@ -177,6 +207,7 @@ impl Render for Screen {
 			))
 			.child("骨")
 			.child(boxes())
+			.child(drawings())
 			.child(
 				div()
 					.id("strip")
@@ -235,6 +266,45 @@ fn boxes() -> Div {
 		.child(part("Second").ml(px(12.)))
 		.child(part("Moved").ml(px(4.)).translate_x(px(20.)))
 		.child(part("Badge").absolute().bottom_0().left(px(2.)))
+}
+
+/// Drawings whose left half is another color than their right half, in pairs of one that is mirrored
+/// and one that is not.
+fn drawings() -> Div {
+	div()
+		.flex()
+		.gap_x(px(2.))
+		.child("Drawn")
+		.child(half_svg().auto_mirrored())
+		.child(half_svg())
+		.child(half_canvas().auto_mirrored())
+		.child(half_canvas())
+		.child(halves().auto_mirrored())
+		.child(halves())
+}
+
+fn half_svg() -> Svg {
+	svg().path(HALF).w(px(40.)).h(px(20.)).text_color(rgb(RED))
+}
+
+fn half_canvas() -> Canvas<()> {
+	canvas(
+		|_, _, _| (),
+		|bounds, (), window, _| {
+			let half = size(bounds.size.width / 2., bounds.size.height);
+			window.paint_quad(fill(Bounds::new(bounds.origin, half), rgb(RED)));
+		},
+	)
+	.w(px(40.))
+	.h(px(20.))
+}
+
+/// An image at its own size in an element twice as wide.
+fn halves() -> Img {
+	img(SharedUri::from(HALVES))
+		.object_fit(ObjectFit::None)
+		.w(px(40.))
+		.h(px(20.))
 }
 
 fn part(label: &'static str) -> Div {

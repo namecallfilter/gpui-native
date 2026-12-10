@@ -1,12 +1,14 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
+import android.os.Build
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,6 +115,65 @@ class EffectsTest {
 		}
 	}
 
+	/**
+	 * The blur is a Gaussian with a standard deviation of 6 dp. It leaves half of the black at the edge of its box, and
+	 * 46.7%, 18.0% and 2.8% in the middles of the first, the sixth and the twelfth dp past it.
+	 */
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+	fun aBlurSpreadsPastItsBox() {
+		show { scenario ->
+			awaitGray(scenario, 0, 60, 30, "Blurred")
+			awaitGray(scenario, 136, -1, 30, "Blurred")
+			awaitGray(scenario, 209, -6, 30, "Blurred")
+			awaitGray(scenario, 248, -12, 30, "Blurred")
+			awaitGray(scenario, 209, 60, 65, "Blurred")
+		}
+	}
+
+	/**
+	 * The blur is of the box with its corners cutting what is in it, and they do not cut the blur. A click blurs the box,
+	 * which was drawn sharp, and another takes the blur away.
+	 */
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+	fun aBlurOfARoundBoxSpreadsPastItsCornersAndComesAndGoes() {
+		show { scenario ->
+			awaitSharp(scenario, "Round")
+
+			swap(scenario, "Shaped", "Whole")
+			awaitGray(scenario, 209, 60, -6, "Round")
+			awaitGray(scenario, 136, 60, -1, "Round")
+			awaitGray(scenario, 248, 1, 1, "Round")
+
+			swap(scenario, "Whole", "Shaped")
+			awaitSharp(scenario, "Round")
+		}
+	}
+
+	@Test
+	@SdkSuppress(maxSdkVersion = Build.VERSION_CODES.R)
+	fun aBoxWithABlurIsDrawnSharpBeforeAndroid12() {
+		show { scenario ->
+			awaitSharp(scenario, "Blurred")
+			awaitSharp(scenario, "Round")
+			awaitShown(scenario, Color.WHITE, 1, 1) { element(it, "Round") }
+
+			swap(scenario, "Shaped", "Whole")
+			awaitSharp(scenario, "Round")
+			awaitShown(scenario, Color.WHITE, 1, 1) { element(it, "Round") }
+		}
+	}
+
+	/** Waits until the screen shows the black box labelled [label] up to its top edge and no further. */
+	private fun awaitSharp(scenario: ActivityScenario<GpuiActivity>, label: String) {
+		awaitShown(scenario, Color.WHITE, 60, -2) { element(it, label) }
+		awaitShown(scenario, Color.BLACK, 60, 1) { element(it, label) }
+	}
+
+	private fun awaitGray(scenario: ActivityScenario<GpuiActivity>, level: Int, x: Int, y: Int, label: String) =
+		awaitShown(scenario, Color.rgb(level, level, level), x, y, tolerance = 6) { element(it, label) }
+
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			// The app keeps the box that an earlier activity left.
@@ -139,7 +200,7 @@ class EffectsTest {
 
 	private companion object {
 		/** The label of each box, and the input's text. */
-		const val TEXTS = 7
+		const val TEXTS = 9
 		val BLUE = Color.BLUE
 		val GREEN = 0xff30a050.toInt()
 	}

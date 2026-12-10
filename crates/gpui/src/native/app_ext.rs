@@ -1,3 +1,7 @@
+use std::fs::File;
+use std::io;
+use std::sync::Arc;
+
 use crate::element::seal::Sealed;
 use crate::image_location::ImageLocation;
 use crate::native::media_session::{MediaAction, MediaActions, MediaSession, SetMediaSession};
@@ -13,7 +17,7 @@ use crate::{App, ImageSource, Task};
 
 /// What this engine adds to [`App`]: calls to and from its own Android code, Custom Tabs, haptic feedback,
 /// toasts, images that are loaded ahead, whether the screen stays on and which way up it is,
-/// picture-in-picture, and the media session.
+/// picture-in-picture, the media session, and the files behind `content` URIs.
 pub trait AppExt: Sealed {
 	/// Calls `method` on Android's main thread, once the turn that this is called in ends. The
 	/// methods that an app calls are started in the order it called them.
@@ -128,6 +132,41 @@ pub trait AppExt: Sealed {
 	/// Opens a stream of what the user asks of the media that the app plays, from now on. The app does
 	/// it, and tells of the change with [`set_media_session`](Self::set_media_session).
 	fn media_actions(&self) -> HostItems<MediaAction>;
+
+	/// Opens the file at the `content` URI `uri` for reading, on a thread of the background executor,
+	/// as the file may take a while to come: the app that has it may fetch it first. The file's bytes
+	/// go from that app to this one's [`File`] alone.
+	///
+	/// Such a URI comes from [`PickFiles`](crate::native::PickFiles) or another app. The app can read it
+	/// until the Activity that was given it finishes, or for good once it keeps its access with
+	/// [`KeepContentAccess`](crate::native::KeepContentAccess).
+	/// [`QueryContent`](crate::native::QueryContent) says what the file is.
+	///
+	/// The task fails with an error of [`ErrorKind::NotFound`](io::ErrorKind::NotFound) if there is no
+	/// such file, and of [`ErrorKind::PermissionDenied`](io::ErrorKind::PermissionDenied) if the app may
+	/// not read it. A host that opens no such URIs fails with
+	/// [`ErrorKind::Unsupported`](io::ErrorKind::Unsupported).
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use std::io::Read as _;
+	///
+	/// use gpui::App;
+	/// use gpui::native::AppExt;
+	/// use gpui::prelude::*;
+	///
+	/// fn count_lines(uri: &str, cx: &App) {
+	/// 	let file = cx.open_content(uri);
+	/// 	cx.background_spawn(async move {
+	/// 		let mut text = String::new();
+	/// 		file.await?.read_to_string(&mut text)?;
+	/// 		Ok::<_, std::io::Error>(text.lines().count())
+	/// 	})
+	/// 	.detach();
+	/// }
+	/// ```
+	fn open_content(&self, uri: &str) -> Task<io::Result<File>>;
 }
 
 impl Sealed for App {}
@@ -198,5 +237,12 @@ impl AppExt for App {
 
 	fn media_actions(&self) -> HostItems<MediaAction> {
 		self.open_host_stream(&MediaActions)
+	}
+
+	fn open_content(&self, uri: &str) -> Task<io::Result<File>> {
+		let files = Arc::clone(&self.content_files);
+		let uri = uri.to_owned();
+		self.background_executor()
+			.spawn(async move { files.open(&uri) })
 	}
 }

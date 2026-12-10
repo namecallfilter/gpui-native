@@ -71,8 +71,7 @@ const ELEVATION: f32 = 6.;
 /// How far a toggleable FAB is checked where its icon changes to the checked one.
 const ICON_SWAP: f32 = 0.5;
 
-/// Where a FAB menu's items and its button are across it. The engine has no layout direction, so
-/// the start is the left.
+/// Where a FAB menu's items and its button are across it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum HorizontalAlignment {
 	/// At the left.

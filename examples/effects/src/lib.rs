@@ -3,18 +3,21 @@
 //! with no width, as a bar of progress starts with.
 //! Under them are a box cut to a diamond with a hole in it, with its border and the green box in
 //! it, a gradient cut to the same shape, which a click replaces with a green box that is not cut,
-//! while it turns the first gradient around, and another click brings back, and a text input with a
-//! border cut to the shape.
+//! while it turns the first gradient around, and another click brings back, a black box that is
+//! blurred, one with round ends that cut a black box in it, which that click blurs, and a text input
+//! with a border cut to the shape.
 //!
 //! Each box but the input shows its label, by which the example's tests find it, in a color that
 //! cannot be seen, so that the label does not cover what the box shows.
 
-use gpui::native::{ClippedElement, SafeAreaElement, TextInputState, radial_gradient, text_input};
+use gpui::native::{
+	ClippedElement, SafeAreaElement, StyledExt, TextInputState, radial_gradient, text_input,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Entity, LinearColorStop, Path, PathBuilder, Pixels, Result,
-	Size, Window, WindowHandle, WindowOptions, div, linear_color_stop, linear_gradient, point, px,
-	rgb, size, transparent_black, white,
+	Size, Window, WindowHandle, WindowOptions, black, div, linear_color_stop, linear_gradient,
+	point, px, rgb, size, transparent_black, white,
 };
 
 const RED: u32 = 0xff_0000;
@@ -23,6 +26,9 @@ const GREEN: u32 = 0x30_a050;
 
 /// The box that [`diamond`] is drawn in.
 const VIEW_BOX: Size<Pixels> = size(px(10.), px(10.));
+
+/// The standard deviation of the boxes' blur.
+const BLUR: Pixels = px(6.);
 
 fn main() {
 	Application::new().run(|cx| {
@@ -94,6 +100,17 @@ impl Render for Effects {
 							.child(div().absolute().inset_0().bg(rgb(GREEN))),
 					)
 					.child(swapped.id("swapped").on_click(swap)),
+			)
+			.child(
+				row()
+					.gap_x(px(48.))
+					.child(boxed("Blurred").bg(black()).blur(BLUR))
+					.child(
+						boxed("Round")
+							.rounded_full()
+							.child(div().absolute().inset_0().bg(black()))
+							.when(self.whole, |round| round.blur(BLUR)),
+					),
 			)
 			.child(
 				text_input(&self.typed)

@@ -108,6 +108,13 @@ internal class Box : Drawable() {
 	/** Whether the box is above its parent, where Android casts its shadow. */
 	val raised: Boolean get() = elevation > 0f
 
+	/** The standard deviation of the blur that [blur] gives the view, which decides whether [drawBox] cuts its corners. */
+	var blur = 0f
+		set(value) {
+			field = value
+			invalidateSelf()
+		}
+
 	/** Whether the box casts any shadow, which the view's parent draws. */
 	val castsShadows: Boolean get() = shadows.isNotEmpty() || raised
 
@@ -123,15 +130,15 @@ internal class Box : Drawable() {
 	/** Whether the box has every value that a new node's box has, which draws nothing. */
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
-			shadows.isEmpty() && elevation == 0f && radii.all { it == 0f } && borderWidths.all { it == 0f } &&
+			shadows.isEmpty() && elevation == 0f && blur == 0f && radii.all { it == 0f } && borderWidths.all { it == 0f } &&
 			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && gradient == null && clipShape == null
 
 	/**
 	 * Whether the view's outline is its box with its corners, which cuts what the view shows to them.
-	 * An outline can cut only to corners of one radius before Android 13, so a box with corners of
-	 * more than one radius is cut by [drawBox].
+	 * An outline can cut only to corners of one radius before Android 13, and cuts a blur too, which spreads past the
+	 * box, so a box with corners of more than one radius or with a blur is cut by [drawBox].
 	 */
-	val roundsOutline: Boolean get() = radii[0] > 0 && hasOneRadius
+	val roundsOutline: Boolean get() = radii[0] > 0 && hasOneRadius && blur == 0f
 
 	private val hasOneRadius: Boolean get() = radii.all { it == radii[0] }
 
@@ -205,9 +212,10 @@ internal class Box : Drawable() {
 	 * [clipShape].
 	 */
 	fun clip(canvas: Canvas, width: Float, height: Float) {
-		if (hasOneRadius && clipShape == null) return
+		val cutsCorners = !roundsOutline && radii.any { it > 0f }
+		if (!cutsCorners && clipShape == null) return
 		shape(width, height)
-		if (!hasOneRadius) canvas.clipPath(outline)
+		if (cutsCorners) canvas.clipPath(outline)
 		if (clipShape != null) canvas.clipPath(clip)
 	}
 
@@ -360,10 +368,9 @@ internal class Box : Drawable() {
 internal class Shadow(private val color: Int, val dx: Float, val dy: Float, blur: Float, val spread: Float) {
 	private val path = Path()
 
-	// Android takes a blur as a radius, which it turns into a standard deviation as 0.57735 times
-	// the radius plus a half pixel.
 	private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-		if (blur > 0.5f) maskFilter = BlurMaskFilter((blur - 0.5f) / 0.57735f, BlurMaskFilter.Blur.NORMAL)
+		val radius = blurRadius(blur)
+		if (radius > 0f) maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
 	}
 
 	fun shape(rect: RectF, corners: FloatArray) {

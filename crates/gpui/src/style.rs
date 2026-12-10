@@ -271,6 +271,9 @@ pub struct Style {
 	/// How far above its parent the element is, which casts a shadow under it.
 	pub elevation: Pixels,
 
+	/// The standard deviation of the blur that the element is drawn with.
+	pub blur: Pixels,
+
 	/// Whether the element's border is an overlay, which is drawn as a border is but takes no room
 	/// in layout.
 	pub border_overlay: bool,
@@ -284,6 +287,10 @@ pub struct Style {
 
 	/// How long the gap in the element's border is.
 	pub border_gap_length: AbsoluteLength,
+
+	/// Whether the image, SVG or canvas that the element shows is mirrored where the window is laid
+	/// out from right to left.
+	pub auto_mirrored: bool,
 }
 
 impl Styled for StyleRefinement {
@@ -597,10 +604,12 @@ impl Default for Style {
 			scale: size(1., 1.),
 			rotate: 0.,
 			elevation: Pixels::ZERO,
+			blur: Pixels::ZERO,
 			border_overlay: false,
 			border_gap_edge: Edge::default(),
 			border_gap_start: AbsoluteLength::default(),
 			border_gap_length: AbsoluteLength::default(),
+			auto_mirrored: false,
 		}
 	}
 }

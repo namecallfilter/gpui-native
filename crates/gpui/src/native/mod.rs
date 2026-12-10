@@ -1,14 +1,15 @@
 //! What this engine has that GPUI does not: the boundary to the host that owns the native views,
 //! images in text, what elements tell accessibility services, views that the app makes itself,
 //! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
-//! transformed groups and with trimmed strokes, radial gradients, elements cut to a path, the
-//! Activity that shows the window, what covers the host's view and the system's colors, transforms
+//! transformed groups and with trimmed strokes, radial gradients, elements cut to a path, blurred
+//! elements, the Activity that shows the window, what covers the host's view and the system's colors, transforms
 //! that move, scale and turn where an element is drawn, transitions that the host runs, Android's
 //! ripple, boxes larger than an element that it takes touches in, numbers on the host that move props
 //! without a render, long presses and double taps, overlays, props that take their lengths from the frames of other
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
 //! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
-//! permissions, pickers, share sheet, intents and notifications.
+//! permissions, pickers, share sheet, intents, notifications, the files behind `content` URIs, and the
+//! app's own directories, preferences and secrets.
 
 mod accessibility;
 mod activity;
@@ -23,6 +24,7 @@ mod attachment;
 mod back;
 mod clipped_element;
 pub(crate) mod connection;
+mod content;
 mod drag;
 mod drawing;
 mod driven_canvas;
@@ -51,6 +53,7 @@ mod pinch;
 mod queue;
 mod ripple;
 mod scroll_handle_ext;
+mod storage;
 mod styled_ext;
 mod system_bars;
 mod system_method;
@@ -73,6 +76,9 @@ pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
 pub use clipped_element::ClippedElement;
 pub use connection::connect;
+pub use content::{
+	ContentFiles, ContentInfo, KeepContentAccess, KeptContent, QueryContent, ReleaseContentAccess,
+};
 pub(crate) use drag::NodeDrag;
 pub use drag::{Drag, DragBound, DragEnded};
 pub use drawing::{StrokeTrim, Transform, TransformedDrawing, radial_gradient};
@@ -120,6 +126,7 @@ pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, event_queue};
 pub use ripple::RippleElement;
 pub use scroll_handle_ext::ScrollHandleExt;
+pub use storage::{AppDirs, Dirs, ReadPreference, ReadSecret, WritePreference, WriteSecret};
 pub use styled_ext::StyledExt;
 pub(crate) use system_bars::SystemBars;
 pub(crate) use system_method::OpenUrl;
