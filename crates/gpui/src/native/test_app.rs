@@ -151,6 +151,49 @@ impl TestApp {
 		});
 	}
 
+	/// Presses the view of `node`, as the host has it, for as long as a long press takes, with a
+	/// finger that came down at (`x`, `y`) in the window, in pixels.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no listener for a long press in the last
+	/// batch reported applied.
+	pub fn long_press(&mut self, node: NodeId, x: f32, y: f32) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a long press is on a view of the host that is attached");
+		self.send(HostEvent::LongPress {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			source: ClickSource::Touch,
+			x,
+			y,
+		});
+	}
+
+	/// Taps the view of `node`, as the host has it, twice, the second time with a finger that came
+	/// down at (`x`, `y`) in the window, in pixels.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no listener for a double tap in the last
+	/// batch reported applied.
+	pub fn double_tap(&mut self, node: NodeId, x: f32, y: f32) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a double tap is on a view of the host that is attached");
+		self.send(HostEvent::DoubleTap {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			x,
+			y,
+		});
+	}
+
 	/// Touches the modal overlay `node` outside its children, as the host has it, which is as the
 	/// last batch reported applied left it.
 	///
@@ -707,6 +750,8 @@ impl TestApp {
 				}
 			}
 			HostEvent::Click { .. }
+			| HostEvent::LongPress { .. }
+			| HostEvent::DoubleTap { .. }
 			| HostEvent::OutsideClick { .. }
 			| HostEvent::RangeAction { .. }
 			| HostEvent::DismissAction { .. }

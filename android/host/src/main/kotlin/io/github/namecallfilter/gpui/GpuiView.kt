@@ -486,6 +486,26 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override val rtl get() = this@GpuiView.rtl
 	}, drivenValues)
 
+	private val taps = Taps(this, object : Taps.Host {
+		override fun isAt(node: Int, x: Float, y: Float): Boolean {
+			var at = false
+			forEachViewAt(x, y) { if (it is NodeView && it.node == node) at = true }
+			return at
+		}
+
+		override fun click(node: Int, source: Int) = Bridge.nativeClick(applied, node, source)
+
+		override fun longPress(node: Int, source: Int, x: Float, y: Float) {
+			val density = resources.displayMetrics.density
+			Bridge.nativeLongPress(applied, node, source, x / density, y / density)
+		}
+
+		override fun doubleTap(node: Int, x: Float, y: Float) {
+			val density = resources.displayMetrics.density
+			Bridge.nativeDoubleTap(applied, node, x / density, y / density)
+		}
+	})
+
 	internal val animatedImages = AnimatedImages(this)
 
 	/**
@@ -752,6 +772,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		// The app hears where each drag and animation ended, and of a back gesture whose value settled, before it hears
 		// that the host is gone.
 		backStart = null
+		taps.settle()
 		drags.finish()
 		drivenValues.finish()
 		backGesture = null
@@ -772,6 +793,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		transitions.clear()
 		drivenValues.clear()
 		drags.clear()
+		taps.clear()
 		backHandlers.clear()
 		backValues.clear()
 		rowLists.clear()
@@ -810,6 +832,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	// that starts on it while it shows the app: a touch that no view takes is not seen to its end.
 	private fun dispatch(event: MotionEvent): Boolean {
 		if (root != null) reportPointer(event)
+		taps.follow(event)
 		val handled = drags.watch(event) { super.dispatchTouchEvent(event) } || root != null
 		val action = event.actionMasked
 		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
@@ -824,6 +847,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			post {
 				settlingTouches--
 				if (clicks) settlingClicks--
+				taps.clicked()
 				while (settlingTouches == 0) {
 					val next = waiting.removeFirstOrNull() ?: break
 					dispatch(next)
@@ -1473,6 +1497,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		layoutLengths.remove(node)
 		drivenValues.forget(node)
 		drags.forget(node)
+		taps.forget(node)
 		backHandlers.delete(node)
 		backValues.delete(node)
 		rowLists.delete(node)
@@ -2617,8 +2642,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun clickable(value: Boolean) {
 			if (value) {
 				val node = node
-				view.setOnClickListener { Bridge.nativeClick(applied, node, clickSource) }
+				view.setOnClickListener { taps.click(node, clickSource) }
 			} else if (view.isClickable) {
+				taps.drop(node)
 				view.setOnClickListener(null)
 				// A touch focuses a text input only while it is clickable.
 				view.isClickable = view is TextInputView
@@ -2626,6 +2652,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			// A service's click is reported as one.
 			described { it.clickable = value }
 		}
+
+		override fun longPressable(value: Boolean) {
+			if (value) {
+				val node = node
+				view.setOnLongClickListener {
+					taps.longPress(node, clickSource)
+					true
+				}
+			} else if (view.isLongClickable) {
+				view.setOnLongClickListener(null)
+				// A long press selects the text of a text input.
+				view.isLongClickable = view is TextInputView
+			}
+		}
+
+		override fun doubleTappable(value: Boolean) = taps.declare(node, value)
 
 		override fun accessibilityLabel(value: String) = described { it.label = value }
 

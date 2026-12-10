@@ -10,8 +10,8 @@ use async_task::Runnable;
 use crate::event_targets::EventTargets;
 use crate::native::attachment::Attachment;
 use crate::native::{
-	AttachmentId, BackEvent, BatchSeq, Host, HostEvent, NodeId, TextReport, TraceSection,
-	app_method,
+	AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, Host, HostEvent,
+	LongPressEvent, NodeId, TextReport, TraceSection, app_method,
 };
 use crate::tree::ListScrolled;
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, TextSystem, point, px, size};
@@ -124,6 +124,36 @@ impl Engine {
 				node,
 				source,
 			} => self.on_views(attachment, seq, |app, shown| app.click(node, source, shown)),
+			HostEvent::LongPress {
+				attachment,
+				seq,
+				node,
+				source,
+				x,
+				y,
+			} => {
+				let event = LongPressEvent {
+					source,
+					position: (source == ClickSource::Touch).then(|| point(px(x), px(y))),
+				};
+				self.on_views(attachment, seq, |app, shown| {
+					app.long_press(node, event, shown);
+				});
+			}
+			HostEvent::DoubleTap {
+				attachment,
+				seq,
+				node,
+				x,
+				y,
+			} => {
+				let event = DoubleTapEvent {
+					position: point(px(x), px(y)),
+				};
+				self.on_views(attachment, seq, |app, shown| {
+					app.double_tap(node, event, shown);
+				});
+			}
 			HostEvent::OutsideClick {
 				attachment,
 				seq,

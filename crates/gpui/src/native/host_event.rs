@@ -44,6 +44,33 @@ pub enum HostEvent {
 		node: NodeId,
 		source: ClickSource,
 	},
+	/// `source` pressed the view of `node` for as long as Android's long press takes when `seq`
+	/// was the last batch the host had applied, or 0 if it had applied none. Only a node whose
+	/// `LongPressable` prop is set is reported, and the press makes no click.
+	LongPress {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		source: ClickSource,
+		/// Where the finger came down, in dp from the left of the host's view, if `source` is a
+		/// touch.
+		x: f32,
+		/// Where the finger came down, in dp from the top of the host's view, if `source` is a
+		/// touch.
+		y: f32,
+	},
+	/// A touch tapped the view of `node` twice when `seq` was the last batch the host had applied,
+	/// or 0 if it had applied none. Only a node whose `DoubleTappable` prop is set is reported, and
+	/// neither tap is reported as a click.
+	DoubleTap {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		/// Where the second tap came down, in dp from the left of the host's view.
+		x: f32,
+		/// Where the second tap came down, in dp from the top of the host's view.
+		y: f32,
+	},
 	/// A touch went down and came up on the modal overlay `node` and on none of its children when
 	/// `seq` was the last batch the host had applied, or 0 if it had applied none. A host reports
 	/// it on any modal overlay, whatever its listeners.

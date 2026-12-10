@@ -1166,7 +1166,7 @@ impl Commit<'_> {
 		let exit_style = exit_style.map(|exit| style.clone().refined(*exit));
 		let mut around = around.at(kind);
 		let (feedback, dropped) =
-			press.settle(!listeners.click.is_empty(), around.pressed_with.group());
+			press.settle(listeners.make_click_target(), around.pressed_with.group());
 		let props = self
 			.default_props
 			.with_container(&style, listeners.pointer_events())
@@ -1183,6 +1183,7 @@ impl Commit<'_> {
 				adjustable,
 			)
 			.with_dismissable(!listeners.dismiss_action.is_empty())
+			.with_taps(&listeners)
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_safe_area_padding(safe_area_padding)
 			.with_touch_target(touch_target)

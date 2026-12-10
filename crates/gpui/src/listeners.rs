@@ -2,7 +2,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use gpui_native_wire::PointerEvents;
 
-use crate::native::{BackEvent, DismissAction, RangeAction};
+use crate::native::{BackEvent, DismissAction, DoubleTapEvent, LongPressEvent, RangeAction};
 use crate::{
 	App, Bounds, ClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Window,
 };
@@ -32,6 +32,8 @@ impl<E> Debug for ElementListener<E> {
 #[derive(Debug, Default)]
 pub(crate) struct Listeners {
 	pub(crate) click: Vec<ElementListener<ClickEvent>>,
+	pub(crate) long_press: Vec<ElementListener<LongPressEvent>>,
+	pub(crate) double_tap: Vec<ElementListener<DoubleTapEvent>>,
 	pub(crate) mouse_down: Vec<ElementListener<MouseDownEvent>>,
 	pub(crate) mouse_move: Vec<ElementListener<MouseMoveEvent>>,
 	pub(crate) mouse_up: Vec<ElementListener<MouseUpEvent>>,
@@ -50,6 +52,8 @@ impl Listeners {
 	pub(crate) fn is_empty(&self) -> bool {
 		let Self {
 			click,
+			long_press,
+			double_tap,
 			mouse_down,
 			mouse_move,
 			mouse_up,
@@ -61,6 +65,8 @@ impl Listeners {
 			click_outside,
 		} = self;
 		click.is_empty()
+			&& long_press.is_empty()
+			&& double_tap.is_empty()
 			&& mouse_down.is_empty()
 			&& mouse_move.is_empty()
 			&& mouse_up.is_empty()
@@ -70,6 +76,12 @@ impl Listeners {
 			&& layout.is_empty()
 			&& back.is_empty()
 			&& click_outside.is_empty()
+	}
+
+	/// Whether the element is a click target for these listeners. Android makes a long press and a
+	/// double tap only on a view that it presses, as it does a click.
+	pub(crate) fn make_click_target(&self) -> bool {
+		!(self.click.is_empty() && self.long_press.is_empty() && self.double_tap.is_empty())
 	}
 
 	/// The events of a pointer over the element's view that these listeners are for.

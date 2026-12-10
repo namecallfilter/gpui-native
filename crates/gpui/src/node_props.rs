@@ -6,6 +6,7 @@ use refineable::Refineable;
 
 use crate::color::BackgroundTag;
 use crate::image_location::ImageLocation;
+use crate::listeners::Listeners;
 use crate::native::{
 	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, NamedValues, NodeBinding,
 	NodeDrag, TextInput, Timing,
@@ -34,6 +35,8 @@ pub(crate) struct NodeProps {
 	style: StyleProps,
 	text: TextProps,
 	clickable: bool,
+	long_pressable: bool,
+	double_tappable: bool,
 	ripple: Option<wire::Rgba>,
 	pointer_events: wire::PointerEvents,
 	list_alignment: wire::ListAlignment,
@@ -389,6 +392,8 @@ impl NodeProps {
 		Self {
 			style: StyleProps::lower(style),
 			clickable: self.clickable,
+			long_pressable: self.long_pressable,
+			double_tappable: self.double_tappable,
 			ripple: self.ripple,
 			pressed: self.pressed.clone(),
 			focus: self.focus.clone(),
@@ -691,6 +696,14 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node that the host reports the long presses and the double taps of that
+	/// `listeners` are for.
+	pub(crate) fn with_taps(mut self, listeners: &Listeners) -> Self {
+		self.long_pressable = !listeners.long_press.is_empty();
+		self.double_tappable = !listeners.double_tap.is_empty();
+		self
+	}
+
 	/// These props for a node that declares `drag`, if it does.
 	pub(crate) fn with_drag(mut self, drag: Option<NodeDrag>) -> Self {
 		self.drag = drag;
@@ -791,6 +804,8 @@ impl NodeProps {
 			style: self.style.clone(),
 			text: TextProps::lower(text, style),
 			clickable: self.clickable,
+			long_pressable: self.long_pressable,
+			double_tappable: self.double_tappable,
 			ripple: self.ripple,
 			pointer_events: self.pointer_events,
 			list_alignment: self.list_alignment,
@@ -854,7 +869,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 135] {
+	fn props(&self) -> [Prop<'_>; 137] {
 		self.props_with_style(&self.style)
 	}
 
@@ -863,11 +878,17 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 135] {
+	#[expect(
+		clippy::large_stack_arrays,
+		reason = "a render compares the props of each node, which an allocation for each would slow"
+	)]
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 137] {
 		let Self {
 			style: _,
 			text,
 			clickable,
+			long_pressable,
+			double_tappable,
 			ripple,
 			pointer_events,
 			list_alignment,
@@ -986,6 +1007,8 @@ impl NodeProps {
 			Prop::DuplicatesParentState(focus.duplicates_parent_state()),
 			Prop::DefaultFocusHighlight(focus.default_highlight()),
 			Prop::Occlude(*occludes),
+			Prop::LongPressable(*long_pressable),
+			Prop::DoubleTappable(*double_tappable),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -1047,6 +1070,8 @@ impl Default for NodeProps {
 			style: StyleProps::lower(&Style::default()),
 			text: TextProps::lower(StyledText::new(""), &TextStyle::default()),
 			clickable: false,
+			long_pressable: false,
+			double_tappable: false,
 			ripple: None,
 			pointer_events: wire::PointerEvents::None,
 			list_alignment: wire::ListAlignment::Top,
