@@ -141,8 +141,9 @@ class DesktopTest {
 	}
 
 	/**
-	 * Runs [test] once the app is shown with nothing focused, in touch mode. The app outlives its Activity, so the note has
-	 * focus if it did when the last test ended.
+	 * Runs [test] once the app is shown with nothing focused, in touch mode, and then takes focus from what has it. The app
+	 * outlives its Activity and focuses in the next one what had focus in this one, and the keyboard loses a key sent
+	 * while it lets go of the note.
 	 */
 	private fun unfocused(test: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -150,6 +151,7 @@ class DesktopTest {
 			scenario.onActivity { it.currentFocus?.clearFocus() }
 			focused(scenario, null)
 			test(scenario)
+			scenario.onActivity { it.currentFocus?.clearFocus() }
 		}
 	}
 
