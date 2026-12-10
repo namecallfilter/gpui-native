@@ -1,13 +1,14 @@
 //! A gpui-native app for a tablet with a keyboard: a mail whose buttons are drawn first and come
-//! last as Tab goes through it, with a button for help that no key moves focus to, and drafts that
-//! scroll, the second of which is locked and is passed over too. Two more buttons move focus as the
-//! app does, to the next stop and to the one before. What a keyboard focuses lightens.
+//! last as Tab goes through it, with a button for help that no key moves focus to, a list of its
+//! files, and drafts that scroll, the second of which is locked and is passed over too. Two more
+//! buttons move focus as the app does, to the next stop and to the one before. What a keyboard
+//! focuses lightens.
 
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div, px, rgb,
-	white,
+	uniform_list, white,
 };
 
 fn main() {
@@ -18,6 +19,7 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
+const FILES: [&str; 2] = ["File 1", "File 2"];
 const DRAFTS: [&str; 5] = ["Draft 1", "Draft 2", "Draft 3", "Draft 4", "Draft 5"];
 const LOCKED_DRAFT: usize = 1;
 
@@ -37,6 +39,10 @@ impl Render for Mail {
 		let fields = row()
 			.child(item("To").tab_index(0))
 			.child(item("Subject").tab_index(0));
+		let files = uniform_list("files", FILES.len(), |range, _, _| {
+			let file = |name: &&'static str| row().child(item(name).tab_index(0));
+			FILES[range].iter().map(file).collect()
+		});
 		let drafts = DRAFTS.iter().enumerate().map(|(at, name)| {
 			let draft = item(name).tab_index(0);
 			draft.when(at == LOCKED_DRAFT, |draft| draft.tab_stop(false))
@@ -72,6 +78,7 @@ impl Render for Mail {
 			.text_color(white())
 			.child(buttons)
 			.child(fields)
+			.child(files.flex_none().h(px(112.)))
 			.child(drafts)
 			.child(moves)
 	}

@@ -143,21 +143,21 @@ fn an_element_that_is_no_tab_stop_is_passed_over_and_is_where_focus_goes_on_from
 }
 
 #[test]
-fn the_stops_of_a_group_come_together_at_the_index_of_the_group() {
+fn the_stops_of_a_group_come_together_at_its_index_after_those_that_are_in_none() {
 	let mut app = TestApp::new();
 	let screen = open(&mut app, |screen| {
-		let inner = div().tab_group().child(screen.stop("c", 9));
+		let inner = div().tab_group().tab_index(5).tab_stop(false);
 		let group = div()
 			.tab_group()
 			.tab_index(1)
 			.tab_stop(false)
 			.track_focus(&screen.handle("e"))
-			.child(screen.stop("b", 5))
-			.child(inner);
+			.child(inner.child(screen.stop("b", 3)))
+			.child(screen.stop("c", 5));
 		vec![
 			screen.stop("a", 2).into_any_element(),
+			screen.stop("d", 1).into_any_element(),
 			group.into_any_element(),
-			screen.stop("d", 0).into_any_element(),
 		]
 	});
 	assert_order(&mut app, &screen, &["d", "c", "b", "a"]);
@@ -241,7 +241,7 @@ fn the_rows_of_a_list_come_together_where_the_list_does() {
 		vec![
 			screen.stop("a", 0).into_any_element(),
 			rows.into_any_element(),
-			screen.stop("d", 1).into_any_element(),
+			screen.stop("d", 0).into_any_element(),
 		]
 	});
 	app.list_range(NodeId(3), 1, 0..2);

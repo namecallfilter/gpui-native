@@ -4,7 +4,7 @@ use gpui_native_wire::{NodeId, NodeKind};
 
 use super::{Node, Nodes};
 use crate::event_targets::EventTargets;
-use crate::tab_order::{TabNode, TabOrder, TabPath};
+use crate::tab_order::{AmongEquals, TabNode, TabOrder, TabPath, TabStep};
 
 /// The walk of a tree that finds the elements that track a focus handle.
 struct Walk<'tree> {
@@ -13,7 +13,7 @@ struct Walk<'tree> {
 	found: Vec<TabNode>,
 	/// The order that the topmost modal overlay found so far was mounted in, or 0 for none.
 	modal: u32,
-	/// The overlay and the groups around the node that the walk is at.
+	/// The overlay, the groups and the lists around the node that the walk is at.
 	around: TabPath,
 }
 
@@ -56,7 +56,7 @@ impl Walk<'_> {
 		}
 		let inside = TabPath {
 			overlay: overlay.order(),
-			indexes: Vec::new(),
+			steps: Vec::new(),
 		};
 		let around = mem::replace(&mut self.around, inside);
 		self.add_shown(id, node);
@@ -64,23 +64,30 @@ impl Walk<'_> {
 	}
 
 	fn add_shown(&mut self, id: NodeId, node: &Node) {
-		self.around.indexes.push(node.props.tab_place().index());
+		let place = node.props.tab_place();
+		let step = |among_equals| TabStep {
+			index: place.index(),
+			among_equals,
+		};
+		let painted = step(AmongEquals::Painted(self.found.len()));
 		if let Some(handle) = self.targets.focus_handle(id) {
+			let mut path = self.around.clone();
+			path.steps.push(painted);
 			self.found.push(TabNode {
-				path: self.around.clone(),
+				path,
 				handle,
 				is_stop: is_stop(node),
 			});
 		}
-		let is_group = node.props.tab_place().group || node.kind == NodeKind::List;
-		if !is_group {
-			self.around.indexes.pop();
+		let around = self.around.steps.len();
+		if place.group {
+			self.around.steps.push(step(AmongEquals::Group));
+		} else if node.kind == NodeKind::List {
+			self.around.steps.push(painted);
 		}
 		for inside in node.inside() {
 			self.add(inside);
 		}
-		if is_group {
-			self.around.indexes.pop();
-		}
+		self.around.steps.truncate(around);
 	}
 }

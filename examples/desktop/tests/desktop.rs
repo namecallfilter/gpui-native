@@ -1,5 +1,5 @@
 //! The example's buttons move focus through the stops in the order of their indexes: the fields,
-//! the drafts that are not locked, and then the mail's own buttons, which are drawn first.
+//! the files, the drafts that are not locked, and then the mail's own buttons, which are drawn first.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -33,15 +33,20 @@ fn the_buttons_move_focus_through_the_stops() {
 	let mut app = TestApp::new();
 	app.update(desktop::open)
 		.expect("the app has no window yet");
-	let (texts, _) = changes(&mut app);
-	// A label is the only child of its item, so it is the node after it.
-	let item = |label: &str| {
+	let (mut texts, _) = changes(&mut app);
+	let label = |texts: &[(NodeId, String)], label: &str| {
 		let found = texts.iter().find(|(_, text)| text == label);
-		let (node, _) = found.expect("the screen shows the label");
-		NodeId(node.0 - 1)
+		found.expect("the screen shows the label").0
 	};
+	// The list of files comes right after the last of the fields.
+	let files = NodeId(label(&texts, "Subject").0 + 1);
+	app.list_range(files, 1, 0..2);
+	texts.extend(changes(&mut app).0);
+	// A label is the only child of its item, so it is the node after it.
+	let item = |name: &str| NodeId(label(&texts, name).0 - 1);
 	let order = [
-		"To", "Subject", "Draft 1", "Draft 3", "Draft 4", "Draft 5", "Send", "Discard", "To",
+		"To", "Subject", "File 1", "File 2", "Draft 1", "Draft 3", "Draft 4", "Draft 5", "Send",
+		"Discard", "To",
 	];
 	for label in order {
 		app.click(item("Next stop"));

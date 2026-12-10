@@ -25,14 +25,28 @@ pub(crate) struct TabNode {
 	pub(crate) is_stop: bool,
 }
 
-/// Where an element comes in the tab order. Those with the same path come in the order that they
-/// are painted.
+/// Where an element comes in the tab order.
 #[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct TabPath {
 	/// The order that the overlay it is in was mounted in, or 0 if it is in none.
 	pub(crate) overlay: u32,
-	/// The index of each group it is in, from the outermost in, and then its own.
-	pub(crate) indexes: Vec<i32>,
+	/// The place of each group and list it is in, from the outermost in, and then its own.
+	pub(crate) steps: Vec<TabStep>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct TabStep {
+	pub(crate) index: i32,
+	pub(crate) among_equals: AmongEquals,
+}
+
+/// Where what has an index comes among what has the same one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum AmongEquals {
+	/// An element or a list, in the order that they are painted: after this many elements.
+	Painted(usize),
+	/// What is in a group, which as in GPUI comes after what is in none.
+	Group,
 }
 
 impl TabPlace {

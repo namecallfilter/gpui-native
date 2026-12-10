@@ -28,21 +28,34 @@ internal class TabOrder(private val overlays: ViewGroup) {
 		val added = views.subList(from, views.size)
 		added.removeAll { !it.isFocused && isKeptOut(it) }
 		if (direction != View.FOCUS_FORWARD && direction != View.FOCUS_BACKWARD) return
-		val paths = added.associateWith(::path)
+		val firstIn = HashMap<View, Int>()
+		val paths = HashMap<View, List<Int>>()
+		for ((at, view) in added.withIndex()) paths[view] = path(view, at) { list -> firstIn.getOrPut(list) { at } }
 		added.sortWith { one, other -> compare(paths.getValue(one), paths.getValue(other)) }
 	}
 
 	/**
-	 * Where [view] comes: the place of the overlay it is in, which is after the content, then the index of each group it
-	 * is in, from the outermost in, and its own.
+	 * Where [view] comes, which Android has at [at]: the place of the overlay it is in, which is after the content, then
+	 * that of each group and list it is in, from the outermost in, and its own. Such a place is an index and then where it
+	 * comes among those with the same one: a view where Android has it, a list where Android has the first view in it, as
+	 * [firstIn] tells, and what is in a group after both, as in GPUI.
 	 */
-	private fun path(view: View): List<Int> {
+	private inline fun path(view: View, at: Int, firstIn: (View) -> Int): List<Int> {
 		val path = ArrayDeque<Int>()
 		var child = view
 		while (true) {
 			if (child is NodeView) {
 				val place = places[child.node]
-				if (path.isEmpty() || child is ListView || place?.isGroup == true) path.addFirst(place?.index ?: 0)
+				val amongEquals = when {
+					path.isEmpty() -> at
+					place?.isGroup == true -> Int.MAX_VALUE
+					child is ListView -> firstIn(child)
+					else -> null
+				}
+				if (amongEquals != null) {
+					path.addFirst(amongEquals)
+					path.addFirst(place?.index ?: 0)
+				}
 			}
 			val around = child.parent as? View
 			if (around == null || around === overlays) break

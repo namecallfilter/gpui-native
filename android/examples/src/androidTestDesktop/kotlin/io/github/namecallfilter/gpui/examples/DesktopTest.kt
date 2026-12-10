@@ -17,7 +17,7 @@ class DesktopTest {
 
 	@Test
 	fun tabGoesThroughTheStopsInTheOrderOfTheirIndexesAndShiftTabTheOtherWay() = unfocused { scenario ->
-		val order = listOf("To", "Subject", "Draft 1", "Draft 3", "Draft 4", "Draft 5", "Send", "Discard")
+		val order = listOf("To", "Subject", "File 1", "File 2", "Draft 1", "Draft 3", "Draft 4", "Draft 5", "Send", "Discard")
 		for (label in order + "To") {
 			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
 			focused(scenario, label)
@@ -35,9 +35,13 @@ class DesktopTest {
 			KeyEvent.KEYCODE_DPAD_DOWN to "To",
 			KeyEvent.KEYCODE_DPAD_RIGHT to "Subject",
 			KeyEvent.KEYCODE_DPAD_LEFT to "To",
+			KeyEvent.KEYCODE_DPAD_DOWN to "File 1",
+			KeyEvent.KEYCODE_DPAD_DOWN to "File 2",
 			KeyEvent.KEYCODE_DPAD_DOWN to "Draft 1",
 			KeyEvent.KEYCODE_DPAD_DOWN to "Draft 3",
 			KeyEvent.KEYCODE_DPAD_UP to "Draft 1",
+			KeyEvent.KEYCODE_DPAD_UP to "File 2",
+			KeyEvent.KEYCODE_DPAD_UP to "File 1",
 			KeyEvent.KEYCODE_DPAD_UP to "To",
 			KeyEvent.KEYCODE_DPAD_UP to "Send",
 			KeyEvent.KEYCODE_DPAD_RIGHT to "Discard",

@@ -324,15 +324,16 @@ features and font fallbacks.
   where those are the same. GPUI leaves the keys to the app. Here Android moves focus with no code of the app's:
   - Tab and Shift+Tab go through every element that Android can focus, as "Focus" says, in the order of the same
     indexes and groups, an element that has no index being at 0. Where the indexes are the same, they go as
-    Android goes: from top to bottom, and in a row from its start.
+    Android goes: from top to bottom, and in a row from its start, with what is in a group after what is in
+    none, as in GPUI.
   - The arrow keys and a D-pad go to the nearest element that way, whatever its index.
   - `tab_stop(false)` keeps all of them from an element, a click target or an element that scrolls too. An
     element that tracks a handle and says nothing is no stop for `focus_next`, as in GPUI, and is one for the
     keys.
   - The first key after a touch gives focus to the first element in that order.
 
-  What is in an overlay comes after what is beneath it, the rows of a list come together where the list does, as
-  in a group, and while a modal overlay is shown only what is in it and above it is in the order. An element
+  What is in an overlay comes after what is beneath it, the rows of a list come together where the list is shown
+  among the elements with its index, and while a modal overlay is shown only what is in it and above it is in the order. An element
   with a `tab_index` that tracks no handle has one of its own, as in GPUI, though it has no id. Where GPUI passes
   over the `tab_index` and `tab_stop` of an element that tracks a handle, here they count for what the handle was
   not given. The index and the stop of a `FocusHandle` are set by its methods and are not fields.
