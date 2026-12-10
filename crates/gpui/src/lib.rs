@@ -36,6 +36,7 @@ mod style;
 mod styled;
 mod subscription;
 mod svg_renderer;
+mod tab_order;
 mod text_system;
 mod tree;
 pub mod util;

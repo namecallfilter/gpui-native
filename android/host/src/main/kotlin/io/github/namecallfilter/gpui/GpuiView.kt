@@ -271,6 +271,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The layer above the root's view that shows the overlays. */
 	private val overlays = Overlays(context, this).also { addView(it) }
 
+	internal val tabOrder = TabOrder(overlays)
+
 	/** Takes back from Android while a back handler is shown, given whether one is, from Android 13 on. */
 	private val takeBack = takeBackFor(this)
 
@@ -799,6 +801,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		rowLists.clear()
 		children.clear()
 		parents.clear()
+		tabOrder.clear()
 		focusShownOtherwise.clear()
 		frameWaits = false
 		root = null
@@ -1056,6 +1059,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val from = views.size
 		super.addFocusables(views, direction, focusableMode)
 		overlays.dropBeneathModal(views, from)
+		tabOrder.arrange(views, from, direction)
+	}
+
+	// Android gives focus to the first view that takes it when a key finds none focused.
+	override fun onRequestFocusInDescendants(direction: Int, previouslyFocusedRect: Rect?): Boolean {
+		val forward = direction and FOCUS_FORWARD != 0
+		val views = ArrayList<View>()
+		addFocusables(views, if (forward) FOCUS_FORWARD else FOCUS_BACKWARD, FOCUSABLES_ALL)
+		if (!forward) views.reverse()
+		return views.any { it.requestFocus(direction, previouslyFocusedRect) }
 	}
 
 	// A view clicks itself while it is given the key or the accessibility action that makes the
@@ -1501,6 +1514,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		backHandlers.delete(node)
 		backValues.delete(node)
 		rowLists.delete(node)
+		tabOrder.forget(node)
 		focusShownOtherwise.delete(node)
 		exits.remove(node)
 		if (runsExit) {
@@ -2865,6 +2879,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (value) focusShownOtherwise.delete(node) else focusShownOtherwise.put(node, true)
 			if (view.isFocused) highlightFocus()
 		}
+
+		override fun tabIndex(value: Int) = tabOrder.index(node, value)
+
+		override fun tabGroup(value: Boolean) = tabOrder.group(node, value)
+
+		override fun tabStop(value: Boolean) = tabOrder.stop(node, value)
 
 		override fun occlude(value: Boolean) {
 			val view = view as? InteractiveView ?: return
