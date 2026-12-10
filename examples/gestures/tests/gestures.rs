@@ -33,10 +33,10 @@ fn each_gesture_on_a_card_is_named_after_those_before_it() {
 	app.click(photo);
 	assert!(shows(&mut app, "Photo opened"));
 	app.double_tap(photo, 20., 30.);
-	assert!(shows(&mut app, "Photo opened, Photo liked"));
+	assert!(shows(&mut app, "Photo opened, Photo liked at 20 30"));
 	app.long_press(photo, 20., 30.);
 	assert!(shows(
 		&mut app,
-		"Photo opened, Photo liked, Photo held by Touch at 20 30"
+		"Photo opened, Photo liked at 20 30, Photo held by Touch at 20 30"
 	));
 }

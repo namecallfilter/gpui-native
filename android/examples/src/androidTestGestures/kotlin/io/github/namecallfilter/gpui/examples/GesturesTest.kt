@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
@@ -83,15 +84,28 @@ class GesturesTest {
 			val (held) = made(scenario, "Photo held by Touch")
 			fingers(second(MotionEvent.ACTION_POINTER_UP), down, 0 to photo, 1 to note)
 			fingers(MotionEvent.ACTION_UP, down, 0 to photo)
+			assertAt(scenario, photo, held.text)
+		}
+	}
 
-			val (x, y) = checkNotNull(AT.find(held.text)).destructured
-			val (origin, density) = onActivity(scenario) { activity ->
-				val origin = IntArray(2)
-				activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).getLocationOnScreen(origin)
-				origin to activity.resources.displayMetrics.density
+	@Test
+	fun aWindowFromRightToLeftTellsWhereAGestureWasFromItsRight() {
+		show { scenario, photo, _ ->
+			onActivity(scenario) { app(it).layoutDirection = View.LAYOUT_DIRECTION_RTL }
+			await("the app to be shown from right to left") {
+				onActivity(scenario) { describedOrNull(it, "Photo")?.layoutDirection == View.LAYOUT_DIRECTION_RTL }
 			}
-			assertEquals((photo.bounds.exactCenterX() - origin[0]) / density, x.toFloat(), 1f)
-			assertEquals((photo.bounds.exactCenterY() - origin[1]) / density, y.toFloat(), 1f)
+			// The middle of the card is as far from either side.
+			val left = photo.copy(bounds = Rect(photo.bounds).apply { right = left + width() / 4 })
+
+			doubleTap(left)
+			assertAt(scenario, left, made(scenario, "Photo liked")[0].text)
+
+			val down = SystemClock.uptimeMillis()
+			touch(left, MotionEvent.ACTION_DOWN, down)
+			val (held) = made(scenario, "Photo liked, Photo held by Touch")
+			touch(left, MotionEvent.ACTION_UP, down)
+			assertAt(scenario, left, held.text)
 		}
 	}
 
@@ -171,6 +185,26 @@ class GesturesTest {
 		}
 	}
 
+	/** Checks that the last gesture that [line] names was in the middle of [text], from the edge that the window starts at. */
+	private fun assertAt(scenario: ActivityScenario<GpuiActivity>, text: Text, line: String) {
+		val (x, y) = AT.findAll(line).last().destructured
+		val (app, rtl, density) = onActivity(scenario) { activity ->
+			val app = app(activity)
+			val (left, top) = IntArray(2).also(app::getLocationOnScreen)
+			Triple(
+				Rect(left, top, left + app.width, top + app.height),
+				app.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+				activity.resources.displayMetrics.density,
+			)
+		}
+		val across = if (rtl) app.right - text.bounds.exactCenterX() else text.bounds.exactCenterX() - app.left
+		assertEquals(across / density, x.toFloat(), 1f)
+		assertEquals((text.bounds.exactCenterY() - app.top) / density, y.toFloat(), 1f)
+	}
+
+	/** The view that shows the app. */
+	private fun app(activity: GpuiActivity): View = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+
 	/** The view of the page that the cards scroll in. */
 	private fun page(activity: GpuiActivity): NestedScrollView =
 		generateSequence(described(activity, "Note").parent) { it.parent }.firstNotNullOf { it as? NestedScrollView }
@@ -199,7 +233,7 @@ class GesturesTest {
 	}
 }
 
-/** What the line says of where a long press was, in dp. */
+/** What the line says of where a gesture was, in dp. */
 private val AT = Regex(" at (\\d+) (\\d+)")
 
 /** How long after one tap the next comes, in ms, which is longer than a touch bounces and shorter than a double tap waits. */
