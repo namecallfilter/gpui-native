@@ -61,7 +61,10 @@ internal class Box : Drawable() {
 			invalidateSelf()
 		}
 
-	/** How far along its edge, from the edge's left or top end, the gap in the border starts. */
+	/** Whether [gapStart] is from the right end of a top or a bottom edge, as it is where the app is shown from right to left. */
+	var gapFromRight = false
+
+	/** How far along its edge, from the edge's left or top end, or from its right as [gapFromRight] says, the gap in the border starts. */
 	var gapStart = 0f
 		set(value) {
 			field = value
@@ -210,8 +213,8 @@ internal class Box : Drawable() {
 		val lastArc = corners[2 * last]
 		val straightFrom = max(firstArc, borderWidths[if (horizontal) LEFT else TOP])
 		val straightTo = along - max(lastArc, borderWidths[if (horizontal) RIGHT else BOTTOM])
-		val from = gapStart
-		val to = gapStart + gapLength
+		val from = if (horizontal && gapFromRight) along - gapStart - gapLength else gapStart
+		val to = from + gapLength
 		val across = borderWidths[edge]
 		gap.rewind()
 		cut(width, height, from, min(to, straightFrom), max(across, firstArc))

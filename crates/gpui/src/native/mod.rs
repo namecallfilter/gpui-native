@@ -65,7 +65,7 @@ pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas};
 pub use driven_value::{Bound, DrivenElement, DrivenValue, Edge, Settled};
 pub(crate) use driven_value::{Command, ElementBinding, NamedValues, NodeBinding, ValueIds};
 pub(crate) use engine::Engine;
-pub use environment::{Environment, SafeAreaElement};
+pub use environment::{Environment, LayoutDirection, SafeAreaElement};
 pub(crate) use frame_handle::FrameIds;
 pub use frame_handle::{FrameElement, FrameHandle, FrameLength};
 pub use gpui_native_wire::{

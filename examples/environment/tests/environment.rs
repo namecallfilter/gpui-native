@@ -52,7 +52,7 @@ fn the_screen_shows_the_environment_and_turns_dark_with_the_system() {
 		keyboard_inset: px(300.),
 		preferred_dialog_width: px(320.),
 		appearance: WindowAppearance::Dark,
-		system_palette: None,
+		..Environment::default()
 	};
 	app.environment_changed(dark.clone());
 	assert_eq!(ops(&mut app), [

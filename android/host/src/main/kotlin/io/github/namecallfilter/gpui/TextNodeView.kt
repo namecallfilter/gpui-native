@@ -9,6 +9,7 @@ import android.text.Layout
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.BackgroundColorSpan
@@ -30,7 +31,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal class TextNodeView(context: Context, override val node: Int) : View(context), NodeView {
+/**
+ * The view of a text node. A paragraph runs the way its first strong letter does, and one with none runs from right to
+ * left if the app is shown so, as [rtl] says, as in Android's own text views.
+ */
+internal class TextNodeView(context: Context, override val node: Int, private val rtl: Boolean) : View(context), NodeView {
 	private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
 	private var text = ""
@@ -192,7 +197,10 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		content.getSpans(start, end, InlineImage::class.java).fold(linePixels) { height, image -> max(height, image.height) }
 
 	override fun onDraw(canvas: Canvas) {
-		layoutFor(width).draw(canvas)
+		val layout = layoutFor(width)
+		// Text wider than the view goes past the edge it ends at.
+		if (rtl) canvas.translate((width - layout.width).toFloat(), 0f)
+		layout.draw(canvas)
 	}
 
 	override fun onAttachedToWindow() {
@@ -307,6 +315,7 @@ internal class TextNodeView(context: Context, override val node: Int) : View(con
 		return layout?.takeIf { it.width == lineWidth }
 			?: StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
 				.setAlignment(alignment)
+				.setTextDirection(if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
 				.setMaxLines(maxLines)
 				.setEllipsize(if (ellipsis) TextUtils.TruncateAt.END else null)
 				.build()

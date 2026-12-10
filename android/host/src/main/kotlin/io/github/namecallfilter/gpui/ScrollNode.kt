@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Point
 import android.graphics.Rect
 import android.view.Choreographer
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
@@ -14,7 +15,6 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.widget.NestedScrollView
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The view of a node that scrolls its children. Android scrolls it, and the app is told how far. */
@@ -32,6 +32,12 @@ internal interface ScrollNode : ParentView {
 	 * view makes now moves no movement value.
 	 */
 	var placing: Boolean
+
+	/** How far the view is scrolled along its width, in pixels, from the edge that the app is shown from. */
+	val offsetX: Int
+
+	/** Scrolls the view to [x] from the edge that the app is shown from and [y] from its top, in pixels. */
+	fun scrollFromStart(x: Int, y: Int)
 
 	/** What `NestedScrollView` and `HorizontalScrollView` both have. */
 	fun smoothScrollBy(dx: Int, dy: Int)
@@ -84,6 +90,7 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	override var target: ScrollTarget? = null
 	override val glide = Glide(this)
 	override var placing = false
+	override val offsetX get() = scrollX
 
 	/** Whether `NestedScrollView` is being given a down while its content has nothing to scroll. */
 	private var fitsOnDown = false
@@ -98,6 +105,10 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 		// than a smooth scroll, so it scrolls at once.
 		isSmoothScrollingEnabled = false
 	}
+
+	// What goes past the end of a view that is shown from right to left is to its left, where `NestedScrollView` never
+	// scrolls.
+	override fun scrollFromStart(x: Int, y: Int) = scrollTo(if (host.rtl) 0 else x, y)
 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
@@ -138,6 +149,11 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	}
 }
 
+/**
+ * `HorizontalScrollView` scrolls from its left whichever way its layout runs, and in one that runs from right to left it
+ * turns its offset around each time it joins a window. So this one always runs from left to right, with its content the
+ * way the app is shown, and it keeps its offset from where that starts.
+ */
 internal class ScrollXView(context: Context, override val node: Int, private val host: GpuiView) :
 	HorizontalScrollView(context),
 	ScrollNode {
@@ -149,9 +165,39 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	override var target: ScrollTarget? = null
 	override val glide = Glide(this)
 	override var placing = false
+	override var offsetX = 0
+		private set
+
+	private val rtl = host.rtl
+
+	/** How far `HorizontalScrollView` scrolls. */
+	private val endX get() = max(0, content.width - width)
 
 	init {
 		clipChildren = false
+		if (rtl) {
+			layoutDirection = LAYOUT_DIRECTION_LTR
+			content.layoutDirection = LAYOUT_DIRECTION_RTL
+			(content.layoutParams as LayoutParams).gravity = Gravity.TOP or Gravity.END
+		}
+	}
+
+	override fun scrollFromStart(x: Int, y: Int) = scrollTo(if (rtl) endX - x else x, y)
+
+	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+		if (rtl) {
+			// The offset from the right holds as the content or the view takes another width, before `HorizontalScrollView`
+			// brings a view that took the focus into sight.
+			val contentLeft = max(0, width - content.measuredWidth)
+			content.layout(contentLeft, 0, contentLeft + content.measuredWidth, content.measuredHeight)
+			val before = scrollX
+			scrollFromStart(offsetX, scrollY)
+			// A fling that is under way would scroll on from where it was.
+			if (scrollX != before) stopFling()
+		}
+		super.onLayout(changed, left, top, right, bottom)
+		// Content that is narrower can move its start under a view that stays where it is.
+		moved(0)
 	}
 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
@@ -168,11 +214,22 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 
 	override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
 		super.onScrollChanged(left, top, oldLeft, oldTop)
-		scrolled(this, host, left - oldLeft, top - oldTop)
+		moved(top - oldTop)
+	}
+
+	/** Takes in where the view is scrolled to along its width, which it may have moved, as it moved [dy] pixels down. */
+	private fun moved(dy: Int) {
+		val dx = (if (rtl) endX - scrollX else scrollX) - offsetX
+		if (dx == 0 && dy == 0) return
+		offsetX += dx
+		scrolled(this, host, dx, dy)
 	}
 }
 
-/** Where a `ScrollTo` or `AnimateScrollTo` op asked a scroll view to go, in pixels, and the timing to glide there with. */
+/**
+ * Where a `ScrollTo` or `AnimateScrollTo` op asked a scroll view to go, as [ScrollNode.scrollFromStart] takes it, and the
+ * timing to glide there with.
+ */
 internal class ScrollTarget(val x: Float, val y: Float, val timing: Wire.Timing?)
 
 /**
@@ -197,7 +254,7 @@ internal class Glide<V>(private val view: V) : Choreographer.FrameCallback where
 			Choreographer.getInstance().postFrameCallback(this)
 		}
 		// The view holds a scroll within its content, which can have shrunk under the glide.
-		motion.value[0] = view.scrollX.toFloat()
+		motion.value[0] = view.offsetX.toFloat()
 		motion.value[1] = view.scrollY.toFloat()
 		motion.start(timing, floatArrayOf(x, y), now)
 	}
@@ -215,7 +272,7 @@ internal class Glide<V>(private val view: V) : Choreographer.FrameCallback where
 		}
 		motion.advance(AnimationUtils.currentAnimationTimeMillis())
 		view.placing = true
-		view.scrollTo(motion.value[0].roundToInt(), motion.value[1].roundToInt())
+		view.scrollFromStart(motion.value[0].roundToInt(), motion.value[1].roundToInt())
 		view.placing = false
 		if (motion.done) running = false else Choreographer.getInstance().postFrameCallback(this)
 	}
@@ -260,18 +317,18 @@ private fun <V> placeScroll(view: V, left: Int, top: Int, width: Int, height: In
 		return
 	}
 	view.glide.stop()
-	val x = view.scrollX
+	val x = view.offsetX
 	val y = view.scrollY
 	// A scroll view holds an offset within its content with a sum that overflows for one that is
 	// as far as an `Int` goes.
-	view.scrollTo(
-		min(Math.round(target.x), view.content.contentWidth),
-		min(Math.round(target.y), view.content.contentHeight),
+	view.scrollFromStart(
+		Math.round(target.x).coerceIn(0, view.content.contentWidth),
+		Math.round(target.y).coerceIn(0, view.content.contentHeight),
 	)
 	// A fling that is under way would scroll on from where it was.
 	view.stopFling()
 	// The app is told where the op left the view, and a view tells of itself only when it moves.
-	if (view.scrollX == x && view.scrollY == y) reportScroll(view)
+	if (view.offsetX == x && view.scrollY == y) reportScroll(view)
 }
 
 /**
@@ -292,7 +349,7 @@ private fun <V> scrolled(view: V, host: GpuiView, dx: Int, dy: Int) where V : Vi
 
 private fun <V> reportScroll(view: V) where V : View, V : ScrollNode {
 	val density = view.resources.displayMetrics.density
-	Bridge.nativeScroll(view.node, view.scrollX / density, view.scrollY / density)
+	Bridge.nativeScroll(view.node, view.offsetX / density, view.scrollY / density)
 	// A fling scrolls the view as it is drawn, after the frame's other work: an overlay anchored in it is placed again
 	// before it is drawn.
 	Bridge.host?.scrolled()

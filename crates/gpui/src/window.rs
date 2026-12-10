@@ -61,6 +61,7 @@ pub struct Window {
 	/// Whether the Activity that shows the window is resumed.
 	pub(crate) activity_resumed: bool,
 	pub(crate) resumption_observers: SubscriberSet<(), ActivationObserver>,
+	pub(crate) locale_observers: SubscriberSet<(), ActivationObserver>,
 	/// Whether the app asked to finish the Activity since the last batch.
 	pub(crate) finishing_activity: bool,
 	pub(crate) system_bars: SystemBars,
@@ -183,6 +184,7 @@ impl Window {
 			appearance_observers: SubscriberSet::new(),
 			activity_resumed: false,
 			resumption_observers: SubscriberSet::new(),
+			locale_observers: SubscriberSet::new(),
 			drawing: None,
 			finishing_activity: false,
 			system_bars: SystemBars::default(),
@@ -475,16 +477,21 @@ impl Window {
 	}
 
 	/// Records what the host told of its view and its screen. A change renders every view again,
-	/// and a change of the appearance tells the appearance observers.
+	/// and a change of the appearance or the locales tells the observers of it.
 	pub(crate) fn set_environment(&mut self, environment: Environment, cx: &mut App) {
 		if environment == self.environment {
 			return;
 		}
 		let appearance_changed = environment.appearance != self.environment.appearance;
+		let locales_changed = environment.locales != self.environment.locales;
 		self.environment = environment;
 		cx.refresh_windows();
 		if appearance_changed {
 			let observers = self.appearance_observers.clone();
+			observers.retain((), |observer| observer(self, cx));
+		}
+		if locales_changed {
+			let observers = self.locale_observers.clone();
 			observers.retain((), |observer| observer(self, cx));
 		}
 	}

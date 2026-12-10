@@ -64,6 +64,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** What the app was last told of this view and its screen. */
 	private var environment: Environment? = null
 
+	/**
+	 * Whether the app is shown from right to left, which stays so for as long as the view has the app. The app, the wire
+	 * and the layout measure along the window from the edge it starts at, which they call the left one, and the host shows
+	 * the mirror image of that: it turns around each x as it places and draws a node's view, and as it tells the app of one.
+	 */
+	internal val rtl: Boolean get() = environment!!.rtl
+
 	/** The system's tonal palettes, read again as the view attaches and on each configuration change. */
 	private var palette: List<Int>? = null
 
@@ -134,8 +141,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	/**
-	 * Whether the view takes the app at its next layout: it joined its window, or its density or font scale changed,
-	 * since it last took it. A view that another took the app from takes it back as [reattach] says.
+	 * Whether the view takes the app at its next layout: it joined its window, or its density, font scale, locales or
+	 * layout direction changed, since it last took it. A view that another took the app from takes it back as [reattach] says.
 	 */
 	private var attachesAtLayout = false
 
@@ -453,7 +460,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun scrollOffset(node: Int, axis: Int): Float {
 			val view = nodes[node]!!
 			if (view is ListView) return view.offset()
-			val offset = if (axis == Wire.Axis.HORIZONTAL) view.scrollX else view.scrollY
+			val offset = if (axis == Wire.Axis.HORIZONTAL) (view as ScrollNode).offsetX else view.scrollY
 			return offset / resources.displayMetrics.density
 		}
 
@@ -476,6 +483,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun isViewOf(node: Int, view: View) = nodes.getOrNull(node) === view
+
+		override val rtl get() = this@GpuiView.rtl
 	}, drivenValues)
 
 	/**
@@ -545,7 +554,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		attachment = with(environment) {
 			Bridge.nativeAttach(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
-				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(),
+				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
 			)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
@@ -612,15 +621,25 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val reported = environment ?: return
 		if (attachment == null) return
 		val environment = environment()
-		// The layout keeps the density it was attached with, and each text view the size in pixels it was given.
-		if (environment.density != reported.density || environment.fontScale != reported.fontScale) {
-			// It attaches again at the next layout, with the size and insets that the change gives it.
-			detach()
-			attachesAtLayout = true
-			requestLayout()
+		// The layout keeps the density it was attached with, and each text view the size in pixels it was given. Text is
+		// shaped for the locale it is shown in, and a native view can show text of its own in the user's language.
+		if (environment.density != reported.density || environment.fontScale != reported.fontScale || environment.locales != reported.locales) {
+			attachAgain()
 		} else {
 			palette = systemPalette(context)
 		}
+	}
+
+	override fun onRtlPropertiesChanged(layoutDirection: Int) {
+		super.onRtlPropertiesChanged(layoutDirection)
+		if (attachment != null && rtl != (layoutDirection == LAYOUT_DIRECTION_RTL)) attachAgain()
+	}
+
+	/** Gives the app up and takes it again at the next layout, with the size and insets that the view has then. */
+	private fun attachAgain() {
+		detach()
+		attachesAtLayout = true
+		requestLayout()
 	}
 
 	/**
@@ -634,7 +653,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		return with(environment) {
 			Bridge.nativeEnvironment(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
-				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(),
+				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
 			)
 		}
 	}
@@ -682,6 +701,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		fun fromLeft(inset: Int) = (inset - x).coerceIn(0, width).toFloat()
 		fun fromTop(inset: Int) = (inset - y).coerceIn(0, height).toFloat()
 		fun fromRight(inset: Int) = (x + width - (window.width - inset)).coerceIn(0, width).toFloat()
+		val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
 		return Environment(
 			width = width.toFloat(),
 			height = height.toFloat(),
@@ -692,13 +712,15 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			nonInteractiveTimeout = accessibility.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_TEXT),
 			touchExploration = accessibility.isTouchExplorationEnabled,
 			top = fromTop(bars[1]),
-			right = fromRight(bars[2]),
+			right = if (rtl) fromLeft(bars[0]) else fromRight(bars[2]),
 			bottom = fromWindowBottom(bars[3]),
-			left = fromLeft(bars[0]),
+			left = if (rtl) fromRight(bars[2]) else fromLeft(bars[0]),
 			keyboard = fromWindowBottom(keyboard),
 			dialogWidth = if (PREF_DIALOG_WIDTH == 0) 0f else resources.getDimension(PREF_DIALOG_WIDTH),
 			dark = dark,
 			palette = palette,
+			rtl = rtl,
+			locales = configuration.locales.toLanguageTags(),
 		)
 	}
 
@@ -843,8 +865,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val node = pointerTarget(pointerAt.x, pointerAt.y, phase == Wire.PointerPhase.MOVE)
 		if (node == NO_NODE && !lifted) return
 		val density = resources.displayMetrics.density
-		Bridge.nativePointer(applied, node, phase, pointerAt.x / density, pointerAt.y / density)
+		Bridge.nativePointer(applied, node, phase, fromStart(pointerAt.x) / density, pointerAt.y / density)
 	}
+
+	/** How far [x], from the left of this view, is from the edge that the app is shown from. */
+	private fun fromStart(x: Float) = if (rtl) width - x else x
 
 	// A drag that takes a touch takes it from the views under the finger, which are no longer pressed and make no click.
 	override fun onInterceptTouchEvent(event: MotionEvent) = drags.taken
@@ -864,7 +889,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (pointer == MotionEvent.INVALID_POINTER_ID) return
 		pointer = MotionEvent.INVALID_POINTER_ID
 		val density = resources.displayMetrics.density
-		Bridge.nativePointer(applied, NO_NODE, Wire.PointerPhase.CANCEL, pointerAt.x / density, pointerAt.y / density)
+		Bridge.nativePointer(applied, NO_NODE, Wire.PointerPhase.CANCEL, fromStart(pointerAt.x) / density, pointerAt.y / density)
 	}
 
 	/**
@@ -959,7 +984,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Places each anchored overlay again: a view that scrolls has scrolled. */
 	internal fun scrolled() = overlays.follow()
 
-	/** Sets [out] to the area of this view that anchored overlays are placed in: its safe area, above the keyboard. */
+	/**
+	 * Sets [out] to the area of this view that anchored overlays are placed in: its safe area, above the keyboard, with x
+	 * from the edge that the app is shown from.
+	 */
 	internal fun anchorArea(out: RectF) = with(environment!!) {
 		out.set(left, top, width - right, height - max(bottom, keyboardPadded))
 	}
@@ -1224,7 +1252,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * names one and it is at 0.
 	 */
 	internal fun backProgressed(fromRight: Boolean, progress: Float) {
-		val side = if (fromRight) -1f else 1f
+		val side = if (fromRight != rtl) -1f else 1f
 		val gesture = backGesture ?: startBackGesture(side) ?: return
 		drivenValues.backTo(gesture.value, progress * gesture.side)
 	}
@@ -1609,7 +1637,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun createView(node: Int, kind: Int) {
 		val view = when (kind) {
 			Wire.NodeKind.CONTAINER -> ContainerView(context, node, drags)
-			Wire.NodeKind.TEXT -> TextNodeView(context, node)
+			Wire.NodeKind.TEXT -> TextNodeView(context, node, rtl)
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
 			Wire.NodeKind.LIST -> ListView(context, node, this)
@@ -1726,7 +1754,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * pixels, the view of each native view or text input node shows what it holds.
 	 */
 	@Suppress("unused")
-	private fun insets(node: Int, left: Float, top: Float, right: Float, bottom: Float) {
+	private fun insets(node: Int, start: Float, top: Float, end: Float, bottom: Float) {
+		val left = if (rtl) end else start
+		val right = if (rtl) start else end
 		when (val view = nodes[node]) {
 			is NativeSlotView -> view.inset(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
 			else -> (view as TextInputView).inset(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
@@ -1808,7 +1838,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		placing = true
 		shownWhilePlacing = false
 		showFrameLengths()
-		place(nodes[root]!!)
+		place(nodes[root]!!, width)
 		overlays.place()
 		placing = false
 	}
@@ -1847,15 +1877,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	/**
-	 * Gives [view], the view of a node, the frame of the node's last layout, and so each view of a
-	 * node in it. A list places the views of its rows itself, each when it has laid the row out.
+	 * Gives [view], the view of a node, the frame of the node's last layout in a space [within] pixels wide, and so each
+	 * view of a node in it. A list places the views of its rows itself, each when it has laid the row out.
 	 */
-	internal fun place(view: View) = place(view, 0, 0)
+	internal fun place(view: View, within: Int) = place(view, 0, 0, within)
 
-	/** Places [view] as above, where the frame of the node it is in starts at [left] and [top] in the view around it. */
-	private fun place(view: View, left: Int, top: Int) {
+	/**
+	 * Places [view] as above, where the node it is in is [within] pixels wide and starts at [left] and [top] in the view
+	 * around it.
+	 */
+	private fun place(view: View, left: Int, top: Int, within: Int) {
 		val node = (view as NodeView).node
-		val x = left + frames[4 * node].toInt()
+		val x = left + leftOf(node, within)
 		val y = top + frames[4 * node + 1].toInt()
 		val width = frames[4 * node + 2].toInt()
 		val height = frames[4 * node + 3].toInt()
@@ -1867,20 +1900,29 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			is CanvasNodeView -> view.place(x, y, width, height)
 			else -> view.layout(x, y, x + width, y + height)
 		}
-		translations[node]?.moveBy(view, resources.displayMetrics.density)
+		translations[node]?.moveBy(view, resources.displayMetrics.density, rtl)
 		reportedFrames[node]?.let { reportFrame(node, it) }
-		if (view is ParentView) placeIn(node, 0, 0)
+		if (view is ParentView) placeIn(node, 0, 0, if (view is ScrollNode) view.content.width else width)
 	}
 
-	/** Places the views of what is in [node], whose frame starts at [left] and [top] in the view that they are in. */
-	private fun placeIn(node: Int, left: Int, top: Int) {
+	/**
+	 * Places the views of what is in [node], which shows it in a space [within] pixels wide that starts at [left] and [top]
+	 * in the view that they are in.
+	 */
+	private fun placeIn(node: Int, left: Int, top: Int, within: Int) {
 		for (child in children[node] ?: return) {
 			when (val view = nodes[child]) {
-				null -> placeIn(child, left + frames[4 * child].toInt(), top + frames[4 * child + 1].toInt())
+				null -> placeIn(child, left + leftOf(child, within), top + frames[4 * child + 1].toInt(), frames[4 * child + 2].toInt())
 				is OverlayView -> Unit
-				else -> place(view, left, top)
+				else -> place(view, left, top, within)
 			}
 		}
+	}
+
+	/** How far the frame of [node] is from the left of the space [within] pixels wide that it was laid out in. */
+	private fun leftOf(node: Int, within: Int): Int {
+		val start = frames[4 * node].toInt()
+		return if (rtl) within - start - frames[4 * node + 2].toInt() else start
 	}
 
 	/** Tells the app the frame of [node] if it is not [reported], the one the app was last told of. */
@@ -2360,7 +2402,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.TRANSLATE_X, Wire.PropId.TRANSLATE_Y -> {
 					val translation = translations[node]!!
 					if (prop == Wire.PropId.TRANSLATE_X) translation.x = value[0] else translation.y = value[0]
-					transform { translation.moveBy(it, resources.displayMetrics.density) }
+					transform { translation.moveBy(it, resources.displayMetrics.density, rtl) }
 				}
 				Wire.PropId.BACKGROUND -> box { it.color = color(value) }
 				Wire.PropId.BORDER_COLOR -> box { it.borderColor = color(value) }
@@ -2394,18 +2436,25 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		/** The edge of a box that the border width [prop] is of. */
 		private fun edge(prop: Int): Int = when (prop) {
 			Wire.PropId.BORDER_TOP_WIDTH -> Box.TOP
-			Wire.PropId.BORDER_RIGHT_WIDTH -> Box.RIGHT
+			Wire.PropId.BORDER_RIGHT_WIDTH -> edgeOf(Wire.Edge.RIGHT)
 			Wire.PropId.BORDER_BOTTOM_WIDTH -> Box.BOTTOM
-			Wire.PropId.BORDER_LEFT_WIDTH -> Box.LEFT
+			Wire.PropId.BORDER_LEFT_WIDTH -> edgeOf(Wire.Edge.LEFT)
 			else -> throw IllegalArgumentException("$prop is no border width")
+		}
+
+		/** The edge of a box that shows what the app gives [edge], a [Wire.Edge]. */
+		private fun edgeOf(edge: Int): Int = when {
+			rtl && edge == Wire.Edge.LEFT -> Box.RIGHT
+			rtl && edge == Wire.Edge.RIGHT -> Box.LEFT
+			else -> edge
 		}
 
 		/** The corner of a box that the radius [prop] is of. */
 		private fun corner(prop: Int): Int = when (prop) {
-			Wire.PropId.TOP_LEFT_RADIUS -> Box.TOP_LEFT
-			Wire.PropId.TOP_RIGHT_RADIUS -> Box.TOP_RIGHT
-			Wire.PropId.BOTTOM_RIGHT_RADIUS -> Box.BOTTOM_RIGHT
-			Wire.PropId.BOTTOM_LEFT_RADIUS -> Box.BOTTOM_LEFT
+			Wire.PropId.TOP_LEFT_RADIUS -> if (rtl) Box.TOP_RIGHT else Box.TOP_LEFT
+			Wire.PropId.TOP_RIGHT_RADIUS -> if (rtl) Box.TOP_LEFT else Box.TOP_RIGHT
+			Wire.PropId.BOTTOM_RIGHT_RADIUS -> if (rtl) Box.BOTTOM_LEFT else Box.BOTTOM_RIGHT
+			Wire.PropId.BOTTOM_LEFT_RADIUS -> if (rtl) Box.BOTTOM_RIGHT else Box.BOTTOM_LEFT
 			else -> throw IllegalArgumentException("no transition moves the prop $prop")
 		}
 
@@ -2430,6 +2479,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private inline fun box(change: (Box) -> Unit) {
 			val view = view
 			val box = view.background as Box? ?: spare
+			box.gapFromRight = rtl
 			val hadShadows = box.castsShadows
 			change(box)
 			if (box.isEmpty) {
@@ -2657,7 +2707,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (applying) shownInBatch.put(node, true) else if (layoutLengths[node]?.layOutAll(node) == true) view.requestLayout()
 		}
 
-		override fun borderGapEdge(value: Int) = box { it.gapEdge = value }
+		override fun borderGapEdge(value: Int) = box { it.gapEdge = edgeOf(value) }
 
 		override fun borderGapStart(value: Float) = set { it.borderGapStart(value) }
 
@@ -2926,9 +2976,10 @@ private class Translation {
 		return change
 	}
 
-	/** Moves [view] by this translation, where a fraction is of the view's size now. */
-	fun moveBy(view: View, density: Float) {
-		view.translationX = pixels(xTag, x, view.width, density)
+	/** Moves [view] by this translation, to the left along x if the app is shown from right to left, as [rtl] says, where a fraction is of the view's size now. */
+	fun moveBy(view: View, density: Float, rtl: Boolean) {
+		val along = pixels(xTag, x, view.width, density)
+		view.translationX = if (rtl) -along else along
 		view.translationY = pixels(yTag, y, view.height, density)
 	}
 
@@ -2936,7 +2987,7 @@ private class Translation {
 		if (tag == Wire.LengthTag.FRACTION) length * size else length * density
 }
 
-/** What the app is told of a host's view and its screen, in pixels. */
+/** What the app is told of a host's view and its screen, in pixels, where [left] is the edge that the app is shown from. */
 private data class Environment(
 	val width: Float,
 	val height: Float,
@@ -2954,6 +3005,8 @@ private data class Environment(
 	val dialogWidth: Float,
 	val dark: Boolean,
 	val palette: List<Int>?,
+	val rtl: Boolean,
+	val locales: String,
 )
 
 /** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */

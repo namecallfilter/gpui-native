@@ -217,7 +217,7 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 	/** Gives each overlay the frame of its node's last layout, and places those that are anchored. */
 	fun place() {
 		for (overlay in all) {
-			gpui.place(overlay)
+			gpui.place(overlay, width)
 			// Android lays an overlay's content out only when the overlay's frame changes, and a view whose layout
 			// request was never served passes on none from the views in it, so a layout prop that moves in the overlay
 			// would be laid out on its first frame alone.
@@ -247,6 +247,12 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 			gpui.anchorArea(area)
 			area.offset(-overlay.left.toFloat(), -overlay.top.toFloat())
 			val density = resources.displayMetrics.density
+			// The overlay is placed along the window from the edge that the app is shown from.
+			val rtl = gpui.rtl
+			if (rtl) {
+				anchor.set(overlay.width - anchor.right, anchor.top, overlay.width - anchor.left, anchor.bottom)
+				content.set(overlay.width - content.right, content.top, overlay.width - content.left, content.bottom)
+			}
 			areaX.set(area.left, area.right, overlay.edgeMarginX * density)
 			areaY.set(area.top, area.bottom, overlay.edgeMarginY * density)
 			val width = content.width()
@@ -261,9 +267,10 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 				x = AnchorPlacement.across(side, anchor.left, anchor.right, width, areaX)
 				y = AnchorPlacement.along(align, anchor.top, anchor.bottom, height, areaY)
 			}
-			shown.translationX = x - content.left
+			shown.translationX = if (rtl) content.left - x else x - content.left
 			shown.translationY = y - content.top
-			overlay.pivotX = x + AnchorPlacement.pivot(x, x + width, anchor.left, anchor.right)
+			val pivotX = x + AnchorPlacement.pivot(x, x + width, anchor.left, anchor.right)
+			overlay.pivotX = if (rtl) overlay.width - pivotX else pivotX
 			overlay.pivotY = y + AnchorPlacement.pivot(y, y + height, anchor.top, anchor.bottom)
 			for (child in 0 until shown.childCount) {
 				val view = shown.getChildAt(child)
