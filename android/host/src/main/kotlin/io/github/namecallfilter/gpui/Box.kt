@@ -318,7 +318,8 @@ internal class Box : Drawable() {
 			border.addRoundRect(rect, innerCorners, Path.Direction.CCW)
 		}
 
-		gradientPaint.shader = gradient?.let { shader(it, width, height) }
+		// A gradient has no direction in a box with no area, and Android throws on one.
+		gradientPaint.shader = gradient?.takeIf { width > 0f && height > 0f }?.let { shader(it, width, height) }
 		clipShape?.let { shape ->
 			shape.segments.transform(Matrix().apply { setScale(width / shape.width, height / shape.height) }, clip)
 			clip.fillType = fillType(shape.rule)

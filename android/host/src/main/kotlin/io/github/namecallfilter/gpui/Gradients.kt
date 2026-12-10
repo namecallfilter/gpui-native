@@ -9,7 +9,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-/** What paints a box [width] by [height] with [gradient]. */
+/** What paints a box [width] by [height], which are above 0, with [gradient]. */
 internal fun shader(gradient: Wire.Gradient, width: Float, height: Float): Shader {
 	val startColor = argb(gradient.startColor)
 	val endColor = argb(gradient.endColor)
@@ -33,14 +33,14 @@ internal fun radialGradient(x: Float, y: Float, radius: Float, startColor: Int, 
 
 /**
  * The start and the end, each its x and its y, of the line that a linear gradient of [angle] spans in a box [width] by
- * [height], as GPUI's shaders place it and the engine places one that paints a path.
+ * [height], which are above 0, as GPUI's shaders place it and the engine places one that paints a path.
  */
 internal fun gradientLine(angle: Float, width: Float, height: Float): FloatArray {
 	// GPUI's angles are CSS's: 0 points up and they turn clockwise.
 	val radians = Math.toRadians(angle % 360.0 - 90.0).toFloat()
 	var x = cos(radians)
 	var y = sin(radians)
-	if (width > height) y *= height / width else if (height > 0f) x *= width / height
+	if (width > height) y *= height / width else x *= width / height
 	val span = (if (abs(x) > abs(y)) width else height) / hypot(x, y)
 	x *= span
 	y *= span

@@ -20,11 +20,6 @@ class GradientsTest {
 		assertLine(floatArrayOf(56.833f, 6.334f, 3.167f, 113.666f), 225f, width = 60f, height = 120f)
 	}
 
-	@Test
-	fun aGradientInABoxWithNoHeightIsStillAlongItsWidth() {
-		assertLine(floatArrayOf(0f, 0f, 120f, 0f), 90f, height = 0f)
-	}
-
 	private fun assertLine(line: FloatArray, angle: Float, width: Float = 120f, height: Float = 60f) =
 		assertArrayEquals("$angle degrees in $width by $height", line, gradientLine(angle, width, height), 0.001f)
 }

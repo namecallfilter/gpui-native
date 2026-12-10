@@ -1,5 +1,6 @@
 //! Boxes filled with gradients from red to blue: across, between two stops, in a box whose corners
-//! cut it, toward the top right, out from a point, and one that shows green while it is pressed.
+//! cut it, toward the top right, out from a point, one that shows green while it is pressed, and one
+//! with no width, as a bar of progress starts with.
 //! Under them are a box cut to a diamond with a hole in it, with its border and the green box in
 //! it, a gradient cut to the same shape, which a click replaces with a green box that is not cut,
 //! while it turns the first gradient around, and another click brings back, and a text input with a
@@ -80,7 +81,8 @@ impl Render for Effects {
 							.id("pressed")
 							.bg(linear_gradient(90., red(0.), blue(1.)))
 							.active(|style| style.bg(rgb(GREEN))),
-					),
+					)
+					.child(div().w(px(0.)).bg(linear_gradient(90., red(0.), blue(1.)))),
 			)
 			.child(
 				row()
