@@ -47,7 +47,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	var paneTitle = ""
 	var selectableGroup = false
 
-	/** Whether the node's value is not valid, and why, if the error is not empty. */
+	/** Why the node's value is not valid, if it is not, which is empty if the app does not say. */
 	var error: String? = null
 	var hidden = false
 
@@ -67,6 +67,24 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	 */
 	private val toggled: Int?
 		get() = selected?.takeIf { role != Wire.Role.TAB }?.let { if (it) Wire.Toggled.TRUE else Wire.Toggled.FALSE } ?: checked
+
+	/**
+	 * The string that services read as the node's state where the app gives it none, if it has one: the state that
+	 * Compose's `AndroidComposeViewAccessibilityDelegateCompat` gives such a node.
+	 */
+	val ownState: Int?
+		get() {
+			val selected = selected
+			return when {
+				stateDescription.isNotEmpty() -> null
+				selected != null && role != Wire.Role.TAB -> if (selected) R.string.gpui_selected else R.string.gpui_not_selected
+				checked == Wire.Toggled.MIXED -> R.string.gpui_partially_checked
+				role == Wire.Role.SWITCH && checked == Wire.Toggled.TRUE -> R.string.gpui_on
+				role == Wire.Role.SWITCH && checked == Wire.Toggled.FALSE -> R.string.gpui_off
+				role == Wire.Role.PROGRESS_INDICATOR && range == null -> R.string.gpui_in_progress
+				else -> null
+			}
+		}
 
 	/** Makes [view] tell services what this says, and tells them that it changed in the way [changeType] says. */
 	fun applyTo(view: View, changeType: Int) {
@@ -116,6 +134,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			Wire.Role.PROGRESS_INDICATOR -> info.className = ProgressBar::class.java.name
 			Wire.Role.IMAGE -> info.className = ImageView::class.java.name
 			Wire.Role.HEADING -> info.isHeading = true
+			Wire.Role.TAB -> AccessibilityNodeInfoCompat.wrap(info).roleDescription = gpui.resources.getString(R.string.gpui_tab)
 		}
 		toggled?.let { checked ->
 			info.isCheckable = true
@@ -150,11 +169,12 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		if (host is TextInputView && label.isNotEmpty()) nameInput(host, info)
 		error?.let { error ->
 			info.isContentInvalid = true
-			if (error.isNotEmpty()) info.error = error
+			info.error = error.ifEmpty { gpui.resources.getString(R.string.gpui_invalid_input) }
 		}
 		// Before API 30, which has no state description, the compat node puts it in the node's extras,
 		// as Compose's does.
-		if (stateDescription.isNotEmpty()) AccessibilityNodeInfoCompat.wrap(info).stateDescription = stateDescription
+		val state = stateDescription.ifEmpty { ownState?.let(gpui.resources::getString) }
+		if (state != null) AccessibilityNodeInfoCompat.wrap(info).stateDescription = state
 		range?.let { range ->
 			info.rangeInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 				RangeInfo(RangeInfo.RANGE_TYPE_FLOAT, range.min, range.max, range.value)

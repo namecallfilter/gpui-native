@@ -58,6 +58,7 @@ class SwitchesTest {
 				assertEquals(label, info.contentDescription?.toString())
 				assertTrue("$label is checkable", info.isCheckable)
 				assertEquals("$label is told checked if it is", checked, info.isChecked)
+				assertEquals("$label's state", if (checked) "On" else "Off", stateDescription(info))
 				val enabled = !label.startsWith("Disabled")
 				assertEquals("$label is enabled and clickable unless disabled", enabled to enabled, info.isEnabled to info.isClickable)
 				val bounds = Rect().also { info.getBoundsInScreen(it) }

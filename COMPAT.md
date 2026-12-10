@@ -431,11 +431,12 @@ features and font fallbacks.
     A service that reads only a node's text, content description and hint text does not get the label
     of an input that has text.
   - A role is the class name of the widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`,
-    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name. A
+    `SeekBar`, `ProgressBar` or `ImageView`. A heading is a node that is one. A tab has no class name, and the
+    role description "Tab". A
     selected tab or radio button is not clickable and offers no click, and a tab that becomes selected sends
     `TYPE_VIEW_SELECTED`, as a view does, where a node of another role sends a content change.
   - Checked makes the node checkable, and checked or not. From API 36 on, one that is checked in part is told
-    so. Before that it is told as not checked.
+    so. Before that it is told as not checked, with the state description below.
   - Selected, true or false, makes a tab's node one that can be selected, and true is its `isSelected`. It
     makes any other node checkable, and checked while selected, in place of what checked says, as Compose
     tells `selected`: of Android's own widgets only a tab is told as selected. Disabled makes the node
@@ -450,8 +451,11 @@ features and font fallbacks.
     app decides. A set that gives no value, or one that is not a number, is refused.
   - A state description is the node's state description, which a service reads in place of what it makes of
     the node's checked state or range. AndroidX's `AccessibilityNodeInfoCompat` sets it, and puts it in the
-    node's extras before API 30. The view itself tells services of a change of it, as Android's views do. The
-    engine gives none of its own: a service makes a percentage of a range itself.
+    node's extras before API 30. The view itself tells services of a change of it, as Android's views do.
+    Where the app gives none, the host gives the one that Compose does: "Selected" or "Not selected" to a node
+    that can be selected and is not a tab, "Partially checked" to one that is checked in part, "On" or "Off" to a
+    switch, and "In progress" to a progress indicator that has no range. A service makes a percentage of a range
+    itself, where Compose gives that too.
   - A live region is the view's polite or assertive live region. A change of a text in it, of its label or of
     its state is told to services, as Android's own views tell them.
   - A dismiss listener gives the node `ACTION_DISMISS`, which reaches the listeners as a `DismissAction`,
@@ -463,9 +467,9 @@ features and font fallbacks.
   - A pane title is the view's accessibility pane title. Android tells services that the pane appeared, with
     its title, when the view is shown or given the title, and that it went when the view goes, is hidden or
     loses the title.
-  - An error makes the node's content not valid, and one that is not empty is the node's error, which a
-    service reads with the node. An element with an error describes itself, as one with a label does. The
-    view itself tells services of a change of the error.
+  - An error makes the node's content not valid, and is the node's error, which a service reads with the node.
+    One that is empty is told as "Invalid input". An element with an error describes itself, as one with a label
+    does. The view itself tells services of a change of the error.
   - A hidden element's view is not important for accessibility, and neither is what is in it
     (`IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`), whatever else the element tells: a service neither
     finds it nor reaches it. It is still drawn and still takes a touch.
@@ -476,6 +480,9 @@ features and font fallbacks.
     scrolls, is a list or is a live region is not. They are one row where their middles are farther apart
     across than down, added up from each to the next, and one column otherwise. The group is important for
     accessibility but no stop for a screen reader.
+
+  What the host says of its own, which is quoted above, is in the user's language: its strings are Compose UI's, with
+  their translations, as Android resources whose names start with `gpui_`, which an app can replace with its own.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list

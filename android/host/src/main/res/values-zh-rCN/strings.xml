@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-zh-rCN/strings.xml`.
+
+  Copyright 2021 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<resources>
+	<string name="gpui_selected">已选择</string>
+	<string name="gpui_not_selected">未选择</string>
+	<string name="gpui_on">已开启</string>
+	<string name="gpui_off">已关闭</string>
+	<string name="gpui_partially_checked">部分选中</string>
+	<string name="gpui_in_progress">进行中</string>
+	<string name="gpui_tab">标签页</string>
+	<string name="gpui_invalid_input">输入无效</string>
+</resources>

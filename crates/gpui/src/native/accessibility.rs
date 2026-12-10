@@ -65,9 +65,9 @@ impl Accessibility {
 	/// What the element is, which a service tells the user and which decides what it offers to do
 	/// with it. On Android a role is the class name of the view's accessibility node, that of the
 	/// widget of that kind: `Button`, `CheckBox`, `Switch`, `RadioButton`, `SeekBar`,
-	/// `ProgressBar` and `ImageView`. A heading is a node that is one. A tab has no class name: a
-	/// selected one is not offered a click, and one that becomes selected tells services so. Nor
-	/// is a selected radio button offered a click.
+	/// `ProgressBar` and `ImageView`. A heading is a node that is one. A tab has no class name but
+	/// the role description "Tab", in the user's language: a selected one is not offered a click, and
+	/// one that becomes selected tells services so. Nor is a selected radio button offered a click.
 	pub fn role(mut self, role: Role) -> Self {
 		self.role = Some(role);
 		self
@@ -75,7 +75,7 @@ impl Accessibility {
 
 	/// Whether the element is checked, which makes it something that can be. `true` and `false`
 	/// convert to a [`Toggled`]. One that is checked in part is told so from Android 16 on, and as
-	/// one that is not before that.
+	/// one that is not before that, with the [state](Self::state_description) "Partially checked".
 	pub fn checked(mut self, checked: impl Into<Toggled>) -> Self {
 		self.checked = Some(checked.into());
 		self
@@ -134,6 +134,11 @@ impl Accessibility {
 	/// element is checked or of where its value is in its range, such as a percentage. An empty
 	/// description is none. On Android it is the view's state description, and services are told
 	/// when it changes.
+	///
+	/// An element that is given none has the one that Compose gives it, in the user's language:
+	/// "Selected" or "Not selected" where it can be [selected](Self::selected) and is not a tab,
+	/// "Partially checked" where it is [checked](Self::checked) in part, "On" or "Off" for a switch,
+	/// and "In progress" for a progress indicator that has no [range](Self::range).
 	pub fn state_description(mut self, state_description: impl Into<SharedString>) -> Self {
 		self.state_description = state_description.into();
 		self
@@ -156,8 +161,8 @@ impl Accessibility {
 	}
 
 	/// Tells the element as one whose value is not valid, with `error` as what a service reads of
-	/// why, as Compose's `error` semantics has it. An empty error tells only that the value is not
-	/// valid. On Android the node is content-invalid and `error` is its error.
+	/// why, as Compose's `error` semantics has it. An empty error is told as "Invalid input", in the
+	/// user's language. On Android the node is content-invalid and `error` is its error.
 	pub fn error(mut self, error: impl Into<SharedString>) -> Self {
 		self.error = Some(error.into());
 		self

@@ -252,7 +252,8 @@ props! {
 	/// to the node, which has a `BackHandler`, if it names one.
 	BackValue = 84 => Option<ValueId> = None,
 	/// What an accessibility service reads as the node's state, in place of what it would make of
-	/// its `Checked` or `ValueRange`. An empty one is none.
+	/// its `Checked` or `ValueRange`. An empty one is the one that the host has for such a node, if
+	/// it has one.
 	StateDescription = 85 => &'text str = "",
 	/// Whether the node is a group of the nodes under it that have `Selected`, as a row of tabs is:
 	/// the nearest ones that tell accessibility services anything. Services are told how many
@@ -382,7 +383,7 @@ props! {
 	/// scrolls ends with its padding, and it does not inset the node's overflow cut.
 	BorderOverlay = 217 => bool = false,
 	/// Whether what the node holds is not valid, and the error an accessibility service reads for
-	/// it, if there is one. An empty error is none, but the node is still not valid.
+	/// it, which is the host's own if it is empty.
 	AccessibilityError = 218 => Option<&'text str> = None,
 	/// Whether accessibility services see neither the node nor what is in it.
 	AccessibilityHidden = 219 => bool = false,
