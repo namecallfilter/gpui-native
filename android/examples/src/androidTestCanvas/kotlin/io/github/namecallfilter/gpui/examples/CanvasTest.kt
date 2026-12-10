@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.RectF
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
@@ -126,6 +127,46 @@ class CanvasTest {
 		}
 	}
 
+	@Test
+	fun imagesAreDrawnInTheirBoundsWithTheirCornersFitsAndGrayscale() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val drawn = labelled(scenario)
+			// Each image is of a red pixel and a blue one, in a square 40 dp wide: the first stretched to it with a
+			// round top left corner, the second in grayscale, and the third fitted inside it.
+			assertEquals("past the round corner", Color.TRANSPARENT, drawn.at(1f, 1f))
+			assertEquals("in the square bottom left corner", RED, drawn.at(1f, 39f))
+			assertEquals("the stretched red pixel", RED, drawn.at(5f, 20f))
+			assertEquals("the stretched blue pixel", BLUE, drawn.at(35f, 20f))
+			assertGray("the red pixel in grayscale", 0x36, drawn.at(49f, 20f))
+			assertGray("the blue pixel in grayscale", 0x12, drawn.at(79f, 20f))
+			assertEquals("above the fitted image", Color.TRANSPARENT, drawn.at(93f, 5f))
+			assertEquals("the fitted red pixel", RED, drawn.at(93f, 20f))
+			assertEquals("below the fitted image", Color.TRANSPARENT, drawn.at(93f, 35f))
+		}
+	}
+
+	@Test
+	fun aLineOfTextIsDrawnInTheMiddleOfItsBoundsAgainstTheSideItIsAlignedTo() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val drawn = labelled(scenario)
+			// The labels are in the 20 dp below the images, "Label" in the middle and "End" at the right end, and their
+			// letters reach a little less far than the room they take.
+			val label = drawn.ink(0f, 120f, 40f, 60f)
+			val end = drawn.ink(120f, 160f, 40f, 60f)
+			assertEquals("the middle of the centered label", 80f, (label.left + label.right) / 2, 2f)
+			assertEquals("the end of the label at the right", 159f, end.right, 3f)
+			for ((name, ink) in listOf("Label" to label, "End" to end)) {
+				assertTrue("$name is $ink, in its line", ink.top > 40f && ink.bottom < 60f && ink.top < 50f && ink.bottom > 50f)
+			}
+		}
+	}
+
+	/** What the canvas of images and labels draws, once it has its images. */
+	private fun labelled(scenario: ActivityScenario<GpuiActivity>): Drawn = waitFor("the images loaded") {
+		onActivity(scenario) { activity -> canvases(activity).getOrNull(4)?.takeIf { it.width > 0 }?.let(::Drawn) }
+			?.takeIf { it.at(5f, 20f) == RED && it.at(93f, 20f) == RED && Color.alpha(it.at(49f, 20f)) == 0xff }
+	}
+
 	/** What a canvas view draws, with how many pixels its screen has to the dp. */
 	private class Drawn(val bitmap: Bitmap, val density: Float) {
 		constructor(view: View) : this(snapshot(view), view.resources.displayMetrics.density)
@@ -138,6 +179,18 @@ class CanvasTest {
 
 		/** The color at [x], [y] dp, as `0xAARRGGBB`. */
 		fun at(x: Float, y: Float): Int = bitmap.getPixel((x * density).toInt(), (y * density).toInt())
+
+		/** The bounds in dp of the pixels from [left] to [right] and [top] to [bottom] dp that are more opaque than not. */
+		fun ink(left: Float, right: Float, top: Float, bottom: Float): RectF {
+			val ink = RectF()
+			for (y in (top * density).toInt() until (bottom * density).toInt()) {
+				for (x in (left * density).toInt() until (right * density).toInt()) {
+					if (Color.alpha(bitmap.getPixel(x, y)) > 0x80) ink.union(x / density, y / density, (x + 1) / density, (y + 1) / density)
+				}
+			}
+			check(!ink.isEmpty) { "nothing is drawn from $left to $right and $top to $bottom dp" }
+			return ink
+		}
 	}
 
 	private companion object {
@@ -165,6 +218,11 @@ class CanvasTest {
 					}
 				},
 			)
+		}
+
+		fun assertGray(what: String, level: Int, color: Int) {
+			assertEquals("$what is opaque", 0xff, Color.alpha(color))
+			for (channel in listOf(Color.red(color), Color.green(color), Color.blue(color))) assertEquals(what, level.toFloat(), channel.toFloat(), 2f)
 		}
 
 		/** Whether [color] is about the showcase's dark gray. */

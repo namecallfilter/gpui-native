@@ -11,20 +11,20 @@
 //! "Fewer" and "More" take items from its end and put them back.
 //!
 //! An SVG, a canvas and an image are mirrored only where the app says so: beside "Drawn" is one of each
-//! that is, and one that is not.
+//! that is, and one that is not, and last a canvas that is, which writes an L that still reads as one.
 
 use std::borrow::Cow;
 
 use gpui::native::{
 	AnchorAlign, AnchorSide, Bound, ContextExt, Drag, DrivenElement, DrivenValue, LayoutDirection,
-	SafeAreaElement, StyledExt, TextInputState, WindowExt, overlay, text_input,
+	SafeAreaElement, StyledExt, TextDrawing, TextInputState, WindowExt, overlay, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
 	App, Application, AssetSource, Axis, Bounds, Canvas, Div, Entity, Img, MouseButton,
 	MouseDownEvent, ObjectFit, Pixels, Result, ScrollHandle, SharedString, SharedUri, Stateful,
-	Subscription, Svg, Window, WindowHandle, WindowOptions, black, canvas, div, fill, img, point,
-	px, relative, rgb, size, svg, white,
+	Subscription, Svg, TextStyle, Window, WindowHandle, WindowOptions, black, canvas, div, fill,
+	img, point, px, relative, rgb, size, svg, white,
 };
 
 /// 20 by 10: its left half is covered.
@@ -281,6 +281,7 @@ fn drawings() -> Div {
 		.child(half_canvas())
 		.child(halves().auto_mirrored())
 		.child(halves())
+		.child(letter().auto_mirrored())
 }
 
 fn half_svg() -> Svg {
@@ -293,6 +294,23 @@ fn half_canvas() -> Canvas<()> {
 		|bounds, (), window, _| {
 			let half = size(bounds.size.width / 2., bounds.size.height);
 			window.paint_quad(fill(Bounds::new(bounds.origin, half), rgb(RED)));
+		},
+	)
+	.w(px(40.))
+	.h(px(20.))
+}
+
+/// A canvas that writes an L at its left end.
+fn letter() -> Canvas<()> {
+	canvas(
+		|_, _, _| (),
+		|bounds, (), window, _| {
+			let style = TextStyle {
+				color: rgb(RED).into(),
+				font_size: px(16.).into(),
+				..TextStyle::default()
+			};
+			window.paint_text(bounds, "L", &style);
 		},
 	)
 	.w(px(40.))

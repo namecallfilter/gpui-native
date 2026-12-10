@@ -3,7 +3,8 @@
 // `App::observe`, `subscribe`, `observe_release`, `defer`, `notify`, the globals,
 // `release_dropped_entities`, `foreground_executor`, `background_executor`, `asset_source`,
 // `to_async`, `spawn`, `stop_propagation`, `propagate` and `focus_handle`, and the signatures of
-// `App::open_window`, `write_to_clipboard`, `read_from_clipboard` and `open_url`. The window, the
+// `App::open_window`, `write_to_clipboard`, `read_from_clipboard`, `open_url`, `bind_keys`,
+// `clear_key_bindings`, `on_action`, `build_action` and `dispatch_action`. The window, the
 // dispatch of a click and the number of effects a turn runs are written for this engine.
 
 mod async_context;
@@ -29,6 +30,7 @@ pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
 use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, ValueId};
 
 use crate::event_targets::EventTargets;
+use crate::key_dispatch::{self, KeyDispatch, OfferedKey};
 use crate::listeners::ElementListener;
 use crate::native::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
@@ -40,10 +42,10 @@ use crate::svg_renderer::SvgRenderer;
 use crate::tree::{ListScrolled, Tree};
 use crate::window::{Presentation, Rendered};
 use crate::{
-	AssetSource, BackgroundExecutor, Bounds, ClickEvent, ClipboardItem, FocusHandle,
-	ForegroundExecutor, Global, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
-	MouseUpEvent, Pixels, Point, Render, SharedString, Subscription, Task, TextSystem, Window,
-	WindowHandle, WindowOptions,
+	Action, ActionBuildError, AssetSource, BackgroundExecutor, Bounds, ClickEvent, ClipboardItem,
+	FocusHandle, ForegroundExecutor, Global, KeyBinding, KeyUpEvent, Modifiers, MouseButton,
+	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, SharedString,
+	Subscription, Task, TextSystem, WeakFocusHandle, Window, WindowHandle, WindowOptions, action,
 };
 
 /// The effects one turn flushes before it leaves the rest to the next turn, so that effects that
@@ -214,7 +216,8 @@ pub struct App {
 	/// render is of the views that read or updated one of them when they were last rendered.
 	pub(crate) notified: FxHashSet<EntityId>,
 	/// Whether the event being dispatched goes on to the listeners of the next element out.
-	propagate_event: bool,
+	pub(crate) propagate_event: bool,
+	pub(crate) keys: KeyDispatch,
 	pending_effects: VecDeque<Effect>,
 	/// The entities that have a `Notify` effect pending.
 	pending_notifications: FxHashSet<EntityId>,
@@ -294,6 +297,7 @@ impl App {
 			read_entities: FxHashSet::default(),
 			notified: FxHashSet::default(),
 			propagate_event: true,
+			keys: KeyDispatch::default(),
 			pending_effects: VecDeque::new(),
 			pending_notifications: FxHashSet::default(),
 			observers: SubscriberSet::new(),
@@ -736,6 +740,51 @@ impl App {
 		FocusHandle::new()
 	}
 
+	/// Register key bindings.
+	///
+	/// A binding that is added later goes before one that is added earlier, and one whose context is
+	/// that of an element nearer to the one that has focus before both.
+	pub fn bind_keys(&mut self, bindings: impl IntoIterator<Item = KeyBinding>) {
+		self.keys.bind(bindings);
+	}
+
+	/// Clear all key bindings in the app.
+	pub fn clear_key_bindings(&mut self) {
+		self.keys.clear_bindings();
+	}
+
+	/// Register a global handler for actions invoked via the keyboard. These handlers are run at
+	/// the end of the bubble phase for actions, and so will only be invoked if there are no other
+	/// handlers or if they called `cx.propagate()`.
+	pub fn on_action<A: Action>(&mut self, listener: impl Fn(&A, &mut Self) + 'static) {
+		self.keys.on_action(listener);
+	}
+
+	/// Build an action from some arbitrary data, typically a keymap entry.
+	///
+	/// # Errors
+	///
+	/// Returns an error if no action is registered as `name`, or `data` is not what it is built from.
+	pub fn build_action(
+		&self, name: &str, data: Option<serde_json::Value>,
+	) -> Result<Box<dyn Action>, ActionBuildError> {
+		action::build_action(name, data)
+	}
+
+	/// Dispatch an action to the currently active window or global action handler.
+	/// See [`crate::Action`] for more information on how actions work.
+	///
+	/// It is dispatched once the code that runs now has returned, on the element that has focus then.
+	pub fn dispatch_action(&mut self, action: &dyn Action) {
+		let action = action.boxed_clone();
+		self.defer(move |cx| {
+			let focus = cx.with_presentation(|presentation, _| {
+				presentation.window_mut().focus_state().target().cloned()
+			});
+			cx.run_action(&*action, focus.flatten().as_ref());
+		});
+	}
+
 	/// Event handlers propagate events by default. Call this method to stop dispatching to
 	/// event handlers higher in the tree. This is the opposite of [`Self::propagate`].
 	///
@@ -749,6 +798,36 @@ impl App {
 	/// for the same event.
 	pub fn propagate(&mut self) {
 		self.propagate_event = true;
+	}
+
+	/// Runs the listeners of `action` with focus on the element that tracks `focus`, or only the app's
+	/// own if it has no window.
+	pub(crate) fn run_action(&mut self, action: &dyn Action, focus: Option<&WeakFocusHandle>) {
+		let ran = self.with_presentation(|presentation, cx| {
+			let node = presentation.key_node(focus);
+			key_dispatch::dispatch_action(action, node, presentation, cx);
+		});
+		if ran.is_none() {
+			key_dispatch::dispatch_global_action(action.as_any(), self);
+		}
+	}
+
+	/// Gives the key that went down to the app's bindings and its key listeners, and answers the host
+	/// once it is known whether one used it.
+	pub(crate) fn key_down(&mut self, key: OfferedKey) {
+		self.with_presentation(|presentation, cx| key_dispatch::key_down(key, presentation, cx))
+			.expect("a host has a key to offer only once it shows the app's window");
+	}
+
+	pub(crate) fn key_up(&mut self, event: &KeyUpEvent) {
+		self.with_presentation(|presentation, cx| key_dispatch::key_up(event, presentation, cx))
+			.expect("a host has a key to tell of only once it shows the app's window");
+	}
+
+	/// Has the keys that wait for the rest of a binding wait no longer.
+	pub(crate) fn flush_pending_keys(&mut self) {
+		self.with_presentation(key_dispatch::flush_pending)
+			.expect("a key waits only in an app that has its window");
 	}
 
 	/// Runs the listeners a click on `node` by `source` reaches: the node's own, then those of
@@ -1320,7 +1399,7 @@ impl Debug for App {
 }
 
 /// Calls each listener in turn, until one stops the event's propagation.
-fn dispatch<'listeners, E: 'listeners>(
+pub(crate) fn dispatch<'listeners, E: 'listeners>(
 	reached: impl Iterator<Item = &'listeners ElementListener<E>>, event: &E, window: &mut Window,
 	cx: &mut App,
 ) {

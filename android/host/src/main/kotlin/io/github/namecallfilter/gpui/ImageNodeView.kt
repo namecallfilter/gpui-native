@@ -138,43 +138,49 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 		image?.drawable?.let(::show)
 	}
 
-	/**
-	 * Draws [drawable] in the view as [fit] has it. An image that is not scaled to the view has a dp for each of its
-	 * pixels, and one with no size of its own, like a color, fills the view.
-	 */
+	/** Draws [drawable] in the view as [fit] has it. */
 	private fun show(drawable: Drawable) {
 		// The drawables of one resource share their color filter until they are told not to.
 		drawable.mutate().colorFilter = if (grayscale) GRAY else null
 		invalidate()
-		placement.reset()
-		val imageWidth = drawable.intrinsicWidth
-		val imageHeight = drawable.intrinsicHeight
-		if (imageWidth <= 0 || imageHeight <= 0) return drawable.setBounds(0, 0, width, height)
-		drawable.setBounds(0, 0, imageWidth, imageHeight)
-		val natural = resources.displayMetrics.density
-		val across = width.toFloat() / imageWidth
-		val down = height.toFloat() / imageHeight
-		fun centered(scale: Float) {
-			placement.setScale(scale, scale)
-			placement.postTranslate((width - imageWidth * scale) / 2, (height - imageHeight * scale) / 2)
-		}
-		when (fit) {
-			Wire.ObjectFit.FILL -> placement.setScale(across, down)
-			Wire.ObjectFit.CONTAIN -> centered(min(across, down))
-			Wire.ObjectFit.COVER -> centered(max(across, down))
-			Wire.ObjectFit.SCALE_DOWN -> centered(min(natural, min(across, down)))
-			Wire.ObjectFit.NONE -> {
-				placement.setScale(natural, natural)
-				if (layoutDirection == LAYOUT_DIRECTION_RTL) placement.postTranslate(width - imageWidth * natural, 0f)
-			}
-			else -> throw IllegalArgumentException("unknown object fit $fit")
-		}
+		place(drawable, fit, width, height, resources.displayMetrics.density, layoutDirection == LAYOUT_DIRECTION_RTL, placement)
 	}
 
 	private companion object {
-		val GRAY = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
-
 		/** How long an image loads, in milliseconds, before the app is told that it is loading, as in GPUI. */
 		const val LOADING_DELAY = 200L
+	}
+}
+
+/** What draws an image in grayscale. */
+internal val GRAY = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+
+/**
+ * Has [drawable] drawn with [placement] in a box [width] by [height] pixels as the [Wire.ObjectFit] [fit] has it. An image
+ * that is not scaled to the box has [natural] pixels for each of its own, and is against the box's right edge if
+ * [fromRight] or else its left. One with no size of its own, like a color, fills the box.
+ */
+internal fun place(drawable: Drawable, fit: Int, width: Int, height: Int, natural: Float, fromRight: Boolean, placement: Matrix) {
+	placement.reset()
+	val imageWidth = drawable.intrinsicWidth
+	val imageHeight = drawable.intrinsicHeight
+	if (imageWidth <= 0 || imageHeight <= 0) return drawable.setBounds(0, 0, width, height)
+	drawable.setBounds(0, 0, imageWidth, imageHeight)
+	val across = width.toFloat() / imageWidth
+	val down = height.toFloat() / imageHeight
+	fun centered(scale: Float) {
+		placement.setScale(scale, scale)
+		placement.postTranslate((width - imageWidth * scale) / 2, (height - imageHeight * scale) / 2)
+	}
+	when (fit) {
+		Wire.ObjectFit.FILL -> placement.setScale(across, down)
+		Wire.ObjectFit.CONTAIN -> centered(min(across, down))
+		Wire.ObjectFit.COVER -> centered(max(across, down))
+		Wire.ObjectFit.SCALE_DOWN -> centered(min(natural, min(across, down)))
+		Wire.ObjectFit.NONE -> {
+			placement.setScale(natural, natural)
+			if (fromRight) placement.postTranslate(width - imageWidth * natural, 0f)
+		}
+		else -> throw IllegalArgumentException("unknown object fit $fit")
 	}
 }

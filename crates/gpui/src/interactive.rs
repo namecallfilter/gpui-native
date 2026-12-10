@@ -1,9 +1,26 @@
-// Adapted from gpui 0.2.2, `src/interactive.rs`: the mouse events, `MouseButton`,
+// Adapted from gpui 0.2.2, `src/interactive.rs`: the key and mouse events, `MouseButton`,
 // `NavigationDirection`, and `ClickEvent`'s name, `is_keyboard` and what its default is.
 
 use gpui_native_wire::ClickSource;
 
-use crate::{Modifiers, Pixels, Point};
+use crate::{Keystroke, Modifiers, Pixels, Point};
+
+/// The key down event equivalent for the platform.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KeyDownEvent {
+	/// The keystroke that was generated.
+	pub keystroke: Keystroke,
+
+	/// Whether the key is currently held down.
+	pub is_held: bool,
+}
+
+/// The key up event equivalent for the platform.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KeyUpEvent {
+	/// The keystroke that was released.
+	pub keystroke: Keystroke,
+}
 
 /// A mouse down event from the platform.
 ///

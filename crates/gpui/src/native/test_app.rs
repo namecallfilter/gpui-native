@@ -14,9 +14,12 @@ use gpui_native_wire::{
 
 use crate::executor::send_task;
 use crate::native::{
-	BackEvent, DragEnded, Engine, Environment, Host, HostEvent, HostRequest, RangeAction, Settled,
+	BackEvent, DragEnded, Engine, Environment, Host, HostEvent, HostRequest, KeyClaims, KeyId,
+	RangeAction, Settled,
 };
-use crate::{App, AssetSource, Bounds, ForegroundExecutor, Pixels};
+use crate::{
+	App, AssetSource, Bounds, ForegroundExecutor, KeyDownEvent, KeyUpEvent, Keystroke, Pixels,
+};
 
 /// How long [`TestApp::block_on`] waits for another thread before it gives the test up.
 const STALLED: Duration = Duration::from_secs(60);
@@ -30,6 +33,10 @@ pub struct TestApp {
 	engine: Engine,
 	submitted: Receiver<Vec<u8>>,
 	requests: Receiver<HostRequest>,
+	key_claims: Receiver<KeyClaims>,
+	key_answers: Receiver<(KeyId, bool)>,
+	/// How many keys have gone down. The last one's id is this number.
+	keys: u32,
 	/// The tasks of the foreground executor that can make progress.
 	tasks: Receiver<Runnable>,
 	batches: Vec<Vec<u8>>,
@@ -51,6 +58,8 @@ struct Attached {
 struct ChannelHost {
 	batches: Sender<Vec<u8>>,
 	requests: Sender<HostRequest>,
+	key_claims: Sender<KeyClaims>,
+	key_answers: Sender<(KeyId, bool)>,
 }
 
 impl Host for ChannelHost {
@@ -63,6 +72,18 @@ impl Host for ChannelHost {
 	fn request(&mut self, request: HostRequest) {
 		self.requests
 			.send(request)
+			.expect("the `TestApp` that owns this host also owns the receiver");
+	}
+
+	fn claim_keys(&mut self, claims: KeyClaims) {
+		self.key_claims
+			.send(claims)
+			.expect("the `TestApp` that owns this host also owns the receiver");
+	}
+
+	fn key_answered(&mut self, key: KeyId, used: bool) {
+		self.key_answers
+			.send((key, used))
 			.expect("the `TestApp` that owns this host also owns the receiver");
 	}
 }
@@ -81,6 +102,8 @@ impl TestApp {
 	pub fn with_assets(asset_source: impl AssetSource) -> Self {
 		let (batch_sender, submitted) = mpsc::channel();
 		let (request_sender, requests) = mpsc::channel();
+		let (claim_sender, key_claims) = mpsc::channel();
+		let (answer_sender, key_answers) = mpsc::channel();
 		let (task_sender, tasks) = mpsc::channel();
 		let executor = ForegroundExecutor::new(move |task| send_task(&task_sender, task));
 		let mut app = Self {
@@ -88,12 +111,17 @@ impl TestApp {
 				Box::new(ChannelHost {
 					batches: batch_sender,
 					requests: request_sender,
+					key_claims: claim_sender,
+					key_answers: answer_sender,
 				}),
 				executor,
 				Arc::new(asset_source),
 			),
 			submitted,
 			requests,
+			key_claims,
+			key_answers,
+			keys: 0,
 			tasks,
 			batches: Vec::new(),
 			attached: None,
@@ -666,6 +694,58 @@ impl TestApp {
 		});
 	}
 
+	/// Presses the key of `keystroke`, which [`Keystroke::parse`] reads, and offers it to the app
+	/// whether or not it is one that the app could use. Returns what the app's answer calls it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, `keystroke` does not parse, or the app has no window.
+	pub fn key_down(&mut self, keystroke: &str) -> KeyId {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a key goes down in the window of the host that is attached");
+		self.keys += 1;
+		let key = KeyId(self.keys);
+		self.send(HostEvent::KeyDown {
+			attachment: attached.id,
+			key,
+			event: KeyDownEvent {
+				keystroke: Keystroke::parse(keystroke).expect("the test names a key"),
+				is_held: false,
+			},
+		});
+		key
+	}
+
+	/// Lets go of the key of `keystroke`, which [`Keystroke::parse`] reads.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, `keystroke` does not parse, or the app has no window.
+	pub fn key_up(&mut self, keystroke: &str) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a key comes up in the window of the host that is attached");
+		self.send(HostEvent::KeyUp {
+			attachment: attached.id,
+			event: KeyUpEvent {
+				keystroke: Keystroke::parse(keystroke).expect("the test names a key"),
+			},
+		});
+	}
+
+	/// Returns the keys that the app could use, if it has told the host of them since the last call.
+	pub fn take_key_claims(&mut self) -> Option<KeyClaims> {
+		self.key_claims.try_iter().last()
+	}
+
+	/// Returns whether the app used each key that it has answered for since the last call, oldest first.
+	pub fn take_key_answers(&mut self) -> Vec<(KeyId, bool)> {
+		self.key_answers.try_iter().collect()
+	}
+
 	/// Stops the host reporting batches applied. From here on the test reports them itself, with
 	/// [`send`](Self::send).
 	pub fn hold_acknowledgements(&mut self) {
@@ -783,6 +863,8 @@ impl TestApp {
 			| HostEvent::ListScroll { .. }
 			| HostEvent::RowReleased { .. }
 			| HostEvent::FocusChanged { .. }
+			| HostEvent::KeyDown { .. }
+			| HostEvent::KeyUp { .. }
 			| HostEvent::WindowActive { .. }
 			| HostEvent::Resumed { .. }
 			| HostEvent::Paused { .. }

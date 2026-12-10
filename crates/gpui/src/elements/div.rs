@@ -1,7 +1,9 @@
 // `Interactivity`, `InteractiveElement`, `StatefulInteractiveElement`, `Stateful` and `ScrollHandle`
 // are adapted from gpui 0.2.2, `src/elements/div.rs`. The rest is written for this engine.
 
+use std::any::{Any, TypeId};
 use std::cell::RefCell;
+use std::fmt::Debug;
 use std::mem;
 use std::rc::Rc;
 
@@ -17,9 +19,10 @@ use crate::native::{
 use crate::node_props::{Focus, GroupFeedback, Press};
 use crate::tab_order::TabPlace;
 use crate::{
-	AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, IntoElement, MouseButton,
-	MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, Point,
-	SharedString, StyleRefinement, Styled, Window, point, px,
+	Action, AnyElement, App, ClickEvent, Element, ElementId, Entity, FocusHandle, IntoElement,
+	KeyContext, KeyDownEvent, KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+	MouseUpEvent, Overflow, ParentElement, Pixels, Point, SharedString, StyleRefinement, Styled,
+	Window, point, px,
 };
 
 /// Construct a new [`Div`] element.
@@ -42,7 +45,8 @@ pub struct Div {
 
 /// The interactivity state of an element: what identifies it between renders, its style, the
 /// group it names, how it is pressed, its event listeners, the handle that tracks how far it is
-/// scrolled, the handle that tracks whether it has focus, its place in the tab order, what it
+/// scrolled, the handle that tracks whether it has focus, its place in the tab order, its key
+/// context, what it
 /// tells accessibility services, whether it is padded by the safe area or avoids the keyboard,
 /// whether it occludes what is under it, the least size of the box it takes touches in, the shape it
 /// is cut to, the transitions of its props, the style its entrance starts from, the style its exit
@@ -62,6 +66,7 @@ pub struct Interactivity {
 	/// Whether the element can be focused though it tracks no handle.
 	pub(crate) focusable: bool,
 	pub(crate) tab_place: TabPlace,
+	pub(crate) key_context: Option<KeyContext>,
 	pub(crate) accessibility: Option<Box<Accessibility>>,
 	pub(crate) safe_area_padding: Sides,
 	pub(crate) transitions: Vec<(Animated, Timing)>,
@@ -173,6 +178,24 @@ pub trait InteractiveElement: Sized {
 		self
 	}
 
+	/// Set the keymap context for this element. This will be used to determine
+	/// which action to dispatch from the keymap.
+	///
+	/// The bindings of a [`KeyBinding`](crate::KeyBinding) that names a context apply while an element
+	/// with that context, or one in it, has focus.
+	#[must_use]
+	fn key_context<C, E>(mut self, key_context: C) -> Self
+	where
+		C: TryInto<KeyContext, Error = E>,
+		E: Debug,
+	{
+		match key_context.try_into() {
+			Ok(key_context) => self.interactivity().key_context = Some(key_context),
+			Err(error) => log::error!("{error:?}"),
+		}
+		self
+	}
+
 	/// Set the given styles to be applied when this element is focused via keyboard navigation.
 	///
 	/// They are shown while the element's view has focus out of touch mode, as after a keyboard
@@ -268,6 +291,150 @@ pub trait InteractiveElement: Sized {
 	) -> Self {
 		let listener = ElementListener::new(listener);
 		self.interactivity().listeners.mouse_move.push(listener);
+		self
+	}
+
+	/// Capture the given action, before normal action dispatch can fire.
+	///
+	/// The listeners that capture run first, from the outermost element in to the one that has focus.
+	/// The action goes on after each unless it calls [`App::stop_propagation`].
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn capture_action<A: Action>(
+		mut self, listener: impl Fn(&A, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let listener = (TypeId::of::<A>(), ElementListener::of_action(listener));
+		self.interactivity()
+			.listeners
+			.keys_mut()
+			.capture_action
+			.push(listener);
+		self
+	}
+
+	/// Bind the given callback to an action dispatch during the bubble phase.
+	///
+	/// An action is dispatched by a key that is bound to it, or by [`Window::dispatch_action`]. It
+	/// reaches the element that has focus and then those around it, and goes no further than the
+	/// first that listens to it, unless the callback calls [`App::propagate`]. With nothing focused it
+	/// reaches only the window's outermost element.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_action<A: Action>(
+		mut self, listener: impl Fn(&A, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let listener = (TypeId::of::<A>(), ElementListener::of_action(listener));
+		self.interactivity()
+			.listeners
+			.keys_mut()
+			.action
+			.push(listener);
+		self
+	}
+
+	/// Bind the given callback to an action dispatch, based on a dynamic action parameter
+	/// instead of a type parameter. Useful for component libraries that want to expose
+	/// action bindings to their users.
+	///
+	/// The callback is given `action`, whichever action of its type is dispatched.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_boxed_action(
+		mut self, action: &dyn Action,
+		listener: impl Fn(&dyn Action, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let of = action.as_any().type_id();
+		let action = action.boxed_clone();
+		let listener = ElementListener::new(move |_: &dyn Any, window, cx| {
+			listener(&*action, window, cx);
+		});
+		self.interactivity()
+			.listeners
+			.keys_mut()
+			.action
+			.push((of, listener));
+		self
+	}
+
+	/// Bind the given callback to key down events during the bubble phase.
+	///
+	/// A key of a hardware keyboard that no key binding takes reaches the element that has focus and
+	/// then those around it, or only the window's outermost element if nothing has. Android does
+	/// what it does with the key, such as type it, click or move focus, once every callback has run,
+	/// unless one calls [`App::stop_propagation`]. While an element in the window has such a
+	/// callback, every key waits for the app's thread.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_key_down(
+		mut self, listener: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let listener = ElementListener::new(listener);
+		self.interactivity()
+			.listeners
+			.keys_mut()
+			.down
+			.push(listener);
+		self
+	}
+
+	/// Bind the given callback to key down events during the capture phase, which goes from the
+	/// window's outermost element in to the one that has focus, before that of
+	/// [`on_key_down`](Self::on_key_down).
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn capture_key_down(
+		mut self, listener: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let listener = ElementListener::new(listener);
+		self.interactivity()
+			.listeners
+			.keys_mut()
+			.capture_down
+			.push(listener);
+		self
+	}
+
+	/// Bind the given callback to key up events during the bubble phase.
+	///
+	/// Stopping the event's propagation keeps it from the elements around this one. Android is told
+	/// that a key came up if it was told that the key went down.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_key_up(
+		mut self, listener: impl Fn(&KeyUpEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let listener = ElementListener::new(listener);
+		self.interactivity().listeners.keys_mut().up.push(listener);
+		self
+	}
+
+	/// Bind the given callback to key up events during the capture phase, as
+	/// [`capture_key_down`](Self::capture_key_down) does to key down events.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn capture_key_up(
+		mut self, listener: impl Fn(&KeyUpEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let listener = ElementListener::new(listener);
+		self.interactivity()
+			.listeners
+			.keys_mut()
+			.capture_up
+			.push(listener);
 		self
 	}
 

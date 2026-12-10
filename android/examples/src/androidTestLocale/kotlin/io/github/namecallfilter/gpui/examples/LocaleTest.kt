@@ -1,6 +1,8 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
@@ -79,9 +81,13 @@ class LocaleTest {
 			val half = listOf(RED, RED, WHITE, WHITE)
 			val halves = listOf(RED, BLUE, WHITE, WHITE)
 			awaitDrawings(scenario, half, half, half, half, halves, halves)
+			assertTrue("the L is at the left end and reads as one", onActivity(scenario) { letter(it) }.let { it.first < 10 && it.second })
 			give("ar-EG")
 			awaitLocale(scenario, "ar-EG", "right to left")
 			awaitDrawings(scenario, half.reversed(), half, half.reversed(), half, halves.reversed(), listOf(WHITE, WHITE, RED, BLUE))
+			// The canvas is mirrored, and moves the L to its other end, but the L is not turned around.
+			await("the L at the right end") { onActivity(scenario) { letter(it) }.first > 20 }
+			assertTrue("the L reads as one", onActivity(scenario) { letter(it) }.second)
 		}
 	}
 
@@ -308,6 +314,22 @@ class LocaleTest {
 				awaitShown(scenario, color, quarter * 10 + 5, 5) { neighbor(it, "Drawn", index + 1) }
 			}
 		}
+	}
+
+	/**
+	 * How far the L that the last drawing writes is from the drawing's left, in dp, and whether its stem, the column
+	 * with the most of it, is nearer its left than its right, as an L's is that is not turned around.
+	 */
+	private fun letter(activity: GpuiActivity): Pair<Float, Boolean> {
+		val view = neighbor(activity, "Drawn", 7)
+		val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+		view.draw(Canvas(bitmap))
+		val columns = List(bitmap.width) { x -> (0 until bitmap.height).count { y -> Color.alpha(bitmap.getPixel(x, y)) > 0x80 } }
+		val left = columns.indexOfFirst { it > 0 }
+		val right = columns.indexOfLast { it > 0 }
+		check(left >= 0) { "the L is not drawn" }
+		val stem = columns.indices.maxBy { columns[it] }
+		return left / view.resources.displayMetrics.density to (stem - left < right - stem)
 	}
 
 	/** How far the input's text is from the edge of the input that it is nearest to, in pixels, and whether that is its right. */

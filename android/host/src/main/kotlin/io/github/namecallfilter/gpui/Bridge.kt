@@ -170,6 +170,19 @@ internal object Bridge {
 	external fun nativeFocusChanged(seq: Int, node: Int)
 
 	/**
+	 * Offers the app the key [code] that went down with the modifiers [meta], if the app could use it or if an earlier key
+	 * [waits] for what becomes of it. The key types [plain] with no modifier but shift and num lock, and [typed] with those
+	 * that are down, or 0 for nothing, and it repeats if [held]. Returns the id that [keyAnswered] calls it, or 0 if the app
+	 * is not offered it.
+	 */
+	@JvmStatic
+	external fun nativeKeyDown(code: Int, meta: Int, plain: Int, typed: Int, held: Boolean, waits: Boolean): Int
+
+	/** Tells the app, if it listens to keys, that a key came up, which [nativeKeyDown] tells of. */
+	@JvmStatic
+	external fun nativeKeyUp(code: Int, meta: Int, plain: Int, typed: Int)
+
+	/**
 	 * Tells the app that the host moved the driven value [value] to [number] when batch [seq] was the
 	 * last applied.
 	 */
@@ -440,6 +453,12 @@ internal object Bridge {
 			host?.fontsAdded(fonts.mapTo(HashSet()) { it.first.family })
 		}
 		return null
+	}
+
+	/** Called on the app thread once it is known whether the app [used] the key that it was offered as [key]. */
+	@JvmStatic
+	fun keyAnswered(key: Int, used: Boolean) {
+		mainThread.post { host?.keys?.answered(key, used) }
 	}
 
 	/** Called on the app thread with each batch. */

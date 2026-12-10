@@ -2,11 +2,15 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
+import android.view.Window
+import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -17,15 +21,60 @@ class DesktopTest {
 
 	@Test
 	fun tabGoesThroughTheStopsInTheOrderOfTheirIndexesAndShiftTabTheOtherWay() = unfocused { scenario ->
-		val order = listOf("To", "Subject", "File 1", "File 2", "Draft 1", "Draft 3", "Draft 4", "Draft 5", "Send", "Discard")
-		for (label in order + "To") {
+		for (label in ORDER + "To") {
 			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
 			focused(scenario, label)
 		}
-		for (label in order.reversed()) {
-			shiftTab()
+		for (label in ORDER.reversed()) {
+			press(KeyEvent.KEYCODE_TAB, SHIFT)
 			focused(scenario, label)
 		}
+	}
+
+	@Test
+	fun aShortcutNeedsNothingFocusedAndItsKeysAreNotAndroids() = unfocused { scenario ->
+		val shortcuts = shortcutsLeftToAndroid(scenario)
+		press(KeyEvent.KEYCODE_ENTER, CTRL)
+		says(scenario, "Sent")
+		press(KeyEvent.KEYCODE_K, CTRL)
+		press(KeyEvent.KEYCODE_D, CTRL)
+		says(scenario, "Discarded")
+		// Android is left the first key once the second is not the next of the shortcut, and then the second.
+		press(KeyEvent.KEYCODE_K, CTRL)
+		press(KeyEvent.KEYCODE_B, CTRL)
+		await("Android to be left both keys") { onActivity(scenario) { shortcuts.size == 2 } }
+		assertEquals(listOf(KeyEvent.KEYCODE_K, KeyEvent.KEYCODE_B), shortcuts)
+	}
+
+	@Test
+	fun aKeyThatIsBoundForADraftIsTypedInTheNote() = unfocused { scenario ->
+		repeat(ORDER.indexOf("Draft 3") + 1) { keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
+		focused(scenario, "Draft 3")
+		keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_X)
+		says(scenario, "Archived Draft 3")
+		typesInNote(scenario)
+	}
+
+	@Test
+	fun androidStillHasTheKeysThatTheAppListensTo() = unfocused { scenario ->
+		scenario.onActivity { click(it, "Say keys") }
+		says(scenario, "Saying keys")
+		val shortcuts = shortcutsLeftToAndroid(scenario)
+		press(KeyEvent.KEYCODE_B, CTRL)
+		says(scenario, "Key ctrl-b")
+		await("Android to be left the key") { onActivity(scenario) { shortcuts == listOf(KeyEvent.KEYCODE_B) } }
+		for (label in ORDER + "To") {
+			keyboard.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+			focused(scenario, label)
+		}
+		says(scenario, "Key tab")
+		press(KeyEvent.KEYCODE_TAB, SHIFT)
+		focused(scenario, "Discard")
+		says(scenario, "Key shift-tab")
+		typesInNote(scenario)
+		says(scenario, "Key y")
+		scenario.onActivity { click(it, "Say keys") }
+		says(scenario, "Not saying keys")
 	}
 
 	@Test
@@ -64,34 +113,82 @@ class DesktopTest {
 		focused(scenario, "To")
 	}
 
-	/** Runs [test] once the app is shown with nothing focused, in touch mode. */
+	/**
+	 * Runs [test] once the app is shown with nothing focused, in touch mode, and then takes focus from what has it. The app
+	 * outlives its Activity and focuses in the next one what had focus in this one, and the keyboard loses a key sent
+	 * while it lets go of the note.
+	 */
 	private fun unfocused(test: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			tap(texts(scenario) { texts -> texts.any { it.text == "Previous stop" } }.first { it.text == "To" })
+			scenario.onActivity { it.currentFocus?.clearFocus() }
 			focused(scenario, null)
 			test(scenario)
+			scenario.onActivity { it.currentFocus?.clearFocus() }
 		}
 	}
 
-	private fun shiftTab() {
+	/** Presses the key [code] with the modifier keys [meta] held, through Android. */
+	private fun press(code: Int, meta: Int) {
 		val down = SystemClock.uptimeMillis()
 		for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-			keyboard.sendKeySync(
-				KeyEvent(down, SystemClock.uptimeMillis(), action, KeyEvent.KEYCODE_TAB, 0, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON),
-			)
+			keyboard.sendKeySync(KeyEvent(down, SystemClock.uptimeMillis(), action, code, 0, meta))
 		}
+	}
+
+	/** Types in the note, faster than the app answers for each key, and waits until the note has the text. */
+	private fun typesInNote(scenario: ActivityScenario<GpuiActivity>) {
+		val note = onActivity(scenario) { checkNotNull(note(it.window.decorView)) }
+		scenario.onActivity {
+			note.text.clear()
+			note.requestFocusFromTouch()
+			type(it, "xaxxy")
+		}
+		await("the note to have what was typed") { onActivity(scenario) { note.text.toString() == "xaxxy" } }
+	}
+
+	private fun note(view: View): EditText? = when (view) {
+		is EditText -> view
+		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { note(view.getChildAt(it)) }
+		else -> null
+	}
+
+	private fun says(scenario: ActivityScenario<GpuiActivity>, status: String) {
+		texts(scenario) { texts -> texts.any { it.text == status } }
+	}
+
+	/**
+	 * The codes of the keys pressed with a modifier that Android gives the window as a shortcut, as it does once neither a
+	 * view nor the app has used them.
+	 */
+	private fun shortcutsLeftToAndroid(scenario: ActivityScenario<GpuiActivity>): List<Int> {
+		val shortcuts = ArrayList<Int>()
+		scenario.onActivity { activity ->
+			val callback = activity.window.callback
+			activity.window.callback = object : Window.Callback by callback {
+				override fun dispatchKeyShortcutEvent(event: KeyEvent): Boolean {
+					shortcuts += event.keyCode
+					return callback.dispatchKeyShortcutEvent(event)
+				}
+			}
+		}
+		return shortcuts
 	}
 
 	/** Waits until the view of the element labelled [label] has input focus and is lightened, or until no view has focus. */
 	private fun focused(scenario: ActivityScenario<GpuiActivity>, label: String?) = await("$label to have focus") {
 		onActivity(scenario) { activity ->
-			val focused = activity.currentFocus as? ViewGroup
-			val text = focused?.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
-			text == label && (label == null || color(activity, label) == FOCUSED)
+			val focused = activity.currentFocus
+			if (label == null) return@onActivity focused == null
+			val text = (focused as? ViewGroup)?.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
+			text == label && color(activity, label) == FOCUSED
 		}
 	}
 
 	private companion object {
 		const val FOCUSED = 0xff6d6f78.toInt()
+		const val SHIFT = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+		const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+		val ORDER = listOf("To", "Subject", "File 1", "File 2", "Draft 1", "Draft 3", "Draft 4", "Draft 5", "Send", "Discard")
 	}
 }

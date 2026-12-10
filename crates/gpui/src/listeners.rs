@@ -1,18 +1,20 @@
+use std::any::{Any, TypeId};
 use std::fmt::{self, Debug, Formatter};
 
 use gpui_native_wire::PointerEvents;
 
 use crate::native::{BackEvent, DismissAction, DoubleTapEvent, LongPressEvent, RangeAction};
 use crate::{
-	App, Bounds, ClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Window,
+	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
+	MouseUpEvent, Pixels, Window,
 };
 
 /// A callback that an element was given for its events of type `E`.
-pub(crate) struct ElementListener<E>(Box<ListenerFn<E>>);
+pub(crate) struct ElementListener<E: ?Sized>(Box<ListenerFn<E>>);
 
 type ListenerFn<E> = dyn Fn(&E, &mut Window, &mut App);
 
-impl<E> ElementListener<E> {
+impl<E: ?Sized> ElementListener<E> {
 	pub(crate) fn new(listener: impl Fn(&E, &mut Window, &mut App) + 'static) -> Self {
 		Self(Box::new(listener))
 	}
@@ -22,9 +24,46 @@ impl<E> ElementListener<E> {
 	}
 }
 
-impl<E> Debug for ElementListener<E> {
+impl ElementListener<dyn Any> {
+	/// A callback for the actions of type `A`, which is called with no other.
+	pub(crate) fn of_action<A: Action>(
+		listener: impl Fn(&A, &mut Window, &mut App) + 'static,
+	) -> Self {
+		Self::new(move |action: &dyn Any, window, cx| {
+			let action = action
+				.downcast_ref()
+				.expect("a listener is kept with the type of its action");
+			listener(action, window, cx);
+		})
+	}
+}
+
+impl<E: ?Sized> Debug for ElementListener<E> {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		f.debug_struct("ElementListener").finish_non_exhaustive()
+	}
+}
+
+/// The listeners of one element for the keys and the actions that reach it while it, or an element in
+/// it, has focus. Those that capture run before those of the elements in it.
+#[derive(Debug, Default)]
+pub(crate) struct KeyListeners {
+	pub(crate) down: Vec<ElementListener<KeyDownEvent>>,
+	pub(crate) capture_down: Vec<ElementListener<KeyDownEvent>>,
+	pub(crate) up: Vec<ElementListener<KeyUpEvent>>,
+	pub(crate) capture_up: Vec<ElementListener<KeyUpEvent>>,
+	/// Each with the type of the action it is for.
+	pub(crate) action: Vec<(TypeId, ElementListener<dyn Any>)>,
+	pub(crate) capture_action: Vec<(TypeId, ElementListener<dyn Any>)>,
+}
+
+impl KeyListeners {
+	/// Whether any is for the keys themselves, and not for an action.
+	pub(crate) fn listen_to_keys(&self) -> bool {
+		!(self.down.is_empty()
+			&& self.capture_down.is_empty()
+			&& self.up.is_empty()
+			&& self.capture_up.is_empty())
 	}
 }
 
@@ -45,6 +84,8 @@ pub(crate) struct Listeners {
 	pub(crate) back: Vec<ElementListener<BackEvent>>,
 	/// Those of an overlay for a touch outside it.
 	pub(crate) click_outside: Vec<ElementListener<ClickEvent>>,
+	/// Boxed, as few elements have any and every element is moved about with room for them.
+	pub(crate) keys: Option<Box<KeyListeners>>,
 }
 
 impl Listeners {
@@ -63,6 +104,7 @@ impl Listeners {
 			layout,
 			back,
 			click_outside,
+			keys,
 		} = self;
 		click.is_empty()
 			&& long_press.is_empty()
@@ -76,6 +118,12 @@ impl Listeners {
 			&& layout.is_empty()
 			&& back.is_empty()
 			&& click_outside.is_empty()
+			&& keys.is_none()
+	}
+
+	/// The listeners for keys and actions, which the element has from when one is added.
+	pub(crate) fn keys_mut(&mut self) -> &mut KeyListeners {
+		self.keys.get_or_insert_default()
 	}
 
 	/// Whether the element is a click target for these listeners. Android makes a long press and a

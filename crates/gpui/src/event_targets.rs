@@ -4,13 +4,13 @@ use std::rc::Rc;
 use collections::{FxHashMap, IndexMap};
 use gpui_native_wire::{NodeId, PointerEvents};
 
-use crate::WeakFocusHandle;
 use crate::focus::Focusable;
-use crate::listeners::Listeners;
+use crate::listeners::{KeyListeners, Listeners};
+use crate::{KeyContext, WeakFocusHandle};
 
 /// The nodes of one tree that the host reports events on: those with listeners; those that are
-/// clickable only to be shown pressed, which have none; those that track a focus handle; and
-/// overlays and elements that occlude, which hold the events in them.
+/// clickable only to be shown pressed, which have none; those that track a focus handle; those with
+/// a key context; and overlays and elements that occlude, which hold the events in them.
 ///
 /// A table is the listeners of one render. The host reports an event on the views it had when
 /// the event happened, so the table of the tree those views show is kept until the host shows the
@@ -37,6 +37,8 @@ pub(crate) struct EventTarget {
 	pub(crate) clickable: bool,
 	/// The handle the node's element tracks, which is focused while the node's view has focus.
 	pub(crate) focus: Option<WeakFocusHandle>,
+	/// What the key bindings whose context it is are looked up by.
+	pub(crate) key_context: Option<KeyContext>,
 	/// Whether no event goes out of the node to the targets around it, though it is inside them,
 	/// as out of an overlay and out of an element that occludes.
 	pub(crate) holds_events: bool,
@@ -211,6 +213,29 @@ impl EventTargets {
 			.iter()
 			.filter(move |(id, _)| !over.contains(id))
 			.map(|(_, entry)| &entry.target.listeners)
+	}
+
+	/// The targets that a key reaches while `node` has focus, from the outermost in: those around it,
+	/// even from within one that holds its events, and its own. There are none if `node` is no target.
+	pub(crate) fn key_path(&self, node: Option<NodeId>) -> Vec<&EventTarget> {
+		let entry = |node| self.0.get(&node);
+		let outwards = iter::successors(node.and_then(entry), |at| at.parent.and_then(entry));
+		let mut path: Vec<_> = outwards.map(|entry| &*entry.target).collect();
+		path.reverse();
+		path
+	}
+
+	pub(crate) fn contains(&self, node: NodeId) -> bool {
+		self.0.contains_key(&node)
+	}
+
+	/// Whether a target has a listener for keys.
+	pub(crate) fn listen_to_keys(&self) -> bool {
+		let mut targets = self.0.values();
+		targets.any(|entry| {
+			let keys = entry.target.listeners.keys.as_deref();
+			keys.is_some_and(KeyListeners::listen_to_keys)
+		})
 	}
 
 	/// The node whose element tracks `handle`, or the last inserted of them if more than one

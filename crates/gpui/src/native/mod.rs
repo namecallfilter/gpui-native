@@ -1,7 +1,7 @@
 //! What this engine has that GPUI does not: the boundary to the host that owns the native views,
 //! images in text, what elements tell accessibility services, views that the app makes itself,
 //! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
-//! transformed groups and with trimmed strokes, radial gradients, elements cut to a path, blurred
+//! transformed groups, with trimmed strokes, text and images, radial gradients, elements cut to a path, blurred
 //! elements, the Activity that shows the window, what covers the host's view and the system's colors, transforms
 //! that move, scale and turn where an element is drawn, transitions that the host runs, Android's
 //! ripple, boxes larger than an element that it takes touches in, numbers on the host that move props
@@ -17,6 +17,8 @@ mod activity;
 #[cfg(target_os = "android")]
 mod android;
 mod android_entry;
+#[cfg(any(target_os = "android", test))]
+mod android_key;
 mod app_ext;
 mod app_method;
 mod attachment;
@@ -40,6 +42,7 @@ mod image_element;
 mod inline_image;
 mod intents;
 mod keyboard;
+mod keys;
 mod list_element;
 mod measured_element;
 mod media_session;
@@ -82,7 +85,9 @@ pub use content::{
 };
 pub(crate) use drag::NodeDrag;
 pub use drag::{Drag, DragBound, DragEnded};
-pub use drawing::{StrokeTrim, Transform, TransformedDrawing, radial_gradient};
+pub use drawing::{
+	ImageDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing, radial_gradient,
+};
 pub(crate) use driven_canvas::DrivenPaint;
 pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas};
 pub use driven_value::{Bound, DrivenElement, DrivenValue, Edge, Settled};
@@ -110,6 +115,7 @@ pub use intents::{
 	RequestPermissions, Share,
 };
 pub use keyboard::KeyboardAvoidingElement;
+pub use keys::{KeyClaims, KeyId};
 pub use list_element::ListElement;
 pub use measured_element::MeasuredElement;
 pub use media_session::{MediaAction, MediaSession, PlaybackState};

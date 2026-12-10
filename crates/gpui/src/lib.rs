@@ -6,6 +6,7 @@
 
 extern crate self as gpui;
 
+mod action;
 mod app;
 mod application;
 mod arc_cow;
@@ -23,6 +24,8 @@ mod geometry;
 mod global;
 mod image_location;
 mod interactive;
+mod key_dispatch;
+mod keymap;
 mod listeners;
 pub mod native;
 mod node_props;
@@ -43,6 +46,16 @@ pub mod util;
 mod view;
 mod window;
 
+/// What the macros name in the code that they write in other crates.
+#[doc(hidden)]
+pub mod private {
+	pub use anyhow;
+	pub use inventory;
+	pub use schemars;
+	pub use serde_json;
+}
+
+pub use action::*;
 pub use anyhow::Result;
 pub use app::*;
 pub use application::Application;
@@ -59,6 +72,7 @@ pub use geometry::*;
 pub use global::*;
 pub use gpui_macros::{IntoElement, Render};
 pub use interactive::*;
+pub use keymap::{ContextEntry, KeyBinding, KeyBindingContextPredicate, KeyContext};
 pub use path_builder::*;
 pub use platform::*;
 pub use refineable::*;

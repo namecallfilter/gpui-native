@@ -22,6 +22,8 @@ class MorphTest {
 	fun theRingSweepsAndTheShapeMorphsThroughItsThreeShapesWhileTheAppThreadIsBlocked() {
 		show { frames ->
 			last("Star")
+			// The ring's image is loaded on the host from its drawings while the app keeps it in memory.
+			awaitFrame(frames) { it.dot == GOLD }
 			val woken = now(::woken)
 			val clicked = SystemClock.uptimeMillis()
 			now { click(it, "Block") }
@@ -61,6 +63,7 @@ class MorphTest {
 				"the shape reaches the square's corner while the app is blocked: $blocked",
 				blocked.any { it.corner != Color.TRANSPARENT },
 			)
+			assertTrue("the image stays in the ring's middle at each of its stages: $blocked", blocked.all { it.dot == GOLD })
 		}
 	}
 
@@ -127,6 +130,8 @@ class MorphTest {
 		val swept: Int,
 		/** Whether the ring covers the point just before its top, where it ends, which it does only once it is whole. */
 		val closed: Boolean,
+		/** The color in the middle of the ring, where its image is. */
+		val dot: Int,
 		/** The color in the middle of the shape's canvas, which every shape covers. */
 		val center: Int,
 		/** The color at (8, 8) dp in the shape's canvas, which the square covers and no other shape does. */
@@ -161,6 +166,7 @@ class MorphTest {
 							ringKept = ringKept,
 							swept = ringDrawn.at(65 to 13, 90 to 50, 50 to 90, 10 to 50).count { it != Color.TRANSPARENT },
 							closed = ringDrawn.at(40, 11) != Color.TRANSPARENT,
+							dot = ringDrawn.at(50, 50),
 							center = shapeDrawn.at(50, 50),
 							corner = shapeDrawn.at(8, 8),
 							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
