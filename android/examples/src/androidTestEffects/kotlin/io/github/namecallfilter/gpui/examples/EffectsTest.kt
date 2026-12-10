@@ -131,20 +131,23 @@ class EffectsTest {
 		}
 	}
 
-	/** The blur is of the box with its corners, and they do not cut it. A click takes the blur away and another gives it back. */
+	/**
+	 * The blur is of the box with its corners cutting what is in it, and they do not cut the blur. A click blurs the box,
+	 * which was drawn sharp, and another takes the blur away.
+	 */
 	@Test
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 	fun aBlurOfARoundBoxSpreadsPastItsCornersAndComesAndGoes() {
 		show { scenario ->
+			awaitSharp(scenario, "Round")
+
+			swap(scenario, "Shaped", "Whole")
 			awaitGray(scenario, 209, 60, -6, "Round")
 			awaitGray(scenario, 136, 60, -1, "Round")
 			awaitGray(scenario, 248, 1, 1, "Round")
 
-			swap(scenario, "Shaped", "Whole")
-			awaitSharp(scenario, "Round")
-
 			swap(scenario, "Whole", "Shaped")
-			awaitGray(scenario, 209, 60, -6, "Round")
+			awaitSharp(scenario, "Round")
 		}
 	}
 
@@ -153,6 +156,10 @@ class EffectsTest {
 	fun aBoxWithABlurIsDrawnSharpBeforeAndroid12() {
 		show { scenario ->
 			awaitSharp(scenario, "Blurred")
+			awaitSharp(scenario, "Round")
+			awaitShown(scenario, Color.WHITE, 1, 1) { element(it, "Round") }
+
+			swap(scenario, "Shaped", "Whole")
 			awaitSharp(scenario, "Round")
 			awaitShown(scenario, Color.WHITE, 1, 1) { element(it, "Round") }
 		}

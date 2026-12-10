@@ -108,8 +108,12 @@ internal class Box : Drawable() {
 	/** Whether the box is above its parent, where Android casts its shadow. */
 	val raised: Boolean get() = elevation > 0f
 
-	/** The standard deviation of the blur that [blur] gives the view. */
+	/** The standard deviation of the blur that [blur] gives the view, which decides whether [drawBox] cuts its corners. */
 	var blur = 0f
+		set(value) {
+			field = value
+			invalidateSelf()
+		}
 
 	/** Whether the box casts any shadow, which the view's parent draws. */
 	val castsShadows: Boolean get() = shadows.isNotEmpty() || raised

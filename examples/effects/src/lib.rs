@@ -3,9 +3,9 @@
 //! with no width, as a bar of progress starts with.
 //! Under them are a box cut to a diamond with a hole in it, with its border and the green box in
 //! it, a gradient cut to the same shape, which a click replaces with a green box that is not cut,
-//! while it turns the first gradient around, and another click brings back, two black boxes that are
-//! blurred, one of them with round ends, which that click makes sharp, and a text input with a border
-//! cut to the shape.
+//! while it turns the first gradient around, and another click brings back, a black box that is
+//! blurred, one with round ends that cut a black box in it, which that click blurs, and a text input
+//! with a border cut to the shape.
 //!
 //! Each box but the input shows its label, by which the example's tests find it, in a color that
 //! cannot be seen, so that the label does not cover what the box shows.
@@ -108,8 +108,8 @@ impl Render for Effects {
 					.child(
 						boxed("Round")
 							.rounded_full()
-							.bg(black())
-							.when(!self.whole, |round| round.blur(BLUR)),
+							.child(div().absolute().inset_0().bg(black()))
+							.when(self.whole, |round| round.blur(BLUR)),
 					),
 			)
 			.child(
