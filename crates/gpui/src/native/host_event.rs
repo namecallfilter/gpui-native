@@ -129,7 +129,7 @@ pub enum HostEvent {
 	},
 	/// The pointer went through `phase` when `seq` was the last batch the host had applied, or 0
 	/// if it had applied none. The pointer is the first finger of a touch, and the app is told
-	/// of no other.
+	/// of no other, or a mouse or a stylus, which also hovers.
 	///
 	/// `node` is the innermost node under the pointer whose `PointerEvents` prop asks for that
 	/// phase, if there is one. Only a pointer that comes up or is cancelled is reported over no
@@ -144,6 +144,16 @@ pub enum HostEvent {
 		x: f32,
 		/// In dp from the top of the host's view.
 		y: f32,
+	},
+	/// A mouse or a stylus started to hover over the view of `node` if `hovered`, and stopped if not,
+	/// when `seq` was the last batch the host had applied, or 0 if it had applied none. Only a node
+	/// whose `ReportsHover` prop is set is reported. The hover ends as a button or the stylus goes
+	/// down, and the end of one over a node that is gone is not reported.
+	Hover {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		hovered: bool,
 	},
 	/// The view of `node`, which scrolls, has its children `x` dp left and `y` dp up of where
 	/// they start. A host reports it when that changes, and when it has run a `ScrollTo` op

@@ -17,8 +17,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
   `SharedString`, `StyledText` with `new`, `with_runs`, `with_highlights` and `with_default_highlights`,
   `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
-  `Stateful`, `group`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
-  `StatefulInteractiveElement::on_click`, `active`, `group_active`, `overflow_scroll`, `overflow_x_scroll`,
+  `Stateful`, `group`, `hover`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
+  `StatefulInteractiveElement::on_click`, `on_hover`, `active`, `group_active`, `overflow_scroll`, `overflow_x_scroll`,
   `overflow_y_scroll` and `track_scroll`. `img` with `ImageSource`, `Resource`, `SharedUri`, `Image`,
   `ImageFormat`, `RenderImage`, `ObjectFit` and `StyledImage`'s `grayscale`, `object_fit`, `with_loading` and
   `with_fallback` has GPUI's signatures, and what it shows is under [Different](#different), as is what `svg`
@@ -881,6 +881,19 @@ features and font fallbacks.
   propagation of a mouse event does not keep a click from any element, because Android makes the click. As
   with a click, the listeners are those of the views the host had. The host's view takes every touch that
   starts on it while it shows the app.
+
+  A mouse and a stylus are the mouse as a finger is while they are down, and move with no button pressed while
+  they hover. A finger hovers only for someone who explores the screen with a screen reader, which is no hover.
+- **Hover:** `InteractiveElement::hover` and `StatefulInteractiveElement::on_hover` have GPUI's signatures. The
+  host has an element hovered over while a mouse or a stylus hovers over its view, as Android would send a
+  click there, and over the views around it, out to an overlay or an element that occludes: where elements
+  overlap, only the topmost and those around it are, where GPUI has every element under the mouse hovered.
+  Android ends a hover as a button or the stylus goes down, so nothing is hovered over while one is down, and
+  `on_hover` is told that the hover ended, as GPUI tells it at the next move. An element that moves under a
+  pointer that stays where it is, as a list scrolled by the wheel moves, is hovered over from the pointer's next
+  move. `on_hover` is not told of the end of a hover over an element that is removed. The host shows the hover
+  style without the app, from the values the element sends: the style of `active` over it, and it over that of
+  `focus_visible`. Of the style, what `active` shows is shown.
 - **Occluding:** `InteractiveElement::occlude` has GPUI's signature. As in GPUI, the mouse over an element
   that occludes is over none of the elements around it: their mouse listeners are not run for it, a finger
   that lifts there is up outside of them, and a click in the element does not go out of it to their click
@@ -925,7 +938,7 @@ features and font fallbacks.
   in it shows the group's focus.
 
   An element given an active style, a ripple, a pressed value or click listeners of its own shows its own press
-  and not its group's. `group_hover` is absent, as hover is.
+  and not its group's. `group_hover` is absent.
 - **Scrolling:** an element that scrolls up and down is an AndroidX `NestedScrollView`, and one that
   scrolls sideways an Android `HorizontalScrollView`. Android scrolls it, flings it and draws its
   scrollbar and its edges, and the app is told how far it is scrolled
@@ -1402,11 +1415,12 @@ features and font fallbacks.
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
 - Input: every method of `InteractiveElement` but `id`, `group`, `track_focus`, `focus_visible`, the three of
-  the tab order, `key_context`, the three that listen to actions, the four that listen to keys, `occlude` and the
-  four mouse listeners,
-  and of `StatefulInteractiveElement` but `on_click`, `active`, `group_active`, `focusable`, `track_scroll` and
+  the tab order, `key_context`, the three that listen to actions, the four that listen to keys, `hover`, `occlude`
+  and the four mouse listeners,
+  and of `StatefulInteractiveElement` but `on_click`, `on_hover`, `active`, `group_active`, `focusable`, `track_scroll` and
   the three that make it scroll,
-  the methods of `Interactivity`, hover, drag and drop, the scroll wheel and the other input events.
+  the methods of `Interactivity`, `group_hover`, tooltips, drag and drop, the scroll wheel and the other
+  input events.
 - Keys and actions: `on_modifiers_changed`, `Window::modifiers` and `capslock`, `observe_keystrokes`,
   `intercept_keystrokes`, `dispatch_keystroke` and what tells of the keys that wait, `Keymap` with
   `App::key_bindings`, `all_action_names`, `is_action_available` and whatever else looks a binding or an action up,

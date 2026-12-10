@@ -78,6 +78,8 @@ pub(crate) struct Listeners {
 	pub(crate) mouse_up: Vec<ElementListener<MouseUpEvent>>,
 	/// Those for a mouse that comes up when it is not over the element.
 	pub(crate) mouse_up_out: Vec<ElementListener<MouseUpEvent>>,
+	/// Those for a mouse that starts or stops hovering over the element, told which.
+	pub(crate) hover: Vec<ElementListener<bool>>,
 	pub(crate) range_action: Vec<ElementListener<RangeAction>>,
 	pub(crate) dismiss_action: Vec<ElementListener<DismissAction>>,
 	pub(crate) layout: Vec<ElementListener<Bounds<Pixels>>>,
@@ -99,6 +101,7 @@ impl Listeners {
 			mouse_move,
 			mouse_up,
 			mouse_up_out,
+			hover,
 			range_action,
 			dismiss_action,
 			layout,
@@ -113,6 +116,7 @@ impl Listeners {
 			&& mouse_move.is_empty()
 			&& mouse_up.is_empty()
 			&& mouse_up_out.is_empty()
+			&& hover.is_empty()
 			&& range_action.is_empty()
 			&& dismiss_action.is_empty()
 			&& layout.is_empty()

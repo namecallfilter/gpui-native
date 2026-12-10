@@ -1230,12 +1230,13 @@ fn an_accessibility_action_is_one_of_four_codes() {
 }
 
 #[test]
-fn a_pointer_phase_is_one_of_four_codes() {
+fn a_pointer_phase_is_one_of_five_codes() {
 	assert_eq!(PointerPhase::from_code(0), Some(PointerPhase::Down));
 	assert_eq!(PointerPhase::from_code(1), Some(PointerPhase::Move));
 	assert_eq!(PointerPhase::from_code(2), Some(PointerPhase::Up));
 	assert_eq!(PointerPhase::from_code(3), Some(PointerPhase::Cancel));
-	assert_eq!(PointerPhase::from_code(4), None);
+	assert_eq!(PointerPhase::from_code(4), Some(PointerPhase::Hover));
+	assert_eq!(PointerPhase::from_code(5), None);
 }
 
 #[test]

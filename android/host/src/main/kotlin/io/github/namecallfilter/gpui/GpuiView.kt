@@ -518,6 +518,33 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 	})
 
+	private val hover = Hover(object : Hover.Host {
+		override fun nodesUnder(x: Float, y: Float): List<Int> {
+			val under = ArrayList<Int>()
+			forEachViewAt(x, y) {
+				if (it !is InteractiveView) return@forEachViewAt
+				if (it.occludes) under.clear()
+				under.add(it.node)
+			}
+			return under
+		}
+
+		override fun show(node: Int, hovered: Boolean) {
+			val state = viewStates[node] ?: return
+			state.isHovered = hovered
+			propsOf(node) { showState(state) }
+		}
+
+		override fun report(node: Int, hovered: Boolean) = Bridge.nativeHover(applied, node, hovered)
+
+		override fun move(x: Float, y: Float) {
+			val node = pointerTarget(x, y, moved = true)
+			if (node == NO_NODE) return
+			val density = resources.displayMetrics.density
+			Bridge.nativePointer(applied, node, Wire.PointerPhase.HOVER, fromStart(x) / density, y / density)
+		}
+	})
+
 	internal val animatedImages = AnimatedImages(this)
 
 	/**
@@ -787,6 +814,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		// hears that the host is gone.
 		backStart = null
 		taps.settle()
+		hover.end()
 		drags.finish()
 		pinches.finish()
 		drivenValues.finish()
@@ -811,6 +839,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		drags.clear()
 		pinches.clear()
 		taps.clear()
+		hover.clear()
 		backHandlers.clear()
 		backValues.clear()
 		rowLists.clear()
@@ -891,6 +920,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (view !is ViewGroup) return false
 		for (index in 0 until view.childCount) if (clickPosted(view.getChildAt(index))) return true
 		return false
+	}
+
+	override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+		if (root != null) hover.follow(event)
+		return super.dispatchHoverEvent(event)
 	}
 
 	/** Tells the app what the first finger of a touch does in [event], if anything. */
@@ -1530,6 +1564,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		drags.forget(node)
 		pinches.declare(node, null)
 		taps.forget(node)
+		hover.forget(node)
 		backHandlers.delete(node)
 		backValues.delete(node)
 		rowLists.delete(node)
@@ -2246,6 +2281,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun focused(value: Wire.AnimatedValues) = shownWhile(value) { state, shown -> state.focused = shown }
 
+		override fun hovered(value: Wire.AnimatedValues) = shownWhile(value) { state, shown -> state.hovered = shown }
+
+		override fun reportsHover(value: Boolean) = hover.declare(node, value)
+
 		/** Gives the node's view state the values that [value] says props show in one of the view's states, as [give] does. */
 		private inline fun shownWhile(value: Wire.AnimatedValues, give: (ViewState, List<AnimatedValue>) -> Unit) {
 			val shown = ArrayList<AnimatedValue>(value.size)
@@ -2262,7 +2301,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (!needed) return null
 			val node = node
 			val drawn = view.drawableState
-			val state = ViewState(android.R.attr.state_pressed in drawn, android.R.attr.state_focused in drawn)
+			val state = ViewState(android.R.attr.state_pressed in drawn, android.R.attr.state_focused in drawn, node in hover)
 			viewStates.put(node, state)
 			box { box -> box.onState = { pressed, focused -> stateChanged(node, pressed, focused) } }
 			return state
@@ -3085,15 +3124,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 }
 
 /**
- * What a node whose props show other values while its view is pressed or its focus is visible shows then, the values it
- * presses, and whether its view [isPressed] and [isFocused].
+ * What a node whose props show other values while its view is pressed or hovered over or its focus is visible shows then,
+ * the values it presses, and whether its view [isPressed], [isFocused] and [isHovered].
  */
-private class ViewState(var isPressed: Boolean, var isFocused: Boolean) {
+private class ViewState(var isPressed: Boolean, var isFocused: Boolean, var isHovered: Boolean) {
 	/** The value that each prop shows while the view is pressed. */
 	var pressed = emptyList<AnimatedValue>()
 
 	/** The value that each prop shows while the view's focus is visible. */
 	var focused = emptyList<AnimatedValue>()
+
+	/** The value that each prop shows while a pointer hovers over the view. */
+	var hovered = emptyList<AnimatedValue>()
 
 	/** The ids of the driven values that the node presses. */
 	var values = IntArray(0)
@@ -3104,17 +3146,22 @@ private class ViewState(var isPressed: Boolean, var isFocused: Boolean) {
 	/** The node's own value of each prop in [shown], which it goes back to once it shows no other. */
 	val bases = ArrayList<AnimatedValue>()
 
-	val isUnused: Boolean get() = pressed.isEmpty() && focused.isEmpty() && values.isEmpty()
+	val isUnused: Boolean get() = pressed.isEmpty() && focused.isEmpty() && hovered.isEmpty() && values.isEmpty()
 
 	/**
 	 * The values that props show in this state, where the view's focus is visible while it has focus if [focusVisible]:
-	 * what they show pressed over what they show while focus is visible.
+	 * what they show pressed over what they show hovered over, and that over what they show while focus is visible.
 	 */
 	fun shows(focusVisible: Boolean): List<AnimatedValue> {
-		val focused = if (isFocused && focusVisible) focused else emptyList()
-		if (!isPressed) return focused
-		return pressed + focused.filter { value -> pressed.none { it.prop == value.prop } }
+		var shown = if (isFocused && focusVisible) focused else emptyList()
+		if (isHovered) shown = hovered.over(shown)
+		if (isPressed) shown = pressed.over(shown)
+		return shown
 	}
+
+	/** These values, and those of [others] of the props that have none of these. */
+	private fun List<AnimatedValue>.over(others: List<AnimatedValue>) =
+		this + others.filter { other -> none { it.prop == other.prop } }
 }
 
 /** How far a node's view is drawn from its frame along each axis, each a length as the wire tags it. */
