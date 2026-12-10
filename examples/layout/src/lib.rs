@@ -41,7 +41,6 @@ impl Render for Boxes {
 			.size_full()
 			.safe_area_padding()
 			.p(px(8.))
-			.bg(white())
 			.text_xs()
 			.child(
 				area()
