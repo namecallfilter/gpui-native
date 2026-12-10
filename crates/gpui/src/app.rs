@@ -31,9 +31,9 @@ use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, Valu
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
 use crate::native::{
-	AppExt, AppMethods, BackEvent, Base, Clipboard, DismissAction, DoubleTapEvent, DragEnded,
-	Environment, FrameIds, HostMethod, HostRequests, LongPressEvent, OpenUrl, RangeAction, Settled,
-	TextReport, ValueIds,
+	AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction, DoubleTapEvent,
+	DragEnded, Environment, FrameIds, HostMethod, HostRequests, LongPressEvent, OpenUrl,
+	RangeAction, Settled, TextReport, ValueIds,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
@@ -189,6 +189,7 @@ pub struct App {
 	asset_source: Arc<dyn AssetSource>,
 	text_system: Arc<TextSystem>,
 	clipboard: Box<dyn Clipboard>,
+	pub(crate) content_files: Arc<dyn ContentFiles>,
 	svg_renderer: SvgRenderer,
 	entities: EntityMap,
 	window: WindowSlot,
@@ -272,7 +273,7 @@ impl App {
 	pub(crate) fn new_app(
 		this: Weak<RefCell<App>>, foreground_executor: ForegroundExecutor,
 		asset_source: Arc<dyn AssetSource>, text_system: Arc<TextSystem>,
-		clipboard: Box<dyn Clipboard>,
+		clipboard: Box<dyn Clipboard>, content_files: Arc<dyn ContentFiles>,
 	) -> Self {
 		Self {
 			this,
@@ -282,6 +283,7 @@ impl App {
 			asset_source,
 			text_system,
 			clipboard,
+			content_files,
 			entities: EntityMap::new(),
 			window: WindowSlot::Closed,
 			window_active: false,

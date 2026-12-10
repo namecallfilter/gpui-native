@@ -90,10 +90,11 @@ pub enum PermissionStatus {
 /// Lets the user pick photos and videos in Android's photo picker, and returns their `content` URIs,
 /// or none if the user picked none. It needs no permission.
 ///
-/// An [`img`](crate::img) shows a photo from its URI. The app can read what was picked until the
-/// Activity finishes, and its Android code can keep that for longer with
-/// `ContentResolver.takePersistableUriPermission`. On a phone with no photo picker, which Android
-/// 10 to 12 can be, the system's document picker takes its place.
+/// An [`img`](crate::img) shows a photo from its URI, and
+/// [`open_content`](crate::native::AppExt::open_content) reads it. The app can read what was picked
+/// until the Activity finishes, or for longer once it keeps its access with
+/// [`KeepContentAccess`](crate::native::KeepContentAccess). On a phone with no photo picker, which
+/// Android 10 to 12 can be, the system's document picker takes its place.
 ///
 /// The call goes on and fails as one of [`RequestPermissions`] does, and dropping it leaves the picker
 /// open.

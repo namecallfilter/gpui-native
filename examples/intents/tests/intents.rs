@@ -10,7 +10,12 @@ const CONTACTS: NodeId = NodeId(2);
 const ASK: NodeId = NodeId(3);
 const PHOTOS: NodeId = NodeId(5);
 const PICK_PHOTOS: NodeId = NodeId(6);
-const SHARE: NodeId = NodeId(12);
+const FILE: NodeId = NodeId(8);
+const PICK_FILE: NodeId = NodeId(9);
+const READ_IT: NodeId = NodeId(13);
+const KEEP_IT: NodeId = NodeId(15);
+const KEPT: NodeId = NodeId(19);
+const SHARE: NodeId = NodeId(21);
 
 /// The last text that the batches submitted since the last call give `line`.
 fn text(app: &mut TestApp, line: NodeId) -> Option<String> {
@@ -55,8 +60,9 @@ fn reply(request: RequestId, value: &str) -> HostEvent {
 	}
 }
 
-/// The app with its window open, and its requests for the permission and for the intents.
-fn opened() -> (TestApp, RequestId, RequestId) {
+/// The app with its window open, and its requests for the permission, for the intents and for the
+/// files it kept.
+fn opened() -> (TestApp, RequestId, RequestId, RequestId) {
 	let mut app = TestApp::new();
 	app.update(intents::open)
 		.expect("the app has no window yet");
@@ -66,16 +72,24 @@ fn opened() -> (TestApp, RequestId, RequestId) {
 		HostRequest::OpenStream {
 			request: intents, ..
 		},
+		HostRequest::Call {
+			request: kept,
+			name: "gpui.kept_content",
+			..
+		},
 	] = &requests[..]
 	else {
-		panic!("the app checks the permission and opens the intents, not {requests:?}");
+		panic!(
+			"the app checks the permission, opens the intents and asks for its files, not \
+			 {requests:?}"
+		);
 	};
-	(app, *check, *intents)
+	(app, *check, *intents, *kept)
 }
 
 #[test]
 fn the_contacts_line_says_what_the_permission_is_at_first_and_once_asked_for() {
-	let (mut app, check, _) = opened();
+	let (mut app, check, ..) = opened();
 	let status = |status: &str| format!(r#"{{"{}":"{status}"}}"#, intents::CONTACTS);
 	app.send(reply(check, &status("show_rationale")));
 	assert_eq!(
@@ -93,7 +107,7 @@ fn the_contacts_line_says_what_the_permission_is_at_first_and_once_asked_for() {
 
 #[test]
 fn the_link_line_follows_the_intents_that_have_a_link() {
-	let (mut app, _, intents) = opened();
+	let (mut app, _, intents, _) = opened();
 	for (value, shown) in [
 		(
 			r#"{"action":"VIEW","data":"gpui-intents://a"}"#,
@@ -128,4 +142,49 @@ fn the_photos_that_were_picked_are_shared_and_a_text_if_none_were() {
 		shared,
 		r#"{"files":{"uris":["content://a","content://b"],"mime_type":"image/*"}}"#
 	);
+}
+
+#[test]
+fn a_file_that_was_kept_is_the_one_read_until_another_is_picked() {
+	let (mut app, _, _, kept) = opened();
+	app.send(reply(kept, r#"["content://kept"]"#));
+	assert_eq!(
+		text(&mut app, FILE).as_deref(),
+		Some("File: content://kept")
+	);
+
+	let (pick, _) = call(&mut app, PICK_FILE);
+	app.send(reply(pick, r#"["content://picked"]"#));
+	assert_eq!(
+		text(&mut app, FILE).as_deref(),
+		Some("File: content://picked")
+	);
+	let (_, arguments) = call(&mut app, READ_IT);
+	assert_eq!(arguments, r#"{"uri":"content://picked"}"#);
+}
+
+#[test]
+fn keeping_a_file_shows_the_files_that_the_app_keeps() {
+	let (mut app, _, _, kept) = opened();
+	app.send(reply(kept, "[]"));
+	assert_eq!(text(&mut app, KEPT).as_deref(), Some("Kept files: 0"));
+
+	let (pick, _) = call(&mut app, PICK_FILE);
+	app.send(reply(pick, r#"["content://a"]"#));
+	let (keep, arguments) = call(&mut app, KEEP_IT);
+	assert_eq!(arguments, r#"{"uri":"content://a"}"#);
+	app.send(reply(keep, "null"));
+	let requests = app.take_host_requests();
+	let [
+		HostRequest::Call {
+			request: kept,
+			name: "gpui.kept_content",
+			..
+		},
+	] = &requests[..]
+	else {
+		panic!("the app asks which files it keeps, not {requests:?}");
+	};
+	app.send(reply(*kept, r#"["content://a"]"#));
+	assert_eq!(text(&mut app, KEPT).as_deref(), Some("Kept files: 1"));
 }

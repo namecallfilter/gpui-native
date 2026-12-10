@@ -154,6 +154,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Exit(_)
 		| Prop::TouchTarget(_)
 		| Prop::Elevation(_)
+		| Prop::Blur(_)
 		| Prop::BorderGapEdge(_)
 		| Prop::BorderGapStart(_)
 		| Prop::BorderGapLength(_)

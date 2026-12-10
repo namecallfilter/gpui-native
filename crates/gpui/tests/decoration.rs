@@ -1,5 +1,5 @@
 //! The gradient, the border, whether it is an overlay, the corners, the shadows, the elevation, the
-//! opacity, the overflow and the clip of an element reach the host as the props of its node.
+//! blur, the opacity, the overflow and the clip of an element reach the host as the props of its node.
 
 mod batches;
 mod support;
@@ -313,6 +313,40 @@ fn an_element_back_at_the_default_box_resets_its_decoration() {
 		 Reset(BoxShadows), Reset(TopLeftRadius), Reset(TopRightRadius), \
 		 Reset(BottomRightRadius), Reset(BottomLeftRadius)] }"
 	]);
+}
+
+#[test]
+fn an_element_sends_its_blur_what_it_is_while_pressed_and_where_it_exits_to() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.id("blurred")
+			.blur(px(4.))
+			.active(|style| style.blur(px(0.)))
+			.transition(Animated::Blur, Timing::spring(1500., 1.))
+			.exit(|style| style.blur(px(8.)))
+			.into_any_element()
+	});
+	let ops = batches::batches(&mut app).concat();
+	let props = ops
+		.iter()
+		.find(|op| op.starts_with("SetProps"))
+		.expect("the element has props");
+	for sent in [
+		"Set(Blur(4.0))",
+		"Set(Pressed([Blur(0.0)]))",
+		"Transition { prop: Blur",
+		"Set(Exit([Blur(8.0)]))",
+	] {
+		assert!(props.contains(sent), "{sent} is not in {props}");
+	}
+
+	support::show(&mut app, &screen, || div().id("blurred").into_any_element());
+	let ops = batches::batches(&mut app).concat();
+	assert!(
+		ops.iter().any(|op| op.contains("Reset(Blur)")),
+		"a blur taken away is reset: {ops:?}"
+	);
 }
 
 #[test]

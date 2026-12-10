@@ -397,6 +397,10 @@ props! {
 	/// The shape that everything the node's view shows is cut to, its box and its border too, if it
 	/// is. It does not cut the shadows of the box, nor where the view takes touches.
 	ClipShape = 231 => Option<Outline<'text>> = None,
+	/// The standard deviation, in dp, of the blur that the node's view is drawn with, its box and
+	/// its border too, but not the shadows of the box. A host before Android 12 cannot blur a view,
+	/// and draws it as it is.
+	Blur = 232 => f32 = 0.,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

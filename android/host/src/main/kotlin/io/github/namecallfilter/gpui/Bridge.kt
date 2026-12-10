@@ -415,6 +415,10 @@ internal object Bridge {
 	@JvmStatic
 	fun writeClipboard(text: String, metadata: String?) = SystemServices.writeClipboard(text, metadata)
 
+	/** Called on a thread of the app's background executor to open a content URI, as [SystemServices.openContent] does. */
+	@JvmStatic
+	fun openContent(uri: String): Int = SystemServices.openContent(uri)
+
 	/**
 	 * Called with the fonts that the app adds, on the thread that adds them, each the bytes of a font file: builds each font
 	 * in them, and has the main thread register them before the batches submitted after this. Returns why one of them could

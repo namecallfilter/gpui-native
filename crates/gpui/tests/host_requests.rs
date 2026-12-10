@@ -3,15 +3,18 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Debug;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use gpui::Task;
 use gpui::native::{
-	AppDirs, AppExt, AttachmentId, CancelNotification, CheckPermissions, CreateNotificationChannel,
-	DeleteNotificationChannel, Environment, HostError, HostEvent, HostItems, HostMethod,
-	HostRequest, HostStream, Intent, Intents, MediaKind, NotificationImportance,
-	NotificationStatus, PermissionStatus, PickFiles, PickMedia, PostNotification, ReadPreference,
-	ReadSecret, RequestId, RequestPermissions, Share, TestApp, WritePreference, WriteSecret,
+	AppDirs, AppExt, AttachmentId, CancelNotification, CheckPermissions, ContentInfo,
+	CreateNotificationChannel, DeleteNotificationChannel, Environment, HostError, HostEvent,
+	HostItems, HostMethod, HostRequest, HostStream, Intent, Intents, KeepContentAccess,
+	KeptContent, MediaKind, NotificationImportance, NotificationStatus, PermissionStatus,
+	PickFiles, PickMedia, PostNotification, QueryContent, ReadPreference, ReadSecret,
+	ReleaseContentAccess, RequestId, RequestPermissions, Share, TestApp, WritePreference,
+	WriteSecret,
 };
 use gpui::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -492,5 +495,87 @@ fn storage_is_asked_for_as_the_host_has_it() {
 		"gpui.write_secret",
 		r#"{"key":"a","value":null}"#,
 		"null",
+	);
+}
+
+#[test]
+fn content_is_asked_about_and_kept_as_the_host_has_it() {
+	let query = QueryContent {
+		uri: "content://a/1",
+	};
+	let info = answered(
+		&query,
+		"gpui.query_content",
+		r#"{"uri":"content://a/1"}"#,
+		r#"{"name":"a.txt","size":3,"mime_type":"text/plain"}"#,
+	);
+	assert_eq!(
+		(info.name.as_deref(), info.size, info.mime_type.as_deref()),
+		(Some("a.txt"), Some(3), Some("text/plain"))
+	);
+	assert_eq!(
+		answered(
+			&query,
+			"gpui.query_content",
+			r#"{"uri":"content://a/1"}"#,
+			r#"{"name":null,"size":null,"mime_type":null}"#,
+		),
+		ContentInfo::default(),
+		"a provider can leave each out"
+	);
+	assert_eq!(
+		answered(
+			&query,
+			"gpui.query_content",
+			r#"{"uri":"content://a/1"}"#,
+			r#"{"mime_type":null}"#
+		),
+		ContentInfo::default(),
+		"a provider that has no row for the file says nothing of its name and size"
+	);
+
+	let keep = KeepContentAccess {
+		uri: "content://a/1",
+	};
+	answered(
+		&keep,
+		"gpui.keep_content_access",
+		r#"{"uri":"content://a/1"}"#,
+		"null",
+	);
+	let release = ReleaseContentAccess {
+		uri: "content://a/1",
+	};
+	answered(
+		&release,
+		"gpui.release_content_access",
+		r#"{"uri":"content://a/1"}"#,
+		"null",
+	);
+	assert_eq!(
+		answered(
+			&KeptContent,
+			"gpui.kept_content",
+			"null",
+			r#"["content://a/1"]"#
+		),
+		["content://a/1"]
+	);
+}
+
+#[test]
+fn a_host_that_opens_no_content_fails_to_and_the_app_goes_on() {
+	let mut app = TestApp::new();
+	let open = app.update(|cx| cx.open_content("content://a/1"));
+
+	let error = app
+		.block_on(open)
+		.expect_err("the test's host opens no content");
+
+	assert_eq!(error.kind(), ErrorKind::Unsupported);
+	assert_eq!(
+		app.take_host_requests(),
+		[],
+		"a file is not opened through a call"
 	);
 }
