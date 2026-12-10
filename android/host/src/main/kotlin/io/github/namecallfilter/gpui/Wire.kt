@@ -447,7 +447,7 @@ internal object Wire {
 	 * in its place, from [start] to [end] in UTF-16 code units. A field that is null leaves
 	 * the run what the text's prop of that name gives it.
 	 */
-	class TextRun(
+	data class TextRun(
 		val start: Int,
 		val end: Int,
 		val textColor: Int?,
@@ -477,7 +477,7 @@ internal object Wire {
 	/**
 	 * An image that is drawn in the place of a part of a text, [width] by [height] dp.
 	 */
-	class InlineImage(
+	data class InlineImage(
 		val source: String,
 		val width: Float,
 		val height: Float,
@@ -496,7 +496,7 @@ internal object Wire {
 	/**
 	 * A shadow of a box, in the color [color], with its lengths in dp.
 	 */
-	class BoxShadow(
+	data class BoxShadow(
 		val color: Int,
 		val offsetX: Float,
 		val offsetY: Float,
@@ -521,7 +521,7 @@ internal object Wire {
 	 * cubic Bézier curve through ([x1], [y1]) and ([x2], [y2]), or a [TimingKind.SPRING] of
 	 * [stiffness] and [dampingRatio].
 	 */
-	class Timing(
+	data class Timing(
 		val kind: Int,
 		val duration: Float,
 		val x1: Float,
@@ -547,7 +547,7 @@ internal object Wire {
 	/**
 	 * How [prop] moves to each new value.
 	 */
-	class Transition(
+	data class Transition(
 		val prop: Int,
 		val timing: Timing,
 	)
@@ -565,7 +565,7 @@ internal object Wire {
 	 * A length of [prop] that is [scale] times the [FrameQuantity] [quantity] of the laid-out frame
 	 * that [frame] names, in dp, plus [offset] dp.
 	 */
-	class FrameLength(
+	data class FrameLength(
 		val prop: Int,
 		val frame: Int,
 		val quantity: Int,
@@ -607,7 +607,7 @@ internal object Wire {
 	/**
 	 * How an outline is stroked, apart from its dashes, with its lengths in dp.
 	 */
-	class Stroke(
+	data class Stroke(
 		val width: Float,
 		val cap: Int,
 		val join: Int,
@@ -629,7 +629,7 @@ internal object Wire {
 	/**
 	 * A gradient from the start to the end, in dp, with the color of the nearer end past them.
 	 */
-	class LinearGradient(
+	data class LinearGradient(
 		val startX: Float,
 		val startY: Float,
 		val startColor: Int,
@@ -651,7 +651,7 @@ internal object Wire {
 	/**
 	 * A rectangle that what is drawn is clipped to, in dp.
 	 */
-	class ClipRect(
+	data class ClipRect(
 		val x: Float,
 		val y: Float,
 		val width: Float,
@@ -670,7 +670,7 @@ internal object Wire {
 	 * A change of coordinates: a point is scaled, then rotated [rotation] degrees clockwise, then
 	 * translated by dp.
 	 */
-	class Transform(
+	data class Transform(
 		val translateX: Float,
 		val translateY: Float,
 		val rotation: Float,
@@ -691,7 +691,7 @@ internal object Wire {
 	 * A rectangle with rounded corners and a border, in dp, drawn as a node's box is, with its
 	 * colors as `0xRRGGBBAA`.
 	 */
-	class Quad(
+	data class Quad(
 		val x: Float,
 		val y: Float,
 		val width: Float,
@@ -744,7 +744,7 @@ internal object Wire {
 	 * bound to: along the cubic Bézier curve from (0, 0) to (1, 1) through ([x1], [y1]) and
 	 * ([x2], [y2]).
 	 */
-	class Easing(
+	data class Easing(
 		val x1: Float,
 		val y1: Float,
 		val x2: Float,
@@ -762,7 +762,7 @@ internal object Wire {
 	/**
 	 * A value from [min] to [max], as a slider or a progress indicator has one.
 	 */
-	class ValueRange(
+	data class ValueRange(
 		val min: Float,
 		val max: Float,
 		val value: Float,
@@ -782,7 +782,7 @@ internal object Wire {
 	 * [positionalThreshold] choose, leaving the touch to content inside the node that scrolls
 	 * while the value is at the bound [scrollsContentAt] names.
 	 */
-	class Drag(
+	data class Drag(
 		val kind: Int,
 		val axis: Int,
 		val value: Int,

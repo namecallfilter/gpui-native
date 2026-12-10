@@ -881,16 +881,22 @@ features and font fallbacks.
   with its middle at the middle of its line. A line is as high as the highest image on it, also one that its
   ellipsis hides, with its letters in its middle. A run or a highlight styles only the text around an image:
   an image has no color, background, underline or strikethrough. The host loads an image with Coil, as it
-  loads an `img`'s, from the sources that `img` shows, while the text is in a window. Nothing is drawn in an
-  image's place until it is loaded, and the text is laid out before, so loading it changes nothing else.
+  loads an `img`'s, from the sources that `img` shows, while the text is in a window, and plays an animated
+  one as it plays an `img`'s, while some of the text is in sight. An image that a changed text still has is
+  kept, and plays on. Nothing is drawn in an image's place until it is loaded, and the text is laid out before,
+  so loading it changes nothing else.
 - **Images:** an `img` is an Android `ImageView`, and the host loads its image with
   [Coil](https://coil-kt.github.io/coil/).
   - A URI is one of the schemes `http`, `https`, `file`, `content`, `data` and, with the number of a resource,
     `android.resource`, and a URI that is only a path names a file, where GPUI gives every URI to its HTTP
     client. A path is the absolute path of a file, and any other path is not shown. An embedded resource, which is what a string that is not a
     URI names, is not shown yet, and neither is a path that is not UTF-8.
-  - The formats are the ones Android decodes, which do not include SVG, and an animated image shows its first
-    frame.
+  - The formats are the ones Android decodes, which do not include SVG.
+  - An animated GIF or WebP plays over and over, however often its file says to, as in GPUI, and so does an
+    animated HEIF from Android 11 on. An animated PNG shows its first frame, as in GPUI. An image plays only
+    while some of its element is in sight, its window is visible and the system's animators are on. It stops at
+    the frame it is at, and starts over from its first frame when it plays again. An animated image is not kept
+    in memory once no element shows it.
   - An image is loaded at the size it has, or at the largest size of the same shape that is no more than 4096
     pixels a side, and then that is the size it has. As in GPUI, a pixel of an image is a `px` where the
     element's style leaves its width or its height auto, and an element with one of the two in pixels or rems
@@ -899,7 +905,8 @@ features and font fallbacks.
   - Until its image is loaded an element shows nothing and has only the size its style gives it, and it stays
     that way if the image cannot be loaded. `with_loading` and `with_fallback` are absent.
   - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
-    which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches.
+    which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches. An
+    image replaces what its element showed at once: the loader's transitions, such as a crossfade, are not run.
   - The host's manifest asks for the `INTERNET` permission, which an app that uses the host then has.
 - **SVGs:** an `svg` shows an asset of the app's `AssetSource` in its own text color, as in GPUI, or in the
   color that a binding of its text color gives it, scaled to the element's width and in the element's
