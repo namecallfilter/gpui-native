@@ -5,7 +5,7 @@ mod support;
 
 use std::borrow::Cow;
 
-use gpui::native::TestApp;
+use gpui::native::{StyledExt, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyElement, AssetSource, Result, SharedString, div, rgb, svg};
 
@@ -54,6 +54,21 @@ fn an_svg_is_an_svg_node_with_its_document_in_its_text_color() {
 		),
 		"SetRoot { node: NodeId(0) }".to_owned(),
 	]]);
+}
+
+#[test]
+fn an_svg_that_is_mirrored_where_the_window_is_tells_the_host_so() {
+	let shown = shown(|| svg().auto_mirrored().into_any_element(), &[|| {
+		svg().into_any_element()
+	}]);
+	assert_eq!(shown, [
+		vec![
+			"Create { node: NodeId(0), kind: Svg }",
+			"SetProps { node: NodeId(0), props: [Set(AutoMirrored(true))] }",
+			"SetRoot { node: NodeId(0) }",
+		],
+		vec!["SetProps { node: NodeId(0), props: [Reset(AutoMirrored)] }"],
+	]);
 }
 
 #[test]

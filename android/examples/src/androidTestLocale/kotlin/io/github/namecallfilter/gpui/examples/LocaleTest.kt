@@ -74,6 +74,18 @@ class LocaleTest {
 	}
 
 	@Test
+	fun aDrawingIsMirroredOnlyWhereTheAppSaysSo() {
+		show { scenario ->
+			val half = listOf(RED, RED, WHITE, WHITE)
+			val halves = listOf(RED, BLUE, WHITE, WHITE)
+			awaitDrawings(scenario, half, half, half, half, halves, halves)
+			give("ar-EG")
+			awaitLocale(scenario, "ar-EG", "right to left")
+			awaitDrawings(scenario, half.reversed(), half, half.reversed(), half, halves.reversed(), listOf(WHITE, WHITE, RED, BLUE))
+		}
+	}
+
+	@Test
 	fun theStripScrollsFromTheRightAndTellsTheAppHowFar() {
 		show("ar-EG") { scenario ->
 			val density = onActivity(scenario) { it.resources.displayMetrics.density }
@@ -288,6 +300,15 @@ class LocaleTest {
 		return Drawn(box).at(1 to 1, 1 to 32, right to 1, right to 32)
 	}
 
+	/** Waits until the screen shows each of [drawings] beside "Drawn", as its colors a quarter of its width apart. */
+	private fun awaitDrawings(scenario: ActivityScenario<GpuiActivity>, vararg drawings: List<Int>) {
+		for ((index, colors) in drawings.withIndex()) {
+			for ((quarter, color) in colors.withIndex()) {
+				awaitShown(scenario, color, quarter * 10 + 5, 5) { neighbor(it, "Drawn", index + 1) }
+			}
+		}
+	}
+
 	/** How far the input's text is from the edge of the input that it is nearest to, in pixels, and whether that is its right. */
 	private fun digits(activity: GpuiActivity): Pair<Float, Boolean> {
 		val input = textView(activity, DIGITS) as EditText
@@ -348,6 +369,8 @@ class LocaleTest {
 	private companion object {
 		const val GRAY = 0xffdddddd.toInt()
 		const val RED = 0xffc03030.toInt()
+		const val BLUE = 0xff3b6ea5.toInt()
+		const val WHITE = 0xffffffff.toInt()
 
 		/** A character that Japanese and Chinese write differently. */
 		const val HAN = "骨"

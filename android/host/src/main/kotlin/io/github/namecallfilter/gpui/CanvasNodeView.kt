@@ -19,11 +19,16 @@ import kotlin.math.max
  * The view of a canvas node. It draws its display list scaled from the size the list was drawn for to its own, and
  * tells the app its size once it is laid out a pixel or more off that one.
  */
-internal class CanvasNodeView(context: Context, override val node: Int) : View(context), InteractiveView {
+internal class CanvasNodeView(context: Context, override val node: Int) : View(context), DrawingView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
 	override var occludes = false
+	override var mirrored = false
+		set(value) {
+			field = value
+			invalidate()
+		}
 
 	/** What the view draws, which a transition moves to a list that matches it. */
 	var drawing = Drawing(Wire.DisplayList.NONE)
@@ -84,7 +89,7 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
-	override fun onDraw(canvas: Canvas) = drawing.draw(canvas, width.toFloat(), height.toFloat())
+	override fun onDraw(canvas: Canvas) = drawMirrored(canvas) { drawing.draw(it, width.toFloat(), height.toFloat()) }
 }
 
 /**

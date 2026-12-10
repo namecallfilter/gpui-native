@@ -80,8 +80,9 @@ impl Default for Environment {
 /// and ends at: in a window that is laid out from right to left, the host shows the mirror image of
 /// what the app lays out, so `left`, `pl` and `rounded_tl` are at the right, a row starts at the
 /// right, each x that the app gives or is told, as of a mouse event, a scroll or a drag, grows to the
-/// left, and a back gesture from the right edge of the screen is one from the left. What is drawn inside an element, such as its text, its image or a canvas's drawing, is
-/// not mirrored, nor are a rotation and a box shadow's offset.
+/// left, and a back gesture from the right edge of the screen is one from the left. Text is not
+/// mirrored, nor are a rotation and a box shadow's offset, and an image, an SVG or a canvas's drawing
+/// is only if it is [`auto_mirrored`](super::StyledExt::auto_mirrored).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum LayoutDirection {
 	#[default]

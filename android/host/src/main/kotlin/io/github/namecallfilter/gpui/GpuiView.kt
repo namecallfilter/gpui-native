@@ -2793,6 +2793,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun borderGapLength(value: Float) = set { it.borderGapLength(value) }
 
+		override fun autoMirrored(value: Boolean) {
+			(view as? DrawingView)?.mirrored = value && rtl
+		}
+
 		override fun listAlignment(value: Int) {
 			(view as? ListView)?.align(value)
 		}

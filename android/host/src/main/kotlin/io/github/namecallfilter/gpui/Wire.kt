@@ -185,6 +185,7 @@ internal object Wire {
 		const val BORDER_GAP_START = 222
 		const val BORDER_GAP_LENGTH = 223
 		const val REPORTS_IMAGE_LOAD = 224
+		const val AUTO_MIRRORED = 226
 		const val BACKGROUND_GRADIENT = 230
 		const val CLIP_SHAPE = 231
 		const val NATIVE_VIEW_NAME = 500
@@ -1169,6 +1170,7 @@ internal object Wire {
 		abstract fun borderGapStart(value: Float)
 		abstract fun borderGapLength(value: Float)
 		abstract fun reportsImageLoad(value: Boolean)
+		abstract fun autoMirrored(value: Boolean)
 		abstract fun backgroundGradient(value: Gradient?)
 		abstract fun clipShape(value: Outline?)
 		abstract fun nativeViewName(value: String)
@@ -1313,6 +1315,7 @@ internal object Wire {
 				PropId.BORDER_GAP_START -> borderGapStart(buffer.getFloat())
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(buffer.getFloat())
 				PropId.REPORTS_IMAGE_LOAD -> reportsImageLoad(buffer.get().toInt() != 0)
+				PropId.AUTO_MIRRORED -> autoMirrored(buffer.get().toInt() != 0)
 				PropId.BACKGROUND_GRADIENT -> backgroundGradient(if (buffer.get().toInt() != 0) readGradient(buffer) else null)
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
@@ -1460,6 +1463,7 @@ internal object Wire {
 				PropId.BORDER_GAP_START -> borderGapStart(0.0f)
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(0.0f)
 				PropId.REPORTS_IMAGE_LOAD -> reportsImageLoad(false)
+				PropId.AUTO_MIRRORED -> autoMirrored(false)
 				PropId.BACKGROUND_GRADIENT -> backgroundGradient(null)
 				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
@@ -1606,6 +1610,7 @@ internal object Wire {
 			borderGapStart(0.0f)
 			borderGapLength(0.0f)
 			reportsImageLoad(false)
+			autoMirrored(false)
 			backgroundGradient(null)
 			clipShape(null)
 			nativeViewName("")

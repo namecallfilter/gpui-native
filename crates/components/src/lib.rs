@@ -47,6 +47,11 @@
 //! ripple in the color of its content, but for a switch, which shows its press in a circle of that
 //! color around its thumb.
 //!
+//! In a window that is laid out from right to left a component is mirrored, as Compose's is, and what
+//! these docs say of its left is its right, as [`LayoutDirection`](gpui::native::LayoutDirection) has
+//! it. The app's own icons are not, but for those that it gives
+//! [`auto_mirrored`](gpui::native::StyledExt::auto_mirrored), as it gives an arrow that points back.
+//!
 //! ## Style
 //!
 //! A component that can be clicked takes up a box at least 48 dp wide and tall, as Compose's
