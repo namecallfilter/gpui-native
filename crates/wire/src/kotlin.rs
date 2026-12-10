@@ -583,7 +583,7 @@ fn class(name: &str, doc: &[&str], fields: &[(&str, &str)]) -> String {
 		"\n\t/**\n\
 		 \t * {doc}\n\
 		 \t */\n\
-		 \tclass {name}(\n\
+		 \tdata class {name}(\n\
 		 {properties}\
 		 \t)\n\n\
 		 \tinternal fun read{name}(buffer: ByteBuffer) =\n\

@@ -921,16 +921,22 @@ features and font fallbacks.
   with its middle at the middle of its line. A line is as high as the highest image on it, also one that its
   ellipsis hides, with its letters in its middle. A run or a highlight styles only the text around an image:
   an image has no color, background, underline or strikethrough. The host loads an image with Coil, as it
-  loads an `img`'s, from the sources that `img` shows, while the text is in a window. Nothing is drawn in an
-  image's place until it is loaded, and the text is laid out before, so loading it changes nothing else.
+  loads an `img`'s, from the sources that `img` shows, while the text is in a window, and plays an animated
+  one as it plays an `img`'s, while some of the text is in sight. An image that a changed text still has is
+  kept, and plays on. Nothing is drawn in an image's place until it is loaded, and the text is laid out before,
+  so loading it changes nothing else.
 - **Images:** an `img` is an Android `ImageView`, and the host loads its image with
   [Coil](https://coil-kt.github.io/coil/).
   - A URI is one of the schemes `http`, `https`, `file`, `content`, `data` and, with the number of a resource,
     `android.resource`, and a URI that is only a path names a file, where GPUI gives every URI to its HTTP
     client. A path is the absolute path of a file, and any other path is not shown. An embedded resource, which is what a string that is not a
     URI names, is not shown yet, and neither is a path that is not UTF-8.
-  - The formats are the ones Android decodes, which do not include SVG, and an animated image shows its first
-    frame.
+  - The formats are the ones Android decodes, which do not include SVG.
+  - An animated GIF or WebP plays over and over, however often its file says to, as in GPUI, and so does an
+    animated HEIF from Android 11 on. An animated PNG shows its first frame, as in GPUI. An image plays only
+    while some of its element is in sight, its window is visible and the system's animators are on. It stops at
+    the frame it is at, and starts over from its first frame when it plays again. An animated image is not kept
+    in memory once no element shows it.
   - An image is loaded at the size it has, or at the largest size of the same shape that is no more than 4096
     pixels a side, and then that is the size it has. As in GPUI, a pixel of an image is a `px` where the
     element's style leaves its width or its height auto, and an element with one of the two in pixels or rems
@@ -939,7 +945,8 @@ features and font fallbacks.
   - Until its image is loaded an element shows nothing and has only the size its style gives it, and it stays
     that way if the image cannot be loaded. `with_loading` and `with_fallback` are absent.
   - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
-    which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches.
+    which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches. An
+    image replaces what its element showed at once: the loader's transitions, such as a crossfade, are not run.
   - The host's manifest asks for the `INTERNET` permission, which an app that uses the host then has.
 - **SVGs:** an `svg` shows an asset of the app's `AssetSource` in its own text color, as in GPUI, or in the
   color that a binding of its text color gives it, scaled to the element's width and in the element's
@@ -1036,6 +1043,28 @@ features and font fallbacks.
   - `show_toast` shows a text in Android's own toast, for a `ToastDuration`, and needs no Activity. Android queues an
     app's toasts, drops those past its limit and those of an app in the background that may not post notifications,
     and cuts a long text short.
+- **Permissions, pickers, sharing and links**, which GPUI has no Android form of, are methods and a stream of the host's
+  own in `gpui::native`. They are called as the app's are, with `call_host` and `open_host_stream`, and fail as those do.
+  - `CheckPermissions` and `RequestPermissions` return the `PermissionStatus` of each of Android's permissions they
+    are given: `Granted`, `ShowRationale` if the user denied it and Android says to explain it before asking again, or
+    `Denied`, which is also what a permission is before the user is first asked. The app's manifest names each
+    permission. The user is asked nothing for permissions that the app has. `POST_NOTIFICATIONS` is granted before
+    Android 13 unless the user turned the app's notifications off.
+  - `PickMedia` opens Android's photo picker, or the document picker where a phone has none, and `PickFiles` the
+    document picker. They return the `content` URIs of what was picked, or none if the user left the picker. An `img`
+    shows such a URI. The app can read it until its Activity finishes, unless its Android code takes a persistable
+    permission.
+  - A request for permissions or of a picker goes on while Android makes the Activity again, and fails with
+    `HostError::NoActivity` if the Activity finishes first. Dropping it leaves open what it opened.
+  - `Share` opens the share sheet with a text, or with the `content` URIs of files, which the app that the user picks
+    can then read. It returns once the sheet is asked for, as Android does not say what the user does there.
+  - `Intents` is a stream of the intents that the app is opened with, each an `Intent` with its action and the URI of
+    its data, such as a link or the redirect of a sign-in. An intent that comes while no such stream is open, as the one
+    that starts the app does, waits for the first that the app opens, and one that comes while some are open goes to
+    each. None comes again when Android makes the Activity again or starts it from Recents. The app's manifest gives
+    its Activity an `intent-filter` for its links, and `android:launchMode="singleTask"` to have them open the Activity
+    there is and not another over it. `GpuiActivity` gives the app its intents, and an Activity of the app's own that
+    shows a `GpuiView` gives them with `GpuiHost.deliverIntent`.
 - **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad` and `with_content_mask` in its
   closures, and what they draw is sent to the host, which draws it again whenever it shows the canvas.
   Painting outside of a canvas's closures panics.

@@ -21,21 +21,21 @@ import android.util.TypedValue
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import coil3.SingletonImageLoader
-import coil3.asDrawable
-import coil3.request.Disposable
-import coil3.request.ImageRequest
+import coil3.size.Size
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * The view of a text node. A paragraph runs the way its first strong letter does, and one with none runs from right to
- * left if the app is shown so, as [rtl] says, as in Android's own text views.
- */
-internal class TextNodeView(context: Context, override val node: Int, private val rtl: Boolean) : View(context), NodeView {
+internal class TextNodeView(context: Context, override val node: Int, private val animatedImages: AnimatedImages) :
+	View(context), NodeView {
+	/**
+	 * Whether a paragraph with no letter that has a direction runs from right to left, as in Android's own text views. Any
+	 * other runs the way its first such letter does.
+	 */
+	private val rtl get() = layoutDirection == LAYOUT_DIRECTION_RTL
+
 	private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
 	private var text = ""
@@ -50,7 +50,7 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 	 */
 	private var content: SpannableString? = null
 
-	/** The images in [content], which load while this view is in a window. */
+	/** The images in [content], or in the last one until it is made again, which load while this view is in a window. */
 	private var images = emptyList<InlineImage>()
 	private var weight = 400f
 	private var italic = false
@@ -205,13 +205,15 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
-		for (image in images) image.load()
+		for (image in images) image.loaded?.attach()
 	}
 
 	override fun onDetachedFromWindow() {
-		for (image in images) image.cancel()
+		for (image in images) image.loaded?.detach()
 		super.onDetachedFromWindow()
 	}
+
+	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || images.any { it.loaded?.drawable === who }
 
 	// The text that an image takes the place of is what is read in its place.
 	override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
@@ -254,8 +256,6 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 	}
 
 	private fun textChanged() {
-		for (image in images) image.cancel()
-		images = emptyList()
 		content = null
 		contentChanged()
 	}
@@ -278,18 +278,23 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 		// A layout draws the background of its paint only behind text that a span styles.
 		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		val images = ArrayList<InlineImage>()
+		// An image that the text still has is kept, as an animated one would be loaded and played from its start again.
+		val before = this.images.toMutableList()
 		var taken = 0
 		for (run in runs) {
 			val start = run.start - taken
-			val image = run.image?.let { InlineImage(it) }
+			val image = run.image?.let { shown ->
+				before.find { it.image == shown }?.also(before::remove)
+					?: InlineImage(shown).also { if (isAttachedToWindow) it.loaded?.attach() }
+			}
 			if (image != null) {
 				images.add(image)
 				taken += run.end - run.start - OBJECT_REPLACEMENT.length
 			}
 			spanned.setSpan(image ?: span(run), start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		}
+		for (image in before) image.loaded?.detach()
 		this.images = images
-		if (isAttachedToWindow) for (image in images) image.load()
 		content = spanned
 		spanned
 	}
@@ -326,36 +331,24 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 	 * Draws [image] in the place of its run once it is loaded, and nothing until then: as large as
 	 * fits in its size, keeping its ratio, with its middle at the middle of its line.
 	 */
-	private inner class InlineImage(private val image: Wire.InlineImage) : ReplacementSpan() {
+	private inner class InlineImage(val image: Wire.InlineImage) : ReplacementSpan() {
 		private val width = pixels(image.width)
 		val height = pixels(image.height)
-		private var drawable: Drawable? = null
-		private var loading: Disposable? = null
 
-		/** Starts loading the image unless it is loaded or has nothing to load. */
-		fun load() {
-			// Coil cannot load an image to a size with no area.
-			if (drawable != null || image.source.isEmpty() || width <= 0 || height <= 0) return
-			val request = ImageRequest.Builder(context)
-				.data(image.source)
-				.size(width, height)
-				.target(onSuccess = { result ->
-					drawable = result.asDrawable(resources)
-					invalidate()
-				})
-				.build()
-			loading = SingletonImageLoader.get(context).enqueue(request)
-		}
-
-		fun cancel() {
-			loading?.dispose()
-			loading = null
+		/** The image, unless it has nothing to load. Coil cannot load an image to a size with no area. */
+		val loaded = if (image.source.isEmpty() || width <= 0 || height <= 0) {
+			null
+		} else {
+			LoadedImage(this@TextNodeView, animatedImages, image.source, Size(width, height)) { _, drawable ->
+				drawable.callback = this@TextNodeView
+				invalidate()
+			}
 		}
 
 		override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int = width
 
 		override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-			val image = drawable ?: return
+			val image = loaded?.drawable ?: return
 			val scale = min(width.toFloat() / image.intrinsicWidth, height.toFloat() / image.intrinsicHeight)
 			val drawnWidth = (image.intrinsicWidth * scale).roundToInt()
 			val drawnHeight = (image.intrinsicHeight * scale).roundToInt()

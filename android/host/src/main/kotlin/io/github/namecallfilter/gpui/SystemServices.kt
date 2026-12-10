@@ -43,6 +43,7 @@ internal object SystemServices {
 			Toast.makeText(app, it.getString("text"), it.getInt("duration")).show()
 		}
 		WindowControls.registerMethods()
+		SystemIntents.register()
 	}
 
 	// Android matches schemes by case, and a URL can have its scheme in any.
