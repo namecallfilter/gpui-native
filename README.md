@@ -122,7 +122,9 @@ waits until the battery is charged, whichever Activity shows the app by then, an
 question in a dialog, `examples/primitives` is buttons that copy and paste text, open a web page in the
 browser and in a Custom Tab, give haptic feedback and show a toast, `examples/intents` is an app that
 asks for a permission, has the user pick photos and a file in the system's pickers, opens the share
-sheet and is opened by links, `examples/overflow`
+sheet and is opened by links, `examples/background` is an app that a `WorkManager` worker and a
+broadcast receiver call with no Activity, and that posts a notification of each message they bring,
+whose tap opens the app with a link, `examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across

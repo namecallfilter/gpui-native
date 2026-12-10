@@ -1,0 +1,205 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.Manifest
+import android.accessibilityservice.AccessibilityService
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Intent
+import android.os.Build
+import android.service.notification.StatusBarNotification
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import io.github.namecallfilter.gpui.AppCallException
+import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiHost
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.FixMethodOrder
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+
+/**
+ * The app's Android code calls it with no Activity, and the app posts notifications that open it. The tests run in the order
+ * of their names: the first needs a process that the app has not started in and an app that may not post yet, and the last
+ * turns the app's channel off, which only the user can turn on again.
+ */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class BackgroundTest {
+	private val instrumentation = InstrumentationRegistry.getInstrumentation()
+	private val context = instrumentation.targetContext
+	private val work = WorkManager.getInstance(context)
+	private val notifications = context.getSystemService(NotificationManager::class.java)
+
+	@After
+	fun clear() {
+		work.cancelAllWork().result.get()
+		notifications.cancelAll()
+		shell("cmd statusbar collapse")
+	}
+
+	@Test
+	fun aCheckStartsTheAppWithNoActivityAndTheUserThenLetsItPost() {
+		assertFalse("the app has not started", appRuns())
+		val check = enqueueCheck()
+		await("the check") { work.getWorkInfoById(check).get()?.state == WorkInfo.State.SUCCEEDED }
+		assertEquals(1, work.getWorkInfoById(check).get()?.outputData?.getInt(CheckWorker.MESSAGES, 0))
+		assertTrue("the check started the app", appRuns())
+
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			awaitText(scenario, "Messages: 1")
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+				awaitText(scenario, "Found by a check: not allowed to post")
+				assertEquals(0, notifications.activeNotifications.size)
+				tap(awaitText(scenario, "Allow notifications"))
+				clickInSystemWindow("Allow") { it.text?.toString() == "Allow" }
+			} else {
+				awaitText(scenario, "Found by a check: posted")
+				tap(awaitText(scenario, "Allow notifications"))
+			}
+			awaitText(scenario, "Notifications: allowed")
+
+			val posted = push("Hello").notification
+			awaitText(scenario, "Hello: posted")
+			assertEquals("messages", posted.channelId)
+			assertEquals("Message 2", posted.extras.getString(Notification.EXTRA_TITLE))
+		}
+	}
+
+	@Test
+	fun aScheduledCheckWaitsInWorkManager() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			tap(awaitText(scenario, "Check in 5 seconds"))
+			awaitText(scenario, "Check scheduled")
+			val checks = work.getWorkInfosByTag(CheckWorker::class.java.name).get()
+			assertEquals(listOf(5_000L), checks.filter { it.state == WorkInfo.State.ENQUEUED }.map { it.initialDelayMillis })
+		}
+	}
+
+	@Test
+	fun aTapOnANotificationOpensTheActivityThatTheAppHasOrANewOneWithItsLink() {
+		allow()
+		push("First", "gpui-background://first")
+		tapNotification("First")
+		await("the first message's link") { "Opened with gpui-background://first" in accessibleTexts() }
+		await("the tap to dismiss its notification") { notifications.activeNotifications.isEmpty() }
+		val first = awaitActivity()
+
+		// These send what a tap does, as Android does not open the shade again while it closes after a tap.
+		push("Second").notification.contentIntent.send()
+		// If that had opened another Activity over the first, this link would go to that one.
+		push("Third", "gpui-background://third").notification.contentIntent.send()
+		await("the third message's link") { "Opened with gpui-background://third" in accessibleTexts() }
+		assertSame(first, awaitActivity())
+
+		instrumentation.runOnMainSync { first.finish() }
+		await("the Activity to end") { first.isDestroyed }
+		push("Fourth")
+		tapNotification("Fourth")
+		val second = awaitActivity()
+		assertNotSame(first, second)
+		instrumentation.runOnMainSync { second.finish() }
+	}
+
+	@Test
+	fun aWorkerThatAndroidStopsStopsTheCheck() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val check = enqueueCheck()
+			awaitText(scenario, "Checking")
+			work.cancelWorkById(check)
+			awaitText(scenario, "Check stopped")
+		}
+	}
+
+	@Test
+	fun theAndroidCodeIsToldWhyACallFails() {
+		fun failure(name: String) = assertThrows(AppCallException::class.java) { runBlocking { GpuiHost.callApp(context, name) } }.message!!
+		assertEquals("the app has registered no method as `background.none`", failure("background.none"))
+		assertTrue(failure("background.push").startsWith("the arguments are of another type: "))
+	}
+
+	@Test
+	fun whatIsPostedInAChannelThatIsOffIsBlocked() {
+		allow()
+		notifications.createNotificationChannel(NotificationChannel("messages", "Messages", NotificationManager.IMPORTANCE_NONE))
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			sendPush("Unseen", null)
+			awaitText(scenario, "Unseen: not allowed to post")
+		}
+	}
+
+	/** Whether the process has the thread that keeps the app's timers, which the app starts with. */
+	private fun appRuns(): Boolean = File("/proc/self/task").listFiles()!!.any { File(it, "comm").readText().trim() == "gpui-timers" }
+
+	private fun allow() {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+		instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+	}
+
+	private fun enqueueCheck(): UUID {
+		val check = OneTimeWorkRequestBuilder<CheckWorker>().build()
+		work.enqueue(check).result.get()
+		return check.id
+	}
+
+	private fun sendPush(text: String, link: String?) =
+		context.sendBroadcast(Intent(context, PushReceiver::class.java).putExtra("text", text).putExtra("link", link))
+
+	/** Pushes the app a message, and returns its notification once it is shown. */
+	private fun push(text: String, link: String? = null): StatusBarNotification {
+		sendPush(text, link)
+		fun posted() = notifications.activeNotifications.find { it.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == text }
+		await("the notification of $text") { posted() != null }
+		return posted()!!
+	}
+
+	/** Opens the notification shade, and taps the notification whose text is [text]. */
+	private fun tapNotification(text: String) {
+		instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
+		// A notification is described with its text on some versions of Android, and has a view with it on others.
+		clickInSystemWindow("the notification $text") { text in "${it.contentDescription} ${it.text}" }
+	}
+
+	/** Waits for a window of the system's with [what], which [matches], and clicks it or what it is in. */
+	private fun clickInSystemWindow(what: String, matches: (AccessibilityNodeInfo) -> Boolean) {
+		var found: AccessibilityNodeInfo? = null
+		await(what) {
+			found = instrumentation.uiAutomation.rootInActiveWindow
+				?.takeIf { it.packageName != context.packageName }
+				?.let { window -> nodes(window).firstOrNull(matches) }
+				?.let { node -> generateSequence(node) { it.parent }.firstOrNull { it.isClickable } }
+			found != null
+		}
+		check(found!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "$what cannot be clicked" }
+	}
+
+	/** [node] and every node in it. A search by text misses a description that a view makes as it is asked for its node. */
+	private fun nodes(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
+		yield(node)
+		for (index in 0 until node.childCount) node.getChild(index)?.let { yieldAll(nodes(it)) }
+	}
+
+	/** Waits for an Activity to show the app. */
+	private fun awaitActivity(): GpuiActivity {
+		await("an Activity") { runCatching { now { it } }.isSuccess }
+		return now { it }
+	}
+
+	private fun awaitText(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
+		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
+}

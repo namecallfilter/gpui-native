@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<application android:name="io.github.namecallfilter.gpui.examples.BackgroundApp">
+		<meta-data
+			android:name="io.github.namecallfilter.gpui.notification_icon"
+			android:resource="@drawable/message" />
+		<!-- A tap on a notification opens the activity that the app has, and not another over it. -->
+		<activity
+			android:name="io.github.namecallfilter.gpui.GpuiActivity"
+			android:exported="true"
+			android:launchMode="singleTask" />
+		<!-- Of other senders, only adb has the permission. -->
+		<receiver
+			android:name="io.github.namecallfilter.gpui.examples.PushReceiver"
+			android:exported="true"
+			android:permission="android.permission.DUMP" />
+	</application>
+</manifest>
