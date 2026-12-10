@@ -66,6 +66,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** How many touches have ended whose clicks the views may still have to report. */
 	private var settlingTouches = 0
 
+	/** How many of the [settlingTouches] lifted from a view that clicks for the app. */
+	private var settlingClicks = 0
+
 	/** The batch that came due while a touch was settling. */
 	private var held: ByteArray? = null
 
@@ -679,9 +682,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
 	internal fun submit(batch: ByteArray) {
 		Choreographer.getInstance().postFrameCallback { time ->
-			if (settlingTouches == 0) traced("gpui:apply") { apply(batch, time) } else held = batch
+			if (holdsBatches()) held = batch else traced("gpui:apply") { apply(batch, time) }
 		}
 	}
+
+	/** Whether a batch that comes due waits: for the click of a touch that settles, or for touches that wait to be seen. */
+	private fun holdsBatches() = settlingClicks > 0 || waiting.isNotEmpty()
 
 	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
 		// The view that a finger lifts from also posts what unpresses it, which can run after the
@@ -705,23 +711,39 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
 			// A view posts the click that a touch ends in, and a frame can run before what is
 			// posted. The click is on the views as they are now, so a batch that comes due before
-			// the click is reported waits for it.
+			// the click is reported waits for it. A touch that lifts from no view that clicks for the
+			// app holds no batch: what it posted can wait behind a traversal that a view it focused
+			// asked for, until that traversal's frame has passed.
+			val clicks = clickPosted(this)
 			settlingTouches++
+			if (clicks) settlingClicks++
 			post {
 				settlingTouches--
+				if (clicks) settlingClicks--
 				while (settlingTouches == 0) {
 					val next = waiting.removeFirstOrNull() ?: break
 					dispatch(next)
 					next.recycle()
 				}
 				val batch = held
-				if (settlingTouches == 0 && batch != null) {
+				if (batch != null && !holdsBatches()) {
 					held = null
 					traced("gpui:apply") { apply(batch, null) }
 				}
 			}
 		}
 		return handled
+	}
+
+	/**
+	 * Whether a view in [view] that clicks for the app is pressed: a touch that lifts from such a view has posted its
+	 * click, and the view stays pressed until what unpresses it, posted after the click, runs.
+	 */
+	private fun clickPosted(view: View): Boolean {
+		if (view.isPressed && view.hasOnClickListeners()) return true
+		if (view !is ViewGroup) return false
+		for (index in 0 until view.childCount) if (clickPosted(view.getChildAt(index))) return true
+		return false
 	}
 
 	/** Tells the app what the first finger of a touch does in [event], if anything. */

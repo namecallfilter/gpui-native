@@ -5,7 +5,10 @@ import android.os.Looper
 
 /** The natives of the app's library, and what the library calls back. */
 internal object Bridge {
-	private val mainThread = Handler(Looper.getMainLooper())
+	// A view that changes between frames leaves a sync barrier in the main thread's queue until the next frame's
+	// traversal. A batch posted behind it would come due a frame after that traversal, so it is posted asynchronously,
+	// which the barrier lets through, and so are the fonts that go before it.
+	private val mainThread = Handler.createAsync(Looper.getMainLooper())
 
 	/** The view the app is attached to, if any. It belongs to the main thread. */
 	var host: GpuiView? = null
