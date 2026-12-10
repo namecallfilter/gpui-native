@@ -56,9 +56,9 @@ impl Engine {
 	/// rendered if anything invalidated it, and the host is sent one batch if that render changed
 	/// the tree and the host is ready for it.
 	pub(crate) fn turn<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
-		let _timer = TurnTimer::start(c"gpui:turn");
+		let timer = TurnTimer::start(c"gpui:turn");
 		let result = f(&mut self.app.borrow_mut());
-		self.finish_turn();
+		self.finish_turn(timer);
 		result
 	}
 
@@ -67,9 +67,9 @@ impl Engine {
 	/// The app is not borrowed while the task runs, which is what lets the task's future borrow
 	/// it through an [`AsyncApp`](crate::AsyncApp).
 	pub(crate) fn run_task(&mut self, task: Runnable) {
-		let _timer = TurnTimer::start(c"gpui:task");
+		let timer = TurnTimer::start(c"gpui:task");
 		task.run();
-		self.finish_turn();
+		self.finish_turn(timer);
 	}
 
 	/// Whether the last turn left effects, which are flushed by the next turn whatever starts it.
@@ -81,7 +81,7 @@ impl Engine {
 	/// is dropped.
 	#[expect(clippy::too_many_lines, reason = "one short arm for each host event")]
 	pub(crate) fn handle(&mut self, event: HostEvent) {
-		let _timer = TurnTimer::start(c"gpui:event");
+		let timer = TurnTimer::start(c"gpui:event");
 		match event {
 			HostEvent::Attached {
 				attachment,
@@ -298,7 +298,7 @@ impl Engine {
 				ended,
 			} => self.told_by(attachment, |app| app.drag_ended(value, ended, seq)),
 		}
-		self.finish_turn();
+		self.finish_turn(timer);
 	}
 
 	/// Has `handle` handle an event on the views that the host `attachment` showed when `seq` was
@@ -338,12 +338,13 @@ impl Engine {
 	}
 
 	/// Flushes the effects, renders the window if anything invalidated it, sends the host the
-	/// batch of what changed, and releases the entities whose last handle the render dropped.
+	/// batch of what changed, releases the entities whose last handle the render dropped,
+	/// and tells the host how long the turn that `timer` times took.
 	///
 	/// With no host attached, or while the host has a batch it has not applied, nothing is
 	/// rendered and the window stays invalidated, so the changes of every turn until then go out
 	/// as one batch.
-	fn finish_turn(&mut self) {
+	fn finish_turn(&mut self, timer: TurnTimer) {
 		let mut app = self.app.borrow_mut();
 		app.flush_effects();
 		if let Some(attachment) = &mut self.attachment
@@ -354,6 +355,7 @@ impl Engine {
 			attachment.sent(rendered.shown, rendered.moves_focus);
 		}
 		app.release_dropped_entities();
+		self.host.turn_took(timer.stop());
 	}
 }
 
@@ -366,7 +368,7 @@ impl Debug for Engine {
 	}
 }
 
-/// Times a turn, from when it is started to when it is dropped, as a section of the system trace. A
+/// Times a turn, from when it is started to when it is stopped, as a section of the system trace. A
 /// debug build warns of one that took longer than a frame: the host's events wait that long for the
 /// app.
 struct TurnTimer {
@@ -381,13 +383,13 @@ impl TurnTimer {
 			_section: TraceSection::begin(name),
 		}
 	}
-}
 
-impl Drop for TurnTimer {
-	fn drop(&mut self) {
-		let elapsed = self.started.elapsed();
-		if cfg!(debug_assertions) && elapsed > FRAME {
-			log::warn!("a turn took {elapsed:?}, which is longer than a frame");
+	/// Returns how long the turn took, and ends its section.
+	fn stop(self) -> Duration {
+		let took = self.started.elapsed();
+		if cfg!(debug_assertions) && took > FRAME {
+			log::warn!("a turn took {took:?}, which is longer than a frame");
 		}
+		took
 	}
 }

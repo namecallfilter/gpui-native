@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::sync::Arc;
+use std::time::Duration;
 use std::{panic, process, thread};
 
 use android_logger::Config;
@@ -8,6 +9,7 @@ use jni::objects::{Global, JByteArray, JClass, JObjectArray, JString};
 use jni::{JValue, JavaVM, jni_sig, jni_str};
 use log::LevelFilter;
 
+use crate::native::android::turn_times::TurnTimes;
 use crate::native::{self, EventSender, Fonts, Host};
 
 // SAFETY: `android_entry!` is what defines this symbol, as a safe function of this signature.
@@ -21,6 +23,7 @@ unsafe extern "Rust" {
 struct Bridge {
 	vm: JavaVM,
 	class: Arc<Global<JClass<'static>>>,
+	turns: Arc<TurnTimes>,
 }
 
 impl Host for Bridge {
@@ -34,6 +37,10 @@ impl Host for Bridge {
 				.map(drop)
 			})
 			.expect("`Bridge.submit` only posts the batch to the main thread");
+	}
+
+	fn turn_took(&mut self, took: Duration) {
+		self.turns.add(took);
 	}
 
 	fn fonts(&self) -> Arc<dyn Fonts> {
@@ -74,8 +81,14 @@ impl Fonts for Bridge {
 	}
 }
 
-/// Starts the app thread and returns the sender of its queue. `class` is the Kotlin `Bridge`.
-pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> EventSender {
+/// The app thread, as the main thread reaches it.
+pub(super) struct AppThread {
+	pub(super) events: EventSender,
+	pub(super) turns: Arc<TurnTimes>,
+}
+
+/// Starts the app thread. `class` is the Kotlin `Bridge`.
+pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> AppThread {
 	android_logger::init_once(
 		Config::default()
 			.with_max_level(LevelFilter::Info)
@@ -87,6 +100,8 @@ pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> EventSender {
 	}));
 
 	let (sender, queue) = native::event_queue();
+	let turns = Arc::new(TurnTimes::default());
+	let app_turns = Arc::clone(&turns);
 	thread::Builder::new()
 		.name("gpui-app".to_owned())
 		.spawn(move || {
@@ -94,6 +109,7 @@ pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> EventSender {
 				Bridge {
 					vm,
 					class: Arc::new(class),
+					turns: app_turns,
 				},
 				queue,
 			);
@@ -101,5 +117,8 @@ pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> EventSender {
 			panic!("the function given to `android_entry!` returned without running an app");
 		})
 		.expect("the process can start one more thread");
-	sender
+	AppThread {
+		events: sender,
+		turns,
+	}
 }

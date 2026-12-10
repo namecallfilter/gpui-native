@@ -198,6 +198,13 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeWindowActive(active: Boolean)
 
+	/**
+	 * Returns how many turns the app ran since the last call, how long they took together and how long the longest took,
+	 * in nanoseconds.
+	 */
+	@JvmStatic
+	external fun nativeTurnTimes(): LongArray
+
 	/** Tells the app that the host drew a frame at [time], in nanoseconds, as `Choreographer` tells. */
 	@JvmStatic
 	external fun nativeFrame(time: Long)

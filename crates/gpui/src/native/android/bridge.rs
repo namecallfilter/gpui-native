@@ -7,21 +7,19 @@ use gpui_native_wire::{
 	Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
-use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JObject, JString};
+use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
-use crate::native::android::app_thread;
-use crate::native::{
-	DragEnded, Environment, EventSender, HostEvent, RangeAction, Settled, SystemPalette,
-};
+use crate::native::android::app_thread::{self, AppThread};
+use crate::native::{DragEnded, Environment, HostEvent, RangeAction, Settled, SystemPalette};
 use crate::{Edges, WindowAppearance, px, svg_renderer};
 
 thread_local! {
 	// Android calls every native here on the main thread.
 	static MAIN_THREAD: RefCell<MainThread> = const {
 		RefCell::new(MainThread {
-			events: None,
+			app: None,
 			attachments: 0,
 			attached: None,
 		})
@@ -29,8 +27,8 @@ thread_local! {
 }
 
 struct MainThread {
-	/// The app thread's queue, once the first attachment has started the thread.
-	events: Option<EventSender>,
+	/// The app thread, once the first attachment has started it.
+	app: Option<AppThread>,
 	/// How many attachments there have been. The last one's id is this number.
 	attachments: u32,
 	attached: Option<Attached>,
@@ -44,9 +42,10 @@ impl MainThread {
 	}
 
 	fn send(&self, event: HostEvent) {
-		self.events
+		self.app
 			.as_ref()
 			.expect("the first attachment started the app thread")
+			.events
 			.send(event)
 			.expect("the app thread runs for the life of the process");
 	}
@@ -175,9 +174,9 @@ pub fn native_attach<'local>(
 			palette: system_palette(env, &palette)?,
 		};
 		MAIN_THREAD.with_borrow_mut(|main| {
-			if main.events.is_none() {
+			if main.app.is_none() {
 				let bridge = env.new_global_ref(&class)?;
-				main.events = Some(app_thread::start(env.get_java_vm()?, bridge));
+				main.app = Some(app_thread::start(env.get_java_vm()?, bridge));
 			}
 			main.attachments = main
 				.attachments
@@ -625,6 +624,23 @@ pub fn native_activity_resumed<'local>(
 			HostEvent::Paused { attachment }
 		});
 	});
+}
+
+/// Returns how many turns the app ran since the last call, how long they took together and how long
+/// the longest took, in nanoseconds.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_turn_times<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>,
+) -> JLongArray<'local> {
+	env.with_env_no_catch(|env| -> Result<JLongArray<'local>> {
+		// Before the first attachment starts the app thread, it has run no turns.
+		let times = MAIN_THREAD
+			.with_borrow(|main| main.app.as_ref().map_or([0; 3], |app| app.turns.take()));
+		let array = env.new_long_array(times.len())?;
+		array.set_region(env, 0, &times)?;
+		Ok(array)
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Tells the app that the host drew a frame at `time`, in nanoseconds, as Android's

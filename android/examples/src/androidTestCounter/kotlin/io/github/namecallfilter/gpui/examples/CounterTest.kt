@@ -1,12 +1,16 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -141,6 +145,29 @@ class CounterTest {
 	}
 
 	@Test
+	fun thePerformanceOverlayCoversAButtonWithoutMovingItOrTakingItsTouches() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val shown = startingFromZero(scenario)
+			// The overlay is in the top right of the screen, over the right end of "Add one".
+			val (x, y) = onActivity(scenario) { activity ->
+				val bounds = Rect().also { element(activity, "Add one").getGlobalVisibleRect(it) }
+				bounds.right - (4 * activity.resources.displayMetrics.density).toInt() to bounds.centerY()
+			}
+			val button = screen(x, y)
+
+			performanceOverlay(scenario, true)
+			await("the overlay to cover the end of Add one") { screen(x, y) != button }
+			assertEquals(shown, showing(scenario, 0))
+			tap(x, y)
+			val counted = showing(scenario, 1)
+
+			performanceOverlay(scenario, false)
+			await("the overlay to go") { screen(x, y) == button }
+			assertEquals(counted, showing(scenario, 1))
+		}
+	}
+
+	@Test
 	fun aClickIsShownAsMadeByATouchAKeyboardOrAnAccessibilityService() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val (_, addOne) = startingFromZero(scenario)
@@ -184,6 +211,18 @@ class CounterTest {
 		)
 		activity.dispatchTouchEvent(event)
 		event.recycle()
+	}
+
+	private fun performanceOverlay(scenario: ActivityScenario<GpuiActivity>, shown: Boolean) {
+		scenario.onActivity {
+			(it.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as GpuiView).performanceOverlay = shown
+		}
+	}
+
+	/** The color that the screen shows at [x], [y], as `0xAARRGGBB`. */
+	private fun screen(x: Int, y: Int): Int {
+		val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+		return screen.getPixel(x, y).also { screen.recycle() }
 	}
 
 	/** Resets the count, which the app keeps from one test's activity to the next. */

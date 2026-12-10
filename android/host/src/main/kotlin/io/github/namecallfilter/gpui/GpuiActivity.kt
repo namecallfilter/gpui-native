@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -13,6 +14,14 @@ import android.view.WindowManager
  *
  * ```xml
  * <meta-data android:name="io.github.namecallfilter.gpui.library" android:value="hello" />
+ * ```
+ *
+ * The boolean extra [PERFORMANCE_OVERLAY] of the intent that starts it, or of a new intent to it, shows or hides
+ * [GpuiView.performanceOverlay]:
+ *
+ * ```sh
+ * adb shell am start --activity-single-top -n <package>/io.github.namecallfilter.gpui.GpuiActivity \
+ *     --ez io.github.namecallfilter.gpui.PERFORMANCE_OVERLAY true
  * ```
  */
 open class GpuiActivity : Activity() {
@@ -28,6 +37,7 @@ open class GpuiActivity : Activity() {
 
 		drawEdgeToEdge()
 		view = GpuiView(this)
+		view.performanceOverlay = intent.getBooleanExtra(PERFORMANCE_OVERLAY, false)
 		setContentView(view)
 	}
 
@@ -56,12 +66,23 @@ open class GpuiActivity : Activity() {
 		}
 	}
 
+	override fun onNewIntent(intent: Intent) {
+		super.onNewIntent(intent)
+		if (!intent.hasExtra(PERFORMANCE_OVERLAY)) return
+		// The activity is made again from its last intent.
+		setIntent(intent)
+		view.performanceOverlay = intent.getBooleanExtra(PERFORMANCE_OVERLAY, false)
+	}
+
 	@Deprecated("Android 13 and later tell callbacks of back, which GpuiView registers itself.")
 	override fun onBackPressed() {
 		if (!view.onBackPressed()) super.onBackPressed()
 	}
 
-	private companion object {
-		const val LIBRARY = "io.github.namecallfilter.gpui.library"
+	companion object {
+		/** The boolean extra of an intent to the activity that shows or hides [GpuiView.performanceOverlay]. */
+		const val PERFORMANCE_OVERLAY = "io.github.namecallfilter.gpui.PERFORMANCE_OVERLAY"
+
+		private const val LIBRARY = "io.github.namecallfilter.gpui.library"
 	}
 }
