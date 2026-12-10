@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.content.Intent
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,16 @@ object GpuiHost {
 			throw if (alive.isActive) e else NoActivityException()
 		}
 	}
+
+	/**
+	 * Gives [intent], which opened the app, to each `Intents` stream that the app has open, or to the first that it opens if
+	 * it has none open.
+	 *
+	 * [GpuiActivity] calls this. An Activity of the app's own that shows a [GpuiView] calls it on the main thread: in
+	 * `onNewIntent`, and in `onCreate` if it is given no saved state. One that is given its saved state is made again, from an
+	 * intent that the app was given before. So is one that Android starts from Recents, whose intent this leaves out.
+	 */
+	fun deliverIntent(intent: Intent) = SystemIntents.deliver(intent)
 
 	internal fun method(name: String) = methods[name]
 
