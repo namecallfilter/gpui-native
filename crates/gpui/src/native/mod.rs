@@ -47,6 +47,7 @@ mod native_view;
 mod notifications;
 mod overlay;
 mod picture_in_picture;
+mod pinch;
 mod queue;
 mod ripple;
 mod scroll_handle_ext;
@@ -113,6 +114,8 @@ pub use notifications::{
 };
 pub(crate) use overlay::Anchor;
 pub use overlay::{Overlay, overlay};
+pub(crate) use pinch::NodePinch;
+pub use pinch::Pinch;
 pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, event_queue};
 pub use ripple::RippleElement;

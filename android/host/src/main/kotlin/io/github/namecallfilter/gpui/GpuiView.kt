@@ -477,7 +477,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Bridge.nativeDragEnded(applied, value, cancelled, snap, number)
 	})
 
-	private val drags = Drags(context, object : Drags.Host {
+	private val touchHost = object : Drags.Host {
 		override fun forEachNodeAt(x: Float, y: Float, visit: (node: Int, view: View, x: Float, y: Float) -> Unit) =
 			forEachViewAt(x, y) { if (it is NodeView) visit(it.node, it, pointIn[0], pointIn[1]) }
 
@@ -489,7 +489,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun isViewOf(node: Int, view: View) = nodes.getOrNull(node) === view
 
 		override val rtl get() = this@GpuiView.rtl
-	}, drivenValues)
+	}
+
+	private val drags = Drags(context, touchHost, drivenValues)
+	private val pinches = Pinches(this, touchHost, drivenValues, drags)
 
 	private val taps = Taps(this, object : Taps.Host {
 		override fun isAt(node: Int, x: Float, y: Float): Boolean {
@@ -775,11 +778,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (attachment == null) return
 		attachment = null
 		Bridge.host = null
-		// The app hears where each drag and animation ended, and of a back gesture whose value settled, before it hears
-		// that the host is gone.
+		// The app hears where each drag, pinch and animation ended, and of a back gesture whose value settled, before it
+		// hears that the host is gone.
 		backStart = null
 		taps.settle()
 		drags.finish()
+		pinches.finish()
 		drivenValues.finish()
 		backGesture = null
 		backSettle = null
@@ -800,6 +804,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		transitions.clear()
 		drivenValues.clear()
 		drags.clear()
+		pinches.clear()
 		taps.clear()
 		backHandlers.clear()
 		backValues.clear()
@@ -841,6 +846,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun dispatch(event: MotionEvent): Boolean {
 		if (root != null) reportPointer(event)
 		taps.follow(event)
+		pinches.follow(event)
 		val handled = drags.watch(event) { super.dispatchTouchEvent(event) } || root != null
 		val action = event.actionMasked
 		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
@@ -916,16 +922,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** How far [x], from the left of this view, is from the edge that the app is shown from. */
 	private fun fromStart(x: Float) = if (rtl) width - x else x
 
-	// A drag that takes a touch takes it from the views under the finger, which are no longer pressed and make no click.
-	override fun onInterceptTouchEvent(event: MotionEvent) = drags.taken
+	// A drag or a pinch that takes a touch takes it from the views under the fingers, which are no longer pressed and make
+	// no click.
+	override fun onInterceptTouchEvent(event: MotionEvent) = drags.taken || pinches.taken
 
 	// A view asks this of the views around it when it takes a touch for itself, as one that scrolls
 	// does when a finger has moved far enough. The touch is then no longer the app's pointer, and
-	// no drag takes it.
+	// no drag or pinch takes it.
 	override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
 		super.requestDisallowInterceptTouchEvent(disallowIntercept)
 		if (!disallowIntercept) return
 		drags.letGo()
+		pinches.letGo()
 		cancelPointer()
 	}
 
@@ -1515,6 +1523,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		layoutLengths.remove(node)
 		drivenValues.forget(node)
 		drags.forget(node)
+		pinches.declare(node, null)
 		taps.forget(node)
 		backHandlers.delete(node)
 		backValues.delete(node)
@@ -2693,6 +2702,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun doubleTappable(value: Boolean) = taps.declare(node, value)
 
 		override fun dragAcross(value: Wire.Drag?) = drags.declareAcross(node, value)
+
+		override fun pinch(value: Wire.Pinch?) = pinches.declare(node, value)
 
 		override fun accessibilityLabel(value: String) = described { it.label = value }
 

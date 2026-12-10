@@ -1151,6 +1151,7 @@ impl Commit<'_> {
 			clip_shape,
 			bindings,
 			drag,
+			pinch,
 			back_value,
 			focus,
 			tracked_frame,
@@ -1214,6 +1215,7 @@ impl Commit<'_> {
 			.with_occludes(occludes)
 			.with_bindings(bindings)
 			.with_drag(drag.map(|drag| drag.lower(kind, self.cx)))
+			.with_pinch(pinch.map(|pinch| pinch.lower(self.cx)))
 			.with_back_handler(self.back_handler(existing, &listeners))
 			.with_back_value(self.back_value(back_value, &listeners))
 			.with_frames(tracked_frame.map(FrameHandle::id), &frame_lengths)
