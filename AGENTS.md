@@ -47,8 +47,8 @@ cd android && ./gradlew :examples:connectedAndroidTest -Pabis=x86_64
 
 - Default to small (~100–400 LOC), independent PRs off `master` in parallel worktrees.
 - Never use branch prefixes (e.g., use `fix-focus-leak`, not `fix/focus-leak`). Use conventional commits and never add AI attribution (`Generated with ...`, `Co-Authored-By`, etc.).
-- Only stack PRs (max 2–3 deep) when PR #2 strictly depends on PR #1. Add `Depends-On: #<pr>` to the dependent PR body so Mergify enforces bottom-up merge order.
-- Merging uses Mergify (`.mergify.yml`): once CI is green and review has converged, label the PR `ready` (`gh pr edit <pr> --add-label ready`) to enter the merge queue; remove `ready` to dequeue.
+- Only stack PRs (max 2–3 deep) when PR #2 strictly depends on PR #1. Add `Depends-On: #<pr>` to the dependent PR body so the merge queue enforces bottom-up merge order.
+- Merging uses the in-repo merge queue (`.github/workflows/merge-queue.yml` + `.github/scripts/merge_queue.py`) triggered by GitHub native Auto-Merge: once review has converged, click **Enable auto-merge** or run `gh pr merge <pr> --auto --merge` to enter the queue; disable auto-merge (`gh pr merge <pr> --disable-auto`) to dequeue. The queue waits for PR CI without polling, fast-paths PRs already up to date with `master`, batches up to 5 PRs with parallel `rust`/`host` checks and automatic bisection on failure, retargets stacked PRs before branch deletion, and closes linked issues.
 
 ## CI Emulator Discipline
 
