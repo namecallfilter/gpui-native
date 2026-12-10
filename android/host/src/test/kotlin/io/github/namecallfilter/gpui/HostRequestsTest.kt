@@ -1,0 +1,262 @@
+package io.github.namecallfilter.gpui
+
+import android.app.Activity
+import java.lang.ref.WeakReference
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * The app's calls and streams run what is registered with [GpuiHost], across Activities, until they are answered or the
+ * app cancels them.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class HostRequestsTest {
+	private val mainThread = TestCoroutineScheduler()
+	private val answers = ArrayList<String>()
+	private val activities = ArrayList<Activity>()
+
+	private val requests by lazy {
+		HostRequests(object : HostRequests.Answers {
+			override fun reply(request: Long, value: String) = answer("$request replies $value")
+
+			override fun streamItem(request: Long, value: String) = answer("$request gives $value")
+
+			override fun streamEnded(request: Long) = answer("$request ends")
+
+			override fun notRegistered(request: Long, name: String) = answer("$request finds no $name")
+
+			override fun failed(request: Long, exception: Exception) = answer("$request fails with ${exception.javaClass.simpleName}")
+		})
+	}
+
+	private fun answer(answer: String) {
+		answers += answer
+	}
+
+	/** What the requests have been answered since the last call, once the main thread has nothing left to run. */
+	private fun answers(): List<String> {
+		mainThread.advanceUntilIdle()
+		return answers.toList().also { answers.clear() }
+	}
+
+	private fun show(): Activity = Activity().also {
+		activities += it
+		GpuiHost.shows(it)
+	}
+
+	private fun destroyAll() {
+		activities.forEach(GpuiHost::destroyed)
+		activities.clear()
+	}
+
+	@Before
+	fun setUp() = Dispatchers.setMain(StandardTestDispatcher(mainThread))
+
+	@After
+	fun tearDown() {
+		destroyAll()
+		Dispatchers.resetMain()
+	}
+
+	@Test
+	fun aMethodIsGivenTheArgumentsOfItsCallAndReturnsJson() {
+		GpuiHost.registerMethod("add") { it.getInt("a") + it.getInt("b") }
+		GpuiHost.registerMethod("count") { it.length() }
+		requests.call(1, "add", """{"a":2,"b":3}""")
+		requests.call(2, "count", "null")
+		assertEquals(listOf("1 replies 5", "2 replies 0"), answers())
+
+		val json = listOf(
+			Unit to "null",
+			null to "null",
+			true to "true",
+			1.5f to "1.5",
+			"[a \"b\"]" to """"[a \"b\"]"""",
+			listOf(1, listOf("a")) to """[1,["a"]]""",
+			mapOf("a" to mapOf("b" to 1)) to """{"a":{"b":1}}""",
+		)
+		for ((value, expected) in json) {
+			GpuiHost.registerMethod("value") { value }
+			requests.call(3, "value", "null")
+			assertEquals(listOf("3 replies $expected"), answers())
+		}
+	}
+
+	@Test
+	fun aRequestThatCannotBeAnsweredFails() {
+		GpuiHost.registerMethod("throws") { error("no") }
+		GpuiHost.registerMethod("times out") { withTimeout(10) { awaitCancellation() } }
+		GpuiHost.registerMethod("not a number") { Double.NaN }
+		GpuiHost.registerStream("breaks") {
+			flow {
+				emit(1)
+				error("no")
+			}
+		}
+
+		requests.call(1, "throws", "null")
+		assertEquals(listOf("1 fails with IllegalStateException"), answers())
+		requests.call(2, "times out", "null")
+		assertEquals(listOf("2 fails with TimeoutCancellationException"), answers())
+		requests.call(3, "not a number", "null")
+		assertEquals(listOf("3 fails with JSONException"), answers())
+		requests.call(4, "throws", "[1]")
+		assertEquals("arguments are an object", listOf("4 fails with JSONException"), answers())
+		requests.openStream(5, "breaks", "null")
+		assertEquals(listOf("5 gives 1", "5 fails with IllegalStateException"), answers())
+
+		requests.call(6, "breaks", "null")
+		requests.openStream(7, "throws", "null")
+		assertEquals("methods and streams have names of their own", listOf("6 finds no breaks", "7 finds no throws"), answers())
+	}
+
+	@Test
+	fun aCallThatTheAppDropsIsCancelledAndNotAnswered() {
+		var cancelled = 0
+		GpuiHost.registerMethod("waits") { suspendCancellableCoroutine<Unit> { it.invokeOnCancellation { cancelled++ } } }
+		requests.call(1, "waits", "null")
+		requests.call(2, "waits", "null")
+		assertEquals(emptyList<String>(), answers())
+
+		requests.cancel(1)
+		assertEquals(emptyList<String>(), answers())
+		assertEquals("the other call goes on", 1, cancelled)
+
+		requests.call(3, "waits", "null")
+		requests.cancel(3)
+		assertEquals(emptyList<String>(), answers())
+		assertEquals("a call dropped at once is cancelled too", 2, cancelled)
+	}
+
+	@Test
+	fun aStreamGivesEachValueUntilItsFlowEndsOrTheAppDropsIt() {
+		val sources = ArrayList<ProducerScope<Any?>>()
+		var closed = 0
+		GpuiHost.registerStream("levels") {
+			callbackFlow {
+				sources += this
+				awaitClose { closed++ }
+			}
+		}
+		requests.openStream(1, "levels", "null")
+		requests.openStream(2, "levels", "null")
+		assertEquals(emptyList<String>(), answers())
+
+		for (level in listOf(3, 3, 5)) sources[0].trySend(level)
+		assertEquals(listOf("1 gives 3", "1 gives 3", "1 gives 5"), answers())
+		sources[0].close()
+		assertEquals(listOf("1 ends"), answers())
+
+		requests.cancel(2)
+		answers()
+		sources[1].trySend(3)
+		assertEquals(emptyList<String>(), answers())
+		assertEquals(2, closed)
+	}
+
+	@Test
+	fun aMethodIsGivenTheActivityThatShowedTheAppLastAndIsNotDestroyed() {
+		var given: Activity? = null
+		GpuiHost.registerMethod("activity") { GpuiHost.withActivity { given = it } }
+		fun given(): Activity? {
+			given = null
+			requests.call(1, "activity", "null")
+			answers()
+			return given
+		}
+
+		requests.call(1, "activity", "null")
+		assertEquals(listOf("1 fails with NoActivityException"), answers())
+
+		val first = show()
+		assertEquals(first, given())
+		val second = show()
+		assertEquals(second, given())
+		GpuiHost.shows(first)
+		assertEquals(first, given())
+		GpuiHost.destroyed(first)
+		assertEquals(second, given())
+		GpuiHost.destroyed(second)
+		assertNull(given())
+	}
+
+	@Test
+	fun workInAnActivityIsCancelledAndLetsGoOfItAsItIsDestroyed() {
+		var cancelled = false
+		// Android keeps what calls back from a dialog for as long as a thread that last ran its message is idle.
+		val callbacks = ArrayList<Any>()
+		GpuiHost.registerMethod("dialog") {
+			GpuiHost.withActivity {
+				suspendCancellableCoroutine<Unit> { waiting ->
+					callbacks += waiting
+					waiting.invokeOnCancellation { cancelled = true }
+				}
+			}
+		}
+		val shown = WeakReference(show())
+		requests.call(1, "dialog", "null")
+		assertEquals(emptyList<String>(), answers())
+
+		destroyAll()
+		assertTrue("the work ends before Android takes the Activity's windows", cancelled)
+		assertEquals(listOf("1 fails with NoActivityException"), answers())
+
+		System.gc()
+		assertEquals(1, callbacks.size)
+		assertNull("not even what would have called back holds on to the Activity", shown.get())
+	}
+
+	@Test
+	fun aCallGoesOnAcrossActivitiesOutsideTheWorkInOne() {
+		val result = CompletableDeferred<String>()
+		GpuiHost.registerMethod("picks") {
+			val first = GpuiHost.withActivity { it }
+			val picked = result.await()
+			GpuiHost.withActivity { "$picked, in another: ${it !== first}" }
+		}
+		val first = show()
+		requests.call(1, "picks", "null")
+		assertEquals(emptyList<String>(), answers())
+
+		GpuiHost.destroyed(first)
+		show()
+		result.complete("a photo")
+		assertEquals(listOf("""1 replies "a photo, in another: true""""), answers())
+	}
+
+	@Test
+	fun workInAnActivityIsCancelledWithItsCallAndAnotherInItGoesOn() {
+		val cancelled = ArrayList<Int>()
+		GpuiHost.registerMethod("works") { arguments ->
+			GpuiHost.withActivity {
+				suspendCancellableCoroutine<Unit> { it.invokeOnCancellation { cancelled += arguments.getInt("id") } }
+			}
+		}
+		show()
+		requests.call(1, "works", """{"id":1}""")
+		requests.call(2, "works", """{"id":2}""")
+		answers()
+
+		requests.cancel(1)
+		assertEquals(emptyList<String>(), answers())
+		assertEquals(listOf(1), cancelled)
+	}
+}

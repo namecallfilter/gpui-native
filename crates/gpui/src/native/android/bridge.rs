@@ -12,7 +12,9 @@ use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread::{self, AppThread};
-use crate::native::{DragEnded, Environment, HostEvent, RangeAction, Settled, SystemPalette};
+use crate::native::{
+	DragEnded, Environment, HostError, HostEvent, RangeAction, RequestId, Settled, SystemPalette,
+};
 use crate::{Edges, WindowAppearance, px, svg_renderer};
 
 thread_local! {
@@ -731,6 +733,85 @@ pub fn native_submit<'local>(
 				text,
 			});
 		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Tells the app that the method that `request` called returned `value`, which is JSON.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_reply<'local>(
+	env: EnvUnowned<'local>, _class: JClass<'local>, request: jlong, value: JString<'local>,
+) {
+	send_text(env, &value, |value| HostEvent::Reply {
+		request: RequestId(request.cast_unsigned()),
+		value,
+	});
+}
+
+/// Tells the app that the stream that `request` opened emitted `value`, which is JSON.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_stream_item<'local>(
+	env: EnvUnowned<'local>, _class: JClass<'local>, request: jlong, value: JString<'local>,
+) {
+	send_text(env, &value, |value| HostEvent::StreamItem {
+		request: RequestId(request.cast_unsigned()),
+		value,
+	});
+}
+
+/// Tells the app that the stream that `request` opened has ended.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_stream_ended<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, request: jlong,
+) {
+	MAIN_THREAD.with_borrow(|main| {
+		main.send(HostEvent::StreamEnded {
+			request: RequestId(request.cast_unsigned()),
+		});
+	});
+}
+
+/// Tells the app that `request` asked for a method or a stream that is not registered as `name`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_not_registered<'local>(
+	env: EnvUnowned<'local>, _class: JClass<'local>, request: jlong, name: JString<'local>,
+) {
+	send_text(env, &name, |name| HostEvent::RequestFailed {
+		request: RequestId(request.cast_unsigned()),
+		error: HostError::NotRegistered(name),
+	});
+}
+
+/// Tells the app that `request` failed for want of an Activity.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_no_activity<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, request: jlong,
+) {
+	MAIN_THREAD.with_borrow(|main| {
+		main.send(HostEvent::RequestFailed {
+			request: RequestId(request.cast_unsigned()),
+			error: HostError::NoActivity,
+		});
+	});
+}
+
+/// Tells the app that `request` failed with `exception`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_request_failed<'local>(
+	env: EnvUnowned<'local>, _class: JClass<'local>, request: jlong, exception: JString<'local>,
+) {
+	send_text(env, &exception, |exception| HostEvent::RequestFailed {
+		request: RequestId(request.cast_unsigned()),
+		error: HostError::Failed(exception),
+	});
+}
+
+/// Sends the app the event that `event` makes of `text`.
+fn send_text(mut env: EnvUnowned<'_>, text: &JString<'_>, event: impl FnOnce(String) -> HostEvent) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let event = event(text.try_to_string(env)?);
+		MAIN_THREAD.with_borrow(|main| main.send(event));
 		Ok(())
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();

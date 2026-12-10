@@ -357,6 +357,7 @@ dependencies = [
  "async-task",
  "derive_more",
  "futures-channel",
+ "futures-core",
  "gpui-macros",
  "gpui-native-layout",
  "gpui-native-wire",

@@ -2,6 +2,8 @@ use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::native::HostRequest;
+
 /// Whatever shows the app: it owns the native views and receives every change to them.
 ///
 /// A host is attached and detached with [`HostEvent`](crate::native::HostEvent)s, and is sent
@@ -22,6 +24,10 @@ pub trait Host {
 	/// Is told that a turn of the app took `took`, from the event or task that started it to the end of
 	/// the batch it sent, if any, which a host can show. By default it is dropped.
 	fn turn_took(&mut self, _took: Duration) {}
+
+	/// Takes `request`, which is for the app's own Android code, whether or not the host is attached.
+	/// By default it is dropped, and never answered.
+	fn request(&mut self, _request: HostRequest) {}
 
 	/// Returns where [`TextSystem::add_fonts`](crate::TextSystem::add_fonts) adds fonts, which the
 	/// app asks for once, as it starts. A host that draws no text has fonts added to nothing, as

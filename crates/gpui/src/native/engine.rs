@@ -297,6 +297,20 @@ impl Engine {
 				value,
 				ended,
 			} => self.told_by(attachment, |app| app.drag_ended(value, ended, seq)),
+			HostEvent::Reply { request, value } => {
+				let app = self.app.borrow();
+				app.host_requests.end(request, Some(Ok(value)));
+			}
+			HostEvent::StreamItem { request, value } => {
+				self.app.borrow().host_requests.item(request, value);
+			}
+			HostEvent::StreamEnded { request } => {
+				self.app.borrow().host_requests.end(request, None);
+			}
+			HostEvent::RequestFailed { request, error } => {
+				let app = self.app.borrow();
+				app.host_requests.end(request, Some(Err(error)));
+			}
 		}
 		self.finish_turn(timer);
 	}
@@ -338,8 +352,9 @@ impl Engine {
 	}
 
 	/// Flushes the effects, renders the window if anything invalidated it, sends the host the
-	/// batch of what changed, releases the entities whose last handle the render dropped,
-	/// and tells the host how long the turn that `timer` times took.
+	/// batch of what changed, releases the entities whose last handle the render dropped, gives the
+	/// host the app's requests of its Android code, and tells the host how long the turn that
+	/// `timer` times took.
 	///
 	/// With no host attached, or while the host has a batch it has not applied, nothing is
 	/// rendered and the window stays invalidated, so the changes of every turn until then go out
@@ -355,6 +370,9 @@ impl Engine {
 			attachment.sent(rendered.shown, rendered.moves_focus);
 		}
 		app.release_dropped_entities();
+		for request in app.host_requests.take_unsent() {
+			self.host.request(request);
+		}
 		self.host.turn_took(timer.stop());
 	}
 }

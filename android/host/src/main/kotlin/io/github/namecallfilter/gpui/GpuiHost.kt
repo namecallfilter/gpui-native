@@ -1,0 +1,106 @@
+package io.github.namecallfilter.gpui
+
+import android.app.Activity
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/**
+ * The app's own Android code, as its Rust code reaches it: the methods that the app calls, and the streams of events
+ * that it opens, each by the name it is registered as.
+ *
+ * Register them before the app asks for them, as in `Application.onCreate`, from any thread. One registered as a name
+ * that has one replaces it for the requests made after. An app has one set of names for its methods and one for its
+ * streams, so a library puts a name of its own in front of each.
+ *
+ * ```kotlin
+ * GpuiHost.registerMethod("com.example.confirm") { arguments ->
+ *     GpuiHost.withActivity { activity -> confirm(activity, arguments.getString("question")) }
+ * }
+ * GpuiHost.registerStream("com.example.battery") { batteryLevels(application) }
+ * ```
+ */
+object GpuiHost {
+	private val methods = ConcurrentHashMap<String, suspend (JSONObject) -> Any?>()
+	private val streams = ConcurrentHashMap<String, (JSONObject) -> Flow<Any?>>()
+
+	/**
+	 * The parent of the work in each Activity that a view for the app was made in, until the Activity is destroyed. The
+	 * last is the one that showed the app last. It belongs to the main thread.
+	 */
+	private val activities = LinkedHashMap<Activity, Job>()
+
+	/**
+	 * Registers [method] as what `App::call_host` calls for a Rust `HostMethod` named [name].
+	 *
+	 * It is called on the main thread with the call's arguments, so it goes to another, with `withContext`, for work that
+	 * would block. It returns null, `Unit` or what [JSONObject.wrap] takes: a boolean, a number, a string, or a list or a
+	 * map of them, such as a [JSONObject]. An exception that it throws fails the call.
+	 *
+	 * The call goes on across Activities, so it holds on to an Activity only inside [withActivity]. The method is cancelled
+	 * once the app drops the call, so it waits for a callback with `suspendCancellableCoroutine`, and lets go there of what
+	 * would call back.
+	 */
+	fun registerMethod(name: String, method: suspend (arguments: JSONObject) -> Any?) {
+		methods[name] = method
+	}
+
+	/**
+	 * Registers [stream] as what `App::open_host_stream` opens for a Rust `HostStream` named [name].
+	 *
+	 * It is called on the main thread with the arguments that the stream is opened with, and the flow it returns is
+	 * collected there until it ends, or until the app drops the stream, which cancels it: a `callbackFlow` lets go of its
+	 * source in `awaitClose`. The app is given each value, of the kinds that a method returns, with none skipped however
+	 * far behind it is. An exception that the flow throws fails the stream.
+	 */
+	fun registerStream(name: String, stream: (arguments: JSONObject) -> Flow<Any?>) {
+		streams[name] = stream
+	}
+
+	/**
+	 * Runs [block] on the main thread with the Activity that shows the app, or that last showed it, and returns what it
+	 * returns. [block] is cancelled if that Activity is destroyed first, as it is when Android makes it again for a new
+	 * configuration, and closes there what it has open in the Activity, such as a dialog.
+	 *
+	 * @throws NoActivityException if there is no such Activity, or it is destroyed before [block] returns. A method or a
+	 * stream that lets it through fails with the Rust `HostError::NoActivity`.
+	 */
+	suspend fun <T> withActivity(block: suspend (Activity) -> T): T = withContext(Dispatchers.Main.immediate) {
+		val alive = activities.values.lastOrNull() ?: throw NoActivityException()
+		// A child of the Activity's job, and not of the caller's, which goes on when the Activity is destroyed. It finds the
+		// Activity rather than capture it, as a callback that outlives the work holds on to what the work captured.
+		val work = async(alive) { block(activities.entries.first { it.value === alive }.key) }
+		try {
+			work.await()
+		} catch (e: CancellationException) {
+			work.cancel()
+			ensureActive()
+			throw if (alive.isActive) e else NoActivityException()
+		}
+	}
+
+	internal fun method(name: String) = methods[name]
+
+	internal fun stream(name: String) = streams[name]
+
+	/** Has [withActivity] use [activity], which shows the app or is about to, until another does or it is destroyed. */
+	internal fun shows(activity: Activity) {
+		val alive = activities.remove(activity) ?: SupervisorJob()
+		activities[activity] = alive
+	}
+
+	/** Cancels the work in [activity], and lets go of it. */
+	internal fun destroyed(activity: Activity) {
+		activities.remove(activity)?.cancel()
+	}
+}
+
+/** There is no Activity that shows the app, or the one that [GpuiHost.withActivity] gave was destroyed. */
+class NoActivityException : IllegalStateException("no Activity shows the app, or the one in use was destroyed")

@@ -280,7 +280,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		override fun onActivityPaused(activity: Activity) = resume(activity, false)
 
 		override fun onActivityDestroyed(activity: Activity) {
-			if (activity === activity()) activity.application.unregisterActivityLifecycleCallbacks(this)
+			if (activity !== activity()) return
+			activity.application.unregisterActivityLifecycleCallbacks(this)
+			GpuiHost.destroyed(activity)
 		}
 
 		override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -312,7 +314,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	init {
 		clipChildren = false
 		Fonts.readAssets(context.assets)
-		activity()?.application?.registerActivityLifecycleCallbacks(lifecycle)
+		activity()?.let {
+			it.application.registerActivityLifecycleCallbacks(lifecycle)
+			GpuiHost.shows(it)
+		}
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
 	}
 
@@ -503,6 +508,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun attach() {
 		Bridge.host?.detach()
 		Bridge.host = this
+		activity()?.let(GpuiHost::shows)
 		attachesAtLayout = false
 		applied = 0
 		reportedFocus = NO_NODE

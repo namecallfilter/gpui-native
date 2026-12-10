@@ -10,7 +10,7 @@ use jni::{JValue, JavaVM, jni_sig, jni_str};
 use log::LevelFilter;
 
 use crate::native::android::turn_times::TurnTimes;
-use crate::native::{self, EventSender, Fonts, Host};
+use crate::native::{self, EventSender, Fonts, Host, HostRequest};
 
 // SAFETY: `android_entry!` is what defines this symbol, as a safe function of this signature.
 unsafe extern "Rust" {
@@ -37,6 +37,47 @@ impl Host for Bridge {
 				.map(drop)
 			})
 			.expect("`Bridge.submit` only posts the batch to the main thread");
+	}
+
+	fn request(&mut self, request: HostRequest) {
+		self.vm
+			.attach_current_thread(|env| {
+				let (method, request, name, arguments) = match request {
+					HostRequest::Call {
+						request,
+						name,
+						arguments,
+					} => (jni_str!("call"), request, name, arguments),
+					HostRequest::OpenStream {
+						request,
+						name,
+						arguments,
+					} => (jni_str!("openStream"), request, name, arguments),
+					HostRequest::Cancel { request } => {
+						let request = JValue::Long(request.0.cast_signed());
+						let signature = jni_sig!("(J)V");
+						return env
+							.call_static_method(&*self.class, jni_str!("cancel"), signature, &[
+								request,
+							])
+							.map(drop);
+					}
+				};
+				let name = env.new_string(name)?;
+				let arguments = env.new_string(arguments)?;
+				env.call_static_method(
+					&*self.class,
+					method,
+					jni_sig!("(JLjava/lang/String;Ljava/lang/String;)V"),
+					&[
+						JValue::Long(request.0.cast_signed()),
+						JValue::Object(&name),
+						JValue::Object(&arguments),
+					],
+				)
+				.map(drop)
+			})
+			.expect("`Bridge` only posts the request to the main thread");
 	}
 
 	fn turn_took(&mut self, took: Duration) {

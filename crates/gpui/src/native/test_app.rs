@@ -14,7 +14,7 @@ use gpui_native_wire::{
 
 use crate::executor::send_task;
 use crate::native::{
-	BackEvent, DragEnded, Engine, Environment, Host, HostEvent, RangeAction, Settled,
+	BackEvent, DragEnded, Engine, Environment, Host, HostEvent, HostRequest, RangeAction, Settled,
 };
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, Pixels};
 
@@ -29,6 +29,7 @@ const STALLED: Duration = Duration::from_secs(60);
 pub struct TestApp {
 	engine: Engine,
 	submitted: Receiver<Vec<u8>>,
+	requests: Receiver<HostRequest>,
 	/// The tasks of the foreground executor that can make progress.
 	tasks: Receiver<Runnable>,
 	batches: Vec<Vec<u8>>,
@@ -47,12 +48,21 @@ struct Attached {
 	applied: BatchSeq,
 }
 
-struct ChannelHost(Sender<Vec<u8>>);
+struct ChannelHost {
+	batches: Sender<Vec<u8>>,
+	requests: Sender<HostRequest>,
+}
 
 impl Host for ChannelHost {
 	fn submit(&mut self, batch: Vec<u8>) {
-		self.0
+		self.batches
 			.send(batch)
+			.expect("the `TestApp` that owns this host also owns the receiver");
+	}
+
+	fn request(&mut self, request: HostRequest) {
+		self.requests
+			.send(request)
 			.expect("the `TestApp` that owns this host also owns the receiver");
 	}
 }
@@ -69,16 +79,21 @@ impl TestApp {
 	/// Creates an app as [`TestApp::new`] does, whose assets are those of `asset_source`.
 	#[must_use]
 	pub fn with_assets(asset_source: impl AssetSource) -> Self {
-		let (sender, submitted) = mpsc::channel();
+		let (batch_sender, submitted) = mpsc::channel();
+		let (request_sender, requests) = mpsc::channel();
 		let (task_sender, tasks) = mpsc::channel();
 		let executor = ForegroundExecutor::new(move |task| send_task(&task_sender, task));
 		let mut app = Self {
 			engine: Engine::new(
-				Box::new(ChannelHost(sender)),
+				Box::new(ChannelHost {
+					batches: batch_sender,
+					requests: request_sender,
+				}),
 				executor,
 				Arc::new(asset_source),
 			),
 			submitted,
+			requests,
 			tasks,
 			batches: Vec::new(),
 			attached: None,
@@ -583,6 +598,12 @@ impl TestApp {
 		mem::take(&mut self.batches)
 	}
 
+	/// Returns what the app asked of its Android code since the last call, oldest first. The test
+	/// answers with [`send`](Self::send).
+	pub fn take_host_requests(&mut self) -> Vec<HostRequest> {
+		self.requests.try_iter().collect()
+	}
+
 	/// Runs turns until nothing is left that starts one: no batch for the host to report applied,
 	/// no pending effect, and no task of the foreground executor that can make progress.
 	///
@@ -689,7 +710,11 @@ impl TestApp {
 			| HostEvent::ValueChanged { .. }
 			| HostEvent::ValueSettled { .. }
 			| HostEvent::DragEnded { .. }
-			| HostEvent::Environment { .. } => {}
+			| HostEvent::Environment { .. }
+			| HostEvent::Reply { .. }
+			| HostEvent::StreamItem { .. }
+			| HostEvent::StreamEnded { .. }
+			| HostEvent::RequestFailed { .. } => {}
 		}
 		self.engine.handle(event);
 	}

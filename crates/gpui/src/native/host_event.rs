@@ -2,12 +2,13 @@ use std::time::Duration;
 
 use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase, ValueId};
 
-use crate::native::{DragEnded, Environment, RangeAction, Settled};
+use crate::native::{DragEnded, Environment, HostError, RangeAction, RequestId, Settled};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
-/// Every event names the attachment it comes from, and one from an attachment that is no longer
-/// the current one is dropped.
+/// Every event but the four that answer a [`HostRequest`](crate::native::HostRequest) names the
+/// attachment it comes from, and one from an attachment that is no longer the current one is dropped.
+/// A request outlives attachments, and an answer to one that the app has dropped is dropped.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum HostEvent {
@@ -278,5 +279,16 @@ pub enum HostEvent {
 		seq: BatchSeq,
 		value: ValueId,
 		ended: DragEnded,
+	},
+	/// The method that `request` called returned `value`, which is JSON.
+	Reply { request: RequestId, value: String },
+	/// The stream that `request` opened emitted `value`, which is JSON.
+	StreamItem { request: RequestId, value: String },
+	/// The stream that `request` opened has ended.
+	StreamEnded { request: RequestId },
+	/// The call or the stream `request` ended with `error`.
+	RequestFailed {
+		request: RequestId,
+		error: HostError,
 	},
 }
