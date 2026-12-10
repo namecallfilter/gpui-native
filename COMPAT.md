@@ -1088,6 +1088,22 @@ features and font fallbacks.
     its Activity an `intent-filter` for its links, and `android:launchMode="singleTask"` to have them open the Activity
     there is and not another over it. `GpuiActivity` gives the app its intents, and an Activity of the app's own that
     shows a `GpuiView` gives them with `GpuiHost.deliverIntent`.
+- **Notifications**, which GPUI lacks, are methods of the host's own too. They need no Activity, so a method that the app's
+  Android code calls can post them.
+  - `CreateNotificationChannel` creates a channel with a name, a description and a `NotificationImportance`, or renames
+    it. The importance of a channel that was created before stays as the user has it. `DeleteNotificationChannel` deletes
+    one.
+  - `PostNotification` shows a title and a text in a channel, in place of the notification with the same id, and
+    `CancelNotification` takes one away. It returns `NotificationStatus::Blocked`, and shows nothing, where Android drops
+    it: without the `POST_NOTIFICATIONS` permission, which the app's manifest names and `RequestPermissions` asks for, or
+    with the app's notifications or the channel turned off. It fails if the channel is not created.
+  - A tap on a notification dismisses it and opens the Activity that the launcher starts. With a `link`, the app's
+    `Intents` give an `Intent` whose `data` is the link, whether the tap starts the app or comes to the Activity it has.
+    An app that posts links gives that Activity `android:launchMode="singleTask"`. Without it, once a link has started the
+    Activity, the launcher's icon or a notification with no link opens another over it.
+  - The app's manifest names the icon of its notifications in the `io.github.namecallfilter.gpui.notification_icon`
+    meta-data of its `application`.
+  - Notifications with more to them, such as buttons or progress, are for the app's own Android code.
 - **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad` and `with_content_mask` in its
   closures, and what they draw is sent to the host, which draws it again whenever it shows the canvas.
   Painting outside of a canvas's closures panics.

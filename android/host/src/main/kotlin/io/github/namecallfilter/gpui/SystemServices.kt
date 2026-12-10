@@ -46,6 +46,7 @@ internal object SystemServices {
 		PictureInPicture.registerMethods()
 		MediaSessions.registerMethods(app)
 		SystemIntents.register()
+		Notifications(app).registerMethods()
 	}
 
 	// Android matches schemes by case, and a URL can have its scheme in any.
