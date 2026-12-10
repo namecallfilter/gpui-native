@@ -24,8 +24,9 @@ use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
 use crate::{
-	AnyElement, AnyView, App, Background, BorderStyle, Bounds, Context, Corners, Edges, ElementId,
-	Entity, EntityId, FocusHandle, Hsla, Path, Pixels, Point, Size, transparent_black,
+	Action, AnyElement, AnyView, App, Background, BorderStyle, Bounds, Context, Corners, Edges,
+	ElementId, Entity, EntityId, FocusHandle, Hsla, Path, Pixels, Point, Size, WeakFocusHandle,
+	transparent_black,
 };
 
 /// The variables that can be configured when creating a new window.
@@ -402,6 +403,15 @@ impl Window {
 		}
 	}
 
+	/// Dispatch the given action on the currently focused element.
+	///
+	/// It is dispatched once the code that runs now has returned, on the element that has focus now, as
+	/// [`InteractiveElement::on_action`](crate::InteractiveElement::on_action) says.
+	pub fn dispatch_action(&mut self, action: Box<dyn Action>, cx: &mut App) {
+		let focus = self.focus.target().cloned();
+		cx.defer(move |cx| cx.run_action(&*action, focus.as_ref()));
+	}
+
 	/// Returns whether this window is focused by the operating system (receiving key events).
 	///
 	/// A view that asks this while it renders is rendered again when it changes.
@@ -773,6 +783,9 @@ pub fn outline(
 pub(crate) struct Presentation {
 	window: Window,
 	tree: Tree,
+	/// The node whose view the host last said has input focus, whether or not its element tracks a
+	/// handle.
+	focused_node: Option<NodeId>,
 }
 
 /// What takes a host to the window as it was last rendered.
@@ -792,6 +805,7 @@ impl Presentation {
 		Self {
 			window,
 			tree: Tree::new(),
+			focused_node: None,
 		}
 	}
 
@@ -802,6 +816,22 @@ impl Presentation {
 	/// The window, and the event targets of it as it was last rendered.
 	pub(crate) fn window_and_event_targets(&mut self) -> (&mut Window, &EventTargets) {
 		(&mut self.window, self.tree.event_targets())
+	}
+
+	/// The node that a key reaches first.
+	pub(crate) fn focused_key_node(&self) -> Option<NodeId> {
+		self.key_node(self.window.focus.target())
+	}
+
+	/// The node that a key reaches first while `focus` is the handle that has focus: that of the element
+	/// that tracks it, or the one that the host has focused, or else the window's outermost. A node that
+	/// no event reaches is passed over.
+	pub(crate) fn key_node(&self, focus: Option<&WeakFocusHandle>) -> Option<NodeId> {
+		let targets = self.tree.event_targets();
+		let tracking = focus.and_then(|handle| targets.node_tracking(handle));
+		let nodes = [tracking, self.focused_node, self.tree.root()];
+		let mut nodes = nodes.into_iter().flatten();
+		nodes.find(|node| targets.contains(*node))
 	}
 
 	/// The tree, for what a host tells of its views to be recorded in.
@@ -816,6 +846,7 @@ impl Presentation {
 	/// rendered, even if the host has yet to apply that render: once it does, the view of `node`
 	/// shows that element, or is gone and has no focus.
 	pub(crate) fn focus_moved_on_host(&mut self, node: Option<NodeId>) {
+		self.focused_node = node;
 		let handle = node.and_then(|node| self.tree.event_targets().focus_handle(node));
 		self.window.focus.moved_on_host(handle);
 	}
@@ -823,7 +854,7 @@ impl Presentation {
 	/// Records in the tree where the host has the list `node`, and tells the scroll handler of
 	/// the state that the list shows.
 	pub(crate) fn list_scrolled(&mut self, cx: &mut App, node: NodeId, scrolled: ListScrolled) {
-		let Self { window, tree } = self;
+		let Self { window, tree, .. } = self;
 		if let Some((state, event)) = tree.list_scrolled(node, scrolled) {
 			state.scrolled(&event, window, cx);
 		}
@@ -842,7 +873,7 @@ impl Presentation {
 	/// window, the batch takes focus from every view. A host with no views yet has none focused
 	/// until a batch focuses one, so when no element tracks the focused handle, nothing has focus.
 	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
-		let Self { window, tree } = self;
+		let Self { window, tree, .. } = self;
 		for view in tree.views_to_render() {
 			cx.notified.insert(view);
 			cx.render_state = RenderState::Invalidated;
@@ -885,6 +916,7 @@ impl Presentation {
 			window
 				.focus
 				.rendered(tree.event_targets().focusables(), tree.tab_order());
+			cx.keys.rendered(tree.event_targets().listen_to_keys());
 			cx.notified.clear();
 			cx.render_state = RenderState::UpToDate;
 		}

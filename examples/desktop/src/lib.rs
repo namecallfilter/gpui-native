@@ -3,12 +3,16 @@
 //! files, and drafts that scroll, the second of which is locked and is passed over too. Two more
 //! buttons move focus as the app does, to the next stop and to the one before. What a keyboard
 //! focuses lightens.
+//!
+//! Ctrl+Enter sends the mail, Ctrl+K and then Ctrl+D discards it, and X archives the draft that has
+//! focus. Everywhere else X is a letter, as in the note at the bottom. A third button has the app say
+//! which key went down, before Android does with it what it does.
 
-use gpui::native::SafeAreaElement;
+use gpui::native::{SafeAreaElement, TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div, px, rgb,
-	uniform_list, white,
+	App, Application, Div, Entity, KeyBinding, KeyDownEvent, Result, Stateful, Window,
+	WindowHandle, WindowOptions, actions, div, px, rgb, uniform_list, white,
 };
 
 fn main() {
@@ -19,22 +23,44 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
+actions!(mail, [Archive, Discard, Send]);
+
 const FILES: [&str; 2] = ["File 1", "File 2"];
 const DRAFTS: [&str; 5] = ["Draft 1", "Draft 2", "Draft 3", "Draft 4", "Draft 5"];
 const LOCKED_DRAFT: usize = 1;
 
 /// The app's one screen.
 #[derive(Debug)]
-pub struct Mail;
+pub struct Mail {
+	note: Entity<TextInputState>,
+	/// What the app did last.
+	status: String,
+	says_keys: bool,
+}
+
+impl Mail {
+	fn say(&mut self, status: impl Into<String>, cx: &mut Context<Self>) {
+		self.status = status.into();
+		cx.notify();
+	}
+}
 
 impl Render for Mail {
-	fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let buttons = row()
 			.tab_group()
 			.tab_index(1)
 			.tab_stop(false)
-			.child(item("Send").tab_index(0))
-			.child(item("Discard").tab_index(0))
+			.child(
+				item("Send")
+					.tab_index(0)
+					.on_click(|_, window, cx| window.dispatch_action(Box::new(Send), cx)),
+			)
+			.child(
+				item("Discard")
+					.tab_index(0)
+					.on_click(|_, window, cx| window.dispatch_action(Box::new(Discard), cx)),
+			)
 			.child(item("Help").on_click(|_, _, _| {}).tab_stop(false));
 		let fields = row()
 			.child(item("To").tab_index(0))
@@ -44,7 +70,11 @@ impl Render for Mail {
 			FILES[range].iter().map(file).collect()
 		});
 		let drafts = DRAFTS.iter().enumerate().map(|(at, name)| {
+			let archive = cx.listener(move |mail, _: &Archive, _, cx| {
+				mail.say(format!("Archived {name}"), cx);
+			});
 			let draft = item(name).tab_index(0);
+			let draft = draft.key_context("Draft").on_action(archive);
 			draft.when(at == LOCKED_DRAFT, |draft| draft.tab_stop(false))
 		});
 		let drafts = div()
@@ -66,7 +96,23 @@ impl Render for Mail {
 				item("Previous stop")
 					.tab_stop(false)
 					.on_click(|_, window, _| window.focus_prev()),
+			)
+			.child(
+				item("Say keys")
+					.tab_stop(false)
+					.on_click(cx.listener(|mail, _, _, cx| {
+						mail.says_keys = !mail.says_keys;
+						let status = if mail.says_keys {
+							"Saying keys"
+						} else {
+							"Not saying keys"
+						};
+						mail.say(status, cx);
+					})),
 			);
+		let says_key = cx.listener(|mail, event: &KeyDownEvent, _, cx| {
+			mail.say(format!("Key {}", event.keystroke.unparse()), cx);
+		});
 		div()
 			.flex()
 			.flex_col()
@@ -76,11 +122,16 @@ impl Render for Mail {
 			.p_4()
 			.bg(rgb(0x1e_1f22))
 			.text_color(white())
+			.on_action(cx.listener(|mail, _: &Send, _, cx| mail.say("Sent", cx)))
+			.on_action(cx.listener(|mail, _: &Discard, _, cx| mail.say("Discarded", cx)))
+			.when(self.says_keys, |screen| screen.on_key_down(says_key))
 			.child(buttons)
 			.child(fields)
 			.child(files.flex_none().h(px(112.)))
 			.child(drafts)
 			.child(moves)
+			.child(text_input(&self.note).bg(rgb(0x3b_3d44)).tab_stop(false))
+			.child(self.status.clone())
 	}
 }
 
@@ -104,5 +155,17 @@ fn item(label: &'static str) -> Stateful<Div> {
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Mail>> {
-	cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Mail))
+	cx.bind_keys([
+		KeyBinding::new("ctrl-enter", Send, None),
+		KeyBinding::new("ctrl-k ctrl-d", Discard, None),
+		KeyBinding::new("x", Archive, Some("Draft")),
+	]);
+	cx.open_window(WindowOptions::default(), |_, cx| {
+		let note = cx.new(TextInputState::new);
+		cx.new(|_| Mail {
+			note,
+			status: "Not sent".to_owned(),
+			says_keys: false,
+		})
+	})
 }

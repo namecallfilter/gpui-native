@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use async_task::Runnable;
 
 use crate::event_targets::EventTargets;
+use crate::key_dispatch::OfferedKey;
 use crate::native::attachment::Attachment;
 use crate::native::{
 	ActivityState, AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, Host, HostEvent,
@@ -273,6 +274,16 @@ impl Engine {
 				seq,
 				node,
 			} => self.focus_changed(attachment, seq, node),
+			HostEvent::KeyDown {
+				attachment,
+				key,
+				event,
+			} => self.told_by(attachment, |app| {
+				app.key_down(OfferedKey { id: key, event });
+			}),
+			HostEvent::KeyUp { attachment, event } => {
+				self.told_by(attachment, |app| app.key_up(&event));
+			}
 			HostEvent::WindowActive { attachment, active } => {
 				self.told_by(attachment, |app| app.window_activated(active));
 			}
@@ -411,8 +422,8 @@ impl Engine {
 
 	/// Flushes the effects, renders the window if anything invalidated it, sends the host the
 	/// batch of what changed, releases the entities whose last handle the render dropped, gives the
-	/// host what the app asks and answers its Android code, and tells the host how long the turn that
-	/// `timer` times took.
+	/// host what the app asks and answers its Android code, the keys that the app could use and its
+	/// answers for those it was offered, and tells the host how long the turn that `timer` times took.
 	///
 	/// With no host attached, or while the host has a batch it has not applied, nothing is
 	/// rendered and the window stays invalidated, so the changes of every turn until then go out
@@ -431,6 +442,12 @@ impl Engine {
 		app.tell_fullscreen();
 		for request in app.host_requests.take_unsent() {
 			self.host.request(request);
+		}
+		if let Some(claims) = app.keys.take_changed_claims() {
+			self.host.claim_keys(claims);
+		}
+		for (key, used) in app.keys.take_answers() {
+			self.host.key_answered(key, used);
 		}
 		self.host.turn_took(timer.stop());
 	}

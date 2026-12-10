@@ -1143,6 +1143,7 @@ impl Commit<'_> {
 			tracked_focus_handle,
 			focusable,
 			tab_place,
+			key_context,
 			accessibility,
 			safe_area_padding,
 			transitions,
@@ -1240,6 +1241,7 @@ impl Commit<'_> {
 			listeners,
 			clickable: self.nodes.get(id).props.clickable(),
 			focus: focus_handle.map(FocusHandle::downgrade),
+			key_context,
 			holds_events: kind == NodeKind::Overlay || occludes,
 		};
 		self.nodes.get_mut(id).focus_handle = own_focus_handle;
@@ -1310,10 +1312,11 @@ impl Commit<'_> {
 
 	/// Has the host report events on `id` as `target` says, and the elements inside it find it as
 	/// the nearest target around them, if `target` takes any event: if it has listeners, is
-	/// clickable, tracks focus or is an overlay.
+	/// clickable, tracks focus, has a key context or is an overlay.
 	fn target(&mut self, id: NodeId, target: EventTarget, around: &mut Around<'_>) {
 		if target.clickable
 			|| target.focus.is_some()
+			|| target.key_context.is_some()
 			|| !target.listeners.is_empty()
 			|| target.holds_events
 		{

@@ -1,7 +1,7 @@
 [package]
 name = "desktop"
 version = "0.0.0"
-description = "A gpui-native app for a tablet with a keyboard: a mail that Tab and the arrow keys go through."
+description = "A gpui-native app for a tablet with a keyboard: a mail that Tab and the arrow keys go through and shortcuts act on."
 publish = false
 edition.workspace = true
 license.workspace = true

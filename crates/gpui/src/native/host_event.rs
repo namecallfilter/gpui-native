@@ -5,8 +5,9 @@ use gpui_native_wire::{
 };
 
 use crate::native::{
-	AppCallId, DragEnded, Environment, HostError, RangeAction, RequestId, Settled,
+	AppCallId, DragEnded, Environment, HostError, KeyId, RangeAction, RequestId, Settled,
 };
+use crate::{KeyDownEvent, KeyUpEvent};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
@@ -254,6 +255,20 @@ pub enum HostEvent {
 	Frame {
 		attachment: AttachmentId,
 		time: Duration,
+	},
+	/// The key that the host calls `key` went down. A host offers the app those that
+	/// [`Host::claim_keys`](crate::native::Host::claim_keys) says it could use, and those that go down
+	/// while one waits for its answer, and is told of each whether the app used it with
+	/// [`Host::key_answered`](crate::native::Host::key_answered).
+	KeyDown {
+		attachment: AttachmentId,
+		key: KeyId,
+		event: KeyDownEvent,
+	},
+	/// A key came up while the app could use [every key](crate::native::KeyClaims::All).
+	KeyUp {
+		attachment: AttachmentId,
+		event: KeyUpEvent,
 	},
 	/// The host has let go of `row`, a node it was given for a row of the list `node`: it wants
 	/// no node for that row and none of its views shows the node. The app deletes the node. A

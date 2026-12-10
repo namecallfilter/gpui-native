@@ -342,6 +342,32 @@ features and font fallbacks.
   with a `tab_index` that tracks no handle has one of its own, as in GPUI, though it has no id. Where GPUI passes
   over the `tab_index` and `tab_stop` of an element that tracks a handle, here they count for what the handle was
   not given. The index and the stop of a `FocusHandle` are set by its methods and are not fields.
+- **Keys and actions:** `actions!`, the `Action` derive, `App::bind_keys`, key contexts and their predicates, and
+  the order in which an action and a key reach their listeners are GPUI's. What differs is that Android has the
+  keys too, and wants each back if the app does not use it:
+  - The app is given the keys of a hardware keyboard, after the keyboard app has passed on them, and none that an
+    on-screen keyboard sends. A key is named as GPUI names it on Linux: `ctrl`, `alt`, `shift`, `super` for the
+    Meta key and `fn`. A letter has the name of the Latin key in its place. Back, volume and the other keys that
+    GPUI has no name for, dead keys and the modifiers alone go to Android only.
+  - The host gives the app only the keys that are part of a binding, in whatever context, and all of them while an
+    element listens to keys with `on_key_down` and the like. Such a key waits for the app's thread, and those
+    pressed after it wait with it, but for those that go to Android only. If no listener takes its action and none
+    calls `stop_propagation` for the key, Android then has it, in order, as if the app had not: it is typed, clicks
+    or moves focus. With nothing focused, Android has it once it is released. The other keys never wait. A key
+    that could be the first of a longer binding waits for up to a second, as in GPUI.
+  - Android does not act on the release of a key that the app used. `stop_propagation` for a key that comes up
+    only keeps it from the app's other listeners.
+  - A key that the app was given and does not use loses what the system falls back to, such as Back for Escape.
+  - A key goes to the element whose handle has focus, or to the one whose view Android has focused, and outwards
+    from there, out of overlays too. With nothing focused it reaches the window's outermost element, where in GPUI
+    it reaches only the listeners of the app, so the shortcuts of the whole window belong there. The first Tab,
+    arrow, Space, Enter or Escape after a touch, with no modifier, gives an element focus if one can have it, and
+    the app is not given it.
+  - `Window::dispatch_action` and `App::dispatch_action` run the listeners once the code that calls them has
+    returned. With no window, only those of `App::on_action` run.
+
+  `KeyBinding::new` panics with the text that does not parse. An action built by name is found among those that
+  the macros registered, at each call.
 - **Text inputs**, which GPUI lacks, are made with `gpui::native::text_input`, an Android `EditText` that
   shows and edits the text of a `TextInputState` entity. The state's text is what the host last said the
   input has, which counts what the keyboard is composing, or what the app set since. The state emits
@@ -1367,11 +1393,16 @@ features and font fallbacks.
 Nothing below exists yet. Using it is a compile error, never a silent no-op.
 
 - Input: every method of `InteractiveElement` but `id`, `group`, `track_focus`, `focus_visible`, the three of
-  the tab order, `occlude` and the four mouse listeners,
+  the tab order, `key_context`, the three that listen to actions, the four that listen to keys, `occlude` and the
+  four mouse listeners,
   and of `StatefulInteractiveElement` but `on_click`, `active`, `group_active`, `focusable`, `track_scroll` and
   the three that make it scroll,
-  the methods of `Interactivity`, hover, drag and drop, the scroll wheel, the other input events,
-  keystrokes, actions and key bindings.
+  the methods of `Interactivity`, hover, drag and drop, the scroll wheel and the other input events.
+- Keys and actions: `on_modifiers_changed`, `Window::modifiers` and `capslock`, `observe_keystrokes`,
+  `intercept_keystrokes`, `dispatch_keystroke` and what tells of the keys that wait, `Keymap` with
+  `App::key_bindings`, `all_action_names`, `is_action_available` and whatever else looks a binding or an action up,
+  `KeyBinding::load` and a binding's `KeyBindingMetaIndex`, `KeybindingKeystroke` and the keyboard layouts and
+  mappers, `KeyContext::new_with_defaults`, and `KeyBindingContextPredicate::is_superset`.
 - Focus: the focus styles that `InteractiveElement::focus` shows while the element is focused and `in_focus`
   while something in it is, whether or not a key moved focus there, `FocusHandle::dispatch_action`,
   `FocusId`, the `Focusable` and `ManagedView` traits,
