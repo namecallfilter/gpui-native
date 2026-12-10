@@ -7,7 +7,6 @@
 //! touches in, numbers on the host that move props
 //! without a render, overlays, props that take their lengths from the frames of other
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
-//! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
 //! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
 //! permissions, pickers, share sheet, intents and notifications.
 
