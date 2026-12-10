@@ -65,6 +65,7 @@ wire_enum! {
 	pub(crate) enum PaintTag {
 		Solid = 0,
 		LinearGradient = 1,
+		RadialGradient = 2,
 	}
 }
 
@@ -97,6 +98,21 @@ wire_struct! {
 		start_color: Rgba,
 		end_x: f32,
 		end_y: f32,
+		end_color: Rgba,
+	}
+}
+
+wire_struct! {
+	/// A gradient out from the center, in dp, to the radius. A point has the color of how far out
+	/// it is, as a fraction of the radius: the start color up to the start, the end color from the
+	/// end, which is not before the start, and between them the two mixed in sRGB.
+	RadialGradient {
+		center_x: f32,
+		center_y: f32,
+		radius: NonNegative,
+		start: f32,
+		start_color: Rgba,
+		end: f32,
 		end_color: Rgba,
 	}
 }
@@ -153,6 +169,7 @@ wire_struct! {
 pub enum Paint {
 	Solid(Rgba),
 	LinearGradient(LinearGradient),
+	RadialGradient(RadialGradient),
 }
 
 /// A part of an outline, from the point the part before it ends at. Points are in dp.
@@ -519,7 +536,7 @@ impl<'list> Value<'list> for Segments<'list> {
 	}
 }
 
-fn write_segments(segments: &[Segment], out: &mut Vec<u8>) {
+pub(crate) fn write_segments(segments: &[Segment], out: &mut Vec<u8>) {
 	count(segments).write(out);
 	for segment in segments {
 		segment.write(out);
@@ -603,6 +620,10 @@ impl Value<'_> for Paint {
 				PaintTag::LinearGradient.write(out);
 				gradient.write(out);
 			}
+			Self::RadialGradient(gradient) => {
+				PaintTag::RadialGradient.write(out);
+				gradient.write(out);
+			}
 		}
 	}
 
@@ -610,6 +631,7 @@ impl Value<'_> for Paint {
 		Ok(match PaintTag::read(reader)? {
 			PaintTag::Solid => Self::Solid(Value::read(reader)?),
 			PaintTag::LinearGradient => Self::LinearGradient(Value::read(reader)?),
+			PaintTag::RadialGradient => Self::RadialGradient(Value::read(reader)?),
 		})
 	}
 }

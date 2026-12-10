@@ -93,6 +93,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::AvoidKeyboard(avoids) => return Effect::Keyboard(avoids),
 		Prop::BorderOverlay(overlays) => return Effect::BorderOverlay(overlays),
 		Prop::Background(_)
+		| Prop::BackgroundGradient(_)
+		| Prop::ClipShape(_)
 		| Prop::TextColor(_)
 		| Prop::Clickable(_)
 		| Prop::Ripple(_)

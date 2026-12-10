@@ -131,7 +131,8 @@ is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across
 and down, and rows scrolled half out of an element that scrolls and of a list, whose raised boxes
-cast their shadows on the next row, and `examples/fonts` is text in a family of fonts that the app
+cast their shadows on the next row, `examples/effects` is boxes filled with linear and radial gradients
+and boxes cut to a diamond with a hole in it, and `examples/fonts` is text in a family of fonts that the app
 brings in its APK, at four weights, in italic, in runs and in an input, and a line in a family that
 neither the app nor the device has.
 

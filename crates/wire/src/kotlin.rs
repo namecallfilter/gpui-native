@@ -15,12 +15,14 @@ use crate::binding::Easing;
 use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
 use crate::display_list::{
-	ClipRect, CommandTag, FillRule, LineCap, LineJoin, LinearGradient, PaintTag, Quad, SegmentTag,
-	Stroke, Transform,
+	ClipRect, CommandTag, FillRule, LineCap, LineJoin, LinearGradient, PaintTag, Quad,
+	RadialGradient, SegmentTag, Stroke, Transform,
 };
 use crate::drag::{ContentScroll, Drag, DragKind, TravelUnit};
 use crate::frame_length::{FrameLength, FrameQuantity};
+use crate::gradient::{Gradient, GradientKind};
 use crate::image_load::ImageLoad;
+use crate::outline::Outline;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::system_bar_icons::SystemBarIcons;
@@ -78,6 +80,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("LineJoin", LineJoin::VARIANTS),
 	("Paint", PaintTag::VARIANTS),
 	("PathSegment", SegmentTag::VARIANTS),
+	("GradientKind", GradientKind::VARIANTS),
 	("TimingKind", TimingKind::VARIANTS),
 	("TravelUnit", TravelUnit::VARIANTS),
 	("DragKind", DragKind::VARIANTS),
@@ -133,6 +136,12 @@ enum Kind {
 	ValueRange,
 	/// The `DisplayList` class that [`display_list`] writes.
 	DisplayList,
+	/// The `Gradient` class that [`generate`] writes.
+	Gradient,
+	/// The `Outline` class that [`generate`] writes.
+	Outline,
+	/// The segments of an outline, as an Android `Path` that the host's `readPath` reads.
+	Path,
 	/// Numbers, as a `FloatArray`.
 	Floats,
 	/// The `Drag` class that [`generate`] writes.
@@ -193,7 +202,7 @@ impl One {
 			| "TextAlign" | "ObjectFit" | "InputType" | "ImeAction" | "Role" | "Toggled"
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
-			| "ContentScroll" | "Sides" | "ImageCachePolicy" => Kind::Code,
+			| "ContentScroll" | "Sides" | "ImageCachePolicy" | "GradientKind" | "FillRule" => Kind::Code,
 			"u32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,
@@ -209,6 +218,9 @@ impl One {
 			"PropId" => Kind::Prop,
 			"ValueRange" => Kind::ValueRange,
 			"DisplayList<'text>" => Kind::DisplayList,
+			"Gradient" => Kind::Gradient,
+			"Outline<'text>" => Kind::Outline,
+			"Segments<'text>" => Kind::Path,
 			"SnapPoints<'text>" => Kind::Floats,
 			"Drag<'text>" => Kind::Drag,
 			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
@@ -235,6 +247,9 @@ impl One {
 			Kind::AnimatedValues => "AnimatedValues",
 			Kind::ValueRange => "ValueRange",
 			Kind::DisplayList => "DisplayList",
+			Kind::Gradient => "Gradient",
+			Kind::Outline => "Outline",
+			Kind::Path => "Path",
 			Kind::Floats => "FloatArray",
 			Kind::Drag => "Drag",
 		};
@@ -261,6 +276,9 @@ impl One {
 			Kind::Prop => "buffer.getShort().toInt() and 0xFFFF",
 			Kind::ValueRange => "readValueRange(buffer)",
 			Kind::DisplayList => "readDisplayList(buffer)",
+			Kind::Gradient => "readGradient(buffer)",
+			Kind::Outline => "readOutline(buffer)",
+			Kind::Path => "readPath(buffer)",
 			Kind::Floats => "FloatArray(buffer.getInt()) { buffer.getFloat() }",
 			Kind::Drag => "readDrag(buffer)",
 		};
@@ -325,6 +343,10 @@ impl One {
 			Kind::Timing => panic!("write the Kotlin for a timing that is a default"),
 			Kind::Prop => panic!("write the Kotlin for a prop id that is a default"),
 			Kind::Drag => panic!("write the Kotlin for a drag that is a default"),
+			Kind::Gradient => panic!("write the Kotlin for a gradient that is a default"),
+			Kind::Outline | Kind::Path => {
+				panic!("write the Kotlin for an outline that is a default")
+			}
 			Kind::DisplayList => {
 				assert_eq!(
 					bytes, [0; 16],
@@ -345,6 +367,7 @@ fn generate() -> String {
 	let mut kotlin = format!(
 		"// Generated from the tables in crates/wire. Do not edit: see crates/wire/src/kotlin.rs.\n\
 		 package io.github.namecallfilter.gpui\n\n\
+		 import android.graphics.Path\n\
 		 import java.nio.ByteBuffer\n\
 		 import java.nio.ByteOrder\n\n\
 		 internal object Wire {{\n\
@@ -378,6 +401,22 @@ fn generate() -> String {
 			"([x2], [y2]).",
 		],
 		Easing::FIELDS,
+	));
+	kotlin.push_str(&class(
+		"Gradient",
+		&[
+			"A gradient that fills a box, placed by the box's size: along [angle], in CSS's degrees, or out",
+			"from the center, in fractions of the box's sides, to [radius], a fraction of its shorter side.",
+		],
+		Gradient::FIELDS,
+	));
+	kotlin.push_str(&class(
+		"Outline",
+		&[
+			"The shape inside [segments], by the [FillRule] [rule], in a box [width] by [height], which it is",
+			"stretched with.",
+		],
+		Outline::FIELDS,
 	));
 	kotlin.push_str(&class(
 		"ValueRange",
@@ -515,6 +554,13 @@ fn display_list() -> String {
 			"A gradient from the start to the end, in dp, with the color of the nearer end past them.",
 		],
 		LinearGradient::FIELDS,
+	);
+	add(
+		"RadialGradient",
+		&[
+			"A gradient out from the center to [radius], in dp, with its stops as fractions of the radius.",
+		],
+		RadialGradient::FIELDS,
 	);
 	add(
 		"ClipRect",

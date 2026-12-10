@@ -1,6 +1,7 @@
 // Generated from the tables in crates/wire. Do not edit: see crates/wire/src/kotlin.rs.
 package io.github.namecallfilter.gpui
 
+import android.graphics.Path
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -183,6 +184,8 @@ internal object Wire {
 		const val BORDER_GAP_START = 222
 		const val BORDER_GAP_LENGTH = 223
 		const val REPORTS_IMAGE_LOAD = 224
+		const val BACKGROUND_GRADIENT = 230
+		const val CLIP_SHAPE = 231
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -422,6 +425,7 @@ internal object Wire {
 	object Paint {
 		const val SOLID = 0
 		const val LINEAR_GRADIENT = 1
+		const val RADIAL_GRADIENT = 2
 	}
 
 	object PathSegment {
@@ -430,6 +434,11 @@ internal object Wire {
 		const val QUAD_TO = 2
 		const val CUBIC_TO = 3
 		const val CLOSE = 4
+	}
+
+	object GradientKind {
+		const val LINEAR = 0
+		const val RADIAL = 1
 	}
 
 	object TimingKind {
@@ -666,6 +675,30 @@ internal object Wire {
 		)
 
 	/**
+	 * A gradient out from the center to [radius], in dp, with its stops as fractions of the radius.
+	 */
+	data class RadialGradient(
+		val centerX: Float,
+		val centerY: Float,
+		val radius: Float,
+		val start: Float,
+		val startColor: Int,
+		val end: Float,
+		val endColor: Int,
+	)
+
+	internal fun readRadialGradient(buffer: ByteBuffer) =
+		RadialGradient(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getInt(),
+			buffer.getFloat(),
+			buffer.getInt(),
+		)
+
+	/**
 	 * A rectangle that what is drawn is clipped to, in dp.
 	 */
 	data class ClipRect(
@@ -751,6 +784,7 @@ internal object Wire {
 	object Fields {
 		const val STROKE = "zbbznn"
 		const val LINEAR_GRADIENT = "nncnnc"
+		const val RADIAL_GRADIENT = "nnzncnc"
 		const val CLIP_RECT = "nnzz"
 		const val TRANSFORM = "nnnnn"
 		const val QUAD = "nnzzzzzzczzzzc"
@@ -774,6 +808,54 @@ internal object Wire {
 			buffer.getFloat(),
 			buffer.getFloat(),
 			buffer.getFloat(),
+		)
+
+	/**
+	 * A gradient that fills a box, placed by the box's size: along [angle], in CSS's degrees, or out
+	 * from the center, in fractions of the box's sides, to [radius], a fraction of its shorter side.
+	 */
+	data class Gradient(
+		val kind: Int,
+		val angle: Float,
+		val centerX: Float,
+		val centerY: Float,
+		val radius: Float,
+		val start: Float,
+		val startColor: Int,
+		val end: Float,
+		val endColor: Int,
+	)
+
+	internal fun readGradient(buffer: ByteBuffer) =
+		Gradient(
+			buffer.get().toInt(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getInt(),
+			buffer.getFloat(),
+			buffer.getInt(),
+		)
+
+	/**
+	 * The shape inside [segments], by the [FillRule] [rule], in a box [width] by [height], which it is
+	 * stretched with.
+	 */
+	data class Outline(
+		val width: Float,
+		val height: Float,
+		val rule: Int,
+		val segments: Path,
+	)
+
+	internal fun readOutline(buffer: ByteBuffer) =
+		Outline(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.get().toInt(),
+			readPath(buffer),
 		)
 
 	/**
@@ -1085,6 +1167,8 @@ internal object Wire {
 		abstract fun borderGapStart(value: Float)
 		abstract fun borderGapLength(value: Float)
 		abstract fun reportsImageLoad(value: Boolean)
+		abstract fun backgroundGradient(value: Gradient?)
+		abstract fun clipShape(value: Outline?)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1226,6 +1310,8 @@ internal object Wire {
 				PropId.BORDER_GAP_START -> borderGapStart(buffer.getFloat())
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(buffer.getFloat())
 				PropId.REPORTS_IMAGE_LOAD -> reportsImageLoad(buffer.get().toInt() != 0)
+				PropId.BACKGROUND_GRADIENT -> backgroundGradient(if (buffer.get().toInt() != 0) readGradient(buffer) else null)
+				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1370,6 +1456,8 @@ internal object Wire {
 				PropId.BORDER_GAP_START -> borderGapStart(0.0f)
 				PropId.BORDER_GAP_LENGTH -> borderGapLength(0.0f)
 				PropId.REPORTS_IMAGE_LOAD -> reportsImageLoad(false)
+				PropId.BACKGROUND_GRADIENT -> backgroundGradient(null)
+				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1513,6 +1601,8 @@ internal object Wire {
 			borderGapStart(0.0f)
 			borderGapLength(0.0f)
 			reportsImageLoad(false)
+			backgroundGradient(null)
+			clipShape(null)
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

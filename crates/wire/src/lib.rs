@@ -40,6 +40,8 @@
 //! image       = source:string width:f32 height:f32   the value of a run's `image`
 //! shadows     = count:u32 shadow*
 //! shadow      = color:u32 x:f32 y:f32 blur:f32 spread:f32
+//! gradient    = kind:u8 angle:f32 center_x:f32 center_y:f32 radius:f32 start:f32 color:u32 end:f32 color:u32
+//! outline     = width:f32 height:f32 rule:u8 count:u32 segment*
 //! animated    = count:u32 (id:u16 value)*   each a prop that a transition can move
 //! range       = min:f32 max:f32 value:f32
 //! source      = 0:u8 | 1:u8 period:f32 repeat:u8   free, or looping over `period` ms
@@ -97,9 +99,11 @@ mod decode_error;
 mod display_list;
 mod drag;
 mod frame_length;
+mod gradient;
 mod image_load;
 #[cfg(test)]
 mod kotlin;
+mod outline;
 mod pointer_phase;
 mod prop;
 mod reader;
@@ -129,11 +133,13 @@ pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use display_list::{
 	ClipRect, Command, DisplayList, DisplayListBuf, FillRule, Floats, LineCap, LineJoin,
-	LinearGradient, NonNegative, Paint, Quad, Segment, Segments, Stroke, Transform,
+	LinearGradient, NonNegative, Paint, Quad, RadialGradient, Segment, Segments, Stroke, Transform,
 };
 pub use drag::{ContentScroll, Drag, DragKind, SnapPoints, SnapPointsBuf, TravelUnit};
 pub use frame_length::{FrameId, FrameLength, FrameLengths, FrameLengthsBuf, FrameQuantity};
+pub use gradient::{Gradient, GradientKind};
 pub use image_load::ImageLoad;
+pub use outline::{Outline, OutlineBuf};
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};

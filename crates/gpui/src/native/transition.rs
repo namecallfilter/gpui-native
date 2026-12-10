@@ -32,7 +32,7 @@ pub enum Animated {
 	Scale,
 	/// How far the element is turned.
 	Rotation,
-	/// The element's background color.
+	/// The element's background color. A gradient changes at once.
 	Background,
 	/// The color of the element's border.
 	BorderColor,

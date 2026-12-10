@@ -1,0 +1,146 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.graphics.Color
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Reads the screen, since the views are cut by the canvas that the screen is drawn with. Each box is 120 by 60 dp. */
+@RunWith(AndroidJUnit4::class)
+class EffectsTest {
+	@Test
+	fun aLinearGradientGoesBetweenItsStopsInsideTheCornersOfItsBox() {
+		show { scenario ->
+			awaitShown(scenario, Color.WHITE, 1, 1) { element(it, "Across") }
+			awaitShown(scenario, Color.RED, 20, 30) { element(it, "Across") }
+			awaitMix(scenario, (60.5f / 120 - 0.25f) / 0.5f, 60, 30, "Across")
+			awaitMix(scenario, (75.5f / 120 - 0.25f) / 0.5f, 75, 5, "Across")
+			awaitShown(scenario, Color.BLUE, 100, 30) { element(it, "Across") }
+		}
+	}
+
+	/**
+	 * GPUI turns a gradient's direction as its box is stretched from a square, so this one, at 45 degrees, goes twice as
+	 * far across as up: from 6.33, 56.83 to 113.67, 3.17, which is a gradient of 120 dp across the box's middle.
+	 */
+	@Test
+	fun aLinearGradientIsTurnedAsItsBoxIsStretched() {
+		show { scenario ->
+			awaitMix(scenario, 0f, 1, 58, "Corner")
+			awaitMix(scenario, 0.174f, 2, 2, "Corner")
+			awaitMix(scenario, 0.5f, 60, 30, "Corner")
+			awaitMix(scenario, 0.826f, 117, 57, "Corner")
+			awaitMix(scenario, 1f, 118, 1, "Corner")
+		}
+	}
+
+	/** The gradient goes out from 30, 30 for 30 dp. */
+	@Test
+	fun aRadialGradientGoesOutFromItsCenterAsFarInEachDirection() {
+		show { scenario ->
+			awaitMix(scenario, 0.024f, 30, 30, "Radial")
+			awaitMix(scenario, 15.5f / 30, 45, 30, "Radial")
+			awaitMix(scenario, 15.5f / 30, 30, 45, "Radial")
+			awaitMix(scenario, 14.5f / 30, 15, 30, "Radial")
+			awaitShown(scenario, Color.BLUE, 62, 30) { element(it, "Radial") }
+			awaitShown(scenario, Color.BLUE, 118, 1) { element(it, "Radial") }
+		}
+	}
+
+	@Test
+	fun aPressedColorCoversTheGradientUntilTheFingerGoesUp() {
+		show { scenario ->
+			val text = texts(scenario) { true }.single { it.text == "Pressed" }
+			val down = SystemClock.uptimeMillis()
+			touch(text, MotionEvent.ACTION_DOWN, down)
+			try {
+				awaitShown(scenario, GREEN, 60, 30) { element(it, "Pressed") }
+			} finally {
+				touch(text, MotionEvent.ACTION_UP, down)
+			}
+			awaitMix(scenario, 60.5f / 120, 60, 30, "Pressed")
+		}
+	}
+
+	/**
+	 * The diamond is drawn in a box 10 dp square, and reaches the middles of the sides of the box it is stretched to. Its
+	 * hole is from 48, 24 to 72, 36.
+	 */
+	@Test
+	fun aShapeStretchedToABoxCutsItsBorderAndWhatIsInIt() {
+		show { scenario ->
+			awaitShown(scenario, Color.WHITE, 20, 10) { element(it, "Cut") }
+			awaitShown(scenario, Color.WHITE, 100, 50) { element(it, "Cut") }
+			awaitShown(scenario, BLUE, 60, 3) { element(it, "Cut") }
+			awaitShown(scenario, GREEN, 40, 15) { element(it, "Cut") }
+			awaitShown(scenario, GREEN, 60, 20) { element(it, "Cut") }
+			awaitShown(scenario, Color.WHITE, 60, 30) { element(it, "Cut") }
+			awaitShown(scenario, Color.WHITE, 50, 26) { element(it, "Cut") }
+		}
+	}
+
+	@Test
+	fun aShapeCutsATextInputAndItsBorder() {
+		show { scenario ->
+			awaitShown(scenario, Color.WHITE, 20, 10, view = ::input)
+			awaitShown(scenario, BLUE, 60, 3, view = ::input)
+			awaitShown(scenario, GREEN, 80, 15, view = ::input)
+		}
+	}
+
+	/** The click that takes the shape also turns the gradient of the first box around, which changes nothing else of it. */
+	@Test
+	fun aBoxThatLosesItsShapeAndItsGradientIsDrawnWholeAndGetsThemBack() {
+		show { scenario ->
+			awaitShown(scenario, Color.RED, 20, 30) { element(it, "Across") }
+			awaitShown(scenario, Color.WHITE, 2, 2) { element(it, "Shaped") }
+			awaitMix(scenario, 40.5f / 120, 40, 20, "Shaped")
+
+			swap(scenario, "Shaped", "Whole")
+			awaitShown(scenario, Color.BLUE, 20, 30) { element(it, "Across") }
+			awaitShown(scenario, GREEN, 2, 2) { element(it, "Whole") }
+			awaitShown(scenario, GREEN, 60, 30) { element(it, "Whole") }
+
+			swap(scenario, "Whole", "Shaped")
+			awaitShown(scenario, Color.WHITE, 2, 2) { element(it, "Shaped") }
+			awaitMix(scenario, 40.5f / 120, 40, 20, "Shaped")
+		}
+	}
+
+	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			// The app keeps the box that an earlier activity left.
+			if (texts(scenario) { it.size == TEXTS }.any { it.text == "Whole" }) swap(scenario, "Whole", "Shaped")
+			check(scenario)
+		}
+	}
+
+	/** The text input, which is the last of the views on the screen. */
+	private fun input(activity: GpuiActivity): View =
+		(element(activity, "Across").parent as ViewGroup).let { it.getChildAt(it.childCount - 1) }
+
+	private fun swap(scenario: ActivityScenario<GpuiActivity>, label: String, other: String) {
+		onActivity(scenario) { click(it, label) }
+		texts(scenario) { texts -> texts.any { it.text == other } }
+	}
+
+	/** Waits until the screen shows red with [blue] of it turned blue, as a gradient mixes them. */
+	private fun awaitMix(scenario: ActivityScenario<GpuiActivity>, blue: Float, x: Int, y: Int, label: String) {
+		val color = Color.rgb(1 - blue, 0f, blue)
+		// A pixel's middle can be half a dp off, which is 4 levels where a gradient goes from red to blue in 30 dp.
+		awaitShown(scenario, color, x, y, tolerance = 6) { element(it, label) }
+	}
+
+	private companion object {
+		/** The label of each box, and the input's text. */
+		const val TEXTS = 7
+		val BLUE = Color.BLUE
+		val GREEN = 0xff30a050.toInt()
+	}
+}
