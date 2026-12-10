@@ -5,6 +5,7 @@ import android.view.View
 import coil3.Image
 import coil3.SingletonImageLoader
 import coil3.asDrawable
+import coil3.request.CachePolicy
 import coil3.request.Disposable
 import coil3.request.ImageRequest
 import coil3.size.Size
@@ -27,11 +28,15 @@ internal class LoadedImage(
 
 	private var loading: Disposable? = null
 
-	/** Called as [view] joins a window, or is given the image in one. */
-	fun attach() {
+	/**
+	 * Called as [view] joins a window, or is given the image in one. An image that is loaded for it is kept where
+	 * [cachePolicy] says, a [Wire.ImageCachePolicy], unless the app's image loader does not keep images there.
+	 */
+	fun attach(cachePolicy: Int = Wire.ImageCachePolicy.MEMORY_AND_DISK) {
 		drawable?.let { return animatedImages.add(it, view) }
 		val request = ImageRequest.Builder(view.context)
 			.data(uri)
+			.fetcherFactory(InMemoryImages)
 			.size(size)
 			.target(onError = { failed() }, onSuccess = { image ->
 				val drawable = image.asDrawable(view.resources)
@@ -39,8 +44,13 @@ internal class LoadedImage(
 				animatedImages.add(drawable, view)
 				loaded(image, drawable)
 			})
-			.build()
-		loading = SingletonImageLoader.get(view.context).enqueue(request)
+		if (cachePolicy == Wire.ImageCachePolicy.DISK || cachePolicy == Wire.ImageCachePolicy.NONE) {
+			request.memoryCachePolicy(CachePolicy.DISABLED)
+		}
+		if (cachePolicy == Wire.ImageCachePolicy.MEMORY || cachePolicy == Wire.ImageCachePolicy.NONE) {
+			request.diskCachePolicy(CachePolicy.DISABLED)
+		}
+		loading = SingletonImageLoader.get(view.context).enqueue(request.build())
 	}
 
 	/** Called as [view] leaves its window, or no longer shows the image. */

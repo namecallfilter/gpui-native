@@ -19,9 +19,10 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
   `Stateful`, `group`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
   `StatefulInteractiveElement::on_click`, `active`, `group_active`, `overflow_scroll`, `overflow_x_scroll`,
-  `overflow_y_scroll` and `track_scroll`. `img` with `ImageSource`, `Resource`, `SharedUri`, `ObjectFit` and
-  `StyledImage`'s `grayscale`, `object_fit`, `with_loading` and `with_fallback` has GPUI's signatures, and what it shows is under
-  [Different](#different), as is what `svg` with `path` shows. `uniform_list`, `list`, `ListAlignment`, `ListOffset`,
+  `overflow_y_scroll` and `track_scroll`. `img` with `ImageSource`, `Resource`, `SharedUri`, `Image`,
+  `ImageFormat`, `RenderImage`, `ObjectFit` and `StyledImage`'s `grayscale`, `object_fit`, `with_loading` and
+  `with_fallback` has GPUI's signatures, and what it shows is under [Different](#different), as is what `svg`
+  with `path` shows. `uniform_list`, `list`, `ListAlignment`, `ListOffset`,
   `ListScrollEvent` and `ListState` with `new`, `reset`, `item_count`, `splice`, `set_scroll_handler`,
   `logical_scroll_top` and `scroll_to` have GPUI's signatures, and what they do is under
   [Different](#different).
@@ -931,7 +932,14 @@ features and font fallbacks.
     `android.resource`, and a URI that is only a path names a file, where GPUI gives every URI to its HTTP
     client. A path is the absolute path of a file, and any other path is not shown. An embedded resource, which is what a string that is not a
     URI names, is not shown yet, and neither is a path that is not UTF-8.
-  - The formats are the ones Android decodes, which do not include SVG.
+  - An `Image` or a `RenderImage` that the app has in memory is shown as one that is loaded, also as an inline
+    image. The host copies it, off the main thread, once an element shows it, so the app need not keep it: the
+    element does, for as long as it is shown. As in GPUI, two `Image`s with the same bytes are one image, and each
+    `RenderImage` is its own. The host goes by an `Image`'s bytes and not by its `ImageFormat`. A `RenderImage` with
+    more than one frame plays like an animated image, each frame for 16 ms at least. It is not scaled down as an
+    image that is loaded is, and Android throws when a frame of more than 100 MB is drawn.
+  - The formats are the ones Android decodes, which do not include SVG and TIFF. An image in another one cannot
+    be loaded.
   - An animated GIF or WebP plays over and over, however often its file says to, as in GPUI, and so does an
     animated HEIF from Android 11 on. An animated PNG shows its first frame, as in GPUI. An image plays only
     while some of its element is in sight, its window is visible and the system's animators are on. It stops at
@@ -950,8 +958,11 @@ features and font fallbacks.
     shows its fallback at once. An image that could not be loaded is loaded again when its element comes back
     to the window, as a list's row that scrolls back into sight does, and `with_loading`'s element takes the
     fallback's place if that takes 200 ms.
-  - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
-    which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches. An
+  - Coil keeps the images it has loaded in memory, and the ones from the network on disk too.
+    `gpui::native::ImageElement::cache_policy` gives an `img` an `ImageCachePolicy` that has its image kept in
+    only one of the two or in neither, and looked for only there. An inline image has none. `App::prefetch_image`,
+    of `gpui::native::AppExt`, loads an image and keeps it for an element that shows it later. The host uses
+    Coil's singleton image loader, which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches. An
     image replaces what its element showed at once: the loader's transitions, such as a crossfade, are not run.
   - The host's manifest asks for the `INTERNET` permission, which an app that uses the host then has.
 - **SVGs:** an `svg` shows an asset of the app's `AssetSource` in its own text color, as in GPUI, or in the
@@ -1116,6 +1127,22 @@ features and font fallbacks.
     its Activity an `intent-filter` for its links, and `android:launchMode="singleTask"` to have them open the Activity
     there is and not another over it. `GpuiActivity` gives the app its intents, and an Activity of the app's own that
     shows a `GpuiView` gives them with `GpuiHost.deliverIntent`.
+- **Notifications**, which GPUI lacks, are methods of the host's own too. They need no Activity, so a method that the app's
+  Android code calls can post them.
+  - `CreateNotificationChannel` creates a channel with a name, a description and a `NotificationImportance`, or renames
+    it. The importance of a channel that was created before stays as the user has it. `DeleteNotificationChannel` deletes
+    one.
+  - `PostNotification` shows a title and a text in a channel, in place of the notification with the same id, and
+    `CancelNotification` takes one away. It returns `NotificationStatus::Blocked`, and shows nothing, where Android drops
+    it: without the `POST_NOTIFICATIONS` permission, which the app's manifest names and `RequestPermissions` asks for, or
+    with the app's notifications or the channel turned off. It fails if the channel is not created.
+  - A tap on a notification dismisses it and opens the Activity that the launcher starts. With a `link`, the app's
+    `Intents` give an `Intent` whose `data` is the link, whether the tap starts the app or comes to the Activity it has.
+    An app that posts links gives that Activity `android:launchMode="singleTask"`. Without it, once a link has started the
+    Activity, the launcher's icon or a notification with no link opens another over it.
+  - The app's manifest names the icon of its notifications in the `io.github.namecallfilter.gpui.notification_icon`
+    meta-data of its `application`.
+  - Notifications with more to them, such as buttons or progress, are for the app's own Android code.
 - **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad` and `with_content_mask` in its
   closures, and what they draw is sent to the host, which draws it again whenever it shows the canvas.
   Painting outside of a canvas's closures panics.
@@ -1254,7 +1281,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Drawing: `PathBuilder::transform` with lyon's `Transform`, `relative_arc_to`, `build_path` and the
   conversions from lyon's types, `Path::new`, `scale` and the methods that build a `Path` by hand,
   `ContentMask::scale` and `intersect`, and `Window`'s other paint methods.
-- Images: `ImageSource`'s `Render`, `Image` and `Custom` variants and what converts into them,
+- Images: `ImageSource`'s `Custom` variant and what converts into it, `Image`'s `use_render_image`,
+  `get_render_image`, `remove_asset` and `to_image_data`, `drop_image` of `App` and `Window`,
   `Img::image_cache` and `extensions`, `LOADING_DELAY`, and `StatefulInteractiveElement` for an `img` with
   no id.
 - Lists: `UniformList`'s `track_scroll`, `with_sizing_behavior`, `with_horizontal_sizing_behavior`,
@@ -1265,8 +1293,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   `ListMeasuringBehavior`.
 - Layout: grid.
 - Assets: the `Asset` trait with `App::fetch_asset` and `remove_asset` and `Window::use_asset` and
-  `get_asset`, `ImageId`, `RenderImage` and the image caches.
-- The clipboard's images: `ClipboardEntry::Image`, `ClipboardItem::new_image`, `Image` and `ImageFormat`.
+  `get_asset` and the image caches.
+- The clipboard's images: `ClipboardEntry::Image` and `ClipboardItem::new_image`.
 - The text system but `add_fonts`, menus and the other platform services, such as `App::open_with_system`.
 - `Window`'s other methods, `WindowHandle`'s methods and comparisons, `Bounds::centered` and `maximized`,
   `VisualContext` and the `gpui::test` macro.

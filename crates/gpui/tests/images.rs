@@ -9,13 +9,17 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui::native::{AttachmentId, Environment, HostEvent, ImageLoad, TestApp};
+use gpui::native::{
+	AttachmentId, Environment, HostEvent, ImageCachePolicy, ImageElement, ImageLoad, InlineImage,
+	StyledTextExt, TestApp,
+};
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, ImageSource, ObjectFit, Resource, SharedString, SharedUri, WindowOptions, div, img,
-	px,
+	AnyElement, Image, ImageFormat, ImageSource, ObjectFit, RenderImage, Resource, SharedString,
+	SharedUri, StyledText, Window, WindowOptions, div, img, px, size,
 };
 use gpui_native_wire::NodeId;
+use image::{Frame, RgbaImage};
 
 type Build = fn() -> AnyElement;
 
@@ -99,6 +103,85 @@ fn each_way_to_fit_an_image_is_sent_as_itself() {
 			"{props} has {sent}: an image is contained unless it is fitted another way"
 		);
 	}
+}
+
+#[test]
+fn an_image_is_sent_where_it_is_kept_before_where_it_is_loaded_from() {
+	let policies: [(Build, &str); 4] = [
+		(
+			|| kept(ImageCachePolicy::MemoryAndDisk),
+			"[Set(ImageSource(\"/a\"))]",
+		),
+		(
+			|| kept(ImageCachePolicy::Memory),
+			"[Set(ImageCachePolicy(Memory)), Set(ImageSource(\"/a\"))]",
+		),
+		(
+			|| kept(ImageCachePolicy::Disk),
+			"[Set(ImageCachePolicy(Disk)), Set(ImageSource(\"/a\"))]",
+		),
+		(
+			|| kept(ImageCachePolicy::None),
+			"[Set(ImageCachePolicy(None)), Set(ImageSource(\"/a\"))]",
+		),
+	];
+	for (build, sent) in policies {
+		let props = &shown(build)[1];
+		assert!(props.contains(sent), "{props} has {sent}");
+	}
+}
+
+fn kept(policy: ImageCachePolicy) -> AnyElement {
+	img("/a").cache_policy(policy).into_any_element()
+}
+
+/// Shows an element the first time it is rendered, and nothing from then on.
+struct ShownOnce(Option<AnyElement>);
+
+impl Render for ShownOnce {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		self.0.take().unwrap_or_else(|| div().into_any_element())
+	}
+}
+
+#[test]
+fn images_in_memory_are_held_for_the_host_for_as_long_as_they_are_shown() {
+	let encoded = Arc::new(Image::from_bytes(ImageFormat::Png, b"a cat".to_vec()));
+	let decoded = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(1, 1))]));
+	let inline = Arc::new(Image::from_bytes(ImageFormat::Png, b"a dog".to_vec()));
+	let (held_encoded, held_decoded, held_inline) = (
+		Arc::downgrade(&encoded),
+		Arc::downgrade(&decoded),
+		Arc::downgrade(&inline),
+	);
+	let held = || {
+		[
+			held_encoded.strong_count(),
+			held_decoded.strong_count(),
+			held_inline.strong_count(),
+		]
+		.map(|count| count > 0)
+	};
+	let dog = InlineImage::new(inline, size(px(20.), px(20.)));
+	let element = div()
+		.child(img(encoded))
+		.child(img(decoded))
+		.child(StyledText::new(":dog:").with_inline_images([(0..5, dog)]))
+		.into_any_element();
+	let mut app = TestApp::new();
+	let view = app.update(|cx| {
+		let view = cx.new(|_| ShownOnce(Some(element)));
+		let root = view.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		view
+	});
+	let ops = batches::batches(&mut app).concat().join("\n");
+	assert_eq!(ops.matches("\"gpui-image:").count(), 3, "{ops}");
+	assert_eq!(held(), [true; 3]);
+
+	app.update(|cx| view.update(cx, |_, cx| cx.notify()));
+	assert_eq!(held(), [false; 3]);
 }
 
 #[test]
@@ -266,9 +349,7 @@ fn a_view_is_not_rendered_again_for_an_image_that_nothing_took_the_place_of() {
 	struct Counted(Rc<Cell<u32>>);
 
 	impl Render for Counted {
-		fn render(
-			&mut self, _window: &mut gpui::Window, _cx: &mut Context<Self>,
-		) -> impl IntoElement {
+		fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
 			self.0.set(self.0.get() + 1);
 			replaced("/cat.png")
 		}

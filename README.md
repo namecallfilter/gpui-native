@@ -17,8 +17,8 @@ starts at its last, gets more at either end and goes back to its last from where
 `examples/feed` is a feed of posts that gets new ones at its top and hides the one at the top of those in
 sight, `examples/text` is text in each of the styles that it or a part of it can be given and with
 images in the place of parts of it, `examples/images` is images at their own sizes and at the sizes and
-fits that their styles give them, an image with other elements in its place until it is loaded, and
-animated images, `examples/icons` is SVG icons in the colors and at the sizes that their styles give
+fits that their styles give them, an image with other elements in its place until it is loaded, an image
+that the app has in memory, and animated images, `examples/icons` is SVG icons in the colors and at the sizes that their styles give
 them, `examples/layout` is boxes that margins, gaps, alignment, size
 limits and positions place, `examples/focus` is fields that say which of them has focus, the buttons that
 move it and one that locks the notes out of it, `examples/decoration` is boxes with borders, rounded
@@ -122,8 +122,10 @@ waits until the battery is charged, whichever Activity shows the app by then, an
 question in a dialog, `examples/primitives` is buttons that copy and paste text, open a web page in the
 browser and in a Custom Tab, give haptic feedback and show a toast, `examples/intents` is an app that
 asks for a permission, has the user pick photos and a file in the system's pickers, opens the share
-sheet and is opened by links, `examples/locale` is an app that greets the user in their language and
-that Android mirrors where it is written from right to left, `examples/overflow`
+sheet and is opened by links, `examples/background` is an app that a `WorkManager` worker and a
+broadcast receiver call with no Activity, and that posts a notification of each message they bring,
+whose tap opens the app with a link, `examples/locale` is an app that greets the user in their language
+and that Android mirrors where it is written from right to left, `examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across

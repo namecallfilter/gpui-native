@@ -87,6 +87,48 @@ class ImagesTest {
 	}
 
 	@Test
+	fun anImageThatTheAppHasInMemoryIsShownAsOneThatIsLoaded() {
+		val (size, colors) = read { images -> Size(images[IN_MEMORY]) to Drawn(images[IN_MEMORY]).at(5 to 10, 20 to 10) }
+		assertDp(40, 20, size)
+		assertEquals(listOf(Color.RED, Color.BLUE), colors)
+	}
+
+	@Test
+	fun anImageIsKeptUnlessItsCachePolicyIsNone() {
+		whileServed(8317) {
+			whileServed(8318) {
+				val shown = read { images -> listOf(SERVED, REPLACED).map { Drawn(images[it]).at(5, 10) } }
+				assertEquals(listOf(Color.RED, Color.RED), shown)
+			}
+		}
+		assertEquals("in memory and on disk", listOf(true, true), kept(8317))
+		assertEquals("in memory and on disk", listOf(false, false), kept(8318))
+	}
+
+	@Test
+	fun anImageThatIsLoadedAheadIsKeptForWhenItIsShown() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::loaded) { true }
+			assertEquals("in memory and on disk", listOf(false, false), kept(8317))
+			whileServed(8317) {
+				tap(image(scenario, PRESSED))
+				await("the image to be loaded ahead") { kept(8317) == listOf(true, true) }
+				tap(image(scenario, PRESSED))
+				texts(scenario, ::loaded) { presses(it) % 2 == 0 }
+			}
+		}
+		assertDp(40, 20, read { images -> Size(images[SERVED]) })
+	}
+
+	/** Whether the image that is served on [port] is kept in memory, and whether it is on disk. */
+	private fun kept(port: Int): List<Boolean> {
+		val uri = "http://127.0.0.1:$port/flag.png"
+		val loader = SingletonImageLoader.get(InstrumentationRegistry.getInstrumentation().targetContext)
+		val onDisk = loader.diskCache!!.openSnapshot(uri)?.use { true } ?: false
+		return listOf(loader.memoryCache!!.keys.any { it.key == uri }, onDisk)
+	}
+
+	@Test
 	fun anotherElementTakesThePlaceOfAnImageUntilItIsLoaded() {
 		val answer = CountDownLatch(1)
 		whileServed(8318, answer) {
@@ -225,7 +267,7 @@ class ImagesTest {
 
 	@Test
 	fun animatedImagesPlayOverAndOverInAnImageAndInAText() = whileAnimated { scenario ->
-		val views = listOf<(GpuiActivity) -> View>({ images(it)[GIF] }, { images(it)[WEBP] }, ::pressed)
+		val views = listOf<(GpuiActivity) -> View>({ images(it)[GIF] }, { images(it)[WEBP] }, { images(it)[FRAMES] }, ::pressed)
 		for (view in views) {
 			for (color in listOf(Color.RED, Color.BLUE, Color.RED, Color.BLUE)) awaitShown(scenario, color, 20, 10, view = view)
 		}
@@ -400,14 +442,16 @@ class ImagesTest {
 		const val PRESSED = 16
 		const val COVERS_CUT = 17
 		const val REPLACED = 18
-		const val FIRST_ROW = 19
-		const val SECOND_ROW = 20
-		const val GIF = 21
-		const val WEBP = 22
-		const val IMAGES = 23
+		const val IN_MEMORY = 19
+		const val FIRST_ROW = 20
+		const val SECOND_ROW = 21
+		const val GIF = 22
+		const val WEBP = 23
+		const val FRAMES = 24
+		const val IMAGES = 25
 
-		/** How many animated images the app shows: the two above, and the one in its text. */
-		const val ANIMATED = 3
+		/** How many animated images the app shows: the three above, and the one in its text. */
+		const val ANIMATED = 4
 
 		const val CLEAR = 0
 

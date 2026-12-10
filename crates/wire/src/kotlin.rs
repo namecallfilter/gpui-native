@@ -29,8 +29,8 @@ use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, Edge, FlexDirection, FlexWrap,
-	ImeAction, InputType, LengthTag, ListAlignment, ObjectFit, Overflow, PointerEvents, Position,
-	TextAlign,
+	ImageCachePolicy, ImeAction, InputType, LengthTag, ListAlignment, ObjectFit, Overflow,
+	PointerEvents, Position, TextAlign,
 };
 use crate::value_source::{Axis, Repeat, ValueSourceKind};
 
@@ -62,6 +62,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("ListAlignment", ListAlignment::VARIANTS),
 	("TextAlign", TextAlign::VARIANTS),
 	("ObjectFit", ObjectFit::VARIANTS),
+	("ImageCachePolicy", ImageCachePolicy::VARIANTS),
 	("InputType", InputType::VARIANTS),
 	("ImeAction", ImeAction::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
@@ -192,7 +193,7 @@ impl One {
 			| "TextAlign" | "ObjectFit" | "InputType" | "ImeAction" | "Role" | "Toggled"
 			| "LiveRegion" | "LineCap" | "LineJoin" | "TimingKind" | "AnchorSide"
 			| "AnchorAlign" | "FrameQuantity" | "Axis" | "TravelUnit" | "DragKind"
-			| "ContentScroll" | "Sides" => Kind::Code,
+			| "ContentScroll" | "Sides" | "ImageCachePolicy" => Kind::Code,
 			"u32" | "ValueId" | "FrameId" => Kind::Count,
 			"f32" | "NonNegative" => Kind::Float,
 			"Rgba" => Kind::Rgba,

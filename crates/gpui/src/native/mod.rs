@@ -8,7 +8,7 @@
 //! without a render, overlays, props that take their lengths from the frames of other
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
 //! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
-//! permissions, pickers, share sheet and intents.
+//! permissions, pickers, share sheet, intents and notifications.
 
 mod accessibility;
 mod activity;
@@ -31,6 +31,7 @@ mod group_focus;
 mod host;
 mod host_event;
 mod host_request;
+mod image_element;
 mod inline_image;
 mod intents;
 mod keyboard;
@@ -38,6 +39,7 @@ mod list_element;
 mod measured_element;
 mod media_session;
 mod native_view;
+mod notifications;
 mod overlay;
 mod picture_in_picture;
 mod queue;
@@ -76,8 +78,8 @@ pub use environment::{Environment, LayoutDirection, SafeAreaElement};
 pub(crate) use frame_handle::FrameIds;
 pub use frame_handle::{FrameElement, FrameHandle, FrameLength};
 pub use gpui_native_wire::{
-	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageLoad, LiveRegion, NodeId,
-	PointerPhase, Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
+	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageCachePolicy, ImageLoad,
+	LiveRegion, NodeId, PointerPhase, Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
 };
 pub use group_focus::GroupFocusElement;
 pub use host::{Clipboard, Fonts, Host};
@@ -86,6 +88,7 @@ pub(crate) use host_request::HostRequests;
 pub use host_request::{
 	HostCall, HostError, HostItems, HostMethod, HostRequest, HostStream, RequestId,
 };
+pub use image_element::ImageElement;
 pub use inline_image::{InlineImage, StyledTextExt};
 pub use intents::{
 	CheckPermissions, Intent, Intents, MediaKind, PermissionStatus, PickFiles, PickMedia,
@@ -96,6 +99,10 @@ pub use list_element::ListElement;
 pub use measured_element::MeasuredElement;
 pub use media_session::{MediaAction, MediaSession, PlaybackState};
 pub use native_view::{NativeView, native_view};
+pub use notifications::{
+	CancelNotification, CreateNotificationChannel, DeleteNotificationChannel,
+	NotificationImportance, NotificationStatus, PostNotification,
+};
 pub(crate) use overlay::Anchor;
 pub use overlay::{Overlay, overlay};
 pub(crate) use queue::Message;

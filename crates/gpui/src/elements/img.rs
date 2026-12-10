@@ -4,15 +4,16 @@ use std::fmt::{self, Debug, Formatter};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use gpui_native_wire::ImageLoad;
+use gpui_native_wire::{ImageCachePolicy, ImageLoad};
 use http::Uri;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
+use crate::image_location::{ImageData, ImageLocation};
 use crate::{
-	AnyElement, Element, InteractiveElement, Interactivity, IntoElement, ObjectFit, Resource,
-	SharedString, SharedUri, Stateful, StyleRefinement, Styled,
+	AnyElement, Element, Image, InteractiveElement, Interactivity, IntoElement, ObjectFit,
+	RenderImage, Resource, SharedString, SharedUri, Stateful, StyleRefinement, Styled,
 };
 
 /// A source of image content.
@@ -21,20 +22,26 @@ use crate::{
 pub enum ImageSource {
 	/// The image content will be loaded from some resource location.
 	Resource(Resource),
+	/// An image that is decoded.
+	Render(Arc<RenderImage>),
+	/// An encoded image, which the host decodes.
+	Image(Arc<Image>),
 }
 
 impl ImageSource {
-	/// The URI that the host loads the image from: that of the resource, or a `file` URI for its
-	/// path. It is empty, which is no image, for a resource that is embedded and for a path that
-	/// is not absolute or not UTF-8.
-	pub(crate) fn location(&self) -> SharedString {
+	/// Where the host loads the image from: the URI of the resource, a `file` URI for its path, or
+	/// the app's memory. It is nowhere for a resource that is embedded and for a path that is not
+	/// absolute or not UTF-8.
+	pub(crate) fn location(&self) -> ImageLocation {
 		match self {
-			Self::Resource(Resource::Uri(uri)) => SharedString::clone(uri),
+			Self::Resource(Resource::Uri(uri)) => ImageLocation::Uri(SharedString::clone(uri)),
 			Self::Resource(Resource::Path(path)) => match path.to_str() {
-				Some(path) if path.starts_with('/') => file_uri(path),
-				_ => SharedString::default(),
+				Some(path) if path.starts_with('/') => ImageLocation::Uri(file_uri(path)),
+				_ => ImageLocation::default(),
 			},
-			Self::Resource(Resource::Embedded(_)) => SharedString::default(),
+			Self::Resource(Resource::Embedded(_)) => ImageLocation::default(),
+			Self::Render(image) => ImageLocation::in_memory(ImageData::Frames(Arc::clone(image))),
+			Self::Image(image) => ImageLocation::in_memory(ImageData::Encoded(Arc::clone(image))),
 		}
 	}
 }
@@ -105,10 +112,23 @@ impl From<PathBuf> for ImageSource {
 	}
 }
 
+impl From<Arc<RenderImage>> for ImageSource {
+	fn from(value: Arc<RenderImage>) -> Self {
+		Self::Render(value)
+	}
+}
+
+impl From<Arc<Image>> for ImageSource {
+	fn from(value: Arc<Image>) -> Self {
+		Self::Image(value)
+	}
+}
+
 /// The style of an image element.
 pub struct ImageStyle {
 	pub(crate) grayscale: bool,
 	pub(crate) object_fit: ObjectFit,
+	pub(crate) cache_policy: ImageCachePolicy,
 	loading: Option<Box<dyn Fn() -> AnyElement>>,
 	fallback: Option<Box<dyn Fn() -> AnyElement>>,
 }
@@ -135,6 +155,7 @@ impl Debug for ImageStyle {
 		f.debug_struct("ImageStyle")
 			.field("grayscale", &self.grayscale)
 			.field("object_fit", &self.object_fit)
+			.field("cache_policy", &self.cache_policy)
 			.finish_non_exhaustive()
 	}
 }
@@ -144,6 +165,7 @@ impl Default for ImageStyle {
 		Self {
 			grayscale: false,
 			object_fit: ObjectFit::Contain,
+			cache_policy: ImageCachePolicy::MemoryAndDisk,
 			loading: None,
 			fallback: None,
 		}
@@ -219,11 +241,13 @@ pub struct Img {
 ///
 /// A host loads an image from a URI, which on Android is one of the schemes `http`, `https`,
 /// `file`, `content`, `android.resource` and `data` or a path that names a file, or from the
-/// absolute path of a file. A string is a URI if it parses as one, as in GPUI: one with a scheme
-/// and a host, a path that starts with a slash, or a host alone, such as `cat.png`. Any other
-/// string, which includes one with a space or another character that a URI cannot have, names an
-/// embedded resource. Give a URI with no host, such as `file:///android_asset/cat.png`, as a
-/// [`SharedUri`], and the path of a file as a [`Path`].
+/// absolute path of a file. An [`Image`] or a [`RenderImage`] is shown from the app's memory.
+///
+/// A string is a URI if it parses as one, as in GPUI: one with a scheme and a host, a path that
+/// starts with a slash, or a host alone, such as `cat.png`. Any other string, which includes one
+/// with a space or another character that a URI cannot have, names an embedded resource. Give a URI
+/// with no host, such as `file:///android_asset/cat.png`, as a [`SharedUri`], and the path of a file
+/// as a [`Path`].
 #[must_use]
 pub fn img(source: impl Into<ImageSource>) -> Img {
 	Img {

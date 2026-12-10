@@ -100,6 +100,7 @@ internal object Wire {
 		const val STRIKETHROUGH = 28
 		const val TEXT_BACKGROUND = 29
 		const val TEXT_RUNS = 30
+		const val IMAGE_CACHE_POLICY = 225
 		const val IMAGE_SOURCE = 31
 		const val OBJECT_FIT = 32
 		const val GRAYSCALE = 33
@@ -313,6 +314,13 @@ internal object Wire {
 		const val COVER = 2
 		const val SCALE_DOWN = 3
 		const val NONE = 4
+	}
+
+	object ImageCachePolicy {
+		const val MEMORY_AND_DISK = 0
+		const val MEMORY = 1
+		const val DISK = 2
+		const val NONE = 3
 	}
 
 	object InputType {
@@ -992,6 +1000,7 @@ internal object Wire {
 		abstract fun strikethrough(value: Boolean)
 		abstract fun textBackground(rgba: Int)
 		abstract fun textRuns(value: List<TextRun>)
+		abstract fun imageCachePolicy(value: Int)
 		abstract fun imageSource(value: String)
 		abstract fun objectFit(value: Int)
 		abstract fun grayscale(value: Boolean)
@@ -1130,6 +1139,7 @@ internal object Wire {
 				PropId.STRIKETHROUGH -> strikethrough(buffer.get().toInt() != 0)
 				PropId.TEXT_BACKGROUND -> textBackground(buffer.getInt())
 				PropId.TEXT_RUNS -> textRuns(readTextRuns(buffer))
+				PropId.IMAGE_CACHE_POLICY -> imageCachePolicy(buffer.get().toInt())
 				PropId.IMAGE_SOURCE -> imageSource(readString(buffer))
 				PropId.OBJECT_FIT -> objectFit(buffer.get().toInt())
 				PropId.GRAYSCALE -> grayscale(buffer.get().toInt() != 0)
@@ -1271,6 +1281,7 @@ internal object Wire {
 				PropId.STRIKETHROUGH -> strikethrough(false)
 				PropId.TEXT_BACKGROUND -> textBackground(0)
 				PropId.TEXT_RUNS -> textRuns(emptyList())
+				PropId.IMAGE_CACHE_POLICY -> imageCachePolicy(0)
 				PropId.IMAGE_SOURCE -> imageSource("")
 				PropId.OBJECT_FIT -> objectFit(1)
 				PropId.GRAYSCALE -> grayscale(false)
@@ -1411,6 +1422,7 @@ internal object Wire {
 			strikethrough(false)
 			textBackground(0)
 			textRuns(emptyList())
+			imageCachePolicy(0)
 			imageSource("")
 			objectFit(1)
 			grayscale(false)
