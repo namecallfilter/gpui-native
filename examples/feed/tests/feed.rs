@@ -85,10 +85,16 @@ fn the_post_at_the_top_of_those_in_sight_is_hidden() {
 
 	app.list_scroll(LIST, 1, 40..42, 3.);
 	app.click(HIDE_BUTTON);
-	assert_eq!(changes(&mut app), [
-		format!("{} posts", START - 1),
-		"1 rows out and 0 in at 40".to_owned(),
-	]);
+	assert_eq!(
+		changes(&mut app),
+		[
+			format!("{} posts", START - 1),
+			"1 rows out and 0 in at 40".to_owned(),
+			format!("Post {}", START - 43),
+			"1 rows from 41".to_owned(),
+		],
+		"the post that comes into sight comes with the splice"
+	);
 
 	app.list_range(LIST, 2, 39..41);
 	assert_eq!(changes(&mut app), [

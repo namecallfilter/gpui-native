@@ -249,6 +249,11 @@ impl LayoutTree {
 				Op::ListScrollToStart { node, .. } => {
 					self.nodes.list_mut(node)?;
 				}
+				Op::ListWanted { node, start, end } => {
+					if start > end || end > self.nodes.list_mut(node)?.count {
+						return Err(ApplyError::RowsOutOfRange { node });
+					}
+				}
 				Op::CreateValue { value, source, .. } => self.values.create(value, source)?,
 				Op::DeleteValue { value } => self.values.delete(value)?,
 				Op::SetValue { value, .. }

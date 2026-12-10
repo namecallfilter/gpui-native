@@ -1211,6 +1211,19 @@ fn list_scroll_to_start_is_its_code_the_node_and_the_version() {
 }
 
 #[test]
+fn list_wanted_is_its_code_the_node_and_the_rows() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.list_wanted(NodeId(9), 0x0102, 0x0304);
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		51, 9, 0, 0, 0, 2, 1, 0, 0, 4, 3, 0, 0
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"ListWanted { node: NodeId(9), start: 258, end: 772 }"
+	]);
+}
+
+#[test]
 fn set_text_is_its_code_the_node_the_base_whether_it_is_forced_and_the_text() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_text(NodeId(9), 0x0102, true, "hé");

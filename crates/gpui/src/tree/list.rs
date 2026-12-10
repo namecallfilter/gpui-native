@@ -1,6 +1,7 @@
+use std::mem;
 use std::ops::Range;
 
-use gpui_native_wire::{BatchWriter, NodeId, Rows};
+use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, Rows};
 
 use crate::element::{RowCount, Splice, row_count};
 use crate::elements::{ScrollRequest, ScrollTop, Shown};
@@ -36,8 +37,13 @@ pub(super) struct List {
 	/// How many rows the list has.
 	count: u32,
 	/// The rows that the host wants: those it last asked for, as each splice since
-	/// [left](wanted_after) them.
+	/// [left](wanted_after) them, or those it was last given [ahead](Self::give_ahead) of its
+	/// asking.
 	pub(super) wanted: Range<u32>,
+	/// The version that the host had the list as of before the last batch, if that batch gave it
+	/// rows ahead of its asking. A host that tells of the list as of that version has yet to apply
+	/// the batch, and wants those rows once it does, whatever it asked for before.
+	given_ahead: Option<u32>,
 	/// The nodes of the rows that the host has one for, which are inside the list's node as
 	/// children are inside theirs.
 	pub(super) rows: Rows,
@@ -60,6 +66,9 @@ impl List {
 	///
 	/// Panics if the list has fewer rows than the host asks for, which is a bug in the host.
 	pub(super) fn want(&mut self, version: u32, wanted: Range<u32>) -> bool {
+		if self.given_ahead == Some(version) {
+			return false;
+		}
 		let spliced = self.unapplied(version).iter();
 		let wanted = spliced.fold(wanted, |wanted, &splice| wanted_after(&wanted, splice));
 		assert!(
@@ -136,10 +145,32 @@ impl List {
 	}
 
 	/// Gives the list `id` the rows that `rows` says it has: writes the op of each splice that
-	/// brings it there, and adds the nodes of the rows that go to `removed`.
+	/// brings it there, and adds the nodes of the rows that go to `removed`. Then gives the host
+	/// rows [ahead](Self::give_ahead) of its asking if it is to show rows it wants none of, with
+	/// `in_sight` rows in sight if it wanted none before.
 	pub(super) fn splice(
-		&mut self, id: NodeId, rows: RowCount, removed: &mut Vec<NodeId>, writer: &mut BatchWriter,
+		&mut self, id: NodeId, rows: RowCount, in_sight: u32, removed: &mut Vec<NodeId>,
+		writer: &mut BatchWriter,
 	) {
+		let wanted = self.wanted.len();
+		let version = self.version;
+		let spliced = self.make_splices(id, rows, removed, writer);
+		let request = self.shown.as_ref().and_then(Shown::scroll_request);
+		// A host that wanted no rows asks for those in sight and as many again past them.
+		let many = match wanted {
+			0 => in_sight.saturating_mul(2),
+			_ => u32::try_from(wanted).expect("a list has fewer than 2^32 rows"),
+		};
+		let moves = request.is_some() || (spliced && self.wanted.is_empty());
+		let given = moves && self.give_ahead(id, request, many, writer);
+		self.given_ahead = given.then_some(version);
+	}
+
+	/// Writes the op of each splice that brings the list `id` to the rows that `rows` says it
+	/// has, and adds the nodes of the rows that go to `removed`. Returns whether there were any.
+	fn make_splices(
+		&mut self, id: NodeId, rows: RowCount, removed: &mut Vec<NodeId>, writer: &mut BatchWriter,
+	) -> bool {
 		let replaces_rows = |splice: &Splice| splice.removed != 0 || splice.inserted != 0;
 		let splices = match rows {
 			RowCount::Fixed(count) => {
@@ -169,7 +200,7 @@ impl List {
 			}
 		};
 		if splices.is_empty() {
-			return;
+			return false;
 		}
 		self.unspliced = self.version;
 		self.version = self.version.wrapping_add(1);
@@ -186,12 +217,47 @@ impl List {
 			writer.list_splice(id, self.version, start, gone, inserted);
 		}
 		self.spliced = splices;
+		true
+	}
+
+	/// Makes `rows` rows where the host lays the list `id` out next the ones that it wants, and
+	/// writes the op that tells it so, unless it wants those already: where `request` asks the
+	/// list to scroll to, or where the list is taken to be if it is not asked. Returns whether
+	/// that changed the rows it wants.
+	///
+	/// Those are the rows from the first in sight on, or at the end of the list if it is at its
+	/// start and aligned to its bottom, and at the end if they would pass it. The host has yet to
+	/// lay the list out there, so how many it shows is a guess. A host that shows others asks
+	/// for them as it would have without these.
+	fn give_ahead(
+		&mut self, id: NodeId, request: Option<ScrollRequest>, rows: u32, writer: &mut BatchWriter,
+	) -> bool {
+		let top = match request {
+			Some(ScrollRequest::Start) => None,
+			Some(ScrollRequest::To(top)) => Some(top),
+			None => self.scroll_top,
+		};
+		let alignment = self.shown.as_ref().map(|shown| shown.state().alignment());
+		let first = match top {
+			Some(top) => top.row,
+			None if alignment == Some(ListAlignment::Bottom) => self.count,
+			None => 0,
+		};
+		let first = first.min(self.count.saturating_sub(rows));
+		let ahead = first..first.saturating_add(rows).min(self.count);
+		if ahead.is_empty() || ahead == self.wanted {
+			return false;
+		}
+		writer.list_wanted(id, ahead.start, ahead.end);
+		self.wanted = ahead;
+		true
 	}
 
 	/// Whether the state that the list shows was asked to scroll to somewhere that the host has
 	/// not been sent.
 	pub(super) fn has_scroll_request(&self) -> bool {
-		self.shown.as_ref().is_some_and(Shown::has_scroll_request)
+		let request = self.shown.as_ref().and_then(Shown::scroll_request);
+		request.is_some()
 	}
 
 	/// Writes the op that scrolls the list `id` to where the state it shows was asked to scroll
@@ -217,16 +283,38 @@ impl List {
 	}
 
 	/// Writes the ops that give a host which has none of the list its rows, under the list's new
-	/// id, and scroll it to where the last host had it. That host has a node for no row, and asks
-	/// for the rows it shows.
-	pub(super) fn snapshot(&mut self, id: NodeId, writer: &mut BatchWriter) {
-		self.wanted = 0..0;
-		self.rows = Rows::default();
+	/// id, scroll it to where the last host had it, and have it want the rows that the last host
+	/// wanted. Returns the nodes of those rows, which the caller gives the new host under new
+	/// ids. The nodes of the other rows go.
+	pub(super) fn snapshot(&mut self, id: NodeId, writer: &mut BatchWriter) -> Rows {
+		self.given_ahead = None;
 		writer.list_splice(id, self.version, 0, 0, self.count);
+		if !self.wanted.is_empty() {
+			writer.list_wanted(id, self.wanted.start, self.wanted.end);
+		}
 		if self.scroll_top.is_some() {
 			self.ask_to_scroll(id, writer);
 		}
+		let mut wanted = Rows::default();
+		for (row, node) in mem::take(&mut self.rows).iter() {
+			if self.wanted.contains(&row) {
+				wanted.set(row, node);
+			}
+		}
+		wanted
 	}
+}
+
+/// How many rows `estimate` dp tall it takes to fill a window `height` tall: as many as a list
+/// that fills the window has in sight before any row is laid out.
+pub(super) fn rows_in_sight(height: Pixels, estimate: f32) -> u32 {
+	#[expect(
+		clippy::cast_possible_truncation,
+		clippy::cast_sign_loss,
+		reason = "a cast saturates, and a window holds far fewer rows than `u32::MAX`"
+	)]
+	let rows = (f32::from(height) / estimate).ceil() as u32;
+	rows
 }
 
 /// The rows that a host which wanted the rows `wanted` wants once it has run `splice`: those

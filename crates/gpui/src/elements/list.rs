@@ -14,7 +14,7 @@ use gpui_native_wire::{self as wire, ValueId};
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, Splice, index, row_count};
-use crate::native::{DrivenValue, NamedValues};
+use crate::native::{DrivenValue, ListElement, NamedValues};
 use crate::{
 	AnyElement, App, Element, ElementId, Entity, Interactivity, IntoElement, Pixels,
 	StyleRefinement, Styled, Window,
@@ -28,7 +28,10 @@ use crate::{
 /// that the host asks for or still has views for.
 ///
 /// The view that renders the list is rendered again at the end of a turn that
-/// [spliced](ListState::splice) its state, whether or not it was notified.
+/// [spliced](ListState::splice) its state, whether or not it was notified. Where that leaves the
+/// host wanting none of the items it will show, as a [reset](ListState::reset) does, or the turn
+/// asks the list to scroll, `render_item` is called for those items, as many as the host wanted,
+/// and their views come with the splice.
 ///
 /// A list is told apart from the elements beside it by its state: it stays where it is scrolled
 /// to and keeps the views of its items as those elements come and go, and a list that is given
@@ -50,6 +53,7 @@ pub fn list(
 		state,
 		render_items: RenderRows::new(render_items),
 		interactivity,
+		row_height_estimate: None,
 	}
 }
 
@@ -59,6 +63,7 @@ pub struct List {
 	state: ListState,
 	render_items: RenderRows,
 	interactivity: Interactivity,
+	row_height_estimate: Option<Pixels>,
 }
 
 impl Styled for List {
@@ -69,12 +74,24 @@ impl Styled for List {
 
 impl Sealed for List {}
 
+impl ListElement for List {
+	fn row_height_estimate(mut self, height: Pixels) -> Self {
+		assert!(
+			height > Pixels::ZERO,
+			"a row height estimate is more than zero"
+		);
+		self.row_height_estimate = Some(height);
+		self
+	}
+}
+
 impl Element for List {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::List {
 			interactivity: self.interactivity,
 			rows: RowCount::Tracked(self.state),
 			render: self.render_items,
+			row_height_estimate: self.row_height_estimate,
 		}))
 	}
 }
@@ -449,8 +466,10 @@ impl Shown {
 		mem::take(&mut self.changes.borrow_mut().splices)
 	}
 
-	pub(crate) fn has_scroll_request(&self) -> bool {
-		self.changes.borrow().scroll.is_some()
+	/// Where the list was last asked to scroll to and has yet to be, as the splices that it has
+	/// made leave that.
+	pub(crate) fn scroll_request(&self) -> Option<ScrollRequest> {
+		self.changes.borrow().scroll
 	}
 
 	/// Where the list was last asked to scroll to and has yet to be, as the splices that it has

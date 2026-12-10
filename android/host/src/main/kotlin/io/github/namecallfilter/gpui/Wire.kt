@@ -29,6 +29,7 @@ internal object Wire {
 		const val SET_SYSTEM_BAR_ICONS = 22
 		const val ANIMATE_SCROLL_TO = 23
 		const val LIST_SCROLL_TO_START = 50
+		const val LIST_WANTED = 51
 		const val CREATE_VALUE = 70
 		const val DELETE_VALUE = 71
 		const val SET_VALUE = 72
@@ -202,6 +203,7 @@ internal object Wire {
 		const val DISMISSABLE = 613
 		const val TRACKED_FRAME = 614
 		const val FRAME_LENGTHS = 615
+		const val ROW_HEIGHT_ESTIMATE = 616
 	}
 
 	object LengthTag {
@@ -1086,6 +1088,7 @@ internal object Wire {
 		abstract fun dismissable(value: Boolean)
 		abstract fun trackedFrame(value: Int?)
 		abstract fun frameLengths(value: List<FrameLength>)
+		abstract fun rowHeightEstimate(value: Float)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1222,6 +1225,7 @@ internal object Wire {
 				PropId.DISMISSABLE -> dismissable(buffer.get().toInt() != 0)
 				PropId.TRACKED_FRAME -> trackedFrame(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.FRAME_LENGTHS -> frameLengths(readFrameLengths(buffer))
+				PropId.ROW_HEIGHT_ESTIMATE -> rowHeightEstimate(buffer.getFloat())
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1361,6 +1365,7 @@ internal object Wire {
 				PropId.DISMISSABLE -> dismissable(false)
 				PropId.TRACKED_FRAME -> trackedFrame(null)
 				PropId.FRAME_LENGTHS -> frameLengths(emptyList())
+				PropId.ROW_HEIGHT_ESTIMATE -> rowHeightEstimate(48.0f)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1499,6 +1504,7 @@ internal object Wire {
 			dismissable(false)
 			trackedFrame(null)
 			frameLengths(emptyList())
+			rowHeightEstimate(48.0f)
 		}
 	}
 

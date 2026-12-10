@@ -98,6 +98,27 @@ class TopAppBarsTest {
 	}
 
 	@Test
+	fun aListThatOpensShowsEachRowInSightFromItsFirstFrame() {
+		for (screen in listOf("List, enter always", CHAT)) {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				choose("Top app bars")
+				val button = texts(scenario) { texts -> texts.any { it.text == screen } }.first { it.text == screen }
+				// For each frame drawn with the screen: whether its list shows each row in sight.
+				val drawn = ArrayList<Boolean>()
+				now { activity ->
+					activity.window.decorView.viewTreeObserver.addOnDrawListener {
+						if (describedOrNull(activity, "Close") != null) drawn += rows(activity).let { it.isNotEmpty() && it.all { row -> row.childCount > 0 } }
+					}
+				}
+				tap(button)
+				await("the list of $screen shows its rows") { now { activity -> drawn.lastOrNull() == true } }
+				val frames = now { drawn.toList() }
+				check(frames.isNotEmpty() && frames.all { it }) { "the list of $screen showed blanks in the frames $frames" }
+			}
+		}
+	}
+
+	@Test
 	fun aMediumBarOverAListFollowsTheRoomUnderItAsTheRoomsViewsComeAfterAJumpToTheListsStart() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Top app bars")

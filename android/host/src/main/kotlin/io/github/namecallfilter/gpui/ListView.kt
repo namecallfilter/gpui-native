@@ -69,8 +69,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var toldOffset = 0
 	private var toldAtStart = true
 
-	/** The height of the blank that was last shown for a row without a node, or would be. */
-	private var blank = (BLANK_HEIGHT_DP * resources.displayMetrics.density).toInt()
+	/** The height of a blank for a row without a node until the list has laid out a row with its node. */
+	private var estimate = 1
+
+	/** The height of the blank that was last shown for a row without a node, or 0 until a row had its node. */
+	private var measured = 0
 
 	/** The height the list was last laid out at. */
 	private var laidOutHeight = 0
@@ -194,6 +197,17 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	/**
+	 * Runs a `ListWanted` op: the list wants the rows from [start] up to [end], as if it had asked for
+	 * them, and lets go of the nodes of the other rows that no view shows. The app gives it their
+	 * nodes in the batch of the op.
+	 */
+	fun want(start: Int, end: Int) {
+		wantedStart = start
+		wantedEnd = end
+		releaseUnwanted()
+	}
+
+	/**
 	 * Says where the list is laid out next: where it was asked to be or, if it has been there or has
 	 * been scrolled since, where it is. A list at its start stays there, so a row that comes before
 	 * its first, or after its last if it is aligned to its bottom, comes in sight. Any other list
@@ -275,7 +289,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		layout(left, top, left + width, top + height)
 	}
 
-	/** The height of a blank: that of the rows the list shows, on average. */
+	/** Makes a blank [height] dp tall until the list has laid out a row with its node. */
+	fun estimateRowHeight(height: Float) {
+		// A list of blanks of no height would show every row it has at once.
+		estimate = max((height * resources.displayMetrics.density).roundToInt(), 1)
+	}
+
+	/** The height of a blank: that of the rows the list shows, on average, or the estimate until it has shown one. */
 	fun blankHeight(): Int {
 		var shown = 0
 		var height = 0
@@ -286,9 +306,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 				height += slot.measuredHeight
 			}
 		}
-		// A list of blanks of no height would show every row it has at once.
-		if (shown > 0) blank = max(height / shown, 1)
-		return blank
+		if (shown > 0) measured = max(height / shown, 1)
+		return if (measured > 0) measured else estimate
 	}
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -351,6 +370,11 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		// The app is told which rows the list wants before it is told of the nodes the list lets
 		// go of: it gives another node to a row that it still takes the list to want.
 		Bridge.nativeListRange(node, version, start, past)
+		releaseUnwanted()
+	}
+
+	/** Lets go of the nodes of the rows that the list does not want and no view shows. */
+	private fun releaseUnwanted() {
 		for (index in rows.size() - 1 downTo 0) {
 			val row = rows.valueAt(index)
 			if (!wants(rows.keyAt(index)) && row.parent == null) {
@@ -402,10 +426,6 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	private class Slot(view: RowView) : ViewHolder(view)
-
-	private companion object {
-		const val BLANK_HEIGHT_DP = 48
-	}
 }
 
 /** What a list shows for one row: the view of the row's node or, until the app gives one, a blank. */

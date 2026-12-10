@@ -114,6 +114,7 @@ wire_enum! {
 		SetSystemBarIcons = 22,
 		AnimateScrollTo = 23,
 		ListScrollToStart = 50,
+		ListWanted = 51,
 		CreateValue = 70,
 		DeleteValue = 71,
 		SetValue = 72,
@@ -234,6 +235,15 @@ pub enum Op<'batch> {
 		node: NodeId,
 		version: u32,
 	},
+	/// Makes the rows of the list from `start` up to `end` the ones that the host wants, as if it
+	/// had asked for them: the batch gives it their nodes, and it asks for rows again only once it
+	/// wants others. The engine sends it where it gives a list rows ahead of the host's asking:
+	/// those where the list is to be laid out next.
+	ListWanted {
+		node: NodeId,
+		start: u32,
+		end: u32,
+	},
 	/// Gives the text input the text `text`, unless the text's revision on the host is not
 	/// `base` and the set is not `forced`. The text's revision is `base` once it is set. A
 	/// command, like `Focus`.
@@ -347,6 +357,11 @@ impl<'batch> Op<'batch> {
 			OpCode::ListScrollToStart => Self::ListScrollToStart {
 				node,
 				version: reader.u32()?,
+			},
+			OpCode::ListWanted => Self::ListWanted {
+				node,
+				start: reader.u32()?,
+				end: reader.u32()?,
 			},
 			OpCode::SetText => Self::SetText {
 				node,

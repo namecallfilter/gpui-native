@@ -896,13 +896,17 @@ impl Commit<'_> {
 				interactivity,
 				rows,
 				render,
+				row_height_estimate,
 			} => {
 				let (alignment, link) = match &rows {
 					RowCount::Fixed(_) => (ListAlignment::Top, NamedValues::default()),
 					RowCount::Tracked(state) => (state.alignment(), state.scroll_link()),
 				};
 				let aligned = |props: NodeProps, _: &TextStyle| {
-					props.with_list_alignment(alignment).with_scroll_link(link)
+					props
+						.with_list_alignment(alignment)
+						.with_row_height_estimate(row_height_estimate)
+						.with_scroll_link(link)
 				};
 				let made = self.interactive(existing, kind, interactivity, aligned, text, around);
 				Made {
@@ -1311,8 +1315,11 @@ impl Commit<'_> {
 	fn reconcile_rows(
 		&mut self, id: NodeId, rows: RowCount, mut render: RenderRows, inherited: Inherited<'_>,
 	) {
-		let list = self.nodes.get_mut(id).list_mut();
-		list.splice(id, rows, self.removed, self.writer);
+		let height = self.window.viewport_size().height;
+		let node = self.nodes.get_mut(id);
+		let in_sight = list::rows_in_sight(height, node.props.row_height_estimate());
+		let list = node.list_mut();
+		list.splice(id, rows, in_sight, self.removed, self.writer);
 		// Nothing reads the rows of the list while they are rendered: what is placed is in them.
 		let before = mem::take(&mut list.rows);
 		let Range { start, end } = list.wanted;
@@ -1475,7 +1482,8 @@ impl Renumber<'_> {
 			scroll_to(self.writer, new_id, scroll.offset, None);
 		}
 		if let Some(list) = &mut node.list {
-			list.snapshot(new_id, self.writer);
+			let rows = list.snapshot(new_id, self.writer);
+			self.rows(new_id, list, &rows, event_target);
 		}
 		if let Some(input) = &mut node.input {
 			input.snapshot(new_id, self.writer, self.cx);
@@ -1488,6 +1496,24 @@ impl Renumber<'_> {
 		}
 		self.nodes.fill(new_id, node);
 		new_id
+	}
+
+	/// Moves the nodes of `rows`, the rows that the list `id` gives a new host, out of the tree as
+	/// it was numbered as [`subtree`](Self::subtree) does, gives them to `list` and writes the ops
+	/// that give them to the host. `event_target` is the new id of the nearest node around them
+	/// that is an event target.
+	fn rows(&mut self, id: NodeId, list: &mut List, rows: &Rows, event_target: Option<NodeId>) {
+		let mut given = Vec::with_capacity(rows.iter().len());
+		for (row, node) in rows.iter() {
+			given.push((row, self.subtree(node, event_target)));
+		}
+		for run in given.chunk_by(|(row, _), (next, _)| row + 1 == *next) {
+			let nodes: Vec<NodeId> = run.iter().map(|&(_, node)| node).collect();
+			self.writer.list_rows(id, run[0].0, &nodes);
+			for &(row, node) in run {
+				list.rows.set(row, node);
+			}
+		}
 	}
 
 	/// Writes the ops that create `node` as `id`, with its props. The props' changes take over a

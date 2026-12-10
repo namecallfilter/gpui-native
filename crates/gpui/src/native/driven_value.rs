@@ -199,10 +199,8 @@ impl DrivenValue {
 	/// than the item's.
 	///
 	/// It starts at 0, and the host moves it to where the list is as the list is first laid out,
-	/// before the list is drawn and before the views of any item come, with a blank 48 logical
-	/// pixels tall for each item. A list aligned to its bottom opens at its last item, so the
-	/// value is `f32::MAX` from the list's first frame if the blanks put the first item out of
-	/// sight, and 0 until the views come if they do not.
+	/// before the list is drawn. The list is given the views of the items it shows first with it,
+	/// so the value is measured with them from the list's first frame.
 	///
 	/// The state holds the value until the state is dropped. The scrolls of a list that shows the
 	/// state move it, and it stands still while no list does.

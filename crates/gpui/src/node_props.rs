@@ -36,6 +36,8 @@ pub(crate) struct NodeProps {
 	ripple: Option<wire::Rgba>,
 	pointer_events: wire::PointerEvents,
 	list_alignment: wire::ListAlignment,
+	/// The height in dp of a blank row of a list, until the list has laid out a row.
+	row_height_estimate: f32,
 	image: ImageProps,
 	focusable: bool,
 	/// The text of the SVG document that the host renders, which is empty on a node that is not
@@ -389,6 +391,7 @@ impl NodeProps {
 			text: self.text.clone(),
 			pointer_events,
 			list_alignment: self.list_alignment,
+			row_height_estimate: self.row_height_estimate,
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
@@ -536,6 +539,15 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a list that shows a blank row `estimate` tall until it has laid out a
+	/// row, if the app gives one.
+	pub(crate) fn with_row_height_estimate(mut self, estimate: Option<Pixels>) -> Self {
+		if let Some(estimate) = estimate {
+			self.row_height_estimate = estimate.into();
+		}
+		self
+	}
+
 	/// These props for a node that can take input focus if `focusable`.
 	pub(crate) fn with_focusable(mut self, focusable: bool) -> Self {
 		self.focusable = focusable;
@@ -663,6 +675,11 @@ impl NodeProps {
 		&self.scroll_link
 	}
 
+	/// The height in dp of a blank row of a list, until the list has laid out a row.
+	pub(crate) fn row_height_estimate(&self) -> f32 {
+		self.row_height_estimate
+	}
+
 	/// These props for a node whose scrolls move the values of `link`.
 	pub(crate) fn with_scroll_link(mut self, link: NamedValues) -> Self {
 		self.scroll_link = link;
@@ -765,6 +782,7 @@ impl NodeProps {
 			ripple: self.ripple,
 			pointer_events: self.pointer_events,
 			list_alignment: self.list_alignment,
+			row_height_estimate: self.row_height_estimate,
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
@@ -824,7 +842,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 132] {
+	fn props(&self) -> [Prop<'_>; 133] {
 		self.props_with_style(&self.style)
 	}
 
@@ -833,7 +851,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 132] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 133] {
 		let Self {
 			style: _,
 			text,
@@ -841,6 +859,7 @@ impl NodeProps {
 			ripple,
 			pointer_events,
 			list_alignment,
+			row_height_estimate,
 			image,
 			focusable,
 			svg,
@@ -1002,6 +1021,7 @@ impl NodeProps {
 			Prop::Dismissable(*dismissable),
 			Prop::TrackedFrame(*tracked_frame),
 			Prop::FrameLengths(frame_lengths.as_records()),
+			Prop::RowHeightEstimate(*row_height_estimate),
 		]
 	}
 }
@@ -1016,6 +1036,7 @@ impl Default for NodeProps {
 			ripple: None,
 			pointer_events: wire::PointerEvents::None,
 			list_alignment: wire::ListAlignment::Top,
+			row_height_estimate: 48.,
 			image: ImageProps {
 				source: SharedString::default(),
 				object_fit: wire::ObjectFit::Contain,

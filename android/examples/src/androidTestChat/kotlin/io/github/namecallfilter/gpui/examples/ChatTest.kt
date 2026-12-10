@@ -114,6 +114,25 @@ class ChatTest {
 	}
 
 	@Test
+	fun aLogThatStartsOverShowsItsLastMessagesFromTheFirstFrameThatShowsItStartedOver() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			tap(start[OLDER])
+			shown(scenario) { it.count == START + BROUGHT }
+
+			// For each frame: whether it shows the log started over, and whether each message in sight is shown.
+			val frames = frames({ activity -> (elementOrNull(activity, "$START messages") != null) to rowsShown(activity) }) {
+				click(it, "Reset")
+			}
+
+			val first = frames.indexOfFirst { it.first }
+			assertTrue("a frame shows the log started over", first >= 0)
+			assertEquals("the frames from the first that shows the log started over show each message in sight", frames.drop(first).map { true to true }, frames.drop(first))
+			assertAtItsEnd(scenario)
+		}
+	}
+
+	@Test
 	fun aNewActivityShowsTheLogWhereItWasScrolledTo() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			started(scenario)
@@ -198,8 +217,7 @@ class ChatTest {
 	 * before left it until it is reset.
 	 *
 	 * A log that is already as it starts is not reset. The screen would read the same before the
-	 * reset as after it, so the test could go on before the reset's batch comes, and that batch
-	 * leaves every row a blank until the app gives the rows that the list then asks for.
+	 * reset as after it, so the test could go on before the reset's batch comes.
 	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		val before = shown(scenario) { it.size >= 5 }
