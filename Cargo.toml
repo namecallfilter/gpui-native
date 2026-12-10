@@ -14,6 +14,7 @@ async-task = "4.8.0"
 collections = { package = "gpui_collections", version = "0.2.2" }
 derive_more = "2.1.1"
 futures-channel = "0.3.34"
+futures-core = "0.3.34"
 gpui-native-layout = { path = "crates/layout", version = "0.0.0" }
 gpui-native-wire = { path = "crates/wire", version = "0.0.0" }
 gpui_macros = { package = "gpui-macros", version = "0.2.2" }

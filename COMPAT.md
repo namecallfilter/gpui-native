@@ -919,7 +919,8 @@ features and font fallbacks.
     and comes back to it. An element given another name gets the view of that name's factory. The view
     belongs to the host from then on, so what the app keeps across views, such as the player of a video, it
     keeps outside of them, and a view takes it when it is attached to a window, as `examples/video` does.
-    The app's Rust code has no channel to the view: what it shows is for the app's Android code to say.
+    What the view shows is for the app's Android code to say, which the app's Rust code reaches as the next
+    point says.
   - The element is a leaf of the layout, as large as its style makes it, and the view is shown inside its
     padding and its border. Where its style and its parent leave its width or its height open, the layout
     asks the view how large it is with `View.measure`, in the room inside the padding and the border:
@@ -939,6 +940,32 @@ features and font fallbacks.
   - The element's mouse listeners are told of the touches on it as on any element, but the view is given
     each touch first, as in any Android view group, so the element is clicked only by a touch that the view
     does not take.
+- **The app's own Android code**, which GPUI has none of, is reached from any `App` with
+  `gpui::native::AppExt`: `call_host` calls a method of it and returns a future of the result, and
+  `open_host_stream` opens a stream of what it tells the app.
+  - A method is a `HostMethod`: a serializable struct of the arguments, with the method's name and the type of its
+    output. The Android code registers it with `GpuiHost.registerMethod(name) { arguments -> value }`, a suspending
+    function. A stream is a `HostStream`, registered with `GpuiHost.registerStream(name) { arguments -> flow }`.
+    `HostItems`, which `open_host_stream` returns, is a `futures` `Stream` with a `next` of its own. They are
+    registered from any thread before the app asks for them, as in `Application.onCreate`, and the last one
+    registered as a name is the one used. Arguments, outputs and items cross as JSON: the arguments are an object,
+    empty for a unit struct, and what the Android code gives is null, `Unit` or what `JSONObject.wrap` takes.
+  - The app's thread never waits for the main thread, nor the main thread for it. A request goes out when the turn
+    it is made in ends, and the Android code runs on the main thread, where requests start in the order they were
+    made, and moves to another thread itself for work that would block. Every item of a stream is delivered, in
+    order, however far behind the app is.
+  - A request belongs to the app and not to an Activity: it goes on while the Activity is stopped, while there is
+    none and while Android makes one again. Android code that needs the Activity takes it with
+    `GpuiHost.withActivity { activity -> }`, which is cancelled when that Activity is destroyed, and the request
+    then fails with `HostError::NoActivity` unless the Android code catches `NoActivityException`. It fails with the
+    same error when no Activity has shown the app or all that did are destroyed.
+  - Dropping a `HostCall` or a `HostItems` cancels the Android code's coroutine. What it still answers is dropped. A
+    request also fails with `HostError::NotRegistered` for a name that nothing is registered as, `Failed` with the
+    exception that the Android code threw, whose stack trace is in logcat, `Arguments` for arguments that have no
+    JSON and `Value` for a value of another type. A stream ends with the error it fails with, but goes on after a
+    `Value`.
+  - `TestApp::take_host_requests` gives a test what the app asked for, which it answers with `HostEvent::Reply`,
+    `StreamItem`, `StreamEnded` and `RequestFailed`.
 - **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad` and `with_content_mask` in its
   closures, and what they draw is sent to the host, which draws it again whenever it shows the canvas.
   Painting outside of a canvas's closures panics.

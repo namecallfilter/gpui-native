@@ -26,6 +26,7 @@ mod frame_handle;
 mod group_focus;
 mod host;
 mod host_event;
+mod host_request;
 mod inline_image;
 mod keyboard;
 mod list_element;
@@ -69,6 +70,10 @@ pub use gpui_native_wire::{
 pub use group_focus::GroupFocusElement;
 pub use host::{Fonts, Host};
 pub use host_event::HostEvent;
+pub(crate) use host_request::HostRequests;
+pub use host_request::{
+	AppExt, HostCall, HostError, HostItems, HostMethod, HostRequest, HostStream, RequestId,
+};
 pub use inline_image::{InlineImage, StyledTextExt};
 pub use keyboard::KeyboardAvoidingElement;
 pub use list_element::ListElement;

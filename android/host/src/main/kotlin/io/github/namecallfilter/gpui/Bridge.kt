@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 
 /** The natives of the app's library, and what the library calls back. */
 internal object Bridge {
@@ -12,6 +13,25 @@ internal object Bridge {
 
 	/** The view the app is attached to, if any. It belongs to the main thread. */
 	var host: GpuiView? = null
+
+	private val requests by lazy {
+		HostRequests(object : HostRequests.Answers {
+			override fun reply(request: Long, value: String) = nativeReply(request, value)
+
+			override fun streamItem(request: Long, value: String) = nativeStreamItem(request, value)
+
+			override fun streamEnded(request: Long) = nativeStreamEnded(request)
+
+			override fun notRegistered(request: Long, name: String) = nativeNotRegistered(request, name)
+
+			override fun failed(request: Long, exception: Exception) {
+				if (exception is NoActivityException) return nativeNoActivity(request)
+				// The app is told only what it is.
+				Log.w("gpui", "a method or a stream of the app's Android code failed", exception)
+				nativeRequestFailed(request, exception.toString())
+			}
+		})
+	}
 
 	@JvmStatic
 	external fun nativeWireVersion(): Int
@@ -284,6 +304,42 @@ internal object Bridge {
 	 */
 	@JvmStatic
 	external fun nativeLayoutRow(row: Int, width: Float, host: GpuiView, frames: FloatArray): Float
+
+	/** Tells the app that the method that [request] called returned [value], which is JSON. */
+	@JvmStatic
+	external fun nativeReply(request: Long, value: String)
+
+	/** Tells the app that the stream that [request] opened emitted [value], which is JSON. */
+	@JvmStatic
+	external fun nativeStreamItem(request: Long, value: String)
+
+	/** Tells the app that the stream that [request] opened has ended. */
+	@JvmStatic
+	external fun nativeStreamEnded(request: Long)
+
+	/** Tells the app that [request] asked for a method or a stream that is not registered as [name]. */
+	@JvmStatic
+	external fun nativeNotRegistered(request: Long, name: String)
+
+	/** Tells the app that [request] failed for want of an Activity. */
+	@JvmStatic
+	external fun nativeNoActivity(request: Long)
+
+	/** Tells the app that [request] failed with [exception]. */
+	@JvmStatic
+	external fun nativeRequestFailed(request: Long, exception: String)
+
+	/** Called on the app thread to call the method registered as [name] with [arguments], which are JSON. */
+	@JvmStatic
+	fun call(request: Long, name: String, arguments: String) = requests.call(request, name, arguments)
+
+	/** Called on the app thread to open the stream registered as [name] with [arguments], which are JSON. */
+	@JvmStatic
+	fun openStream(request: Long, name: String, arguments: String) = requests.openStream(request, name, arguments)
+
+	/** Called on the app thread once the app has dropped [request]. */
+	@JvmStatic
+	fun cancel(request: Long) = requests.cancel(request)
 
 	/**
 	 * Called with the fonts that the app adds, on the thread that adds them, each the bytes of a font file: builds each font

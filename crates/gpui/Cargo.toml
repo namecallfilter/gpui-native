@@ -46,6 +46,10 @@ name = "executor"
 required-features = ["test-support"]
 
 [[test]]
+name = "host_requests"
+required-features = ["test-support"]
+
+[[test]]
 name = "globals"
 required-features = ["test-support"]
 
@@ -131,6 +135,7 @@ async-task.workspace = true
 collections.workspace = true
 derive_more = { workspace = true, features = ["add", "add_assign", "deref", "deref_mut", "from_str", "mul", "mul_assign", "not"] }
 futures-channel.workspace = true
+futures-core.workspace = true
 gpui-native-layout = { workspace = true, optional = true }
 gpui-native-wire.workspace = true
 gpui_macros.workspace = true
