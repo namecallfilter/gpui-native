@@ -18,15 +18,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.roundToInt
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Android makes the clicks and long presses on the cards, and the host tells a double tap from two clicks and moves the
- * puck with the finger. The app outlives the activities of earlier tests, so each test clears the line of gestures, which
- * puts the puck back, and scrolls the page back before it starts.
+ * Android makes the clicks and long presses on the cards, and the host tells a double tap from two clicks, moves the puck
+ * with the finger, and scales, turns and moves the dial and the map with two. The app outlives the activities of earlier
+ * tests, so each test clears the line of gestures, which puts everything back, and scrolls the page back before it starts.
  */
 @RunWith(AndroidJUnit4::class)
 class GesturesTest {
@@ -96,10 +97,7 @@ class GesturesTest {
 	@Test
 	fun aWindowFromRightToLeftTellsWhereAGestureWasFromItsRight() {
 		show { scenario, photo, _ ->
-			onActivity(scenario) { app(it).layoutDirection = View.LAYOUT_DIRECTION_RTL }
-			await("the app to be shown from right to left") {
-				onActivity(scenario) { describedOrNull(it, "Photo")?.layoutDirection == View.LAYOUT_DIRECTION_RTL }
-			}
+			showFromRightToLeft(scenario)
 			// The middle of the card is as far from either side.
 			val left = photo.copy(bounds = Rect(photo.bounds).apply { right = left + width() / 4 })
 
@@ -129,7 +127,7 @@ class GesturesTest {
 
 	@Test
 	fun aFingerThatScrollsThePageAfterATapLeavesTheTapAClick() {
-		show { scenario, photo, note ->
+		show { scenario, photo, _ ->
 			tap(photo)
 			SystemClock.sleep(BETWEEN_TAPS)
 			val down = SystemClock.uptimeMillis()
@@ -137,8 +135,7 @@ class GesturesTest {
 			repeat(10) { step -> touch(up(photo, (step + 1) * 10), MotionEvent.ACTION_MOVE, down) }
 			touch(up(photo, 100), MotionEvent.ACTION_UP, down)
 			madeAndNoMore(scenario, "Photo opened")
-			val scrolled = made(scenario, "Photo opened").first { it.text == "Note" }
-			assertTrue("the page did not scroll: $scrolled was $note", scrolled.bounds.top < note.bounds.top)
+			assertTrue("the page did not scroll", onActivity(scenario) { page(it).scrollY } > 0)
 		}
 	}
 
@@ -236,14 +233,187 @@ class GesturesTest {
 			val taken = puck(scenario)
 			finger.moveBy(20 * DP, 20 * DP)
 			onActivity(scenario) { click(it, "Center") }
-			made(scenario, "Puck stopped across")
+			made(scenario, "Puck across stopped")
 			finger.moveBy(20 * DP, 20 * DP)
 			val now = puck(scenario)
 			assertEquals("the app put it halfway across", 120 * DP, now.left - field.left, 1f)
 			assertEquals("the finger moved it on down", 40 * DP, now.top - taken.top, 1f)
 			finger.rest()
 			finger.lift()
-			madeAndNoMore(scenario, "Puck stopped across, Puck down to ${((now.top - field.top) / DP).roundToInt()}")
+			madeAndNoMore(scenario, "Puck across stopped, Puck down to ${((now.top - field.top) / DP).roundToInt()}")
+		}
+	}
+
+	@Test
+	fun whatIsUnderEachOfTwoFingersOnTheMapStaysThereAndThePageDoesNotScroll() {
+		show { scenario, _, _ -> pinchTheMap(scenario) }
+	}
+
+	@Test
+	fun whatIsUnderEachOfTwoFingersStaysThereInAWindowFromRightToLeft() {
+		show { scenario, _, _ ->
+			showFromRightToLeft(scenario)
+			pinchTheMap(scenario)
+			assertTrue("the map is moved to the left", onActivity(scenario) { described(it, "Map").translationX } < 0)
+			assertTrue("the app is told it is moved along", await(scenario, "Map across to ") > 0)
+		}
+	}
+
+	@Test
+	fun theLastOfTwoFingersMovesTheMapOnAndAnotherPinchesItFromThere() {
+		show { scenario, _, _ ->
+			val fingers = pinchedMap(scenario)
+			val scale = onActivity(scenario) { described(it, "Map").scaleX }
+			fingers.liftFirst()
+			val heldByOne = Held(scenario, "Map", fingers::at)
+			fingers.moveBy(secondX = 30, secondY = -40)
+			heldByOne.assertStays("one finger moved it")
+			assertEquals(scale, onActivity(scenario) { described(it, "Map").scaleX }, 0f)
+			fingers.putFirstBack()
+			val heldByBoth = Held(scenario, "Map", fingers::at)
+			fingers.moveBy(firstX = -20, firstY = -30, secondX = 20)
+			heldByBoth.assertStays("the finger that came back pinched it")
+			assertTrue("it grew", onActivity(scenario) { described(it, "Map").scaleX } > scale)
+			fingers.lift()
+			texts(scenario) { it.isNotEmpty() && MAP_ENDED.matches(it[0].text) }
+		}
+	}
+
+	@Test
+	fun twoFingersScaleAndTurnTheDialAboutItsMiddle() {
+		show { scenario, _, _ ->
+			val before = drawn(scenario, "Dial")
+			val fingers = Fingers(before.centerX(), before.centerY() - 30 * DP, before.centerX(), before.centerY() + 30 * DP)
+			fingers.moveBy(firstY = -10, secondY = 10)
+			val (scale, rotation) = onActivity(scenario) { described(it, "Dial").run { scaleX to rotation } }
+			assertEquals("it has not moved as the pinch starts", 1f to 0f, scale to rotation)
+			// From 80 dp apart to 128 dp, at a right angle to where they were.
+			fingers.moveBy(firstX = 64, firstY = 40, secondX = -64, secondY = -40)
+			onActivity(scenario) {
+				val dial = described(it, "Dial")
+				assertEquals(1.6f, dial.scaleX, 0.02f)
+				assertEquals(1.6f, dial.scaleY, 0.02f)
+				assertEquals(90f, dial.rotation, 0.5f)
+				assertEquals(0, page(it).scrollY)
+			}
+			val now = drawn(scenario, "Dial")
+			assertEquals(before.centerX(), now.centerX(), 1f)
+			assertEquals(before.centerY(), now.centerY(), 1f)
+			fingers.lift()
+			madeAndNoMore(scenario, "Dial scaled to 2, Dial turned to 90")
+		}
+	}
+
+	@Test
+	fun twoFingersThatMoveSideBySideOnTheDialScrollThePage() {
+		show { scenario, _, _ ->
+			val dial = drawn(scenario, "Dial")
+			val fingers = Fingers(dial.centerX() - 30 * DP, dial.centerY(), dial.centerX() + 30 * DP, dial.centerY())
+			repeat(5) { fingers.moveBy(firstY = -20, secondY = -20) }
+			val scrolled = onActivity(scenario) { page(it).scrollY }
+			assertTrue("the page did not scroll", scrolled > 0)
+			fingers.moveBy(firstX = -20, secondX = 20)
+			assertEquals("the page keeps the touch", 1f, onActivity(scenario) { described(it, "Dial").scaleX }, 0f)
+			fingers.lift()
+			madeAndNoMore(scenario, "No gesture yet")
+		}
+	}
+
+	@Test
+	fun aSecondFingerPinchesTheMapThatTheFirstDrags() {
+		show { scenario, _, _ ->
+			val map = drawn(scenario, "Map")
+			val fingers = Fingers(map.centerX(), map.centerY() - 30 * DP, map.centerX(), map.centerY() + 30 * DP, both = false)
+			fingers.moveBy(firstX = 20)
+			val dragged = onActivity(scenario) { described(it, "Map").translationX }
+			fingers.moveBy(firstX = -10)
+			assertEquals("the finger drags the map", -10 * DP, onActivity(scenario) { described(it, "Map").translationX } - dragged, 1f)
+			fingers.putSecondDown()
+			fingers.moveBy(firstY = -10, secondY = 10)
+			made(scenario, "Map across stopped, Map down stopped")
+			val held = Held(scenario, "Map", fingers::at)
+			fingers.moveBy(firstX = 10, firstY = -20, secondX = 30, secondY = 20)
+			held.assertStays("both fingers moved it")
+			fingers.lift()
+			texts(scenario) {
+				it.isNotEmpty() && MAP_ENDED.matches(it[0].text.removePrefix("Map across stopped, Map down stopped, "))
+			}
+		}
+	}
+
+	@Test
+	fun aScaleThatTheAppTakesOverLeavesTheRestOfTheMapWithTheFingers() {
+		show { scenario, _, _ ->
+			val fingers = pinchedMap(scenario)
+			onActivity(scenario) { click(it, "Fit") }
+			made(scenario, "Map scaled stopped")
+			val held = Held(scenario, "Map", fingers::middle)
+			fingers.moveBy(firstX = -30, firstY = -10, secondX = 10, secondY = 50)
+			held.assertStays("they moved apart")
+			assertEquals("the app put it back to its size", 1f, onActivity(scenario) { described(it, "Map").scaleX }, 0f)
+			fingers.lift()
+			val ends = Regex("Map scaled stopped, Map turned to -?\\d+, Map across to -?\\d+, Map down to -?\\d+")
+			texts(scenario) { it.isNotEmpty() && ends.matches(it[0].text) }
+		}
+	}
+
+	@Test
+	fun aPinchEndsWhenTheMapNoLongerDeclaresIt() {
+		show { scenario, _, _ ->
+			val fingers = pinchedMap(scenario)
+			onActivity(scenario) { click(it, "Lock") }
+			texts(scenario) { it.isNotEmpty() && MAP_ENDED.matches(it[0].text) }
+			val left = onActivity(scenario) { transform(it, "Map") }
+			fingers.moveBy(firstX = -20, secondX = 20)
+			assertEquals(left, onActivity(scenario) { transform(it, "Map") })
+			fingers.lift()
+			SystemClock.sleep(100)
+			texts(scenario) { it.isNotEmpty() && MAP_ENDED.matches(it[0].text) }
+		}
+	}
+
+	/** Pinches the map and checks that what is under each finger stays there, whatever they do, then lifts them. */
+	private fun pinchTheMap(scenario: ActivityScenario<GpuiActivity>) {
+		val fingers = pinchedMap(scenario)
+		val held = Held(scenario, "Map", fingers::at)
+		fingers.moveBy(firstX = -10, firstY = -20, secondX = 5, secondY = 20)
+		held.assertStays("they moved apart")
+		fingers.moveBy(firstX = 40, secondX = -40)
+		held.assertStays("they turned")
+		fingers.moveBy(firstX = -30, firstY = 20, secondX = -30, secondY = 20)
+		held.assertStays("they moved side by side")
+		assertEquals(0, onActivity(scenario) { page(it).scrollY })
+		fingers.lift()
+		texts(scenario) { it.isNotEmpty() && MAP_ENDED.matches(it[0].text) }
+	}
+
+	/**
+	 * Two fingers that have pinched the map to another size, turned it and moved it, one above the other, as two that move
+	 * up or down scroll the page.
+	 */
+	private fun pinchedMap(scenario: ActivityScenario<GpuiActivity>): Fingers {
+		val map = drawn(scenario, "Map")
+		val fingers = Fingers(map.centerX() - 10 * DP, map.centerY() - 20 * DP, map.centerX() + 20 * DP, map.centerY() + 30 * DP)
+		fingers.moveBy(firstY = -10, secondY = 10)
+		fingers.moveBy(firstX = -15, firstY = -5, secondX = 5, secondY = 5)
+		return fingers
+	}
+
+	/** The points of the element labelled [label] that are now where [fingers] says, two numbers for each. */
+	private inner class Held(
+		private val scenario: ActivityScenario<GpuiActivity>,
+		private val label: String,
+		private val fingers: () -> FloatArray,
+	) {
+		private val points = fingers().also { at ->
+			val fromScreen = Matrix()
+			assertTrue(toScreen(scenario, label).invert(fromScreen))
+			fromScreen.mapPoints(at)
+		}
+
+		fun assertStays(after: String) {
+			val now = points.copyOf().also(toScreen(scenario, label)::mapPoints)
+			assertArrayEquals("what the fingers hold once $after", fingers(), now, 1.5f)
 		}
 	}
 
@@ -255,7 +425,7 @@ class GesturesTest {
 				click(it, line)
 				page(it).scrollTo(0, 0)
 			}
-			val (_, photo, note) = texts(scenario) { it.size == 5 && it[0].text == "No gesture yet" }
+			val (_, photo, note) = texts(scenario) { it.size == 9 && it[0].text == "No gesture yet" }
 			await("the puck to be at its corner") { puck(scenario).left == field(scenario).left }
 			test(scenario, photo, note)
 		}
@@ -292,11 +462,27 @@ class GesturesTest {
 	private fun field(scenario: ActivityScenario<GpuiActivity>): RectF = drawn(scenario, "Field")
 
 	/** Where the element labelled [label] is drawn on the screen, to a part of a pixel. */
-	private fun drawn(scenario: ActivityScenario<GpuiActivity>, label: String): RectF = onActivity(scenario) { activity ->
-		val view = described(activity, label)
-		val toScreen = Matrix()
-		view.transformMatrixToGlobal(toScreen)
-		RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()).also(toScreen::mapRect)
+	private fun drawn(scenario: ActivityScenario<GpuiActivity>, label: String): RectF {
+		val toScreen = toScreen(scenario, label)
+		return onActivity(scenario) {
+			val view = described(it, label)
+			RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()).also(toScreen::mapRect)
+		}
+	}
+
+	/** What maps a point in the view of the element labelled [label] to the screen. */
+	private fun toScreen(scenario: ActivityScenario<GpuiActivity>, label: String): Matrix =
+		onActivity(scenario) { Matrix().also(described(it, label)::transformMatrixToGlobal) }
+
+	/** How the element labelled [label] is scaled, turned and moved. */
+	private fun transform(activity: GpuiActivity, label: String): List<Float> =
+		described(activity, label).run { listOf(scaleX, scaleY, rotation, translationX, translationY) }
+
+	private fun showFromRightToLeft(scenario: ActivityScenario<GpuiActivity>) {
+		onActivity(scenario) { app(it).layoutDirection = View.LAYOUT_DIRECTION_RTL }
+		await("the app to be shown from right to left") {
+			onActivity(scenario) { describedOrNull(it, "Photo")?.layoutDirection == View.LAYOUT_DIRECTION_RTL }
+		}
 	}
 
 	/** Waits until the line names [ends], in either order, and nothing else. */
@@ -384,6 +570,70 @@ private class Finger(private var x: Float, private var y: Float) {
 		event.recycle()
 	}
 }
+
+/**
+ * Two fingers that come down on the screen one after the other, or the first alone unless [both], and move in whole pixels.
+ */
+private class Fingers(firstX: Float, firstY: Float, secondX: Float, secondY: Float, both: Boolean = true) {
+	private val down = SystemClock.uptimeMillis()
+	private var first = text(firstX, firstY)
+	private var second = text(secondX, secondY)
+	private val fingers = sortedSetOf(0)
+
+	init {
+		send(MotionEvent.ACTION_DOWN)
+		if (both) putSecondDown()
+	}
+
+	fun putSecondDown() {
+		fingers.add(1)
+		send(second(MotionEvent.ACTION_POINTER_DOWN))
+	}
+
+	fun putFirstBack() {
+		fingers.add(0)
+		send(MotionEvent.ACTION_POINTER_DOWN)
+	}
+
+	fun liftFirst() {
+		send(MotionEvent.ACTION_POINTER_UP)
+		fingers.remove(0)
+	}
+
+	/** Moves each finger by so many dp, as [Finger.moveBy] does. */
+	fun moveBy(firstX: Int = 0, firstY: Int = 0, secondX: Int = 0, secondY: Int = 0) {
+		SystemClock.sleep(25)
+		first.bounds.offset((firstX * DP).roundToInt(), (firstY * DP).roundToInt())
+		second.bounds.offset((secondX * DP).roundToInt(), (secondY * DP).roundToInt())
+		send(MotionEvent.ACTION_MOVE)
+	}
+
+	/** Lifts both fingers, the second first. */
+	fun lift() {
+		send(second(MotionEvent.ACTION_POINTER_UP))
+		fingers.remove(1)
+		send(MotionEvent.ACTION_UP)
+	}
+
+	/** Where the fingers that are down are, as two numbers for each. */
+	fun at(): FloatArray =
+		fingers.flatMap { finger(it).bounds.run { listOf(left.toFloat(), top.toFloat()) } }.toFloatArray()
+
+	/** The point halfway between both fingers. */
+	fun middle(): FloatArray {
+		val (firstX, firstY, secondX, secondY) = at()
+		return floatArrayOf((firstX + secondX) / 2, (firstY + secondY) / 2)
+	}
+
+	private fun finger(id: Int) = if (id == 0) first else second
+
+	private fun text(x: Float, y: Float) = Text("", Rect(x.roundToInt(), y.roundToInt(), x.roundToInt(), y.roundToInt()))
+
+	private fun send(action: Int) = fingers(action, down, *fingers.map { it to finger(it) }.toTypedArray())
+}
+
+/** What the line says once a pinch of the map ends. */
+private val MAP_ENDED = Regex("Map scaled to \\d, Map turned to -?\\d+, Map across to -?\\d+, Map down to -?\\d+")
 
 /** A dp in pixels. */
 private val DP = Resources.getSystem().displayMetrics.density

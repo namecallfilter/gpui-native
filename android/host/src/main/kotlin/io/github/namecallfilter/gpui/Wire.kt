@@ -163,6 +163,7 @@ internal object Wire {
 		const val TAB_INDEX = 94
 		const val TAB_GROUP = 95
 		const val TAB_STOP = 96
+		const val PINCH = 97
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -919,6 +920,30 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 		)
 
+	/**
+	 * A pinch that a node declares, which moves the value [scale] from [minScale] to [maxScale], the
+	 * value [rotation] in degrees and the values [panX] and [panY] in dp with two fingers, each if it
+	 * names one.
+	 */
+	data class Pinch(
+		val scale: Int?,
+		val minScale: Float,
+		val maxScale: Float,
+		val rotation: Int?,
+		val panX: Int?,
+		val panY: Int?,
+	)
+
+	internal fun readPinch(buffer: ByteBuffer) =
+		Pinch(
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			buffer.getFloat(),
+			buffer.getFloat(),
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+		)
+
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */
 	abstract class AnimatedPropReader {
 		abstract fun width(tag: Int, value: Float)
@@ -1151,6 +1176,7 @@ internal object Wire {
 		abstract fun tabIndex(value: Int)
 		abstract fun tabGroup(value: Boolean)
 		abstract fun tabStop(value: Boolean)
+		abstract fun pinch(value: Pinch?)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1299,6 +1325,7 @@ internal object Wire {
 				PropId.TAB_INDEX -> tabIndex(buffer.getInt())
 				PropId.TAB_GROUP -> tabGroup(buffer.get().toInt() != 0)
 				PropId.TAB_STOP -> tabStop(buffer.get().toInt() != 0)
+				PropId.PINCH -> pinch(if (buffer.get().toInt() != 0) readPinch(buffer) else null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1450,6 +1477,7 @@ internal object Wire {
 				PropId.TAB_INDEX -> tabIndex(0)
 				PropId.TAB_GROUP -> tabGroup(false)
 				PropId.TAB_STOP -> tabStop(true)
+				PropId.PINCH -> pinch(null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1600,6 +1628,7 @@ internal object Wire {
 			tabIndex(0)
 			tabGroup(false)
 			tabStop(true)
+			pinch(null)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

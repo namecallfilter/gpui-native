@@ -147,6 +147,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::LongPressable(_)
 		| Prop::DoubleTappable(_)
 		| Prop::DragAcross(_)
+		| Prop::Pinch(_)
 		| Prop::TabIndex(_)
 		| Prop::TabGroup(_)
 		| Prop::TabStop(_)
