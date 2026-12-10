@@ -32,7 +32,8 @@ internal const val NO_DRAG = -1
  * along the node, as [position] maps it from where the finger came down in the node, and a finger that lifts before it
  * moves past slop sets the value of each such drag it may start. A drag in steps keeps the value on the snap point
  * nearest to where it would follow position. When that finger lifts, or the touch is cancelled, the value settles on
- * the snap point that [snapPoint] chooses, after a fling only for a drag that follows movement. The drag presses the
+ * the snap point that [snapPoint] chooses, after a fling only for a drag that follows movement, or coasts on if the drag
+ * has none and a coast. The drag presses the
  * values it names from when the finger takes the touch until it lets its value go. A drag that takes the touch runs
  * together with the one across it, if its node declares both, and each moves and settles its own value.
  *
@@ -455,6 +456,8 @@ internal class Drags(context: Context, private val host: Host, private val value
 		val flung = abs(speed) >= (drag.velocityThreshold?.let { it * density } ?: minFling)
 		val threshold = drag.positionalThreshold?.let { valueDistance(it * density, held.travel, drag.min, drag.max) }
 		val snap = snapPoint(drag.snapPoints, held.number, velocity, flung, threshold)
+		val coast = drag.coast
+		if (snap == NO_SNAP && coast != null) return values.coast(drag.value, velocity, coast, drag.min, drag.max)
 		val target = if (snap == NO_SNAP) held.number else drag.snapPoints[snap]
 		values.release(drag.value, snap, target, velocity, drag.settle)
 	}

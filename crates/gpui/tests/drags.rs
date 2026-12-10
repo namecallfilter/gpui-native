@@ -103,7 +103,7 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		 value: ValueId(0), min: 0.0, max: 1.0, travel_unit: OwnSize, travel: 1.0, snap_points: \
 		 [], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, \
 		 stiffness: 700.0, damping_ratio: 0.9 }, scrolls_content_at: Never, presses: [], \
-		 velocity_threshold: None, positional_threshold: None })))] }",
+		 velocity_threshold: None, positional_threshold: None, coast: None })))] }",
 	]);
 
 	update(&mut app, &screen, |screen| {
@@ -120,7 +120,7 @@ fn a_drag_is_given_to_the_host_after_its_value_and_is_reset_when_the_element_sto
 		 value: ValueId(0), min: -1.0, max: 1.0, travel_unit: Dp, travel: -200.0, snap_points: \
 		 [-1.0, 0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: \
 		 0.0, y2: 0.0, stiffness: 400.0, damping_ratio: 1.0 }, scrolls_content_at: Never, presses: \
-		 [], velocity_threshold: None, positional_threshold: None })))] }",
+		 [], velocity_threshold: None, positional_threshold: None, coast: None })))] }",
 	]);
 
 	update(&mut app, &screen, |screen| {
@@ -275,7 +275,24 @@ fn a_drag_s_thresholds_reach_the_host_in_dp() {
 	assert!(
 		ops.iter()
 			.any(|op| op
-				.contains("velocity_threshold: Some(125.0), positional_threshold: Some(56.0) }")),
+				.contains("velocity_threshold: Some(125.0), positional_threshold: Some(56.0),")),
+		"{ops:?}"
+	);
+}
+
+#[test]
+fn a_drag_s_coast_reaches_the_host_as_its_friction() {
+	let mut app = TestApp::new();
+	let screen = open(&mut app, None);
+
+	update(&mut app, &screen, |screen| {
+		screen.drag = Some(|value| vertical(value).bounds(-2.0..=2.).coast(0.5));
+	});
+	let ops = batches(&mut app).concat();
+	assert!(
+		ops.iter().any(|op| op
+			.contains("min: -2.0, max: 2.0, travel_unit: OwnSize, travel: 1.0, snap_points: []")
+			&& op.contains("positional_threshold: None, coast: Some(0.5) }")),
 		"{ops:?}"
 	);
 }
@@ -401,6 +418,35 @@ fn an_element_whose_drag_snaps_outside_its_bounds_panics() {
 		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Dragging(drag)))
 			.expect("the app has no window yet");
 	});
+}
+
+#[test]
+#[should_panic(expected = "a drag that coasts has no snap points")]
+fn an_element_whose_drag_coasts_and_snaps_panics() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let value = cx.new(|cx| DrivenValue::free(0., cx));
+		let drag = Drag::new(Axis::Vertical, &value)
+			.coast(1.)
+			.snap_points([0., 1.]);
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Dragging(drag)))
+			.expect("the app has no window yet");
+	});
+}
+
+#[test]
+#[should_panic(expected = "only a drag that follows the finger's movement coasts")]
+fn a_position_drag_that_coasts_panics() {
+	give_threshold(
+		|value| Drag::position(Axis::Vertical, value),
+		|drag| drag.coast(1.),
+	);
+}
+
+#[test]
+#[should_panic(expected = "a drag's coast has a friction that is a finite number above 0")]
+fn a_drag_that_coasts_with_no_friction_panics() {
+	give_threshold(vertical, |drag| drag.coast(0.));
 }
 
 #[test]

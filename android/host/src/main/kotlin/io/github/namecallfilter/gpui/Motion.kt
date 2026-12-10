@@ -6,13 +6,15 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Channels, numbers that each move on their own, on their way to a target with a timing. A spring's channels come to rest
- * within [precision] of their target and slower than ten of them a second. Its caller writes where the channels start
- * into [value] before the first [start], and how fast they move then into [velocity] if they do.
+ * Channels, numbers that each move on their own, on their way to a target with a timing, or coasting on from how fast they
+ * move. A spring's channels come to rest within [precision] of their target and slower than ten of them a second, and a
+ * coast's within [precision] of where it ends. Its caller writes where the channels start into [value] before the first
+ * [start] or [coast], and how fast they move then into [velocity] if they do.
  *
  * [durationScale] gives Android's animator duration scale: time passes for the motion at the real rate divided by it, and
  * it is 0 while the system's settings turn animations off. [easingOf] gives a tween's easing.
@@ -42,6 +44,9 @@ internal class Motion(
 	private lateinit var timing: Wire.Timing
 	private var easing: TimeInterpolator? = null
 
+	/** How fast a coast slows, the rate of its exponential decay per second, which is below 0, or null for a timing. */
+	private var decay: Float? = null
+
 	var done = false
 		private set
 
@@ -54,6 +59,24 @@ internal class Motion(
 		elapsed = 0.0
 		this.timing = timing
 		easing = if (timing.kind == Wire.TimingKind.TWEEN) easingOf(timing) else null
+		decay = null
+		done = false
+	}
+
+	/**
+	 * Coasts on from where this is now, at the time [now] in milliseconds, and how fast it moves, slowing as Android's
+	 * `FlingAnimation` does with [friction], until each channel comes to rest or to [min] or [max], where it stops. Its
+	 * [target] is where it stops.
+	 */
+	fun coast(friction: Float, min: Float, max: Float, now: Long) {
+		value.copyInto(from)
+		velocity.copyInto(fromVelocity)
+		val decay = friction * FLING_FRICTION
+		for (channel in value.indices) target[channel] = (from[channel] - fromVelocity[channel] / decay).coerceIn(min, max)
+		time = now
+		elapsed = 0.0
+		easing = null
+		this.decay = decay
 		done = false
 	}
 
@@ -70,7 +93,12 @@ internal class Motion(
 		}
 		val seconds = (elapsed / 1000).toFloat()
 		val easing = easing
-		if (easing != null) tween(easing, seconds) else spring(seconds)
+		val decay = decay
+		when {
+			decay != null -> coast(decay, seconds)
+			easing != null -> tween(easing, seconds)
+			else -> spring(seconds)
+		}
 	}
 
 	fun finish() {
@@ -92,6 +120,29 @@ internal class Motion(
 			value[channel] = from[channel] + distance * eased
 			velocity[channel] = distance * slope
 		}
+	}
+
+	/**
+	 * A coast that started [from] at [fromVelocity], [seconds] ago, with its speed falling as e to the power of [decay]
+	 * times the time, as Android's `FlingAnimation` has it. A channel rests where it is within [precision] of its target,
+	 * the end of the coast or the bound it comes to first.
+	 */
+	private fun coast(decay: Float, seconds: Float) {
+		val falloff = exp(decay * seconds)
+		var resting = true
+		for (channel in value.indices) {
+			val start = fromVelocity[channel]
+			val x = from[channel] + start / decay * (falloff - 1)
+			if ((target[channel] - x) * sign(start) < precision) {
+				value[channel] = target[channel]
+				velocity[channel] = 0f
+			} else {
+				value[channel] = x
+				velocity[channel] = start * falloff
+				resting = false
+			}
+		}
+		if (resting) finish()
 	}
 
 	/** A damped spring of mass 1 that started [from] its target at [fromVelocity], [seconds] ago, solved exactly. */
@@ -142,6 +193,9 @@ internal class Motion(
 	}
 
 	companion object {
+		/** How fast a coast with a friction of 1 slows: Android's `FlingAnimation` and Compose's `exponentialDecay`. */
+		private const val FLING_FRICTION = -4.2f
+
 		/** The part of a tween's duration over which its speed is measured. */
 		private const val SLOPE_STEP = 0.001f
 

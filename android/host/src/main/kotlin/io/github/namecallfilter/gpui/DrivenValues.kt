@@ -225,6 +225,22 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		run(value, released, null, target, timing, snap, velocity)
 	}
 
+	/**
+	 * Lets go of [value], which a finger's drag held, and has it coast on from [velocity] per second with [friction], as
+	 * [Motion.coast] does, until it comes to rest or to [min] or [max]. Tells the app once it is at rest, as of a drag that
+	 * settles on no snap point.
+	 */
+	fun coast(value: Int, velocity: Float, friction: Float, min: Float, max: Float) {
+		val coasting = values[value]!!
+		coasting.holder = null
+		val motion = Motion(1, PRECISION)
+		motion.value[0] = coasting.number
+		motion.velocity[0] = velocity
+		motion.coast(friction, min, max, AnimationUtils.currentAnimationTimeMillis())
+		coasting.animation = Animation(null, motion, NO_SNAP, null)
+		if (!posted) post()
+	}
+
 	/** Lets go of [value], which a finger's drag or a pinch held, and leaves it where it is, which the app is told. */
 	fun leave(value: Int) {
 		val left = values[value]!!

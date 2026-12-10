@@ -14,6 +14,9 @@
 //! the map back to its own size, even while fingers pinch it, and "Lock" keeps fingers from pinching it
 //! until it is clicked again.
 //!
+//! Under them, a finger drags "Strip" sideways in its track, and the strip then coasts on with the
+//! speed the finger left it at, slowing until it comes to rest or to an end of its track.
+//!
 //! A click on the line clears it, unlocks the map and puts everything back where it was.
 
 use gpui::native::{
@@ -52,6 +55,13 @@ const TURNS: f32 = 3600.;
 /// How far each way the map moves, in dp.
 const MOVES: f32 = 2000.;
 
+/// How wide the strip's track is, in dp, and how far left the strip, which is wider, moves in it.
+const TRACK: f32 = 320.;
+const STRIP: f32 = 400.;
+
+/// How many tiles the strip has, side by side.
+const TILES: usize = 9;
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Gestures {
@@ -69,6 +79,8 @@ pub struct Gestures {
 	map_y: Entity<DrivenValue>,
 	/// Whether fingers do not pinch the map.
 	locked: bool,
+	/// How far left the strip is moved in its track, in dp.
+	strip: Entity<DrivenValue>,
 }
 
 /// How an element that fingers pinch is drawn.
@@ -125,6 +137,7 @@ impl Gestures {
 			map_x: Self::value(0., "Map across", cx),
 			map_y: Self::value(0., "Map down", cx),
 			locked: false,
+			strip: Self::value(0., "Strip", cx),
 		}
 	}
 
@@ -190,6 +203,39 @@ impl Gestures {
 					.across(along(Drag::position(Axis::Vertical, y), DOWN)),
 			)
 			.child(puck)
+	}
+
+	/// The track that the strip moves in, which a finger drags it along and it coasts on in.
+	fn track(&self) -> Div {
+		let tiles = (0..TILES).map(|tile| {
+			let color = if tile % 2 == 0 { 0x58_65f2 } else { 0xbf_d8f2 };
+			div().flex_1().h_full().bg(rgb(color))
+		});
+		let drag = Drag::new(Axis::Horizontal, &self.strip)
+			.bounds(0.0..=STRIP)
+			.travel(px(-STRIP))
+			.coast(1.);
+		div()
+			.flex_none()
+			.w(px(TRACK))
+			.h(px(64.))
+			.overflow_hidden()
+			.bg(rgb(0xe0_e0e0))
+			.accessibility(|a| a.label("Track"))
+			.drag(drag)
+			.child(
+				div()
+					.flex()
+					.flex_none()
+					.w(px(TRACK + STRIP))
+					.h_full()
+					.accessibility(|a| a.label("Strip"))
+					.bind(
+						&self.strip,
+						Bound::translate_x([(0., px(0.)), (STRIP, px(-STRIP))]),
+					)
+					.children(tiles),
+			)
 	}
 
 	/// A listener that shows that a gesture did `what`.
@@ -264,9 +310,10 @@ impl Render for Gestures {
 				map,
 				map_x,
 				map_y,
+				strip,
 				..
 			} = &*gestures;
-			for value in [x, y, &dial.rotation, &map.rotation, map_x, map_y] {
+			for value in [x, y, &dial.rotation, &map.rotation, map_x, map_y, strip] {
 				value.update(cx, |value, cx| value.set(0., cx));
 			}
 			for value in [&dial.scale, &map.scale] {
@@ -322,6 +369,7 @@ impl Render for Gestures {
 							.child(self.dial.square("Dial").pinch(self.dial.pinch()))
 							.child(self.map()),
 					)
+					.child(self.track())
 					.child(div().flex_none().h(px(800.))),
 			)
 	}

@@ -696,6 +696,15 @@ features and font fallbacks.
   once the finger has moved the value `Drag::positional_threshold` past the one before, as Compose's sheet does
   at 125 dp a second and 56 dp. By default a fling is as fast as Android's minimum fling velocity, and the
   positional threshold is half the way, which is the nearest.
+  - A released value with no snap points stays where the finger left it, unless its drag has
+    `Drag::coast(friction)`, as a drag that follows movement can: it then coasts on from the speed the finger
+    left it at, slowing exponentially as Android's `FlingAnimation` and Compose's `exponentialDecay` slow at a
+    friction of 1, so that it goes its speed at the release divided by 4.2 × `friction`, until it comes to rest
+    or to a bound of the drag, where it stops, and emits `DragEnded::Settled` there. Anything else that moves
+    the value stops the coast where it is, which emits `DragEnded::Cancelled`: a command, or a finger that drags
+    it again once it moves past touch slop, where Android's lists stop a fling as soon as a finger comes down. The
+    coast follows Android's animator duration scale, and while the scale is 0 it goes to its end on the next
+    frame. A drag that coasts and has snap points panics when an element shows it.
   - `Drag::across` has the finger run a second drag along the other axis, so that an element moves both ways at
     once: a touch that moves past touch slop either way starts both, and takes the touch from an element around
     it that scrolls either way. Each drag moves and settles a value of its own, which emits its own `DragEnded`,
