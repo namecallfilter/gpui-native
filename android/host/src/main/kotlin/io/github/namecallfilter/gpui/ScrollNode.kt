@@ -175,11 +175,12 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 
 	init {
 		clipChildren = false
-		if (rtl) {
-			layoutDirection = LAYOUT_DIRECTION_LTR
-			content.layoutDirection = LAYOUT_DIRECTION_RTL
-			(content.layoutParams as LayoutParams).gravity = Gravity.TOP or Gravity.END
-		}
+		if (rtl) (content.layoutParams as LayoutParams).gravity = Gravity.TOP or Gravity.END
+	}
+
+	override fun setLayoutDirection(layoutDirection: Int) {
+		super.setLayoutDirection(LAYOUT_DIRECTION_LTR)
+		content.layoutDirection = layoutDirection
 	}
 
 	override fun scrollFromStart(x: Int, y: Int) = scrollTo(if (rtl) endX - x else x, y)

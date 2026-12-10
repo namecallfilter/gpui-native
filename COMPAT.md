@@ -183,11 +183,12 @@ features and font fallbacks.
   borders and their gaps, corners, insets, the safe area, rows, grids, anchored overlays, sideways scrolls and
   translations are mirrored, and each x that the app gives or is told, as of a mouse event, a `ScrollHandle`, a
   measured frame, a `Drag` or a `DrivenValue`, grows to the left from the right edge. A back gesture that comes
-  from the right edge of the screen is then one from the left to a `DrivenValue::back`. What is drawn in an
-  element is not mirrored: an image, an SVG, what a canvas draws, or text, each paragraph of which runs the way
-  its first letter with a direction does, and the window's way if it has none. Nor is a rotation or a box
-  shadow's offset. `gpui::native::WindowExt::layout_direction` tells an app which way the window is laid out,
-  for what it draws differently. An element cannot be laid out another way than its window.
+  from the right edge of the screen is then one from the left to a `DrivenValue::back`. Android lays a native
+  view and a text input out from right to left too, and Tab and screen readers go through a row from its right.
+  What is drawn in an element is not mirrored: an image, an SVG, what a canvas draws, or text, each paragraph of
+  which runs the way its first letter with a direction does, and the window's way if it has none. Nor is a
+  rotation or a box shadow's offset. `gpui::native::WindowExt::layout_direction` tells an app which way the window
+  is laid out, for what it draws differently. An element cannot be laid out another way than its window.
 - **Locales**, which GPUI lacks: `gpui::native::WindowExt::locales` is the user's locales as BCP 47 language tags,
   the one they like best first. They are those of the host's view, so they follow the language that the user picks
   for the app in the system's settings from Android 13 on, before the system's own, and one that an app gives its

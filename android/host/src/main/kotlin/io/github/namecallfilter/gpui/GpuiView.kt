@@ -1655,6 +1655,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		// Android decides whether to draw its focus highlight over a view only as the view gains focus, so
 		// `highlightFocus` draws it instead.
 		view.defaultFocusHighlightEnabled = false
+		// Android has a view take its parent's direction as it measures the parent, and the host measures few of its views.
+		if (rtl) view.layoutDirection = LAYOUT_DIRECTION_RTL
 		nodes[node] = view
 		// A container has its layout props before its view, which shows them.
 		val lengths = layoutLengths[node]
