@@ -401,6 +401,10 @@ props! {
 	/// its border too, but not the shadows of the box. A host before Android 12 cannot blur a view,
 	/// and draws it as it is.
 	Blur = 232 => f32 = 0.,
+	/// What Android's autofill services fill a text input with: the hints that Android names them
+	/// by, such as `username` and `password`, each after a space but the first. With none, the
+	/// services make out what the input is for themselves.
+	AutofillHints = 233 => &'text str = "",
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

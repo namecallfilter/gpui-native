@@ -1,0 +1,20 @@
+[package]
+name = "login"
+version = "0.0.0"
+description = "A gpui-native app with a sign-in form whose inputs tell Android's autofill services what they hold."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

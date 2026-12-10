@@ -132,7 +132,8 @@ a dial and a map that two fingers scale and turn,
 written from right to left, `examples/desktop` is a mail that Tab and the arrow keys go through in an
 order of its own, past the buttons that are no stop, and that shortcuts send and discard,
 `examples/storage` shows the app's directories and keeps a note in its preferences and a secret that
-the Keystore encrypts, `examples/overflow`
+the Keystore encrypts, `examples/login` is a sign-in form whose inputs a password manager can fill,
+`examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across
