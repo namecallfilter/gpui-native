@@ -68,6 +68,8 @@ pub(crate) struct NodeProps {
 	safe_area_padding: wire::Sides,
 	/// The least width and height of the box in which the node's view takes touches, in dp.
 	touch_target: f32,
+	/// The shape that everything the node's view shows is cut to.
+	clip_shape: Option<wire::OutlineBuf>,
 	transitions: wire::TransitionsBuf,
 	/// What the node's props that a transition can move show while it is pressed, where that is
 	/// not their own value.
@@ -159,6 +161,7 @@ struct StyleProps {
 	padding_bottom: wire::DefiniteLength,
 	padding_left: wire::DefiniteLength,
 	background: wire::Rgba,
+	background_gradient: Option<wire::Gradient>,
 	margin_top: wire::Length,
 	margin_right: wire::Length,
 	margin_bottom: wire::Length,
@@ -418,6 +421,7 @@ impl NodeProps {
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
 			touch_target: self.touch_target,
+			clip_shape: self.clip_shape.clone(),
 			transitions: self.transitions.clone(),
 			avoids_keyboard: self.avoids_keyboard,
 			occludes: self.occludes,
@@ -451,9 +455,8 @@ impl NodeProps {
 			} => (style, ripple, presses, has_click_listeners),
 			Feedback::Group { style, ripple } => (style, ripple, Vec::new(), false),
 		};
-		self.pressed = pressed_style.map_or_default(|pressed| {
-			self.shown_values(&StyleProps::lower(&style.clone().refined(*pressed)))
-		});
+		self.pressed = pressed_style
+			.map_or_default(|pressed| self.shown_values(&style.clone().refined(*pressed)));
 		self.ripple = ripple.map(rgba);
 		self.presses = NamedValues::pressed(presses, cx);
 		self.clickable = has_click_listeners
@@ -466,14 +469,25 @@ impl NodeProps {
 
 	/// What these props that a transition can move show while the node has the style `shown`,
 	/// where that is not their own value.
-	fn shown_values(&self, shown: &StyleProps) -> wire::AnimatedValuesBuf {
+	fn shown_values(&self, shown: &Style) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
-		for (own, there) in iter::zip(self.props(), self.props_with_style(shown)) {
+		let shown = self.lower_shown(shown);
+		for (own, there) in iter::zip(self.props(), self.props_with_style(&shown)) {
 			if let Some(value) = wire::AnimatedProp::new(there).filter(|_| own != there) {
 				values.push(&value);
 			}
 		}
 		values
+	}
+
+	/// The props of `style`, which the node shows for a while in place of its own. No transition
+	/// moves a gradient, so where `style` has one, the node keeps the background it has.
+	fn lower_shown(&self, style: &Style) -> StyleProps {
+		let mut shown = StyleProps::lower(style);
+		if shown.background_gradient.is_some() {
+			shown.background = self.style.background;
+		}
+		shown
 	}
 
 	/// These props for a node of `kind` whose element has the style `style` and shows `focus`,
@@ -492,9 +506,8 @@ impl NodeProps {
 			|| matches!(kind, wire::NodeKind::List | wire::NodeKind::TextInput);
 		let (focused, dropped) = focus.settle(target, focused_group);
 		self.focus = FocusProps {
-			shown: focused.map_or_default(|focused| {
-				self.shown_values(&StyleProps::lower(&style.clone().refined(*focused)))
-			}),
+			shown: focused
+				.map_or_default(|focused| self.shown_values(&style.clone().refined(*focused))),
 			target,
 			shown_inside: kept
 				.is_some_and(|kept| kept.focus.target == target && kept.focus.shown_inside),
@@ -529,7 +542,7 @@ impl NodeProps {
 	/// their own: where an entrance starts them from, or where an exit takes them.
 	pub(crate) fn drawn_values(&self, style: &Style) -> wire::AnimatedValuesBuf {
 		let mut values = wire::AnimatedValuesBuf::default();
-		let style = StyleProps::lower(style);
+		let style = self.lower_shown(style);
 		for (own, there) in iter::zip(self.props(), self.props_with_style(&style)) {
 			if own != there && wire::AnimatedProp::DRAWN.contains(&there.id()) {
 				values.push(
@@ -620,6 +633,12 @@ impl NodeProps {
 	/// tall.
 	pub(crate) fn with_touch_target(mut self, touch_target: Option<Pixels>) -> Self {
 		self.touch_target = touch_target.map_or(0., f32::from);
+		self
+	}
+
+	/// These props for a node whose view is cut to `clip_shape`, if it is cut.
+	pub(crate) fn with_clip_shape(mut self, clip_shape: Option<wire::OutlineBuf>) -> Self {
+		self.clip_shape = clip_shape;
 		self
 	}
 
@@ -836,6 +855,7 @@ impl NodeProps {
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
 			touch_target: self.touch_target,
+			clip_shape: self.clip_shape.clone(),
 			transitions: self.transitions.clone(),
 			pressed: self.pressed.clone(),
 			focus: self.focus.clone(),
@@ -883,7 +903,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 141] {
+	fn props(&self) -> [Prop<'_>; 143] {
 		self.props_with_style(&self.style)
 	}
 
@@ -896,7 +916,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 141] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 143] {
 		let Self {
 			style: _,
 			text,
@@ -920,6 +940,7 @@ impl NodeProps {
 			back_handler,
 			safe_area_padding,
 			touch_target,
+			clip_shape,
 			transitions,
 			pressed,
 			focus,
@@ -1053,6 +1074,8 @@ impl NodeProps {
 			Prop::BorderGapStart(style.border_gap_start),
 			Prop::BorderGapLength(style.border_gap_length),
 			Prop::ReportsImageLoad(image.reports_load),
+			Prop::BackgroundGradient(style.background_gradient),
+			Prop::ClipShape(clip_shape.as_ref().map(wire::OutlineBuf::as_outline)),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -1124,6 +1147,7 @@ impl Default for NodeProps {
 			back_handler: None,
 			safe_area_padding: wire::Sides::NONE,
 			touch_target: 0.,
+			clip_shape: None,
 			transitions: wire::TransitionsBuf::default(),
 			pressed: wire::AnimatedValuesBuf::default(),
 			focus: FocusProps::default(),
@@ -1173,6 +1197,10 @@ impl StyleProps {
 			padding_bottom: definite_length(style.padding.bottom),
 			padding_left: definite_length(style.padding.left),
 			background: background(style.background.as_ref()),
+			background_gradient: style
+				.background
+				.as_ref()
+				.and_then(|Fill::Color(background)| gradient(background)),
 			margin_top: length(style.margin.top),
 			margin_right: length(style.margin.right),
 			margin_bottom: length(style.margin.bottom),
@@ -1475,14 +1503,53 @@ fn background(fill: Option<&Fill>) -> wire::Rgba {
 	})
 }
 
-/// Only a solid color has a wire value. A gradient or a pattern is sent as no fill, which is the
-/// same on the wire as a transparent one.
+/// The color of `background`. One that is not solid has no color, which is the same on the wire as
+/// a transparent one.
 pub(crate) fn solid(background: &Background) -> wire::Rgba {
 	if background.tag == BackgroundTag::Solid {
 		rgba(background.solid)
 	} else {
 		rgba(transparent_black())
 	}
+}
+
+/// The gradient that `background` is, if it is one, with the stop nearer its start first. One that
+/// a number of is not finite, which Android throws on, fills nothing.
+pub(crate) fn gradient(background: &Background) -> Option<wire::Gradient> {
+	let angle_or_radius = background.gradient_angle_or_pattern_height;
+	let (kind, angle, radius) = match background.tag {
+		BackgroundTag::Solid | BackgroundTag::PatternSlash => return None,
+		BackgroundTag::LinearGradient => (wire::GradientKind::Linear, angle_or_radius, 0.),
+		BackgroundTag::RadialGradient => (wire::GradientKind::Radial, 0., angle_or_radius),
+	};
+	let center = background.gradient_center;
+	let [from, to] = background.colors;
+	let (start, end) = if from.percentage <= to.percentage {
+		(from, to)
+	} else {
+		(to, from)
+	};
+	let numbers = [
+		angle_or_radius,
+		center.x,
+		center.y,
+		start.percentage,
+		end.percentage,
+	];
+	numbers
+		.into_iter()
+		.all(f32::is_finite)
+		.then(|| wire::Gradient {
+			kind,
+			angle,
+			center_x: center.x,
+			center_y: center.y,
+			radius,
+			start: start.percentage,
+			start_color: rgba(start.color),
+			end: end.percentage,
+			end_color: rgba(end.color),
+		})
 }
 
 #[cfg(test)]

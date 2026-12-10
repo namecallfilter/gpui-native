@@ -15,6 +15,8 @@ use anyhow::{Context as _, bail};
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::Point;
+
 /// Convert an RGB hex color code number to a color type
 pub fn rgb(hex: u32) -> Rgba {
 	let [_, r, g, b] = hex.to_be_bytes().map(|b| (b as f32) / 255.0);
@@ -628,6 +630,7 @@ pub(crate) enum BackgroundTag {
 	Solid = 0,
 	LinearGradient = 1,
 	PatternSlash = 2,
+	RadialGradient = 3,
 }
 
 /// A color space for color interpolation.
@@ -661,7 +664,11 @@ pub struct Background {
 	pub(crate) tag: BackgroundTag,
 	pub(crate) color_space: ColorSpace,
 	pub(crate) solid: Hsla,
+	/// For a radial gradient, its radius as a fraction of the shorter side of what it fills.
 	pub(crate) gradient_angle_or_pattern_height: f32,
+	/// The center of a radial gradient, as fractions of the sides of what it fills.
+	#[serde(default)]
+	pub(crate) gradient_center: Point<f32>,
 	pub(crate) colors: [LinearColorStop; 2],
 	/// Padding for alignment for repr(C) layout.
 	pad: u32,
@@ -685,6 +692,16 @@ impl std::fmt::Debug for Background {
 					self.solid, self.gradient_angle_or_pattern_height
 				)
 			}
+			BackgroundTag::RadialGradient => {
+				write!(
+					f,
+					"RadialGradient({:?}, {}, {:?}, {:?})",
+					self.gradient_center,
+					self.gradient_angle_or_pattern_height,
+					self.colors[0],
+					self.colors[1]
+				)
+			}
 		}
 	}
 }
@@ -697,6 +714,7 @@ impl Default for Background {
 			solid: Hsla::default(),
 			color_space: ColorSpace::default(),
 			gradient_angle_or_pattern_height: 0.0,
+			gradient_center: Point::default(),
 			colors: [LinearColorStop::default(), LinearColorStop::default()],
 			pad: 0,
 		}
@@ -776,6 +794,18 @@ impl LinearColorStop {
 }
 
 impl Background {
+	pub(crate) fn radial_gradient(
+		center: Point<f32>, radius: f32, from: LinearColorStop, to: LinearColorStop,
+	) -> Self {
+		Background {
+			tag: BackgroundTag::RadialGradient,
+			gradient_angle_or_pattern_height: radius,
+			gradient_center: center,
+			colors: [from, to],
+			..Default::default()
+		}
+	}
+
 	/// Use specified color space for color interpolation.
 	///
 	/// <https://developer.mozilla.org/en-US/docs/Web/CSS/color-interpolation-method>
@@ -799,7 +829,9 @@ impl Background {
 	pub fn is_transparent(&self) -> bool {
 		match self.tag {
 			BackgroundTag::Solid => self.solid.is_transparent(),
-			BackgroundTag::LinearGradient => self.colors.iter().all(|c| c.color.is_transparent()),
+			BackgroundTag::LinearGradient | BackgroundTag::RadialGradient => {
+				self.colors.iter().all(|c| c.color.is_transparent())
+			}
 			BackgroundTag::PatternSlash => self.solid.is_transparent(),
 		}
 	}

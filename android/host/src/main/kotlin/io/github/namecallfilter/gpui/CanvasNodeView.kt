@@ -189,8 +189,8 @@ private class StepReader(commands: ByteArray, private val places: Places?) {
 		Wire.DrawCommand.FILL -> {
 			val rule = buffer.get().toInt()
 			val paint = paint()
-			val path = path()
-			path.fillType = if (rule == Wire.FillRule.EVEN_ODD) Path.FillType.EVEN_ODD else Path.FillType.WINDING
+			val path = readPath(buffer, places)
+			path.fillType = fillType(rule)
 			Step.Draw(path, paint)
 		}
 		Wire.DrawCommand.STROKE -> {
@@ -211,7 +211,7 @@ private class StepReader(commands: ByteArray, private val places: Places?) {
 			}
 			paint.strokeMiter = stroke.miterLimit
 			if (dashes.isNotEmpty()) paint.pathEffect = DashPathEffect(dashes, 0f)
-			val path = path()
+			val path = readPath(buffer, places)
 			// Android draws a stroke of no width a pixel wide, where GPUI draws none.
 			Step.Draw(if (stroke.width > 0f) trimmed(path, stroke.trimStart, stroke.trimEnd) else Path(), paint)
 		}
@@ -237,11 +237,6 @@ private class StepReader(commands: ByteArray, private val places: Places?) {
 			Step.Quad(quad, box)
 		}
 		else -> throw IllegalArgumentException("unknown draw command $command")
-	}
-
-	private fun number(): Float {
-		places?.number(buffer.position())
-		return buffer.getFloat()
 	}
 
 	/** Reads the length of a dash, which [places] has held at 0 or more. */
@@ -275,26 +270,49 @@ private class StepReader(commands: ByteArray, private val places: Places?) {
 					Shader.TileMode.CLAMP,
 				)
 			}
+			Wire.Paint.RADIAL_GRADIENT -> {
+				val gradient = struct(Wire.Fields.RADIAL_GRADIENT) { Wire.readRadialGradient(it) }
+				paint.shader = radialGradient(
+					gradient.centerX,
+					gradient.centerY,
+					gradient.radius,
+					argb(gradient.startColor),
+					argb(gradient.endColor),
+					gradient.start,
+					gradient.end,
+				)
+			}
 			else -> throw IllegalArgumentException("unknown paint $kind")
 		}
 		return paint
 	}
-
-	private fun path(): Path {
-		val path = Path()
-		repeat(buffer.getInt()) {
-			when (val segment = buffer.get().toInt()) {
-				Wire.PathSegment.MOVE_TO -> path.moveTo(number(), number())
-				Wire.PathSegment.LINE_TO -> path.lineTo(number(), number())
-				Wire.PathSegment.QUAD_TO -> path.quadTo(number(), number(), number(), number())
-				Wire.PathSegment.CUBIC_TO -> path.cubicTo(number(), number(), number(), number(), number(), number())
-				Wire.PathSegment.CLOSE -> path.close()
-				else -> throw IllegalArgumentException("unknown path segment $segment")
-			}
-		}
-		return path
-	}
 }
+
+/** Reads the segments of an outline from [buffer]. */
+internal fun readPath(buffer: ByteBuffer): Path = readPath(buffer, null)
+
+/** Reads the segments of an outline from [buffer], and adds where their numbers are to [places] if it is given. */
+private fun readPath(buffer: ByteBuffer, places: Places?): Path {
+	fun number(): Float {
+		places?.number(buffer.position())
+		return buffer.getFloat()
+	}
+	val path = Path()
+	repeat(buffer.getInt()) {
+		when (val segment = buffer.get().toInt()) {
+			Wire.PathSegment.MOVE_TO -> path.moveTo(number(), number())
+			Wire.PathSegment.LINE_TO -> path.lineTo(number(), number())
+			Wire.PathSegment.QUAD_TO -> path.quadTo(number(), number(), number(), number())
+			Wire.PathSegment.CUBIC_TO -> path.cubicTo(number(), number(), number(), number(), number(), number())
+			Wire.PathSegment.CLOSE -> path.close()
+			else -> throw IllegalArgumentException("unknown path segment $segment")
+		}
+	}
+	return path
+}
+
+internal fun fillType(rule: Int): Path.FillType =
+	if (rule == Wire.FillRule.EVEN_ODD) Path.FillType.EVEN_ODD else Path.FillType.WINDING
 
 /** The part of [path] from [start] to [end], as fractions of its length over all of its contours in turn. */
 private fun trimmed(path: Path, start: Float, end: Float): Path {

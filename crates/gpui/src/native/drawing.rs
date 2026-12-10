@@ -1,4 +1,4 @@
-use crate::{Pixels, Point, Size, point, px, size};
+use crate::{Background, LinearColorStop, Pixels, Point, Size, point, px, size};
 
 /// What this engine adds to [`Window`](crate::Window) for drawing in a
 /// [`canvas`](crate::canvas): drawing in other coordinates, as a group.
@@ -37,6 +37,23 @@ impl Default for Transform {
 			scale: size(1., 1.),
 		}
 	}
+}
+
+/// Creates a background that is a gradient out from `center`, in a circle: an element's, or what a
+/// path is painted with.
+///
+/// `center` is in fractions of the width and the height of the box the gradient fills, which are
+/// the path's bounds for a path, and `radius` is a fraction of the box's shorter side. A stop's
+/// percentage is how far out from the center it is, where 1.0 is at the radius. So a gradient with
+/// the center `point(0.5, 0.5)`, the radius 0.5 and stops at 0.0 and 1.0 goes from the middle of a
+/// square to the middles of its sides, and has its last color in the corners. It is mixed in sRGB
+/// whatever color space it is given.
+#[must_use]
+pub fn radial_gradient(
+	center: Point<f32>, radius: f32, from: impl Into<LinearColorStop>,
+	to: impl Into<LinearColorStop>,
+) -> Background {
+	Background::radial_gradient(center, radius, from.into(), to.into())
 }
 
 /// What this engine adds to [`PathBuilder`](crate::PathBuilder): a stroke that shows only part

@@ -12,7 +12,7 @@ use std::time::Duration;
 use batches::batches;
 use gpui::native::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, StrokeTrim,
-	TestApp, Transform, TransformedDrawing,
+	TestApp, Transform, TransformedDrawing, radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -23,7 +23,7 @@ use gpui::{
 };
 use gpui_native_wire::{
 	Batch, ClipRect, DisplayListBuf, FillRule, LinearGradient, Op, Paint, Prop, PropChange, Quad,
-	Rgba, Segment, Stroke,
+	RadialGradient, Rgba, Segment, Stroke,
 };
 
 const RED: Paint = Paint::Solid(Rgba(0xff00_00ff));
@@ -294,7 +294,14 @@ fn a_gradient_spans_the_bounds_of_the_path_it_paints_between_its_stops() {
 					linear_color_stop(rgb(0xff_0000), 0.25),
 					linear_color_stop(rgb(0x00_00ff), 0.75),
 				);
-				window.paint_path(path, gradient);
+				window.paint_path(path.clone(), gradient);
+				let radial = radial_gradient(
+					point(0.25, 0.5),
+					0.75,
+					linear_color_stop(rgb(0xff_0000), 0.25),
+					linear_color_stop(rgb(0x00_00ff), 1.),
+				);
+				window.paint_path(path, radial);
 			},
 		);
 		painted.w(px(60.)).h(px(20.)).into_any_element()
@@ -308,14 +315,25 @@ fn a_gradient_spans_the_bounds_of_the_path_it_paints_between_its_stops() {
 		end_y: 10.,
 		end_color: Rgba(0x0000_ffff),
 	});
-	let mut list = DisplayListBuf::new(60., 20.);
-	list.fill(FillRule::EvenOdd, gradient, &[
+	let radial = Paint::RadialGradient(RadialGradient {
+		center_x: 20.,
+		center_y: 10.,
+		radius: 15.,
+		start: 0.25,
+		start_color: Rgba(0xff00_00ff),
+		end: 1.,
+		end_color: Rgba(0x0000_ffff),
+	});
+	let path = [
 		Segment::MoveTo { x: 10., y: 0. },
 		Segment::LineTo { x: 50., y: 0. },
 		Segment::LineTo { x: 50., y: 20. },
 		Segment::LineTo { x: 10., y: 20. },
 		Segment::Close,
-	]);
+	];
+	let mut list = DisplayListBuf::new(60., 20.);
+	list.fill(FillRule::EvenOdd, gradient, &path);
+	list.fill(FillRule::EvenOdd, radial, &path);
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
 }
 
@@ -417,7 +435,7 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 		border_color: Rgba(0x0000_ffff),
 		..area
 	});
-	// A gradient or a pattern fills nothing, as a div's does.
+	// A gradient or a pattern fills nothing.
 	list.quad(&area);
 	list.quad(&area);
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);

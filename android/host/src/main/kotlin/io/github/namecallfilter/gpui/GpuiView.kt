@@ -2125,6 +2125,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun background(rgba: Int) = set { it.background(rgba) }
 
+		override fun backgroundGradient(value: Wire.Gradient?) = box { it.gradient = value }
+
+		override fun clipShape(value: Wire.Outline?) = box { it.clipShape = value }
+
 		// A ripple with no mask is an unbounded one, a circle about the touch. Only the mask's alpha
 		// counts. The view's outline or drawBox cuts the ripple to its corners.
 		override fun ripple(rgba: Int?) {

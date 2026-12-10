@@ -1148,6 +1148,7 @@ impl Commit<'_> {
 			avoids_keyboard,
 			occludes,
 			touch_target,
+			clip_shape,
 			bindings,
 			drag,
 			back_value,
@@ -1207,6 +1208,7 @@ impl Commit<'_> {
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_safe_area_padding(safe_area_padding)
 			.with_touch_target(touch_target)
+			.with_clip_shape(clip_shape)
 			.with_transitions(&transitions)
 			.with_avoids_keyboard(avoids_keyboard)
 			.with_occludes(occludes)

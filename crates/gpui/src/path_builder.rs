@@ -7,14 +7,14 @@ mod bounds;
 use std::error::Error;
 use std::fmt::{self, Debug, Display, Formatter};
 
-use gpui_native_wire::{self as wire, DisplayListBuf, Segment};
+use gpui_native_wire::{self as wire, DisplayListBuf, GradientKind, Segment};
 pub use gpui_native_wire::{FillRule, LineCap, LineJoin};
 
 use self::affine::Affine;
 use self::arc::ArcFlags;
 use crate::color::BackgroundTag;
 use crate::native::StrokeTrim;
-use crate::node_props::rgba;
+use crate::node_props::{gradient, rgba};
 use crate::{Background, Bounds, Pixels, Point, Size, px};
 
 /// Style of the [`PathBuilder`].
@@ -457,6 +457,21 @@ enum Outline {
 }
 
 impl Path<Pixels> {
+	/// The inside of the path, by its fill rule, in a box `view_box` big, as an element is cut to
+	/// it: nothing if that has no area.
+	pub(crate) fn clip_shape(&self, view_box: Size<Pixels>) -> wire::OutlineBuf {
+		let rule = match self.outline {
+			Outline::Fill(rule) => rule,
+			Outline::Stroke { .. } => FillOptions::DEFAULT_FILL_RULE,
+		};
+		let (width, height) = (f32::from(view_box.width), f32::from(view_box.height));
+		if width > 0. && height > 0. {
+			wire::OutlineBuf::new(width, height, rule, &self.segments)
+		} else {
+			wire::OutlineBuf::new(1., 1., rule, &[])
+		}
+	}
+
 	/// Adds the command that paints the path with `background` to `list`. A pattern paints
 	/// nothing, and so does a path that covers nothing: one whose bounds have no area, or a stroke
 	/// with no width, which Android would draw a pixel wide.
@@ -479,20 +494,24 @@ impl Path<Pixels> {
 	}
 }
 
-/// What paints a path in `bounds` with `background`, or `None` for a pattern.
+/// What paints a path in `bounds` with `background`, or `None` for a pattern and a gradient that
+/// fills nothing.
 ///
-/// A gradient is placed in `bounds` as GPUI's shaders place it: its angle is turned as the bounds
-/// are stretched from a square, it spans the bounds along whichever of their sides that direction
-/// is closer to, and its stops are where along that span its colors are.
+/// A linear gradient is placed in `bounds` as GPUI's shaders place it: its angle is turned as the
+/// bounds are stretched from a square, it spans the bounds along whichever of their sides that
+/// direction is closer to, and its stops are where along that span its colors are.
 fn paint(background: &Background, bounds: &Bounds<Pixels>) -> Option<wire::Paint> {
-	match background.tag {
-		BackgroundTag::Solid => Some(wire::Paint::Solid(rgba(background.solid))),
-		BackgroundTag::LinearGradient => {
-			let [from, to] = background.colors;
-			let Bounds { origin, size } = *bounds;
-			let (width, height) = (f32::from(size.width), f32::from(size.height));
+	if background.tag == BackgroundTag::Solid {
+		return Some(wire::Paint::Solid(rgba(background.solid)));
+	}
+	let gradient = gradient(background)?;
+	let Bounds { origin, size } = *bounds;
+	let (left, top) = (f32::from(origin.x), f32::from(origin.y));
+	let (width, height) = (f32::from(size.width), f32::from(size.height));
+	Some(match gradient.kind {
+		GradientKind::Linear => {
 			// GPUI's angles are CSS's: 0 points up and they turn clockwise.
-			let angle = (background.gradient_angle_or_pattern_height % 360. - 90.).to_radians();
+			let angle = (gradient.angle % 360. - 90.).to_radians();
 			let (mut x, mut y) = (angle.cos(), angle.sin());
 			if width > height {
 				y *= height / width;
@@ -502,19 +521,27 @@ fn paint(background: &Background, bounds: &Bounds<Pixels>) -> Option<wire::Paint
 			let span = if x.abs() > y.abs() { width } else { height };
 			let length = x.hypot(y);
 			let (x, y) = (x / length * span, y / length * span);
-			let start_x = f32::from(origin.x) + (width - x) / 2.;
-			let start_y = f32::from(origin.y) + (height - y) / 2.;
-			Some(wire::Paint::LinearGradient(wire::LinearGradient {
-				start_x: start_x + x * from.percentage,
-				start_y: start_y + y * from.percentage,
-				start_color: rgba(from.color),
-				end_x: start_x + x * to.percentage,
-				end_y: start_y + y * to.percentage,
-				end_color: rgba(to.color),
-			}))
+			let start_x = left + (width - x) / 2.;
+			let start_y = top + (height - y) / 2.;
+			wire::Paint::LinearGradient(wire::LinearGradient {
+				start_x: start_x + x * gradient.start,
+				start_y: start_y + y * gradient.start,
+				start_color: gradient.start_color,
+				end_x: start_x + x * gradient.end,
+				end_y: start_y + y * gradient.end,
+				end_color: gradient.end_color,
+			})
 		}
-		BackgroundTag::PatternSlash => None,
-	}
+		GradientKind::Radial => wire::Paint::RadialGradient(wire::RadialGradient {
+			center_x: left + width * gradient.center_x,
+			center_y: top + height * gradient.center_y,
+			radius: width.min(height) * gradient.radius,
+			start: gradient.start,
+			start_color: gradient.start_color,
+			end: gradient.end,
+			end_color: gradient.end_color,
+		}),
+	})
 }
 
 fn is_finite(segment: &Segment) -> bool {
