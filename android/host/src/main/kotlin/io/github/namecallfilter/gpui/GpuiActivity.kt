@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -77,6 +78,16 @@ open class GpuiActivity : Activity() {
 	@Deprecated("Android 13 and later tell callbacks of back, which GpuiView registers itself.")
 	override fun onBackPressed() {
 		if (!view.onBackPressed()) super.onBackPressed()
+	}
+
+	override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+		super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+		view.onPictureInPictureModeChanged(isInPictureInPictureMode)
+	}
+
+	override fun onUserLeaveHint() {
+		super.onUserLeaveHint()
+		view.onUserLeaveHint()
 	}
 
 	companion object {

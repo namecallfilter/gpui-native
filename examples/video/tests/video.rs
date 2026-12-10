@@ -1,11 +1,12 @@
 //! The example builds against the crate the way an app does, and the layout tree gives its video
 //! the size that the app's state says, its poster the width of the video and the height that the
 //! poster measures, framed or not, and its caption the size that the caption measures and its
-//! padding, where the example's device tests find them.
+//! padding, where the example's device tests find them. In picture-in-picture the video fills the
+//! window.
 
 use std::collections::HashMap;
 
-use gpui::native::{NodeId, TestApp};
+use gpui::native::{HostEvent, HostRequest, NodeId, TestApp};
 use gpui_native_layout::{Frame, LayoutTree, Size};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 use video::{LARGE, SMALL};
@@ -124,4 +125,42 @@ fn a_poster_is_as_wide_as_the_video_and_a_frame_takes_its_room_from_the_video() 
 		[0., 0., LARGE, 135.],
 		"the frame is inside the size that the app gives the video"
 	);
+}
+
+#[test]
+fn picture_in_picture_shows_the_video_alone_in_the_view_it_has_and_gives_it_back() {
+	let (mut app, mut host) = opened();
+	host.frame(&mut app, "player");
+	let player = host.views["player"];
+	let changes = app
+		.take_host_requests()
+		.into_iter()
+		.find_map(|request| match request {
+			HostRequest::OpenStream {
+				request,
+				name: "gpui.picture_in_picture_changes",
+				..
+			} => Some(request),
+			_ => None,
+		})
+		.expect("the app follows picture-in-picture");
+	let mut tell = |shown: bool| {
+		app.send(HostEvent::StreamItem {
+			request: changes,
+			value: shown.to_string(),
+		});
+		let frame = host.frame(&mut app, "player");
+		assert_eq!(host.views["player"], player, "the video keeps its view");
+		(frame, host.tree.frames().count())
+	};
+
+	let (frame, nodes) = tell(true);
+	assert_eq!(frame, [0., 0., 400., 225.]);
+	assert_eq!(
+		nodes, 3,
+		"the root, the block around the video and the video"
+	);
+
+	let (frame, _) = tell(false);
+	assert_eq!(frame, [0., 0., LARGE, 135.]);
 }
