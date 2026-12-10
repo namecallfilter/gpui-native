@@ -562,7 +562,12 @@ features and font fallbacks.
   radius, an elevation, a blur, a border's width, the start or length of its gap, a padding, a margin or a gap to 0. The values an element is created with
   apply at once, as does each change while the system's animations are off, a change of a translation, a
   size, a padding, a margin or a gap from a length to a fraction or back, unless it is drawn at 0 or goes
-  to 0, which is a length in either, and a change to or from `auto`. A change in the same render as a change of the element's transitions is moved
+  to 0, which is a length in either, and a change to or from `auto` other than one of a width or a height
+  from or to a length in pixels or rems or 0. Such a width or height that goes to `auto` moves to the size
+  that `auto` gives it, which the host learns by laying the element out `auto` once before the frame is
+  drawn, and is `auto` again once it gets there, so that it then follows what is in it; one that goes from
+  `auto` moves from the size the element was laid out at, so an accordion's height opens and closes on its
+  transition. A change in the same render as a change of the element's transitions is moved
   by the transitions it had before. Of the transitions given for one of the ways it is drawn, the last one
   counts. The element's active style moves the same way as the element is pressed and let go. A change to
   the element's own value while it is pressed shows once it is let go, and a change to its active style

@@ -3,9 +3,11 @@
 //! margin a spring moves to 0 and past it, a box whose left padding, a fraction of its row, a tween
 //! moves as it is padded and, unless it is padded, while it is pressed, with its top padding in dp,
 //! with a gap after it that a spring moves to 0 and no further, a box in a list's row that a tween
-//! makes taller, and a box in an overlay that a tween widens. Buttons give the first box a width in dp, half its row or none of its own, move
-//! the margin and the gap, pad the third box, grow the last two, and add a few hundred small boxes
-//! that are laid out with them. A line says how wide the first box was when it was last laid out.
+//! makes taller, a box that a tween folds to no height and unfolds to the height of the boxes in
+//! it, and a box in an overlay that a tween widens. Buttons give the first box a width in dp, half its row or none of its own, move
+//! the margin and the gap, pad the third box, grow the list's and the overlay's boxes, fold the
+//! folded box and put a box more in it, and add a few hundred small boxes that are laid out with
+//! them. A line says how wide the first box was when it was last laid out.
 //!
 //! Each box has its label, by which the example's tests find it, in a color that cannot be seen.
 
@@ -63,6 +65,10 @@ const TWEEN: Duration = Duration::from_secs(3);
 /// How many small boxes "Many" adds.
 const MANY: usize = 300;
 
+/// How many boxes are in the folded box, one under the other, each `SIZE` tall, unless "More"
+/// puts one more in it.
+const FOLDED_ROWS: usize = 3;
+
 /// The width that the first box is given.
 #[derive(Debug, Default, Clone, Copy)]
 enum Width {
@@ -88,6 +94,10 @@ pub struct Reflow {
 	padded: bool,
 	/// Whether the box in the list's row and the box in the overlay have grown.
 	grown: bool,
+	/// Whether the folded box has no height, rather than that of the boxes in it.
+	folded: bool,
+	/// Whether the folded box has a box more in it.
+	more: bool,
 	many: bool,
 	/// How wide the first box was when it was last laid out, in dp.
 	laid_out: f32,
@@ -142,6 +152,21 @@ impl Render for Reflow {
 		let gap_end = labelled("Gap end", ORANGE).size(px(SIZE));
 		let grown = if self.grown { GROWN } else { SIZE };
 		let rows = cx.processor(|reflow: &mut Self, rows, _, _| reflow.render_rows(rows));
+		let folded = div()
+			.flex()
+			.flex_col()
+			.flex_none()
+			.w(px(GROWN))
+			.overflow_hidden()
+			.bg(rgb(GRAY))
+			.when(self.folded, |folded| folded.h(px(0.)))
+			.children((0..FOLDED_ROWS + usize::from(self.more)).map(|_| {
+				labelled("Fold row", PURPLE)
+					.flex_none()
+					.w_full()
+					.h(px(SIZE))
+			}))
+			.transition(Animated::Size, tween());
 		div()
 			.flex()
 			.flex_col()
@@ -160,6 +185,7 @@ impl Render for Reflow {
 					.child(gap_end),
 			)
 			.child(uniform_list("rows", 1, rows).h(px(GROWN)))
+			.child(folded)
 			.child(format!("Width: {:.1}", self.laid_out))
 			.child(button("Narrow", cx, |reflow| reflow.width = Width::Narrow))
 			.child(button("Wide", cx, |reflow| reflow.width = Width::Wide))
@@ -170,6 +196,8 @@ impl Render for Reflow {
 			}))
 			.child(button("Pad", cx, |reflow| reflow.padded = !reflow.padded))
 			.child(button("Grow", cx, |reflow| reflow.grown = !reflow.grown))
+			.child(button("Fold", cx, |reflow| reflow.folded = !reflow.folded))
+			.child(button("More", cx, |reflow| reflow.more = !reflow.more))
 			.child(button("Many", cx, |reflow| reflow.many = !reflow.many))
 			.when(self.many, |root| {
 				root.child(

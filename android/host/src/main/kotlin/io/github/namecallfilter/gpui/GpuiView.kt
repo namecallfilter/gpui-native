@@ -198,6 +198,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The layout props that a transition can move of each node that has been given one that is not its default. */
 	private val layoutLengths = SparseArray<LayoutLengths>()
 
+	/** The nodes whose width or height goes to auto, until the layout of the tree or of the row they are in learns where. */
+	private val measuringAuto = ArrayList<Int>()
+
 	/** The nodes whose views have shown a layout prop while a batch is applied, which they are laid out with once it is. */
 	private val shownInBatch = SparseBooleanArray()
 
@@ -841,6 +844,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		reportedFrames.clear()
 		translations.clear()
 		layoutLengths.clear()
+		measuringAuto.clear()
 		exits.clear()
 		transitions.clear()
 		drivenValues.clear()
@@ -1973,6 +1977,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		placing = true
 		shownWhilePlacing = false
 		showFrameLengths()
+		moveToAutoSizes(NO_NODE)
 		place(nodes[root]!!, width)
 		overlays.place()
 		placing = false
@@ -1992,7 +1997,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	internal fun layoutRow(row: Int, width: Int): Int {
 		val layOut = { Bridge.nativeLayoutRow(row, width.toFloat(), this, frames) }
 		var height = traced("gpui:layout row", layOut)
-		if (showFrameLengths()) {
+		if (showFrameLengths() or moveToAutoSizes(row)) {
 			height = traced("gpui:layout row again", layOut)
 			showFrameLengths()
 		}
@@ -2009,6 +2014,35 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		var laidOutAtOnce = false
 		while (buffer.hasRemaining()) propsOf(buffer.getInt()) { if (follow(buffer)) laidOutAtOnce = true }
 		return laidOutAtOnce
+	}
+
+	/**
+	 * Moves each width and height that goes to auto in [row], or in no list's row if it is [NO_NODE], to the size that
+	 * the layout just gave it auto, and returns whether one does.
+	 */
+	private fun moveToAutoSizes(row: Int): Boolean {
+		var moved = false
+		val each = measuringAuto.iterator()
+		while (each.hasNext()) {
+			val node = each.next()
+			if (rowOf(node) != row) continue
+			each.remove()
+			val lengths = layoutLengths[node] ?: continue
+			for (prop in Wire.PropId.WIDTH..Wire.PropId.HEIGHT) {
+				if (!lengths.isMeasuring(prop)) continue
+				val size = frames[4 * node + 2 + prop - Wire.PropId.WIDTH] / resources.displayMetrics.density
+				propsOf(node) { moveToAuto(prop, size) }
+				moved = true
+			}
+		}
+		return moved
+	}
+
+	/** The row of a list that [node] is in, or [NO_NODE] if it is in none. */
+	private fun rowOf(node: Int): Int {
+		var top = node
+		while (parents.indexOfKey(top) >= 0) top = parents[top]
+		return if (rowLists[top] != null) top else NO_NODE
 	}
 
 	/**
@@ -2447,13 +2481,56 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		/**
-		 * Moves the node's layout prop [prop] to [length], one channel in the unit [tag]. A change to or from auto applies at
-		 * once, as does one between units, unless the prop is drawn at 0 or goes to 0.
+		 * Moves the node's layout prop [prop] to [length], one channel in the unit [tag]. A change between units applies at
+		 * once, unless the prop is drawn at 0 or goes to 0, as does a change to or from auto that [moveSize] does not move.
 		 */
 		private fun moveLayout(prop: Int, tag: Int, length: FloatArray) {
+			if (moveSize(prop, tag, length)) return
 			val change = lengths().measureIn(prop, tag, length[0])
 			if (change != UnitChange.KEEP) transitions.stop(node, prop)
 			if (change == UnitChange.JUMP || !transitions.move(node, prop, length)) showLayout(prop, tag, length[0])
+		}
+
+		/**
+		 * Moves the node's width or height [prop] to [length] in the unit [tag] from auto, or to auto, and returns whether it
+		 * does, which it does only where the node's transition moves it and its view has been laid out. From auto, it moves
+		 * from the size that the layout last gave it to a length in dp or to 0. To auto, it moves from a length in dp or 0 to
+		 * the size that auto gives it, which the next layout of the tree or the row it is in learns, and is auto again once
+		 * it gets there.
+		 */
+		private fun moveSize(prop: Int, tag: Int, length: FloatArray): Boolean {
+			if (prop != Wire.PropId.WIDTH && prop != Wire.PropId.HEIGHT || node < 0) return false
+			if (viewOrNull?.isLaidOut != true || !transitions.moves(node, prop)) return false
+			val lengths = lengths()
+			val shown = lengths.tag(prop)
+			when {
+				shown == Wire.LengthTag.AUTO && (tag == Wire.LengthTag.DP || length[0] == 0f) -> {
+					val size = frames[4 * node + 2 + prop - Wire.PropId.WIDTH] / resources.displayMetrics.density
+					lengths.leaveAuto(prop, size, tag)
+					transitions.move(node, prop, length)
+				}
+				tag == Wire.LengthTag.AUTO && shown != Wire.LengthTag.AUTO && (shown == Wire.LengthTag.DP || lengths.length(prop) == 0f) -> {
+					lengths.measureAuto(prop)
+					if (node !in measuringAuto) measuringAuto.add(node)
+					showLayout(prop, Wire.LengthTag.DP, lengths.length(prop))
+				}
+				else -> return false
+			}
+			return true
+		}
+
+		/**
+		 * Moves the node's width or height [prop], which the layout has had auto to learn where it goes, to [size] in dp, the
+		 * size that auto gave it, and has the layout have it where it is.
+		 */
+		fun moveToAuto(prop: Int, size: Float) {
+			val lengths = lengths()
+			lengths.measured(prop)
+			if (transitions.move(node, prop, floatArrayOf(size))) {
+				showLayout(prop, Wire.LengthTag.DP, lengths.length(prop))
+			} else {
+				showLayout(prop, Wire.LengthTag.AUTO, 0f)
+			}
 		}
 
 		/**
@@ -2574,7 +2651,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.PropId.BORDER_GAP_START -> box { it.gapStart = pixels(max(value[0], 0f)) }
 				Wire.PropId.BORDER_GAP_LENGTH -> box { it.gapLength = pixels(max(value[0], 0f)) }
 				Wire.PropId.DISPLAY_LIST -> (view as CanvasNodeView).show(value)
-				else -> showLayout(prop, lengths().tag(prop), value[0])
+				else -> {
+					val lengths = lengths()
+					if (lengths.targetTag(prop) == Wire.LengthTag.AUTO && !lengths.isMeasuring(prop) && !transitions.isMoving(node, prop)) {
+						showLayout(prop, Wire.LengthTag.AUTO, 0f)
+					} else {
+						showLayout(prop, lengths.tag(prop), value[0])
+					}
+				}
 			}
 		}
 

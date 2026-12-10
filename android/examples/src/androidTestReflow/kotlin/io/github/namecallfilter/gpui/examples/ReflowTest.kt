@@ -60,9 +60,9 @@ class ReflowTest {
 		}
 	}
 
-	/** "Half" gives the first box half its row, "Auto" no width of its own, and "Narrow" one in dp again. */
+	/** "Half" gives the first box half its row, and "Auto" no width of its own. */
 	@Test
-	fun aWidthOfAnotherUnitOrToOrFromAutoIsLaidOutAtOnce() {
+	fun aWidthOfAnotherUnitOrToAutoFromAFractionIsLaidOutAtOnce() {
 		show(animations = true) { _, activity, frames ->
 			narrow(activity, frames)
 			val start = onMain { frames.size }
@@ -71,8 +71,6 @@ class ReflowTest {
 			onMain { click(activity, "Auto") }
 			awaitFrame(frames) { !it.width.isNear(STAGE / 2) }
 			val auto = onMain { frames.last().width }
-			onMain { click(activity, "Narrow") }
-			awaitFrame(frames) { it.width.isNear(SIZE) }
 
 			val shown = onMain { frames.drop(start) }
 			assertTrue("the label is narrower than half the row and wider than the box: $auto", auto.isBetween(SIZE, STAGE / 2))
@@ -80,6 +78,106 @@ class ReflowTest {
 				"each frame lays the box out at one of the widths it is given: $shown",
 				shown.all { frame -> listOf(SIZE, STAGE / 2, auto).any { frame.width.isNear(it) } },
 			)
+		}
+	}
+
+	/**
+	 * "Wide" gives the first box a width in dp once it has none of its own, which moves it there from the width of its
+	 * label over three seconds, and "Auto" takes that width away again, which moves it back to the width of its label.
+	 */
+	@Test
+	fun aWidthMovesFromAutoAndBackFromTheWidthItIsLaidOutAt() {
+		show(animations = true) { _, activity, frames ->
+			narrow(activity, frames)
+			onMain { click(activity, "Half") }
+			awaitFrame(frames) { it.width.isNear(STAGE / 2) }
+			onMain { click(activity, "Auto") }
+			awaitFrame(frames) { !it.width.isNear(STAGE / 2) }
+			val auto = onMain { frames.last().width }
+			val start = onMain { frames.size }
+			onMain { click(activity, "Wide") }
+			awaitFrame(frames) { it.width.isNear(WIDE) }
+			val clicked = onMain { frames.size }
+			onMain { click(activity, "Auto") }
+			awaitFrame(frames) { it.width.isNear(auto) }
+
+			val widening = onMain { frames.subList(start, clicked).toList() }
+			val narrowing = onMain { frames.drop(clicked) }
+			assertTrue("the box widens a frame at a time from its label's width: $widening", widening.zipWithNext().all { (a, b) -> b.width >= a.width && b.width - a.width < STEP })
+			assertTrue("the box is laid out on its way from its label's width: $widening", widening.count { it.width.isBetween(auto, WIDE) } >= 5)
+			assertTrue("the box narrows a frame at a time to its label's width: $narrowing", narrowing.zipWithNext().all { (a, b) -> b.width <= a.width && a.width - b.width < STEP })
+			assertTrue("the box is laid out on its way to its label's width: $narrowing", narrowing.count { it.width.isBetween(auto, WIDE) } >= 5)
+			assertTrue("no frame lays the box out narrower than its label: $narrowing", narrowing.all { it.width > auto - 0.5f })
+		}
+	}
+
+	/**
+	 * "Fold" gives the folded box no height, which it moves to over three seconds, and takes that height away again, which
+	 * moves the box to the height of the boxes in it. No frame lays it out at that height before it gets there.
+	 */
+	@Test
+	fun aBoxFoldsToNoHeightAndUnfoldsToTheHeightOfWhatIsInIt() {
+		show(animations = true) { _, activity, frames ->
+			unfold(activity, frames)
+			val start = onMain { frames.size }
+			onMain { click(activity, "Fold") }
+			awaitFrame(frames) { it.folded == 0f }
+			val clicked = onMain { frames.size }
+			onMain { click(activity, "Fold") }
+			awaitFrame(frames) { it.folded.isNear(UNFOLDED) }
+
+			val folding = onMain { frames.subList(start, clicked).toList() }
+			val unfolding = onMain { frames.drop(clicked) }
+			assertTrue("the box folds a frame at a time: $folding", folding.zipWithNext().all { (a, b) -> b.folded <= a.folded && a.folded - b.folded < STEP })
+			assertTrue("the box is laid out on its way to no height: $folding", folding.count { it.folded.isBetween(0f, UNFOLDED) } >= 5)
+			assertTrue("the box unfolds a frame at a time from no height: $unfolding", unfolding.zipWithNext().all { (a, b) -> b.folded >= a.folded && b.folded - a.folded < STEP })
+			assertTrue("the box is laid out on its way to the height of what is in it: $unfolding", unfolding.count { it.folded.isBetween(0f, UNFOLDED) } >= 5)
+		}
+	}
+
+	/**
+	 * "More" puts a box more in the folded box once it has unfolded, which it is then as tall as at once: its height is
+	 * auto again, which no transition moves.
+	 */
+	@Test
+	fun anUnfoldedBoxIsAsTallAsWhatIsInItAgain() {
+		show(animations = true) { _, activity, frames ->
+			fold(activity, frames)
+			onMain { click(activity, "Fold") }
+			awaitFrame(frames) { it.folded.isNear(UNFOLDED) }
+			val start = onMain { frames.size }
+			onMain { click(activity, "More") }
+			try {
+				awaitFrame(frames) { it.folded.isNear(UNFOLDED + SIZE) }
+			} finally {
+				onMain { click(activity, "More") }
+			}
+			awaitFrame(frames) { it.folded.isNear(UNFOLDED) }
+
+			val shown = onMain { frames.drop(start) }
+			assertTrue("each frame lays the box out as tall as what is in it: $shown", shown.all { it.folded.isNear(UNFOLDED) || it.folded.isNear(UNFOLDED + SIZE) })
+		}
+	}
+
+	/** "Fold" folds the box again as it unfolds, which moves it back to no height from where it is. */
+	@Test
+	fun aBoxFoldedAsItUnfoldsGoesBackFromWhereItIs() {
+		show(animations = true) { _, activity, frames ->
+			fold(activity, frames)
+			val start = onMain { frames.size }
+			onMain { click(activity, "Fold") }
+			awaitFrame(frames) { it.folded > UNFOLDED * 0.1f }
+			onMain { click(activity, "Fold") }
+			awaitFrame(frames) { it.folded == 0f }
+
+			val shown = onMain { frames.drop(start) }
+			val turn = shown.indices.maxBy { shown[it].folded }
+			val turned = shown[turn].folded
+			assertTrue("no frame lays the box out as tall as it was going: $shown", turned < UNFOLDED - 0.5f)
+			assertTrue("the box unfolds from no height: ${shown.take(turn + 1)}", shown.take(turn + 1).zipWithNext().all { (a, b) -> b.folded >= a.folded })
+			val back = shown.drop(turn)
+			assertTrue("the box folds a frame at a time from where it was turned: $back", back.zipWithNext().all { (a, b) -> b.folded <= a.folded && a.folded - b.folded < STEP })
+			assertTrue("the box is laid out on its way back: $back", back.count { it.folded.isBetween(0f, turned) } >= 5)
 		}
 	}
 
@@ -242,7 +340,7 @@ class ReflowTest {
 	/**
 	 * What a frame laid out, in dp: how wide the first box is, how far right of it the box after it is, how far the
 	 * padded box's label is in from its left and down from its top, how far right of the padded box the box after it is,
-	 * how tall the box in the list's row is, and how wide the overlay's box is.
+	 * how tall the box in the list's row is, how tall the folded box is, and how wide the overlay's box is.
 	 */
 	private data class Shown(
 		val width: Float,
@@ -251,6 +349,7 @@ class ReflowTest {
 		val top: Float,
 		val gap: Float,
 		val rowBox: Float,
+		val folded: Float,
 		val overlayBox: Float,
 	)
 
@@ -280,6 +379,7 @@ class ReflowTest {
 							top = label.top / density,
 							gap = (element(activity, "Gap end").left - padded.right) / density,
 							rowBox = (elementOrNull(activity, "Row box")?.height ?: 0) / density,
+							folded = (element(activity, "Fold row").parent as View).height / density,
 							overlayBox = (elementOrNull(activity, "Overlay box")?.width ?: 0) / density,
 						),
 					)
@@ -304,6 +404,20 @@ class ReflowTest {
 		if (onMain { frames.last().padding == 0f }) return
 		onMain { click(activity, "Pad") }
 		awaitFrame(frames) { it.padding == 0f }
+	}
+
+	/** Gives the folded box the height of what is in it, if it has none, and waits until a frame lays it out so. */
+	private fun unfold(activity: GpuiActivity, frames: List<Shown>) {
+		if (onMain { frames.last().folded.isNear(UNFOLDED) }) return
+		onMain { click(activity, "Fold") }
+		awaitFrame(frames) { it.folded.isNear(UNFOLDED) }
+	}
+
+	/** Gives the folded box no height, if it has some, and waits until a frame lays it out so. */
+	private fun fold(activity: GpuiActivity, frames: List<Shown>) {
+		if (onMain { frames.last().folded == 0f }) return
+		onMain { click(activity, "Fold") }
+		awaitFrame(frames) { it.folded == 0f }
 	}
 
 	/** Waits until a frame that [shows] accepts is drawn, and fails if none is in ten seconds. */
@@ -333,7 +447,7 @@ class ReflowTest {
 
 	private companion object {
 		/** The labels of the example's boxes and buttons, which are each laid out once the app has shown them. */
-		val LABELS = listOf("Widened", "After", "Padded", "Gap end", "Row box", "Overlay box", "Narrow", "Many")
+		val LABELS = listOf("Widened", "After", "Padded", "Gap end", "Row box", "Overlay box", "Narrow", "Fold", "More", "Many")
 
 		/** How wide and tall each box is before it grows, in dp, and how wide the first box is when it is wide. */
 		const val SIZE = 40f
@@ -341,6 +455,9 @@ class ReflowTest {
 
 		/** How wide the first box's row is, in dp. */
 		const val STAGE = 300f
+
+		/** How tall the folded box is when it is unfolded, in dp: the three boxes in it, each [SIZE] tall. */
+		const val UNFOLDED = 3 * SIZE
 
 		/** The margin of the box after the first one and the gap after the padded box, which "Shift" takes away, in dp. */
 		const val MARGIN = 40f

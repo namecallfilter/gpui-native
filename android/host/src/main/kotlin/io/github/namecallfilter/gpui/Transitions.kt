@@ -41,7 +41,7 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 	 * not move stops moving, and the caller shows [target] at once.
 	 */
 	fun move(node: Int, prop: Int, target: FloatArray): Boolean {
-		val timing = given[node]?.firstOrNull { it.prop == prop }?.timing
+		val timing = timing(node, prop)
 		var moving = motions.firstOrNull { it.node == node && it.prop == prop }
 		if (timing == null || !Motion.moves(timing)) {
 			if (moving != null) motions.remove(moving)
@@ -64,6 +64,14 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 		return true
 	}
 
+	/** Whether [move] would move [prop] of [node]. */
+	fun moves(node: Int, prop: Int): Boolean {
+		val timing = timing(node, prop)
+		return timing != null && Motion.moves(timing)
+	}
+
+	private fun timing(node: Int, prop: Int): Wire.Timing? = given[node]?.firstOrNull { it.prop == prop }?.timing
+
 	/** Reads into [into] the channels that [prop] of [node] is moving to, and returns whether it is moving. */
 	fun target(node: Int, prop: Int, into: FloatArray): Boolean {
 		val moving = motions.firstOrNull { it.node == node && it.prop == prop } ?: return false
@@ -73,6 +81,9 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 
 	/** Whether a prop of [node] is moving. */
 	fun isMoving(node: Int): Boolean = motions.any { it.node == node }
+
+	/** Whether [prop] of [node] is moving, which it is not as it is shown where it was going. */
+	fun isMoving(node: Int, prop: Int): Boolean = motions.any { it.node == node && it.prop == prop }
 
 	/**
 	 * Has [to], which has none, take the transitions of [node] and the motions of its props that [keeps] accepts, and
@@ -116,11 +127,11 @@ internal class Transitions(private val host: Host) : Choreographer.FrameCallback
 			val moving = each.next()
 			val motion = moving.motion
 			motion.advance(now)
-			host.show(moving.node, moving.prop, motion.value)
 			if (motion.done) {
 				each.remove()
 				if (moving.node !in arrived) arrived.add(moving.node)
 			}
+			host.show(moving.node, moving.prop, motion.value)
 		}
 		for (node in arrived) if (!isMoving(node)) host.settled(node)
 		arrived.clear()
