@@ -36,7 +36,7 @@ notes and notes of several lines, above buttons that stay above the keyboard,
 `examples/back` is pages that back closes, the last opened first, and a guard that asks before back
 leaves the app, `examples/canvas` is canvases that draw paths: one of a fixed size, one as wide as a
 box that buttons narrow and widen, one that strokes, clips, turns, scales and trims what it draws
-and fills by both rules, and one that paints a quad, `examples/lifecycle` is a column of items, a
+and fills by both rules, one that paints a quad, and one that draws images and text, `examples/lifecycle` is a column of items, a
 list and a note that a new Activity
 finds where they were, under a line that says when the Activity is resumed and paused,
 `examples/environment` is what the host tells the app of its view and its screen, which its tests

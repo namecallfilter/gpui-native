@@ -5,26 +5,29 @@ mod batches;
 mod support;
 
 use std::ops::Range;
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::Duration;
 
 use batches::batches;
 use gpui::native::{
-	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, StrokeTrim,
-	TestApp, Transform, TransformedDrawing, radial_gradient,
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, ImageDrawing, NodeId, PointerPhase,
+	StrokeTrim, TestApp, TextDrawing, Transform, TransformedDrawing, radial_gradient,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Application, BorderStyle, Bounds, ContentMask, Corners, Edges, LineCap, LineJoin,
-	MouseButton, Path, PathBuilder, PathStyle, Pixels, StrokeOptions, Window, WindowOptions,
-	bounds, canvas, div, fill, linear_color_stop, linear_gradient, outline, pattern_slash, point,
-	px, quad, rgb, size, uniform_list,
+	AnyElement, Application, BorderStyle, Bounds, ContentMask, Corners, Edges, FontStyle,
+	FontWeight, ImageSource, LineCap, LineJoin, MouseButton, ObjectFit, Path, PathBuilder,
+	PathStyle, Pixels, RenderImage, SharedUri, StrikethroughStyle, StrokeOptions, TextAlign,
+	TextStyle, UnderlineStyle, Window, WindowOptions, bounds, canvas, div, fill, linear_color_stop,
+	linear_gradient, outline, pattern_slash, point, px, quad, rems, rgb, size, uniform_list,
 };
 use gpui_native_wire::{
-	Batch, ClipRect, DisplayListBuf, FillRule, LinearGradient, Op, Paint, Prop, PropChange, Quad,
-	RadialGradient, Rgba, Segment, Stroke,
+	self as wire, Batch, ClipRect, DisplayListBuf, FillRule, ImageRect, LinearGradient, Op, Paint,
+	Prop, PropChange, Quad, RadialGradient, Rgba, Segment, Stroke, TextLine,
 };
+use image::{Frame, RgbaImage};
 
 const RED: Paint = Paint::Solid(Rgba(0xff00_00ff));
 
@@ -439,6 +442,180 @@ fn a_quad_is_drawn_with_its_bounds_corners_background_and_border() {
 	list.quad(&area);
 	list.quad(&area);
 	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+#[test]
+fn a_line_of_text_is_drawn_in_the_middle_of_its_bounds_against_the_side_its_style_aligns_it_to() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		let painted = canvas(
+			|_, _, _| (),
+			|_, (), window, _| {
+				let area = bounds(point(px(10.), px(20.)), size(px(60.), px(10.)));
+				let style = TextStyle {
+					color: rgb(0x00_00ff).into(),
+					font_family: "serif".into(),
+					font_size: rems(0.75).into(),
+					font_weight: FontWeight::BOLD,
+					font_style: FontStyle::Italic,
+					letter_spacing: px(1.5).into(),
+					underline: Some(UnderlineStyle::default()),
+					..TextStyle::default()
+				};
+				window.paint_text(area, "Start", &style);
+				let centered = TextStyle {
+					text_align: TextAlign::Center,
+					strikethrough: Some(StrikethroughStyle::default()),
+					..TextStyle::default()
+				};
+				window.paint_text(area, "Middle", &centered);
+				let ended = TextStyle {
+					text_align: TextAlign::Right,
+					..TextStyle::default()
+				};
+				window.paint_text(area, "End", &ended);
+			},
+		);
+		painted.w(px(80.)).h(px(40.)).into_any_element()
+	});
+
+	let plain = TextLine {
+		x: 10.,
+		y: 25.,
+		anchor: 0.,
+		size: 16.,
+		weight: 400.,
+		letter_spacing: 0.,
+		color: Rgba(0x0000_00ff),
+		italic: false,
+		underline: false,
+		strikethrough: false,
+	};
+	let mut list = DisplayListBuf::new(80., 40.);
+	// A rem is 16 px, and a length of letter spacing is in ems of the font's size.
+	list.text(
+		&TextLine {
+			size: 12.,
+			weight: 700.,
+			letter_spacing: 0.125,
+			color: Rgba(0x0000_ffff),
+			italic: true,
+			underline: true,
+			..plain
+		},
+		"serif",
+		"Start",
+	);
+	list.text(
+		&TextLine {
+			x: 40.,
+			anchor: 0.5,
+			strikethrough: true,
+			..plain
+		},
+		"sans-serif",
+		"Middle",
+	);
+	list.text(
+		&TextLine {
+			x: 70.,
+			anchor: 1.,
+			..plain
+		},
+		"sans-serif",
+		"End",
+	);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+/// A canvas that draws `image` stretched over its top left 20 by 10 px with rounded corners, and
+/// in grayscale fitted inside the rest of it.
+fn imaged(image: ImageSource) -> AnyElement {
+	let painted = canvas(
+		|_, _, _| (),
+		move |_, (), window, _| {
+			let area = bounds(point(px(0.), px(0.)), size(px(20.), px(10.)));
+			window.paint_image_source(area, px(3.).into(), image.clone(), ObjectFit::Fill, false);
+			let rest = bounds(point(px(20.), px(0.)), size(px(20.), px(30.)));
+			window.paint_image_source(rest, Corners::default(), image, ObjectFit::Contain, true);
+		},
+	);
+	painted.w(px(40.)).h(px(30.)).into_any_element()
+}
+
+#[test]
+fn an_image_is_drawn_in_its_bounds_with_its_corners_fit_and_grayscale() {
+	let mut app = TestApp::new();
+	let lists = opened(&mut app, || {
+		imaged(SharedUri::from("file:///android_asset/cat.png").into())
+	});
+
+	let rect = ImageRect {
+		x: 0.,
+		y: 0.,
+		width: 20.,
+		height: 10.,
+		top_left_radius: 3.,
+		top_right_radius: 3.,
+		bottom_right_radius: 3.,
+		bottom_left_radius: 3.,
+		fit: wire::ObjectFit::Fill,
+		grayscale: false,
+	};
+	let mut list = DisplayListBuf::new(40., 30.);
+	list.image(&rect, "file:///android_asset/cat.png");
+	list.image(
+		&ImageRect {
+			x: 20.,
+			height: 30.,
+			top_left_radius: 0.,
+			top_right_radius: 0.,
+			bottom_right_radius: 0.,
+			bottom_left_radius: 0.,
+			fit: wire::ObjectFit::Contain,
+			grayscale: true,
+			..rect
+		},
+		"file:///android_asset/cat.png",
+	);
+	assert_eq!(lists, [(NodeId(0), format!("{list:?}"))]);
+}
+
+/// A view that shows a canvas that draws its image until it is rendered again.
+struct DrawnOnce(Option<ImageSource>);
+
+impl Render for DrawnOnce {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		match self.0.take() {
+			Some(image) => imaged(image),
+			None => red(|canvas| canvas.w(px(40.)).h(px(30.))),
+		}
+	}
+}
+
+#[test]
+fn an_image_in_memory_is_held_for_the_host_for_as_long_as_a_canvas_draws_it() {
+	let image = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(1, 1))]));
+	let held = Arc::downgrade(&image);
+	let mut app = TestApp::new();
+	let view = app.update(|cx| {
+		let view = cx.new(|_| DrawnOnce(Some(image.into())));
+		let root = view.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		view
+	});
+	let lists = drawn(&mut app);
+	assert!(
+		lists
+			.iter()
+			.any(|(_, list)| list.contains("gpui-image:frames/")),
+		"{lists:?}"
+	);
+	assert!(held.strong_count() > 0);
+
+	app.update(|cx| view.update(cx, |_, cx| cx.notify()));
+	assert_eq!(held.strong_count(), 0);
 }
 
 #[test]

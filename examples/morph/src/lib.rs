@@ -2,7 +2,8 @@
 //! it, from nothing at its top to the whole ring, on a value that loops each 1.5 seconds: it stays
 //! empty before its first stop, for the first quarter of each loop, sweeps half of the way round in
 //! the next quarter and on to the whole ring in the one after, and stays whole past its last stop
-//! for the rest. A shape morphs from a red circle into a green square and on into a blue triangle,
+//! for the rest. Each of its drawings has the same gold image in the ring's middle, of a pixel
+//! that the app keeps in memory. A shape morphs from a red circle into a green square and on into a blue triangle,
 //! and back, on a value that runs there and back each 2 seconds: the square is drawn of curves
 //! beside the circle and of lines beside the triangle, so it moves into each, into the triangle
 //! along an ease-in. "Star" swaps the triangle for a gold star, which does not match the square, so
@@ -12,15 +13,20 @@
 //! blocked.
 
 use std::f32::consts::{FRAC_PI_2, PI};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use gpui::native::{CubicBezier, DrawingStops, DrivenValue, Repeat, StrokeTrim, driven_canvas};
+use gpui::native::{
+	CubicBezier, DrawingStops, DrivenValue, ImageDrawing, Repeat, StrokeTrim, driven_canvas,
+};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Bounds, Div, Entity, PathBuilder, Pixels, Point, Result, Stateful, Window,
-	WindowHandle, WindowOptions, div, point, px, rgb, white,
+	App, Application, Bounds, Corners, Div, Entity, ObjectFit, PathBuilder, Pixels, Point,
+	RenderImage, Result, Stateful, Window, WindowHandle, WindowOptions, div, point, px, rgb, size,
+	white,
 };
+use image::{Frame, RgbaImage};
 
 fn main() {
 	Application::new().run(|cx| {
@@ -137,8 +143,8 @@ fn curves(builder: &mut PathBuilder, curve: impl Fn(u8) -> [Point<Pixels>; 3]) {
 }
 
 /// Strokes the part of a ring 80 dp across in `bounds` that goes clockwise from its top for
-/// `swept` of the way around, 10 dp thick and red.
-fn ring(bounds: Bounds<Pixels>, swept: f32, window: &mut Window) {
+/// `swept` of the way around, 10 dp thick and red, around `dot` stretched to 20 dp square.
+fn ring(bounds: Bounds<Pixels>, swept: f32, dot: &Arc<RenderImage>, window: &mut Window) {
 	let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
 	let mut builder = PathBuilder::stroke(px(10.)).trim(0., swept);
 	builder.move_to(at(50., 10.));
@@ -147,6 +153,9 @@ fn ring(bounds: Bounds<Pixels>, swept: f32, window: &mut Window) {
 	}
 	let path = builder.build().expect("the ring has finite points");
 	window.paint_path(path, rgb(RED));
+	let middle = Bounds::new(at(40., 40.), size(px(20.), px(20.)));
+	let (corners, fit, grayscale) = (Corners::default(), ObjectFit::Fill, false);
+	window.paint_image_source(middle, corners, Arc::clone(dot), fit, grayscale);
 }
 
 /// The app's one screen.
@@ -158,6 +167,8 @@ pub struct Morph {
 	morphed: Entity<DrivenValue>,
 	starred: bool,
 	woken: u32,
+	/// The gold pixel in the ring's middle.
+	dot: Arc<RenderImage>,
 }
 
 impl Render for Morph {
@@ -175,6 +186,7 @@ impl Render for Morph {
 		.then((1., last), CubicBezier::EASE_IN);
 		let sweeps = DrawingStops::new((0.25, 0.), (0.5, 0.5), CubicBezier::LINEAR)
 			.then((0.75, 1.), CubicBezier::LINEAR);
+		let dot = Arc::clone(&self.dot);
 		let star = cx.listener(|morph: &mut Self, _, _, cx| {
 			morph.starred = !morph.starred;
 			cx.notify();
@@ -208,7 +220,7 @@ impl Render for Morph {
 					&self.ring,
 					|_| sweeps,
 					|_, end, _, _| *end.stop,
-					|bounds, swept, window, _| ring(bounds, swept, window),
+					move |bounds, swept, window, _| ring(bounds, swept, &dot, window),
 				)
 				.size(px(SIDE)),
 			)
@@ -236,6 +248,15 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 		.child(label)
 }
 
+/// An image of one gold pixel.
+fn dot() -> RenderImage {
+	// The bytes are blue, green, red and alpha, whatever their type calls them.
+	let [blue, green, red, _] = GOLD.to_le_bytes();
+	let pixel =
+		RgbaImage::from_raw(1, 1, vec![blue, green, red, 0xff]).expect("a pixel is 4 bytes");
+	RenderImage::new(vec![Frame::new(pixel)])
+}
+
 /// Opens the app's window, with the triangle last of the shapes.
 ///
 /// # Errors
@@ -249,6 +270,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Morph>> {
 			morphed: cx.new(|cx| DrivenValue::looping(Duration::from_secs(1), Repeat::Reverse, cx)),
 			starred: false,
 			woken: 0,
+			dot: Arc::new(dot()),
 		})
 	})
 }

@@ -4,22 +4,30 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import android.util.DisplayMetrics
+import android.util.TypedValue
 import android.view.View
+import coil3.size.Size
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * The view of a canvas node. It draws its display list scaled from the size the list was drawn for to its own, and
  * tells the app its size once it is laid out a pixel or more off that one.
  */
-internal class CanvasNodeView(context: Context, override val node: Int) : View(context), DrawingView {
+internal class CanvasNodeView(context: Context, override val node: Int, private val animatedImages: AnimatedImages) :
+	View(context), DrawingView {
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
@@ -37,6 +45,41 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 	/** The size in pixels last reported for [drawing], which is not reported again. */
 	private var reportedWidth = Float.NaN
 	private var reportedHeight = Float.NaN
+
+	/** The images that the view draws or can come to draw, which load while it is in a window. */
+	private val images = HashMap<CanvasImage, LoadedImage>()
+
+	/**
+	 * Loads [value], the images of each drawing that the view draws or can come to draw, and lets go of the others. An
+	 * image that it had is kept, as an animated one would be loaded and played from its start again.
+	 */
+	fun images(value: Set<CanvasImage>) {
+		val gone = images.keys - value
+		for (image in gone) images.remove(image)?.detach()
+		for (image in value) {
+			if (image in images || image.source.isEmpty()) continue
+			val loaded = LoadedImage(this, animatedImages, image.source, Size.ORIGINAL) { _, drawable ->
+				drawable.callback = this
+				// The drawables of one resource share their color filter until they are told not to.
+				if (image.grayscale) drawable.mutate().colorFilter = GRAY
+				invalidate()
+			}
+			images[image] = loaded
+			if (isAttachedToWindow) loaded.attach()
+		}
+	}
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		for (image in images.values) image.attach()
+	}
+
+	override fun onDetachedFromWindow() {
+		for (image in images.values) image.detach()
+		super.onDetachedFromWindow()
+	}
+
+	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || images.values.any { it.drawable === who }
 
 	/** Draws [value] from now on. */
 	fun draw(value: Drawing) {
@@ -89,8 +132,13 @@ internal class CanvasNodeView(context: Context, override val node: Int) : View(c
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
-	override fun onDraw(canvas: Canvas) = drawMirrored(canvas) { drawing.draw(it, width.toFloat(), height.toFloat()) }
+	override fun onDraw(canvas: Canvas) = drawMirrored(canvas) {
+		drawing.draw(it, width.toFloat(), height.toFloat(), resources.displayMetrics, mirrored) { image -> images[image]?.drawable }
+	}
 }
+
+/** An image of a canvas: where it is loaded from, and whether it is drawn in grayscale. */
+internal data class CanvasImage(val source: String, val grayscale: Boolean)
 
 /**
  * A display list as a canvas draws it, which takes [list]. A transition moves it as channels: each number of its
@@ -103,6 +151,9 @@ internal class Drawing(val list: Wire.DisplayList) {
 
 	/** The list's commands with each number and color zeroed. */
 	private val structure = places.structure(list.commands)
+
+	/** The images that the list draws. */
+	val images: Set<CanvasImage> = steps.mapNotNullTo(HashSet()) { (it as? Step.Image)?.image }
 
 	/** The channels that [show] last wrote into the list's commands, or null before it writes any. */
 	private var shown: FloatArray? = null
@@ -132,8 +183,19 @@ internal class Drawing(val list: Wire.DisplayList) {
 		return true
 	}
 
-	/** Draws on [canvas], scaled from the size the list was recorded for to [width] by [height] pixels. */
-	fun draw(canvas: Canvas, width: Float, height: Float) {
+	/**
+	 * Draws on [canvas], scaled from the size the list was recorded for to [width] by [height] pixels on a display that
+	 * [display] describes, with each image that [image] has loaded. Where the canvas is [mirrored], its text is drawn
+	 * where it is mirrored to, and not mirrored.
+	 */
+	fun draw(
+		canvas: Canvas,
+		width: Float,
+		height: Float,
+		display: DisplayMetrics,
+		mirrored: Boolean,
+		image: (CanvasImage) -> Drawable?,
+	) {
 		if (steps.isEmpty() || list.width <= 0f || list.height <= 0f) return
 		val saved = canvas.save()
 		canvas.scale(width / list.width, height / list.height)
@@ -160,6 +222,8 @@ internal class Drawing(val list: Wire.DisplayList) {
 					step.box.drawBorder(canvas, quad.width, quad.height)
 					canvas.restore()
 				}
+				is Step.Text -> step.draw(canvas, display, mirrored)
+				is Step.Image -> image(step.image)?.let { step.draw(canvas, display.density, it) }
 			}
 		}
 		canvas.restoreToCount(saved)
@@ -178,6 +242,56 @@ private sealed interface Step {
 
 	/** A quad, drawn as a node's box is by [box]. */
 	class Quad(val quad: Wire.Quad, val box: Box) : Step
+
+	/** A line of text, which is laid out as it is drawn, in the fonts and at the font scale there are then. */
+	class Text(private val line: Wire.TextLine, private val family: String, private val text: String) : Step {
+		// A canvas is scaled to its size, so the text is drawn unhinted, at the places of its letters at any scale.
+		private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
+			color = argb(line.color)
+			letterSpacing = line.letterSpacing
+			isUnderlineText = line.underline
+			isStrikeThruText = line.strikethrough
+		}
+		private val metrics = Paint.FontMetrics()
+
+		/** Draws the line, turned back about its middle if what it is drawn in is [mirrored]. */
+		fun draw(canvas: Canvas, display: DisplayMetrics, mirrored: Boolean) {
+			paint.typeface = typeface(family, line.weight, line.italic)
+			paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, line.size, display) / display.density
+			paint.getFontMetrics(metrics)
+			val width = paint.measureText(text)
+			val left = line.x - width * line.anchor
+			val saved = canvas.save()
+			if (mirrored) canvas.scale(-1f, 1f, left + width / 2, 0f)
+			canvas.drawText(text, left, line.y - (metrics.ascent + metrics.descent) / 2, paint)
+			canvas.restoreToCount(saved)
+		}
+	}
+
+	/** An image, fitted to [rect] and cut to it and its corners. */
+	class Image(private val rect: Wire.ImageRect, val image: CanvasImage) : Step {
+		private val cut = Path().apply {
+			val half = min(rect.width, rect.height) / 2
+			val radii = floatArrayOf(rect.topLeftRadius, rect.topRightRadius, rect.bottomRightRadius, rect.bottomLeftRadius)
+			addRoundRect(RectF(0f, 0f, rect.width, rect.height), FloatArray(8) { min(radii[it / 2], half) }, Path.Direction.CW)
+		}
+		private val placement = Matrix()
+
+		/** Draws [drawable], the image loaded, on a display with [density] pixels to the dp. */
+		fun draw(canvas: Canvas, density: Float, drawable: Drawable) {
+			val saved = canvas.save()
+			canvas.translate(rect.x, rect.y)
+			canvas.clipPath(cut)
+			// The image is placed in pixels, as an image node places it, where one with no size of its own is given bounds.
+			canvas.scale(1 / density, 1 / density)
+			val width = (rect.width * density).roundToInt()
+			val height = (rect.height * density).roundToInt()
+			place(drawable, rect.fit, width, height, density, fromRight = false, placement)
+			canvas.concat(placement)
+			drawable.draw(canvas)
+			canvas.restoreToCount(saved)
+		}
+	}
 }
 
 /** The steps that the commands of [list] draw, with where their numbers and colors are added to [places] if it is given. */
@@ -240,6 +354,14 @@ private class StepReader(commands: ByteArray, private val places: Places?) {
 			box.setBorderWidth(Box.BOTTOM, quad.borderBottomWidth)
 			box.setBorderWidth(Box.LEFT, quad.borderLeftWidth)
 			Step.Quad(quad, box)
+		}
+		Wire.DrawCommand.TEXT -> {
+			val line = struct(Wire.Fields.TEXT_LINE) { Wire.readTextLine(it) }
+			Step.Text(line, Wire.readString(buffer), Wire.readString(buffer))
+		}
+		Wire.DrawCommand.IMAGE -> {
+			val rect = struct(Wire.Fields.IMAGE_RECT) { Wire.readImageRect(it) }
+			Step.Image(rect, CanvasImage(Wire.readString(buffer), rect.grayscale))
 		}
 		else -> throw IllegalArgumentException("unknown draw command $command")
 	}

@@ -15,8 +15,8 @@ use crate::binding::Easing;
 use crate::box_shadows::BoxShadow;
 use crate::click_source::ClickSource;
 use crate::display_list::{
-	ClipRect, CommandTag, FillRule, LineCap, LineJoin, LinearGradient, PaintTag, Quad,
-	RadialGradient, SegmentTag, Stroke, Transform,
+	ClipRect, CommandTag, FillRule, ImageRect, LineCap, LineJoin, LinearGradient, PaintTag, Quad,
+	RadialGradient, SegmentTag, Stroke, TextLine, Transform,
 };
 use crate::drag::{ContentScroll, Drag, DragKind, TravelUnit};
 use crate::frame_length::{FrameLength, FrameQuantity};
@@ -551,7 +551,7 @@ fn display_list() -> String {
 				Kind::Float if *value_type == "NonNegative" => 'z',
 				Kind::Float => 'n',
 				Kind::Rgba => 'c',
-				Kind::Code => 'b',
+				Kind::Code | Kind::Bool => 'b',
 				_ => panic!("teach `display_list` what a `{value_type}` field of a struct is"),
 			})
 			.collect();
@@ -599,6 +599,22 @@ fn display_list() -> String {
 		],
 		Quad::FIELDS,
 	);
+	add(
+		"TextLine",
+		&[
+			"How a line of text is drawn: [anchor] of its width left of [x] dp, the middle of its font's height at",
+			"[y] dp, [size] sp, [weight] from 1 to 1000 and [letterSpacing] in ems, with its color as `0xRRGGBBAA`.",
+		],
+		TextLine::FIELDS,
+	);
+	add(
+		"ImageRect",
+		&[
+			"A rectangle, in dp, that an image is fitted to as the [ObjectFit] [fit] says and cut to the rounded",
+			"corners of.",
+		],
+		ImageRect::FIELDS,
+	);
 	let list = "\n\t/**\n\
 	 \t * What a canvas draws: [count] commands, as the wire encodes them in [commands], recorded for a\n\
 	 \t * canvas [width] by [height] dp.\n\
@@ -621,7 +637,7 @@ fn display_list() -> String {
 		 \t/**\n\
 		 \t * What each field of each struct in a display list's commands is, in order: `n` a number, `z` a number\n\
 		 \t * that is held at 0 where a transition moves it below 0 and `c` a color, each four bytes, and `b` a byte\n\
-		 \t * that is a code.\n\
+		 \t * that is a code or a flag.\n\
 		 \t */\n\
 		 \tobject Fields {{\n\
 		 {kinds}\

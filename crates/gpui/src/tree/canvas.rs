@@ -1,7 +1,9 @@
+use crate::image_location::ImageLocation;
 use crate::node_props::REM_SIZE;
 use crate::{DefiniteLength, Length, Pixels, Size, StyleRefinement, size};
 
-/// What the tree keeps of a canvas: the sizes that decide the size its display list is drawn at.
+/// What the tree keeps of a canvas: the sizes that decide the size its display list is drawn at,
+/// and the images it draws.
 #[derive(Debug, Default)]
 pub(super) struct Canvas {
 	/// The size the canvas's style gave it when it was last drawn, if the style gave it an
@@ -12,6 +14,9 @@ pub(super) struct Canvas {
 	laid_out: Option<Size<Pixels>>,
 	/// The size the canvas was last drawn at, or `None` if it was left blank.
 	drawn: Option<Size<Pixels>>,
+	/// Where the host loads the images that the canvas draws from, which are held for as long as
+	/// it draws them.
+	images: Vec<ImageLocation>,
 }
 
 impl Canvas {
@@ -26,13 +31,17 @@ impl Canvas {
 	}
 
 	/// Records that the canvas was drawn at `drawn`, or left blank, when its style gave it
-	/// `styled`.
-	pub(super) fn drawn(&mut self, styled: Option<Size<Pixels>>, drawn: Option<Size<Pixels>>) {
+	/// `styled`, with the images at `images`.
+	pub(super) fn drawn(
+		&mut self, styled: Option<Size<Pixels>>, drawn: Option<Size<Pixels>>,
+		images: Vec<ImageLocation>,
+	) {
 		if styled != self.styled {
 			self.styled = styled;
 			self.laid_out = None;
 		}
 		self.drawn = drawn;
+		self.images = images;
 	}
 
 	/// Records that the host laid the canvas out at `size`, and returns whether the canvas is to
