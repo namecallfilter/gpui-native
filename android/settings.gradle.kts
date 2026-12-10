@@ -18,3 +18,4 @@ rootProject.name = "gpui-native"
 
 include(":host")
 include(":examples")
+include(":compose")

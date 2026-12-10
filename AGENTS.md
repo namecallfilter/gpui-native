@@ -8,6 +8,7 @@
 - `crates/components` — Material 3 UI components
 - `android/host` — Kotlin Android view host and runtime
 - `android/examples` & `examples/*` — example apps and instrumented Android tests
+- `android/compose` — the `hello`, `chat`, `feed` and `form` examples written in Jetpack Compose, for the benchmarks
 - `COMPAT.md` — GPUI compatibility surface (update in the same PR that changes behavior)
 - `SPEC.md` — local design spec (gitignored)
 - `REVIEW.md` — code review policy (always read from `master`)
