@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -10,6 +11,7 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -33,6 +35,8 @@ class LoginTest {
 
 	@Test
 	fun aSignInWithAPasskeyEndsAsTheCredentialManagerSays() {
+		// Before Android 14 the Credential Manager is Google Play services', whose version on an emulator image may be too old.
+		assumeTrue("Android has a Credential Manager of its own", Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			tap(awaitText(scenario, "Sign in with a passkey"))
 			// The Credential Manager says that the user has no passkey for the website, or shows its sheet, as Google Play
