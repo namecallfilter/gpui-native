@@ -30,7 +30,7 @@ internal object SystemServices {
 
 	private lateinit var context: Context
 
-	/** Called on the main thread as each view is made, the first of which is made before the app starts. */
+	/** Called by [GpuiHost.start]. */
 	fun start(context: Context) {
 		if (::context.isInitialized) return
 		val app = context.applicationContext

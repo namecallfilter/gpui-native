@@ -6,7 +6,7 @@
 //! drawn, transitions that the host runs, Android's ripple, boxes larger than an element that it takes
 //! touches in, numbers on the host that move props
 //! without a render, overlays, props that take their lengths from the frames of other
-//! elements, calls of the app's own Android code, Custom Tabs, haptic feedback, toasts, whether the
+//! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
 //! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
 //! permissions, pickers, share sheet and intents.
 
@@ -16,6 +16,7 @@ mod activity;
 mod android;
 mod android_entry;
 mod app_ext;
+mod app_method;
 mod attachment;
 mod back;
 pub(crate) mod connection;
@@ -59,6 +60,8 @@ mod window_ext;
 pub use accessibility::{Accessibility, AccessibleElement, DismissAction, RangeAction};
 pub use activity::ContextExt;
 pub use app_ext::AppExt;
+pub(crate) use app_method::AppMethods;
+pub use app_method::{AppCallId, AppMethod};
 pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
 pub use connection::connect;

@@ -10,7 +10,7 @@ import io.github.namecallfilter.gpui.GpuiView
 class EdgeToEdgeActivity : Activity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		GpuiView.load("environment")
+		GpuiView.load(this)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			window.setDecorFitsSystemWindows(false)
 		} else {
