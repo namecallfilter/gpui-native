@@ -2,7 +2,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::reader::Reader;
-use crate::value::{Rgba, Value, wire_enum, wire_struct};
+use crate::value::{ObjectFit, Rgba, Value, wire_enum, wire_struct};
 
 wire_enum! {
 	/// Which command of a display list follows.
@@ -13,6 +13,8 @@ wire_enum! {
 		Transform = 3,
 		End = 4,
 		Quad = 5,
+		Text = 6,
+		Image = 7,
 	}
 }
 
@@ -164,6 +166,48 @@ wire_struct! {
 	}
 }
 
+wire_struct! {
+	/// How a line of text is drawn. The host lays it out, so the letters' places are not on the
+	/// wire.
+	TextLine {
+		/// In dp, the point on the line that `anchor` places.
+		x: f32,
+		/// In dp, where the middle of the font's height is, halfway between its ascent and its
+		/// descent.
+		y: f32,
+		/// The fraction of the line's width that is left of `x`: 0 starts the line at `x`, and 1
+		/// ends it there.
+		anchor: f32,
+		/// In sp, which follows the system font scale.
+		size: NonNegative,
+		/// From 1 to 1000, where 400 is normal. A host holds it to that range.
+		weight: f32,
+		/// In ems.
+		letter_spacing: f32,
+		color: Rgba,
+		italic: bool,
+		underline: bool,
+		strikethrough: bool,
+	}
+}
+
+wire_struct! {
+	/// A rectangle, in dp, that an image is fitted to as `fit` says and cut to the corners of,
+	/// which are no rounder than half its shorter side.
+	ImageRect {
+		x: f32,
+		y: f32,
+		width: NonNegative,
+		height: NonNegative,
+		top_left_radius: NonNegative,
+		top_right_radius: NonNegative,
+		bottom_right_radius: NonNegative,
+		bottom_left_radius: NonNegative,
+		fit: ObjectFit,
+		grayscale: bool,
+	}
+}
+
 /// What an outline is painted with.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Paint {
@@ -231,6 +275,15 @@ pub enum Command<'list> {
 	End,
 	/// Draws the quad.
 	Quad(Quad),
+	/// Draws `text` on one line in the font family `family`, as `line` says.
+	Text {
+		line: TextLine,
+		family: &'list str,
+		text: &'list str,
+	},
+	/// Draws the image at the URI `source` in `rect` once the host has loaded it, and nothing if
+	/// `source` is empty or the host cannot load it.
+	Image { rect: ImageRect, source: &'list str },
 }
 
 /// What a canvas draws, as commands in the order they are drawn, in the coordinates of a canvas
@@ -238,8 +291,8 @@ pub enum Command<'list> {
 /// canvas out at another size scales the list to it.
 ///
 /// Two lists match when their commands are of the same variants, with the same rules, caps,
-/// joins, kinds of paint, numbers of dashes and variants of segments: each number and each color
-/// of one is then where a number or a color of the other is.
+/// joins, fits, flags, kinds of paint, numbers of dashes, variants of segments and strings: each
+/// number and each color of one is then where a number or a color of the other is.
 #[derive(Clone, Copy, PartialEq)]
 pub struct DisplayList<'list> {
 	width: f32,
@@ -328,7 +381,11 @@ impl<'list> Value<'list> for DisplayList<'list> {
 			match command {
 				Command::Clip(_) | Command::Transform(_) => open += 1,
 				Command::End => open = open.checked_sub(1).ok_or(malformed(offset))?,
-				Command::Fill { .. } | Command::Stroke { .. } | Command::Quad(_) => {}
+				Command::Fill { .. }
+				| Command::Stroke { .. }
+				| Command::Quad(_)
+				| Command::Text { .. }
+				| Command::Image { .. } => {}
 			}
 		}
 		if open != 0 || !commands.is_at_end() {
@@ -392,6 +449,23 @@ impl DisplayListBuf {
 	pub fn quad(&mut self, quad: &Quad) {
 		CommandTag::Quad.write(&mut self.encoded);
 		quad.write(&mut self.encoded);
+		self.count += 1;
+	}
+
+	/// Adds a command that draws `text` on one line in the font family `family`.
+	pub fn text(&mut self, line: &TextLine, family: &str, text: &str) {
+		CommandTag::Text.write(&mut self.encoded);
+		line.write(&mut self.encoded);
+		family.write(&mut self.encoded);
+		text.write(&mut self.encoded);
+		self.count += 1;
+	}
+
+	/// Adds a command that draws the image at the URI `source` in `rect`.
+	pub fn image(&mut self, rect: &ImageRect, source: &str) {
+		CommandTag::Image.write(&mut self.encoded);
+		rect.write(&mut self.encoded);
+		source.write(&mut self.encoded);
 		self.count += 1;
 	}
 
@@ -585,6 +659,17 @@ impl<'list> Value<'list> for Command<'list> {
 				CommandTag::Quad.write(out);
 				quad.write(out);
 			}
+			Self::Text { line, family, text } => {
+				CommandTag::Text.write(out);
+				line.write(out);
+				family.write(out);
+				text.write(out);
+			}
+			Self::Image { rect, source } => {
+				CommandTag::Image.write(out);
+				rect.write(out);
+				source.write(out);
+			}
 		}
 	}
 
@@ -605,6 +690,15 @@ impl<'list> Value<'list> for Command<'list> {
 			CommandTag::Transform => Self::Transform(Value::read(reader)?),
 			CommandTag::End => Self::End,
 			CommandTag::Quad => Self::Quad(Value::read(reader)?),
+			CommandTag::Text => Self::Text {
+				line: Value::read(reader)?,
+				family: Value::read(reader)?,
+				text: Value::read(reader)?,
+			},
+			CommandTag::Image => Self::Image {
+				rect: Value::read(reader)?,
+				source: Value::read(reader)?,
+			},
 		})
 	}
 }

@@ -134,8 +134,9 @@ pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use click_source::ClickSource;
 pub use decode_error::{DecodeError, DecodeErrorKind};
 pub use display_list::{
-	ClipRect, Command, DisplayList, DisplayListBuf, FillRule, Floats, LineCap, LineJoin,
-	LinearGradient, NonNegative, Paint, Quad, RadialGradient, Segment, Segments, Stroke, Transform,
+	ClipRect, Command, DisplayList, DisplayListBuf, FillRule, Floats, ImageRect, LineCap, LineJoin,
+	LinearGradient, NonNegative, Paint, Quad, RadialGradient, Segment, Segments, Stroke, TextLine,
+	Transform,
 };
 pub use drag::{ContentScroll, Drag, DragKind, SnapPoints, SnapPointsBuf, TravelUnit};
 pub use frame_length::{FrameId, FrameLength, FrameLengths, FrameLengthsBuf, FrameQuantity};

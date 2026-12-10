@@ -769,13 +769,7 @@ impl NodeProps {
 		self.image = ImageProps {
 			source,
 			cache_policy: style.cache_policy,
-			object_fit: match style.object_fit {
-				ObjectFit::Fill => wire::ObjectFit::Fill,
-				ObjectFit::Contain => wire::ObjectFit::Contain,
-				ObjectFit::Cover => wire::ObjectFit::Cover,
-				ObjectFit::ScaleDown => wire::ObjectFit::ScaleDown,
-				ObjectFit::None => wire::ObjectFit::None,
-			},
+			object_fit: object_fit(style.object_fit),
 			grayscale: style.grayscale,
 			reports_load: style.has_replacement(),
 		};
@@ -1485,9 +1479,19 @@ fn box_shadows(shadows: &[BoxShadow]) -> wire::BoxShadowsBuf {
 	lowered
 }
 
+pub(crate) fn object_fit(fit: ObjectFit) -> wire::ObjectFit {
+	match fit {
+		ObjectFit::Fill => wire::ObjectFit::Fill,
+		ObjectFit::Contain => wire::ObjectFit::Contain,
+		ObjectFit::Cover => wire::ObjectFit::Cover,
+		ObjectFit::ScaleDown => wire::ObjectFit::ScaleDown,
+		ObjectFit::None => wire::ObjectFit::None,
+	}
+}
+
 /// How many times `size`, in dp, `length` is: a fraction as it is, and an absolute length 0 for a
 /// size of 0.
-fn times_size(length: DefiniteLength, size: f32) -> f32 {
+pub(crate) fn times_size(length: DefiniteLength, size: f32) -> f32 {
 	match length {
 		DefiniteLength::Fraction(fraction) => fraction,
 		DefiniteLength::Absolute(_) if size == 0. => 0.,

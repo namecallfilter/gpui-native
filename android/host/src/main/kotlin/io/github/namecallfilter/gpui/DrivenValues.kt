@@ -33,6 +33,9 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		/** Has the canvas [node] draw [drawing], with the numbers and colors whose channels [value] has if it is given. */
 		fun draw(node: Int, drawing: Drawing, value: FloatArray?)
 
+		/** Has the canvas [node] load [images], those of the drawings it follows, and let go of any others. */
+		fun images(node: Int, images: Set<CanvasImage>)
+
 		/** Has the view of [node] hidden or not, as the prop Hidden does. */
 		fun hide(node: Int, hidden: Boolean)
 
@@ -679,13 +682,17 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	private fun readDrawings(node: Int, value: Value, buffer: ByteBuffer): Drawings {
 		val inputs = FloatArray(buffer.getInt())
 		inputs[0] = buffer.getFloat()
+		val images = HashSet<CanvasImage>()
 		val intervals = Array(inputs.size - 1) { index ->
 			val easing = Wire.readEasing(buffer)
 			val from = Drawing(Wire.readDisplayList(buffer))
 			val to = Drawing(Wire.readDisplayList(buffer))
 			inputs[index + 1] = buffer.getFloat()
+			images += from.images
+			images += to.images
 			Interval(PathInterpolator(easing.x1, easing.y1, easing.x2, easing.y2), from, to)
 		}
+		host.images(node, images)
 		return Drawings(node, value, inputs, intervals)
 	}
 

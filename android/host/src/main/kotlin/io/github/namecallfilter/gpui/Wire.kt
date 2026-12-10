@@ -410,6 +410,8 @@ internal object Wire {
 		const val TRANSFORM = 3
 		const val END = 4
 		const val QUAD = 5
+		const val TEXT = 6
+		const val IMAGE = 7
 	}
 
 	object FillRule {
@@ -784,9 +786,71 @@ internal object Wire {
 		)
 
 	/**
+	 * How a line of text is drawn: [anchor] of its width left of [x] dp, the middle of its font's height at
+	 * [y] dp, [size] sp, [weight] from 1 to 1000 and [letterSpacing] in ems, with its color as `0xRRGGBBAA`.
+	 */
+	data class TextLine(
+		val x: Float,
+		val y: Float,
+		val anchor: Float,
+		val size: Float,
+		val weight: Float,
+		val letterSpacing: Float,
+		val color: Int,
+		val italic: Boolean,
+		val underline: Boolean,
+		val strikethrough: Boolean,
+	)
+
+	internal fun readTextLine(buffer: ByteBuffer) =
+		TextLine(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getInt(),
+			buffer.get().toInt() != 0,
+			buffer.get().toInt() != 0,
+			buffer.get().toInt() != 0,
+		)
+
+	/**
+	 * A rectangle, in dp, that an image is fitted to as the [ObjectFit] [fit] says and cut to the rounded
+	 * corners of.
+	 */
+	data class ImageRect(
+		val x: Float,
+		val y: Float,
+		val width: Float,
+		val height: Float,
+		val topLeftRadius: Float,
+		val topRightRadius: Float,
+		val bottomRightRadius: Float,
+		val bottomLeftRadius: Float,
+		val fit: Int,
+		val grayscale: Boolean,
+	)
+
+	internal fun readImageRect(buffer: ByteBuffer) =
+		ImageRect(
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.getFloat(),
+			buffer.get().toInt(),
+			buffer.get().toInt() != 0,
+		)
+
+	/**
 	 * What each field of each struct in a display list's commands is, in order: `n` a number, `z` a number
 	 * that is held at 0 where a transition moves it below 0 and `c` a color, each four bytes, and `b` a byte
-	 * that is a code.
+	 * that is a code or a flag.
 	 */
 	object Fields {
 		const val STROKE = "zbbznn"
@@ -795,6 +859,8 @@ internal object Wire {
 		const val CLIP_RECT = "nnzz"
 		const val TRANSFORM = "nnnnn"
 		const val QUAD = "nnzzzzzzczzzzc"
+		const val TEXT_LINE = "nnnznncbbb"
+		const val IMAGE_RECT = "nnzzzzzzbb"
 	}
 
 	/**

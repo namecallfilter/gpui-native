@@ -15,6 +15,7 @@ use crate::app::RenderState;
 use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
+use crate::image_location::ImageLocation;
 use crate::native::{
 	Base, Environment, SetFullscreen, SystemBars, TraceSection, Transform, TransformedDrawing,
 };
@@ -71,6 +72,9 @@ pub struct Window {
 	pub(crate) set_fullscreen: Option<SetFullscreen>,
 	/// What the canvas whose closures are running has drawn so far.
 	drawing: Option<DisplayListBuf>,
+	/// Where the host loads the images from that the canvas being drawn draws, until the tree
+	/// holds them with the canvas.
+	canvas_images: Vec<ImageLocation>,
 	frames: AnimationFrames,
 	/// The views being rendered, the innermost last.
 	rendering: Vec<RenderingView>,
@@ -167,6 +171,7 @@ impl Debug for Window {
 			.field("fullscreen", &self.fullscreen)
 			.field("set_fullscreen", &self.set_fullscreen)
 			.field("drawing", &self.drawing)
+			.field("canvas_images", &self.canvas_images)
 			.field("frames", &self.frames)
 			.field("rendering", &self.rendering)
 			.field("element_ids", &self.element_ids)
@@ -186,6 +191,7 @@ impl Window {
 			resumption_observers: SubscriberSet::new(),
 			locale_observers: SubscriberSet::new(),
 			drawing: None,
+			canvas_images: Vec::new(),
 			finishing_activity: false,
 			system_bars: SystemBars::default(),
 			fullscreen: false,
@@ -577,10 +583,20 @@ impl Window {
 			.expect("what a canvas draws is taken only once it is done")
 	}
 
+	/// Holds `location` for the canvas being drawn, which draws an image from it.
+	pub(crate) fn hold_canvas_image(&mut self, location: ImageLocation) {
+		self.canvas_images.push(location);
+	}
+
+	/// Where the host loads the images from that the canvas drawn since the last call draws.
+	pub(crate) fn take_canvas_images(&mut self) -> Vec<ImageLocation> {
+		mem::take(&mut self.canvas_images)
+	}
+
 	/// # Panics
 	///
 	/// Panics outside of a canvas's closures.
-	fn drawing(&mut self) -> &mut DisplayListBuf {
+	pub(crate) fn drawing(&mut self) -> &mut DisplayListBuf {
 		self.drawing
 			.as_mut()
 			.expect("a window draws only in a canvas's closures")

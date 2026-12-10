@@ -1071,10 +1071,14 @@ impl Commit<'_> {
 				DisplayListBuf::default()
 			}
 		};
+		let images = self.window.take_canvas_images();
 		let drawn = |props: NodeProps, _: &TextStyle| props.with_display_list(list);
 		let kind = NodeKind::Canvas;
 		let made = self.interactive(existing, kind, interactivity, drawn, text, around);
-		self.nodes.get_mut(made.id).canvas_mut().drawn(styled, size);
+		self.nodes
+			.get_mut(made.id)
+			.canvas_mut()
+			.drawn(styled, size, images);
 		made
 	}
 
