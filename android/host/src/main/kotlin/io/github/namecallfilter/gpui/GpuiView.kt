@@ -251,6 +251,20 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Whether a batch asked for a frame while the Activity was stopped, which the first frame once it starts answers. */
 	private var frameWaits = false
 
+	/**
+	 * Whether the view shows over the app what its frames, the app's turns and applying the app's batches cost, and how many
+	 * views it holds, once a second. While it does not, none of that is measured.
+	 */
+	var performanceOverlay = false
+		set(value) {
+			if (field == value) return
+			field = value
+			if (isAttachedToWindow) if (value) showPerformance() else hidePerformance()
+		}
+
+	/** The overlay that [performanceOverlay] shows, while the view is in a window. */
+	private var performance: PerformanceOverlay? = null
+
 	private val lifecycle = object : Application.ActivityLifecycleCallbacks {
 		override fun onActivityResumed(activity: Activity) = resume(activity, true)
 
@@ -454,6 +468,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
+		if (performanceOverlay) showPerformance()
+	}
+
+	private fun showPerformance() {
+		performance = PerformanceOverlay(this, activity()?.window).also { it.show() }
+	}
+
+	private fun hidePerformance() {
+		performance?.hide()
+		performance = null
 	}
 
 	/**
@@ -488,6 +512,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	override fun onDetachedFromWindow() {
+		hidePerformance()
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.removeOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
@@ -682,7 +707,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Takes a batch, which is applied at the next frame, before that frame is laid out and drawn. */
 	internal fun submit(batch: ByteArray) {
 		Choreographer.getInstance().postFrameCallback { time ->
-			if (holdsBatches()) held = batch else traced("gpui:apply") { apply(batch, time) }
+			if (holdsBatches()) held = batch else applyBatch(batch, time)
 		}
 	}
 
@@ -728,7 +753,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				val batch = held
 				if (batch != null && !holdsBatches()) {
 					held = null
-					traced("gpui:apply") { apply(batch, null) }
+					applyBatch(batch, null)
 				}
 			}
 		}
@@ -962,6 +987,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		} finally {
 			Trace.endSection()
 		}
+	}
+
+	/** Applies [batch] as [apply] does, as the section `gpui:apply` of the system trace, timed for the performance overlay. */
+	private fun applyBatch(batch: ByteArray, frameTime: Long?) {
+		val performance = performance
+		val started = if (performance != null) System.nanoTime() else 0L
+		traced("gpui:apply") { apply(batch, frameTime) }
+		performance?.applied(System.nanoTime() - started)
 	}
 
 	/** Applies [batch] in the frame of [frameTime], if in one. */

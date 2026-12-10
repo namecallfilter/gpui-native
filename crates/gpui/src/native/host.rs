@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Whatever shows the app: it owns the native views and receives every change to them.
 ///
@@ -17,6 +18,10 @@ pub trait Host {
 	/// A batch can reach a host after it detached, and names the attachment it was written for,
 	/// so that the host can drop it.
 	fn submit(&mut self, batch: Vec<u8>);
+
+	/// Is told that a turn of the app took `took`, from the event or task that started it to the end of
+	/// the batch it sent, if any, which a host can show. By default it is dropped.
+	fn turn_took(&mut self, _took: Duration) {}
 
 	/// Returns where [`TextSystem::add_fonts`](crate::TextSystem::add_fonts) adds fonts, which the
 	/// app asks for once, as it starts. A host that draws no text has fonts added to nothing, as
