@@ -1,15 +1,18 @@
 //! A gpui-native app whose state lives in views that a new Activity gets back from the app: a
 //! column of items that scrolls, a long list, and a note, which can have the focus. The line at the
-//! top says whether the Activity is resumed, and how many times it was resumed and paused.
+//! top says whether the Activity is resumed, and how many times it was resumed and paused. Under the
+//! note, a line says the same of its starts and stops, and another what Android last asked the app
+//! to free of its memory.
 
 use std::ops::Range;
 
 use gpui::native::{
-	ContextExt, KeyboardAvoidingElement, SafeAreaElement, TextInputState, WindowExt, text_input,
+	AppExt, ContextExt, KeyboardAvoidingElement, MemoryTrim, MemoryTrims, SafeAreaElement,
+	TextInputState, WindowExt, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Entity, Result, Subscription, Window, WindowHandle, WindowOptions,
+	App, Application, Div, Entity, Result, Subscription, Task, Window, WindowHandle, WindowOptions,
 	black, div, px, rgb, uniform_list, white,
 };
 
@@ -35,11 +38,21 @@ pub struct Screen {
 	resumes: u32,
 	pauses: u32,
 	_resumption: Subscription,
+	started: bool,
+	starts: u32,
+	stops: u32,
+	_start: Subscription,
+	trim: Option<MemoryTrim>,
+	_trims: Task<Result<()>>,
 }
 
 impl Render for Screen {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let state = if self.resumed { "Resumed" } else { "Paused" };
+		let started = if self.started { "Started" } else { "Stopped" };
+		let trim = self
+			.trim
+			.map_or_else(|| "none".to_owned(), |trim| format!("{trim:?}"));
 		let rows = cx.processor(|_, rows: Range<usize>, _, _| rows.map(row).collect::<Vec<_>>());
 		div()
 			.flex()
@@ -55,6 +68,11 @@ impl Render for Screen {
 				self.resumes, self.pauses
 			))
 			.child(format!("Note: {}", self.note.read(cx).text()))
+			.child(format!(
+				"{started}: started {} times, stopped {} times",
+				self.starts, self.stops
+			))
+			.child(format!("Last memory trim: {trim}"))
 			.child(
 				text_input(&self.note)
 					.hint("Note")
@@ -78,7 +96,8 @@ fn row(row: usize) -> Div {
 	div().p_2().child(format!("Row {row}"))
 }
 
-/// Opens the app's window, with the note empty and nothing scrolled.
+/// Opens the app's window, with the note empty and nothing scrolled, and hears of the memory that
+/// Android asks the app to free.
 ///
 /// # Errors
 ///
@@ -99,6 +118,35 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Screen>> {
 				}
 				cx.notify();
 			}),
+			started: window.is_activity_started(),
+			starts: 0,
+			stops: 0,
+			_start: cx.observe_activity_start(window, |screen, window, cx| {
+				screen.started = window.is_activity_started();
+				if screen.started {
+					screen.starts += 1;
+				} else {
+					screen.stops += 1;
+				}
+				cx.notify();
+			}),
+			trim: None,
+			_trims: hear_trims(cx),
 		})
+	})
+}
+
+/// Shows each memory trim that Android asks for.
+fn hear_trims(cx: &mut Context<Screen>) -> Task<Result<()>> {
+	let mut trims = cx.open_host_stream(&MemoryTrims);
+	cx.spawn(async move |screen, cx| {
+		while let Some(trim) = trims.next().await {
+			let trim = trim?;
+			screen.update(cx, |screen, cx| {
+				screen.trim = Some(trim);
+				cx.notify();
+			})?;
+		}
+		Ok(())
 	})
 }

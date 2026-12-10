@@ -17,7 +17,8 @@ use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
 use crate::image_location::ImageLocation;
 use crate::native::{
-	Base, Environment, SetFullscreen, SystemBars, TraceSection, Transform, TransformedDrawing,
+	ActivityState, Base, Environment, SetFullscreen, SystemBars, TraceSection, Transform,
+	TransformedDrawing,
 };
 use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
@@ -59,9 +60,10 @@ pub struct Window {
 	focus: WindowFocus,
 	environment: Environment,
 	appearance_observers: SubscriberSet<(), AppearanceObserver>,
-	/// Whether the Activity that shows the window is resumed.
-	pub(crate) activity_resumed: bool,
+	/// Where the Activity that shows the window is in its lifecycle.
+	pub(crate) activity: ActivityState,
 	pub(crate) resumption_observers: SubscriberSet<(), ActivationObserver>,
+	pub(crate) start_observers: SubscriberSet<(), ActivationObserver>,
 	pub(crate) locale_observers: SubscriberSet<(), ActivationObserver>,
 	/// Whether the app asked to finish the Activity since the last batch.
 	pub(crate) finishing_activity: bool,
@@ -165,7 +167,7 @@ impl Debug for Window {
 			.field("root", &self.root)
 			.field("focus", &self.focus)
 			.field("environment", &self.environment)
-			.field("activity_resumed", &self.activity_resumed)
+			.field("activity", &self.activity)
 			.field("finishing_activity", &self.finishing_activity)
 			.field("system_bars", &self.system_bars)
 			.field("fullscreen", &self.fullscreen)
@@ -187,8 +189,9 @@ impl Window {
 			focus: WindowFocus::new(active),
 			environment,
 			appearance_observers: SubscriberSet::new(),
-			activity_resumed: false,
+			activity: ActivityState::Stopped,
 			resumption_observers: SubscriberSet::new(),
+			start_observers: SubscriberSet::new(),
 			locale_observers: SubscriberSet::new(),
 			drawing: None,
 			canvas_images: Vec::new(),
@@ -615,12 +618,19 @@ impl Window {
 		}
 	}
 
-	/// Records whether the Activity that shows the window is resumed, and tells the resumption
-	/// observers if that changed.
-	pub(crate) fn set_activity_resumed(&mut self, resumed: bool, cx: &mut App) {
-		if self.activity_resumed != resumed {
-			self.activity_resumed = resumed;
-			let observers = self.resumption_observers.clone();
+	/// Records where the Activity that shows the window is in its lifecycle, and tells the start and
+	/// the resumption observers if that started or stopped, resumed or paused it.
+	pub(crate) fn set_activity(&mut self, activity: ActivityState, cx: &mut App) {
+		let was = mem::replace(&mut self.activity, activity);
+		let mut changed = [
+			(was.is_started() != activity.is_started()).then(|| self.start_observers.clone()),
+			(was.is_resumed() != activity.is_resumed()).then(|| self.resumption_observers.clone()),
+		];
+		// Observers hear of a pause before a stop, as Android tells of them.
+		if activity < was {
+			changed.reverse();
+		}
+		for observers in changed.into_iter().flatten() {
 			observers.retain((), |observer| observer(self, cx));
 		}
 	}

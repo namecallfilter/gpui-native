@@ -320,6 +320,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (activity !== activity()) return
 			drivenValues.started = true
 			started = true
+			if (attachment != null) Bridge.nativeActivityStarted(true)
 			if (frameWaits) {
 				frameWaits = false
 				tellNextFrame()
@@ -335,6 +336,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 			drivenValues.started = false
 			started = false
+			if (attachment != null) Bridge.nativeActivityStarted(false)
 		}
 
 		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
@@ -591,6 +593,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
+		if (started) Bridge.nativeActivityStarted(true)
 		if (resumed) Bridge.nativeActivityResumed(true)
 	}
 

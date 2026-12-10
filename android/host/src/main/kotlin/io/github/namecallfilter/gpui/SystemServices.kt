@@ -2,8 +2,10 @@ package io.github.namecallfilter.gpui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.PersistableBundle
@@ -16,6 +18,8 @@ import coil3.request.ImageRequest
 import coil3.size.Size
 import java.io.FileNotFoundException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 
 /**
@@ -65,6 +69,7 @@ internal object SystemServices {
 		GpuiHost.registerMethod("gpui.kept_content") {
 			app.contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri.toString() }
 		}
+		GpuiHost.registerStream("gpui.memory_trims") { memoryTrims() }
 		WindowControls.registerMethods()
 		PictureInPicture.registerMethods()
 		MediaSessions.registerMethods(app)
@@ -90,6 +95,34 @@ internal object SystemServices {
 			)
 		}
 		(row ?: emptyMap()) + ("mime_type" to resolver.getType(uri))
+	}
+
+	/** Android's asks that the app free memory, by the names of the app's `MemoryTrim`. */
+	private fun memoryTrims() = callbackFlow {
+		val callbacks = object : ComponentCallbacks2 {
+			override fun onTrimMemory(level: Int) {
+				trySend(memoryTrim(level))
+			}
+
+			override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+			@Deprecated("onTrimMemory has taken its place since Android 4.")
+			override fun onLowMemory() = Unit
+		}
+		context.registerComponentCallbacks(callbacks)
+		awaitClose { context.unregisterComponentCallbacks(callbacks) }
+	}
+
+	// Android may add levels between these, which an app is to take as the next one below.
+	@Suppress("DEPRECATION")
+	private fun memoryTrim(level: Int) = when {
+		level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> "complete"
+		level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE -> "moderate"
+		level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> "background"
+		level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> "ui_hidden"
+		level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> "running_critical"
+		level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> "running_low"
+		else -> "running_moderate"
 	}
 
 	/**
