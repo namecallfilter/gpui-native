@@ -5,7 +5,7 @@
 //! the host's view and the system's colors, transforms that move, scale and turn where an element is
 //! drawn, transitions that the host runs, Android's ripple, boxes larger than an element that it takes
 //! touches in, numbers on the host that move props
-//! without a render, overlays, props that take their lengths from the frames of other
+//! without a render, long presses and double taps, overlays, props that take their lengths from the frames of other
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
 //! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
 //! permissions, pickers, share sheet, intents and notifications.
@@ -27,6 +27,7 @@ mod driven_value;
 mod engine;
 mod environment;
 mod frame_handle;
+mod gestures;
 mod group_focus;
 mod host;
 mod host_event;
@@ -77,6 +78,7 @@ pub(crate) use engine::Engine;
 pub use environment::{Environment, LayoutDirection, SafeAreaElement};
 pub(crate) use frame_handle::FrameIds;
 pub use frame_handle::{FrameElement, FrameHandle, FrameLength};
+pub use gestures::{DoubleTapEvent, GestureElement, LongPressEvent};
 pub use gpui_native_wire::{
 	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageCachePolicy, ImageLoad,
 	LiveRegion, NodeId, PointerPhase, Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,

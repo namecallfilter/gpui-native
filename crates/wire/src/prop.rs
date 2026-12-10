@@ -275,16 +275,22 @@ props! {
 	/// Whether the node's view takes every touch that starts on it, and the hover and the scroll
 	/// wheel of a pointer over it, which then reach no view drawn under it.
 	Occlude = 90 => bool = false,
+	/// Whether the host reports long presses on the node. A node that has this is `Clickable` too.
+	LongPressable = 91 => bool = false,
+	/// Whether the host reports double taps on the node. A click that a touch makes on it is then
+	/// reported only once no second tap can follow it, and two that make a double tap are not
+	/// reported as clicks. A node that has this is `Clickable` too.
+	DoubleTappable = 92 => bool = false,
 	/// Where the node comes in the order that the Tab key moves focus in, among the nodes of the
 	/// nearest [`TabGroup`](Self::TabGroup) around it: after those with a lower index, and where
 	/// the host would visit it otherwise among those with the same one. The nodes of an overlay
 	/// come after those beneath it, and the rows of a list come together where the list does.
-	TabIndex = 91 => i32 = 0,
+	TabIndex = 93 => i32 = 0,
 	/// Whether the nodes in the node come together in the order that the Tab key moves focus in,
 	/// where the node's [`TabIndex`](Self::TabIndex) says.
-	TabGroup = 92 => bool = false,
+	TabGroup = 94 => bool = false,
 	/// Whether the keys that move focus can move it to the node, if it can take focus.
-	TabStop = 93 => bool = true,
+	TabStop = 95 => bool = true,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

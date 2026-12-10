@@ -90,6 +90,28 @@ impl EventTargets {
 		self.path(Some(node))
 	}
 
+	/// The listeners of `node`, which the host reported a long press on.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for one. A host reports a long press only on the nodes it
+	/// was told are long pressable, so that is a bug in the host.
+	pub(crate) fn long_pressed(&self, node: NodeId) -> &Listeners {
+		self.listeners_with(node, |listeners| !listeners.long_press.is_empty())
+			.expect("the host reported a long press on a node that had no listener for it then")
+	}
+
+	/// The listeners of `node`, which the host reported a double tap on.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for one. A host reports a double tap only on the nodes it
+	/// was told are double tappable, so that is a bug in the host.
+	pub(crate) fn double_tapped(&self, node: NodeId) -> &Listeners {
+		self.listeners_with(node, |listeners| !listeners.double_tap.is_empty())
+			.expect("the host reported a double tap on a node that had no listener for it then")
+	}
+
 	/// The listeners of `node`, whose range an accessibility service asked for an action on.
 	///
 	/// # Panics

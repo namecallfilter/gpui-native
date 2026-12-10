@@ -81,6 +81,20 @@ internal object Bridge {
 	external fun nativeClick(seq: Int, node: Int, source: Int)
 
 	/**
+	 * Tells the app that [source], a [Wire.ClickSource], made a long press on the view of [node] when batch [seq] was the
+	 * last applied, with a finger that came down at ([x], [y]) in the host's view, in dp, if it is a touch.
+	 */
+	@JvmStatic
+	external fun nativeLongPress(seq: Int, node: Int, source: Int, x: Float, y: Float)
+
+	/**
+	 * Tells the app that a touch tapped the view of [node] twice when batch [seq] was the last applied, with a finger that
+	 * came down for the second tap at ([x], [y]) in the host's view, in dp.
+	 */
+	@JvmStatic
+	external fun nativeDoubleTap(seq: Int, node: Int, x: Float, y: Float)
+
+	/**
 	 * Tells the app that a touch went down and came up on the modal overlay [node] and on none of its
 	 * children when batch [seq] was the last applied.
 	 */
