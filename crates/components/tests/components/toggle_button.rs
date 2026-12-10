@@ -206,16 +206,18 @@ fn an_outlined_toggle_button_s_outline_fades_with_default_effects_and_narrows_wi
 		format!("Transition {{ prop: BorderLeftWidth, timing: {fast_spatial} }}"),
 	];
 	for checked in [false, true] {
-		let (_, props) = container(&support::shown(move || {
-			ToggleButton::outlined("t", "Bold", checked).disabled(checked)
-		}));
-		for transition in &expected {
-			assert!(
-				props
-					.iter()
-					.any(|prop| prop.starts_with("Transitions(") && prop.contains(transition)),
-				"{transition} in {props:?}"
-			);
+		for disabled in [false, true] {
+			let (_, props) = container(&support::shown(move || {
+				ToggleButton::outlined("t", "Bold", checked).disabled(disabled)
+			}));
+			for transition in &expected {
+				assert!(
+					props
+						.iter()
+						.any(|prop| prop.starts_with("Transitions(") && prop.contains(transition)),
+					"{transition} in {props:?}, checked: {checked}, disabled: {disabled}"
+				);
+			}
 		}
 	}
 }

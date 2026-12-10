@@ -323,6 +323,14 @@ impl Listening {
 	fn told(&self) -> Vec<f32> {
 		self.told.borrow().clone()
 	}
+
+	/// Has an accessibility service ask for each of `actions` in turn.
+	fn ask(&mut self, actions: impl IntoIterator<Item = RangeAction>) {
+		for action in actions {
+			self.app.range_action(self.node, action);
+			self.app.take_batches();
+		}
+	}
 }
 
 /// The values that `bytes` creates, the number each starts at, and what moves each.
@@ -428,6 +436,35 @@ fn a_slider_draws_its_track_apart_from_its_thumb_with_a_dot_at_its_end() {
 }
 
 #[test]
+fn a_slider_with_no_room_draws_its_thumb_alone() {
+	assert_shapes(&drawn(|| listened(0.5), 0., 0.5)[0], &[thumb(
+		2., 4., PRIMARY,
+	)]);
+}
+
+#[test]
+fn a_slider_draws_the_same_at_the_same_fraction_of_any_range() {
+	let assert_same = |actual: Vec<Vec<Shape>>, expected: Vec<Vec<Shape>>| {
+		assert_eq!(actual.len(), expected.len(), "the canvases");
+		for (actual, expected) in iter::zip(actual, expected) {
+			assert_shapes(&actual, &expected);
+		}
+	};
+	for fraction in [0., 0.031_25, 0.25, 0.5, 0.968_75, 1.] {
+		assert_same(
+			drawn(|| balanced(0.), 400., 2. * fraction - 1.),
+			drawn(|| listened(0.), 400., fraction),
+		);
+	}
+	for number in [0., 1., 10., 20., 42., 45., 99., 100.] {
+		assert_same(
+			drawn(|| stepped(140.).range(100.0..=200.), 400., number + 100.),
+			drawn(|| stepped(40.), 400., number),
+		);
+	}
+}
+
+#[test]
 fn a_slider_takes_a_value_outside_its_range_as_the_end_it_is_past_and_one_between_stops_as_the_nearest_stop()
  {
 	for (slider, value, described) in [
@@ -479,6 +516,15 @@ fn a_slider_with_stops_has_its_thumb_and_a_dot_on_each_in_the_color_of_the_other
 		dot(stops[1], SECONDARY_CONTAINER),
 		dot(stops[3], PRIMARY),
 		dot(stops[4], PRIMARY),
+	]);
+	// Between the start and the first stop, the track before the thumb is drawn once it is more
+	// than 8 dp long, as it is elsewhere.
+	let [after, end] = inactive(48., 400., SECONDARY_CONTAINER, PRIMARY);
+	assert_shapes(&drawn(|| stepped(40.), 400., 10.)[0], &[
+		after,
+		end,
+		active(48., PRIMARY),
+		thumb(48., 4., PRIMARY),
 	]);
 	// Moving from one stop to the next, the thumb hides a dot until it is 8 dp past it.
 	assert_shapes(&drawn(|| stepped(40.), 400., 42.)[2..].concat(), &[
@@ -724,7 +770,7 @@ fn a_change_of_the_app_s_value_while_a_finger_is_on_the_slider_moves_the_thumb_o
 fn an_accessibility_service_sets_the_value_on_the_nearest_stop_and_moves_it_a_stop_or_a_twentieth()
 {
 	let mut level = Listening::open(40., true, stepped);
-	for action in [
+	level.ask([
 		RangeAction::Set(26.),
 		RangeAction::Set(30.),
 		RangeAction::Increment,
@@ -732,27 +778,36 @@ fn an_accessibility_service_sets_the_value_on_the_nearest_stop_and_moves_it_a_st
 		RangeAction::Increment,
 		RangeAction::Decrement,
 		RangeAction::Set(80.),
-	] {
-		let node = level.node;
-		level.app.range_action(node, action);
-		level.app.take_batches();
-	}
+	]);
 	// A value as near to two stops is put on the higher, and one at the slider's value or past
 	// where it can go tells the app nothing.
 	assert_eq!(level.told(), [20., 40., 60., 100., 80.]);
 
 	let mut volume = Listening::open(0.5, true, listened);
-	for action in [
+	volume.ask([
 		RangeAction::Increment,
 		RangeAction::Decrement,
 		RangeAction::Decrement,
 		RangeAction::Set(0.123),
-	] {
-		let node = volume.node;
-		volume.app.range_action(node, action);
-		volume.app.take_batches();
-	}
+	]);
 	assert_eq!(volume.told(), [0.55, 0.5, 0.45, 0.123]);
+
+	// A twentieth or a stop is of the range's length, wherever the range starts.
+	let moves = [
+		RangeAction::Increment,
+		RangeAction::Increment,
+		RangeAction::Decrement,
+	];
+	let mut balance = Listening::open(0., true, balanced);
+	balance.ask(moves);
+	assert_eq!(balance.told(), [0.1, 0.2, 0.1]);
+	let mut half = Listening::open(-100., true, |value| {
+		Slider::new("half", "Half", value)
+			.range(-100.0..=0.)
+			.steps(1)
+	});
+	half.ask(moves);
+	assert_eq!(half.told(), [-50., 0., -50.]);
 }
 
 #[test]
