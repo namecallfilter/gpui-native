@@ -1295,6 +1295,15 @@ features and font fallbacks.
   - `ReadSecret` and `WriteSecret` read and write texts that are encrypted with AES-GCM under a key of the app's in
     Android's Keystore, one file each in the no-backup directory, so that they are not backed up: a backup could not be
     decrypted on another device, whose Keystore does not have the key. A secret that cannot be decrypted fails the read.
+- **State across process death**, which GPUI lacks, is two methods of the host's own as well. `SaveState` keeps a text
+  that each Activity that shows the app puts in its saved instance state, which Android keeps with the task while it
+  kills the app's process in the background. `RestoredState` returns, in the process that Android starts again for the
+  user to go back to the app, what the first Activity of that process was made with, once it is made, and `None` in a
+  process started otherwise. Until the app keeps another state, the Activities save that one again.
+  - Android asks for the state as the Activity stops, before the app hears of the stop, so an app keeps its state as
+    it changes. A state too large for Android to take crashes the app as the Activity stops.
+  - The host reads the state in `onActivityPostCreated`, so a `GpuiView` made after its Activity's `onCreate` restores
+    nothing.
 - **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad`, `with_content_mask` and the text and
   images below in its closures, and what they draw is sent to the host, which draws it again whenever it shows the
   canvas. Painting outside of a canvas's closures panics.

@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.content.Intent
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
@@ -99,6 +100,39 @@ class LifecycleTest {
 			shell("am send-trim-memory ${instrumentation.targetContext.applicationInfo.processName} RUNNING_LOW")
 			texts(scenario) { it.size > TRIM && it[TRIM].text == "Last memory trim: RunningLow" }
 		}
+	}
+
+	@Test
+	fun anActivitySavesTheNoteAsTheAppKeepsItForTheProcessThatAndroidStartsAgain() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val before = texts(scenario) { it.size > NOTE }[NOTE].text
+			val typed = "saved ${SystemClock.uptimeMillis() % 1000}"
+			scenario.onActivity { activity ->
+				input(activity).requestFocus()
+				type(activity, typed)
+			}
+			val note = texts(scenario) { it.size > NOTE && typed in it[NOTE].text }[NOTE].text
+			awaitSaved(scenario, note.removePrefix("Note: "))
+
+			// The other tests find the note as it was.
+			scenario.onActivity { activity -> repeat(typed.length) { press(activity, KeyEvent.KEYCODE_DEL) } }
+			texts(scenario) { it.size > NOTE && it[NOTE].text == before }
+			awaitSaved(scenario, before.removePrefix("Note: "))
+		}
+	}
+
+	/** Waits until the activity saves [note] as the app's state, as Android has it do when it stops. */
+	private fun awaitSaved(scenario: ActivityScenario<GpuiActivity>, note: String) {
+		await({ "the activity to save \"$note\", where it saves \"${onActivity(scenario, ::saved)}\"" }) {
+			onActivity(scenario, ::saved) == note
+		}
+	}
+
+	/** The app's state in the state that [activity] saves, by the key that the host saves it with. */
+	private fun saved(activity: GpuiActivity): String? {
+		val state = Bundle()
+		instrumentation.callActivityOnSaveInstanceState(activity, state)
+		return state.getString("io.github.namecallfilter.gpui.SAVED_STATE")
 	}
 
 	@Test
