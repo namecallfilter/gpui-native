@@ -398,7 +398,9 @@ features and font fallbacks.
   as Material draws a selection in its handles' color. None of these takes the activity theme's accent, which
   need not show on the app's own surface: an app that wants its accent there gives it. `hint_color`
   colors its hint, which without it is the input's text color at 70% of that color's opacity, as Android's
-  dark Material themes draw a hint. An input is as
+  dark Material themes draw a hint. `autofill_hints` tells Android's autofill services what the input
+  holds, such as a username or a password, which without it they make out for themselves, so that a
+  password manager can fill it. An input is as
   wide as its text or its hint unless its style gives it a width, and its lines are as high as its line
   height, unless that is less than its font needs, with its text inside its padding and border. Of its text
   style, its color, size, weight, style, family, line height and alignment are used. It draws no background of

@@ -2990,6 +2990,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? TextInputView)?.hintColor(rgba?.let { argb(it) })
 		}
 
+		override fun autofillHints(value: String) {
+			(view as? TextInputView)?.autofillHints(value)
+		}
+
 		override fun multiLine(value: Boolean) {
 			(view as? TextInputView)?.multiLine(value)
 		}

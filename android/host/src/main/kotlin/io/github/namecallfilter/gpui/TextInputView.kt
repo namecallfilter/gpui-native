@@ -199,6 +199,11 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		hint = value
 	}
 
+	/** Gives the input the autofill hints that [value] names, each after a space but the first, or none if it is empty. */
+	fun autofillHints(value: String) {
+		setAutofillHints(*value.split(' ').filter(String::isNotEmpty).toTypedArray())
+	}
+
 	fun multiLine(value: Boolean) {
 		multiLine = value
 		inputTypeChanged()

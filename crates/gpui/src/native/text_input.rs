@@ -113,6 +113,7 @@ pub struct TextInput {
 	pub(crate) selection_color: Option<Hsla>,
 	pub(crate) read_only: bool,
 	pub(crate) disabled: bool,
+	pub(crate) autofill_hints: SharedString,
 }
 
 /// A text input that shows the text of `state`.
@@ -130,6 +131,7 @@ pub fn text_input(state: &Entity<TextInputState>) -> TextInput {
 		selection_color: None,
 		read_only: false,
 		disabled: false,
+		autofill_hints: SharedString::default(),
 	}
 }
 
@@ -202,6 +204,70 @@ impl TextInput {
 	pub fn disabled(mut self, disabled: bool) -> Self {
 		self.disabled = disabled;
 		self
+	}
+
+	/// What Android's autofill services may fill the input with, each of `hints` a value that
+	/// fits it, such as an email address for a username. With no hints, which is the default, the
+	/// services make out what the input is for themselves.
+	#[must_use]
+	pub fn autofill_hints(mut self, hints: impl IntoIterator<Item = AutofillHint>) -> Self {
+		let mut names = String::new();
+		for hint in hints {
+			if !names.is_empty() {
+				names.push(' ');
+			}
+			names.push_str(hint.android_name());
+		}
+		self.autofill_hints = names.into();
+		self
+	}
+}
+
+/// A kind of value that an autofill service fills a [`text_input`] with, from what it keeps for
+/// the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AutofillHint {
+	/// The username of an account that the user signs in to.
+	Username,
+	/// The password of an account that the user signs in to.
+	Password,
+	/// The username of an account that the user makes.
+	NewUsername,
+	/// The password of an account that the user makes, or the new password of one.
+	NewPassword,
+	EmailAddress,
+	/// A phone number, with its country code if it has one.
+	PhoneNumber,
+	/// A person's full name.
+	PersonName,
+	PostalAddress,
+	PostalCode,
+	CreditCardNumber,
+	CreditCardSecurityCode,
+	CreditCardExpirationDate,
+	/// A code that the user is sent in an SMS to sign in with.
+	SmsOtpCode,
+}
+
+impl AutofillHint {
+	/// The name that Android gives the hint.
+	fn android_name(self) -> &'static str {
+		match self {
+			Self::Username => "username",
+			Self::Password => "password",
+			Self::NewUsername => "newUsername",
+			Self::NewPassword => "newPassword",
+			Self::EmailAddress => "emailAddress",
+			Self::PhoneNumber => "phoneNumber",
+			Self::PersonName => "personName",
+			Self::PostalAddress => "postalAddress",
+			Self::PostalCode => "postalCode",
+			Self::CreditCardNumber => "creditCardNumber",
+			Self::CreditCardSecurityCode => "creditCardSecurityCode",
+			Self::CreditCardExpirationDate => "creditCardExpirationDate",
+			Self::SmsOtpCode => "smsOTPCode",
+		}
 	}
 }
 

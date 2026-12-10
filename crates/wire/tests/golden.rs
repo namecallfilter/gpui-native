@@ -856,6 +856,26 @@ fn a_native_view_is_kind_8_and_its_name_is_prop_500() {
 }
 
 #[test]
+fn autofill_hints_are_prop_233() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::AutofillHints(
+		"username emailAddress",
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		233, 0, 21, 0, 0, 0,
+		b'u', b's', b'e', b'r', b'n', b'a', b'm', b'e', b' ',
+		b'e', b'm', b'a', b'i', b'l', b'A', b'd', b'd', b'r', b'e', b's', b's',
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(AutofillHints(\"username emailAddress\"))] }"
+	]);
+}
+
+#[test]
 fn a_ripple_is_prop_501() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::Ripple(Some(Rgba(

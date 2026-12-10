@@ -186,6 +186,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::AccessibilityError(_)
 		| Prop::AccessibilityHidden(_)
 		| Prop::HintColor(_)
+		| Prop::AutofillHints(_)
 		| Prop::ReportsLayout(_)
 		| Prop::TrackedFrame(_)
 		| Prop::FrameLengths(_)
