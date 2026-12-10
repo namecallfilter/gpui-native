@@ -159,7 +159,7 @@ class GitHubClient(Protocol):
     def get_pr(self, number: int) -> PullRequest: ...
     def get_pr_ref_state(self, number: int) -> str: ...  # "open" | "merged" | "closed" | "invalid"
     def get_ci_runs_for_sha(self, sha: str, event: str = "pull_request") -> list[dict[str, Any]]: ...
-    def get_check_runs_for_sha(self, sha: str) -> list[dict[str, Any]]: ...
+    def get_run_jobs(self, run_id: int) -> list[dict[str, Any]]: ...
     def get_commit_timestamp(self, sha: str) -> datetime | None: ...
     def set_status(self, sha: str, state: str, description: str) -> None: ...
     def disable_auto_merge(self, number: int) -> None: ...
@@ -353,13 +353,13 @@ class GhCliClient:
         runs = data.get("workflow_runs", []) if isinstance(data, dict) else []
         return sorted(runs, key=lambda r: int(r.get("id", 0)), reverse=True)
 
-    def get_check_runs_for_sha(self, sha: str) -> list[dict[str, Any]]:
-        pages = self._api_json(f"repos/{self.repo}/commits/{sha}/check-runs?per_page=100", paginate=True)
-        runs: list[dict[str, Any]] = []
+    def get_run_jobs(self, run_id: int) -> list[dict[str, Any]]:
+        pages = self._api_json(f"repos/{self.repo}/actions/runs/{run_id}/jobs?per_page=100", paginate=True)
+        jobs: list[dict[str, Any]] = []
         for page in pages:
-            if isinstance(page, dict) and isinstance(page.get("check_runs"), list):
-                runs.extend(page["check_runs"])
-        return runs
+            if isinstance(page, dict) and isinstance(page.get("jobs"), list):
+                jobs.extend(page["jobs"])
+        return jobs
 
     def get_commit_timestamp(self, sha: str) -> datetime | None:
         proc = self._run_gh("api", f"repos/{self.repo}/commits/{sha}", check=False)
@@ -529,83 +529,77 @@ def evaluate_pr_ci(
     head_sha: str,
     now: datetime | None = None,
 ) -> CiEvaluation:
-    """Check whether a PR head commit's own CI (`rust` + `host` + optional `queue-tests`) passed."""
+    """Check whether the latest `CI` workflow run on a PR head passed (`rust` + `host` + optional `queue-tests`)."""
     now = now or datetime.now(timezone.utc)
     ci_runs = gh.get_ci_runs_for_sha(head_sha)
-    latest_ci = ci_runs[0] if ci_runs else None
-
-    if latest_ci is not None:
-        ci_status = str(latest_ci.get("status") or "")
-        if ci_status != "completed":
-            return CiEvaluation("pending", "Waiting for PR CI checks to finish")
-
-    check_runs = gh.get_check_runs_for_sha(head_sha)
-    latest_by_name: dict[str, dict[str, Any]] = {}
-    for run in check_runs:
-        app = run.get("app") or {}
-        if app.get("slug") != "github-actions":
-            continue
-        name = str(run.get("name") or "")
-        if name not in REQUIRED_PR_CHECKS and name not in OPTIONAL_PR_CHECKS:
-            continue
-        prev = latest_by_name.get(name)
-        if prev is None or int(run.get("id", 0)) > int(prev.get("id", 0)):
-            latest_by_name[name] = run
-
-    missing: list[str] = []
-    for name in REQUIRED_PR_CHECKS:
-        run = latest_by_name.get(name)
-        if run is None:
-            missing.append(name)
-            continue
-        if run.get("status") != "completed":
-            return CiEvaluation("pending", f"Waiting for PR CI check `{name}` to finish")
-        conclusion = str(run.get("conclusion") or "")
-        if conclusion != "success":
-            url = run.get("html_url") or ""
-            return CiEvaluation(
-                "failed",
-                f"PR CI check `{name}` concluded `{conclusion}` ({url}).",
-            )
-
-    for name in OPTIONAL_PR_CHECKS:
-        run = latest_by_name.get(name)
-        if run is None:
-            continue
-        if run.get("status") != "completed":
-            return CiEvaluation("pending", f"Waiting for PR CI check `{name}` to finish")
-        conclusion = str(run.get("conclusion") or "")
-        if conclusion not in ("success", "skipped"):
-            url = run.get("html_url") or ""
-            return CiEvaluation(
-                "failed",
-                f"PR CI check `{name}` concluded `{conclusion}` ({url}).",
-            )
-
-    if missing:
-        if latest_ci is not None:
-            conclusion = str(latest_ci.get("conclusion") or "unknown")
-            url = latest_ci.get("html_url") or ""
-            return CiEvaluation(
-                "failed",
-                f"PR CI workflow concluded `{conclusion}` without required checks ({', '.join(missing)}) ({url}).",
-            )
+    if not ci_runs:
         commit_time = gh.get_commit_timestamp(head_sha)
         if commit_time is not None and (now - commit_time).total_seconds() < FRESH_PUSH_GRACE_SECONDS:
             return CiEvaluation("pending", "Waiting for PR CI workflow to start")
         return CiEvaluation(
             "failed",
-            f"no completed PR CI checks ({', '.join(missing)}) found for `{head_sha[:7]}`. Re-run CI or push a commit.",
+            f"no `CI` workflow run found for `{head_sha[:7]}`. Re-run CI or push a commit.",
         )
 
-    if latest_ci is not None:
-        conclusion = str(latest_ci.get("conclusion") or "")
+    latest_ci = ci_runs[0]
+    if str(latest_ci.get("status") or "") != "completed":
+        return CiEvaluation("pending", "Waiting for PR CI checks to finish")
+
+    jobs = gh.get_run_jobs(int(latest_ci["id"]))
+    latest_by_name: dict[str, dict[str, Any]] = {}
+    for job in jobs:
+        name = str(job.get("name") or "")
+        if name not in REQUIRED_PR_CHECKS and name not in OPTIONAL_PR_CHECKS:
+            continue
+        prev = latest_by_name.get(name)
+        if prev is None or int(job.get("id", 0)) > int(prev.get("id", 0)):
+            latest_by_name[name] = job
+
+    missing: list[str] = []
+    for name in REQUIRED_PR_CHECKS:
+        job = latest_by_name.get(name)
+        if job is None:
+            missing.append(name)
+            continue
+        if job.get("status") != "completed":
+            return CiEvaluation("pending", f"Waiting for PR CI job `{name}` to finish")
+        conclusion = str(job.get("conclusion") or "")
         if conclusion != "success":
-            url = latest_ci.get("html_url") or ""
+            url = job.get("html_url") or ""
             return CiEvaluation(
                 "failed",
-                f"PR CI workflow concluded `{conclusion}` ({url}).",
+                f"PR CI job `{name}` concluded `{conclusion}` ({url}).",
             )
+
+    for name in OPTIONAL_PR_CHECKS:
+        job = latest_by_name.get(name)
+        if job is None:
+            continue
+        if job.get("status") != "completed":
+            return CiEvaluation("pending", f"Waiting for PR CI job `{name}` to finish")
+        conclusion = str(job.get("conclusion") or "")
+        if conclusion not in ("success", "skipped"):
+            url = job.get("html_url") or ""
+            return CiEvaluation(
+                "failed",
+                f"PR CI job `{name}` concluded `{conclusion}` ({url}).",
+            )
+
+    if missing:
+        conclusion = str(latest_ci.get("conclusion") or "unknown")
+        url = latest_ci.get("html_url") or ""
+        return CiEvaluation(
+            "failed",
+            f"PR CI workflow concluded `{conclusion}` without required jobs ({', '.join(missing)}) ({url}).",
+        )
+
+    conclusion = str(latest_ci.get("conclusion") or "")
+    if conclusion != "success":
+        url = latest_ci.get("html_url") or ""
+        return CiEvaluation(
+            "failed",
+            f"PR CI workflow concluded `{conclusion}` ({url}).",
+        )
 
     return CiEvaluation("passed")
 

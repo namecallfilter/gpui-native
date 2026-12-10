@@ -35,7 +35,7 @@ concurrency:
 permissions: {}
 
 jobs:
-  plan:
+  queue-plan:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request_target' && github.event.action == 'auto_merge_enabled') ||
@@ -48,7 +48,6 @@ jobs:
       pull-requests: write
       issues: write
       statuses: write
-      checks: read
       actions: read
     outputs:
       action: ${{ steps.plan.outputs.action }}
@@ -75,9 +74,9 @@ jobs:
           --bisect-prs "$BISECT_PRS"
           --bisect-next "$BISECT_NEXT"
 
-  rust:
-    needs: plan
-    if: needs.plan.outputs.action == 'test' && needs.plan.outputs.run_rust == 'true'
+  queue-rust:
+    needs: queue-plan
+    if: needs.queue-plan.outputs.action == 'test' && needs.queue-plan.outputs.run_rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -89,9 +88,9 @@ jobs:
           fetch-depth: 0
       - name: Reconstruct merged batch tree
         env:
-          BASE_SHA: ${{ needs.plan.outputs.base_sha }}
-          TREE_SHA: ${{ needs.plan.outputs.tree_sha }}
-          BATCH_JSON: ${{ needs.plan.outputs.batch_json }}
+          BASE_SHA: ${{ needs.queue-plan.outputs.base_sha }}
+          TREE_SHA: ${{ needs.queue-plan.outputs.tree_sha }}
+          BATCH_JSON: ${{ needs.queue-plan.outputs.batch_json }}
         run: >-
           python3 .github/scripts/merge_queue.py prepare-tree
           --base-sha "$BASE_SHA"
@@ -118,9 +117,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-  host:
-    needs: plan
-    if: needs.plan.outputs.action == 'test' && needs.plan.outputs.run_host == 'true'
+  queue-host:
+    needs: queue-plan
+    if: needs.queue-plan.outputs.action == 'test' && needs.queue-plan.outputs.run_host == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -132,9 +131,9 @@ jobs:
           fetch-depth: 0
       - name: Reconstruct merged batch tree
         env:
-          BASE_SHA: ${{ needs.plan.outputs.base_sha }}
-          TREE_SHA: ${{ needs.plan.outputs.tree_sha }}
-          BATCH_JSON: ${{ needs.plan.outputs.batch_json }}
+          BASE_SHA: ${{ needs.queue-plan.outputs.base_sha }}
+          TREE_SHA: ${{ needs.queue-plan.outputs.tree_sha }}
+          BATCH_JSON: ${{ needs.queue-plan.outputs.batch_json }}
         run: >-
           python3 .github/scripts/merge_queue.py prepare-tree
           --base-sha "$BASE_SHA"
@@ -163,9 +162,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-  queue-tests:
-    needs: plan
-    if: needs.plan.outputs.action == 'test' && needs.plan.outputs.run_queue_tests == 'true'
+  queue-self-tests:
+    needs: queue-plan
+    if: needs.queue-plan.outputs.action == 'test' && needs.queue-plan.outputs.run_queue_tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -177,9 +176,9 @@ jobs:
           fetch-depth: 0
       - name: Reconstruct merged batch tree
         env:
-          BASE_SHA: ${{ needs.plan.outputs.base_sha }}
-          TREE_SHA: ${{ needs.plan.outputs.tree_sha }}
-          BATCH_JSON: ${{ needs.plan.outputs.batch_json }}
+          BASE_SHA: ${{ needs.queue-plan.outputs.base_sha }}
+          TREE_SHA: ${{ needs.queue-plan.outputs.tree_sha }}
+          BATCH_JSON: ${{ needs.queue-plan.outputs.batch_json }}
         run: >-
           python3 .github/scripts/merge_queue.py prepare-tree
           --base-sha "$BASE_SHA"
@@ -201,9 +200,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-  land:
-    needs: [plan, rust, host, queue-tests]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.action != 'noop'
+  queue-land:
+    needs: [queue-plan, queue-rust, queue-host, queue-self-tests]
+    if: always() && needs.queue-plan.result == 'success' && needs.queue-plan.outputs.action != 'noop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -217,7 +216,7 @@ jobs:
         with:
           ref: master
           fetch-depth: 1
-      - if: needs.rust.result == 'failure' || needs.host.result == 'failure' || needs.queue-tests.result == 'failure'
+      - if: needs.queue-rust.result == 'failure' || needs.queue-host.result == 'failure' || needs.queue-self-tests.result == 'failure'
         uses: actions/download-artifact@v7
         continue-on-error: true
         with:
@@ -226,15 +225,15 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
-          ACTION: ${{ needs.plan.outputs.action }}
-          BASE_SHA: ${{ needs.plan.outputs.base_sha }}
-          TREE_SHA: ${{ needs.plan.outputs.tree_sha }}
-          BATCH_JSON: ${{ needs.plan.outputs.batch_json }}
-          RUST_RESULT: ${{ needs.rust.result }}
-          HOST_RESULT: ${{ needs.host.result }}
-          QUEUE_TESTS_RESULT: ${{ needs.queue-tests.result }}
-          MORE_WAITING: ${{ needs.plan.outputs.more_waiting }}
-          BISECT_NEXT: ${{ needs.plan.outputs.bisect_next }}
+          ACTION: ${{ needs.queue-plan.outputs.action }}
+          BASE_SHA: ${{ needs.queue-plan.outputs.base_sha }}
+          TREE_SHA: ${{ needs.queue-plan.outputs.tree_sha }}
+          BATCH_JSON: ${{ needs.queue-plan.outputs.batch_json }}
+          RUST_RESULT: ${{ needs.queue-rust.result }}
+          HOST_RESULT: ${{ needs.queue-host.result }}
+          QUEUE_TESTS_RESULT: ${{ needs.queue-self-tests.result }}
+          MORE_WAITING: ${{ needs.queue-plan.outputs.more_waiting }}
+          BISECT_NEXT: ${{ needs.queue-plan.outputs.bisect_next }}
           LOGS_DIR: ${{ runner.temp }}/queue-logs
         run: >-
           python3 .github/scripts/merge_queue.py land

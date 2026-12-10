@@ -54,23 +54,21 @@ def make_pr(
     )
 
 
-def passing_checks(sha: str) -> list[dict[str, Any]]:
+def passing_jobs(run_id: int = 1) -> list[dict[str, Any]]:
     return [
         {
             "id": 10,
             "name": "rust",
             "status": "completed",
             "conclusion": "success",
-            "html_url": f"https://example.test/rust/{sha}",
-            "app": {"slug": "github-actions"},
+            "html_url": f"https://example.test/runs/{run_id}/rust",
         },
         {
             "id": 11,
             "name": "host",
             "status": "completed",
             "conclusion": "success",
-            "html_url": f"https://example.test/host/{sha}",
-            "app": {"slug": "github-actions"},
+            "html_url": f"https://example.test/runs/{run_id}/host",
         },
     ]
 
@@ -83,7 +81,7 @@ class FakeGitHub:
     ref_states: dict[int, str] = field(default_factory=dict)
     ci_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     push_ci_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
-    check_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    run_jobs: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
     commit_times: dict[str, datetime] = field(default_factory=dict)
     branch_shas: dict[str, str] = field(default_factory=dict)
     closing_issues: dict[int, list[int]] = field(default_factory=dict)
@@ -122,8 +120,8 @@ class FakeGitHub:
             return self.push_ci_runs.get(sha, [])
         return self.ci_runs.get(sha, [{"id": 1, "status": "completed", "conclusion": "success"}])
 
-    def get_check_runs_for_sha(self, sha: str) -> list[dict[str, Any]]:
-        return self.check_runs.get(sha, passing_checks(sha))
+    def get_run_jobs(self, run_id: int) -> list[dict[str, Any]]:
+        return self.run_jobs.get(run_id, passing_jobs(run_id))
 
     def get_commit_timestamp(self, sha: str) -> datetime | None:
         return self.commit_times.get(sha)
@@ -304,16 +302,16 @@ class ParsingAndOrderingTest(unittest.TestCase):
 
 
 class EvaluateCiTest(unittest.TestCase):
-    def test_uses_latest_rerun_and_ignores_non_actions_app(self) -> None:
+    def test_reads_jobs_from_latest_ci_run_and_ignores_unrelated_jobs(self) -> None:
         sha = "a" * 40
         gh = FakeGitHub(
             ci_runs={sha: [{"id": 5, "status": "completed", "conclusion": "success"}]},
-            check_runs={
-                sha: [
-                    {"id": 1, "name": "rust", "status": "completed", "conclusion": "failure", "app": {"slug": "github-actions"}},
-                    {"id": 2, "name": "rust", "status": "completed", "conclusion": "success", "app": {"slug": "github-actions"}},
-                    {"id": 3, "name": "host", "status": "completed", "conclusion": "success", "app": {"slug": "github-actions"}},
-                    {"id": 99, "name": "rust", "status": "completed", "conclusion": "failure", "app": {"slug": "other-app"}},
+            run_jobs={
+                5: [
+                    {"id": 1, "name": "rust", "status": "completed", "conclusion": "failure"},
+                    {"id": 2, "name": "rust", "status": "completed", "conclusion": "success"},
+                    {"id": 3, "name": "host", "status": "completed", "conclusion": "success"},
+                    {"id": 4, "name": "android", "status": "completed", "conclusion": "skipped"},
                 ]
             },
         )
@@ -322,8 +320,9 @@ class EvaluateCiTest(unittest.TestCase):
     def test_optional_queue_tests_failure_blocks(self) -> None:
         sha = "b" * 40
         gh = FakeGitHub(
-            check_runs={
-                sha: passing_checks(sha)
+            ci_runs={sha: [{"id": 7, "status": "completed", "conclusion": "failure"}]},
+            run_jobs={
+                7: passing_jobs(7)
                 + [
                     {
                         "id": 12,
@@ -331,10 +330,9 @@ class EvaluateCiTest(unittest.TestCase):
                         "status": "completed",
                         "conclusion": "failure",
                         "html_url": "https://example.test/qt",
-                        "app": {"slug": "github-actions"},
                     }
                 ]
-            }
+            },
         )
         ev = mq.evaluate_pr_ci(gh, sha)
         self.assertEqual(ev.state, "failed")
@@ -345,13 +343,17 @@ class EvaluateCiTest(unittest.TestCase):
         now = datetime(2026, 12, 9, 12, 0, 0, tzinfo=timezone.utc)
         gh = FakeGitHub(
             ci_runs={sha: []},
-            check_runs={sha: []},
             commit_times={sha: now - timedelta(seconds=20)},
         )
         self.assertEqual(mq.evaluate_pr_ci(gh, sha, now=now).state, "pending")
 
         gh.commit_times[sha] = now - timedelta(seconds=180)
         self.assertEqual(mq.evaluate_pr_ci(gh, sha, now=now).state, "failed")
+
+    def test_workflow_job_names_do_not_collide_with_ci_jobs(self) -> None:
+        wf = (SCRIPT_DIR.parent / "workflows" / "merge-queue.yml").read_text(encoding="utf-8")
+        for forbidden in ("\n  rust:", "\n  host:", "\n  queue-tests:"):
+            self.assertNotIn(forbidden, wf)
 
 
 class PlanAndLandTest(unittest.TestCase):
@@ -366,7 +368,7 @@ class PlanAndLandTest(unittest.TestCase):
         gh = FakeGitHub(
             prs={p.number: p for p in (pr_draft, pr_fork, pr_base, pr_stacked, pr_conflict, pr_good)},
             ci_runs={pr_conflict.head_sha: [], pr_good.head_sha: [{"id": 1, "status": "completed", "conclusion": "success"}]},
-            check_runs={pr_conflict.head_sha: [], pr_good.head_sha: passing_checks(pr_good.head_sha)},
+            run_jobs={1: passing_jobs(1)},
         )
         git = FakeGit(
             pr_heads={5: pr_conflict.head_sha, 6: pr_good.head_sha},
@@ -426,7 +428,7 @@ class PlanAndLandTest(unittest.TestCase):
                 pr1.head_sha: [{"id": 1, "status": "in_progress", "conclusion": None}],
                 pr2.head_sha: [{"id": 2, "status": "completed", "conclusion": "success"}],
             },
-            check_runs={pr1.head_sha: [], pr2.head_sha: passing_checks(pr2.head_sha)},
+            run_jobs={2: passing_jobs(2)},
         )
         git = FakeGit(pr_heads={1: pr1.head_sha, 2: pr2.head_sha})
         out = mq.run_plan(gh, git)
