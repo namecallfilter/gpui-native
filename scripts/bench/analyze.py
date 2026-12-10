@@ -147,8 +147,8 @@ def frames(processor, app):
     if not found:
         return "No frames in the frame timeline."
     durations = [row.dur / MS for row in found]
-    janky = sum(row.jank_type not in ("None", "Buffer Stuffing") for row in found)
-    return (f"{len(found)} frames, {janky} janky; p50 {percentile(durations, 0.5):.1f} ms, "
+    late = sum("App Deadline Missed" in row.jank_type for row in found)
+    return (f"{len(found)} frames, {late} past the app's deadline; p50 {percentile(durations, 0.5):.1f} ms, "
             f"p90 {percentile(durations, 0.9):.1f} ms, p99 {percentile(durations, 0.99):.1f} ms")
 
 

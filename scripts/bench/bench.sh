@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Release benchmarks of the examples against the same screens written in Jetpack Compose, on the one device that adb
-# sees. See BENCHMARKS.md.
+# sees, or the one that ANDROID_SERIAL names. See BENCHMARKS.md.
 #
 #   bench.sh build [abi]     builds the release APKs for the device's ABI: arm64-v8a, or x86_64 for an emulator
 #   bench.sh capture [dir]   installs and measures them, into dir, by default target/bench/<date and time>. Into a folder
@@ -61,8 +61,9 @@ shell() { adb shell "$@" | tr -d '\r'; }
 } >"$dir/device.txt"
 cat "$dir/device.txt"
 
+stayon=$(shell settings get global stay_on_while_plugged_in)
+trap 'shell "settings put global stay_on_while_plugged_in $stayon; rm -f /data/local/tmp/bench.xml"' EXIT
 shell svc power stayon true
-trap 'shell svc power stayon false' EXIT
 shell input keyevent KEYCODE_WAKEUP
 shell wm dismiss-keyguard
 read -r width height < <(shell wm size | tail -1 | sed 's/.*: //; s/x/ /')
@@ -136,20 +137,23 @@ taps() {
 	done
 }
 
-# Records a system trace named $1 for $2 seconds while the rest of the arguments run.
+# Records a system trace named $1 while the rest of the arguments run, and for a second on each side of them.
 trace() {
-	local name=$1 seconds=$2
-	shift 2
-	config "$seconds" | adb shell perfetto --txt -c - -o "/data/misc/perfetto-traces/$name.pftrace" >>"$dir/traces/perfetto.log" 2>&1 &
+	local name=$1
+	shift
+	config | adb shell perfetto --txt -c - -o "/data/misc/perfetto-traces/$name.pftrace" >>"$dir/traces/perfetto.log" 2>&1 &
 	local tracing=$!
 	sleep 1
 	"$@"
+	sleep 1
+	shell pkill -INT -x -u shell perfetto
 	wait $tracing
 	adb pull "/data/misc/perfetto-traces/$name.pftrace" "$dir/traces/" >/dev/null
 	shell rm "/data/misc/perfetto-traces/$name.pftrace"
 }
 
-# The trace's config: the scheduler, the apps' and the framework's sections, and the compositor's frame timeline.
+# The trace's config: the scheduler, the apps' and the framework's sections, and the compositor's frame timeline. Its
+# duration only ends a trace that a capture which stopped short left running.
 config() {
 	cat <<EOF
 buffers { size_kb: 65536 fill_policy: RING_BUFFER }
@@ -165,7 +169,7 @@ data_sources { config { name: "linux.ftrace" ftrace_config {
 } } }
 data_sources { config { name: "linux.process_stats" } }
 data_sources { config { name: "android.surfaceflinger.frametimeline" } }
-duration_ms: $(($1 * 1000))
+duration_ms: 60000
 EOF
 }
 
@@ -189,10 +193,10 @@ compare() {
 	startup "$1" "$2"
 	if [[ $2 != hello ]]; then scroll "$1" "$2"; fi
 	shell am force-stop "$package"
-	if [[ $2 == hello || $2 == chat ]]; then trace "start-$1-$2" 4 cold; fi
+	if [[ $2 == hello || $2 == chat ]]; then trace "start-$1-$2" cold; fi
 	if [[ $2 == chat || $2 == feed ]]; then
 		launch
-		trace "scroll-$1-$2" 12 fling_both
+		trace "scroll-$1-$2" fling_both
 	fi
 	shell am force-stop "$package"
 }
@@ -205,7 +209,7 @@ example() {
 	shell am force-stop "$package"
 }
 
-counter() { trace tap-gpui-counter 8 taps "$(middle 'text="Add one"')" 10 0.5; }
+counter() { trace tap-gpui-counter taps "$(middle 'text="Add one"')" 10 0.5; }
 
 fields() {
 	local code other
@@ -218,7 +222,7 @@ fields() {
 			sleep 1.2
 		done
 	}
-	trace keyboard-gpui-fields 12 slide_keyboard
+	trace keyboard-gpui-fields slide_keyboard
 	# With the keyboard up already, a tap on an input only moves the focus from the other.
 	taps "$code" 1 1
 	move_focus() {
@@ -227,7 +231,7 @@ fields() {
 			taps "$code" 1 0.8
 		done
 	}
-	trace tap-gpui-fields 10 move_focus
+	trace tap-gpui-fields move_focus
 }
 
 focus() {
@@ -237,10 +241,10 @@ focus() {
 			sleep 0.4
 		done
 	}
-	trace focus-gpui-focus 8 tab
+	trace focus-gpui-focus tab
 }
 
-transition() { trace move-gpui-transition 10 taps "$(middle 'text="Move"')" 3 2.5; }
+transition() { trace move-gpui-transition taps "$(middle 'text="Move"')" 3 2.5; }
 
 values() {
 	local slide close
@@ -252,7 +256,7 @@ values() {
 			taps "$close" 1 1
 		done
 	}
-	trace slide-gpui-values 12 slide_and_close
+	trace slide-gpui-values slide_and_close
 }
 
 # The page scrolls under a fling within it, and "Top" jumps it back, which has a bound length laid out again.
@@ -268,10 +272,11 @@ bars() {
 			taps "$top" 1 1
 		done
 	}
-	trace scroll-gpui-bars 12 scroll_page
+	trace scroll-gpui-bars scroll_page
 }
 
-for kind in gpui compose; do
-	for screen in "${both[@]}"; do once "$kind-$screen" compare $kind "$screen"; done
+# A screen's two apps follow each other, so that the device is about as warm for one as for the other.
+for screen in "${both[@]}"; do
+	for kind in gpui compose; do once "$kind-$screen" compare $kind "$screen"; done
 done
 for screen in "${traced[@]}"; do once "gpui-$screen" example "$screen"; done

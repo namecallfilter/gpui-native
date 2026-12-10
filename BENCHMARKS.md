@@ -6,7 +6,8 @@ Markdown tables.
 
 ## Running
 
-On a device with nothing else connected, unlocked, charging, and on Do Not Disturb:
+On a device that is unlocked, charging, and on Do Not Disturb. With more than one connected, name it in
+`ANDROID_SERIAL`.
 
 ```sh
 bash scripts/bench/bench.sh build            # arm64-v8a; `build x86_64` for an emulator
@@ -18,7 +19,8 @@ uv run --no-project --with perfetto python scripts/bench/analyze.py target/bench
 `input`, so leave the device alone until it ends. `STARTS` (default 10) sets how many cold and warm starts each app
 gets. `FLINGS` (default 8) sets how many flings it makes each way on each pass. If a capture stops short, as when adb loses
 the device, run it again with the same folder: it goes on with the app it stopped in. The folder holds the APKs that were
-measured, the raw `am`, `dumpsys` and `/proc` output, and the traces. `analyze.py` writes `report.md` next to them.
+measured, the raw `am`, `dumpsys` and `/proc` output, and the traces. `analyze.py` writes `report.md` next to them. The
+apps stay installed on the device.
 
 ## What is measured
 
