@@ -5,6 +5,11 @@
 		<meta-data
 			android:name="io.github.namecallfilter.gpui.notification_icon"
 			android:resource="@drawable/message" />
+		<!-- A tap on a notification opens the activity that the app has, and not another over it. -->
+		<activity
+			android:name="io.github.namecallfilter.gpui.GpuiActivity"
+			android:exported="true"
+			android:launchMode="singleTask" />
 		<!-- Of other senders, only adb has the permission. -->
 		<receiver
 			android:name="io.github.namecallfilter.gpui.examples.PushReceiver"

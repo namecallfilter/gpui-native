@@ -94,28 +94,25 @@ class BackgroundTest {
 	@Test
 	fun aTapOnANotificationOpensTheActivityThatTheAppHasOrANewOneWithItsLink() {
 		allow()
-		push("First")
+		push("First", "gpui-background://first")
 		tapNotification("First")
+		await("the first message's link") { "Opened with gpui-background://first" in accessibleTexts() }
+		await("the tap to dismiss its notification") { notifications.activeNotifications.isEmpty() }
 		val first = awaitActivity()
 
-		push("Second", "gpui-background://second")
-		tapNotification("Second")
-		await("the second message's link") { "Opened with gpui-background://second" in accessibleTexts() }
-		assertSame(first, awaitActivity())
-
-		push("Third")
-		tapNotification("Third")
-		await("the app") { "Third: posted" in accessibleTexts() }
+		// These send what a tap does, as Android does not open the shade again while it closes after a tap.
+		push("Second").notification.contentIntent.send()
+		// If that had opened another Activity over the first, this link would go to that one.
+		push("Third", "gpui-background://third").notification.contentIntent.send()
+		await("the third message's link") { "Opened with gpui-background://third" in accessibleTexts() }
 		assertSame(first, awaitActivity())
 
 		instrumentation.runOnMainSync { first.finish() }
 		await("the Activity to end") { first.isDestroyed }
-		push("Fourth", "gpui-background://fourth")
+		push("Fourth")
 		tapNotification("Fourth")
-		await("the fourth message's link") { "Opened with gpui-background://fourth" in accessibleTexts() }
 		val second = awaitActivity()
 		assertNotSame(first, second)
-		assertEquals("a tap dismisses its notification", 0, notifications.activeNotifications.size)
 		instrumentation.runOnMainSync { second.finish() }
 	}
 

@@ -15,7 +15,8 @@ import org.json.JSONObject
  * send one:
  *
  * ```sh
- * adb shell am broadcast -n io.github.namecallfilter.gpui.background/io.github.namecallfilter.gpui.examples.PushReceiver \
+ * adb shell am broadcast --include-stopped-packages \
+ *     -n io.github.namecallfilter.gpui.background/io.github.namecallfilter.gpui.examples.PushReceiver \
  *     --es text Hello --es link gpui-background://hello
  * ```
  */
