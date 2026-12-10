@@ -1,13 +1,18 @@
 //! A gpui-native app with a sign-in form whose inputs tell Android's autofill services what they
-//! hold, so that a password manager offers the user's username and password for them.
+//! hold, so that a password manager offers the user's username and password for them, and buttons
+//! that make a passkey and sign in with one through Android's Credential Manager.
+//!
+//! A real app gets the JSON of each passkey request from its server, which checks the response.
+//! Here they are fixed, for `example.com`.
 
 use gpui::native::{
-	AutofillHint, ImeAction, InputType, SafeAreaElement, TextInputState, text_input,
+	AppExt, AutofillHint, CreatePasskey, GetPasskey, HostError, ImeAction, InputType,
+	PasskeySignIn, SafeAreaElement, TextInputState, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Entity, Result, Window, WindowHandle, WindowOptions, black, div, px, rgb,
-	white,
+	App, Application, ClickEvent, Entity, Result, SharedString, Window, WindowHandle,
+	WindowOptions, black, div, px, rgb, white,
 };
 
 fn main() {
@@ -18,14 +23,64 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
+/// The WebAuthn `PublicKeyCredentialCreationOptions` that the app makes a passkey with.
+pub const CREATION: &str = r#"{"challenge":"Z3B1aS1uYXRpdmUtZXhhbXBsZQ","rp":{"id":"example.com","name":"Example"},"user":{"id":"dXNlcg","name":"user@example.com","displayName":"User"},"pubKeyCredParams":[{"type":"public-key","alg":-7},{"type":"public-key","alg":-257}],"authenticatorSelection":{"residentKey":"required","userVerification":"preferred"}}"#;
+/// The WebAuthn `PublicKeyCredentialRequestOptions` that the app signs in with a passkey with.
+pub const REQUEST: &str = r#"{"challenge":"Z3B1aS1uYXRpdmUtZXhhbXBsZQ","rpId":"example.com","userVerification":"preferred"}"#;
+
 /// The app's one screen.
 pub struct SignIn {
 	username: Entity<TextInputState>,
 	password: Entity<TextInputState>,
+	/// How the last passkey request ended.
+	passkey: SharedString,
+}
+
+impl SignIn {
+	fn create_passkey(cx: &mut Context<Self>) {
+		let call = cx.call_host(&CreatePasskey {
+			request_json: CREATION,
+		});
+		cx.spawn(async move |screen, cx| {
+			let passkey = match call.await {
+				Ok(Some(_)) => "Passkey: made".into(),
+				Ok(None) => "Passkey: cancelled".into(),
+				Err(error) => failed(&error),
+			};
+			screen.update(cx, |screen, cx| screen.show(passkey, cx))
+		})
+		.detach_and_log_err(cx);
+	}
+
+	fn get_passkey(cx: &mut Context<Self>) {
+		let call = cx.call_host(&GetPasskey {
+			request_json: REQUEST,
+		});
+		cx.spawn(async move |screen, cx| {
+			let passkey = match call.await {
+				Ok(PasskeySignIn::Signed { .. }) => "Passkey: signed in".into(),
+				Ok(PasskeySignIn::Cancelled) => "Passkey: cancelled".into(),
+				Ok(PasskeySignIn::NoPasskey) => "Passkey: none for example.com".into(),
+				Ok(outcome) => format!("Passkey: {outcome:?}").into(),
+				Err(error) => failed(&error),
+			};
+			screen.update(cx, |screen, cx| screen.show(passkey, cx))
+		})
+		.detach_and_log_err(cx);
+	}
+
+	fn show(&mut self, passkey: SharedString, cx: &mut Context<Self>) {
+		self.passkey = passkey;
+		cx.notify();
+	}
+}
+
+fn failed(error: &HostError) -> SharedString {
+	format!("Passkey: {error}").into()
 }
 
 impl Render for SignIn {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		div()
 			.flex()
 			.flex_col()
@@ -53,7 +108,23 @@ impl Render for SignIn {
 					.p(px(12.))
 					.bg(rgb(0xee_eeee)),
 			)
+			.child(self.passkey.clone())
+			.child(button(cx, "Make a passkey", Self::create_passkey))
+			.child(button(cx, "Sign in with a passkey", Self::get_passkey))
 	}
+}
+
+/// A button labelled `label` that has the screen do `click`.
+fn button(
+	cx: &mut Context<SignIn>, label: &'static str, click: fn(&mut Context<SignIn>),
+) -> impl IntoElement + use<> {
+	div()
+		.id(label)
+		.p(px(12.))
+		.bg(rgb(0x58_65f2))
+		.text_color(white())
+		.child(label)
+		.on_click(cx.listener(move |_: &mut SignIn, _: &ClickEvent, _, cx| click(cx)))
 }
 
 /// Opens the app's window, which shows the sign-in form.
@@ -66,6 +137,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<SignIn>> {
 		cx.new(|cx| SignIn {
 			username: cx.new(TextInputState::new),
 			password: cx.new(TextInputState::new),
+			passkey: "Passkey: none asked for".into(),
 		})
 	})
 }

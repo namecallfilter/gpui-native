@@ -9,12 +9,12 @@ use std::path::Path;
 use gpui::Task;
 use gpui::native::{
 	AppDirs, AppExt, AttachmentId, CancelNotification, CheckPermissions, ContentInfo,
-	CreateNotificationChannel, DeleteNotificationChannel, Environment, HostError, HostEvent,
-	HostItems, HostMethod, HostRequest, HostStream, Intent, Intents, KeepContentAccess,
-	KeptContent, MediaKind, MemoryTrim, MemoryTrims, NotificationImportance, NotificationStatus,
-	PermissionStatus, PickFiles, PickMedia, PostNotification, QueryContent, ReadPreference,
-	ReadSecret, ReleaseContentAccess, RequestId, RequestPermissions, RestoredState, SaveState,
-	Share, TestApp, WritePreference, WriteSecret,
+	CreateNotificationChannel, CreatePasskey, DeleteNotificationChannel, Environment, GetPasskey,
+	HostError, HostEvent, HostItems, HostMethod, HostRequest, HostStream, Intent, Intents,
+	KeepContentAccess, KeptContent, MediaKind, MemoryTrim, MemoryTrims, NotificationImportance,
+	NotificationStatus, PasskeySignIn, PermissionStatus, PickFiles, PickMedia, PostNotification,
+	QueryContent, ReadPreference, ReadSecret, ReleaseContentAccess, RequestId, RequestPermissions,
+	RestoredState, SaveState, Share, TestApp, WritePreference, WriteSecret,
 };
 use gpui::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -466,6 +466,47 @@ fn memory_trims_are_told_from_the_least_to_the_most_by_the_names_the_host_has_th
 		MemoryTrim::Complete
 	]);
 	assert!(trims.is_sorted(), "{trims:?}");
+}
+
+#[test]
+fn passkeys_are_made_and_signed_in_with_as_the_host_has_them() {
+	let create = CreatePasskey { request_json: "{}" };
+	assert_eq!(
+		answered(
+			&create,
+			"gpui.create_passkey",
+			r#"{"request_json":"{}"}"#,
+			r#""{\"id\":\"a\"}""#
+		),
+		Some(r#"{"id":"a"}"#.to_owned())
+	);
+	assert_eq!(
+		answered(
+			&create,
+			"gpui.create_passkey",
+			r#"{"request_json":"{}"}"#,
+			"null"
+		),
+		None
+	);
+
+	let get = GetPasskey { request_json: "{}" };
+	let outcomes = [
+		(
+			r#"{"outcome":"signed","response_json":"{}"}"#,
+			PasskeySignIn::Signed {
+				response_json: "{}".to_owned(),
+			},
+		),
+		(r#"{"outcome":"cancelled"}"#, PasskeySignIn::Cancelled),
+		(r#"{"outcome":"no_passkey"}"#, PasskeySignIn::NoPasskey),
+	];
+	for (value, outcome) in outcomes {
+		assert_eq!(
+			answered(&get, "gpui.get_passkey", r#"{"request_json":"{}"}"#, value),
+			outcome
+		);
+	}
 }
 
 #[test]

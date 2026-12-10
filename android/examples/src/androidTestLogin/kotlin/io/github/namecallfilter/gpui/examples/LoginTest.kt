@@ -1,5 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.os.Build
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -9,10 +11,11 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Android's autofill services hear what each input of the sign-in form holds. */
+/** Android's autofill services hear what each input of the sign-in form holds, and its Credential Manager the passkey requests. */
 @RunWith(AndroidJUnit4::class)
 class LoginTest {
 	@Test
@@ -29,6 +32,28 @@ class LoginTest {
 			}
 		}
 	}
+
+	@Test
+	fun aSignInWithAPasskeyEndsAsTheCredentialManagerSays() {
+		// Before Android 14 the Credential Manager is Google Play services', whose version on an emulator image may be too old.
+		assumeTrue("Android has a Credential Manager of its own", Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			tap(awaitText(scenario, "Sign in with a passkey"))
+			// The Credential Manager says that the user has no passkey for the website, or shows its sheet, as Google Play
+			// services does to offer one from another device, which the test closes.
+			val deadline = SystemClock.uptimeMillis() + 10_000
+			while (onActivity(scenario) { it.hasWindowFocus() }) {
+				if (onActivity(scenario) { textViewOrNull(it, "Passkey: none for example.com") != null }) return
+				check(SystemClock.uptimeMillis() < deadline) { "the Credential Manager neither answered nor showed its sheet" }
+				SystemClock.sleep(16)
+			}
+			shell("input keyevent KEYCODE_BACK")
+			awaitText(scenario, "Passkey: cancelled")
+		}
+	}
+
+	private fun awaitText(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
+		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
 	/** The input whose hint is [hint]. */
 	private fun input(activity: GpuiActivity, hint: String): EditText =

@@ -9,8 +9,8 @@
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
 //! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
 //! permissions, pickers, share sheet, intents, notifications, the files behind `content` URIs, the
-//! app's own directories, preferences and secrets, the state that it keeps for its next process, and
-//! its asks that the app free memory.
+//! app's own directories, preferences and secrets, passkeys, the state that it keeps for its next
+//! process, and its asks that the app free memory.
 
 mod accessibility;
 mod activity;
@@ -50,6 +50,7 @@ mod memory_trims;
 mod native_view;
 mod notifications;
 mod overlay;
+mod passkey;
 mod picture_in_picture;
 mod pinch;
 mod queue;
@@ -127,6 +128,7 @@ pub use notifications::{
 };
 pub(crate) use overlay::Anchor;
 pub use overlay::{Overlay, overlay};
+pub use passkey::{CreatePasskey, GetPasskey, PasskeySignIn};
 pub(crate) use pinch::NodePinch;
 pub use pinch::Pinch;
 pub(crate) use queue::Message;

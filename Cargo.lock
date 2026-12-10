@@ -717,6 +717,7 @@ version = "0.0.0"
 dependencies = [
  "gpui-native",
  "gpui-native-wire",
+ "serde_json",
 ]
 
 [[package]]
