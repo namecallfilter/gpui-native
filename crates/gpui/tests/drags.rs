@@ -471,6 +471,66 @@ fn an_element_whose_horizontal_drag_has_content_scroll_at_a_bound_panics() {
 	});
 }
 
+#[test]
+fn a_drag_and_the_one_across_it_are_given_to_the_host_after_the_values_of_both() {
+	let mut app = TestApp::new();
+	let opened = app.update(|cx| {
+		let [x, y] = [0., 0.5].map(|number| cx.new(|cx| DrivenValue::free(number, cx)));
+		let spring = Timing::spring(400., 1.);
+		let pressed = cx.new(|cx| DrivenValue::pressed(spring, spring, cx));
+		let drag = Drag::new(Axis::Horizontal, &x).across(vertical(&y).presses(&pressed));
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Dragging(drag)))
+	});
+	opened.expect("the app has no window yet");
+	let ops = batches(&mut app).concat();
+	let set = ops
+		.iter()
+		.position(|op| {
+			op.contains("Set(Drag(Some(Drag { kind: Movement, axis: Horizontal, value: ValueId(0)")
+				&& op.contains(
+					"Set(DragAcross(Some(Drag { kind: Movement, axis: Vertical, value: ValueId(1)",
+				)
+				&& op.contains("presses: [ValueId(2)]")
+		})
+		.unwrap_or_else(|| panic!("the box declares both drags: {ops:?}"));
+	let created = ops[..set]
+		.iter()
+		.filter(|op| op.starts_with("CreateValue"))
+		.count();
+	assert_eq!(created, 3, "{ops:?}");
+}
+
+/// Shows a box with the drag that `drag` makes of two values.
+fn show_both(drag: fn(&Entity<DrivenValue>, &Entity<DrivenValue>) -> Drag) {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let [x, y] = [0., 0.].map(|number| cx.new(|cx| DrivenValue::free(number, cx)));
+		let drag = drag(&x, &y);
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Dragging(drag)))
+			.expect("the app has no window yet");
+	});
+}
+
+#[test]
+#[should_panic(expected = "a drag across another is along the other axis")]
+fn a_drag_across_another_along_the_same_axis_panics() {
+	show_both(|x, y| vertical(x).across(vertical(y)));
+}
+
+#[test]
+#[should_panic(expected = "a drag and the one across it move different values")]
+fn a_drag_across_another_of_the_same_value_panics() {
+	show_both(|x, _| vertical(x).across(Drag::new(Axis::Horizontal, x)));
+}
+
+#[test]
+#[should_panic(expected = "a drag with one across it has no content scroll at a bound")]
+fn an_element_whose_drag_has_content_scroll_and_another_across_it_panics() {
+	show_both(|x, y| {
+		Drag::new(Axis::Horizontal, x).across(vertical(y).scrolls_content_at(DragBound::Start))
+	});
+}
+
 /// Shows a box that declares a drag.
 struct Dragging(Drag);
 

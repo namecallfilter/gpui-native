@@ -999,9 +999,9 @@ fn a_place_in_the_tab_order_has_the_pinned_bytes() {
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
-		93, 0, 254, 255, 255, 255,          // TabIndex = -2
-		94, 0, 1,                           // TabGroup = true
-		95, 0, 0,                           // TabStop = false
+		94, 0, 254, 255, 255, 255,          // TabIndex = -2
+		95, 0, 1,                           // TabGroup = true
+		96, 0, 0,                           // TabStop = false
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
@@ -1911,6 +1911,19 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 		 [0.0, 1.0], settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: \
 		 0.0, stiffness: 400.0, damping_ratio: 0.5 }, scrolls_content_at: End, presses: \
 		 [ValueId(6)], velocity_threshold: Some(125.0), positional_threshold: None })))] }"
+	]);
+}
+
+#[test]
+fn a_drag_across_another_has_a_prop_of_its_own() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::DragAcross(None))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		93, 0, 0, // DragAcross, none
+		0, 0,
 	]);
 }
 

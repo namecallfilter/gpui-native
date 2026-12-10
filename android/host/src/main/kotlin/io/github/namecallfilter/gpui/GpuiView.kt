@@ -2683,6 +2683,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun doubleTappable(value: Boolean) = taps.declare(node, value)
 
+		override fun dragAcross(value: Wire.Drag?) = drags.declareAcross(node, value)
+
 		override fun accessibilityLabel(value: String) = described { it.label = value }
 
 		override fun accessibilityRole(value: Int?) = described { it.role = value }

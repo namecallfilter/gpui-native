@@ -42,6 +42,7 @@ pub struct Drag {
 	presses: Vec<Entity<DrivenValue>>,
 	velocity_threshold: Option<f32>,
 	positional_threshold: Option<Pixels>,
+	across: Option<Box<Drag>>,
 }
 
 /// A bound of a [`Drag`]'s value, as [`Drag::scrolls_content_at`] names one.
@@ -69,6 +70,7 @@ impl Drag {
 			presses: Vec::new(),
 			velocity_threshold: None,
 			positional_threshold: None,
+			across: None,
 		}
 	}
 
@@ -282,15 +284,74 @@ impl Drag {
 		self
 	}
 
+	/// Has the finger that runs this drag run `drag` too, along the other axis, so that the element
+	/// moves both ways at once, as a card that is dragged freely or the handle of a color picker
+	/// does. A touch that moves past touch slop along either axis starts both. Each moves its own
+	/// value, within its own bounds, presses its own values, and settles on its own snap points at
+	/// the finger's speed along its axis, and each value emits its own [`DragEnded`]. A value that
+	/// something else takes over leaves the other with the finger.
+	///
+	/// # Examples
+	///
+	/// A card that the finger moves up to 200 dp either way from where it is laid out, and that
+	/// springs back when the finger lifts:
+	///
+	/// ```
+	/// use gpui::native::{Drag, DrivenElement, DrivenValue};
+	/// use gpui::prelude::*;
+	/// use gpui::{Axis, Div, Entity, div, px};
+	///
+	/// fn card(x: &Entity<DrivenValue>, y: &Entity<DrivenValue>) -> Div {
+	/// 	let along = |axis, value| {
+	/// 		Drag::new(axis, value)
+	/// 			.bounds(-200.0..=200.)
+	/// 			.travel(px(400.))
+	/// 			.snap_points([0.])
+	/// 	};
+	/// 	div()
+	/// 		.size(px(80.))
+	/// 		.drag(along(Axis::Horizontal, x).across(along(Axis::Vertical, y)))
+	/// }
+	/// ```
+	///
+	/// # Panics
+	///
+	/// Panics if `drag` is along the same axis, moves the same value or has a drag across it
+	/// itself, and, once an element shows the drag, if either has
+	/// [content scroll](Self::scrolls_content_at) at a bound.
+	pub fn across(mut self, drag: Self) -> Self {
+		assert!(
+			drag.axis != self.axis,
+			"a drag across another is along the other axis"
+		);
+		assert!(
+			drag.value != self.value,
+			"a drag and the one across it move different values"
+		);
+		assert!(
+			drag.across.is_none(),
+			"a drag across another has none across it"
+		);
+		self.across = Some(Box::new(drag));
+		self
+	}
+
 	/// The drag as a node of `kind` that shows the element declares it.
 	///
 	/// # Panics
 	///
 	/// Panics if the value is not [free](DrivenValue::free), a snap point is outside the bounds,
 	/// the drag moves in steps and has none, the drag has content scroll at a bound and is
-	/// horizontal or the element scrolls itself, or a value it presses is not
-	/// [`pressed`](DrivenValue::pressed).
+	/// horizontal or the element scrolls itself, a value it presses is not
+	/// [`pressed`](DrivenValue::pressed), or the drag across it is any of these or either of the
+	/// two has content scroll at a bound.
 	pub(crate) fn lower(self, kind: NodeKind, cx: &App) -> NodeDrag {
+		if let Some(across) = &self.across {
+			assert!(
+				self.scrolls_content_at.is_none() && across.scrolls_content_at.is_none(),
+				"a drag with one across it has no content scroll at a bound"
+			);
+		}
 		let value = cx.read_untracked(&self.value);
 		assert!(
 			value.source() == ValueSource::Free,
@@ -340,6 +401,7 @@ impl Drag {
 			velocity_threshold: self.velocity_threshold,
 			positional_threshold: self.positional_threshold.map(f32::from),
 			value: self.value,
+			across: self.across.map(|across| Box::new(across.lower(kind, cx))),
 		}
 	}
 }
@@ -373,15 +435,23 @@ pub(crate) struct NodeDrag {
 	presses: NamedValues,
 	velocity_threshold: Option<f32>,
 	positional_threshold: Option<f32>,
+	across: Option<Box<NodeDrag>>,
 }
 
 impl NodeDrag {
-	/// The values that the drag moves and presses.
+	/// The values that the drag and the one across it move and press.
 	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
-		iter::once(&self.value).chain(self.presses.values())
+		iter::once(self)
+			.chain(self.across())
+			.flat_map(|drag| iter::once(&drag.value).chain(drag.presses.values()))
 	}
 
-	/// The value of the node's `Drag` prop.
+	/// The drag that a finger runs together with this one, if there is one.
+	pub(crate) fn across(&self) -> Option<&Self> {
+		self.across.as_deref()
+	}
+
+	/// The value of the node's `Drag` prop, or of its `DragAcross` for the drag across another.
 	pub(crate) fn wire(&self) -> wire::Drag<'_> {
 		wire::Drag {
 			kind: self.kind,

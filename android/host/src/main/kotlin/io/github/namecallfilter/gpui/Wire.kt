@@ -158,9 +158,10 @@ internal object Wire {
 		const val OCCLUDE = 90
 		const val LONG_PRESSABLE = 91
 		const val DOUBLE_TAPPABLE = 92
-		const val TAB_INDEX = 93
-		const val TAB_GROUP = 94
-		const val TAB_STOP = 95
+		const val DRAG_ACROSS = 93
+		const val TAB_INDEX = 94
+		const val TAB_GROUP = 95
+		const val TAB_STOP = 96
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -1063,6 +1064,7 @@ internal object Wire {
 		abstract fun occlude(value: Boolean)
 		abstract fun longPressable(value: Boolean)
 		abstract fun doubleTappable(value: Boolean)
+		abstract fun dragAcross(value: Drag?)
 		abstract fun tabIndex(value: Int)
 		abstract fun tabGroup(value: Boolean)
 		abstract fun tabStop(value: Boolean)
@@ -1207,6 +1209,7 @@ internal object Wire {
 				PropId.OCCLUDE -> occlude(buffer.get().toInt() != 0)
 				PropId.LONG_PRESSABLE -> longPressable(buffer.get().toInt() != 0)
 				PropId.DOUBLE_TAPPABLE -> doubleTappable(buffer.get().toInt() != 0)
+				PropId.DRAG_ACROSS -> dragAcross(if (buffer.get().toInt() != 0) readDrag(buffer) else null)
 				PropId.TAB_INDEX -> tabIndex(buffer.getInt())
 				PropId.TAB_GROUP -> tabGroup(buffer.get().toInt() != 0)
 				PropId.TAB_STOP -> tabStop(buffer.get().toInt() != 0)
@@ -1354,6 +1357,7 @@ internal object Wire {
 				PropId.OCCLUDE -> occlude(false)
 				PropId.LONG_PRESSABLE -> longPressable(false)
 				PropId.DOUBLE_TAPPABLE -> doubleTappable(false)
+				PropId.DRAG_ACROSS -> dragAcross(null)
 				PropId.TAB_INDEX -> tabIndex(0)
 				PropId.TAB_GROUP -> tabGroup(false)
 				PropId.TAB_STOP -> tabStop(true)
@@ -1500,6 +1504,7 @@ internal object Wire {
 			occlude(false)
 			longPressable(false)
 			doubleTappable(false)
+			dragAcross(null)
 			tabIndex(0)
 			tabGroup(false)
 			tabStop(true)
