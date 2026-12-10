@@ -1,7 +1,9 @@
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::ClipboardItem;
 use crate::native::HostRequest;
 
 /// Whatever shows the app: it owns the native views and receives every change to them.
@@ -35,6 +37,12 @@ pub trait Host {
 	fn fonts(&self) -> Arc<dyn Fonts> {
 		Arc::new(NoFonts)
 	}
+
+	/// Returns the clipboard that the app reads and writes, which the app asks for once, as it starts. A
+	/// host that has none gives the app one of its own, as upstream GPUI's test platform does.
+	fn clipboard(&self) -> Box<dyn Clipboard> {
+		Box::new(AppClipboard::default())
+	}
 }
 
 /// The fonts that a host draws text in, which an app adds to from any thread.
@@ -55,5 +63,30 @@ struct NoFonts;
 impl Fonts for NoFonts {
 	fn add(&self, _fonts: Vec<Cow<'static, [u8]>>) -> anyhow::Result<()> {
 		Ok(())
+	}
+}
+
+/// The clipboard of a host, on the app's thread.
+pub trait Clipboard {
+	/// Returns what is on the clipboard, or `None` if there is nothing that an item can hold or the app
+	/// may not read it now.
+	fn read(&self) -> Option<ClipboardItem>;
+
+	/// Puts `item` on the clipboard in place of what is there, where [`read`](Self::read) finds it as
+	/// soon as this returns.
+	fn write(&self, item: ClipboardItem);
+}
+
+/// A clipboard that only the app has.
+#[derive(Default)]
+struct AppClipboard(RefCell<Option<ClipboardItem>>);
+
+impl Clipboard for AppClipboard {
+	fn read(&self) -> Option<ClipboardItem> {
+		self.0.borrow().clone()
+	}
+
+	fn write(&self, item: ClipboardItem) {
+		self.0.replace(Some(item));
 	}
 }

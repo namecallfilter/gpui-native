@@ -334,6 +334,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	init {
 		clipChildren = false
 		Fonts.readAssets(context.assets)
+		SystemServices.start(context)
 		activity()?.let {
 			it.application.registerActivityLifecycleCallbacks(lifecycle)
 			GpuiHost.shows(it)
