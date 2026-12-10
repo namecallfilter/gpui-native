@@ -1960,6 +1960,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * shows its length at once is laid out once more in the same way. The layout tree has a width follow a frame only
 	 * where it moves no frame that is followed, so the second layout has no width show another length.
 	 *
+	 * A width or height that goes to auto is laid out at auto first, to learn the size it moves to. That layout is not
+	 * placed, which would tell the app of frames no view is drawn at: the length is shown where it moves from, and the
+	 * second layout is placed.
+	 *
 	 * The request for the next frame is made as that frame starts: a scroll in this pass can have that frame's vsync
 	 * queued ahead of a message posted now, and the frame would be drawn with no layout.
 	 */
@@ -1977,9 +1981,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		placing = true
 		shownWhilePlacing = false
 		showFrameLengths()
-		moveToAutoSizes(NO_NODE)
-		place(nodes[root]!!, width)
-		overlays.place()
+		if (!moveToAutoSizes(NO_NODE) || !shownWhilePlacing) {
+			place(nodes[root]!!, width)
+			overlays.place()
+		}
 		placing = false
 	}
 

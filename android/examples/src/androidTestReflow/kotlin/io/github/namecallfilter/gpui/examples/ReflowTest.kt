@@ -98,11 +98,18 @@ class ReflowTest {
 			onMain { click(activity, "Wide") }
 			awaitFrame(frames) { it.width.isNear(WIDE) }
 			val clicked = onMain { frames.size }
-			onMain { click(activity, "Auto") }
+			val placed = ArrayList<Float>()
+			onMain {
+				val density = activity.resources.displayMetrics.density
+				element(activity, "Widened").addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> placed.add(view.width / density) }
+				click(activity, "Auto")
+			}
 			awaitFrame(frames) { it.width.isNear(auto) }
 
 			val widening = onMain { frames.subList(start, clicked).toList() }
 			val narrowing = onMain { frames.drop(clicked) }
+			val placedNarrowing = onMain { placed.toList() }
+			assertTrue("the box is placed narrower each time on its way to its label's width: $placedNarrowing", placedNarrowing.zipWithNext().all { (a, b) -> b <= a })
 			assertTrue("the box widens a frame at a time from its label's width: $widening", widening.zipWithNext().all { (a, b) -> b.width >= a.width && b.width - a.width < STEP })
 			assertTrue("the box is laid out on its way from its label's width: $widening", widening.count { it.width.isBetween(auto, WIDE) } >= 5)
 			assertTrue("the box narrows a frame at a time to its label's width: $narrowing", narrowing.zipWithNext().all { (a, b) -> b.width <= a.width && a.width - b.width < STEP })
