@@ -291,6 +291,21 @@ internal object Bridge {
 	external fun nativeSvgMask(document: String, width: Int): ByteArray?
 
 	/**
+	 * Returns the bytes of the encoded image that the app has in memory at [uri], or null if it shows none there. Any
+	 * thread can call this.
+	 */
+	@JvmStatic
+	external fun nativeImageBytes(uri: String): ByteArray?
+
+	/**
+	 * Returns the frame at [index] of the decoded image that the app has in memory at [uri], or null if it shows none there
+	 * or it has no such frame. A frame is its width and height, how many milliseconds it is shown for and then its
+	 * pixels, each a color, row by row from the top. Any thread can call this.
+	 */
+	@JvmStatic
+	external fun nativeImageFrame(uri: String, index: Int): IntArray?
+
+	/**
 	 * Lays the nodes out in [width] by [height] pixels, either of which is NaN for an unbounded axis,
 	 * apart from the nodes that show the rows of a list. The x, y, width and height of each node that
 	 * is laid out are written to [frames] at four times the node's id. Text, native views and text

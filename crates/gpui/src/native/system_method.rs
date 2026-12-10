@@ -28,6 +28,18 @@ impl HostMethod for OpenCustomTab<'_> {
 	const NAME: &'static str = "gpui.open_custom_tab";
 }
 
+/// Loads the image at `uri` and keeps it.
+#[derive(Serialize)]
+pub(super) struct PrefetchImage<'a> {
+	pub(super) uri: &'a str,
+}
+
+impl HostMethod for PrefetchImage<'_> {
+	type Output = ();
+
+	const NAME: &'static str = "gpui.prefetch_image";
+}
+
 /// How long a toast is shown.
 // Each is the constant `LENGTH_` and its name of Android's `Toast`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

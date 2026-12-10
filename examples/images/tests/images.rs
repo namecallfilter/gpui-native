@@ -42,8 +42,8 @@ fn each_image_is_sent_where_it_is_loaded_from_and_how_it_is_shown() {
 	}
 	assert_eq!(
 		images.len(),
-		21,
-		"the screen has twenty-one images outside its list"
+		23,
+		"the screen has twenty-three images outside its list"
 	);
 	assert_eq!(images[0], [Prop::ImageSource(FLAG)]);
 	assert_eq!(images[1], [

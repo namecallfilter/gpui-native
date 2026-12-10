@@ -15,10 +15,10 @@ use crate::native::android::app_thread::{self, AppThread};
 use crate::native::{
 	DragEnded, Environment, HostError, HostEvent, RangeAction, RequestId, Settled, SystemPalette,
 };
-use crate::{Edges, WindowAppearance, px, svg_renderer};
+use crate::{Edges, WindowAppearance, image_location, px, svg_renderer};
 
 thread_local! {
-	// Android calls every native here on the main thread.
+	// Android calls every native here that uses this on the main thread.
 	static MAIN_THREAD: RefCell<MainThread> = const {
 		RefCell::new(MainThread {
 			app: None,
@@ -966,6 +966,42 @@ pub fn native_svg_mask<'local>(
 				Ok(JByteArray::default())
 			}
 		}
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Returns the bytes of the encoded image that the app has in memory at `uri`, or null if it shows
+/// none there. Any thread can call this.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_image_bytes<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, uri: JString<'local>,
+) -> JByteArray<'local> {
+	env.with_env_no_catch(|env| -> Result<JByteArray<'local>> {
+		let uri = uri.try_to_string(env)?;
+		match image_location::read_encoded(&uri) {
+			Some(image) => env.byte_array_from_slice(&image.bytes),
+			None => Ok(JByteArray::default()),
+		}
+	})
+	.resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Returns the frame at `index` of the decoded image that the app has in memory at `uri`, as
+/// [`image_location::read_frame`] gives it, or null if the app shows none there or it has no such
+/// frame. Any thread can call this.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_image_frame<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, uri: JString<'local>, index: jint,
+) -> JIntArray<'local> {
+	env.with_env_no_catch(|env| -> Result<JIntArray<'local>> {
+		let uri = uri.try_to_string(env)?;
+		let index = usize::try_from(index).expect("the host counts the frames from zero");
+		let Some(frame) = image_location::read_frame(&uri, index) else {
+			return Ok(JIntArray::default());
+		};
+		let array = env.new_int_array(frame.len())?;
+		array.set_region(env, 0, &frame)?;
+		Ok(array)
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()
 }

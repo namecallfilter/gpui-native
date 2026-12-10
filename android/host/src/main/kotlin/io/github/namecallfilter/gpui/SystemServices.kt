@@ -9,6 +9,10 @@ import android.os.Bundle
 import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.core.view.ViewCompat
+import coil3.SingletonImageLoader
+import coil3.request.ErrorResult
+import coil3.request.ImageRequest
+import coil3.size.Size
 
 /**
  * What the app asks of Android itself: the clipboard, and the methods of [GpuiHost] whose names start with `gpui.`, which
@@ -41,6 +45,10 @@ internal object SystemServices {
 		}
 		GpuiHost.registerMethod("gpui.show_toast") {
 			Toast.makeText(app, it.getString("text"), it.getInt("duration")).show()
+		}
+		GpuiHost.registerMethod("gpui.prefetch_image") {
+			val request = ImageRequest.Builder(app).data(it.getString("uri")).size(Size.ORIGINAL).build()
+			(SingletonImageLoader.get(app).execute(request) as? ErrorResult)?.let { error -> throw error.throwable }
 		}
 		WindowControls.registerMethods()
 		SystemIntents.register()

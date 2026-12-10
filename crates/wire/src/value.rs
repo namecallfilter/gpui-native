@@ -417,6 +417,21 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// Where a host keeps the image of an image node once it is loaded, and looks for it before it
+	/// loads it. What it keeps on disk is the images that come from the network.
+	pub enum ImageCachePolicy {
+		/// In memory and on disk.
+		MemoryAndDisk = 0,
+		/// In memory only.
+		Memory = 1,
+		/// On disk only.
+		Disk = 2,
+		/// Nowhere: the image is loaded anew each time.
+		None = 3,
+	}
+}
+
+wire_enum! {
 	/// What is typed in a text input, which the on-screen keyboard offers keys for.
 	pub enum InputType {
 		Text = 0,

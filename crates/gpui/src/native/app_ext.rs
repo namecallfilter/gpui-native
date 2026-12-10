@@ -1,13 +1,14 @@
-use crate::App;
 use crate::element::seal::Sealed;
+use crate::image_location::ImageLocation;
 use crate::native::system_method::{
-	HapticFeedback, OpenCustomTab, PerformHapticFeedback, ShowToast, ToastDuration,
+	HapticFeedback, OpenCustomTab, PerformHapticFeedback, PrefetchImage, ShowToast, ToastDuration,
 };
 use crate::native::window_controls::{ScreenOrientation, SetKeepScreenOn, SetScreenOrientation};
 use crate::native::{HostCall, HostItems, HostMethod, HostStream};
+use crate::{App, ImageSource};
 
 /// What this engine adds to [`App`]: the app's own Android code, Custom Tabs, haptic feedback,
-/// toasts, whether the screen stays on and which way up it is.
+/// toasts, images that are loaded ahead, whether the screen stays on and which way up it is.
 pub trait AppExt: Sealed {
 	/// Calls `method` on Android's main thread, once the turn that this is called in ends. The
 	/// methods that an app calls are started in the order it called them.
@@ -40,6 +41,17 @@ pub trait AppExt: Sealed {
 	/// notifications.
 	#[track_caller]
 	fn show_toast(&self, text: &str, duration: ToastDuration);
+
+	/// Has the host load the image at `source` and keep it, for an element that shows it later, once
+	/// the turn that this is called in ends. An image that cannot be loaded is logged, and loaded
+	/// again for an element that shows it.
+	///
+	/// The image is kept in memory and, if it comes from the network, on disk, until there are too
+	/// many that were used since. An [`img`](crate::img) shows one that is in memory at once. An
+	/// animated image is kept on disk only, and nothing is loaded for an image that the app has in
+	/// memory itself.
+	#[track_caller]
+	fn prefetch_image(&self, source: impl Into<ImageSource>);
 
 	/// Keeps the screen on while an Activity that shows the app is in sight, if `keep_on`, or lets
 	/// it turn off as the user's settings have it. It holds until the app sets it again, in each
@@ -85,6 +97,14 @@ impl AppExt for App {
 			text,
 			duration: duration as i32,
 		});
+	}
+
+	fn prefetch_image(&self, source: impl Into<ImageSource>) {
+		if let ImageLocation::Uri(uri) = source.into().location()
+			&& !uri.is_empty()
+		{
+			self.tell_host(&PrefetchImage { uri: &uri });
+		}
 	}
 
 	fn set_keep_screen_on(&self, keep_on: bool) {

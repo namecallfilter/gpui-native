@@ -1,10 +1,12 @@
-//! The app reads and writes the clipboard, and asks the host to open URLs, give haptic feedback and
-//! show toasts. The host registers the methods by these names and with these arguments.
+//! The app reads and writes the clipboard, and asks the host to open URLs, give haptic feedback, show
+//! toasts and load images ahead. The host registers the methods by these names and with these arguments.
+
+use std::sync::Arc;
 
 use gpui::native::{
 	AppExt, HapticFeedback, HostError, HostEvent, HostRequest, TestApp, ToastDuration,
 };
-use gpui::{App, ClipboardEntry, ClipboardItem, ClipboardString};
+use gpui::{App, ClipboardEntry, ClipboardItem, ClipboardString, Image};
 
 #[test]
 fn the_clipboard_holds_the_last_item_written_and_its_metadata() {
@@ -59,6 +61,26 @@ fn asked(app: &mut TestApp, ask: impl FnOnce(&App)) -> (&'static str, String) {
 		panic!("the host is asked for one call, which goes on, not {requests:?}");
 	};
 	(name, arguments.clone())
+}
+
+#[test]
+fn the_host_is_asked_to_load_ahead_only_the_images_that_it_loads_from_somewhere() {
+	let mut app = TestApp::new();
+	assert_eq!(
+		asked(&mut app, |cx| cx
+			.prefetch_image("https://example.com/cat.png")),
+		(
+			"gpui.prefetch_image",
+			r#"{"uri":"https://example.com/cat.png"}"#.to_owned()
+		)
+	);
+
+	app.update(|cx| {
+		cx.prefetch_image("images/embedded.png");
+		cx.prefetch_image(Arc::new(Image::empty()));
+	});
+	let requests = app.take_host_requests();
+	assert!(requests.is_empty(), "{requests:?}");
 }
 
 #[test]

@@ -144,6 +144,7 @@ gpui-native-layout = { workspace = true, optional = true }
 gpui-native-wire.workspace = true
 gpui_macros.workspace = true
 http.workspace = true
+image.workspace = true
 log.workspace = true
 parking_lot.workspace = true
 percent-encoding.workspace = true
@@ -151,6 +152,7 @@ refineable.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 slotmap.workspace = true
+smallvec.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

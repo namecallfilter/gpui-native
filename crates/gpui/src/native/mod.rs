@@ -29,6 +29,7 @@ mod group_focus;
 mod host;
 mod host_event;
 mod host_request;
+mod image_element;
 mod inline_image;
 mod intents;
 mod keyboard;
@@ -70,8 +71,8 @@ pub use environment::{Environment, SafeAreaElement};
 pub(crate) use frame_handle::FrameIds;
 pub use frame_handle::{FrameElement, FrameHandle, FrameLength};
 pub use gpui_native_wire::{
-	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageLoad, LiveRegion, NodeId,
-	PointerPhase, Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
+	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageCachePolicy, ImageLoad,
+	LiveRegion, NodeId, PointerPhase, Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
 };
 pub use group_focus::GroupFocusElement;
 pub use host::{Clipboard, Fonts, Host};
@@ -80,6 +81,7 @@ pub(crate) use host_request::HostRequests;
 pub use host_request::{
 	HostCall, HostError, HostItems, HostMethod, HostRequest, HostStream, RequestId,
 };
+pub use image_element::ImageElement;
 pub use inline_image::{InlineImage, StyledTextExt};
 pub use intents::{
 	CheckPermissions, Intent, Intents, MediaKind, PermissionStatus, PickFiles, PickMedia,

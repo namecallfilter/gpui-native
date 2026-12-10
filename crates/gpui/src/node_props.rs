@@ -5,6 +5,7 @@ use gpui_native_wire::{self as wire, Prop, PropChange};
 use refineable::Refineable;
 
 use crate::color::BackgroundTag;
+use crate::image_location::ImageLocation;
 use crate::native::{
 	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, NamedValues, NodeBinding,
 	NodeDrag, TextInput, Timing,
@@ -223,6 +224,8 @@ struct TextProps {
 	strikethrough: bool,
 	background: wire::Rgba,
 	runs: wire::TextRunsBuf,
+	/// Where the host loads the images in `runs` from.
+	images: Vec<ImageLocation>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -240,9 +243,10 @@ struct InputProps {
 
 #[derive(Debug, Clone, PartialEq)]
 struct ImageProps {
-	/// The URI that the host loads the image from, which is empty on a node that is not an
-	/// image and on one whose image the host is given nowhere to load from.
-	source: SharedString,
+	/// Where the host loads the image from, which is nowhere on a node that is not an image and on
+	/// one whose image the host is given nowhere to load from.
+	source: ImageLocation,
+	cache_policy: wire::ImageCachePolicy,
 	object_fit: wire::ObjectFit,
 	grayscale: bool,
 	reports_load: bool,
@@ -699,15 +703,16 @@ impl NodeProps {
 		self
 	}
 
-	/// Where the host loads the image of an image node from, which is empty if it is nowhere.
+	/// The URI that the host loads the image of an image node from, which is empty if there is none.
 	pub(crate) fn image_source(&self) -> &SharedString {
-		&self.image.source
+		self.image.source.uri()
 	}
 
-	/// These props for an image node that shows the image at the URI `source` as `style` has it.
-	pub(crate) fn with_image(mut self, source: SharedString, style: &ImageStyle) -> Self {
+	/// These props for an image node that shows the image at `source` as `style` has it.
+	pub(crate) fn with_image(mut self, source: ImageLocation, style: &ImageStyle) -> Self {
 		self.image = ImageProps {
 			source,
+			cache_policy: style.cache_policy,
 			object_fit: match style.object_fit {
 				ObjectFit::Fill => wire::ObjectFit::Fill,
 				ObjectFit::Contain => wire::ObjectFit::Contain,
@@ -849,7 +854,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 134] {
+	fn props(&self) -> [Prop<'_>; 135] {
 		self.props_with_style(&self.style)
 	}
 
@@ -858,7 +863,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 134] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 135] {
 		let Self {
 			style: _,
 			text,
@@ -925,7 +930,8 @@ impl NodeProps {
 			Prop::Strikethrough(text.strikethrough),
 			Prop::TextBackground(text.background),
 			Prop::TextRuns(text.runs.as_runs()),
-			Prop::ImageSource(&image.source),
+			Prop::ImageCachePolicy(image.cache_policy),
+			Prop::ImageSource(image.source.uri()),
 			Prop::ObjectFit(image.object_fit),
 			Prop::Grayscale(image.grayscale),
 			Prop::SvgDocument(svg),
@@ -1046,7 +1052,8 @@ impl Default for NodeProps {
 			list_alignment: wire::ListAlignment::Top,
 			row_height_estimate: 48.,
 			image: ImageProps {
-				source: SharedString::default(),
+				source: ImageLocation::default(),
+				cache_policy: wire::ImageCachePolicy::MemoryAndDisk,
 				object_fit: wire::ObjectFit::Contain,
 				grayscale: false,
 				reports_load: false,
@@ -1206,6 +1213,10 @@ impl TextProps {
 			strikethrough: style.strikethrough.is_some(),
 			background: text_background(style.background_color),
 			runs: wire::TextRunsBuf::default(),
+			images: images
+				.iter()
+				.map(|(_, image)| image.source.location())
+				.collect(),
 		};
 		let own = [style.to_run(props.text.len())];
 		props.runs = props.lower_runs(runs.as_deref().unwrap_or(&own), &images);
@@ -1214,7 +1225,8 @@ impl TextProps {
 
 	/// The parts of `runs`, which are as long as the text together, that are not in the text's
 	/// own style, each with what it has of another, and `images` in the place of the parts of the
-	/// text they take. A part of a run that an image takes is not sent.
+	/// text they take, each at its location in the props. A part of a run that an image takes is not
+	/// sent.
 	fn lower_runs(
 		&self, runs: &[TextRun], images: &[(Range<usize>, InlineImage)],
 	) -> wire::TextRunsBuf {
@@ -1231,7 +1243,7 @@ impl TextProps {
 			*from = byte;
 			*units
 		};
-		let mut images = images.iter().peekable();
+		let mut images = images.iter().zip(&self.images).peekable();
 		let mut start = 0;
 		for run in runs {
 			let end = start + run.len;
@@ -1252,12 +1264,11 @@ impl TextProps {
 			let mut from = start;
 			while from < end {
 				match images.peek() {
-					Some((range, image)) if range.start <= from => {
+					Some(((range, image), location)) if range.start <= from => {
 						if range.start == from {
-							let source = image.source.location();
 							lowered.push(&wire::TextRun {
 								image: Some(wire::InlineImage {
-									source: &source,
+									source: location.uri(),
 									width: image.size.width.into(),
 									height: image.size.height.into(),
 								}),
@@ -1271,7 +1282,7 @@ impl TextProps {
 						images.next();
 					}
 					next => {
-						let to = next.map_or(end, |(range, _)| range.start.min(end));
+						let to = next.map_or(end, |((range, _), _)| range.start.min(end));
 						if style != unstyled {
 							lowered.push(&wire::TextRun {
 								start: units(from),

@@ -17,8 +17,8 @@ starts at its last, gets more at either end and goes back to its last from where
 `examples/feed` is a feed of posts that gets new ones at its top and hides the one at the top of those in
 sight, `examples/text` is text in each of the styles that it or a part of it can be given and with
 images in the place of parts of it, `examples/images` is images at their own sizes and at the sizes and
-fits that their styles give them, an image with other elements in its place until it is loaded, and
-animated images, `examples/icons` is SVG icons in the colors and at the sizes that their styles give
+fits that their styles give them, an image with other elements in its place until it is loaded, an image
+that the app has in memory, and animated images, `examples/icons` is SVG icons in the colors and at the sizes that their styles give
 them, `examples/layout` is boxes that margins, gaps, alignment, size
 limits and positions place, `examples/focus` is fields that say which of them has focus, the buttons that
 move it and one that locks the notes out of it, `examples/decoration` is boxes with borders, rounded

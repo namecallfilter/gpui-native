@@ -19,6 +19,9 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 	private var fit = Wire.ObjectFit.CONTAIN
 	private var grayscale = false
 
+	/** Where the next image that is loaded is kept, a [Wire.ImageCachePolicy]. */
+	var cachePolicy = Wire.ImageCachePolicy.MEMORY_AND_DISK
+
 	/** Where the image is drawn in the view, at the size that its bounds have. */
 	private val placement = Matrix()
 
@@ -84,7 +87,7 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 	private fun attachImage() {
 		val image = image ?: return
 		if (image.drawable == null) postDelayed(stillLoading, LOADING_DELAY)
-		image.attach()
+		image.attach(cachePolicy)
 	}
 
 	private fun detachImage() {
