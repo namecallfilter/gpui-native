@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.media.session.MediaSession
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,12 @@ object GpuiHost {
 			throw if (alive.isActive) e else NoActivityException()
 		}
 	}
+
+	/**
+	 * The token of the media session of what the app plays, as it told Android with `App::set_media_session`, or null
+	 * while it plays nothing. The app's media notification takes it, and a `MediaController`. Read it on the main thread.
+	 */
+	val mediaSessionToken: MediaSession.Token? get() = MediaSessions.session?.sessionToken
 
 	internal fun method(name: String) = methods[name]
 

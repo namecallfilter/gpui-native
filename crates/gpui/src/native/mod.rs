@@ -6,8 +6,8 @@
 //! drawn, transitions that the host runs, Android's ripple, boxes larger than an element that it takes
 //! touches in, numbers on the host that move props
 //! without a render, overlays, props that take their lengths from the frames of other
-//! elements, calls of the app's own Android code, Custom Tabs, haptic feedback, toasts, and whether the
-//! screen stays on and which way up it is.
+//! elements, calls of the app's own Android code, Custom Tabs, haptic feedback, toasts, whether the
+//! screen stays on and which way up it is, picture-in-picture, and the media session.
 
 mod accessibility;
 mod activity;
@@ -33,8 +33,10 @@ mod inline_image;
 mod keyboard;
 mod list_element;
 mod measured_element;
+mod media_session;
 mod native_view;
 mod overlay;
+mod picture_in_picture;
 mod queue;
 mod ripple;
 mod scroll_handle_ext;
@@ -83,6 +85,7 @@ pub use inline_image::{InlineImage, StyledTextExt};
 pub use keyboard::KeyboardAvoidingElement;
 pub use list_element::ListElement;
 pub use measured_element::MeasuredElement;
+pub use media_session::{MediaAction, MediaSession, PlaybackState};
 pub use native_view::{NativeView, native_view};
 pub(crate) use overlay::Anchor;
 pub use overlay::{Overlay, overlay};

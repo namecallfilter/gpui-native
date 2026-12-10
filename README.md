@@ -26,8 +26,8 @@ corners, shadows and opacity,
 a service can set and sample text that scrolls in a box that is a slider of the text's size,
 `examples/video` is a video that the app's own Android code plays in a Media3
 `PlayerView` that it makes for a native view, at a size that the app changes, with a poster that
-takes its place, a frame that goes around it when the app says and a caption that a keyboard can
-focus, `examples/measure` is a box and the rows of a list that say the frames they are laid out in,
+takes its place, a frame that goes around it when the app says, a caption that a keyboard can
+focus, picture-in-picture and a media session, `examples/measure` is a box and the rows of a list that say the frames they are laid out in,
 with buttons that widen and narrow a sidebar beside the box and that stop and start its measuring,
 `examples/visibility` is a box that a button hides and shows again,
 `examples/input` is a message that the keyboard sends, a password whose action key moves on to the
