@@ -70,6 +70,7 @@ internal object SystemServices {
 		MediaSessions.registerMethods(app)
 		SystemIntents.register()
 		Notifications(app).registerMethods()
+		Storage(app).registerMethods()
 	}
 
 	// Android matches schemes by case, and a URL can have its scheme in any.

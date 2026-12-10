@@ -8,7 +8,8 @@
 //! without a render, long presses and double taps, overlays, props that take their lengths from the frames of other
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
 //! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
-//! permissions, pickers, share sheet, intents, notifications and the files behind `content` URIs.
+//! permissions, pickers, share sheet, intents, notifications, the files behind `content` URIs, and the
+//! app's own directories, preferences and secrets.
 
 mod accessibility;
 mod activity;
@@ -49,6 +50,7 @@ mod pinch;
 mod queue;
 mod ripple;
 mod scroll_handle_ext;
+mod storage;
 mod styled_ext;
 mod system_bars;
 mod system_method;
@@ -120,6 +122,7 @@ pub(crate) use queue::Message;
 pub use queue::{AppGone, EventQueue, EventSender, event_queue};
 pub use ripple::RippleElement;
 pub use scroll_handle_ext::ScrollHandleExt;
+pub use storage::{AppDirs, Dirs, ReadPreference, ReadSecret, WritePreference, WriteSecret};
 pub use styled_ext::StyledExt;
 pub(crate) use system_bars::SystemBars;
 pub(crate) use system_method::OpenUrl;
