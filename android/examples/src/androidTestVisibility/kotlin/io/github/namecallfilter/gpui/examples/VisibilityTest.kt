@@ -21,9 +21,12 @@ class VisibilityTest {
 	fun aHiddenBoxKeepsItsPlaceAndIsNotDrawn() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			hide(scenario, true)
-			val (middle, last) = onActivity(scenario) { Frame(middle(it)) to Frame(element(it, "Last")) }
-			assertTrue("the middle box's frame is $middle", middle.isDp(96, 0, 80, 80))
-			assertTrue("the last box's frame is $last", last.isDp(192, 0, 80, 80))
+			val (middle, last) = onActivity(scenario) { activity ->
+				val first = Frame(element(activity, "First"))
+				listOf(middle(activity), element(activity, "Last")).map(::Frame).map { it.copy(x = it.x - first.x, y = it.y - first.y) }
+			}
+			assertTrue("the middle box's frame, from the first box, is $middle", middle.isDp(96, 0, 80, 80))
+			assertTrue("the last box's frame, from the first box, is $last", last.isDp(192, 0, 80, 80))
 			awaitShown(scenario, Color.WHITE, 60, 60, view = ::middle)
 
 			hide(scenario, false)

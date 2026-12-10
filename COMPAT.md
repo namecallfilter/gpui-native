@@ -219,6 +219,13 @@ features and font fallbacks.
   another id than before gets a new Android view. GPUI renders every view on each frame unless the app gives
   it to `AnyView::cached`, which this crate does not have, and a view that GPUI caches is not rendered again
   for an entity that it only read.
+- **Elements with no view:** an element that only lays out what is in it has no Android view, and what is in it
+  is in the view of the nearest element around it that has one. It gets a view once it is first given anything
+  else, such as a background, an opacity, a listener, a focus handle, `display: none` or a prop that
+  follows a driven value, or a child that is an overlay or has an exit or a `touch_target`, and keeps that view
+  from then on. What is in it moves into the view and keeps its focus and its scroll, but a touch on it then is
+  cancelled. As in GPUI, a touch goes to an element that is drawn past one with no view, and to what is under
+  one where nothing in it is.
 - **Clicks:** Android decides what a click is and which view it is on: a tap on the innermost element under
   the finger that has a click listener, or an activation of the element that a keyboard has focused or an
   accessibility service names. The engine then runs the listeners from that element out, until one stops the

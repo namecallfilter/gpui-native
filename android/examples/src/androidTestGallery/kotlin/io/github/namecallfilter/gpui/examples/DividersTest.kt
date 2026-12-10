@@ -2,7 +2,6 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.SystemClock
 import android.view.View
-import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -22,8 +21,9 @@ class DividersTest {
 		inBaseline(::show) { scenario ->
 			onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
-				val (horizontal, column) = divider(activity, "Above") to element(activity, "Above")
-				val (vertical, row) = divider(activity, "Left") to element(activity, "Left")
+				// The texts beside each divider are as wide as its column and as tall as its row.
+				val (horizontal, column) = divider(activity, "Above") to textView(activity, "Above")
+				val (vertical, row) = divider(activity, "Left") to textView(activity, "Left")
 				// Each view's bounds are whole pixels, so a length is to within a pixel of its dp.
 				assertEquals("the horizontal divider's width", column.width.toFloat(), horizontal.width.toFloat(), 1f)
 				assertEquals("the vertical divider's height", row.height.toFloat(), vertical.height.toFloat(), 1f)
@@ -48,18 +48,14 @@ class DividersTest {
 	/** Waits until both dividers are laid out. */
 	private fun awaitLaidOut(scenario: ActivityScenario<GpuiActivity>) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
-		while (!onActivity(scenario) { activity -> listOf("Above", "Left").all { dividerOrNull(activity, it)?.isLaidOut == true } }) {
+		while (!onActivity(scenario) { activity -> elementOrNull(activity, "Above") != null && listOf("Above", "Left").all { divider(activity, it).isLaidOut } }) {
 			check(SystemClock.uptimeMillis() < deadline) { "the gallery does not lay out its dividers" }
 			SystemClock.sleep(50)
 		}
 	}
 
-	/** The divider after the text [first], in the parent they share. */
-	private fun divider(activity: GpuiActivity, first: String): View =
-		checkNotNull(dividerOrNull(activity, first)) { "no divider follows $first" }
-
-	private fun dividerOrNull(activity: GpuiActivity, first: String): View? =
-		(elementOrNull(activity, first) as ViewGroup?)?.takeIf { it.childCount == 3 }?.getChildAt(1)
+	/** The divider after the text [first]. */
+	private fun divider(activity: GpuiActivity, first: String): View = neighbor(activity, first, 1)
 
 	private companion object {
 		/** Material's baseline light outline variant. */

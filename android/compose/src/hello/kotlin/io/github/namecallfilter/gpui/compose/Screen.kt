@@ -19,7 +19,7 @@ internal fun Screen() {
 		// GPUI's `text_xl` is 1.25 rem, on a line 1.75 rem tall.
 		BasicText("Hello, Android!", Modifier.padding(bottom = 8.dp), textStyle(Color.White).copy(fontSize = 20.sp, lineHeight = 28.sp))
 		BasicText(
-			"Every node on this screen is an Android view, placed by a layout that runs on the main thread.",
+			"Every text on this screen is an Android view, placed by a layout that runs on the main thread.",
 			style = textStyle(Color.White),
 		)
 	}

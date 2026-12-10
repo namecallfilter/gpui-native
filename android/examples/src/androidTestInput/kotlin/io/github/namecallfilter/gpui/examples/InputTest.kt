@@ -8,6 +8,7 @@ import android.text.method.PasswordTransformationMethod
 import android.view.Choreographer
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -19,6 +20,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
@@ -143,6 +146,47 @@ class InputTest {
 				val message = inputs(it)[MESSAGE]
 				message.isFocused && keyboardShown(message)
 			}
+		}
+	}
+
+	@Test
+	fun theMessageKeepsFocusAndTheKeyboardAsTheBoxAroundItComesToOutlineIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, MESSAGE)
+			until(scenario, "the keyboard showed") { keyboardShown(inputs(it)[MESSAGE]) }
+			var left = false
+			scenario.onActivity { activity ->
+				inputs(activity)[MESSAGE].addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+					override fun onViewAttachedToWindow(view: View) = Unit
+
+					override fun onViewDetachedFromWindow(view: View) {
+						left = true
+					}
+				})
+			}
+			type(scenario, MESSAGE, LONG)
+			status(scenario, "Message: $LONG") { outlined(it) && it.currentFocus === inputs(it)[MESSAGE] && keyboardShown(inputs(it)[MESSAGE]) }
+			assertFalse("the message left the window", onActivity(scenario) { left })
+		}
+	}
+
+	@Test
+	fun aTouchOnTheMessageIsCancelledAsTheBoxAroundItComesToOutlineIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			val actions = ArrayList<Int>()
+			val bounds = onActivity(scenario) { activity ->
+				val message = inputs(activity)[MESSAGE]
+				message.setOnTouchListener { _, event -> actions.add(event.actionMasked).let { false } }
+				Rect().also(message::getGlobalVisibleRect)
+			}
+			val down = SystemClock.uptimeMillis()
+			touch(Text("", bounds), MotionEvent.ACTION_DOWN, down)
+			type(scenario, MESSAGE, LONG)
+			status(scenario, "Message: $LONG", settled = ::outlined)
+			touch(Text("", bounds), MotionEvent.ACTION_UP, down)
+			assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_CANCEL), onActivity(scenario) { actions })
 		}
 	}
 
@@ -392,6 +436,9 @@ class InputTest {
 		status(scenario, *START.toTypedArray(), settled = ::cleared)
 	}
 
+	/** Whether the message is in a box that outlines it. */
+	private fun outlined(activity: GpuiActivity): Boolean = Drawn(inputs(activity)[MESSAGE].parent as View).at(0, 0) == OUTLINE
+
 	/** Whether every input of [activity] is empty and none has input focus. */
 	private fun cleared(activity: GpuiActivity): Boolean = inputs(activity).none { it.isFocused || it.text.isNotEmpty() }
 
@@ -482,6 +529,7 @@ class InputTest {
 
 		const val INPUT = 0xff2b2d31.toInt()
 		const val FOCUSED_INPUT = 0xff383a40.toInt()
+		const val OUTLINE = 0xffc23b3b.toInt()
 
 		/** The lines that say what the app has of each input and how many edits of the message it heard. */
 		const val STATUS = 5

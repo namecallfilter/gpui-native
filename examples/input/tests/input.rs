@@ -6,11 +6,12 @@ use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
 // The root is node 0 and what scrolls above the buttons is node 1, with the five lines of text in
-// it as nodes 2 to 6 and the inputs after them. Each button follows, with its label after it.
-const MESSAGE: NodeId = NodeId(7);
-const PASSWORD: NodeId = NodeId(8);
-const NOTES: NodeId = NodeId(9);
-const START_OVER: NodeId = NodeId(12);
+// it as nodes 2 to 6, the box that outlines the message as node 7 and the inputs after it. Each
+// button follows, with its label after it.
+const MESSAGE: NodeId = NodeId(8);
+const PASSWORD: NodeId = NodeId(9);
+const NOTES: NodeId = NodeId(10);
+const START_OVER: NodeId = NodeId(13);
 
 /// The texts shown and the texts the inputs are given, with whether each is forced, by the
 /// batches submitted since the last call.

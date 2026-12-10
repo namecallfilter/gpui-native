@@ -92,8 +92,8 @@ class PaletteTest {
 
 	/** The colors of the app's swatches, in the order of [system]'s, once it has laid out a row for each palette. */
 	private fun shown(activity: GpuiActivity): List<Int>? = palettes().flatMap { palette ->
-		val drawn = Drawn(elementOrNull(activity, palette)?.takeIf { it.isLaidOut } ?: return null)
-		SHADES.indices.map { drawn.at(16 * it + 8, 8) }
+		if (textViewOrNull(activity, palette)?.isLaidOut != true) return null
+		SHADES.indices.map { Drawn(neighbor(activity, palette, it - SHADES.size)).at(8, 8) }
 	}
 
 	private fun palettes(): List<String> =

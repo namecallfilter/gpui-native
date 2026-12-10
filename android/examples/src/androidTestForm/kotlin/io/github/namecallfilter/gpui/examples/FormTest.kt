@@ -165,12 +165,11 @@ class FormTest {
 		}
 	}
 
-	/** The view of the log, which is the last in the column before the form. */
+	/** The view of the log, which is the one before the form. */
 	private fun log(activity: GpuiActivity): ViewGroup {
 		val form = list(activity)
 		val root = form.parent as ViewGroup
-		val column = root.getChildAt(root.indexOfChild(form) - 1) as ViewGroup
-		return column.getChildAt(column.childCount - 1) as ViewGroup
+		return root.getChildAt(root.indexOfChild(form) - 1) as ViewGroup
 	}
 
 	/** The views that [log] has for the entries in sight, each of which holds the views of an entry or nothing. */

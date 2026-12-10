@@ -111,10 +111,10 @@ class TargetsTest {
 	}
 
 	@Test
-	fun aSiblingDrawnOverTheBoxKeepsTheTouchesOnIt() {
+	fun aSiblingOverTheBoxKeepsTheTouchesOnItThoughItOnlyPlacesAnother() {
 		show { scenario ->
 			val covered = bounds(scenario, "Covered")
-			// The gray bar covers the top 8 of the 12 dp of the box above the box.
+			// The bar, with its gray square at its left, covers the top 8 of the 12 dp of the box above the box.
 			only(scenario, "Covered", 1) {
 				tapAt(covered.centerX(), covered.top - dp(scenario, 8))
 				tapAt(covered.centerX(), covered.top - dp(scenario, 2))

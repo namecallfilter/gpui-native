@@ -134,11 +134,9 @@ class ButtonGroupsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/**
-	 * The container of the button labelled [label]: the element of that label is in the button's content, which is in
-	 * the element that the button's next neighbor narrows, which is in the container.
-	 */
-	private fun container(activity: GpuiActivity, label: String): View = element(activity, label).parent.parent.parent as View
+	/** The container of the button labelled [label], the nearest view around the label that draws. */
+	private fun container(activity: GpuiActivity, label: String): View =
+		generateSequence(element(activity, label)) { it.parent as View }.first { it.background != null }
 
 	private fun density(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario) { it.resources.displayMetrics.density }
 

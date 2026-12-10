@@ -52,9 +52,10 @@ class CardsTest {
 				val density = activity.resources.displayMetrics.density
 				for (card in listOf("Filled", "Outlined")) {
 					val container = onScreen(container(activity, card))
-					val content = onScreen(element(activity, card).parent as View)
-					val offset = listOf(content.left - container.left, content.top - container.top)
-					assertTrue("$card's content is at its container's top left: $content in $container", offset.all { abs(it) < density / 2 })
+					val title = onScreen(textView(activity, card))
+					// The content, which starts with the title, has 16 dp of padding.
+					val offset = listOf(title.left - container.left, title.top - container.top).map { it - 16 * density }
+					assertTrue("$card's content is at its container's top left: its title is $title in $container", offset.all { abs(it) <= 1 })
 				}
 			}
 		}
@@ -121,8 +122,9 @@ class CardsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the card titled [card], which holds the content that holds the element of that title. */
-	private fun container(activity: GpuiActivity, card: String): View = element(activity, card).parent.parent as View
+	/** The container of the card titled [card], whose content fills it in a color of its own if it is the sized one. */
+	private fun container(activity: GpuiActivity, card: String): View =
+		element(activity, card).let { if (card == "Sized") it.parent as View else it }
 
 	/**
 	 * The fewest dp down from the top of the container of the card titled [card] to a dp whose middle, where the screen

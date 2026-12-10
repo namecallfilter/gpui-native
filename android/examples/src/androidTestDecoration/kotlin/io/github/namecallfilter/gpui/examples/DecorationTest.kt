@@ -293,7 +293,7 @@ class DecorationTest {
 	private fun screen(activity: GpuiActivity): View = element(activity, "Border").parent as View
 
 	/** The box with a border that scrolls the box labelled "Bordered". */
-	private fun bordered(activity: GpuiActivity): View = element(activity, "Bordered").parent.parent as View
+	private fun bordered(activity: GpuiActivity): View = element(activity, "Bordered").parent as View
 
 	/** Waits until the screen shows a gray whose level is in [levels], where [awaitShown] would wait for its color. */
 	private fun awaitGray(scenario: ActivityScenario<GpuiActivity>, levels: IntRange, x: Int, y: Int, view: (GpuiActivity) -> View) =

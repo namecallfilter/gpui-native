@@ -7,11 +7,12 @@
 //! first card is there from the first render, which runs no entrance. Lines say how many cards have
 //! been added and how many times the app has woken from being blocked.
 //!
-//! Each card has a white stripe along its bottom, inset in a box of its own, which stays as it is in
-//! the card as it exits. Under each card is its badge, an overlay declared in the card. A badge
-//! would fade out as it goes, but goes at once when its card exits, since only the exit of the
-//! outermost element runs. "Note" shows a note at the bottom of the window, an overlay that fades
-//! out when "Note" hides it.
+//! Each card has a white stripe along its bottom, inset in a box of its own, which stays as it is
+//! in the card as it exits. The box would fade in, but is there at once, since it has no
+//! transition. Under each card is its badge, an overlay declared in the card. A badge would fade
+//! out as it goes, but goes at once when its card exits, since only the exit of the outermost
+//! element runs. "Note" shows a note at the bottom of the window, an overlay that fades out when
+//! "Note" hides it.
 //!
 //! Each card has its label, "Card" and its number, and each badge "Badge" and the number, by which
 //! the example's tests find them, in a color that cannot be seen.
@@ -111,14 +112,14 @@ impl Render for Presence {
 			.bg(white())
 			.text_xs()
 			.child(
-				div()
-					.flex()
-					.items_start()
-					.gap_x(px(8.))
-					.w(px(300.))
-					.h(px(SIZE + RISE))
-					.bg(rgb(GRAY))
-					.children((first..=self.added).map(card)),
+				div().w(px(300.)).h(px(SIZE + RISE)).bg(rgb(GRAY)).child(
+					div()
+						.flex()
+						.items_start()
+						.gap_x(px(8.))
+						.h_full()
+						.children((first..=self.added).map(card)),
+				),
 			)
 			.child(format!("Added: {}", self.added))
 			.child(format!("Woken: {}", self.woken))
@@ -164,7 +165,8 @@ fn card(number: u32) -> Stateful<Div> {
 				.w(px(SIZE))
 				.h(px(STRIPE))
 				.p(px(2.))
-				.child(div().size_full().bg(white())),
+				.child(div().size_full().bg(white()))
+				.entrance(|style| style.opacity(0.)),
 		)
 		.child(
 			overlay()

@@ -54,18 +54,14 @@ class SlidersTest {
 			for (label in TOLD.keys) {
 				onActivity(scenario) { activity ->
 					val touches = described(activity, label)
-					val slider = touches.parent as View
-					val box = slider.parent as View
-					val parent = box.parent as View
-					assertTrue("$label's box is as wide as its parent", abs(box.width - parent.width) <= 1 && parent.width > 300 * DP)
-					assertTrue("$label fills its box and is 48 dp tall", slider.width == box.width && abs(slider.height - 48 * DP) <= 1)
-					val inset = listOf(touches.left - 2 * DP, touches.top.toFloat(), touches.width - (slider.width - 4 * DP), touches.height - 48 * DP)
-					assertTrue("$label takes touches 48 dp tall, 2 dp in from each end: $inset", inset.all { abs(it) <= 1 })
+					val parent = touches.parent as View
+					val inset = listOf(touches.left - 2 * DP, touches.width - (parent.width - 4 * DP), touches.height - 48 * DP)
+					assertTrue("$label takes touches 48 dp tall, 2 dp in from each end of its parent: $inset", inset.all { abs(it) <= 1 } && parent.width > 300 * DP)
 				}
 			}
-			val box = onActivity(scenario) { onScreen(described(it, SLIDER).parent as View) }
-			tap((box.left + DP).toInt(), box.centerY())
-			tap((box.right - DP).toInt(), box.centerY())
+			val touches = onActivity(scenario) { onScreen(described(it, SLIDER)) }
+			tap((touches.left - DP).toInt(), touches.centerY())
+			tap((touches.right + DP).toInt(), touches.centerY())
 			val track = track(scenario, STEPS)
 			tap(at(track, 0.75f))
 			changed(scenario, 1, STEPS) { it == 80f }

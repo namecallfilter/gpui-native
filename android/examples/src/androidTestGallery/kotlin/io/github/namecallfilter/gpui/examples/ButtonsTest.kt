@@ -106,7 +106,7 @@ class ButtonsTest {
 				val density = activity.resources.displayMetrics.density
 				for (kind in listOf("Filled", "Outlined")) {
 					val container = onScreen(container(activity, kind))
-					val label = onScreen(element(activity, kind))
+					val label = onScreen(textView(activity, kind))
 					val sides = listOf(label.left - container.left, container.right - label.right)
 					assertTrue("$kind's container is 40 dp tall: $container", abs(container.height() - 40 * density) < density / 2)
 					assertTrue("$kind's label is 16 dp in from each side: $label in $container", sides.all { abs(it - 16 * density) < density / 2 })
@@ -141,8 +141,8 @@ class ButtonsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the button labelled [label], which holds the element of that label. */
-	private fun container(activity: GpuiActivity, label: String): View = element(activity, label).parent as View
+	/** The container of the button labelled [label]. */
+	private fun container(activity: GpuiActivity, label: String): View = element(activity, label)
 
 	/** Waits for the line that says the buttons were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {

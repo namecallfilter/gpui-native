@@ -456,14 +456,14 @@ class TextTest {
 			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 				val restyle = texts(scenario, ::laidOut) { true }[RESTYLE]
 				val (text, parent) = onActivity(scenario) { activity -> views(activity)[SWAPPED].let { it to it.parent as ViewGroup } }
-				scenario.onActivity { parent.removeView(text) }
+				val index = onActivity(scenario) { parent.indexOfChild(text).also(parent::removeViewAt) }
 				Gate.started.clear()
 
 				tap(restyle)
 
 				texts(scenario, { text.createAccessibilityNodeInfo().text.toString() == "Swapped :green:" && !it.findViewById<View>(android.R.id.content).isLayoutRequested }) { true }
 				assertEquals("nothing is loaded while the text is out of its window", listOf<Any>(), Gate.started)
-				scenario.onActivity { parent.addView(text) }
+				scenario.onActivity { parent.addView(text, index) }
 				texts(scenario, { Gate.started.isNotEmpty() && laidOut(it) }) { true }
 				assertEquals("the image is loaded once the text is back in its window", listOf<Any>(GREEN), Gate.started)
 				Gate.open()
@@ -551,8 +551,9 @@ class TextTest {
 				scenario.onActivity { activity ->
 					val text = views(activity)[IMAGE_IN_LINE]
 					val parent = text.parent as ViewGroup
-					parent.removeView(text)
-					parent.addView(text)
+					val index = parent.indexOfChild(text)
+					parent.removeViewAt(index)
+					parent.addView(text, index)
 				}
 
 				texts(scenario, { Gate.cancelled.isNotEmpty() && laidOut(it) }) { true }

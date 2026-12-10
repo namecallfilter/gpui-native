@@ -1199,7 +1199,7 @@ class DragTest {
 			open(scenario)
 			val ends = ends(scenario)
 			val list = listBounds(scenario)
-			val sheet = bounds(scenario) { element(it, "Sheet").parent as View }
+			val sheet = bounds(scenario) { element(it, "Sheet") }
 			val down = SystemClock.uptimeMillis()
 			// The scrim above the open sheet takes the first finger, which no drag takes.
 			val resting = Point(sheet.exactCenterX(), sheet.top - 40f * DP)
@@ -1282,7 +1282,7 @@ class DragTest {
 			// The scrim takes the touch of a finger on it, so the list sees a touch of its own that ends as its finger lifts.
 			val scrim = onActivity(scenario) { activity ->
 				val area = Rect().also { (rows(activity).parent as View).getGlobalVisibleRect(it) }
-				val sheet = Rect().also { (element(activity, "Sheet").parent as View).getGlobalVisibleRect(it) }
+				val sheet = Rect().also { element(activity, "Sheet").getGlobalVisibleRect(it) }
 				Point(area.exactCenterX(), (area.top + sheet.top) / 2f)
 			}
 			val down = SystemClock.uptimeMillis()
@@ -1595,7 +1595,7 @@ class DragTest {
 	/** How far down the sheet is drawn from where it is open. */
 	private fun sheetY(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario, ::sheetY)
 
-	private fun sheetY(activity: GpuiActivity): Float = (element(activity, "Sheet").parent as View).translationY
+	private fun sheetY(activity: GpuiActivity): Float = element(activity, "Sheet").translationY
 
 	/** Keeps how far down the sheet is drawn at most from here on, in its one element, as [sheetY] says it. */
 	private fun deepest(activity: GpuiActivity): FloatArray = FloatArray(1).also { deepest ->

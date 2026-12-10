@@ -27,6 +27,6 @@ fn the_screen_shows_the_greeting_and_the_caption() {
 	}
 	assert_eq!(texts, [
 		"Hello, Android!",
-		"Every node on this screen is an Android view, placed by a layout that runs on the main thread."
+		"Every text on this screen is an Android view, placed by a layout that runs on the main thread."
 	]);
 }

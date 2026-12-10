@@ -249,13 +249,16 @@ class TopAppBarsTest {
 		return onScreen(titles.maxBy { onScreen(it).top }).top >= row - 1
 	}
 
-	/** Whether the screen's first line starts where the bar ends, give or take the pixel that each rounds to. */
+	/** Whether the screen's first line, whose text is in its middle, starts where the bar ends, give or take the pixel that each rounds to. */
 	private fun underTheBar(activity: GpuiActivity): Boolean =
-		abs(onScreen(element(activity, "Line 1")).top - onScreen(bar(activity)).bottom) <= 1
+		abs(onScreen(textView(activity, "Line 1")).exactCenterY() - LINE / 2 * DP - onScreen(bar(activity)).bottom) <= 1.5f
 
 	private companion object {
 		/** How far each step of a scroll goes, in dp. */
 		const val STEP = 16f
+
+		/** How tall each line is, in dp. */
+		const val LINE = 48f
 
 		const val MEDIUM_TITLE = "Exit until collapsed"
 

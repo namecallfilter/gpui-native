@@ -1,14 +1,16 @@
 //! Boxes that the box model and flexbox place: a row that wraps with gaps between its boxes, boxes
 //! spread along a row and in the middle across it, a box in the middle of its row by its auto
 //! margins, a box kept to its largest width and its smallest height, a box as high as its aspect
-//! ratio makes it, and a box placed against the corner of its parent.
+//! ratio makes it, a box placed against the corner of its parent, a box in one that only places
+//! it, which a tap on the inner box colors, and the next tap clears, and a box that is not displayed.
 //!
 //! Each box shows its label, by which the example's tests find it.
 
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Result, Window, WindowHandle, WindowOptions, div, px, rgb, white,
+	App, Application, ClickEvent, Div, Result, Window, WindowHandle, WindowOptions, div, px, rgb,
+	white,
 };
 
 fn main() {
@@ -20,11 +22,18 @@ fn main() {
 gpui::native::android_entry!(main);
 
 /// The app's one screen.
-#[derive(Debug)]
-pub struct Boxes;
+#[derive(Debug, Default)]
+pub struct Boxes {
+	/// Whether the box around G is colored.
+	colored: bool,
+}
 
 impl Render for Boxes {
-	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let color = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
+			boxes.colored = !boxes.colored;
+			cx.notify();
+		});
 		div()
 			.flex()
 			.flex_col()
@@ -32,7 +41,6 @@ impl Render for Boxes {
 			.size_full()
 			.safe_area_padding()
 			.p(px(8.))
-			.bg(white())
 			.text_xs()
 			.child(
 				area()
@@ -80,6 +88,17 @@ impl Render for Boxes {
 					.child(square("F1", 20.))
 					.child(square("F2", 20.).absolute().right(px(10.)).bottom(px(5.))),
 			)
+			.child(
+				area().w(px(200.)).child(
+					div()
+						.flex()
+						.m(px(10.))
+						.p(px(5.))
+						.when(self.colored, |outer| outer.bg(rgb(0xa5_6e3b)))
+						.child(square("G", 20.).id("G").on_click(color)),
+				),
+			)
+			.child(div().hidden().child("H"))
 	}
 }
 
@@ -104,5 +123,7 @@ fn square(label: &'static str, size: f32) -> Div {
 ///
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Boxes>> {
-	cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Boxes))
+	cx.open_window(WindowOptions::default(), |_, cx| {
+		cx.new(|_| Boxes::default())
+	})
 }

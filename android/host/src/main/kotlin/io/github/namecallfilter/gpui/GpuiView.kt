@@ -156,7 +156,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** How far up the keyboard covers this view as the nodes that avoid it were last padded. */
 	private var keyboardPadded = 0f
 
-	/** Each node's view, indexed by node id. */
+	/**
+	 * Each node's view, indexed by node id. A container has none until something first needs it, as [keepView] says, and
+	 * what is in the container is in the view around it until then.
+	 */
 	private val nodes = ArrayList<View?>()
 
 	/** The nodes that are hidden, whose views are invisible while they are not gone. */
@@ -207,6 +210,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** The list that each node that shows a row of one is given to. */
 	private val rowLists = SparseArray<ListView>()
+
+	/** The children of each node that has been given any, overlays among them, indexed by node id. */
+	private val children = ArrayList<IntArray?>()
+
+	/** The node that each node that is a child of one, and not an overlay, is in. */
+	private val parents = SparseIntArray()
 
 	/** The nodes whose focus is shown otherwise than by Android's highlight. */
 	private val focusShownOtherwise = SparseBooleanArray()
@@ -698,6 +707,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		backHandlers.clear()
 		backValues.clear()
 		rowLists.clear()
+		children.clear()
+		parents.clear()
 		focusShownOtherwise.clear()
 		frameWaits = false
 		root = null
@@ -1022,11 +1033,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.DELETE -> delete(node)
 				Wire.OpCode.SET_PROPS -> setProps(node, buffer)
 				Wire.OpCode.ENTER -> {
+					keepView(node)
 					props.node = node
 					props.enter(Wire.readAnimatedValues(buffer))
 				}
-				Wire.OpCode.SET_CHILDREN -> setChildren(nodes[node]!!, buffer)
+				Wire.OpCode.SET_CHILDREN -> setChildren(node, buffer)
 				Wire.OpCode.SET_ROOT -> {
+					keepView(node)
 					// The root's view is under the overlays.
 					if (root != null) removeViewAt(0)
 					addView(nodes[node], 0)
@@ -1062,6 +1075,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					for (offset in 0 until buffer.getInt()) {
 						val row = buffer.getInt()
 						rowLists.put(row, list)
+						keepView(row)
 						list.giveRow(start + offset, nodes[row]!!)
 					}
 				}
@@ -1093,7 +1107,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		showFrameLengths()
 		for (index in 0 until shownInBatch.size()) {
 			val node = shownInBatch.keyAt(index)
-			if (layoutLengths[node]?.layOutAll(node) == true) nodes[node]!!.requestLayout()
+			if (layoutLengths[node]?.layOutAll(node) == true) nodes[node]?.requestLayout()
 		}
 		shownInBatch.clear()
 		overlays.update()
@@ -1339,7 +1353,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * in it, apart from an overlay, which goes.
 	 */
 	private fun delete(node: Int) {
-		val view = nodes[node]!!
+		children[node] = null
+		parents.delete(node)
+		val view = nodes[node] ?: return layoutLengths.remove(node)
 		val exit = exits[node]
 		if (view is OverlayView) {
 			val declaredIn = view.declaredIn as NodeView?
@@ -1439,33 +1455,94 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	/**
-	 * Makes the children of [parent] the nodes listed next in [buffer], where an overlay is declared
-	 * in [parent] and shown in [overlays]. A child that stays where it is among those kept is not
-	 * detached, which would cancel a touch on it.
+	 * Makes the children of [node] the nodes listed next in [buffer], where an overlay is declared
+	 * in [node] and shown in [overlays].
 	 */
-	private fun setChildren(parent: View, buffer: ByteBuffer) {
-		val container = (parent as ParentView).content
+	private fun setChildren(node: Int, buffer: ByteBuffer) {
 		val count = buffer.getInt()
-		if (exits.size() > 0) keepLeaving(container, buffer, count)
-		var index = 0
-		repeat(count) {
-			val child = nodes[buffer.getInt()]!!
-			if (child is OverlayView) {
-				child.declaredIn = parent
-				return@repeat
+		val parent = nodes[node] as ParentView?
+		if (exits.size() > 0 && parent != null) keepLeaving(parent.content, buffer, count)
+		val listed = IntArray(count) { buffer.getInt() }
+		children[node] = listed
+		for (child in listed) if (nodes[child] !is OverlayView) parents.put(child, node)
+		keepViewsIn(node)
+		for (child in listed) (nodes[child] as? OverlayView)?.declaredIn = nodes[node]
+	}
+
+	private fun hasTouchBox(node: Int) = ((nodes[node] as? InteractiveView)?.touchTarget ?: 0f) > 0f
+
+	/** Gives [node], which needs a view from here on, its own if it has none, and puts that among the others. */
+	private fun keepView(node: Int) {
+		if (nodes[node] != null) return
+		createView(node, Wire.NodeKind.CONTAINER)
+		showChildren(parents.get(node, node))
+	}
+
+	/**
+	 * Shows the children of [node], giving it and them views where a child needs them: an overlay is placed by the view
+	 * it is declared in and by those of its children, an exit is drawn in the view of the parent, and a box for touches
+	 * ends where the parent does and gives way to the siblings.
+	 */
+	private fun keepViewsIn(node: Int) {
+		val listed = children[node]!!
+		val touchBoxes = listed.any(::hasTouchBox)
+		if (touchBoxes || listed.any { nodes[it] is OverlayView || exits[it] != null }) {
+			if (nodes[node] == null) createView(node, Wire.NodeKind.CONTAINER)
+		}
+		if (touchBoxes || nodes[node] is OverlayView) {
+			for (child in listed) if (nodes[child] == null) createView(child, Wire.NodeKind.CONTAINER)
+		}
+		showChildren(node)
+	}
+
+	/** Puts the views of the children of [node] in its own, or in the nearest one around it once there is one. */
+	private fun showChildren(node: Int) {
+		var holder = node
+		while (nodes[holder]?.parent == null && parents.indexOfKey(holder) >= 0) holder = parents[holder]
+		if (nodes[holder] != null) fill(holder)
+	}
+
+	/** Makes the views in that of [node] those of its children, and of the children of each that has none. */
+	private fun fill(node: Int) {
+		val container = (nodes[node] as ParentView).content
+		val end = fill(container, 0, node)
+		// Unlike removing one child, removing a range of them clears the parent of a child that is kept drawn for an
+		// exit, which it is drawn by and ends its exit in.
+		while (container.childCount > end) container.removeViewAt(end)
+	}
+
+	/**
+	 * Puts the views of what is in [node] in [container] from [start] on, and returns where they end. A view that stays
+	 * where it is among those kept is not detached, which would cancel a touch on it.
+	 */
+	private fun fill(container: ChildrenView, start: Int, node: Int): Int {
+		var index = start
+		for (child in children[node] ?: return start) {
+			val view = nodes[child]
+			if (view is OverlayView) continue
+			if (view == null) {
+				index = fill(container, index, child)
+				continue
 			}
-			if (child is InteractiveView && child.touchTarget > 0f) delegateTouches(container)
-			if (child.parent == null) {
-				container.addView(child, index)
-			} else {
-				// The child is further on. Those before it have left or come back later.
-				while (container.getChildAt(index) !== child) container.removeViewAt(index)
+			if (hasTouchBox(child)) delegateTouches(container)
+			when (view.parent) {
+				// The view is further on. Those before it have left or come back later.
+				container -> while (container.getChildAt(index) !== view) container.removeViewAt(index)
+				null -> {
+					container.addView(view, index)
+					// What is in the view is in the one around it, if the view is new, or was not shown yet.
+					if (view is ParentView) fill(child)
+				}
+				else -> {
+					// The views around a focused one have to take it that focus is in another child of theirs.
+					descendantFocusability = FOCUS_BEFORE_DESCENDANTS
+					container.take(view, index)
+					descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+				}
 			}
 			index++
 		}
-		// Unlike removing one child, removing a range of them clears the parent of a child that is kept drawn for an
-		// exit, which it is drawn by and ends its exit in.
-		while (container.childCount > index) container.removeViewAt(index)
+		return index
 	}
 
 	/**
@@ -1489,6 +1566,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	private fun create(node: Int, kind: Int) {
+		if (node == nodes.size) {
+			nodes.add(null)
+			children.add(null)
+		}
+		if (kind != Wire.NodeKind.CONTAINER) createView(node, kind)
+	}
+
+	private fun createView(node: Int, kind: Int) {
 		val view = when (kind) {
 			Wire.NodeKind.CONTAINER -> ContainerView(context, node, drags)
 			Wire.NodeKind.TEXT -> TextNodeView(context, node)
@@ -1509,24 +1594,32 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		// Android decides whether to draw its focus highlight over a view only as the view gains focus, so
 		// `highlightFocus` draws it instead.
 		view.defaultFocusHighlightEnabled = false
-		if (node == nodes.size) nodes.add(view) else nodes[node] = view
-		props.node = node
-		props.resetAll()
-		props.applyTransitions()
+		nodes[node] = view
+		// A container has its layout props before its view, which shows them.
+		val lengths = layoutLengths[node]
+		layoutLengths.remove(node)
+		propsOf(node) {
+			resetAll()
+			applyTransitions()
+		}
+		if (lengths != null) layoutLengths.put(node, lengths)
 	}
 
 	private fun setProps(node: Int, buffer: ByteBuffer) {
 		props.node = node
+		var inParent = false
 		while (true) {
 			val entry = buffer.getShort().toInt() and 0xFFFF
 			when {
 				entry == Wire.PROP_END -> {
 					// A prop that changes along with the node's transitions moves by the ones it had before.
 					props.applyTransitions()
+					if (inParent && parents.indexOfKey(node) >= 0) keepViewsIn(parents[node])
 					return
 				}
 				entry and Wire.PROP_BIND != 0 -> {
 					val prop = entry xor Wire.PROP_BIND
+					keepView(node)
 					transitions.stop(node, prop)
 					drivenValues.bind(node, prop, buffer)
 				}
@@ -1536,8 +1629,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					props.reset(prop)
 				}
 				else -> {
+					// The app sets a prop only to what is not its default.
+					if (!LAYOUT_PROPS[entry]) keepView(node)
 					drivenValues.unbind(node, entry)
 					props.read(entry, buffer)
+					if (entry == Wire.PropId.EXIT || entry == Wire.PropId.TOUCH_TARGET) inParent = true
 				}
 			}
 		}
@@ -1721,10 +1817,13 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * Gives [view], the view of a node, the frame of the node's last layout, and so each view of a
 	 * node in it. A list places the views of its rows itself, each when it has laid the row out.
 	 */
-	internal fun place(view: View) {
+	internal fun place(view: View) = place(view, 0, 0)
+
+	/** Places [view] as above, where the frame of the node it is in starts at [left] and [top] in the view around it. */
+	private fun place(view: View, left: Int, top: Int) {
 		val node = (view as NodeView).node
-		val x = frames[4 * node].toInt()
-		val y = frames[4 * node + 1].toInt()
+		val x = left + frames[4 * node].toInt()
+		val y = top + frames[4 * node + 1].toInt()
 		val width = frames[4 * node + 2].toInt()
 		val height = frames[4 * node + 3].toInt()
 		when (view) {
@@ -1737,9 +1836,17 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		translations[node]?.moveBy(view, resources.displayMetrics.density)
 		reportedFrames[node]?.let { reportFrame(node, it) }
-		if (view is ParentView) {
-			val content = view.content
-			for (index in 0 until content.childCount) place(content.getChildAt(index))
+		if (view is ParentView) placeIn(node, 0, 0)
+	}
+
+	/** Places the views of what is in [node], whose frame starts at [left] and [top] in the view that they are in. */
+	private fun placeIn(node: Int, left: Int, top: Int) {
+		for (child in children[node] ?: return) {
+			when (val view = nodes[child]) {
+				null -> placeIn(child, left + frames[4 * child].toInt(), top + frames[4 * child + 1].toInt())
+				is OverlayView -> Unit
+				else -> place(view, left, top)
+			}
 		}
 	}
 
@@ -1787,10 +1894,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Gives each prop to the view of [node], apart from those only the layout uses. */
 	private inner class Props : Wire.PropReader() {
 		var node = 0
-		private val view: View get() = (if (node < 0) exiting[node] else nodes[node])!!
+		private val view: View get() = viewOrNull!!
+		private val viewOrNull: View? get() = if (node < 0) exiting[node] else nodes[node]
 
 		override fun display(value: Int) {
-			view.visibility = when {
+			if (value == Wire.Display.NONE) keepView(node)
+			viewOrNull?.visibility = when {
 				value == Wire.Display.NONE -> GONE
 				hidden[node] -> INVISIBLE
 				else -> VISIBLE
@@ -2086,7 +2195,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val lengths = layoutLengths[node] ?: if (LayoutLengths.isDefault(prop, reader.tag, length)) return else lengths()
 			lengths.laidOut(prop, reader.tag, length)
 			setRead()
-			if (laysOut(prop, view) && lengths.layOut(node, prop)) view.requestLayout()
+			if (laysOut(prop, viewOrNull) && lengths.layOut(node, prop)) viewOrNull?.requestLayout()
 		}
 
 		private fun lengths(): LayoutLengths = layoutLengths[node] ?: LayoutLengths().also { layoutLengths.put(node, it) }
@@ -2099,7 +2208,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 */
 		fun follow(buffer: ByteBuffer): Boolean {
 			reader.read(buffer.getShort().toInt() and 0xFFFF, buffer)
-			if (view.isLaidOut && !shownAtOnce[node]) {
+			if (viewOrNull?.isLaidOut == true && !shownAtOnce[node]) {
 				setRead()
 				return false
 			}
@@ -2136,11 +2245,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		private fun showLayout(prop: Int, tag: Int, length: Float) {
 			val lengths = lengths()
 			lengths.show(prop, tag, length)
-			if (!laysOut(prop, view)) return
+			if (!laysOut(prop, viewOrNull)) return
 			if (applying) {
 				shownInBatch.put(node, true)
 			} else if (lengths.layOut(node, prop)) {
-				view.requestLayout()
+				viewOrNull?.requestLayout()
 				if (placing) shownWhilePlacing = true
 			}
 		}
@@ -2493,9 +2602,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun touchTarget(value: Float) {
-			val view = view as? InteractiveView ?: return
-			view.touchTarget = pixels(value)
-			if (value > 0f) (this.view.parent as? ViewGroup)?.let(::delegateTouches)
+			(view as? InteractiveView)?.touchTarget = pixels(value)
 		}
 
 		override fun overflowX(value: Int) {
@@ -2658,6 +2765,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		private val BORDER_WIDTHS = Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH
 
+		/** The props that only lay a node out, where its view shows none of them, apart from a display of none. */
+		private val LAYOUT_PROPS = BitSet().apply {
+			set(Wire.PropId.DISPLAY, Wire.PropId.PADDING_LEFT + 1)
+			set(Wire.PropId.FLEX_SHRINK)
+			set(Wire.PropId.MARGIN_TOP, Wire.PropId.INSET_LEFT + 1)
+			set(Wire.PropId.AVOID_KEYBOARD)
+			set(Wire.PropId.SAFE_AREA_PADDING)
+			set(Wire.PropId.TRACKED_FRAME)
+		}
+
 		/**
 		 * The id of the platform's preferred dialog width, `config_prefDialogWidth`, which Android measures a dialog window
 		 * that wraps its content at first, or 0 on a device that has none by that name: the platform keeps it out of its
@@ -2678,8 +2795,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 * Whether the layout gives room to [prop] of the node whose view is [view], so that the view is laid out again as
 		 * it shows another value: a size, a padding, a margin, a gap or the width of a border that is not an overlay.
 		 */
-		private fun laysOut(prop: Int, view: View): Boolean =
-			LayoutLengths.has(prop) || prop in BORDER_WIDTHS && (view.background as? Box)?.borderOverlay != true
+		private fun laysOut(prop: Int, view: View?): Boolean =
+			LayoutLengths.has(prop) || prop in BORDER_WIDTHS && (view?.background as? Box)?.borderOverlay != true
 
 		/** The factories of native views, by the name each is registered as. They belong to the main thread. */
 		private val nativeViews = HashMap<String, (Context) -> View>()

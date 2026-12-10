@@ -775,8 +775,8 @@ class ValuesTest {
 
 	/** The colors that the text and the two icons that follow how far the panel is in are drawn in, in that order. */
 	private fun tints(activity: GpuiActivity): List<Int?> =
-		listOf(Drawn(element(activity, "Tinted")).opaque()) +
-			listOf("Bluing", "Reddening").map { Drawn(element(activity, it)).at(TINT / 2, TINT / 2) }
+		listOf(Drawn(textView(activity, "Tinted")).opaque()) +
+			listOf("Bluing", "Reddening").map { Drawn(neighbor(activity, it, 1)).at(TINT / 2, TINT / 2) }
 
 	/** How far round the spinner went on from where it stood in the first frame that drew it turned, and how far it can. */
 	private class Turn {

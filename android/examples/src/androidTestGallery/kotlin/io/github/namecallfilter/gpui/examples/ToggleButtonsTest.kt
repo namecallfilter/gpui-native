@@ -172,8 +172,8 @@ class ToggleButtonsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the toggle button labelled [label], which holds the element of that label. */
-	private fun container(activity: GpuiActivity, label: String): View = element(activity, label).parent as View
+	/** The container of the toggle button labelled [label]. */
+	private fun container(activity: GpuiActivity, label: String): View = element(activity, label)
 
 	/**
 	 * How far [view], drawn at [PIXELS_PER_DP], draws the first and the second row of pixels at the middle of its top edge

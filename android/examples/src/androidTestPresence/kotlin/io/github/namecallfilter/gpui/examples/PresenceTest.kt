@@ -76,6 +76,7 @@ class PresenceTest {
 				"card $card rises and fades in, frame after frame: $entering",
 				entering.zipWithNext().all { (earlier, later) -> later.alpha >= earlier.alpha && later.y <= earlier.y },
 			)
+			assertTrue("the stripe of card $card has no transition to enter by: $entering", entering.all { it.stripe == WHITE })
 		}
 	}
 

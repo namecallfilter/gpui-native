@@ -24,8 +24,8 @@ class ButtonSizesTest {
 			onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
 				for (size in SIZES) {
-					val label = element(activity, size.name)
-					val container = label.parent as ViewGroup
+					val label = textView(activity, size.name)
+					val container = element(activity, size.name) as ViewGroup
 					val icon = container.getChildAt(0)
 					assertDp("${size.name}'s container's height", size.height, container.height, density)
 					assertDp("${size.name}'s space before its icon", size.side, icon.left, density)
@@ -80,8 +80,8 @@ class ButtonSizesTest {
 		}
 	}
 
-	/** The extra large toggle button's container, which holds the element of its label. */
-	private fun toggle(activity: GpuiActivity): View = element(activity, "Checked").parent as View
+	/** The extra large toggle button's container. */
+	private fun toggle(activity: GpuiActivity): View = element(activity, "Checked")
 
 	private fun assertDp(what: String, dp: Int, px: Int, density: Float) =
 		assertTrue("$what is $dp dp: $px px", abs(px - dp * density) <= 1f)

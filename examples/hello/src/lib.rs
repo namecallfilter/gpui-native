@@ -33,7 +33,7 @@ impl Render for Hello {
 			.child(Greeting {
 				name: self.name.clone(),
 			})
-			.child("Every node on this screen is an Android view, placed by a layout that runs on the main thread.")
+			.child("Every text on this screen is an Android view, placed by a layout that runs on the main thread.")
 	}
 }
 

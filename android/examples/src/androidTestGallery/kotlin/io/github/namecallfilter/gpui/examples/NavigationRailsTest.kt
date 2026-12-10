@@ -298,19 +298,21 @@ class NavigationRailsTest {
 		check(described(activity, label).performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)) { "$label cannot be clicked" }
 	}
 
-	/** The item whose label is [label]. Its content holds its indicator's place, its icon's, and its labels', under its icon and beside it. */
-	private fun item(activity: GpuiActivity, label: String): ViewGroup = element(activity, label).parent.parent.parent as ViewGroup
+	/** The item whose label is [label], which services are told is an item of the rail's column. */
+	private fun item(activity: GpuiActivity, label: String): View =
+		generateSequence(element(activity, label)) { it.parent as View }.first { it.createAccessibilityNodeInfo().collectionItemInfo != null }
 
-	private fun content(item: ViewGroup): ViewGroup = item.getChildAt(0) as ViewGroup
+	/** The indicator of [item], the first of what is in it to draw a box. */
+	private fun pill(item: View): View = views(item).first { it !== item && it.background != null }
 
-	/** What draws the indicator of [item], in the first child of the indicator's place. */
-	private fun pill(item: ViewGroup): View = ((content(item).getChildAt(0) as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0)
+	/** What [item] shows: its icon, its label under the icon, and its label beside it. */
+	private fun shown(item: View): List<View> = views(item).filter { it !is ViewGroup }
 
-	private fun icon(item: ViewGroup): View = (content(item).getChildAt(1) as ViewGroup).getChildAt(0)
+	private fun icon(item: View): View = shown(item)[0]
 
-	private fun under(item: ViewGroup): View = (content(item).getChildAt(2) as ViewGroup).getChildAt(0)
+	private fun under(item: View): View = shown(item)[1]
 
-	private fun beside(item: ViewGroup): View = (content(item).getChildAt(3) as ViewGroup).getChildAt(0)
+	private fun beside(item: View): View = shown(item)[2]
 
 	/** The rail, which holds its header and the column of its items, among them the one labelled [label]. */
 	private fun rail(activity: GpuiActivity, label: String = "Add"): View = item(activity, label).parent.parent as View

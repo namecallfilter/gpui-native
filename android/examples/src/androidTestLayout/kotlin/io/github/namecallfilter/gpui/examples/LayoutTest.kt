@@ -1,10 +1,12 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Color
 import android.view.View
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +43,43 @@ class LayoutTest {
 		assertFrames("F1" to listOf(0, 0, 20, 20), "F2" to listOf(170, 35, 20, 20))
 	}
 
+	@Test
+	fun aBoxThatOnlyPlacesAnotherHasNoViewAndTheOtherIsInTheViewAroundItAtItsMarginAndPadding() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::laidOut) { it.size == BOXES }
+			onActivity(scenario) { activity ->
+				val box = element(activity, "G")
+				assertTrue("G's frame is ${Frame(box)}", Frame(box).isDp(15, 15, 20, 20))
+				assertEquals(GRAY, Drawn(box.parent as View).at(0, 0))
+			}
+		}
+	}
+
+	@Test
+	fun aBoxThatComesToDrawGetsAViewThatHoldsWhatIsInItAndKeepsItWhenItStops() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::laidOut) { it.size == BOXES }
+			for (color in listOf(BROWN, Color.TRANSPARENT)) {
+				onActivity(scenario) { click(it, "G") }
+				await("G to be in a box of its own") {
+					onActivity(scenario) { activity ->
+						val box = element(activity, "G")
+						val outer = box.parent as View
+						laidOut(activity) && Frame(box).isDp(5, 5, 20, 20) && Frame(outer).isDp(10, 10, 180, 30) && Drawn(outer).at(0, 0) == color
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	fun aBoxThatIsNotDisplayedHidesWhatIsInItThoughItOnlyPlacesIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			texts(scenario, ::laidOut) { it.size == BOXES }
+			assertEquals(View.GONE, onActivity(scenario) { element(it, "H").visibility })
+		}
+	}
+
 	/**
 	 * Checks that the box labelled with each label is at the x and y and of the width and height in dp that it is paired
 	 * with. The y of a box [inRoot] is below the safe area, which the root is padded by.
@@ -67,6 +106,8 @@ class LayoutTest {
 	private fun laidOut(activity: GpuiActivity): Boolean = !activity.findViewById<View>(android.R.id.content).isLayoutRequested
 
 	private companion object {
-		const val BOXES = 10
+		const val BOXES = 11
+		const val GRAY = 0xffdddddd.toInt()
+		const val BROWN = 0xffa56e3b.toInt()
 	}
 }

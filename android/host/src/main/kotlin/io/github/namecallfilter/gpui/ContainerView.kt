@@ -34,7 +34,7 @@ internal interface InteractiveView : NodeView {
 /** The view of a node that can have children. */
 internal interface ParentView : InteractiveView {
 	/** The view that holds the views of the node's children. */
-	val content: ViewGroup
+	val content: ChildrenView
 }
 
 /**
@@ -48,23 +48,41 @@ internal fun ViewGroup.refreshDuplicates() {
 	}
 }
 
-/**
- * A view between a node's view and the views of what the node holds. It takes the state of the node's view, which a
- * view in it that takes its parent's state takes through it.
- */
-internal abstract class NodeContent(context: Context) : ViewGroup(context) {
-	init {
-		isDuplicateParentStateEnabled = true
-	}
-
+/** A view that holds the views of what a node holds. */
+internal abstract class ChildrenView(context: Context) : ViewGroup(context) {
 	override fun drawableStateChanged() {
 		super.drawableStateChanged()
 		refreshDuplicates()
 	}
+
+	/**
+	 * Moves [view] here, at [index], from the view around this one that it is in. Android cancels a touch on it, as the
+	 * touch comes to it through the view it was in, but does not detach it from the window, which would also take its
+	 * focus, restart the keyboard's input and stop its scroll.
+	 */
+	fun take(view: View, index: Int) {
+		val from = view.parent as ChildrenView
+		view.dispatchStartTemporaryDetach()
+		// Each view around a focused one keeps which child focus is in, and would unfocus the old child for a new one.
+		if (view.hasFocus()) from.clearChildFocus(view)
+		from.detachViewFromParent(view)
+		attachViewToParent(view, index, view.layoutParams)
+		view.dispatchFinishTemporaryDetach()
+	}
+}
+
+/**
+ * A view between a node's view and the views of what the node holds. It takes the state of the node's view, which a
+ * view in it that takes its parent's state takes through it.
+ */
+internal abstract class NodeContent(context: Context) : ChildrenView(context) {
+	init {
+		isDuplicateParentStateEnabled = true
+	}
 }
 
 internal class ContainerView(context: Context, override val node: Int, private val drags: Drags) :
-	ViewGroup(context),
+	ChildrenView(context),
 	ParentView,
 	OverflowView,
 	NestedScrollingParent3 {
@@ -72,7 +90,7 @@ internal class ContainerView(context: Context, override val node: Int, private v
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
 	override var occludes = false
-	override val content: ViewGroup get() = this
+	override val content: ChildrenView get() = this
 	override val overflow = Overflow(this)
 
 	init {
@@ -84,11 +102,6 @@ internal class ContainerView(context: Context, override val node: Int, private v
 
 	// A container does not scroll, so a view in it is pressed as soon as a finger is on it.
 	override fun shouldDelayChildPressedState(): Boolean = false
-
-	override fun drawableStateChanged() {
-		super.drawableStateChanged()
-		refreshDuplicates()
-	}
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 

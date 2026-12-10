@@ -683,10 +683,10 @@ class OverlayTest {
 		return line.first { it.text.startsWith("List menu: ") }.text.removePrefix("List menu: ")
 	}
 
-	/** Whether the list's menu is placed against where its button is drawn as [placement] says. */
+	/** Whether the box 4 dp around the list's menu is placed against where its button is drawn as [placement] says. */
 	private fun placedAgainstItsButton(activity: GpuiActivity, placement: String): Boolean {
 		val button = drawn(elementOrNull(activity, "List menu") ?: return false)
-		val menu = drawn(elementOrNull(activity, "List menu item") ?: return false)
+		val menu = drawn(elementOrNull(activity, "List menu item") ?: return false).apply { inset(-dp(activity, 4), -dp(activity, 4)) }
 		fun near(a: Int, b: Int) = abs(a - b) <= 1
 		return when (placement) {
 			"bottom start" -> near(menu.top, button.bottom) && near(menu.left, button.left)

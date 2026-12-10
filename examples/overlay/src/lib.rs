@@ -16,10 +16,10 @@
 //! one on the snackbar does not. The box's overlay is shown only while the box is, and the box says
 //! how many times a finger has gone down on the overlay. The list's menu
 //! opens against another side of where its button is drawn each time, follows the row as the list
-//! scrolls, and is shown only while the row is. Its overlay pads it, and the menu, not the padding,
-//! is placed against the button. The dialog grows from 0.8 of its size as it opens,
-//! taking every touch from its first frame, and shrinks back to 0.8 as it closes, taking none. A
-//! modal overlay that the app keeps hidden takes nothing.
+//! scrolls, and is shown only while the row is. Its overlay pads it, and the box that it is in,
+//! not the padding, is placed against the button, which keeps the menu 4 dp from it. The dialog
+//! grows from 0.8 of its size as it opens, taking every touch from its first frame, and shrinks
+//! back to 0.8 as it closes, taking none. A modal overlay that the app keeps hidden takes nothing.
 //!
 //! The lines at the top say what is open, how the dialog last closed, how many times the menu was
 //! picked from, how many touches reached the box beneath and what the dialog's field holds. The
@@ -252,10 +252,9 @@ impl Screen {
 			.on_back(close)
 			.child(
 				div()
-					.w(px(120.))
-					.p(px(12.))
-					.bg(rgb(GREEN))
-					.child("List menu item"),
+					.w(px(128.))
+					.p(px(4.))
+					.child(div().p(px(12.)).bg(rgb(GREEN)).child("List menu item")),
 			)
 			.into_any_element()
 	}

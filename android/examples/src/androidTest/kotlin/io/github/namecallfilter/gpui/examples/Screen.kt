@@ -363,7 +363,21 @@ internal fun color(activity: GpuiActivity, label: String): Int {
 	return bitmap.getPixel(0, 0)
 }
 
-/** The view of the element whose only child is the text [label]. */
+/** The view of the text [text]. */
+internal fun textView(activity: GpuiActivity, text: String): View =
+	checkNotNull(textViewOrNull(activity, text)) { "nothing shows $text" }
+
+/** The view of the text [text], if anything shows it. */
+internal fun textViewOrNull(activity: GpuiActivity, text: String): View? = find(activity.findViewById(android.R.id.content), text)
+
+/** The view [places] after that of the text [text], or before it where [places] is negative, in the view that holds both. */
+internal fun neighbor(activity: GpuiActivity, text: String, places: Int): View {
+	val view = textView(activity, text)
+	val parent = view.parent as ViewGroup
+	return parent.getChildAt(parent.indexOfChild(view) + places)
+}
+
+/** The view that holds that of the text [label], which is of the nearest element around the text that does more than lay it out. */
 internal fun element(activity: GpuiActivity, label: String): View =
 	checkNotNull(elementOrNull(activity, label)) { "nothing shows $label" }
 
@@ -378,9 +392,9 @@ internal fun describedOrNull(activity: GpuiActivity, label: String): View? {
 	return found.firstOrNull { it.contentDescription?.toString() == label }
 }
 
-/** The view of the element whose only child is the text [label], if anything shows it. */
+/** The view that holds that of the text [label], as [element] finds it, if anything shows the text. */
 internal fun elementOrNull(activity: GpuiActivity, label: String): View? =
-	find(activity.findViewById(android.R.id.content), label)?.parent as View?
+	textViewOrNull(activity, label)?.parent as View?
 
 /** Takes the app's view out of its window and puts it back. */
 internal fun reattach(activity: Activity) {
