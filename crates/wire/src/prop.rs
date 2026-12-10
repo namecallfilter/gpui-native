@@ -12,6 +12,7 @@ use crate::drag::Drag;
 use crate::frame_length::{FrameId, FrameLengths};
 use crate::gradient::Gradient;
 use crate::outline::Outline;
+use crate::pinch::Pinch;
 use crate::reader::Reader;
 use crate::sides::Sides;
 use crate::text_runs::TextRuns;
@@ -287,6 +288,9 @@ props! {
 	/// that starts either starts both. They move different values, and neither has content scroll
 	/// at a bound. A node that has this has a `Drag`.
 	DragAcross = 93 => Option<Drag<'text>> = None,
+	/// The pinch that the node declares, if it does. Of the nodes under two fingers that declare
+	/// one, the innermost is the one whose pinch they start.
+	Pinch = 94 => Option<Pinch> = None,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

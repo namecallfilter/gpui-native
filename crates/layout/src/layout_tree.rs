@@ -181,9 +181,9 @@ impl LayoutTree {
 	/// - `ListScrollTo` names a list, and a row that the list has or the one after its last.
 	///   `ListScrollToStart` names a list.
 	/// - `CreateValue` names a value that does not exist, and the other value ops, each binding,
-	///   `ScrollValues`, `PressValues`, `Drag` and `DragAcross` a value that does. `ScrollValues`
-	///   names only scroll-linked values, `PressValues` only press-linked ones, and `Drag` and
-	///   `DragAcross` a free one.
+	///   `ScrollValues`, `PressValues`, `Drag`, `DragAcross` and `Pinch` values that do.
+	///   `ScrollValues` names only scroll-linked values, `PressValues` only press-linked ones, and
+	///   `Drag`, `DragAcross` and `Pinch` only free ones.
 	///   `DeleteValue` names a value that no prop names. A prop names no value once it is set to
 	///   another or reset, or its node is deleted.
 	///

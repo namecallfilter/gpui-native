@@ -160,6 +160,7 @@ internal object Wire {
 		const val LONG_PRESSABLE = 91
 		const val DOUBLE_TAPPABLE = 92
 		const val DRAG_ACROSS = 93
+		const val PINCH = 94
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -915,6 +916,30 @@ internal object Wire {
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 		)
 
+	/**
+	 * A pinch that a node declares, which moves the value [scale] from [minScale] to [maxScale], the
+	 * value [rotation] in degrees and the values [panX] and [panY] in dp with two fingers, each if it
+	 * names one.
+	 */
+	data class Pinch(
+		val scale: Int?,
+		val minScale: Float,
+		val maxScale: Float,
+		val rotation: Int?,
+		val panX: Int?,
+		val panY: Int?,
+	)
+
+	internal fun readPinch(buffer: ByteBuffer) =
+		Pinch(
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			buffer.getFloat(),
+			buffer.getFloat(),
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+			if (buffer.get().toInt() != 0) buffer.getInt() else null,
+		)
+
 	/** Is given the value of each prop that a transition can move, as [PropReader] is. */
 	abstract class AnimatedPropReader {
 		abstract fun width(tag: Int, value: Float)
@@ -1144,6 +1169,7 @@ internal object Wire {
 		abstract fun longPressable(value: Boolean)
 		abstract fun doubleTappable(value: Boolean)
 		abstract fun dragAcross(value: Drag?)
+		abstract fun pinch(value: Pinch?)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1288,6 +1314,7 @@ internal object Wire {
 				PropId.LONG_PRESSABLE -> longPressable(buffer.get().toInt() != 0)
 				PropId.DOUBLE_TAPPABLE -> doubleTappable(buffer.get().toInt() != 0)
 				PropId.DRAG_ACROSS -> dragAcross(if (buffer.get().toInt() != 0) readDrag(buffer) else null)
+				PropId.PINCH -> pinch(if (buffer.get().toInt() != 0) readPinch(buffer) else null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1435,6 +1462,7 @@ internal object Wire {
 				PropId.LONG_PRESSABLE -> longPressable(false)
 				PropId.DOUBLE_TAPPABLE -> doubleTappable(false)
 				PropId.DRAG_ACROSS -> dragAcross(null)
+				PropId.PINCH -> pinch(null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1581,6 +1609,7 @@ internal object Wire {
 			longPressable(false)
 			doubleTappable(false)
 			dragAcross(null)
+			pinch(null)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

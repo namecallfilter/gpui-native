@@ -125,7 +125,8 @@ asks for a permission, has the user pick photos and a file in the system's picke
 sheet and is opened by links, `examples/background` is an app that a `WorkManager` worker and a
 broadcast receiver call with no Activity, and that posts a notification of each message they bring,
 whose tap opens the app with a link, `examples/gestures` is cards in a page that scrolls, one of which
-tells a click, a double tap and a long press apart, and a puck that a finger drags both ways at once,
+tells a click, a double tap and a long press apart, a puck that a finger drags both ways at once, and
+a dial and a map that two fingers scale and turn,
 `examples/locale` is an app that greets the user in their language and that Android mirrors where it is
 written from right to left, `examples/overflow`
 is children drawn past their parents

@@ -7,11 +7,18 @@
 //! with it. The puck then goes on to the side of the field that the finger flings it to or left it
 //! nearer to, and stays as far down as the finger left it. A tap on the field puts the puck's corner
 //! there. "Center" puts the puck halfway across, even while a finger drags it, which then moves it
-//! only up and down. A click on the line clears it and puts the puck back at its field's corner.
+//! only up and down.
+//!
+//! Two fingers scale and turn "Dial" about its middle, and scroll the page if they move side by side.
+//! "Map" is also moved by them, so that what is under each stays there, and by one finger. "Fit" puts
+//! the map back to its own size, even while fingers pinch it, and "Lock" keeps fingers from pinching it
+//! until it is clicked again.
+//!
+//! A click on the line clears it, unlocks the map and puts everything back where it was.
 
 use gpui::native::{
 	AccessibleElement, Bound, DoubleTapEvent, Drag, DragEnded, DrivenElement, DrivenValue,
-	GestureElement, LongPressEvent, SafeAreaElement,
+	GestureElement, LongPressEvent, Pinch, SafeAreaElement,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -36,6 +43,15 @@ const DOWN: f32 = 104.;
 /// The side of the puck, in dp.
 const PUCK: f32 = 56.;
 
+/// The least and the most that fingers scale the dial and the map to.
+const SCALES: (f32, f32) = (0.5, 4.);
+
+/// How far either way the dial and the map turn, in degrees.
+const TURNS: f32 = 3600.;
+
+/// How far each way the map moves, in dp.
+const MOVES: f32 = 2000.;
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Gestures {
@@ -45,28 +61,109 @@ pub struct Gestures {
 	x: Entity<DrivenValue>,
 	/// How far down its field the puck is, in dp.
 	y: Entity<DrivenValue>,
+	dial: Turned,
+	map: Turned,
+	/// How far across the map is moved, in dp.
+	map_x: Entity<DrivenValue>,
+	/// How far down the map is moved, in dp.
+	map_y: Entity<DrivenValue>,
+	/// Whether fingers do not pinch the map.
+	locked: bool,
+}
+
+/// How an element that fingers pinch is drawn.
+#[derive(Debug)]
+struct Turned {
+	/// How many times its size it is.
+	scale: Entity<DrivenValue>,
+	/// How far it is turned, in degrees clockwise.
+	rotation: Entity<DrivenValue>,
+}
+
+impl Turned {
+	fn new(scaled: &'static str, turned: &'static str, cx: &mut Context<Gestures>) -> Self {
+		Self {
+			scale: Gestures::value(1., scaled, cx),
+			rotation: Gestures::value(0., turned, cx),
+		}
+	}
+
+	/// The pinch that scales and turns the element.
+	fn pinch(&self) -> Pinch {
+		Pinch::new()
+			.scale(&self.scale, SCALES.0..=SCALES.1)
+			.rotate(&self.rotation)
+	}
+
+	/// A square that shows `name`, scaled and turned as this says.
+	fn square(&self, name: &'static str) -> Div {
+		let (least, most) = SCALES;
+		div()
+			.flex_none()
+			.size(px(160.))
+			.p_4()
+			.bg(rgb(0xbf_d8f2))
+			.accessibility(|a| a.label(name))
+			.bind(&self.scale, Bound::scale_x([(least, least), (most, most)]))
+			.bind(&self.scale, Bound::scale_y([(least, least), (most, most)]))
+			.bind(
+				&self.rotation,
+				Bound::rotate([(-TURNS, -TURNS), (TURNS, TURNS)]),
+			)
+			.child(name)
+	}
 }
 
 impl Gestures {
 	fn new(cx: &mut Context<Self>) -> Self {
-		let [x, y] = ["across", "down"].map(|way| {
-			let value = cx.new(|cx| DrivenValue::free(0., cx));
-			cx.subscribe(&value, move |gestures: &mut Self, _, ended, cx| {
-				let made = match ended {
-					DragEnded::Settled { number, .. } => format!("Puck {way} to {number:.0}"),
-					DragEnded::Cancelled(_) => format!("Puck stopped {way}"),
-				};
-				gestures.made.push(made.into());
-				cx.notify();
-			})
-			.detach();
-			value
-		});
 		Self {
 			made: Vec::new(),
-			x,
-			y,
+			x: Self::value(0., "Puck across", cx),
+			y: Self::value(0., "Puck down", cx),
+			dial: Turned::new("Dial scaled", "Dial turned", cx),
+			map: Turned::new("Map scaled", "Map turned", cx),
+			map_x: Self::value(0., "Map across", cx),
+			map_y: Self::value(0., "Map down", cx),
+			locked: false,
 		}
+	}
+
+	/// A value at `number` whose drags and pinches the line names as `what`.
+	fn value(number: f32, what: &'static str, cx: &mut Context<Self>) -> Entity<DrivenValue> {
+		let value = cx.new(|cx| DrivenValue::free(number, cx));
+		cx.subscribe(&value, move |gestures, _, ended, cx| {
+			let made = match ended {
+				DragEnded::Settled { number, .. } => format!("{what} to {number:.0}"),
+				DragEnded::Cancelled(_) => format!("{what} stopped"),
+			};
+			gestures.made.push(made.into());
+			cx.notify();
+		})
+		.detach();
+		value
+	}
+
+	fn map(&self) -> Div {
+		let Self { map_x, map_y, .. } = self;
+		let along = |axis, value| {
+			Drag::new(axis, value)
+				.bounds(-MOVES..=MOVES)
+				.travel(px(2. * MOVES))
+		};
+		self.map
+			.square("Map")
+			.bind(
+				map_x,
+				Bound::translate_x([(-MOVES, px(-MOVES)), (MOVES, px(MOVES))]),
+			)
+			.bind(
+				map_y,
+				Bound::translate_y([(-MOVES, px(-MOVES)), (MOVES, px(MOVES))]),
+			)
+			.drag(along(Axis::Horizontal, map_x).across(along(Axis::Vertical, map_y)))
+			.when(!self.locked, |map| {
+				map.pinch(self.map.pinch().pan(map_x, map_y))
+			})
 	}
 
 	/// The field that the puck moves in.
@@ -159,8 +256,21 @@ impl Render for Gestures {
 		};
 		let clear = cx.listener(|gestures: &mut Self, _, _, cx| {
 			gestures.made.clear();
-			for value in [&gestures.x, &gestures.y] {
+			gestures.locked = false;
+			let Self {
+				x,
+				y,
+				dial,
+				map,
+				map_x,
+				map_y,
+				..
+			} = &*gestures;
+			for value in [x, y, &dial.rotation, &map.rotation, map_x, map_y] {
 				value.update(cx, |value, cx| value.set(0., cx));
+			}
+			for value in [&dial.scale, &map.scale] {
+				value.update(cx, |value, cx| value.set(1., cx));
 			}
 			cx.notify();
 		});
@@ -168,6 +278,13 @@ impl Render for Gestures {
 			gestures
 				.x
 				.update(cx, |value, cx| value.set(ACROSS / 2., cx));
+		});
+		let fit = cx.listener(|gestures: &mut Self, _, _, cx| {
+			gestures.map.scale.update(cx, |value, cx| value.set(1., cx));
+		});
+		let lock = cx.listener(|gestures: &mut Self, _, _, cx| {
+			gestures.locked = !gestures.locked;
+			cx.notify();
 		});
 		div()
 			.flex()
@@ -188,7 +305,23 @@ impl Render for Gestures {
 					.child(Self::photo(cx))
 					.child(card("Note").on_click(Self::show("Note opened", cx)))
 					.child(self.field())
-					.child(div().id("center").on_click(center).child("Center"))
+					.child(
+						div()
+							.flex()
+							.flex_none()
+							.gap_4()
+							.child(div().id("center").on_click(center).child("Center"))
+							.child(div().id("fit").on_click(fit).child("Fit"))
+							.child(div().id("lock").on_click(lock).child("Lock")),
+					)
+					.child(
+						div()
+							.flex()
+							.flex_none()
+							.gap_4()
+							.child(self.dial.square("Dial").pinch(self.dial.pinch()))
+							.child(self.map()),
+					)
 					.child(div().flex_none().h(px(800.))),
 			)
 	}

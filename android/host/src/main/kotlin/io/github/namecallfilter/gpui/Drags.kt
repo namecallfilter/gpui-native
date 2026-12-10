@@ -121,9 +121,11 @@ internal class Drags(context: Context, private val host: Host, private val value
 	/** The drags that the finger runs, each until the finger lifts or another writer takes its value over. */
 	private val held = ArrayList<Held>(2)
 
+	/** The node whose drag took the touch, or [NO_DRAG]. */
+	private var takenBy = NO_DRAG
+
 	/** Whether a drag took the touch, which the host's view then takes from the views in it. */
-	var taken = false
-		private set
+	val taken get() = takenBy != NO_DRAG
 
 	/**
 	 * The nested scrolls of content that go on, by the view of the node whose drag takes them. A view can go before its
@@ -191,12 +193,20 @@ internal class Drags(context: Context, private val host: Host, private val value
 		end()
 	}
 
+	/** Whether a pinch of [node] can take the touch, which the drag of another node keeps once it took it. */
+	fun leaveTouchTo(node: Int) = !taken || takenBy == node
+
+	/** Releases the drags that the finger runs with no fling, and has it start none, as a pinch that takes the touch does. */
+	fun stop() {
+		while (held.isNotEmpty()) release(held[0], 0f)
+		end()
+	}
+
 	/** Releases the drags a finger or nested scrolls run with no fling, as the host does before it detaches. */
 	fun finish() {
-		while (held.isNotEmpty()) release(held[0], 0f)
+		stop()
 		for (scroll in scrolls.values) scroll.held?.takeIf { it.holding }?.let { release(it, 0f) }
 		scrolls.clear()
-		end()
 	}
 
 	fun clear() {
@@ -265,7 +275,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	private fun claim(candidate: Candidate, x: Float, y: Float) {
 		val drag = dragOf(candidate) ?: return
-		taken = true
+		takenBy = candidate.node
 		host.take()
 		// The host's view takes the touch from the views under the finger after this, so a value they press too stays pressed.
 		hold(candidate, drag, x, y).press()
@@ -454,7 +464,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 		horizontal = null
 		vertical = null
 		tapping = false
-		taken = false
+		takenBy = NO_DRAG
 	}
 
 	/**
