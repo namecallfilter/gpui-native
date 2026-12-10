@@ -1664,9 +1664,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 */
 	internal fun layoutRow(row: Int, width: Int): Int {
 		val layOut = { Bridge.nativeLayoutRow(row, width.toFloat(), this, frames) }
-		var height = traced("gpui:layout", layOut)
+		var height = traced("gpui:layout row", layOut)
 		if (showFrameLengths()) {
-			height = traced("gpui:layout again", layOut)
+			height = traced("gpui:layout row again", layOut)
 			showFrameLengths()
 		}
 		return height.toInt()

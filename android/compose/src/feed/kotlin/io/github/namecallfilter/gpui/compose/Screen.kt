@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,7 +43,7 @@ internal fun Screen() {
 				if (top < posts.size) posts.removeAt(top)
 			}
 		}
-		LazyColumn(Modifier.weight(1f), list) {
+		LazyColumn(Modifier.weight(1f).fillMaxWidth(), list) {
 			items(posts, key = { it }) { number ->
 				BasicText(
 					"Post $number",
