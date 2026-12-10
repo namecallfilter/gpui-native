@@ -46,6 +46,8 @@ android {
 	buildTypes {
 		release {
 			isMinifyEnabled = true
+			// Signed with the debug key so that the benchmarks can install it.
+			signingConfig = signingConfigs.getByName("debug")
 		}
 	}
 

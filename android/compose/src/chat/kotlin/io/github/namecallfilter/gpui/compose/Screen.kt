@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -70,7 +71,7 @@ internal fun Screen() {
 			if (readingOlder) Button("Latest") { scope.launch { log.scrollToItem(0) } }
 		}
 		// The list is reversed so that it starts at its last message, as the example's list aligned to its bottom does.
-		LazyColumn(Modifier.weight(1f), log, reverseLayout = true) {
+		LazyColumn(Modifier.weight(1f).fillMaxWidth(), log, reverseLayout = true) {
 			items(count, key = { count - 1 - it - older }) { position ->
 				val item = count - 1 - position
 				val (name, number) = if (item >= older) "Message" to item - older else "Earlier message" to older - item
