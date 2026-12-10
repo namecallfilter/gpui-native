@@ -4,6 +4,7 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
@@ -19,8 +20,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * A node's box: its fill, its corners, its border, its shadows and its elevation, with lengths in pixels. It is the
- * background of the view of a node that has any of them or that hears of the view's state, and
+ * A node's box: its fill, its corners, its border, its clip, its shadows and its elevation, with lengths in pixels. It
+ * is the background of the view of a node that has any of them or that hears of the view's state, and
  * the view draws the fill as its background.
  *
  * The view draws the rest with [drawBox] and its parent with [drawShadows]: what the view shows is
@@ -35,6 +36,22 @@ internal class Box : Drawable() {
 	var color = Color.TRANSPARENT
 		set(value) {
 			field = value
+			invalidateSelf()
+		}
+
+	/** What fills the box under [color], if anything does. */
+	var gradient: Wire.Gradient? = null
+		set(value) {
+			field = value
+			changed = true
+			invalidateSelf()
+		}
+
+	/** What everything that the view draws is cut to, stretched to the box, if it is cut. */
+	var clipShape: Wire.Outline? = null
+		set(value) {
+			field = value
+			changed = true
 			invalidateSelf()
 		}
 
@@ -107,7 +124,7 @@ internal class Box : Drawable() {
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
 			shadows.isEmpty() && elevation == 0f && radii.all { it == 0f } && borderWidths.all { it == 0f } &&
-			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f
+			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && gradient == null && clipShape == null
 
 	/**
 	 * Whether the view's outline is its box with its corners, which cuts what the view shows to them.
@@ -121,6 +138,9 @@ internal class Box : Drawable() {
 	private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 	private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
+	/** Paints [gradient] at the size that the shapes are for. */
+	private val gradientPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
 	/** The radii drawn at the size that the shapes are for, as `Path.addRoundRect` takes them. */
 	private val corners = FloatArray(8)
 	private val innerCorners = FloatArray(8)
@@ -128,9 +148,10 @@ internal class Box : Drawable() {
 	private val border = Path()
 	private val gap = Path()
 	private val gapped = Path()
+	private val clip = Path()
 	private val rect = RectF()
 
-	/** The size that [outline], [border] and each shadow's shape are for, until [changed]. */
+	/** The size that [outline], [border], [clip], [gradientPaint] and each shadow's shape are for, until [changed]. */
 	private var shapedWidth = 0f
 	private var shapedHeight = 0f
 	private var changed = true
@@ -164,6 +185,10 @@ internal class Box : Drawable() {
 
 	/** Fills a box [width] by [height] to its corners. */
 	fun drawFill(canvas: Canvas, width: Float, height: Float) {
+		if (gradient != null) {
+			shape(width, height)
+			canvas.drawPath(outline, gradientPaint)
+		}
 		paint.color = color
 		if (paint.alpha == 0) return
 		shape(width, height)
@@ -175,11 +200,15 @@ internal class Box : Drawable() {
 		if (hasOneRadius) outline.setRoundRect(bounds, corners[0]) else outline.setRect(bounds)
 	}
 
-	/** Cuts what [canvas] draws next to the corners of a box [width] by [height], where its outline does not. */
-	fun clipCorners(canvas: Canvas, width: Float, height: Float) {
-		if (hasOneRadius) return
+	/**
+	 * Cuts what [canvas] draws next to the corners of a box [width] by [height], where its outline does not, and to its
+	 * [clipShape].
+	 */
+	fun clip(canvas: Canvas, width: Float, height: Float) {
+		if (hasOneRadius && clipShape == null) return
 		shape(width, height)
-		canvas.clipPath(outline)
+		if (!hasOneRadius) canvas.clipPath(outline)
+		if (clipShape != null) canvas.clipPath(clip)
 	}
 
 	fun drawBorder(canvas: Canvas, width: Float, height: Float) {
@@ -289,6 +318,13 @@ internal class Box : Drawable() {
 			border.addRoundRect(rect, innerCorners, Path.Direction.CCW)
 		}
 
+		// A gradient has no direction in a box with no area, and Android throws on one.
+		gradientPaint.shader = gradient?.takeIf { width > 0f && height > 0f }?.let { shader(it, width, height) }
+		clipShape?.let { shape ->
+			shape.segments.transform(Matrix().apply { setScale(width / shape.width, height / shape.height) }, clip)
+			clip.fillType = fillType(shape.rule)
+		}
+
 		for (shadow in shadows) {
 			rect.set(0f, 0f, width, height)
 			rect.offset(shadow.dx, shadow.dy)
@@ -370,7 +406,7 @@ private class ShadowCaster {
 
 /**
  * Draws this view with [drawView], which is the view's own `draw`, cut to the corners of its box,
- * and then its border over it.
+ * and then its border over it, all cut to the box's clip shape.
  */
 internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 	val box = background as? Box
@@ -385,7 +421,7 @@ internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 	val width = this.width.toFloat()
 	val height = this.height.toFloat()
 	canvas.translate(x, y)
-	box.clipCorners(canvas, width, height)
+	box.clip(canvas, width, height)
 	canvas.translate(-x, -y)
 	drawView(canvas)
 	canvas.translate(x, y)
