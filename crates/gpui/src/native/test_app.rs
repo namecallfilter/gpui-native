@@ -616,8 +616,8 @@ impl TestApp {
 		mem::take(&mut self.batches)
 	}
 
-	/// Returns what the app asked of its Android code since the last call, oldest first. The test
-	/// answers with [`send`](Self::send).
+	/// Returns what the app asked of its Android code and answered it since the last call, oldest first.
+	/// The test answers, and calls the app's methods, with [`send`](Self::send).
 	pub fn take_host_requests(&mut self) -> Vec<HostRequest> {
 		self.requests.try_iter().collect()
 	}
@@ -733,7 +733,9 @@ impl TestApp {
 			| HostEvent::Reply { .. }
 			| HostEvent::StreamItem { .. }
 			| HostEvent::StreamEnded { .. }
-			| HostEvent::RequestFailed { .. } => {}
+			| HostEvent::RequestFailed { .. }
+			| HostEvent::MethodCalled { .. }
+			| HostEvent::CallCancelled { .. } => {}
 		}
 		self.engine.handle(event);
 	}

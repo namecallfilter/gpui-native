@@ -13,7 +13,8 @@ use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread::{self, AppThread};
 use crate::native::{
-	DragEnded, Environment, HostError, HostEvent, RangeAction, RequestId, Settled, SystemPalette,
+	AppCallId, DragEnded, Environment, HostError, HostEvent, RangeAction, RequestId, Settled,
+	SystemPalette,
 };
 use crate::{Edges, WindowAppearance, px, svg_renderer};
 
@@ -29,7 +30,7 @@ thread_local! {
 }
 
 struct MainThread {
-	/// The app thread, once the first attachment has started it.
+	/// The app thread, once [`start`](Self::start) has started it.
 	app: Option<AppThread>,
 	/// How many attachments there have been. The last one's id is this number.
 	attachments: u32,
@@ -43,10 +44,19 @@ impl MainThread {
 			.expect("the host calls this only while it is attached")
 	}
 
+	/// Starts the app thread, unless it runs. `class` is the Kotlin `Bridge`.
+	fn start(&mut self, env: &mut Env<'_>, class: &JClass<'_>) -> Result<()> {
+		if self.app.is_none() {
+			let bridge = env.new_global_ref(class)?;
+			self.app = Some(app_thread::start(env.get_java_vm()?, bridge));
+		}
+		Ok(())
+	}
+
 	fn send(&self, event: HostEvent) {
 		self.app
 			.as_ref()
-			.expect("the first attachment started the app thread")
+			.expect("the host tells the app nothing before it attaches or calls a method")
 			.events
 			.send(event)
 			.expect("the app thread runs for the life of the process");
@@ -176,10 +186,7 @@ pub fn native_attach<'local>(
 			palette: system_palette(env, &palette)?,
 		};
 		MAIN_THREAD.with_borrow_mut(|main| {
-			if main.app.is_none() {
-				let bridge = env.new_global_ref(&class)?;
-				main.app = Some(app_thread::start(env.get_java_vm()?, bridge));
-			}
+			main.start(env, &class)?;
 			main.attachments = main
 				.attachments
 				.checked_add(1)
@@ -831,6 +838,40 @@ pub fn native_request_failed<'local>(
 	send_text(env, &exception, |exception| HostEvent::RequestFailed {
 		request: RequestId(request.cast_unsigned()),
 		error: HostError::Failed(exception),
+	});
+}
+
+/// Makes `call` of the method that the app registered as `name` with `arguments`, which are JSON. The
+/// app is started if it does not run.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_call_app<'local>(
+	mut env: EnvUnowned<'local>, class: JClass<'local>, call: jlong, name: JString<'local>,
+	arguments: JString<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let event = HostEvent::MethodCalled {
+			call: AppCallId(call.cast_unsigned()),
+			name: name.try_to_string(env)?,
+			arguments: arguments.try_to_string(env)?,
+		};
+		MAIN_THREAD.with_borrow_mut(|main| {
+			main.start(env, &class)?;
+			main.send(event);
+			Ok(())
+		})
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Has the app drop what answers `call`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_cancel_app_call<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, call: jlong,
+) {
+	MAIN_THREAD.with_borrow(|main| {
+		main.send(HostEvent::CallCancelled {
+			call: AppCallId(call.cast_unsigned()),
+		});
 	});
 }
 

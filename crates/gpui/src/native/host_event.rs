@@ -4,13 +4,16 @@ use gpui_native_wire::{
 	AttachmentId, BatchSeq, ClickSource, ImageLoad, NodeId, PointerPhase, ValueId,
 };
 
-use crate::native::{DragEnded, Environment, HostError, RangeAction, RequestId, Settled};
+use crate::native::{
+	AppCallId, DragEnded, Environment, HostError, RangeAction, RequestId, Settled,
+};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
-/// Every event but the four that answer a [`HostRequest`](crate::native::HostRequest) names the
-/// attachment it comes from, and one from an attachment that is no longer the current one is dropped.
-/// A request outlives attachments, and an answer to one that the app has dropped is dropped.
+/// Every event but the last six names the attachment it comes from, and one from an attachment that is
+/// no longer the current one is dropped. Those six are of the calls that the app and its Android code
+/// make of each other, which need no attachment and outlive them: four answer a
+/// [`HostRequest`](crate::native::HostRequest), and are dropped if the app has dropped the request.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum HostEvent {
@@ -303,4 +306,14 @@ pub enum HostEvent {
 		request: RequestId,
 		error: HostError,
 	},
+	/// The Android code makes `call` of the method that the app registered as `name`, with `arguments`,
+	/// which are JSON. The app answers with a [`HostRequest::Reply`](crate::native::HostRequest::Reply) or
+	/// a [`HostRequest::Fail`](crate::native::HostRequest::Fail).
+	MethodCalled {
+		call: AppCallId,
+		name: String,
+		arguments: String,
+	},
+	/// The Android code has given `call` up. The app drops what answers it, if it has not answered yet.
+	CallCancelled { call: AppCallId },
 }

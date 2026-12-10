@@ -27,8 +27,8 @@ pub trait Host {
 	/// the batch it sent, if any, which a host can show. By default it is dropped.
 	fn turn_took(&mut self, _took: Duration) {}
 
-	/// Takes `request`, which is for the app's own Android code, whether or not the host is attached.
-	/// By default it is dropped, and never answered.
+	/// Takes `request`, which asks or answers the app's own Android code, whether or not the host is
+	/// attached. By default it is dropped, and never answered.
 	fn request(&mut self, _request: HostRequest) {}
 
 	/// Returns where [`TextSystem::add_fonts`](crate::TextSystem::add_fonts) adds fonts, which the

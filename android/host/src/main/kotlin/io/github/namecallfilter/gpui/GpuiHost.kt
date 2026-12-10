@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.media.session.MediaSession
 import java.util.concurrent.ConcurrentHashMap
@@ -104,6 +105,54 @@ object GpuiHost {
 	 */
 	fun deliverIntent(intent: Intent) = SystemIntents.deliver(intent)
 
+	/**
+	 * Calls the method that the app's Rust code registered as [name] with `App::register_method`, and returns what it
+	 * returned: a boolean, a number, a string, a [JSONObject], a `JSONArray` or null.
+	 *
+	 * It needs no Activity, and starts the app if nothing has yet, so it is how a `WorkManager` worker, a service or a
+	 * broadcast receiver runs Rust code. Android can end the app's process once none of them runs, so each goes on until
+	 * the call returns. Cancelling the call drops the Rust task that answers it.
+	 *
+	 * ```kotlin
+	 * class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+	 *     override suspend fun doWork(): Result = try {
+	 *         GpuiHost.callApp(applicationContext, "com.example.sync")
+	 *         Result.success()
+	 *     } catch (_: AppCallException) {
+	 *         Result.retry()
+	 *     }
+	 * }
+	 * ```
+	 *
+	 * A push message reaches the app in the same way. Firebase gives it to a thread that may block until the app is done
+	 * with it:
+	 *
+	 * ```kotlin
+	 * class PushService : FirebaseMessagingService() {
+	 *     override fun onMessageReceived(message: RemoteMessage) {
+	 *         val data = JSONObject(message.data as Map<*, *>)
+	 *         runBlocking { GpuiHost.callApp(applicationContext, "com.example.push", data) }
+	 *     }
+	 * }
+	 * ```
+	 *
+	 * Any thread can call it, but the main thread must not block on it. [arguments] has the fields of the Rust
+	 * `AppMethod`, and is null for a unit struct.
+	 *
+	 * @throws AppCallException if no method is registered as [name], [arguments] are not of its type, or it fails.
+	 */
+	suspend fun callApp(context: Context, name: String, arguments: JSONObject? = null): Any? = withContext(Dispatchers.Main) {
+		GpuiView.load(context)
+		start(context)
+		Bridge.appCalls.call(name, arguments)
+	}
+
+	/** Readies what the app asks of the host. It is called on the main thread, the first time before the app starts. */
+	internal fun start(context: Context) {
+		Fonts.readAssets(context.assets)
+		SystemServices.start(context)
+	}
+
 	internal fun method(name: String) = methods[name]
 
 	internal fun stream(name: String) = streams[name]
@@ -123,6 +172,9 @@ object GpuiHost {
 		activities.remove(activity)?.cancel()
 	}
 }
+
+/** What [GpuiHost.callApp] called is not registered, takes other arguments, or failed, as the message says. */
+class AppCallException(message: String) : Exception(message)
 
 /** There is no Activity that shows the app, or the one that [GpuiHost.withActivity] gave was destroyed. */
 class NoActivityException : IllegalStateException("no Activity shows the app, or the one in use was destroyed")

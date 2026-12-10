@@ -17,6 +17,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 
+use crate::native::AppCallId;
+
 /// A method of the app's Android code, whose value is the arguments of one call.
 ///
 /// The Android code registers the method with `GpuiHost.registerMethod`, and
@@ -201,7 +203,8 @@ impl<T> Debug for HostItems<T> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RequestId(pub u64);
 
-/// What the app asks of its Android code through its [`Host`](crate::native::Host).
+/// What the app asks of its Android code through its [`Host`](crate::native::Host), and how it answers the
+/// calls that the Android code makes of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HostRequest {
 	/// Call the method registered as `name` with `arguments`, which are JSON, and answer with a
@@ -224,6 +227,10 @@ pub enum HostRequest {
 	/// Stop what `request` asked for, as the app has dropped it and reads no more of what it gives.
 	/// The host may have answered it already.
 	Cancel { request: RequestId },
+	/// Return `value`, which is JSON, from `call`, unless the Android code has given the call up.
+	Reply { call: AppCallId, value: String },
+	/// Fail `call` for the reason `error`, unless the Android code has given the call up.
+	Fail { call: AppCallId, error: String },
 }
 
 /// The calls and streams that the app has open, shared with each of them so that dropping one
@@ -237,7 +244,7 @@ struct State {
 	last: u64,
 	/// Where the answers of each request go that the host has not ended and the app not dropped.
 	open: FxHashMap<RequestId, UnboundedSender<Result<String, HostError>>>,
-	/// What the host is to be asked when the turn ends.
+	/// What the host is to be given when the turn ends.
 	unsent: Vec<HostRequest>,
 }
 
@@ -260,7 +267,19 @@ impl HostRequests {
 		})
 	}
 
-	/// What the host has not been asked yet, oldest first.
+	/// Answers `call`, a call of one of the app's methods, with the JSON of what it returned or why it
+	/// failed.
+	pub(super) fn answer(&self, call: AppCallId, value: anyhow::Result<String>) {
+		self.0.borrow_mut().unsent.push(match value {
+			Ok(value) => HostRequest::Reply { call, value },
+			Err(error) => HostRequest::Fail {
+				call,
+				error: format!("{error:#}"),
+			},
+		});
+	}
+
+	/// What the host has not been given yet, oldest first.
 	pub(crate) fn take_unsent(&self) -> Vec<HostRequest> {
 		mem::take(&mut self.0.borrow_mut().unsent)
 	}

@@ -1,4 +1,3 @@
-use crate::App;
 use crate::element::seal::Sealed;
 use crate::native::media_session::{MediaAction, MediaActions, MediaSession, SetMediaSession};
 use crate::native::picture_in_picture::{
@@ -8,9 +7,10 @@ use crate::native::system_method::{
 	HapticFeedback, OpenCustomTab, PerformHapticFeedback, ShowToast, ToastDuration,
 };
 use crate::native::window_controls::{ScreenOrientation, SetKeepScreenOn, SetScreenOrientation};
-use crate::native::{HostCall, HostItems, HostMethod, HostStream};
+use crate::native::{AppMethod, HostCall, HostItems, HostMethod, HostStream};
+use crate::{App, Task};
 
-/// What this engine adds to [`App`]: the app's own Android code, Custom Tabs, haptic feedback,
+/// What this engine adds to [`App`]: calls to and from its own Android code, Custom Tabs, haptic feedback,
 /// toasts, whether the screen stays on and which way up it is, picture-in-picture, and the media
 /// session.
 pub trait AppExt: Sealed {
@@ -26,6 +26,21 @@ pub trait AppExt: Sealed {
 	///
 	/// It stays open as a call goes on, and is closed by dropping what this returns.
 	fn open_host_stream<S: HostStream>(&self, stream: &S) -> HostItems<S::Item>;
+
+	/// Registers `method` as what the app's Android code calls with `GpuiHost.callApp` for an
+	/// [`AppMethod`] of this name, in place of any registered as it before. `method` runs on the app's
+	/// thread, and the call returns what its task returns, or fails with the error.
+	///
+	/// The app registers its methods in the function it gives
+	/// [`Application::run`](crate::Application::run), as a call can be what starts the app, and fails if
+	/// nothing is registered by the time that function returns. The app then has no Activity: the
+	/// function runs as it always does, and the window is rendered once an Activity shows the app.
+	///
+	/// A call goes on across Activities, and the app's process for as long as the Android code waits for
+	/// it. If the Android code gives the call up, as when Android stops a worker, the task is dropped.
+	fn register_method<M: AppMethod>(
+		&mut self, method: impl Fn(M, &mut App) -> Task<anyhow::Result<M::Output>> + 'static,
+	);
 
 	/// Opens the web page at `url` in a Custom Tab of the user's browser, which is shown over the
 	/// Activity that shows the app and goes back to it. A browser that has no Custom Tabs opens the
@@ -112,6 +127,12 @@ impl AppExt for App {
 
 	fn open_host_stream<S: HostStream>(&self, stream: &S) -> HostItems<S::Item> {
 		self.host_requests.open_stream(stream)
+	}
+
+	fn register_method<M: AppMethod>(
+		&mut self, method: impl Fn(M, &mut App) -> Task<anyhow::Result<M::Output>> + 'static,
+	) {
+		self.methods.register(method);
 	}
 
 	fn open_custom_tab(&self, url: &str) {
