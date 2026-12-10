@@ -349,9 +349,10 @@ features and font fallbacks.
     GPUI has no name for, dead keys and the modifiers alone go to Android only.
   - The host gives the app only the keys that are part of a binding, in whatever context, and all of them while an
     element listens to keys with `on_key_down` and the like. Such a key waits for the app's thread, and those
-    pressed after it wait with it. If no listener takes its action and none calls `stop_propagation` for the key,
-    Android then has it, in order, as if the app had not: it is typed, clicks or moves focus. The other keys never
-    wait. A key that could be the first of a longer binding waits for up to a second, as in GPUI.
+    pressed after it wait with it, but for those that go to Android only. If no listener takes its action and none
+    calls `stop_propagation` for the key, Android then has it, in order, as if the app had not: it is typed, clicks
+    or moves focus. With nothing focused, Android has it once it is released. The other keys never wait. A key
+    that could be the first of a longer binding waits for up to a second, as in GPUI.
   - Android does not act on the release of a key that the app used. `stop_propagation` for a key that comes up
     only keeps it from the app's other listeners.
   - A key that the app was given and does not use loses what the system falls back to, such as Back for Escape.
