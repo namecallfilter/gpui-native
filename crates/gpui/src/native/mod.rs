@@ -15,6 +15,8 @@ mod activity;
 #[cfg(target_os = "android")]
 mod android;
 mod android_entry;
+#[cfg(any(target_os = "android", test))]
+mod android_key;
 mod app_ext;
 mod app_method;
 mod attachment;
@@ -36,6 +38,7 @@ mod image_element;
 mod inline_image;
 mod intents;
 mod keyboard;
+mod keys;
 mod list_element;
 mod measured_element;
 mod media_session;
@@ -97,6 +100,7 @@ pub use intents::{
 	RequestPermissions, Share,
 };
 pub use keyboard::KeyboardAvoidingElement;
+pub use keys::{KeyClaims, KeyId};
 pub use list_element::ListElement;
 pub use measured_element::MeasuredElement;
 pub use media_session::{MediaAction, MediaSession, PlaybackState};

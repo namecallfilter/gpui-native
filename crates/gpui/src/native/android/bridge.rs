@@ -12,11 +12,12 @@ use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread::{self, AppThread};
+use crate::native::android_key::AndroidKey;
 use crate::native::{
-	AppCallId, DragEnded, Environment, HostError, HostEvent, LayoutDirection, RangeAction,
-	RequestId, Settled, SystemPalette,
+	AppCallId, DragEnded, Environment, HostError, HostEvent, KeyClaims, KeyId, LayoutDirection,
+	RangeAction, RequestId, Settled, SystemPalette,
 };
-use crate::{Edges, WindowAppearance, image_location, px, svg_renderer};
+use crate::{Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, px, svg_renderer};
 
 thread_local! {
 	// Android calls every native here that uses this on the main thread.
@@ -25,6 +26,7 @@ thread_local! {
 			app: None,
 			attachments: 0,
 			attached: None,
+			keys: 0,
 		})
 	};
 }
@@ -35,6 +37,8 @@ struct MainThread {
 	/// How many attachments there have been. The last one's id is this number.
 	attachments: u32,
 	attached: Option<Attached>,
+	/// How many keys the app has been offered. The last one's id is this number.
+	keys: u32,
 }
 
 impl MainThread {
@@ -53,10 +57,14 @@ impl MainThread {
 		Ok(())
 	}
 
-	fn send(&self, event: HostEvent) {
+	fn app(&self) -> &AppThread {
 		self.app
 			.as_ref()
 			.expect("the host tells the app nothing before it attaches or calls a method")
+	}
+
+	fn send(&self, event: HostEvent) {
+		self.app()
 			.events
 			.send(event)
 			.expect("the app thread runs for the life of the process");
@@ -570,6 +578,69 @@ pub fn native_focus_changed<'local>(
 			seq: BatchSeq(seq.cast_unsigned()),
 			node: (node != -1).then(|| NodeId(node.cast_unsigned())),
 		});
+	});
+}
+
+/// Offers the app a key that went down, which the other arguments tell of as [`AndroidKey`] has them
+/// and which repeats if `held`, if the app could use it or the host `waits` for what becomes of a key
+/// before it. Returns the id that `Bridge.keyAnswered` calls the key, or 0 if the app is not offered it.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_key_down<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, code: jint, meta: jint, plain: jint,
+	typed: jint, held: jboolean, waits: jboolean,
+) -> jint {
+	let key = AndroidKey {
+		code,
+		meta,
+		plain,
+		typed,
+	};
+	let Some(keystroke) = key.keystroke() else {
+		return 0;
+	};
+	MAIN_THREAD.with_borrow_mut(|main| {
+		if !waits && !main.app().key_claims.lock().claim(&keystroke) {
+			return 0;
+		}
+		main.keys = main
+			.keys
+			.checked_add(1)
+			.expect("fewer than 2^32 keys go down in the life of a process");
+		let attachment = main.attached().id;
+		main.send(HostEvent::KeyDown {
+			attachment,
+			key: KeyId(main.keys),
+			event: KeyDownEvent {
+				keystroke,
+				is_held: held,
+			},
+		});
+		main.keys.cast_signed()
+	})
+}
+
+/// Tells the app, if it listens to keys, that a key came up, which the arguments tell of as
+/// [`AndroidKey`] has them.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_key_up<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, code: jint, meta: jint, plain: jint,
+	typed: jint,
+) {
+	let key = AndroidKey {
+		code,
+		meta,
+		plain,
+		typed,
+	};
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let listens = *main.app().key_claims.lock() == KeyClaims::All;
+		if listens && let Some(keystroke) = key.keystroke() {
+			let attachment = main.attached().id;
+			main.send(HostEvent::KeyUp {
+				attachment,
+				event: KeyUpEvent { keystroke },
+			});
+		}
 	});
 }
 

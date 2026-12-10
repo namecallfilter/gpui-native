@@ -9,10 +9,11 @@ use jni::errors::Error;
 use jni::objects::{Global, JByteArray, JClass, JObjectArray, JString};
 use jni::{JValue, JavaVM, jni_sig, jni_str};
 use log::LevelFilter;
+use parking_lot::Mutex;
 
 use crate::ClipboardItem;
 use crate::native::android::turn_times::TurnTimes;
-use crate::native::{self, Clipboard, EventSender, Fonts, Host, HostRequest};
+use crate::native::{self, Clipboard, EventSender, Fonts, Host, HostRequest, KeyClaims, KeyId};
 
 // SAFETY: `android_entry!` is what defines this symbol, as a safe function of this signature.
 unsafe extern "Rust" {
@@ -26,6 +27,7 @@ struct Bridge {
 	vm: JavaVM,
 	class: Arc<Global<JClass<'static>>>,
 	turns: Arc<TurnTimes>,
+	key_claims: Arc<Mutex<KeyClaims>>,
 }
 
 impl Host for Bridge {
@@ -83,6 +85,22 @@ impl Host for Bridge {
 				}
 			})
 			.expect("`Bridge` only posts the request to the main thread");
+	}
+
+	fn claim_keys(&mut self, claims: KeyClaims) {
+		*self.key_claims.lock() = claims;
+	}
+
+	fn key_answered(&mut self, key: KeyId, used: bool) {
+		self.vm
+			.attach_current_thread(|env| {
+				env.call_static_method(&*self.class, jni_str!("keyAnswered"), jni_sig!("(IZ)V"), &[
+					JValue::Int(key.0.cast_signed()),
+					JValue::Bool(used),
+				])
+				.map(drop)
+			})
+			.expect("`Bridge.keyAnswered` only posts the answer to the main thread");
 	}
 
 	fn turn_took(&mut self, took: Duration) {
@@ -188,6 +206,8 @@ impl Fonts for Bridge {
 pub(super) struct AppThread {
 	pub(super) events: EventSender,
 	pub(super) turns: Arc<TurnTimes>,
+	/// The keys that the app could use.
+	pub(super) key_claims: Arc<Mutex<KeyClaims>>,
 }
 
 /// Starts the app thread. `class` is the Kotlin `Bridge`.
@@ -205,6 +225,8 @@ pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> AppThread {
 	let (sender, queue) = native::event_queue();
 	let turns = Arc::new(TurnTimes::default());
 	let app_turns = Arc::clone(&turns);
+	let key_claims = Arc::new(Mutex::new(KeyClaims::Only(Vec::new())));
+	let app_key_claims = Arc::clone(&key_claims);
 	thread::Builder::new()
 		.name("gpui-app".to_owned())
 		.spawn(move || {
@@ -213,6 +235,7 @@ pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> AppThread {
 					vm,
 					class: Arc::new(class),
 					turns: app_turns,
+					key_claims: app_key_claims,
 				},
 				queue,
 			);
@@ -223,5 +246,6 @@ pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> AppThread {
 	AppThread {
 		events: sender,
 		turns,
+		key_claims,
 	}
 }

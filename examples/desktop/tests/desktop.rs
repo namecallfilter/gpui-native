@@ -1,5 +1,6 @@
 //! The example's buttons move focus through the stops in the order of their indexes: the fields,
 //! the files, the drafts that are not locked, and then the mail's own buttons, which are drawn first.
+//! Its shortcuts do what the buttons do, and X archives the draft that has focus.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -56,4 +57,30 @@ fn the_buttons_move_focus_through_the_stops() {
 		app.click(item("Previous stop"));
 		assert_eq!(changes(&mut app).1, [item(label)], "previous, to {label}");
 	}
+}
+
+#[test]
+fn the_shortcuts_act_on_the_mail_and_on_the_draft_that_has_focus() {
+	let mut app = TestApp::new();
+	app.update(desktop::open)
+		.expect("the app has no window yet");
+	let (texts, _) = changes(&mut app);
+	let next_stop = texts.iter().find(|(_, text)| text == "Next stop");
+	let next_stop = NodeId(next_stop.expect("the screen shows the button").0.0 - 1);
+	let mut press = |keystrokes: &[&str]| {
+		for keystroke in keystrokes {
+			app.key_down(keystroke);
+		}
+		let (texts, _) = changes(&mut app);
+		texts.into_iter().map(|(_, text)| text).collect::<Vec<_>>()
+	};
+	assert_eq!(press(&["ctrl-enter"]), ["Sent"]);
+	assert_eq!(press(&["ctrl-k", "ctrl-d"]), ["Discarded"]);
+	assert!(press(&["x"]).is_empty(), "no draft has focus");
+	// The host has asked for no row of the list, so the first draft comes after the two fields.
+	for _ in 0..3 {
+		app.click(next_stop);
+	}
+	app.key_down("x");
+	assert_eq!(changes(&mut app).0[0].1, "Archived Draft 1");
 }

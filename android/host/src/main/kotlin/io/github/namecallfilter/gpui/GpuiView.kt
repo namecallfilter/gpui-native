@@ -273,6 +273,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	internal val tabOrder = TabOrder(overlays)
 
+	internal val keys = Keys(this)
+
 	/** Takes back from Android while a back handler is shown, given whether one is, from Android 13 on. */
 	private val takeBack = takeBackFor(this)
 
@@ -348,6 +350,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			GpuiHost.shows(it)
 		}
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
+		addOnUnhandledKeyEventListener { _, event -> attachment != null && keys.offerUnhandled(event) }
 	}
 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
@@ -615,6 +618,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		super.onWindowFocusChanged(hasWindowFocus)
 		if (attachment == null) return
 		Bridge.nativeWindowActive(hasWindowFocus)
+		if (!hasWindowFocus) keys.clear()
 		// Below Android 13 Android tells an app of no change of the user's accessibility timeouts, which they change in
 		// the system's settings, out of this window.
 		if (hasWindowFocus && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) reportAndLayOut()
@@ -780,6 +784,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		backGesture = null
 		backSettle = null
 		Bridge.nativeDetach()
+		keys.clear()
 		// A view is unpressed as it leaves its window, and the props of a node that is gone go nowhere.
 		viewStates.clear()
 		waiting.forEach(MotionEvent::recycle)
@@ -1073,7 +1078,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	// A view clicks itself while it is given the key or the accessibility action that makes the
 	// click, and posts the click that a touch makes.
-	override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean = (attachment != null && keys.offer(event)) ||
 		clicking(Wire.ClickSource.KEYBOARD) { super.dispatchKeyEvent(event) }
 
 	/** Runs [dispatch], in which [source] makes the clicks. */

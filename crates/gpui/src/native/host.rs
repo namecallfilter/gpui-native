@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::ClipboardItem;
-use crate::native::HostRequest;
+use crate::native::{HostRequest, KeyClaims, KeyId};
 
 /// Whatever shows the app: it owns the native views and receives every change to them.
 ///
@@ -26,6 +26,16 @@ pub trait Host {
 	/// Is told that a turn of the app took `took`, from the event or task that started it to the end of
 	/// the batch it sent, if any, which a host can show. By default it is dropped.
 	fn turn_took(&mut self, _took: Duration) {}
+
+	/// Takes the keys that the app could use from now on, in place of those it took before. Before the
+	/// first, the app could use none. By default they are dropped, and the host offers the app no key.
+	fn claim_keys(&mut self, _claims: KeyClaims) {}
+
+	/// Is told whether the app used the key that the host offered as `key`. Each key that the app was
+	/// offered is answered once, in the order they were offered, unless the host detaches first. One
+	/// that could be the first of a key binding is answered once the rest of it has gone down, or a
+	/// second has passed. By default the answer is dropped.
+	fn key_answered(&mut self, _key: KeyId, _used: bool) {}
 
 	/// Takes `request`, which asks or answers the app's own Android code, whether or not the host is
 	/// attached. By default it is dropped, and never answered.
