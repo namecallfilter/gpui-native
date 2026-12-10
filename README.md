@@ -130,7 +130,8 @@ tells a click, a double tap and a long press apart, a puck that a finger drags b
 a dial and a map that two fingers scale and turn,
 `examples/locale` is an app that greets the user in their language and that Android mirrors where it is
 written from right to left, `examples/desktop` is a mail that Tab and the arrow keys go through in an
-order of its own, past the buttons that are no stop, `examples/overflow`
+order of its own, past the buttons that are no stop, `examples/storage` shows the app's directories
+and keeps a note in its preferences and a secret that the Keystore encrypts, `examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across

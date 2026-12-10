@@ -4,15 +4,17 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Debug;
 use std::io::ErrorKind;
+use std::path::Path;
 
 use gpui::Task;
 use gpui::native::{
-	AppExt, AttachmentId, CancelNotification, CheckPermissions, ContentInfo,
+	AppDirs, AppExt, AttachmentId, CancelNotification, CheckPermissions, ContentInfo,
 	CreateNotificationChannel, DeleteNotificationChannel, Environment, HostError, HostEvent,
 	HostItems, HostMethod, HostRequest, HostStream, Intent, Intents, KeepContentAccess,
 	KeptContent, MediaKind, MemoryTrim, MemoryTrims, NotificationImportance, NotificationStatus,
-	PermissionStatus, PickFiles, PickMedia, PostNotification, QueryContent, ReleaseContentAccess,
-	RequestId, RequestPermissions, Share, TestApp,
+	PermissionStatus, PickFiles, PickMedia, PostNotification, QueryContent, ReadPreference,
+	ReadSecret, ReleaseContentAccess, RequestId, RequestPermissions, Share, TestApp,
+	WritePreference, WriteSecret,
 };
 use gpui::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -464,6 +466,82 @@ fn memory_trims_are_told_from_the_least_to_the_most_by_the_names_the_host_has_th
 		MemoryTrim::Complete
 	]);
 	assert!(trims.is_sorted(), "{trims:?}");
+}
+
+#[test]
+fn storage_is_asked_for_as_the_host_has_it() {
+	let dirs = answered(
+		&AppDirs,
+		"gpui.app_dirs",
+		"null",
+		r#"{"files":"/f","cache":"/c","no_backup":"/n","external_files":"/e","external_cache":null}"#,
+	);
+	assert_eq!(
+		(
+			dirs.files.to_str(),
+			dirs.cache.to_str(),
+			dirs.no_backup.to_str(),
+			dirs.external_files.as_deref().and_then(Path::to_str),
+			dirs.external_cache
+		),
+		(Some("/f"), Some("/c"), Some("/n"), Some("/e"), None)
+	);
+
+	let read = ReadPreference { key: "a" };
+	assert_eq!(
+		answered(&read, "gpui.read_preference", r#"{"key":"a"}"#, r#""b""#),
+		Some("b".to_owned())
+	);
+	assert_eq!(
+		answered(&read, "gpui.read_preference", r#"{"key":"a"}"#, "null"),
+		None
+	);
+	let write = WritePreference {
+		key: "a",
+		value: Some("b"),
+	};
+	answered(
+		&write,
+		"gpui.write_preference",
+		r#"{"key":"a","value":"b"}"#,
+		"null",
+	);
+	let remove = WritePreference {
+		key: "a",
+		value: None,
+	};
+	answered(
+		&remove,
+		"gpui.write_preference",
+		r#"{"key":"a","value":null}"#,
+		"null",
+	);
+
+	let read = ReadSecret { key: "a" };
+	assert_eq!(
+		answered(&read, "gpui.read_secret", r#"{"key":"a"}"#, r#""b""#),
+		Some("b".to_owned())
+	);
+	let write = WriteSecret {
+		key: "a",
+		value: Some("b"),
+	};
+	answered(
+		&write,
+		"gpui.write_secret",
+		r#"{"key":"a","value":"b"}"#,
+		"null",
+	);
+	let remove = WriteSecret {
+		key: "a",
+		value: None,
+	};
+	answered(
+		&remove,
+		"gpui.write_secret",
+		r#"{"key":"a","value":null}"#,
+		"null",
+	);
 }
 
 #[test]

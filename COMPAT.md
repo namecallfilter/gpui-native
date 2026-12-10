@@ -1235,6 +1235,17 @@ features and font fallbacks.
   - The app's manifest names the icon of its notifications in the `io.github.namecallfilter.gpui.notification_icon`
     meta-data of its `application`.
   - Notifications with more to them, such as buttons or progress, are for the app's own Android code.
+- **Storage**, which GPUI lacks, is methods of the host's own too, which need no Activity. The host runs them on a thread
+  of its own, one at a time in the order the app calls them, so a read returns what a write before it wrote.
+  - `AppDirs` returns the app's `Dirs`: the paths of `Context`'s files, cache and no-backup directories, and of its
+    external files and cache directories, which are `None` while shared storage is not mounted. The app reads and
+    writes there with `std::fs`.
+  - `ReadPreference` and `WritePreference` read and write the texts of the `SharedPreferences` named
+    `io.github.namecallfilter.gpui.preferences`, which the app's Android code can read and write too. A write is on disk
+    once the call returns. A preference that is not a text fails the read.
+  - `ReadSecret` and `WriteSecret` read and write texts that are encrypted with AES-GCM under a key of the app's in
+    Android's Keystore, one file each in the no-backup directory, so that they are not backed up: a backup could not be
+    decrypted on another device, whose Keystore does not have the key. A secret that cannot be decrypted fails the read.
 - **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad` and `with_content_mask` in its
   closures, and what they draw is sent to the host, which draws it again whenever it shows the canvas.
   Painting outside of a canvas's closures panics.
