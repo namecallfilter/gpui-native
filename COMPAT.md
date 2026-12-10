@@ -998,7 +998,11 @@ features and font fallbacks.
   engine sends the `log` crate's records to logcat, and a panic on any thread is logged and aborts the process.
 - **When rendering happens:** only while a host is attached and has applied the last batch it was sent.
   Changes made in between are rendered once, as the window is when the host is ready. A host that attaches
-  later is sent the whole window.
+  later is sent the whole window. GPUI renders a window in the frame that draws it. Here a render runs on the
+  app's thread, and the Android host applies its batch at the start of the first frame that begins after the
+  batch reaches the main thread, before that frame is laid out and drawn. A batch that comes while the click
+  of a touch that just lifted has yet to be reported waits for it, so that the click runs the listeners of
+  the views it was made on.
 - **Notifying** an entity renders again the views that read or updated it when they were last rendered, as
   said under Views, and no other. A `notify` of an entity that no such view is shown for renders nothing and
   sends the host nothing. Its observers are told as in GPUI. Reading a global is not recorded, as in GPUI. A
