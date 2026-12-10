@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -19,6 +20,7 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
+import androidx.annotation.RequiresApi
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -66,6 +68,16 @@ private fun focus(): String = shell("dumpsys window").lineSequence().first { "mC
 internal fun shell(command: String): String {
 	val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
 	return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
+}
+
+/**
+ * Has Android show the app in [locale], a language tag, before the user's own locales, or in those alone if it is empty.
+ * Android makes the app's activity again for it, unless the manifest says that the activity takes the change itself.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+internal fun setAppLocale(locale: String) {
+	val app = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+	shell("cmd locale set-app-locales $app --locales $locale".trim())
 }
 
 private fun collect(view: View, texts: MutableList<Text>) {

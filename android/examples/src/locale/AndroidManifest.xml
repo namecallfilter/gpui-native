@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<application>
+		<!-- Shows the app in the locales that a test gives it, and takes others without being made again. -->
+		<activity
+			android:name="io.github.namecallfilter.gpui.examples.LocaleActivity"
+			android:configChanges="locale|layoutDirection"
+			android:exported="false">
+			<meta-data
+				android:name="io.github.namecallfilter.gpui.library"
+				android:value="locale" />
+		</activity>
+	</application>
+</manifest>

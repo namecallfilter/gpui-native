@@ -119,7 +119,8 @@ which stays above the keyboard with the field that has the focus in sight, `exam
 app that reaches Android through its own Kotlin code: a stream of the battery's level, a call that
 waits until the battery is charged, whichever Activity shows the app by then, and a call that asks a
 question in a dialog, `examples/primitives` is buttons that copy and paste text, open a web page in the
-browser and in a Custom Tab, give haptic feedback and show a toast, `examples/overflow`
+browser and in a Custom Tab, give haptic feedback and show a toast, `examples/locale` is an app that greets
+the user in their language and that Android mirrors where it is written from right to left, `examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across
