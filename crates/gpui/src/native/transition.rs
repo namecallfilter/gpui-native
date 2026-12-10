@@ -59,7 +59,11 @@ pub enum Animated {
 	/// it is, which never go below 0 while a spring overshoots.
 	BorderGap,
 	/// The element's width and height, which never go below 0 while a spring overshoots. What is
-	/// laid out around the element moves with it. A change to or from `auto` applies at once.
+	/// laid out around the element moves with it. A change from `auto` to a length in pixels or
+	/// rems, or to 0, moves from the size the element was laid out at, and a change from one of
+	/// those to `auto` moves to the size that `auto` gives it, after which the size follows what is
+	/// in the element again, as an accordion opens and closes. A change between `auto` and a
+	/// fraction applies at once.
 	Size,
 	/// The element's padding along each edge, which never goes below 0 while a spring overshoots.
 	Padding,

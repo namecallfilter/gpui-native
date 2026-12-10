@@ -16,6 +16,12 @@ internal class LayoutLengths {
 	private val targetTags = tags.copyOf()
 	private val laidOutLengths = FloatArray(COUNT)
 
+	/**
+	 * The widths and heights, a bit for each, that go to auto and that the layout has auto until it gives them the size
+	 * they go to, while the view shows each as it was.
+	 */
+	private var measuringAuto = 0
+
 	/** The unit of [prop] that the view shows. */
 	fun tag(prop: Int): Int = tags[index(prop)]
 
@@ -34,7 +40,38 @@ internal class LayoutLengths {
 		val change = unitChange(tags[index], lengths[index], tag, target)
 		if (change != UnitChange.KEEP) tags[index] = tag
 		targetTags[index] = tag
+		measured(prop)
 		return change
+	}
+
+	/**
+	 * Has [prop], a width or a height that the view shows as a length in dp or as 0, go to auto. The layout has it auto
+	 * until [measured], to learn the size it goes to, and the view shows the length in dp until then and as it moves there.
+	 */
+	fun measureAuto(prop: Int) {
+		val index = index(prop)
+		tags[index] = Wire.LengthTag.DP
+		targetTags[index] = Wire.LengthTag.AUTO
+		measuringAuto = measuringAuto or (1 shl index)
+	}
+
+	/** Whether the layout has [prop] auto to learn the size it goes to. */
+	fun isMeasuring(prop: Int): Boolean = measuringAuto and (1 shl index(prop)) != 0
+
+	/** Has the layout have what the view shows of [prop] again, once it has given it the size that auto gives it. */
+	fun measured(prop: Int) {
+		measuringAuto = measuringAuto and (1 shl index(prop)).inv()
+	}
+
+	/**
+	 * Has [prop], an auto width or height that the layout gave [size] in dp, go to a length in the unit [tag] from that
+	 * size, which the view shows in dp until then and as it moves there.
+	 */
+	fun leaveAuto(prop: Int, size: Float, tag: Int) {
+		val index = index(prop)
+		tags[index] = Wire.LengthTag.DP
+		lengths[index] = size
+		targetTags[index] = tag
 	}
 
 	/** Has the view show [prop] in the unit [tag] from here on, as a binding's lengths are, a length of 0 as well. */
@@ -42,6 +79,7 @@ internal class LayoutLengths {
 		val index = index(prop)
 		tags[index] = tag
 		targetTags[index] = tag
+		measured(prop)
 	}
 
 	/** Records that a batch has given the layout [length] of [prop] in the unit [tag]. */
@@ -63,16 +101,22 @@ internal class LayoutLengths {
 
 	/**
 	 * Gives the layout of [node] what its view shows of [prop], if the layout has another length, and returns whether it
-	 * did. A length of 0 is laid out in the unit of where the prop goes: it is a length in every unit, and a size of 0 in
-	 * a fraction of a parent that its children size is none.
+	 * did. A length of 0 is laid out in the unit of where the prop goes, unless it goes to auto: it is a length in every
+	 * unit, and a size of 0 in a fraction of a parent that its children size is none. A prop that [isMeasuring] is laid
+	 * out auto.
 	 */
 	fun layOut(node: Int, prop: Int): Boolean {
 		val index = index(prop)
-		val tag = if (lengths[index] == 0f) targetTags[index] else tags[index]
-		if (laidOutTags[index] == tag && laidOutLengths[index] == lengths[index]) return false
+		val tag = when {
+			isMeasuring(prop) -> Wire.LengthTag.AUTO
+			lengths[index] == 0f && targetTags[index] != Wire.LengthTag.AUTO -> targetTags[index]
+			else -> tags[index]
+		}
+		val length = if (tag == Wire.LengthTag.AUTO) 0f else lengths[index]
+		if (laidOutTags[index] == tag && laidOutLengths[index] == length) return false
 		laidOutTags[index] = tag
-		laidOutLengths[index] = lengths[index]
-		Bridge.nativeShowLayout(node, prop, tag, lengths[index])
+		laidOutLengths[index] = length
+		Bridge.nativeShowLayout(node, prop, tag, length)
 		return true
 	}
 
