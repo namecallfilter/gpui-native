@@ -116,23 +116,23 @@ class ListTest {
 	}
 
 	@Test
-	fun aListThatIsScrolledBeforeItsRowsComeStaysWhereItIsScrolledTo() {
+	fun aNewActivityShowsTheRowsFromItsFirstLayoutAndAListScrolledRightAfterStaysWhereItIsScrolledTo() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			started(scenario)
 			scenario.onActivity { list(it).scrollBy(0, 20_050) }
 			shown(scenario) { it.rows.first().text != "Row 0" }
 
-			var blank: Boolean? = null
+			var shownFirst: Boolean? = null
 			scenario.onActivity { old ->
 				whenNewListIsLaidOut(old) { activity ->
-					blank = slots(activity).all { it.childCount == 0 }
+					shownFirst = slots(activity).all { it.childCount > 0 }
 					list(activity).scrollBy(0, -3_000_000)
 				}
 			}
 			scenario.recreate()
 
 			shown(scenario) { it.rows.first().text == "Row 0" }
-			assertEquals("the list was scrolled before its rows came", true, blank)
+			assertEquals("the new list showed every row in sight as it was first laid out", true, shownFirst)
 			scenario.recreate()
 			shown(scenario) { it.rows.first().text == "Row 0" }
 		}
@@ -141,7 +141,8 @@ class ListTest {
 	/**
 	 * Runs [act] on the activity that takes the place of [old], at the start of the frame after the
 	 * one that first lays its list out. The list asks for the rows it shows as it is laid out, and the
-	 * host applies the batch that has them in a callback of a frame that it posts after this one's.
+	 * host applies the batch that has those it was not given in a callback of a frame that it posts
+	 * after this one's.
 	 */
 	private fun whenNewListIsLaidOut(old: GpuiActivity, act: (GpuiActivity) -> Unit) {
 		Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {

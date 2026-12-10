@@ -1001,6 +1001,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					(nodes[node] as ListView).scrollTo(version, row, buffer.getFloat())
 				}
 				Wire.OpCode.LIST_SCROLL_TO_START -> (nodes[node] as ListView).scrollToStart(buffer.getInt())
+				Wire.OpCode.LIST_WANTED -> (nodes[node] as ListView).want(buffer.getInt(), buffer.getInt())
 				Wire.OpCode.SET_TEXT -> {
 					val base = buffer.getInt()
 					val forced = buffer.get().toInt() != 0
@@ -2454,6 +2455,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun listAlignment(value: Int) {
 			(view as? ListView)?.align(value)
+		}
+
+		override fun rowHeightEstimate(value: Float) {
+			(view as? ListView)?.estimateRowHeight(value)
 		}
 
 		override fun imageSource(value: String) {

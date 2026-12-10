@@ -5,8 +5,9 @@ use std::ops::Range;
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount};
+use crate::native::ListElement;
 use crate::{
-	AnyElement, App, Element, ElementId, InteractiveElement, Interactivity, IntoElement,
+	AnyElement, App, Element, ElementId, InteractiveElement, Interactivity, IntoElement, Pixels,
 	StyleRefinement, Styled, Window,
 };
 
@@ -15,7 +16,14 @@ use crate::{
 /// The list becomes an Android `RecyclerView`, which scrolls it without the app taking part and
 /// asks for the items it shows and some around them. `f` is called with those, and each element
 /// it returns becomes the views of one item. Until an item's views arrive the list shows a blank
-/// in its place, as tall as its items are on average.
+/// in its place, as tall as its items are on average, or as tall as
+/// [`row_height_estimate`](crate::native::ListElement::row_height_estimate) says before it has
+/// shown any.
+///
+/// Where the host has yet to ask, as when the list is first shown or gets its first items, `f` is
+/// called for the items that the list will show first: those that fill the window at that
+/// estimate, and as many again after them. Their views come with the list, so its first frame
+/// shows them.
 ///
 /// Every item is laid out on its own, as wide as the list unless its style gives it a width, and
 /// as tall as its content, so items of different heights are shown as they are. The list itself
@@ -47,6 +55,7 @@ where
 			element_id: Some(id.into()),
 			..Interactivity::default()
 		},
+		row_height_estimate: None,
 	}
 }
 
@@ -56,6 +65,7 @@ pub struct UniformList {
 	item_count: usize,
 	render_items: RenderRows,
 	interactivity: Interactivity,
+	row_height_estimate: Option<Pixels>,
 }
 
 impl Styled for UniformList {
@@ -72,12 +82,24 @@ impl InteractiveElement for UniformList {
 
 impl Sealed for UniformList {}
 
+impl ListElement for UniformList {
+	fn row_height_estimate(mut self, height: Pixels) -> Self {
+		assert!(
+			height > Pixels::ZERO,
+			"a row height estimate is more than zero"
+		);
+		self.row_height_estimate = Some(height);
+		self
+	}
+}
+
 impl Element for UniformList {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::List {
 			interactivity: self.interactivity,
 			rows: RowCount::Fixed(self.item_count),
 			render: self.render_items,
+			row_height_estimate: self.row_height_estimate,
 		}))
 	}
 }

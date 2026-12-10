@@ -142,6 +142,13 @@ impl BatchWriter {
 		self.bytes.extend_from_slice(&version.to_le_bytes());
 	}
 
+	pub fn list_wanted(&mut self, node: NodeId, start: u32, end: u32) {
+		self.op(OpCode::ListWanted, node.0);
+		for field in [start, end] {
+			self.bytes.extend_from_slice(&field.to_le_bytes());
+		}
+	}
+
 	/// # Panics
 	///
 	/// Panics if `text` is 4 GiB or longer.

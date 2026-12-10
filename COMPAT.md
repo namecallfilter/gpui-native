@@ -781,9 +781,13 @@ features and font fallbacks.
   of `list` after it. The
   host asks for the items in sight and as many again before and after them, and the list's function is called
   for those and for every other item whose views the host still has: whenever the host asks for other items,
-  and each time the view that renders the list is rendered. It is not called when the list is first shown, and
-  what it reads counts as that view's render. Until the views of an item come, the list shows a blank in its
-  place, as tall as the items it shows are on average, and 48 dp before it has shown any. When the views
+  and each time the view that renders the list is rendered, and what it reads counts as that view's render.
+  Where the host has yet to ask, as when the list is first shown or gets its first items, it is called for the
+  items the list will show first: those that fill the window at the height estimate, and as many again, from
+  the list's start, or its end for `ListAlignment::Bottom`, or where its state is scrolled to. Their views
+  come with the list, so its first frame shows them. Until the views of an item come, the list shows a blank
+  in its place, as tall as the items it shows are on average, and before it has shown any as tall as the
+  estimate, 48 dp unless `gpui::native::ListElement::row_height_estimate` sets it. When the views
   come, the first item in sight that had its views stays where it is. Every item is laid
   out on its own, as wide as the list less its margins unless its style gives it a width, and as tall as what
   it shows, so the items need not be one height, where GPUI gives every item the height of the first. The
@@ -792,15 +796,19 @@ features and font fallbacks.
   items no room and is drawn over them. Of the listeners
   that an id lets the list itself take, the one for clicks runs only for a click on an item that has a click
   listener, and an active style of the list never shows. A list that is rendered with another number of items
-  gains or loses its last ones. A new Activity shows the list where the last one had it scrolled to. The
+  gains or loses its last ones. A new Activity shows the list where the last one had it scrolled to, with
+  the views of the items that the last one asked for. The
   function panics if it does not return an element for each item it is asked for.
 
   `list` takes its items from a `ListState`, and its function renders one item. A `splice` takes the views of
   the items it replaces and leaves those of the items around it. The view that renders the list is rendered
   again at the end of the turn that spliced the state, whether or not it was notified. New items that come
   among the ones the host asked for, or right after them, get their views with the splice and show no blank,
-  up to as many as the host asked for. A list keeps the items in sight where they are as others come and go
-  before them, unless it is at its start: its top, or its bottom for `ListAlignment::Bottom`, which also puts
+  up to as many as the host asked for. A splice that leaves the host wanting none of the items it will show,
+  as `reset` does or one that starts before them and replaces some, renders as many as it wanted where the
+  list is then, and those get their views with the splice too. A list keeps the items in sight where they are
+  as others come and go before them, unless it is at its start: its top, or its bottom for
+  `ListAlignment::Bottom`, which also puts
   items that do not fill the list at its bottom. A list at its start stays there, so items that come before
   the first one of a list at its top, or after the last one of a list at its bottom, come in sight. `reset`
   brings the list back to its start. The `overdraw` of a state has no effect. A list is told apart from the

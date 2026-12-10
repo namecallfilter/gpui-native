@@ -437,6 +437,9 @@ props! {
 	/// show the prop given that length: a change of it moves under the prop's transition. Until
 	/// then, and while the frame is not one the prop can follow, the prop shows its own value.
 	FrameLengths = 615 => FrameLengths<'text> = FrameLengths::NONE,
+	/// The height in dp of the blank that a list shows for a row whose node the host does not
+	/// have, until the list has laid out a row with its node. Only a list reads it.
+	RowHeightEstimate = 616 => f32 = 48.,
 }
 
 pub(crate) const END: u16 = 0;

@@ -129,6 +129,8 @@ pub(crate) enum NodeElement {
 		interactivity: Interactivity,
 		rows: RowCount,
 		render: RenderRows,
+		/// The height of a blank row until the list has laid out a row, if not the default.
+		row_height_estimate: Option<Pixels>,
 	},
 	Img {
 		interactivity: Interactivity,

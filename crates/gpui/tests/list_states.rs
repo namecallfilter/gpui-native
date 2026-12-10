@@ -6,15 +6,19 @@ mod batches;
 use std::mem;
 
 use batches::batches;
-use gpui::native::{AttachmentId, BatchSeq, HostEvent, NodeId, TestApp};
+use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, NodeId, TestApp};
 use gpui::prelude::*;
-use gpui::{Entity, ListAlignment, ListOffset, ListState, Window, WindowOptions, div, list, px};
+use gpui::{
+	Entity, ListAlignment, ListOffset, ListState, Window, WindowOptions, div, list, px, size,
+};
 
 /// The list of every [`Log`].
 const LIST: NodeId = NodeId(1);
 
 /// What was submitted when no batch was.
 const NO_BATCHES: [[&str; 0]; 0] = [];
+/// What a list was asked for that was asked for no items.
+const NO_ITEMS: [usize; 0] = [];
 
 /// Shows a list of the state `above` if it has one, then a list of its state unless it is hidden,
 /// and keeps the items that this second list was asked to render. The second list is node 1 if
@@ -70,6 +74,20 @@ fn change(app: &mut TestApp, log: &Entity<Log>, change: impl FnOnce(&mut Log)) {
 /// The items that the list was asked to render since the last call.
 fn asked_for(app: &mut TestApp, log: &Entity<Log>) -> Vec<usize> {
 	app.update(|cx| log.update(cx, |log, _| mem::take(&mut log.asked_for)))
+}
+
+/// Makes the host's view 480 dp tall, which ten rows of the default estimate fill.
+fn ten_rows_tall(app: &mut TestApp) {
+	app.environment_changed(Environment {
+		viewport_size: size(px(400.), px(480.)),
+		..Environment::default()
+	});
+}
+
+/// The ops of the batches submitted since the last call that are of lists.
+fn list_ops(app: &mut TestApp) -> Vec<String> {
+	let ops = batches(app).into_iter().flatten();
+	ops.filter(|op| op.starts_with("List")).collect()
 }
 
 #[test]
@@ -194,6 +212,7 @@ fn a_splice_leaves_the_rows_before_it_wanted_and_as_many_new_ones_as_were_wanted
 	let state = ListState::new(100, ListAlignment::Top, px(0.));
 	let log = open(&mut app, &state);
 	app.list_range(LIST, 1, 10..13);
+	app.list_scroll(LIST, 1, 10..13, 0.);
 	asked_for(&mut app, &log);
 
 	app.update(|_| state.splice(13..13, 5));
@@ -214,13 +233,8 @@ fn a_splice_leaves_the_rows_before_it_wanted_and_as_many_new_ones_as_were_wanted
 	assert_eq!(
 		asked_for(&mut app, &log),
 		[30, 31, 32, 33, 34, 35],
-		"the splice starts before the wanted rows, which the host has nodes for"
-	);
-	app.list_range(LIST, 4, 30..36);
-	assert_eq!(
-		asked_for(&mut app, &log),
-		[30, 31, 32, 33, 34, 35],
-		"that the host wants them is news, so the list is rendered again"
+		"the splice starts before the wanted rows and leaves none wanted, so the host is given as \
+		 many from the first row in sight on, which are the ones it has nodes for"
 	);
 }
 
@@ -344,6 +358,101 @@ fn a_state_that_is_reset_replaces_every_item() {
 		"ListSplice { node: NodeId(1), version: 2, start: 0, removed: 100, inserted: 5 }",
 		"ListScrollToStart { node: NodeId(1), version: 3 }",
 	]]);
+}
+
+#[test]
+fn a_new_list_is_given_the_rows_at_its_start_that_fill_the_window_and_as_many_again() {
+	let mut app = TestApp::new();
+	ten_rows_tall(&mut app);
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	let log = open(&mut app, &state);
+
+	assert_eq!(asked_for(&mut app, &log), Vec::from_iter(0..20));
+	assert_eq!(list_ops(&mut app), [
+		"ListSplice { node: NodeId(1), version: 1, start: 0, removed: 0, inserted: 100 }",
+		"ListWanted { node: NodeId(1), start: 0, end: 20 }",
+		"ListRows { node: NodeId(1), start: 0, rows: [NodeId(2), NodeId(3), NodeId(4), \
+		 NodeId(5), NodeId(6), NodeId(7), NodeId(8), NodeId(9), NodeId(10), NodeId(11), \
+		 NodeId(12), NodeId(13), NodeId(14), NodeId(15), NodeId(16), NodeId(17), NodeId(18), \
+		 NodeId(19), NodeId(20), NodeId(21)] }",
+	]);
+}
+
+#[test]
+fn a_new_list_aligned_to_its_bottom_is_given_its_last_rows() {
+	let mut app = TestApp::new();
+	ten_rows_tall(&mut app);
+	let state = ListState::new(100, ListAlignment::Bottom, px(0.));
+	let log = open(&mut app, &state);
+
+	assert_eq!(asked_for(&mut app, &log), Vec::from_iter(80..100));
+}
+
+#[test]
+fn a_new_list_of_a_state_that_is_scrolled_is_given_the_rows_from_where_it_is() {
+	let mut app = TestApp::new();
+	ten_rows_tall(&mut app);
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	state.scroll_to(ListOffset {
+		item_ix: 50,
+		offset_in_item: px(10.),
+	});
+	let log = open(&mut app, &state);
+
+	assert_eq!(asked_for(&mut app, &log), Vec::from_iter(50..70));
+	let ops = list_ops(&mut app);
+	assert_eq!(
+		ops[ops.len() - 1],
+		"ListScrollTo { node: NodeId(1), version: 2, row: 50, offset: 10.0 }"
+	);
+}
+
+#[test]
+fn a_list_that_is_reset_is_given_as_many_rows_at_its_start_as_the_host_wanted() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Bottom, px(0.));
+	let log = open(&mut app, &state);
+	app.list_range(LIST, 1, 96..100);
+	app.list_at_start(LIST, 1, 98..100);
+	asked_for(&mut app, &log);
+	app.take_batches();
+
+	app.update(|_| state.reset(10));
+
+	assert_eq!(asked_for(&mut app, &log), [6, 7, 8, 9]);
+	assert_eq!(list_ops(&mut app), [
+		"ListSplice { node: NodeId(1), version: 2, start: 0, removed: 100, inserted: 10 }",
+		"ListWanted { node: NodeId(1), start: 6, end: 10 }",
+		"ListRows { node: NodeId(1), start: 6, rows: [NodeId(6), NodeId(7), NodeId(8), \
+		 NodeId(9)] }",
+		"ListScrollToStart { node: NodeId(1), version: 3 }",
+	]);
+}
+
+#[test]
+fn rows_that_a_host_asks_for_before_it_is_given_rows_ahead_are_not_rendered() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	let log = open(&mut app, &state);
+	app.list_range(LIST, 1, 40..44);
+	app.list_scroll(LIST, 1, 41..43, 0.);
+	app.update(|_| state.reset(10));
+	asked_for(&mut app, &log);
+
+	app.list_range(LIST, 1, 38..42);
+	assert_eq!(
+		asked_for(&mut app, &log),
+		NO_ITEMS,
+		"the host asked before it ran the reset, from which on it wants the rows it was given"
+	);
+	app.list_range(LIST, 3, 0..4);
+	assert_eq!(
+		asked_for(&mut app, &log),
+		NO_ITEMS,
+		"the host was given those"
+	);
+	app.list_range(LIST, 3, 0..5);
+	assert_eq!(asked_for(&mut app, &log), [0, 1, 2, 3, 4]);
 }
 
 #[test]

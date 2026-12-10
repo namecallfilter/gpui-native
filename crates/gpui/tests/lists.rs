@@ -10,11 +10,13 @@ use std::{mem, thread};
 
 use batches::batches;
 use gpui::native::{
-	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, TestApp,
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, ListElement, NodeId, PointerPhase,
+	TestApp,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Application, Entity, MouseButton, Window, WindowOptions, div, uniform_list,
+	AnyElement, Application, Entity, MouseButton, Pixels, Window, WindowOptions, div, px, size,
+	uniform_list,
 };
 
 /// The list of every [`Feed`].
@@ -30,6 +32,7 @@ const NO_BATCHES: [[&str; 0]; 0] = [];
 struct Feed {
 	hidden: bool,
 	rows: usize,
+	row_height: Option<Pixels>,
 	label: &'static str,
 	render_rows: fn(&Feed, Range<usize>, &mut Context<Feed>) -> Vec<AnyElement>,
 	asked_for: Vec<String>,
@@ -43,7 +46,8 @@ impl Render for Feed {
 			feed.asked_for.push(format!("{rows:?}"));
 			(feed.render_rows)(feed, rows, cx)
 		});
-		let list = uniform_list("feed", self.rows, render_rows);
+		let list = uniform_list("feed", self.rows, render_rows)
+			.when_some(self.row_height, ListElement::row_height_estimate);
 		div().children((!self.hidden).then_some(list))
 	}
 }
@@ -79,6 +83,7 @@ fn open(
 		let feed = cx.new(|_| Feed {
 			hidden: false,
 			rows,
+			row_height: None,
 			label: "row",
 			render_rows,
 			asked_for: Vec::new(),
@@ -120,6 +125,30 @@ fn a_list_tells_the_host_how_many_rows_it_has_and_renders_none_until_it_is_asked
 		"SetRoot { node: NodeId(0) }",
 	]]);
 	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
+}
+
+#[test]
+fn a_list_is_given_as_many_rows_of_the_height_the_app_estimates_as_fill_the_window_twice() {
+	let mut app = TestApp::new();
+	app.environment_changed(Environment {
+		viewport_size: size(px(400.), px(480.)),
+		..Environment::default()
+	});
+	let feed = open(&mut app, 0, texts);
+	app.take_batches();
+	change(&mut app, &feed, |feed| feed.row_height = Some(px(96.)));
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(RowHeightEstimate(96.0))] }",
+	]]);
+
+	change(&mut app, &feed, |feed| feed.rows = 100);
+
+	assert_eq!(asked_for(&mut app, &feed), ["0..10"]);
+	let batch = batches(&mut app).concat();
+	assert_eq!(
+		batch[1],
+		"ListWanted { node: NodeId(1), start: 0, end: 10 }"
+	);
 }
 
 #[test]
@@ -548,7 +577,7 @@ fn a_click_on_a_row_runs_its_listener() {
 }
 
 #[test]
-fn a_host_that_attaches_later_is_told_of_the_list_and_asks_for_its_rows() {
+fn a_host_that_attaches_later_is_given_the_rows_that_the_last_one_wanted() {
 	let mut app = TestApp::new();
 	let feed = open(&mut app, 100, texts);
 	app.list_range(LIST, 1, 0..3);
@@ -566,17 +595,25 @@ fn a_host_that_attaches_later_is_told_of_the_list_and_asks_for_its_rows() {
 		"Create { node: NodeId(0), kind: Container }",
 		"Create { node: NodeId(1), kind: List }",
 		"ListSplice { node: NodeId(1), version: 1, start: 0, removed: 0, inserted: 100 }",
+		"ListWanted { node: NodeId(1), start: 0, end: 3 }",
+		"Create { node: NodeId(2), kind: Text }",
+		"SetProps { node: NodeId(2), props: [Set(Text(\"row 0\"))] }",
+		"Create { node: NodeId(3), kind: Text }",
+		"SetProps { node: NodeId(3), props: [Set(Text(\"row 1\"))] }",
+		"Create { node: NodeId(4), kind: Text }",
+		"SetProps { node: NodeId(4), props: [Set(Text(\"row 2\"))] }",
+		"ListRows { node: NodeId(1), start: 0, rows: [NodeId(2), NodeId(3), NodeId(4)] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"SetRoot { node: NodeId(0) }",
 	]]);
 	assert_eq!(asked_for(&mut app, &feed), NO_ROWS);
 
 	app.list_range(LIST, 1, 7..8);
-	assert_eq!(asked_for(&mut app, &feed), ["7..8"]);
+	assert_eq!(asked_for(&mut app, &feed), ["0..3", "7..8"]);
 	assert_eq!(batches(&mut app), [[
-		"Create { node: NodeId(2), kind: Text }",
-		"SetProps { node: NodeId(2), props: [Set(Text(\"row 7\"))] }",
-		"ListRows { node: NodeId(1), start: 7, rows: [NodeId(2)] }",
+		"Create { node: NodeId(5), kind: Text }",
+		"SetProps { node: NodeId(5), props: [Set(Text(\"row 7\"))] }",
+		"ListRows { node: NodeId(1), start: 7, rows: [NodeId(5)] }",
 	]]);
 }
 
