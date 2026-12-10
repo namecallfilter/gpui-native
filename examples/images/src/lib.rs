@@ -1,5 +1,5 @@
 //! Images at the size they have and at the sizes their styles give them, images fitted to their
-//! elements in each way, and images that a touch changes.
+//! elements in each way, images that a touch changes, and animated images.
 //!
 //! The images are the Android assets of the example's app. A string that names one is not a URI
 //! as GPUI has it, because it has no host, so each is given as a [`SharedUri`].
@@ -7,11 +7,11 @@
 use std::ops::Range;
 use std::path::Path;
 
-use gpui::native::SafeAreaElement;
+use gpui::native::{InlineImage, SafeAreaElement, StyledTextExt};
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Img, MouseButton, ObjectFit, Result, SharedUri, Window, WindowHandle,
-	WindowOptions, div, img, px, uniform_list, white,
+	App, Application, Div, Img, MouseButton, ObjectFit, Result, SharedUri, StyledText, Window,
+	WindowHandle, WindowOptions, div, img, px, size, uniform_list, white,
 };
 
 /// 40 by 20 pixels: ten columns of red and then thirty of blue.
@@ -19,6 +19,12 @@ const FLAG: &str = "file:///android_asset/flag.png";
 
 /// 20 by 40 pixels of green.
 const TALL: &str = "file:///android_asset/tall.png";
+
+/// 40 by 20 pixels of red for half a second and then of blue for another, and again, without end.
+const BLINK_GIF: &str = "file:///android_asset/blink.gif";
+
+/// What [`BLINK_GIF`] shows.
+const BLINK_WEBP: &str = "file:///android_asset/blink.webp";
 
 /// The app has no such asset.
 const MISSING: &str = "file:///android_asset/missing.png";
@@ -44,7 +50,8 @@ gpui::native::android_entry!(main);
 /// The app's one screen: rows of images, then an image and a square that show the same image,
 /// which a click on the square replaces with another and every third click with none, an image
 /// that every other finger that goes down on it shows in gray and covering its element, the flag
-/// covering an element that hides what overflows it, and a list of images.
+/// covering an element that hides what overflows it, a list of images, and an element that scrolls
+/// animated images, the last of them in a text that counts those fingers.
 #[derive(Debug)]
 pub struct Images {
 	clicks: u32,
@@ -99,14 +106,22 @@ impl Render for Images {
 						div()
 							.p_1()
 							.child(pressed.on_mouse_down(MouseButton::Left, press)),
-					)
-					.child(div().p_1().child(format!("Pressed {}", self.presses))),
+					),
 			)
 			.child(row([asset(FLAG)
 				.size(px(40.))
 				.object_fit(ObjectFit::Cover)
 				.overflow_hidden()]))
 			.child(uniform_list("rows", 2, rows).h(px(64.)))
+			.child(
+				div()
+					.id("animated")
+					.h(px(64.))
+					.overflow_y_scroll()
+					.child(row([asset(BLINK_GIF), asset(BLINK_WEBP)]))
+					.child(presses(self.presses))
+					.child(div().h(px(200.))),
+			)
 	}
 }
 
@@ -145,6 +160,14 @@ fn fits_in_other_elements() -> [Img; 3] {
 			.object_fit(ObjectFit::ScaleDown),
 		asset(FLAG).w(px(60.)).h(px(40.)),
 	]
+}
+
+/// How many fingers went down, after an animated image.
+fn presses(presses: u32) -> StyledText {
+	const BLINK: &str = ":blink:";
+	let blink = InlineImage::new(SharedUri::from(BLINK_GIF), size(px(40.), px(20.)));
+	StyledText::new(format!("{BLINK} Pressed {presses}"))
+		.with_inline_images([(0..BLINK.len(), blink)])
 }
 
 /// A row with each of `images` in an element of its own, which is as large as the image and the

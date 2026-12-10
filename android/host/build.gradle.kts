@@ -23,6 +23,8 @@ dependencies {
 	implementation("androidx.recyclerview:recyclerview:1.4.0")
 	// An app sets up the image loader that the host uses through Coil's own API.
 	api("io.coil-kt.coil3:coil:3.6.3")
+	// Coil finds the decoder of animated images in this by itself, also in an image loader that the app sets up.
+	implementation("io.coil-kt.coil3:coil-gif:3.6.3")
 	implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
 	testImplementation("junit:junit:4.13.2")
 	testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
