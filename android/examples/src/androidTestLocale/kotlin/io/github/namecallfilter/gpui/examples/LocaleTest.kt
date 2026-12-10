@@ -183,6 +183,7 @@ class LocaleTest {
 	fun theKeyboardAndScreenReadersGoThroughARowFromTheRight() {
 		show("ar-EG") { scenario ->
 			val row = listOf("Jump", "Back", "Fewer", "Menus")
+			await("a screen reader to find the row") { accessibleTexts().containsAll(row) }
 			assertEquals("what a screen reader reads", row, accessibleTexts().filter { it in row })
 			leaveTouchMode(scenario)
 			onActivity(scenario) { activity ->
