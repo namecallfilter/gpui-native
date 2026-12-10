@@ -8,7 +8,7 @@
 //! without a render, long presses and double taps, overlays, props that take their lengths from the frames of other
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
 //! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
-//! permissions, pickers, share sheet, intents and notifications.
+//! permissions, pickers, share sheet, intents, notifications and the files behind `content` URIs.
 
 mod accessibility;
 mod activity;
@@ -21,6 +21,7 @@ mod attachment;
 mod back;
 mod clipped_element;
 pub(crate) mod connection;
+mod content;
 mod drag;
 mod drawing;
 mod driven_canvas;
@@ -70,6 +71,9 @@ pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
 pub use clipped_element::ClippedElement;
 pub use connection::connect;
+pub use content::{
+	ContentFiles, ContentInfo, KeepContentAccess, KeptContent, QueryContent, ReleaseContentAccess,
+};
 pub(crate) use drag::NodeDrag;
 pub use drag::{Drag, DragBound, DragEnded};
 pub use drawing::{StrokeTrim, Transform, TransformedDrawing, radial_gradient};

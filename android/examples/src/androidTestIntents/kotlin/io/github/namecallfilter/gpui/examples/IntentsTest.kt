@@ -4,8 +4,10 @@ import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.IntentCompat
 import androidx.test.core.app.ActivityScenario
@@ -20,7 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The app asks for permissions, opens the system's pickers and its share sheet, and is given the links that open it. */
+/** The app asks for permissions, opens the system's pickers and its share sheet, reads what was picked, and is given the links that open it. */
 @RunWith(AndroidJUnit4::class)
 class IntentsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -107,6 +109,64 @@ class IntentsTest {
 			assertEquals(setOf(Intent.CATEGORY_OPENABLE), filePicker.categories)
 			assertEquals(false, filePicker.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, true))
 		}
+	}
+
+	@Test
+	fun aPickedFileIsReadAndCanBeReadOnceItsActivityFinishesIfTheAppKeptIt() {
+		val resolver = instrumentation.targetContext.contentResolver
+		resolver.persistedUriPermissions.forEach { resolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+		val name = "gpui-${System.nanoTime()}.txt"
+		val download = checkNotNull(
+			resolver.insert(
+				MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+				ContentValues().apply {
+					put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+					put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+				},
+			),
+		)
+		try {
+			checkNotNull(resolver.openOutputStream(download)).use { it.write("first line\nsecond line\n".toByteArray()) }
+			val read = "Read: $name, text/plain, 23 bytes: first line"
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				val before = texts(scenario) { true }.first { it.text.startsWith("File: ") }.text
+				pick(scenario, name)
+				texts(scenario) { texts -> texts.any { it.text.startsWith("File: content://") && it.text != before } }
+				tap(scenario, "Read it")
+				awaitText(scenario, read)
+			}
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				tap(scenario, "Read it")
+				texts(scenario) { texts -> texts.any { it.text.startsWith("Read: ") && "SecurityException" in it.text } }
+
+				pick(scenario, name)
+				tap(scenario, "Keep it")
+				awaitText(scenario, "Kept files: 1")
+			}
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				tap(scenario, "Read it")
+				awaitText(scenario, read)
+				tap(scenario, "Let go of it")
+				awaitText(scenario, "Kept files: 0")
+			}
+		} finally {
+			resolver.delete(download, null, null)
+		}
+	}
+
+	/**
+	 * Picks the file [name] among the recent files that the document picker shows, and waits for the app's window to be in
+	 * front again. The app is given the file a little later.
+	 */
+	private fun pick(scenario: ActivityScenario<GpuiActivity>, name: String) {
+		tap(scenario, "Pick a file")
+		var file: AccessibilityNodeInfo? = null
+		await("the picker to show $name") {
+			file = instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(name)?.firstOrNull()
+			file != null
+		}
+		generateSequence(file) { it.parent }.first { it.isClickable }.click()
+		awaitText(scenario, "Pick a file")
 	}
 
 	@Test

@@ -121,8 +121,8 @@ app that reaches Android through its own Kotlin code: a stream of the battery's 
 waits until the battery is charged, whichever Activity shows the app by then, and a call that asks a
 question in a dialog, `examples/primitives` is buttons that copy and paste text, open a web page in the
 browser and in a Custom Tab, give haptic feedback and show a toast, `examples/intents` is an app that
-asks for a permission, has the user pick photos and a file in the system's pickers, opens the share
-sheet and is opened by links, `examples/background` is an app that a `WorkManager` worker and a
+asks for a permission, has the user pick photos and a file in the system's pickers, reads the file
+and keeps it across restarts, opens the share sheet and is opened by links, `examples/background` is an app that a `WorkManager` worker and a
 broadcast receiver call with no Activity, and that posts a notification of each message they bring,
 whose tap opens the app with a link, `examples/gestures` is cards in a page that scrolls, one of which
 tells a click, a double tap and a long press apart, a puck that a finger drags both ways at once, and

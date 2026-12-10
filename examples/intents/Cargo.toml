@@ -1,7 +1,7 @@
 [package]
 name = "intents"
 version = "0.0.0"
-description = "A gpui-native app that asks for a permission, opens Android's pickers and share sheet, and is opened by links."
+description = "A gpui-native app that asks for a permission, opens Android's pickers and share sheet, reads a picked file, and is opened by links."
 publish = false
 edition.workspace = true
 license.workspace = true
